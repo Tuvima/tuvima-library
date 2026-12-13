@@ -158,8 +158,38 @@ public sealed class ProviderCredentialService
             return Failure("probe_unavailable", "SubDL has an invalid account check endpoint.");
         }
 
+        var publicVideoCheck = false;
+        if (string.Equals(provider.Name, "youtube", StringComparison.OrdinalIgnoreCase))
+        {
+            if (baseUrl != "https://www.googleapis.com/youtube/v3" || requestUri.AbsolutePath != "/youtube/v3/videos"
+                || !string.Equals(probe.Method, "GET", StringComparison.OrdinalIgnoreCase))
+                return Failure("probe_unavailable", "YouTube has an invalid connection check endpoint.");
+            publicVideoCheck = string.IsNullOrWhiteSpace(effectiveCredentials.GetValueOrDefault("api_key"));
+            if (publicVideoCheck)
+            {
+                if (provider.Endpoints.GetValueOrDefault("oembed") != "https://www.youtube.com/oembed")
+                    return Failure("probe_unavailable", "YouTube has an invalid public metadata endpoint.");
+                // Check the same keyless route used by ingestion. No account data belongs on this request.
+                requestUri = new Uri("https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Daqz-KE-bpKQ&format=json");
+            }
+        }
+
         using var request = new HttpRequestMessage(new HttpMethod(probe.Method), requestUri);
-        if (string.Equals(provider.Name, "tvdb", StringComparison.OrdinalIgnoreCase))
+        if (provider.Name == BundledProviderPlugins.Fanart)
+        {
+            if (!BundledProviderPlugins.CanUseProjectAccess(provider) || requestUri.AbsoluteUri != BundledProviderPlugins.FanartEndpoint + "/movies/550"
+                || request.Method != HttpMethod.Get || !effectiveCredentials.TryGetValue("api_key", out var projectKey))
+            {
+                return Failure("probe_unavailable", "Fanart.tv project access is unavailable.");
+            }
+
+            request.Headers.Add("api-key", projectKey);
+            if (effectiveCredentials.TryGetValue("client_key", out var personalKey) && !string.IsNullOrWhiteSpace(personalKey))
+            {
+                request.Headers.Add("client-key", personalKey);
+            }
+        }
+        else if (string.Equals(provider.Name, "tvdb", StringComparison.OrdinalIgnoreCase))
         {
             // TVDB v4 exchanges the project key and optional subscriber PIN for
             // a bearer token. Neither credential belongs in a URL or header.
@@ -173,7 +203,7 @@ public sealed class ProviderCredentialService
             }
             request.Content = JsonContent.Create(login);
         }
-        else
+        else if (!publicVideoCheck)
         {
             ApplyAuthentication(request, provider, effectiveCredentials);
         }
@@ -219,7 +249,7 @@ public sealed class ProviderCredentialService
                 {
                     Success = true,
                     Status = "valid",
-                    Message = fields.Count == 0
+                    Message = fields.Count == 0 || publicVideoCheck
                         ? "The provider responded to a read-only connection check."
                         : "The provider accepted the credentials.",
                     ResponseTimeMs = (int)stopwatch.ElapsedMilliseconds,
@@ -227,6 +257,9 @@ public sealed class ProviderCredentialService
             }
 
             var classified = ClassifyStatus(response.StatusCode);
+            if (publicVideoCheck && response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden
+                or HttpStatusCode.Unauthorized or HttpStatusCode.NotFound)
+                return Failure("provider_outage", "YouTube public metadata is unavailable.");
             if (string.Equals(provider.Name, "youtube", StringComparison.OrdinalIgnoreCase)
                 && response.StatusCode == HttpStatusCode.BadRequest)
             {
@@ -289,6 +322,7 @@ public sealed class ProviderCredentialService
         var fields = provider.Onboarding!.Credentials;
         var effectiveCredentials = BuildEffectiveCredentials(provider, fields, credentials);
         var normalized = effectiveCredentials
+            .Where(pair => !IsReleaseKey(provider, pair.Key, pair.Value))
             .Where(pair => fields.Any(field =>
                 string.Equals(field.Key, pair.Key, StringComparison.OrdinalIgnoreCase)))
             .ToDictionary(
@@ -326,7 +360,7 @@ public sealed class ProviderCredentialService
         var retained = fields
             .Where(field => !IsUserSupplied(field))
             .Select(field => (field.Key, Value: GetStoredCredential(provider, field.Key)))
-            .Where(pair => !string.IsNullOrWhiteSpace(pair.Value))
+            .Where(pair => !string.IsNullOrWhiteSpace(pair.Value) && !IsReleaseKey(provider, pair.Key, pair.Value))
             .ToDictionary(
                 pair => pair.Key,
                 pair => pair.Value!,
@@ -494,6 +528,11 @@ public sealed class ProviderCredentialService
             + Uri.EscapeDataString(value);
         request.RequestUri = builder.Uri;
     }
+
+    private static bool IsReleaseKey(ProviderConfiguration provider, string key, string? value) =>
+        string.Equals(key, "api_key", StringComparison.OrdinalIgnoreCase)
+        && !string.IsNullOrWhiteSpace(provider.HttpClient?.ProjectKey)
+        && string.Equals(value, provider.HttpClient.ProjectKey, StringComparison.Ordinal);
 
     private static bool IsUserSupplied(ProviderCredentialFieldConfiguration field) =>
         !string.Equals(field.Ownership, "application_managed", StringComparison.OrdinalIgnoreCase);

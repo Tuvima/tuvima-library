@@ -80,7 +80,10 @@ public interface IProviderResponseCacheRepository
 /// </summary>
 /// <param name="ResponseJson">The raw JSON response body.</param>
 /// <param name="Etag">The HTTP ETag header value, if available.</param>
-public sealed record CachedResponse(string ResponseJson, string? Etag);
+public sealed record CachedResponse(string ResponseJson, string? Etag)
+{
+    public DateTimeOffset? ExpiresAt { get; init; }
+}
 
 /// <summary>
 /// Cache statistics for display in the Maintenance tab.

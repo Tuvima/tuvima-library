@@ -16,6 +16,8 @@ public sealed record AppleTrackSearchMatch(
 
 public sealed class AppleRetailClient
 {
+    private sealed record TrackList(IReadOnlyList<JsonNode> Songs, int? ExpectedCount);
+    private readonly SharedWalkMemo<TrackList> _albumTracks = new(TimeSpan.FromMinutes(30));
     private readonly IHttpClientFactory _httpFactory;
     private readonly RetailRequestBuilder _requestBuilder;
     private readonly IProviderRateLimiterCoordinator _rateLimiter;
@@ -211,7 +213,15 @@ public sealed class AppleRetailClient
         CancellationToken ct)
     {
         var url = _requestBuilder.BuildAppleAlbumLookupUrl(collectionId, country, language);
+        var answer = await _albumTracks.GetAsync(url,
+            token => LoadTracksAsync(collectionId, url, token),
+            static result => result.Songs.Count > 0 && result.ExpectedCount == result.Songs.Count,
+            ct).ConfigureAwait(false);
+        return answer.Songs.Select(song => song.DeepClone()).ToList();
+    }
 
+    private async Task<TrackList> LoadTracksAsync(string collectionId, string url, CancellationToken ct)
+    {
         try
         {
             using var client = _httpFactory.CreateClient("apple_api");
@@ -224,9 +234,10 @@ public sealed class AppleRetailClient
             var results = json?["results"]?.AsArray();
             if (results is null || results.Count == 0)
             {
-                return [];
+                return new([], null);
             }
 
+            int? expectedCount = null;
             var tracks = new List<JsonNode>();
             foreach (var node in results)
             {
@@ -236,6 +247,9 @@ public sealed class AppleRetailClient
                 }
 
                 var wrapperType = node["wrapperType"]?.GetValue<string>();
+                if (string.Equals(wrapperType, "collection", StringComparison.OrdinalIgnoreCase)
+                    && node["trackCount"] is JsonValue count && count.TryGetValue<int>(out var total))
+                    expectedCount = total;
                 var kind = node["kind"]?.GetValue<string>();
                 if (string.Equals(wrapperType, "track", StringComparison.OrdinalIgnoreCase)
                     && (string.IsNullOrWhiteSpace(kind)
@@ -245,13 +259,13 @@ public sealed class AppleRetailClient
                 }
             }
 
-            return tracks;
+            return new(tracks, expectedCount);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex,
                 "RetailMatchWorker: Apple album track lookup failed for collectionId={Id}", collectionId);
-            return [];
+            return new([], null);
         }
     }
 

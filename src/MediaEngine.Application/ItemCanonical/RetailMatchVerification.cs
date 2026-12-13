@@ -1,5 +1,6 @@
 using MediaEngine.Application.Canonical;
 using MediaEngine.Application.Metadata;
+using MediaEngine.Domain.Services;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
@@ -17,7 +18,7 @@ namespace MediaEngine.Application.ItemCanonical;
 
 /// <summary>
 /// The checks a retail match makes with the provider before it is previewed or saved: a TheTVDB episode must belong to its show in the
-/// default order, a music track must be on the release it names, a Comic Vine issue must belong to the run it is matched to. Each
+/// selected order, a music track must be on the release it names, a Comic Vine issue must belong to the run it is matched to. Each
 /// answers null when the choice stands, or the refusal. Moved out of <c>ItemCanonicalEndpoints</c> unchanged (health pass WP19 file 3).
 /// </summary>
 internal static class RetailMatchVerification
@@ -159,6 +160,8 @@ internal static class RetailMatchVerification
     internal static async Task<(ItemCanonicalFailure? Error, string? VerifiedShowName)> VerifyTvdbEpisodeMoveAsync(
         ProviderApiClient tvdb,
         string candidateId,
+        ICanonicalValueRepository canonicals,
+        Guid rootWorkId,
         IReadOnlyDictionary<string, string> bridgeIds,
         IReadOnlyDictionary<string, string> fields,
         CancellationToken ct)
@@ -185,9 +188,10 @@ internal static class RetailMatchVerification
         {
             var show = await tvdb.GetAsync("tvdb", "series_extended", ProviderApiClient.Args(("id", seriesId)), ct);
             var episode = await tvdb.GetAsync("tvdb", "episode_extended", ProviderApiClient.Args(("id", episodeId)), ct);
-            var orderedEpisodes = await tvdb.GetAllPagesAsync("tvdb", "series_episodes", ProviderApiClient.Args(("id", seriesId), ("season_type", "default"), ("lang", "eng")), ct);
+            var order = await TvMatchOrderReader.ReadAsync(canonicals, rootWorkId, seriesId, ct);
+            var orderedEpisodes = await tvdb.GetAllPagesAsync("tvdb", "series_episodes", ProviderApiClient.Args(("id", seriesId), ("season_type", order), ("lang", "eng")), ct);
             var error = ValidateTvdbEpisodeMoveEvidence(seriesId, episodeId, seasonNumber, episodeNumber,
-                show, episode, orderedEpisodes);
+                show, episode, orderedEpisodes, order);
             if (error is not null)
             {
                 return (error, null);
@@ -214,7 +218,7 @@ internal static class RetailMatchVerification
         int episodeNumber,
         System.Text.Json.Nodes.JsonNode? show,
         System.Text.Json.Nodes.JsonNode? episode,
-        IReadOnlyList<System.Text.Json.Nodes.JsonNode> orderedEpisodes)
+        IReadOnlyList<System.Text.Json.Nodes.JsonNode> orderedEpisodes, string order = "default")
     {
         static string? Value(System.Text.Json.Nodes.JsonNode? node, string key) => node?[key]?.ToString();
         if (show is null || episode is null || Value(show, "id") != seriesId
@@ -223,15 +227,16 @@ internal static class RetailMatchVerification
             return ItemCanonicalOutcome.Conflict("The selected TheTVDB episode does not belong to that show.");
         }
 
-        var season = TvdbShowOrderRules.FindDefaultTvdbSeason(show, seasonNumber);
+        var season = TvdbShowOrderRules.FindTvdbSeason(show, seasonNumber, order);
         var ordered = orderedEpisodes.FirstOrDefault(node => Value(node, "id") == episodeId);
         if (season is null || ordered is null
             || !TvdbShowOrderRules.IsTvdbEpisodeInSeason(ordered, season)
-            || Value(episode, "seasonNumber") != seasonNumber.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            || Value(episode, "number") != episodeNumber.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            // The standalone episode endpoint reports default numbering even for DVD and absolute orders.
+            || (order == "default" && (Value(episode, "seasonNumber") != seasonNumber.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                || Value(episode, "number") != episodeNumber.ToString(System.Globalization.CultureInfo.InvariantCulture)))
             || Value(ordered, "number") != episodeNumber.ToString(System.Globalization.CultureInfo.InvariantCulture))
         {
-            return ItemCanonicalOutcome.Conflict("The selected episode is outside that show's default season and episode order.");
+            return ItemCanonicalOutcome.Conflict("The selected episode is outside that show's selected season and episode order.");
         }
         return null;
     }

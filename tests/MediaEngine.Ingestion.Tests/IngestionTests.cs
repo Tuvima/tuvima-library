@@ -229,6 +229,24 @@ public class IngestionCandidateTests
 public class DebounceQueueLockProbeTests
 {
     [Fact]
+    public async Task SupersededWriteWaitingForChannelCapacityCannotRemoveNewerEvent()
+    {
+        using var queue = new DebounceQueue(new DebounceOptions
+        {
+            SettleDelay = TimeSpan.Zero, QueueCapacity = 1,
+        });
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var now = DateTimeOffset.UtcNow;
+        queue.Enqueue(new FileEvent { Path = path + ".other", EventType = FileEventType.Deleted, OccurredAt = now });
+        queue.Enqueue(new FileEvent { Path = path, EventType = FileEventType.Deleted, OccurredAt = now });
+        queue.Enqueue(new FileEvent { Path = path, EventType = FileEventType.Deleted, OccurredAt = now.AddSeconds(1), OldPath = path + ".old" });
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        Assert.Equal(path + ".other", (await queue.Reader.ReadAsync(timeout.Token)).Path);
+        Assert.Equal(path + ".old", (await queue.Reader.ReadAsync(timeout.Token)).OldPath);
+    }
+
+    [Fact]
     public async Task LockedFile_EmitsFailedCandidateAfterProbeExhaustion()
     {
         var tempDir = Path.Combine(Path.GetTempPath(), $"tuvima_lock_probe_{Guid.NewGuid():N}");

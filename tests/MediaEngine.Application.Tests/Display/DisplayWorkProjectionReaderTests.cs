@@ -649,7 +649,7 @@ public sealed class DisplayWorkProjectionReaderTests : IDisposable
     }
 
     [Fact]
-    public async Task LoadAsync_ArtistIdentityPrefersAHeadshotOverABiographyWhenTwoPersonsShareTheName()
+    public async Task LoadAsync_ArtistIdentityNeedsBetterEvidenceThanAHeadshotWhenTwoPersonsShareTheName()
     {
         var workId = Guid.NewGuid();
         var editionId = Guid.NewGuid();
@@ -673,7 +673,14 @@ public sealed class DisplayWorkProjectionReaderTests : IDisposable
 
         var row = Assert.Single(await new DisplayWorkProjectionReader(_db).LoadAsync(CancellationToken.None));
 
-        Assert.Equal(withHeadshotId, row.ArtistPersonId);
+        Assert.Null(row.ArtistPersonId);
+        using var evidence = _db.CreateConnection();
+        await evidence.ExecuteAsync("""
+            UPDATE persons SET wikidata_qid = 'Q12345' WHERE id = @withHeadshotId;
+            UPDATE canonical_value_arrays SET value_qid = 'Q12345' WHERE entity_id = @workId AND key = 'artist';
+            """, new { withHeadshotId, workId });
+        var resolved = Assert.Single(await new DisplayWorkProjectionReader(_db).LoadAsync(CancellationToken.None));
+        Assert.Equal(withHeadshotId, resolved.ArtistPersonId);
     }
 
     [Fact]

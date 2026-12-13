@@ -6,11 +6,12 @@ namespace MediaEngine.Ingestion.Pipeline;
 /// <summary>What the engine has noticed and is working on: the buffered watcher events, the paths in flight and the file fingerprints it has seen.</summary>
 public sealed class IngestionIntakeState
 {
-    // Collect-then-process: accumulate FSW/poll events, flush them after the quiet period.
+    internal static StringComparer PathComparer { get; } = OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private readonly List<FileEvent> _fswBuffer = [];
-    private readonly HashSet<string> _activePaths = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, PollFingerprint> _queuedFingerprints = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, PollFingerprint> _pollFingerprints = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _activePaths = new(PathComparer);
+    private readonly Dictionary<string, PollFingerprint> _queuedFingerprints = new(PathComparer);
+    private readonly Dictionary<string, PollFingerprint> _pollFingerprints = new(PathComparer);
     private readonly object _fswBufferLock = new();
     private Timer? _fswFlushTimer;
     private readonly ILogger<IngestionEngine> _logger;
@@ -21,7 +22,7 @@ public sealed class IngestionIntakeState
         _logger = logger;
     }
 
-    internal bool TryTrackQueuedPath(string path)
+    internal bool TryTrackQueuedPath(string path, bool reconsider = false)
     {
         var normalizedPath = Path.GetFullPath(path);
         var fingerprint = GetPollFingerprint(normalizedPath);
@@ -33,7 +34,7 @@ public sealed class IngestionIntakeState
                 return false;
             }
 
-            if (_queuedFingerprints.TryGetValue(normalizedPath, out var priorFingerprint)
+            if (!reconsider && _queuedFingerprints.TryGetValue(normalizedPath, out var priorFingerprint)
                 && priorFingerprint == fingerprint)
             {
                 return false;
@@ -51,13 +52,14 @@ public sealed class IngestionIntakeState
     /// </summary>
     internal void SetAsidePath(string path)
     {
-        ReleaseActivePath(path);
         try
         {
             var normalizedPath = Path.GetFullPath(path);
             lock (_fswBufferLock)
             {
+                _activePaths.Remove(normalizedPath);
                 _queuedFingerprints.Remove(normalizedPath);
+                _pollFingerprints.Remove(normalizedPath);
             }
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
@@ -71,9 +73,17 @@ public sealed class IngestionIntakeState
         try
         {
             var normalizedPath = Path.GetFullPath(path);
+            // A slow filesystem must not hold the shared watcher lock.
+            var current = GetPollFingerprint(normalizedPath);
             lock (_fswBufferLock)
             {
                 _activePaths.Remove(normalizedPath);
+                if (_queuedFingerprints.TryGetValue(normalizedPath, out var offered)
+                    && offered != current)
+                {
+                    _pollFingerprints.Remove(normalizedPath);
+                    _queuedFingerprints.Remove(normalizedPath);
+                }
             }
         }
         catch

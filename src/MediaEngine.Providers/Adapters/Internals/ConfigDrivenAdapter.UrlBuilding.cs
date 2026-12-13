@@ -14,7 +14,20 @@ public sealed partial class ConfigDrivenAdapter
     /// Builds a cache key from the provider ID and the request URL hash.
     /// </summary>
     private string BuildCacheKey(string url) =>
-        $"{_providerId}:{ComputeSha256(url)}";
+        $"{_providerId}:{ComputeSha256(url)}{AccessScope()}";
+
+    // Header credentials do not appear in the URL. A changed account cannot reuse
+    // the old account's answers, even when the provider's endpoint is unchanged.
+    private string AccessScope()
+    {
+        var http = _config.HttpClient;
+        return http?.ApiKeyDelivery switch
+        {
+            "bearer" => ":" + ComputeSha256(EffectiveApiKey ?? string.Empty),
+            "basic" => ":" + ComputeSha256($"{http.Username}:{http.Password}"),
+            _ => string.Empty,
+        };
+    }
 
     /// <summary>
     /// Computes a SHA-256 hash of the input string (for URL dedup).
@@ -64,6 +77,7 @@ public sealed partial class ConfigDrivenAdapter
         url = ReplacePlaceholder(url, "{author}", request.Author, encode: true);
         url = ReplacePlaceholder(url, "{isbn}", request.Isbn, encode: true);
         url = ReplacePlaceholder(url, "{asin}", request.Asin, encode: true);
+        url = ReplacePlaceholder(url, "{audible_market}", AudnexusEdition.Market(request.Country), encode: true);
         url = ReplacePlaceholder(url, "{narrator}", request.Narrator, encode: true);
         url = ReplacePlaceholder(url, "{apple_books_id}", request.AppleBooksId, encode: true);
         url = ReplacePlaceholder(url, "{audible_id}", request.AudibleId, encode: true);

@@ -734,6 +734,10 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         // The show's own page keeps the Unmatched episode (it plays from there); the lanes do not.
         Assert.Equal(3, detail.Count);
         Assert.Equal(2, lanes.Count);
+        Assert.Equal(detail.Select(row => row.AssetId),
+            (await service.LoadPageRowsAsync(world.Show, DetailRowScope.Item, default)).Select(row => row.AssetId));
+        Assert.Equal(lanes.Select(row => row.AssetId),
+            (await service.LoadPageRowsAsync(world.Show, DetailRowScope.Group, default)).Select(row => row.AssetId));
         Assert.Contains(world.SecondAsset, detail.Select(row => row.AssetId));
         Assert.DoesNotContain(world.SecondAsset, lanes.Select(row => row.AssetId));
     }

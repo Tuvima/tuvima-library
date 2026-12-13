@@ -102,6 +102,7 @@ public sealed class VideosPipelineTests : IDisposable
         Assert.Equal("Variables", bValues.First(v => v.Key == "title").Value);
         Assert.Equal("2", bValues.First(v => v.Key == "video_episode_index").Value);
         Assert.Equal(0, conn.ExecuteScalar<int>("SELECT COUNT(*) FROM identity_jobs"));
+        Assert.Equal(4, conn.ExecuteScalar<int>("SELECT COUNT(*) FROM canonical_values WHERE key = 'artwork_settled_at'"));
         Assert.NotNull(await _h.Assets.FindByPathRootAsync(a));
         Assert.NotNull(await _h.Assets.FindByPathRootAsync(c));
     }

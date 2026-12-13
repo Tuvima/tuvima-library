@@ -1,4 +1,5 @@
 using Tuvima.Wikidata;
+using MediaEngine.Domain.Jobs;
 
 namespace MediaEngine.Providers.Models;
 
@@ -15,6 +16,31 @@ namespace MediaEngine.Providers.Models;
 /// </summary>
 public sealed class WikidataResolveResult
 {
+    internal BridgeResolutionStatus Status { get; init; } = BridgeResolutionStatus.NotFound;
+    internal WikidataFailureKind? FailureKind { get; init; }
+    internal DateTimeOffset? RetryAtUtc { get; init; }
+
+    internal Exception? LookupFailure()
+    {
+        if (Status is not (BridgeResolutionStatus.Failed or BridgeResolutionStatus.InvalidRequest))
+            return null;
+
+        const string message = "Wikidata could not complete the lookup.";
+        if (RetryAtUtc is { } until && until > DateTimeOffset.UtcNow)
+            return new RateLimitedDependencyException(message, until - DateTimeOffset.UtcNow);
+
+        return FailureKind switch
+        {
+            // A missing Wikidata resource ends this optional lookup. Let the finalizer retain
+            // the independently matched retail identity. An invalid request still needs attention.
+            WikidataFailureKind.NotFound when Status == BridgeResolutionStatus.Failed && !Found => null,
+            WikidataFailureKind.RateLimited => new RateLimitedDependencyException(message),
+            WikidataFailureKind.TransientNetworkFailure or WikidataFailureKind.Cancelled =>
+                new ProviderUnavailableException(message),
+            _ => new InvalidDataException($"Invalid Wikidata lookup or response ({FailureKind})."),
+        };
+    }
+
     /// <summary>Whether a Wikidata entity was found.</summary>
     public bool Found { get; init; }
 

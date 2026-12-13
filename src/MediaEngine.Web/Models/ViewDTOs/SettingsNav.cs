@@ -15,8 +15,8 @@ public enum SettingsSection
     AdminOverview,
     Libraries,
     DevHarness,
-    /// <summary>The Matching tab of Libraries (was Ingestion Flow).</summary>
-    Providers,
+    /// <summary>The server page for metadata service connections.</summary>
+    Connections,
     /// <summary>The Rules tab of Libraries: the rules every library follows.</summary>
     LibraryRules,
     LocalAi,
@@ -302,7 +302,7 @@ public static class SettingsNav
             [SettingsSection.Security] = Complete(),
             [SettingsSection.AdminOverview] = Complete(),
             [SettingsSection.Libraries] = Complete(),
-            [SettingsSection.Providers] = Complete(),
+            [SettingsSection.Connections] = Complete(),
             [SettingsSection.LibraryRules] = Complete(),
             [SettingsSection.Review] = Complete(),
             [SettingsSection.Network] = Complete(),
@@ -357,10 +357,10 @@ public static class SettingsNav
         new(SettingsSection.Security, "personal", "security", AppMaterialIcons.Outlined.Lock, "Security & Devices", false, null, "sqlite", Status: SettingsStatusKind.Live),
         new(SettingsSection.Profiles, "personal", "household", AppMaterialIcons.Outlined.Group, "Household", false, null, "sqlite", Status: SettingsStatusKind.Live),
 
-        // Library: the media and how it is matched and played. Libraries, Activity, Needs Review, Matching and Rules are the five tabs of one page.
+        // Library: the media and how it is matched and played. Libraries, Needs Review and Rules are tabs of one page.
         new(SettingsSection.Libraries, "library", "libraries", AppMaterialIcons.Outlined.Folder, "Libraries", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.Review, "library", "review", AppMaterialIcons.Outlined.RateReview, "Needs Review", true, "review", "mixed", Status: SettingsStatusKind.Live),
-        new(SettingsSection.Providers, "library", "matching", AppMaterialIcons.Outlined.AccountTree, "Matching", true, null, Status: SettingsStatusKind.Live),
+        new(SettingsSection.Connections, "server", "connections", AppMaterialIcons.Outlined.Link, "Connections", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.LibraryRules, "library", "rules", AppMaterialIcons.Outlined.Tune, "Rules", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.Playback, "library", "playback", AppMaterialIcons.Outlined.Stream, "Playback", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.LiveTv, "library", "live-tv", AppMaterialIcons.Outlined.LiveTv, "Live TV", true, null, Status: SettingsStatusKind.Live),
@@ -418,7 +418,6 @@ public static class SettingsNav
             [
                 Tab("Libraries", AppMaterialIcons.Outlined.Folder, SettingsSection.Libraries, labelKey: "SettingsLibrariesTabs_Libraries"),
                 Tab("Needs Review", AppMaterialIcons.Outlined.RateReview, SettingsSection.Review, labelKey: "SettingsLibrariesTabs_NeedsReview"),
-                Tab("Matching", AppMaterialIcons.Outlined.AccountTree, SettingsSection.Providers, labelKey: "SettingsLibrariesTabs_Matching"),
                 Tab("Rules", AppMaterialIcons.Outlined.Tune, SettingsSection.LibraryRules, labelKey: "SettingsLibrariesTabs_Rules"),
             ]),
             Page("Playback", AppMaterialIcons.Outlined.Stream, SettingsSection.Playback,
@@ -467,6 +466,7 @@ public static class SettingsNav
                 Tab("Status and models", AppMaterialIcons.Outlined.Memory, SettingsSection.LocalAi, "status"),
                 AdvancedTab(SettingsSection.LocalAi),
             ]),
+            Page("Connections", AppMaterialIcons.Outlined.Link, SettingsSection.Connections),
             Page("Plugins", AppMaterialIcons.Outlined.Extension, SettingsSection.Plugins),
             Page("Integrations", AppMaterialIcons.Outlined.Link, SettingsSection.Integrations),
             Page("Backups", AppMaterialIcons.Outlined.Backup, SettingsSection.Backups,
@@ -537,7 +537,7 @@ public static class SettingsNav
             ],
             [SettingsSection.Libraries] = [],
             [SettingsSection.DevHarness] = [],
-            [SettingsSection.Providers] = [],
+            [SettingsSection.Connections] = [],
             [SettingsSection.LibraryRules] = [],
             [SettingsSection.LocalAi] =
             [
@@ -613,7 +613,7 @@ public static class SettingsNav
         SettingsSection.AdminOverview,
         SettingsSection.Libraries,
         SettingsSection.Review,
-        SettingsSection.Providers,
+        SettingsSection.Connections,
         SettingsSection.LibraryRules,
         SettingsSection.Playback,
         SettingsSection.LiveTv,

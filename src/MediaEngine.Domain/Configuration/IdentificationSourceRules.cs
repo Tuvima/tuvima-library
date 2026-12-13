@@ -2,19 +2,21 @@ namespace MediaEngine.Domain.Configuration;
 
 /// <summary>
 /// Which outside sources a library kind needs before its files can be identified at all (Plugins and Integrations screens v4 D38).
-/// Movies and TV Shows are matched by TMDB or TheTVDB, Comics by Comic Vine. Every other kind identifies from its own files or from a
+/// Movies use TMDB, shows use TheTVDB or TMDB and comics use Comic Vine. Every other kind identifies from its own files or from a
 /// source that needs no key (Music, Books, Audiobooks, Photos, Videos), so it is never held. The Engine uses this to hold a folder's
 /// import, and the Dashboard uses the same rule to show "Waiting for a source", so the two always agree.
 /// </summary>
 public static class IdentificationSourceRules
 {
-    private static readonly string[] FilmAndTelevision = ["tmdb", "tvdb"];
+    private static readonly string[] Movies = ["tmdb"];
+    private static readonly string[] Television = ["tvdb", "tmdb"];
     private static readonly string[] Comics = ["comicvine"];
 
     /// <summary>The sources that can identify files of <paramref name="kindKey"/>; any one of them is enough. Empty when the kind is never held.</summary>
     public static IReadOnlyList<string> RequiredFor(string? kindKey) => kindKey?.Trim().ToLowerInvariant() switch
     {
-        "movies" or "tv" => FilmAndTelevision,
+        "movies" => Movies,
+        "tv" => Television,
         "comics" => Comics,
         _ => [],
     };

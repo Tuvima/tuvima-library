@@ -70,6 +70,15 @@ public sealed class DisplayProjectionReadService : IRawDisplayProjectionReadServ
     public Task<IReadOnlyList<DisplayWorkRow>> LoadDetailWorksAsync(Guid id, CancellationToken ct) =>
         _works.LoadAsync(ct, detailId: id);
 
+    public Task<IReadOnlyList<DisplayWorkRow>> LoadPageRowsAsync(Guid id, DetailRowScope scope, CancellationToken ct) =>
+        _works.LoadPageRowsAsync(id, scope, ct);
+
+    public Task<IReadOnlyList<DisplayWorkRow>> LoadCollectionRowsAsync(Guid id, IReadOnlyCollection<Guid> memberIds, CancellationToken ct) =>
+        _works.LoadPageRowsAsync(id, DetailRowScope.Group, ct, memberIds);
+
+    public Task<IReadOnlyList<DisplayWorkRow>> LoadAlbumTrackRowsAsync(IReadOnlySet<Guid> roots, CancellationToken ct) =>
+        _works.LoadAlbumTrackRowsAsync(roots, ct);
+
     public async Task<IReadOnlyList<DisplayWorkRow>> LoadHomeWorksAsync(CancellationToken ct)
     {
         return await _shared.GetAsync("display:works:home", () => _works.LoadAsync(CancellationToken.None, HomeProjectionLimit), ct);

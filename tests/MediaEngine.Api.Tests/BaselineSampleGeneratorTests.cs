@@ -35,6 +35,27 @@ public sealed class BaselineSampleGeneratorTests : IDisposable
     }
 
     [Fact]
+    public async Task GeneratedSeries_SurvivesTheProductionEpubReader()
+    {
+        var samples = Path.Combine(_root, "series");
+        await BaselineSampleGenerator.GenerateAsync(samples);
+        var processor = new MediaEngine.Processors.Processors.EpubProcessor();
+        var result = await processor.ProcessAsync(Path.Combine(samples, "books", "The Sea of Monsters.epub"));
+        Assert.Contains(result.Claims, c => c.Key == "series" && c.Value == "Percy Jackson and the Olympians");
+        Assert.Contains(result.Claims, c => c.Key == "series_position" && c.Value == "2");
+    }
+
+    [Fact]
+    public async Task AudiobookFixturesContainPlayableAudioBeyondTheId3Header()
+    {
+        var path = Path.Combine(_root, "audio.mp3");
+        await File.WriteAllBytesAsync(path, Mp3Builder.Create("Test", "Writer", narrator: "Reader"));
+        using var file = TagLib.File.Create(path);
+        Assert.True(file.Properties.Duration >= TimeSpan.FromSeconds(2));
+        Assert.Equal("Test", file.Tag.Title);
+    }
+
+    [Fact]
     public async Task GenerateAsync_CoversEveryMediaFolderIncludingBothPdfs()
     {
         var files = await BaselineSampleGenerator.GenerateAsync(Path.Combine(_root, "samples"));
@@ -48,6 +69,12 @@ public sealed class BaselineSampleGeneratorTests : IDisposable
         Assert.Contains(files, file => file.Path == "books/" + BaselineSampleGenerator.ScannedPdfName);
         Assert.Contains(files, file => file.Path.EndsWith(".epub", StringComparison.Ordinal));
         Assert.Contains(files, file => file.Path.EndsWith(".cbz", StringComparison.Ordinal));
+        Assert.Contains(files, file => file.Path == "books/The Sea of Monsters.epub");
+        Assert.Contains(files, file => file.Path == "books/Wrath of the Triple Goddess.epub");
+        Assert.Equal(6, files.Count(file => file.Path.StartsWith("music/Eminem - 0", StringComparison.Ordinal) && file.Path.EndsWith(".flac", StringComparison.Ordinal)));
+        Assert.Equal(3, files.Count(file => file.Path.StartsWith("tv/Cowboy Bebop (", StringComparison.Ordinal)));
+        Assert.Contains(files, file => file.Path == "movies/8 Mile (2002).en.srt");
+        Assert.Contains(files, file => file.Path == "comics/Daredevil (1964) 16.cbz");
         Assert.Contains(files, file => file.Path.EndsWith(".flac", StringComparison.Ordinal));
     }
 

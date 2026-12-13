@@ -28,7 +28,21 @@ public sealed class HydrationStartupSweepService : BackgroundService
     {
         try
         {
-            var recovered = await _jobs.RecoverInterruptedJobsAsync(cancellationToken).ConfigureAwait(false);
+            // Retry before starting workers. A later sweep could clear leases owned by this process.
+            int recovered;
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    recovered = await _jobs.RecoverInterruptedJobsAsync(cancellationToken).ConfigureAwait(false);
+                    break;
+                }
+                catch (Exception ex) when (attempt < 2 && ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "Retrying identity startup recovery.");
+                    await Task.Delay(TimeSpan.FromMilliseconds(250 << attempt), cancellationToken).ConfigureAwait(false);
+                }
+            }
 
             if (recovered == 0)
             {

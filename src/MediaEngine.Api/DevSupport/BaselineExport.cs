@@ -67,6 +67,7 @@ public static class BaselineExport
         public string? Ownership { get; set; }
         public string? MatchLevel { get; set; }
         public string? ExternalIdentifiers { get; set; }
+        public string? ReadyAt { get; set; }
     }
 
     private sealed class ValueRow
@@ -209,7 +210,7 @@ public static class BaselineExport
             Works = connection.Query<WorkRow>("""
                 SELECT id AS Id, collection_id AS CollectionId, parent_work_id AS ParentWorkId, media_type AS MediaType,
                        work_kind AS Kind, ordinal_sort AS OrdinalSort, wikidata_qid AS Qid, ownership AS Ownership,
-                       match_level AS MatchLevel, external_identifiers AS ExternalIdentifiers
+                       match_level AS MatchLevel, external_identifiers AS ExternalIdentifiers, ready_at AS ReadyAt
                 FROM works
                 """).ToDictionary(work => work.Id),
             Providers = connection.Query<(Guid Id, string Name)>("SELECT id AS Id, name AS Name FROM metadata_providers")
@@ -244,7 +245,7 @@ public static class BaselineExport
             """).ToLookup(row => row.EntityId);
         data.People = connection.Query<PersonRow>("""
             SELECT l.media_asset_id AS AssetId, l.role AS Role, p.name AS Name, p.wikidata_qid AS Qid
-            FROM person_media_links l JOIN persons p ON p.id = l.person_id
+            FROM primary_person_media_credits l JOIN persons p ON p.id = l.person_id
             """).ToLookup(row => row.AssetId);
         data.Tracks = connection.Query<TrackRow>("""
             SELECT asset_id AS AssetId, kind AS Kind, language AS Language, provider AS Provider,
@@ -424,6 +425,17 @@ public static class BaselineExport
 
                 set.Add(normalizer.Text(claim.Value));
             }
+        }
+
+        // Only the issue itself can establish a character appearance. Never include volume claims.
+        foreach (var claim in data.Claims[asset.Id].Where(c => c.Key == MediaEngine.Domain.MetadataFieldConstants.ComicCharacterId))
+        {
+            var separator = claim.Value.IndexOf('|');
+            if (separator <= 0 || !long.TryParse(claim.Value.AsSpan(0, separator), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out var character) || character <= 0) continue;
+            if (!ids.TryGetValue("comicvine_character_id", out var characters))
+                ids["comicvine_character_id"] = characters = new(StringComparer.Ordinal);
+            characters.Add(character.ToString(CultureInfo.InvariantCulture));
         }
 
         foreach (var (key, set) in ids)
@@ -726,6 +738,14 @@ public static class BaselineExport
 
         foreach (var asset in data.Assets)
         {
+            // A provider job ending does not mean the title can be opened. Measure the canonical mark separately.
+            if (started != default && data.Works.TryGetValue(asset.WorkId, out var work)
+                && DateTimeOffset.TryParse(work.ReadyAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var ready)
+                && ready >= started)
+            {
+                record.Timings.StartToReady[pathOf[asset.Id]] = Math.Round((ready - started).TotalSeconds, 1);
+            }
+
             if (data.Jobs.TryGetValue(asset.Id, out var job)
                 && DateTime.TryParse(job.CreatedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var created)
                 && DateTime.TryParse(job.UpdatedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var updated))

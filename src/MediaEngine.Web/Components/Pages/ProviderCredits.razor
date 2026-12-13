@@ -1,0 +1,56 @@
+@page "/about/credits"
+@namespace MediaEngine.Web.Components.Pages
+@inject IStringLocalizer<SharedStrings> L
+
+<PageTitle>@L["Credits_Page"]</PageTitle>
+<article class="provider-credits" aria-labelledby="provider-credits-title">
+    <header>
+        <span>@L["Credits_About"]</span>
+        <h1 id="provider-credits-title">@L["Credits_Title"]</h1>
+        <p>@L["Credits_Intro"]</p>
+    </header>
+    <section>
+        <h2>@L["Credits_Film"]</h2>
+        <p><a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img src="/images/providers/tmdb.svg" width="72" height="72" alt="@L["Credits_TMDB"].Value" /></a></p>
+        <p>@L["Credits_TMDBNotice"]</p>
+        <p><a href="https://thetvdb.com/" target="_blank" rel="noopener noreferrer">@L["Credits_MetadataprovidedbyTheTVDB"]</a></p>
+        <p><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">@L["Credits_YouTube"]</a></p>
+        <p>@L["Credits_YouTubeNotice"]</p>
+    </section>
+    <section>
+        <h2>@L["Credits_Art"]</h2>
+        <p><a href="https://fanart.tv/" target="_blank" rel="noopener noreferrer">@L["Credits_Fanarttv"]</a></p>
+        <p>@L["Credits_FanarttvNotice"]</p>
+        <p><a href="https://coverartarchive.org/" target="_blank" rel="noopener noreferrer">@L["Credits_CoverArtArchive"]</a></p>
+        <p>@L["Credits_CoverArtArchiveNotice"]</p>
+        <p><a href="https://archive.org/" target="_blank" rel="noopener noreferrer">@L["Credits_InternetArchive"]</a></p>
+        <p><a href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer">@L["Credits_WikimediaCommons"]</a></p>
+        <p>@L["Credits_WikimediaCommonsNotice"]</p>
+    </section>
+    <section>
+        <h2>@L["Credits_Books"]</h2>
+        <p><a href="https://musicbrainz.org/doc/About/Data_License" target="_blank" rel="noopener noreferrer">@L["Credits_MusicBrainz"]</a></p>
+        <p>@L["Credits_MusicBrainzNotice"]</p>
+        <p><a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener noreferrer">@L["Credits_CCBYNCSA30"]</a></p>
+        <p><a href="https://www.apple.com/" target="_blank" rel="noopener noreferrer">@L["Credits_Apple"]</a></p>
+        <p><a href="https://audnex.us/" target="_blank" rel="noopener noreferrer">@L["Credits_Audnexus"]</a></p>
+        <p><a href="https://openlibrary.org/" target="_blank" rel="noopener noreferrer">@L["Credits_OpenLibrary"]</a></p>
+        <p><a href="https://comicvine.gamespot.com/" target="_blank" rel="noopener noreferrer">@L["Credits_ComicVine"]</a></p>
+    </section>
+    <section>
+        <h2>@L["Credits_Subtitles"]</h2>
+        <p><a href="https://subdl.com/" target="_blank" rel="noopener noreferrer">@L["Credits_SubDL"]</a></p>
+        <p>@L["Credits_SubDLNotice"]</p>
+        <p><a href="https://lrclib.net/" target="_blank" rel="noopener noreferrer">@L["Credits_LRCLIB"]</a></p>
+        <p>@L["Credits_LRCLIBNotice"]</p>
+    </section>
+    <section>
+        <h2>@L["Credits_Lists"]</h2>
+        <p><a href="https://www.wikidata.org/" target="_blank" rel="noopener noreferrer">@L["Credits_Wikidata"]</a></p>
+        <p>@L["Credits_WikidataNotice"]</p>
+        <p><a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">@L["Credits_CC0"]</a></p>
+        <p><a href="https://www.wikipedia.org/" target="_blank" rel="noopener noreferrer">@L["Credits_Wikipedia"]</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">@L["Credits_CCBYSA40"]</a></p>
+        <p><a href="https://mdblist.com/" target="_blank" rel="noopener noreferrer">@L["Credits_MDBList"]</a></p>
+        <p><a href="https://trakt.tv/" target="_blank" rel="noopener noreferrer">@L["Credits_Trakt"]</a></p>
+    </section>
+</article>

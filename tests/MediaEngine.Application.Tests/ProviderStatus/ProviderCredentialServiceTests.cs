@@ -24,6 +24,35 @@ public sealed class ProviderCredentialServiceTests : IDisposable
         Guid.NewGuid().ToString("N"));
 
     [Fact]
+    public async Task YoutubeWithoutOptionalCredentialsChecksPublicMetadataAndKeepsKeyedProbesSeparate()
+    {
+        using var loader = CreateLoader();
+        var provider = loader.LoadProvider("contract_provider")!;
+        provider.Name = "youtube";
+        provider.RequiresApiKey = false;
+        provider.Endpoints["api"] = "https://www.googleapis.com/youtube/v3";
+        provider.Endpoints["oembed"] = "https://www.youtube.com/oembed";
+        provider.HttpClient!.ApiKeyDelivery = "header";
+        provider.HttpClient.ApiKeyParamName = "x-goog-api-key";
+        provider.Onboarding!.Credentials[0].Required = false;
+        provider.Onboarding.AuthenticationProbe!.Path = "/videos?part=id&id=aqz-KE-bpKQ";
+        loader.SaveProvider(provider);
+        var handler = new StubHandler(HttpStatusCode.OK);
+        var service = CreateService(loader, handler);
+        Assert.True((await service.TestConfiguredAsync("youtube")).Success);
+        Assert.Equal("www.youtube.com", handler.LastRequestUri!.Host);
+        Assert.Equal("/oembed", handler.LastRequestUri.AbsolutePath);
+        Assert.Null(handler.LastVideoKey);
+        handler.StatusCode = HttpStatusCode.Forbidden;
+        Assert.Equal("provider_outage", (await service.TestConfiguredAsync("youtube")).Status);
+        handler.StatusCode = HttpStatusCode.OK;
+        Assert.True((await service.TestAsync("youtube", ValidCredentials('a'))).Success);
+        Assert.Equal("www.googleapis.com", handler.LastRequestUri.Host);
+        Assert.Equal(new string('a', 32), handler.LastVideoKey);
+        Assert.DoesNotContain(new string('a', 32), handler.LastRequestUri.AbsoluteUri);
+    }
+
+    [Fact]
     public async Task TestAsync_RejectsInvalidFormatWithoutCallingProvider()
     {
         using var loader = CreateLoader();
@@ -575,6 +604,7 @@ public sealed class ProviderCredentialServiceTests : IDisposable
         public int RequestCount { get; private set; }
         public HttpMethod? LastMethod { get; private set; }
         public Uri? LastRequestUri { get; private set; }
+        public string? LastVideoKey { get; private set; }
         public AuthenticationHeaderValue? LastAuthorization { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(
@@ -584,6 +614,7 @@ public sealed class ProviderCredentialServiceTests : IDisposable
             RequestCount++;
             LastMethod = request.Method;
             LastRequestUri = request.RequestUri;
+            LastVideoKey = request.Headers.TryGetValues("x-goog-api-key", out var values) ? values.Single() : null;
             LastAuthorization = request.Headers.Authorization;
             if (Failure is not null)
             {

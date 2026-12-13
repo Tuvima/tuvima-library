@@ -22,7 +22,9 @@ public sealed class BridgeIdHelperTests
     [InlineData(BridgeIdKeys.GoodreadsId, true)]
     [InlineData(BridgeIdKeys.MusicBrainzId, true)]
     [InlineData(BridgeIdKeys.ComicVineId, true)]
-    [InlineData("gcd_id", true)]
+    [InlineData("gcd_issue_id", true)]
+    [InlineData("gcd_series_id", true)]
+    [InlineData("gcd_id", false)]
     [InlineData("apple_music_id", true)]
     public void IsBridgeId_KnownKeys_ReturnsTrue(string key, bool expected)
     {

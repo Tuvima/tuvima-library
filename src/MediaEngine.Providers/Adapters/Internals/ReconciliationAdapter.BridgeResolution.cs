@@ -27,7 +27,8 @@ public sealed partial class ReconciliationAdapter
             string? editionQid,
             string? fileLanguage,
             CancellationToken ct,
-            bool isMusic = false)
+            bool isMusic = false,
+            bool isBook = false)
     {
         var collectedBridgeIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var claims = new List<ProviderClaim>();
@@ -37,10 +38,13 @@ public sealed partial class ReconciliationAdapter
         try
         {
             // A soundtrack album is credited to its composer (P86) as well as its performers (P175); the film's cast (P161) is never asked for.
-            var requestedPCodes = isMusic ? [.. BridgeResolutionPCodes, "P86"] : BridgeResolutionPCodes;
-            var extensions = await ExtendAsync([resolvedQid], requestedPCodes, ct).ConfigureAwait(false);
+            IReadOnlyList<string> requestedPCodes = isMusic ? [.. BridgeResolutionPCodes, "P86"]
+                : isBook ? [.. BridgeResolutionPCodes, "P50", "P1476", "P179"]
+                : BridgeResolutionPCodes;
+            var resolvedProps = await BridgeEvidenceReader.ReadAsync(_reconciler!, resolvedQid,
+                requestedPCodes, _configLoader?.LoadCore().Language.Metadata ?? "en", ct).ConfigureAwait(false);
 
-            if (extensions.TryGetValue(resolvedQid, out var resolvedProps))
+            if (resolvedProps is not null)
             {
                 if (resolvedProps.TryGetValue("P31", out var p31Values))
                 {
@@ -148,12 +152,9 @@ public sealed partial class ReconciliationAdapter
                 }
             }
         }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex)
+        catch (WikidataProviderException ex) when (ex.Kind == WikidataFailureKind.NotFound)
         {
-            _logger.LogWarning(ex,
-                "{Provider}: BuildClaimsForResolvedQidAsync — Data Extension failed for {QID}",
-                Name, resolvedQid);
+            _logger.LogDebug("{Provider}: entity {QID} no longer exists", Name, resolvedQid);
         }
 
         // Always emit the wikidata_qid claim for the work; matches the legacy
@@ -227,24 +228,16 @@ public sealed partial class ReconciliationAdapter
         }
 
         // ── Pass 1: dispatch built requests to the library ──────────────────
-        IReadOnlyDictionary<string, BridgeResolutionResult> libResults;
-        try
-        {
-            libResults = await CollectBridgeStreamAsync(libRequests, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "{Provider}: Bridge.ResolveBatchAsync failed", Name);
-            return results;
-        }
-
+        var libResults = await CollectBridgeStreamAsync(libRequests, ct).ConfigureAwait(false);
         await PopulateResultsAsync(libResults, results, inputByCorrelationKey, ct).ConfigureAwait(false);
 
         var fallbackRequests = requests
             .Where(r => r.AllowConstrainedTextFallback
                         && HasRealBridgeIds(r)
-                        && (!results.TryGetValue(r.CorrelationKey, out var result) || !result.Found))
+                        && results.TryGetValue(r.CorrelationKey, out var result) && !result.Found
+                        && result.LookupFailure() is null
+                        && libResults.TryGetValue(r.CorrelationKey, out var original)
+                        && original.MatchedBy == BridgeResolutionStrategy.BridgeId)
             .Select(r => BuildConstrainedTextFallbackRequest(r, BuildBridgeResolutionRequest))
             .Where(r => r is not null)
             .Select(r => r!)
@@ -252,16 +245,8 @@ public sealed partial class ReconciliationAdapter
 
         if (fallbackRequests.Count > 0)
         {
-            try
-            {
-                var fallbackResults = await CollectBridgeStreamAsync(fallbackRequests, ct).ConfigureAwait(false);
-                await PopulateResultsAsync(fallbackResults, results, inputByCorrelationKey, ct).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "{Provider}: constrained text fallback failed", Name);
-            }
+            var fallbackResults = await CollectBridgeStreamAsync(fallbackRequests, ct).ConfigureAwait(false);
+            await PopulateResultsAsync(fallbackResults, results, inputByCorrelationKey, ct).ConfigureAwait(false);
         }
 
         return results;
@@ -279,11 +264,30 @@ public sealed partial class ReconciliationAdapter
         CancellationToken ct)
     {
         var results = new Dictionary<string, BridgeResolutionResult>(StringComparer.Ordinal);
-        await foreach (var result in _reconciler!.Bridge.ResolveBatchStreamAsync(requests, ct).ConfigureAwait(false))
+        try
         {
-            results[result.CorrelationKey] = result;
+            await foreach (var result in _reconciler!.Bridge.ResolveBatchStreamAsync(requests, ct).ConfigureAwait(false))
+                results[result.CorrelationKey] = result;
+        }
+        catch (WikidataProviderException ex)
+        {
+            foreach (var request in requests)
+                results.TryAdd(request.CorrelationKey, new BridgeResolutionResult
+                {
+                    CorrelationKey = request.CorrelationKey,
+                    Status = BridgeResolutionStatus.Failed,
+                    FailureKind = ex.Kind,
+                    RetryAtUtc = ex.RetryAtUtc,
+                });
         }
 
+        foreach (var request in requests)
+            results.TryAdd(request.CorrelationKey, new BridgeResolutionResult
+            {
+                CorrelationKey = request.CorrelationKey,
+                Status = BridgeResolutionStatus.Failed,
+                FailureKind = WikidataFailureKind.TransientNetworkFailure,
+            });
         return results;
     }
 
@@ -295,9 +299,36 @@ public sealed partial class ReconciliationAdapter
     {
         foreach (var (correlationKey, libResult) in libResults)
         {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                await PopulateOneAsync(correlationKey, libResult).ConfigureAwait(false);
+            }
+            catch (WikidataProviderException ex)
+            {
+                ct.ThrowIfCancellationRequested();
+                // Only this candidate's validation failed. Preserve the deadline and allow
+                // independently matched siblings to finish in the same batch.
+                results[correlationKey] = new WikidataResolveResult
+                {
+                    Status = BridgeResolutionStatus.Failed, FailureKind = ex.Kind, RetryAtUtc = ex.RetryAtUtc
+                };
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested &&
+                                       ex is HttpRequestException or OperationCanceledException or TimeoutException)
+            {
+                results[correlationKey] = new WikidataResolveResult
+                {
+                    Status = BridgeResolutionStatus.Failed, FailureKind = WikidataFailureKind.TransientNetworkFailure
+                };
+            }
+        }
+
+        async Task PopulateOneAsync(string correlationKey, BridgeResolutionResult libResult)
+        {
             if (results.TryGetValue(correlationKey, out var existing) && existing.Found)
             {
-                continue;
+                return;
             }
 
             if (!libResult.Found || string.IsNullOrWhiteSpace(libResult.ResolvedEntityQid))
@@ -305,7 +336,7 @@ public sealed partial class ReconciliationAdapter
                 _logger.LogInformation(
                     "{Provider}: Stage2 — {Key} not resolved", Name, correlationKey);
                 results[correlationKey] = BuildUnresolvedResult(libResult);
-                continue;
+                return;
             }
 
             WikidataResolveRequest? input = null;
@@ -319,7 +350,7 @@ public sealed partial class ReconciliationAdapter
             {
                 _logger.LogWarning("{Provider}: rejected disallowed text fallback for {Key}", Name, correlationKey);
                 results[correlationKey] = BuildUnresolvedResult(libResult);
-                continue;
+                return;
             }
 
             var accepted = await SelectAcceptedBridgeCandidateAsync(
@@ -331,7 +362,7 @@ public sealed partial class ReconciliationAdapter
             if (accepted is null)
             {
                 results[correlationKey] = BuildUnresolvedResult(libResult);
-                continue;
+                return;
             }
 
             var finalQid = accepted.FinalQid;
@@ -346,43 +377,7 @@ public sealed partial class ReconciliationAdapter
             var bridgeRelationships = accepted.BridgeRelationships;
             claims = AddImmediateBridgeSeriesClaims(claims, bridgeSeries);
 
-            // ── P31 media-type validation ─────────────────────────────────────
-            // After the library resolves a QID (via bridge ID or text search),
-            // verify the entity's P31 is valid for the requested media type.
-            // Without this check, an ISBN shared between a novel and its film
-            // adaptation can resolve to the film entity instead of the book.
-            /*
-            if (false)
-            {
-                if (!ValidateP31ForMediaType(instanceOfQids, finalWorkQid, input.MediaType))
-                {
-                    _logger.LogInformation(
-                        "{Provider}: Stage2 — rejected {Key} → {QID}: P31 does not match {MediaType}",
-                        Name, correlationKey, finalWorkQid, input.MediaType);
-                    continue; // leave as NotFound — text fallback will retry
-                }
-
-                if (!IsResolvedYearCompatible(input.Year, claims, input.MediaType)
-                    // A verified release may be a reissue; its date is not the original album date.
-                    && !(input.MediaType == MediaType.Music
-                        && input.BridgeIds?.TryGetValue("musicbrainz_release_id", out var releaseId) == true
-                        && claims.Any(claim => claim.Key == "musicbrainz_release_id"
-                            && string.Equals(claim.Value, releaseId, StringComparison.OrdinalIgnoreCase))))
-                {
-                    _logger.LogInformation(
-                        "{Provider}: Stage2 — rejected {Key} → {QID}: year mismatch for {MediaType} (hint={HintYear}, resolved={ResolvedYear})",
-                        Name,
-                        correlationKey,
-                        finalWorkQid,
-                        input.MediaType,
-                        input.Year,
-                        GetResolvedClaimsYear(claims));
-                    continue;
-                }
-            }
-
-            */
-            if (input is { MediaType: MediaType.Comics })
+            if (input is { MediaType: MediaType.Comics } && libResult.MatchedBy != BridgeResolutionStrategy.BridgeId)
             {
                 var preferredComicSeriesQid = GetPreferredComicSeriesQid(input, finalQid, claims);
                 if (!string.IsNullOrWhiteSpace(preferredComicSeriesQid))
@@ -410,7 +405,7 @@ public sealed partial class ReconciliationAdapter
                         _logger.LogInformation(
                             "{Provider}: Stage2 — rejected normalized comics parent {Key} → {QID}: P31 does not match {MediaType}",
                             Name, correlationKey, finalWorkQid, input.MediaType);
-                        continue;
+                        return;
                     }
 
                     _logger.LogInformation(
@@ -422,6 +417,7 @@ public sealed partial class ReconciliationAdapter
             results[correlationKey] = new WikidataResolveResult
             {
                 Found = true,
+                Status = BridgeResolutionStatus.Resolved,
                 Qid = finalQid,
                 IsEdition = finalIsEdition,
                 WorkQid = finalWorkQid,
@@ -448,6 +444,9 @@ public sealed partial class ReconciliationAdapter
     private static WikidataResolveResult BuildUnresolvedResult(BridgeResolutionResult result) => new()
     {
         Found = false,
+        Status = result.Status,
+        FailureKind = result.FailureKind,
+        RetryAtUtc = result.RetryAtUtc,
         MatchedBy = MapBridgeResolutionStrategy(result.MatchedBy),
         BridgeDiagnostics = result.Diagnostics,
         RankedBridgeCandidates = result.Candidates,
@@ -483,10 +482,15 @@ public sealed partial class ReconciliationAdapter
                 finalEditionQid,
                 input?.FileLanguage,
                 ct,
-                isMusic: input?.MediaType == MediaType.Music).ConfigureAwait(false);
+                isMusic: input?.MediaType == MediaType.Music,
+                isBook: input is not null && IsBookLike(input.MediaType)).ConfigureAwait(false);
 
             if (input is not null && input.MediaType != MediaType.Unknown)
             {
+                if (input.MediaType == MediaType.Comics && libResult.MatchedBy == BridgeResolutionStrategy.BridgeId
+                    && !ComicIssueEvidence.Matches(input.BridgeIds, collectedBridgeIds))
+                    continue;
+
                 if (input.MediaType == MediaType.Music
                     && !MusicAlbumIdentityEvidence.Corroborates(input.Artist, input.BridgeIds ?? new Dictionary<string, string>(), claims))
                 {
@@ -515,45 +519,36 @@ public sealed partial class ReconciliationAdapter
                         continue;
                     }
 
-                    // Anything that did not come from an exact ID match, and every lower-ranked fallback, must
-                    // still be the book in the file: the same title (judged against the book's own name as well as
-                    // the matched edition's label) and, when both sides name one, the same author. Without this a
-                    // rejected right book let any other title by the same author slip in (Pyramids became The Red
-                    // Pyramid), and a long edition label containing the file's words passed (The Martian became
-                    // The War of the Worlds, "Martian Invasion of Earth").
-                    if (!attempt.UsePrimaryRollup || libResult.MatchedBy == BridgeResolutionStrategy.TextSearch)
+                    // The bridge can find the wrong edition by an exact ISBN. Check its parent before any
+                    // of the candidate's claims, external IDs or sequence memberships can reach the library.
+                    var workClaims = claims;
+                    if (!string.Equals(finalWorkQid, finalQid, StringComparison.OrdinalIgnoreCase))
                     {
-                        var names = claims
-                            .Where(c => string.Equals(c.Key, MetadataFieldConstants.Title, StringComparison.OrdinalIgnoreCase))
-                            .Select(c => c.Value)
-                            .Append(attempt.Candidate?.Label)
-                            .ToList();
-                        var authorClaims = claims;
-                        if (!string.Equals(finalWorkQid, finalQid, StringComparison.OrdinalIgnoreCase))
+                        var (parentClaims, _, parentTypes) = await BuildClaimsForResolvedQidAsync(
+                            finalWorkQid, false, finalWorkQid, null, input.FileLanguage, ct, isBook: true).ConfigureAwait(false);
+                        if (!ValidateP31ForMediaType(parentTypes, finalWorkQid, input.MediaType, input.ResolutionScope)
+                            || IsBareEditionRecord(parentTypes))
                         {
-                            var (ownClaims, _, _) = await BuildClaimsForResolvedQidAsync(
-                                finalWorkQid, false, finalWorkQid, null, input.FileLanguage, ct).ConfigureAwait(false);
-                            names.AddRange(ownClaims
-                                .Where(c => string.Equals(c.Key, MetadataFieldConstants.Title, StringComparison.OrdinalIgnoreCase))
-                                .Select(c => c.Value));
-                            authorClaims = [.. claims, .. ownClaims];
-                        }
-
-                        if (!TitleIsSameBook(input.Title, names))
-                        {
-                            _logger.LogInformation(
-                                "{Provider}: Stage2 - rejected {Key} -> {QID}: title does not resemble '{Title}'",
-                                Name, correlationKey, finalWorkQid, input.Title);
                             continue;
                         }
 
-                        if (!AuthorAgreesWithFile(input.Author, authorClaims))
-                        {
-                            _logger.LogInformation(
-                                "{Provider}: Stage2 - rejected {Key} -> {QID}: author does not match '{Author}'",
-                                Name, correlationKey, finalWorkQid, input.Author);
-                            continue;
-                        }
+                        workClaims = parentClaims;
+                        // The publisher's line on an edition is not the underlying work's series.
+                        claims = claims.Where(c => !IsSeriesClaimKey(c.Key))
+                            .Concat(workClaims.Where(c => IsSeriesClaimKey(c.Key))).ToList();
+                    }
+
+                    var names = claims.Concat(workClaims)
+                        .Where(c => c.Key == MetadataFieldConstants.Title)
+                        .Select(c => c.Value)
+                        .Append(attempt.Candidate?.Label);
+                    if (!BookTitleMatches(input.Title, input.SeriesTitle, names)
+                        || !AuthorAgreesWithFile(input.Author, workClaims)
+                        || !BookPositionAgrees(input, workClaims, attempt.UsePrimaryRollup && finalWorkQid == finalQid ? libResult.Series : []))
+                    {
+                        _logger.LogInformation("{Provider}: rejected book {Key} -> {Qid} due to conflicting title, creator or series position",
+                            Name, correlationKey, finalWorkQid);
+                        continue;
                     }
                 }
 
@@ -586,16 +581,6 @@ public sealed partial class ReconciliationAdapter
             var rolledUpBook = input is not null
                 && IsBookLike(input.MediaType)
                 && !string.Equals(finalWorkQid, finalQid, StringComparison.OrdinalIgnoreCase);
-            if (rolledUpBook)
-            {
-                // Series belong to the book itself, never to the edition record that matched the ID
-                // (a publisher's paperback line is not the book's Series).
-                var (workClaims, _, _) = await BuildClaimsForResolvedQidAsync(
-                    finalWorkQid, false, finalWorkQid, null, input!.FileLanguage, ct).ConfigureAwait(false);
-                claims = claims.Where(c => !IsSeriesClaimKey(c.Key))
-                    .Concat(workClaims.Where(c => IsSeriesClaimKey(c.Key)))
-                    .ToList();
-            }
 
             return new AcceptedBridgeCandidate(
                 finalQid,
@@ -793,6 +778,10 @@ public sealed partial class ReconciliationAdapter
                 Name, qid, mediaType);
             return false;
         }
+
+        // An older provider config or bridge candidate may still accept comic characters as issues.
+        if (mediaType == MediaType.Comics && instanceOfQids.Contains("Q1114461", StringComparer.OrdinalIgnoreCase))
+            return false;
 
         var mediaTypeKey = string.IsNullOrWhiteSpace(resolutionScope)
             ? mediaType.ToString()

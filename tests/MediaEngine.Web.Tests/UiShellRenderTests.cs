@@ -1035,8 +1035,8 @@ public sealed partial class UiShellRenderTests : AsyncBunitContext
         var source = LocalizedSource.ReadAllText(GetRepoFile("src", "MediaEngine.Web", "Components", "Settings", "MetadataSettingsPage.razor"))
                      + LocalizedSource.ReadAllText(GetRepoFile("src", "MediaEngine.Web", "Services", "Integration", "MetadataSettingsStateService.cs"));
 
-        Assert.Contains("No sample provider state is being shown", source);
-        Assert.Contains("_loadError", source);
+        Assert.Contains("Connections unavailable", source);
+        Assert.Contains("_catalogue.Count == 0", source);
         Assert.Contains("GetPipelinesAsync", source);
         Assert.DoesNotContain("Load sample chain", source);
         Assert.DoesNotContain("using dashboard defaults", source);

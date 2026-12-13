@@ -6,6 +6,9 @@ namespace MediaEngine.Ingestion.Pipeline;
 /// <summary>What the folder scans and the watcher leave alone: deleted-and-excluded files, files held for a source, and ignored kinds of file.</summary>
 public sealed class IngestionScanFilter
 {
+    /// <summary>Apply the same filename rules during non-mutating move discovery.</summary>
+    public static bool IgnoresPath(string path) => ScanFileRules.IsIgnoredScanFile(path);
+
     private readonly IExcludedSourceFileFilter _excludedFileFilter;
     private readonly IIdentificationSourceGate _identificationGate;
     private readonly IImportFolderService _importFolders;
@@ -52,5 +55,7 @@ public sealed class IngestionScanFilter
         ScanFileRules.IsExcludedScanFileAsync(_excludedFileFilter, _logger, filePath, ct);
 
     /// <summary>True when a source that could identify the file is not working yet, so the file waits.</summary>
+    internal bool UsesLocalFallback(string filePath) => _identificationGate.UsesLocalFallback(filePath);
+
     internal bool IsHeld(string filePath) => _identificationGate.IsHeld(filePath);
 }

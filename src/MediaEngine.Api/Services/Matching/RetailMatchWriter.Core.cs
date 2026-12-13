@@ -165,7 +165,7 @@ public sealed partial class RetailMatchWriter
 
         if (IsGenericTvChildPolicy(policy))
         {
-            var (tvdbVerification, verifiedShowName) = await VerifyTvdbEpisodeMoveAsync(tvdb, request.ProviderItemId,
+            var (tvdbVerification, verifiedShowName) = await VerifyTvdbEpisodeMoveAsync(tvdb, request.ProviderItemId, canonicalRepo, lineage.RootParentWorkId,
                 selectedBridgeIds, selectedFields, ct);
             if (tvdbVerification is not null)
             {

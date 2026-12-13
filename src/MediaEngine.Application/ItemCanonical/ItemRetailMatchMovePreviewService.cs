@@ -74,7 +74,7 @@ internal sealed class ItemRetailMatchMovePreviewService(
         var selectedBridgeIds = GetSelectedRetailBridgeIds(policy, request.BridgeIds);
         if (IsGenericTvChildPolicy(policy))
         {
-            var (tvdbVerification, verifiedShowName) = await VerifyTvdbEpisodeMoveAsync(tvdb, request.ProviderItemId,
+            var (tvdbVerification, verifiedShowName) = await VerifyTvdbEpisodeMoveAsync(tvdb, request.ProviderItemId, canonicalRepo, lineage.RootParentWorkId,
                 selectedBridgeIds, selectedFields, ct);
             if (tvdbVerification is not null)
             {

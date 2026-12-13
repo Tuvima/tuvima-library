@@ -8,9 +8,11 @@ using MediaEngine.Web.Components.Editor;
 using MediaEngine.Web.Models.ViewDTOs;
 using MediaEngine.Web.Services.Editing;
 using MediaEngine.Web.Services.Integration;
+using MediaEngine.Web.Services.Navigation;
 using MediaEngine.Web.Services.Playback;
 using MediaEngine.Web.Services.Theming;
 using MediaEngine.Web.Tests.Support;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -94,6 +96,22 @@ public sealed class DetailRouteHostLoadingTests : AsyncBunitContext
         Assert.NotEmpty(cut.FindAll(".tl-detail-skeleton__artwork"));
         Assert.NotEmpty(cut.FindAll(".tl-detail-skeleton__tab"));
         Assert.Empty(cut.FindAll(".tl-detail-route-shell"));
+    }
+
+    [Fact]
+    public void ShelfClickShowsOnlyProgressUntilTheRealPageArrives()
+    {
+        var id = Guid.NewGuid();
+        var nav = Services.GetRequiredService<NavigationManager>();
+        using var overlay = new DetailsOverlayState(nav, null!);
+        nav.NavigateTo($"/details/musicalbum/{id}");
+        var cut = Render<DetailRouteHost>(p => p.AddCascadingValue(overlay).Add(c => c.Request, Request(id)));
+        cut.WaitForState(() => _pending.ContainsKey(id));
+        Assert.Contains("Loading details", cut.Find(".tl-detail-route-pending[role=status]").TextContent);
+        Assert.Empty(cut.FindAll(".tl-detail-skeleton, img, button, a"));
+        _pending[id].SetResult(Model("First album"));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".tl-detail-route-shell")));
+        Assert.Empty(cut.FindAll(".tl-detail-route-pending"));
     }
 
     [Fact]

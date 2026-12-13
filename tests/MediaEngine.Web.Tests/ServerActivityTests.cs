@@ -44,6 +44,27 @@ public sealed class ServerActivityTests : AsyncBunitContext
         Assert.Contains(links, s => s?.Contains("method=encoding_picture", StringComparison.Ordinal) == true);
     }
 
+    [Theory]
+    [InlineData("history", false)]
+    [InlineData("usage", true)]
+    public void ChangingPeriod_KeepsTheSameReportAndClearsTheDeliveryFilter(string tab, bool usage)
+    {
+        var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
+        var path = $"/settings/activity/{tab}";
+        nav.NavigateTo($"{path}?kind=listen&period=7&method=encoding_picture");
+        var cut = Render<DeliveryReport>(p => p.Add(c => c.Usage, usage));
+
+        cut.WaitForElement(".controls select option[value='30']").ParentElement!.Change("1");
+        cut.WaitForAssertion(() =>
+        {
+            var address = new Uri(nav.Uri);
+            Assert.Equal(path, address.AbsolutePath);
+            Assert.Contains("kind=listen", address.Query);
+            Assert.Contains("period=1", address.Query);
+            Assert.DoesNotContain("method=", address.Query);
+        });
+    }
+
     [Fact]
     public void History_SearchesTheUnderlyingSessions()
     {

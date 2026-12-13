@@ -18,7 +18,13 @@ public static class NfoClaimSeeder
         var added = new List<string>();
         var conflicts = new List<string>();
 
-        foreach (var (key, value) in hints.BridgeIds)
+        var evidence = new Dictionary<string, string>(hints.BridgeIds, StringComparer.OrdinalIgnoreCase);
+        if (hints.TvdbSeasonType is { } type)
+            evidence[MetadataFieldConstants.TvdbSeasonType] = type;
+        if (hints.EpisodeGroupId is { } group)
+            evidence[MetadataFieldConstants.EpisodeGroupId] = group;
+
+        foreach (var (key, value) in evidence)
         {
             var existing = list.Where(c => c.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).ToList();
             if (existing.Count == 0)

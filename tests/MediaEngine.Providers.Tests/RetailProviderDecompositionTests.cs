@@ -6,6 +6,7 @@ using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
+using MediaEngine.Providers.Workers.Retail;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Providers.Tests;
@@ -189,6 +190,49 @@ public sealed class RetailProviderDecompositionTests
             CancellationToken.None);
 
         Assert.Equal("1347894082", collectionId);
+    }
+
+    [Fact]
+    public void MusicBatchKeysRespectPressingsCompilationsAndUntaggedSingles()
+    {
+        var release = Guid.NewGuid();
+        var first = new Dictionary<string, string> { ["album"] = "Hits", ["artist"] = "A",
+            ["album_artist"] = "Various", [BridgeIdKeys.MusicBrainzReleaseId] = release.ToString() };
+        var other = new Dictionary<string, string>(first) { ["artist"] = "B" };
+        string Key(Dictionary<string, string> hints) => RetailCandidateRules.BuildAlbumKey(hints, Guid.NewGuid());
+        Assert.Equal(Key(first), Key(other));
+        other[BridgeIdKeys.MusicBrainzReleaseId] = Guid.NewGuid().ToString();
+        Assert.NotEqual(Key(first), Key(other));
+        first.Remove(BridgeIdKeys.MusicBrainzReleaseId);
+        other[BridgeIdKeys.MusicBrainzReleaseId] = Guid.Empty.ToString();
+        Assert.Equal(Key(first), Key(other));
+        first.Remove("album");
+        Assert.NotEqual(Key(first), Key(first));
+    }
+
+    [Fact]
+    public async Task AppleRetailClient_ReusesOneTrackListForLateSiblingsWithIndependentCopies()
+    {
+        var calls = 0;
+        var client = BuildAppleClient(_ =>
+        {
+            Interlocked.Increment(ref calls);
+            return JsonResponse("""
+                { "results": [
+                  { "wrapperType": "collection", "trackCount": 1 },
+                  { "wrapperType": "track", "kind": "song", "trackName": "Original" }
+                ] }
+                """);
+        });
+        var initial = await client.FetchAlbumTracksAsync("123", "us", "en", default);
+        initial[0]["trackName"] = "Changed";
+        var siblings = await Task.WhenAll(Enumerable.Range(0, 5)
+            .Select(_ => client.FetchAlbumTracksAsync("123", "us", "en", default)));
+        Assert.Equal(1, calls);
+        Assert.All(siblings, songs => Assert.Equal("Original", songs[0]["trackName"]!.GetValue<string>()));
+        await client.FetchAlbumTracksAsync("123", "ca", "fr", default);
+        await client.FetchAlbumTracksAsync("456", "us", "en", default);
+        Assert.Equal(3, calls);
     }
 
     [Fact]

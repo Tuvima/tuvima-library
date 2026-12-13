@@ -1,4 +1,5 @@
 using Dapper;
+using MediaEngine.Application.Display;
 using MediaEngine.Domain.Authorization;
 
 namespace MediaEngine.Api.Tests;
@@ -26,6 +27,9 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 
         Assert.Contains(plain, visibleToLimited);
         Assert.DoesNotContain(marked, visibleToLimited);
+        var pages = CreateService(HumanContext(limited, ProfileOf(limited)), RealReaders());
+        Assert.Empty(await pages.LoadPageRowsAsync(marked, DetailRowScope.Item, default));
+        Assert.Equal(plain, Assert.Single(await pages.LoadPageRowsAsync(plain, DetailRowScope.Item, default)).WorkId);
 
         var owner = Guid.NewGuid();
         // A profile has at most one user, so the owner signs in as a person of their own.

@@ -112,6 +112,17 @@ public static class BaselineKeys
 
             if (!anyWorks)
             {
+                var librariesPath = Path.Combine(configDirectory, "libraries.json");
+                if (File.Exists(librariesPath))
+                {
+                    var configured = System.Text.Json.JsonSerializer.Deserialize<LibrariesConfiguration>(File.ReadAllText(librariesPath));
+                    var library = configured?.Libraries.FirstOrDefault(item => item.KindKey == kind);
+                    if (library is { Sources.Count: > 0 } && library.Sources.All(item => item.AccessMode == LibrarySourceAccessModes.ReadOnly))
+                    {
+                        Console.WriteLine($"Local import for {kind}: online matching unavailable.");
+                        continue;
+                    }
+                }
                 held.Add(new BaselineHeldKind(kind, sources, string.Join("; ", reasons), ListFiles(sampleRoot, folder)));
             }
         }

@@ -7,6 +7,29 @@ namespace MediaEngine.Providers.Tests;
 public sealed class FictionalEntityGraphEvidenceTests
 {
     [Fact]
+    public void OnlyCurrentTypedCharacterIdsCanJoinAnIssueToTheGraph()
+    {
+        var entity = new WikidataEntityInfo
+        {
+            Id = "Q55",
+            Claims = new Dictionary<string, IReadOnlyList<WikidataClaim>>
+            {
+                ["P5905"] = [
+                    ScalarClaim("P5905", StringValue("4000-12")),
+                    ScalarClaim("P5905", StringValue("4050-12")),
+                    ScalarClaim("P5905", StringValue("4005-12")),
+                    ScalarClaim("P5905", StringValue("4005-0")),
+                    new WikidataClaim { PropertyId = "P5905", Rank = "deprecated", Value = StringValue("4005-66") }]
+            }
+        };
+        var evidence = ReconciliationAdapter.BuildFictionalEntityGraphEvidence(entity,
+            new DataExtensionPropertyGroup { Core = ["P5905"] }, new Dictionary<string,string> { ["P5905"] = "comic_vine_id" });
+        var scalar = Assert.Single(evidence.ScalarStatements);
+        Assert.Equal("character_external_alias", scalar.ClaimKey);
+        Assert.Equal("cv:12", scalar.Value);
+    }
+
+    [Fact]
     public void BuildGraphEvidence_ExcludesDeprecatedClaimsAndRetainsTypedStatementContext()
     {
         var entity = new WikidataEntityInfo

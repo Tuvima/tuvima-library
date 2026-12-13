@@ -1,0 +1,22 @@
+@namespace MediaEngine.Web.Components.Details
+
+@* Only this subtree needs a second render. The hero and its actions are already interactive. *@
+@if (_ready)
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    private bool _ready;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ready = true;
+            StateHasChanged();
+        }
+    }
+}

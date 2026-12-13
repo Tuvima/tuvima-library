@@ -137,7 +137,6 @@ public static class DashboardStateServiceCollectionExtensions
         collection.AddScoped<IDetailsOverlayHistory, DetailsOverlayJsHistory>();
         collection.AddScoped<DetailsOverlayState>();
         collection.AddScoped<DetailsOverlayOutletState>();
-        collection.AddScoped<DetailPreviewState>();
 
         // Provider Catalogue (scoped = one API client per SignalR circuit).
         // Caches provider UI metadata from GET /providers/catalogue in IMemoryCache while

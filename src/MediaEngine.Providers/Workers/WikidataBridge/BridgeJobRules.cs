@@ -55,7 +55,22 @@ internal static class BridgeJobRules
             || string.Equals(entry.IdType, BridgeIdKeys.ComicVineVolumeId, StringComparison.OrdinalIgnoreCase));
     }
 
-    internal static void MarkComicTextResolvedQidAsSeriesScope(BridgeJobContext ctx)
+    internal static bool MatchesComicRun(WikidataResolveResult result, string? series)
+    {
+        if (string.IsNullOrWhiteSpace(series)) return false;
+        var qid = result.WorkQid ?? result.Qid;
+        var label = result.RankedBridgeCandidates.FirstOrDefault(c => c.Qid == qid)?.Label;
+        label ??= result.Claims.FirstOrDefault(c => c.Key == MetadataFieldConstants.Title)?.Value;
+        if (string.IsNullOrWhiteSpace(label)) return false;
+        // A subtitle can denote a different run. Token overlap cannot establish a shared series.
+        return label.Trim().Equals(series.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsRunFact(ProviderClaim claim) => claim.Key is
+        "series" or "series_qid" or "fictional_universe" or "fictional_universe_qid"
+        or "franchise" or "franchise_qid" or "wikidata_qid" or "wikidata_qid_scope" or "qid_resolution_method";
+
+    internal static void MarkComicTextResolvedQidAsSeriesScope(BridgeJobContext ctx, WikidataResolveResult result)
     {
         if (ctx.MediaType != MediaType.Comics
             || !string.Equals(ctx.MatchedBy, "retail_text", StringComparison.OrdinalIgnoreCase)
@@ -68,6 +83,17 @@ internal static class BridgeJobRules
             return;
         }
 
+        if (!MatchesComicRun(result, ctx.SeriesHint))
+        {
+            ctx.ResolvedQid = null;
+            ctx.MatchedBy = null;
+            ctx.PrimaryBridgeIdType = null;
+            ctx.AdditionalClaims.Clear();
+            ctx.CollectedBridgeIds = null;
+            return;
+        }
+        ctx.AdditionalClaims.RemoveAll(claim => !IsRunFact(claim));
+        ctx.CollectedBridgeIds = null;
         ctx.MatchedBy = "comic_series_rollup";
         ctx.PrimaryBridgeIdType ??=
             ctx.BridgeIds.FirstOrDefault(entry =>

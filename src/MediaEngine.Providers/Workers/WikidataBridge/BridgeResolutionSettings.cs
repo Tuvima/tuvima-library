@@ -1,4 +1,6 @@
 using MediaEngine.Domain.Configuration;
+using MediaEngine.Domain.Entities;
+using MediaEngine.Providers.Adapters;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Providers.Models;
@@ -13,12 +15,29 @@ public sealed class BridgeResolutionSettings
     private readonly IPipelineExecutionSnapshotProvider _configurationSnapshots;
     private readonly IConfigurationLoader _configLoader;
 
+    private readonly IRetailCandidateRepository _retail;
+
     public BridgeResolutionSettings(
         IPipelineExecutionSnapshotProvider configurationSnapshots,
-        IConfigurationLoader configLoader)
+        IConfigurationLoader configLoader,
+        IRetailCandidateRepository retail)
     {
         _configurationSnapshots = configurationSnapshots;
         _configLoader = configLoader;
+        _retail = retail;
+    }
+
+    // A generic embedded title can win canonical scoring over a more specific retail subtitle.
+    // Use only this job's accepted retail result and only when it explicitly names the same series.
+    internal async Task<string?> ResolveBookTitleAsync(IdentityJob job, MediaType type, string? title, string? series, CancellationToken ct)
+    {
+        if (type is not (MediaType.Books or MediaType.Audiobooks)
+            || !ReconciliationAdapter.SameSeriesLabel(title, series)
+            || job.SelectedCandidateId is not { } id) return title;
+        var selected = await _retail.GetByIdAsync(id, ct).ConfigureAwait(false);
+        if (selected is null || selected.JobId != job.Id) return title;
+        var specific = ReconciliationAdapter.IndividualBookTitle(selected.Title, series);
+        return specific != selected.Title ? specific : title;
     }
 
     internal PipelineExecutionSnapshot GetExecutionSnapshot() =>
@@ -44,6 +63,7 @@ public sealed class BridgeResolutionSettings
         Year = BuildBridgeYearHint(ctx.MediaType, ctx.SeriesHint, ctx.YearHint),
         FileLanguage = ctx.LanguageHint,
         SeriesTitle = ctx.SeriesHint,
+        SeriesPosition = ctx.SeriesPosition,
         SeasonNumber = ctx.MediaType == MediaType.TV ? null : ctx.SeasonNumber,
         EpisodeNumber = ctx.MediaType == MediaType.TV ? null : ctx.EpisodeNumber,
         IssueNumber = ctx.IssueNumber,

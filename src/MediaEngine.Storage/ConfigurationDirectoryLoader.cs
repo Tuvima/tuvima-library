@@ -419,6 +419,11 @@ public sealed class ConfigurationDirectoryLoader : IConfigurationLoader, IDispos
         }
 
         _unreadableSecrets.TryRemove(owner.Name, out _);
+        // A subscriber PIN belongs to its original project. Never attach a lone PIN to a release key.
+        if (!secrets.ContainsKey("pin") || secrets.ContainsKey("api_key"))
+        {
+            ReleaseProviderAccess.Apply(config);
+        }
         if (secrets.Count == 0)
         {
             return;

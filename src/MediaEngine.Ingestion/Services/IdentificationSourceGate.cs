@@ -36,7 +36,28 @@ public sealed class IdentificationSourceGate : IIdentificationSourceGate
     /// <inheritdoc />
     public bool IsHeld(string fullPath)
     {
-        var kindKey = _folders.ResolveForPath(fullPath)?.KindKey;
+        var library = _folders.ResolveForPath(fullPath);
+        return !CanIndexInPlace(library) && MissingSource(library);
+    }
+
+    public bool UsesLocalFallback(string fullPath)
+    {
+        var library = _folders.ResolveForPath(fullPath);
+        return CanIndexInPlace(library) && MissingSource(library);
+    }
+
+    // A managed destination may depend on verified metadata for naming and placement.
+    // Only in-place imports can safely bypass that work when a provider isn't configured.
+    private static bool CanIndexInPlace(MediaEngine.Ingestion.Models.LibraryFolderEntry? library) =>
+        library is { ReadOnly: true, Sources.Count: > 0 };
+
+    private bool MissingSource(MediaEngine.Ingestion.Models.LibraryFolderEntry? library)
+    {
+        if (library?.BypassesExternalIdentity == true)
+        {
+            return false;
+        }
+        var kindKey = library?.KindKey;
         if (IdentificationSourceRules.RequiredFor(kindKey).Count == 0)
         {
             return false;
@@ -60,7 +81,7 @@ public sealed class IdentificationSourceGate : IIdentificationSourceGate
             {
                 if (held)
                 {
-                    _logger.LogInformation("Holding {Kind} files until an identification source works ({Sources})", kindKey, string.Join(" or ", IdentificationSourceRules.RequiredFor(kindKey)));
+                    _logger.LogInformation("Online identification unavailable for {Kind} ({Sources})", kindKey, string.Join(" or ", IdentificationSourceRules.RequiredFor(kindKey)));
                 }
                 else
                 {

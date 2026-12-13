@@ -202,6 +202,15 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             return await works.LoadAsync(ct);
         }
 
+        public Task<IReadOnlyList<DisplayWorkRow>> LoadPageRowsAsync(Guid id, DetailRowScope scope, CancellationToken ct) =>
+            works.LoadPageRowsAsync(id, scope, ct);
+
+        public Task<IReadOnlyList<DisplayWorkRow>> LoadCollectionRowsAsync(Guid id, IReadOnlyCollection<Guid> memberIds, CancellationToken ct) =>
+            works.LoadPageRowsAsync(id, DetailRowScope.Group, ct, memberIds);
+
+        public Task<IReadOnlyList<DisplayWorkRow>> LoadAlbumTrackRowsAsync(IReadOnlySet<Guid> roots, CancellationToken ct) =>
+            works.LoadAlbumTrackRowsAsync(roots, ct);
+
         public Task<IReadOnlyList<DisplayVisibleWorkRow>> LoadVisibleWorkRowsAsync(CancellationToken ct) => visibleWorks.LoadAsync(ct);
 
         public Task<IReadOnlyList<DisplayJourneyRow>> LoadStatesAsync(Guid? profileId, string? lane, CancellationToken ct) => LoadJourneyAsync(profileId, lane, ct);

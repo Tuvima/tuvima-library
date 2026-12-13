@@ -156,47 +156,15 @@ public sealed class DashboardSmallOnesTests : AsyncBunitContext
         Assert.Equal("Open folder", cut.Find(".hero-open-folder").Closest("[data-playback-tooltip]")!.GetAttribute("data-playback-tooltip"));
     }
 
-    // ---- Item 9: the setup Metadata step's group titles and chips follow the setup mock ----
-
-    private static ProviderCatalogueDto Source(string name, bool needsKey, bool configured = false) => new()
-    {
-        DisplayName = name,
-        RequiresKey = needsKey,
-        Onboarding = needsKey
-            ? new ProviderOnboardingDto
-            {
-                Credentials = [new ProviderCredentialFieldDto { Ownership = "user_supplied", Configured = configured }],
-            }
-            : null,
-    };
-
     [Fact]
-    public void TheMetadataStep_TitlesItsTwoGroupsNeedsAKeyAndReadyNoKeyNeeded()
+    public void MetadataLanguageStepHasNoAccountPrompts()
     {
         var cut = Render<SetupMetadataStage>(parameters => parameters
-            .Add(component => component.Catalogue, [Source("Keyed", needsKey: true), Source("Free", needsKey: false)]));
+            .Add(component => component.Locale, new MediaEngine.Contracts.Setup.SetupLocaleDto("en", "en", "US")));
 
-        Assert.Equal(["Needs a key", "Ready, no key needed"], cut.FindAll(".setup-provider-group h3").Select(heading => heading.TextContent.Trim()).ToArray());
-    }
-
-    [Fact]
-    public void TheMetadataStep_ChipsAndButtonsReadFromTheStringTable()
-    {
-        var cut = Render<SetupMetadataStage>(parameters => parameters
-            .Add(component => component.Catalogue, [Source("Keyed", needsKey: true), Source("Saved", needsKey: true, configured: true), Source("Free", needsKey: false)]));
-
-        var chips = cut.FindAll(".app-status-badge").Select(chip => chip.TextContent.Trim()).ToArray();
-        Assert.Contains("Needs a key", chips);
-        Assert.Contains("Key saved", chips);
-        Assert.Contains("No key needed", chips);
-        var buttons = cut.FindAll("button").Select(button => button.TextContent.Trim()).ToList();
-        Assert.Contains("Connect", buttons);
-        Assert.Contains("Review key", buttons);
-        var source = Read("Components", "Setup", "SetupMetadataStage.razor");
-        foreach (var typed in new[] { "\"Key saved\"", "\"Needs a key\"", "\"No key needed\"", "\"Connect\"", "\"Review key\"", "\"Optional metadata enrichment.\"" })
-        {
-            Assert.DoesNotContain(typed, source, StringComparison.Ordinal);
-        }
+        Assert.Contains("Library language", cut.Markup);
+        Assert.DoesNotContain("Connect", cut.Markup);
+        Assert.DoesNotContain("key", cut.Find("h2").TextContent, StringComparison.OrdinalIgnoreCase);
     }
 
     // ---- Item 10: the reader starts the device context itself, and its phone "..." is horizontal dots ----

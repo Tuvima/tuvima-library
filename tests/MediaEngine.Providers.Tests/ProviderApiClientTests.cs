@@ -116,6 +116,45 @@ public sealed class ProviderApiClientTests : IDisposable
     }
 
     [Fact]
+    public async Task OverlappingEpisodesShareOneReadEvenWhenTheFirstCallerCancels()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new TvdbHandler { Hold = release.Task, Started = started };
+        var client = CreateClient(CreateLoader("first-key"), handler);
+        var args = ProviderApiClient.Args(("id", "42"));
+        using var cts = new CancellationTokenSource();
+        var first = client.GetAsync("tvdb", "episode_extended", args, cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var group = Enumerable.Range(0, 5).Select(_ => client.GetAsync("tvdb", "episode_extended", args)).ToList();
+        await cts.CancelAsync();
+        release.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        var results = await Task.WhenAll(group);
+        Assert.Equal(1, handler.EpisodeCount);
+        results[0]!["id"] = 99;
+        Assert.Equal("42", results[1]!["id"]!.ToString());
+    }
+
+    [Fact]
+    public async Task ChangedAccountDoesNotJoinAnEarlierRead()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new TvdbHandler { Hold = release.Task, Started = started };
+        var client = CreateClient(CreateLoader("first-key"), handler);
+        var args = ProviderApiClient.Args(("id", "42"));
+        var first = client.GetAsync("tvdb", "episode_extended", args);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        CreateLoader("second-key");
+        var second = client.GetAsync("tvdb", "episode_extended", args);
+        release.SetResult();
+        await Task.WhenAll(first, second);
+        Assert.Equal(2, handler.LoginCount);
+        Assert.Equal(2, handler.EpisodeCount);
+    }
+
+    [Fact]
     public async Task CachedResponsesRequireCurrentInstallationCredential()
     {
         var loader = CreateLoader("first-key");
@@ -258,6 +297,8 @@ public sealed class ProviderApiClientTests : IDisposable
         public int LoginCount { get; private set; }
         public int EpisodeCount { get; private set; }
         public bool UnauthorizedOnce { get; init; }
+        public Task? Hold { get; init; }
+        public TaskCompletionSource? Started { get; init; }
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
@@ -279,6 +320,8 @@ public sealed class ProviderApiClientTests : IDisposable
                 return Json("{\"data\":{\"token\":\"bearer-token\"}}");
             }
 
+            Started?.TrySetResult();
+            if (Hold is not null) await Hold.WaitAsync(cancellationToken);
             Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
             Assert.Equal("bearer-token", request.Headers.Authorization?.Parameter);
             if (request.RequestUri.AbsolutePath.EndsWith("/search", StringComparison.Ordinal))

@@ -1,0 +1,247 @@
+{
+  "name": "audnexus",
+  "provider_id": "c0000016-0000-4000-8000-000000000024",
+  "display_name": "Audnexus",
+  "version": "1.0",
+  "enabled": false,
+  "domain": "Universal",
+  "weight": 1,
+  "max_concurrency": 1,
+  "throttle_ms": 1000,
+  "provider_capabilities": [
+    "identity",
+    "metadata"
+  ],
+  "capability_tags": [],
+  "available_fields": [
+    "asin",
+    "title",
+    "author",
+    "narrator",
+    "description",
+    "publisher",
+    "language"
+  ],
+  "endpoints": {
+    "api": "https://api.audnex.us"
+  },
+  "http_client": {
+    "timeout_seconds": 12,
+    "user_agent": "TuvimaLibrary/1.0 (https://github.com/Tuvima/tuvima-library)"
+  },
+  "rate_limit": {
+    "requests_per_second": 1,
+    "burst": 1,
+    "max_concurrency": 1
+  },
+  "hydration_stages": [
+    1
+  ],
+  "cache_ttl_hours": 24,
+  "adapter_type": "config_driven",
+  "requires_api_key": false,
+  "can_handle": {
+    "media_types": [
+      "Audiobooks"
+    ],
+    "entity_types": [
+      "Work",
+      "MediaAsset"
+    ]
+  },
+  "preferred_bridge_ids": {
+    "Audiobooks": [
+      "asin"
+    ]
+  },
+  "search_strategies": [
+    {
+      "name": "regional_asin",
+      "priority": 1,
+      "required_fields": [
+        "asin"
+      ],
+      "url_template": "{base_url}/books/{asin}?region={audible_market}",
+      "tolerate_404": true,
+      "fetch_limit": 1,
+      "max_results": 1
+    }
+  ],
+  "field_mappings": [
+    {
+      "claim_key": "asin",
+      "json_path": "asin",
+      "confidence": 1
+    },
+    {
+      "claim_key": "title",
+      "json_path": "title",
+      "confidence": 0.92
+    },
+    {
+      "claim_key": "author",
+      "json_path": "authors[*].name",
+      "transform": "array_join",
+      "confidence": 0.93
+    },
+    {
+      "claim_key": "narrator",
+      "json_path": "narrators[*].name",
+      "transform": "array_join",
+      "confidence": 0.93
+    },
+    {
+      "claim_key": "description",
+      "json_path": "summary",
+      "transform": "strip_html",
+      "confidence": 0.84
+    },
+    {
+      "claim_key": "publisher",
+      "json_path": "publisherName",
+      "confidence": 0.8
+    },
+    {
+      "claim_key": "language",
+      "json_path": "language",
+      "confidence": 0.8
+    }
+  ],
+  "onboarding": {
+    "classification": "built_in",
+    "supported_lanes": [
+      "listen"
+    ],
+    "skip_consequences": [],
+    "credentials": []
+  },
+  "declaration": {
+    "audience": "administrators",
+    "weight_class": "light",
+    "on_failure": "skip_and_retry",
+    "notify": "tell_me",
+    "changelog": "Checks audiobook editions by ASIN and marketplace."
+  },
+  "ui_metadata": {
+    "plugin_category": "intake",
+    "provides": [
+      "Identification",
+      "Details",
+      "People"
+    ],
+    "category": "Metadata",
+    "requires_key": false,
+    "short_description": "Checks the exact narrated edition by marketplace and ASIN."
+  },
+  "settings_schema": {
+    "properties": {
+      "language_strategy": {
+        "type": "string",
+        "control": "choice",
+        "title": "Language",
+        "description": "Which language the source's details come in.",
+        "group": "Details",
+        "order": 1000,
+        "enum": [
+          "source",
+          "localized",
+          "both"
+        ],
+        "enum_labels": {
+          "source": "Source defaults",
+          "localized": "Prefer localized metadata",
+          "both": "Source + localized"
+        },
+        "default": "source",
+        "read_only": true
+      },
+      "timeout_seconds": {
+        "type": "integer",
+        "control": "number",
+        "title": "Request timeout",
+        "description": "How long to wait for the source before giving up.",
+        "unit": "seconds",
+        "group": "Connection",
+        "order": 1001,
+        "advanced": true,
+        "minimum": 1,
+        "maximum": 120,
+        "read_only": true
+      },
+      "throttle_ms": {
+        "type": "integer",
+        "control": "number",
+        "title": "Minimum request interval",
+        "description": "The shortest wait between two requests.",
+        "unit": "ms",
+        "group": "Connection",
+        "order": 1002,
+        "advanced": true,
+        "minimum": 0,
+        "maximum": 60000,
+        "read_only": true
+      },
+      "max_concurrency": {
+        "type": "integer",
+        "control": "number",
+        "title": "Most requests at once",
+        "description": "How many requests may be waiting for the source at the same time.",
+        "group": "Connection",
+        "order": 1003,
+        "advanced": true,
+        "minimum": 1,
+        "maximum": 32,
+        "read_only": true
+      },
+      "primary_endpoint": {
+        "type": "string",
+        "control": "url",
+        "title": "Primary address",
+        "description": "Where Library asks this source.",
+        "format": "url",
+        "group": "Connection",
+        "order": 1004,
+        "advanced": true,
+        "read_only": true
+      },
+      "weight": {
+        "type": "number",
+        "control": "number",
+        "title": "Weight",
+        "description": "How much Library trusts this source when two disagree. Set by Library.",
+        "group": "Connection",
+        "order": 1005,
+        "advanced": true,
+        "minimum": 0,
+        "maximum": 1,
+        "read_only": true
+      },
+      "requests_per_second": {
+        "type": "number",
+        "control": "number",
+        "title": "Rate limit",
+        "description": "The most requests a second Library makes to this source.",
+        "unit": "per second",
+        "group": "Connection",
+        "order": 1006,
+        "advanced": true,
+        "minimum": 0,
+        "maximum": 1000,
+        "read_only": true
+      },
+      "cache_ttl_hours": {
+        "type": "integer",
+        "control": "number",
+        "title": "Cache time",
+        "description": "How long an answer is kept before the source is asked again.",
+        "unit": "hours",
+        "group": "Connection",
+        "order": 1007,
+        "advanced": true,
+        "minimum": 0,
+        "maximum": 8760,
+        "read_only": true
+      }
+    }
+  }
+}

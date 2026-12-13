@@ -37,6 +37,33 @@ public sealed class TvdbFlowParityTests
         Hints = hints,
     };
 
+    [Theory]
+    [InlineData(429)]
+    [InlineData(503)]
+    [InlineData(403)]
+    [InlineData(404)]
+    public async Task FetchDistinguishesNoResultFromThrottleOutageAndRejectedCredentials(int status)
+    {
+        var handler = new RecordingHandler(request =>
+        {
+            if (request.Uri.AbsolutePath.EndsWith("/login", StringComparison.Ordinal))
+                return RecordingHandler.Json("""{"data":{"token":"bearer-token"}}""");
+            var response = new HttpResponseMessage((System.Net.HttpStatusCode)status);
+            if (status == 429) response.Headers.RetryAfter = new(TimeSpan.FromMinutes(3));
+            return response;
+        });
+        using var rig = new ShippedProviderHarness.TvdbRig(handler);
+        var fetch = rig.Provider.FetchAsync(Request("Orbit", null));
+        if (status == 404) Assert.Empty(await fetch);
+        else if (status == 403) await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.ProviderRequestRejectedException>(() => fetch);
+        else if (status == 503) await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.ProviderUnavailableException>(() => fetch);
+        else
+        {
+            var throttle = await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.RateLimitedDependencyException>(() => fetch);
+            Assert.True(throttle.RetryAfter > TimeSpan.FromMinutes(2));
+        }
+    }
+
     [Fact]
     public async Task BlankShowName_DoesNotFallBackToTheSeriesAndSearchesNothing()
     {
@@ -85,6 +112,22 @@ public sealed class TvdbFlowParityTests
         await rig.Provider.FetchAsync(Request("Orbit", null, new Dictionary<string, string> { ["identity_provider"] = "TVDB" }));
 
         Assert.Contains(handler.Lines, line => line.Contains("/search", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("episode_release_year", "2024", "2")]
+    [InlineData("show_year", "1980", "1")]
+    public async Task ShowYearCanSeparateAnAccentedTranslationFromAnEarlierSeries(string hint, string year, string expected)
+    {
+        var handler = new RecordingHandler(request => RecordingHandler.Json(request.Uri.AbsolutePath switch
+        {
+            "/v4/login" => """{"data":{"token":"bearer-token"}}""",
+            "/v4/search" => """{"data":[{"tvdb_id":"1","name":"Orbit","year":"1980"},{"tvdb_id":"2","name":"軌道","translations":{"eng":"Ōrbit"},"year":"2024"}]}""",
+            _ => """{"data":null}"""
+        }));
+        using var rig = new ShippedProviderHarness.TvdbRig(handler);
+        await rig.Provider.FetchAsync(Request("Orbit", null, new Dictionary<string, string> { [hint] = year }));
+        Assert.Contains(handler.Lines, line => line.Contains($"/series/{expected}/extended", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -41,6 +41,24 @@ public sealed class PersonCreditSqlTests : IDisposable
     }
 
     [Fact]
+    public async Task NeitherViewLinksAmbiguousNamesOrSupersededClaimsButExplicitVoiceIdsSurvive()
+    {
+        var (work, asset) = await InsertStandaloneWorkAsync("Movies");
+        await InsertPersonAsync("Sam", "Q100");
+        await InsertPersonAsync("Sam", "Q101");
+        await InsertPersonAsync("Former Director");
+        await InsertArrayAsync(work, "cast_member", 0, "Sam");
+        await InsertArrayAsync(work, "voice_actor", 0, "Sam", "Q101");
+        await InsertClaimAsync(work, "director", "Former Director");
+        using var conn = _db.CreateConnection();
+        await conn.ExecuteAsync("UPDATE metadata_claims SET is_current = 0 WHERE entity_id = @work", new { work });
+
+        var scoped = await ReadScopedAsync([asset]);
+        Assert.Equal("voice_actor", Assert.Single(scoped).CreditKey);
+        Assert.Equal(scoped, await ReadViewAsync([asset]));
+    }
+
+    [Fact]
     public async Task ScopedCredits_ForEveryFile_MatchTheSharedCreditView()
     {
         var fixture = await SeedAsync();
@@ -172,6 +190,8 @@ public sealed class PersonCreditSqlTests : IDisposable
 
         // The album's artist applies to its track; the track's own performer is a separate credit.
         Assert.Equal(new[] { "Album Artist" }, NamesFor(fixture.Track, "artist"));
+        Assert.Empty(NamesFor(fixture.Track, "author"));
+        Assert.Empty(NamesFor(fixture.Track, "narrator"));
         Assert.Equal(new[] { "Track Performer" }, NamesFor(fixture.Track, "performer"));
 
         // A credit with a QID finds the person by QID; a credit without one matches the name ignoring case.
@@ -263,6 +283,8 @@ public sealed class PersonCreditSqlTests : IDisposable
         var albumId = await InsertParentWorkAsync("Music", null);
         var (trackWork, track) = await InsertChildWorkAsync("Music", albumId);
         await InsertArrayAsync(albumId, "artist", 0, "Album Artist");
+        await InsertArrayAsync(albumId, "author", 0, "Album Artist");
+        await InsertArrayAsync(albumId, "narrator", 0, "Album Artist");
         await InsertArrayAsync(trackWork, "performer", 0, "Track Performer");
         await InsertClaimAsync(track, "artist", "Track Performer");
 

@@ -94,6 +94,7 @@ public sealed class ParentFirstPairingSaveRouteTests
             builder.Services.AddSingleton<IAuthorizationHandler, AllowAdministratorOrApplicationHandler>();
             builder.Services.AddSingleton<IDatabaseConnection>(database);
             builder.Services.AddSingleton<PairingAssetReadService>();
+            builder.Services.AddSingleton<ICanonicalValueRepository>(new CanonicalValueRepository(database));
             builder.Services.AddSingleton<TvPairingLocalTargetReadService>();
             builder.Services.AddSingleton<EpisodeStillReviewReadService>();
             builder.Services.AddSingleton<IMediaEditorOwnedChildReadService, MediaEditorOwnedChildReadService>();
@@ -108,7 +109,7 @@ public sealed class ParentFirstPairingSaveRouteTests
             // this test never resolves them or makes a provider request.
             builder.Services.AddSingleton(new ProviderApiClient(null!, null!, null!));
             builder.Services.AddSingleton(new MusicBrainzReleaseClient(null!, null!,
-                Microsoft.Extensions.Logging.Abstractions.NullLogger<MusicBrainzReleaseClient>.Instance));
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<MusicBrainzReleaseClient>.Instance, new MediaEngine.TestSupport.DiscardedResponses()));
             await using var app = builder.Build();
             app.UseAuthentication();
             app.UseAuthorization();

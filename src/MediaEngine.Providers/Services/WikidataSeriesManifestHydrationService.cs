@@ -5,6 +5,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Jobs;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Models;
 using Microsoft.Extensions.Logging;
@@ -71,6 +72,47 @@ public sealed class WikidataSeriesManifestHydrationService
             _fetchedManifests.Remove(key);
             throw;
         }
+    }
+
+    // The bridge still owns its lease here. If the authority asks us to wait, persist its
+    // deadline before a second shelf can be created. Hydration consumes this same answer.
+    internal async Task PrepareBookSeriesAsync(MediaType type, string qid, string? series,
+        IReadOnlyList<ProviderClaim> claims, CancellationToken ct)
+    {
+        if (type is not (MediaType.Books or MediaType.Audiobooks)) return;
+        var candidates = ResolveClaimedSeriesManifestCandidates(claims, type, qid, series);
+        foreach (var candidate in candidates)
+        {
+            var family = SeriesMediaFamily.Normalize(type.ToString());
+            var cached = await _manifestRepo.GetHydrationAsync(candidate.Qid, family, ct).ConfigureAwait(false);
+            if (cached is not null && IsCachedHydrationCurrent(cached)
+                && DateTimeOffset.UtcNow - cached.LastHydratedAt < TimeSpan.FromDays(Math.Max(1, _configLoader.LoadHydration().SeriesManifestRefreshDays))
+                && (await _manifestRepo.GetItemsBySeriesQidAsync(candidate.Qid, family, ct).ConfigureAwait(false))
+                    .Any(row => string.Equals(row.ItemQid, qid, StringComparison.OrdinalIgnoreCase))) continue;
+            try
+            {
+                var language = NormalizeLanguage(_configLoader.LoadCore().Language.Metadata);
+                await FetchManifestOnceAsync(CreateManifestRequest(candidate.Qid, language), ct).ConfigureAwait(false);
+            }
+            catch (WikidataProviderException ex)
+            {
+                if (SeriesRetry(ex) is { } retry) throw retry;
+                _logger.LogDebug("No usable reading order for {Series} ({Kind})", candidate.Qid, ex.Kind);
+            }
+        }
+    }
+
+    internal static Exception? SeriesRetry(WikidataProviderException failure)
+    {
+        if (failure.Kind == WikidataFailureKind.RateLimited || failure.RetryAtUtc is not null)
+        {
+            var remaining = failure.RetryAtUtc - DateTimeOffset.UtcNow;
+            return new RateLimitedDependencyException("Waiting for the series provider.",
+                remaining > TimeSpan.Zero ? remaining : null);
+        }
+        return failure.Kind == WikidataFailureKind.TransientNetworkFailure
+            ? new ProviderUnavailableException("Series lookup is temporarily unavailable.", failure)
+            : null;
     }
 
     public async Task HydrateAsync(SeriesManifestHydrationContext context, CancellationToken ct = default)
@@ -181,16 +223,18 @@ public sealed class WikidataSeriesManifestHydrationService
                 return;
             }
 
+            var scopedItems = FilterManifestItems(manifest.Items, context, manifest.SeriesQid).ToList();
+            var itemRecords = NormalizeManifestItems(scopedItems)
+                .Select(item => ToRecord(Guid.Empty, manifest.SeriesQid, context.MediaType, item.Item, item.SortOrder, now))
+                .ToList();
+            var proof = context.WorkId is { } workId && context.MediaType is MediaType.Books or MediaType.Audiobooks
+                ? new BookShelfProof(workId, context.ResolvedWorkQid, itemRecords)
+                : null;
             var collection = await UpsertCollectionAsync(
                 manifest.SeriesQid,
                 StringHelpers.FirstNonBlankOr("Unknown series", manifest.SeriesLabel, seriesLabel, context.SeriesHint, manifest.SeriesQid),
                 mediaType,
-                ct).ConfigureAwait(false);
-
-            var scopedItems = FilterManifestItems(manifest.Items, context, manifest.SeriesQid).ToList();
-            var itemRecords = NormalizeManifestItems(scopedItems)
-                .Select(item => ToRecord(collection.Id, manifest.SeriesQid, context.MediaType, item.Item, item.SortOrder, now))
-                .ToList();
+                ct, proof).ConfigureAwait(false);
 
             itemRecords = await RelinkItemsAsync(collection.Id, itemRecords, context, ct)
                 .ConfigureAwait(false);
@@ -837,7 +881,7 @@ public sealed class WikidataSeriesManifestHydrationService
         return false;
     }
 
-    private async Task<Collection> UpsertCollectionAsync(string seriesQid, string label, string mediaType, CancellationToken ct)
+    private async Task<Collection> UpsertCollectionAsync(string seriesQid, string label, string mediaType, CancellationToken ct, BookShelfProof? proof = null)
     {
         // A Series is its QID plus its media type family: a book Series and an audiobook Series of the same QID are one shelf.
         var existing = await _collectionRepo.FindSeriesShelfAsync(seriesQid, mediaType, ct).ConfigureAwait(false);
@@ -846,9 +890,10 @@ public sealed class WikidataSeriesManifestHydrationService
             return existing;
         }
 
-        // A shelf made earlier from a name alone (a retail or tag Series with the same name and no Wikidata id) is this
-        // Series: give it the QID instead of making a second shelf with the same name.
-        if (!string.IsNullOrWhiteSpace(label))
+        // A book series label is never proof of identity. Assignment can promote a provisional
+        // shelf from the incoming member's evidence. A manifest lookup alone has no such proof.
+        var bookFamily = SeriesMediaFamily.Same(mediaType, SeriesMediaFamily.BookFormats);
+        if (!bookFamily && !string.IsNullOrWhiteSpace(label))
         {
             var sameName = await _collectionRepo.FindNameOnlySeriesShelfAsync(label, mediaType, ct).ConfigureAwait(false);
             if (sameName is not null)
@@ -877,6 +922,8 @@ public sealed class WikidataSeriesManifestHydrationService
             CollectionSortDirection.Asc,
             CollectionUniverseStatus.Unknown);
 
+        if (bookFamily)
+            return (await _collectionRepo.EnsureBookShelfAsync(collection, null, ct, proof).ConfigureAwait(false)).Shelf;
         await _collectionRepo.UpsertAsync(collection, ct).ConfigureAwait(false);
         return collection;
     }

@@ -55,7 +55,7 @@ public sealed class PluginRestoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Preview_ListsTheDeletedAndTheEditedFile_AndCountsTheRestAsMatching()
+    public async Task Preview_ExcludesMissingAndEditedMetadataSources()
     {
         WriteAllShipped();
         File.Delete(Path.Combine(_providers, "lrclib.json"));
@@ -63,16 +63,12 @@ public sealed class PluginRestoreTests : IDisposable
 
         var preview = await Build().PreviewAsync(default);
 
-        Assert.Equal(2, preview.Items.Count);
-        var missing = Assert.Single(preview.Items, item => item.FileName == "lrclib.json");
-        Assert.Equal(("missing", "restore"), (missing.Reason, missing.Action));
-        var edited = Assert.Single(preview.Items, item => item.FileName == "tmdb.json");
-        Assert.Equal(("edited", "reset"), (edited.Reason, edited.Action));
-        Assert.Equal(ShippedProviderFiles.FileNames().Count - 2, preview.MatchingCount);
+        Assert.Empty(preview.Items);
+        Assert.Equal(0, preview.MatchingCount);
     }
 
     [Fact]
-    public async Task Preview_CallsAnUnreadableFileDamaged_AndIgnoresTheSwitchAndLayout()
+    public async Task Preview_ExcludesEvenDamagedMetadataSources()
     {
         WriteAllShipped();
         File.WriteAllText(Path.Combine(_providers, "tvdb.json"), "{ not json");
@@ -81,8 +77,7 @@ public sealed class PluginRestoreTests : IDisposable
 
         var preview = await Build().PreviewAsync(default);
 
-        var damaged = Assert.Single(preview.Items);
-        Assert.Equal(("tvdb.json", "damaged", "restore"), (damaged.FileName, damaged.Reason, damaged.Action));
+        Assert.Empty(preview.Items);
     }
 
     [Fact]
@@ -93,11 +88,11 @@ public sealed class PluginRestoreTests : IDisposable
         var preview = await Build().PreviewAsync(default);
 
         Assert.Empty(preview.Items);
-        Assert.Equal(ShippedProviderFiles.FileNames().Count, preview.MatchingCount);
+        Assert.Equal(0, preview.MatchingCount);
     }
 
     [Fact]
-    public async Task Restore_PutsBothFilesBack_AndLeavesKeysSwitchesAndAPrivatePluginUntouched()
+    public async Task Restore_LeavesManagedMetadataKeysSwitchesAndAPrivatePluginUntouched()
     {
         WriteAllShipped();
         File.Delete(Path.Combine(_providers, "lrclib.json"));
@@ -112,11 +107,10 @@ public sealed class PluginRestoreTests : IDisposable
 
         var result = await service.RestoreAsync(default);
 
-        Assert.Equal((1, 1, 0), (result.RestoredCount, result.ResetCount, result.FailedCount));
-        Assert.Equal("restored", Assert.Single(result.Items, item => item.FileName == "lrclib.json").Outcome);
-        Assert.Equal("reset", Assert.Single(result.Items, item => item.FileName == "tmdb.json").Outcome);
-        Assert.True(PluginFileComparer.Same(File.ReadAllText(Path.Combine(_providers, "lrclib.json")), ShippedProviderFiles.ReadText("lrclib.json")!, PluginFileComparer.SourceFileChoices));
-        Assert.Equal(1, _loader.LoadProvider("tmdb")!.Weight);
+        Assert.Equal((0, 0, 0), (result.RestoredCount, result.ResetCount, result.FailedCount));
+        Assert.Empty(result.Items);
+        Assert.False(File.Exists(Path.Combine(_providers, "lrclib.json")));
+        Assert.Equal(0.5, _loader.LoadProvider("tmdb")!.Weight);
         Assert.False(_loader.LoadProvider("tmdb")!.Enabled);
         Assert.Equal("the-key-value", await secrets.GetAsync(SecretOwner.Plugin("tmdb"), "api_key"));
         Assert.Equal(PrivateText, File.ReadAllText(privatePath));

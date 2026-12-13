@@ -519,25 +519,5 @@ else if (!_removed)
         }
     }
 
-    private void OpenDetails()
-    {
-        // A playlist opens its own page, not a details page, so it leaves no preview behind.
-        if (!Item.IsPlaylist)
-        {
-            SetDetailPreview();
-        }
-
-        Nav.NavigateTo(DetailsNavigationUrl);
-    }
-
-    private void SetDetailPreview()
-    {
-        // The details page draws its hero from what this tile already knows instead of showing empty boxes.
-        Services.GetService<MediaEngine.Web.Services.Navigation.DetailPreviewState>()?.Set(new MediaEngine.Web.Services.Navigation.DetailPreview(
-            new[] { Item.Id, Item.WorkId ?? Guid.Empty, Item.CollectionId ?? Guid.Empty }.Where(id => id != Guid.Empty).ToList(),
-            Item.EpisodeContext?.ShowTitle ?? Item.Title,
-            Item.PreviewImageUrl ?? Item.TileImageUrl,
-            Item.LogoUrl,
-            Item.HeroBackgroundImageUrl));
-    }
+    private void OpenDetails() => Nav.NavigateTo(DetailsNavigationUrl);
 }

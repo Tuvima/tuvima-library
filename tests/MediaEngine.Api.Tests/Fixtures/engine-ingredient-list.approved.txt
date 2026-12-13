@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1395 registrations
+# 1398 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -819,6 +819,7 @@ Singleton MediaEngine.Domain.Contracts.ILibraryItemRepository -> MediaEngine.Sto
 Singleton MediaEngine.Domain.Contracts.ILibraryKindSource -> factory in MediaEngine.Api.DependencyInjection.TuvimaPluginServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.ILibraryMoveRepository -> MediaEngine.Storage.LibraryMoveRepository
 Singleton MediaEngine.Domain.Contracts.IListImportCandidateRepository -> MediaEngine.Storage.ListImportCandidateRepository
+Singleton MediaEngine.Domain.Contracts.ILocalTextTrackImporter -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.ILoreDeltaService -> MediaEngine.Providers.Services.LoreDeltaService
 Singleton MediaEngine.Domain.Contracts.IMediaAssetCoverageRepository -> MediaEngine.Storage.MediaAssetCoverageRepository
 Singleton MediaEngine.Domain.Contracts.IMediaAssetLibraryCountRepository -> MediaEngine.Storage.MediaAssetLibraryCountRepository
@@ -1102,6 +1103,7 @@ Singleton MediaEngine.Providers.Contracts.IExternalMetadataProvider [key startup
 Singleton MediaEngine.Providers.Contracts.IExternalMetadataProvider [key startup-metadata-providers] -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
 Singleton MediaEngine.Providers.Contracts.IExternalMetadataProvider [key startup-metadata-providers] -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
 Singleton MediaEngine.Providers.Contracts.IExternalMetadataProvider [key startup-metadata-providers] -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
+Singleton MediaEngine.Providers.Contracts.IExternalMetadataProvider [key startup-metadata-providers] -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
 Singleton MediaEngine.Providers.Contracts.IIdentityPipelineSignal -> MediaEngine.Providers.Services.IdentityPipelineSignal
 Singleton MediaEngine.Providers.Helpers.BridgeIdHelper -> MediaEngine.Providers.Helpers.BridgeIdHelper
 Singleton MediaEngine.Providers.Helpers.StageOutcomeFactory -> MediaEngine.Providers.Helpers.StageOutcomeFactory
@@ -1111,6 +1113,7 @@ Singleton MediaEngine.Providers.Services.CatalogUpsertService -> MediaEngine.Pro
 Singleton MediaEngine.Providers.Services.CollectionAssignmentService -> MediaEngine.Providers.Services.CollectionAssignmentService
 Singleton MediaEngine.Providers.Services.CollectionFinalizationService -> MediaEngine.Providers.Services.CollectionFinalizationService
 Singleton MediaEngine.Providers.Services.CommonsImageResolver -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
+Singleton MediaEngine.Providers.Services.FanartArtworkProvider -> MediaEngine.Providers.Services.FanartArtworkProvider
 Singleton MediaEngine.Providers.Services.IProviderRateLimiterCoordinator -> MediaEngine.Providers.Services.ProviderRateLimiterCoordinator
 Singleton MediaEngine.Providers.Services.IRelationshipPopulationService -> MediaEngine.Providers.Services.RelationshipPopulationService
 Singleton MediaEngine.Providers.Services.ITmdbSeasonEpisodeCatalogue -> MediaEngine.Providers.Services.TmdbSeasonEpisodeCatalogue

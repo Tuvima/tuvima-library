@@ -1,4 +1,5 @@
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Ingestion.Models;
@@ -64,7 +65,7 @@ public sealed class FolderScanner
             .Where(target => !string.IsNullOrWhiteSpace(target.Path))
             .Select(target => new IngestionScanTarget(ScanFileRules.NormalizeDirectoryPath(target.Path), target.IncludeSubdirectories))
             .Where(target => Directory.Exists(target.Path))
-            .GroupBy(target => target.Path, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(target => target.Path, IngestionIntakeState.PathComparer)
             .Select(group => new IngestionScanTarget(
                 group.Key,
                 group.Any(target => target.IncludeSubdirectories)))
@@ -75,10 +76,16 @@ public sealed class FolderScanner
             return;
         }
 
-        var movingPaths = await _fileMaintenance.LoadMovePathsAsync(ct).ConfigureAwait(false);
-        var newEvents = new List<FileEvent>();
-        var resumedEvents = new List<FileEvent>();
-        var acceptedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        IReadOnlySet<string> movingPaths;
+        try { movingPaths = await _fileMaintenance.LoadMovePathsAsync(ct).ConfigureAwait(false); }
+        catch (IngestionTrackingException ex)
+        {
+            _logger.LogWarning(ex, "Deferring scan until the move journal is available.");
+            return;
+        }
+        var added = 0;
+        var acceptedPaths = new Dictionary<string, bool>(IngestionIntakeState.PathComparer);
+        var sidecars = new HashSet<string>(IngestionIntakeState.PathComparer);
         var skipped = 0;
         var excluded = 0;
         var heldForSource = 0;
@@ -86,9 +93,12 @@ public sealed class FolderScanner
 
         foreach (var target in scanTargets)
         {
-            var searchOption = target.IncludeSubdirectories
-                ? SearchOption.AllDirectories
-                : SearchOption.TopDirectoryOnly;
+            var searchOption = new EnumerationOptions
+                {
+                    RecurseSubdirectories = target.IncludeSubdirectories,
+                    AttributesToSkip = FileAttributes.ReparsePoint,
+                    IgnoreInaccessible = true,
+                };
 
             try
             {
@@ -100,6 +110,10 @@ public sealed class FolderScanner
                     // live here and must not be re-ingested automatically.
                     if (_filter.ShouldIgnoreScanFile(filePath))
                     {
+                        if (_fileMaintenance.HasTrackImporters)
+                        {
+                            foreach (var stem in LocalTrackFile.CandidateStems(filePath)) sidecars.Add(stem);
+                        }
                         continue;
                     }
 
@@ -130,7 +144,7 @@ public sealed class FolderScanner
 
                     _state.TrackPollFingerprint(normalizedPath, IngestionIntakeState.GetPollFingerprint(filePath));
 
-                    if (!acceptedPaths.Add(normalizedPath))
+                    if (!acceptedPaths.TryAdd(normalizedPath, false))
                     {
                         skipped++;
                         continue;
@@ -139,38 +153,66 @@ public sealed class FolderScanner
                     // One shared decision (see IntakeDecider): this version of the file is done or is Library's own write-back (skip),
                     // earlier work on it was left unfinished (resume), or it is new or changed since it was last read (take).
                     var decision = await _ops.DecideIntakeAsync(normalizedPath, ct).ConfigureAwait(false);
+                    // Reopen only a locally indexed version whose source has since become available.
+                    // HashDedupeStage recovers the missing job without registering another asset.
+                    if (decision is { Action: IntakeAction.Skip, Operation: { Status: MediaOperationStatus.Succeeded,
+                        ResultSummary: IngestionConstants.AwaitingSource } } && !_filter.UsesLocalFallback(normalizedPath))
+                        decision = decision with { Action = IntakeAction.Resume };
                     if (decision.Action == IntakeAction.Skip)
                     {
+                        acceptedPaths[normalizedPath] = true;
                         skipped++;
                         continue;
                     }
 
-                    if (decision.Action == IntakeAction.Resume && decision.Operation is { } trackedOperation)
+                    if (!_state.TryTrackQueuedPath(normalizedPath, reconsider: true))
                     {
-                        await _ops.RequeueTrackedIngestionOperationAsync(trackedOperation, ct).ConfigureAwait(false);
-                        resumedEvents.Add(new FileEvent
+                        skipped++;
+                        continue;
+                    }
+                    try
+                    {
+                        var evt = new FileEvent
                         {
                             Path = normalizedPath,
                             EventType = FileEventType.Created,
                             OccurredAt = DateTimeOffset.UtcNow,
-                        });
-                        resumed++;
-                        continue;
+                        };
+                        if (decision.Action == IntakeAction.Resume && decision.Operation is { } trackedOperation)
+                        {
+                            await _ops.RequeueTrackedIngestionOperationAsync(trackedOperation, ct).ConfigureAwait(false);
+                            resumed++;
+                        }
+                        else
+                        {
+                            added++;
+                        }
+                        await _ops.EnsureIngestionOperationAsync(evt, MediaOperationStage.Discovered, ct).ConfigureAwait(false);
+                        await _debounce.EnqueueBoundedAsync(evt, ct).ConfigureAwait(false);
                     }
-
-                    newEvents.Add(new FileEvent
+                    catch (Exception ex) when (ex is not OperationCanceledException)
                     {
-                        Path = normalizedPath,
-                        EventType = FileEventType.Created,
-                        OccurredAt = DateTimeOffset.UtcNow,
-                    });
+                        _state.SetAsidePath(normalizedPath);
+                        _logger.LogWarning(ex, "Could not queue a discovered file. The next sweep will retry.");
+                    }
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogWarning(ex,
                     "Initial scan of watch directory failed after {Count} accepted file(s): {Dir}",
-                    newEvents.Count + resumedEvents.Count, target.Path);
+                    added + resumed, target.Path);
+            }
+        }
+
+        // File order is arbitrary. Only revisit settled, eligible media with a neighbouring track.
+        // New and resumed media import their tracks during asset registration.
+        if (sidecars.Count > 0)
+        {
+            foreach (var (path, settled) in acceptedPaths)
+            {
+                if (!settled || !sidecars.Contains(Path.ChangeExtension(path, null))) continue;
+                await _fileMaintenance.RefreshLocalTracksAsync(path, ct).ConfigureAwait(false);
             }
         }
 
@@ -195,7 +237,7 @@ public sealed class FolderScanner
                 skipped, scanTargets.Count);
         }
 
-        if (newEvents.Count == 0 && resumedEvents.Count == 0)
+        if (added == 0 && resumed == 0)
         {
             _concurrencyGuard.Cleanup();
             return;
@@ -203,15 +245,10 @@ public sealed class FolderScanner
 
         _logger.LogInformation(
             "Initial scan: enqueued {NewCount} new file(s) and resumed {ResumedCount} tracked file(s) across {TargetCount} scan target(s)",
-            newEvents.Count,
+            added,
             resumed,
             scanTargets.Count);
 
-        foreach (var evt in newEvents.Concat(resumedEvents))
-        {
-            await _ops.EnsureIngestionOperationAsync(evt, MediaOperationStage.Discovered, ct).ConfigureAwait(false);
-            _debounce.Enqueue(evt);
-        }
         _concurrencyGuard.Cleanup();
     }
 
@@ -230,8 +267,7 @@ public sealed class FolderScanner
 
         var interval = TimeSpan.FromSeconds(_options.PollIntervalSeconds);
         _logger.LogInformation(
-            "Polling fallback active: sweeping {Count} watch folder(s) every {Seconds}s",
-            _folders.GetConfiguredScanTargets().Count,
+            "Polling fallback active: sweeping watch folders every {Seconds}s",
             _options.PollIntervalSeconds);
 
         while (!ct.IsCancellationRequested)
@@ -242,144 +278,155 @@ public sealed class FolderScanner
             }
             catch (OperationCanceledException) { break; }
 
-            await SweepImportFolderAsync(ct).ConfigureAwait(false);
-
-            var scanTargets = _folders.GetConfiguredScanTargets()
-                .Where(target => Directory.Exists(target.Path))
-                .ToList();
-
-            if (scanTargets.Count == 0)
+            try
             {
-                continue;
-            }
+                await SweepImportFolderAsync(ct).ConfigureAwait(false);
 
-            var seenPollPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var movingPaths = await _fileMaintenance.LoadMovePathsAsync(ct).ConfigureAwait(false);
+                var scanTargets = _folders.GetConfiguredScanTargets()
+                    .Where(target => Directory.Exists(target.Path))
+                    .ToList();
 
-            var rawKnownPaths = await _assetRepo.GetAllFilePathsAsync(ct).ConfigureAwait(false);
-            var knownPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var trackedPath in rawKnownPaths)
-            {
-                try
+                if (scanTargets.Count == 0)
                 {
-                    knownPaths.Add(Path.GetFullPath(trackedPath));
+                    continue;
                 }
-                catch
-                {
-                    // Ignore malformed stored paths and continue the sweep.
-                }
-            }
 
-            foreach (var target in scanTargets)
-            {
-                try
-                {
-                    var watchDirectory = target.Path;
-                    var searchOption = target.IncludeSubdirectories
-                        ? SearchOption.AllDirectories
-                        : SearchOption.TopDirectoryOnly;
-                    int inspected = 0;
-                    int changed = 0;
-                    int queued = 0;
-                    int unchanged = 0;
-                    int ignored = 0;
-                    int missing = 0;
+                var seenPollPaths = new HashSet<string>(IngestionIntakeState.PathComparer);
+                var movingPaths = await _fileMaintenance.LoadMovePathsAsync(ct).ConfigureAwait(false);
 
-                    foreach (var filePath in Directory.EnumerateFiles(watchDirectory, "*.*", searchOption))
+                var rawKnownPaths = await _assetRepo.GetAllFilePathsAsync(ct).ConfigureAwait(false);
+                var knownPaths = new HashSet<string>(IngestionIntakeState.PathComparer);
+                foreach (var trackedPath in rawKnownPaths)
+                {
+                    try
                     {
-                        if (ct.IsCancellationRequested)
-                        {
-                            break;
-                        }
-
-                        if (_filter.ShouldIgnoreScanFile(filePath))
-                        {
-                            ignored++;
-                            continue;
-                        }
-
-                        // Counted with the ignored files: it is left alone on purpose.
-                        if (await _filter.IsExcludedAsync(filePath, ct).ConfigureAwait(false))
-                        {
-                            ignored++;
-                            continue;
-                        }
-
-                        // Held files are looked at again on the next sweep, so they are added by themselves once a source works.
-                        if (_filter.IsHeld(filePath))
-                        {
-                            ignored++;
-                            continue;
-                        }
-
-                        inspected++;
-
-                        var normalizedPath = Path.GetFullPath(filePath);
-                        seenPollPaths.Add(normalizedPath);
-                        if (movingPaths.Contains(normalizedPath))
-                        {
-                            // Library is moving this file; the move brings its record up to date.
-                            ignored++;
-                            continue;
-                        }
-
-                        var fingerprint = IngestionIntakeState.GetPollFingerprint(filePath);
-                        var trackedInDb = knownPaths.Contains(normalizedPath);
-                        var hasPreviousFingerprint = _state.TryGetPollFingerprint(normalizedPath, out var previousFingerprint);
-                        var fingerprintChanged = hasPreviousFingerprint && previousFingerprint != fingerprint;
-
-                        if (fingerprintChanged)
-                        {
-                            changed++;
-                        }
-
-                        if (!trackedInDb)
-                        {
-                            missing++;
-                        }
-
-                        if (hasPreviousFingerprint && !fingerprintChanged && trackedInDb)
-                        {
-                            unchanged++;
-                            continue;
-                        }
-
-                        var pollEvt = new FileEvent
-                        {
-                            Path = normalizedPath,
-                            EventType = FileEventType.Created,
-                            OccurredAt = DateTimeOffset.UtcNow,
-                        };
-
-                        if (_eventIntake.BufferFswEvent(pollEvt))
-                        {
-                            _state.TrackPollFingerprint(normalizedPath, fingerprint);
-                            queued++;
-                        }
-                        else
-                        {
-                            ignored++;
-                        }
+                        knownPaths.Add(Path.GetFullPath(trackedPath));
                     }
-
-                    _logger.LogInformation(
-                        "Poll sweep: inspected {Inspected}, changed {Changed}, queued {Queued}, unchanged {Unchanged}, ignored {Ignored}, missing {Missing} in {Dir}",
-                        inspected,
-                        changed,
-                        queued,
-                        unchanged,
-                        ignored,
-                        missing,
-                        watchDirectory);
+                    catch
+                    {
+                        // Ignore malformed stored paths and continue the sweep.
+                    }
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+
+                foreach (var target in scanTargets)
                 {
-                    _logger.LogWarning(ex, "Poll sweep failed for {Dir}", target.Path);
-                }
-            }
+                    try
+                    {
+                        var watchDirectory = target.Path;
+                        var searchOption = new EnumerationOptions
+                        {
+                            RecurseSubdirectories = target.IncludeSubdirectories,
+                            AttributesToSkip = FileAttributes.ReparsePoint,
+                            IgnoreInaccessible = true,
+                        };
+                        int inspected = 0;
+                        int changed = 0;
+                        int queued = 0;
+                        int unchanged = 0;
+                        int ignored = 0;
+                        int missing = 0;
 
-            _state.PrunePollFingerprints(seenPollPaths);
-            _concurrencyGuard.Cleanup();
+                        foreach (var filePath in Directory.EnumerateFiles(watchDirectory, "*.*", searchOption))
+                        {
+                            if (ct.IsCancellationRequested)
+                            {
+                                break;
+                            }
+
+                            if (_filter.ShouldIgnoreScanFile(filePath))
+                            {
+                                ignored++;
+                                continue;
+                            }
+
+                            // Counted with the ignored files: it is left alone on purpose.
+                            if (await _filter.IsExcludedAsync(filePath, ct).ConfigureAwait(false))
+                            {
+                                ignored++;
+                                continue;
+                            }
+
+                            // Held files are looked at again on the next sweep, so they are added by themselves once a source works.
+                            if (_filter.IsHeld(filePath))
+                            {
+                                ignored++;
+                                continue;
+                            }
+
+                            inspected++;
+
+                            var normalizedPath = Path.GetFullPath(filePath);
+                            seenPollPaths.Add(normalizedPath);
+                            if (movingPaths.Contains(normalizedPath))
+                            {
+                                // Library is moving this file; the move brings its record up to date.
+                                ignored++;
+                                continue;
+                            }
+
+                            var fingerprint = IngestionIntakeState.GetPollFingerprint(filePath);
+                            var trackedInDb = knownPaths.Contains(normalizedPath);
+                            var hasPreviousFingerprint = _state.TryGetPollFingerprint(normalizedPath, out var previousFingerprint);
+                            var fingerprintChanged = hasPreviousFingerprint && previousFingerprint != fingerprint;
+
+                            if (fingerprintChanged)
+                            {
+                                changed++;
+                            }
+
+                            if (!trackedInDb)
+                            {
+                                missing++;
+                            }
+
+                            if (hasPreviousFingerprint && !fingerprintChanged && trackedInDb)
+                            {
+                                unchanged++;
+                                continue;
+                            }
+
+                            var pollEvt = new FileEvent
+                            {
+                                Path = normalizedPath,
+                                EventType = FileEventType.Created,
+                                OccurredAt = DateTimeOffset.UtcNow,
+                            };
+
+                            if (_eventIntake.BufferFswEvent(pollEvt))
+                            {
+                                _state.TrackPollFingerprint(normalizedPath, fingerprint);
+                                queued++;
+                            }
+                            else
+                            {
+                                ignored++;
+                            }
+                        }
+
+                        _logger.LogInformation(
+                            "Poll sweep: inspected {Inspected}, changed {Changed}, queued {Queued}, unchanged {Unchanged}, ignored {Ignored}, missing {Missing} in {Dir}",
+                            inspected,
+                            changed,
+                            queued,
+                            unchanged,
+                            ignored,
+                            missing,
+                            watchDirectory);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger.LogWarning(ex, "Poll sweep failed for {Dir}", target.Path);
+                    }
+                }
+
+                _state.PrunePollFingerprints(seenPollPaths);
+                _concurrencyGuard.Cleanup();
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Poll sweep interrupted. Retrying on the next interval.");
+            }
         }
     }
 

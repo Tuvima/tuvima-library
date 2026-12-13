@@ -1,4 +1,5 @@
 using MediaEngine.Application.Services;
+using MediaEngine.Contracts.Details;
 using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Application.Display;
@@ -7,6 +8,18 @@ public interface IDisplayProjectionReadService
 {
     Task<IReadOnlyList<DisplayWorkRow>> LoadWorksAsync(CancellationToken ct);
     Task<IReadOnlyList<DisplayWorkRow>> LoadDetailWorksAsync(Guid id, CancellationToken ct) => LoadWorksAsync(ct);
+
+    /// <summary>File identity, access fields and artwork used by detail composition only.</summary>
+    Task<IReadOnlyList<DisplayWorkRow>> LoadPageRowsAsync(Guid id, DetailRowScope scope, CancellationToken ct) =>
+        scope == DetailRowScope.Item ? LoadDetailWorksAsync(id, ct) : LoadWorksAsync(ct);
+
+    /// <summary>Include catalogue-resolved members such as rule matches and the children of folded roots.</summary>
+    Task<IReadOnlyList<DisplayWorkRow>> LoadCollectionRowsAsync(Guid id, IReadOnlyCollection<Guid> memberIds, CancellationToken ct) =>
+        LoadWorksAsync(ct);
+
+    /// <summary>Check candidate album tracks with the same library and profile rules as the album page.</summary>
+    async Task<IReadOnlyList<DisplayWorkRow>> LoadAlbumTrackRowsAsync(IReadOnlySet<Guid> roots, CancellationToken ct) =>
+        (await LoadWorksAsync(ct)).Where(row => roots.Contains(row.RootWorkId) && row.MediaType == "Music").ToList();
 
     Task<IReadOnlyList<DisplayWorkRow>> LoadHomeWorksAsync(CancellationToken ct) => LoadWorksAsync(ct);
 
@@ -81,6 +94,26 @@ public interface IDisplayProjectionReadService
 
     /// <summary><see cref="LoadWorkLibraryRowsAsync"/> with the works whose files are all Unmatched kept in, for the Unmatched filter.</summary>
     Task<IReadOnlyList<DisplayWorkRow>> LoadWorkLibraryRowsIncludingUnmatchedAsync(CancellationToken ct) => LoadWorkLibraryRowsAsync(ct);
+}
+
+public enum DetailRowScope { Item, Group, Album, Season }
+
+public static class DetailPageRows
+{
+    public static Task<IReadOnlyList<DisplayWorkRow>> LoadForPageAsync(
+        this IDisplayProjectionReadService display, DetailEntityType type, Guid id, CancellationToken ct,
+        string? containerId = null, IReadOnlyCollection<Guid>? memberIds = null) =>
+        type switch
+        {
+            DetailEntityType.TvShow or DetailEntityType.MovieSeries or DetailEntityType.BookSeries or DetailEntityType.ComicSeries or DetailEntityType.Universe =>
+                display.LoadPageRowsAsync(id, DetailRowScope.Group, ct),
+            DetailEntityType.MusicAlbum => display.LoadPageRowsAsync(id, DetailRowScope.Album, ct),
+            DetailEntityType.TvSeason => Guid.TryParse(containerId, out var showId) && showId != Guid.Empty
+                ? display.LoadPageRowsAsync(showId, DetailRowScope.Group, ct)
+                : display.LoadPageRowsAsync(id, DetailRowScope.Season, ct),
+            DetailEntityType.Collection => display.LoadCollectionRowsAsync(id, memberIds ?? [], ct),
+            _ => display.LoadPageRowsAsync(id, DetailRowScope.Item, ct),
+        };
 }
 
 /// <summary>Whether a request may browse a library, given the library's id and the media type it holds.</summary>

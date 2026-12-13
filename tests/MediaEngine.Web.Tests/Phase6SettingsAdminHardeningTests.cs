@@ -114,17 +114,13 @@ public sealed class Phase6SettingsAdminHardeningTests
     }
 
     [Fact]
-    public void MetadataSettings_ReadsConfiguredPipelinesAndExplainsCanonicalResponsibilities()
+    public void ConnectionsKeepsCredentialManagementWithoutPipelineAccess()
     {
         var page = ReadRepoFile(@"src/MediaEngine.Web/Components/Settings/MetadataSettingsPage.razor");
-        var state = ReadRepoFile(@"src/MediaEngine.Web/Services/Integration/MetadataSettingsStateService.cs");
-
-        Assert.Contains("GetPipelinesAsync", state, StringComparison.Ordinal);
-        Assert.Contains("BuildFlow(mediaType, pipelines, providers)", state, StringComparison.Ordinal);
-        var editor = ReadRepoFile(@"src/MediaEngine.Web/Components/Settings/IngestionFlowEditor.razor");
-        Assert.Contains("IngestionFlowEditor", page, StringComparison.Ordinal);
-        Assert.Contains("GetPipelinesAsync", editor, StringComparison.Ordinal);
-        Assert.DoesNotContain("DragIndicator", page, StringComparison.Ordinal);
+        Assert.Contains("GetProviderCatalogueAsync", page, StringComparison.Ordinal);
+        Assert.Contains("ProviderOnboardingDialog", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("IngestionFlowEditor", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetPipelinesAsync", page, StringComparison.Ordinal);
         Assert.DoesNotContain("SavePipelinesAsync", page, StringComparison.Ordinal);
     }
 
@@ -185,9 +181,9 @@ public sealed class Phase6SettingsAdminHardeningTests
         Assert.False(File.Exists(metadataTabPath));
         Assert.DoesNotContain("MetadataMatchingTab", settings, StringComparison.Ordinal);
         Assert.DoesNotContain("Metadata & Matching", nav, StringComparison.Ordinal);
-        Assert.Contains("\"matching\"", nav, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"matching\"", nav, StringComparison.Ordinal);
         Assert.DoesNotContain("\"providers\", \"Providers\"", nav, StringComparison.Ordinal);
-        Assert.Contains("new(SettingsSection.Providers, \"library\", \"matching\"", nav, StringComparison.Ordinal);
+        Assert.Contains("new(SettingsSection.Connections, \"server\", \"connections\"", nav, StringComparison.Ordinal);
         Assert.DoesNotContain("\"enrichment\", \"Enrichment\"", nav, StringComparison.Ordinal);
         Assert.DoesNotContain("\"canonical\", \"Canonical & Universes\"", nav, StringComparison.Ordinal);
     }
