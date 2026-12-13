@@ -171,10 +171,9 @@ public class ClaimScopeCatalogTests
             ClaimScopeCatalog.GetScope(MetadataFieldConstants.FictionalUniverse, mediaType));
         Assert.Equal(ClaimScope.Parent,
             ClaimScopeCatalog.GetScope("fictional_universe_qid", mediaType));
-        Assert.Equal(ClaimScope.Parent,
-            ClaimScopeCatalog.GetScope(MetadataFieldConstants.Characters, mediaType));
-        Assert.Equal(ClaimScope.Parent,
-            ClaimScopeCatalog.GetScope("characters_qid", mediaType));
+        var characterScope = mediaType == MediaType.Comics ? ClaimScope.Self : ClaimScope.Parent;
+        Assert.Equal(characterScope, ClaimScopeCatalog.GetScope(MetadataFieldConstants.Characters, mediaType));
+        Assert.Equal(characterScope, ClaimScopeCatalog.GetScope("characters_qid", mediaType));
         Assert.Equal(ClaimScope.Parent,
             ClaimScopeCatalog.GetScope(MetadataFieldConstants.NarrativeLocation, mediaType));
         Assert.Equal(ClaimScope.Parent,
@@ -209,6 +208,10 @@ public class ClaimScopeCatalogTests
     [InlineData(MetadataFieldConstants.IssueTitle)]
     [InlineData(MetadataFieldConstants.IssueDescription)]
     [InlineData(MetadataFieldConstants.IssueSourceUrl)]
+    [InlineData(MetadataFieldConstants.Author)]
+    [InlineData(MetadataFieldConstants.Illustrator)]
+    [InlineData("author_qid")]
+    [InlineData("illustrator_qid")]
     public void Comics_IssueScopedMetadata_RoutesToSelf(string claimKey)
     {
         Assert.Equal(ClaimScope.Self,

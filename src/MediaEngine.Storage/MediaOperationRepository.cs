@@ -8,6 +8,26 @@ namespace MediaEngine.Storage;
 
 public sealed class MediaOperationRepository : IMediaOperationRepository
 {
+    public sealed record OperationBacklog
+    {
+        public string Operation { get; init; } = string.Empty;
+        public string State { get; init; } = string.Empty;
+        public string? Outcome { get; init; }
+        public long Count { get; init; }
+        public string? EarliestRetry { get; init; }
+    }
+
+    /// <summary>Aggregated pending work without media paths, source URLs or raw error messages.</summary>
+    public static IEnumerable<OperationBacklog> ReadOutstandingCounts(System.Data.IDbConnection db) =>
+        db.Query<OperationBacklog>("""
+            SELECT operation_type AS Operation, status AS State, last_outcome_category AS Outcome,
+                   COUNT(*) AS Count, MIN(next_retry_at) AS EarliestRetry
+            FROM media_operations
+            WHERE status IN ('pending','queued','leased','running','retry_waiting','failed_retryable','interrupted')
+            GROUP BY operation_type, status, last_outcome_category
+            ORDER BY 1,2,3
+            """);
+
     private static readonly string[] LeaseableStatuses =
     [
         MediaOperationStatus.Queued,

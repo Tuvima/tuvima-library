@@ -58,7 +58,7 @@ public sealed class BridgeBatchPoller
         // RetailNoMatch is NEVER included — enforced at the SQL level.
 
         var leased = await _jobRepo.LeaseNextAsync(
-            "WikidataBridgeWorker",
+            $"WikidataBridgeWorker/{Guid.NewGuid():N}",
             [IdentityJobState.RetailMatched, IdentityJobState.RetailMatchedNeedsReview],
             _settings.GetBatchSize(),
             LeaseDuration,
@@ -104,23 +104,39 @@ public sealed class BridgeBatchPoller
             return jobs.Count;
         }
 
-        // Transition all jobs to BridgeSearching before any async work.
+        // An album is independent of the books, episodes and editions in this reservation.
+        // Keep siblings together, with one shared host limiter and the same total lease budget.
+        await Task.WhenAll(jobs.GroupBy(j => string.Equals(j.MediaType, nameof(MediaType.Music), StringComparison.OrdinalIgnoreCase))
+            .Select(group => ResolveGroupAsync(group.ToList(), operationByJobId, reconAdapter, ct)));
+        return jobs.Count;
+    }
+
+    private async Task ResolveGroupAsync(
+        IReadOnlyList<IdentityJob> jobs,
+        IReadOnlyDictionary<Guid, MediaOperation?> operationByJobId,
+        ReconciliationAdapter reconAdapter,
+        CancellationToken ct)
+    {
+        var searching = new List<IdentityJob>(jobs.Count);
         foreach (var job in jobs)
         {
             try { await _jobRepo.UpdateStateAsync(job.Id, IdentityJobState.BridgeSearching, ct: ct); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogWarning(ex, "Could not transition job {JobId} to BridgeSearching", job.Id);
+                continue;
             }
+            searching.Add(job);
             await _operations.UpdateBridgeOperationStageAsync(operationByJobId.GetValueOrDefault(job.Id), MediaOperationStage.ProviderLookup, 10, BridgeIdentityDecisions.FindOwnedBookHandoffQid(job) is null ? "Searching Wikidata bridge IDs." : "Using the Wikidata identity from the owned book.", ct).ConfigureAwait(false);
             await _operations.MarkBridgeCapabilityRunningAsync(job, operationByJobId.GetValueOrDefault(job.Id), ct).ConfigureAwait(false);
         }
 
+        if (searching.Count == 0) return;
         List<BridgeJobContext> contexts;
 
         try
         {
-            var loaded = await _contextLoader.LoadAsync(jobs, operationByJobId, ct);
+            var loaded = await _contextLoader.LoadAsync(searching, operationByJobId, ct);
             contexts = loaded.Contexts;
             await _batchResolver.ResolveAsync(contexts, loaded.LineagesByEntity, reconAdapter, ct);
         }
@@ -128,11 +144,11 @@ public sealed class BridgeBatchPoller
         {
             _logger.LogError(ex,
                 "Wikidata: batch resolution failed for {Count} job(s) — resetting for retry",
-                jobs.Count);
+                searching.Count);
 
             // Reset all jobs from BridgeSearching back to their pre-lease state
             // so the next poll cycle can retry them.
-            foreach (var job in jobs)
+            foreach (var job in searching)
             {
                 try
                 {
@@ -157,11 +173,9 @@ public sealed class BridgeBatchPoller
                 }
             }
 
-            return jobs.Count;
+            return;
         }
 
         await _batchFinisher.FinishAsync(contexts, reconAdapter, ct);
-
-        return jobs.Count;
     }
 }

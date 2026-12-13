@@ -303,10 +303,9 @@ public sealed class IngestionOptions
     public int PollIntervalSeconds { get; set; } = 300;
 
     /// <summary>
-    /// Seconds to wait after the last FileSystemWatcher/poll event before
-    /// flushing the collected file batch into the debounce queue. Default: 30.
+    /// Maximum seconds to collect incoming events before per-file settling. New arrivals never extend it.
     /// </summary>
-    public int FswQuietPeriodSeconds { get; set; } = 30;
+    public int FswQuietPeriodSeconds { get; set; } = 1;
 
     public TimeSpan FswQuietPeriod =>
         TimeSpan.FromSeconds(Math.Max(1, FswQuietPeriodSeconds));

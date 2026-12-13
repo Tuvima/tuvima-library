@@ -11,9 +11,16 @@ public sealed class ConfiguredIdentityBypassLibraries(IConfigurationLoader confi
     {
         var kinds = kindSource?.GetKinds() ?? configuration.LoadLibraryKinds().Kinds;
         return configuration.LoadLibraries().Libraries
-            .Where(library => LibraryKindLookupPolicy.BypassesExternalIdentity(library, kinds)
-                && !string.IsNullOrWhiteSpace(library.Id))
+            .Where(library => !string.IsNullOrWhiteSpace(library.Id)
+                && (LibraryKindLookupPolicy.BypassesExternalIdentity(library, kinds) || UsesInPlaceFallback(library)))
             .Select(library => library.Id)
             .ToArray();
     }
+
+    // Keep the read model on the same local policy as the intake gate. Do not allow
+    // a missing account to waive identity checks on a managed or protected destination.
+    private bool UsesInPlaceFallback(LibraryFolderConfig library) =>
+        !library.IsVault && library.Sources.Count > 0 && library.Sources.All(source => !source.AllowsFileMutation)
+        && IdentificationSourceRules.IsHeld(library.KindKey, name =>
+            configuration.LoadProvider(name) is { } provider && IdentificationSourceRules.IsWorking(provider));
 }

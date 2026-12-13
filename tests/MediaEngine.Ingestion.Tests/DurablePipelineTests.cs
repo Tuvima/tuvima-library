@@ -128,6 +128,42 @@ public sealed partial class DurablePipelineTests : IDisposable
 
     // ── Test 1: File ingestion creates an identity job ────────────────────
 
+    private sealed class AccountGate : IIdentificationSourceGate
+    {
+        public bool Connected { get; set; }
+        public bool IsHeld(string fullPath) => false;
+        public bool UsesLocalFallback(string fullPath) => !Connected;
+    }
+
+    [Fact]
+    public async Task InPlaceAssetIsMatchedOnTheFirstScanAfterConnectingAndIsNotAddedTwice()
+    {
+        var gate = new AccountGate();
+        var filePath = CreateWatchFile("Example (2020).mp4");
+        var bytes = await File.ReadAllBytesAsync(filePath);
+        for (var i = 0; i < 2; i++)
+            _processors.QueueResult(new ProcessorResult
+            {
+                FilePath = filePath,
+                DetectedType = MediaType.Movies,
+                Claims = [new ExtractedClaim { Key = "title", Value = "Example", Confidence = 0.95 }],
+            });
+        await RunPipelineAsync(account: gate);
+        var asset = Assert.IsType<MediaAsset>(await _assetRepo.FindByPathRootAsync(filePath));
+        Assert.Null(await _identityJobRepo.GetByEntityAsync(asset.Id));
+
+        await RunPipelineAsync(account: gate, expectNoWork: true);
+        Assert.Null(await _identityJobRepo.GetByEntityAsync(asset.Id));
+        gate.Connected = true;
+        await RunPipelineAsync(account: gate);
+        Assert.NotNull(await _identityJobRepo.GetByEntityAsync(asset.Id));
+        await RunPipelineAsync(account: gate, expectNoWork: true);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(filePath));
+        using var db = _dbFactory.Connection.CreateConnection();
+        Assert.Equal(1, db.ExecuteScalar<int>("SELECT COUNT(*) FROM media_assets"));
+        Assert.Equal(1, db.ExecuteScalar<int>("SELECT COUNT(*) FROM identity_jobs"));
+    }
+
     [Fact]
     public async Task IngestionEngine_ValidEpub_CreatesIdentityJobWithQueuedState()
     {
@@ -1734,7 +1770,8 @@ public sealed partial class DurablePipelineTests : IDisposable
         string duplicatePolicy = LibraryDuplicatePolicies.KeepOne,
         bool managedWatchFolder = false,
         bool expectNoWork = false,
-        string? libraryDuplicatePolicy = null)
+        string? libraryDuplicatePolicy = null,
+        AccountGate? account = null)
     {
         var libraryId = localOnly
             ? "99999999-9999-4999-8999-999999999999"
@@ -1797,7 +1834,19 @@ public sealed partial class DurablePipelineTests : IDisposable
 
         using var debounce = new DebounceQueue(debounceOptions);
 
-        using var engine = CreateEngine(debounce, options, logger, mutationGate: managedWatchFolder ? new SourceMutationPolicyGate() : null);
+        if (account is not null)
+        {
+            options.AutoOrganize = false;
+            options.LibraryFolders = [new LibraryFolderEntry
+            {
+                Id = libraryId, Name = "Movies", Kind = LibraryKinds.Catalogued, KindKey = "movies",
+                MetadataPolicy = LibraryMetadataPolicies.Enriched, MediaTypes = [MediaType.Movies],
+                Sources = [new LibrarySourceEntry { Id = "in-place", Path = _watchDir, AccessMode = LibrarySourceAccessModes.ReadOnly }]
+            }];
+        }
+
+        using var engine = CreateEngine(debounce, options, logger, mutationGate: managedWatchFolder ? new SourceMutationPolicyGate() : null,
+            account: account);
 
         // Wait for the pipeline to have handled every media file that is in the watch folder right now.
         var handledTarget = _bgWorker.Completed + (expectNoWork ? 0 : _mediaFilesInWatchDir.Count(File.Exists));
@@ -1838,7 +1887,8 @@ public sealed partial class DurablePipelineTests : IDisposable
         ILogger<IngestionEngine>? logger = null,
         IMediaEntityChainFactory? chainFactory = null,
         ISourceMutationPolicyGate? mutationGate = null,
-        IFileWatcher? watcher = null) =>
+        IFileWatcher? watcher = null,
+        AccountGate? account = null) =>
         IngestionEngineFactory.Create(
             watcher ?? _watcher,
             debounce,
@@ -1883,6 +1933,7 @@ public sealed partial class DurablePipelineTests : IDisposable
             operationTracker: _operationTracker,
             operationRepository: _operationRepo,
             libraryFolderResolver: new LibraryFolderResolver(new OptionsMonitorStub<IngestionOptions>(options)),
+            identificationGate: account,
             sourceMutationPolicyGate: mutationGate);
 
     private static StageOutcomeFactory CreateOutcomeFactory() =>

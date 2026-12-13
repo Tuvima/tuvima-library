@@ -63,7 +63,8 @@ public sealed class RetailProviderAttempts
         MediaTypePipeline pipeline,
         IReadOnlyList<string> enabledProviders,
         Dictionary<string, string> hints,
-        CancellationToken ct)
+        CancellationToken ct,
+        MusicAlbumManifestWriter? manifests = null)
     {
         var strategy = pipeline.Strategy;
         var hydrationConfig = executionConfig.Hydration;
@@ -79,11 +80,13 @@ public sealed class RetailProviderAttempts
         var bestScore = 0.0;
         var providerRank = 0;
         var providerFailures = 0;
+        DateTimeOffset? retryAt = null;
         // Failures where the provider rejected our request (HTTP 4xx). When these are the only
         // failures the job consumes its poison budget instead of waiting for a provider forever.
         var rejectedProviderFailures = 0;
         var sequentialBridgeIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var acceptedIdentity = false;
+        var reusedCompleteRelease = false;
         var acceptedEnrichmentProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var acceptedProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var (configuredLanguage, configuredCountry, _) = _settings.GetConfiguredLocale();
@@ -116,6 +119,9 @@ public sealed class RetailProviderAttempts
 
             var pipelineEntry = attempt.Entry;
             var providerName = pipelineEntry.Name;
+            if (reusedCompleteRelease && IsEnrichmentPurpose(pipelineEntry.Purpose)
+                && string.Equals(providerName, "apple_api", StringComparison.OrdinalIgnoreCase))
+                continue;
             var attemptHints = attempt.Hints;
             providerRank++;
             var isFallbackIdentityAttempt = pipelineEntry.UseAsIdentityFallback
@@ -199,7 +205,11 @@ public sealed class RetailProviderAttempts
                     providerName, job.EntityId, mediaType, lookupRequest.Title, lookupRequest.ShowName,
                     lookupRequest.SeasonNumber, lookupRequest.EpisodeNumber);
 
-                var claims = await provider.FetchAsync(lookupRequest, ct);
+                var reusedTrack = mediaType == MediaType.Music && manifests is not null && lineage is not null
+                    && string.Equals(providerName, "musicbrainz", StringComparison.OrdinalIgnoreCase)
+                    ? await manifests.TryReadTrackAsync(lineage, attemptHints, ct).ConfigureAwait(false)
+                    : null;
+                var claims = reusedTrack ?? await provider.FetchAsync(lookupRequest, ct);
                 if (claims.Count == 0)
                 {
                     continue;
@@ -330,6 +340,13 @@ public sealed class RetailProviderAttempts
                         ct).ConfigureAwait(false);
                 }
 
+                if (reusedTrack is not null && acceptedIdentity && decision.Outcome == "AutoAccepted"
+                    && reusedTrack.Any(c => c.Key == MetadataFieldConstants.CoverUrl))
+                {
+                    reusedCompleteRelease = true;
+                    _logger.LogDebug("Music: reused the exact release and recording for {EntityId}", job.EntityId);
+                }
+
                 if (attempt.AllowAcceptedTransition
                     && fallbackIdentityAccepted
                     && pipelineEntry.AcceptedTransition is { } transition
@@ -422,6 +439,11 @@ public sealed class RetailProviderAttempts
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 providerFailures++;
+                if (ex is RateLimitedDependencyException { RetryAfter: { } pause })
+                {
+                    var until = DateTimeOffset.UtcNow.Add(pause);
+                    if (retryAt is null || until > retryAt) retryAt = until;
+                }
                 // Only genuine provider-side outages wait without consuming the poison
                 // budget. Rejected requests and local faults (e.g. a claim write that
                 // fails every time) must eventually stop retrying.
@@ -465,7 +487,7 @@ public sealed class RetailProviderAttempts
             rejectedProviderFailures,
             sequentialBridgeIds,
             acceptedEnrichmentProviders,
-            acceptedProviders);
+            acceptedProviders, retryAt);
     }
 }
 
@@ -478,4 +500,5 @@ internal sealed record RetailAttemptOutcome(
     int RejectedProviderFailures,
     Dictionary<string, string> SequentialBridgeIds,
     HashSet<string> AcceptedEnrichmentProviders,
-    HashSet<string> AcceptedProviders);
+    HashSet<string> AcceptedProviders,
+    DateTimeOffset? RetryAt = null);

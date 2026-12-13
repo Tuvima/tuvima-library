@@ -105,6 +105,9 @@ public sealed class WikidataResolveRequest
     /// </summary>
     public string? SeriesTitle { get; init; }
 
+    /// <summary>Ordinal within SeriesTitle. Never compare positions across unrelated sequences.</summary>
+    public string? SeriesPosition { get; init; }
+
     /// <summary>Optional TV season hint used by bridge scoring.</summary>
     public int? SeasonNumber { get; init; }
 

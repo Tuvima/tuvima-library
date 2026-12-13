@@ -143,7 +143,7 @@ public sealed partial class UiShellRenderTests
 
         // Below the divider: Settings and Sign out (Switch profile only appears with more than one profile).
         Assert.Single(cut.FindAll(".phone-nav-menu__divider"));
-        Assert.Equal(["Settings", "Sign out"], AccountRows(cut));
+        Assert.Equal(["Settings", "About & credits", "Sign out"], AccountRows(cut));
         Assert.Equal("/auth/logout", cut.Find(".phone-nav-menu__signout-form").GetAttribute("action"));
     }
 
@@ -154,7 +154,7 @@ public sealed partial class UiShellRenderTests
 
         cut.Find(".layout-shell__menu-button").Click();
 
-        cut.WaitForAssertion(() => Assert.Equal(["Settings", "Switch profile", "Sign out"], AccountRows(cut)));
+        cut.WaitForAssertion(() => Assert.Equal(["Settings", "About & credits", "Switch profile", "Sign out"], AccountRows(cut)));
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public sealed partial class UiShellRenderTests
         cut.WaitForAssertion(() =>
         {
             Assert.Equal(["Home", "My List", "Watch", "Listen", "Read"], Labels(cut.FindAll(".phone-nav-menu__nav ul:first-of-type a")));
-            Assert.Equal(["Sign out"], AccountRows(cut));
+            Assert.Equal(["About & credits", "Sign out"], AccountRows(cut));
             Assert.DoesNotContain("Settings", cut.Find(".phone-nav-menu").TextContent, StringComparison.Ordinal);
             Assert.DoesNotContain("Recently added", cut.Find(".phone-nav-menu").TextContent, StringComparison.Ordinal);
         });

@@ -227,6 +227,18 @@ public sealed class BaselineComparerTests : IDisposable
     }
 
     [Fact]
+    public void Compare_ReportsReadyDelaySeparatelyFromIdentification()
+    {
+        var before = Record();
+        var after = Record();
+        before.Timings.StartToReady["books/A.epub"] = 5;
+        after.Timings.StartToReady["books/A.epub"] = 20;
+        var delay = Assert.Single(BaselineComparer.Compare(before, after).Timings);
+        Assert.Equal("ready/books/A.epub", delay.Subject);
+        Assert.True(delay.BeyondMargin);
+    }
+
+    [Fact]
     public void Compare_IgnoresTimingStepsThatMovedByUnderASecond()
     {
         var before = Record();

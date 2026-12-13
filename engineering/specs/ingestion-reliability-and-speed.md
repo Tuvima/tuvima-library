@@ -1,12 +1,14 @@
 # Ingestion reliability and speed across Tuvima Library and Tuvima.Wikidata
 
-**Draft v2 · 2026-12-12** · Tuvima Library `6d279882e` · Tuvima.Wikidata `140968a` (3.13.0) · [Safe intake and recovery](archive/safe-intake-and-recovery.md) · [Ingestion and readiness](archive/ingestion-and-readiness.md)
+**Implementation in progress · v3 · 2026-12-12** · Code reviewed at Tuvima Library `6d279882e` and Tuvima.Wikidata `140968a` (3.13.0) · [Safe intake and recovery](archive/safe-intake-and-recovery.md) · [Ingestion and readiness](archive/ingestion-and-readiness.md)
 
 ## 1. Goal
 
 A person should be able to copy a folder into Tuvima, walk away and find the right titles in their library, even if the Engine restarts. **Protect existing records and make interrupted work recoverable first.** Then shorten the wait from a finished copy to the moment the person can open the title.
 
-This revision covers both products. Tuvima Library manages files, saves progress and decides when a title is ready. Tuvima.Wikidata looks up identifiers, people, editions and series. The priority where they meet is keeping a temporary lookup failure distinct from a completed search that found nothing.
+Tuvima Library manages files, saves progress and decides when a title is ready. Tuvima.Wikidata looks up identifiers, people, editions and series. The priority where they meet is keeping a temporary lookup failure distinct from a completed search that found nothing.
+
+Version 3 adds [implementation model and effort choices](#implementation-model-and-effort) for all seven phases. These settings apply to coding work only. The product experience, local AI settings and acceptance criteria stay the same.
 
 ### Product walkthrough
 
@@ -72,6 +74,32 @@ Keep the lookup outcome, safe failure category and next eligible retry time with
 
 **Sequence.** WP1 measures both repositories. WP2–WP5 protect Library state. Start WP5A with a failing cross-repository test in WP1, then integrate with WP5 recovery. WP5B protects shared data. WP6–WP8 improve the Engine. Prioritise WP8A alongside those changes when traces show Wikidata waits. WP9 validates the package pair in the Engine. Each change must be independently reviewable and reversible.
 
+### Implementation model and effort
+
+Use the first two columns to find each phase and its work packages. The model and reasoning effort apply to the implementation and its focused tests. Package dependencies still determine when work can start. Run WP5A's initial reproduction under WP1, then use the WP5A setting for the fix.
+
+| Phase | Work package | Model | Effort | Reason for the choice |
+|---|---|---|---|---|
+| 1. Establish the baseline | WP1 · Measurements and replay | `gpt-6.2-sol` | `medium` | Extend the existing harness and check timing and file accounting across both builds. |
+| 2. Protect existing records | WP2 · Moves and cleanup | `gpt-6.3-astra` | `medium` | Trace every path that can remove a record or file when discovery is incomplete. |
+| 2. Protect existing records | WP3 · Intake and refresh | `gpt-6.3-astra` | `medium` | Check recovery at each handoff between file changes, database writes and job creation. |
+| 3. Make recovery reliable | WP4 · Duplicate handling | `gpt-6.2-sol` | `medium` | A controlled three-caller test can isolate lock ownership and cancellation. |
+| 3. Make recovery reliable | WP5 · Job leases and restarts | `gpt-6.3-astra` | `high` | Reason through late writers, expired leases and crash recovery across workers. |
+| 3. Make recovery reliable | WP5A · Wikidata failure handling | `gpt-6.3-astra` | `high` | Follow partial results, retry deadlines and cancellation through both repositories to durable state. |
+| 3. Make recovery reliable | WP5B · Cache and identity accuracy | `gpt-6.2-sol` | `medium` | Test expiry, namesakes and incomplete series independently with deterministic fixtures. |
+| 4. Start stable files promptly | WP6 · Watcher and polling | `gpt-6.2-sol` | `medium` | Use controlled timing tests to check active copies, missed events and recovery. |
+| 5. Stream large scans | WP7 · Bounded discovery | `gpt-6.2-sol` | `medium` | Compare small changes to paging and queue limits against WP1 measurements. |
+| 6. Reduce lookup delays | WP8 · Engine scheduling | `gpt-6.2-sol` | `medium` | Let the measured bottleneck select one experiment at a time. |
+| 6. Reduce lookup delays | WP8A · Wikidata concurrency | `gpt-6.3-astra` | `medium` | Coordinate ordering, shared requests and partial completion across package and Engine. |
+| 7. Verify and release | WP9 · Compatibility, regression and rollback | `gpt-6.2-sol` | `low` | Run scripted comparisons and report differences. Route failures back to the owning package before release. |
+
+**Keep implementation fast and token use proportionate.**
+
+- Start with the relevant package, its linked code, the acceptance test and the last measured result. Reuse setup and fixtures across adjacent packages. Keep WP5 and WP5A together while tracing retry ownership. Avoid reloading both repositories on every change.
+- Run builds, comparisons and repeated test cases with scripts. Retain full logs under ignored `.tmp/` and pass on only changed metrics, failing assertions, relevant stack frames and evidence paths. Run focused tests during implementation and keep the complete WP9 checks.
+- If a focused reproduction and one attempted fix leave a race, data-loss risk or conflicting cross-repository outcome unresolved, use `gpt-6.3-astra` at `high` for that issue only. If already at `high`, isolate the failing sequence before spending more tokens. Resume the table setting once the regression test passes.
+- At each phase boundary record the actual model, effort, elapsed time, available token counts, reruns and test result. Compare total time and tokens through a passing result, including rework. These assignments are starting choices. No measured model speedup or token saving is assumed.
+
 ### Ownership and current configuration
 
 | Owner | Responsibility |
@@ -80,7 +108,7 @@ Keep the lookup outcome, safe failure category and next eligible retry time with
 | Tuvima.Wikidata | External lookup and scoring, response validation, typed results, cancellation, short HTTP retries, host limits, shared entity fetches and diagnostics. Keep the core independent of Engine storage and scheduling. |
 | Joint | WP1, WP5A, WP5B, WP8A and WP9 specify what crosses the package boundary and how to test it. Wikidata links below point to the inspected revision. |
 
-[Central package versions](../../Directory.Packages.props#L80) pin both packages at 3.13.0, matching the reviewed [core](https://github.com/Tuvima/tuvima-wikidata/blob/140968a7199444516396399367bee3966e5ceec8/src/Tuvima.Wikidata/Tuvima.Wikidata.csproj#L11) and [ASP.NET Core](https://github.com/Tuvima/tuvima-wikidata/blob/140968a7199444516396399367bee3966e5ceec8/src/Tuvima.Wikidata.AspNetCore/Tuvima.Wikidata.AspNetCore.csproj#L11) projects. Verify the resolved binaries in WP1. Editing the sibling checkout alone cannot change the Engine.
+At review, [central package versions](../../Directory.Packages.props) pinned both packages at 3.13.0, matching the reviewed [core](https://github.com/Tuvima/tuvima-wikidata/blob/140968a7199444516396399367bee3966e5ceec8/src/Tuvima.Wikidata/Tuvima.Wikidata.csproj#L11) and [ASP.NET Core](https://github.com/Tuvima/tuvima-wikidata/blob/140968a7199444516396399367bee3966e5ceec8/src/Tuvima.Wikidata.AspNetCore/Tuvima.Wikidata.AspNetCore.csproj#L11) projects. The implementation now pins both packages at 3.14.0. The Engine build uses the binaries from the public NuGet feed.
 
 [Engine registration](../../src/MediaEngine.Api/DependencyInjection/TuvimaProviderServiceCollectionExtensions.cs#L296) builds one reconciler with a named HTTP client and disables the standard app resilience handler. It supplies a 24-hour response cache, 400 ms entity collection window and maximum batch size of 50. Wikidata and Wikipedia allow three concurrent requests and three starts per second per host, Commons two of each. The [package defaults](https://github.com/Tuvima/tuvima-wikidata/blob/140968a7199444516396399367bee3966e5ceec8/src/Tuvima.Wikidata/WikidataReconcilerOptions.cs#L36) include a 30-second attempt timeout and three retries. Keep these as the control. Do not add a second transport retry handler or raise host limits.
 
@@ -243,6 +271,45 @@ Ship recovery fixes separately. Enable scheduling changes independently on test 
 
 A paused writer can look finished, especially on a share. Keep conservative source-specific checks where the five-second target would be unsafe. A disconnected source may delay cleanup. Keep the reason visible to administrators and retry once it is accessible. A quick fingerprint is sampled for large files. Where the original is gone and identity evidence conflicts, retain both records for resolution instead of transferring history on a guess. Power-loss durability remains subject to the existing SQLite configuration.
 
+## 9. Implementation evidence on 2026-12-12
+
+### What changed
+
+- **WP1.** The baseline exporter and comparer report elapsed time to the stored Ready mark separately from identification. Re-exporting the original generated sample found 20 files with Ready marks between 15.2 and 263.2 seconds. That run registered 32 catalogue assets and 14 View files. It held 22 inputs for unavailable providers and failed complete input accounting. Keep it as a diagnostic sample.
+- **WP2–WP4.** Missing-file cleanup checks for possible moves and incomplete inventory before deleting a record. Failed refreshes stop before successful completion. Duplicate checks share a lease until the last owner or waiter leaves.
+- **WP5–WP5B.** Startup recovery releases abandoned reservations and retains review intent and future retry dates. A leased bridge result and its accepted candidate commit together. A superseded reservation cannot commit that result. Rate limits retain the retry time. Cache promotion respects the saved expiration.
+- **WP6–WP8A.** A new arrival cannot postpone the first watcher flush. Per-file settling and bounded scan probes protect files still being copied. The fallback retries failed sweeps. Music and non-music bridge groups can finish independently. The package overlaps independent identifiers within the existing host limit.
+- **WP9.** [Release 3.14.0](https://github.com/Tuvima/tuvima-wikidata/commit/70ab22840395d484632ee6e279dd8f7572571a02) and [the compatibility baseline](https://github.com/Tuvima/tuvima-wikidata/commit/adbd1c06bf13bdf4b0da7245d794e8d82674347f) are on main. Both package binaries in the separate Debug Engine build matched the public NuGet downloads by SHA-256. Both Wikidata targets passed 304 offline tests each. The Debug solution and the two production apps built without warnings, and 149 focused tests passed.
+
+| Final Library suite | Passed | Skipped | Configuration |
+|---|---:|---:|---|
+| Ingestion | 848 | 2 | Separate Debug output |
+| Storage | 2,533 | 0 | Isolated checkout with shipped configuration |
+| Providers | 1,557 | 2 | Separate Debug output |
+
+The storage tests for shipped settings require the original defaults. Four failed in the configured working tree before the isolated rerun. The search-history UI check passed on rerun.
+
+### Search timing
+
+The workload used 15 movie lookup requests with 12 distinct IMDb identifiers and three duplicates. A local HTTP handler returned an empty search response after a fixed delay. Each measurement used a fresh client with caching and retries disabled. The table reports the median of three runs after one warm-up. Each run made 12 requests and returned 15 correct no-match results.
+
+| Simulated latency and request budget | Maximum concurrent requests | 3.13.0 | 3.14.0 |
+|---|---:|---:|---:|
+| 100 ms, no rate limit | 1 | 1,295 ms | 1,293 ms |
+| 100 ms, no rate limit | 2 | 1,299 ms | 651 ms |
+| 100 ms, no rate limit | 3 | 1,301 ms | 432 ms |
+| 500 ms, Engine limit of three per second | 3 | 6,088 ms | 4,261 ms |
+
+The rate-limited search step took 30% less time. Actual time to Ready also includes file processing, provider availability, enrichment and placement.
+
+### Open acceptance work
+
+Run the matched cold, warm and restart comparisons with complete input coverage. Validate large scans, crash boundaries, provider outages, partial series responses and lease expiry across the remaining worker paths. Check the live Expanse series assertion separately. The [follow-up integration job](https://github.com/Tuvima/tuvima-wikidata/actions/runs/49017786026/job/150772236625) recorded 73 failures amid repeated Wikidata maxlag responses. Local attempts on 3.13.0 and 3.14.0 both encountered maxlag before reaching the assertion. The earlier broad offline run also exposed a Dashboard date assertion that still fails on the local time zone. Avoid inferring overall ingestion speed from the simulated search step.
+
+### Follow-up provider verification
+
+The [metadata and artwork verification report](../reports/2026-12-12-ingestion-implementation.md) separates the original and updated live runs, the recorded replay and the focused checks. Use the per-file report alongside the JSON record. A Ready timestamp and an idle Engine measure different outcomes. Keep the comparison open when a provider answer is missing, a run reaches its budget or other work is waiting for a capability.
+
 ## Completion summary
 
-The first changes should protect files and edits, resume interrupted work and keep a temporary Wikidata outage from becoming a final decision. The speed changes should let finished files start promptly and let independent titles appear while slower searches continue. Accept both products together only when the same library survives the tests, the right people and series are linked, and the measured wait falls. This draft changes no runtime behaviour.
+The published package and local Engine changes protect interrupted work and shorten independent lookups. Files still need to settle before ingestion, and the existing Ready rules still apply. Full acceptance remains open until a complete sample demonstrates correct placement, safe recovery and a measured reduction in time to Ready.

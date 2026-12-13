@@ -41,10 +41,16 @@ public sealed partial class ConfigDrivenAdapter
             ? (int?)parsedExpected
             : null;
 
-        Task<CollectedMembers?> Collect() => CollectPagesAsync(sequenceRequest, rule, context, baseUrl, apiKey, container, expectedFromParent, ct);
+        Task<CollectedMembers?> Collect(CancellationToken token) =>
+            CollectPagesAsync(sequenceRequest, rule, context, baseUrl, apiKey, container, expectedFromParent, token);
         var collected = rule.Cache?.Store == FollowUpCacheStores.Memory
-            ? await FetchRememberedAsync(_pagedLookups, $"paged:{container}", Collect).ConfigureAwait(false)
-            : await Collect().ConfigureAwait(false);
+            ? await _pagedLookups.GetAsync(
+                ComputeSha256($"paged:{baseUrl}:{apiKey}:{container}:{expectedFromParent}:{request.Language}:{request.Country}"),
+                Collect,
+                result => result is { CompletedAllPages: true, Members.Count: > 0 }
+                    && (expectedFromParent ?? result.ResponseTotal ?? result.Members.Count) == result.Members.Count, ct)
+                .ConfigureAwait(false)
+            : await Collect(ct).ConfigureAwait(false);
         if (collected is null)
         {
             return;
@@ -110,9 +116,10 @@ public sealed partial class ConfigDrivenAdapter
             }
 
             var expectedTotal = expectedFromParent ?? responseTotal;
-            var complete = results.Count < paging.PageSize
-                || (expectedTotal.HasValue && members.Count >= expectedTotal.Value);
-            if (results.Count == 0 || complete)
+            var complete = expectedTotal.HasValue
+                ? members.Count == expectedTotal.Value
+                : results.Count < paging.PageSize;
+            if (results.Count < paging.PageSize || complete)
             {
                 completedAllPages = complete;
                 break;

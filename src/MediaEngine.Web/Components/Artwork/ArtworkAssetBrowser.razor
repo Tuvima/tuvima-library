@@ -124,7 +124,7 @@
             <dl>
                 <div><dt>@L["Common_Dimensions"]</dt><dd>@Dimensions(_viewerAsset)</dd></div>
                 <div><dt>@L["ArtworkAssetBrowser_Aspect"]</dt><dd>@_viewerAsset.Aspect</dd></div>
-                <div><dt>@L["Common_Source"]</dt><dd>@(_viewerAsset.SourceProvider ?? "Library")</dd></div>
+                <div><dt>@L["Common_Source"]</dt><dd><ProviderCreditLink Source="@_viewerAsset.SourceProvider" /></dd></div>
                 <div><dt>@L["Common_Added"]</dt><dd>@(_viewerAsset.CreatedAt?.LocalDateTime.ToString("d") ?? "Not recorded")</dd></div>
                 <div><dt>@L["Common_UsedBy"]</dt><dd>@_viewerAsset.LinkCount assignment@(_viewerAsset.LinkCount == 1 ? string.Empty : "s")</dd></div>
                 <div><dt>@L["ArtworkAssetBrowser_PreferredUses"]</dt><dd>@_viewerAsset.PreferredLinkCount</dd></div>

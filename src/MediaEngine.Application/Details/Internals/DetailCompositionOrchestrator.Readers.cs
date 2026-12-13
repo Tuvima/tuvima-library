@@ -472,6 +472,22 @@ internal sealed partial class DetailCompositionOrchestrator
 
     private sealed record SecondaryTitleSelection(string? Text, string? Kind, bool HasMore);
 
+    private async Task<IReadOnlyList<ExternalSourceLinkViewModel>> WithArtworkCreditAsync(
+        Guid? owner, IReadOnlyList<ExternalSourceLinkViewModel> links, CancellationToken ct)
+    {
+        if (!owner.HasValue || owner == Guid.Empty) return links;
+        var images = await _entityAssets.GetByEntityAsync(owner.Value.ToString("D"), null, ct);
+        var roles = images.Where(a => a.IsPreferred && a.SourceProvider == "fanart_tv"
+                && a.AssetTypeValue is "Logo" or "Background")
+            .Select(a => a.AssetTypeValue.ToLowerInvariant()).Distinct().Order().ToArray();
+        if (roles.Length == 0) return links;
+        return [.. links, new ExternalSourceLinkViewModel
+        {
+            Key = "fanart_tv", SourceName = "Fanart.tv", Url = "https://fanart.tv/",
+            Label = $"Fanart.tv ({string.Join(", ", roles)})",
+        }];
+    }
+
     private async Task<WorkArtworkFallback> LoadWorkArtworkFallbackAsync(Guid workId, CancellationToken ct)
     {
         using var conn = _db.CreateConnection();

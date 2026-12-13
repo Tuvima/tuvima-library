@@ -75,6 +75,10 @@ public sealed class PluginRestoreService(PluginFileService files, PluginFileEdit
         var found = new List<(string, PluginFileTarget, string?)>();
         foreach (var (pluginId, target) in files.OfficialFiles())
         {
+            if (target.Format == PluginFileFormat.SourceFile)
+            {
+                continue;
+            }
             var text = await files.ReadTextAsync(target, ct).ConfigureAwait(false);
             string? reason;
             if (text is null)

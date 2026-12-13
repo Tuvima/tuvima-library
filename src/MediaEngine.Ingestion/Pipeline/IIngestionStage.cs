@@ -34,11 +34,13 @@ internal sealed class IngestionPipelineContext(IngestionCandidate candidate)
 {
     public IngestionCandidate Candidate { get; } = candidate;
     public LibraryFolderEntry? Library { get; set; }
+    public bool LocalFallback { get; set; }
+    public bool BypassesExternalIdentity => LocalFallback || Library?.BypassesExternalIdentity == true;
     public MediaOperation? DurableOperation { get; set; }
     public Guid LogEntryId { get; set; }
     public System.Diagnostics.Stopwatch? PipelineStopwatch { get; set; }
     public HashResult? Hash { get; set; }
-    public SemaphoreSlim? HashLock { get; set; }
+    public IDisposable? HashLock { get; set; }
     public ProcessorResult? ProcessorResult { get; set; }
     /// <summary>Sibling cover image (cover.jpg, folder.jpg, …) used only when the file has no embedded cover.</summary>
     public FolderCoverImage? FolderCover { get; set; }

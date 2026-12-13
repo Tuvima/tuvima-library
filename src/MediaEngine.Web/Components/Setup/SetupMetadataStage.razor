@@ -1,175 +1,34 @@
 @namespace MediaEngine.Web.Components.Setup
-@using MediaEngine.Contracts.Settings
 @using MediaEngine.Contracts.Setup
-@using MediaEngine.Web.Components.Shared
-@using MediaEngine.Web.Components.Shared.Providers
-@inject IAppDialogService DialogService
 @inject IStringLocalizer<SharedStrings> L
 
 <div class="setup-stage-content">
     <div class="setup-stage__heading">
-        <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.CloudSync" />
+        <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Language" />
         <div>
-            <h2 id="setup-stage-title">@L["SetupMetadataStage_ConnectYourMetadataSources"]</h2>
-            <p>@L["SetupMetadataStage_ChooseWhereInformationAboutYour"]</p>
+            <h2 id="setup-stage-title">@L["SetupMetadata_LibraryLanguage"]</h2>
+            <p>@L["SetupMetadata_LibraryLanguageHelp"]</p>
         </div>
     </div>
-
-    <SetupLocaleStage Value="@Locale" ValueChanged="LocaleChanged" ShowDisplay="false" ShowMetadata="true" />
-
-    @if (Catalogue.Count > 0)
+    @if (Locale is null)
     {
-        <div data-testid="setup-sources-cards">
-            @foreach (var group in TileGroups)
-            {
-                <section class="setup-provider-group" data-group="@group.Key">
-                    <h3>@group.Title</h3>
-                    <div class="setup-provider-grid">
-                        @foreach (var provider in group.Providers)
-                        {
-                            <AppListCard Title="@provider.DisplayName" Description="@Purpose(provider)">
-                                <Logo><AppProviderLogo ImageUrl="@provider.IconPath" Icon="@provider.MaterialIcon" AccentColor="@provider.AccentColor" FallbackText="@Initials(provider.DisplayName)" AltText="" /></Logo>
-                                <Status>@StatusBadge(provider)</Status>
-                                <Footer>@ConnectButton(provider)</Footer>
-                            </AppListCard>
-                        }
-                    </div>
-                </section>
-            }
-        </div>
-    }
-    else if (Loading)
-    {
-        @* Tile skeletons while the sources load (first-run setup rework, states table): the same three-to-a-row grid the tiles use. *@
-        <div class="setup-provider-grid" role="status" aria-label="@L["SetupMetadataStage_FindingMetadataSourcesForYour"].Value" data-testid="setup-sources-skeleton">
-            @for (var index = 0; index < 6; index++)
-            {
-                <AppSkeleton Width="100%" Height="5.5rem" />
-            }
-        </div>
+        <AppAlert Tone="AppUiTone.Warning">@L["SetupPage_LanguageSettingsCouldNotBe"]</AppAlert>
+        <AppButton Label="@L["Common_TryAgain"].Value" OnClick="Retry" Disabled="@Busy" />
     }
     else
     {
-        <div data-testid="setup-sources-error">
-            <AppErrorState Title="@L["SetupMetadataStage_CouldNotLoadTitle"].Value" Message="@L["SetupMetadataStage_CouldNotLoadMessage"].Value" />
-            <AppButton Label="@L["Common_TryAgain"].Value" StartIcon="@AppMaterialIcons.Outlined.Refresh" ButtonStyle="AppButtonStyle.Outlined" OnClick="TryAgainAsync" data-testid="setup-sources-try-again" />
-        </div>
+        <SetupLocaleStage Value="@Locale" ValueChanged="LocaleChanged" ShowDisplay="false" ShowMetadata="true" />
     }
-
-    @* Skip for now (quiet) and Continue (primary) are both always there, as in the design. Continue waits for a saved key; Skip is how a person carries on without one. *@
     <SetupStageFooter Back="Back">
-        <AppButton Label="@L["SetupLibrariesStage_SkipForNow"].Value" ButtonStyle="AppButtonStyle.Text" Disabled="@(Busy || Loading)" OnClick="Defer" />
-        <AppButton Label="@L["Common_Continue"].Value" EndIcon="@AppMaterialIcons.Outlined.ArrowForward" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Loading="@Busy" Disabled="@(Busy || Loading || !AnythingConfigured)" OnClick="Continue" />
+        <AppButton Label="@L["Common_Continue"].Value" EndIcon="@AppMaterialIcons.Outlined.ArrowForward" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Loading="@Busy" Disabled="@(Busy || Locale is null)" OnClick="Continue" />
     </SetupStageFooter>
 </div>
 
 @code {
-    [Parameter, EditorRequired] public IReadOnlyList<ProviderCatalogueDto> Catalogue { get; set; } = [];
-    [Parameter] public string? SetupSession { get; set; }
-    /// <summary>The metadata language is one pre-filled line above the sources; it is saved with the step.</summary>
     [Parameter] public SetupLocaleDto? Locale { get; set; }
     [Parameter] public EventCallback<SetupLocaleDto> LocaleChanged { get; set; }
-    /// <summary>True once the page has asked the Engine for the sources. Before that the tiles are skeletons; after it, an empty list means the sources could not be loaded.</summary>
-    [Parameter] public bool Loaded { get; set; }
     [Parameter] public bool Busy { get; set; }
-    [Parameter] public EventCallback RefreshRequested { get; set; }
     [Parameter] public EventCallback Continue { get; set; }
-    [Parameter] public EventCallback Defer { get; set; }
+    [Parameter] public EventCallback Retry { get; set; }
     [Parameter] public EventCallback Back { get; set; }
-
-    private bool _retrying;
-
-    // Skeleton tiles until the first answer arrives, and again while Try again waits for the next one.
-    private bool Loading => Catalogue.Count == 0 && (!Loaded || _retrying);
-
-    private async Task TryAgainAsync()
-    {
-        _retrying = true;
-        try { await RefreshRequested.InvokeAsync(); }
-        finally { _retrying = false; }
-    }
-
-    // Sources that still need a key come first, then saved keys, then the ones that need nothing.
-    private IReadOnlyList<ProviderCatalogueDto> Visible => Catalogue
-        .OrderBy(provider => SourceState(provider))
-        .ThenBy(provider => provider.DisplayName, StringComparer.OrdinalIgnoreCase)
-        .ToList();
-
-    // Tiles that need a key come first, then the ones that work as they are; every tile is the same size, at most three to a row, left-aligned.
-    private IEnumerable<(string Key, string Title, IReadOnlyList<ProviderCatalogueDto> Providers)> TileGroups
-    {
-        get
-        {
-            var needKey = Visible.Where(provider => SourceState(provider) != SourceStates.NoKeyNeeded).ToList();
-            var noKey = Visible.Where(provider => SourceState(provider) == SourceStates.NoKeyNeeded).ToList();
-            if (needKey.Count > 0) yield return ("key", L["SetupMetadata_NeedKeyGroup"].Value, needKey);
-            if (noKey.Count > 0) yield return ("no-key", L["SetupMetadata_NoKeyGroup"].Value, noKey);
-        }
-    }
-
-    private enum SourceStates { NeedsKey, KeySaved, NoKeyNeeded }
-
-    private static SourceStates SourceState(ProviderCatalogueDto provider)
-    {
-        var supplied = provider.Onboarding?.Credentials.Where(IsUserSupplied).ToList() ?? [];
-        if (supplied.Count == 0) return SourceStates.NoKeyNeeded;
-        return supplied.Any(credential => credential.Configured) ? SourceStates.KeySaved : SourceStates.NeedsKey;
-    }
-
-    private RenderFragment StatusBadge(ProviderCatalogueDto provider) => SourceState(provider) switch
-    {
-        SourceStates.KeySaved => @<AppStatusBadge Text="@L["SetupMetadata_KeySaved"].Value" Tone="AppUiTone.Success" Icon="@AppMaterialIcons.Filled.CheckCircle" />,
-        SourceStates.NeedsKey => @<AppStatusBadge Text="@L["SetupMetadata_NeedsKey"].Value" Tone="AppUiTone.Warning" Icon="@AppMaterialIcons.Outlined.Key" />,
-        _ => @<AppStatusBadge Text="@L["SetupMetadata_NoKeyNeeded"].Value" Tone="AppUiTone.Success" Icon="@AppMaterialIcons.Filled.CheckCircle" />,
-    };
-
-    // No switch and no menu here: a source is either connected or it is not, and the rest is Settings.
-    private RenderFragment? ConnectButton(ProviderCatalogueDto provider) => SourceState(provider) == SourceStates.NoKeyNeeded
-        ? null
-        : @<AppButton Label="@ProviderAction(provider)" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Size="AppControlSize.Compact" OnClick="@(() => OpenProviderAsync(provider))" />;
-
-    private async Task OpenProviderAsync(ProviderCatalogueDto provider)
-    {
-        var parameters = new AppDialogParameters<ProviderOnboardingDialog>
-        {
-            { component => component.Catalogue, provider },
-            { component => component.SetupSession, SetupSession },
-            { component => component.Operation, ProviderOnboardingOperation.Connect },
-        };
-        var dialog = await DialogService.ShowAsync<ProviderOnboardingDialog>(string.Empty, parameters, new AppDialogOptions
-        {
-            MaxWidth = AppMaxWidth.Small, // one size for every provider pop-up, the same short card as Settings (issue 1102)
-            FullWidth = true,
-            CloseButton = false,
-            CloseOnEscapeKey = true,
-        });
-        var result = await dialog.Result;
-        if (result is { Canceled: false, Data: ProviderOnboardingDialogResult })
-            await RefreshRequested.InvokeAsync();
-    }
-
-    private static bool IsUserSupplied(ProviderCredentialFieldDto credential) =>
-        string.Equals(credential.Ownership, "user_supplied", StringComparison.OrdinalIgnoreCase);
-
-    // True once at least one key the person supplies has been entered and saved; until then the step is skipped, not passed.
-    // Services that work without an account do not count: nothing was set up here.
-    internal static bool HasConfiguredKey(IEnumerable<ProviderCatalogueDto> catalogue) => catalogue.Any(provider =>
-        provider.Onboarding is not null
-        && provider.Onboarding.Credentials.Any(credential => IsUserSupplied(credential) && credential.Configured));
-
-    private bool AnythingConfigured => HasConfiguredKey(Catalogue);
-
-    private string ProviderAction(ProviderCatalogueDto provider) => SourceState(provider) == SourceStates.KeySaved ? L["SetupMetadata_ReviewKey"].Value : L["SetupMetadata_Connect"].Value;
-    private string Purpose(ProviderCatalogueDto provider) => provider.Onboarding?.Intro?.Summary
-        ?? (provider.Onboarding?.SupportedLanes.Count > 0
-            ? string.Format(L["SetupMetadata_Improves"].Value, string.Join(", ", provider.Onboarding.SupportedLanes.Select(Friendly)))
-            : L["SetupMetadata_OptionalEnrichment"].Value);
-
-    private static string Initials(string name) => string.Concat(name
-        .Split([' ', '.', '_', '-'], StringSplitOptions.RemoveEmptyEntries)
-        .Take(2)
-        .Select(word => char.ToUpperInvariant(word[0])));
-
-    private static string Friendly(string value) => string.Join(' ', value.Replace('_', '-').Split('-', StringSplitOptions.RemoveEmptyEntries)
-        .Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
 }

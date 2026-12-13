@@ -214,6 +214,32 @@ public sealed class WikidataBridgeWorkerPinTests : IDisposable
             _log.Lines);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnUnresolvedVariantCanUseAnIdentityConfirmedLaterInTheSameBatch(bool unresolvedFirst)
+    {
+        SeededItem book, audio;
+        if (unresolvedFirst)
+        {
+            book = await SeedAsync(MediaType.Books, "Dune", "Frank Herbert", IdentityJobState.RetailMatched);
+            audio = await SeedAsync(MediaType.Audiobooks, "Dune", "Frank Herbert", IdentityJobState.RetailMatched);
+        }
+        else
+        {
+            audio = await SeedAsync(MediaType.Audiobooks, "Dune", "Frank Herbert", IdentityJobState.RetailMatched);
+            book = await SeedAsync(MediaType.Books, "Dune", "Frank Herbert", IdentityJobState.RetailMatched);
+        }
+        await _jobs.SetResolvedQidAsync(audio.JobId, BookQid);
+
+        Assert.Equal(2, await CreateWorker().PollAsync(CancellationToken.None));
+
+        Assert.Equal(BookQid, (await _jobs.GetByIdAsync(audio.JobId))!.ResolvedQid);
+        Assert.Equal(BookQid, (await _jobs.GetByIdAsync(book.JobId))!.ResolvedQid);
+        var candidate = Assert.Single(await new WikidataCandidateRepository(_db).GetByJobAsync(book.JobId));
+        Assert.Equal("sibling_variant", candidate.MatchedBy);
+    }
+
     [Fact]
     public async Task ABookWhoseAudiobookSiblingHasAConfirmedQid_TakesItAsASiblingVariant_AfterTheLookupFindsNothing()
     {

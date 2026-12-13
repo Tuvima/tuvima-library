@@ -145,7 +145,7 @@ public sealed class BridgeFallbackResolvers
                     },
                     ct).ConfigureAwait(false);
 
-                if (result.Found && !string.IsNullOrWhiteSpace(result.WorkQid ?? result.Qid))
+                if (result.Found && !string.IsNullOrWhiteSpace(result.WorkQid ?? result.Qid) && MatchesComicRun(result, ctx.SeriesHint))
                 {
                     result = _comicSeriesRollups.GetOrAdd(rollupKey, result);
                 }
@@ -153,11 +153,12 @@ public sealed class BridgeFallbackResolvers
 
             if (!result.Found)
             {
+                ctx.LookupFailure = result.LookupFailure();
                 return;
             }
 
             var qid = result.WorkQid ?? result.Qid;
-            if (string.IsNullOrWhiteSpace(qid))
+            if (string.IsNullOrWhiteSpace(qid) || !MatchesComicRun(result, ctx.SeriesHint))
             {
                 return;
             }
@@ -169,11 +170,11 @@ public sealed class BridgeFallbackResolvers
                     string.Equals(entry.IdType, BridgeIdKeys.ComicVineVolumeId, StringComparison.OrdinalIgnoreCase))?.IdType
                 ?? ctx.BridgeIds.FirstOrDefault(entry =>
                     string.Equals(entry.IdType, BridgeIdKeys.ComicVineId, StringComparison.OrdinalIgnoreCase))?.IdType;
-            ctx.AdditionalClaims.AddRange(result.Claims);
+            ctx.AdditionalClaims.AddRange(result.Claims.Where(IsRunFact));
             AddDistinctAdditionalClaim(ctx, BridgeIdKeys.WikidataQid, qid, 0.9);
             AddDistinctAdditionalClaim(ctx, MetadataFieldConstants.WikidataQidScope, "series", 0.95);
             AddDistinctAdditionalClaim(ctx, MetadataFieldConstants.QidResolutionMethod, "comic_series_rollup", 0.95);
-            ctx.CollectedBridgeIds = result.CollectedBridgeIds;
+            ctx.CollectedBridgeIds = null;
 
             _logger.LogInformation(
                 "Wikidata: rolled comic issue '{Title}' up to series/run QID {Qid} using trusted ComicVine run context [entity {EntityId}]",

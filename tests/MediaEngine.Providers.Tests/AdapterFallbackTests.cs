@@ -1154,7 +1154,10 @@ public sealed class AdapterFallbackTests
         Assert.Equal("issues", manifest.ExpectedTotalKind);
         Assert.Equal(2, manifest.Items.Count);
         Assert.Contains(repeatedClaims, claim => claim.Key == MetadataFieldConstants.SequenceManifestJson);
-        var manifestUrl = Assert.Single(requestedUrls, url => url.Contains("field_list=", StringComparison.OrdinalIgnoreCase));
+        var manifestUrl = Assert.Single(requestedUrls, url =>
+            url.Contains("/issues/", StringComparison.Ordinal) && url.Contains("field_list=", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(requestedUrls, url => url.Contains("/issue/4000-101/", StringComparison.Ordinal)
+            && url.Contains("character_credits", StringComparison.Ordinal));
         Assert.DoesNotContain("image", Uri.UnescapeDataString(manifestUrl), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -1522,7 +1525,7 @@ public sealed class AdapterFallbackTests
                           "date": "2010-01-01",
                           "track-count": 20,
                           "release-group": { "id": "wrong-group", "primary-type": "Album" },
-                          "cover-art-archive": { "artwork": true }
+                          "cover-art-archive": { "artwork": true, "front": true }
                         },
                         {
                           "id": "interstellar-release",
@@ -1531,7 +1534,7 @@ public sealed class AdapterFallbackTests
                           "date": "2014-11-18",
                           "track-count": 20,
                           "release-group": { "id": "interstellar-group", "primary-type": "Album" },
-                          "cover-art-archive": { "artwork": true }
+                          "cover-art-archive": { "artwork": true, "front": true }
                         }
                       ]
                     }
@@ -1561,7 +1564,7 @@ public sealed class AdapterFallbackTests
             && claim.Value == "interstellar-release");
         Assert.Contains(claims, claim =>
             claim.Key == MetadataFieldConstants.CoverUrl
-            && claim.Value == "https://coverartarchive.org/release/interstellar-release/front-500");
+            && claim.Value == "https://coverartarchive.org/release/interstellar-release/front-1200");
         Assert.DoesNotContain(claims, claim => claim.Value == "wrong-release");
 
         var decodedUrl = Uri.UnescapeDataString(Assert.Single(requestedUrls));
@@ -1597,7 +1600,7 @@ public sealed class AdapterFallbackTests
                           "status": "Official",
                           "date": "2000-05-23",
                           "release-group": { "id": "marshall-mathers-group", "primary-type": "Album" },
-                          "cover-art-archive": { "artwork": true }
+                          "cover-art-archive": { "artwork": true, "front": true }
                         }
                       ]
                     }

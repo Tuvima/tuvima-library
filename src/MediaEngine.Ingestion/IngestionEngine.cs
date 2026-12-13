@@ -149,7 +149,9 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
         // them through the normal debounce ? hash ? duplicate-check ? process flow.
         // After reconciliation, orphaned records are cleaned, so files in the
         // watch folder are treated as genuinely new — no false duplicate skips.
-        await _scanner.ScanExistingFilesAsync(startupScanTargets, stoppingToken).ConfigureAwait(false);
+        // Start the reader before a scan can fill the bounded probe and worker queues.
+        var consuming = ConsumeAsync(stoppingToken);
+        await _scanner.ScanExistingFilesAsync(startupScanTargets, lifetimeToken).ConfigureAwait(false);
 
         // Start the polling fallback in the background.
         // FileSystemWatcher can miss events on certain configurations — the poller
@@ -157,6 +159,11 @@ public sealed class IngestionEngine : BackgroundService, IIngestionEngine
         // files that the debounce queue hasn't seen yet.
         _scanner.StartPolling(lifetimeToken);
 
+        await consuming.ConfigureAwait(false);
+    }
+
+    private async Task ConsumeAsync(CancellationToken stoppingToken)
+    {
         // Consume candidates until the service is stopped.
         // If no watcher is active yet, this loop simply waits — new events will
         // flow once the user sets a Watch Folder via the Settings page.

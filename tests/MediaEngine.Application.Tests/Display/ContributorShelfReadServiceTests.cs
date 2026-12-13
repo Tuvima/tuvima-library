@@ -62,7 +62,7 @@ public sealed class ContributorShelfReadServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task LoadAsync_MergesDuplicateNamedPeopleAndPrefersTheEnrichedIdentity()
+    public async Task LoadAsync_DistinguishesSameNameArtistsUsingTheirCreditedIdentity()
     {
         var enrichedPersonId = Guid.NewGuid();
         using (var conn = _db.CreateConnection())
@@ -77,6 +77,7 @@ public sealed class ContributorShelfReadServiceTests : IDisposable
                 new { enrichedPersonId, thinPersonId = Guid.NewGuid() });
             await InsertAlbumAsync(conn, "Dune", 2, "Hans Zimmer");
             await InsertAlbumAsync(conn, "Interstellar", 2, "Hans Zimmer");
+            await conn.ExecuteAsync("UPDATE canonical_value_arrays SET value_qid = 'Q76364' WHERE key = 'artist' AND value = 'Hans Zimmer'");
         }
 
         var shelf = Assert.Single(await CreateService().LoadAsync(CancellationToken.None));

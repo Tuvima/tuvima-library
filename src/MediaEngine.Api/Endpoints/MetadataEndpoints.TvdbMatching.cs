@@ -115,11 +115,11 @@ public static partial class MetadataEndpoints
                 var seasonScopeValues = scope.ScopeId == "season"
                     ? scopeValues
                     : await LoadTvdbSeasonScopeValuesAsync(seasonScope, canonicals, ct);
-                if (seasonType is not null && !string.Equals(seasonType, "default", StringComparison.OrdinalIgnoreCase))
+                var selectedSeasonType = ResolveTvdbSeasonType(seasonType, seasonScopeValues, rootValues, show);
+                if (selectedSeasonType is null)
                 {
-                    return ApiErrors.BadRequest("Season and episode matching uses the show's default TheTVDB order.");
+                    return ApiErrors.BadRequest("The selected order isn't available for this show.");
                 }
-                const string selectedSeasonType = "default";
                 var localSeason = ParseTvdbNumber(GetCanonicalValue(seasonScopeValues, MetadataFieldConstants.SeasonNumber))
                     ?? ParseTvdbNumber(GetCanonicalValue(scopeValues, MetadataFieldConstants.SeasonNumber))
                     ?? ParseOwnedSeasonNumber(scope);
@@ -172,14 +172,14 @@ public static partial class MetadataEndpoints
                     }
                     if (!availableSeasons.Contains(localSeason.Value))
                     {
-                        return ApiErrors.Conflict($"Season {localSeason} is not available for this show in TheTVDB's default order.");
+                        return ApiErrors.Conflict($"Season {localSeason} is not available for this show in the selected TheTVDB order.");
                     }
                     var selectedSeason = localSeason.Value;
-                    var sourceSeason = FindDefaultTvdbSeason(show, selectedSeason)!;
+                    var sourceSeason = FindTvdbSeason(show, selectedSeason, selectedSeasonType)!;
                     if (!string.IsNullOrWhiteSpace(seasonScopeValues.GetValueOrDefault(BridgeIdKeys.TvdbSeasonId))
                         && confirmedSeason is null)
                     {
-                        return ApiErrors.Conflict("This season's existing TheTVDB match is outside the default order. Correct its season match first.");
+                        return ApiErrors.Conflict("This season's existing TheTVDB match is outside the selected order. Correct its season match first.");
                     }
                     if (confirmedSeason is not null && TvdbText(confirmedSeason, "id") != TvdbText(sourceSeason, "id"))
                     {
@@ -275,12 +275,12 @@ public static partial class MetadataEndpoints
                 var seasonScopeValues = scope.ScopeId == "season"
                     ? current
                     : await LoadTvdbSeasonScopeValuesAsync(seasonScope, canonicals, ct);
-                if (request.SeasonType is not null
-                    && !string.Equals(request.SeasonType, "default", StringComparison.OrdinalIgnoreCase))
+                var selectedSeasonType = ResolveTvdbSeasonType(null, seasonScopeValues, rootValues, show);
+                if (selectedSeasonType is null || (request.SeasonType is not null
+                    && !string.Equals(request.SeasonType, selectedSeasonType, StringComparison.OrdinalIgnoreCase)))
                 {
-                    return ApiErrors.BadRequest("Season and episode matching uses the show's default TheTVDB order.");
+                    return ApiErrors.Conflict("The show order changed. Reload the editor and select a result again.");
                 }
-                const string selectedSeasonType = "default";
                 var remote = scope.ScopeId == "season"
                     ? await tvdb.GetAsync("tvdb", "season_extended", ProviderApiClient.Args(("id", request.CandidateId)), ct)
                     : await tvdb.GetAsync("tvdb", "episode_extended", ProviderApiClient.Args(("id", request.CandidateId)), ct);
@@ -299,10 +299,10 @@ public static partial class MetadataEndpoints
                     {
                         return ApiErrors.Conflict("This episode needs a season number in Match & Identity before it can be matched.");
                     }
-                    var sourceSeason = FindDefaultTvdbSeason(show, ownedSeason.Value);
+                    var sourceSeason = FindTvdbSeason(show, ownedSeason.Value, selectedSeasonType);
                     if (sourceSeason is null)
                     {
-                        return ApiErrors.Conflict($"Season {ownedSeason} is not available for this show in TheTVDB's default order.");
+                        return ApiErrors.Conflict($"Season {ownedSeason} is not available for this show in the selected TheTVDB order.");
                     }
                     var confirmedSeasonId = seasonScopeValues.GetValueOrDefault(BridgeIdKeys.TvdbSeasonId);
                     if (!string.IsNullOrWhiteSpace(confirmedSeasonId))
@@ -330,7 +330,7 @@ public static partial class MetadataEndpoints
                         && orderedEpisode is not null;
                 if (!belongsToShow)
                 {
-                    return ApiErrors.BadRequest("The selected result is outside this show's default TheTVDB order.");
+                    return ApiErrors.BadRequest("The selected result is outside this show's selected TheTVDB order.");
                 }
 
                 var english = scope.ScopeId == "season"
@@ -357,11 +357,11 @@ public static partial class MetadataEndpoints
                 {
                     values[MetadataFieldConstants.Description] = description;
                 }
-                if (TvdbText(remote, "number") is { Length: > 0 } number)
+                if (TvdbText(orderedEpisode ?? remote, "number") is { Length: > 0 } number)
                 {
                     values[scope.ScopeId == "season" ? "tvdb_source_season_number" : "tvdb_source_episode_number"] = number;
                 }
-                if (scope.ScopeId == "episode" && TvdbText(remote, "seasonNumber") is { Length: > 0 } remoteSeason)
+                if (scope.ScopeId == "episode" && TvdbText(orderedEpisode, "seasonNumber") is { Length: > 0 } remoteSeason)
                 {
                     values["tvdb_source_season_number"] = remoteSeason;
                 }
@@ -421,7 +421,7 @@ public static partial class MetadataEndpoints
         group.MapGet("/{entityId:guid}/tvdb-match/order-preview", async (Guid entityId, string? seasonType,
             HttpContext http, ICanonicalValueRepository canonicals, ILibraryItemRepository library,
             IMetadataEditorRepository editor, IWorkRepository works, CatalogueResourceAuthorizationService resources,
-            ProviderApiClient tvdb, CancellationToken ct) =>
+            IMediaAssetRepository assets, ProviderApiClient tvdb, CancellationToken ct) =>
         {
             var root = await ResolveTvdbRootScopeAsync(entityId, http, canonicals, library, editor, resources, ApplicationPermissionIds.MetadataRead, ct);
             if (root is null)
@@ -442,7 +442,7 @@ public static partial class MetadataEndpoints
                 {
                     return ApiErrors.BadRequest("Select a supported TheTVDB episode order.");
                 }
-                return Results.Ok(await BuildTvdbShowOrderPreviewAsync(root.FieldEntityId, showId, show, values, requested, canonicals, works, tvdb, ct));
+                return Results.Ok(await BuildTvdbShowOrderPreviewAsync(root.FieldEntityId, showId, show, values, requested, canonicals, works, tvdb, assets, resources, http, ct));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -456,7 +456,7 @@ public static partial class MetadataEndpoints
         group.MapPost("/{entityId:guid}/tvdb-match/order", async (Guid entityId, ApplyTvdbShowOrderDto request,
             HttpContext http, ICanonicalValueRepository canonicals, IMetadataClaimRepository claims,
             ILibraryItemRepository library, IMetadataEditorRepository editor, IWorkRepository works,
-            CatalogueResourceAuthorizationService resources, ProviderApiClient tvdb, CancellationToken ct) =>
+            IMediaAssetRepository assets, CatalogueResourceAuthorizationService resources, ProviderApiClient tvdb, CancellationToken ct) =>
         {
             var root = await ResolveTvdbRootScopeAsync(entityId, http, canonicals, library, editor, resources, ApplicationPermissionIds.MetadataWrite, ct);
             if (root is null)
@@ -482,7 +482,7 @@ public static partial class MetadataEndpoints
                 {
                     return ApiErrors.BadRequest("Select a supported TheTVDB episode order.");
                 }
-                var preview = await BuildTvdbShowOrderPreviewAsync(root.FieldEntityId, showId, show, values, requested, canonicals, works, tvdb, ct);
+                var preview = await BuildTvdbShowOrderPreviewAsync(root.FieldEntityId, showId, show, values, requested, canonicals, works, tvdb, assets, resources, http, ct);
                 if (!preview.CanApply)
                 {
                     return ApiErrors.Conflict(preview.BlockingMessage ?? "Existing TVDB matches must be rematched before changing the episode order.");
@@ -560,7 +560,7 @@ public static partial class MetadataEndpoints
         Guid rootWorkId, string seriesId, JsonNode show,
         IReadOnlyDictionary<string, string> rootValues, string requestedSeasonType,
         ICanonicalValueRepository canonicals, IWorkRepository works, ProviderApiClient tvdb,
-        CancellationToken ct)
+        IMediaAssetRepository assets, CatalogueResourceAuthorizationService resources, HttpContext http, CancellationToken ct)
     {
         var currentSeasonType = rootValues.GetValueOrDefault(TvdbSeasonTypeKey) ?? "default";
         var targetSeasons = (show["seasons"]?.AsArray() ?? [])
@@ -571,10 +571,16 @@ public static partial class MetadataEndpoints
             .Where(item => !string.IsNullOrWhiteSpace(item.Id))
             .ToDictionary(item => item.Id!, item => item.Node, StringComparer.Ordinal);
         var impacts = new List<TvdbShowOrderImpactDto>();
-        IReadOnlyList<JsonNode>? targetEpisodes = null;
-
+        var owned = new List<(ChildWorkReference Episode, int? LocalSeason, JsonNode? TargetSeason)>();
         foreach (var season in await works.GetDirectChildrenAsync(rootWorkId, ct))
         {
+            if (season.IsCatalogOnly)
+                continue;
+            if (season.WorkKind == MediaEngine.Domain.Enums.WorkKind.Child)
+            {
+                owned.Add((season, null, null));
+                continue;
+            }
             var seasonValues = BuildLatestCanonicalMap(await canonicals.GetByEntityAsync(season.WorkId, ct));
             var seasonId = seasonValues.GetValueOrDefault(BridgeIdKeys.TvdbSeasonId);
             JsonNode? targetSeason = null;
@@ -584,36 +590,58 @@ public static partial class MetadataEndpoints
                 impacts.Add(new TvdbShowOrderImpactDto(
                     season.WorkId, "season", seasonId,
                     ParseTvdbNumber(TvdbText(targetSeason, "number")), null, isMapped,
-                    isMapped ? null : "This matched season is unavailable in the requested TheTVDB order."));
+                    isMapped ? null : "This matched season is unavailable in the requested TheTVDB order.",
+                    CurrentSeason: season.Ordinal));
             }
-
             foreach (var episode in await works.GetDirectChildrenAsync(season.WorkId, ct))
             {
-                var episodeValues = BuildLatestCanonicalMap(await canonicals.GetByEntityAsync(episode.WorkId, ct));
-                var episodeId = episodeValues.GetValueOrDefault(BridgeIdKeys.TvdbEpisodeId);
-                if (string.IsNullOrWhiteSpace(episodeId))
-                {
-                    continue;
-                }
-
-                targetEpisodes ??= await tvdb.GetAllPagesAsync("tvdb", "series_episodes", ProviderApiClient.Args(("id", seriesId), ("season_type", requestedSeasonType), ("lang", "eng")), ct);
-                var targetEpisode = targetEpisodes.FirstOrDefault(node => TvdbText(node, "id") == episodeId);
-                var isMapped = targetEpisode is not null
-                    && (targetSeason is null || IsTvdbEpisodeInSeason(targetEpisode, targetSeason));
-                impacts.Add(new TvdbShowOrderImpactDto(
-                    episode.WorkId, "episode", episodeId,
-                    ParseTvdbNumber(TvdbText(targetEpisode, "seasonNumber")),
-                    ParseTvdbNumber(TvdbText(targetEpisode, "number")), isMapped,
-                    isMapped ? null : "This matched episode is unavailable in the requested TheTVDB order."));
+                if (!episode.IsCatalogOnly)
+                    owned.Add((episode, season.Ordinal, targetSeason));
             }
         }
 
+        var workIds = owned.Select(item => item.Episode.WorkId).ToArray();
+        var paths = await assets.GetFirstFilePathsByWorkIdsAsync(workIds, ct);
+        var claims = await canonicals.GetByEntitiesAsync(workIds, ct);
+        IReadOnlyList<JsonNode> episodes = workIds.Length == 0 ? [] :
+            await tvdb.GetAllPagesAsync("tvdb", "series_episodes",
+                ProviderApiClient.Args(("id", seriesId), ("season_type", requestedSeasonType), ("lang", "eng")), ct);
+        var byId = episodes.ToLookup(episode => TvdbText(episode, "id"));
+        foreach (var (ownedEpisode, localSeason, targetSeason) in owned)
+        {
+            var workId = ownedEpisode.WorkId;
+            if (await resources.EvaluateEntityAsync(http, "Work", workId, ApplicationPermissionIds.MetadataRead, ct)
+                != CatalogueResourceAccess.Allowed)
+            {
+                impacts.Add(new TvdbShowOrderImpactDto(Guid.Empty, "episode", "", null, null, false, "One episode is unavailable."));
+                continue;
+            }
+            var values = BuildLatestCanonicalMap(claims.GetValueOrDefault(workId) ?? []);
+            var episodeId = values.GetValueOrDefault(BridgeIdKeys.TvdbEpisodeId);
+            var matches = string.IsNullOrWhiteSpace(episodeId) ? [] : byId[episodeId].Take(2).ToArray();
+            var target = matches.Length == 1 ? matches[0] : null;
+            var seasonNumber = ParseTvdbNumber(TvdbText(target, "seasonNumber"));
+            var episodeNumber = ParseTvdbNumber(TvdbText(target, "number"));
+            var mapped = target is not null && seasonNumber is >= 0 && episodeNumber is > 0
+                && (targetSeason is null || IsTvdbEpisodeInSeason(target, targetSeason));
+            impacts.Add(new TvdbShowOrderImpactDto(
+                workId, "episode", episodeId ?? "", seasonNumber, episodeNumber, mapped,
+                mapped ? null : "Match this episode before changing the order.",
+                Path.GetFileName(paths.GetValueOrDefault(workId)), TvdbText(target, "name")
+                    ?? values.GetValueOrDefault(MetadataFieldConstants.EpisodeTitle) ?? values.GetValueOrDefault(MetadataFieldConstants.Title),
+                localSeason ?? ParseTvdbNumber(values.GetValueOrDefault(MetadataFieldConstants.SeasonNumber)),
+                ownedEpisode.Ordinal ?? ParseTvdbNumber(values.GetValueOrDefault(MetadataFieldConstants.EpisodeNumber))));
+        }
+        var labels = new Dictionary<string, string>();
+        foreach (var season in show["seasons"]?.AsArray() ?? [])
+            if (GetTvdbSeasonType(season) is { } key && season?["type"] is JsonObject type && TvdbText(type, "name") is { } name)
+                labels.TryAdd(key, name);
         var blocked = impacts.Where(impact => !impact.IsMapped).ToList();
         var message = blocked.Count == 0 ? null
             : $"{blocked.Count} matched season or episode {(blocked.Count == 1 ? "is" : "are")} unavailable in the requested TheTVDB order. Rematch {(blocked.Count == 1 ? "it" : "them")} before changing the show order.";
         return new TvdbShowOrderPreviewDto(
             seriesId, currentSeasonType, requestedSeasonType,
             rootValues.GetValueOrDefault(MetadataFieldConstants.IdentityRevision) ?? string.Empty,
-            GetAvailableTvdbSeasonTypes(show), impacts, blocked.Count == 0, message);
+            GetAvailableTvdbSeasonTypes(show), impacts, blocked.Count == 0 && targetSeasons.Count > 0, message, labels);
     }
 }

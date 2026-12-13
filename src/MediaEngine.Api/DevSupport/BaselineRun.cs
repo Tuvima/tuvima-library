@@ -57,6 +57,10 @@ public static partial class BaselineRun
         var budget = TimeSpan.FromMinutes(double.Parse(Option(arguments, "--budget-minutes") ?? "180", CultureInfo.InvariantCulture));
         var poll = Option(arguments, "--poll-seconds") ?? "15";
         var replayOption = Option(arguments, "--replay-from");
+        var warmFrom = Option(arguments, "--warm-cache-from");
+        var restartAfter = int.Parse(Option(arguments, "--restart-after-seconds") ?? "0", CultureInfo.InvariantCulture);
+        if (restartAfter < 0 || (replayOption is null && (warmFrom is not null || restartAfter > 0)))
+            throw new ArgumentException("Cache seeding and restart checks require an isolated replay and a non-negative delay.");
         var replayFrom = replayOption is null ? null : ResolveAnswers(replayOption, outRoot);
 
         var runId = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + (label.Length > 0 ? "-" + label : string.Empty);
@@ -122,6 +126,9 @@ public static partial class BaselineRun
             string sampleRoot;
             if (generate)
             {
+                // Mp4Builder writes metadata atoms and an empty mdat. Only the generated
+                // corpus lacks frames by design. Leave -SampleRoot runs and real settings intact.
+                BaselinePrepare.ConfigureGeneratedMedia(configDirectory);
                 sampleRoot = Path.Combine(run, "samples");
                 await BaselineSampleGenerator.RunAsync(sampleRoot).ConfigureAwait(false);
             }
@@ -143,14 +150,37 @@ public static partial class BaselineRun
                 Console.WriteLine(line);
             }
 
+            var seeded = warmFrom is null ? 0 : await BaselinePrepare.WarmResponsesAsync(run, warmFrom).ConfigureAwait(false);
+            if (warmFrom is not null)
+            {
+                Console.WriteLine($"Reused {seeded} unexpired provider responses.");
+                if (seeded == 0) throw new InvalidOperationException("No usable warm responses were found.");
+            }
             var startedAt = DateTimeOffset.UtcNow;
             var engineLog = Path.Combine(run, "engine-console.log");
             int port;
             (engine, port) = await StartEngineAsync(run, configDirectory, dataDirectory, logDirectory, engineLog, answersMode, answersFolder, missLog).ConfigureAwait(false);
             Console.WriteLine($"Engine started: PID {engine.Id} on port {port}");
 
+            var restarted = false;
+            string? restartSummary = null;
+            async Task<int> RestartAsync(IngestionSnapshot snapshot)
+            {
+                restartSummary = FormattableString.Invariant(
+                    $"Restart after {(DateTimeOffset.UtcNow - startedAt).TotalSeconds:0.0} s. Assets {snapshot.Assets}, active identity jobs {snapshot.ActiveJobs}, active operations {snapshot.ActiveOperations}.");
+                Console.WriteLine(restartSummary);
+                if (engine.HasExited) throw new InvalidOperationException("Engine stopped before the planned restart.");
+                StopEngine(engine);
+                if (!engine.HasExited) throw new InvalidOperationException("Isolated Engine did not stop.");
+                (engine, port) = await StartEngineAsync(run, configDirectory, dataDirectory, logDirectory,
+                    Path.Combine(run, "engine-restart.log"), answersMode, answersFolder, missLog).ConfigureAwait(false);
+                restarted = true;
+                Console.WriteLine($"Engine restarted on port {port}.");
+                return engine.Id;
+            }
+
             var waitExit = await BaselineWait.RunAsync(configDirectory,
-                ["--budget-minutes", budget.TotalMinutes.ToString(CultureInfo.InvariantCulture), "--poll-seconds", poll, "--pid", engine.Id.ToString(CultureInfo.InvariantCulture)])
+                ["--budget-minutes", budget.TotalMinutes.ToString(CultureInfo.InvariantCulture), "--poll-seconds", poll, "--pid", engine.Id.ToString(CultureInfo.InvariantCulture)], restartAfter, RestartAsync)
                 .ConfigureAwait(false);
             var endedAt = DateTimeOffset.UtcNow;
 
@@ -169,6 +199,14 @@ public static partial class BaselineRun
             var misses = File.Exists(missLog) ? File.ReadAllLines(missLog).Count(line => line.Length > 0) : 0;
             var answers = ProviderAnswerStore.Describe(answersMode, answersFolder, misses);
             Console.WriteLine($"Provider answers: {answers}");
+            if (warmFrom is not null) answers += $". Seeded {seeded} unexpired provider responses.";
+            if (restartAfter > 0)
+            {
+                restartSummary ??= "No active work was observed at the requested restart time.";
+                answers += " " + restartSummary;
+                if (waitExit == BaselineWait.ExitSettled && !restarted)
+                    waitExit = BaselineWait.ExitRestartMissed;
+            }
             var missedRequests = File.Exists(missLog)
                 ? File.ReadAllLines(missLog).Where(line => line.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList()
                 : [];
@@ -223,6 +261,18 @@ public static partial class BaselineRun
                 exitCode = BaselineWait.ExitFilesUnaccounted;
             }
 
+            if (waitExit == BaselineWait.ExitRestartMissed)
+            {
+                Console.WriteLine(restartSummary);
+                exitCode = waitExit;
+            }
+
+            var reportPath = Path.Combine(run, "ingestion-report.md");
+            await File.WriteAllTextAsync(reportPath, BaselineReport.Render(BaselineRecordJson.Load(recordPath),
+                exitCode, replayFrom is not null, inventoryBefore.Digest == inventoryAfter.Digest,
+                BaselineReport.OutstandingOperations(configDirectory), generate, seeded, restartSummary)
+                + BaselineReport.ReplayCounts(run)).ConfigureAwait(false);
+            Console.WriteLine($"Ingestion report: {reportPath}");
             Console.WriteLine($"Baseline record: {recordPath}");
             Console.WriteLine($"To look at the results in the Dashboard: pwsh -File tools/Run-IngestionBaseline.ps1 -OpenStoreOf {runId}");
             Console.WriteLine($"Run took {endedAt - startedAt:hh\\:mm\\:ss}.");

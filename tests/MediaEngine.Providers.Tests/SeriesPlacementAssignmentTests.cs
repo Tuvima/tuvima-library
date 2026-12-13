@@ -85,6 +85,136 @@ public sealed class SeriesPlacementAssignmentTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task FiveIncomingBooksUseOnlyTheirScopedMembershipAcrossWorkersAndReplay(bool reverse)
+    {
+        var numbers = new[] { 1, 2, 3, 5, 7 };
+        if (reverse) Array.Reverse(numbers);
+        var books = numbers.Select(n => AddWork($"Volume {n}", "Books", "", "The Archive", $"{n}.0")).ToArray();
+        var bystander = AddWork("Unrelated", "Books", "", "The Archive", "2");
+        using var conn = _db.CreateConnection();
+        foreach (var (book, n) in books.Zip(numbers))
+        {
+            conn.Execute("""
+                INSERT INTO canonical_value_arrays (entity_id, key, ordinal, value, value_qid)
+                VALUES (@AssetId, 'series_placement', 0, @position, 'Q871');
+                """, new { book.AssetId, position = n.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+        }
+        var other = await _assignment.AssignAsync(bystander.AssetId);
+        var assigned = await Task.WhenAll(books.Select(book => Task.Run(() => _assignment.AssignAsync(book.AssetId))));
+        var shelf = Assert.Single(assigned.Select(r => r.CollectionId).Distinct());
+        Assert.NotNull(shelf);
+        Assert.NotEqual(other.CollectionId, shelf);
+        Assert.Equal(new double[] { 1, 2, 3, 5, 7 },
+            conn.Query<double>("SELECT ordinal_sort FROM works WHERE collection_id = @shelf ORDER BY ordinal_sort", new { shelf }));
+        foreach (var book in books)
+            Assert.Equal(shelf, (await _assignment.AssignAsync(book.AssetId)).CollectionId);
+        Assert.Equal(1, conn.ExecuteScalar<int>("SELECT count(*) FROM collections WHERE wikidata_qid = 'Q871'"));
+    }
+
+    [Theory]
+    [InlineData("The Atlas", "2", "One Author", null, true)]
+    [InlineData("The Atlas", "2", "Another Author", null, false)]
+    [InlineData("The Atlas", "2", "One Author", "Q999", false)]
+    [InlineData("The Atlas", "2", "One Author", "Q872", true)]
+    [InlineData("The Atlas", "2.5", "One Author", null, false)]
+    [InlineData("The Guide", "2", "One Author", null, false)]
+    [InlineData("The Atlas", "2", "One Author", null, false, "Supplementary")]
+    [InlineData("The Atlas", "2", "One Author", null, false, "MainSequence", true)]
+    public async Task AnIncomingBookNeedsAnUnambiguousScopedManifestMatch(
+        string title, string position, string author, string? qid, bool matches,
+        string scope = "MainSequence", bool duplicate = false)
+    {
+        var anchor = AddWork("First", "Books", "Q870", "Archive and Sea", "1", "Q871");
+        SetAuthor(anchor, "One Author");
+        var shelf = await CreateSeriesShelfAsync("Q870", "Archive & Sea", "Books");
+        await StoreManifestAsync(shelf, "Q870", [
+            Item(shelf, "Q870", "Q871", "First", anchor.WorkId, 1),
+            Item(shelf, "Q870", "Q872", "The Atlas", null, 2, scope)]);
+        if (duplicate)
+        {
+            var second = await CreateSeriesShelfAsync("Q970", "Archive & Sea", "Books");
+            var other = AddWork("Second", "Books", "Q970", "Archive and Sea", "1", "Q971");
+            SetAuthor(other, "One Author");
+            await StoreManifestAsync(second, "Q970", [
+                Item(second, "Q970", "Q971", "Second", other.WorkId, 1),
+                Item(second, "Q970", "Q972", "The Atlas", null, 2)]);
+        }
+
+        var book = AddWork(title, "Books", "", "Archive and Sea", position, qid);
+        SetAuthor(book, author);
+        var answer = await _assignment.AssignAsync(book.AssetId);
+        Assert.Equal(matches, shelf == answer.CollectionId);
+        Assert.Equal(answer.CollectionId, (await _assignment.AssignAsync(book.AssetId)).CollectionId);
+        var item = (await _manifests.GetItemsBySeriesQidAsync("Q870")).Single(row => row.ItemQid == "Q872");
+        Assert.Equal(matches ? book.WorkId : (Guid?)null, item.LinkedWorkId);
+        using var conn = _db.CreateConnection();
+        Assert.Equal(qid, conn.QuerySingle<string?>("SELECT wikidata_qid FROM works WHERE id = @WorkId", new { book.WorkId }));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ManifestAfterLocalBooksCanReuseOnlyAnEntirelyProvenShelf(bool conflictingMember)
+    {
+        var two = AddWork("The Atlas", "Books", "", "Archive and Sea", "2");
+        var five = AddWork("The Map", "Books", "", "Archive and Sea", conflictingMember ? "5.5" : "5");
+        SetAuthor(two, "One Author");
+        SetAuthor(five, "One Author");
+        var local = await _assignment.AssignAsync(two.AssetId);
+        Assert.Equal(local.CollectionId, (await _assignment.AssignAsync(five.AssetId)).CollectionId);
+
+        var anchor = AddWork("First", "Books", "Q870", "Archive and Sea", "1", "Q871");
+        SetAuthor(anchor, "One Author");
+        var proposed = new Collection
+        {
+            Id = Guid.NewGuid(), DisplayName = "Archive & Sea", WikidataQid = "Q870",
+            MediaType = "Books", CreatedAt = DateTimeOffset.UtcNow,
+        };
+        proposed.RestoreDefinition(CollectionType.ContentGroup, CollectionScope.Library, CollectionResolution.Materialized,
+            CollectionMatchMode.All, CollectionSortDirection.Asc, CollectionUniverseStatus.Unknown);
+        SeriesManifestItemRecord[] Manifest(Guid id) => [
+            Item(id, "Q870", "Q871", "First", anchor.WorkId, 1),
+            Item(id, "Q870", "Q872", "The Atlas", null, 2),
+            Item(id, "Q870", "Q875", "The Map", null, 5)];
+        var proof = new BookShelfProof(anchor.WorkId, "Q871", Manifest(Guid.Empty));
+        var (shelf, _) = await _collections.EnsureBookShelfAsync(proposed, null, proof: proof);
+        await StoreManifestAsync(shelf.Id, "Q870", Manifest(shelf.Id));
+        await StoreManifestAsync(shelf.Id, "Q870", Manifest(shelf.Id));
+        Assert.Equal(!conflictingMember, shelf.Id == local.CollectionId);
+        Assert.Equal(local.CollectionId, await ShelfOfAsync("The Atlas"));
+        Assert.Equal(local.CollectionId, await ShelfOfAsync("The Map"));
+        var linked = (await _manifests.GetItemsBySeriesQidAsync("Q870")).Count(row => row.LinkedWorkId.HasValue);
+        Assert.Equal(conflictingMember ? 1 : 3, linked);
+    }
+
+    private void SetAuthor(Library book, string author)
+    {
+        using var conn = _db.CreateConnection();
+        conn.Execute("""
+            INSERT INTO canonical_value_arrays (entity_id, key, ordinal, value)
+            VALUES (@AssetId, 'author', 0, @author);
+            """, new { book.AssetId, author });
+    }
+
+    [Fact]
+    public async Task AVerifiedIdentityForTheOnlyProvisionalMemberKeepsItsShelf()
+    {
+        var book = AddWork("The Atlas", "Books", "", "The Archive and the Sea", "2");
+        var local = await _assignment.AssignAsync(book.AssetId);
+        using var conn = _db.CreateConnection();
+        conn.Execute("""
+            UPDATE canonical_values SET value = 'Q871' WHERE entity_id = @WorkId AND key = 'series_qid';
+            UPDATE canonical_values SET value = 'The Archive & the Sea' WHERE entity_id = @WorkId AND key = 'series';
+            """, new { book.WorkId });
+        await _assignment.AssignAsync(book.AssetId);
+        Assert.Equal(local.CollectionId, await ShelfOfAsync("The Atlas"));
+        Assert.Equal(local.CollectionId, (await _collections.FindSeriesShelfAsync("Q871", "Books"))?.Id);
+        Assert.Equal(1, conn.ExecuteScalar<int>("SELECT count(*) FROM collections WHERE collection_type='ContentGroup'"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task ExpanseLibrary_PlacesNovelsAndNovellasOnOneBookSeries_WhateverTheOrderOfAssignmentAndHydration(bool hydrateBeforeAssigning)
     {
         SeedExpanseLibrary();

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -37,10 +36,8 @@ public sealed partial class ConfigDrivenAdapter : IExternalMetadataProvider, IPr
     private readonly IProviderHealthMonitor _healthMonitor;
     private readonly IProviderRateLimiterCoordinator _rateLimiter;
     // One typed memory cache per kind of remembered lookup, so keys of different kinds never meet.
-    private readonly ConcurrentDictionary<string, Lazy<Task<JsonNode?>>> _jsonLookups =
-        new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, Lazy<Task<CollectedMembers?>>> _pagedLookups =
-        new(StringComparer.OrdinalIgnoreCase);
+    private readonly SharedWalkMemo<JsonNode?> _jsonLookups = new(TimeSpan.FromMinutes(30));
+    private readonly SharedWalkMemo<CollectedMembers?> _pagedLookups = new(TimeSpan.FromMinutes(30));
 
     // Parsed once at construction.
     private readonly Guid _providerId;
@@ -118,6 +115,11 @@ public sealed partial class ConfigDrivenAdapter : IExternalMetadataProvider, IPr
         ProviderLookupRequest request,
         CancellationToken ct = default)
     {
+        if (Name == "audnexus" && (!_config.Enabled || !AudnexusEdition.CanAsk(request)))
+        {
+            return [];
+        }
+
         if (_flows?.HasFetch == true)
         {
             return await _flows.FetchAsync(request, ct).ConfigureAwait(false);
@@ -165,6 +167,9 @@ public sealed partial class ConfigDrivenAdapter : IExternalMetadataProvider, IPr
         var effectiveRequest = string.Equals(effectiveLang, request.Language, StringComparison.OrdinalIgnoreCase)
             ? request
             : CloneRequestWithLanguage(request, effectiveLang);
+
+        if (TryFetchSeasonEpisodeAsync(effectiveRequest, strategies, ct) is { } episodeFetch)
+            return await episodeFetch.ConfigureAwait(false);
 
         var outcome = new FetchOutcome();
 
@@ -312,6 +317,9 @@ public sealed partial class ConfigDrivenAdapter : IExternalMetadataProvider, IPr
         FetchOutcome outcome,
         CancellationToken ct)
     {
+        if (ex is RateLimitedDependencyException throttled)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(throttled);
+
         if (ex is HttpRequestException { StatusCode: { } status }
             && (int)status is >= 400 and < 500
             && !IsSlowDownStatus(status))
@@ -331,12 +339,8 @@ public sealed partial class ConfigDrivenAdapter : IExternalMetadataProvider, IPr
     }
 
     /// <summary>
-    /// Searches the provider and returns up to <paramref name="limit"/> result candidates,
-    /// each with enough context for the user to visually identify a match (title, description,
-    /// year, thumbnail, provider item ID).
-    ///
-    /// Reuses the same URL building and HTTP infrastructure as <see cref="FetchAsync"/>,
-    /// but iterates the results array instead of picking a single result.
+    /// Returns up to <paramref name="limit"/> candidates for manual selection using the same
+    /// request infrastructure as <see cref="FetchAsync"/>.
     /// </summary>
     public async Task<IReadOnlyList<SearchResultItem>> SearchAsync(
         ProviderLookupRequest request,
@@ -491,8 +495,4 @@ public sealed partial class ConfigDrivenAdapter : IExternalMetadataProvider, IPr
         }
         return [];
     }
-
-    /// <summary>
-    /// Executes a search strategy and extracts multiple result items from the response array.
-    /// </summary>
 }

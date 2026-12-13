@@ -113,6 +113,7 @@ internal sealed partial class DetailCompositionOrchestrator
         SequenceWindowRequest? sequenceWindow = null,
         UniverseLinkResolver? universeLinks = null,
         ViewerCatalogue? viewerCatalogue = null,
+        CharacterSpoilerService? characterSpoilers = null,
         AlbumPageRequest? album = null,
         CollectionPageSelection? collection = null)
     {
@@ -157,6 +158,14 @@ internal sealed partial class DetailCompositionOrchestrator
         if (album?.Part == AlbumPart.MoreBy)
         {
             return model;
+        }
+        if (model is not null && viewerCatalogue is not null && characterSpoilers is not null && authorizedAssetIds is { Count: > 0 }
+            && model.EntityType is DetailEntityType.ComicIssue or DetailEntityType.Book or DetailEntityType.Audiobook or DetailEntityType.Movie)
+        {
+            using var connection = _db.CreateConnection();
+            model.CharacterAppearances = CharacterAppearanceReader.Read(
+                connection, id, authorizedAssetIds, viewerCatalogue, ct,
+                await characterSpoilers.ReachedWorksAsync(profileId, viewerCatalogue, ct));
         }
         if (model is not null && profileId.HasValue)
         {

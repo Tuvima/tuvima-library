@@ -39,6 +39,10 @@ internal static class ClaimRuleEngine
             case ClaimRuleKinds.PriorityPick:
                 ApplyPriorityPick(claims, node, rule, defaultAdd);
                 break;
+            case ClaimRuleKinds.IssueAppearances:
+                var withGuests = ComicAppearances.AddToIssue(claims, node);
+                claims.AddRange(withGuests.Skip(claims.Count));
+                break;
             case ClaimRuleKinds.Items:
                 ApplyItems(claims, node, rule, defaultAdd, context);
                 break;

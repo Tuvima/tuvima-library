@@ -44,18 +44,20 @@ namespace MediaEngine.Ingestion;
 public sealed class DebounceQueue : IDisposable
 {
     private readonly DebounceOptions _options;
+    private readonly SemaphoreSlim _probeSlots;
     private readonly Channel<IngestionCandidate> _channel;
     private readonly CancellationTokenSource _shutdownCts = new();
 
-    // Keyed by normalised, lower-case absolute path.
+    // Keyed by normalised absolute path.
     // _latestEvents: the most recent event seen for that path.
     // _timers: the CTS that controls the current settle+probe task for that path.
     private readonly ConcurrentDictionary<string, FileEvent>
-        _latestEvents = new(StringComparer.OrdinalIgnoreCase);
+        _latestEvents = new(Pipeline.IngestionIntakeState.PathComparer);
 
     private readonly ConcurrentDictionary<string, CancellationTokenSource>
-        _timers = new(StringComparer.OrdinalIgnoreCase);
+        _timers = new(Pipeline.IngestionIntakeState.PathComparer);
 
+    private readonly object _timerGate = new();
     private int _disposed;
 
     // -------------------------------------------------------------------------
@@ -65,6 +67,7 @@ public sealed class DebounceQueue : IDisposable
     public DebounceQueue(DebounceOptions? options = null)
     {
         _options = options ?? new DebounceOptions();
+        _probeSlots = new SemaphoreSlim(_options.QueueCapacity);
 
         _channel = Channel.CreateBounded<IngestionCandidate>(new BoundedChannelOptions(_options.QueueCapacity)
         {
@@ -100,36 +103,56 @@ public sealed class DebounceQueue : IDisposable
     /// Thread-safe — may be called concurrently from multiple OS event callbacks.
     /// </summary>
     /// <exception cref="ObjectDisposedException">Thrown after <see cref="Dispose"/>.</exception>
-    public void Enqueue(FileEvent fileEvent)
+    public void Enqueue(FileEvent fileEvent) => _ = Schedule(fileEvent);
+
+    // Apply backpressure before creating a timer, not only when writing to a full channel.
+    internal async Task EnqueueBoundedAsync(FileEvent evt, CancellationToken ct)
+    {
+        await _probeSlots.WaitAsync(ct).ConfigureAwait(false);
+        try { _ = ReleaseSlotAsync(Schedule(evt)); }
+        catch { _probeSlots.Release(); throw; }
+    }
+
+    private async Task ReleaseSlotAsync(Task probe)
+    {
+        try { await probe.ConfigureAwait(false); }
+        finally { _probeSlots.Release(); }
+    }
+
+    private Task Schedule(FileEvent fileEvent)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0 || _shutdownCts.IsCancellationRequested, this);
         ArgumentNullException.ThrowIfNull(fileEvent);
 
         var key = NormalizePath(fileEvent.Path);
 
-        // A watcher notification can race a direct upload notification for the
-        // same path. Never let the context-free watcher event erase the known
-        // destination supplied by the direct intake surface.
-        if (fileEvent.Intake is null
-            && _latestEvents.TryGetValue(key, out var previous)
-            && previous.Intake is not null)
+        CancellationToken token;
+        lock (_timerGate)
         {
-            fileEvent.Intake = previous.Intake;
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            // A watcher notification can race a direct upload notification for the
+            // same path. Never let the context-free watcher event erase the known
+            // destination supplied by the direct intake surface.
+            if (fileEvent.Intake is null
+                && _latestEvents.TryGetValue(key, out var previous)
+                && previous.Intake is not null)
+            {
+                fileEvent.Intake = previous.Intake;
+            }
+
+            // Store the latest known event for this path (overwriting any earlier version).
+            _latestEvents[key] = fileEvent;
+
+            // Cancel the existing settle/probe task for this path and start a fresh one.
+            // This is the core debounce reset: every new event restarts the clock.
+            CancelExistingTimer(key);
+
+            // Create a linked CTS so shutdown also terminates this path's task.
+            var cts = CancellationTokenSource.CreateLinkedTokenSource(_shutdownCts.Token);
+            _timers[key] = cts;
+            token = cts.Token;
         }
-
-        // Store the latest known event for this path (overwriting any earlier version).
-        _latestEvents[key] = fileEvent;
-
-        // Cancel the existing settle/probe task for this path and start a fresh one.
-        // This is the core debounce reset: every new event restarts the clock.
-        CancelExistingTimer(key);
-
-        // Create a linked CTS so shutdown also terminates this path's task.
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(_shutdownCts.Token);
-        _timers[key] = cts;
-
-        // Fire-and-forget: the settle task runs on the thread pool.
-        _ = SettleAndProbeAsync(key, cts.Token);
+        return SettleAndProbeAsync(key, token);
     }
 
     /// <summary>
@@ -155,15 +178,18 @@ public sealed class DebounceQueue : IDisposable
         _shutdownCts.Cancel();
 
         // Cancel all outstanding settle/probe tasks.
-        foreach (var entry in _timers)
+        lock (_timerGate)
         {
-            if (_timers.TryRemove(entry.Key, out var cts))
+            foreach (var entry in _timers)
             {
-                CancelAndDispose(cts);
+                if (_timers.TryRemove(entry.Key, out var cts))
+                {
+                    CancelAndDispose(cts);
+                }
             }
-        }
 
-        _latestEvents.Clear();
+            _latestEvents.Clear();
+        }
 
         _channel.Writer.TryComplete();
         _shutdownCts.Dispose();
@@ -184,7 +210,14 @@ public sealed class DebounceQueue : IDisposable
             // The settle delay is the debounce window.
             // If the same file fires another event before this delay elapses, the
             // CancellationToken is cancelled and this task exits silently.
-            await Task.Delay(_options.SettleDelay, ct);
+            // Even a writer sharing read access may still be copying. Observe a full stable interval.
+            while (_latestEvents.TryGetValue(key, out var pending))
+            {
+                var initial = Pipeline.IngestionIntakeState.GetPollFingerprint(pending.Path);
+                await Task.Delay(_options.SettleDelay, ct).ConfigureAwait(false);
+                if (pending.EventType == FileEventType.Deleted ||
+                    initial == Pipeline.IngestionIntakeState.GetPollFingerprint(pending.Path)) break;
+            }
         }
         catch (OperationCanceledException)
         {
@@ -225,8 +258,7 @@ public sealed class DebounceQueue : IDisposable
         // a directory between the OS event and probe time).
         if (Directory.Exists(fileEvent.Path))
         {
-            CleanupEntry(key);
-            RaiseFileVanished(fileEvent);
+            if (CleanupEntry(key, ct)) RaiseFileVanished(fileEvent);
             return;
         }
 
@@ -238,8 +270,7 @@ public sealed class DebounceQueue : IDisposable
         // owner is told so it can close any job it opened for the file.
         if (!File.Exists(fileEvent.Path))
         {
-            CleanupEntry(key);
-            RaiseFileVanished(fileEvent);
+            if (CleanupEntry(key, ct)) RaiseFileVanished(fileEvent);
             return;
         }
 
@@ -353,12 +384,7 @@ public sealed class DebounceQueue : IDisposable
     // -------------------------------------------------------------------------
 
     /// <summary>Writes a ready candidate to the output channel.</summary>
-    /// <remarks>
-    /// Uses <c>_shutdownCts.Token</c> for the channel write instead of the per-path
-    /// <paramref name="ct"/>, because <see cref="CleanupEntry"/> cancels the per-path
-    /// CTS (which owns <paramref name="ct"/>) — writing with an already-cancelled
-    /// token would silently drop every candidate.
-    /// </remarks>
+    /// <remarks>Superseding the event also cancels a pending channel write.</remarks>
     private async Task PromoteAsync(
         string key,
         IngestionCandidate candidate,
@@ -366,17 +392,12 @@ public sealed class DebounceQueue : IDisposable
     {
         try
         {
-            // Write FIRST, before cleaning up the timer that owns our token.
-            // CleanupEntry cancels + disposes the per-path CTS, so we must use
-            // the global shutdown token for the channel write.
-            await _channel.Writer.WriteAsync(candidate, _shutdownCts.Token);
+            await _channel.Writer.WriteAsync(candidate, ct);
         }
         catch (OperationCanceledException) { /* shutting down — drop silently */ }
         catch (ChannelClosedException) { /* shutting down — drop silently */ }
 
-        // Clean up AFTER the write has completed so the per-path CTS is not
-        // cancelled while the write is in progress.
-        CleanupEntry(key);
+        CleanupEntry(key, ct);
     }
 
     // The subscriber (the ingestion engine) hands the work to its own tracked task and never throws back into here.
@@ -404,19 +425,25 @@ public sealed class DebounceQueue : IDisposable
         cts.Dispose();
     }
 
-    private void CleanupEntry(string key)
+    private bool CleanupEntry(string key, CancellationToken token)
     {
-        _latestEvents.TryRemove(key, out _);
-        CancelExistingTimer(key);
+        lock (_timerGate)
+        {
+            // An older probe may still be returning from a full channel when this path changes.
+            if (!_timers.TryGetValue(key, out var timer) || timer.Token != token)
+                return false;
+            _latestEvents.TryRemove(key, out _);
+            CancelExistingTimer(key);
+            return true;
+        }
     }
 
     /// <summary>
-    /// Returns a stable, case-insensitive key for the given file path.
+    /// Returns a stable path key for the given file path.
     /// Normalises separators and removes trailing slashes so that
     /// <c>C:\Media\file.mkv</c> and <c>C:/media/file.mkv</c> map to the same entry.
     /// </summary>
     private static string NormalizePath(string path) =>
         Path.GetFullPath(path)
-            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            .ToUpperInvariant();
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 }

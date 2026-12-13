@@ -26,14 +26,16 @@ namespace MediaEngine.Providers.Workers.Retail;
 /// </summary>
 internal static class RetailCandidateRules
 {
-    internal static string BuildAlbumKey(Dictionary<string, string> hints)
+    internal static string BuildAlbumKey(Dictionary<string, string> hints, Guid assetId)
     {
-        var artist = GetMusicCreatorHint(hints);
+        if (MusicReleaseIdentity.FromTags(hints) is { } release) return release;
 
-        hints.TryGetValue(MetadataFieldConstants.Album, out var album);
+        var artist = StringHelpers.FirstNonBlank(hints.GetValueOrDefault("album_artist"), GetMusicCreatorHint(hints));
+        var album = hints.GetValueOrDefault(MetadataFieldConstants.Album);
+        if (string.IsNullOrWhiteSpace(artist) || string.IsNullOrWhiteSpace(album))
+            return $"asset:{assetId:D}";
 
-        // Normalise: lowercase, trim — so "The Beatles" and "the beatles" group together.
-        return $"{(artist ?? string.Empty).Trim().ToLowerInvariant()}|{(album ?? string.Empty).Trim().ToLowerInvariant()}";
+        return LookupMemo<int>.Key("album", artist, album).ToLowerInvariant();
     }
 
     internal static string? GetMusicCreatorHint(IReadOnlyDictionary<string, string> hints) =>

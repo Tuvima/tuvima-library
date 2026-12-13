@@ -8,6 +8,7 @@ namespace MediaEngine.Storage.ReadServices;
 public sealed class CollectionSystemViewGroupReadModel
 {
     public string GroupName { get; init; } = string.Empty;
+    public Guid? SeriesShelfId { get; init; }
     public int WorkCount { get; init; }
     public int DistinctTitleCount { get; init; }
     public int AlbumCount { get; init; }
@@ -55,6 +56,7 @@ public sealed class CollectionSystemViewGroupReadModel
 public sealed class CollectionSystemViewPreviewReadModel
 {
     public string GroupName { get; init; } = string.Empty;
+    public Guid? SeriesShelfId { get; init; }
     public string AlbumArtistKey { get; init; } = string.Empty;
     public Guid WorkId { get; init; }
     public Guid RootWorkId { get; init; }
@@ -738,9 +740,24 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// split across groups when only some of its tracks carry an artist.
     /// </summary>
     private const string MusicAlbumArtistKeySql = """
-        CASE WHEN @IsMusicAlbumGroup = 1
-             THEN COALESCE(MIN(lower(trim(r.AlbumArtistRaw))) OVER (PARTITION BY r.RootWorkId), '')
-             ELSE '' END
+        CASE WHEN @IsMusicAlbumGroup = 1 THEN COALESCE(
+            -- Match a pressing across discs when a release ID exists. A release group spans
+            -- different editions and cannot distinguish them. Use the same key for cards and members.
+            (SELECT 'release:' || lower(trim(cv.value)) FROM canonical_values cv
+             WHERE cv.entity_id = r.RootWorkId AND cv.key = 'musicbrainz_release_id'
+               AND cv.is_conflicted = 0 AND cv.needs_review = 0
+               AND length(trim(cv.value)) = 36 AND unhex(replace(trim(cv.value), '-', '')) IS NOT NULL
+               AND length(replace(trim(cv.value), '-', '')) = 32
+               AND replace(trim(cv.value), '-', '') != '00000000000000000000000000000000'),
+            (SELECT 'collection:' || trim(cv.value) FROM canonical_values cv
+             WHERE cv.entity_id = r.RootWorkId AND cv.key = 'apple_music_collection_id'
+               AND cv.is_conflicted = 0 AND cv.needs_review = 0
+               AND trim(cv.value) <> '' AND trim(cv.value) NOT GLOB '*[^0-9]*' AND CAST(cv.value AS INTEGER) > 0),
+            (SELECT 'artist:' || upper(trim(cva.value_qid)) FROM canonical_value_arrays cva
+             WHERE cva.entity_id = r.RootWorkId AND cva.key = 'album_artist'
+               AND cva.ordinal = 0 AND cva.value_qid GLOB 'Q[1-9]*' AND substr(cva.value_qid, 2) NOT GLOB '*[^0-9]*'),
+            'name:' || COALESCE(MIN(lower(trim(r.AlbumArtistRaw))) OVER (PARTITION BY r.RootWorkId), ''))
+            ELSE '' END
         """;
 
     // The chosen picture of a Series (universal editor v8 D5): linked to the Series collection that the group's works belong to, never to a work.
@@ -794,10 +811,15 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                 SELECT w.id AS WorkId,
                        ma.id AS AssetId,
                        {hierarchyRootSql} AS RootWorkId,
+                       shelf.id AS SeriesShelfId,
+                       shelf.display_name AS SeriesShelfName,
                        primary_credit.person_name AS LinkedPersonName
                 FROM works w
                 INNER JOIN editions e ON e.work_id = w.id
                 INNER JOIN media_assets ma ON ma.edition_id = e.id
+                LEFT JOIN collections shelf ON lower(@GroupField) = 'series'
+                     AND lower(w.media_type) IN ('books', 'audiobooks')
+                     AND shelf.id = w.collection_id AND shelf.collection_type = 'ContentGroup'
                 LEFT JOIN works p ON p.id = w.parent_work_id
                 LEFT JOIN works gp ON gp.id = p.parent_work_id
                 LEFT JOIN primary_person_media_credits primary_credit
@@ -818,6 +840,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                            (SELECT value FROM canonical_values WHERE entity_id = wa.RootWorkId AND key IN ('show_name', 'series_title') ORDER BY CASE key WHEN 'show_name' THEN 1 ELSE 2 END LIMIT 1),
                            (SELECT value FROM canonical_values WHERE entity_id = wa.WorkId AND key = 'show_name' LIMIT 1),
                            (SELECT value FROM canonical_values WHERE entity_id = wa.AssetId AND key = 'show_name' LIMIT 1))
+                       WHEN wa.SeriesShelfId IS NOT NULL THEN wa.SeriesShelfName
                        WHEN wa.LinkedPersonName IS NOT NULL THEN wa.LinkedPersonName
                        ELSE COALESCE(
                            (SELECT value FROM canonical_values WHERE entity_id = wa.RootWorkId AND key = @GroupField LIMIT 1),
@@ -856,7 +879,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                 FROM resolved r
             ),
             grouped AS (
-                SELECT GroupName,
+                SELECT GroupName, SeriesShelfId,
                        AlbumArtistKey,
                        COUNT(DISTINCT CASE WHEN @IsTvAggregateGroup = 1 THEN RootWorkId ELSE WorkId END) AS WorkCount,
                        COUNT(DISTINCT CASE
@@ -877,7 +900,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                        COALESCE(MAX(NULLIF(TRIM(AlbumArtistRaw), '')), MAX(NULLIF(TRIM(WorkCreator), ''))) AS WorkCreator
                 FROM keyed
                 WHERE GroupName IS NOT NULL AND TRIM(GroupName) != ''
-                GROUP BY lower(GroupName), AlbumArtistKey
+                GROUP BY SeriesShelfId, lower(GroupName), AlbumArtistKey
             ),
             metadata AS (
                 SELECT cv.entity_id AS EntityId,
@@ -906,7 +929,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                 WHERE cv.entity_id IN (SELECT RootWorkId FROM grouped UNION SELECT FirstAssetId FROM grouped)
                 GROUP BY cv.entity_id
             )
-            SELECT g.GroupName,
+            SELECT g.GroupName, g.SeriesShelfId,
                    g.AlbumArtistKey,
                    g.WorkCount,
                    g.DistinctTitleCount,
@@ -1015,10 +1038,15 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                 SELECT w.id AS WorkId,
                        MIN(ma.id) AS AssetId,
                        {hierarchyRootSql} AS RootWorkId,
+                       shelf.id AS SeriesShelfId,
+                       shelf.display_name AS SeriesShelfName,
                        primary_credit.person_name AS LinkedPersonName
                 FROM works w
                 INNER JOIN editions e ON e.work_id = w.id
                 INNER JOIN media_assets ma ON ma.edition_id = e.id
+                LEFT JOIN collections shelf ON lower(@GroupField) = 'series'
+                     AND lower(w.media_type) IN ('books', 'audiobooks')
+                     AND shelf.id = w.collection_id AND shelf.collection_type = 'ContentGroup'
                 LEFT JOIN works p ON p.id = w.parent_work_id
                 LEFT JOIN works gp ON gp.id = p.parent_work_id
                 LEFT JOIN primary_person_media_credits primary_credit
@@ -1048,13 +1076,15 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                        (SELECT value FROM canonical_values WHERE entity_id = wa.RootWorkId AND key IN ('show_name', 'series_title') ORDER BY CASE key WHEN 'show_name' THEN 1 ELSE 2 END LIMIT 1),
                        (SELECT value FROM canonical_values WHERE entity_id = wa.WorkId AND key = 'show_name' LIMIT 1),
                        (SELECT value FROM canonical_values WHERE entity_id = wa.AssetId AND key = 'show_name' LIMIT 1))
-                   WHEN wa.LinkedPersonName IS NOT NULL THEN wa.LinkedPersonName
+                   WHEN wa.SeriesShelfId IS NOT NULL THEN wa.SeriesShelfName
+                       WHEN wa.LinkedPersonName IS NOT NULL THEN wa.LinkedPersonName
                    ELSE COALESCE(
                        (SELECT value FROM canonical_values WHERE entity_id = wa.RootWorkId AND key = @GroupField LIMIT 1),
                        (SELECT value FROM canonical_values WHERE entity_id = wa.WorkId AND key = @GroupField LIMIT 1),
                        (SELECT value FROM canonical_values WHERE entity_id = wa.AssetId AND key = @GroupField LIMIT 1))
                    END AS GroupName,
                    wa.AlbumArtistKey,
+                   wa.SeriesShelfId,
                    wa.WorkId,
                    wa.RootWorkId,
                    wa.AssetId,
@@ -1068,6 +1098,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                        (SELECT value FROM canonical_values WHERE entity_id = wa.WorkId AND key = 'title' LIMIT 1),
                        'Untitled') END AS Title,
                    COALESCE(
+                       (SELECT CAST(ordinal_sort AS TEXT) FROM works WHERE id = wa.WorkId AND wa.SeriesShelfId IS NOT NULL),
                        (SELECT value FROM canonical_values WHERE entity_id = wa.AssetId AND key IN ('series_index', 'episode_number', 'track_number') ORDER BY CASE key WHEN 'series_index' THEN 1 WHEN 'episode_number' THEN 2 ELSE 3 END LIMIT 1),
                        (SELECT value FROM canonical_values WHERE entity_id = wa.WorkId AND key = 'series_index' LIMIT 1)) AS Position
             FROM keyed wa

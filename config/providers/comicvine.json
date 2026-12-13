@@ -20,6 +20,10 @@
       "issue_source_url",
       "author",
       "illustrator",
+      "characters",
+      "comicvine_character",
+      "author_comicvine_identity",
+      "illustrator_comicvine_identity",
       "comic_vine_id",
       "comic_vine_volume_id",
       "sequence_total",
@@ -33,6 +37,7 @@
   },
   "rate_limit": {
     "requests_per_minute": 5,
+    "requests_per_resource_per_hour": 200,
     "burst": 1,
     "max_concurrency": 1
   },
@@ -485,6 +490,7 @@
         "Comics"
       ],
       "rules": [
+        { "kind": "issue_appearances" },
         {
           "kind": "items",
           "path": "person_credits",
@@ -527,6 +533,12 @@
                 "credited_name"
               ],
               "confidence": 0.82
+            },
+            {
+              "claim_key": "{role}_comicvine_identity",
+              "template": "{id}::{name}",
+              "trim": true,
+              "confidence": 0.95
             }
           ]
         }
@@ -534,6 +546,15 @@
     }
   ],
   "follow_ups": [
+    {
+      "name": "matched_issue_credits",
+      "media_types": ["Comics"],
+      "inputs": { "issue_id": ["claim:comic_vine_id"] },
+      "url": "{base_url}/issue/4000-{issue_id}/?api_key={api_key}&format=json&field_list=id,volume,issue_number,person_credits,character_credits",
+      "cache": { "store": "response_cache" },
+      "required_paths": ["results.id", "results.volume.id", "results.issue_number"],
+      "rules": [{ "kind": "matched_issue_credits" }]
+    },
     {
       "name": "volume_details",
       "media_types": [

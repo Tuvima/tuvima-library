@@ -13,7 +13,7 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     // new value, so the old one stays visible in the diff, and the chain must never rise (TheCeilingChainsOnlyGoDown).
 
     // The line count of the largest connection-point file in the Engine (PluginEndpoints.cs today; it was CollectionEndpoints.cs until WP19 file 2, ItemCanonicalEndpoints.cs until WP19 file 3, ViewEndpoints.cs until file 4 and SettingsEndpoints.cs until file 5).
-    private static readonly int[] LargestConnectionPointFileChain = [2786, 2414, 1972, 1954, 1599];
+    private static readonly int[] LargestConnectionPointFileChain = [2786, 2414, 1972, 1954, 1599, 1597];
 
     // Every file in the Metadata connection point (MetadataEndpoints*.cs) holds at most this many lines (done in WP19 file 1; the largest is lower).
     private static readonly int[] MetadataFileChain = [800];
@@ -30,7 +30,7 @@ public sealed class ConnectionPointSizeRatchetGuardrailTests
     private static readonly int[] ViewFileChain = [800];
 
     // Connection-point files that do not have a ceiling of their own may not pass the largest of them today (PluginEndpoints.cs).
-    private static readonly int[] UnlistedFileChain = [1599];
+    private static readonly int[] UnlistedFileChain = [1599, 1597];
 
     // Connection points that still hold their own queries or open their own connection (IDatabaseConnection, CreateConnection, Dapper, SQLite).
     private static readonly int[] FilesHoldingTheirOwnConnectionChain = [2, 1];

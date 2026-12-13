@@ -202,6 +202,56 @@ public sealed class PersonEnrichmentWorkerTests : IDisposable
         Directory.Delete(configDir, recursive: true);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IssueArtistNeedsAnUnambiguousProviderCredit(bool ambiguous)
+    {
+        var work = Guid.NewGuid();
+        var asset = Guid.NewGuid();
+        InsertOwnedMovie(work, Guid.NewGuid(), asset);
+        using (var db = _db.CreateConnection())
+        {
+            db.Execute("UPDATE works SET media_type='Comics' WHERE id=@id", new { id = GuidSql.ToBlob(work) });
+            db.Execute("INSERT OR IGNORE INTO metadata_providers (id,name,version,is_enabled) VALUES (@id,'comicvine','1.0',1)",
+                new { id = GuidSql.ToBlob(WellKnownProviders.ComicVine) });
+        }
+        var claims = new MetadataClaimRepository(_db);
+        MetadataClaim Claim(string key, string value) => new()
+        {
+            Id = Guid.NewGuid(), EntityId = asset, ProviderId = WellKnownProviders.ComicVine,
+            ClaimKey = key, ClaimValue = value, ClaimedAt = DateTimeOffset.UtcNow
+        };
+        await claims.InsertBatchAsync([
+            Claim("illustrator", "Guest Artist"),
+            Claim("illustrator_comicvine_identity", "123::Guest Artist"),
+            Claim("illustrator_comicvine_identity", ambiguous ? "456::Guest Artist" : "456::Other Artist"),
+            Claim("author_comicvine_identity", "567::Guest Artist")
+        ]);
+        var canonicals = new CanonicalValueRepository(_db);
+        await canonicals.UpsertBatchAsync([new CanonicalValue
+        {
+            EntityId = asset, Key = "media_type", Value = "Comics",
+            WinningProviderId = WellKnownProviders.ComicVine, LastScoredAt = DateTimeOffset.UtcNow,
+        }]);
+        var people = new PersonRepository(_db);
+        var bridges = new BridgeIdRepository(_db);
+        var worker = new PersonEnrichmentWorker(claims, canonicals,
+            new StubRecursiveIdentityService(), new StubHarvestingService(), people,
+            new FictionalEntityRepository(_db), new CollectionRepository(_db),
+            NullLogger<PersonEnrichmentWorker>.Instance, bridgeIds: bridges);
+        await worker.EnrichFromClaimsAsync(asset, CancellationToken.None);
+        await worker.EnrichFromClaimsAsync(asset, CancellationToken.None);
+        var linked = await people.GetByMediaAssetsAsync([asset]);
+        if (ambiguous) Assert.Empty(linked);
+        else
+        {
+            var artist = Assert.Single(linked);
+            Assert.Equal("Guest Artist", artist.Name);
+            Assert.Equal(artist.Id, Assert.Single(await bridges.FindByValueAsync(BridgeIdKeys.ComicVinePersonId, "123")).EntityId);
+        }
+    }
+
     private void InsertOwnedMovie(Guid workId, Guid editionId, Guid assetId)
     {
         using var conn = _db.CreateConnection();

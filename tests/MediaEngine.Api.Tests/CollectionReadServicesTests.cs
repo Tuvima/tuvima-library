@@ -460,6 +460,32 @@ public sealed class CollectionReadServicesTests : IDisposable
     }
 
     [Fact]
+    public async Task BookSeriesUseStructuralShelfIdsEvenWhenLabelsCoincide()
+    {
+        var first = await SeedBookSeriesMemberAsync("First Book", "1", 1649, "series-a", 1997);
+        var second = await SeedBookSeriesMemberAsync("Second Book", "2", 1800, "series-b", 2024);
+        var third = await SeedBookSeriesMemberAsync("Other Book", "1", 1800, "series-c", 2025);
+        var shelfA = Guid.NewGuid();
+        var shelfB = Guid.NewGuid();
+        using var connection = _database.CreateConnection();
+        await connection.ExecuteAsync("""
+            INSERT INTO collections(id, display_name, collection_type, media_type, scope, resolution)
+            VALUES (@shelfA, 'Shared name', 'ContentGroup', 'Books', 'library', 'query'),
+                   (@shelfB, 'Shared name', 'ContentGroup', 'Books', 'library', 'query');
+            UPDATE works SET collection_id = @shelfA WHERE id IN (@a, @b);
+            UPDATE works SET collection_id = @shelfB WHERE id = @c;
+            UPDATE canonical_values SET value = 'Different spelling' WHERE entity_id IN (@b, @assetB) AND key = 'series';
+            """, new { shelfA, shelfB, a = first.WorkId, b = second.WorkId, c = third.WorkId, assetB = second.AssetId });
+        var groups = await _browse.GetSystemViewGroupsAsync("Books", "series", CancellationToken.None);
+        Assert.Equal(2, groups.Count);
+        var one = Assert.Single(groups, g => g.CollectionId == shelfA);
+        var two = Assert.Single(groups, g => g.CollectionId == shelfB);
+        Assert.Equal(2, one.WorkCount);
+        Assert.Equal(new[] { first.WorkId, second.WorkId }, one.PreviewItems.Select(p => p.WorkId));
+        Assert.Equal(third.WorkId, Assert.Single(two.PreviewItems).WorkId);
+    }
+
+    [Fact]
     public async Task SystemViewGroups_ReturnOrderedArtworkPreviewsAndNullableSqliteDimensions()
     {
         var first = await SeedBookSeriesMemberAsync("First Book", "1", 1649, "book-series-first", 1997);
@@ -667,6 +693,34 @@ public sealed class CollectionReadServicesTests : IDisposable
         Assert.Equal("Another Album", viaOther?.DisplayName);
         Assert.Null(await _browse.GetMusicAlbumGroupForRootAsync(Guid.NewGuid(), CancellationToken.None));
         Assert.Null(await _browse.GetMusicAlbumGroupForRootAsync(first.TrackWorkId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AlbumMembershipTracksLateReleaseEvidenceWithoutCombiningDifferentPressings()
+    {
+        var first = await SeedMusicHierarchyAsync("Opening", "release-disc-1");
+        var second = await SeedMusicHierarchyAsync("Closing", "release-disc-2");
+        var other = await SeedMusicHierarchyAsync("Bonus", "release-alternate");
+        using var db = _database.CreateConnection();
+        var original = Guid.NewGuid().ToString("D");
+        var alternate = Guid.NewGuid().ToString("D");
+        void Release(Guid root, string id) => db.Execute("""
+            INSERT INTO canonical_values(entity_id,key,value,last_scored_at)
+            VALUES (@root,'musicbrainz_release_id',@id,CURRENT_TIMESTAMP)
+            ON CONFLICT(entity_id,key) DO UPDATE SET value=excluded.value
+            """, new { root, id });
+        Release(first.AlbumWorkId, original);
+        Release(second.AlbumWorkId, original);
+        Release(other.AlbumWorkId, alternate);
+        var selected = await _browse.SelectMusicAlbumAsync(first.AlbumWorkId, null, default);
+        Assert.NotNull(selected);
+        Assert.Equal(new HashSet<Guid> { first.TrackWorkId, second.TrackWorkId }, selected.TrackIds.ToHashSet());
+        Assert.Equal(2, selected.Group.WorkCount);
+        Release(second.AlbumWorkId, alternate);
+        selected = await _browse.SelectMusicAlbumAsync(first.AlbumWorkId, null, default);
+        Assert.NotNull(selected);
+        Assert.Equal(first.TrackWorkId, Assert.Single(selected.TrackIds));
+        Assert.Equal(1, selected.Group.WorkCount);
     }
 
     [Fact]
@@ -917,7 +971,7 @@ public sealed class CollectionReadServicesTests : IDisposable
     }
 
     [Fact]
-    public async Task SystemViewGroups_PreferTheEnrichedArtistWhenDuplicateNamesExist()
+    public async Task SystemViewGroups_RequireExplicitIdentityWhenArtistsHaveTheSameName()
     {
         var seeded = await SeedCreditedWorkAsync("Music", "artist", "Author", "Hans Zimmer");
         var enrichedPersonId = Guid.NewGuid();
@@ -962,6 +1016,13 @@ public sealed class CollectionReadServicesTests : IDisposable
                     EnrichedPersonId = enrichedPersonId,
                     Now = DateTimeOffset.UtcNow.ToString("O"),
                 });
+
+            // A richer biography cannot disambiguate a credit on its own.
+            Assert.Empty(await _browse.GetSystemViewGroupsAsync("Music", "artist", CancellationToken.None));
+            await connection.ExecuteAsync("""
+                UPDATE canonical_value_arrays SET value_qid = 'Q-CANONICAL'
+                WHERE entity_id = @WorkId AND key = 'artist';
+                """, new { seeded.WorkId });
         }
 
         var group = Assert.Single(await _browse.GetSystemViewGroupsAsync(

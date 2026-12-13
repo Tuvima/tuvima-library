@@ -426,6 +426,10 @@ public sealed class BaselineTimings
     [JsonPropertyName("total_seconds")]
     public double? TotalSeconds { get; set; }
 
+    /// <summary>Seconds from run start to the work's durable Ready mark, excluding works already ready before this run.</summary>
+    [JsonPropertyName("start_to_ready_seconds")]
+    public IDictionary<string, double> StartToReady { get; set; } = new SortedDictionary<string, double>(StringComparer.Ordinal);
+
     /// <summary>Seconds from registration to the last identity step, by item path.</summary>
     [JsonPropertyName("registered_to_identified_seconds")]
     public IDictionary<string, double> RegisteredToIdentified { get; set; } = new SortedDictionary<string, double>(StringComparer.Ordinal);

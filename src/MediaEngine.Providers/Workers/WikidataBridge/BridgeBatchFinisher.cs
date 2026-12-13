@@ -51,7 +51,7 @@ public sealed class BridgeBatchFinisher
             .ToList();
 
         var qidGroups = resolvedContextsNeedingFetch
-            .GroupBy(ctx => (ctx.ResolvedQid!, ctx.MediaType))
+            .GroupBy(ctx => (ctx.ResolvedQid!, ctx.MediaType, ctx.LanguageHint))
             .ToList();
 
         var dedupSavings = 0;
@@ -105,10 +105,16 @@ public sealed class BridgeBatchFinisher
 
         var allCandidates = new List<WikidataBridgeCandidate>();
 
-        foreach (var ctx in contexts)
+        // A retail-matched book can still inherit its audiobook's confirmed identity and vice versa.
+        // Commit successful matches before the finalizer checks the repository for a sibling. Keep
+        // the existing validation, user vetoes and retry path, and never copy an uncommitted ID.
+        foreach (var ctx in contexts.OrderBy(ctx => ctx.LookupFailure is null && !ctx.LookupSkipped
+            && BridgeJobRules.ShouldAttemptSiblingVariantQid(ctx)))
         {
             try
             {
+                if (ctx.LookupFailure is { } failure)
+                    throw failure;
                 await FinaliseJobWithWatchdogAsync(ctx, reconAdapter, allCandidates, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -117,12 +123,13 @@ public sealed class BridgeBatchFinisher
                 await IdentityJobRetryPolicy.ScheduleRetryOrDeadLetterAsync(
                         _jobRepo,
                         ctx.Job,
-                        IdentityJobState.RetailMatched,
+                        ctx.Job.State == nameof(IdentityJobState.RetailMatchedNeedsReview)
+                            ? IdentityJobState.RetailMatchedNeedsReview : IdentityJobState.RetailMatched,
                         ex,
                         _settings.GetExecutionSnapshot().Hydration,
                         ct)
                     .ConfigureAwait(false);
-                await _operations.MarkBridgeFailedAsync(ctx.Operation, ctx.Job, ex, terminal: true, ct).ConfigureAwait(false);
+                await _operations.MarkBridgeFailedAsync(ctx.Operation, ctx.Job, ex, terminal: !IdentityJobRetryPolicy.IsTransient(ex), ct).ConfigureAwait(false);
             }
         }
 
