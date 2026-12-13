@@ -30,3 +30,9 @@ html[data-form-factor="phone"] .tl-detail-actions ::deep .tl-detail-action--prim
 .phone-hero__actions .tl-detail-actions { flex-direction:row; align-items:center; flex-wrap:nowrap; gap:8px; }
 .phone-hero__actions .tl-detail-primary-actions { flex:1 1 auto; width:auto; }
 .phone-hero__actions .tl-detail-actions ::deep .tl-detail-action--primary { width:100%; min-width:0; }
+
+/* Keep the compact album action at 360px and below, restoring normal spacing by 390px. */
+html[data-form-factor="phone"] .tl-detail-stage--music-album .tl-detail-actions ::deep .tl-detail-action--primary {
+    padding-inline: clamp(2px, 40vw - 142px, 14px);
+    gap: clamp(4px, 20vw - 68px, 10px);
+}

@@ -7,6 +7,21 @@
     padding: clamp(1.25rem, 3svh, 2.5rem) clamp(1.5rem, 5vw, 4rem) clamp(0.9rem, 2svh, 1.5rem);
 }
 
+/* Keep the album identity clear of the square cover and its right inset. Actions still span the sheet. */
+@media (width < 840px) {
+    .tl-detail-stage--music-album .tl-detail-hero:has(.tl-detail-media-stage__foreground--album) .tl-detail-hero__copy {
+        --album-cover-side: min(38vw, 38svh);
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tl-detail-stage--music-album .tl-detail-hero:has(.tl-detail-media-stage__foreground--album) .tl-detail-hero__identity {
+        max-width: calc(100% - var(--album-cover-side) - 4vw - 0.5rem);
+        /* The track count and its gaps also sit beside the cover, above the full-width action row. */
+        min-height: calc(var(--album-cover-side) - 3rem);
+        overflow-wrap: anywhere;
+    }
+}
+
 .tl-detail-hero__copy {
     width: min(47.5rem, 52vw);
     display: grid;

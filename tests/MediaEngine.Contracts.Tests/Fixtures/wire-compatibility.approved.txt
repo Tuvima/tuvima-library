@@ -834,6 +834,10 @@
   input days | default=7 | shape=a55c372cd3166c75252ed2c89a97613bcbf070662810c6de8de63bebabf716c4
   response | shape=4568e34c9161c9e4b0a6fe144f525b925de73dddb95d48afd5c3d058436ada65
 
+[method] GetAlbumMoreByAsync
+  input albumId | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
+  response | shape=a2f72b200a58fd22bdbe458adaf9a1ff40ec1c68d00841ae4e905ca5e03f5133
+
 [method] GetAliasesAsync
   input qid | default=required | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
   response | shape=001fa8a642d85e19184ac10dd4b5932064e68f658a4b0f5fb9edaf43738d361b

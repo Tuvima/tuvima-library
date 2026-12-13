@@ -36,6 +36,7 @@
     width: min(55vw, 13rem);
     height: min(82vw, 19.5rem);
     min-height: 0;
+    overflow: hidden;
     border-radius: 0.5rem;
 }
 
@@ -77,6 +78,7 @@
     width: 8rem;
     height: 2.75rem;
     min-height: 0;
+    overflow: hidden;
     border-radius: var(--tl-control-radius);
 }
 
@@ -126,56 +128,11 @@
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .tl-detail-skeleton__artwork,
-    .tl-detail-skeleton__eyebrow,
-    .tl-detail-skeleton__title,
-    .tl-detail-skeleton__meta,
-    .tl-detail-skeleton__line,
-    .tl-detail-skeleton__button,
-    .tl-detail-skeleton__tab {
-        animation: none;
-    }
-}
-
-/* A preview from the clicked tile: the real cover and title, at the same size the real hero uses. */
-.tl-detail-skeleton__cover {
-    flex: none;
-    width: min(55vw, 13rem);
-    height: min(82vw, 19.5rem);
-    border-radius: 0.5rem;
-    object-fit: cover;
-}
-
-.tl-detail-skeleton__logo {
-    max-width: min(100%, 34rem);
-    max-height: 7rem;
-    object-fit: contain;
-    object-position: left center;
-}
-
-.tl-detail-skeleton__heading {
-    margin: 0;
-    font-size: clamp(1.75rem, 3vw, 2.75rem);
-}
-
-@media (min-width: 840px) {
-    .tl-detail-skeleton__cover {
-        width: clamp(12rem, 20vw, 20rem);
-        height: clamp(18rem, 30vw, 30rem);
-    }
-}
-
-/* A page that answers within a quarter of a second never shows grey boxes: they stay invisible for 250 ms, then appear.
-   The cover and title a tile already knows are not boxes and show straight away. The first animation is the shared shimmer. */
-.tl-detail-skeleton__artwork,
-.tl-detail-skeleton__eyebrow,
-.tl-detail-skeleton__title,
-.tl-detail-skeleton__meta,
-.tl-detail-skeleton__line,
-.tl-detail-skeleton__button,
-.tl-detail-skeleton__tab {
-    animation: app-skeleton-shimmer 1.4s infinite linear, tl-detail-skeleton-reveal 0.01s linear 250ms backwards;
+/* Direct links reserve their geometry immediately, then reveal placeholders together. */
+.tl-detail-skeleton__hero,
+.tl-detail-skeleton__tabs,
+.tl-detail-skeleton__members {
+    animation: tl-detail-skeleton-reveal 0.01s linear 250ms backwards;
 }
 
 @keyframes tl-detail-skeleton-reveal {
@@ -200,7 +157,6 @@
     aspect-ratio: 2 / 3;
     border-radius: var(--tl-radius-xs);
     overflow: hidden;
-    animation: tl-detail-skeleton-reveal 0.01s linear 250ms backwards;
 }
 
 .tl-detail-skeleton__members {
@@ -215,7 +171,6 @@
     aspect-ratio: 2 / 3;
     border-radius: var(--tl-radius-xs);
     overflow: hidden;
-    animation: tl-detail-skeleton-reveal 0.01s linear 250ms backwards;
 }
 
 @media (min-width: 840px) {

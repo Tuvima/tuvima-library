@@ -34,17 +34,7 @@
       "companion__row",
       "companion__spoiler-control"
     ],
-    "src/MediaEngine.Web/Components/Details/DetailHeroSkeleton.razor": [
-      "tl-detail-skeleton__artwork",
-      "tl-detail-skeleton__button",
-      "tl-detail-skeleton__button--secondary",
-      "tl-detail-skeleton__eyebrow",
-      "tl-detail-skeleton__line",
-      "tl-detail-skeleton__line--short",
-      "tl-detail-skeleton__meta",
-      "tl-detail-skeleton__tab",
-      "tl-detail-skeleton__title"
-    ],
+
     "src/MediaEngine.Web/Components/Details/DetailPrimaryModule.razor": [
       "tl-detail-primary-module__find",
       "tl-detail-primary-module__sort"

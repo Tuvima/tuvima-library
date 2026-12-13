@@ -143,6 +143,8 @@ public sealed class UniverseStateContainer : IDisposable
     /// use <c>InvokeAsync(StateHasChanged)</c> in component handlers.
     /// </summary>
     public event Action? OnStateChanged;
+    /// <summary>Catalogue data may have changed, including during a disconnect. Excludes activity and selection changes.</summary>
+    public event Action? LibraryChanged;
     public event Action<MediaAddedEvent>? MediaAddedReceived;
 
     /// <summary>
@@ -165,6 +167,7 @@ public sealed class UniverseStateContainer : IDisposable
         _collections = collections.ToList();
         _universe = UniverseMapper.MapFromCollections(_collections);
         _loaded = true;
+        LibraryChanged?.Invoke();
         NotifyStateChanged();
     }
 
@@ -186,6 +189,7 @@ public sealed class UniverseStateContainer : IDisposable
         _loaded = false;
         // Note: _activeLaneMediaTypes is NOT cleared on invalidate
         // so the user's lane selection persists across data refreshes.
+        LibraryChanged?.Invoke();
         NotifyStateChanged(requiresSnapshotRefresh);
     }
 
@@ -351,6 +355,7 @@ public sealed class UniverseStateContainer : IDisposable
             $"Enriched person: {ev.Name}",
             ev.HeadshotUrl is not null ? "Portrait found on Wikimedia Commons" : null));
 
+        LibraryChanged?.Invoke();
         NotifyStateChanged();
     }
 
@@ -416,6 +421,7 @@ public sealed class UniverseStateContainer : IDisposable
             DateTimeOffset.UtcNow, ActivityKind.ServerStatus,
             "power_settings_new",
             "Dashboard connected to the Engine."));
+        LibraryChanged?.Invoke();
         NotifyStateChanged();
     }
 

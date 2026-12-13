@@ -133,6 +133,16 @@ public sealed partial class EngineApiClient
         CancellationToken ct = default) =>
         LoadDetailPageCoreAsync(entityType, id, context, containerId, sequence, recordFailure: true, ct);
 
+    public async Task<MusicAlbumCompanionViewModel?> GetAlbumMoreByAsync(Guid albumId, CancellationToken ct)
+    {
+        var result = await LoadDetailPageCoreAsync(DetailEntityType.MusicAlbum, albumId, DetailPresentationContext.Listen,
+            null, null, recordFailure: false, ct, moreByOnly: true).ConfigureAwait(false);
+        return result.Detail is { EntityType: DetailEntityType.MusicAlbum } page &&
+               Guid.TryParse(page.Id, out var returnedId) && returnedId == albumId
+            ? page.MusicAlbumCompanion
+            : null;
+    }
+
     private async Task<DetailPageLoadResult> LoadDetailPageCoreAsync(
         DetailEntityType entityType,
         Guid id,
@@ -140,7 +150,8 @@ public sealed partial class EngineApiClient
         string? containerId,
         SequenceWindowQuery? sequence,
         bool recordFailure,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool moreByOnly = false)
     {
         const string endpoint = "GET /api/v1/details/{entityType}/{id}";
         try
@@ -148,6 +159,10 @@ public sealed partial class EngineApiClient
             var entity = Uri.EscapeDataString(entityType.ToString().ToLowerInvariant());
             var ctx = Uri.EscapeDataString(context.ToString().ToLowerInvariant());
             var query = new List<string> { $"context={ctx}" };
+            if (entityType == DetailEntityType.MusicAlbum)
+            {
+                query.Add(moreByOnly ? "albumPart=moreBy" : "albumPart=main");
+            }
             if (!string.IsNullOrWhiteSpace(containerId))
             {
                 query.Add($"containerId={Uri.EscapeDataString(containerId)}");

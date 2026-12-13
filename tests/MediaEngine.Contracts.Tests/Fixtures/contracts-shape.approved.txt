@@ -12446,6 +12446,8 @@ MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.WeeklyDigest
 MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.WeeklyDigestListResponse
   Digests: System.Collections.Generic.List<MediaEngine.Contracts.SmallExtras.WeeklyDigestDto> | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.Startup.MediaEngine.Contracts.Startup.DetailJsonWarmup
+
 MediaEngine.Contracts.Startup.MediaEngine.Contracts.Startup.ProcessInstanceLease
   IsAcquired: System.Boolean | nullability=not-null | accessors=get
 

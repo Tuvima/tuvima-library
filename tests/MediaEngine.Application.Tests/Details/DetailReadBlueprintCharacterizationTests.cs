@@ -5,6 +5,7 @@ using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Details;
 using MediaEngine.TestSupport;
 
 namespace MediaEngine.Application.Tests;
@@ -64,21 +65,44 @@ public sealed class DetailReadBlueprintCharacterizationTests : IDisposable
         SeedAsset(audiobook);
         SeedArtist(audiobook, "Some Artist");
 
+        var pending = SeedWork("Music", parent: null, ready: false);
+        SeedAsset(pending);
+        SeedArtist(pending, "Some Artist");
+
         var composer = SeedWork("Music", SeedWork("Music", parent: null));
         SeedAsset(composer);
         SeedArray(composer, "composer", "Some Artist");
 
-        var orchestrator = NewOrchestrator();
-        var ids = await (Task<HashSet<Guid>>)typeof(DetailCompositionOrchestrator)
-            .GetMethod("LoadOwnedMusicAlbumRootIdsForArtistAsync", NonPublic)!
-            .Invoke(orchestrator, [artist, CancellationToken.None])!;
+        using var connection = _db.CreateConnection();
+        var credits = await DetailCollectionReadRepository.FindOwnedMusicAlbumCreditsAsync(connection, artist, default);
+        Assert.Equal(new HashSet<(Guid, Guid)> { (albumOne, trackOne), (albumOne, trackOneB), (standaloneTrack, standaloneTrack) },
+            credits.Select(c => (c.RootId, c.WorkId)).ToHashSet());
+        var others = await DetailCollectionReadRepository.FindOwnedMusicAlbumCreditsAsync(connection, otherArtist, default);
+        var other = Assert.Single(others);
+        Assert.Equal((otherAlbum, otherTrack), (other.RootId, other.WorkId));
+    }
 
-        Assert.Equal(new HashSet<Guid> { albumOne, standaloneTrack }, ids);
-
-        var others = await (Task<HashSet<Guid>>)typeof(DetailCompositionOrchestrator)
-            .GetMethod("LoadOwnedMusicAlbumRootIdsForArtistAsync", NonPublic)!
-            .Invoke(orchestrator, [otherArtist, CancellationToken.None])!;
-        Assert.Equal(new HashSet<Guid> { otherAlbum }, others);
+    [Fact]
+    public async Task SameTrackWithTwoAssetsKeepsTheCreditedFileAndFollowsEdits()
+    {
+        var person = SeedPerson("Solo");
+        var album = SeedWork("Music", null);
+        var work = SeedWork("Music", album);
+        var credited = SeedAsset(work);
+        var alternate = SeedAsset(work);
+        SeedArtist(credited, "Solo");
+        SeedArray(alternate, "performer", "Solo");
+        using var db = _db.CreateConnection();
+        async Task<Guid[]> Proofs() =>
+            (await DetailCollectionReadRepository.FindOwnedMusicAlbumCreditsAsync(db, person, default))
+                .Select(c => c.AssetId).ToArray();
+        Assert.Equal([credited], await Proofs());
+        db.Execute("UPDATE canonical_value_arrays SET value = 'Changed' WHERE entity_id = @credited", new { credited });
+        Assert.Empty(await Proofs());
+        SeedArtist(alternate, "Solo");
+        Assert.Equal([alternate], await Proofs());
+        db.Execute("UPDATE media_assets SET is_orphaned = 1 WHERE id = @alternate", new { alternate });
+        Assert.Empty(await Proofs());
     }
 
     [Fact]
@@ -150,17 +174,17 @@ public sealed class DetailReadBlueprintCharacterizationTests : IDisposable
         return id;
     }
 
-    private Guid SeedWork(string mediaType, Guid? parent)
+    private Guid SeedWork(string mediaType, Guid? parent, bool ready = true)
     {
         var id = Guid.NewGuid();
         using var connection = _db.CreateConnection();
         connection.Execute(
-            "INSERT INTO works(id, media_type, work_kind, parent_work_id, curator_state) VALUES (@id, @mediaType, @kind, @parent, 'accepted');",
-            new { id, mediaType, parent, kind = parent is null ? "standalone" : "child" });
+            "INSERT INTO works(id, media_type, work_kind, parent_work_id, curator_state, ready_at) VALUES (@id, @mediaType, @kind, @parent, 'accepted', CASE WHEN @ready THEN CURRENT_TIMESTAMP END);",
+            new { id, mediaType, parent, ready, kind = parent is null ? "standalone" : "child" });
         return id;
     }
 
-    private void SeedAsset(Guid work)
+    private Guid SeedAsset(Guid work)
     {
         var edition = Guid.NewGuid();
         var asset = Guid.NewGuid();
@@ -169,6 +193,7 @@ public sealed class DetailReadBlueprintCharacterizationTests : IDisposable
         connection.Execute(
             "INSERT INTO media_assets(id, edition_id, content_hash, file_path_root, status) VALUES (@asset, @edition, @hash, @path, 'Normal');",
             new { asset, edition, hash = $"hash-{asset:N}", path = $"C:/qa/{asset:N}.flac" });
+        return asset;
     }
 
     private void SeedArtist(Guid work, string name) => SeedArray(work, "artist", name);

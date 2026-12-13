@@ -1424,7 +1424,11 @@ public sealed class CollectionCatalogReadService(
         Profile? activeProfile,
         CancellationToken ct)
     {
-        var accessibleCollections = await GetAccessibleCollectionsAsync(activeProfile, ct).ConfigureAwait(false);
+        // Grouping uses relationships and ancestry. Loading every work and its canonical values here
+        // made opening a single generated collection proportional to the size of the entire library.
+        var accessibleCollections = (await collectionRepo.GetMembershipDefinitionsAsync(ct).ConfigureAwait(false))
+            .Where(collection => collection.IsEnabled && CollectionAccessPolicy.CanAccess(collection, activeProfile))
+            .ToList();
         var target = accessibleCollections.FirstOrDefault(collection => collection.Id == collectionId);
         if (target is null)
         {
@@ -1440,6 +1444,9 @@ public sealed class CollectionCatalogReadService(
                         GetCollectionCatalogAggregation(collection, accessibleCollections)?.Key,
                         targetGrouping.Key,
                         StringComparison.OrdinalIgnoreCase))
+                // Preserve the requested collection's own positions before folding in siblings.
+                // Collections created together can share a timestamp, so creation order alone is insufficient.
+                .OrderByDescending(collection => collection.Id == target.Id)
                 .ToList();
 
         var workIds = new List<Guid>();

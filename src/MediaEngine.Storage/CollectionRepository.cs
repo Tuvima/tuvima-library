@@ -420,7 +420,22 @@ public sealed class CollectionRepository : ICollectionRepository
         // ── Query B: canonical values for all loaded works ────────────────────
         LoadCanonicalValuesForLoadedWorks(conn, works, visibleAssetsOnly: false);
 
-        // ── Query C: collection relationships ────────────────────────────────────────
+        return Task.FromResult(CompleteCollectionList(conn, collections, ct));
+    }
+
+    public Task<IReadOnlyList<Collection>> GetMembershipDefinitionsAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var conn = _db.CreateConnection();
+        var definitions = conn.Query<Collection>(
+            $"SELECT {CollectionSelectColumns} FROM collections ORDER BY created_at, id")
+            .Select(NormalizeCollection).ToDictionary(collection => collection.Id);
+        return Task.FromResult(CompleteCollectionList(conn, definitions, ct));
+    }
+
+    private static IReadOnlyList<Collection> CompleteCollectionList(
+        SqliteConnection conn, Dictionary<Guid, Collection> collections, CancellationToken ct)
+    {
         if (collections.Count > 0)
         {
             foreach (var collectionIds in collections.Keys.Chunk(SqliteBatching.MaxParametersPerQuery))
@@ -467,7 +482,7 @@ public sealed class CollectionRepository : ICollectionRepository
             HydrateAudienceProfiles(conn, chunk);
         }
 
-        return Task.FromResult(result);
+        return result;
     }
 
     // -------------------------------------------------------------------------

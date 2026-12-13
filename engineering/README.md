@@ -230,6 +230,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 
 | Doc | Status |
 |---|---|
+| [Faster detail pages in Tuvima Library](reports/2026-12-12-detail-performance.md) | 2026-12-12 · Engine fixes, Blazor rendering, Home refreshes and browser timings. |
 | [Dapper vs Entity Framework Core: benchmark results](proposals/ef-vs-dapper-benchmark-results-2026-10.md) | Current — outcome recorded in ADR 0001 |
 | [Look v3.1 font size walk: what moved, by area](reports/look-v3-1-type-walk.md) ([part 2](reports/look-v3-1-type-walk-part-2.md), [part 3](reports/look-v3-1-type-walk-part-3.md), [part 4](reports/look-v3-1-type-walk-part-4.md)) | Current — feeds the Look v3.1 visual review (L7) |
 | [Look v3.1 color sweep: places that may look different](reports/look-v3-1-color-differences.md) | Current — feeds the Look v3.1 visual review (L6, L6b); each part of the sweep appends |

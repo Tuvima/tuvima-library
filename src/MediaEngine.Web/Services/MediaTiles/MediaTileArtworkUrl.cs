@@ -59,17 +59,15 @@ public static class MediaTileArtworkUrl
     /// sides (320, 960, 2160) are its widths, so the browser takes the medium copy on a phone and the large one on
     /// a desktop or TV screen. Null when the address has no copies.
     /// </summary>
-    public static string? SrcSetByLongSide(string? url)
+    public static string? SrcSetByLongSide(string? url, bool includeLarge = true)
     {
         if (string.IsNullOrWhiteSpace(url) || !SupportsRenditions(url))
         {
             return null;
         }
 
-        return string.Join(", ",
-            $"{Sized(url, ArtworkSize.Small)} {ArtworkSize.SmallPx}w",
-            $"{Sized(url, ArtworkSize.Medium)} {ArtworkSize.MediumPx}w",
-            $"{Sized(url, ArtworkSize.Large)} {ArtworkSize.LargePx}w");
+        var sizes = $"{Sized(url, ArtworkSize.Small)} {ArtworkSize.SmallPx}w, {Sized(url, ArtworkSize.Medium)} {ArtworkSize.MediumPx}w";
+        return includeLarge ? $"{sizes}, {Sized(url, ArtworkSize.Large)} {ArtworkSize.LargePx}w" : sizes;
     }
 
     public static string? SrcSet(string? smallUrl, string? mediumUrl) => SrcSet(smallUrl, mediumUrl, null, null, null);

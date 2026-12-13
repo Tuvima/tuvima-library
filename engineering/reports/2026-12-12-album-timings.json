@@ -1,0 +1,131 @@
+{
+  "date": "2026-12-12",
+  "fixture": "Local Release hosts, 100 extra movies, ten-track album, 41 generated files added during ingestion",
+  "browser": "Headless Edge, 390 x 844 touch emulation at 3x, loopback",
+  "unit": "Milliseconds from click event to frame with enabled Play or track list",
+  "idle": [
+    [45, 53],
+    [38, 43],
+    [41, 45],
+    [40, 45],
+    [37, 42],
+    [39, 45],
+    [37, 41],
+    [40, 45],
+    [36, 40],
+    [38, 42]
+  ],
+  "idleColumns": [
+    "playMs",
+    "tracksMs"
+  ],
+  "active": [
+    [41, 45, 6, 0, 185, 203],
+    [42, 48, 6, 0, 176, 204],
+    [39, 44, 6, 0, 27, 167],
+    [57, 62, 9, 0, 51, 107],
+    [71, 76, 9, 6, 89, 50],
+    [52, 59, 9, 6, 162, 201],
+    [44, 50, 6, 9, 1, 156],
+    [44, 49, 6, 15, 72, 94],
+    [37, 42, 6, 15, 126, 48],
+    [40, 44, 6, 15, 156, 5],
+    [38, 42, 6, 18, 203, 190],
+    [43, 48, 6, 18, 42, 127],
+    [48, 53, 12, 18, 80, 72],
+    [49, 54, 6, 18, 155, 23],
+    [45, 51, 6, 18, 198, 181],
+    [49, 54, 7, 18, 18, 144],
+    [45, 51, 6, 18, 74, 92],
+    [41, 46, 6, 18, 120, 49],
+    [43, 49, 2, 24, 186, 186],
+    [45, 50, 2, 24, 27, 142]
+  ],
+  "activeColumns": [
+    "playMs",
+    "tracksMs",
+    "openIntakesBefore",
+    "activeIdentityJobsBefore",
+    "msSincePreviousQueueRead",
+    "msToNextQueueReadAfterTracks"
+  ],
+  "firstDesktopAlbum": {
+    "before": {
+      "action": 337,
+      "tracks": 512
+    },
+    "after": {
+      "action": 283,
+      "tracks": 468
+    }
+  },
+  "compiledLayoutChecks": [
+    {
+      "width": 720,
+      "height": 390,
+      "overlap": false,
+      "playHitTest": true,
+      "labelAndButtonFit": true
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "overlap": false,
+      "playHitTest": true,
+      "labelAndButtonFit": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "overlap": false,
+      "playHitTest": true,
+      "labelAndButtonFit": true
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "overlap": false,
+      "playHitTest": true,
+      "labelAndButtonFit": true
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "overlap": false,
+      "playHitTest": true,
+      "labelAndButtonFit": true
+    },
+    {
+      "width": 1366,
+      "height": 690,
+      "overlap": false,
+      "playHitTest": true,
+      "labelAndButtonFit": true
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "overlap": false,
+      "playHitTest": true,
+      "labelAndButtonFit": true
+    }
+  ],
+  "coldComposition": {
+    "fixture": "8000 works, filtered AlbumFirstOpen_ReportsCompilationAndRepeatCost, separate processes",
+    "columns": [
+      "compositionMs",
+      "processJitMsDuringComposition",
+      "sqliteKiloInstructions"
+    ],
+    "before": [
+      [181.6, 104.7, 324],
+      [154.6, 90.2, 324],
+      [160.5, 92.7, 324]
+    ],
+    "after": [
+      [193.9, 110.1, 324],
+      [150, 85.9, 324],
+      [150.9, 86.1, 324]
+    ]
+  }
+}
