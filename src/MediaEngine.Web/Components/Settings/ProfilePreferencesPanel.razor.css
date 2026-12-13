@@ -1,0 +1,5 @@
+.prefs-compact { display: none; }
+@media (max-width: 840px) {
+    .prefs-full { display: none; }
+    .prefs-compact { display: block; }
+}

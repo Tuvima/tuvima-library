@@ -177,7 +177,9 @@ public sealed class FileOrganizer : IFileOrganizer
     }
 
     /// <inheritdoc/>
-    public string? ValidateTemplate(string template, out string? error)
+    public string? ValidateTemplate(string template, out string? error) => ValidateTemplate(template, null, out error);
+
+    public string? ValidateTemplate(string template, string? kind, out string? error)
     {
         error = null;
 
@@ -219,6 +221,25 @@ public sealed class FileOrganizer : IFileOrganizer
             ["TvdbId"] = "67890",
             ["Hash6"] = "a1b2c3",
         };
+
+        var (title, extension) = kind?.ToLowerInvariant() switch
+        {
+            "movies" => ("Sample Film", "mkv"),
+            "tv" => ("Sample Episode", "mkv"),
+            "music" => ("Sample Track", "flac"),
+            "audiobooks" => ("Sample Audiobook", "m4b"),
+            "comics" => ("Sample Comic", "cbz"),
+            "videos" => ("Sample Video", "mp4"),
+            _ => ("Sample Book", "epub"),
+        };
+        sampleTokens["Title"] = sampleTokens["CollectionName"] = title;
+        sampleTokens["Ext"] = "." + extension;
+        sampleTokens["Extension"] = extension;
+        if (kind is not null)
+        {
+            sampleTokens["Format"] = extension;
+            sampleTokens["MediaType"] = sampleTokens["Category"] = kind;
+        }
 
         string resolved = ResolveTemplate(template, sampleTokens);
 

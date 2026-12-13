@@ -570,12 +570,13 @@ public sealed class ToolInstallerService : IToolInstallerService
             }
 
             var destination = PlaceInside(staging, entry.Name);
-            if (entry.DataStream is null)
+            // TarReader returns no stream for a zero-byte regular file (e.g. ExifTool's t/QuickTime_19.out).
+            if (entry.DataStream is null && entry.Length != 0)
             {
                 throw new ToolInstallException(ToolRequirementsService.Copy.InstallArchiveUnexpected, $"{entry.Name} had no content.");
             }
 
-            WriteBounded(entry.DataStream, destination, budget);
+            WriteBounded(entry.DataStream ?? Stream.Null, destination, budget);
         }
     }
 

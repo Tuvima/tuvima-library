@@ -1,0 +1,8 @@
+@namespace MediaEngine.Web.Components.Settings.PlayingNow
+
+<span>@Label<strong>@Value</strong></span>
+
+@code {
+    [Parameter] public RenderFragment? Label { get; set; }
+    [Parameter] public RenderFragment? Value { get; set; }
+}

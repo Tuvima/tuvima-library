@@ -65,6 +65,25 @@ public sealed class TranscodingSettingsEndpointTests : IDisposable
         Assert.True(_world.Configuration.LoadTranscoding().ScrubPreviews.Enabled);
     }
 
+    [Fact]
+    public async Task ConcurrentEditors_CannotOverwriteANewerStreamingLimit()
+    {
+        await using var app = await StartAsync();
+        using var read = await app.Client.GetAsync("/settings/transcoding");
+        var original = Assert.IsType<System.Net.Http.Headers.EntityTagHeaderValue>(read.Headers.ETag);
+        var settings = (await read.Content.ReadFromJsonAsync<TranscodingSettings>())!;
+        settings.MaxConcurrentTranscodes = settings.MaxConcurrentTranscodes == 2 ? 3 : 2;
+        app.Client.DefaultRequestHeaders.IfMatch.Add(original);
+        using var first = await app.Client.PutAsJsonAsync("/settings/transcoding", settings);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.NotEqual(original, first.Headers.ETag);
+        var updatedLimit = settings.MaxConcurrentTranscodes;
+        settings.MaxConcurrentTranscodes = 1;
+        using var stale = await app.Client.PutAsJsonAsync("/settings/transcoding", settings);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, stale.StatusCode);
+        Assert.Equal(updatedLimit, _world.Configuration.LoadTranscoding().MaxConcurrentTranscodes);
+    }
+
     private async Task<TestApplication> StartAsync()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });

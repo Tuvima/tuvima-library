@@ -122,7 +122,7 @@ public static class PlaybackEndpoints
                 manifest = await conveniences.DecorateAsync(manifest, profileId, ct);
             }
 
-            if (manifest is not null)
+            if (manifest is not null && subtitlesOnly != true)
             {
                 try
                 {

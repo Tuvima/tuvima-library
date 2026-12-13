@@ -83,6 +83,7 @@ public sealed partial class DetailsOverlayGuardrailTests
         ["Components/Navigation/TopNavProfileSwitcher.razor"] = (1, "Full reload to Home after switching profile."),
         ["Components/Pages/BookReader.razor"] = (1, "The reader's no-title exit to the literal Home address; a title exit goes through DetailsOverlayNavigation."),
         ["Components/Settings/Libraries/LibrariesOverview.razor"] = (1, "The Libraries page rewriting its own area filter address (?area=) so Back leaves the page; it is a Settings route, never a /details/ address."),
+        ["Components/Settings/PlayingNow/DeliveryReport.razor"] = (1, "History and Usage only update filters in their own settings URL so Back leaves the report."),
         ["Components/Settings/NeedsReviewPageContent.razor"] = (1, "The Needs Review list rewriting its own filter address (library) so Back leaves the list."),
         ["Components/Pages/ProfilePickerPage.razor"] = (1, "Full reload to the sanitized same-site return address after choosing a profile (ProfilePickerRoute)."),
         ["Components/Pages/SearchPage.razor"] = (1, "The search page rewriting its own query."),

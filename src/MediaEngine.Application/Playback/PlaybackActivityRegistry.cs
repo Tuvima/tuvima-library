@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
+using System.Threading.Channels;
 using MediaEngine.Contracts.Playback;
+using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Playback;
+using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Application.Playback;
 
@@ -18,6 +21,38 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
     internal static readonly TimeSpan ReadFreshFor = TimeSpan.FromSeconds(30);
 
     private readonly ConcurrentDictionary<Guid, EncodeEntry> _encodes = new();
+    private readonly Channel<DeliveryInterval> _intervals = Channel.CreateBounded<DeliveryInterval>(
+        new BoundedChannelOptions(4096) { SingleReader = true, FullMode = BoundedChannelFullMode.DropOldest });
+    private long _bytes;
+    public void NoteBytes(long bytes) => Interlocked.Add(ref _bytes, bytes);
+    internal long TakeBytes() => Interlocked.Exchange(ref _bytes, 0);
+    internal ChannelReader<DeliveryInterval> Intervals => _intervals.Reader;
+    internal string StateOf(WatchEntry watch) => _engineRecorded.ContainsKey(watch.PlayerSessionId) ? "starting" : watch.State;
+
+    // No database calls or waits on the playback path. A marker keeps attempts with no forward motion visible.
+    public void RecordInterval(PlaybackTelemetryTransition transition)
+    {
+        var session = transition.Session;
+        if (transition.WasIgnored || (!transition.WasCreated && transition.CreditedSeconds <= 0)
+            || session.AssetId is not { } asset || (session.Feature != AccountFeatureId.Watch && session.Feature != AccountFeatureId.Listen))
+        {
+            return;
+        }
+
+        var client = session.DeviceId ?? session.AuthoritySessionId;
+        if (!_watches.TryGetValue(session.PlayerSessionId, out var watch))
+        {
+            _watches.TryGetValue(EngineWatchId(session.ProfileId, asset, client), out watch);
+        }
+
+        var method = watch is not null && watch.ProfileId == session.ProfileId && watch.AssetId == asset && watch.ClientId == client
+            ? watch.ObservedMethod : null;
+        var end = session.LastObservedAt.ToUnixTimeMilliseconds();
+        var start = end - (long)Math.Round(transition.CreditedSeconds * 1000);
+        _intervals.Writer.TryWrite(new DeliveryInterval(session.Id, start, end,
+            start < end && session.PlayedDurationSeconds == transition.CreditedSeconds, method ?? "unknown"));
+    }
+
     private readonly ConcurrentDictionary<Guid, WatchEntry> _watches = new();
     private readonly ConcurrentDictionary<Guid, long> _lastReadByAsset = new();
     private readonly ConcurrentDictionary<Guid, byte> _engineRecorded = new();
@@ -71,7 +106,7 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
     /// A viewer's player read a piece of the stream for this video. <paramref name="encodeId"/> names the conversion whose stream it was, so a
     /// leftover conversion of the same film that nobody reads is not kept alive by the one being watched (issue 1477).
     /// </summary>
-    public void NoteRead(Guid assetId, Guid? encodeId = null)
+    public void NoteRead(Guid assetId, Guid? encodeId = null, RequestAuthority? reader = null)
     {
         var now = clock.GetUtcNow();
         _lastReadByAsset[assetId] = now.UtcTicks;
@@ -79,13 +114,26 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
         {
             read.LastReadAt = now;
         }
-        // A session the Engine recorded itself (the player's own reports never arrived) stays alive while its stream is being read.
-        foreach (var id in _engineRecorded.Keys)
+        // Attribute only a real read from a known client. Two players in the same browser
+        // can share an authority, in which case the read cannot identify a player.
+        var client = reader?.DeviceId ?? reader?.SessionId;
+        var matches = _watches.Values.Where(w => w.AssetId == assetId
+            && (reader is null ? _engineRecorded.ContainsKey(w.PlayerSessionId)
+                : w.ProfileId == reader.ActiveProfileId && w.ClientId == client)).Take(2).ToArray();
+        if (matches is [var watch])
         {
-            if (_watches.TryGetValue(id, out var watch) && watch.AssetId == assetId)
+            var updated = _engineRecorded.ContainsKey(watch.PlayerSessionId)
+                ? watch with { State = PlaybackTelemetryStates.Playing, LastObservedAt = now }
+                : watch;
+            if (reader is not null)
             {
-                _watches[id] = watch with { State = PlaybackTelemetryStates.Playing, LastObservedAt = now };
+                var method = encodeId is null ? PlayingNowSteps.PlayingDirectly
+                    : _encodes.TryGetValue(encodeId.Value, out var job) && job.Step != PlayingNowSteps.Preparing
+                        ? job.Step : watch.PackageId == encodeId ? watch.ObservedMethod : null;
+                updated = updated with { PackageId = encodeId, ReadDirectly = encodeId is null, ObservedMethod = method };
             }
+
+            _watches.TryUpdate(watch.PlayerSessionId, updated, watch);
         }
     }
 
@@ -109,7 +157,7 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
     public void ObserveEngineWatch(WatchEntry watch)
     {
         var duplicate = _watches.Values.Any(existing =>
-            existing.AssetId == watch.AssetId && existing.ProfileId == watch.ProfileId
+            existing.AssetId == watch.AssetId && existing.ProfileId == watch.ProfileId && existing.ClientId == watch.ClientId
             && existing.PlayerSessionId != watch.PlayerSessionId && IsLive(existing, watch.LastObservedAt, TimeSpan.FromMinutes(5)));
         if (duplicate)
         {
@@ -121,20 +169,25 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
         Changed?.Invoke();
     }
 
-    /// <summary>The key an Engine-recorded session uses: the same person and video always map to the same session.</summary>
-    public static Guid EngineWatchId(Guid profileId, Guid assetId) =>
-        new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes($"engine-watch:{profileId:N}:{assetId:N}")));
+    /// <summary>The key an Engine-recorded session uses: keep separate devices of the same profile distinct.</summary>
+    public static Guid EngineWatchId(Guid profileId, Guid assetId, Guid? clientId = null) =>
+        new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes($"engine-watch:{profileId:N}:{assetId:N}:{clientId:N}")));
 
     /// <summary>A player session was seen (or changed state). The newest facts replace the old ones.</summary>
     public void ObserveWatch(WatchEntry watch)
     {
-        var engineId = EngineWatchId(watch.ProfileId, watch.AssetId);
-        if (engineId != watch.PlayerSessionId && _engineRecorded.TryRemove(engineId, out _))
+        var engineId = EngineWatchId(watch.ProfileId, watch.AssetId, watch.ClientId);
+        if (engineId != watch.PlayerSessionId && _engineRecorded.TryRemove(engineId, out _)
+            && _watches.TryRemove(engineId, out var fallback))
         {
-            _watches.TryRemove(engineId, out _);
+            watch = watch with { PackageId = fallback.PackageId, ReadDirectly = fallback.ReadDirectly, ObservedMethod = fallback.ObservedMethod };
         }
 
-        _watches[watch.PlayerSessionId] = watch;
+        // A heartbeat changes position and state. Keep delivery evidence until the next read or asset change.
+        _watches.AddOrUpdate(watch.PlayerSessionId, watch, (_, previous) =>
+            previous.AssetId == watch.AssetId && previous.ProfileId == watch.ProfileId && previous.ClientId == watch.ClientId
+                ? watch with { PackageId = previous.PackageId, ReadDirectly = previous.ReadDirectly, ObservedMethod = previous.ObservedMethod }
+                : watch);
         Changed?.Invoke();
     }
 
@@ -167,15 +220,13 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
     }
 
     /// <summary>
-    /// A player said it closed this film. Every session of that profile on the film is dropped, and when nobody else has the film open its
-    /// conversions are marked as closed. Another device of the same profile still watching the film reports and reads again within
-    /// seconds, which keeps its conversion.
+    /// Drop the closing client's sessions without removing a different device on the same profile.
     /// </summary>
-    public void ClosePlayersOf(Guid profileId, Guid assetId)
+    public void ClosePlayersOf(Guid profileId, Guid assetId, Guid? clientId = null)
     {
         foreach (var watch in _watches.Values)
         {
-            if (watch.ProfileId == profileId && watch.AssetId == assetId)
+            if (watch.ProfileId == profileId && watch.AssetId == assetId && watch.ClientId == clientId)
             {
                 _engineRecorded.TryRemove(watch.PlayerSessionId, out _);
                 _watches.TryRemove(watch.PlayerSessionId, out _);
@@ -234,7 +285,13 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
             return true;
         }
 
-        var viewers = _watches.Values.Count(watch => watch.AssetId == encode.AssetId && IsLive(watch, now, pausedFor));
+        var live = _watches.Values.Where(w => w.AssetId == encode.AssetId && IsLive(w, now, pausedFor)).ToArray();
+        if (live.Any(w => w.PackageId == encode.Id))
+        {
+            return true;
+        }
+
+        var viewers = live.Count(w => w.PackageId is null && !w.ReadDirectly);
         if (viewers == 0)
         {
             return false;
@@ -244,6 +301,7 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
         var used = encode.LastReadAt ?? encode.StartedAt;
         var newer = _encodes.Values.Count(other => other.Id != encode.Id && other.Kind == PlayingNowKinds.PlaybackEncode
             && other.AssetId == encode.AssetId && !other.IsStopping && (other.LastReadAt ?? other.StartedAt) > used
+            && !live.Any(w => w.PackageId == other.Id)
             // A conversion nobody ever read is a leftover once it is no longer brand new: it does not take a viewer's place.
             && (other.LastReadAt is not null || now - other.StartedAt < ReadFreshFor));
         return newer < viewers;
@@ -375,6 +433,36 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
             .Take(waiting)];
     }
 
+    internal static IEnumerable<WatchEntry> Affected(EncodeEntry job, IEnumerable<WatchEntry> live) =>
+        live.Where(w => job.Kind == PlayingNowKinds.PlaybackEncode && w.AssetId == job.AssetId
+            && !w.ReadDirectly && (w.PackageId is null || w.PackageId == job.Id));
+
+    internal static string StopToken(EncodeEntry job, IEnumerable<WatchEntry> affected, bool watched)
+    {
+        var ids = string.Join(",", affected.Select(w => w.PlayerSessionId).Order());
+        var value = $"{job.Id:N}/{job.StartedAt.UtcTicks}/{watched}/{ids}";
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)));
+    }
+
+    public async Task<bool> StopCheckedAsync(Guid id, string? token, TimeSpan pausedFor)
+    {
+        if (!_encodes.TryGetValue(id, out var job) || job.IsStopping)
+        {
+            return false;
+        }
+
+        var now = clock.GetUtcNow();
+        var affected = Affected(job, Watches.Where(w => IsLive(w, now, pausedFor)));
+        var watched = job.Kind == PlayingNowKinds.PlaybackEncode && HasViewer(job, now, pausedFor);
+        if (token != StopToken(job, affected, watched))
+        {
+            return false;
+        }
+
+        await StopEntryAsync(job).ConfigureAwait(false);
+        return true;
+    }
+
     /// <summary>Stops one encode. False when it is not tracked (already finished or stopped).</summary>
     public async Task<bool> StopAsync(Guid id)
     {
@@ -431,6 +519,10 @@ public sealed class EncodeEntry(Guid id, string kind, Guid assetId, Func<Task> s
     public DateTimeOffset? ViewerClosedAt { get; internal set; }
     public volatile bool WaitingForSlot;
     public volatile bool IsStopping;
+    public string? Source { get; set; }
+    public string? Target { get; set; }
+    public string? Reason { get; set; }
+    public string? Encoder { get; set; }
     public string Step { get; set; } = PlayingNowSteps.Preparing;
     public string RanOn { get; set; } = PlaybackEncodePlaces.Processor;
     public string? Heaviness { get; set; }
@@ -461,4 +553,13 @@ public sealed record WatchEntry(
     double PositionSeconds,
     double? DurationSeconds,
     DateTimeOffset StartedAt,
-    DateTimeOffset LastObservedAt);
+    DateTimeOffset LastObservedAt)
+{
+    // Paired device or browser session. Never expose the authority session id to the Dashboard.
+    public Guid? ClientId { get; init; }
+    public Guid? PackageId { get; init; }
+    public string? ObservedMethod { get; init; }
+    public string? Client { get; init; }
+    public string? Connection { get; init; }
+    public bool ReadDirectly { get; init; }
+}

@@ -1,0 +1,27 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Web.Components.Settings.LibraryActivity
+@using MediaEngine.Web.Components.Settings.PlayingNow
+
+<div class="monitor">
+@switch (Subsection)
+{
+    case SettingsNav.LibraryActivitySubsection:
+        <GeneralFaceActivityLine />
+        <LibraryActivityPage ShowTitle="false" />
+        break;
+    case SettingsNav.PerformanceSubsection:
+        <ServerPerformance />
+        break;
+    case SettingsNav.HistorySubsection:
+    case SettingsNav.UsageSubsection:
+        <DeliveryReport @key="Subsection" Usage="@(Subsection == SettingsNav.UsageSubsection)" />
+        break;
+    default:
+        <PlayingNowPage />
+        break;
+}
+</div>
+
+@code {
+    [Parameter] public string? Subsection { get; set; }
+}

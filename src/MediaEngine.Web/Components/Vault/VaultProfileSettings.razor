@@ -74,8 +74,8 @@
                 <AppAlert Tone="AppUiTone.Warning" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => { _accessFailure = null; })" data-vault-access-failure>@_accessFailure</AppAlert>
             }
             <div class="vault-settings">
-                <AppSwitchRow Label="@($"Vault mode for {Person.DisplayName}")"
-                              Description="@L["VaultProfileSettings_LetsThemOpenTheVault"].Value"
+                <AppSwitchRow Label="@(IsSelf ? L["VaultProfileSettings_AllowMyProfile"].Value : L["VaultProfileSettings_AllowPerson", Person.DisplayName].Value)"
+                              Description="@(IsSelf ? L["VaultProfileSettings_OwnAccessHelp"].Value : L["VaultProfileSettings_LetsThemOpenTheVault"].Value)"
                               Value="@_allow" ValueChanged="AllowChangedAsync" Disabled="@_busy" />
                 @if (_allow)
                 {
@@ -107,7 +107,7 @@
                         <small>@L["VaultProfileSettings_TurnOnYourOwnVault", Person.DisplayName]</small>
                     }
                 }
-                @if (!_modeKnown)
+                @if (!IsSelf && !_modeKnown)
                 {
                     <small>@L["VaultProfileSettings_TheCurrentSettingIsnT"]</small>
                 }

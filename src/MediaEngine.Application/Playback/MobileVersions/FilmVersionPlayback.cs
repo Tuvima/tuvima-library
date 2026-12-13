@@ -320,7 +320,8 @@ public sealed class FilmVersionPlayback(
     /// The file of a film's own Mobile or High version for a player that is reading it now, or null when there is no such version, it is not ready
     /// or its file is gone. Reading it counts as watching and marks the version used.
     /// </summary>
-    public async Task<string?> OpenVersionFileAsync(Guid assetId, string label, CancellationToken ct)
+    public async Task<string?> OpenVersionFileAsync(Guid assetId, string label, CancellationToken ct,
+        MediaEngine.Domain.Authorization.RequestAuthority? reader = null)
     {
         var wanted = (label ?? string.Empty).Trim().ToLowerInvariant();
         if (wanted is not (MediaVersionLabels.Mobile or MediaVersionLabels.High))
@@ -334,7 +335,7 @@ public sealed class FilmVersionPlayback(
             return null;
         }
 
-        activity.NoteRead(assetId);
+        activity.NoteRead(assetId, reader: reader);
         var now = clock.GetUtcNow();
         var key = (assetId, wanted);
         if (!_lastMarkedUsed.TryGetValue(key, out var last) || now - last >= MarkUsedEvery)

@@ -39,6 +39,15 @@
                 </div>
                 <RestoreSummary State="_state" />
             }
+            @if (_schedule is { } status)
+            {
+                <div class="backup-status__facts">
+                    <div><small>@L["Settings_LastRestoreCheck"]</small><strong>@(status.LastRestoreCheckAt?.ToLocalTime().ToString("g") ?? L["Settings_NotChecked"].Value)</strong>
+                        @if (status.LastRestoreCheckResult is { } check) { <small>@check</small> }
+                    </div>
+                    <div><small>@L["Settings_NextBackup"]</small><strong>@(status.Schedule.Enabled ? status.NextRunAt?.ToLocalTime().ToString("g") ?? L["Monitor_Unavailable"].Value : L["Monitor_Off"].Value)</strong></div>
+                </div>
+            }
         </AppSettingsGroup>
 
         @if (_lastValidation is { Valid: false })
@@ -120,7 +129,7 @@
             </AppSettingsGroup>
         </div>
 
-        <BackupSchedulePanel />
+        <BackupSchedulePanel Initial="@_schedule" Updated="@(value => _schedule = value)" />
     }
 
     @if (!string.IsNullOrWhiteSpace(_notice))
@@ -195,6 +204,7 @@
     private RestoreValidationResultDto? _lastValidation;
     private bool _restoreDialogOpen;
     private RestoreRow? _selectedRestore;
+    private BackupSettingsResponse? _schedule;
     private List<RestoreRow> _rows = [];
     private List<string> _unreachable = [];
     private BackupArchiveDto? _lastCreated;
@@ -219,7 +229,8 @@
         var settings = ApiClient.GetBackupSettingsAsync();
         _backups = await backups;
         _state = await state;
-        await BuildRestoreListAsync(await settings);
+        _schedule = await settings;
+        await BuildRestoreListAsync(_schedule);
         _loading = false;
     }
 

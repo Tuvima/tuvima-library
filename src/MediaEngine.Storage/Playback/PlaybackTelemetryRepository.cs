@@ -81,7 +81,10 @@ public sealed class PlaybackTelemetryRepository(
             }
 
             var updated = Update(connection, transaction, active, observation);
-            var updatedTransition = new PlaybackTelemetryTransition(updated, active.State, false, false);
+            var updatedTransition = new PlaybackTelemetryTransition(updated, active.State, false, false)
+            {
+                CreditedSeconds = updated.PlayedDurationSeconds - active.PlayedDurationSeconds,
+            };
             transitions.Add(updatedTransition);
             AppendEvent(connection, transaction, updatedTransition, token);
             return transitions;

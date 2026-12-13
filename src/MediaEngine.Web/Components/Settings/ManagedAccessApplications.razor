@@ -43,9 +43,7 @@
         else if (ListedApplications.Count == 0)
         {
             <AppEmptyState Title="@L["ManagedAccessApplications_NoIntegrations"].Value" Message="@L["ManagedAccessApplications_ConnectAnotherApplicationSecurelyTo"].Value">
-                <Action>
-                    <AppButton Label="@L["Common_NewIntegration"].Value" StartIcon="@AppMaterialIcons.Outlined.Add" Tone="AppUiTone.Primary" ButtonStyle="AppButtonStyle.Filled" OnClick="NewApplication" />
-                </Action>
+
             </AppEmptyState>
         }
         else

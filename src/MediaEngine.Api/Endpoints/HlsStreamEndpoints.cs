@@ -73,7 +73,7 @@ public static class HlsStreamEndpoints
             packageId,
             validation.AssetId,
             resourcePath ?? string.Empty,
-            ct).ConfigureAwait(false);
+            ct, validation.Authority).ConfigureAwait(false);
         if (resource is null)
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
@@ -85,6 +85,7 @@ public static class HlsStreamEndpoints
         if (!HttpMethods.IsHead(context.Request.Method))
         {
             await resource.Stream.CopyToAsync(context.Response.Body, ct).ConfigureAwait(false);
+            context.RequestServices.GetRequiredService<PlaybackActivityRegistry>().NoteBytes(resource.Stream.Length);
         }
     }
 }

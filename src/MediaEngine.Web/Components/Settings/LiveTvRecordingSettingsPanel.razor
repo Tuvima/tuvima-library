@@ -21,6 +21,11 @@
         {
             <AppSkeleton Height="56px" />
         }
+        else if (_loadError is not null)
+        {
+            <AppAlert Tone="AppUiTone.Warning" Dense="true" data-live-tv-folder-problem>@_loadError</AppAlert>
+            <AppButton Label="@L["Common_Retry"].Value" OnClick="LoadAsync" data-live-tv-retry />
+        }
         else
         {
             @if (!string.IsNullOrWhiteSpace(_current?.DestinationLibraryName))
@@ -47,10 +52,15 @@
     private string _folder = string.Empty;
     private bool _loading = true;
     private bool _saving;
+    private string? _loadError;
     private string? _problem;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
+        _loading = true;
+        _loadError = null;
         var outcome = await Api.GetLiveTvRecordingSettingsAsync();
         if (outcome.IsOk)
         {
@@ -58,7 +68,7 @@
         }
         else
         {
-            _problem = outcome.Message;
+            _loadError = outcome.Message;
         }
 
         _loading = false;

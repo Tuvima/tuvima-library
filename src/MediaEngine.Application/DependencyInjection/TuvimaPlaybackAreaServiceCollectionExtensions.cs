@@ -19,6 +19,8 @@ public static class TuvimaPlaybackAreaServiceCollectionExtensions
         services.AddSingleton<EncodeSlotGate>(sp => new EncodeSlotGate(() => sp.GetRequiredService<PlaybackCapacityBenchmark>().EffectiveMaxEncodes(sp.GetRequiredService<IConfigurationLoader>().LoadTranscoding())));
         services.AddSingleton<IPlayingNowNames, PlayingNowNames>();
         services.AddSingleton<PlayingNowReadService>();
+        services.AddSingleton<MediaEngine.Storage.Playback.DeliveryHistoryStore>();
+        services.AddSingleton<DeliveryDiagnostics>();
         services.AddSingleton<AdaptiveHlsService>();
         // Scrub previews (Unified player v2 D9a): frames made ahead of time, in the Library's own cache.
         services.AddSingleton<MediaEngine.Processors.VideoFrameExtractor>();
