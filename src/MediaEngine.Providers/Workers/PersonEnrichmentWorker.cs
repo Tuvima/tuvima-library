@@ -5,6 +5,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Jobs;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Adapters;
 using MediaEngine.Providers.Helpers;
@@ -283,8 +284,10 @@ public sealed class PersonEnrichmentWorker
                 {
                     var searchResult = await _personReconciliation.SearchPersonAsync(
                         unlinked.Name, unlinked.Role, titleHint, ct, contextText,
-                        ExternalIdFor(unlinked, artistIds, tmdbImageHints,
-                            name => FindTvdbCastHint(providerClaims, name).Id));
+                        mediaType == MediaType.Comics && IssueCreatorId(issueCredits, unlinked.Name, unlinked.Role) is { } creatorId
+                            ? ExternalPersonId.ComicVinePerson(creatorId)
+                            : ExternalIdFor(unlinked, artistIds, tmdbImageHints,
+                                name => FindTvdbCastHint(providerClaims, name).Id));
 
                     if (searchResult is not null)
                     {
@@ -333,6 +336,15 @@ public sealed class PersonEnrichmentWorker
                             }
                         }
                     }
+                }
+                // A paused search is not evidence of a namesake. Defer this pass before
+                // materializing a second, provider-only person for a known contributor.
+                catch (WikidataProviderException ex) when (PersonReconciliationService.IsTemporary(ex))
+                {
+                    if (ex.Kind == WikidataFailureKind.RateLimited || ex.RetryAtUtc is not null)
+                        throw new RateLimitedDependencyException("Contributor provider requested a pause.",
+                            ex.RetryAtUtc - DateTimeOffset.UtcNow);
+                    throw new ProviderUnavailableException("Contributor search temporarily unavailable.", ex);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

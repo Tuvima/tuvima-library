@@ -498,15 +498,32 @@ public sealed class PeopleEnrichmentWorkerPinTests : IDisposable
         Assert.StartsWith("Contributor lookup needs attention after repeated failures: ", blocked.LastError, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ContributorPausePreservesDeadlineAndDoesNotUseFailureBudget()
+    {
+        var queued = await QueueAsync(MediaOperationType.EnrichmentPeople, Guid.NewGuid());
+        _guard.Pause = TimeSpan.FromMinutes(7);
+        await _worker.StartAsync(CancellationToken.None);
+        Assert.True(await WorkerPin.UntilAsync(() => _real.GetByIdAsync(queued.Id).Result!.Status == MediaOperationStatus.RetryWaiting,
+            TimeSpan.FromSeconds(10)));
+        await _worker.StopAsync(CancellationToken.None);
+        var waiting = await WorkerPin.ReloadAsync(_operations, queued.Id);
+        WorkerPin.AssertRetryIn(waiting.NextRetryAt, _guard.Pause.Value);
+        Assert.Equal(0, waiting.PoisonAttemptCount);
+    }
+
     private sealed class Guard : IExternalLookupGuard
     {
         public bool Blocks { get; set; }
+        public TimeSpan? Pause { get; set; }
 
         public bool BlocksLibrary(string? libraryId) => Blocks;
 
         public IReadOnlyCollection<string> GetBlockedLibraryIds() => [];
 
-        public Task<bool> BlocksEntityAsync(Guid entityId, CancellationToken ct = default) => Task.FromResult(Blocks);
+        public Task<bool> BlocksEntityAsync(Guid entityId, CancellationToken ct = default) => Pause is { } pause
+            ? throw new MediaEngine.Domain.Jobs.RateLimitedDependencyException("Pause", pause)
+            : Task.FromResult(Blocks);
     }
 }
 

@@ -74,6 +74,22 @@ internal static class BridgeResolutionRules
         IReadOnlyList<CanonicalValue> canonicals)
     {
         var entries = bridgeIds.ToList();
+        // Local processors store one generic ISBN. Give it its property-specific name
+        // before the configured scope discards keys that aren't valid search targets.
+        if (mediaType is MediaType.Books or MediaType.Audiobooks)
+        {
+            foreach (var file in canonicals.Where(c => c.Key == BridgeIdKeys.Isbn && c.EntityId == jobEntityId
+                && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted))
+            {
+                var id = BookEvidence.TypedIsbn(file.Value);
+                if (id is null || entries.Any(e => e.IdType == id.Value.Type)) continue;
+                entries.Add(new BridgeIdEntry
+                {
+                    EntityId = jobEntityId, IdType = id.Value.Type, IdValue = id.Value.Number,
+                    ProviderId = file.WinningProviderId?.ToString(), CreatedAt = file.LastScoredAt,
+                });
+            }
+        }
         var seen = new HashSet<string>(
             entries.Select(entry => $"{entry.IdType}\u001f{entry.IdValue}"),
             StringComparer.OrdinalIgnoreCase);

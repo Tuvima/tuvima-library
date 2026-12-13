@@ -2357,8 +2357,11 @@ public sealed class WorkerPipelineTests
         Assert.Equal(IdentityJobState.RetailNoMatch.ToString(), updatedJob!.State);
     }
 
-    [Fact]
-    public async Task RetailMatchWorker_ConfiguredAcceptedTransition_RetriesEarlierProviderWithAcceptedClaims()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100)]
+    [InlineData(60000)]
+    public async Task RetailMatchWorker_ConfiguredAcceptedTransition_RetriesEarlierProviderWithAcceptedClaims(int pauseMs)
     {
         var entityId = Guid.NewGuid();
         var jobId = Guid.NewGuid();
@@ -2381,7 +2384,8 @@ public sealed class WorkerPipelineTests
             Name = "musicbrainz",
             ProviderId = musicBrainzProviderId,
         };
-        musicBrainz.ClaimResults.Enqueue([]);
+        if (pauseMs == 0) musicBrainz.ClaimResults.Enqueue([]);
+        else musicBrainz.FirstPause = TimeSpan.FromMilliseconds(pauseMs);
         musicBrainz.ClaimResults.Enqueue(
         [
             new ProviderClaim(MetadataFieldConstants.Title, "Canonical Track", 0.95),
@@ -2484,8 +2488,15 @@ public sealed class WorkerPipelineTests
             NullLogger<RetailMatchWorker>.Instance);
 
         Assert.Equal(1, await worker.PollAsync(CancellationToken.None));
-        Assert.Equal(2, musicBrainz.Requests.Count);
         Assert.Single(apple.Requests);
+        if (pauseMs == 60000)
+        {
+            Assert.Single(musicBrainz.Requests);
+            Assert.Equal(Assert.Single(candidateRepo.Candidates).Id, (await jobRepo.GetByIdAsync(jobId))!.SelectedCandidateId);
+            return;
+        }
+        Assert.Equal(2, musicBrainz.Requests.Count);
+        Assert.False(musicBrainz.RetriedEarly);
         Assert.Equal("Canonical Track", musicBrainz.Requests[1].Title);
         Assert.Equal("Canonical Artist", musicBrainz.Requests[1].Artist);
         Assert.Equal("Canonical Album", musicBrainz.Requests[1].Album);
@@ -3876,6 +3887,9 @@ public sealed class WorkerPipelineTests
         public IReadOnlyList<ProviderClaim> Claims { get; set; } = [];
         public Queue<IReadOnlyList<ProviderClaim>> ClaimResults { get; } = new();
         public List<ProviderLookupRequest> Requests { get; } = [];
+        public TimeSpan? FirstPause { get; set; }
+        private DateTimeOffset _resumeAt;
+        public bool RetriedEarly { get; private set; }
         public Exception? Failure { get; set; }
 
         public bool CanHandle(MediaType mediaType) => true;
@@ -3884,6 +3898,12 @@ public sealed class WorkerPipelineTests
         public Task<IReadOnlyList<ProviderClaim>> FetchAsync(ProviderLookupRequest request, CancellationToken ct = default)
         {
             Requests.Add(request);
+            if (Requests.Count == 1 && FirstPause is { } pause)
+            {
+                _resumeAt = DateTimeOffset.UtcNow + pause;
+                throw new MediaEngine.Domain.Jobs.RateLimitedDependencyException("Pause", pause);
+            }
+            RetriedEarly |= DateTimeOffset.UtcNow < _resumeAt;
             if (Failure is not null)
             {
                 throw Failure;

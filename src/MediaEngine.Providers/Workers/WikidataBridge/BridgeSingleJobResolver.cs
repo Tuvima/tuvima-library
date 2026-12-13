@@ -159,12 +159,19 @@ public sealed class BridgeSingleJobResolver
                 mediaType,
                 canonicals,
                 lineage?.TargetForParentScope);
-        if (mediaType == MediaType.Music && _arrayRepo is not null)
+        string? publisher = null, writer = null;
+        if (mediaType is MediaType.Music or MediaType.Comics && _arrayRepo is not null)
         {
             var ids = new Guid?[] { job.EntityId, lineage?.TargetForSelfScope, lineage?.TargetForParentScope };
             var credits = await _arrayRepo.GetAllByEntitiesAsync(ids.OfType<Guid>().Distinct().ToArray(), ct).ConfigureAwait(false);
-            artistHint = AlbumCredit(credits, job.EntityId, lineage?.TargetForSelfScope, lineage?.TargetForParentScope) ?? artistHint;
-            authorHint = artistHint;
+            if (mediaType == MediaType.Comics)
+                writer = credits.GetValueOrDefault(job.EntityId)?.GetValueOrDefault("author")?.FirstOrDefault()?.Value;
+            publisher = ComicPublisherOf(credits, mediaType, lineage?.TargetForParentScope);
+            if (mediaType == MediaType.Music)
+            {
+                artistHint = AlbumCredit(credits, job.EntityId, lineage?.TargetForSelfScope, lineage?.TargetForParentScope) ?? artistHint;
+                authorHint = artistHint;
+            }
         }
         authorHint ??= await ReadAuthorFromArraysAsync(_arrayRepo, _logger, mediaType, job.EntityId, lineage, ct).ConfigureAwait(false);
 
@@ -185,6 +192,10 @@ public sealed class BridgeSingleJobResolver
             EpisodeNumber: episodeNumber,
             IssueNumber: issueNumber)
         {
+            ComicVolume = ComicVolumeOf(canonicals, mediaType, lineage?.TargetForParentScope),
+            ComicWriter = writer,
+            ComicPublisher = publisher,
+            ComicStartYear = canonicals.FirstOrDefault(c => c.Key == "series_start_year" && c.EntityId == lineage?.TargetForParentScope)?.Value,
             SeriesPosition = canonicals.FirstOrDefault(c => c.Key == MetadataFieldConstants.SeriesPosition)?.Value,
         };
 
@@ -205,7 +216,8 @@ public sealed class BridgeSingleJobResolver
         // Resolve QID for this single job via the unified facade.
         try
         {
-            var result = ctx.ResolvedQid is null && !ctx.LookupSkipped
+            await _settings.CheckBookSourcesAsync([ctx], ct);
+            var result = ctx.ResolvedQid is null && !ctx.LookupSkipped && !ctx.BookSourceConflict
                 ? await reconAdapter.ResolveAsync(_settings.BuildResolveRequest(ctx, job.Id.ToString()), ct)
                 : null;
 

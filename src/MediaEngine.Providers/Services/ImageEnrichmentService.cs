@@ -1083,7 +1083,8 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
             .OrderByDescending(node => LanguageRank(node!["iso_639_1"]?.GetValue<string>(), assetType, metadataLanguage))
             .ThenByDescending(node => node!["vote_average"]?.GetValue<double?>() ?? 0)
             .ThenByDescending(node => node!["vote_count"]?.GetValue<int?>() ?? 0)
-            .ThenByDescending(node => (node!["width"]?.GetValue<int?>() ?? 0) * (node!["height"]?.GetValue<int?>() ?? 0))
+            .ThenByDescending(node => (long)(node!["width"]?.GetValue<int?>() ?? 0) * (node!["height"]?.GetValue<int?>() ?? 0))
+            .ThenBy(node => node!["file_path"]?.GetValue<string>(), StringComparer.Ordinal)
             .ToList();
         if (ranked.Count == 0)
         {

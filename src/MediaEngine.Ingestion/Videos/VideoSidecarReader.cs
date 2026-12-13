@@ -122,6 +122,25 @@ public static class VideoSidecarReader
         }
     }
 
+    // yt-dlp can write a plain text description separately from .info.json.
+    public static string? ReadDescription(string videoPath)
+    {
+        if (!TryOpen(Path.ChangeExtension(videoPath, ".description"), out var stream)) return null;
+        using (stream)
+        using (var reader = new StreamReader(stream))
+        {
+            try
+            {
+                var buffer = new char[MaxDescriptionChars];
+                var count = reader.ReadBlock(buffer, 0, buffer.Length);
+                if (count > 0 && char.IsHighSurrogate(buffer[count - 1])) count--;
+                var text = new string(buffer, 0, count).Trim();
+                return text.Length == 0 || text.Contains('\0') ? null : text;
+            }
+            catch (IOException) { return null; }
+        }
+    }
+
     private const int MaxTitleChars = 300;
     private const int MaxDescriptionChars = 8000;
 

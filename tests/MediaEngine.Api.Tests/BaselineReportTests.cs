@@ -30,6 +30,28 @@ public sealed class BaselineReportTests
     }
 
     [Fact]
+    public void RecordingCoverageDoesNotCreateAnExtraJob()
+    {
+        var record = new BaselineRecord();
+        record.Items.Add(new() { Path = "part2.mp3", MediaType = "Audiobooks", Identity = new() { RecordingQid = "Q123", WikidataQid = "Q123" } });
+        Assert.Contains("| Audiobooks | 0 | 1 |", BaselineReport.Render(record, 0, false, true));
+    }
+
+    [Fact]
+    public void PicturesAndPortraitsCountFilesOncePerPurpose()
+    {
+        var record = new BaselineRecord();
+        var item = new BaselineItem { Path = "episode.mp4", MediaType = "TV" };
+        item.People.Add(new() { HasPortrait = true });
+        item.People.Add(new() { HasPortrait = true, Qid = "Q10" });
+        item.Artwork["work/Primary"] = new() { ContentHash = "abc" };
+        item.Artwork["parent/Primary"] = new() { ContentHash = "def" };
+        item.Values["work"] = new() { Scalars = { ["episode_still"] = new() { Value = "image" } } };
+        record.Items.Add(item);
+        Assert.Contains("| TV | 0 | 0 | 1 | 0 | 0 | 1 | 1 | 1 |", BaselineReport.Render(record, 0, false, true));
+    }
+
+    [Fact]
     public void IncompleteRunShowsOnlyActualReadyTimesAndEscapesCatalogueText()
     {
         var record = new BaselineRecord();

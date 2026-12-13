@@ -15,6 +15,7 @@ using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Contracts;
 using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
+using MediaEngine.Providers.Workers.WikidataBridge;
 using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Providers.Adapters;
@@ -89,7 +90,7 @@ public sealed partial class ConfigDrivenAdapter
                 && RetailCandidateQualityGuard.LooksDerivative(
                     request.Title,
                     genres: string.IsNullOrWhiteSpace(request.Genre) ? null : [request.Genre]);
-            var scored = new List<(JsonNode Node, double TitleScore, double AuthorScore, bool Derivative)>();
+            var scored = new List<(JsonNode Node, double TitleScore, double AuthorScore, bool ExactByline, bool Derivative)>();
             foreach (var node in arr)
             {
                 if (node is null)
@@ -144,7 +145,10 @@ public sealed partial class ConfigDrivenAdapter
                         nodeDescription,
                         string.IsNullOrWhiteSpace(nodeGenre) ? null : [nodeGenre]);
 
-                scored.Add((node, titleScore, authorScore, derivative));
+                // Two editions may have the same title but different translators or coauthors.
+                // Prefer the file's full byline even when initials have different spacing.
+                var exactByline = applyDerivativeGuard && BookEvidence.ExactTitle(request.Author, nodeAuthor);
+                scored.Add((node, titleScore, authorScore, exactByline, derivative));
             }
 
             if (scored.Count == 0)
@@ -168,10 +172,10 @@ public sealed partial class ConfigDrivenAdapter
                 selectable = scored;
             }
 
-            var authorMatched = selectable.Where(s => s.AuthorScore >= 0.50).ToList();
+            var authorMatched = selectable.Where(s => s.AuthorScore >= 0.50 || (s.ExactByline && s.TitleScore == 1.0)).ToList();
             if (authorMatched.Count > 0)
             {
-                return authorMatched.OrderByDescending(s => s.TitleScore).First().Node;
+                return authorMatched.OrderByDescending(s => s.TitleScore).ThenByDescending(s => s.ExactByline).First().Node;
             }
 
             // Tier 2: no author match — fall back to title match (>= 0.40).
@@ -179,7 +183,7 @@ public sealed partial class ConfigDrivenAdapter
             // Short queries (e.g. "Batman") have low precision against longer candidate
             // titles (e.g. "Absolute Batman (2024) #1") but full coverage — 0.40 allows
             // these while still rejecting completely unrelated results.
-            var bestByTitle = selectable.OrderByDescending(s => s.TitleScore).First();
+            var bestByTitle = selectable.OrderByDescending(s => s.TitleScore).ThenByDescending(s => s.ExactByline).First();
             return bestByTitle.TitleScore >= 0.40 ? bestByTitle.Node : null;
         }
 

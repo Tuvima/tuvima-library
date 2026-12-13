@@ -6,6 +6,8 @@ namespace MediaEngine.Domain.Models;
 /// </summary>
 public sealed record ExternalPersonId(string WikidataPropertyId, string Value)
 {
+    public static ExternalPersonId ComicVinePerson(string id) => new("P5905", "4040-" + id);
+
     public static ExternalPersonId MusicBrainzArtist(string id) => new("P434", id);
 
     public static ExternalPersonId TvdbPerson(string id) => new("P7920", id);
