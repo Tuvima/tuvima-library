@@ -14,7 +14,11 @@
         <div class="pnow-row__line @(StatusIsProblem ? "is-problem" : null) @(Row.StopsInSeconds is not null ? "is-countdown" : null)" data-testid="playing-now-status">@StatusLine</div>
     </div>
     <div class="pnow-row__doing">
-        <div class="pnow-row__label" data-testid="playing-now-step">@L[PlayingNowText.StepKey(Row.Step)]</div>
+        <div class="pnow-row__label" data-testid="playing-now-step">@L[PlayingNowText.StepKey(Row.Kind == PlayingNowKinds.Watching ? Row.ObservedMethod ?? "unknown" : Row.Step)]</div>
+        @if (Row.PlaybackState is { } state)
+        {
+            <div class="pnow-row__sub">@L[state == "starting" ? "Monitor_Starting" : state == "paused" ? "Monitor_Paused" : "Monitor_Playing"]</div>
+        }
         @if (Row.PercentPrepared is { } percent)
         {
             <AppProgressBar Value="@percent" Decorative="true" Class="pnow-row__bar" />
@@ -24,7 +28,7 @@
         {
             <div class="pnow-row__sub">@Reason(reason)</div>
         }
-        else if (Row.PositionSeconds is { } position)
+        @if (Row.PositionSeconds is { } position)
         {
             <div class="pnow-row__sub">@(Row.DurationSeconds is { } length ? L["PlayingNow_Position", PlayingNowText.Clock(position), PlayingNowText.Clock(length)].Value : PlayingNowText.Clock(position))</div>
         }
@@ -47,7 +51,7 @@
         {
             <span class="pnow-chip">@L["PlayingNow_SlotsInUse", ActiveEncodes, MaxActiveEncodes]</span>
         }
-        else if (Row.Kind == PlayingNowKinds.Watching)
+        else if (Row.Kind == PlayingNowKinds.Watching && Row.Step == PlayingNowSteps.PlayingDirectly)
         {
             <span class="pnow-row__sub">@L["PlayingNow_NoExtraLoad"]</span>
         }
@@ -55,12 +59,36 @@
     <div class="pnow-row__action">
         @if (Row.CanStop)
         {
-            <AppButton Label="@L["PlayingNow_Stop"].Value" FullWidth="true" OnClick="@(() => OnStop.InvokeAsync(Row))" data-testid="playing-now-stop" />
+            <AppButton Label="@L["PlayingNow_Stop"].Value" FullWidth="true" Disabled="Disabled" OnClick="@(() => OnStop.InvokeAsync(Row))" data-testid="playing-now-stop" />
         }
     </div>
+    <details class="pnow-details">
+        <summary>@L["Monitor_Detail"]</summary>
+        <dl>
+            @foreach (var (key, value) in Facts())
+            {
+                <dt>@L[key]</dt><dd>@(string.IsNullOrWhiteSpace(value) ? L["Monitor_Unavailable"].Value : value)</dd>
+            }
+        </dl>
+        <p>@L["Monitor_Missing"]</p>
+    </details>
 </div>
 
 @code {
+    [Parameter] public bool Disabled { get; set; }
+    private IEnumerable<(string, string?)> Facts()
+    {
+        yield return ("Monitor_StartTime", Row.StartedAt.ToString("g"));
+        yield return ("Monitor_Last", Row.LastObservedAt?.ToString("T"));
+        yield return ("Monitor_Client", Row.Client);
+        yield return ("Monitor_Connection", Row.Connection);
+        yield return ("Monitor_Observed", L[PlayingNowText.StepKey(Row.ObservedMethod ?? "unknown")].Value);
+        yield return ("Monitor_Source", Row.Source);
+        yield return ("Monitor_Target", Row.Target);
+        yield return ("Monitor_Encoder", Row.Encoder);
+        yield return ("Monitor_Reason", Row.Reason);
+    }
+
     [Parameter, EditorRequired] public PlayingNowRowDto Row { get; set; } = new();
 
     /// <summary>The Streaming limit and how many encodes run, for a waiting row's "1 of 1 in use".</summary>

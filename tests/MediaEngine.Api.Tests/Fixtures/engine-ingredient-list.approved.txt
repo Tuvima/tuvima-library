@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1396 registrations
+# 1398 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -439,6 +439,7 @@ Singleton MediaEngine.Application.Playback.BookmarkClosenessProvider -> MediaEng
 Singleton MediaEngine.Application.Playback.BookmarkFrameCache -> MediaEngine.Application.Playback.BookmarkFrameCache
 Singleton MediaEngine.Application.Playback.BookmarkFrameService -> MediaEngine.Application.Playback.BookmarkFrameService
 Singleton MediaEngine.Application.Playback.BrowserPlaybackAbilityRegistryService -> MediaEngine.Application.Playback.BrowserPlaybackAbilityRegistryService
+Singleton MediaEngine.Application.Playback.DeliveryDiagnostics -> MediaEngine.Application.Playback.DeliveryDiagnostics
 Scoped    MediaEngine.Application.Playback.DeviceDownloadService -> MediaEngine.Application.Playback.DeviceDownloadService
 Singleton MediaEngine.Application.Playback.EncodeQueueService -> MediaEngine.Application.Playback.EncodeQueueService
 Singleton MediaEngine.Application.Playback.EncodeSlotGate -> factory in MediaEngine.Application.DependencyInjection.TuvimaPlaybackAreaServiceCollectionExtensions
@@ -1243,6 +1244,7 @@ Singleton MediaEngine.Storage.Playback.AudiobookListenHistoryRepository -> Media
 Singleton MediaEngine.Storage.Playback.BookmarkRecognitionRepository -> MediaEngine.Storage.Playback.BookmarkRecognitionRepository
 Singleton MediaEngine.Storage.Playback.CompanionSessionRepository -> MediaEngine.Storage.Playback.CompanionSessionRepository
 Singleton MediaEngine.Storage.Playback.ConversionSpeedMeasurementRepository -> MediaEngine.Storage.Playback.ConversionSpeedMeasurementRepository
+Singleton MediaEngine.Storage.Playback.DeliveryHistoryStore -> MediaEngine.Storage.Playback.DeliveryHistoryStore
 Singleton MediaEngine.Storage.Playback.DeviceDownloadRepository -> MediaEngine.Storage.Playback.DeviceDownloadRepository
 Singleton MediaEngine.Storage.Playback.EditorBookmarkRepository -> MediaEngine.Storage.Playback.EditorBookmarkRepository
 Singleton MediaEngine.Storage.Playback.MediaVersionRepository -> MediaEngine.Storage.Playback.MediaVersionRepository

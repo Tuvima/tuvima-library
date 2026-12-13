@@ -38,7 +38,9 @@
         new(BackupFrequencies.Weekly, L["Backups_EveryWeek"].Value),
     ];
 
-    protected override async Task OnInitializedAsync() => _settings = await ApiClient.GetBackupSettingsAsync();
+    [Parameter] public BackupSettingsResponse? Initial { get; set; }
+    [Parameter] public EventCallback<BackupSettingsResponse> Updated { get; set; }
+    protected override async Task OnInitializedAsync() => _settings = Initial ?? await ApiClient.GetBackupSettingsAsync();
 
     private async Task SaveAsync(UpdateBackupSettingsRequest request)
     {
@@ -46,7 +48,11 @@
         _failure = null;
         var saved = await ApiClient.UpdateBackupSettingsAsync(request);
         if (saved is null) _failure = L["BackupDestinationsSection_TheBackupSettingsCouldNot"].Value;
-        else _settings = saved;
+        else
+        {
+            _settings = saved;
+            await Updated.InvokeAsync(saved);
+        }
         _busy = false;
     }
 

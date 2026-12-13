@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1202 actions
+# 1205 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -430,6 +430,8 @@ GET	/persons/{id:guid}/headshot	policy authenticated_user	-
 GET	/persons/{id:guid}/library-credits	policy authenticated_user	-
 GET	/persons/{id:guid}/works	policy authenticated_user	-
 GET	/playback/playing-now/	policy administrator	-
+GET	/playback/playing-now/history	policy administrator	-
+GET	/playback/playing-now/performance	policy administrator	-
 GET	/plugin-host/v1/records/{collection}/{key}	anonymous	-
 GET	/plugin-host/v1/whoami	anonymous	-
 GET	/plugin-pages/menu	policy human_self_service	-
@@ -895,6 +897,7 @@ POST	/notifications/mail-server/test	policy administrator	-
 POST	/notifications/read	policy administrator	-
 POST	/operations/{id:guid}/cancel	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.cancel)	-
 POST	/operations/{id:guid}/retry	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.retry)	-
+POST	/playback/playing-now/retention	policy administrator	-
 POST	/playback/playing-now/stop-unwatched	policy administrator	-
 POST	/playback/playing-now/{id:guid}/stop	policy administrator	-
 POST	/plugin-host/v1/ai/text	anonymous	-

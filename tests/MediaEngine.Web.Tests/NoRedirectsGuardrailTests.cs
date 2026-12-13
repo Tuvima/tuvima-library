@@ -24,6 +24,7 @@ public sealed class NoRedirectsGuardrailTests
         ["Components/Pages/BookReader.razor"] = "Item removed: the open book left the library while it was open, so the reader leaves to Home (an action's result).",
         ["Components/Pages/SetupPage.razor"] = "Setup ended: full reload to Home or the sign-in page when first-run setup completes.",
         ["Components/Browse/MediaBrowseShell.Filters.cs"] = "Own filter: the browse page rewriting its own filter, sort and display choices in its own address.",
+        ["Components/Settings/PlayingNow/DeliveryReport.razor"] = "Own filter: History and Usage update the current report's activity and date range and clear its delivery filter.",
         ["Components/Pages/SearchPage.razor"] = "Own filter: the search page rewriting its own query in its own address.",
         ["Components/Pages/MyListPage.razor.cs"] = "Own filter: My List rewriting its own kind and sort address (and dropping a choice the Engine refuses).",
         ["Components/Pages/ShelfGridPage.razor.cs"] = "Own filter: the View all grid rewriting its own sort and filter address (and dropping a choice the Engine refuses).",

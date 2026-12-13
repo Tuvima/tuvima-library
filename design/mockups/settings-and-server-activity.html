@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings and server activity · Tuvima Library design review</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#101115;--rail:#15161b;--panel:#1e2027;--line:#30313c;--ink:#f3f4fb;--muted:#acb6cb;--purple:#b499ff;--accent:#9163ff;--good:#64d6ae;--warn:#ffc678;font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:#090a0e}
+body,h1,h2,h3,p{margin:0}
+button,select,input{font:inherit;color:inherit;accent-color:var(--accent)}
+button,select{cursor:pointer;border:1px solid #414451;border-radius:7px;background:#202129;padding:0 14px;min-height:42px;font-weight:550}
+button:hover,select:hover{background:#2a2c36;border-color:#77748d}
+:focus-visible{outline:3px solid #bbabff;outline-offset:2px}
+button:disabled{cursor:default;opacity:.52}
+select{padding-right:24px}
+svg{display:block;flex:none}
+button,.line,.brand,.person,.tabs,.top,.tools,.switcher,.controls,.brandbar,.tag,.identity,.chip{display:flex;align-items:center;gap:10px}
+small,.muted,p{color:var(--muted);font-size:14px}
+small{display:block;margin-top:3px}
+h1{font-size:29px;letter-spacing:-.8px;line-height:1.24;font-weight:690}
+h2{font-size:18px;margin:26px 0 12px;letter-spacing:-.28px}
+h3{font-size:16px;font-weight:600}
+strong{font-weight:620}
+.right{margin-left:auto}
+.wrap,.tools{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.top{padding:9px 18px;font-size:13px;min-height:55px;color:#ccc7e5;flex-wrap:wrap;background:#1c1927;border-bottom:1px solid #423355}
+.top button,.top select{font-size:13px;min-height:38px;background:#282433;border-color:#504761}
+.top strong{color:#fff}
+.top .badge{color:#c9b7ff;letter-spacing:1.4px;font-size:11px;font-weight:720}
+#frame{max-width:1700px;margin:auto;container-type:inline-size;background:var(--bg);min-height:calc(100dvh - 55px)}
+#frame.phone{max-width:390px;margin:20px auto;border-radius:18px;outline:2px solid #464656;overflow:hidden;min-height:844px}
+.brandbar{height:64px;padding:0 24px;justify-content:space-between;background:var(--rail);border-bottom:1px solid #1d1f27}
+.brand{letter-spacing:2px;font-weight:650;font-size:19px}
+.brand img{width:30px}
+.lanes{display:flex;gap:25px;font-size:14px;color:var(--muted);font-weight:600;letter-spacing:.8px}
+.avatar{display:grid;place-items:center;flex:none;background:#7b51dd;border-radius:50%;width:32px;height:32px;color:white;font-weight:550;font-size:14px}
+.avatar.big{width:48px;height:48px;font-size:19px}
+.teal{background:#226d66}
+.gold{background:#9c5827}
+.shell{display:grid;grid-template-columns:267px minmax(0,1fr);min-height:calc(100dvh - 119px)}
+aside{background:var(--rail);padding:10px 13px;border-right:1px solid #24252c}
+aside button,aside .dim,.tabs button,.flat,.text{border:0;background:none;min-height:45px;color:var(--muted);font-weight:500;font-size:14px}
+aside button,aside .dim{width:100%;padding:0 13px;display:flex;align-items:center;gap:12px;text-align:left;margin:2px 0}
+.dim{opacity:.62}
+aside .selected{background:#2a2141;box-shadow:inset 3px 0 var(--accent);color:white}
+aside h3{font-size:13px;color:var(--muted);margin:22px 13px 8px}
+aside h3:first-child{margin-top:6px}
+main{padding:28px clamp(22px,3cqw,48px) 54px;width:100%;max-width:1300px;margin:0 auto;min-width:0}
+main:focus{outline:none}main>p,.intro p{margin-top:5px}
+.tabs{gap:22px;display:flex;border-bottom:1px solid var(--line);margin:16px 0 22px}
+.tabs button{border-radius:0;padding:0 3px;border-bottom:3px solid transparent;min-height:50px;white-space:nowrap;gap:8px}
+.tabs button.selected{border-color:var(--accent);color:white}
+.tabs button.selected svg,.text{color:var(--purple)}
+.flat,.text{padding:0 4px}
+.tag{font-size:13px;gap:7px;color:var(--muted)}
+.ok{color:var(--good)}
+.warn{color:var(--warn)}
+.dot{display:inline-block;height:8px;width:8px;background:currentColor;border-radius:100%}
+.tiles,.twocol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+.twocol{grid-template-columns:1.35fr 1fr;gap:18px}
+.card,.metric,.identity,.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.metric{padding:14px 16px}
+.metric .v{font-size:26px;font-weight:630;letter-spacing:-.6px;font-variant-numeric:tabular-nums;margin:2px 0}
+.metric .line{color:#d1d6e4;gap:8px;font-size:14px}
+.metric svg,.accent{color:var(--purple)}
+.metric small{font-size:13px}
+.tools{margin:22px 0 10px}
+.entry,.record{width:100%;border:0;border-radius:0;border-bottom:1px solid var(--line);text-align:left;display:grid;grid-template-columns:54px 1.35fr 1.12fr 1fr 22px;gap:16px;padding:16px 4px;background:transparent;align-items:center;font-weight:400}
+.record{grid-template-columns:1.1fr 1.5fr 1fr .8fr 22px;padding:16px 6px}
+.entry small,.record small{font-size:13px}
+.entry h3{font-weight:630}
+.entry>svg,.record>svg{color:var(--muted)}
+.poster{width:52px;height:70px;border-radius:5px;overflow:hidden;background:#34303f}
+.poster.square{height:52px}
+.track{height:5px;border-radius:3px;background:#3b3d49;overflow:hidden;max-width:230px;margin-top:9px}
+.track i{display:block;height:100%;background:var(--accent)}
+.chip{gap:7px;color:#d5c6ff;line-height:1.3;font-size:14px}
+.group{margin:20px 0}
+.group>.line,.item{padding:16px 0;min-height:62px;display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--line)}
+.group>.line:last-child,.item:last-child{border-bottom:none}
+.group h2{margin:0 0 4px}
+.group .line>div:first-child,.item>div:first-child{flex:1}
+.item small{max-width:650px}
+.box{background:#17181e;margin-top:18px}
+.box h2,.card h2{margin:0 0 10px}
+.notice{padding:14px 17px;background:#292439;border-left:3px solid #9968fa;color:#e4dbff;border-radius:4px;font-size:14px;margin:18px 0}
+.notice.warn{background:#2d251c;border-color:#edad53;color:#ffdaa3}
+.primary{background:#7142da;color:white;border-color:#8b59ff}
+.primary:hover{background:#8150eb}
+.danger{color:#ffbdb9;border-color:#9d575e}
+.back{margin-bottom:10px}
+.matrix{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 15px;margin:16px 0}
+.matrix>div{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.matrix .cap{color:var(--muted);font-size:13px}
+.switch{background:#444754;min-width:44px;min-height:26px;height:26px;width:44px;border-radius:16px;padding:3px;display:flex;justify-content:start;border:0}
+.switch:after{content:"";background:#fff;border-radius:50%;width:20px;height:20px;display:block}
+.switch[aria-checked=true]{justify-content:end;background:#8756ee}
+label.toggle{display:flex;align-items:center;justify-content:flex-end;min-height:48px;min-width:48px}
+label.toggle input{width:44px;height:26px;appearance:none;border-radius:16px;background:#494d59;cursor:pointer;margin:0;padding:3px}
+label.toggle input:checked{background:#8956fa}
+label.toggle input:before{content:"";display:block;background:#fff;height:20px;width:20px;border-radius:12px}
+label.toggle input:checked:before{margin-left:auto}
+.identity{gap:14px;background:linear-gradient(112deg,#2c2441,#1a1b22 71%);margin:18px 0}
+.barset{height:180px;display:flex;align-items:stretch;justify-content:space-between;margin:22px 0 12px;background:repeating-linear-gradient(0deg,transparent 0 43px,#343540 43px 44px)}
+.barset button{padding:0;flex:1;display:flex;flex-direction:column;justify-content:end;background:none;border:0;gap:4px;font-size:12px;font-weight:500}
+.barset button:hover{background:#353244}
+.barset i{background:linear-gradient(#b197ff,#784ada);width:62%;border-radius:4px 4px 0 0}
+.legend .line{margin:14px 0;font-size:14px}
+.stack{display:flex;overflow:hidden;border-radius:6px;height:14px;gap:2px;margin:25px 0}
+.graph{width:100%;height:150px;margin:12px 0}
+dialog{background:#191a21;border:1px solid #444652;border-radius:12px;padding:24px;max-width:min(450px,92vw);color:inherit}
+dialog::backdrop{background:#040409ba}
+dialog h2{margin:0 0 10px}
+#mobileNav,.tabpick{display:none}
+#flash{font-size:14px;color:var(--good);margin:12px 0}
+footer{font-size:12px;color:var(--muted);padding:16px;text-align:center}
+@container(max-width:1100px){
+.shell{grid-template-columns:200px minmax(0,1fr)}aside{padding:8px}.entry{gap:10px}.tabs{gap:13px}.metric{padding:12px}.metric .line{font-size:13px}.metric .v{font-size:23px}.lanes{gap:12px}.tabs button svg{display:none}
+}
+@container(max-width:920px){
+aside,.lanes{display:none}.shell{display:block}.brandbar{padding:0 18px;height:56px}#mobileNav{display:block;max-width:44%;font-size:14px}main{padding:20px}.brand{font-size:0;gap:0}.brand img{width:26px}.metric .line svg{display:none}
+}
+@container(max-width:700px){
+h1{font-size:24px}h2{font-size:17px}main{padding:18px 16px 44px}.brandbar{padding:0 16px}.person .name,.tabs,.full-label{display:none}.tabpick{display:block;width:100%;margin:16px 0;font-size:15px}.tiles{grid-template-columns:1fr 1fr;gap:9px}.twocol{grid-template-columns:1fr}.metric{padding:11px}.metric .v{font-size:22px}.metric small{font-size:12px}
+.entry,.record{grid-template-columns:50px minmax(0,1fr) 20px;gap:7px 12px;padding:16px 0}.entry .poster{grid-column:1;grid-row:1/4;width:48px;align-self:start}.entry>div,.record>div{grid-column:2}.entry>svg,.record>svg{grid-column:3;grid-row:1/3}.entry small{margin-top:1px}.entry .track{max-width:100%}.record{grid-template-columns:1fr 24px}.record>div{grid-column:1}.record>svg{grid-column:2}.record small{display:inline;margin-left:6px}
+.tools select{flex:1;max-width:100%;min-width:130px}.tools{gap:8px}.tools .right{margin:0}.tools .muted{width:100%}
+button,select{min-height:48px;font-size:14px}.item,.identity,.group>.line{flex-wrap:wrap;gap:10px}.item>div:first-child{min-width:155px}.item select{max-width:100%;padding-right:8px}.item .text{padding:0}.identity{padding:14px}.identity .grow{min-width:165px}.identity button{width:100%;justify-content:center}
+.box,.card{padding:14px}.matrix{gap:0 10px;grid-template-columns: .8fr 1fr 1fr}.matrix>div{font-size:13px;overflow-wrap:anywhere}
+.tag{font-size:12px}.line{gap:8px}.intro{flex-wrap:wrap}.intro .grow{min-width:180px}.intro .tag{margin-left:0}
+}
+@media(max-width:690px){.top{padding:10px 12px;gap:6px}.top .badge{width:100%}.top .right{margin:0}.top select{max-width:100%;font-size:13px;padding:0 8px}.top #size{display:none}.top button,.top select{min-height:44px}}
+#guide{display:flex;align-items:center;gap:18px;padding:14px 24px;color:#d4c4ff;background:#181520;border-bottom:1px solid #403650;font-size:14px}
+#guide p{margin-top:3px;color:#cdc8da}
+#guide .line{margin-left:auto;flex:none}
+#guide button:last-child{background:#6942c5;border-color:#996aff;color:white}
+@media(max-width:720px){#guide{display:block;padding:12px 16px}#guide .line{margin-top:10px;justify-content:end}#guide button{min-height:44px}.top strong{display:none}.top select{flex:1;min-width:0}.top #screen{flex:1.2}}
+</style>
+<header class="top"><span class="badge">Design review &nbsp; / &nbsp; Sample data</span><strong class="right">Preview</strong><select aria-label="Viewer role" id="role"><option value="admin">Server admin</option><option value="family">Household admin</option><option value="member">Switched member</option></select><select aria-label="Mock screen" id="screen"></select><button id="size">Phone view</button></header>
+<section id="guide" aria-label="Guided review" aria-live="polite"></section>
+<div id="frame"></div>
+<footer>Interactive design study · Sample values and review notes only. All changes stay in this preview. Reload to reset.</footer>
+<dialog id="confirm"><h2>Stop picture conversion?</h2><p>Jo’s tablet may stop playing North Coast. Avery’s direct stream will keep playing. The original file stays on disk.</p><div class="tools"><button onclick="modal.close()">Keep playing</button><button class="danger" onclick="stopJob()">Stop conversion</button></div></dialog>
+<script>
+const $=s=>document.querySelector(s),frame=$('#frame'),modal=$('#confirm'),role=$('#role'),screenPick=$('#screen')
+const paths={
+now:'M3 12h4l3-9 4 18 3-9h4',history:'M3 11a9 9 0 1 1 2 7M3 5v6h6 M12 7v5l4 2',
+usage:'M4 20v-7h3v7z M11 20V4h3v16z M18 20V9h3v11z',performance:'M3 17a10 10 0 1 1 18 0H3 M12 15l5-6',
+jobs:'M2 6h8l3 3h9v11H2z',me:'M5 21v-2a7 6 0 0 1 14 0v2M12 3a4 4 0 1 0 .1 0z',
+people:'M3 21v-2a6 6 0 0 1 12 0v2M9 3a4 4 0 1 0 .1 0zM16 4a4 4 0 0 1 0 7M17 14q4 1 4 7',
+security:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+playback:'M3 5h18v14H3zM10 9v6l5-3z',next:'M9 6l6 6-6 6',back:'M14 6l-6 6 6 6',
+system:'M2 4h20v13H2zM8 21h8M12 17v4',settings:'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h9m4 0h3 M13 4v4h4V4zM7 10v4h4v-4zM13 16v4h4v-4z',
+time:'M12 2a10 10 0 1 0 .1 0zM12 7v5l4 2',tv:'M3 6h18v14H3zM8 2l4 4 4-4',
+plug:'M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v5',arrow:'M4 12h16m-6-6 6 6-6 6'}
+function icon(id,n=19){return `<svg aria-hidden="true" viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[id]||paths.settings}"/></svg>`}
+const screens={now:'Now',session:'Session details',history:'History',usage:'Usage',performance:'Performance',jobs:'Library jobs',libraries:'Libraries · Shared rows',me:'My profile',prefs:'Preferences',device:'This device',security:'Security & devices',household:'Household',avery:'Avery · Profile',managed:'Avery · Preferences',access:'Avery · Access & safety',personHistory:'Avery · Activity',users:'Sign-ins & households',playback:'Server playback',tv:'Live TV · Retry',stale:'Now · Disconnected',empty:'Now · Idle',general:'General',network:'Network & remote access',ai:'Local AI',plugins:'Plugins',integrations:'Integrations',backups:'Backups',system:'System',developer:'Developer Tools'}
+// These examples are isolated from the Dashboard. Every destination is a local design study.
+const tour=[
+ ['me','My profile','Start with your own picture, PIN and activity. Open Preferences to see what follows you.'],
+ ['prefs','My profile','Language and resume choices follow your profile. Home shows your own choices. Shared rows move to Libraries.'],
+ ['device','My profile','Try changing surround sound. This is the one place for browser overrides, so other people’s screens stay as they were.'],
+ ['security','Security & devices','Try Switched member. Avery is watching, but changing a password would affect Morgan’s sign-in. Server admin restores the full tour.'],
+ ['household','Household','Opening Avery keeps Morgan signed in. Adding a profile and issuing an individual sign-in are separate decisions.'],
+ ['avery','Household','The page names the person being edited. Creating a sign-in starts with this profile already selected.'],
+ ['managed','Household','Change Avery’s subtitles and compare with My profile. Morgan’s browser and Home controls are absent here.'],
+ ['access','Household','Check which libraries Avery inherits and where to change the household limit. Keep deletion away from picture edits.'],
+ ['personHistory','Household','History stays on Avery. Clearing a filter must never widen the view to everyone.'],
+ ['libraries','Libraries','Look for who is affected by a shared row. Keep personal hiding under Home. A blocked scan should link to its cause.'],
+ ['playback','Playback','Put shared limits beside hardware and automatic stopping. Compare the configured limit with measured traffic in Performance.'],
+ ['tv','Live TV','Try Retry. A failed read tells you nothing about how many tuners exist. After recovery, check guide coverage and the recording destination.'],
+ ['now','Activity','Avery and Jo share a title. Count two video sessions, one conversion and a separate paused book. Open Jo for the reason.'],
+ ['session','Activity','Compare source and output, then playback position and conversion progress. Only a conversion can be stopped.'],
+ ['history','Activity','Expand a past play. Keep the profile, device, delivery and outcome together, and identify gaps in the evidence.'],
+ ['usage','Activity','Select Friday in the chart to inspect its ten plays. Unmeasured delivery has its own count.'],
+ ['performance','Activity','Compare traffic, processor load and conversion speed. Missing measurements stay unavailable.'],
+ ['jobs','Activity','Four films are waiting for a metadata source. The scan can be idle at the same time. Keep this separate from viewing history.'],
+ ['stale','Activity','When the connection drops, show the last good sample and disable actions that could interrupt a viewer.'],
+ ['empty','Activity','A confirmed idle server still offers history and performance. Silence during a connection failure is different.'],
+ ['general','General','Keep identity and notifications here. The two live tabs move to Activity. Make the audience of every message explicit.'],
+ ['users','Sign-ins & households','Use Avery’s existing profile for a new sign-in. The person keeps their picture, history and preferences.'],
+ ['network','Network & remote access','A successful home check only tells us about this network. Show when an independent outside check is missing.'],
+ ['ai','Local AI','Off is an intentional state. Only show a failure if a requested operation failed. Explain the resources needed before setup.'],
+ ['plugins','Plugins','Keep the release gate. This example shows what an administrator would review before allowing a provider to send data.'],
+ ['integrations','Integrations','Review a connected app’s access, last use and delivery status together. Keep one entry point for a new connection.'],
+ ['backups','Backups','Compare the last completed backup with the last verified one. Check exclusions and destination before considering a restore.'],
+ ['system','System','Keep machine inventory, tools, schedules and logs here. Link measured trends to Activity.'],
+ ['developer','Developer Tools','Development builds only. Group the three existing tools and state which tests write data. This concludes the tour.']
+]
+function guide(){
+ const steps=tour.filter(([key])=>allowed().includes(key))
+ const index=steps.findIndex(([key])=>key===current)
+ const [,page,note]=steps[index]
+ const pages=[...new Set(steps.map(s=>s[1]))]
+ const move=(i,text)=>`<button onclick="visit('${steps[i][0]}')">${text}</button>`
+ $('#guide').innerHTML=`<div><strong>Page ${pages.indexOf(page)+1} of ${pages.length} &nbsp; · &nbsp; ${page}</strong><p>${note}</p></div><div class="line">${index?move(index-1,'Previous'):''}${index+1<steps.length?move(index+1,'Next →'):move(0,'Start over')}</div>`
+}
+function visit(k){
+ if(k==='now'||k==='session'){which=1;stopped=false;filter='All profiles';method='All methods'}
+ if(k==='history')historyDay=historyMode=personFilter=''
+ if(k==='tv')tvReady=false
+ go(k)
+}
+function administration(){
+ switch(current){
+ case 'general':return head('General','Server identity and notifications')+
+ ident('Oak Library','Home address · oak.local · English (US)',link('network','Connection checks'))+
+ '<h2>Notifications</h2>'+row('Message the household','Audience · Oak adults only. Children will not see this message.')+
+ row('Automatic alerts','Backup failures go to Morgan by email. Viewing titles stay private.')+
+ '<h2>Server activity</h2>'+row('Playback and library work','See active sessions, conversions and scans in one place.',link('now','Open Activity'))
+ case 'network':return head('Network & remote access','Check home and outside access independently.')+
+ '<h2>Home</h2>'+row('Oak Library · oak.local','Reachable from this browser · Checked 2 minutes ago','<span class="ok">Connected</span>')+
+ '<h2>Away from home</h2>'+notice('No outside check has run. A successful connection at home cannot confirm remote access.',true)+
+ row('Remote access','Off · No changes to your router. Guided setup would explain how to undo each step.')+
+ row('Advanced','Ports, trusted proxies, diagnostics and recovery address')+row('Name and address','Update how Oak Library appears to others.',link('general','General'))
+ case 'ai':return head('Local AI','Optional processing on this computer')+
+ ident('Local processing','Off by choice · No model running','<span class="tag">Off</span>')+
+ '<h2>Before enabling</h2>'+row('Text model','4.8 GB to download · 18 GB available')+
+ row('Memory','8 GB recommended · 16 GB installed',link('system','Check hardware'))+
+ row('Who can use it','No plugins have access.',link('plugins','Review plugins'))+
+ '<h2>Advanced</h2>'+row('Processing allowance','20 minutes per hour · No use in the past 7 days')
+ case 'plugins':return head('Plugins','Administrator preview · Availability depends on the release')+
+ notice('Only approved plugin management would appear here. File tools stay restricted.')+
+ '<h2>Movie metadata</h2>'+row('Connection needed','New films are waiting for this source.',link('jobs','View 4 waiting files'))+
+ row('What leaves this computer','Movie titles, release years and configured language. No watch history.')+
+ row('Libraries using this source','Movies · Removing the plugin stops future lookups. Existing matches remain.')+
+ row('Local processing','No access to Local AI',link('ai','Local AI'))
+ case 'integrations':return head('Integrations','External apps with permission to use this server')+
+ ident('Home dashboard','Read-only · Last used 9 minutes ago','<span class="ok">Connected</span>')+
+ '<h2>Access and keys</h2>'+row('Allowed','Library counts only · No playback history or account changes')+
+ row('Key ending in 4813','Expires in 14 days. Revoking this key disconnects the dashboard.')+
+ '<h2>Deliveries</h2>'+row('Library updated','Last delivered at 8:36 PM · Accepted on first attempt')+
+ row('New integration','Choose the application and review requested permissions before issuing a key.')
+ case 'backups':return head('Backups','Recovery status for Oak Library')+
+ notice('Media files are excluded. Keep a separate copy of your movies, books and music.',true)+
+ '<h2>Nightly backup</h2>'+row('Last completed','Today at 2:00 AM · 860 MB','<span class="ok">Saved</span>')+
+ row('Last verified','December 1 · Restored successfully in an isolated location')+
+ row('Next run','Tomorrow at 2:00 AM · Keep 14 daily copies on the home drive')+
+ '<h2>Before restoring</h2>'+row('What would change','Server settings, profiles and library records would be replaced. Keys are excluded.')+
+ row('Recovery plan','Check the destination, save a rollback copy and confirm the restart before applying.')
+ case 'system':return head('System','Machine health, capabilities and maintenance')+
+ '<h2>Health</h2>'+row('Processor','Whole computer 52% · Library process 34%',link('performance','See performance'))+
+ row('Memory and storage','16 GB memory · 18 GB free on the system drive')+
+ '<h2>Tools</h2>'+row('Video conversion','Graphics acceleration available · Verified today at 8:20 PM',link('playback','Playback settings'))+
+ '<h2>Scheduled tasks</h2>'+row('Movie lookup','Waiting for a source · 4 files',link('jobs','Library jobs'))+
+ row('Next backup','Tomorrow at 2:00 AM',link('backups','Backups'))+
+ '<h2>Logs</h2>'+row('Support export','Preview redacted events before sharing. Viewing history is kept separately.')
+ case 'developer':return head('Developer Tools','Development builds only')+
+ notice('This example uses disposable data. These tools are hidden in production.')+
+ row('Provider Tester','Inspect results from a configured provider. Queries may leave this computer.')+
+ row('Enrichment Tester','Compare candidate matches and inspect which evidence contributed.')+
+ row('Development data','Writes test records. Review the target and affected data before changing anything.')
+ }
+}
+const activity=['now','history','usage','performance','jobs']
+let offline=false
+let current='now',which=0,filter='All profiles',method='All methods',stopped=false,historyDay='',historyMode='',personFilter='',scope='',message='',values={},tvReady=false
+function allowed(){return role.value==='admin'?tour.map(([k])=>k):['me','prefs','device','security',...(role.value==='family'?['household','avery','managed','access','personHistory']:[])]}
+function options(items,v){return items.map(([k,t])=>`<option value="${k}" ${v===k?'selected':''}>${t}</option>`).join('')}
+function go(key){if(!allowed().includes(key))key='me';if(key==='stale')offline=true;else if(key!=='session')offline=false;current=key;message='';if(location.hash!=='#'+key)history.pushState(null,'','#'+key);render();window.scrollTo(0,0);$('main').focus({preventScroll:true})}
+function link(key,label,cls='text',extra=''){return `<button class="${cls}" onclick="${extra}go('${key}')">${label}</button>`}
+function tabrow(items,active=current){return `<nav class="tabs" aria-label="Sections">${items.map(([k,t,i])=>link(k,(i?icon(i):'')+t,k===active?'selected':'')).join('')}</nav><select class="tabpick" aria-label="Section" onchange="go(this.value)">${options(items,active)}</select>`}
+const row=(title,body,control='')=>`<div class="item"><div><strong>${title}</strong><small>${body}</small></div>${control}</div>`
+const back=(k,t)=>link(k,icon('back')+t,'flat back')
+const ident=(name,desc,ctl='',color='')=>`<div class="identity"><span class="avatar big ${color}">${name[0]}</span><div class="grow"><h3>${name}</h3><small>${desc}</small></div>${ctl}</div>`
+const head=(t,d,more='')=>`<div class="line intro"><div class="grow"><h1>${t}</h1><p>${d}</p></div>${more}</div>`
+const metric=(label,val,sub,i='now')=>`<div class="metric"><div class="line">${icon(i)}${label}</div><div class="v">${val}</div><small>${sub}</small></div>`
+const progress=n=>`<div class="track"><i style="width:${n}%"></i></div>`
+const notice=(t,w=false)=>`<div class="notice ${w?'warn':''}">${t}</div>`
+const next=icon('next')
+function poster(audio){return `<div class="poster ${audio?'square':''}"><svg width="100%" height="100%" viewBox="0 0 60 80" preserveAspectRatio="xMidYMid slice">${audio?'<path fill="#e9b585" d="M0 0h60v80H0z"/><circle cx="31" cy="40" r="23" fill="#3a304a"/><circle cx="31" cy="40" r="16" fill="none" stroke="#896b79" stroke-width="6"/><circle cx="31" cy="40" r="6" fill="#ffd87b"/>':'<path fill="#82bfc4" d="M0 0h60v80H0z"/><circle cx="38" cy="26" r="15" fill="#ffe5b2"/><path fill="#345b69" d="M0 46 18 29 37 48 60 31V80H0Z"/><path fill="#153347" d="M0 65 22 45 60 57V80H0z"/><path d="M0 70Q34 58 60 70M0 74Q40 65 60 74" fill="none" stroke="#86b8ba"/>'}</svg></div>`}
+// Simulated players share one episode, only Jo needs a conversion.
+const streams=[
+['Avery','Living room TV','Home','Direct play','21.4 Mbps','32:12 / 48:00',67],
+['Jo','Tablet','Away','Picture conversion','4.8 Mbps','18:26 / 48:00',38],
+['Morgan','Phone','Home','Direct play','Paused · 2 min','1:22:40 / 6:12:00',22]]
+function pick(label,items,v,change){return `<select aria-label="${label}" onchange="${change.replaceAll('"','&quot;')}">${options(items.map(x=>[x,x]),v)}</select>`}
+function now(){
+let off=current==='stale',idle=current==='empty',live=idle?[]:streams.filter((a,i)=>i!==1||!stopped)
+let visible=live.filter(a=>(filter==='All profiles'||a[0]===filter)&&(method==='All methods'||a[3]===method))
+let list=visible.map(a=>{let i=streams.indexOf(a);return `<button class="entry" onclick="which=${i};go('session')">${poster(i===2)}<div><h3>${i===2?'The Quiet Hour':'North Coast'}</h3><small>${i===2?'Audiobook · Ch. 5':'S2 E4 · The Crossing'}</small>${progress(a[6])}<small>${a[5]}</small></div><div><strong>${a[0]}</strong><small>${a[1]} · ${a[2]}</small></div><div><span class="chip ${i===1?'warn':''}">${icon(i===1?'settings':'playback',16)}${a[3]}</span><small>${a[4]}${i===1?' · GPU':''}</small></div>${next}</button>`}).join('')
+return (off?notice('Updates stopped at 8:42 PM. Showing the last known sessions. Controls are paused until the server reconnects.',true)+link('now','Reconnect','primary'):'')+
+`<div class="tiles">${metric('Playing',idle?0:live.length-1,'Active streams','playback')}${metric('Paused',idle?0:1,'Still connected','time')}${metric('Conversion slots',idle||stopped?'0 / 2':'1 / 2',idle?'None waiting':'1 mobile copy queued','settings')}${metric('Streaming out',idle?'0 Mbps':stopped?'21.4 Mbps':'26.2 Mbps','Last 10 seconds','now')}</div>
+<div class="tools">${pick('Profile',['All profiles','Avery','Jo','Morgan'],filter,'filter=this.value;render()')}${pick('Delivery',['All methods','Direct play','Picture conversion'],method,'method=this.value;render()')}<span class="right muted">Server · ${visible.length} of ${live.length} sessions</span></div>
+${list||(idle?'<div class="box"><h2>No active sessions</h2><p>When a player connects, its session will appear here.</p>'+link('history','View recent plays')+'</div>':'<div class="box">No matching sessions.<button class="text" onclick="filter=\'All profiles\';method=\'All methods\';render()">Clear filters</button></div>')}
+${idle?'':`<h2>Background work</h2>${row('Glass Harbor · Mobile copy','Scheduled for 1 AM · No viewer attached',link('jobs','View jobs'))}`}`}
+
+function session(){
+let a=streams[which],busy=which===1,audio=which===2
+let pairs=audio?[['Audio','AAC stereo','AAC stereo'],['Rate','128 kbps','128 kbps']]:[
+['Container','MP4',busy?'HLS · fMP4':'MP4'],['Picture','4K · HEVC',busy?'1080p · H.264':'4K · HEVC'],['Color','HDR10',busy?'SDR · GPU':'HDR10'],['Audio','AAC stereo','AAC stereo'],['Subtitles','English · VTT','English · VTT'],['Video bitrate','21 Mbps',busy?'4.5 Mbps':'21 Mbps']]
+return back(offline?'stale':'now','All sessions')+(offline?notice('Last known state · 8:42 PM. Reconnect to control this conversion.',true):'')+head(audio?'The Quiet Hour':'North Coast · S2 E4',a[0]+' on '+a[1]+' · '+a[2]+' · '+(audio?'Paused':'Playing'),`<span class="tag ok"><i class="dot"></i>${a[3]}</span>`)
++notice(busy?'The tablet requested 1080p on an away connection. Library is converting the 4K picture and HDR colors on the graphics card. Audio passes through unchanged.':audio?'Playback paused two minutes ago. The phone plays the original audio.':'The TV supports the original picture, color and audio. No conversion is running.')
++`<div class="twocol"><section class="card"><h2>Delivery path</h2><div class="matrix">${['Track','Source','Delivered'].map(x=>'<div class="cap">'+x+'</div>').join('')}${pairs.flat().map(x=>'<div>'+x+'</div>').join('')}</div><small>${busy?'Measured outbound traffic includes audio and packaging.':'Original version · Direct play'}</small></section>
+<section class="card"><h2>Session</h2>${row('Viewer position',a[5]+progress(a[6]))}${busy?row('Picture prepared','62% · 1.8× real time · 43 fps'+progress(62)):''}${row('Player',audio?'iPhone · Library for iOS':busy?'Android tablet · Library for Android':'Living room TV · Android TV')}${row('Playback health',busy?'1 stall · 3 seconds · 0 dropped frames':'No reported stalls') }${busy?link('playback','Check streaming limits '+icon('arrow')):''}</section></div>
+<div class="line wrap">${link('performance','View performance','primary')}${busy&&!offline?'<button class="danger right" onclick="modal.showModal()">Stop conversion</button>':''}</div>`}
+function stopJob(){stopped=true;modal.close();go('now');$('#flash').textContent='Conversion stopped for Jo. Avery is still watching.'}
+// The chart and the drill-down use the same 40 completed sessions.
+const days=['Sun 6','Mon 7','Tue 8','Wed 9','Thu 10','Fri 11','Sat 12'],hours=[2,3,1,4,2,5,3]
+const modes=['Direct play','Repackaged','Audio conversion','Picture conversion','Unknown'],colors=['#9e7bff','#61d5b7','#68b6f6','#efb669','#777e92']
+const plays=days.flatMap((d,i)=>Array.from({length:hours[i]*2},(_,j)=>({day:d,who:['Avery','Jo','Morgan'][(j+i)%3],title:['North Coast','Glass Harbor','The Archive'][j%3],mode:modes[[0,0,1,0,3,0,2,0,3,4][(days.slice(0,i).reduce((v,x,k)=>v+hours[k]*2,0)+j)%10]],at:['9 AM','10 AM','11 AM','12 PM','1 PM','2 PM','3 PM','4 PM','5 PM','6 PM'][j],client:['TV','Tablet','Browser'][(i+j)%3]}))).reverse()
+function viewHistory(day='',mode='',who=''){historyDay=day;historyMode=mode;personFilter=who;go('history')}
+function usage(){
+const totals=modes.map(m=>plays.filter(x=>x.mode===m).length)
+return `<div class="line wrap"><strong>Dec 6–12 · 7 days</strong><span class="muted">Chicago time · Completed video sessions</span>${link('history','View history '+icon('arrow'),'text right',"historyDay=historyMode=personFilter='';")}</div>
+<div class="tiles">${metric('Plays','40','40 completed','playback')}${metric('Viewer time','20 h','30 min per play','time')}${metric('Profiles','3','Across 3 devices','people')}${metric('Peak streams','1','At the same time','usage')}</div>
+<div class="twocol"><div class="card"><h2>Time watched</h2><small>Choose a day to see its sessions.</small><div class="barset">${hours.map((n,i)=>`<button onclick="viewHistory('${days[i]}')" aria-label="${days[i]}, ${n} hours"><span>${n}h</span><i style="height:${n*14}%"></i>${days[i].slice(0,3)}</button>`).join('')}</div></div>
+<div class="card"><h2>How video played</h2><small>Delivery measured for 36 of 40 plays</small><div class="stack">${totals.map((n,i)=>`<i style="width:${n*2.5}%;background:${colors[i]}"></i>`).join('')}</div>${modes.map((m,i)=>`<button class="flat" style="min-height:48px;width:100%" onclick="viewHistory('','${m}')"><i class="dot" style="color:${colors[i]}"></i>${m}<strong class="right">${totals[i]} · ${totals[i]*2.5}%</strong>${next}</button>`).join('')}</div></div>
+<h2>Viewing by profile</h2>${['Avery','Jo','Morgan'].map(x=>{let n=plays.filter(a=>a.who===x).length;return row(x,n+' plays · '+n/2+' h',link('history','Sessions '+next,'text',"historyDay=historyMode='';personFilter='"+x+"';"))}).join('')}`}
+function historyView(){
+let filtered=plays.filter(a=>(!historyDay||historyDay===a.day)&&(!historyMode||historyMode===a.mode)&&(!personFilter||a.who===personFilter))
+return `<div class="tools">${pick('Day',['Dec 6–12',...days],historyDay,'historyDay=this.selectedIndex?this.value:"";render()')}${pick('Profile',['All profiles','Avery','Jo','Morgan'],personFilter,'personFilter=this.selectedIndex?this.value:"";render()')}${pick('Method',['All methods',...modes],historyMode,'historyMode=this.selectedIndex?this.value:"";render()')}<button class="text" onclick="viewHistory()">Clear filters</button></div><p>${filtered.length} completed plays · ${filtered.length/2} h · Chicago time · Video</p>
+${filtered.map(a=>`<details><summary class="record" style="cursor:pointer"><div>${a.day}<small>${a.at}</small></div><div><strong>${a.title}</strong><small>${a.who} · ${a.client}</small></div><div>${a.mode}</div><div>30 min<small class="ok">Completed</small></div>${next}</summary>${notice(a.mode==='Unknown'?'This player did not report a delivery path.':a.mode==='Picture conversion'?'The player requested a smaller picture. Converted on the GPU. No reported stalls.':a.mode==='Audio conversion'?'The device needed stereo audio. Original picture preserved.':a.mode==='Repackaged'?'The container changed. Both tracks played unchanged.':'The original tracks played directly. No reported stalls.')}</details>`).join('')||notice('No plays match these filters.')}`}
+function graph(values,c){
+let pts=values.map((v,i)=>[i*600/(values.length-1),145-v*1.3].join(',')).join(' ')
+return `<svg class="graph" viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true"><path stroke="#383945" d="M0 15H600M0 60H600M0 105H600M0 145H600"/><polygon points="0,145 ${pts} 600,145" fill="${c}" opacity=".12"/><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><div class="line"><small>8:27 PM</small><small class="right">8:42 PM</small></div>`}
+function performance(){
+return `<div class="line wrap"><strong>Last 15 minutes</strong><span class="muted">Snapshot at 8:42 PM · Chicago time</span></div><div class="tiles">${metric('Engine CPU','12%','Process only','performance')}${metric('Engine memory','1.4 GB','12 GB limit','system')}${metric('Video worker','1.8×','43 fps · GPU','settings')}${metric('Stalls','1','3 seconds total','time')}</div>
+<div class="twocol"><div class="card"><h2>Outbound video traffic</h2><p>26.2 Mbps now · 32 Mbps peak</p>${graph([45,48,42,54,60,57,54,70,68,31,29,41,66,85,74,68,71,66],'#ab8bff')}</div><div class="card"><h2>Engine CPU</h2><p>12% now · 38% peak</p>${graph([12,14,11,17,22,15,18,20,30,38,20,18,12,17,15,12],'#68d2b0')}</div></div><h2>Events in this window</h2>
+${row('8:35 PM · Jo’s tablet buffered for 3 seconds','Outgoing traffic fell at the same time. The cause is unconfirmed.',stopped?'':link('session','View session '+next,'text','which=1;'))}
+${row('8:31 PM · Library scan finished','Movies · 24 items checked',link('jobs','View jobs'))}
+${notice('Graphics acceleration is active. GPU utilization is unavailable on this system.')}`}
+function jobs(){return `<h2>Needs attention</h2>${notice('Movies is waiting for a metadata source. The folder is reachable. Connect a source to identify new movies.',true)}${row('Movies · 4 files waiting','TMDB needs a key. Your files stay in place.','<span class="warn">Setup needed</span>')}<h2>Scheduled</h2>${row('Glass Harbor','Mobile copy · Next window at 1 AM',link('playback','Playback settings'))}<h2>Recent work</h2>${row('Movies · Folder scan','8:31 PM · 24 items checked · 4 waiting for identification','<span class="ok">Scan complete</span>')}${row('Books · Import','7:20 PM · 3 added','<span class="ok">Complete</span>')}`}
+function setting(label,desc,choices,initial){
+let key=scope+'-'+label,v=values[key]??initial,change=`values['${key}']=this.${choices?'value':'checked'};document.getElementById('flash').textContent='Saved for ${scope} · ${label}'`
+return row(label,desc,choices?pick(label,choices,v,change):`<label class="toggle"><input role="switch" type="checkbox" aria-label="${label}" ${v?'checked':''} onchange="${change.replaceAll('"','&quot;')}"></label>`)}
+// Actor, account and target stay separate when switching roles.
+function personal(){
+let switched=role.value==='member',name=switched?'Avery':'Morgan',other=['avery','managed','access','personHistory'].includes(current)
+scope=other?'Avery':name
+if(current==='security')return head('Security & devices','Signed in as Morgan · Active profile is '+name)+
+(switched?notice('Avery uses Morgan’s sign-in. Account changes affect Morgan and require confirmation. To change Avery’s picture or preferences, return to My profile.',true):'')+
+ident('Morgan','Account · morgan.home',link('me','My profile'))+row('Password','Set · Identity confirmation required')+row('Extra protection','Two-step sign-in is on')+'<h2>Devices for this account</h2>'+row('This browser','Chrome · Active profile '+name,link('device','Video options'))+row('Living room TV','Paired app · Last seen 8:42 PM')
+if(current==='household')return head('Oak household','Manage profiles here. Opening a person keeps you signed in as Morgan.')+ident('Morgan · You',role.value==='admin'?'Server administrator':'Household administrator',link('me','My profile '+next))+ident('Avery','Member · No individual sign-in',link('avery','Manage Avery '+next),'teal')+ident('Jo','Member · jo.home','','gold')+'<h2>Shared household rules</h2>'+row('What Kids can see','PG for Watch · Standard reading and listening limits')+row('Available libraries','Movies, TV, Books and Music · Set by the server administrator',role.value==='admin'?link('users','Sign-ins & households'):'')
+if(current==='users')return head('Sign-ins & households','A sign-in opens one profile. Other profiles can share a sign-in.')+ident('Avery','Oak household · Member · No sign-in',link('avery','Back to Avery'),'teal')+'<h2>Add a sign-in for Avery</h2>'+row('Opens profile','Avery · Oak household · Existing profile')+row('Method','Avery uses a code to choose a password.',pick('Method',['Invitation code','Temporary password'],'Invitation code',''))+notice('Avery keeps the same history, picture and preferences. No invitation is sent by this mock.')+link('avery','Review profile','primary')
+let out=other?back('household','Oak household')+head('Avery','Editing a household member · You are still Morgan')+tabrow([['avery','Profile'],['managed','Preferences'],['access','Access & safety'],['personHistory','Activity']]):head('My profile',name+' · Oak household'+(switched?' · Signed in as Morgan':''))+tabrow([['me','Profile','me'],['prefs','Preferences','settings'],['device','This device','system']])
+if(current==='personHistory')return out+notice('You’re viewing Avery’s activity in Oak household. This administrative view is recorded.')+row('North Coast · The Crossing','Today · Living room TV · In progress')+row('The Archive','Yesterday · Completed')+row('The Long Weekend','Thursday · Audiobook · 48 minutes')
+if(current==='me')return out+ident(name,switched?'Member · Using Morgan’s sign-in':'Administrator · Signed in as Morgan',link('prefs','Edit preferences','primary'))+row('Profile PIN',switched?'An administrator can set a PIN for Avery.':'Set · Protects this profile.')+row('Sign-in and devices','Account owner · Morgan',link('security','Security & devices '+next))+'<h2>Your activity</h2><div class="tiles">'+metric('In progress','3','Right now','playback')+metric('Finished','8','Last 30 days','usage')+metric('Hours enjoyed','42','All time','time')+metric('Days active','12','Last 30 days','history')+'</div>'
+if(current==='avery')return out+ident('Avery','Member · Oak household',link('managed','Edit preferences','primary'),'teal')+row('Profile PIN','No PIN set')+row('Sign-in','Avery currently shares a sign-in.',role.value==='admin'?link('users','Add sign-in for Avery '+next):'<small>Server administrator only</small>')+row('Role and limits','Member · 4 household libraries',link('access','Access & safety '+next))
+if(current==='access')return out+notice('These settings apply to Avery only. Shared rules are set on Oak household.')+row('Role','Member · Needs a sign-in before becoming an administrator.')+row('Libraries Avery can use','Movies, TV, Music and Books · Inherited from Oak household',link('household','Household rules'))+row('Kids restrictions','Off · Turning this on would apply the household’s rating limits.')+row('Profile PIN','Not set · Managed from Avery’s profile',link('avery','Open profile'))
+if(current==='device'){scope='this browser';return out+notice('These choices stay in this browser. Other devices keep their own settings.')+setting('Maximum resolution','This screen supports up to 4K.',['Automatic','4K','1080p','720p'],'Automatic')+setting('Hardware decoding','Use this device’s video decoder.',['Automatic','On','Off'],'Automatic')+setting('Surround sound','Use stereo if the sound is missing.',['Automatic','Pass through','Stereo only'],'Automatic')}
+return out+notice('Changes follow '+scope+' across devices.'+(other?' Your own settings and browser stay unchanged.':''))+'<h2>Watching</h2>'+setting('Resume playback','Continue where '+scope+' left off.',null,true)+setting('Subtitle language','Preferred language when subtitles are on.',['English','Spanish','French','German'],scope==='Avery'?'Spanish':'English')+setting('Show subtitles','Automatic uses the audio language.',['Automatic','Always','Off'],'Automatic')+'<h2>Listening</h2>'+setting('Resume rewind','Go back a little when an audiobook resumes.',['Off','5 seconds','10 seconds'],'10 seconds')+'<h2>Reading</h2>'+setting('Book theme','Default for books with adjustable text.',['Match app','Light','Sepia','Dark'],'Match app')+(other?'':'<h2>Home & appearance</h2>'+setting('Top banner','Show a spotlight at the top of Home.',null,true)+setting('Theme music','Play available themes on detail pages.',null,false)+setting('Weekly digest','Summarize your week on Home.',null,true)+(role.value==='admin'?row('Shared collection rows','Other people can see these rows too.',link('libraries','Library rules '+next)):'')+row('Video quality on this device','Only for the browser in front of you.',link('device','This device '+next)))
+}
+
+function library(){
+if(current==='libraries'){
+scope='all eligible profiles'
+return head('Libraries','Rules · Shared collection rows')+notice('Changes affect everyone who can open these collections. Personal choices to hide a row still apply.')+
+'<h2>Show on Home</h2>'+setting('Weekend movies','12 films · Oak household',null,true)+setting('New adventures','8 books · Oak household',null,false)+row('Only want to change your Home?','Your banner and weekly digest follow your profile.',link('prefs','My preferences'))+'<h2>Library status</h2>'+row('Movies · Scan idle','4 files waiting for a metadata source',link('jobs','Review jobs '+next))
+}
+if(current==='tv')return head('Live TV','Sources and guide')+(tvReady?ident('Living room tuner','Connected · 34 channels · Guide covers 6 days','<span class="ok">Ready</span>','teal'):notice('Couldn’t load sources. Library has not confirmed how many tuners are connected.',true)+'<button class="primary" onclick="tvReady=true;render()">Retry</button>')+'<h2>Recording</h2>'+row('Recording folder',tvReady?'TV / Recordings · Writable · 83 GB free':'Waiting for recording settings')+row('Who can record',tvReady?'Morgan and Avery · 2 profiles':'Permissions unavailable')
+scope='this server'
+return head('Playback','Streaming · Applies to everyone on this server')+notice('The server limit and the player’s capabilities can both reduce quality. Check the delivered stream in Activity.')+
+'<h2>Remote streaming</h2>'+setting('Quality limit','Per stream, away from home.',['Automatic','1080p','720p'],'Automatic')+setting('Protect upload capacity','Reserve bandwidth for other traffic.',null,true)+
+'<h2>Conversions</h2>'+setting('Hardware acceleration','Affects new jobs. Current conversions keep their encoder.',['Automatic','Processor only','Graphics card'],'Automatic')+setting('Maximum active conversions','Picture conversions and prepared copies share these slots.',['1','2','3','4'],'2')+setting('Stop unused conversions after','Only when no viewer remains.',['60 seconds','120 seconds','180 seconds'],'120 seconds')+
+row('Check actual performance','See conversion speed and measured streaming traffic.',link('performance','Performance '+next))
+}
+function render(){
+guide()
+let admin=role.value==='admin',member=role.value==='member',monitor=activity.includes(current)||['stale','empty','session'].includes(current)
+if(stopped&&current==='session'&&which===1)which=0
+screenPick.innerHTML=options(allowed().map(k=>[k,screens[k]]),current)
+const nav=[['Personal'],['me','My profile','me'],['security','Security & devices','security'],...(!member?[['household','Household','people']]:[]),...(admin?[['Library'],['libraries','Libraries','jobs'],['playback','Playback','playback'],['tv','Live TV','tv'],['Server'],['now','Activity','now'],['general','General','settings'],['users','Sign-ins & households','people'],['network','Network & remote access','plug'],['ai','Local AI','settings'],['plugins','Plugins','plug'],['integrations','Integrations','plug'],['backups','Backups','history'],['system','System','system'],['Developer'],['developer','Developer Tools','settings']]:[])]
+const page=monitor?'now':['prefs','device'].includes(current)?'me':['avery','managed','access','personHistory'].includes(current)?'household':current
+const menu=nav.map(([k,t,i])=>!t?'<h3>'+k+'</h3>':k?link(k,icon(i)+t,page===k?'selected':''):`<span class="dim">${icon(i)}${t}</span>`).join('')
+let main=''
+if(current==='session')main=session()
+else if(monitor){
+let active=activity.includes(current)?current:'now'
+main=head('Server activity',{now:'Who’s playing what and how the server is delivering it.',history:'Inspect a past session and its playback outcome.',usage:'Explore completed plays and the time people spent watching.',performance:'Compare streaming traffic with work on this computer.',jobs:'Scans, imports and background work across libraries.'}[active],active==='now'?`<span class="tag ${current==='stale'?'warn':'ok'}"><span class="dot"></span>${current==='stale'?'Not live':'Live · Updated 3s ago'}</span>`:'')
++tabrow(activity.map(k=>[k,screens[k],k]),active)+({now,history:historyView,usage,performance,jobs}[active])()
+}else if(['tv','playback','libraries'].includes(current))main=library()
+else main=administration()??personal()
+frame.innerHTML=`<div class="brandbar"><div class="brand"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNjIuMjIgMjU3Ij4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0icmciIGN4PSIxMzEuMTEiIGN5PSIxMjguNSIgZng9IjEzMS4xMSIgZnk9IjEyOC41IiByPSIxMjkuODEiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZmYmNjIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iLjExIiBzdG9wLWNvbG9yPSIjZmFmMWJhIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iLjM0IiBzdG9wLWNvbG9yPSIjZWZkOThlIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iLjM3IiBzdG9wLWNvbG9yPSIjZWVkNjg4Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iLjY5IiBzdG9wLWNvbG9yPSIjZWJiYjEwIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2MzOTIyZSIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICA8L2RlZnM+CiAgPHBhdGggZmlsbD0idXJsKCNyZykiIGQ9Ik0xMjUuNTksMjU3aC0uMDJjLS4wOS0xLjM4LjUyLTIuNzIsMS41OC0zLjk2LDQuMTgtNC45LDkuNDItOS4yNywxNS45NC0xMC44MSwxNi42OC0zLjk0LDI3LjI5LTcuNDIsNDIuMTMtMTYuMTQsOS42Mi01LjY1LDE3LjkxLTEyLjc1LDI1LjY4LTIwLjg2LDE4LjcxLTE5LjUzLDMxLjExLTQ0LjE4LDM1LjUxLTcxLjQ1LTYuMDksMi40OS0xMS4xLDEyLjY3LTE0LjEzLDE4LjE5LTcuOCwxNC4xOS0xNC41NiwyNi40Mi0yNy4wOSwzNy4wNy0xNC4xOSwxMi4wNy0zMi4wMiwxOC41OC01MC43NSwxNC44NC0xLjQ3LTMuMTguODMtNi4xNSwzLjI2LTguMDgsMi43Mi0yLjE2LDUuMTktNC4xMiw4LjA4LTYuMDMsOC45OS01Ljk0LDIyLjQxLTE2LjkyLDIyLjc3LTI4LjY4LS41OC4zNS0xLjUzLDEuMDEtMi4wMiwxLjU5LTExLjM4LDEzLjMxLTMxLjQ5LDEzLjY0LTQ2LjU3LDIyLjY3LTE3LjkyLDEwLjczLTI2LjIyLDI3LjAyLTI5Ljc2LDQ3LjEyLTEuMzIsNy40NS0xLjQzLDE0LjY3LTEuNzUsMjIuMjMtLjAxLjI4LS4zMSwxLjEtLjU4LDEuMTdzLS45OS4wOS0xLjMxLjAybC03LTEuNTJjLTYuNzEtMS40NS0xMi45NS0zLjczLTE5LjMxLTYuMjQtOC45LTMuNTItMTYuODgtOC4wMy0yNC44Ni0xMy4zNy0xOC44OS0xMi42My0zMy40MS0zMC4yMy00My4zMS01MC43MUMzLjI1LDE2NS44NS0uODcsMTQ0LjQyLjE1LDEyNC4yN2MxLjA4LTIxLjM1LDguMTQtNDIuOSwxOS4zNi02MS4xNCw1Ljk3LTkuNzEsMTQuMjgtMTkuMjgsMjIuNzQtMjYuOTQsMTYuMTYtMTQuNjMsMzkuNzEtMjYuMDQsNjEuNS0yOS4xLDMxLjQ5LTUuNzQsNjYuMDMsMy4xOSw5MS4zNywyMy4wMiw5LjM2LTguNTgsMTkuMDctMTUuODYsMjkuMzktMjIuNzNsMTEuMDgtNy4zN2MxMi45NywyMy4zMywyMi4wMiw1My4zMiwyNS4zNyw3OS43MywxLjMsMTAuMjIsMS41OSwyNi4zNC45NSwzNi41MS0yLjYxLDQxLjMzLTE5LjQsNzkuMjQtNTAuNDQsMTA2Ljk0LTE2LjMzLDE0LjU3LTM1Ljg0LDI0LjU1LTU3LjAzLDI5LjktNy44MywxLjk4LTE1LjIzLDIuOTItMjMuMTcsMy4yNC0xLjk2LjA4LTQuMDMuMjQtNS42Ni42OVpNMTUyLjcsNzguMDhsMTEuMTctMTQuOTFjLTE1LjI0LTEwLjI1LTMzLjYzLTEzLjk5LTUxLjk2LTExLjU0LTEwLjYyLDEuNDItMjAuMjMsNS4zNy0yOS40MSwxMC43NS02LjA1LDMuNTUtOS42Niw2Ljk4LTE0LjY0LDExLjc0LTMuMDksMi45Ni01LjU1LDYuMi03Ljk4LDkuODEtMTAuOTUsMTYuMjUtMTYuNTcsMzUuNDEtMTQuMjYsNTUuMTcsMS45MiwxNi40Myw4Ljc3LDMxLjY4LDE5LjMxLDQ0LjIzLDYuNDMsNy42NiwxMy45NCwxMy4zNywyMi41MSwxOC42MmwtMi4yNSwxMy40NGMtNi40LTMuNDItMTItNi40OC0xNy4zOC0xMC43My0yMS44NC0xNy4yNi0zNS4wMy00My4xMi0zNi4wNi03MC45NS0uMzItOC41Ny42MS0xNi4yMiwyLjUyLTI0LjQ5LDMuOTctMTcuMTUsMTIuNTYtMzIuNjcsMjQuODUtNDUuMTgsMzAtMzAuNTMsNzcuNzgtMzUuMiwxMTMuMzUtMTEuM2wxMi41NS0xMy40NmMtNC41LTMuNy05LjE4LTYuNS0xNC4zMi05LjAzLTkuNS00LjY4LTE5LjA0LTgtMjkuNDQtOS43Ni0xNC4xNi0yLjQtMjcuNzYtMi4xOS00MS44OC45OS0yOC4zNiw2LjM5LTUzLjMyLDIzLjkxLTY4LjU5LDQ4Ljc2LTguMDEsMTMuMDMtMTMuNjEsMjcuMjctMTUuODUsNDIuNDMtMy4yNSwyMS45OS0uNzUsNDIuOCw4LjE3LDYzLjA4LDEzLjc0LDMxLjI2LDM5LjU4LDUzLjQyLDcyLjYyLDYzLjU1bDEuNjEtMTMuNzVjMS4zNy0xMS42NSwzLjU0LTIyLjc5LDYuMi0zNC4yNSw4LTM0LjQ5LDIyLjYzLTcxLjg4LDQxLjk0LTEwMS43NS0xLjA4LTEuMy0yLjQxLTEuNTUtMy43Ny0yLjE1LTQuOC0yLjEtOS40OS0zLjcyLTE0Ljc4LTQuMi0xOC4xOS0xLjY2LTM0LjkyLDcuNy00My43MiwyMy41Ni00LjIyLDcuNi02LjU1LDE1Ljc4LTYuMTcsMjQuNiwxLjA4LDI0Ljc4LDE0LjUzLDI5LjAxLDE1LjM5LDQwLjUyLjI5LDMuODkuMjgsNy4zMi0uODEsMTEuMjEtMTUuNDYtMTEuMzEtMjUuODYtMjcuMDktMjcuNzUtNDUuODktMS42Mi0xNi4xNCwzLjIzLTMyLjcsMTMuMS00NS4zLDE4LjEyLTIzLjEyLDUwLjY4LTI4LjY2LDc1LjcyLTEzLjgxWk0yMzAuNjcsMTMwLjkxYzUuOTMtNS43NSw5LjE3LTguOTQsMTcuMzYtOS41NSwzLjY2LTM0Ljc0LTMuMTQtNzAuNDMtMTcuNjMtMTAyLjA2bC0xNC44OCwxMC43OWMtMy43MiwyLjctNy4wNCw1LjYtMTAuNjYsOC44MywxOC4zMiwxNy4xLDI3LjEzLDQ0LjQ0LDI3LjQ3LDY4LjU5LjExLDcuOTMtLjc5LDE1LjM2LTEuNjUsMjMuNDFaTTIwNi4zMiwxNjkuMjhjNy40MS05LjU3LDIuOTUtNy45Niw2LjMzLTE4LjIxLDUuMjktMTYuMDMsNy4zOC0zMi43Miw2LjA1LTQ5LjYyLTEuNS0xOS4xMS05LTQwLjE3LTIzLjU1LTUzLjI1LTEuNjcsMS4zOS0yLjksMi42My00LjMyLDQuMTVsLTcuODMsOC4zNmMyNS4xOSwyMy44MiwzMS41LDU5LjM4LDIyLjk2LDkxLjg1LTEuNyw2LjQ3LTQuMzYsMTItNy4yOSwxNy44Ny0yLjQyLDQuODYtNC44OSw5LjEzLTguNDksMTMuMzMsNS42NC0zLjA0LDEyLjI4LTkuNSwxNi4xMy0xNC40N1pNMTg0LjE3LDE0OC44M2wzLjM5LTMuODYsNS4xOCwzLjM3YzUuMTktMTkuMTgsNC4zOS0zOC4xNy0zLjYxLTU2LjM4LTMuNDctNy45LTguMjgtMTQuODQtMTQuNzEtMjAuNzctNC4xMSw0Ljk3LTcuNTUsOS44Mi0xMS4wNSwxNC45OCw2Ljc0LDcuMDEsMTEuNjUsMTQuNzYsMTQuNTUsMjMuODksNC44NiwxMy4xNyw0Ljc3LDI3LjI0LS4xLDQwLjM1bC0yLjA1LDUuNTNjMy4zNS0xLjc2LDUuOTEtNC4yNyw4LjQxLTcuMTFaTTE0MS4yNSwxNzAuMjFjMi43My0xLjE0LDUuODctMS43Myw4LjQxLTMuMzcsMy4xLTIsNi4wMy00LjY4LDguMy03LjU5LDE0LjE4LTE4LjE2LDEyLjk4LTQ0LjE3LTIuMTEtNjEuNDgtNS4xNCw3LjY3LTguOTksMTQuOTQtMTIuODksMjIuNjgtNi4zLDEyLjQ1LTExLjU2LDI0Ljk0LTE2LjE2LDM4LjE0LTIuODEsOC43OS01Ljk4LDE3LjA4LTcuNDcsMjYuMzEsNy4wNy02LjQ5LDEzLjYzLTExLjM3LDIxLjkzLTE0LjY4WiIvPgo8L3N2Zz4K" alt="Tuvima">LIBRARY</div><div class="lanes">READ &nbsp; WATCH &nbsp; LISTEN &nbsp; VIEW &nbsp; COLLECTIONS</div><select id="mobileNav" aria-label="Settings page" onchange="go(this.value)">${options(nav.filter(x=>x[1]&&x[0]),page)}</select><div class="person">${admin?link('now',icon('now',22)+'<span class="full-label">Activity</span>','flat'):''}<span class="avatar ${member?'teal':''}">${member?'A':'M'}</span><span class="name">${member?'Avery':'Morgan'}</span></div></div><div class="shell"><aside>${menu}</aside><main tabindex="-1">${main}<div id="flash" role="status"></div></main></div>`
+}
+screenPick.onchange=()=>{if(screenPick.value==='session'){which=1;stopped=false;offline=false}go(screenPick.value)}
+role.onchange=()=>{filter='All profiles';method='All methods';historyDay=historyMode=personFilter='';go(allowed().includes(current)?current:role.value==='member'?'me':'household')}
+$('#size').onclick=()=>{$('#size').innerText=frame.classList.toggle('phone')?'Desktop view':'Phone view'}
+function loadLocation(){let k=location.hash.slice(1);offline=k==='stale';current=allowed().includes(k)?k:allowed()[0];render()}
+if(location.hash==='#session')which=1
+window.onpopstate=loadLocation
+loadLocation()
+</script>
+</html>

@@ -1,0 +1,112 @@
+@namespace MediaEngine.Web.Components.Settings.PlayingNow
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+<div class="report" data-testid="server-performance">
+    <div class="summary">
+        <h3>@L["Monitor_Performance"]</h3>
+        <AppLink Href="/settings/system">@L["Monitor_ServerHealth"]</AppLink>
+    </div>
+    @if (_offline)
+    {
+        <p role="status">@L["Monitor_Offline"]</p>
+    }
+    @if (_samples.LastOrDefault() is { } latest)
+    {
+        <p>@L["Monitor_Sample", latest.At.ToString("HH:mm:ss 'UTC'")]</p>
+        <MonitorMetrics>
+            <MonitorMetric><Label>@L["Monitor_EngineCpu"]</Label><Value>@Cpu(latest.EngineCpu)</Value></MonitorMetric>
+            <MonitorMetric><Label>@L["Monitor_Memory"]</Label><Value>@L["Monitor_MB", latest.MemoryBytes / 1048576]</Value></MonitorMetric>
+            <MonitorMetric><Label>@L["Monitor_ConversionCpu"]</Label><Value>@Cpu(latest.ConversionCpu)</Value></MonitorMetric>
+            <MonitorMetric><Label>@L["Monitor_Slots"]</Label><Value>@latest.Occupied / @latest.Slots</Value></MonitorMetric>
+            <MonitorMetric><Label>@L["Monitor_Workers"]</Label><Value>@latest.Workers</Value></MonitorMetric>
+            <MonitorMetric><Label>@L["Monitor_Queued"]</Label><Value>@latest.Queued</Value></MonitorMetric>
+            <MonitorMetric><Label>@L["Monitor_Traffic"]</Label><Value>@Traffic(latest.StreamMbps)</Value></MonitorMetric>
+        </MonitorMetrics>
+        <div class="controls">
+            <AppSelect Native="true" Label="@L["Monitor_Window"].Value" Options="Windows" @bind-Value="_window" />
+            <AppSelect Native="true" Label="@L["Monitor_Sort"].Value" Options="Measures" @bind-Value="_measure" />
+        </div>
+        var visible = _samples.Where(s => s.At > latest.At.AddMinutes(-int.Parse(_window!))).ToList();
+        var max = visible.Max(Measure);
+        <svg class="trend" role="img" aria-label="@Summary(visible)" viewBox="@($"0 0 {visible.Count * 10} 100")" preserveAspectRatio="none">
+            @foreach (var (index, sample) in visible.Index())
+            {
+                var value = Measure(sample);
+                var height = value is null ? 0 : max > 0 ? Math.Max(1, (int)(value / max * 100)) : 1;
+                <rect x="@(index * 10)" y="@(100 - height)" width="9" height="@height">
+                    <title>@sample.At.ToString("HH:mm:ss") · @Format(value)</title>
+                </rect>
+            }
+        </svg>
+        <div class="summary"><span>@visible[0].At.ToString("HH:mm:ss")</span><strong>@Summary(visible)</strong><span>@latest.At.ToString("HH:mm:ss")</span></div>
+        <p>@L["Monitor_LoadHelp"]</p>
+        <details>
+            <summary>@L["Monitor_Trends"]</summary>
+            @foreach (var sample in visible.AsEnumerable().Reverse())
+            {
+                <div class="summary">@sample.At.ToString("HH:mm:ss") <strong>@Format(Measure(sample))</strong></div>
+            }
+        </details>
+    }
+    else if (!_offline)
+    {
+        <p>@L["Monitor_Waiting"]</p>
+    }
+</div>
+
+@code {
+    private readonly CancellationTokenSource _stop = new();
+    private ServerLoadDto[] _samples = [];
+    private bool _offline;
+    private string? _window = "15", _measure = "EngineCpu";
+    private AppSelectOption[] Windows => new[] { 1, 5, 15 }.Select(n => new AppSelectOption(n.ToString(), n == 1 ? L["Monitor_OneMinute"].Value : L["Monitor_WindowMinutes", n].Value)).ToArray();
+    private AppSelectOption[] Measures => new[] { "EngineCpu", "ConversionCpu", "Memory", "Traffic", "Queued", "Workers" }
+        .Select(key => new AppSelectOption(key, L[$"Monitor_{key}"].Value)).ToArray();
+    private double? Measure(ServerLoadDto sample) => _measure switch
+    {
+        "ConversionCpu" => sample.ConversionCpu, "Memory" => sample.MemoryBytes / 1048576d, "Traffic" => sample.StreamMbps,
+        "Queued" => sample.Queued, "Workers" => sample.Workers, _ => sample.EngineCpu,
+    };
+    private string Format(double? value) => value is null ? L["Monitor_Unavailable"] : _measure switch
+    {
+        "Memory" => L["Monitor_MB", (long)value], "Traffic" => Traffic(value),
+        "Queued" or "Workers" => value.Value.ToString("0"), _ => Cpu(value),
+    };
+    private string Cpu(double? n) => n is null ? L["Monitor_Unavailable"] : L["Monitor_Rate", n.Value.ToString("0.0")];
+    private string Traffic(double? n) => n is null ? L["Monitor_Unavailable"] : L["Monitor_Mbps", n.Value.ToString("0.00")];
+    private string Summary(List<ServerLoadDto> values) => L["Monitor_Series", L[$"Monitor_{_measure}"], Format(values.Min(Measure)), Format(values.Max(Measure))];
+
+    protected override void OnInitialized() => _ = PollAsync(_stop.Token);
+
+    private async Task PollAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        try
+        {
+            do
+            {
+                try
+                {
+                    var samples = await Api.GetServerLoadAsync(ct);
+                    _offline = samples is null;
+                    _samples = samples ?? _samples;
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { _offline = true; }
+                if (!ct.IsCancellationRequested)
+                    StateHasChanged();
+            }
+            while (await timer.WaitForNextTickAsync(ct));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _stop.Dispose();
+    }
+}

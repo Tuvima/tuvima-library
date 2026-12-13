@@ -317,7 +317,7 @@
             return;
         }
 
-        var preview = await Api.PreviewOrganizationTemplateAsync(template);
+        var preview = await Api.PreviewOrganizationTemplateAsync(template, new() { [key] = template });
         if (!string.IsNullOrWhiteSpace(preview?.Preview))
         {
             _standardExample = preview.Preview;
@@ -360,7 +360,8 @@
             return;
         }
 
-        var preview = await Api.PreviewOrganizationTemplateAsync(template.Trim());
+        var preview = await Api.PreviewOrganizationTemplateAsync(template.Trim(),
+            TemplateKey is { } key ? new() { [key] = template.Trim() } : null);
         // Ignore an answer for text the person has already edited past.
         if (!string.Equals(_template, template, StringComparison.Ordinal))
         {

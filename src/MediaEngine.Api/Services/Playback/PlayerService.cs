@@ -195,7 +195,7 @@ public sealed class PlayerService
             await _scope.RequireAssetAsync(closedAsset, ct);
             if (ClosingPlayerLeavesItsFilm(state, request))
             {
-                _telemetry.NotePlayerClosed(profileId, closedAsset);
+                await _telemetry.NotePlayerClosedAsync(profileId, closedAsset, ct);
             }
         }
 

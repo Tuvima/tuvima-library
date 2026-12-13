@@ -114,8 +114,8 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
             Assert.DoesNotContain("Subtitle appearance", cut.Markup);
             Assert.DoesNotContain("Text size", cut.Markup);
             Assert.DoesNotContain("Show bookmarks on the bar", cut.Markup);
-            // Resume, Bar, Spoilers, Video quality and devices, On this device, Skipping and skip lengths, Subtitles and audio.
-            Assert.Equal(7, cut.FindAll(".app-settings-group").Count);
+            // Resume, Bar, Spoilers, Video quality and devices, Skipping and skip lengths, Subtitles and audio.
+            Assert.Equal(6, cut.FindAll(".app-settings-group").Count);
             Assert.DoesNotContain("Default playback speed", cut.Markup);
             Assert.DoesNotContain("Audiobook default speed", cut.Markup);
             Assert.DoesNotContain("Adjust text while reading", cut.Markup);
@@ -140,7 +140,7 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
     public void OwnProfile_ShowsTheThreeChoicesForThisBrowserUnderOnThisDevice()
     {
         _videoOptions = WithBrowserChoices();
-        var cut = Render<PlaybackSettingsPage>();
+        var cut = Render<ThisBrowserVideoSection>();
 
         cut.WaitForAssertion(() =>
         {
@@ -152,7 +152,7 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
             Assert.Contains("What this device can play", group.TextContent, StringComparison.Ordinal);
             Assert.Contains("Check again", group.TextContent, StringComparison.Ordinal);
             // The person's own rows stay in their own group.
-            Assert.DoesNotContain("Maximum resolution", cut.Find("#video-quality").TextContent, StringComparison.Ordinal);
+            Assert.Empty(cut.FindAll("#video-quality"));
         });
     }
 
