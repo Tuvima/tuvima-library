@@ -245,6 +245,8 @@ public static partial class BackupTableClassification
         Transient("offline_variants", "Offline copies prepared for devices."),
         Transient("device_downloads", "What each device has downloaded."),
         Transient("device_photo_downloads", "Which photos each device has downloaded."),
+        Transient("delivery_intervals", "Short-lived playback diagnostics."),
+        Config("delivery_history_policy", "Local playback diagnostic policy."),
         Transient("playback_telemetry_sessions", "Playback telemetry."),
         Transient("audiobook_listen_active_segments", "Audiobook listening in progress."),
         Transient("music_play_active_segments", "Music playing in progress."),

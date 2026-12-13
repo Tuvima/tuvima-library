@@ -137,7 +137,7 @@ public partial interface IEngineApiClient
 
     Task<TranscodingSettings?> GetTranscodingSettingsAsync(CancellationToken ct = default);
 
-    Task<TranscodingSettings?> SaveTranscodingSettingsAsync(TranscodingSettings settings, CancellationToken ct = default);
+    Task<TranscodingSettings?> SaveTranscodingSettingsAsync(TranscodingSettings settings, CancellationToken ct = default, TranscodingSettings? baseline = null);
 
     /// <summary>What the Engine's last graphics hardware test found (Settings > Playback > Quality), or null when the Engine could not be reached.</summary>
     Task<GraphicsHardwareDto?> GetPlaybackHardwareAsync(CancellationToken ct = default);
@@ -229,3 +229,5 @@ public partial interface IEngineApiClient
     /// <summary>
 
 }
+
+public sealed class TranscodingConflictException : Exception;

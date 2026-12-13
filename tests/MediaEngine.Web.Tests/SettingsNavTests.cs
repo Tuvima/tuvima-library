@@ -35,7 +35,7 @@ public sealed class SettingsNavTests
         Assert.DoesNotContain("AccordionNavigation", settingsSource, StringComparison.Ordinal);
         Assert.Contains("<SettingsPageTabs", settingsSource, StringComparison.Ordinal);
         Assert.Contains("settings-mobile-navigation", settingsSource, StringComparison.Ordinal);
-        Assert.Contains("<LibraryActivityPage", LocalizedSource.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Web/Components/Settings/General/GeneralPage.razor")), StringComparison.Ordinal);
+        Assert.Contains("<LibraryActivityPage", LocalizedSource.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Web/Components/Settings/PlayingNow/ServerActivityPage.razor")), StringComparison.Ordinal);
         Assert.Contains("<LibraryRulesPage", settingsSource, StringComparison.Ordinal);
         Assert.Contains("<GeneralPage", settingsSource, StringComparison.Ordinal);
         Assert.Contains("<ToolsRequirementsTab", settingsSource, StringComparison.Ordinal);
@@ -135,9 +135,10 @@ public sealed class SettingsNavTests
     {
         var profile = SettingsNav.MenuGroups[0].Nodes[0];
         Assert.Equal("My profile", profile.Label);
-        Assert.Equal(["Profile", "Preferences", "Activity", "Taste", "Linked accounts", "Access & safety"], profile.Tabs.Select(tab => tab.Label));
+        Assert.Equal(["Profile", "Preferences", "This device", "Activity", "Taste", "Linked accounts", "Access & safety"], profile.Tabs.Select(tab => tab.Label));
         Assert.Equal("/settings/overview/preferences", profile.Tabs[1].Route);
-        var activity = profile.Tabs[2];
+        Assert.Equal("/settings/overview/this-device", profile.Tabs[2].Route);
+        var activity = profile.Tabs[3];
         Assert.Equal(SettingsSection.Overview, activity.Section);
         Assert.Equal(SettingsNav.ActivitySubsection, activity.Subsection);
         Assert.Equal("/settings/overview/activity", activity.Route);
@@ -361,7 +362,6 @@ public sealed class SettingsNavTests
     [InlineData("encode")]
     [InlineData("users")]
     [InlineData("api-keys")]
-    [InlineData("activity")]
     [InlineData("ingestion")]
     [InlineData("recently-added")]
     [InlineData("metadata")]
@@ -419,17 +419,18 @@ public sealed class SettingsNavTests
         Assert.Equal(["My profile", "Security & Devices", "Household"], Labels(groups, "personal"));
         Assert.Equal(["Libraries", "Playback", "Live TV"], Labels(groups, "library"));
         Assert.Equal(
-            ["General", "Users & Households", "Network & Remote Access", "Local AI", "Plugins", "Integrations", "Backups", "System"],
+            ["Activity", "General", "Sign-ins & households", "Network & Remote Access", "Local AI", "Plugins", "Integrations", "Backups", "System"],
             Labels(groups, "server"));
         Assert.Equal(["Developer Tools"], Labels(groups, "developer"));
 
-        Assert.Equal(["Profile", "Preferences", "Activity", "Taste", "Linked accounts", "Access & safety"], TabLabels(groups, "My profile"));
+        Assert.Equal(["Profile", "Preferences", "This device", "Activity", "Taste", "Linked accounts", "Access & safety"], TabLabels(groups, "My profile"));
         Assert.Empty(TabLabels(groups, "Household"));
         Assert.Equal(["Sign-in", "Devices"], TabLabels(groups, "Security & Devices"));
         Assert.Equal(["Libraries", "Needs Review", "Matching", "Rules"], TabLabels(groups, "Libraries"));
-        Assert.Equal(["Quality", "Mobile versions", "Watch together", "Internet radio", "Advanced"], TabLabels(groups, "Playback"));
-        Assert.Equal(["Name and address", "Notifications", "Library activity", "Playing now"], TabLabels(groups, "General"));
-        Assert.Equal(["Users", "Households", "Advanced"], TabLabels(groups, "Users & Households"));
+        Assert.Equal(["Streaming", "Mobile versions", "Watch together", "Internet radio", "Advanced"], TabLabels(groups, "Playback"));
+        Assert.Equal(["Name and address", "Notifications"], TabLabels(groups, "General"));
+        Assert.Equal(["Now", "History", "Usage", "Performance", "Library jobs"], TabLabels(groups, "Activity"));
+        Assert.Equal(["Sign-ins", "Households", "Advanced"], TabLabels(groups, "Sign-ins & households"));
         Assert.Equal(["Home network", "Remote access", "Advanced"], TabLabels(groups, "Network & Remote Access"));
         Assert.Equal(["Status and models", "Advanced"], TabLabels(groups, "Local AI"));
         Assert.Empty(TabLabels(groups, "Plugins"));
@@ -447,12 +448,12 @@ public sealed class SettingsNavTests
 
         var allLabels = groups.SelectMany(group => group.Nodes).Select(node => node.Label)
             .Concat(groups.SelectMany(group => group.Nodes).SelectMany(node => node.Tabs).Select(tab => tab.Label)).ToArray();
-        foreach (var gone in new[] { "Privacy & Data", "System Overview", "Live Ingestion", "Library & Ingestion", "Streaming", "Configuration", "Sign-in Methods", "Administration", "Advanced Settings", "Tools and requirements" })
+        foreach (var gone in new[] { "Privacy & Data", "System Overview", "Live Ingestion", "Library & Ingestion", "Quality", "Configuration", "Sign-in Methods", "Administration", "Advanced Settings", "Tools and requirements" })
         {
             Assert.DoesNotContain(gone, allLabels);
         }
 
-        // Households lives only as a tab of Users & Households.
+        // Households lives only as a tab of Sign-ins & households.
         Assert.Equal("/settings/access/households", Assert.Single(groups.SelectMany(group => group.Nodes).SelectMany(node => node.Tabs), tab => tab.Label == "Households").Route);
     }
 
@@ -481,12 +482,13 @@ public sealed class SettingsNavTests
             var segment = node.Route.Split('/', StringSplitOptions.RemoveEmptyEntries)[1];
             var resolution = SettingsNav.ResolveRoute(segment, true);
             Assert.True(resolution.IsKnownRoute, node.Label);
-            Assert.Contains(resolution.Section, node.Sections);
+            Assert.Contains(SettingsNav.FindMenuLocation(resolution.Section, node.Tabs.FirstOrDefault()?.Subsection)!.Page.Section, node.Sections);
 
             foreach (var tab in node.Tabs)
             {
                 var tabSegment = tab.Route.Split('/', StringSplitOptions.RemoveEmptyEntries)[1];
-                Assert.Equal(tab.Section, SettingsNav.ResolveRoute(tabSegment, true).Section);
+                var target = SettingsNav.ResolveRoute(tabSegment, true);
+                Assert.Equal(tab.Section, SettingsNav.FindMenuLocation(target.Section, tab.Subsection)!.Tab!.Section);
                 if (tab.Subsection is not null)
                 {
                     Assert.NotNull(SettingsNav.ResolveSubsection(tab.Section, tab.Subsection));
@@ -521,11 +523,11 @@ public sealed class SettingsNavTests
         Assert.Null(integrations.Tab);
 
         var advanced = SettingsNav.FindMenuLocation(SettingsSection.Access, "advanced")!;
-        Assert.Equal(["Users & Households", "Advanced"], [advanced.Page.Label, advanced.Tab!.Label]);
+        Assert.Equal(["Sign-ins & households", "Advanced"], [advanced.Page.Label, advanced.Tab!.Label]);
         Assert.True(advanced.Tab.IsAdvanced);
         Assert.Equal("server", advanced.Group.Key);
 
-        Assert.Equal("Users", SettingsNav.FindMenuLocation(SettingsSection.Access, "users")!.Tab!.Label);
+        Assert.Equal("Sign-ins", SettingsNav.FindMenuLocation(SettingsSection.Access, "users")!.Tab!.Label);
         Assert.Equal("Home network", SettingsNav.FindMenuLocation(SettingsSection.Network, "home")!.Tab!.Label);
         var matching = SettingsNav.FindMenuLocation(SettingsSection.Providers)!;
         Assert.Equal(["library", "Libraries", "Matching"], [matching.Group.Key, matching.Page.Label, matching.Tab!.Label]);
@@ -553,6 +555,7 @@ public sealed class SettingsNavTests
     [InlineData("rules", SettingsSection.LibraryRules, "/settings/rules")]
     [InlineData("network", SettingsSection.Network, "/settings/network/home")]
     [InlineData("playback", SettingsSection.Playback, "/settings/playback")]
+    [InlineData("activity", SettingsSection.ServerActivity, "/settings/general/playing-now")]
     [InlineData("general", SettingsSection.General, "/settings/general")]
     [InlineData("access", SettingsSection.Access, "/settings/access/users")]
     [InlineData("backups", SettingsSection.Backups, "/settings/backups")]
@@ -642,7 +645,7 @@ public sealed class SettingsNavTests
     {
         var groups = SettingsNav.FilteredMenuGroups(true);
 
-        Assert.Contains("Households", TabLabels(groups, "Users & Households"));
+        Assert.Contains("Households", TabLabels(groups, "Sign-ins & households"));
         Assert.Equal("/settings/household", SettingsNav.RouteFor(SettingsSection.Profiles));
         Assert.Equal("/settings/access/households", SettingsNav.RouteFor(SettingsSection.Access, "households"));
         Assert.Throws<ArgumentOutOfRangeException>(() => SettingsNav.RouteFor(SettingsSection.Profiles, "households"));
@@ -657,7 +660,7 @@ public sealed class SettingsNavTests
         }
 
         var memberGroups = SettingsNav.FilteredMenuGroups(administrationAllowed: false);
-        Assert.DoesNotContain(memberGroups.SelectMany(group => group.Nodes), node => node.Label == "Users & Households");
+        Assert.DoesNotContain(memberGroups.SelectMany(group => group.Nodes), node => node.Label == "Sign-ins & households");
     }
 
     [Fact]
@@ -845,7 +848,7 @@ public sealed class SettingsNavTests
         Assert.DoesNotContain("My household", personalLabels);
         Assert.DoesNotContain(SettingsNav.GetSubsections(SettingsSection.Access), subsection => subsection.Slug == "household");
         Assert.Contains(SettingsNav.GetSubsections(SettingsSection.Access), subsection => subsection.Slug == "households" && subsection.Label == "Households");
-        Assert.Contains(SettingsNav.GetSubsections(SettingsSection.Access), subsection => subsection.Slug == "users" && subsection.Label == "Users");
+        Assert.Contains(SettingsNav.GetSubsections(SettingsSection.Access), subsection => subsection.Slug == "users" && subsection.Label == "Sign-ins");
         // Retired addresses are not forwarded (settings-and-setup-simplified D19).
         Assert.Null(SettingsNav.ResolveSubsection(SettingsSection.Access, "household"));
         Assert.Throws<ArgumentOutOfRangeException>(() => SettingsNav.RouteFor(SettingsSection.Access, "household"));

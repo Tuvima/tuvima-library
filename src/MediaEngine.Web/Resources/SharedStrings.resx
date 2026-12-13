@@ -5346,7 +5346,7 @@
     <value>Opens profile</value>
   </data>
   <data name="ManagedAccessUsers_UsersAndSignIn" xml:space="preserve">
-    <value>Users and sign-in</value>
+    <value>Sign-ins</value>
   </data>
   <data name="ManagedAccessUsers_ChangeSignInName" xml:space="preserve">
     <value>Change sign-in name</value>
@@ -14675,9 +14675,6 @@
   <data name="PlayingNow_Someone" xml:space="preserve">
     <value>Someone</value>
   </data>
-  <data name="PlayingNow_Counts" xml:space="preserve">
-    <value>{0} watching · {1} preparing · {2} of {3} encode slots in use</value>
-  </data>
   <data name="PlayingNow_StopAllUnwatched" xml:space="preserve">
     <value>Stop all unwatched</value>
   </data>
@@ -14776,9 +14773,6 @@
   </data>
   <data name="PlayingNow_NothingNow" xml:space="preserve">
     <value>Nothing is playing or being prepared right now.</value>
-  </data>
-  <data name="PlayingNow_NothingForFilter" xml:space="preserve">
-    <value>Nothing playing for {0} right now.</value>
   </data>
   <data name="PlayingNow_ClearFilter" xml:space="preserve">
     <value>Clear filter</value>
@@ -15420,7 +15414,7 @@
     <value>More than one household on this server?</value>
   </data>
   <data name="ProfilesTab_OpenHouseholds" xml:space="preserve">
-    <value>Open Users &amp; Households</value>
+    <value>Open Sign-ins &amp; households</value>
   </data>
   <data name="VideoOptions_OnThisDevice" xml:space="preserve">
     <value>On this device</value>
@@ -16748,9 +16742,6 @@
   <data name="ProfileExtrasSettings_ThatChangeCouldNotBeSaved" xml:space="preserve">
     <value>That change could not be saved. Try again.</value>
   </data>
-  <data name="ProfilePreferencesPanel_More" xml:space="preserve">
-    <value>More</value>
-  </data>
   <data name="ThemeMusicSpeaker_TurnOnTheTheme" xml:space="preserve">
     <value>Turn on theme music</value>
   </data>
@@ -17472,7 +17463,7 @@
     <value>Everyone with access can watch live TV. Recording needs a permission: on for most people, off for Kids profiles unless you turn it on.</value>
   </data>
   <data name="LiveTvSettings_PermissionAdministrator" xml:space="preserve">
-    <value>Administrator</value>
+    <value>Server administrators can always record.</value>
   </data>
   <data name="LiveTvSettings_PermissionKids" xml:space="preserve">
     <value>Kids profile</value>
@@ -18347,4 +18338,131 @@
   <data name="ManagedAccessUsers_TuvimaIdNotSent" xml:space="preserve">
     <value>The email wasn't sent. Share the link or code instead.</value>
   </data>
+  <data name="Settings_EditPreferences" xml:space="preserve"><value>Edit preferences</value></data>
+  <data name="Settings_ImportLists" xml:space="preserve"><value>Import lists &amp; settings</value></data>
+  <data name="Settings_SignInOwner" xml:space="preserve"><value>Sign-in account</value></data>
+  <data name="Settings_AccountContext" xml:space="preserve"><value>Signed in as {0} · Active profile {1}.</value></data>
+  <data name="Settings_SwitchedAccount" xml:space="preserve"><value> Password changes affect this sign-in. Use My profile to edit the current profile.</value></data>
+  <data name="Settings_Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Settings_ManagedPerson" xml:space="preserve"><value>Editing {0}. You are still using {1}.</value></data>
+  <data name="Settings_ManagedSignIn" xml:space="preserve"><value>Manage this person’s access in Sign-ins &amp; households.</value></data>
+  <data name="Settings_Appearance" xml:space="preserve"><value>Appearance &amp; digest</value></data>
+  <data name="Settings_HomeAppearance" xml:space="preserve"><value>Home &amp; appearance</value></data>
+  <data name="Monitor_Method" xml:space="preserve"><value>Delivery</value></data>
+  <data name="Monitor_All" xml:space="preserve"><value>All</value></data>
+  <data name="Monitor_Playing" xml:space="preserve"><value>Playing</value></data>
+  <data name="Monitor_Paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="Monitor_Starting" xml:space="preserve"><value>Starting</value></data>
+  <data name="Monitor_Preparing" xml:space="preserve"><value>Preparing</value></data>
+  <data name="Monitor_Slots" xml:space="preserve"><value>Conversion slots</value></data>
+  <data name="Monitor_Profiles" xml:space="preserve"><value>Profiles</value></data>
+  <data name="Monitor_Server" xml:space="preserve"><value>Server totals</value></data>
+  <data name="Monitor_Stale" xml:space="preserve"><value>Last update {0}. Controls are disabled while reconnecting.</value></data>
+  <data name="Monitor_Offline" xml:space="preserve"><value>Can’t reach the server. Retrying automatically.</value></data>
+  <data name="Monitor_Stopped" xml:space="preserve"><value>Unwatched conversions stopped · {0}</value></data>
+  <data name="Monitor_StopFailed" xml:space="preserve"><value>Couldn’t stop unwatched conversions. Try again.</value></data>
+  <data name="Monitor_Detail" xml:space="preserve"><value>Session details</value></data>
+  <data name="Monitor_StartTime" xml:space="preserve"><value>Started</value></data>
+  <data name="Monitor_Last" xml:space="preserve"><value>Last report</value></data>
+  <data name="Monitor_Client" xml:space="preserve"><value>Player</value></data>
+  <data name="Monitor_Connection" xml:space="preserve"><value>Connection</value></data>
+  <data name="Monitor_Reason" xml:space="preserve"><value>Reason</value></data>
+  <data name="Monitor_Source" xml:space="preserve"><value>Source</value></data>
+  <data name="Monitor_Target" xml:space="preserve"><value>Conversion target</value></data>
+  <data name="Monitor_Encoder" xml:space="preserve"><value>Encoder</value></data>
+  <data name="Monitor_Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Monitor_Observed" xml:space="preserve"><value>Confirmed delivery</value></data>
+  <data name="Monitor_Missing" xml:space="preserve"><value>Frame rate, buffer events and per-player throughput are unavailable.</value></data>
+  <data name="Monitor_Scope" xml:space="preserve"><value>Clear filters to stop unwatched conversions across the server.</value></data>
+  <data name="Monitor_Range" xml:space="preserve"><value>Period</value></data>
+  <data name="Monitor_Days" xml:space="preserve"><value>{0} days</value></data>
+  <data name="Monitor_End" xml:space="preserve"><value>Through date</value></data>
+  <data name="Monitor_Type" xml:space="preserve"><value>Activity</value></data>
+  <data name="Monitor_Watch" xml:space="preserve"><value>Watch</value></data>
+  <data name="Monitor_Listen" xml:space="preserve"><value>Listen</value></data>
+  <data name="Monitor_Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Monitor_Starts" xml:space="preserve"><value>Play starts</value></data>
+  <data name="Monitor_Time" xml:space="preserve"><value>Viewer time</value></data>
+  <data name="Monitor_Peak" xml:space="preserve"><value>Peak simultaneous plays</value></data>
+  <data name="Monitor_Day" xml:space="preserve"><value>Daily activity</value></data>
+  <data name="Monitor_Methods" xml:space="preserve"><value>Delivery by play starts</value></data>
+  <data name="Monitor_Titles" xml:space="preserve"><value>Titles</value></data>
+  <data name="Monitor_Libraries" xml:space="preserve"><value>Libraries</value></data>
+  <data name="Monitor_Devices" xml:space="preserve"><value>Devices</value></data>
+  <data name="Monitor_Clients" xml:space="preserve"><value>Players</value></data>
+  <data name="Monitor_Attempts" xml:space="preserve"><value>Attempts without confirmed playback · {0}</value></data>
+  <data name="Monitor_Empty" xml:space="preserve"><value>No sessions in this period.</value></data>
+  <data name="Monitor_Clear" xml:space="preserve"><value>Clear filters</value></data>
+  <data name="Monitor_Search" xml:space="preserve"><value>Title, person, device, player or library</value></data>
+  <data name="Monitor_Outcome" xml:space="preserve"><value>Outcome</value></data>
+  <data name="Monitor_Media" xml:space="preserve"><value>Media type</value></data>
+  <data name="Monitor_Retention" xml:space="preserve"><value>Local diagnostic history</value></data>
+  <data name="Monitor_Keep" xml:space="preserve"><value>Keep for</value></data>
+  <data name="Monitor_Off" xml:space="preserve"><value>Off</value></data>
+  <data name="Monitor_OffHelp" xml:space="preserve"><value>Collection is off. Live monitoring and personal activity remain available.</value></data>
+  <data name="Monitor_Privacy" xml:space="preserve"><value>Only new playback reports are included. Vault activity is excluded. Shortening the period permanently removes older diagnostic intervals. Personal history is managed separately.</value></data>
+  <data name="Monitor_Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="Monitor_Confirm" xml:space="preserve"><value>Remove diagnostic history?</value></data>
+  <data name="Monitor_Purge" xml:space="preserve"><value>This permanently deletes diagnostic intervals outside the new period. Personal history stays in place.</value></data>
+  <data name="Monitor_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Monitor_Saved" xml:space="preserve"><value>Retention updated.</value></data>
+  <data name="Monitor_Failed" xml:space="preserve"><value>Couldn’t load this report. Try again.</value></data>
+  <data name="Monitor_SaveFailed" xml:space="preserve"><value>Couldn’t update retention. Try again.</value></data>
+  <data name="Monitor_Coverage" xml:space="preserve"><value>Server time · {0} · Updated {1}. Offline playback, live TV and clients without reports may be missing.</value></data>
+  <data name="Monitor_Limit" xml:space="preserve"><value>Partial report. Only the latest 100,000 intervals are shown. Select a shorter period.</value></data>
+  <data name="Monitor_Duration" xml:space="preserve"><value>{0} h {1} min</value></data>
+  <data name="Monitor_Minutes" xml:space="preserve"><value>{0} min {1} sec</value></data>
+  <data name="Monitor_Position" xml:space="preserve"><value>Last position</value></data>
+  <data name="Monitor_More" xml:space="preserve"><value>Show more</value></data>
+  <data name="Monitor_Count" xml:space="preserve"><value>Sessions · {0}</value></data>
+  <data name="Monitor_StartsCount" xml:space="preserve"><value>Starts {0}</value></data>
+  <data name="Monitor_PeakCount" xml:space="preserve"><value>Peak {0}</value></data>
+  <data name="Monitor_DayHelp" xml:space="preserve"><value>Select a day or delivery method to inspect its sessions. Viewer time excludes pauses, seeks and long reporting gaps.</value></data>
+  <data name="Monitor_MethodHelp" xml:space="preserve"><value>Each play counts once under the most demanding confirmed method. Unattributed sessions are included as unknown.</value></data>
+  <data name="Monitor_NoStarts" xml:space="preserve"><value>No confirmed starts in this period.</value></data>
+  <data name="Monitor_NoResult" xml:space="preserve"><value>No sessions match these filters.</value></data>
+  <data name="Monitor_Performance" xml:space="preserve"><value>Last 15 minutes</value></data>
+  <data name="Monitor_EngineCpu" xml:space="preserve"><value>Engine CPU</value></data>
+  <data name="Monitor_Memory" xml:space="preserve"><value>Engine memory</value></data>
+  <data name="Monitor_ConversionCpu" xml:space="preserve"><value>Conversion CPU</value></data>
+  <data name="Monitor_Workers" xml:space="preserve"><value>Workers</value></data>
+  <data name="Monitor_Queued" xml:space="preserve"><value>Queued</value></data>
+  <data name="Monitor_Traffic" xml:space="preserve"><value>Outgoing media</value></data>
+  <data name="Monitor_Sample" xml:space="preserve"><value>Updated {0} · Five-second samples</value></data>
+  <data name="Monitor_LoadHelp" xml:space="preserve"><value>CPU is a share of available processor time. Traffic estimates use completed media responses and may arrive in bursts. GPU use, disk pressure and stalls are unavailable.</value></data>
+  <data name="Monitor_Waiting" xml:space="preserve"><value>Waiting for the first sample…</value></data>
+  <data name="Monitor_Window" xml:space="preserve"><value>Window</value></data>
+  <data name="Monitor_WindowMinutes" xml:space="preserve"><value>{0} minutes</value></data>
+  <data name="Monitor_Trends" xml:space="preserve"><value>Recent samples</value></data>
+  <data name="Monitor_MB" xml:space="preserve"><value>{0} MiB</value></data>
+  <data name="Monitor_Mbps" xml:space="preserve"><value>{0} Mbps</value></data>
+  <data name="Monitor_ServerHealth" xml:space="preserve"><value>System health</value></data>
+  <data name="Monitor_Rate" xml:space="preserve"><value>{0}%</value></data>
+  <data name="Monitor_Sort" xml:space="preserve"><value>Measure</value></data>
+  <data name="Monitor_Group" xml:space="preserve"><value>Group by</value></data>
+  <data name="Monitor_Total" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="Monitor_Series" xml:space="preserve"><value>{0} · {1} to {2}</value></data>
+  <data name="Monitor_KeepLabel" xml:space="preserve"><value>Diagnostic history is stored locally for up to {0}.</value></data>
+  <data name="Monitor_Inspect" xml:space="preserve"><value>View history</value></data>
+  <data name="Monitor_OneDay" xml:space="preserve"><value>1 day</value></data>
+  <data name="Monitor_OneMinute" xml:space="preserve"><value>1 minute</value></data>
+  <data name="Monitor_Limits" xml:space="preserve"><value>Live conversion limits</value></data>
+  <data name="Monitor_LimitsHelp" xml:space="preserve"><value>Picture conversions share slots with offline copies. Paused players hold their slot for the time you choose. Save changes to apply these limits across the server.</value></data>
+  <data name="Monitor_Conflict" xml:space="preserve"><value>Someone changed playback settings while this page was open. Reload to review their changes before saving again.</value></data>
+  <data name="Settings_DevicesScope" xml:space="preserve"><value>Show devices for</value></data>
+  <data name="Settings_MyAccount" xml:space="preserve"><value>My sign-in account</value></data>
+  <data name="Settings_ManagedDevices" xml:space="preserve"><value>People I manage</value></data>
+  <data name="Settings_DevicesMissing" xml:space="preserve"><value>That profile is unavailable. Showing only your account.</value></data>
+  <data name="Settings_AllowLocalDevices" xml:space="preserve"><value>Allow connections from your home network</value></data>
+  <data name="Settings_CheckConnections" xml:space="preserve"><value>Test connections in Network &amp; Remote Access</value></data>
+  <data name="Settings_CheckPerformance" xml:space="preserve"><value>View recent CPU, memory and streaming activity</value></data>
+  <data name="Settings_LastRestoreCheck" xml:space="preserve"><value>Last restore check</value></data>
+  <data name="Settings_NotChecked" xml:space="preserve"><value>No check recorded</value></data>
+  <data name="Settings_NextBackup" xml:space="preserve"><value>Next scheduled backup</value></data>
+  <data name="Settings_SourceRequired" xml:space="preserve"><value>Waiting for a source</value></data>
+  <data name="Settings_SourceHelp" xml:space="preserve"><value>{0} needs a working identification source before new items can be added.</value></data>
+  <data name="Settings_SourceSetup" xml:space="preserve"><value>Review matching sources</value></data>
+  <data name="VaultProfileSettings_AllowMyProfile" xml:space="preserve"><value>Allow Vault mode on my profile</value></data>
+  <data name="VaultProfileSettings_OwnAccessHelp" xml:space="preserve"><value>Save access to make Vault mode available here. You can then open it with your profile.</value></data>
+  <data name="VaultProfileSettings_AllowPerson" xml:space="preserve"><value>Vault mode for {0}</value></data>
 </root>

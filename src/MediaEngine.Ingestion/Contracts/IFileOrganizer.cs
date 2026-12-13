@@ -29,6 +29,8 @@ public interface IFileOrganizer
     /// </summary>
     string? ValidateTemplate(string template, out string? error);
 
+    string? ValidateTemplate(string template, string? kind, out string? error) => ValidateTemplate(template, out error);
+
     /// <summary>
     /// Moves (or copies-then-deletes) the file from <paramref name="sourcePath"/>
     /// to <paramref name="destinationPath"/>.

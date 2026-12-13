@@ -14,7 +14,8 @@ public sealed class SettingsServerAdministrationTests
         // Playback opens on Quality; hardware acceleration, optimized copies and diagnostics sit under its Advanced tab.
         Assert.Contains("<StreamingLimitsSettingsTab />", source, StringComparison.Ordinal);
         Assert.Contains("case \"advanced\"", source, StringComparison.Ordinal);
-        Assert.Contains("Section=\"hardware\"", source, StringComparison.Ordinal);
+        // Hardware and copy controls must share one editor. Each save replaces the entire settings document.
+        Assert.DoesNotContain("Section=\"hardware\"", source, StringComparison.Ordinal);
         Assert.Contains("Section=\"optimized-copies\"", source, StringComparison.Ordinal);
         Assert.Contains("Section=\"diagnostics\"", source, StringComparison.Ordinal);
         Assert.DoesNotContain("case \"scheduling\"", source, StringComparison.Ordinal);

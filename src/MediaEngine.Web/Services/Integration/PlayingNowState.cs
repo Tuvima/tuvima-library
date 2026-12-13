@@ -9,11 +9,28 @@ namespace MediaEngine.Web.Services.Integration;
 /// </summary>
 public sealed class PlayingNowState(IEngineApiClient api) : IDisposable
 {
+    private readonly DashboardSessionAccessor? session;
+
+    internal PlayingNowState(IEngineApiClient api, DashboardSessionAccessor authority) : this(api) => session = authority;
+
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(3);
     private readonly object _gate = new();
     private int _retained;
     private CancellationTokenSource? _loop;
     private bool _disposed;
+    private int _generation;
+    public DateTimeOffset? LastUpdated { get; private set; }
+
+    private void Forget()
+    {
+        lock (_gate)
+        {
+            _generation++;
+            Current = null;
+            LastUpdated = null;
+        }
+        Changed?.Invoke();
+    }
 
     /// <summary>The latest list, or null until the first answer arrives (the loading state).</summary>
     public PlayingNowDto? Current { get; private set; }
@@ -39,6 +56,8 @@ public sealed class PlayingNowState(IEngineApiClient api) : IDisposable
                 return;
             }
 
+            if (session is not null)
+                session.OnAuthorityChanged += Forget;
             _loop = new CancellationTokenSource();
             _ = RunAsync(_loop.Token);
         }
@@ -56,30 +75,61 @@ public sealed class PlayingNowState(IEngineApiClient api) : IDisposable
             _loop?.Cancel();
             _loop?.Dispose();
             _loop = null;
+            if (session is not null)
+                session.OnAuthorityChanged -= Forget;
+            Interlocked.Increment(ref _generation);
+            Current = null;
+            LastUpdated = null;
         }
     }
 
     public async Task RefreshAsync(CancellationToken ct = default)
     {
-        var list = await api.GetPlayingNowAsync(ct).ConfigureAwait(false);
-        IsUnreachable = list is null;
-        if (list is not null)
+        var generation = _generation;
+        PlayingNowDto? list;
+        var denied = false;
+        try
         {
-            Current = list;
+            list = await api.GetPlayingNowAsync(ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            denied = ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized;
+            list = null;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or TaskCanceledException)
+        {
+            list = null;
+        }
+        lock (_gate)
+        {
+            if (generation != _generation || ct.IsCancellationRequested || _disposed)
+                return;
+            IsUnreachable = list is null;
+            if (list is not null)
+            {
+                LastUpdated = DateTimeOffset.Now;
+                Current = list;
+            }
+            else if (denied || DateTimeOffset.Now - LastUpdated > TimeSpan.FromSeconds(30))
+            {
+                Current = null;
+                LastUpdated = null;
+            }
         }
 
         Changed?.Invoke();
     }
 
     /// <summary>Stops one encode. True when it stopped; the next read removes the row.</summary>
-    public async Task<bool> StopAsync(string id)
+    public async Task<bool> StopAsync(string id, string? token = null)
     {
         if (!Guid.TryParse(id, out var guid))
         {
             return false;
         }
 
-        var stopped = await api.StopPlayingNowAsync(guid).ConfigureAwait(false);
+        var stopped = await api.StopPlayingNowAsync(guid, token: token).ConfigureAwait(false);
         if (stopped)
         {
             await RefreshAsync().ConfigureAwait(false);
@@ -134,6 +184,11 @@ public sealed class PlayingNowState(IEngineApiClient api) : IDisposable
             _loop?.Cancel();
             _loop?.Dispose();
             _loop = null;
+            if (session is not null)
+                session.OnAuthorityChanged -= Forget;
+            Interlocked.Increment(ref _generation);
+            Current = null;
+            LastUpdated = null;
         }
     }
 }

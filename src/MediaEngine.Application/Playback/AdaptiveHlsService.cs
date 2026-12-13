@@ -275,7 +275,8 @@ public sealed class AdaptiveHlsService
         Guid packageId,
         Guid assetId,
         string resourcePath,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        MediaEngine.Domain.Authorization.RequestAuthority? reader = null)
     {
         var package = await _packages.FindByIdAsync(packageId, ct).ConfigureAwait(false);
         if (package is null || package.AssetId != assetId
@@ -302,7 +303,7 @@ public sealed class AdaptiveHlsService
 
         _activeReaders.AddOrUpdate(packageId, 1, (_, current) => current + 1);
         Interlocked.Exchange(ref _lastServedTicks, DateTime.UtcNow.Ticks);
-        _activity?.NoteRead(assetId, packageId);
+        _activity?.NoteRead(assetId, packageId, reader);
         await _packages.TouchAsync(packageId, ct).ConfigureAwait(false);
         try
         {
@@ -439,6 +440,10 @@ public sealed class AdaptiveHlsService
             if (tracked is not null)
             {
                 tracked.RanOn = choice.RanOn;
+                tracked.Source = $"{probe.Width}×{probe.Height} · {probe.VideoCodec} · {probe.AudioCodec}";
+                tracked.Target = $"{(fragmented ? "fMP4" : "MPEG-TS")} · {(copyVideo ? probe.VideoCodec : "H.264")} · {string.Join(", ", renditions.Select(r => $"{r.Height}p"))} · {string.Join(", ", soundLabels)}";
+                tracked.Encoder = encoder;
+                tracked.Reason = choice.FallbackReason ?? plan.Decision.Code;
             }
             // An HDR picture that is encoded is converted to SDR. The graphics card does it when the encoder has a matching filter and no picture
             // subtitle is drawn over the picture; otherwise the processor does, which is slow and is said so (hdr-and-surround spec D2, D6).
@@ -487,6 +492,8 @@ public sealed class AdaptiveHlsService
                     if (tracked is not null)
                     {
                         tracked.RanOn = PlaybackEncodePlaces.Processor;
+                        tracked.Encoder = encoder;
+                        tracked.Reason = reason;
                     }
                     run.FallbackReason = reason;
                     hardwareToneMap = false;

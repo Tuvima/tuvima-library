@@ -86,6 +86,38 @@ public sealed class LiveTvSettingsTests : AsyncBunitContext
     }
 
     [Fact]
+    public void FailedReadsOfferRetryWithoutAnEmptyStateOrAnEditableFolder()
+    {
+        Wire();
+        var failed = true;
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.GetLiveTvTunersAsync), _ =>
+                Task.FromResult(LiveTvOutcome<LiveTvTunerStatusResponse>.Ok(new LiveTvTunerStatusResponse())));
+            stub.SetHandler(nameof(IEngineApiClient.GetLiveTvSourcesAsync), _ =>
+                Task.FromResult(failed ? LiveTvOutcome<LiveTvSourcesResponse>.Refused(403, null, "Access denied")
+                    : LiveTvOutcome<LiveTvSourcesResponse>.Ok(new LiveTvSourcesResponse())));
+            stub.SetHandler(nameof(IEngineApiClient.GetLiveTvRecordingSettingsAsync), _ =>
+                Task.FromResult(LiveTvOutcome<LiveTvRecordingSettingsDto>.Down()));
+            stub.SetHandler(nameof(IEngineApiClient.GetLiveTvRecordingPermissionsAsync), _ =>
+                Task.FromResult(LiveTvOutcome<LiveTvRecordingPermissionsResponse>.Down()));
+        }));
+
+        var sources = Render<LiveTvSourcesPanel>();
+        Assert.Contains("Access denied", sources.WaitForElement("[data-live-tv-sources-problem]").TextContent);
+        Assert.Empty(sources.FindComponents<MediaEngine.Web.Components.Shared.AppEmptyState>());
+        failed = false;
+        sources.Find("[data-live-tv-retry]").Click();
+        Assert.Empty(sources.FindAll("[data-live-tv-sources-problem]"));
+        Assert.Single(sources.FindComponents<MediaEngine.Web.Components.Shared.AppEmptyState>());
+
+        var folder = Render<LiveTvRecordingSettingsPanel>();
+        folder.WaitForElement("[data-live-tv-retry]");
+        Assert.Empty(folder.FindAll("[data-live-tv-save-folder]"));
+        Render<LiveTvPermissionsPanel>().WaitForElement("[data-live-tv-retry]");
+    }
+
+    [Fact]
     public void ASourceInTheList_ShowsHowManyTunersAreInUse_AndOpensToItsOwnSettings()
     {
         Wire();
@@ -108,14 +140,36 @@ public sealed class LiveTvSettingsTests : AsyncBunitContext
     {
         Wire();
         Services.AddSingleton(EngineApiClientStub.Create(stub =>
+        {
             stub.SetHandler(nameof(IEngineApiClient.GetLiveTvSourcesAsync), _ =>
-                Task.FromResult(LiveTvOutcome<LiveTvSourcesResponse>.Ok(new LiveTvSourcesResponse())))));
+                Task.FromResult(LiveTvOutcome<LiveTvSourcesResponse>.Ok(new LiveTvSourcesResponse())));
+            stub.SetHandler(nameof(IEngineApiClient.GetLiveTvTunersAsync), _ =>
+                Task.FromResult(LiveTvOutcome<LiveTvTunerStatusResponse>.Ok(new LiveTvTunerStatusResponse())));
+        }));
 
         var cut = Render<LiveTvSourcesPanel>();
 
         cut.WaitForAssertion(() => Assert.Contains("No sources yet", cut.Markup, StringComparison.Ordinal));
         Assert.NotEmpty(cut.FindAll("[data-live-tv-add-tuner]"));
         Assert.NotEmpty(cut.FindAll("[data-live-tv-add-iptv]"));
+    }
+
+    [Fact]
+    public void AdministratorRecordingIsAlwaysAllowedAndCannotBeChanged()
+    {
+        Wire();
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.GetLiveTvRecordingPermissionsAsync), _ =>
+                Task.FromResult(LiveTvOutcome<LiveTvRecordingPermissionsResponse>.Ok(new LiveTvRecordingPermissionsResponse
+                {
+                    Items = [new LiveTvRecordingPermissionDto { ProfileId = Maya, Name = "Maya", IsAdministrator = true, CanRecord = true }],
+                })))));
+
+        var cut = Render<LiveTvPermissionsPanel>();
+        var row = cut.WaitForElement("[data-live-tv-permission]");
+        Assert.Contains("always record", row.TextContent);
+        Assert.True(cut.Find("input[role=switch]").HasAttribute("disabled"));
+        Assert.Empty(cut.FindAll("[data-live-tv-permission-default]"));
     }
 
     [Fact]

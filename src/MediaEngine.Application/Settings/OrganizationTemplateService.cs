@@ -36,7 +36,9 @@ internal sealed class OrganizationTemplateService(
             return SettingsOutcome.BadRequest("Template cannot be empty.");
         }
 
-        string? preview = organizer.ValidateTemplate(request.Template, out var error);
+        var kind = request.Templates is { Count: 1 } perType && perType.First().Value == request.Template
+            ? perType.First().Key : null;
+        string? preview = organizer.ValidateTemplate(request.Template, kind, out var error);
         if (preview is null)
         {
             return SettingsOutcome.BadRequest(error ?? "Invalid template.");

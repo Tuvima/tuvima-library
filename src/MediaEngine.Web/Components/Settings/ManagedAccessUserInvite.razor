@@ -1,4 +1,5 @@
 @namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Web.Models.ViewDTOs
 @using MediaEngine.Contracts.Authentication
 @using MediaEngine.Web.Services.Integration
 @inject DashboardIdentityClient Identity
@@ -36,6 +37,10 @@ else
         @if (Target == ExistingProfile)
         {
             <small>@L["ManagedAccessUserInvite_TheSignInOpensThis"]</small>
+            @if (Profiles.FirstOrDefault(p => p.Id.ToString("D") == _profileId) is { } target)
+            {
+                <AppLink Href="@SettingsNav.HouseholdPersonRoute(target.Id)">@ProfileLabel(target)</AppLink>
+            }
             <AppSelect Native="true" Value="@_profileId" ValueChanged="@(selected => _profileId = selected ?? string.Empty)" aria-label="@L["ManagedAccessUserInvite_ProfileWithoutASignIn"].Value">
                 <option value="">@L["ManagedAccessUserInvite_ChooseAProfile"]</option>
                 @foreach (var profile in Profiles)
@@ -116,6 +121,7 @@ else
         new(TemporaryPasswordMethod, "Set a temporary password"),
     ];
 
+    [Parameter] public Guid? InitialProfileId { get; set; }
     private string? _target;
     private string _profileId = string.Empty;
     private string _name = string.Empty;
@@ -154,6 +160,8 @@ else
             await Task.WhenAll(profiles, households);
             Profiles = profiles.Result.Where(profile => profile.User is null).ToList();
             HouseholdOptions = households.Result;
+            if (InitialProfileId is { } id && Profiles.Any(profile => profile.Id == id))
+                _profileId = id.ToString("D");
             // Whether Tuvima ID can email the invitation: the same plain answer the sign-in page reads, with no call to Tuvima ID.
             _tuvimaIdAvailable = (await Identity.GetSignInMethodsAsync())?.TuvimaId?.Available == true;
         }

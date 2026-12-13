@@ -727,32 +727,38 @@ public sealed partial class EngineApiClient
 
     // -- GET /system/status ----------------------------------------------------
 
-    public async Task<TranscodingSettings?> GetTranscodingSettingsAsync(CancellationToken ct = default)
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<TranscodingSettings, System.Net.Http.Headers.EntityTagHeaderValue> _revisions = new();
+
+    private void RememberRevision(TranscodingSettings settings, HttpResponseMessage response)
     {
-        try
-        {
-            return await _http.GetFromJsonAsync<TranscodingSettings>("/settings/transcoding", ct);
-        }
-        catch (OperationCanceledException) { return null; }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "GET /settings/transcoding failed");
-            return null;
-        }
+        if (response.Headers.ETag is { } revision)
+            _revisions.Add(settings, revision);
     }
 
-    public async Task<TranscodingSettings?> SaveTranscodingSettingsAsync(TranscodingSettings settings, CancellationToken ct = default)
+    public Task<TranscodingSettings?> GetTranscodingSettingsAsync(CancellationToken ct = default) =>
+        GetSettingsResourceAsync<TranscodingSettings>("/settings/transcoding", ct, RememberRevision);
+
+    public async Task<TranscodingSettings?> SaveTranscodingSettingsAsync(TranscodingSettings settings, CancellationToken ct = default, TranscodingSettings? baseline = null)
     {
         try
         {
-            var response = await _http.PutAsJsonAsync("/settings/transcoding", settings, ct);
+            using var request = new HttpRequestMessage(HttpMethod.Put, "/settings/transcoding") { Content = JsonContent.Create(settings) };
+            if (baseline is not null && _revisions.TryGetValue(baseline, out var revision))
+                request.Headers.IfMatch.Add(revision);
+            using var response = await _http.SendAsync(request, ct);
+            if (response.StatusCode == System.Net.HttpStatusCode.PreconditionFailed)
+                throw new TranscodingConflictException();
             if (!response.IsSuccessStatusCode)
             {
                 return null;
             }
 
-            return await response.Content.ReadFromJsonAsync<TranscodingSettings>(cancellationToken: ct);
+            var saved = await response.Content.ReadFromJsonAsync<TranscodingSettings>(cancellationToken: ct);
+            if (saved is not null)
+                RememberRevision(saved, response);
+            return saved;
         }
+        catch (TranscodingConflictException) { throw; }
         catch (OperationCanceledException) { return null; }
         catch (Exception ex)
         {
