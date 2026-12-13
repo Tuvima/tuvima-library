@@ -27,7 +27,10 @@ public sealed class PlaybackPageTests : AsyncBunitContext
             stub.SetHandler(nameof(IEngineApiClient.SaveTranscodingSettingsAsync), args =>
             {
                 if (_refuseSave)
+                {
                     return Task.FromResult<TranscodingSettings?>(null);
+                }
+
                 _saved = (TranscodingSettings)args![0]!;
                 return Task.FromResult<TranscodingSettings?>(_saved);
             });
@@ -79,7 +82,9 @@ public sealed class PlaybackPageTests : AsyncBunitContext
 
         cut.FindAll("button").Single(b => b.TextContent.Trim() == "Save changes").Click();
         if (!hardwareFirst)
+        {
             await ChangeHardware();
+        }
 
         Assert.Equal("cpu", _saved!.HardwareAcceleration);
         Assert.Equal("02:00-05:45", _saved.MaintenanceWindow);

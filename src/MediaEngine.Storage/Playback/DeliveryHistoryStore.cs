@@ -40,7 +40,9 @@ public sealed class DeliveryHistoryStore(IDatabaseConnection database)
     public Task SetRetentionAsync(int days, long now, CancellationToken ct)
     {
         if (days is not (0 or 1 or 7 or 30))
+        {
             throw new ArgumentOutOfRangeException(nameof(days));
+        }
 
         return database.ExecuteWriteAsync((db, tx, _) =>
         {
@@ -57,7 +59,10 @@ public sealed class DeliveryHistoryStore(IDatabaseConnection database)
         database.ExecuteWriteAsync((db, tx, token) =>
         {
             if (expire)
+            {
                 db.Execute(Purge, new { now }, tx);
+            }
+
             foreach (var item in batch)
             {
                 token.ThrowIfCancellationRequested();
@@ -78,7 +83,10 @@ public sealed class DeliveryHistoryStore(IDatabaseConnection database)
         using var db = database.CreateConnection();
         var days = db.ExecuteScalar<int>("SELECT keep_days FROM delivery_history_policy WHERE id=1");
         if (days == 0)
+        {
             return (0, []);
+        }
+
         since = Math.Max(since, now - days * 86400000L);
         var rows = db.Query<DeliveryRow>(new CommandDefinition($"""
             SELECT d.session_id AS SessionId, d.start_ms AS StartMs, d.end_ms AS EndMs, d.is_start AS IsStart, d.method,

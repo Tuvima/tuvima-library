@@ -184,14 +184,20 @@ public sealed partial class EngineApiClient
             if (!response.IsSuccessStatusCode)
             {
                 if (propagateDenial && response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+                {
                     response.EnsureSuccessStatusCode();
+                }
+
                 await RecordHttpFailureAsync(endpoint, response, ct);
                 return null;
             }
 
             var value = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct);
             if (value is not null)
+            {
                 received?.Invoke(value, response);
+            }
+
             ClearFailure(endpoint);
             return value;
         }

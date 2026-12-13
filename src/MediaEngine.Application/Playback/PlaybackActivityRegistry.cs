@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
-using MediaEngine.Storage.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Playback;
+using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Application.Playback;
 
@@ -35,11 +35,16 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
         var session = transition.Session;
         if (transition.WasIgnored || (!transition.WasCreated && transition.CreditedSeconds <= 0)
             || session.AssetId is not { } asset || (session.Feature != AccountFeatureId.Watch && session.Feature != AccountFeatureId.Listen))
+        {
             return;
+        }
 
         var client = session.DeviceId ?? session.AuthoritySessionId;
         if (!_watches.TryGetValue(session.PlayerSessionId, out var watch))
+        {
             _watches.TryGetValue(EngineWatchId(session.ProfileId, asset, client), out watch);
+        }
+
         var method = watch is not null && watch.ProfileId == session.ProfileId && watch.AssetId == asset && watch.ClientId == client
             ? watch.ObservedMethod : null;
         var end = session.LastObservedAt.ToUnixTimeMilliseconds();
@@ -282,7 +287,9 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
 
         var live = _watches.Values.Where(w => w.AssetId == encode.AssetId && IsLive(w, now, pausedFor)).ToArray();
         if (live.Any(w => w.PackageId == encode.Id))
+        {
             return true;
+        }
 
         var viewers = live.Count(w => w.PackageId is null && !w.ReadDirectly);
         if (viewers == 0)
@@ -440,12 +447,18 @@ public sealed class PlaybackActivityRegistry(TimeProvider clock)
     public async Task<bool> StopCheckedAsync(Guid id, string? token, TimeSpan pausedFor)
     {
         if (!_encodes.TryGetValue(id, out var job) || job.IsStopping)
+        {
             return false;
+        }
+
         var now = clock.GetUtcNow();
         var affected = Affected(job, Watches.Where(w => IsLive(w, now, pausedFor)));
         var watched = job.Kind == PlayingNowKinds.PlaybackEncode && HasViewer(job, now, pausedFor);
         if (token != StopToken(job, affected, watched))
+        {
             return false;
+        }
+
         await StopEntryAsync(job).ConfigureAwait(false);
         return true;
     }

@@ -82,7 +82,9 @@ public static class LiveTvText
         {
             parts.Add(source.TunerCount == 1 ? "1 tuner" : $"{source.TunerCount} tuners");
             if (inUse is not null)
+            {
                 parts.Add(inUse > 0 ? $"{inUse} in use" : "none in use");
+            }
         }
         else
         {

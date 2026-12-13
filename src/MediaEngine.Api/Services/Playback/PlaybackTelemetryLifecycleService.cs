@@ -44,7 +44,9 @@ public sealed class PlaybackTelemetryLifecycleService(
     public async Task NotePlayerClosedAsync(Guid profileId, Guid assetId, CancellationToken ct)
     {
         if (http.HttpContext is not { } context)
+        {
             return;
+        }
 
         var authority = await context.RequestServices.GetRequiredService<IRequestAuthorityResolver>()
             .ResolveAsync(context, ct).ConfigureAwait(false);
@@ -110,7 +112,10 @@ public sealed class PlaybackTelemetryLifecycleService(
         var shown = transitions.Any(transition => transition.WasCreated) ? await catalogue.DisplayContextAsync(asset, ct).ConfigureAwait(false) : asset;
         await activity.RecordPlaybackAsync(transitions, shown, clientFacts.Device, ct).ConfigureAwait(false);
         foreach (var transition in transitions)
+        {
             playing.RecordInterval(transition);
+        }
+
         await NoteWatchAsync(transitions, shown, clientFacts.Device.Name, ct).ConfigureAwait(false);
         return transitions;
     }
@@ -152,7 +157,8 @@ public sealed class PlaybackTelemetryLifecycleService(
         playing.ObserveEngineWatch(new WatchEntry(
             PlaybackActivityRegistry.EngineWatchId(profileId, assetId, clientId), assetId, accountId, profileId, clientFacts.DeviceId, clientFacts.Device.Name,
             shown.Title, episode, shown.CoverSmallUrl ?? shown.CoverUrl, isVault, PlaybackTelemetryStates.Playing,
-            0, null, now, now) { ClientId = clientId });
+            0, null, now, now)
+        { ClientId = clientId });
     }
 
     /// <summary>Tells the live Playing now list about this session. Best effort: it never fails playback.</summary>

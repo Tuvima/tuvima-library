@@ -689,7 +689,10 @@ public static class SettingsNav
     public static SettingsMenuLocation? FindMenuLocation(SettingsSection section, string? subsection = null)
     {
         if (section == SettingsSection.General && subsection is PlayingNowSubsection or LibraryActivitySubsection)
+        {
             section = SettingsSection.ServerActivity;
+        }
+
         foreach (var group in MenuGroups)
         {
             foreach (var node in group.Nodes)
@@ -797,7 +800,10 @@ public static class SettingsNav
     public static string RouteFor(SettingsSection section)
     {
         if (section == SettingsSection.ServerActivity)
+        {
             return RouteFor(section, PlayingNowSubsection);
+        }
+
         var sectionRoute = SectionRouteFor(section);
         if (section == SettingsSection.Access)
         {
@@ -845,7 +851,10 @@ public static class SettingsNav
 
         // The existing live and library-job addresses are also linked from the top bar.
         if (section == SettingsSection.ServerActivity && subsection.Slug is PlayingNowSubsection or LibraryActivitySubsection)
+        {
             return $"{SectionRouteFor(SettingsSection.General)}/{subsection.Slug}";
+        }
+
         return $"{SectionRouteFor(section)}/{subsection.Slug}";
     }
 
