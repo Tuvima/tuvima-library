@@ -6,12 +6,15 @@ public sealed class IngestionPipelineCharacterizationTests
     public void Restart_RepairsMissingIdentityWithoutChangingSourceOrBypassingLocalPolicy()
     {
         var source = ReadRepoSource(@"src/MediaEngine.Ingestion/Pipeline/Stages/HashDedupeStage.cs");
-        var recovery = Find(source, "var missingIdentityJob = context.Library?.BypassesExternalIdentity != true");
+        var recovery = Find(source, "var missingIdentityJob = !context.BypassesExternalIdentity");
         var refresh = Find(source, "if (contentChanged || missingIdentityJob)", recovery);
-        var fail = Find(source, "if (missingIdentityJob && !metadataRefreshed)", refresh);
+        var fail = Find(source, "if (!metadataRefreshed)", refresh);
+        var retry = Find(source, "await _retries.RetryRefreshAsync(context, reason, ct)", fail);
+        var stop = Find(source, "return;", retry);
+        Assert.True(stop < Find(source, "UpdateContentHashAsync", refresh));
         var completion = Find(source, "CompleteOperationAsync(durableOperation, summary, ct)", fail);
         Assert.True(recovery < refresh && refresh < fail && fail < completion);
-        Assert.Contains("queueIdentityRefresh: context.Library?.BypassesExternalIdentity != true", source);
+        Assert.Contains("queueIdentityRefresh: !context.BypassesExternalIdentity", source);
     }
 
     [Fact]
@@ -32,9 +35,8 @@ public sealed class IngestionPipelineCharacterizationTests
         Assert.True(scoreStage < organizeStage);
         Assert.True(organizeStage < writeBackStage);
         Assert.True(writeBackStage < identityStage);
-        Assert.Contains("context.HashLock = _concurrencyGuard.GetHashLock", source, StringComparison.Ordinal);
-        Assert.Contains("if (context.HashLock is not null && context.Hash is not null)", source, StringComparison.Ordinal);
-        Assert.Contains("context.HashLock.Release()", source, StringComparison.Ordinal);
+        Assert.Contains("context.HashLock = await _concurrencyGuard.AcquireHashLockAsync", source, StringComparison.Ordinal);
+        Assert.Contains("context.HashLock?.Dispose()", source, StringComparison.Ordinal);
     }
 
     [Fact]

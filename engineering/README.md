@@ -25,7 +25,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 
 | Spec | Status |
 |---|---|
-| [Ingestion reliability and speed across Tuvima Library and Tuvima.Wikidata](specs/ingestion-reliability-and-speed.md) | Draft (v2, 2026-12-12). Preserve moved titles and lookup outcomes, resume interrupted work, and measure time to Ready across both repositories. |
+| [Ingestion reliability and speed across Tuvima Library and Tuvima.Wikidata](specs/ingestion-reliability-and-speed.md) | In progress (v3, 2026-12-12). Wikidata 3.14.0 published. Includes implementation models, measured lookup timings and remaining Library acceptance checks. |
 | [Spec: Details page bottom (chips, Your copy row with File details panel, quiet Sources, Show missing removed, video folder dropdown)](specs/archive/details-page-bottom.md) | Built, awaiting Local checks (v4.2 revision, 2026-11-14; issues #981, #982, #984, #985, #998; amends the Locked editor and details page v4.1; mockups `design/mockups/details-page-bottom.html`) |
 | [Spec: Setup, settings menu and Activity fixes (setup Continue, same-height Activity tiles, folder picker layout, red dot menus)](specs/setup-settings-activity-fixes.md) | Built, awaiting your Local checks (v1, 2026-11-17; batch rows L1 to L4; issues #1038, #1039, #1041, #1060, #1066, #1067; D1 to D11, WP1 to WP4) |
 | [Spec: Details page and tile fixes (quadrant group and person tiles, Pick up tiles, Continue page, collection page, episode frames)](specs/archive/details-and-tile-fixes.md) | Built, awaiting your Local checks (PR 1093, 2026-11-17; v1, D1 to D11, WP1 to WP8; #1052 parked for a screenshot; mockups `design/mockups/details-and-tile-fixes.html`) |
@@ -226,11 +226,24 @@ Every documentation file in the repository, one line each, with its status. Two 
 | [Tuvima design system](design/design-system.md) | Current |
 | [Mockups](design/mockups/) | Historical — 18 HTML previews and a Dashboard UI kit from spring 2026; older token values (see design system) |
 
+## Active proposals
+
+| Doc | Status |
+|---|---|
+| [Metadata without a developer account](proposals/2026-12-12-metadata-provider-access.md) | Current proposal (v12, 2026-12-12). Bundled provider plugins, release credentials, attribution, administrator connections, ingestion by library kind, credits, appearances, universes, prevention of split series, lookup reuse and artwork. |
+| [Provider credits and release checks](proposals/2026-12-12-provider-credits.md) | Companion to WP15. Provider notices, artwork attribution, placement, Fanart.tv terms and unresolved usage rights. |
+
 ## Reports
 
 | Doc | Status |
 |---|---|
 | [Faster detail pages in Tuvima Library](reports/2026-12-12-detail-performance.md) | 2026-12-12 · Engine fixes, Blazor rendering, Home refreshes and browser timings. |
+| [Ingestion coverage by media type](reports/2026-12-13-ingestion-coverage.md) | 2026-12-13 · Provider data, Wikidata, artwork, credits and specific gaps in the generated catalogue. |
+| [Wikidata reliability and fresh ingestion](reports/2026-12-12-wikidata-reliability.md) | 2026-12-13 · Live comparisons, offline replay limitations and cross-format ordering. |
+| [Metadata and identity verification](reports/2026-12-12-ingestion-completion.md) | 2026-12-12 · Full scan, regression checks and release conditions. |
+| [Provider checks and library baseline](reports/2026-12-12-provider-checks.md) | 2026-12-12 · Public samples, offline checks and read-only comparison with the configured catalogue. |
+| [Artwork and Apple dependency checks](reports/2026-12-12-artwork-resilience.md) | 2026-12-12 · Image decoding, checksum and size results, alternatives without Apple and regression cases. |
+| [Cross-media ingestion audit](reports/2026-12-12-cross-media-links.md) | 2026-12-12 · Credits, character appearances, Wikidata evidence, conflicting book matches and a regression case for split series. |
 | [Dapper vs Entity Framework Core: benchmark results](proposals/ef-vs-dapper-benchmark-results-2026-10.md) | Current — outcome recorded in ADR 0001 |
 | [Look v3.1 font size walk: what moved, by area](reports/look-v3-1-type-walk.md) ([part 2](reports/look-v3-1-type-walk-part-2.md), [part 3](reports/look-v3-1-type-walk-part-3.md), [part 4](reports/look-v3-1-type-walk-part-4.md)) | Current — feeds the Look v3.1 visual review (L7) |
 | [Look v3.1 color sweep: places that may look different](reports/look-v3-1-color-differences.md) | Current — feeds the Look v3.1 visual review (L6, L6b); each part of the sweep appends |

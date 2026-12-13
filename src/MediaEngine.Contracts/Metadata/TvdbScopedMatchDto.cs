@@ -46,7 +46,11 @@ public sealed record TvdbShowOrderImpactDto(
     int? SeasonNumber,
     int? EpisodeNumber,
     bool IsMapped,
-    string? Message);
+    string? Message,
+    string? FileName = null,
+    string? Title = null,
+    int? CurrentSeason = null,
+    int? CurrentEpisode = null);
 
 public sealed record TvdbShowOrderPreviewDto(
     string SeriesId,
@@ -56,7 +60,8 @@ public sealed record TvdbShowOrderPreviewDto(
     IReadOnlyList<string> AvailableSeasonTypes,
     IReadOnlyList<TvdbShowOrderImpactDto> AffectedScopes,
     bool CanApply,
-    string? BlockingMessage);
+    string? BlockingMessage,
+    IReadOnlyDictionary<string, string>? OrderLabels = null);
 
 public sealed record ApplyTvdbShowOrderDto(string SeasonType, string ExpectedRevision);
 

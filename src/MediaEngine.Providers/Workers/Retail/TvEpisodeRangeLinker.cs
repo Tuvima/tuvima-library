@@ -56,12 +56,16 @@ public sealed class TvEpisodeRangeLinker
     internal async Task<string?> LinkEpisodeRangeAsync(
         IdentityJob job,
         IReadOnlyDictionary<string, string> hints,
+        string providerName,
         string? tvdbSeriesId,
         WorkLineage? lineage,
         CancellationToken ct)
     {
-        var reviewReason = await LinkEpisodeRangeCoreAsync(job, hints, tvdbSeriesId, lineage, ct)
-            .ConfigureAwait(false);
+        // A TMDB match verifies the first episode only. Never expand it via a cached TheTVDB cross-reference.
+        var reviewReason = !string.Equals(providerName, "tvdb", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(hints.GetValueOrDefault(MetadataFieldConstants.EpisodeEnd))
+            ? "Confirm the episodes in this file against the selected catalogue."
+            : await LinkEpisodeRangeCoreAsync(job, hints, tvdbSeriesId, lineage, ct).ConfigureAwait(false);
         if (reviewReason is not null || !hints.ContainsKey(MetadataFieldConstants.EpisodeEnd))
         {
             await ClearFilenameCoverageAsync(job, ct).ConfigureAwait(false);
@@ -146,19 +150,19 @@ public sealed class TvEpisodeRangeLinker
             try
             {
                 providerEpisodes = await _rangeCatalogue
-                    .GetSeasonEpisodeNumbersAsync(seriesId, season, ct).ConfigureAwait(false);
+                    .GetOrderedEpisodeNumbersAsync(seriesId, season, hints.GetValueOrDefault(MetadataFieldConstants.TvdbSeasonType) ?? "default", ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogWarning(ex,
-                    "TV: could not read TheTVDB's season list (English, aired order) to verify a multi-episode file (entity {EntityId})",
+                    "TV: could not read TheTVDB's season list (selected order) to verify a multi-episode file (entity {EntityId})",
                     job.EntityId);
             }
 
             if (providerEpisodes is null)
             {
                 _logger.LogInformation(
-                    "TV: TheTVDB has no aired-order episodes for series {SeriesId} season {Season}; file {EntityId} goes to review (DVD or absolute order is not checked)",
+                    "TV: TheTVDB has no episodes in the selected order for series {SeriesId} season {Season}; file {EntityId} goes to review",
                     seriesId, season, job.EntityId);
             }
         }

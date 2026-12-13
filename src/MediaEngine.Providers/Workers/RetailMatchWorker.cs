@@ -105,14 +105,44 @@ public sealed class RetailMatchWorker
         }
     }
 
+    private async Task RunReservedAsync(IdentityJob job, string owner, CancellationToken ct)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var work = _concurrency.RunAsync(EnrichmentWorkKind.SlowRetailProvider,
+            token => _jobRunner.ProcessJobWithRetryAsync(job, token), stop.Token);
+        if (_jobRepo is IRetailLeaseStore leases)
+        {
+            using var timer = new PeriodicTimer(LeaseDuration / 3);
+            try
+            {
+                while (!work.IsCompleted && !ct.IsCancellationRequested)
+                {
+                    var tick = timer.WaitForNextTickAsync(stop.Token).AsTask();
+                    if (await Task.WhenAny(work, tick).ConfigureAwait(false) == work) break;
+                    if (!await tick.ConfigureAwait(false) || work.IsCompleted) break;
+                    if (!await leases.RenewRetailLeaseAsync(job.Id, owner, LeaseDuration, stop.Token).ConfigureAwait(false))
+                        break; // A completed job releases its lease before final organization finishes.
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+            catch (Exception error)
+            {
+                _logger.LogWarning(error, "Could not extend the retail reservation for {JobId}", job.Id);
+            }
+        }
+        await work.ConfigureAwait(false);
+    }
+
     private async Task RunSlowLaneAsync(CancellationToken ct)
     {
         try
         {
             while (!ct.IsCancellationRequested)
             {
+                // Each reservation gets a unique owner, even if the same Engine reacquires this job.
+                var owner = $"RetailMatchWorker/{Guid.NewGuid():N}";
                 var leased = await _jobRepo.LeaseNextAsync(
-                    "RetailMatchWorker",
+                    owner,
                     [IdentityJobState.Queued],
                     SlowLaneBatchSize,
                     LeaseDuration,
@@ -127,11 +157,7 @@ public sealed class RetailMatchWorker
                 var unblocked = await _lookupGuard.SettleBlockedJobsAsync(_jobRepo, leased, _logger, ct).ConfigureAwait(false);
                 var jobs = await _pinnedGuard.SettlePinnedJobsAsync(_jobRepo, unblocked, _logger, ct).ConfigureAwait(false);
 
-                await Task.WhenAll(jobs.Select(job =>
-                    _concurrency.RunAsync(
-                        EnrichmentWorkKind.SlowRetailProvider,
-                        token => _jobRunner.ProcessJobWithRetryAsync(job, token),
-                        ct))).ConfigureAwait(false);
+                await Task.WhenAll(jobs.Select(job => RunReservedAsync(job, owner, ct))).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

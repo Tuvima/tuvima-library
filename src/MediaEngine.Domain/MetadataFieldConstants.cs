@@ -63,6 +63,9 @@ public static class MetadataFieldConstants
     public const string OriginalTitle = "original_title";
     public const string SeasonNumber = "season_number";
     public const string EpisodeNumber = "episode_number";
+    public const string EpisodeGroupId = "episode_group_id";
+    public const string EpisodeStillPath = "episode_still_path";
+    public const string TvdbSeasonType = "tvdb_season_type";
     public const string EpisodeEnd = "episode_end";
     /// <summary>Set on a TV episode that has no TheTVDB still; the value is the date (yyyy-MM-dd) Library checks again. Absent once a real still is held.</summary>
     public const string EpisodeStillStandIn = "episode_still_standin";
@@ -137,6 +140,8 @@ public static class MetadataFieldConstants
     public const string BridgePending = "bridge_pending";
     public const string FictionalUniverse = "fictional_universe";
     public const string Characters = "characters";
+    public const string ComicCharacterId = "comicvine_character";
+    public const string CharacterAlias = "character_external_alias";
     public const string NarrativeLocation = "narrative_location";
     public const string NarrativeEvent = "narrative_event";
     public const string NarrativeObject = "narrative_object";

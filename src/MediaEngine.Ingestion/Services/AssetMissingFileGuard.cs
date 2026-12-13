@@ -76,7 +76,20 @@ public sealed class AssetMissingFileGuard
             return (AssetFileState.Unknown, "its drive cannot be reached");
         }
 
-        return (AssetFileState.Gone, string.Empty);
+        // File.Exists also reports false on an access error below a reachable root.
+        try
+        {
+            _ = File.GetAttributes(asset.FilePathRoot);
+            return (AssetFileState.Present, string.Empty);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return (AssetFileState.Gone, string.Empty);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (AssetFileState.Unknown, "the file could not be inspected");
+        }
     }
 
     /// <summary>True when a configured library folder can be reached right now.</summary>

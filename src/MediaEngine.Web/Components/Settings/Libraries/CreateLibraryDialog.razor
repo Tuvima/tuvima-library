@@ -379,7 +379,7 @@
         && FolderUsable;
 
     // Movies, TV Shows and Comics wait for a source that can identify them (Plugins screens v4 D38); the dialog says so before the
-    // library is made. First-run setup has no signed-in plugin list, so it says nothing.
+    // library is made. First-run setup has no signed-in catalogue, so it says nothing.
     private IReadOnlySet<string> _heldKinds = new HashSet<string>();
 
     private string? HeldWords => _kindKey is { } key && _heldKinds.Contains(key)
@@ -394,7 +394,7 @@
     private void ConnectASource()
     {
         Dialog.Cancel();
-        Navigation.NavigateTo("/settings/plugins");
+        Navigation.NavigateTo("/settings/connections");
     }
 
     protected override async Task OnInitializedAsync()
@@ -406,7 +406,7 @@
 
         try
         {
-            _heldKinds = LibraryFolderHealth.HeldKinds(await Api.GetPluginsAsync());
+            _heldKinds = LibraryFolderHealth.HeldKinds(await Api.GetProviderCatalogueAsync());
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {

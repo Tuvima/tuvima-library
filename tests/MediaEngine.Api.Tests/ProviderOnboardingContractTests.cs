@@ -41,7 +41,7 @@ public sealed class ProviderOnboardingContractTests
         Assert.Equal("external_link", entry.Onboarding.Steps[0].Action?.Kind);
         Assert.Contains(entry.Onboarding.Troubleshooting, item => item.Status == "invalid_credential");
         var credential = Assert.Single(entry.Onboarding.Credentials);
-        Assert.Equal("TMDB API Key (v3 auth)", credential.Label);
+        Assert.Equal("TMDB API key or read access token", credential.Label);
         Assert.False(credential.Configured);
         Assert.Equal("user_supplied", credential.Ownership);
         Assert.Equal("api_key", credential.Purpose);
@@ -63,6 +63,7 @@ public sealed class ProviderOnboardingContractTests
         var entry = ProviderCatalogueEndpoints.MapToEntry(provider);
 
         Assert.Equal("subdl", entry.Name);
+        Assert.Equal("administrators", provider.Declaration?.Audience);
         Assert.Equal("optional", entry.Onboarding!.Classification);
         Assert.Equal(["watch"], entry.Onboarding.SupportedLanes);
         Assert.Equal(["account", "credential", "connect"], entry.Onboarding.Steps.Select(step => step.Id));

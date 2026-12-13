@@ -56,6 +56,24 @@ public sealed class ProviderAnswerStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task ReplayReportSeparatesRepeatsWithoutIncludingQueryValues()
+    {
+        var network = new FakeNetwork(_ => Json(HttpStatusCode.OK, """{"title":"Dune"}"""));
+        using (var recording = Client(Store(ProviderAnswerMode.Record), network))
+            await recording.GetStringAsync($"https://api.example.org/search?q=dune&api_key={ApiKey}");
+        Assert.Empty(BaselineReport.ReplayCounts(_root));
+        using var replay = Client(Store(ProviderAnswerMode.Replay), new FakeNetwork(_ => throw new InvalidOperationException()));
+        for (var i = 0; i < 2; i++)
+            await replay.GetStringAsync($"https://api.example.org/search?q=dune&api_key={ApiKey}");
+        using var other = await replay.GetAsync("https://api.example.org/search?q=book");
+        var report = BaselineReport.ReplayCounts(_root);
+        Assert.Contains("| api.example.org | search | 3 | 2 | 1 |", report);
+        var log = await File.ReadAllTextAsync(Path.Combine(_root, "replay-requests.tsv"));
+        Assert.DoesNotContain("dune", log, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(ApiKey, log);
+    }
+
+    [Fact]
     public async Task ReplayMiss_ReturnsNotFound_AndListsTheRequestWithoutItsKey()
     {
         using (var recording = Client(Store(ProviderAnswerMode.Record), new FakeNetwork(_ => Json(HttpStatusCode.OK, "{}"))))
@@ -155,6 +173,31 @@ public sealed class ProviderAnswerStoreTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
         using var otherProps = await replaying.GetAsync(Path + "Q1%7CQ3&format=json&props=claims");
         Assert.Equal(HttpStatusCode.NotFound, otherProps.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnUnrestrictedEntityCanAnswerALabelRequestWithoutLeakingOtherFields()
+    {
+        const string url = "https://www.wikidata.org/w/api.php?action=wbgetentities&ids=";
+        const string full = "&format=json&props=info%7Clabels%7Cdescriptions%7Caliases%7Cclaims%7Csitelinks";
+        const string names = "&format=json&props=labels&languages=en%7Cmul";
+        var network = new FakeNetwork(_ => Json(HttpStatusCode.OK, """
+            {"entities":{"Q1":{"id":"Q1","type":"item","labels":{"en":{"value":"One"},"fr":{"value":"Un"}},"claims":{"P31":[]}},
+                         "Q2":{"id":"Q2","type":"item","labels":{"mul":{"value":"Two"}}}},"success":1}
+            """));
+        using (var live = Client(Store(ProviderAnswerMode.Record), network))
+            await live.GetStringAsync(url + "Q1%7CQ2" + full);
+
+        using var replay = Client(Store(ProviderAnswerMode.Replay), new FakeNetwork(_ => throw new InvalidOperationException()));
+        var response = System.Text.Json.Nodes.JsonNode.Parse(await replay.GetStringAsync(url + "Q2%7CQ1" + names))!["entities"]!;
+        Assert.Equal("One", response["Q1"]!["labels"]!["en"]!["value"]!.ToString());
+        Assert.Equal("Two", response["Q2"]!["labels"]!["mul"]!["value"]!.ToString());
+        Assert.Null(response["Q1"]!["labels"]!["fr"]);
+        Assert.Null(response["Q1"]!["claims"]);
+        using var unknown = await replay.GetAsync(url + "Q1%7CQ99" + names);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        using var other = await replay.GetAsync(url + "Q1" + names + "&languagefallback=1");
+        Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
     }
 
     [Fact]

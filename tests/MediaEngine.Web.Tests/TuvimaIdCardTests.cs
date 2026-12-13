@@ -553,8 +553,9 @@ public sealed class TuvimaIdCardTests : AsyncBunitContext
         _status = LinkedWithPlan(plan =>
         {
             plan.State = TuvimaIdPlanStates.Grace;
-            plan.PaidThrough = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
-            plan.GraceUntil = new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero);
+            // The notice renders local dates. Midnight UTC is the previous day for American time zones.
+            plan.PaidThrough = new DateTimeOffset(new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Local));
+            plan.GraceUntil = new DateTimeOffset(new DateTime(2026, 12, 8, 12, 0, 0, DateTimeKind.Local));
         });
 
         var cut = RenderLoaded("linked");

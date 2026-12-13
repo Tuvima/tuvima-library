@@ -90,6 +90,26 @@ public sealed class TvEpisodeCrosswalkTests : IDisposable
     }
 
     [Fact]
+    public async Task ArtworkAndSubtitlesReuseVerifiedImagesAndRejectExternalPaths()
+    {
+        var handler = new CrosswalkHandler
+        {
+            ShowBody = """{"tv_results":[{"id":127532,"poster_path":"/poster.jpg","backdrop_path":"//other.host/scene.jpg"}]}""",
+            EpisodeBody = """{"tv_episode_results":[{"id":5876034,"show_id":127532,"season_number":1,"episode_number":13,"still_path":"/frame.png"}]}"""
+        };
+        var service = CreateService(handler);
+        var answers = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => service.ResolveVerifiedAsync(Episode, null, default)));
+        var match = Assert.IsType<TvEpisodeCrosswalk.VerifiedEpisode>(answers[0]);
+        Assert.Equal("/poster.jpg", match.Poster);
+        Assert.Null(match.Background);
+        Assert.Equal("/frame.png", match.Still);
+        Assert.Same(match.Identity, await service.ResolveAsync(Episode));
+        Assert.Equal(4, handler.Paths.Count);
+        Assert.Null(await service.ResolveAsync(Episode with { EpisodeId = "123" }));
+        Assert.Equal(5, handler.Paths.Count); // Reuse the show pair across distinct episodes.
+    }
+
+    [Fact]
     public async Task CacheRequiresCurrentCredentialsAndRevalidatesOrderChanges()
     {
         var handler = new CrosswalkHandler();

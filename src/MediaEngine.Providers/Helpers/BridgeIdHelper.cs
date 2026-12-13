@@ -54,7 +54,7 @@ public sealed class BridgeIdHelper
         BridgeIdKeys.Isrc => true,
         BridgeIdKeys.ComicVineId => true,
         BridgeIdKeys.OpenLibraryId => true,
-        "gcd_id" => true,
+        "gcd_issue_id" or "gcd_series_id" => true,
 
         "apple_music_id" => true,
         BridgeIdKeys.AppleMusicCollectionId => true,
@@ -87,6 +87,11 @@ public sealed class BridgeIdHelper
                     map[kvp.Value] = kvp.Key;
                 }
             }
+
+            // Older local configurations mislabel Universal Decimal Classification as a comics ID.
+            map.Remove("gcd_id");
+            map["gcd_issue_id"] = "P11308";
+            map["gcd_series_id"] = "P3589";
 
             // Aliases
             if (!map.ContainsKey(BridgeIdKeys.Isbn) && map.TryGetValue(BridgeIdKeys.Isbn13, out var isbn13PCode))

@@ -538,7 +538,10 @@ public static class CollectionResponseFormatting
 
                 return new ContentGroupDto
                 {
-                    CollectionId = SystemViewGroupIdentity.CreateId(preferred, mediaType, groupField),
+                    CollectionId = string.Equals(groupField, "series", StringComparison.OrdinalIgnoreCase)
+                        && SeriesMediaFamily.Same(mediaType, SeriesMediaFamily.BookFormats) && preferred.CollectionId != Guid.Empty
+                        ? preferred.CollectionId
+                        : SystemViewGroupIdentity.CreateId(preferred, mediaType, groupField),
                     RootWorkId = preferred.RootWorkId,
                     DisplayName = preferred.DisplayName.Trim(),
                     WikidataQid = preferred.WikidataQid,

@@ -1,5 +1,6 @@
 using Bunit;
 using MediaEngine.Contracts.Details;
+using MediaEngine.Contracts.Metadata;
 using MediaEngine.Web.Components.Details;
 using MediaEngine.Web.Services.Integration;
 using MediaEngine.Web.Services.Theming;
@@ -67,6 +68,33 @@ public sealed class DetailsTabFileFactsTests : AsyncBunitContext
 
     private IRenderedComponent<DetailsTab> RenderTab(DetailPageViewModel model) =>
         Render<DetailsTab>(parameters => parameters.Add(tab => tab.Model, model));
+
+    [Fact]
+    public async Task ShowOrder_IsEditorOnlyAndLoadsOnDemandWithoutApplyingAnUnmatchedEpisode()
+    {
+        await UseAsync("desktop");
+        var model = new DetailPageViewModel
+        {
+            Id = ItemId.ToString("D"), EntityType = DetailEntityType.TvShow, Title = "Series",
+            SourceLinks = [new ExternalSourceLinkViewModel { Key = "tvdb_id", SourceName = "TheTVDB" }],
+        };
+        var calls = 0;
+        _stub!.SetHandler(nameof(IEngineApiClient.GetTvdbShowOrderPreviewAsync), _ =>
+        {
+            calls++;
+            return Task.FromResult<TvdbShowOrderPreviewDto?>(new("1", "default", "dvd", "rev", ["default", "dvd"],
+                [new(ItemId, "episode", "", null, null, false, null, "sample.mkv", "Unmapped", 1, 3)], false, "Review needed"));
+        });
+
+        Assert.Empty(RenderTab(model).FindComponents<TvShowOrder>());
+        var cut = Render<DetailsTab>(args => args.Add(t => t.Model, model).Add(t => t.CanEdit, true));
+        Assert.Equal(0, calls);
+        cut.Find(".tl-show-order button").Click();
+        Assert.Equal(1, calls);
+        Assert.Contains("sample.mkv", cut.Markup);
+        Assert.Contains("Review needed", cut.Markup);
+        Assert.NotNull(cut.Find(".tl-show-order__apply button[disabled]"));
+    }
 
     [Fact]
     public async Task AMovie_ShowsOneYourCopyRowWithChipsAndFileDetailsClosed()

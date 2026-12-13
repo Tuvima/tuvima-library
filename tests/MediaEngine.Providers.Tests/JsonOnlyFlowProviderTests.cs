@@ -181,7 +181,7 @@ public sealed class JsonOnlyFlowProviderTests : IDisposable
     }
 
     [Fact]
-    public async Task Flows_AnswerNothingWithoutCredentials_AndWhenTheProviderFails()
+    public async Task Flows_DistinguishMissingCredentialsFromAnOutage()
     {
         var failing = new RecordingHandler(_ => RecordingHandler.Status(HttpStatusCode.InternalServerError));
         var adapter = Adapter(failing, out _);
@@ -194,7 +194,7 @@ public sealed class JsonOnlyFlowProviderTests : IDisposable
             EpisodeNumber = "2",
         };
 
-        Assert.Empty(await adapter.FetchAsync(request));
+        await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.ProviderUnavailableException>(() => adapter.FetchAsync(request));
 
         var quiet = Handler();
         var keyless = Adapter(quiet, out _, withKey: false);

@@ -22,6 +22,7 @@ public sealed class IngestionCandidatePipeline
     private readonly IngestionFileMaintenance _fileMaintenance;
     private readonly ConcurrencyGuard _concurrencyGuard;
     private readonly IngestionIntakeState _state;
+    private readonly IIdentificationSourceGate _sourceGate;
 
     public IngestionCandidatePipeline(
         ILogger<IngestionEngine> logger,
@@ -35,7 +36,8 @@ public sealed class IngestionCandidatePipeline
         IngestionFileMaintenance fileMaintenance,
         ConcurrencyGuard concurrencyGuard,
         IngestionIntakeState state,
-        IngestionStages stages)
+        IngestionStages stages,
+        IIdentificationSourceGate sourceGate)
     {
         _logger = logger;
         _libraryFolderResolver = libraryFolderResolver;
@@ -48,6 +50,7 @@ public sealed class IngestionCandidatePipeline
         _fileMaintenance = fileMaintenance;
         _concurrencyGuard = concurrencyGuard;
         _state = state;
+        _sourceGate = sourceGate;
         _ingestionStages =
         [
             new DelegateIngestionStage("settle/detect", stages.Settle.RunSettleAndDetectStageAsync),
@@ -65,6 +68,11 @@ public sealed class IngestionCandidatePipeline
         try
         {
             await ProcessCandidateCoreAsync(candidate, ct).ConfigureAwait(false);
+        }
+        catch (IngestionTrackingException ex)
+        {
+            _state.SetAsidePath(candidate.Path);
+            _logger.LogWarning(ex, "Intake deferred until durable state is available.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -109,6 +117,8 @@ public sealed class IngestionCandidatePipeline
         // A file in a Vault library announces nothing while it is processed (Videos spec D17, D32).
         context.IsVault = _vaultHook is not null
             && await _vaultHook.IsVaultLibraryAsync(context.Library?.Id, ct).ConfigureAwait(false);
+        context.LocalFallback = !context.IsVault && candidate.Intake?.HasDestinationHint != true
+            && context.Library?.ReadOnly == true && _sourceGate.UsesLocalFallback(candidate.Path);
         if (context.IsVault)
         {
             _vaultGuard.MarkCandidate(candidate.Path);
@@ -153,11 +163,7 @@ public sealed class IngestionCandidatePipeline
         finally
         {
             _vaultGuard.UnmarkCandidate(candidate.Path);
-            if (context.HashLock is not null && context.Hash is not null)
-            {
-                context.HashLock.Release();
-                _concurrencyGuard.ReleaseHashLock(context.Hash.Hex);
-            }
+            context.HashLock?.Dispose();
         }
     }
 }

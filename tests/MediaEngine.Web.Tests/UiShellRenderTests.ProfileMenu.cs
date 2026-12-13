@@ -84,8 +84,8 @@ public sealed partial class UiShellRenderTests
                 : item.TextContent.Trim())
             .ToArray();
 
-        Assert.Equal(["own", "label:Switch to", "person:Sam", "Household", "Settings", "Recycle bin", "Help"],
-            order.Take(7).ToArray());
+        Assert.Equal(["own", "label:Switch to", "person:Sam", "Household", "Settings", "Recycle bin", "About & credits", "Help"],
+            order.Take(8).ToArray());
         Assert.DoesNotContain("person:Shy", order);
         Assert.DoesNotContain("Who's watching?", order);
     }
@@ -110,8 +110,9 @@ public sealed partial class UiShellRenderTests
         Assert.Equal("/my-profile", cut.Find("[data-testid=profile-menu-own-row]").GetAttribute("href"));
         Assert.DoesNotContain(items, item => item.Href is not null && item.Href.StartsWith("/settings", StringComparison.Ordinal));
         Assert.DoesNotContain(items, item => item.Text is "Household" or "Settings" or "Recycle bin");
-        // Own row and Help only (the switcher's people are buttons, not links).
-        Assert.Equal(2, items.Length);
+        // Own row, Credits and Help only (the switcher's people are buttons, not links).
+        Assert.Equal(3, items.Length);
+        Assert.Equal("About & credits", items[^2].Text);
         Assert.Equal("Help", items[^1].Text);
         Assert.Equal("Switch to", cut.Find("[data-testid=profile-menu-switch-to]").TextContent.Trim());
         Assert.Single(cut.FindAll(".profile-switcher__item"));

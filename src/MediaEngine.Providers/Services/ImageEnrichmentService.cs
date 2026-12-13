@@ -26,6 +26,8 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
     private const string TmdbImageBaseUrl = "https://image.tmdb.org/t/p/original";
     private const int MaxVariantsPerAssetType = 3;
     private readonly IEpisodeFrameSource? _episodeFrames;
+    private readonly ITvEpisodeCrosswalk _episodeCrosswalk;
+    private readonly FanartArtworkProvider? _fanart;
 
     /// <summary>TheTVDB's episode list gives pictures as "/banners/…" paths; its other calls give full addresses.</summary>
     private static string? ResolveTvdbImageAddress(string? value) =>
@@ -98,6 +100,13 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
     private async Task SetEpisodeStandInAsync(
         Guid episodeWorkId, bool standIn, bool alreadyStandIn, DateTimeOffset checkedAt, CancellationToken ct)
     {
+        if (standIn)
+        {
+            // A later pass over a sibling must not restore a placeholder above a verified still.
+            var existing = await _assetRepo.GetByEntityAsync(episodeWorkId.ToString(), AssetType.EpisodeStill.ToString(), ct).ConfigureAwait(false);
+            if (existing.Any(a => a.SourceProvider == TmdbProviderName && a.IsPreferred && IsHeld(a)))
+                standIn = false;
+        }
         if (!standIn)
         {
             if (alreadyStandIn)
@@ -294,14 +303,15 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
     private readonly ILogger<ImageEnrichmentService> _logger;
     private readonly ProviderApiClient? _tvdb;
 
-    // Keep the established constructor shape so composition and existing callers stay stable.
     public ImageEnrichmentService(
+        IEnumerable<FanartArtworkProvider> fanart,
         IEntityAssetRepository assetRepo, IMediaAssetRepository mediaAssetRepo,
         ICharacterPortraitRepository portraitRepo, ICanonicalValueRepository canonicalRepo,
         IWorkRepository workRepo, IFictionalEntityRepository entityRepo, IPersonRepository personRepo,
         IProviderConfigurationRepository providerConfigRepo, IConfigurationLoader configLoader,
         IImageCacheRepository imageCache, AssetPathService assetPaths, IAssetExportService? assetExportService,
         IHttpClientFactory httpFactory, IFuzzyMatchingService fuzzy, ILogger<ImageEnrichmentService> logger,
+        ITvEpisodeCrosswalk episodeCrosswalk,
         ImageDownloadCoordinator? imageDownloadCoordinator = null,
         ProviderApiClient? tvdb = null,
         IEpisodeFrameSource? episodeFrames = null)
@@ -320,6 +330,8 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
         _logger = logger;
         _tvdb = tvdb;
         _episodeFrames = episodeFrames;
+        _episodeCrosswalk = episodeCrosswalk ?? throw new ArgumentNullException(nameof(episodeCrosswalk));
+        _fanart = fanart.SingleOrDefault();
     }
 
     public Task<ImageEnrichmentResult> EnrichWorkImagesAsync(Guid assetId, string? workQid, CancellationToken ct = default) =>
@@ -448,7 +460,60 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
         && (url.Host.Equals("thetvdb.com", StringComparison.OrdinalIgnoreCase)
             || url.Host.EndsWith(".thetvdb.com", StringComparison.OrdinalIgnoreCase));
 
-    private async Task<ImageEnrichmentResult> EnrichWorkImagesCoreAsync(
+    private async Task<ImageEnrichmentResult> EnrichWorkImagesCoreAsync(Guid assetId, string? workQid, bool forceRefresh, CancellationToken ct)
+    {
+        var result = await EnrichPrimaryImagesAsync(assetId, workQid, forceRefresh, ct).ConfigureAwait(false);
+        try
+        {
+            if (_fanart?.Available != true)
+            {
+                return result;
+            }
+
+            var asset = await _mediaAssetRepo.FindByIdAsync(assetId, ct).ConfigureAwait(false);
+            var library = asset?.LibraryId is { Length: > 0 } libraryId
+                ? _configLoader.LoadLibraries().Libraries.FirstOrDefault(item => item.Id == libraryId) : null;
+            if (library?.KindKey is not ("movies" or "tv" or "music") ||
+                MediaEngine.Domain.Configuration.LibraryMetadataPolicies.BypassesExternalIdentity(library.MetadataPolicy))
+            {
+                return result;
+            }
+
+            var context = await ResolveContextAsync(assetId, ct).ConfigureAwait(false);
+            var owner = context.RootWorkId;
+            if (owner == Guid.Empty)
+            {
+                return result;
+            }
+            var missing = new HashSet<AssetType>();
+            foreach (var role in new[] { AssetType.Background, AssetType.Logo })
+            {
+                var current = await _assetRepo.GetByEntityAsync(owner.ToString(), role.ToString(), ct).ConfigureAwait(false);
+                if (!current.Any(item => item.IsUserOverride || IsHeld(item)))
+                {
+                    missing.Add(role);
+                }
+            }
+            if (missing.Count == 0)
+            {
+                return result;
+            }
+
+            var facts = await LoadCanonicalsAsync(context, ct).ConfigureAwait(false);
+            var images = await _fanart.GetAsync(assetId, context.MediaType, facts, ct).ConfigureAwait(false);
+            foreach (var (role, address) in images.Where(pair => missing.Contains(pair.Key)))
+            {
+                await ProcessRemoteImageAsync(address, role, owner, ct, "fanart_tv").ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            _logger.LogWarning("Supplemental artwork unavailable for asset {AssetId} ({Reason})", assetId, ex.GetType().Name);
+        }
+        return result;
+    }
+
+    private async Task<ImageEnrichmentResult> EnrichPrimaryImagesAsync(
         Guid assetId,
         string? workQid,
         bool forceRefresh,
@@ -483,7 +548,12 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
                 return await EnrichTvdbImagesAsync(context, canonicals, tvdbId, checkedAt, ct).ConfigureAwait(false);
             }
         }
-        if (context.MediaType == MediaType.TV)
+        // A cross-reference alone does not prove which provider identified the owned episode.
+        var matchedTv = context.MediaType == MediaType.TV
+            && string.Equals(GetValue(canonicals, MetadataFieldConstants.IdentityProvider), TmdbProviderName, StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(GetValue(canonicals, BridgeIdKeys.TmdbEpisodeId), NumberStyles.None, CultureInfo.InvariantCulture, out var episodeKey)
+            && episodeKey > 0;
+        if (context.MediaType == MediaType.TV && !matchedTv)
         {
             return await PersistDiagnosticsAsync(context, new ImageEnrichmentResult
             {
@@ -512,7 +582,23 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
 
         var metadataLanguage = ResolveMetadataLanguage();
 
-        var endpoint = $"{TmdbApiBaseUrl}/movie/{Uri.EscapeDataString(tmdbId)}/images";
+        var resource = matchedTv ? "tv" : "movie";
+        var endpoint = $"{TmdbApiBaseUrl}/{resource}/{Uri.EscapeDataString(tmdbId)}/images";
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var held = 0;
+        var preferredUpdates = 0;
+        // The verified episode payload already has the still. A second lookup by local season and
+        // episode number would pick a different episode for an alternate group.
+        if (matchedTv && context.SelfWorkId != context.RootWorkId
+            && GetValue(canonicals, MetadataFieldConstants.EpisodeStillPath) is { Length: < 160 } still
+            && System.Text.RegularExpressions.Regex.IsMatch(still, @"\A/[a-zA-Z0-9_-]+\.(?:jpg|png|jpeg)\z"))
+        {
+            var processed = await ProcessRemoteImageAsync(BuildImageUrl(still), AssetType.EpisodeStill,
+                context.SelfWorkId, ct).ConfigureAwait(false);
+            AddCount(counts, AssetType.EpisodeStill, processed.StoredCount);
+            held += processed.HeldCount;
+            preferredUpdates += processed.UpdatedPreferredCount;
+        }
         var rootAlreadyChecked = !forceRefresh && LastPassAnsweredFor(canonicals, tmdbId);
         var response = rootAlreadyChecked
             ? (Json: (JsonNode?)null, Status: "Completed", HttpStatusCode: (int?)null, SkippedReason: (string?)null, Message: (string?)null)
@@ -523,10 +609,7 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
                     endpoint, response.HttpStatusCode, response.SkippedReason, response.Message), ct);
         }
 
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var held = 0;
-        var preferredUpdates = 0;
-        var owner = context.SelfWorkId;
+        var owner = matchedTv ? context.RootWorkId : context.SelfWorkId;
         var reidentified = !rootAlreadyChecked && HeldArtworkIsForAnotherIdentity(canonicals, TmdbProviderName, tmdbId);
         foreach (var mapping in RootMappings)
         {
@@ -609,6 +692,13 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
         ArtworkContext context, IReadOnlyDictionary<string, string> canonicals, string showId, DateTimeOffset checkedAt,
         CancellationToken ct)
     {
+        var order = GetValue(canonicals, MetadataFieldConstants.TvdbSeasonType) ?? "default";
+        if (!TvOrderSelectors.TvdbTypes.Contains(order))
+            return await PersistDiagnosticsAsync(context, new ImageEnrichmentResult
+            {
+                Provider = "tvdb", ProviderName = "TheTVDB", Status = "Skipped", MediaType = "TV",
+                LastCheckedAt = checkedAt, SkippedReason = "unknown_order", Message = "Unknown TheTVDB order.",
+            }, ct).ConfigureAwait(false);
         var types = await _tvdb!.GetAsync("tvdb", "artwork_types", null, ct).ConfigureAwait(false);
         var typeNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (types is JsonArray typeArray)
@@ -717,12 +807,11 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
             var showSeasons = show["seasons"] as JsonArray;
             // A season id found under the show's earlier identity is not one of this show's seasons.
             var seasonId = storedSeasonId is not null
-                && (showSeasons is not { Count: > 0 } || showSeasons.Any(node => node?["id"]?.ToString() == storedSeasonId))
+                && (showSeasons is not { Count: > 0 } || showSeasons.Any(node => node?["id"]?.ToString() == storedSeasonId && TvOrderSelectors.MatchesOrder(node, show, order)))
                     ? storedSeasonId
                     : showSeasons?.FirstOrDefault(node =>
                         node?["number"]?.ToString() == season.SeasonNumber.ToString(CultureInfo.InvariantCulture)
-                        && (show["defaultSeasonType"] is null || node?["type"]?["id"]?.ToString()
-                            == show["defaultSeasonType"]?.ToString()))?["id"]?.ToString();
+                        && TvOrderSelectors.MatchesOrder(node, show, order))?["id"]?.ToString();
             if (string.IsNullOrWhiteSpace(seasonId))
             {
                 continue;
@@ -775,13 +864,13 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
                     try
                     {
                         showEpisodes = await _tvdb.GetAllPagesAsync("tvdb", "series_episodes",
-                            ProviderApiClient.Args(("id", showId), ("season_type", "default"), ("lang", "eng")), ct).ConfigureAwait(false);
+                            ProviderApiClient.Args(("id", showId), ("season_type", order), ("lang", "eng")), ct).ConfigureAwait(false);
                         if (showEpisodes.Count == 0)
                         {
                             // TheTVDB answers "not found" for a language the show has no translation in; the
                             // untranslated list still carries every episode's number and picture.
                             showEpisodes = await _tvdb.GetAllPagesAsync("tvdb", "series_episodes",
-                                ProviderApiClient.Args(("id", showId), ("season_type", "default")), ct).ConfigureAwait(false);
+                                ProviderApiClient.Args(("id", showId), ("season_type", order)), ct).ConfigureAwait(false);
                         }
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
@@ -862,6 +951,14 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
             }
         }
 
+        if (_episodeCrosswalk is TvEpisodeCrosswalk crosswalk && !string.IsNullOrWhiteSpace(episodeId)
+            && string.Equals(ownSource ?? GetValue(canonicals, MetadataFieldConstants.IdentityProvider), "tvdb", StringComparison.OrdinalIgnoreCase)
+            && show["id"]?.ToString() == showId && context.SelfWorkId != context.RootWorkId)
+        {
+            await FillMissingTvArtworkAsync(crosswalk, context, new(showId, episodeId, null, null, order),
+                GetValue(canonicals, "tmdb_tv_id", BridgeIdKeys.TmdbId), ct).ConfigureAwait(false);
+        }
+
         return await PersistDiagnosticsAsync(context, new ImageEnrichmentResult
         {
             Provider = "tvdb",
@@ -880,6 +977,52 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
                 : held > 0 ? "TheTVDB artwork for the owned TV scopes is already stored."
                 : "TheTVDB returned no compatible images for the owned TV scopes.",
         }, ct, rootHeldCount: showHeld);
+    }
+
+    // Only use the pictures returned alongside a verified, bidirectional show AND episode match.
+    // Leave diagnostics for the primary provider intact and preserve the provenance of each image.
+    private async Task FillMissingTvArtworkAsync(TvEpisodeCrosswalk crosswalk, ArtworkContext context,
+        TvdbEpisodeIdentity identity, string? expectedShow, CancellationToken ct)
+    {
+        async Task<bool> Missing(Guid owner, AssetType type)
+        {
+            var assets = await _assetRepo.GetByEntityAsync(owner.ToString(), type.ToString(), ct).ConfigureAwait(false);
+            return !assets.Any(asset => asset.IsUserOverride || IsHeld(asset));
+        }
+
+        try
+        {
+            var root = context.RootWorkId;
+            var episode = context.SelfWorkId;
+            var poster = await Missing(root, AssetType.CoverArt).ConfigureAwait(false);
+            var background = await Missing(root, AssetType.Background).ConfigureAwait(false);
+            var still = await Missing(episode, AssetType.EpisodeStill).ConfigureAwait(false);
+            if (!poster && !background && !still) return;
+            var fileValues = await _canonicalRepo.GetByEntityAsync(context.AssetId, ct).ConfigureAwait(false);
+            if (fileValues.Any(c => c.Key switch
+                {
+                    MetadataFieldConstants.IdentityProvider => !string.Equals(c.Value, "tvdb", StringComparison.OrdinalIgnoreCase),
+                    BridgeIdKeys.TvdbEpisodeId => c.Value != identity.EpisodeId,
+                    BridgeIdKeys.TvdbId => c.Value != identity.ShowId,
+                    _ => false
+                })) return;
+            var verified = await crosswalk.ResolveVerifiedAsync(identity, expectedShow, ct).ConfigureAwait(false);
+            if (verified is null) return;
+            if (still && verified.Still is { } frame)
+            {
+                var stored = await ProcessRemoteImageAsync(BuildImageUrl(frame), AssetType.EpisodeStill, episode, ct).ConfigureAwait(false);
+                if (stored.HeldCount > 0)
+                    await _canonicalRepo.DeleteByKeyAsync(episode, MetadataFieldConstants.EpisodeStillStandIn, ct).ConfigureAwait(false);
+            }
+            if (poster && verified.Poster is { } cover)
+                await ProcessRemoteImageAsync(BuildImageUrl(cover), AssetType.CoverArt, root, ct).ConfigureAwait(false);
+            if (background && verified.Background is { } scene)
+                await ProcessRemoteImageAsync(BuildImageUrl(scene), AssetType.Background, root, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            _logger.LogDebug("Verified alternate TV artwork unavailable ({Reason})", ex.GetType().Name);
+        }
     }
 
     /// <summary>

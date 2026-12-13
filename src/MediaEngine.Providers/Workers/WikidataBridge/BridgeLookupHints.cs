@@ -149,6 +149,24 @@ internal static class BridgeLookupHints
         return null;
     }
 
+    internal static string? AlbumCredit(
+        IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, IReadOnlyList<CanonicalArrayEntry>>> arrays,
+        Guid fileId, Guid? trackId, Guid? albumId)
+    {
+        // Album credits take precedence over a featured guest on a single recording.
+        foreach (var key in new[] { "album_artist", MetadataFieldConstants.Artist })
+        {
+            foreach (var id in new Guid?[] { albumId, fileId, trackId })
+            {
+                if (id is not Guid entity || !arrays.TryGetValue(entity, out var values)
+                    || !values.TryGetValue(key, out var credits)) continue;
+                var first = credits.OrderBy(c => c.Ordinal).FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Value));
+                if (first is not null) return TextEncodingRepair.RepairMojibake(first.Value.Trim());
+            }
+        }
+        return null;
+    }
+
     internal static string? BuildBridgeYearHint(MediaType mediaType, string? seriesHint, string? yearHint)
         => mediaType == MediaType.Comics && !string.IsNullOrWhiteSpace(seriesHint)
             ? null

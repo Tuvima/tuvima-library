@@ -171,9 +171,7 @@ public sealed class TmdbRecordingTests
                 : RecordingHandler.Status(HttpStatusCode.NotFound);
         });
 
-        // tmdb.json lists only Movies under can_handle, so TV requests never reach the adapter in
-        // production; the TV enrichment path is still exercised by widening can_handle here.
-        var claims = await ShippedProviderHarness.Tmdb(handler, config => config.CanHandle!.MediaTypes.Add("TV")).FetchAsync(new ProviderLookupRequest
+        var claims = await ShippedProviderHarness.Tmdb(handler).FetchAsync(new ProviderLookupRequest
         {
             EntityId = Guid.Parse("11111111-1111-1111-1111-111111111111"),
             EntityType = EntityType.MediaAsset,

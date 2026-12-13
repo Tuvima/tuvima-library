@@ -31,6 +31,8 @@ public static class TuvimaProviderServiceCollectionExtensions
         this IServiceCollection services,
         IConfigurationLoader configLoader)
     {
+        foreach (var clientName in new[] { BundledProviderPlugins.MovieDatabase, "list_source_" + BundledProviderPlugins.MovieDatabase })
+            services.AddHttpClient(clientName).AddHttpMessageHandler(() => new ProviderReadTokenHandler());
         AddHttpClientsAndConfiguredProviders(services, configLoader);
         AddWikidataReconciler(services, configLoader);
         AddReconciliationProvider(services, configLoader);
@@ -85,6 +87,7 @@ public static class TuvimaProviderServiceCollectionExtensions
         services.AddSingleton<FictionalEntityWorker>();
         services.AddSingleton<DescriptionEnrichmentWorker>();
         services.AddSingleton<TextTrackEnrichmentWorker>();
+        services.AddSingleton<ILocalTextTrackImporter>(sp => sp.GetRequiredService<TextTrackEnrichmentWorker>());
         services.AddSingleton<IEnrichmentService, EnrichmentService>();
         services.AddSingleton<IUniverseEnrichmentScheduler>(sp =>
             sp.GetRequiredService<UniverseEnrichmentService>());
@@ -206,6 +209,12 @@ public static class TuvimaProviderServiceCollectionExtensions
         services.AddTuvimaHttpClient("plugin_http", TimeSpan.FromSeconds(30), addStandardResilience: false)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 
+        services.AddTuvimaHttpClient(BundledProviderPlugins.Fanart, TimeSpan.FromSeconds(12), addStandardResilience: false)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .ConfigureHttpClient(client => client.MaxResponseContentBufferSize = 2 * 1024 * 1024)
+            .RedactLoggedHeaders(["api-key", "client-key"]);
+        services.AddSingleton<FanartArtworkProvider>();
+
         var providerConfigurations = configLoader.LoadAllProviders();
 
         // The sources of switched-on plugins are built by LiveMetadataProviders so they can join while the Engine runs.
@@ -261,10 +270,24 @@ public static class TuvimaProviderServiceCollectionExtensions
 
     private static void RegisterConfigDrivenProvider(IServiceCollection services, ProviderConfiguration providerConfig)
     {
-        services.AddTuvimaHttpClient(
+        var budget = ProviderResourceBudget.Create(providerConfig, TimeProvider.System);
+        var client = services.AddTuvimaHttpClient(
             providerConfig.Name,
             TimeSpan.FromSeconds(providerConfig.HttpClient?.TimeoutSeconds ?? 10),
-            providerConfig.HttpClient?.UserAgent);
+            providerConfig.HttpClient?.UserAgent, addStandardResilience: budget is null);
+        if (budget is not null)
+        {
+            // The job runner owns retry deadlines. Preserve ordinary HTTP retries for other failures.
+            client.AddStandardResilienceHandler(options =>
+            {
+                var retry = options.Retry.ShouldHandle;
+                options.Retry.ShouldHandle = args =>
+                    args.Outcome.Exception is MediaEngine.Domain.Jobs.RateLimitedDependencyException
+                    || (int?)args.Outcome.Result?.StatusCode is 429 or 420
+                        ? ValueTask.FromResult(false) : retry(args);
+            });
+            client.AddHttpMessageHandler(() => new ProviderResourceLimitHandler(budget));
+        }
 
         var capturedConfig = providerConfig;
         services.AddKeyedSingleton<IExternalMetadataProvider>(LiveMetadataProviders.StartupKey, (sp, _) =>
@@ -302,6 +325,7 @@ public static class TuvimaProviderServiceCollectionExtensions
         var options = new Tuvima.Wikidata.WikidataReconcilerOptions
         {
             ResponseCache = durableCache,
+            MaxInlineRetryAfter = TimeSpan.FromSeconds(2),
             ResponseCacheTtl = TimeSpan.FromHours(24),
             UserAgent = TuvimaHttpClientRegistration.CanonicalUserAgent,
             Language = coreConfig.Language.Metadata,

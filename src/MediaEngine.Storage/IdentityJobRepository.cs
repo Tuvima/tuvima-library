@@ -12,7 +12,7 @@ namespace MediaEngine.Storage;
 /// SQLite implementation of <see cref="IIdentityJobRepository"/>.
 /// Manages durable identity pipeline jobs that survive engine restarts.
 /// </summary>
-public sealed class IdentityJobRepository : IIdentityJobRepository
+public sealed class IdentityJobRepository : IIdentityJobRepository, ILeasedBridgeJobRepository, IRetailLeaseStore
 {
     private readonly IDatabaseConnection _db;
     private readonly FolderFirstCheckSignal? _firstCheckSignal;
@@ -296,6 +296,20 @@ public sealed class IdentityJobRepository : IIdentityJobRepository
 
     public bool SupportsMediaTypeLeaseFilter => true;
 
+    public Task<bool> RenewRetailLeaseAsync(Guid id, string owner, TimeSpan duration, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return _db.ExecuteWriteAsync((conn, tx, _) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            return conn.Execute("""
+                UPDATE identity_jobs SET lease_expires_at = @expires
+                WHERE id = @id AND lease_owner = @owner AND lease_expires_at > @now
+                  AND state IN ('Queued','RetailSearching');
+                """, new { id, owner, now = now.ToString("O"), expires = now.Add(duration).ToString("O") }, tx) == 1;
+        }, ct);
+    }
+
     public Task<IReadOnlyList<IdentityJob>> LeaseNextAsync(
         string workerName,
         IReadOnlyList<IdentityJobState> states,
@@ -333,7 +347,8 @@ public sealed class IdentityJobRepository : IIdentityJobRepository
 
         var sql = $"""
             UPDATE identity_jobs
-            SET    lease_owner = @workerName,
+            SET    lease_owner = CASE WHEN state = 'RetailMatchedNeedsReview'
+                                      THEN @workerName || '/review' ELSE @workerName END,
                    lease_expires_at = @leaseExpiry,
                    updated_at = @now
             WHERE  id IN (
@@ -570,6 +585,31 @@ public sealed class IdentityJobRepository : IIdentityJobRepository
         return Task.CompletedTask;
     }
 
+    public Task<bool> TryFinishBridgeAsync(IdentityJob reservation, WikidataBridgeCandidate? match, CancellationToken ct = default)
+    {
+        if (match is not null && match.JobId != reservation.Id)
+            throw new ArgumentException("Candidate belongs to a different job.", nameof(match));
+
+        return _db.ExecuteWriteAsync((conn, tx, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            var changed = conn.Execute("""
+                UPDATE identity_jobs
+                SET state = @state, resolved_qid = @qid, lease_owner = NULL, lease_expires_at = NULL,
+                    last_error = NULL, last_outcome_category = NULL, next_retry_at = NULL, updated_at = @now
+                WHERE id = @id AND state = 'BridgeSearching' AND lease_owner = @owner AND lease_expires_at > @now;
+                """, new
+                {
+                    id = reservation.Id, owner = reservation.LeaseOwner, qid = match?.Qid,
+                    state = (match is null ? IdentityJobState.QidNoMatch : IdentityJobState.QidResolved).ToString(),
+                    now = DateTimeOffset.UtcNow.ToString("O"),
+                }, tx);
+            if (changed == 0) return false;
+            if (match is not null) WikidataCandidateRepository.Insert(conn, tx, [match]);
+            return true;
+        }, ct);
+    }
+
     public Task SetResolvedQidAsync(Guid jobId, string qid, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -678,7 +718,8 @@ public sealed class IdentityJobRepository : IIdentityJobRepository
               );
 
             UPDATE identity_jobs
-            SET    state            = @resumeState,
+            SET    state            = CASE WHEN state = 'BridgeSearching' AND lease_owner LIKE '%/review'
+                                            THEN 'RetailMatchedNeedsReview' ELSE @resumeState END,
                    lease_owner      = NULL,
                    lease_expires_at = NULL,
                    last_error       = 'Reclaimed from stuck intermediate state',
@@ -686,7 +727,7 @@ public sealed class IdentityJobRepository : IIdentityJobRepository
             WHERE  state = @processingState
               AND  (lease_owner IS NULL OR lease_expires_at < @now)
               AND  updated_at < @cutoff
-              AND  attempt_count < 5;
+              AND  poison_attempt_count < 5;
 
             UPDATE identity_jobs
             SET    state            = 'Failed',
@@ -697,7 +738,7 @@ public sealed class IdentityJobRepository : IIdentityJobRepository
             WHERE  state = @processingState
               AND  (lease_owner IS NULL OR lease_expires_at < @now)
               AND  updated_at < @cutoff
-              AND  attempt_count >= 5;
+              AND  poison_attempt_count >= 5;
             """,
             new
             {
@@ -719,16 +760,19 @@ public sealed class IdentityJobRepository : IIdentityJobRepository
             UPDATE identity_jobs
             SET    state = CASE state
                        WHEN 'RetailSearching' THEN 'Queued'
-                       WHEN 'BridgeSearching' THEN 'RetailMatched'
+                       WHEN 'BridgeSearching' THEN CASE WHEN lease_owner LIKE '%/review'
+                           THEN 'RetailMatchedNeedsReview' ELSE 'RetailMatched' END
                        WHEN 'Hydrating' THEN 'QidResolved'
                        WHEN 'UniverseEnriching' THEN 'QidResolved'
+                       ELSE state
                    END,
                    lease_owner      = NULL,
                    lease_expires_at = NULL,
-                   next_retry_at    = NULL,
                    last_error       = 'Recovered after engine restart',
                    updated_at       = @now
-            WHERE  state IN ('RetailSearching', 'BridgeSearching', 'Hydrating', 'UniverseEnriching');
+            WHERE  state IN ('RetailSearching', 'BridgeSearching', 'Hydrating', 'UniverseEnriching')
+               OR (lease_owner IS NOT NULL
+                   AND state IN ('Queued', 'RetailMatched', 'RetailMatchedNeedsReview', 'QidResolved'));
             """,
             new { now }, transaction: tx), ct);
     }

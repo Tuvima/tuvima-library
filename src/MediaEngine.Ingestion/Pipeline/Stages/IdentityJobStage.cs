@@ -54,7 +54,7 @@ public sealed class IdentityJobStage
         var fileIsInLibrary = context.FileIsInLibrary;
         var tagsWritten = context.TagsWritten;
         var coverWritten = context.CoverWritten;
-        var bypassesExternalIdentity = context.Library?.BypassesExternalIdentity == true;
+        var bypassesExternalIdentity = context.BypassesExternalIdentity;
         // Phase 9 pipeline: enqueue non-blocking three-stage hydration pipeline.
         // IMPORTANT: placed AFTER the organization gate so that any LowConfidence review
         // item created above already exists in the database before the hydration pipeline's
@@ -257,7 +257,7 @@ public sealed class IdentityJobStage
 
         // -- Performance log --------------------------------------------------
         pipelineStopwatch.Stop();
-        await _ops.CompleteOperationAsync(durableOperation, "ingestion completed", ct).ConfigureAwait(false);
+        await _ops.CompleteOperationAsync(durableOperation, context.LocalFallback ? AwaitingSource : "ingestion completed", ct).ConfigureAwait(false);
 
         _logger.LogInformation(
             "[PERF] {FileName}: Total={TotalMs}ms Hash={HashMs}ms (type={MediaType}, confidence={Confidence:P0})",

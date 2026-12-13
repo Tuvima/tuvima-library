@@ -1049,7 +1049,8 @@ public sealed class DetailComposerServiceTests
             "src/MediaEngine.Application/Details/Internals/ProviderSourceLinkResolver.cs"));
         var contracts = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Contracts/Details/DetailDtos.cs"));
 
-        Assert.Contains("SourceLinks = BuildExternalSourceLinks(detail.WikidataQid", source);
+        Assert.Contains("SourceLinks = await WithArtworkCreditAsync(", source);
+        Assert.Contains("BuildExternalSourceLinks(detail.WikidataQid", source);
         // details-page-bottom D8: no Series link is added beside the title's own Wikidata link.
         Assert.DoesNotContain("\"wikidata-series\"", source);
         Assert.DoesNotContain("\"Series on Wikidata\"", source);

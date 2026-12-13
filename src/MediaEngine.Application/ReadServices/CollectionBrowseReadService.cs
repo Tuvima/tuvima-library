@@ -296,8 +296,8 @@ public sealed class CollectionBrowseReadService(
         return result;
     }
 
-    private static string SystemViewPreviewKey(string groupName, string? albumArtistKey)
-        => $"{groupName}\u001F{albumArtistKey}";
+    private static string SystemViewPreviewKey(string groupName, string? albumArtistKey, Guid? shelfId)
+        => shelfId?.ToString("D") ?? $"{groupName}\u001F{albumArtistKey}";
 
     private async Task<IReadOnlyDictionary<string, IReadOnlyList<ContentGroupPreviewItemDto>>> QuerySystemViewPreviewsAsync(
         IReadOnlyList<Guid> workIds,
@@ -322,7 +322,7 @@ public sealed class CollectionBrowseReadService(
             : "portrait";
         return rows
             .Where(row => !string.IsNullOrWhiteSpace(row.GroupName) && row.AssetId.HasValue)
-            .GroupBy(row => SystemViewPreviewKey(row.GroupName, row.AlbumArtistKey), StringComparer.OrdinalIgnoreCase)
+            .GroupBy(row => SystemViewPreviewKey(row.GroupName, row.AlbumArtistKey, row.SeriesShelfId), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(
                 group => group.Key,
                 group => (IReadOnlyList<ContentGroupPreviewItemDto>)(isTvAggregateGroup
@@ -392,14 +392,14 @@ public sealed class CollectionBrowseReadService(
                 && string.Equals(groupByField, "show_name", StringComparison.OrdinalIgnoreCase);
             result.Add(new ContentGroupDto
             {
-                CollectionId = collection.Id,
+                CollectionId = groupByField == "series" ? row.SeriesShelfId ?? Guid.Empty : collection.Id,
                 RootWorkId = row.RootWorkId,
                 DisplayName = groupByField == "series" ? row.DisplayTitleOverride ?? row.GroupName : row.GroupName,
                 PrimaryMediaType = primaryMediaType,
                 WorkCount = row.WorkCount,
                 DistinctTitleCount = row.DistinctTitleCount,
                 // Without a chosen cover a Series' tile is the automatic stack of its members' covers (universal editor v5 D24, amended by v8 D5).
-                PreviewItems = ownCover ? [] : previews.GetValueOrDefault(SystemViewPreviewKey(row.GroupName, row.AlbumArtistKey)) ?? [],
+                PreviewItems = ownCover ? [] : previews.GetValueOrDefault(SystemViewPreviewKey(row.GroupName, row.AlbumArtistKey, row.SeriesShelfId)) ?? [],
                 CoverUrl = ownCover
                     ? SeriesPictureUrl(row.SeriesCoverArtworkId!.Value)
                     : usesRootTvArtwork

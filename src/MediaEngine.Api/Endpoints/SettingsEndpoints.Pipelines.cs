@@ -49,6 +49,7 @@ public static partial class SettingsEndpoints
         grp.MapPut("/pipelines", (
             ContractPipelineConfiguration pipelines,
             PipelineSettingsService settings) => Results.Ok(settings.SavePipelines(pipelines)))
+        .AddEndpointFilter((_, _) => ValueTask.FromResult<object?>(ApiErrors.BadRequest("The Engine manages provider order.")))
         .WithName("SavePipelines")
         .WithDescription("Save pipeline configuration")
         .Produces<SettingsSavedResponse>(StatusCodes.Status200OK)
@@ -68,6 +69,7 @@ public static partial class SettingsEndpoints
                     statusCode: StatusCodes.Status400BadRequest,
                     extensions: new Dictionary<string, object?> { ["problems"] = result.Problems });
         })
+        .AddEndpointFilter((_, _) => ValueTask.FromResult<object?>(ApiErrors.BadRequest("The Engine manages provider order.")))
         .WithName("SavePipelineFlow")
         .WithSummary("Save the order, role and on/off of providers per media type. Applies to new ingestion only.")
         .Produces<MediaEngine.Contracts.Settings.PipelineFlowSaveResponse>(StatusCodes.Status200OK)

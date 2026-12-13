@@ -105,7 +105,7 @@ public sealed class DashboardFirstRunExperienceTests
         var preflight = Read("src/MediaEngine.Web/Components/Setup/SetupToolsStage.razor");
         var providers = Read("src/MediaEngine.Web/Components/Setup/SetupMetadataStage.razor");
         var providerDialog = Read("src/MediaEngine.Web/Components/Shared/Providers/ProviderOnboardingDialog.razor");
-        var metadataSettings = Read("src/MediaEngine.Web/Components/Settings/Plugins/PluginSetupPage.razor");
+        var metadataSettings = Read("src/MediaEngine.Web/Components/Settings/MetadataSettingsPage.razor");
         var readiness = Read("src/MediaEngine.Web/Components/Setup/SetupReadinessStage.razor");
         var stageFooter = Read("src/MediaEngine.Web/Components/Setup/SetupStageFooter.razor");
         var workflow = Read("src/MediaEngine.Contracts/Setup/SetupContracts.cs");
@@ -118,11 +118,11 @@ public sealed class DashboardFirstRunExperienceTests
         Assert.Contains("CanNavigateTo(key)", setup, StringComparison.Ordinal);
         Assert.Contains("Label=\"Back\"", stageFooter, StringComparison.Ordinal);
         Assert.Contains("SetupStageFooter", readiness, StringComparison.Ordinal);
-        Assert.Contains("ProviderOnboardingDialog", providers, StringComparison.Ordinal);
+        Assert.DoesNotContain("ProviderOnboardingDialog", providers, StringComparison.Ordinal);
         Assert.Contains("ProviderOnboardingDialog", metadataSettings, StringComparison.Ordinal);
         Assert.DoesNotContain("setup-needs", providers, StringComparison.Ordinal);
         Assert.DoesNotContain("What your library needs", providers, StringComparison.Ordinal);
-        Assert.Contains("Skip for now", providers, StringComparison.Ordinal);
+        Assert.DoesNotContain("Skip for now", providers, StringComparison.Ordinal);
         Assert.DoesNotContain("Set up later", providers, StringComparison.Ordinal);
         Assert.DoesNotContain("TMDB", providers, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Fanart.tv", providers, StringComparison.OrdinalIgnoreCase);

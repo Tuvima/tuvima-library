@@ -431,7 +431,7 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
             (Task<DetailPageViewModel?>)BuildAuthorized.Invoke(_composer,
             [
                 target.Type, target.Id, DetailPresentationContext.Default, ct, null, profileId, _authorization,
-                assetIds, works, null, null, null,
+                assetIds, works, null, null, null, null,
                 target.Type == DetailEntityType.MusicAlbum ? new AlbumPageRequest(target.Part, projection, scopedTracks) : null, collection,
             ])!;
 

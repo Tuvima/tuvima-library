@@ -67,6 +67,13 @@ public sealed class BridgeJobFinalizer
         CancellationToken ct)
     {
         var job = ctx.Job;
+        var leasedStore = job.LeaseOwner is null ? null : _jobRepo as ILeasedBridgeJobRepository;
+        if (leasedStore is not null)
+        {
+            var current = await _jobRepo.GetByIdAsync(job.Id, ct);
+            if (current?.LeaseOwner != job.LeaseOwner || current?.State != nameof(IdentityJobState.BridgeSearching))
+                return;
+        }
 
         // Phase 3c: fetch lineage once for this job. Used by both
         // ScoringHelper (parent-scope claim mirroring into the parent Work's
@@ -104,6 +111,7 @@ public sealed class BridgeJobFinalizer
 
         if (ctx.ResolvedQid is not null)
         {
+            await _followUp.PrepareBookSeriesAsync(ctx, reconAdapter, ct).ConfigureAwait(false);
             // Build candidate record.
             var (scoreTotal, isExact) = ctx.MatchedBy switch
             {
@@ -116,7 +124,7 @@ public sealed class BridgeJobFinalizer
                 _ => (0.75, false)
             };
 
-            allCandidates.Add(new WikidataBridgeCandidate
+            var candidate = new WikidataBridgeCandidate
             {
                 JobId = job.Id,
                 Qid = ctx.ResolvedQid,
@@ -126,7 +134,7 @@ public sealed class BridgeJobFinalizer
                 IsExactMatch = isExact,
                 ScoreTotal = scoreTotal,
                 Outcome = "AutoAccepted",
-            });
+            };
 
             // Persist claims accumulated during group resolution.
             if (ctx.AdditionalClaims.Count > 0)
@@ -180,8 +188,16 @@ public sealed class BridgeJobFinalizer
                 ctx.TitleHint ?? ctx.AlbumHint ?? "(unknown)", ctx.ResolvedQid, ctx.MatchedBy, job.EntityId);
 
             ctx.Step = "saving the resolved item";
-            await _jobRepo.SetResolvedQidAsync(job.Id, ctx.ResolvedQid, ct);
-            await _jobRepo.UpdateStateAsync(job.Id, IdentityJobState.QidResolved, ct: ct);
+            if (leasedStore is not null)
+            {
+                if (!await leasedStore.TryFinishBridgeAsync(job, candidate, ct)) return;
+            }
+            else
+            {
+                await _jobRepo.SetResolvedQidAsync(job.Id, ctx.ResolvedQid, ct);
+                await _jobRepo.UpdateStateAsync(job.Id, IdentityJobState.QidResolved, ct: ct);
+                allCandidates.Add(candidate);
+            }
 
             // Skip post-resolve property fetch for music — the resolved QID is the
             // ALBUM, not the track. Fetching its properties would overwrite the
@@ -197,7 +213,14 @@ public sealed class BridgeJobFinalizer
         else
         {
             // No QID found at all.
-            await _jobRepo.UpdateStateAsync(job.Id, IdentityJobState.QidNoMatch, ct: ct);
+            if (leasedStore is not null)
+            {
+                if (!await leasedStore.TryFinishBridgeAsync(job, null, ct)) return;
+            }
+            else
+            {
+                await _jobRepo.UpdateStateAsync(job.Id, IdentityJobState.QidNoMatch, ct: ct);
+            }
             await _timeline.RecordBridgeNoMatchAsync(
                 job.EntityId, ct);
 

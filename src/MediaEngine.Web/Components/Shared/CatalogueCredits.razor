@@ -1,0 +1,28 @@
+@namespace MediaEngine.Web.Components.Shared
+@inject IStringLocalizer<SharedStrings> L
+
+@if (ShowsTelevision || ShowsComics)
+{
+    <footer class="catalogue-credits" aria-label="@L["Credits_Title"]">
+        @if (ShowsTelevision)
+        {
+            <a href="https://thetvdb.com/" target="_blank" rel="noopener noreferrer">@L["Credits_MetadataprovidedbyTheTVDB"]</a>
+        }
+        @if (ShowsComics)
+        {
+            <a href="https://comicvine.gamespot.com/" target="_blank" rel="noopener noreferrer">@L["Credits_ComicVine"]</a>
+        }
+        <a href="/about/credits">@L["Credits_Title"]</a>
+    </footer>
+}
+
+@code {
+    // This is a general acknowledgement, so it needs no private connection data or extra catalogue read.
+    [Parameter] public string Path { get; set; } = string.Empty;
+
+    private string Route => Path.Trim('/').Split('?', '#')[0].ToLowerInvariant();
+    private bool Mixed => Route is "" or "search" or "recently-added" or "for-me" or "collections"
+        || Route.StartsWith("collections/", StringComparison.Ordinal);
+    private bool ShowsTelevision => Mixed || Route is "watch" or "watch/tv";
+    private bool ShowsComics => Mixed || Route is "read" or "read/comics";
+}

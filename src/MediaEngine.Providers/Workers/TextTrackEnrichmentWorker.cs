@@ -20,7 +20,7 @@ public sealed record TextTrackEnrichmentResult(
     Guid? TrackId,
     string Message);
 
-public sealed partial class TextTrackEnrichmentWorker
+public sealed partial class TextTrackEnrichmentWorker : ILocalTextTrackImporter
 {
     private readonly IMediaAssetRepository _assetRepo;
     private readonly IWorkRepository _workRepo;
@@ -420,6 +420,32 @@ public sealed partial class TextTrackEnrichmentWorker
         return new("Updated", kind, before.Count, after.Count, track.Id, $"Imported {Path.GetFileName(fileName)} and selected it as preferred.");
     }
 
+    public async Task RescanAsync(MediaAsset asset, CancellationToken ct)
+    {
+        var lineage = await _workRepo.GetLineageByAssetAsync(asset.Id, ct).ConfigureAwait(false);
+        if (lineage is not null) await ImportAsync(asset, lineage.MediaType, ct).ConfigureAwait(false);
+    }
+
+    public async Task ImportAsync(MediaAsset asset, MediaType mediaType, CancellationToken ct)
+    {
+        var kind = mediaType switch
+        {
+            MediaType.TV or MediaType.Movies or MediaType.Videos => TextTrackKind.Subtitles,
+            MediaType.Music => TextTrackKind.Lyrics,
+            _ => (TextTrackKind?)null
+        };
+        if (kind is null) return;
+        try
+        {
+            await ImportLocalSidecarsAsync(asset, kind.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning("Local {Kind} could not be imported for {AssetId} ({ErrorType})",
+                kind, asset.Id, ex.GetType().Name);
+        }
+    }
+
     private async Task<bool> ImportLocalSidecarsAsync(MediaAsset asset, TextTrackKind kind, CancellationToken ct)
     {
         var mediaPath = asset.FilePathRoot;
@@ -437,10 +463,12 @@ public sealed partial class TextTrackEnrichmentWorker
 
         var patterns = kind == TextTrackKind.Lyrics
             ? new[] { $"{basename}.lrc", $"{basename}.txt" }
-            : new[] { $"{basename}.vtt", $"{basename}.srt", $"{basename}.*.vtt", $"{basename}.*.srt", $"{basename}.*.ass" };
+            : new[] { $"{basename}.vtt", $"{basename}.srt", $"{basename}.ass", $"{basename}.*.vtt", $"{basename}.*.srt", $"{basename}.*.ass" };
 
         // Files the Library wrote itself are recorded on its own tracks; they are never taken in as the person's.
-        var writtenByLibrary = (await _trackRepo.GetByAssetAsync(asset.Id, kind, ct).ConfigureAwait(false))
+        var tracks = await _trackRepo.GetByAssetAsync(asset.Id, kind, ct).ConfigureAwait(false);
+        var preferredId = tracks.FirstOrDefault(track => track.IsPreferred)?.Id;
+        var writtenByLibrary = tracks
             .Where(existing => !existing.IsUserOwned && !string.IsNullOrWhiteSpace(existing.SidecarPath))
             .Select(existing => existing.SidecarPath!)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -450,14 +478,21 @@ public sealed partial class TextTrackEnrichmentWorker
         {
             foreach (var path in Directory.EnumerateFiles(directory, pattern))
             {
-                if (writtenByLibrary.Contains(path))
+                if (!LocalTrackFile.Matches(path, mediaPath) || writtenByLibrary.Contains(path) || new FileInfo(path) is { LinkTarget: not null } or { Length: > 8 * 1024 * 1024 })
                 {
                     continue;
                 }
 
                 var extension = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
-                var language = ExtractLanguage(path, basename);
+                var language = LocalTrackFile.Language(path, basename);
                 var identity = BuildTrackIdentity(asset.Id, kind, "local", path, language);
+                var existingTrack = tracks.FirstOrDefault(track => track.Id == Hashing.DeterministicGuid(identity));
+                if (existingTrack is not null && File.Exists(existingTrack.LocalPath)
+                    && File.GetLastWriteTimeUtc(path) <= (existingTrack.UpdatedAt ?? existingTrack.CreatedAt).UtcDateTime)
+                {
+                    imported = true;
+                    continue;
+                }
                 var storageProvider = $"local-{Hashing.Sha256Hex(identity)[..12]}";
                 var localPath = path;
                 var normalizedFormat = extension;
@@ -490,16 +525,20 @@ public sealed partial class TextTrackEnrichmentWorker
                     LocalPath = localPath,
                     SidecarPath = path,
                     TimingMode = kind == TextTrackKind.Lyrics && extension == "txt" ? "Plain" : kind == TextTrackKind.Lyrics ? "Line" : "Cue",
-                    IsPreferred = true,
+                    IsPreferred = preferredId is null || preferredId == Hashing.DeterministicGuid(identity),
                     IsUserOwned = true,
                 };
                 await _trackRepo.UpsertAsync(track, ct).ConfigureAwait(false);
-                await _trackRepo.SetPreferredAsync(track.Id, ct).ConfigureAwait(false);
+                if (preferredId is null)
+                {
+                    await _trackRepo.SetPreferredAsync(track.Id, ct).ConfigureAwait(false);
+                    preferredId = track.Id;
+                }
                 imported = true;
             }
         }
 
-        if (!imported && kind == TextTrackKind.Lyrics)
+        if (!imported && preferredId is null && kind == TextTrackKind.Lyrics)
         {
             imported = await ImportEmbeddedLyricsAsync(asset, ct).ConfigureAwait(false);
         }

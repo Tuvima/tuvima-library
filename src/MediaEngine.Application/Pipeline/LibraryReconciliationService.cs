@@ -189,6 +189,7 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
             : allAssets.Where(asset => !vaultAssetIds.Contains(asset.Id)).ToList();
         await RemoveMissingVaultFilesQuietlyAsync(allAssets.Where(asset => vaultAssetIds.Contains(asset.Id)), ct).ConfigureAwait(false);
         int missingCount = 0;
+        HashSet<string>? arrivals = null;
 
         // Collect missing-file details for the completion summary.
         var missingFiles = new List<object>();
@@ -216,22 +217,24 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
                 "Reconciliation: file missing for asset {Id} at {Path}",
                 asset.Id, asset.FilePathRoot);
 
-            // Clean filesystem artifacts that are still current sidecar metadata.
-            var editionFolder = Path.GetDirectoryName(asset.FilePathRoot);
-            if (!string.IsNullOrEmpty(editionFolder) && Directory.Exists(editionFolder))
+            // Discovery follows reconciliation at startup. Leave the original row available for
+            // DuplicateFileHandler to reconnect, including when a source could not be inspected.
+            arrivals ??= await FindArrivalHashesAsync(allAssets, ct).ConfigureAwait(false);
+            if (arrivals is null)
             {
-                SafeDeleteFile(Path.Combine(editionFolder, "library.xml"));
-                TryDeleteEmptyDirectory(editionFolder);
-
-                var collectionFolder = Path.GetDirectoryName(editionFolder);
-                if (!string.IsNullOrEmpty(collectionFolder) && Directory.Exists(collectionFolder))
-                {
-                    SafeDeleteFile(Path.Combine(collectionFolder, "library.xml"));
-                    TryDeleteEmptyDirectory(collectionFolder);
-                }
+                _logger.LogWarning("Missing-file cleanup deferred because the source inventory was incomplete.");
+                break;
             }
 
-            // Delete DB records.
+            var current = await _assetRepo.FindByIdAsync(asset.Id, ct).ConfigureAwait(false);
+            if (arrivals.Contains(asset.ContentHash) || current is null ||
+                current.FilePathRoot != asset.FilePathRoot || current.ContentHash != asset.ContentHash ||
+                (await _missingFileGuard.JudgeAsync(current, ct).ConfigureAwait(false)).State !=
+                    MediaEngine.Ingestion.Services.AssetFileState.Gone)
+                continue;
+
+            // Absence of one asset does not establish ownership of any neighbouring sidecar.
+            // Delete DB records only.
             await _claimRepo.DeleteByEntityAsync(asset.Id, ct);
             await _canonicalRepo.DeleteByEntityAsync(asset.Id, ct);
             await _assetRepo.DeleteAsync(asset.Id, ct);
@@ -603,7 +606,7 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
                 }
 
                 var staleXml = Path.Combine(categoryDir, "library.xml");
-                if (!File.Exists(staleXml))
+                if (_libraryFolderResolver.ResolveSourceForPath(staleXml) is not null || !File.Exists(staleXml))
                 {
                     continue;
                 }
@@ -623,6 +626,58 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
     }
 
     // ── Shared Helpers ──────────────────────────────────────────────────────
+
+    private async Task<HashSet<string>?> FindArrivalHashesAsync(
+        IReadOnlyList<MediaAsset> known, CancellationToken ct)
+    {
+        var libraries = _configLoader.LoadLibraries().Libraries;
+        var privateIds = libraries.Where(library => library.IsVault).Select(library => library.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var sources = libraries
+            .Where(library => !library.IsVault && library.Kind == LibraryKinds.Catalogued)
+            .SelectMany(library => library.ScannableSources)
+            .Select(source => (source.Path, source.IncludeSubdirectories))
+            .ToList();
+        if (_importFolders.GetImportPath() is { Length: > 0 } import)
+            sources.Add((import, true));
+
+        var seen = known.Select(asset => Path.GetFullPath(asset.FilePathRoot))
+            .ToHashSet(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var hashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var hasher = new MediaEngine.Ingestion.AssetHasher();
+        try
+        {
+            foreach (var (root, recursive) in sources)
+            {
+                var options = new EnumerationOptions
+                {
+                    IgnoreInaccessible = false, RecurseSubdirectories = recursive,
+                    AttributesToSkip = FileAttributes.ReparsePoint,
+                };
+                foreach (var path in Directory.EnumerateFiles(root, "*", options))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (!seen.Add(Path.GetFullPath(path)) || _importFolders.IsViewSectionPath(path) ||
+                        privateIds.Count > 0 && _libraryFolderResolver.ResolveForPath(path) is { } folder && privateIds.Contains(folder.Id) ||
+                        MediaEngine.Ingestion.Pipeline.IngestionScanFilter.IgnoresPath(path))
+                        continue;
+
+                    var before = new FileInfo(path);
+                    var size = before.Length;
+                    var stamp = before.LastWriteTimeUtc;
+                    hashes.Add((await hasher.ComputeAsync(path, ct).ConfigureAwait(false)).Hex);
+                    before.Refresh();
+                    if (!before.Exists || size != before.Length || stamp != before.LastWriteTimeUtc)
+                        return null;
+                }
+            }
+            return hashes;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The error may name a private path. The caller reports the incomplete inventory.
+            return null;
+        }
+    }
 
     private void SafeDeleteFile(string path)
     {

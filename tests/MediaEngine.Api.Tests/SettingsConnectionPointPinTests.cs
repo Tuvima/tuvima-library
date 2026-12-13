@@ -592,23 +592,22 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
     [Fact]
     public async Task TogglingAProvider_SavesTheSwitchWithoutItsKeys_AndAnswersItsStatus()
     {
-        SeedProvider("tmdb", apiKey: "secret-key");
+        SeedProvider("sample_provider", apiKey: "secret-key");
         await using var app = await StartAsync();
 
-        var (status, body) = await SendAsync(app, "PUT", $"{Settings}/providers/tmdb", new { enabled = false });
+        var (status, body) = await SendAsync(app, "PUT", $"{Settings}/providers/sample_provider", new { enabled = false });
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.False(body!["enabled"]!.GetValue<bool>());
         Assert.True(body["has_api_key"]!.GetValue<bool>());
-        var saved = _configuration.LoadProvider("tmdb")!;
+        var saved = _configuration.LoadProvider("sample_provider")!;
         Assert.False(saved.Enabled);
-        Assert.Contains("\"enabled\": false", File.ReadAllText(Path.Combine(_configDirectory, "providers", "tmdb.json")));
-        Assert.DoesNotContain("secret-key", File.ReadAllText(Path.Combine(_configDirectory, "providers", "tmdb.json")));
+        Assert.Contains("\"enabled\": false", File.ReadAllText(Path.Combine(_configDirectory, "providers", "sample_provider.json")));
+        Assert.DoesNotContain("secret-key", File.ReadAllText(Path.Combine(_configDirectory, "providers", "sample_provider.json")));
     }
 
     [Theory]
     [InlineData("wikidata", "The Universe provider (Wikidata) cannot be removed. In a future version, this may be configurable.")]
-    [InlineData("local_filesystem", "The Local Filesystem provider cannot be removed.")]
     public async Task RemovingAProtectedProvider_IsForbiddenWithItsReason(string name, string expected)
     {
         SeedProvider(name);
@@ -618,6 +617,22 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Forbidden, status);
         Assert.Equal(expected, Detail(body));
+        Assert.True(_configuration.LoadProvider(name)!.Enabled);
+    }
+
+    [Theory]
+    [InlineData("tmdb", "PUT")]
+    [InlineData("tvdb", "DELETE")]
+    [InlineData("local_filesystem", "DELETE")]
+    [InlineData("audnexus", "PUT")]
+    [InlineData("fanart_tv", "PUT")]
+    public async Task BundledMetadataCannotBeSwitchedOrDeleted(string name, string method)
+    {
+        SeedProvider(name);
+        await using var app = await StartAsync();
+        var (status, body) = await SendAsync(app, method, $"{Settings}/providers/{name}", new { enabled = false });
+        Assert.Equal(HttpStatusCode.BadRequest, status);
+        Assert.Contains("managed by the Engine", Detail(body));
         Assert.True(_configuration.LoadProvider(name)!.Enabled);
     }
 
@@ -635,14 +650,14 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
     [Fact]
     public async Task RemovingAProvider_SwitchesItOffInsteadOfDeletingItsFile()
     {
-        SeedProvider("tmdb");
+        SeedProvider("sample_provider");
         await using var app = await StartAsync();
 
-        var (status, body) = await SendAsync(app, "DELETE", $"{Settings}/providers/tmdb");
+        var (status, body) = await SendAsync(app, "DELETE", $"{Settings}/providers/sample_provider");
 
         Assert.Equal(HttpStatusCode.NoContent, status);
         Assert.Null(body);
-        Assert.False(_configuration.LoadProvider("tmdb")!.Enabled);
+        Assert.False(_configuration.LoadProvider("sample_provider")!.Enabled);
     }
 
     [Fact]
@@ -659,14 +674,14 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
     [Fact]
     public async Task SavingAProviderConfig_WithAnUnknownLanguageStrategy_IsABadRequest_AndSavesNothing()
     {
-        SeedProvider("tmdb");
+        SeedProvider("sample_provider");
         await using var app = await StartAsync();
 
-        var (status, body) = await SendAsync(app, "PUT", $"{Settings}/providers/tmdb/config", new { weight = 0.2, language_strategy = "everything" });
+        var (status, body) = await SendAsync(app, "PUT", $"{Settings}/providers/sample_provider/config", new { weight = 0.2, language_strategy = "everything" });
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Equal("language_strategy must be one of: source, localized, both.", Detail(body));
-        Assert.Equal(1.0, _configuration.LoadProvider("tmdb")!.Weight);
+        Assert.Equal(1.0, _configuration.LoadProvider("sample_provider")!.Weight);
     }
 
     [Fact]
@@ -679,16 +694,17 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
             new { endpoints = new Dictionary<string, string> { ["graphql"] = "https://elsewhere.example/graphql" } });
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
-        Assert.Equal(MediaEngine.Application.Settings.ProviderEndpointPinning.StashBoxAddressMessage, Detail(body));
+        Assert.Contains("managed by the Engine", Detail(body));
+        Assert.Equal("https://stash.example/graphql", _configuration.LoadProvider("stashbox")!.Endpoints["graphql"]);
     }
 
     [Fact]
     public async Task SavingAProviderConfig_ClampsTheNumbers_KeepsTheKeysOut_AndAnswersTheStatus()
     {
-        SeedProvider("tmdb", apiKey: "secret-key");
+        SeedProvider("sample_provider", apiKey: "secret-key");
         await using var app = await StartAsync();
 
-        var (status, body) = await SendAsync(app, "PUT", $"{Settings}/providers/tmdb/config", new
+        var (status, body) = await SendAsync(app, "PUT", $"{Settings}/providers/sample_provider/config", new
         {
             weight = 4.5,
             throttle_ms = -10,
@@ -701,7 +717,7 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
         });
 
         Assert.Equal(HttpStatusCode.OK, status);
-        var saved = _configuration.LoadProvider("tmdb")!;
+        var saved = _configuration.LoadProvider("sample_provider")!;
         Assert.Equal(1.0, saved.Weight);
         Assert.Equal(0, saved.ThrottleMs);
         Assert.Equal(1, saved.MaxConcurrency);
@@ -711,7 +727,7 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
         Assert.Equal("https://api.example", saved.Endpoints["api"]);
         Assert.Equal("title", Assert.Single(saved.FieldMappings!).ClaimKey);
         Assert.Equal(120, body!["timeout_seconds"]!.GetValue<int>());
-        Assert.DoesNotContain("secret-key", File.ReadAllText(Path.Combine(_configDirectory, "providers", "tmdb.json")));
+        Assert.DoesNotContain("secret-key", File.ReadAllText(Path.Combine(_configDirectory, "providers", "sample_provider.json")));
     }
 
     [Fact]
@@ -939,7 +955,7 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
     }
 
     [Fact]
-    public async Task ThePipelines_AreReadAsDefaultsAndSaved()
+    public async Task ThePipelines_AreReadableButTheEngineManagesTheirOrder()
     {
         await using var app = await StartAsync();
 
@@ -950,8 +966,8 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, getStatus);
         Assert.Equal(HttpStatusCode.OK, defaultsStatus);
         Assert.NotNull(defaults);
-        Assert.Equal(HttpStatusCode.OK, putStatus);
-        Assert.True(saved!["saved"]!.GetValue<bool>());
+        Assert.Equal(HttpStatusCode.BadRequest, putStatus);
+        Assert.Equal("The Engine manages provider order.", Detail(saved));
     }
 
     [Fact]
@@ -969,7 +985,7 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
     }
 
     [Fact]
-    public async Task ThePipelineFlow_RefusesAnUnknownMediaTypeWithTheProblemList_AndAnswersTheOptions()
+    public async Task ThePipelineFlow_RejectsReorderingAndAnswersTheOptions()
     {
         await using var app = await StartAsync();
 
@@ -978,9 +994,7 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
         var (optionsStatus, options) = await SendAsync(app, "GET", $"{Settings}/pipelines/options");
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
-        Assert.Equal("The flow was not saved", body!["title"]!.GetValue<string>());
-        Assert.Equal("Nonsense is not a media type with an ingestion flow.", Detail(body));
-        Assert.Single(body["problems"]!.AsArray());
+        Assert.Equal("The Engine manages provider order.", Detail(body));
         Assert.Equal(HttpStatusCode.OK, optionsStatus);
         Assert.NotNull(options);
     }
@@ -1094,7 +1108,7 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
     {
         await using var app = await StartAsync();
 
-        var (status, _) = await SendAsync(app, "POST", $"{Settings}/providers/tmdb/icon", new { });
+        var (status, _) = await SendAsync(app, "POST", $"{Settings}/providers/sample_provider/icon", new { });
 
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, status);
     }
@@ -1104,10 +1118,10 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
     {
         await using var app = await StartAsync();
 
-        var (none, noneBody) = await UploadAsync(app, "tmdb", null, null);
-        var (empty, emptyBody) = await UploadAsync(app, "tmdb", "icon.png", []);
-        var (big, bigBody) = await UploadAsync(app, "tmdb", "icon.png", new byte[256 * 1024 + 1]);
-        var (wrong, wrongBody) = await UploadAsync(app, "tmdb", "icon.gif", [1, 2, 3]);
+        var (none, noneBody) = await UploadAsync(app, "sample_provider", null, null);
+        var (empty, emptyBody) = await UploadAsync(app, "sample_provider", "icon.png", []);
+        var (big, bigBody) = await UploadAsync(app, "sample_provider", "icon.png", new byte[256 * 1024 + 1]);
+        var (wrong, wrongBody) = await UploadAsync(app, "sample_provider", "icon.gif", [1, 2, 3]);
 
         Assert.Equal(HttpStatusCode.BadRequest, none);
         Assert.Equal("No file uploaded.", Detail(noneBody));
@@ -1124,14 +1138,14 @@ public sealed class SettingsConnectionPointPinTests : IDisposable
     public async Task UploadingAProviderIcon_ReplacesTheOldOne_AndTheIconIsServedWithItsType()
     {
         await using var app = await StartAsync();
-        await UploadAsync(app, "tmdb", "icon.svg", [60, 115, 118, 103, 62]);
+        await UploadAsync(app, "sample_provider", "icon.svg", [60, 115, 118, 103, 62]);
 
-        var (status, body) = await UploadAsync(app, "tmdb", "icon.PNG", [1, 2, 3, 4]);
-        using var served = await app.Client.GetAsync($"{Settings}/providers/tmdb/icon");
+        var (status, body) = await UploadAsync(app, "sample_provider", "icon.PNG", [1, 2, 3, 4]);
+        using var served = await app.Client.GetAsync($"{Settings}/providers/sample_provider/icon");
 
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Equal("/settings/providers/tmdb/icon", body!["path"]!.GetValue<string>());
-        Assert.Equal(["tmdb.png"], Directory.EnumerateFiles(Path.Combine(_configDirectory, "icons")).Select(Path.GetFileName));
+        Assert.Equal("/settings/providers/sample_provider/icon", body!["path"]!.GetValue<string>());
+        Assert.Equal(["sample_provider.png"], Directory.EnumerateFiles(Path.Combine(_configDirectory, "icons")).Select(Path.GetFileName));
         Assert.Equal(HttpStatusCode.OK, served.StatusCode);
         Assert.Equal("image/png", served.Content.Headers.ContentType!.MediaType);
         Assert.Equal([1, 2, 3, 4], await served.Content.ReadAsByteArrayAsync());

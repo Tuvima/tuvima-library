@@ -20,6 +20,13 @@
   It never writes to config/ or to the user's data store, never stops a process it did not start, and only reads a
   -SampleRoot (a before/after listing proves nothing there changed).
 
+  -Generate makes metadata-only MP4s with no video frames, so the isolated copy skips scrub previews for
+  those samples. -SampleRoot preserves the configured playback behavior.
+  Each completed export includes ingestion-report.md beside baseline-record.json. The report shows measured
+  time to Ready, metadata and artwork coverage, provider activity, text tracks, reviews and per-file outcomes.
+  A budget stop still exports partial measurements. Do not treat Ready timestamps as proof of identity, all
+  background work settling, or complete replay coverage. Keep the entire run folder private.
+
   Compare two records with:
     dotnet src/MediaEngine.Api/bin/Debug/net10.0/MediaEngine.Api.dll --compare-baseline <before.json> <after.json> <report.md> [--margin 0.2]
   The exit code is 0 when there is no comparable difference and 1 otherwise; timing changes never count.
@@ -55,6 +62,10 @@
   and sign-in pages. The copy (<run>/dashboard-copy, no provider keys) puts setup back to its first step; finish the wizard
   once and look around. The run's own data is not touched. Prints the two settings to start the Engine and Dashboard with.
 
+.PARAMETER WarmCacheFrom
+  In replay mode, seed a new store with unexpired provider responses from a settled replay. Give the full timestamped run ID.
+.PARAMETER RestartAfterSeconds
+  In replay mode, interrupt this run's Engine once while work is active after the delay. Fail if no restart occurred.
 .PARAMETER PollSeconds
   Seconds between settle checks (default 15).
 #>
@@ -64,6 +75,8 @@ param(
     [switch]$Generate,
     [string]$Label = '',
     [string]$ReplayFrom = '',
+    [string]$WarmCacheFrom = '',
+    [ValidateRange(0, 2147483647)][int]$RestartAfterSeconds = 0,
     [switch]$NoBuild,
     [string]$ConfigSource = '',
     [int]$BudgetMinutes = 180,
@@ -95,6 +108,8 @@ $arguments = @($engineDll, '--run-baseline', '--repo', $repo, '--budget-minutes'
 if ($Generate) { $arguments += '--generate' } else { $arguments += @('--sample-root', (Resolve-Path -LiteralPath $SampleRoot).Path) }
 if ($Label) { $arguments += @('--label', $Label) }
 if ($ReplayFrom) { $arguments += @('--replay-from', $ReplayFrom) }
+if ($WarmCacheFrom) { $arguments += @('--warm-cache-from', $WarmCacheFrom) }
+if ($RestartAfterSeconds) { $arguments += @('--restart-after-seconds', "$RestartAfterSeconds") }
 if ($ConfigSource) { $arguments += @('--config-source', (Resolve-Path -LiteralPath $ConfigSource).Path) }
 
 & dotnet @arguments

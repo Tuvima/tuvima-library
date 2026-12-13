@@ -578,7 +578,7 @@
     "claimRule": {
       "type": "object",
       "properties": {
-        "kind": { "enum": ["field", "priority_pick", "items", "lookup", "sequence", "paged_sequence"] },
+        "kind": { "enum": ["field", "priority_pick", "items", "lookup", "sequence", "paged_sequence", "issue_appearances", "matched_issue_credits"] },
         "claim_key": { "type": "string", "minLength": 1 },
         "json_path": { "type": "string", "minLength": 1 },
         "json_paths": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
@@ -739,6 +739,7 @@
       "properties": {
         "requests_per_second": { "type": "number", "exclusiveMinimum": 0 },
         "requests_per_minute": { "type": "integer", "minimum": 1 },
+        "requests_per_resource_per_hour": { "type": "integer", "minimum": 1 },
         "burst": { "type": "integer", "minimum": 1 },
         "max_concurrency": { "type": "integer", "minimum": 1 }
       },

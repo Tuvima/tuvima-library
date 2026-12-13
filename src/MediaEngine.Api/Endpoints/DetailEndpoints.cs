@@ -99,9 +99,10 @@ public static class DetailEndpoints
                 authority.ActiveProfileId, actionAuthorization, authorizedAssetIds, authorizedWorks,
                 SequenceWindowRequest.FromQuery(sequenceGroup, sequenceOffset, sequenceLimit, sequenceCurrent, sequenceOnly),
                 IsWorkDetail(parsedType) ? CreateUniverseLinkResolver(httpContext, authority.ActiveProfileId) : null,
-                parsedType is DetailEntityType.Person
+                parsedType is DetailEntityType.Person or DetailEntityType.Work or DetailEntityType.ComicIssue or DetailEntityType.Book or DetailEntityType.Movie or DetailEntityType.Audiobook
                     ? await httpContext.RequestServices.GetRequiredService<IViewerAccessService>().GetCatalogueAsync(ct)
                     : null,
+                IsWorkDetail(parsedType) ? httpContext.RequestServices.GetRequiredService<CharacterSpoilerService>() : null,
                 album, collection);
             var compositionMs = timing.Elapsed.TotalMilliseconds - projectionMs;
             var extrasStart = timing.Elapsed.TotalMilliseconds;

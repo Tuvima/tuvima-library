@@ -14,7 +14,7 @@ public static partial class PersonCreditSql
     /// <summary>The credit keys, as a comma-separated list of SQL string literals.</summary>
     public const string CreditKeys =
         "'author', 'narrator', 'director', 'artist', 'performer', " +
-        "'composer', 'illustrator', 'screenwriter', 'cast_member'";
+        "'composer', 'illustrator', 'screenwriter', 'cast_member', 'voice_actor'";
 
     /// <summary>
     /// Returns a chain of CTE definitions (without the leading <c>WITH</c>) whose last CTE is named
@@ -61,7 +61,7 @@ public static partial class PersonCreditSql
         return $"""
             {scope} AS MATERIALIZED (
                 SELECT ma.id AS media_asset_id,
-                       w.id AS work_id,
+                       w.id AS work_id, w.media_type AS media_type,
                        COALESCE(gp.id, p.id, w.id) AS root_work_id
                 FROM media_assets ma
                 INNER JOIN editions e ON e.id = ma.edition_id
@@ -111,7 +111,7 @@ public static partial class PersonCreditSql
                 FROM (SELECT DISTINCT entity_id FROM {entities}) one
                 CROSS JOIN metadata_claims mc
                     ON mc.entity_id = one.entity_id
-                WHERE mc.claim_key IN ({keys})
+                WHERE mc.is_current = 1 AND mc.claim_key IN ({keys})
                   AND NULLIF(TRIM(mc.claim_value), '') IS NOT NULL
             ),
             {candidates} AS MATERIALIZED (
@@ -179,12 +179,20 @@ public static partial class PersonCreditSql
                        MAX(CASE WHEN COALESCE(person_by_qid.is_pseudonym, person_by_name.is_pseudonym) = 1
                                 THEN COALESCE(person_by_qid.id, person_by_name.id) END) OVER credit_group AS pseudonym_max
                 FROM {selectedCredits} credit
+                INNER JOIN {scope} item ON item.media_asset_id = credit.media_asset_id
+                    AND (item.media_type <> 'Music' OR credit.credit_key NOT IN ('author','narrator'))
                 LEFT JOIN persons person_by_qid
                     ON credit.person_qid IS NOT NULL
                    AND person_by_qid.wikidata_qid = credit.person_qid COLLATE NOCASE
                 LEFT JOIN persons person_by_name
                     ON credit.person_qid IS NULL
                    AND person_by_name.name = credit.person_name COLLATE NOCASE
+                   AND NOT EXISTS (
+                       SELECT 1 FROM persons other
+                       WHERE other.name = credit.person_name COLLATE NOCASE
+                         AND other.id != person_by_name.id
+                         AND (credit.credit_key != 'author' OR other.is_pseudonym >= person_by_name.is_pseudonym)
+                   )
                 WHERE person_by_qid.id IS NOT NULL OR person_by_name.id IS NOT NULL
                 WINDOW credit_group AS (PARTITION BY credit.media_asset_id, credit.credit_key)
             ),
@@ -205,6 +213,7 @@ public static partial class PersonCreditSql
                            WHEN 'illustrator' THEN 'Illustrator'
                            WHEN 'screenwriter' THEN 'Screenwriter'
                            WHEN 'cast_member' THEN 'Actor'
+                           WHEN 'voice_actor' THEN 'Voice Actor'
                        END AS role
                 FROM {creditPersons} credit
                 -- An author row is dropped when some other person credited for the same file and key is a pseudonym.
@@ -272,7 +281,7 @@ public static partial class PersonCreditSql
                 SELECT mc.entity_id
                 FROM {prefix}match_resolved match_person
                 CROSS JOIN metadata_claims mc
-                WHERE mc.claim_key IN ({keys})
+                WHERE mc.is_current = 1 AND mc.claim_key IN ({keys})
                   AND TRIM(mc.claim_value) = match_person.name COLLATE NOCASE
                 UNION
                 SELECT cv.entity_id

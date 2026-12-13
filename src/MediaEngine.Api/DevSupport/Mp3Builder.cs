@@ -6,7 +6,7 @@ namespace MediaEngine.Api.DevSupport;
 /// Creates minimal valid MP3 files with ID3v2.3 tags for development seeding.
 /// Produces files that pass <c>AudioProcessor.CanProcess</c>:
 ///   1) ID3v2.3 header with metadata frames
-///   2) One silent MPEG1 Layer3 audio frame
+///   2) A short silent MPEG1 Layer3 stream suitable for playback inspection
 /// </summary>
 public static class Mp3Builder
 {
@@ -89,14 +89,14 @@ public static class Mp3Builder
         WriteSyncSafe(stream, frameData.Length);
         stream.Write(frameData);
 
-        // One minimal MPEG1 Layer3 128kbps 44100Hz stereo silent frame.
-        // Frame header: 0xFF 0xFB = sync + MPEG1/Layer3, 0x90 = 128kbps/44100Hz, 0x00 = padding/stereo
-        // Frame size for 128kbps @ 44100Hz = 417 bytes (header + 413 bytes of silence).
-        stream.WriteByte(0xFF);
-        stream.WriteByte(0xFB);
-        stream.WriteByte(0x90);
-        stream.WriteByte(0x00);
-        stream.Write(new byte[413]); // Silent audio data
+        // A single frame is enough to read tags, but FFmpeg needs successive sync headers
+        // to distinguish audio from arbitrary data. 80 silent frames give about 2 seconds.
+        var frame = new byte[417];
+        frame[0] = 0xFF;
+        frame[1] = 0xFB;
+        frame[2] = 0x90;
+        for (var i = 0; i < 80; i++)
+            stream.Write(frame);
 
         return stream.ToArray();
     }

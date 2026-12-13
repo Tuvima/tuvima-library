@@ -165,7 +165,10 @@ public sealed class BridgeMatchPreview
             language,
             hints.SeasonNumber,
             hints.EpisodeNumber,
-            hints.IssueNumber);
+            hints.IssueNumber)
+        {
+            SeriesPosition = canonicals.FirstOrDefault(c => c.Key == MetadataFieldConstants.SeriesPosition)?.Value,
+        };
 
         var result = await reconAdapter.ResolveAsync(
             _settings.BuildResolveRequest(ctx, $"preview:{entityId:N}"), ct).ConfigureAwait(false);

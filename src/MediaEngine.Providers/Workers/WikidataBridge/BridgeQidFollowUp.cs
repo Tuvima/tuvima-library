@@ -176,6 +176,12 @@ public sealed class BridgeQidFollowUp
             }
         }
 
+        if (ctx.MediaType == MediaType.Comics && ctx.MatchedBy == "comic_series_rollup")
+        {
+            // A series record cannot replace an issue's title, artwork, synopsis or cast.
+            fullClaims = fullClaims.Where(BridgeJobRules.IsRunFact).ToArray();
+        }
+
         if (fullClaims.Count > 0)
         {
             await _operations.UpdateBridgeOperationStageAsync(ctx.Operation, MediaOperationStage.WritingArtifact, 85, "Persisting Wikidata claims.", ct, new
@@ -255,6 +261,26 @@ public sealed class BridgeQidFollowUp
         {
             _logger.LogWarning(ex, "Read work identity merge failed after Wikidata finalization; ingestion will continue.");
         }
+    }
+
+    internal async Task PrepareBookSeriesAsync(BridgeJobContext ctx, ReconciliationAdapter adapter, CancellationToken ct)
+    {
+        if (ctx.ResolvedQid is not { } qid || ctx.MediaType is not (MediaType.Books or MediaType.Audiobooks)
+            || string.IsNullOrWhiteSpace(ctx.SeriesHint)) return;
+
+        ctx.Step = "checking the reading order";
+        ctx.PreFetchedClaims ??= await adapter.FetchAsync(new ProviderLookupRequest
+        {
+            EntityId = ctx.Job.EntityId,
+            EntityType = EntityType.MediaAsset,
+            MediaType = ctx.MediaType,
+            Title = ctx.TitleHint,
+            Year = ctx.YearHint,
+            PreResolvedQid = qid,
+            FileLanguage = ctx.LanguageHint,
+        }, ct).ConfigureAwait(false);
+        await _seriesManifestHydration.PrepareBookSeriesAsync(ctx.MediaType, qid, ctx.SeriesHint,
+            ctx.PreFetchedClaims, ct).ConfigureAwait(false);
     }
 
     private async Task TryHydrateSeriesManifestAsync(

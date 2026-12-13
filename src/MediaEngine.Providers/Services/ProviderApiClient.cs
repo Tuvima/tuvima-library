@@ -102,18 +102,37 @@ public sealed class ProviderApiClient(
             ?? throw new ArgumentException($"Provider '{config.Name}' declares no endpoint '{endpointName}'.", nameof(endpointName));
         var path = ApiEndpointPath.Build(endpointName, endpoint, arguments, page);
         var baseUrl = ResolveBaseUrl(config, api);
-        var session = _sessions.GetOrAdd(config.Name, _ => new ProviderSession());
+        ct.ThrowIfCancellationRequested();
+        if (!ProviderSession.HasCredentials(config))
+        {
+            _sessions.TryRemove(config.Name, out _);
+            throw new InvalidOperationException($"Provider '{config.Name}' requires an enabled connection.");
+        }
+
+        var scope = ProviderSession.ScopeFor(config, baseUrl);
+        var session = _sessions.AddOrUpdate(config.Name, _ => new ProviderSession(scope),
+            (_, existing) => existing.Scope == scope ? existing : new ProviderSession(scope));
 
         // The credential is checked before cached answers are served: a removed key must stop access at once.
         var token = config.Auth is null
             ? null
             : await session.EnsureTokenAsync(config, baseUrl, httpFactory, rateLimiter, ct).ConfigureAwait(false);
-        var cacheKey = $"{config.Name}:{path}";
+        var cacheKey = $"{endpointName}:{path}";
+        return await session.Reads.GetAsync(cacheKey,
+            readToken => LoadEnvelopeAsync(config, api, endpoint, path, baseUrl, session, cacheKey, token, readToken),
+            static _ => false, ct).ConfigureAwait(false);
+    }
+
+    private async Task<JsonNode?> LoadEnvelopeAsync(
+        ProviderConfiguration config, ProviderApiConfiguration api, ApiEndpointConfiguration endpoint,
+        string path, string baseUrl, ProviderSession session, string cacheKey, string? token, CancellationToken ct)
+    {
         if (session.Cache.TryGetValue(cacheKey, out var cached) && cached.Expires > DateTimeOffset.UtcNow)
         {
             return cached.Value.DeepClone();
         }
 
+        session.RetryWindow.Check();
         using var client = httpFactory.CreateClient(config.Name);
         var retries = config.Auth?.RetryOnUnauthorized ?? 0;
         for (var attempt = 0; attempt <= retries; attempt++)
@@ -125,7 +144,7 @@ public sealed class ProviderApiClient(
             }
 
             using var response = await rateLimiter.ExecuteAsync(config.Name, config.RateLimit,
-                innerCt => client.SendAsync(request, innerCt), ct).ConfigureAwait(false);
+                innerCt => session.RetryWindow.SendAsync(() => client.SendAsync(request, innerCt)), ct).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.Unauthorized && attempt < retries)
             {
                 session.Expire();
@@ -149,7 +168,8 @@ public sealed class ProviderApiClient(
                 }
 
                 var minutes = endpoint.CacheMinutes ?? api.CacheMinutes;
-                session.Cache[cacheKey] = (DateTimeOffset.UtcNow.AddMinutes(minutes), envelope.DeepClone());
+                if (minutes > 0 && api.CacheMaxEntries > 0)
+                    session.Cache[cacheKey] = (DateTimeOffset.UtcNow.AddMinutes(minutes), envelope.DeepClone());
             }
 
             return envelope;

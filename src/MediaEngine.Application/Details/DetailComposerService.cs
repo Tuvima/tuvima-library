@@ -78,6 +78,7 @@ public sealed class DetailComposerService
         SequenceWindowRequest? sequenceWindow = null,
         UniverseLinkResolver? universeLinks = null,
         ViewerCatalogue? viewerCatalogue = null,
+        CharacterSpoilerService? characterSpoilers = null,
         AlbumPageRequest? album = null,
         CollectionPageSelection? collection = null)
         => _composer.BuildAsync(
@@ -92,7 +93,7 @@ public sealed class DetailComposerService
             authorizedWorks,
             sequenceWindow,
             universeLinks,
-            viewerCatalogue, album, collection);
+            viewerCatalogue, characterSpoilers, album, collection);
 
     /// <summary>A Videos series folder opened under any non-show address opens the show page (see the orchestrator).</summary>
     internal Task<DetailEntityType> ResolveVideoSeriesTypeAsync(DetailEntityType entityType, Guid id, CancellationToken ct = default)

@@ -44,7 +44,7 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
             groups[0].Items.Select(row => row.Label));
         Assert.Equal(["Libraries", "Playback", "Live TV"], groups.Single(group => group.Label == "Library").Items.Select(row => row.Label));
         Assert.Equal(
-            ["General", "Users & Households", "Network & Remote Access", "Local AI", "Plugins", "Integrations", "Backups", "System"],
+            ["General", "Users & Households", "Network & Remote Access", "Local AI", "Connections", "Plugins", "Integrations", "Backups", "System"],
             groups.Single(group => group.Label == "Server").Items.Select(row => row.Label));
         Assert.Equal(["Developer Tools"], groups.Single(group => group.Label == "Developer").Items.Select(row => row.Label));
 
@@ -67,7 +67,8 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
         var libraries = Flatten(groups).Single(row => row.Label == "Libraries");
         Assert.False(libraries.Exact);
         Assert.Contains("/settings/libraries", libraries.ActiveRoutes!);
-        Assert.Contains("/settings/matching", libraries.ActiveRoutes!);
+        Assert.DoesNotContain("/settings/matching", libraries.ActiveRoutes!);
+        Assert.Equal("/settings/connections", Flatten(groups).Single(row => row.Label == "Connections").Route);
         Assert.Contains("/settings/review", libraries.ActiveRoutes!);
         Assert.Contains("/settings/rules", libraries.ActiveRoutes!);
 
@@ -299,7 +300,7 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
     }
 
     [Theory]
-    [InlineData("/settings/matching", "/settings/libraries")]
+    [InlineData("/settings/connections", "/settings/connections")]
     [InlineData("/settings/general/library-activity", "/settings/general")]
     [InlineData("/settings/security/devices", "/settings/security")]
     [InlineData("/settings/backups/destinations", "/settings/backups")]

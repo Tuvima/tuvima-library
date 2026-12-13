@@ -63,6 +63,8 @@ public static partial class DevSeedEndpoints
         "Come Together",
         "Something",
         "BLOOD.",
+        "Lose Yourself",
+        "Stan",
         "Nebula Teacup Waltz",
     };
 
@@ -153,6 +155,50 @@ public static partial class DevSeedEndpoints
                 comic.Title, comic.Writer, comic.Series, comic.Number,
                 comic.Year, comic.Genre, comic.Summary, comic.Publisher, comic.Penciller);
             await WriteFixtureAsync(path, bytes, fileTimeUtc, written, ct).ConfigureAwait(false);
+        }
+
+        // Feed only evidence an ordinary file can carry. No expected Wikidata identities or shelves.
+        const string seriesName = "Percy Jackson and the Olympians";
+        foreach (var (position, title, isbn, year) in new[]
+        {
+            (1, "The Lightning Thief", "9781423131892", 2005),
+            (2, "The Sea of Monsters", "1423103343", 2006),
+            (3, "The Titan's Curse", "1423101480", 2007),
+            (5, "The Last Olympian", "1423101502", 2009),
+            (7, "Wrath of the Triple Goddess", "9781368107648", 2024),
+        })
+        {
+            var epub = EpubBuilder.Create(position == 7 ? seriesName : title, "Rick Riordan", isbn, year,
+                "Synthetic edition", series: seriesName, seriesPosition: position);
+            await WriteFixtureAsync(Path.Combine(booksDir, title + ".epub"), epub, fileTimeUtc, written, ct);
+        }
+
+        var tracks = new[] { "Curtains Up", "White America", "Business", "Cleanin' Out My Closet", "Square Dance", "The Kiss" };
+        for (var index = 0; index < tracks.Length; index++)
+        {
+            var flac = FlacBuilder.Create(tracks[index], "Eminem", "The Eminem Show", 2002, "Hip-Hop", index + 1, "Eminem");
+            await WriteFixtureAsync(Path.Combine(musicDir, $"Eminem - {index + 1:D2} - {tracks[index]}.flac"), flac, fileTimeUtc, written, ct);
+        }
+
+        await WriteFixtureAsync(Path.Combine(musicDir, "Eminem - 02 - White America.lrc"),
+            "[00:00.00]Synthetic timing marker"u8.ToArray(), fileTimeUtc, written, ct);
+        await WriteFixtureAsync(Path.Combine(sampleRoot, "movies", "8 Mile (2002).mp4"),
+            Mp4Builder.Create("8 Mile", "Curtis Hanson", 2002), fileTimeUtc, written, ct);
+        await WriteFixtureAsync(Path.Combine(sampleRoot, "movies", "8 Mile (2002).en.srt"),
+            "1\n00:00:00,000 --> 00:00:01,000\nSynthetic caption\n"u8.ToArray(), fileTimeUtc, written, ct);
+        await WriteFixtureAsync(Path.Combine(sampleRoot, "movies", "8 Mile (2002).nfo"),
+            "<movie><title>8 Mile</title><year>2002</year><uniqueid type=\"imdb\">tt0298203</uniqueid></movie>"u8.ToArray(), fileTimeUtc, written, ct);
+        foreach (var (show, year, episode) in new[] { ("Cowboy Bebop", 1998, 1), ("Cowboy Bebop", 1998, 2), ("Cowboy Bebop", 2021, 1) })
+        {
+            var stem = $"{show} ({year}) S01E{episode:D2}";
+            await WriteFixtureAsync(Path.Combine(sampleRoot, "tv", stem + ".mp4"),
+                Mp4Builder.Create(show, year: year, showName: show, seasonNumber: 1, episodeNumber: episode), fileTimeUtc, written, ct);
+        }
+
+        foreach (var (number, title, cast) in new[] { (15, "And Men Shall Call Him Ox!", "Daredevil"), (16, "Enter Spider-Man!", "Daredevil, Spider-Man") })
+        {
+            var issue = CbzBuilder.Create(title, "Stan Lee", "Daredevil", number, 1966, publisher: "Marvel", characters: cast);
+            await WriteFixtureAsync(Path.Combine(comicsDir, $"Daredevil (1964) {number}.cbz"), issue, fileTimeUtc, written, ct);
         }
 
         return written

@@ -16,21 +16,24 @@ public enum NfoTitleKind
     Episode,
 }
 
-/// <summary>What the NFO files beside a media file name. IDs only (spec "NFO IDs as match evidence" D1).</summary>
+/// <summary>What the NFO files beside a media file name. Identity and display order only.</summary>
 public sealed record NfoHints(
     IReadOnlyDictionary<string, string> BridgeIds,
     int? Season,
     int? Episode,
-    string? SourcePath)
+    string? SourcePath,
+    string? TvdbSeasonType = null,
+    string? EpisodeGroupId = null)
 {
     public static readonly NfoHints Empty = new(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), null, null, null);
 
-    public bool HasAnything => BridgeIds.Count > 0 || Season is not null || Episode is not null;
+    public bool HasAnything => BridgeIds.Count > 0 || Season is not null || Episode is not null
+        || TvdbSeasonType is not null || EpisodeGroupId is not null;
 }
 
 /// <summary>
 /// Reads the IDs out of the small NFO files that Kodi, Jellyfin, Emby and Plex write beside films and shows
-/// (spec "NFO IDs as match evidence"). Only the TMDB, TheTVDB and IMDb IDs and an episode's season and episode number are
+/// (spec "NFO IDs as match evidence"). Only the TMDB, TheTVDB and IMDb IDs, explicit show order and an episode's season and episode number are
 /// taken; titles, descriptions and pictures are never used. Everything is local: an address in a file is parsed for the ID
 /// and never opened. Files are size-capped and read with the same safe XML settings as <c>VideoSidecarReader</c>, and a file
 /// that is not NFO metadata (many old NFO files are plain release notes) is skipped with a log line.
@@ -81,6 +84,7 @@ public static partial class NfoHintReader
         int? season = null;
         int? episode = null;
 
+        string? seasonType = null, group = null;
         var xmlText = ExtractXml(text, out var remainder);
         var parsedXml = false;
         if (xmlText is not null)
@@ -96,6 +100,15 @@ public static partial class NfoHintReader
                 {
                     parsedXml = true;
                     ReadStructured(root, kind, showLevel, ids, out season, out episode);
+                    if (kind == NfoTitleKind.Episode && showLevel && root.Name.Equals("tvshow", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var type = root[MetadataFieldConstants.TvdbSeasonType]?.InnerText.Trim().ToLowerInvariant();
+                        var groupId = root[MetadataFieldConstants.EpisodeGroupId]?.InnerText.Trim();
+                        if (type is not null && TvOrderSelectors.TvdbTypes.Contains(type))
+                            seasonType = type;
+                        if (TvOrderSelectors.IsEpisodeGroupId(groupId))
+                            group = groupId;
+                    }
                 }
             }
             catch (XmlException)
@@ -112,7 +125,7 @@ public static partial class NfoHintReader
 
         ReadAddresses(remainder, kind, showLevel, ids, requireOnlyAddresses: !parsedXml);
 
-        var hints = new NfoHints(ids, season, episode, sourcePath);
+        var hints = new NfoHints(ids, season, episode, sourcePath, seasonType, group);
         return hints.HasAnything ? hints : NfoHints.Empty;
     }
 
@@ -172,7 +185,7 @@ public static partial class NfoHintReader
             return NfoHints.Empty;
         }
 
-        return new NfoHints(showIds.BridgeIds, episodeHints.Season, episodeHints.Episode, showIds.SourcePath ?? episodeHints.SourcePath);
+        return showIds with { Season = episodeHints.Season, Episode = episodeHints.Episode, SourcePath = showIds.SourcePath ?? episodeHints.SourcePath };
     }
 
     private static NfoHints ReadFile(string path, NfoTitleKind kind, bool showLevel)

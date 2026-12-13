@@ -12,6 +12,8 @@ namespace MediaEngine.Ingestion.Pipeline;
 /// <summary>The file-level bookkeeping the pipeline needs: which files a move is in progress for, deleted files, and the fingerprint cache.</summary>
 public sealed class IngestionFileMaintenance
 {
+    private readonly ILocalTextTrackImporter[] _localTracks;
+    private readonly IVaultIngestionHook _vaultHook;
     private readonly IAssetHasher _hasher;
     private readonly IMediaAssetRepository _assetRepo;
     private readonly HashDedupeStageDependencies _hashStageDependencies;
@@ -27,8 +29,12 @@ public sealed class IngestionFileMaintenance
         WriteBackStageDependencies writeBackStageDependencies,
         IFileMoveInProgress moveInProgress,
         IngestionOperations ops,
-        ILogger<IngestionEngine> logger)
+        ILogger<IngestionEngine> logger,
+        IEnumerable<ILocalTextTrackImporter> localTracks,
+        IVaultIngestionHook vaultHook)
     {
+        _vaultHook = vaultHook;
+        _localTracks = localTracks.ToArray();
         _hasher = hasher;
         _assetRepo = assetRepo;
         _hashStageDependencies = hashStageDependencies;
@@ -38,9 +44,25 @@ public sealed class IngestionFileMaintenance
         _logger = logger;
     }
 
+    internal bool HasTrackImporters => _localTracks.Length != 0;
+
+    internal async Task RefreshLocalTracksAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            var asset = await _assetRepo.FindByPathRootAsync(path, ct).ConfigureAwait(false);
+            if (asset is null || await _vaultHook.IsVaultLibraryAsync(asset.LibraryId, ct).ConfigureAwait(false)) return;
+            foreach (var importer in _localTracks)
+                await importer.RescanAsync(asset, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning("Local tracks could not be refreshed ({ErrorType})", ex.GetType().Name);
+        }
+    }
+
     /// <summary>
-    /// The full paths (old and new place) of files with a library move in progress. Empty when nothing is moving. A failure to ask is
-    /// logged and treated as nothing moving, so ingestion carries on as it did before the mark existed.
+    /// The full paths (old and new place) of files with a library move in progress. Empty when nothing is moving. Defer intake when the move journal is unavailable.
     /// </summary>
     internal async Task<IReadOnlySet<string>> LoadMovePathsAsync(CancellationToken ct)
     {
@@ -50,12 +72,10 @@ public sealed class IngestionFileMaintenance
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Could not ask which files are being moved; carrying on as if none are.");
-            return EmptyPaths;
+            throw new IngestionTrackingException(ex);
         }
     }
 
-    internal static readonly IReadOnlySet<string> EmptyPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>True when the path, or the place a rename came from, is the old or new place of a file being moved.</summary>
     internal async Task<bool> IsMoveInProgressAsync(string path, string? oldPath, CancellationToken ct)

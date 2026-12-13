@@ -381,7 +381,7 @@ public sealed class EngineCompositionValidationTests
     }
 
     private static readonly string[] ExpectedMetadataProviderOrder =
-        ["apple_api", "comicvine", "musicbrainz", "tmdb", "wikidata_reconciliation", "tvdb"];
+        ["apple_api", "audnexus", "comicvine", "musicbrainz", "tmdb", "wikidata_reconciliation", "tvdb"];
     private static readonly string[] ExpectedTextTrackProviderOrder = ["lrclib", "subdl"];
 
     [Fact]

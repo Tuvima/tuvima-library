@@ -221,6 +221,20 @@ internal sealed partial class ProviderFlowRunner(
             ? []
             : (source as JsonArray ?? throw new InvalidOperationException($"{pick.Location}: the value to pick from is not a list."))
                 .Where(node => node is not null).Take(pick.Take).ToList();
+        // A year plus a unique exact name, including a translated name, outranks the first
+        // spelling match. Local placement and provider-ID paths remain unchanged.
+        if (pick.Variable == "show" && _request.MediaType == MediaEngine.Domain.Enums.MediaType.TV
+            && (_request.Hints?.GetValueOrDefault("show_year") ?? _request.Hints?.GetValueOrDefault("episode_release_year"))
+                is { Length: 4 } year && year.All(char.IsAsciiDigit))
+        {
+            var matches = candidates.Where(c => c?["year"]?.ToString() == year
+                && pick.Tests.Any(test => test.Via is null && test.IgnoreCase && test.MinWordOverlap is null
+                    && TrimmedTextOf(JsonPathEvaluator.Evaluate(c, test.Path)) is { Length: > 0 } actual
+                    && TextOf(Evaluate(test.Expected)) is { Length: > 0 } expected
+                    && CultureInfo.InvariantCulture.CompareInfo.Compare(actual, expected,
+                        CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0)).ToList();
+            if (matches.Count == 1) return matches[0]!.DeepClone();
+        }
         // Exact tests are tried against every candidate before any word-overlap test, so a close name never
         // outranks an exact one further down the list.
         foreach (var fuzzyPass in new[] { false, true })
