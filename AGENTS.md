@@ -37,6 +37,8 @@ There is also a standalone `src/MediaEngine.Ingestion` worker host, but the main
 
 ## Local Dev Commands
 
+- For Docker changes, run the [container smoke suite](tests/container/README.md). Keep the longer startup allowance specific to emulated ARM64 on x86-64.
+
 - Work from the repo root: `C:\Users\shaya\OneDrive\Documents\Source\Repos\tuvima-library`
 - Application startup uses .NET restore/run. Public documentation lives in the separate `tuvima-docs` repository (Node 24 there).
 - Required SDK: `.NET 10.0.100` from `global.json`

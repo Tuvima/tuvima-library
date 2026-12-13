@@ -42,6 +42,7 @@ dotnet test MediaEngine.slnx --no-build
 | Cloud quick check | while building, test only the affected project (`dotnet test tests/<Project>.Tests --no-build`); at the end run the CI-strength build and the test projects your change touches. The proposed change's CI runs every test in parallel and is the required check, so do not repeat the whole suite locally |
 | CI test filter | `dotnet test MediaEngine.slnx --no-build --filter "Category!=LiveProvider"` |
 | Format check | `dotnet format MediaEngine.slnx --verify-no-changes --no-restore` |
+| Docker smoke test | `bash tests/container/smoke.sh IMAGE PLATFORM` (see [platforms and startup limits](tests/container/README.md)) |
 | Node tests | `node --test tests/build/*.test.mjs tests/MediaEngine.Web.Tests/JavaScript/*.test.mjs` |
 | Run Engine, then Dashboard | `dotnet run --project src/MediaEngine.Api` (http://localhost:61495), `dotnet run --project src/MediaEngine.Web` (http://localhost:5016) |
 | Docs site | built from the `tuvima-docs` repository (`npm ci`, `npm run build` in its `site/`, Node 24) |
