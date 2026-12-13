@@ -120,7 +120,7 @@ public static class DashboardStateServiceCollectionExtensions
                 new InProcessListenPlaybackCommandChannel(recipientId, dispatcher));
         });
         collection.AddScoped<ShellActivityState>();
-        collection.AddScoped<MediaEngine.Web.Services.Integration.PlayingNowState>();
+        collection.AddScoped(sp => new PlayingNowState(sp.GetRequiredService<IEngineApiClient>(), sp.GetRequiredService<DashboardSessionAccessor>()));
         collection.AddScoped<ActivityNotificationQueue>();
         collection.AddScoped<ListenAudioDragService>();
         collection.AddScoped<SongDragDropService>();

@@ -12,7 +12,8 @@ public sealed class PlaybackActivityService(
     IEncodeLoadSampler sampler,
     IConfigurationLoader configuration,
     TimeProvider clock,
-    ILogger<PlaybackActivityService> logger) : BackgroundService
+    ILogger<PlaybackActivityService> logger,
+    DeliveryDiagnostics diagnostics) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -93,6 +94,7 @@ public sealed class PlaybackActivityService(
             }
 
             registry.RaiseChanged();
+            await diagnostics.SampleAsync(share, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

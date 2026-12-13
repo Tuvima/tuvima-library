@@ -25,6 +25,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 
 | Spec | Status |
 |---|---|
+| [Settings review and server activity plan](specs/settings-and-server-activity-review.md) | In progress (v3, approved 2026-12-13). Three critical fixes implemented. All stages approved for personal and household settings, live sessions, usage and performance. [Guided mocks](../design/mockups/settings-and-server-activity.html) |
 | [Ingestion reliability and speed across Tuvima Library and Tuvima.Wikidata](specs/ingestion-reliability-and-speed.md) | Draft (v2, 2026-12-12). Preserve moved titles and lookup outcomes, resume interrupted work, and measure time to Ready across both repositories. |
 | [Spec: Details page bottom (chips, Your copy row with File details panel, quiet Sources, Show missing removed, video folder dropdown)](specs/archive/details-page-bottom.md) | Built, awaiting Local checks (v4.2 revision, 2026-11-14; issues #981, #982, #984, #985, #998; amends the Locked editor and details page v4.1; mockups `design/mockups/details-page-bottom.html`) |
 | [Spec: Setup, settings menu and Activity fixes (setup Continue, same-height Activity tiles, folder picker layout, red dot menus)](specs/setup-settings-activity-fixes.md) | Built, awaiting your Local checks (v1, 2026-11-17; batch rows L1 to L4; issues #1038, #1039, #1041, #1060, #1066, #1067; D1 to D11, WP1 to WP4) |

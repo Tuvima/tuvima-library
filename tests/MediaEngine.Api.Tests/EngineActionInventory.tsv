@@ -754,6 +754,9 @@ GET	/persons/{id:guid}/headshot	dashboard
 GET	/persons/{id:guid}/library-credits	dashboard,tool
 GET	/persons/{id:guid}/works	dashboard
 GET	/playback/playing-now/	dashboard
+GET	/playback/playing-now/history	dashboard
+GET	/playback/playing-now/performance	dashboard
+POST	/playback/playing-now/retention	dashboard
 POST	/playback/playing-now/stop-unwatched	dashboard
 POST	/playback/playing-now/{id:guid}/stop	dashboard
 POST	/plugin-host/v1/ai/text	plugin

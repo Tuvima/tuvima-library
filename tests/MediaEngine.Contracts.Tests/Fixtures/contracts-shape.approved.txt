@@ -8331,6 +8331,40 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CreateAudiobookBoo
   Description: System.String | nullability=nullable | accessors=get,init
   IsGlobal: System.Boolean | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.DeliveryDayDto
+  Date: System.DateOnly | nullability=not-null | accessors=get,init
+  Starts: System.Int32 | nullability=not-null | accessors=get,init
+  ViewerSeconds: System.Double | nullability=not-null | accessors=get,init
+  Peak: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.DeliveryReportDto
+  KeepDays: System.Int32 | nullability=not-null | accessors=get,init
+  TimeZone: System.String | nullability=not-null | accessors=get,init
+  AsOf: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  Truncated: System.Boolean | nullability=not-null | accessors=get,init
+  Sessions: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.DeliverySessionDto> | nullability=not-null | accessors=get,init
+  Days: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.DeliveryDayDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.DeliverySessionDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  Profile: System.String | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Device: System.String | nullability=nullable | accessors=get,init
+  Client: System.String | nullability=nullable | accessors=get,init
+  Library: System.String | nullability=nullable | accessors=get,init
+  Kind: System.String | nullability=not-null | accessors=get,init
+  MediaType: System.String | nullability=not-null | accessors=get,init
+  Connection: System.String | nullability=not-null | accessors=get,init
+  Outcome: System.String | nullability=not-null | accessors=get,init
+  StartedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  LastSeen: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  PositionSeconds: System.Double | nullability=not-null | accessors=get,init
+  DurationSeconds: System.Double? | nullability=nullable | accessors=get,init
+  StartedInRange: System.Boolean | nullability=not-null | accessors=get,init
+  ViewerSeconds: System.Double | nullability=not-null | accessors=get,init
+  Method: System.String | nullability=not-null | accessors=get,init
+  Methods: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.DeviceDownloadDto
   AssetId: System.Guid | nullability=not-null | accessors=get,init
   VariantId: System.Guid | nullability=not-null | accessors=get,init
@@ -9160,6 +9194,17 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayingNowRowDto
   StopsInSeconds: System.Int32? | nullability=nullable | accessors=get,init
   OfflineQuality: System.String | nullability=nullable | accessors=get,init
   CanStop: System.Boolean | nullability=not-null | accessors=get,init
+  PlaybackState: System.String | nullability=nullable | accessors=get,init
+  ObservedMethod: System.String | nullability=nullable | accessors=get,init
+  Client: System.String | nullability=nullable | accessors=get,init
+  Connection: System.String | nullability=nullable | accessors=get,init
+  Source: System.String | nullability=nullable | accessors=get,init
+  Target: System.String | nullability=nullable | accessors=get,init
+  Encoder: System.String | nullability=nullable | accessors=get,init
+  Reason: System.String | nullability=nullable | accessors=get,init
+  StopToken: System.String | nullability=nullable | accessors=get,init
+  AffectedViewers: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  LastObservedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
   StartedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayingNowSteps
@@ -9229,6 +9274,17 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ScrubPreviewStatus
   Enabled: System.Boolean | nullability=not-null | accessors=get,init
   BytesUsed: System.Int64 | nullability=not-null | accessors=get,init
   FfmpegAvailable: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ServerLoadDto
+  At: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  EngineCpu: System.Double? | nullability=nullable | accessors=get,init
+  MemoryBytes: System.Int64 | nullability=not-null | accessors=get,init
+  ConversionCpu: System.Double? | nullability=nullable | accessors=get,init
+  Workers: System.Int32 | nullability=not-null | accessors=get,init
+  Queued: System.Int32 | nullability=not-null | accessors=get,init
+  Occupied: System.Int32 | nullability=not-null | accessors=get,init
+  Slots: System.Int32 | nullability=not-null | accessors=get,init
+  StreamMbps: System.Double? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SetSubtitleOffsetRequest
   OffsetSeconds: System.Double | nullability=not-null | accessors=get,init

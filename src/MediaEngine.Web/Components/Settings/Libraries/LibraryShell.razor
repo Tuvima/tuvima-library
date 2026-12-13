@@ -89,9 +89,17 @@
         }
 
         @* The attention strip (Libraries redesign D4): only when there is something to do, one sentence and one button each. *@
-        @if (!IsVault && (row.NeedsReview > 0 || row.Status == LibraryStatusKind.FolderOffline))
+        @if (!IsVault && (row.NeedsReview > 0 || row.Status is LibraryStatusKind.FolderOffline or LibraryStatusKind.WaitingForSource))
         {
             <div class="libpage__strip" role="status" data-testid="library-attention">
+                @if (row.Status == LibraryStatusKind.WaitingForSource)
+                {
+                    <div class="libpage__strip-line" data-strip="source">
+                        <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Warning" />
+                        <span>@L["Settings_SourceHelp", row.Name]</span>
+                        <AppButton Label="@L["Settings_SourceSetup"].Value" ButtonStyle="AppButtonStyle.Text" Href="/settings/matching" />
+                    </div>
+                }
                 @if (row.Status == LibraryStatusKind.FolderOffline)
                 {
                     <div class="libpage__strip-line" data-strip="offline">

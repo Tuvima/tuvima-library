@@ -79,6 +79,7 @@ public sealed class ViewerAccessGuardrailTests
         ["src/MediaEngine.Storage/Backup/BackupTableClassification.cs"] = ("owner", "every table is classified for backup by name"),
         ["src/MediaEngine.Storage/Schema/schema.snapshot.sql"] = ("owner", "the generated data structure"),
         ["src/MediaEngine.Storage/Schema/Upgrades/0001_baseline.sql"] = ("owner", "the step that created the records"),
+        ["src/MediaEngine.Storage/Schema/Upgrades/0113_current_person_credits.sql"] = ("owner", "replaces the credit view definition without exposing any viewer results"),
     };
 
     // Files that may build a ViewerCatalogue: the access service, and the tests that stand one up.

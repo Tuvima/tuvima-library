@@ -9,11 +9,11 @@ namespace MediaEngine.Web.Services.Integration;
 
 public sealed partial class EngineApiClient
 {
-    // -- Live TV and recording (/api/v1/livetv) ---------------------------------------------------------------------------------------
+    // -- Live TV and recording (/livetv) ---------------------------------------------------------------------------------------
     // Every call answers a LiveTvOutcome: a refusal is an expected answer carrying the Engine's sentence (and, for "tuners busy", what is using
     // the streams), and an Engine that cannot be reached is its own outcome. Neither throws; only a real failure (not a refusal) is recorded.
 
-    private const string LiveTvBase = "/api/v1/livetv";
+    private const string LiveTvBase = "/livetv";
 
     public Task<LiveTvOutcome<LiveTvStatusDto>> GetLiveTvStatusAsync(CancellationToken ct = default) =>
         LiveTvGetAsync<LiveTvStatusDto>($"{LiveTvBase}/status", ct);

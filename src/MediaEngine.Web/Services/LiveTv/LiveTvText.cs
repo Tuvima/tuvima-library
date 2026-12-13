@@ -75,13 +75,14 @@ public static class LiveTvText
     };
 
     /// <summary>How a source reads in a list: "4 tuners · 1 in use" or "2 streams at once".</summary>
-    public static string SourceLine(LiveTvSourceDto source, int inUse)
+    public static string SourceLine(LiveTvSourceDto source, int? inUse)
     {
         var parts = new List<string>();
         if (source.Kind == LiveTvSourceKindNames.NetworkTuner)
         {
             parts.Add(source.TunerCount == 1 ? "1 tuner" : $"{source.TunerCount} tuners");
-            parts.Add(inUse > 0 ? $"{inUse} in use" : "none in use");
+            if (inUse is not null)
+                parts.Add(inUse > 0 ? $"{inUse} in use" : "none in use");
         }
         else
         {

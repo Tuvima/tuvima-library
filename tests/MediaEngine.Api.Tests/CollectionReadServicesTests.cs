@@ -814,7 +814,7 @@ public sealed class CollectionReadServicesTests : IDisposable
     }
 
     [Fact]
-    public async Task SystemViewGroups_PreferTheEnrichedArtistWhenDuplicateNamesExist()
+    public async Task SystemViewGroups_RequireExplicitIdentityWhenArtistsHaveTheSameName()
     {
         var seeded = await SeedCreditedWorkAsync("Music", "artist", "Author", "Hans Zimmer");
         var enrichedPersonId = Guid.NewGuid();
@@ -859,6 +859,13 @@ public sealed class CollectionReadServicesTests : IDisposable
                     EnrichedPersonId = enrichedPersonId,
                     Now = DateTimeOffset.UtcNow.ToString("O"),
                 });
+
+            // A richer biography cannot disambiguate a credit on its own.
+            Assert.Empty(await _browse.GetSystemViewGroupsAsync("Music", "artist", CancellationToken.None));
+            await connection.ExecuteAsync("""
+                UPDATE canonical_value_arrays SET value_qid = 'Q-CANONICAL'
+                WHERE entity_id = @WorkId AND key = 'artist';
+                """, new { seeded.WorkId });
         }
 
         var group = Assert.Single(await _browse.GetSystemViewGroupsAsync(

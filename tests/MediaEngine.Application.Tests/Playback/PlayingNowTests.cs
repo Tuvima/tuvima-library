@@ -1,8 +1,10 @@
 using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
+using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Playback;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Playback;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Application.Tests;
@@ -14,16 +16,30 @@ public sealed class PlayingNowTests : IDisposable
     private readonly TestClock _clock = new();
     private readonly PlaybackActivityRegistry _registry;
     private readonly ConfigurationDirectoryLoader _configuration;
+    private readonly Lazy<DatabaseConnection> _database;
+    private DeliveryDiagnostics Diagnostics => new(_registry, new DeliveryHistoryStore(_database.Value), _configuration, _clock, new EncodeSlotGate(() => 2));
 
     public PlayingNowTests()
     {
         Directory.CreateDirectory(_root);
+
         _registry = new PlaybackActivityRegistry(_clock);
         _configuration = new ConfigurationDirectoryLoader(Path.Combine(_root, "config"));
+        _database = new Lazy<DatabaseConnection>(() =>
+        {
+            var db = new DatabaseConnection(Path.Combine(_root, "activity.db"));
+            db.InitializeSchema();
+            return db;
+        });
         _configuration.SaveTranscoding(new TranscodingSettings { GraceSecondsAfterLastViewer = 120, PausedCountsAsWatchingMinutes = 10, MaxConcurrentTranscodes = 2 });
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose()
+    {
+        if (_database.IsValueCreated)
+            _database.Value.Dispose();
+        Directory.Delete(_root, recursive: true);
+    }
 
     [Theory]
     [InlineData(0.0, "light")]
@@ -301,7 +317,7 @@ public sealed class PlayingNowTests : IDisposable
         var stopped = 0;
         var encode = Begin(Guid.NewGuid(), () => { stopped++; return Task.CompletedTask; });
         encode.WaitingForSlot = false;
-        var service = new PlaybackActivityService(_registry, new BrokenLoad(), _configuration, _clock, NullLogger<PlaybackActivityService>.Instance);
+        var service = new PlaybackActivityService(_registry, new BrokenLoad(), _configuration, _clock, NullLogger<PlaybackActivityService>.Instance, Diagnostics);
 
         _clock.Advance(TimeSpan.FromSeconds(125));
         await service.TickAsync();
@@ -317,7 +333,7 @@ public sealed class PlayingNowTests : IDisposable
         {
             encode.WaitingForSlot = false;
         }
-        var service = new PlaybackActivityService(_registry, new FixedLoad(0.99), _configuration, _clock, NullLogger<PlaybackActivityService>.Instance);
+        var service = new PlaybackActivityService(_registry, new FixedLoad(0.99), _configuration, _clock, NullLogger<PlaybackActivityService>.Instance, Diagnostics);
 
         await service.TickAsync();
 
@@ -454,14 +470,15 @@ public sealed class PlayingNowTests : IDisposable
     }
 
     [Fact]
-    public async Task GetAsync_ListsADirectPlaySessionWithNothingToStop()
+    public async Task GetAsync_ListsAPlayerWithoutAReadAsUnattributedWithNothingToStop()
     {
         _registry.ObserveWatch(Watch(Guid.NewGuid(), PlaybackTelemetryStates.Playing));
 
         var row = Assert.Single((await Read().GetAsync(CancellationToken.None)).Rows);
 
         Assert.Equal(PlayingNowKinds.Watching, row.Kind);
-        Assert.Equal(PlayingNowSteps.PlayingDirectly, row.Step);
+        Assert.Equal(PlayingNowSteps.Watching, row.Step);
+        Assert.Null(row.ObservedMethod);
         Assert.False(row.CanStop);
         Assert.Equal(string.Empty, row.Id);
     }
@@ -491,6 +508,90 @@ public sealed class PlayingNowTests : IDisposable
         Assert.Equal(42, row.StopsInSeconds);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task SameFilm_CountsEachSessionAndEachJobOnceWithoutGuessingWhoUsesIt(int jobCount)
+    {
+        var asset = Guid.NewGuid();
+        for (var i = 0; i < jobCount; i++)
+            Begin(asset, () => Task.CompletedTask);
+        var one = Watch(asset, PlaybackTelemetryStates.Playing);
+        _registry.ObserveWatch(one);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        var two = Watch(asset, PlaybackTelemetryStates.Paused);
+        _registry.ObserveWatch(two);
+
+        var list = await Read().GetAsync(CancellationToken.None);
+
+        Assert.Equal(2, list.WatchingCount);
+        Assert.Equal(jobCount, list.PreparingCount);
+        Assert.Equal(2 + jobCount, list.Rows.Count);
+        Assert.Single(list.Rows, r => r.ProfileId == one.ProfileId.ToString());
+        Assert.Single(list.Rows, r => r.ProfileId == two.ProfileId.ToString());
+        Assert.All(list.Rows.Where(r => r.Kind == PlayingNowKinds.PlaybackEncode), r => Assert.Null(r.ProfileId));
+        Assert.All(list.Rows.Where(r => r.Kind == PlayingNowKinds.Watching),
+            r => Assert.Equal(PlayingNowSteps.Watching, r.Step));
+    }
+
+    [Fact]
+    public async Task SameProfile_TwoDevicesCanShareAJobThenOneSwitchesToDirectAndCloses()
+    {
+        var asset = Guid.NewGuid();
+        var job = Begin(asset, () => Task.CompletedTask);
+        var profile = Guid.NewGuid();
+        var tv = Guid.NewGuid();
+        var tablet = Guid.NewGuid();
+        RequestAuthority Reader(Guid device) => new(PrincipalKind.Human, true, ActiveProfileId: profile, DeviceId: device);
+        foreach (var device in new[] { tv, tablet })
+        {
+            var watch = Watch(asset, PlaybackTelemetryStates.Playing) with { ProfileId = profile, DeviceId = device, ClientId = device };
+            _registry.ObserveEngineWatch(watch with { PlayerSessionId = PlaybackActivityRegistry.EngineWatchId(profile, asset, device) });
+            _registry.NoteRead(asset, job.Id, Reader(device));
+            _registry.ObserveWatch(watch);
+            _registry.ObserveWatch(watch with { PositionSeconds = 20 });
+        }
+
+        var shared = await Read().GetAsync(CancellationToken.None);
+        Assert.Equal(2, shared.WatchingCount);
+        Assert.Equal(1, shared.PreparingCount);
+        Assert.Equal(2, shared.Rows.Count(r => r.ProfileId == profile.ToString()));
+        Assert.Null(Assert.Single(shared.Rows, r => r.CanStop).DeviceId);
+
+        _registry.NoteRead(asset, reader: Reader(tv));
+        var mixed = await Read().GetAsync(CancellationToken.None);
+        Assert.Equal(2, mixed.WatchingCount);
+        Assert.Equal(tablet.ToString(), Assert.Single(mixed.Rows, r => r.CanStop).DeviceId);
+        Assert.Equal(tv.ToString(), Assert.Single(mixed.Rows, r => r.Step == PlayingNowSteps.PlayingDirectly).DeviceId);
+        _registry.ClosePlayersOf(profile, asset, tv);
+        Assert.Equal(tablet.ToString(), Assert.Single(_registry.Watches).DeviceId.ToString());
+    }
+
+    [Fact]
+    public async Task DistinctPackages_KeepTheirOwnReaders_AndOfflineCopiesNeverBorrowAViewer()
+    {
+        var asset = Guid.NewGuid();
+        var offline = _registry.BeginEncode(Guid.NewGuid(), PlayingNowKinds.OfflineEncode, asset, () => Task.CompletedTask);
+        var expected = new Dictionary<string, string>();
+        for (var i = 0; i < 2; i++)
+        {
+            var job = Begin(asset, () => Task.CompletedTask);
+            var session = Guid.NewGuid();
+            var watch = Watch(asset, PlaybackTelemetryStates.Playing) with { IsVault = true, Title = "Hidden", ClientId = session, DeviceId = null };
+            _registry.ObserveWatch(watch);
+            _registry.NoteRead(asset, job.Id, new RequestAuthority(PrincipalKind.Human, true, ActiveProfileId: watch.ProfileId, SessionId: session));
+            expected[job.Id.ToString()] = watch.ProfileId.ToString();
+        }
+
+        var list = await Read().GetAsync(CancellationToken.None);
+        Assert.Equal(2, list.WatchingCount);
+        Assert.Equal(3, list.PreparingCount);
+        Assert.All(list.Rows, row => Assert.Equal(PlayingNowReadService.VaultTitle, row.Title));
+        Assert.Null(Assert.Single(list.Rows, r => r.Id == offline.Id.ToString()).ProfileId);
+        Assert.All(list.Rows.Where(r => r.Kind == PlayingNowKinds.PlaybackEncode), row => Assert.Equal(expected[row.Id], row.ProfileId));
+    }
+
     private EncodeEntry Begin(Guid asset, Func<Task> stop) =>
         _registry.BeginEncode(Guid.NewGuid(), PlayingNowKinds.PlaybackEncode, asset, stop);
 
@@ -499,7 +600,41 @@ public sealed class PlayingNowTests : IDisposable
         _clock.GetUtcNow(), _clock.GetUtcNow());
 
     private PlaybackActivityService Service() => new(
-        _registry, new FixedLoad(0.6), _configuration, _clock, NullLogger<PlaybackActivityService>.Instance);
+        _registry, new FixedLoad(0.6), _configuration, _clock, NullLogger<PlaybackActivityService>.Instance, Diagnostics);
+
+    [Fact]
+    public void Usage_SplitsAtLocalMidnightAcrossDaylightSavingAndRemovesStopsBeforeStarts()
+    {
+        var day = new DateOnly(2026, 3, 7);
+        var range = DeliveryDiagnostics.Boundaries(day, 2, TimeZoneInfo.FindSystemTimeZoneById("America/Chicago"));
+        Assert.Equal(23 * 3600000, range[2] - range[1]);
+        var midnight = range[1];
+        var days = DeliveryDiagnostics.Summarize([
+            new() { StartMs = midnight - 5000, EndMs = midnight + 5000, IsStart = true },
+            new() { StartMs = midnight + 1000, EndMs = midnight + 4000, IsStart = true },
+            new() { StartMs = midnight + 4000, EndMs = midnight + 9000, IsStart = true },
+            new() { StartMs = midnight + 20000, EndMs = midnight + 20000 },
+        ], day, range);
+        Assert.Equal(new DeliveryDayDto(day, 1, 5, 1), days[0]);
+        Assert.Equal(new DeliveryDayDto(day.AddDays(1), 2, 13, 2), days[1]);
+    }
+
+    [Fact]
+    public async Task Stop_RechecksViewerIdentityBeforeCanceling()
+    {
+        var stopped = false;
+        var asset = Guid.NewGuid();
+        var encode = Begin(asset, () => { stopped = true; return Task.CompletedTask; });
+        var before = Assert.Single((await Read().GetAsync(default)).Rows);
+        _registry.ObserveWatch(Watch(asset, PlaybackTelemetryStates.Paused));
+        Assert.False(await _registry.StopCheckedAsync(encode.Id, before.StopToken, TimeSpan.FromMinutes(10)));
+        Assert.False(stopped);
+        var current = Assert.Single((await Read().GetAsync(default)).Rows);
+        Assert.Equal("paused", current.PlaybackState);
+        Assert.Single(current.AffectedViewers);
+        Assert.True(await _registry.StopCheckedAsync(encode.Id, current.StopToken, TimeSpan.FromMinutes(10)));
+        Assert.True(stopped);
+    }
 
     private PlayingNowReadService Read() => new(_registry, new FixedNames(), _configuration, _clock, new EncodeSlotGate(() => 2));
 
