@@ -81,6 +81,11 @@
             _retained = true;
             Playing.Retain();
         }
+        else if (!CanOpenSystemActivity && _retained)
+        {
+            Playing.Release();
+            _retained = false;
+        }
     }
 
     private void OnActivityChanged() => _ = InvokeAsync(StateHasChanged);

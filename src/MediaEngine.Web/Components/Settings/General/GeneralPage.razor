@@ -1,10 +1,6 @@
 @namespace MediaEngine.Web.Components.Settings
-@using MediaEngine.Web.Components.Settings.LibraryActivity
-@using MediaEngine.Web.Components.Settings.PlayingNow
 @inject IStringLocalizer<SharedStrings> L
 
-@* Server > General, four tabs (spec playing-now-and-general-tabs D16): General (name and address, language and region), Notifications
-   (the whole notifications panel and its email test), Library activity (what is being added) and Playing now (what is being watched and prepared). *@
 <div class="general-page" data-testid="general-page" data-tab="@Tab">
     @if (Tab == SettingsNav.NotificationsSubsection)
     {
@@ -14,25 +10,17 @@
             <NotificationsMailServer />
         </section>
     }
-    else if (Tab == SettingsNav.LibraryActivitySubsection)
-    {
-        <GeneralFaceActivityLine />
-        <LibraryActivityPage ShowTitle="false" />
-    }
-    else if (Tab == SettingsNav.PlayingNowSubsection)
-    {
-        <PlayingNowPage />
-    }
     else
     {
         <GeneralNameAddressPanel />
+        <AppLink Href="/settings/network/home">@L["Settings_CheckConnections"]</AppLink>
 
         <LanguageRegionPanel />
     }
 </div>
 
 @code {
-    /// <summary>The tab's address segment (notifications, library-activity, playing-now), or empty for General itself.</summary>
+    /// <summary>The tab's address segment (notifications), or empty for General itself.</summary>
     [Parameter] public string? Subsection { get; set; }
 
     private string Tab => string.IsNullOrWhiteSpace(Subsection) ? string.Empty : Subsection.Trim().ToLowerInvariant();

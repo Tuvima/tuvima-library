@@ -1,0 +1,297 @@
+@namespace MediaEngine.Web.Components.Settings.PlayingNow
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Services.Integration
+@inject IStringLocalizer<SharedStrings> L
+@inject IEngineApiClient Api
+@inject MediaEngine.Web.Services.Ui.IAppDialogService Dialogs
+@inject NavigationManager Nav
+@implements IDisposable
+
+<div class="report" data-testid="delivery-report">
+    <div class="controls">
+        <AppSelect Native="true" Label="@L["Monitor_Type"].Value" Options="Kinds" Value="@_kind" ValueChanged="ChangeKind" />
+        <AppSelect Native="true" Label="@L["Monitor_Range"].Value" Options="Periods" Value="@_days" ValueChanged="ChangeRange" />
+        <AppTextField InputType="AppInputType.Date" Label="@L["Monitor_End"].Value" Value="@_end" ValueChanged="ChangeEnd" />
+        <AppButton Label="@L["Monitor_Refresh"].Value" Disabled="_busy" OnClick="LoadAsync" />
+    </div>
+    @if (_busy)
+    {
+        <p role="status">@L["PlayingNow_Loading"]</p>
+    }
+    else if (_report is not { } report)
+    {
+        <p role="alert">@L["Monitor_Failed"]</p>
+    }
+    else
+    {
+        @if (report.KeepDays == 0)
+        {
+            <p>@L["Monitor_OffHelp"]</p>
+        }
+        else
+        {
+            <p>@L["Monitor_Coverage", report.TimeZone, report.AsOf.ToString("g")] @L["Monitor_KeepLabel", DayLabel(report.KeepDays)]</p>
+            @if (report.Truncated)
+            {
+                <AppAlert Severity="AppSeverity.Warning">@L["Monitor_Limit"]</AppAlert>
+            }
+            @if (Usage)
+            {
+                var plays = report.Sessions.Where(s => s.ViewerSeconds > 0).ToArray();
+                var starts = plays.Count(s => s.StartedInRange);
+                var maxTime = report.Days.Max(d => d.ViewerSeconds);
+                <MonitorMetrics>
+                    <MonitorMetric><Label>@L["Monitor_Starts"]</Label><Value>@starts</Value></MonitorMetric>
+                    <MonitorMetric><Label>@L["Monitor_Time"]</Label><Value>@Duration(plays.Sum(s => s.ViewerSeconds))</Value></MonitorMetric>
+                    <MonitorMetric><Label>@L["Monitor_Profiles"]</Label><Value>@plays.Select(s => s.ProfileId).Distinct().Count()</Value></MonitorMetric>
+                    <MonitorMetric><Label>@L["Monitor_Peak"]</Label><Value>@report.Days.Max(d => d.Peak)</Value></MonitorMetric>
+                </MonitorMetrics>
+                <p>@L["Monitor_Attempts", report.Sessions.Count - plays.Length] · <AppLink Href="@History()">@L["Monitor_Inspect"]</AppLink></p>
+                @if (plays.Length > 0)
+                {
+                    <h3>@L["Monitor_Day"]</h3>
+                    <p>@L["Monitor_DayHelp"]</p>
+                    @foreach (var day in report.Days)
+                    {
+                        <div class="bar">
+                            <AppLink Href="@History(day.Date)">@day.Date.ToString("MMM d")</AppLink>
+                            <AppProgressBar Value="@Percent(day.ViewerSeconds, maxTime)" Decorative="true" />
+                            <span>@L["Monitor_StartsCount", day.Starts] · @Duration(day.ViewerSeconds) · @L["Monitor_PeakCount", day.Peak]</span>
+                        </div>
+                    }
+                    <h3>@L["Monitor_Methods"]</h3>
+                    <p>@L["Monitor_MethodHelp"]</p>
+                    @foreach (var method in plays.Where(s => s.StartedInRange).GroupBy(s => s.Method).OrderByDescending(g => g.Count()))
+                    {
+                        <div class="bar">
+                            <AppLink Href="@History(method: method.Key)">@Method(method.Key)</AppLink>
+                            <AppProgressBar Value="@Percent(method.Count(), starts)" Decorative="true" />
+                            <span>@L["Monitor_Total", method.Count(), starts] · @L["Monitor_Rate", Percent(method.Count(), starts)]</span>
+                        </div>
+                    }
+                    @if (starts == 0)
+                    {
+                        <p>@L["Monitor_NoStarts"]</p>
+                    }
+                    <div class="controls">
+                        <AppSelect Native="true" Label="@L["Monitor_Group"].Value" Options="Groups" @bind-Value="_group" />
+                        <AppSelect Native="true" Label="@L["Monitor_Sort"].Value" Options="Measures" @bind-Value="_measure" />
+                    </div>
+                    @foreach (var item in plays.GroupBy(Group).OrderByDescending(Value).Take(10))
+                    {
+                        <div class="bar">
+                            <strong>@Label(item.First())</strong>
+                            <AppProgressBar Value="@Percent(Value(item), Value(plays))" Decorative="true" />
+                            <span>@L["Monitor_StartsCount", item.Count(s => s.StartedInRange)] · @Duration(item.Sum(s => s.ViewerSeconds))</span>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p>@L["Monitor_Empty"]</p>
+                }
+            }
+            else
+            {
+                var matches = report.Sessions.Where(Matches).ToList();
+                <AppTextField InputType="AppInputType.Search" Label="@L["Monitor_Search"].Value" @bind-Value="_search" Immediate="true" />
+                <div class="controls">
+                    <AppSelect Native="true" Label="@L["Monitor_Method"].Value" Options="@Options(report.Sessions.Select(s => s.Method), Method)" @bind-Value="_method" />
+                    <AppSelect Native="true" Label="@L["Monitor_Outcome"].Value" Options="@Options(report.Sessions.Select(s => s.Outcome), Words)" @bind-Value="_outcome" />
+                    <AppSelect Native="true" Label="@L["Monitor_Media"].Value" Options="@Options(report.Sessions.Select(s => s.MediaType), Words)" @bind-Value="_media" />
+                    <AppSelect Native="true" Label="@L["Monitor_Connection"].Value" Options="@Options(report.Sessions.Select(s => s.Connection), Words)" @bind-Value="_connection" />
+                </div>
+                <div class="summary">
+                    <strong>@L["Monitor_Count", matches.Count]</strong>
+                    <AppButton Label="@L["Monitor_Clear"].Value" ButtonStyle="AppButtonStyle.Text" OnClick="Clear" />
+                </div>
+                @if (matches.Count == 0)
+                {
+                    <p>@L[report.Sessions.Count == 0 ? "Monitor_Empty" : "Monitor_NoResult"]</p>
+                }
+                @foreach (var session in matches.Take(_limit))
+                {
+                    <details>
+                        <summary>
+                            <span class="session">
+                                <span>@session.StartedAt.ToString("MMM d · HH:mm")<small>@session.Profile</small></span>
+                                <strong>@session.Title<small>@Show(session.Device) · @Show(session.Client)</small></strong>
+                                <span>@Method(session.Method)<small>@Words(session.Outcome) · @Duration(session.ViewerSeconds)</small></span>
+                            </span>
+                        </summary>
+                        <dl>
+                            <dt>@L["Monitor_Libraries"]</dt><dd>@Show(session.Library) · @session.MediaType</dd>
+                            <dt>@L["Monitor_Connection"]</dt><dd>@Words(session.Connection)</dd>
+                            <dt>@L["Monitor_Last"]</dt><dd>@session.LastSeen.ToString("g")</dd>
+                            <dt>@L["Monitor_Position"]</dt><dd>@PlayingNowText.Clock(session.PositionSeconds) / @(session.DurationSeconds is { } n ? PlayingNowText.Clock(n) : Show(null))</dd>
+                            <dt>@L["Monitor_Observed"]</dt><dd>@Show(string.Join(" · ", session.Methods.Select(Method)))</dd>
+                        </dl>
+                    </details>
+                }
+                @if (matches.Count > _limit)
+                {
+                    <AppButton Label="@L["Monitor_More"].Value" OnClick="@(() => _limit += 50)" />
+                }
+            }
+        }
+        @if (!Usage || report.KeepDays == 0)
+        {
+            <section>
+                <h3>@L["Monitor_Retention"]</h3>
+                <p>@L["Monitor_Privacy"]</p>
+                <div class="controls">
+                    <AppSelect Native="true" Label="@L["Monitor_Keep"].Value" Options="Retention" @bind-Value="_keep" />
+                    <AppButton Label="@L["Monitor_Apply"].Value" OnClick="SaveAsync" Disabled="@(_saving || _keep == report.KeepDays.ToString())" />
+                </div>
+                <p role="status">@_status</p>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public bool Usage { get; set; }
+    [SupplyParameterFromQuery(Name = "period")] private string? Period { get; set; }
+    [SupplyParameterFromQuery(Name = "kind")] private string? Kind { get; set; }
+    [SupplyParameterFromQuery(Name = "end")] private string? End { get; set; }
+    [SupplyParameterFromQuery(Name = "method")] private string? SelectedMethod { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private DeliveryReportDto? _report;
+    private bool _busy, _saving;
+    private int _limit = 50;
+    private int _generation;
+    private string _kind = "watch", _days = "7";
+    private string? _end, _keep, _search, _method, _media, _connection, _outcome, _status;
+    private string? _measure = "Time", _group = "Profiles";
+    private string? _loaded;
+
+    private IReadOnlyList<AppSelectOption> Kinds => [new("watch", L["Monitor_Watch"].Value), new("listen", L["Monitor_Listen"].Value)];
+    private string DayLabel(int days) => days == 1 ? L["Monitor_OneDay"].Value : L["Monitor_Days", days].Value;
+    private IReadOnlyList<AppSelectOption> Ranges => [.. new[] { 1, 7, 30 }.Select(n => new AppSelectOption(n.ToString(), DayLabel(n)))];
+    private IReadOnlyList<AppSelectOption> Periods => Enumerable.Range(1, 30)
+        .Select(n => new AppSelectOption(n.ToString(), DayLabel(n))).ToArray();
+    private IReadOnlyList<AppSelectOption> Retention => [new("0", L["Monitor_Off"].Value), .. Ranges];
+    private IReadOnlyList<AppSelectOption> Groups =>
+        [new("Profiles", L["Monitor_Profiles"].Value), new("Titles", L["Monitor_Titles"].Value),
+         new("Libraries", L["Monitor_Libraries"].Value), new("Devices", L["Monitor_Devices"].Value),
+         new("Clients", L["Monitor_Clients"].Value)];
+    private IReadOnlyList<AppSelectOption> Measures => [new("Time", L["Monitor_Time"].Value), new("Starts", L["Monitor_Starts"].Value)];
+    private AppSelectOption[] Options(IEnumerable<string> items, Func<string,string> label) =>
+        [new("", L["Monitor_All"].Value), .. items.Distinct().Order().Select(v => new AppSelectOption(v, label(v)))];
+
+    private string Method(string key) => L[PlayingNowText.StepKey(key)].Value;
+    private static string Words(string value) => System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(value.Replace('_', ' '));
+    private string Show(string? text) => string.IsNullOrWhiteSpace(text) ? L["Monitor_Unavailable"].Value : text;
+    private string Duration(double seconds) => seconds >= 3600 ? L["Monitor_Duration", (int)seconds / 3600, (int)seconds / 60 % 60]
+        : L["Monitor_Minutes", (int)seconds / 60, (int)seconds % 60];
+    private static int Percent(double part, double total) => total <= 0 ? 0 : (int)Math.Round(100 * part / total);
+    private string Group(DeliverySessionDto s) => _group == "Profiles" ? s.ProfileId.ToString() : Label(s);
+    private string Label(DeliverySessionDto s) => Show(_group switch
+    {
+        "Titles" => s.Title, "Libraries" => s.Library, "Devices" => s.Device, "Clients" => s.Client, _ => s.Profile,
+    });
+    private double Value(IEnumerable<DeliverySessionDto> group) => _measure == "Time" ? group.Sum(s => s.ViewerSeconds) : group.Count(s => s.StartedInRange);
+    private string History(DateOnly? day = null, string? method = null) =>
+        $"/settings/activity/history?kind={_kind}&period={(day is null ? _days : "1")}&end={day?.ToString("yyyy-MM-dd") ?? _end}&method={method}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == Nav.Uri)
+            return;
+        _loaded = Nav.Uri;
+        _kind = Kind == "listen" ? "listen" : "watch";
+        _days = int.TryParse(Period, out var days) && days is >= 1 and <= 30 ? days.ToString() : "7";
+        _end = DateOnly.TryParseExact(End, "yyyy-MM-dd", out _) ? End : null;
+        Clear();
+        _method = SelectedMethod;
+        await LoadAsync();
+    }
+
+    private void Clear()
+    {
+        _search = _method = _outcome = _media = _connection = null;
+        _limit = 50;
+    }
+
+    private bool Matches(DeliverySessionDto s) =>
+        (string.IsNullOrEmpty(_method) || _method == s.Method)
+        && (string.IsNullOrEmpty(_media) || _media == s.MediaType)
+        && (string.IsNullOrEmpty(_outcome) || _outcome == s.Outcome)
+        && (string.IsNullOrEmpty(_connection) || _connection == s.Connection)
+        && (string.IsNullOrWhiteSpace(_search) || string.Join(" ", s.Title, s.Profile, s.Device, s.Client, s.Library)
+            .Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
+    private void ChangeKind(string? value) { _kind = value ?? "watch"; NavigatePeriod(); }
+    private void ChangeRange(string? value) { _days = value ?? "7"; NavigatePeriod(); }
+    private void ChangeEnd(string? value) { _end = value; NavigatePeriod(); }
+
+    private void NavigatePeriod()
+    {
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["kind"] = _kind, ["period"] = _days, ["end"] = _end, ["method"] = null,
+        }), replace: true);
+    }
+
+    private async Task LoadAsync()
+    {
+        var generation = ++_generation;
+        _busy = true;
+        _report = null;
+        try
+        {
+            var result = await Api.GetDeliveryReportAsync(int.Parse(_days), _kind,
+                DateOnly.TryParseExact(_end, "yyyy-MM-dd", out var date) ? date : null, _lifetime.Token);
+            if (generation != _generation)
+                return;
+            _report = result;
+            _keep = result?.KeepDays.ToString();
+            if (result is { Days.Count: > 0 } && string.IsNullOrEmpty(_end))
+                _end = result.Days[^1].Date.ToString("yyyy-MM-dd");
+            _limit = 50;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { }
+        finally
+        {
+            if (generation == _generation)
+                _busy = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_report is not { } current || !int.TryParse(_keep, out var days) || _saving)
+            return;
+
+        _saving = true;
+        _status = null;
+        try
+        {
+            if (days < current.KeepDays && await Dialogs.ShowMessageBoxAsync(L["Monitor_Confirm"], L["Monitor_Purge"],
+                yesText: L["Monitor_Apply"], noText: L["Monitor_Cancel"]) != true)
+            {
+                _keep = current.KeepDays.ToString();
+                return;
+            }
+            if (_lifetime.IsCancellationRequested)
+                return;
+            var ok = await Api.SetDeliveryRetentionAsync(days, _lifetime.Token);
+            _status = L[ok ? "Monitor_Saved" : "Monitor_SaveFailed"];
+            if (ok && !_lifetime.IsCancellationRequested)
+                await LoadAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _status = L["Monitor_SaveFailed"];
+        }
+        finally { _saving = false; }
+    }
+
+    public void Dispose()
+    {
+        _generation++;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

@@ -1,0 +1,7 @@
+span {
+    display: flex; flex-direction: column; justify-content: space-between; gap: var(--tl-space-2);
+    background: var(--tl-bg-surface); border: 1px solid var(--tl-border-default);
+    border-radius: var(--tl-radius-md); padding: var(--tl-space-3);
+    color: var(--tl-text-secondary); font-size: var(--tl-type-secondary-size); overflow-wrap: anywhere;
+}
+strong { color: var(--tl-text-primary); font-size: var(--tl-type-page-title-size); font-variant-numeric: tabular-nums; }

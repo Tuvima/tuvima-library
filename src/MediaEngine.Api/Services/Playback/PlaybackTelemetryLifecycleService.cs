@@ -41,7 +41,17 @@ public sealed class PlaybackTelemetryLifecycleService(
     }
 
     /// <summary>A player said it closed this film: it stops counting as a viewer at once, so the film's conversions stop.</summary>
-    public void NotePlayerClosed(Guid profileId, Guid assetId) => playing.ClosePlayersOf(profileId, assetId);
+    public async Task NotePlayerClosedAsync(Guid profileId, Guid assetId, CancellationToken ct)
+    {
+        if (http.HttpContext is not { } context)
+        {
+            return;
+        }
+
+        var authority = await context.RequestServices.GetRequiredService<IRequestAuthorityResolver>()
+            .ResolveAsync(context, ct).ConfigureAwait(false);
+        playing.ClosePlayersOf(profileId, assetId, authority.DeviceId ?? authority.SessionId);
+    }
 
     public async Task<IReadOnlyList<PlaybackTelemetryTransition>> ObserveAsync(
         Guid playerSessionId,
@@ -101,6 +111,11 @@ public sealed class PlaybackTelemetryLifecycleService(
         // The light asset row above carries ids only; a new session's record keeps the title, so it gets the full row.
         var shown = transitions.Any(transition => transition.WasCreated) ? await catalogue.DisplayContextAsync(asset, ct).ConfigureAwait(false) : asset;
         await activity.RecordPlaybackAsync(transitions, shown, clientFacts.Device, ct).ConfigureAwait(false);
+        foreach (var transition in transitions)
+        {
+            playing.RecordInterval(transition);
+        }
+
         await NoteWatchAsync(transitions, shown, clientFacts.Device.Name, ct).ConfigureAwait(false);
         return transitions;
     }
@@ -138,10 +153,12 @@ public sealed class PlaybackTelemetryLifecycleService(
             ? $"{shown.ShowName} · S{shown.SeasonNumber}E{shown.EpisodeNumber}"
             : null;
         var now = clock.GetUtcNow();
+        var clientId = authority.DeviceId ?? authority.SessionId;
         playing.ObserveEngineWatch(new WatchEntry(
-            PlaybackActivityRegistry.EngineWatchId(profileId, assetId), assetId, accountId, profileId, clientFacts.DeviceId, clientFacts.Device.Name,
+            PlaybackActivityRegistry.EngineWatchId(profileId, assetId, clientId), assetId, accountId, profileId, clientFacts.DeviceId, clientFacts.Device.Name,
             shown.Title, episode, shown.CoverSmallUrl ?? shown.CoverUrl, isVault, PlaybackTelemetryStates.Playing,
-            0, null, now, now));
+            0, null, now, now)
+        { ClientId = clientId });
     }
 
     /// <summary>Tells the live Playing now list about this session. Best effort: it never fails playback.</summary>
@@ -178,7 +195,12 @@ public sealed class PlaybackTelemetryLifecycleService(
             playing.ObserveWatch(new WatchEntry(
                 session.PlayerSessionId, assetId, session.AccountId, session.ProfileId, session.DeviceId, deviceName,
                 shown.Title, episode, shown.CoverSmallUrl ?? shown.CoverUrl, isVault, session.State,
-                session.LastPositionSeconds, session.DurationSeconds, session.StartedAt, session.LastObservedAt));
+                session.LastPositionSeconds, session.DurationSeconds, session.StartedAt, session.LastObservedAt)
+            {
+                Client = $"{session.Client.Name} {session.Client.Version}".Trim(),
+                Connection = session.Delivery.ConnectionType,
+                ClientId = session.DeviceId ?? session.AuthoritySessionId,
+            });
         }
     }
 

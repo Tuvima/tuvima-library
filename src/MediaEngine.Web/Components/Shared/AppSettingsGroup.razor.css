@@ -59,3 +59,11 @@
 .app-settings-group--danger .app-settings-group__heading {
     color: var(--tl-text-danger);
 }
+
+@media (max-width: 600px) {
+    .app-settings-group__head, .app-settings-group__actions {
+        flex-wrap: wrap;
+        max-width: 100%;
+        gap: var(--tl-space-2);
+    }
+}

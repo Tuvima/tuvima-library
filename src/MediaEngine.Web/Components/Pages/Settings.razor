@@ -61,8 +61,6 @@ else
                    FixedColumnTree="true"
                    ShowMobileNavigation="false">
     <div class="settings-shell-content" @ref="_contentElement">
-        @if (!HidesPhonePageSelector)
-        {
         <nav class="settings-mobile-navigation" aria-label="@L["Settings_SettingsPageSelector"].Value">
             <label class="settings-mobile-navigation__label" for="settings-mobile-page">@L["Settings_SettingsPage"]</label>
             <div class="settings-mobile-navigation__control">
@@ -84,7 +82,6 @@ else
                 </AppSelect>
             </div>
         </nav>
-        }
 
         <MediaEngine.Web.Components.Vault.VaultHiddenReminder />
 
@@ -96,7 +93,7 @@ else
                            PageNotice="@PageNoticeFragment"
                            Tabs="@PageTabsFragment"
                            AdvancedWarning="@IsAdvancedTabOpen">
-            <div @key="DeviceContext.DeviceClass" class="@PageCanvasClass">
+            <div @key="@((DeviceContext.DeviceClass, Session.AccountId, Session.ActiveProfileId, _activeSection, ProfileDetailId))" class="@PageCanvasClass">
                 <AdministratorSurfaceGate Required="@(_profileRoleLoaded && RequiresAdministratorSurface)">
                 @if (ShouldDeferForRoleResolution)
                 {
@@ -146,7 +143,7 @@ else
                             case SettingsSection.Overview:
                                 @if (_activeSubsection == SettingsNav.ActivitySubsection)
                                 {
-                                    <ActivityPage Scope="@ActivityScope" />
+                                    <ActivityPage FixedScope="true" />
                                 }
                                 else if (_activeSubsection == SettingsNav.TasteSubsection)
                                 {
@@ -159,6 +156,10 @@ else
                                 else if (_activeSubsection == SettingsNav.AccountsSubsection)
                                 {
                                     <OverviewAccountsPage />
+                                }
+                                else if (_activeSubsection == SettingsNav.DeviceSubsection)
+                                {
+                                    <ThisBrowserVideoSection />
                                 }
                                 else if (_activeSubsection == SettingsNav.PreferencesSubsection && _activeProfile is not null)
                                 {
@@ -216,6 +217,7 @@ else
                                 }
                                 else
                                 {
+                                    <AppLink Href="/settings/activity/performance">@L["Settings_CheckPerformance"]</AppLink>
                                     <SystemSummaryPage />
                                 }
                                 break;
@@ -235,6 +237,7 @@ else
                                 break;
                             case SettingsSection.LibraryRules:
                                 <LibraryRulesPage />
+                                <HomeLanesSettings SharedOnly="true" />
                                 break;
                             case SettingsSection.LocalAi:
                                 <LocalAiSettingsTab Subsection="@_activeSubsection" />
@@ -247,6 +250,9 @@ else
                                 break;
                             case SettingsSection.LiveTv:
                                 <LiveTvSettingsTab Subsection="@_activeSubsection" />
+                                break;
+                            case SettingsSection.ServerActivity:
+                                <ServerActivityPage Subsection="@_activeSubsection" />
                                 break;
                             case SettingsSection.General:
                                 <GeneralPage Subsection="@_activeSubsection" />
@@ -378,7 +384,6 @@ else
             : null;
 
     // On a phone these pages are full pages with their own title bar and one back arrow, so the page selector is left out.
-    private bool HidesPhonePageSelector => DeviceContext.IsPhone && _activeSection is SettingsSection.Overview or SettingsSection.Profiles;
 
     private RoutedPageQuery Query => RoutedPageQuery.From(RoutedUri ?? Nav.Uri);
     public string? IngestionView => Query.String("view");
@@ -481,10 +486,10 @@ else
             ? RenderPageTabs(location)
             : null;
 
-    private RenderFragment ProfileTabsFragment => @<ProfileTabs ProfileId="@ProfileDetailId" Active="@ProfileTab" />;
+    private RenderFragment ProfileTabsFragment => @<ProfileTabs Phone="@DeviceContext.IsPhone" ProfileId="@ProfileDetailId" Active="@ProfileTab" />;
 
     private RenderFragment RenderPageTabs(SettingsMenuLocation location) =>
-        @<SettingsPageTabs Tabs="@location.Page.Tabs" Active="@location.Tab" PageLabel="@location.Page.Label" ReviewCount="@Attention.ReviewCount" />;
+        @<SettingsPageTabs @key="_activeSection" Phone="@DeviceContext.IsPhone" Tabs="@location.Page.Tabs" Active="@location.Tab" PageLabel="@location.Page.Label" ReviewCount="@Attention.ReviewCount" />;
 
     // The page's Advanced tab is open: the frame draws the one warning line first.
     private bool IsAdvancedTabOpen => CurrentLocation?.Tab?.IsAdvanced == true && !IsMobileRouteUnavailable;
@@ -824,6 +829,9 @@ else
             _activeSubsection = subsection.Slug;
         }
 
+        if (_activeSection == SettingsSection.General && _activeSubsection is SettingsNav.PlayingNowSubsection or SettingsNav.LibraryActivitySubsection)
+            _activeSection = SettingsSection.ServerActivity;
+
         if (!IsValidDetailRoute(_activeSection, _activeSubsection, Detail))
         {
             _notFound = true;
@@ -1005,7 +1013,9 @@ else
 
     private string? GetSectionDescription(SettingsSection section) => section switch
     {
-        SettingsSection.Overview => _activeSubsection == SettingsNav.ActivitySubsection
+        SettingsSection.Overview => _activeSubsection == SettingsNav.DeviceSubsection
+            ? "These choices stay in this browser. Other devices keep their own settings."
+            : _activeSubsection == SettingsNav.ActivitySubsection
                 ? "Everything you have watched, listened to and read, and what you added to My list."
             : _activeSubsection == SettingsNav.TasteSubsection
                 ? "What the Library has learned you enjoy. Remove what is not you, or add what is."
@@ -1055,6 +1065,14 @@ else
         {
             SettingsNav.LiveTvRecordingSubsection => "Where recordings are saved, and who may record.",
             _ => "Antenna boxes and IPTV sources, with their channels and guide.",
+        },
+        SettingsSection.ServerActivity => _activeSubsection switch
+        {
+            SettingsNav.HistorySubsection => "Inspect a playback session and its outcome.",
+            SettingsNav.UsageSubsection => "See how people use this server and open the sessions behind each total.",
+            SettingsNav.PerformanceSubsection => "Compare stream traffic, processor use and conversion work on this server.",
+            SettingsNav.LibraryActivitySubsection => "Scans, imports and background work across libraries.",
+            _ => "Who is playing what and how the server is delivering it.",
         },
         SettingsSection.General => "The Library's name and address, language and region, and what the Library tells you about and where those messages go.",
         SettingsSection.Integrations => "Credentials and webhooks that let other software use Library.",

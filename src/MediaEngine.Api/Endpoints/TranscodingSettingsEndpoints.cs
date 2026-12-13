@@ -1,3 +1,4 @@
+using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.Settings;
@@ -15,11 +16,19 @@ namespace MediaEngine.Api.Endpoints;
 /// </summary>
 public static class TranscodingSettingsEndpoints
 {
+    private static readonly Lock SaveGate = new();
+
+    private static string Revision(ContractTranscodingSettings value) =>
+        "\"" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(value))) + "\"";
+
     public static RouteGroupBuilder MapTranscodingSettings(this RouteGroupBuilder grp)
     {
-        grp.MapGet("/transcoding", (IConfigurationLoader configLoader) =>
+        grp.MapGet("/transcoding", (IConfigurationLoader configLoader, HttpContext context) =>
         {
-            return Results.Ok(SettingsContractMapper.ToContract(configLoader.LoadTranscoding()));
+            var value = SettingsContractMapper.ToContract(configLoader.LoadTranscoding());
+            context.Response.Headers.ETag = Revision(value);
+            return Results.Ok(value);
         })
         .WithName("GetTranscodingSettings")
         .WithSummary("Returns playback encode, FFmpeg, and offline variant policy.")
@@ -28,53 +37,20 @@ public static class TranscodingSettingsEndpoints
 
         grp.MapPut("/transcoding", (
             ContractTranscodingSettings request,
+            HttpContext context,
             IConfigurationLoader configLoader) =>
         {
-            var settings = SettingsContractMapper.ToStorage(request);
-            // The scrub-preview switch belongs to PUT /settings/playback/scrub-previews (which also removes the cache); an encode-settings
-            // save that carries a stale copy of it must not change it.
-            settings.ScrubPreviews = configLoader.LoadTranscoding().ScrubPreviews;
-            settings.MaxConcurrentTranscodes = Math.Clamp(settings.MaxConcurrentTranscodes, 1, 8);
-            settings.GraceSecondsAfterLastViewer = Math.Clamp(settings.GraceSecondsAfterLastViewer, 10, 3600);
-            settings.PausedCountsAsWatchingMinutes = Math.Clamp(settings.PausedCountsAsWatchingMinutes, 1, 240);
-            settings.ShadowStorageLimitGb = Math.Clamp(settings.ShadowStorageLimitGb, 1, 10_000);
-            settings.VariantRetentionDays = Math.Clamp(settings.VariantRetentionDays, 1, 3650);
-            settings.HardwareAcceleration = string.IsNullOrWhiteSpace(settings.HardwareAcceleration)
-                ? "auto"
-                : settings.HardwareAcceleration.Trim().ToLowerInvariant();
-            settings.MaintenanceWindow = string.IsNullOrWhiteSpace(settings.MaintenanceWindow)
-                ? "01:00-05:00"
-                : settings.MaintenanceWindow.Trim();
-            settings.VariantCachePath = string.IsNullOrWhiteSpace(settings.VariantCachePath)
-                ? ".data/variants"
-                : settings.VariantCachePath.Trim();
-            settings.DefaultMobileProfile = string.IsNullOrWhiteSpace(settings.DefaultMobileProfile)
-                ? settings.QualityProfiles.FirstOrDefault()?.Name ?? "mobile"
-                : settings.DefaultMobileProfile.Trim();
-            settings.AdaptiveHls.ProfileName = string.IsNullOrWhiteSpace(settings.AdaptiveHls.ProfileName)
-                ? "tv-adaptive-hls"
-                : settings.AdaptiveHls.ProfileName.Trim().ToLowerInvariant();
-            settings.AdaptiveHls.SegmentSeconds = Math.Clamp(settings.AdaptiveHls.SegmentSeconds, 2, 12);
-            settings.AdaptiveHls.AccessLifetimeMinutes = Math.Clamp(settings.AdaptiveHls.AccessLifetimeMinutes, 15, 720);
-            settings.AdaptiveHls.PreparationWaitSeconds = Math.Clamp(settings.AdaptiveHls.PreparationWaitSeconds, 1, 60);
-            settings.AdaptiveHls.CleanupIntervalMinutes = Math.Clamp(settings.AdaptiveHls.CleanupIntervalMinutes, 1, 1440);
-            settings.AdaptiveHls.Renditions = settings.AdaptiveHls.Renditions
-                .Where(rendition => rendition.Height is >= 144 and <= 4320
-                    && rendition.VideoBitrateKbps is >= 100 and <= 100_000)
-                .OrderByDescending(rendition => rendition.Height)
-                .GroupBy(rendition => rendition.Height)
-                .Select(group => group.First())
-                .Take(8)
-                .ToList();
-            foreach (var rendition in settings.AdaptiveHls.Renditions)
+            lock (SaveGate)
             {
-                rendition.Name = string.IsNullOrWhiteSpace(rendition.Name) ? $"{rendition.Height}p" : rendition.Name.Trim();
-                rendition.MaxRateKbps = Math.Max(rendition.VideoBitrateKbps, rendition.MaxRateKbps);
-                rendition.BufferSizeKbps = Math.Max(rendition.MaxRateKbps, rendition.BufferSizeKbps);
-            }
+                var current = configLoader.LoadTranscoding();
+                if (context.Request.Headers.IfMatch is { Count: > 0 } expected
+                    && !expected.Contains(Revision(SettingsContractMapper.ToContract(current))))
+                {
+                    return ApiErrors.Problem(StatusCodes.Status412PreconditionFailed, "Settings changed", "Reload the playback settings and try again.");
+                }
 
-            configLoader.SaveTranscoding(settings);
-            return Results.Ok(SettingsContractMapper.ToContract(settings));
+                return Save(request, configLoader, context, current);
+            }
         })
         .WithName("UpdateTranscodingSettings")
         .WithSummary("Saves playback encode, FFmpeg, and offline variant policy.")
@@ -118,5 +94,57 @@ public static class TranscodingSettingsEndpoints
         .RequireEffectiveAdministrator();
 
         return grp;
+    }
+
+    private static IResult Save(ContractTranscodingSettings request, IConfigurationLoader configLoader,
+        HttpContext context, MediaEngine.Domain.Configuration.TranscodingSettings current)
+    {
+        var settings = SettingsContractMapper.ToStorage(request);
+        // The scrub-preview switch belongs to PUT /settings/playback/scrub-previews (which also removes the cache); an encode-settings
+        // save that carries a stale copy of it must not change it.
+        settings.ScrubPreviews = current.ScrubPreviews;
+        settings.MaxConcurrentTranscodes = Math.Clamp(settings.MaxConcurrentTranscodes, 1, 8);
+        settings.GraceSecondsAfterLastViewer = Math.Clamp(settings.GraceSecondsAfterLastViewer, 10, 3600);
+        settings.PausedCountsAsWatchingMinutes = Math.Clamp(settings.PausedCountsAsWatchingMinutes, 1, 240);
+        settings.ShadowStorageLimitGb = Math.Clamp(settings.ShadowStorageLimitGb, 1, 10_000);
+        settings.VariantRetentionDays = Math.Clamp(settings.VariantRetentionDays, 1, 3650);
+        settings.HardwareAcceleration = string.IsNullOrWhiteSpace(settings.HardwareAcceleration)
+            ? "auto"
+            : settings.HardwareAcceleration.Trim().ToLowerInvariant();
+        settings.MaintenanceWindow = string.IsNullOrWhiteSpace(settings.MaintenanceWindow)
+            ? "01:00-05:00"
+            : settings.MaintenanceWindow.Trim();
+        settings.VariantCachePath = string.IsNullOrWhiteSpace(settings.VariantCachePath)
+            ? ".data/variants"
+            : settings.VariantCachePath.Trim();
+        settings.DefaultMobileProfile = string.IsNullOrWhiteSpace(settings.DefaultMobileProfile)
+            ? settings.QualityProfiles.FirstOrDefault()?.Name ?? "mobile"
+            : settings.DefaultMobileProfile.Trim();
+        settings.AdaptiveHls.ProfileName = string.IsNullOrWhiteSpace(settings.AdaptiveHls.ProfileName)
+            ? "tv-adaptive-hls"
+            : settings.AdaptiveHls.ProfileName.Trim().ToLowerInvariant();
+        settings.AdaptiveHls.SegmentSeconds = Math.Clamp(settings.AdaptiveHls.SegmentSeconds, 2, 12);
+        settings.AdaptiveHls.AccessLifetimeMinutes = Math.Clamp(settings.AdaptiveHls.AccessLifetimeMinutes, 15, 720);
+        settings.AdaptiveHls.PreparationWaitSeconds = Math.Clamp(settings.AdaptiveHls.PreparationWaitSeconds, 1, 60);
+        settings.AdaptiveHls.CleanupIntervalMinutes = Math.Clamp(settings.AdaptiveHls.CleanupIntervalMinutes, 1, 1440);
+        settings.AdaptiveHls.Renditions = settings.AdaptiveHls.Renditions
+            .Where(rendition => rendition.Height is >= 144 and <= 4320
+                && rendition.VideoBitrateKbps is >= 100 and <= 100_000)
+            .OrderByDescending(rendition => rendition.Height)
+            .GroupBy(rendition => rendition.Height)
+            .Select(group => group.First())
+            .Take(8)
+            .ToList();
+        foreach (var rendition in settings.AdaptiveHls.Renditions)
+        {
+            rendition.Name = string.IsNullOrWhiteSpace(rendition.Name) ? $"{rendition.Height}p" : rendition.Name.Trim();
+            rendition.MaxRateKbps = Math.Max(rendition.VideoBitrateKbps, rendition.MaxRateKbps);
+            rendition.BufferSizeKbps = Math.Max(rendition.MaxRateKbps, rendition.BufferSizeKbps);
+        }
+
+        configLoader.SaveTranscoding(settings);
+        var value = SettingsContractMapper.ToContract(settings);
+        context.Response.Headers.ETag = Revision(value);
+        return Results.Ok(value);
     }
 }

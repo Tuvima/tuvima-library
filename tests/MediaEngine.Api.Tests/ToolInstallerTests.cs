@@ -780,6 +780,7 @@ public sealed class ToolInstallerTests : IDisposable
         Assert.Equal("#!/usr/bin/perl\nfake exiftool", File.ReadAllText(Path.Combine(folder, "exiftool")));
         Assert.Equal("copyright and licence", File.ReadAllText(Path.Combine(folder, "README")));
         Assert.Equal("a module", File.ReadAllText(Path.Combine(folder, "lib", "Image", "ExifTool.pm")));
+        Assert.Empty(File.ReadAllBytes(Path.Combine(folder, "t", "QuickTime_19.out")));
         Assert.Equal(ToolInstallPhase.Idle, _installer.GetSnapshot(ToolRequirementIds.ExifTool).Phase);
     }
 
@@ -972,6 +973,7 @@ public sealed class ToolInstallerTests : IDisposable
             {
                 ("Image-ExifTool-13.59/exiftool", "#!/usr/bin/perl\nfake exiftool"),
                 ("Image-ExifTool-13.59/README", "copyright and licence"),
+                ("Image-ExifTool-13.59/t/QuickTime_19.out", ""),
                 ("Image-ExifTool-13.59/lib/Image/ExifTool.pm", "a module"),
             })
             {

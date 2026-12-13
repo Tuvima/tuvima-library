@@ -57,7 +57,7 @@ public sealed partial class UiShellRenderTests
     [Theory]
     [InlineData("overview", "My profile")]
     [InlineData("household", "Household")]
-    public async Task SettingsPage_OnAPhone_NamesItselfInTheBackBarAndLeavesOutThePageSelector(string section, string title)
+    public async Task SettingsPage_OnAPhone_NamesItselfAndOffersTheFullPageSelector(string section, string title)
     {
         if (section == "household")
         {
@@ -71,7 +71,7 @@ public sealed partial class UiShellRenderTests
         var cut = Render<Settings>(parameters => parameters.Add(page => page.Section, section).Add(page => page.BarTitle, bar));
 
         cut.WaitForAssertion(() => Assert.Equal(title, bar.Text));
-        Assert.Empty(cut.FindAll("#settings-mobile-page"));
+        Assert.Single(cut.FindAll("#settings-mobile-page"));
     }
 
     [Fact]
