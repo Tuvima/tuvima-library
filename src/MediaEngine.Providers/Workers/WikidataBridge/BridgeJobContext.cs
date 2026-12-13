@@ -13,6 +13,7 @@ internal sealed class BridgeJobContext
     private string _step = "starting";
 
     public IdentityJob Job { get; }
+    public Exception? LookupFailure { get; set; }
 
     /// <summary>What finishing this job is doing now, so a job that stops moving can be named in the log (speed: #1360).</summary>
     public string Step
@@ -31,6 +32,7 @@ internal sealed class BridgeJobContext
     public string? AlbumHint { get; }
     public string? ArtistHint { get; }
     public string? SeriesHint { get; }
+    public string? SeriesPosition { get; init; }
     public string? LanguageHint { get; }
     public int? SeasonNumber { get; }
     public int? EpisodeNumber { get; }

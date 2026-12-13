@@ -14,7 +14,7 @@ public static partial class PersonCreditSql
     /// <summary>The credit keys, as a comma-separated list of SQL string literals.</summary>
     public const string CreditKeys =
         "'author', 'narrator', 'director', 'artist', 'performer', " +
-        "'composer', 'illustrator', 'screenwriter', 'cast_member'";
+        "'composer', 'illustrator', 'screenwriter', 'cast_member', 'voice_actor'";
 
     /// <summary>
     /// Returns a chain of CTE definitions (without the leading <c>WITH</c>) whose last CTE is named
@@ -43,8 +43,9 @@ public static partial class PersonCreditSql
     /// the show/album, work and file is decided with a window over (file, credit key) rather than by joining a CTE back to itself.
     /// </para>
     /// </remarks>
-    public static string ScopedCreditsCte(string resultName, string assetIdsSelect, string prefix)
+    public static string ScopedCreditsCte(string resultName, string assetIdsSelect, string prefix, bool artistOnly = false)
     {
+        var keys = artistOnly ? "'artist'" : CreditKeys;
         ValidateIdentifier(resultName, nameof(resultName));
         ValidateIdentifier(prefix, nameof(prefix));
         ArgumentException.ThrowIfNullOrWhiteSpace(assetIdsSelect);
@@ -60,7 +61,7 @@ public static partial class PersonCreditSql
         return $"""
             {scope} AS MATERIALIZED (
                 SELECT ma.id AS media_asset_id,
-                       w.id AS work_id,
+                       w.id AS work_id, w.media_type AS media_type,
                        COALESCE(gp.id, p.id, w.id) AS root_work_id
                 FROM media_assets ma
                 INNER JOIN editions e ON e.id = ma.edition_id
@@ -97,7 +98,7 @@ public static partial class PersonCreditSql
                 FROM {entities} scope
                 CROSS JOIN canonical_value_arrays cva
                     ON cva.entity_id = scope.entity_id
-                WHERE cva.key IN ({CreditKeys})
+                WHERE cva.key IN ({keys})
                   AND NULLIF(TRIM(cva.value), '') IS NOT NULL
             ),
             -- Each entity's provider claims are read once. A show's own entity can hold tens of thousands of them, and reading
@@ -110,7 +111,7 @@ public static partial class PersonCreditSql
                 FROM (SELECT DISTINCT entity_id FROM {entities}) one
                 CROSS JOIN metadata_claims mc
                     ON mc.entity_id = one.entity_id
-                WHERE mc.claim_key IN ({CreditKeys})
+                WHERE mc.is_current = 1 AND mc.claim_key IN ({keys})
                   AND NULLIF(TRIM(mc.claim_value), '') IS NOT NULL
             ),
             {candidates} AS MATERIALIZED (
@@ -144,7 +145,7 @@ public static partial class PersonCreditSql
                 FROM {entities} scope
                 CROSS JOIN canonical_values cv
                     ON cv.entity_id = scope.entity_id
-                WHERE cv.key IN ({CreditKeys})
+                WHERE cv.key IN ({keys})
                   AND NULLIF(TRIM(cv.value), '') IS NOT NULL
             ),
             {selectedCredits} AS MATERIALIZED (
@@ -178,12 +179,20 @@ public static partial class PersonCreditSql
                        MAX(CASE WHEN COALESCE(person_by_qid.is_pseudonym, person_by_name.is_pseudonym) = 1
                                 THEN COALESCE(person_by_qid.id, person_by_name.id) END) OVER credit_group AS pseudonym_max
                 FROM {selectedCredits} credit
+                INNER JOIN {scope} item ON item.media_asset_id = credit.media_asset_id
+                    AND (item.media_type <> 'Music' OR credit.credit_key NOT IN ('author','narrator'))
                 LEFT JOIN persons person_by_qid
                     ON credit.person_qid IS NOT NULL
                    AND person_by_qid.wikidata_qid = credit.person_qid COLLATE NOCASE
                 LEFT JOIN persons person_by_name
                     ON credit.person_qid IS NULL
                    AND person_by_name.name = credit.person_name COLLATE NOCASE
+                   AND NOT EXISTS (
+                       SELECT 1 FROM persons other
+                       WHERE other.name = credit.person_name COLLATE NOCASE
+                         AND other.id != person_by_name.id
+                         AND (credit.credit_key != 'author' OR other.is_pseudonym >= person_by_name.is_pseudonym)
+                   )
                 WHERE person_by_qid.id IS NOT NULL OR person_by_name.id IS NOT NULL
                 WINDOW credit_group AS (PARTITION BY credit.media_asset_id, credit.credit_key)
             ),
@@ -204,6 +213,7 @@ public static partial class PersonCreditSql
                            WHEN 'illustrator' THEN 'Illustrator'
                            WHEN 'screenwriter' THEN 'Screenwriter'
                            WHEN 'cast_member' THEN 'Actor'
+                           WHEN 'voice_actor' THEN 'Voice Actor'
                        END AS role
                 FROM {creditPersons} credit
                 -- An author row is dropped when some other person credited for the same file and key is a pseudonym.
@@ -235,8 +245,9 @@ public static partial class PersonCreditSql
     /// Every step is <c>MATERIALIZED</c> because SQLite copies a CTE's definition at every place it is named.
     /// The stored credit rows are read once each, by the persons' names and ids.
     /// </remarks>
-    public static string CandidateAssetsCte(string resultName, string personsSelect, string prefix)
+    public static string CandidateAssetsCte(string resultName, string personsSelect, string prefix, bool artistOnly = false)
     {
+        var keys = artistOnly ? "'artist'" : CreditKeys;
         ValidateIdentifier(resultName, nameof(resultName));
         ValidateIdentifier(prefix, nameof(prefix));
         ArgumentException.ThrowIfNullOrWhiteSpace(personsSelect);
@@ -263,20 +274,20 @@ public static partial class PersonCreditSql
                 SELECT cva.entity_id
                 FROM {prefix}match_resolved match_person
                 CROSS JOIN canonical_value_arrays cva
-                WHERE cva.key IN ({CreditKeys})
+                WHERE cva.key IN ({keys})
                   AND (TRIM(cva.value) = match_person.name COLLATE NOCASE
                        OR NULLIF(TRIM(cva.value_qid), '') = match_person.wikidata_qid COLLATE NOCASE)
                 UNION
                 SELECT mc.entity_id
                 FROM {prefix}match_resolved match_person
                 CROSS JOIN metadata_claims mc
-                WHERE mc.claim_key IN ({CreditKeys})
+                WHERE mc.is_current = 1 AND mc.claim_key IN ({keys})
                   AND TRIM(mc.claim_value) = match_person.name COLLATE NOCASE
                 UNION
                 SELECT cv.entity_id
                 FROM {prefix}match_resolved match_person
                 CROSS JOIN canonical_values cv
-                WHERE cv.key IN ({CreditKeys})
+                WHERE cv.key IN ({keys})
                   AND TRIM(cv.value) = match_person.name COLLATE NOCASE
             ),
             {resultName} AS MATERIALIZED (

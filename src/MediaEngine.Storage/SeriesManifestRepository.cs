@@ -215,6 +215,9 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
         return Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<Guid>>>(result);
     }
 
+    public Task LinkIncomingBookAsync(Guid workId, CancellationToken ct = default) =>
+        _db.ExecuteWriteAsync((conn, tx, _) => BookManifestEvidence.LinkIncoming(conn, tx, workId), ct);
+
     public Task UpsertManifestAsync(
         SeriesManifestHydration hydration,
         IReadOnlyList<SeriesManifestItemRecord> items,
@@ -311,6 +314,21 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
                     """,
                     ToItemParams(item),
                     tx);
+            }
+
+            // A late manifest or refresh may lack work QIDs for books already on this shelf.
+            // Recheck only those members against the new rows, without moving works or inventing IDs.
+            if (hydration.ManifestSource == "Tuvima.Wikidata"
+                && items.Any(item => item.LinkedWorkId is null && SeriesMediaFamily.Same(item.MediaType, SeriesMediaFamily.BookFormats)))
+            {
+                var local = conn.Query<Guid>("""
+                    -- readiness: ingestion verifies only existing members of this exact shelf while it hydrates
+                    SELECT w.id FROM works w WHERE w.collection_id=@collectionId AND w.media_type IN ('Books','Audiobooks')
+                      AND NULLIF(w.wikidata_qid, '') IS NULL
+                      AND NOT EXISTS (SELECT 1 FROM series_manifest_items m WHERE m.linked_work_id=w.id);
+                    """, new { collectionId = hydration.CollectionId }, tx).AsList();
+                foreach (var workId in local)
+                    BookManifestEvidence.LinkIncoming(conn, tx, workId, hydration.CollectionId);
             }
 
         }, ct);

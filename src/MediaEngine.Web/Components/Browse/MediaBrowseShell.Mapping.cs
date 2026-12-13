@@ -269,7 +269,7 @@ public partial class MediaBrowseShell
 
     private List<LibraryItemViewModel> BuildContainerDisplayItems()
     {
-        var isSystemGroup = GetSystemViewGroupField() is not null;
+        var isSystemGroup = GetSystemViewGroupField() is not null and not "series";
         return _groups.Select(group => new LibraryItemViewModel
         {
             EntityId = isSystemGroup ? GenerateDeterministicGuid(group.DisplayName) : group.CollectionId,
@@ -294,7 +294,7 @@ public partial class MediaBrowseShell
             ? personId
             : UsesTvShowTimeline
                 ? GetTvShowGroupRouteId(group)
-            : GetSystemViewGroupField() is not null
+            : GetSystemViewGroupField() is not null and not "series"
             ? GenerateDeterministicGuid(group.DisplayName)
             : IsTvShowsGrouping
                 ? GetTvShowGroupRouteId(group)

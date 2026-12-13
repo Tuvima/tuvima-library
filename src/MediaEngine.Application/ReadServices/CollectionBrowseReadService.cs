@@ -9,6 +9,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Display;
 using MediaEngine.Storage.ReadServices;
 using BuiltInBrowseCollectionCatalog = MediaEngine.Application.Collections.BuiltInBrowseCollectionCatalog;
 
@@ -233,39 +234,70 @@ public sealed class CollectionBrowseReadService(
     /// Home tiles link to each root's own id, so a root that is not the representative must still resolve
     /// to the group carrying its album name.
     /// </summary>
-    public async Task<ContentGroupDto?> GetMusicAlbumGroupForRootAsync(Guid rootWorkId, CancellationToken ct)
-    {
-        var groups = await GetSystemViewGroupsAsync("Music", "album", ct).ConfigureAwait(false);
-        var exact = groups.FirstOrDefault(group => group.RootWorkId == rootWorkId);
-        if (exact is not null)
-        {
-            return exact;
-        }
+    public async Task<ContentGroupDto?> GetMusicAlbumGroupForRootAsync(Guid rootWorkId, CancellationToken ct) =>
+        (await SelectMusicAlbumAsync(rootWorkId, null, ct))?.Group;
 
-        using var conn = db.CreateConnection();
-        var albumName = CollectionBrowseReadRepository.ReadMusicAlbumName(conn, rootWorkId, ct);
-        if (string.IsNullOrWhiteSpace(albumName))
+    public async Task<MusicAlbumSelection?> SelectMusicAlbumAsync(
+        Guid rootWorkId, IReadOnlySet<Guid>? allowedWorkIds, CancellationToken ct, IReadOnlyList<DisplayWorkRow>? scopedTracks = null)
+    {
+        IReadOnlyList<(Guid WorkId, Guid RootWorkId)> members;
+        if (scopedTracks is not null)
+        {
+            members = scopedTracks.Where(track => allowedWorkIds is null || allowedWorkIds.Contains(track.WorkId))
+                .Select(track => (track.WorkId, track.RootWorkId)).Distinct().ToList();
+        }
+        else
+        {
+            using var conn = db.CreateConnection();
+            members = CollectionBrowseReadRepository.ReadAlbumMembers(conn, rootWorkId, ct)
+                .Where(track => allowedWorkIds is null || allowedWorkIds.Contains(track.WorkId)).ToList();
+        }
+        var roots = members.Select(track => track.RootWorkId).ToHashSet();
+        if (!roots.Contains(rootWorkId))
         {
             return null;
         }
-
-        var sameName = groups
-            .Where(group => string.Equals(group.DisplayName?.Trim(), albumName.Trim(), StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        if (sameName.Count <= 1)
-        {
-            return sameName.FirstOrDefault();
-        }
-
-        // Several artists released an album of this name: the root belongs to the group of its own album artist.
-        var albumArtist = CollectionBrowseReadRepository.ReadMusicAlbumArtist(conn, rootWorkId, ct);
-        return string.IsNullOrWhiteSpace(albumArtist)
-            ? null
-            : sameName.FirstOrDefault(group => string.Equals(group.Creator?.Trim(), albumArtist.Trim(), StringComparison.OrdinalIgnoreCase));
+        var tracks = members.Select(track => track.WorkId).ToList();
+        var groups = await MusicGroupsAsync(tracks, includePreviews: scopedTracks is null && allowedWorkIds is null, ct);
+        var group = groups.FirstOrDefault(group => group.RootWorkId == rootWorkId) ?? groups.FirstOrDefault();
+        return group is null ? null : new MusicAlbumSelection(group, tracks, roots);
     }
 
-    private static string SystemViewPreviewKey(string groupName, string? albumArtistKey)
-        => $"{groupName}\u001F{albumArtistKey}";
+    public Task<IReadOnlyList<CollectionSystemViewDetailWorkReadModel>> GetMusicAlbumTracksAsync(
+        IReadOnlyList<Guid> trackIds, CancellationToken ct) =>
+        _reads.GetSystemViewDetailWorksAsync<CollectionSystemViewDetailWorkReadModel>(
+            "album", string.Empty, "Music", null, ct, albumTracks: trackIds);
+
+    public async Task<List<ContentGroupDto>> GetMusicAlbumsForRootsAsync(
+        IReadOnlySet<Guid> roots, IReadOnlyList<DisplayWorkRow>? allowedTracks, CancellationToken ct)
+    {
+        var tracks = allowedTracks is null
+            ? await _reads.ReadReadyMusicWorkIdsAsync(ct, roots)
+            : allowedTracks.Where(track => track.MediaType == "Music" && roots.Contains(track.RootWorkId))
+                .Select(track => track.WorkId).Distinct().ToList();
+        return await MusicGroupsAsync(tracks, includePreviews: false, ct);
+    }
+
+    private async Task<List<ContentGroupDto>> MusicGroupsAsync(
+        IReadOnlyList<Guid> tracks, bool includePreviews, CancellationToken ct)
+    {
+        if (tracks.Count == 0)
+        {
+            return [];
+        }
+
+        var definition = BuiltInBrowseCollectionCatalog.GetSystemViewDefinitions("Music", "album").First();
+        var rows = await _reads.QuerySystemViewGroupsAsync(tracks, "album", "Music", ct);
+        var previews = includePreviews
+            ? await QuerySystemViewPreviewsAsync(tracks, "album", "Music", ct)
+            : new Dictionary<string, IReadOnlyList<ContentGroupPreviewItemDto>>();
+        var result = new List<ContentGroupDto>();
+        await AddSystemViewRowsAsync(result, rows, previews, definition.ToCollection(), "Music", "album", ct);
+        return result;
+    }
+
+    private static string SystemViewPreviewKey(string groupName, string? albumArtistKey, Guid? shelfId)
+        => shelfId?.ToString("D") ?? $"{groupName}\u001F{albumArtistKey}";
 
     private async Task<IReadOnlyDictionary<string, IReadOnlyList<ContentGroupPreviewItemDto>>> QuerySystemViewPreviewsAsync(
         IReadOnlyList<Guid> workIds,
@@ -290,7 +322,7 @@ public sealed class CollectionBrowseReadService(
             : "portrait";
         return rows
             .Where(row => !string.IsNullOrWhiteSpace(row.GroupName) && row.AssetId.HasValue)
-            .GroupBy(row => SystemViewPreviewKey(row.GroupName, row.AlbumArtistKey), StringComparer.OrdinalIgnoreCase)
+            .GroupBy(row => SystemViewPreviewKey(row.GroupName, row.AlbumArtistKey, row.SeriesShelfId), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(
                 group => group.Key,
                 group => (IReadOnlyList<ContentGroupPreviewItemDto>)(isTvAggregateGroup
@@ -360,14 +392,14 @@ public sealed class CollectionBrowseReadService(
                 && string.Equals(groupByField, "show_name", StringComparison.OrdinalIgnoreCase);
             result.Add(new ContentGroupDto
             {
-                CollectionId = collection.Id,
+                CollectionId = groupByField == "series" ? row.SeriesShelfId ?? Guid.Empty : collection.Id,
                 RootWorkId = row.RootWorkId,
                 DisplayName = groupByField == "series" ? row.DisplayTitleOverride ?? row.GroupName : row.GroupName,
                 PrimaryMediaType = primaryMediaType,
                 WorkCount = row.WorkCount,
                 DistinctTitleCount = row.DistinctTitleCount,
                 // Without a chosen cover a Series' tile is the automatic stack of its members' covers (universal editor v5 D24, amended by v8 D5).
-                PreviewItems = ownCover ? [] : previews.GetValueOrDefault(SystemViewPreviewKey(row.GroupName, row.AlbumArtistKey)) ?? [],
+                PreviewItems = ownCover ? [] : previews.GetValueOrDefault(SystemViewPreviewKey(row.GroupName, row.AlbumArtistKey, row.SeriesShelfId)) ?? [],
                 CoverUrl = ownCover
                     ? SeriesPictureUrl(row.SeriesCoverArtworkId!.Value)
                     : usesRootTvArtwork

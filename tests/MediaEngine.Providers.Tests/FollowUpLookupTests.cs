@@ -6,6 +6,7 @@ using MediaEngine.Domain.Enums;
 using MediaEngine.Providers.Adapters;
 using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
+using MediaEngine.Storage;
 using MediaEngine.Providers.Tests.ProviderRecording;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -132,6 +133,86 @@ public sealed class FollowUpLookupTests
         await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.ProviderUnavailableException>(() =>
             Adapter(Provider(propagate), Handler(_ => RecordingHandler.Status(HttpStatusCode.InternalServerError)))
                 .FetchAsync(Request()));
+    }
+
+    [Fact]
+    public async Task SixOverlappingLookupsShareOneReadAndValidateIndependently()
+    {
+        var slow = new DelayedResponse();
+        var adapter = new ConfigDrivenAdapter(Provider("[]"), new RecordingHttpFactory(slow),
+            NullLogger<ConfigDrivenAdapter>.Instance, NullProviderHealthMonitor.Instance);
+        using var cts = new CancellationTokenSource();
+        var first = adapter.FetchAsync(Request(), cts.Token);
+        await slow.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var waiting = Enumerable.Range(0, 5).Select(_ => adapter.FetchAsync(Request())).ToArray();
+        await cts.CancelAsync();
+        slow.Release.TrySetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        var answers = await Task.WhenAll(waiting);
+        Assert.All(answers, claims => Assert.Contains(claims, claim => claim is { Key: "title", Value: "Widget" }));
+        Assert.Equal(1, slow.Sends);
+    }
+
+    private sealed class DelayedResponse : HttpMessageHandler
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Sends;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Sends);
+            Started.TrySetResult();
+            await Release.Task.WaitAsync(ct);
+            return RecordingHandler.Json(SearchResponse);
+        }
+    }
+
+    [Fact]
+    public async Task ColdWarmAndReopenedSqliteUseOneRequestUntilTheHeaderCredentialChanges()
+    {
+        DapperConfiguration.Configure();
+        var directory = Directory.CreateTempSubdirectory("tuvima-answer-");
+        var path = Path.Combine(directory.FullName, "sample.db");
+        try
+        {
+            var handler = new RecordingHandler(_ => RecordingHandler.Json(SearchResponse));
+            var config = Provider("[]");
+            config.ProviderId = Guid.NewGuid().ToString();
+            config.SearchStrategies![0].UrlTemplate = "{base_url}/search?q={title}";
+            config.HttpClient!.ApiKeyDelivery = "bearer";
+            using (var store = new DatabaseConnection(path))
+            {
+                store.InitializeSchema();
+                store.RunStartupChecks();
+                var adapter = Adapter(config, handler, new ProviderResponseCacheRepository(store));
+                Assert.NotEmpty(await adapter.FetchAsync(Request()));
+                Assert.NotEmpty(await adapter.FetchAsync(Request()));
+                Assert.Single(handler.Lines);
+            }
+            using var reopened = new DatabaseConnection(path);
+            var fresh = Adapter(config, handler, new ProviderResponseCacheRepository(reopened));
+            Assert.NotEmpty(await fresh.FetchAsync(Request()));
+            Assert.Single(handler.Lines);
+            fresh.ApplyCredentials(new Dictionary<string, string?> { ["api_key"] = "replacement" });
+            Assert.NotEmpty(await fresh.FetchAsync(Request()));
+            Assert.Equal(2, handler.Lines.Count);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public async Task MalformedContentIsRetriedWithoutPersistingTheFailure()
+    {
+        var cache = new MemoryResponseCache();
+        var bad = true;
+        var adapter = Adapter(Provider("[]"),
+            new RecordingHandler(_ => RecordingHandler.Json(bad ? "{broken" : SearchResponse)), cache);
+        await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.ProviderUnavailableException>(() => adapter.FetchAsync(Request()));
+        Assert.Equal(0, cache.Count);
+        bad = false;
+        Assert.NotEmpty(await adapter.FetchAsync(Request()));
+        Assert.Equal(1, cache.Count);
     }
 
     [Fact]

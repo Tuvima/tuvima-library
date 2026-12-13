@@ -9,6 +9,7 @@ internal static class IngestionConstants
     // Used as ProviderId in MetadataClaim rows so the scoring engine can weight it.
     internal static readonly Guid LocalProcessorProviderId = WellKnownProviders.LocalProcessor;
 
+    internal const string AwaitingSource = "indexed locally pending source access";
     internal const string CoverSourceEmbedded = "embedded";
     internal const string CoverSourceFolder = "folder";
 
@@ -20,7 +21,7 @@ internal static class IngestionConstants
         new(StringComparer.OrdinalIgnoreCase)
     {
         ".json", ".xml", ".opf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp",
-        ".txt", ".md", ".nfo", ".srt", ".vtt", ".ass", ".sub", ".idx",
+        ".txt", ".md", ".nfo", ".lrc", ".srt", ".vtt", ".ass", ".sub", ".idx",
         ".log", ".db", ".db-wal", ".db-shm", ".lnk", ".ini", ".cfg",
     };
 }

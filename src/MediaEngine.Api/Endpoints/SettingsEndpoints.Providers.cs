@@ -22,6 +22,11 @@ namespace MediaEngine.Api.Endpoints;
 // The provider routes of /settings: status, switching one on or off, credentials, the sample claims, its configuration, removal and its icon.
 public static partial class SettingsEndpoints
 {
+    private static ValueTask<object?> RequireEditableProvider(EndpointFilterInvocationContext context, EndpointFilterDelegate next) =>
+        context.HttpContext.Request.RouteValues["name"] is string name && MediaEngine.Domain.Configuration.BundledProviderPlugins.IsManaged(name)
+            ? ValueTask.FromResult<object?>(ApiErrors.BadRequest("This source is managed by the Engine. Use Connections for account changes."))
+            : next(context);
+
     // ── GET /settings/providers/health ────────────────────────────────────────
     // Must be mapped BEFORE /providers/{name} so the literal "health" segment
     // is matched before the route parameter catches it.
@@ -42,6 +47,7 @@ public static partial class SettingsEndpoints
             string name,
             UpdateProviderRequest request,
             ProviderSettingsService providers) => providers.SetEnabled(name, request).ToResult())
+        .AddEndpointFilter(RequireEditableProvider)
         .WithName("UpdateProvider")
         .WithSummary("Toggles a provider's enabled state and saves to the manifest.")
         .Produces<ProviderStatusResponse>(StatusCodes.Status200OK)
@@ -148,6 +154,7 @@ public static partial class SettingsEndpoints
             string name,
             ProviderConfigUpdateRequest request,
             ProviderSettingsService providers) => providers.SaveConfig(name, request).ToResult())
+        .AddEndpointFilter(RequireEditableProvider)
         .WithName("UpdateProviderConfig")
         .WithSummary("Saves full provider configuration including endpoints, weights, throttle, and capabilities.")
         .Produces<ProviderStatusResponse>(StatusCodes.Status200OK)
@@ -160,6 +167,7 @@ public static partial class SettingsEndpoints
         grp.MapDelete("/providers/{name}", (
             string name,
             ProviderSettingsService providers) => providers.Remove(name).ToNoContentResult())
+        .AddEndpointFilter(RequireEditableProvider)
         .WithName("DeleteProvider")
         .WithSummary("Removes a metadata provider (disables its configuration).")
         .Produces(StatusCodes.Status204NoContent)
@@ -187,6 +195,7 @@ public static partial class SettingsEndpoints
             var upload = file is null ? null : new ProviderIconUpload(file.FileName, file.Length, stream => file.CopyToAsync(stream));
             return (await icons.SaveAsync(name, upload)).ToResult();
         })
+        .AddEndpointFilter(RequireEditableProvider)
         .WithName("UploadProviderIcon")
         .WithSummary("Upload an icon (SVG/PNG/JPG, max 256KB) for a provider.")
         .Accepts<IFormFile>("multipart/form-data")

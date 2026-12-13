@@ -33,7 +33,7 @@ public sealed partial class ReconciliationAdapter
         CancellationToken ct) =>
         _childEntityClaims.GetAsync(
             LookupMemo<int>.Key(parentQid, mediaType.ToString(), language),
-            () => DiscoverChildEntitiesCoreAsync(parentQid, mediaType, language, CancellationToken.None),
+            token => DiscoverChildEntitiesCoreAsync(parentQid, mediaType, language, token),
             claims => claims.Count > 0,
             ct);
 

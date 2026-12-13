@@ -12,11 +12,19 @@ namespace MediaEngine.Providers.Services;
 /// answers it has already received. Credentials are read from the provider's configuration on every
 /// call (never kept here), so removing a key stops access at once, cached answers included.
 /// </summary>
-internal sealed partial class ProviderSession
+internal sealed partial class ProviderSession(string scope)
 {
+    public string Scope { get; } = scope;
+    public SharedWalkMemo<JsonNode?> Reads { get; } = new(TimeSpan.Zero);
+    public ProviderRetryWindow RetryWindow { get; } = new();
+
+    // An old in-flight response can finish after the account is replaced. Its cache
+    // belongs to the old session and cannot populate the new session.
+    public static string ScopeFor(ProviderConfiguration config, string baseUrl) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { baseUrl, config.ProviderId, credentials = Credentials(config) })));
     private readonly SemaphoreSlim _loginLock = new(1, 1);
     private string? _token;
-    private string? _signature;
     private DateTimeOffset _expiresAt;
 
     [GeneratedRegex(@"\{([a-z_]+)(\?)?\}")]
@@ -78,12 +86,10 @@ internal sealed partial class ProviderSession
 
         var credentials = Credentials(provider);
         var body = new Dictionary<string, string>(StringComparer.Ordinal);
-        var signature = new List<string>();
         foreach (var (key, template) in auth.Login.Body)
         {
             var match = Credential().Match(template);
             var value = match.Success ? credentials.GetValueOrDefault(match.Groups[1].Value) : template;
-            signature.Add(value ?? string.Empty);
             if (match.Success && match.Groups[2].Success && string.IsNullOrWhiteSpace(value))
             {
                 continue;
@@ -92,8 +98,7 @@ internal sealed partial class ProviderSession
             body[key] = value ?? string.Empty;
         }
 
-        var currentSignature = string.Join('\u001f', signature);
-        if (IsFresh(currentSignature, auth))
+        if (IsFresh(auth))
         {
             return _token!;
         }
@@ -101,14 +106,14 @@ internal sealed partial class ProviderSession
         await _loginLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (IsFresh(currentSignature, auth))
+            if (IsFresh(auth))
             {
                 return _token!;
             }
 
             using var client = httpFactory.CreateClient(provider.Name);
             using var response = await rateLimiter.ExecuteAsync(provider.Name, provider.RateLimit,
-                innerCt => client.PostAsJsonAsync(baseUrl + auth.Login.Path, body, innerCt), ct)
+                innerCt => RetryWindow.SendAsync(() => client.PostAsJsonAsync(baseUrl + auth.Login.Path, body, innerCt)), ct)
                 .ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             var envelope = await response.Content.ReadFromJsonAsync<JsonNode>(cancellationToken: ct).ConfigureAwait(false);
@@ -118,13 +123,7 @@ internal sealed partial class ProviderSession
                 throw new HttpRequestException($"{DisplayName(provider)} did not return an access token.");
             }
 
-            if (_signature != currentSignature)
-            {
-                Cache.Clear();
-            }
-
             _token = token;
-            _signature = currentSignature;
             // Renewing early keeps a long-running batch from expiring mid-run.
             _expiresAt = DateTimeOffset.UtcNow.AddDays(auth.Login.LifetimeDays);
             return token;
@@ -138,8 +137,8 @@ internal sealed partial class ProviderSession
     /// <summary>Makes the current token count as expired, so the next call signs in again.</summary>
     public void Expire() => _expiresAt = DateTimeOffset.MinValue;
 
-    private bool IsFresh(string signature, ProviderAuthConfiguration auth) =>
-        _token is not null && _signature == signature
+    private bool IsFresh(ProviderAuthConfiguration auth) =>
+        _token is not null
         && _expiresAt > DateTimeOffset.UtcNow.AddMinutes(auth.Login.RefreshEarlyMinutes);
 
     private static string DisplayName(ProviderConfiguration provider) =>

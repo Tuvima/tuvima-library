@@ -2273,6 +2273,10 @@ MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.WorkDto
   UniverseMismatchAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
   CanonicalValues: System.Collections.Generic.List<MediaEngine.Contracts.Collections.CanonicalValueDto> | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.AppearanceTitle
+  WorkId: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkPresentationMode
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkSet
@@ -2297,6 +2301,10 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkSet
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkSource
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.CanonicalIdentityStatus
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.CharacterAppearance
+  Name: System.String | nullability=not-null | accessors=get,init
+  AlsoIn: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.AppearanceTitle> | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.CreditGroupType
 
@@ -2475,6 +2483,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.DetailPageViewModel
   OverflowActions: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.DetailAction> | nullability=not-null | accessors=get,set
   ContributorGroups: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.CreditGroupViewModel> | nullability=not-null | accessors=get,init
   FullContributorGroups: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.CreditGroupViewModel> | nullability=not-null | accessors=get,init
+  CharacterAppearances: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.CharacterAppearance> | nullability=not-null | accessors=get,set
   PreviewContributors: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.EntityCreditViewModel> | nullability=not-null | accessors=get,init
   Tabs: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.DetailTab> | nullability=not-null | accessors=get,init
   MediaGroups: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.MediaGroupingViewModel> | nullability=not-null | accessors=get,set
@@ -7498,6 +7507,10 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.TvdbShowOrderImpac
   EpisodeNumber: System.Int32? | nullability=nullable | accessors=get,init
   IsMapped: System.Boolean | nullability=not-null | accessors=get,init
   Message: System.String | nullability=nullable | accessors=get,init
+  FileName: System.String | nullability=nullable | accessors=get,init
+  Title: System.String | nullability=nullable | accessors=get,init
+  CurrentSeason: System.Int32? | nullability=nullable | accessors=get,init
+  CurrentEpisode: System.Int32? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.TvdbShowOrderPreviewDto
   SeriesId: System.String | nullability=not-null | accessors=get,init
@@ -7508,6 +7521,7 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.TvdbShowOrderPrevi
   AffectedScopes: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Metadata.TvdbShowOrderImpactDto> | nullability=not-null | accessors=get,init
   CanApply: System.Boolean | nullability=not-null | accessors=get,init
   BlockingMessage: System.String | nullability=nullable | accessors=get,init
+  OrderLabels: System.Collections.Generic.IReadOnlyDictionary<System.String, System.String> | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.TvdbShowOrderResultDto
   SeasonType: System.String | nullability=not-null | accessors=get,init
@@ -12501,6 +12515,8 @@ MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.WeeklyDigest
 
 MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.WeeklyDigestListResponse
   Digests: System.Collections.Generic.List<MediaEngine.Contracts.SmallExtras.WeeklyDigestDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Startup.MediaEngine.Contracts.Startup.DetailJsonWarmup
 
 MediaEngine.Contracts.Startup.MediaEngine.Contracts.Startup.ProcessInstanceLease
   IsAcquired: System.Boolean | nullability=not-null | accessors=get

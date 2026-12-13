@@ -79,9 +79,9 @@ public sealed class RetailMusicBatch
         var jobHints = await _fileHints.BuildFileHintsBatchAsync(jobs.Select(job => job.EntityId).ToList(), ct)
             .ConfigureAwait(false);
 
-        // Group by normalised artist+album key.
+        // Group exact releases first. Keep unrelated singles without album evidence apart.
         var groups = jobs
-            .GroupBy(j => BuildAlbumKey(jobHints[j.EntityId]))
+            .GroupBy(j => BuildAlbumKey(jobHints[j.EntityId], j.EntityId))
             .ToList();
 
         _logger.LogInformation(
@@ -279,7 +279,8 @@ public sealed class RetailMusicBatch
                     continue;
                 }
 
-                var match = await _appleClient.SearchTrackAsync(artist, currentTitle, album, country, lang, ct);
+                // Compilation tracks can have different credited artists.
+                var match = await _appleClient.SearchTrackAsync(GetMusicCreatorHint(currentHints), currentTitle, album, country, lang, ct);
                 if (match is null)
                 {
                     continue;
@@ -325,7 +326,8 @@ public sealed class RetailMusicBatch
             _logger.LogInformation(
                 "Music: track search failed — falling back to album search for '{Album}' by '{Artist}'",
                 album, artist ?? "(unknown)");
-            collectionId = await _appleClient.SearchAlbumAsync(artist, album, country, lang, ct);
+            var albumArtist = StringHelpers.FirstNonBlank(representativeHints.GetValueOrDefault("album_artist"), artist);
+            collectionId = await _appleClient.SearchAlbumAsync(albumArtist, album, country, lang, ct);
             resolvedVia = "album search";
         }
 

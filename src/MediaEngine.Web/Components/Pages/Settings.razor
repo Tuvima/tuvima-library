@@ -232,8 +232,8 @@ else
                                     "MediaEngine.Web.Components.Settings.DevHarnessTab",
                                     new Dictionary<string, object?> { ["Subsection"] = _activeSubsection })
                                 break;
-                            case SettingsSection.Providers:
-                                <MetadataSettingsPage Subsection="ingestion-flow" Detail="@Detail" />
+                            case SettingsSection.Connections:
+                                <MetadataSettingsPage />
                                 break;
                             case SettingsSection.LibraryRules:
                                 <LibraryRulesPage />
@@ -334,7 +334,7 @@ else
     private string? IntegrationDetailId => IsIntegrationDetailRoute ? _activeSubsection : null;
     private string IntegrationDetailTab => (Detail ?? string.Empty).Trim().ToLowerInvariant();
 
-    // A plugin's own page (Plugins and Integrations screens v3 D17): /settings/plugins/{id}/{tab}. Providers use the same page.
+    // A plugin's own page (Plugins and Integrations screens v3 D17): /settings/plugins/{id}/{tab}.
     private bool IsPluginDetailRoute => _activeSection == SettingsSection.Plugins && !string.IsNullOrWhiteSpace(_activeSubsection);
     private string? PluginDetailId => IsPluginDetailRoute ? _activeSubsection : null;
     private string PluginDetailTab => (Detail ?? string.Empty).Trim().ToLowerInvariant();
@@ -1049,7 +1049,7 @@ else
         SettingsSection.LibraryRules => "The rules every library follows. Each library can override them.",
         SettingsSection.Network => "Manage how devices reach Library at home and away without exposing unnecessary technical detail.",
         SettingsSection.DevHarness => "Development builds only: reset, seed or rescan the test library.",
-        SettingsSection.Providers => GetMetadataDescription(),
+        SettingsSection.Connections => "Manage optional accounts for your library.",
         SettingsSection.LocalAi => _activeSubsection switch
         {
             SettingsNav.AdvancedSubsection => "Runtime limits, the plugin allowance and what Local AI has done lately.",
@@ -1099,14 +1099,5 @@ else
     };
 
     private bool IsOperationsView(SettingsSection section) => _activeSection == section;
-
-    private string GetMetadataDescription()
-    {
-        return _activeSubsection switch
-        {
-            "ingestion-flow" => "See which providers run at each stage and what they add to every media type.",
-            _ => "See which providers run at each stage and what they add to every media type.",
-        };
-    }
 
 }

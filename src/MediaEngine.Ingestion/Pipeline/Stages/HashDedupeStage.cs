@@ -23,6 +23,8 @@ public sealed class HashDedupeStage
     private readonly ExistingFileReorganizer _reorganizer;
     private readonly DuplicateFileHandler _duplicates;
 
+    private readonly LockProbeRetries _retries;
+
     public HashDedupeStage(
         IMediaAssetRepository assetRepo,
         IIdentityJobRepository identityJobRepo,
@@ -35,7 +37,8 @@ public sealed class HashDedupeStage
         ExistingAssetRefresher refresher,
         PlaybackInspectionStep playback,
         ExistingFileReorganizer reorganizer,
-        DuplicateFileHandler duplicates)
+        DuplicateFileHandler duplicates,
+        LockProbeRetries retries)
     {
         _assetRepo = assetRepo;
         _identityJobRepo = identityJobRepo;
@@ -49,6 +52,7 @@ public sealed class HashDedupeStage
         _playback = playback;
         _reorganizer = reorganizer;
         _duplicates = duplicates;
+        _retries = retries;
     }
 
     internal async Task RunHashAndDedupeStageAsync(IngestionPipelineContext context, CancellationToken ct)
@@ -101,8 +105,7 @@ public sealed class HashDedupeStage
         // Step 5: duplicate check. A file already ingested but still in the Watch Folder is organized now, as providers may have
         // enriched it since. The hash lock covers the check, DB insert and organization so identical files arriving together
         // cannot race (the DB also uses INSERT OR IGNORE on content_hash as defense in depth).
-        var hashLock = context.HashLock = _concurrencyGuard.GetHashLock(hash.Hex);
-        await hashLock.WaitAsync(ct).ConfigureAwait(false);
+        context.HashLock = await _concurrencyGuard.AcquireHashLockAsync(hash.Hex, ct).ConfigureAwait(false);
         var duplicate = await _duplicates.ResolveDuplicateAsync(candidate, hash.Hex, ct).ConfigureAwait(false);
         var existing = duplicate.ExistingAsset;
         if (existing is not null && await _duplicates.WaitForUnreachableOriginalAsync(duplicate, candidate, durableOperation, ct).ConfigureAwait(false))
@@ -136,7 +139,7 @@ public sealed class HashDedupeStage
                 var contentChanged = !string.Equals(existing.ContentHash, hash.Hex, StringComparison.OrdinalIgnoreCase);
                 // Registration and identity enqueue are separate durable writes. A restart
                 // between them must repair the missing job even when the file is unchanged.
-                var missingIdentityJob = context.Library?.BypassesExternalIdentity != true
+                var missingIdentityJob = !context.BypassesExternalIdentity
                     && await _identityJobRepo.GetByEntityAsync(existing.Id, ct).ConfigureAwait(false) is null;
                 var metadataRefreshed = false;
                 if (contentChanged || missingIdentityJob)
@@ -145,34 +148,38 @@ public sealed class HashDedupeStage
                         existing,
                         candidate.Path,
                         ct,
-                        queueIdentityRefresh: context.Library?.BypassesExternalIdentity != true).ConfigureAwait(false);
+                        queueIdentityRefresh: !context.BypassesExternalIdentity).ConfigureAwait(false);
 
-                    if (missingIdentityJob && !metadataRefreshed)
+                    if (!metadataRefreshed)
                     {
-                        throw new InvalidOperationException($"Could not recover identity enqueue for registered asset {existing.Id}.");
+                        const string reason = "Could not read updated metadata. The file needs another scan.";
+                        await _retries.RetryRefreshAsync(context, reason, ct).ConfigureAwait(false);
+                        await _ingestionLog.UpdateStatusAsync(logEntryId, "interrupted", errorDetail: reason, ct: ct)
+                            .ConfigureAwait(false);
+                        return;
                     }
 
-                    if (metadataRefreshed)
+                    var hashUpdated = await _assetRepo.UpdateContentHashAsync(existing.Id, hash.Hex, ct)
+                        .ConfigureAwait(false);
+                    if (hashUpdated)
                     {
-                        var hashUpdated = await _assetRepo.UpdateContentHashAsync(existing.Id, hash.Hex, ct)
+                        var oldHash = existing.ContentHash;
+                        existing.ContentHash = hash.Hex;
+                        await _playback.InspectPlaybackAsync(existing, ct).ConfigureAwait(false);
+                        _logger.LogInformation(
+                            "Re-read local metadata and updated content hash for same-path asset {AssetId}: {OldHash} -> {NewHash}",
+                            existing.Id,
+                            oldHash.Length >= 12 ? oldHash[..12] : oldHash,
+                            hash.Hex[..12]);
+                    }
+                    else
+                    {
+                        const string reason = "The updated file hash belongs to another asset.";
+                        await _ops.MarkInterruptedOperationAsync(durableOperation, reason, ct).ConfigureAwait(false);
+                        context.Complete();
+                        await _ingestionLog.UpdateStatusAsync(logEntryId, "interrupted", errorDetail: reason, ct: ct)
                             .ConfigureAwait(false);
-                        if (hashUpdated)
-                        {
-                            existing.ContentHash = hash.Hex;
-                            await _playback.InspectPlaybackAsync(existing, ct).ConfigureAwait(false);
-                            _logger.LogInformation(
-                                "Re-read local metadata and updated content hash for same-path asset {AssetId}: {OldHash} -> {NewHash}",
-                                existing.Id,
-                                existing.ContentHash.Length >= 12 ? existing.ContentHash[..12] : existing.ContentHash,
-                                hash.Hex[..12]);
-                        }
-                        else
-                        {
-                            _logger.LogWarning(
-                                "Could not update content hash for same-path asset {AssetId}; hash {Hash} already belongs to another asset",
-                                existing.Id,
-                                hash.Hex[..12]);
-                        }
+                        return;
                     }
                 }
 
@@ -189,9 +196,7 @@ public sealed class HashDedupeStage
                             ? "Recovered the missing identity job for an already registered file."
                             : metadataRefreshed
                             ? "The tracked file changed in place. Local metadata was re-read and identity enrichment was queued."
-                            : contentChanged
-                                ? "The tracked file changed in place, but local metadata could not be re-read. The previous metadata and hash were preserved for retry."
-                                : "The file is already tracked at this path, so no duplicate library item was created.",
+                            : "The file is already tracked at this path, so no duplicate library item was created.",
                         ct: ct).ConfigureAwait(false);
                     await _ops.PublishItemProgressAsync(
                         candidate,

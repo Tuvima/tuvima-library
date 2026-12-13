@@ -8,9 +8,10 @@ using Microsoft.Extensions.Options;
 
 namespace MediaEngine.Ingestion.Pipeline;
 
-/// <summary>Takes in what the file watcher reports: it buffers the events until things go quiet, then queues them for the pipeline.</summary>
+/// <summary>Takes in what the file watcher reports: it collects short bursts, then settles each file independently.</summary>
 public sealed class IngestionEventIntake
 {
+    private readonly SemaphoreSlim _flushGate = new(1, 1);
     private readonly IItemExtrasScanner _extrasScanner;
     private readonly IngestionOptions _options;
     private readonly ILogger<IngestionEngine> _logger;
@@ -48,7 +49,7 @@ public sealed class IngestionEventIntake
 
     /// <summary>
     /// Adds an FSW/poll-sourced file event to the collection buffer.
-    /// Resets the quiet-period timer; the buffer is flushed into the debounce queue when it expires.
+    /// The first event sets the flush deadline. Per-path settling still protects active copies.
     /// </summary>
     internal bool BufferFswEvent(FileEvent evt)
     {
@@ -94,9 +95,7 @@ public sealed class IngestionEventIntake
         {
             _state.FswBuffer.Add(normalizedEvent);
 
-            // Reset (or start) the quiet-period timer.
-            _state.FswFlushTimer?.Dispose();
-            _state.FswFlushTimer = new Timer(
+            _state.FswFlushTimer ??= new Timer(
                 static state => ((IngestionEventIntake)state!).QueueFswBufferFlush(),
                 this,
                 _options.FswQuietPeriod,
@@ -107,7 +106,7 @@ public sealed class IngestionEventIntake
     }
 
     /// <summary>
-    /// Called when the quiet period expires. Flushes every buffered event into the
+    /// Called when the collection interval expires. Flushes every buffered event into the
     /// debounce queue for processing.
     /// </summary>
     internal void QueueFswBufferFlush()
@@ -122,13 +121,18 @@ public sealed class IngestionEventIntake
 
     internal async Task FlushFswBufferAsync(CancellationToken ct = default)
     {
+        await _flushGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             await FlushFswBufferCoreAsync(ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogDebug(ex, "FSW buffer flush failed - pipeline continues");
+            _logger.LogWarning(ex, "Watcher flush interrupted. Pending events will be retried.");
+        }
+        finally
+        {
+            _flushGate.Release();
         }
     }
 
@@ -148,15 +152,32 @@ public sealed class IngestionEventIntake
             _state.FswFlushTimer = null;
         }
 
+        var pending = snapshot.ToHashSet();
+        try
+        {
+            await DispatchAsync(snapshot, pending, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            foreach (var entry in pending)
+            {
+                _state.SetAsidePath(entry.Path);
+                if (!_lifetime.IsStopping) BufferFswEvent(entry);
+            }
+            throw;
+        }
+    }
+
+    private async Task DispatchAsync(List<FileEvent> snapshot, HashSet<FileEvent> pending, CancellationToken ct)
+    {
         var movingPaths = await _fileMaintenance.LoadMovePathsAsync(ct).ConfigureAwait(false);
-        var newEvents = new List<FileEvent>();
-        var resumedEvents = new List<FileEvent>();
         foreach (var evt in snapshot)
         {
             var normalizedPath = Path.GetFullPath(evt.Path);
             var extension = Path.GetExtension(normalizedPath);
             if (string.IsNullOrWhiteSpace(extension) || _filter.ShouldIgnoreScanFile(normalizedPath))
             {
+                pending.Remove(evt);
                 _state.ReleaseActivePath(evt.Path);
                 continue;
             }
@@ -165,6 +186,7 @@ public sealed class IngestionEventIntake
             if (movingPaths.Contains(normalizedPath)
                 || (!string.IsNullOrWhiteSpace(evt.OldPath) && movingPaths.Contains(Path.GetFullPath(evt.OldPath))))
             {
+                pending.Remove(evt);
                 _state.ReleaseActivePath(evt.Path);
                 continue;
             }
@@ -172,6 +194,7 @@ public sealed class IngestionEventIntake
             if (evt.EventType != FileEventType.Deleted
                 && !File.Exists(normalizedPath))
             {
+                pending.Remove(evt);
                 _state.SetAsidePath(evt.Path);
                 continue;
             }
@@ -180,6 +203,7 @@ public sealed class IngestionEventIntake
             if (evt.EventType != FileEventType.Deleted
                 && await _filter.IsExcludedAsync(normalizedPath, ct).ConfigureAwait(false))
             {
+                pending.Remove(evt);
                 _state.ReleaseActivePath(evt.Path);
                 continue;
             }
@@ -187,6 +211,7 @@ public sealed class IngestionEventIntake
             // A file added while no source can identify it is left until a later sweep finds a source working.
             if (evt.EventType != FileEventType.Deleted && _filter.IsHeld(normalizedPath))
             {
+                pending.Remove(evt);
                 _state.SetAsidePath(evt.Path);
                 continue;
             }
@@ -194,31 +219,21 @@ public sealed class IngestionEventIntake
             var decision = await _ops.DecideIntakeAsync(evt.Path, ct).ConfigureAwait(false);
             if (decision.Action == IntakeAction.Skip)
             {
+                pending.Remove(evt);
                 _state.ReleaseActivePath(evt.Path);
                 continue;
             }
 
-            if (decision.Action == IntakeAction.Take || decision.Operation is null)
+            if (decision.Action == IntakeAction.Resume && decision.Operation is { } tracked)
             {
-                newEvents.Add(evt);
-                continue;
+                await _ops.RequeueTrackedIngestionOperationAsync(tracked, ct).ConfigureAwait(false);
             }
 
-            await _ops.RequeueTrackedIngestionOperationAsync(decision.Operation, ct).ConfigureAwait(false);
-            resumedEvents.Add(evt);
-        }
-
-        if (newEvents.Count == 0 && resumedEvents.Count == 0)
-        {
-            return;
-        }
-
-        foreach (var evt in newEvents.Concat(resumedEvents))
-        {
             // The job is opened before the file goes to the debounce queue, so a file that vanishes while it settles
             // always finds its job there to close.
-            await _ops.EnsureIngestionOperationAsync(evt, MediaOperationStage.Discovered, _lifetime.Token).ConfigureAwait(false);
-            _debounce.Enqueue(evt);
+            await _ops.EnsureIngestionOperationAsync(evt, MediaOperationStage.Discovered, ct).ConfigureAwait(false);
+            await _debounce.EnqueueBoundedAsync(evt, ct).ConfigureAwait(false);
+            pending.Remove(evt);
         }
     }
 

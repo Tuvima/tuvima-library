@@ -24,7 +24,7 @@ namespace MediaEngine.Providers.Services;
 ///
 /// Which Series a work belongs to is decided by one rule, <see cref="SeriesPlacementRule"/>, from the work's
 /// hydrated Wikidata manifests and its retail identity. A Series is its Wikidata Series QID plus its media type, so a
-/// book Series and an audiobook Series with the same QID are two shelves. The rule is applied the same way every
+/// book and audiobook with the same series QID share a shelf. The rule is applied the same way every
 /// time: a work moves only when the rule's shelf differs from its current one.
 ///
 /// Uses the Series lookup and rule-hash lookups to avoid duplicates and
@@ -134,6 +134,16 @@ public sealed class CollectionAssignmentService
         // Broader franchise/universe values are relationships on the shelf and become Collections only when
         // multiple shelves share them.
         var retail = ResolveShelfIdentity(lookup, mediaType);
+        if (mediaType is MediaType.Books or MediaType.Audiobooks
+            && retail?.ProviderKey is { } provisional && provisional.StartsWith("local:", StringComparison.Ordinal))
+        {
+            // An unverified local series must not cross authors or be used to infer a Wikidata link.
+            var author = ValueOrNull(lookup, MetadataFieldConstants.Author);
+            var scope = author is null ? $"work:{workId.Value:N}" : $"author:{NormalizeKey(author)}";
+            retail = retail with { ProviderKey = $"{provisional}:{scope}" };
+            if (_manifestRepo is not null && lookup.ContainsKey(MetadataFieldConstants.SeriesPosition))
+                await _manifestRepo.LinkIncomingBookAsync(workId.Value, ct).ConfigureAwait(false);
+        }
         var memberships = _manifestRepo is null
             ? []
             : await _manifestRepo.GetMembershipsForWorkAsync(workId.Value, ct).ConfigureAwait(false);
@@ -230,7 +240,8 @@ public sealed class CollectionAssignmentService
         var createdCollection = false;
         try
         {
-            var existing = await FindShelfCollectionAsync(retail, ct);
+            var isBook = mediaType is MediaType.Books or MediaType.Audiobooks;
+            var existing = isBook ? null : await FindShelfCollectionAsync(retail, ct);
             if (existing is not null)
             {
                 collection = existing;
@@ -258,12 +269,21 @@ public sealed class CollectionAssignmentService
                     CollectionSortDirection.Desc,
                     CollectionUniverseStatus.Unknown);
 
-                await _collectionRepo.UpsertAsync(collection, ct);
-                createdCollection = true;
-
-                _logger.LogInformation(
-                    "CollectionAssignment: created ContentGroup collection '{Name}' ({Identity}, {MediaType}) for work {WorkId}",
-                    collection.DisplayName, retail.Qid ?? retail.ProviderKey, retail.MediaType, workId);
+                if (isBook)
+                {
+                    (collection, createdCollection) = await _collectionRepo.EnsureBookShelfAsync(collection, workId, ct);
+                }
+                else
+                {
+                    await _collectionRepo.UpsertAsync(collection, ct);
+                    createdCollection = true;
+                }
+                if (createdCollection)
+                {
+                    _logger.LogInformation(
+                        "CollectionAssignment: created ContentGroup collection '{Name}' ({Identity}, {MediaType}) for work {WorkId}",
+                        collection.DisplayName, retail.Qid ?? retail.ProviderKey, retail.MediaType, workId);
+                }
             }
 
             return await PlaceOnShelfAsync(
@@ -455,6 +475,7 @@ public sealed class CollectionAssignmentService
             }
 
             if (!string.IsNullOrWhiteSpace(shelf.ProviderKey)
+                && !(shelf.ProviderKey.StartsWith("local:", StringComparison.Ordinal) && collection.WikidataQid is not null)
                 && !string.Equals(collection.RuleHash, shelf.ProviderKey, StringComparison.OrdinalIgnoreCase))
             {
                 collection.RuleHash = shelf.ProviderKey;
@@ -508,6 +529,7 @@ public sealed class CollectionAssignmentService
         var providerId = mediaType switch
         {
             MediaType.Music => WellKnownProviders.AppleApi,
+            MediaType.TV when IsTmdbShow(lookup) => WellKnownProviders.Tmdb,
             MediaType.TV => WellKnownProviders.Tvdb,
             MediaType.Movies => WellKnownProviders.Tmdb,
             MediaType.Comics => WellKnownProviders.ComicVine,
@@ -750,12 +772,21 @@ public sealed class CollectionAssignmentService
         return new ShelfIdentity(mediaType, localLabel, null, localKey, relationshipKeys);
     }
 
+    // A show may have cross-references to both catalogues. Prefer its verified source.
+    private static bool IsTmdbShow(Dictionary<string, string> lookup) =>
+        TryGetValue(lookup, BridgeIdKeys.TmdbId, out _)
+        && (string.Equals(ValueOrNull(lookup, MetadataFieldConstants.IdentityProvider), "tmdb", StringComparison.OrdinalIgnoreCase)
+            || (!TryGetValue(lookup, BridgeIdKeys.TvdbId, out _)
+                && TryGetValue(lookup, BridgeIdKeys.TmdbEpisodeId, out _)));
+
     private static string? ResolveProviderKey(Dictionary<string, string> lookup, MediaType mediaType)
     {
         return mediaType switch
         {
             MediaType.Movies when TryGetValue(lookup, "tmdb_collection_id", out var tmdbCollectionId)
                 => $"tmdb:collection:{tmdbCollectionId}",
+            MediaType.TV when IsTmdbShow(lookup) && TryGetValue(lookup, BridgeIdKeys.TmdbId, out var tmdbTvId)
+                => $"tmdb:tv:{tmdbTvId}",
             MediaType.TV when TryGetValue(lookup, BridgeIdKeys.TvdbId, out var tvdbId)
                 => $"tvdb:tv:{tvdbId}",
             MediaType.Music when TryGetValue(lookup, BridgeIdKeys.AppleMusicCollectionId, out var appleCollectionId)
@@ -1021,6 +1052,22 @@ public sealed class CollectionAssignmentService
             arraysByEntity.Add(await _arrayRepo.GetAllByEntityAsync(sourceEntityId, ct).ConfigureAwait(false));
         }
 
+        // Ordered P179 facts can be array-only. A single scoped position identifies its own
+        // container even when the scalar series label came from the file. Never pick a first
+        // QID arbitrarily when the same ordinal belongs to two different sequences.
+        if (!TryGetQid(lookup, "series", out _, out _)
+            && TryGetValue(lookup, MetadataFieldConstants.SeriesPosition, out var rawPosition)
+            && decimal.TryParse(rawPosition, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var position))
+        {
+            var matches = arraysByEntity.SelectMany(values => values.GetValueOrDefault(MetadataFieldConstants.SeriesPlacement) ?? [])
+                .Where(pair => decimal.TryParse(pair.Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)
+                    && number == position)
+                .Select(pair => UniverseIdentityRule.NormaliseQid(pair.ValueQid)).OfType<string>()
+                .Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToArray();
+            if (matches.Length == 1)
+                lookup[ClaimedSeriesQidReader.SeriesQidKey] = matches[0];
+        }
+
         // A "fictional universe" or "franchise" value that is one of the work's own characters, places, events or objects
         // is not a Universe. The Work-level narrative root applies the same guard (UniverseIdentityRule), so the shelf and
         // the graph never pick different Universes for the same works.
@@ -1043,6 +1090,8 @@ public sealed class CollectionAssignmentService
 
         foreach (var arrays in arraysByEntity)
         {
+            if (arrays.TryGetValue(MetadataFieldConstants.Author, out var authors) && authors.FirstOrDefault() is { } author)
+                lookup.TryAdd(MetadataFieldConstants.Author, author.Value);
             MergeArrayBackedRelationshipHintsForEntity(lookup, arrays, fictionalMembers);
         }
 

@@ -29,6 +29,8 @@ public sealed class AssetRegistrationStep
     private readonly ILogger<IngestionEngine> _logger;
     private readonly PlaybackInspectionStep _playback;
 
+    private readonly IEnumerable<ILocalTextTrackImporter> _localTracks;
+
     public AssetRegistrationStep(
         ICanonicalValueRepository canonicalRepo,
         LocalArrayFields localArrays,
@@ -42,7 +44,8 @@ public sealed class AssetRegistrationStep
         IIngestionLogRepository ingestionLog,
         IngestionOperations ops,
         ILogger<IngestionEngine> logger,
-        PlaybackInspectionStep playback)
+        PlaybackInspectionStep playback,
+        IEnumerable<ILocalTextTrackImporter> localTracks)
     {
         _canonicalRepo = canonicalRepo;
         _localArrays = localArrays;
@@ -57,6 +60,7 @@ public sealed class AssetRegistrationStep
         _ops = ops;
         _logger = logger;
         _playback = playback;
+        _localTracks = localTracks;
     }
 
     /// <summary>Stores what was scored, raises the review items, creates the catalogue entry and registers the file.</summary>
@@ -192,6 +196,11 @@ public sealed class AssetRegistrationStep
         }
 
         await _playback.InspectPlaybackAsync(asset, ct).ConfigureAwait(false);
+        if (!context.IsVault)
+        {
+            foreach (var importer in _localTracks)
+                await importer.ImportAsync(asset, resolvedMediaType, ct).ConfigureAwait(false);
+        }
 
         if (resolvedMediaType == MediaType.Videos)
         {

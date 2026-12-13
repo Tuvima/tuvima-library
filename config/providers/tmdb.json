@@ -27,6 +27,15 @@
     "sequence_manifest_json",
     "tmdb_id",
     "tmdb_episode_id",
+    "episode_group_id",
+    "episode_still_path",
+    "show_name",
+    "show_description",
+    "season_number",
+    "episode_number",
+    "episode_title",
+    "episode_description",
+    "air_date",
     "imdb_id",
     "rating",
     "content_rating",
@@ -41,7 +50,9 @@
   ],
   "field_weights": {},
   "endpoints": {
-    "api": "https://api.themoviedb.org/3"
+    "api": "https://api.themoviedb.org/3",
+    "tv_groups": "https://api.themoviedb.org/3/tv/{id}/episode_groups",
+    "tv_group": "https://api.themoviedb.org/3/tv/episode_group/{group_id}"
   },
   "rate_limit": {
     "requests_per_second": 20,
@@ -67,7 +78,8 @@
   },
   "can_handle": {
     "media_types": [
-      "Movies"
+      "Movies",
+      "TV"
     ],
     "entity_types": [
       "Work",
@@ -378,7 +390,7 @@
           "result:id"
         ]
       },
-      "url": "{base_url}/tv/{id}?language=en-US&append_to_response=aggregate_credits,content_ratings,external_ids,images&api_key={api_key}",
+      "url": "{base_url}/tv/{id}?language={locale}&append_to_response=aggregate_credits,content_ratings,external_ids,images&api_key={api_key}",
       "cache": {
         "store": "response_cache"
       },
@@ -950,8 +962,8 @@
       {
         "id": "credential",
         "title": "Get credential",
-        "description": "Provide your own TMDB API Key (v3 auth) for this installation. Library does not ship a key or use a proxy.",
-        "instructions": ["Open your TMDB API settings and copy API Key (v3 auth).", "If a key is already configured, review or replace it here; its value is never displayed."],
+        "description": "Connect this installation directly to TMDB with an API key or read access token.",
+        "instructions": ["Open your TMDB API settings and copy the API key or API Read Access Token.", "If a key is already configured, review or replace it here; its value is never displayed."],
         "action": { "kind": "credential_entry", "label": "Enter API key" },
         "credential_keys": ["api_key"]
       },
@@ -964,7 +976,7 @@
       }
     ],
     "troubleshooting": [
-      { "status": "invalid_credential", "title": "TMDB did not accept this key", "message": "Confirm that you copied API Key (v3 auth), not the API Read Access Token.", "instructions": ["Return to TMDB API settings.", "Copy API Key (v3 auth) again and retry."], "help_url": "https://developer.themoviedb.org/docs/authentication-application" },
+      { "status": "invalid_credential", "title": "TMDB did not accept this key", "message": "Check the entire API key or API Read Access Token.", "instructions": ["Return to TMDB API settings.", "Copy the credential again and retry."], "help_url": "https://developer.themoviedb.org/docs/authentication-application" },
       { "status": "rate_limited", "title": "TMDB is receiving too many requests", "message": "Wait briefly, then try the connection again.", "instructions": [] },
       { "status": "provider_outage", "title": "TMDB is temporarily unavailable", "message": "Your key may be valid. Try again when TMDB is available.", "instructions": [] },
       { "status": "connectivity_failure", "title": "Library could not reach TMDB", "message": "Check this server's internet, DNS, proxy, and firewall settings.", "instructions": [] }
@@ -979,15 +991,15 @@
     "credentials": [
       {
         "key": "api_key",
-        "label": "TMDB API Key (v3 auth)",
+        "label": "TMDB API key or read access token",
         "input_type": "password",
         "required": true,
         "ownership": "user_supplied",
         "purpose": "api_key",
-        "format_hint": "Your 32-character TMDB API Key (v3 auth); never the API Read Access Token.",
+        "format_hint": "Use the 32-character API key or the full API Read Access Token.",
         "minimum_length": 32,
-        "maximum_length": 32,
-        "validation_pattern": "^[A-Fa-f0-9]{32}$"
+        "maximum_length": 4096,
+        "validation_pattern": "^(?:[A-Fa-f0-9]{32}|eyJ[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+)$"
       }
     ],
     "authentication_probe": {

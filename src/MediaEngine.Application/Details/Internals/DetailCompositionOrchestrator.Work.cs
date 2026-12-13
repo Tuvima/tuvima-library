@@ -254,7 +254,9 @@ internal sealed partial class DetailCompositionOrchestrator
             SecondaryTitleTextHasMore = secondaryTitle.HasMore,
             Description = displayDescription ?? longDescription,
             DescriptionAttribution = descriptionAttribution,
-            SourceLinks = BuildExternalSourceLinks(detail.WikidataQid, GetValue(values, "wikipedia_url"), values, entityType),
+            SourceLinks = await WithArtworkCreditAsync(
+                entityType == DetailEntityType.Movie ? workId : null,
+                BuildExternalSourceLinks(detail.WikidataQid, GetValue(values, "wikipedia_url"), values, entityType), ct),
             Facts = BuildWorkFacts(factsDetail, entityType, factValues, contributorGroups),
             UsesEpisodeArtwork = entityType == DetailEntityType.TvEpisode,
             Artwork = artwork,

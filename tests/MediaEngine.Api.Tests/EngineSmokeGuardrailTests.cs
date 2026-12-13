@@ -88,7 +88,10 @@ public sealed class EngineSmokeGuardrailTests
         Assert.Contains("public override async Task StartAsync", recoverySource, StringComparison.Ordinal);
         Assert.Contains("RecoverInterruptedJobsAsync(cancellationToken)", recoverySource, StringComparison.Ordinal);
         Assert.DoesNotContain("AbandonRunningAsync", recoverySource, StringComparison.Ordinal);
-        Assert.DoesNotContain("Task.Delay", recoverySource, StringComparison.Ordinal);
+        // Recovery runs first. Only a failed attempt may introduce bounded retry backoff.
+        var firstAttempt = recoverySource.IndexOf("RecoverInterruptedJobsAsync(cancellationToken)", StringComparison.Ordinal);
+        Assert.DoesNotContain("Task.Delay", recoverySource[..firstAttempt], StringComparison.Ordinal);
+        Assert.Contains("attempt < 2 && ex is not OperationCanceledException", recoverySource, StringComparison.Ordinal);
     }
 
     [Fact]

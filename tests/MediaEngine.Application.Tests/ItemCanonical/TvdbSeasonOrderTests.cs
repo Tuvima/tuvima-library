@@ -88,10 +88,30 @@ public sealed class TvdbSeasonOrderTests
     [Fact]
     public void UnknownNamedOrderIsNotAdvertisedOrAccepted()
     {
-        var series = JsonNode.Parse("""{"seasons":[{"id":401,"number":1,"type":{"id":4,"name":"alternate"}}]}""");
+        var series = JsonNode.Parse("""{"seasons":[{"id":401,"number":1,"type":{"id":99,"name":"unknown"}}]}""");
 
         Assert.Equal(["default"], TvdbShowOrderRules.GetAvailableTvdbSeasonTypes(series));
         Assert.Null(TvdbShowOrderRules.ResolveTvdbSeasonType(
-            "alternate", new Dictionary<string, string>(), new Dictionary<string, string>(), series));
+            "unknown", new Dictionary<string, string>(), new Dictionary<string, string>(), series));
+    }
+
+    [Theory]
+    [InlineData("alternate")]
+    [InlineData("regional")]
+    [InlineData("altdvd")]
+    [InlineData("alttwo")]
+    public void AlternateOrdersRequireAnAdvertisedSelectorAndRespectSeasonMembership(string selector)
+    {
+        var season = new JsonObject
+        {
+            ["number"] = 1,
+            ["type"] = new JsonObject { ["name"] = "Localized order", ["type"] = selector },
+        };
+        var show = new JsonObject { ["seasons"] = new JsonArray(season) };
+        var empty = new Dictionary<string, string>();
+        Assert.Equal(selector, TvdbShowOrderRules.ResolveTvdbSeasonType(selector, empty, empty, show));
+        Assert.True(TvdbShowOrderRules.IsTvdbSeasonInOrder(season, show, selector));
+        Assert.False(TvdbShowOrderRules.IsTvdbSeasonInOrder(season, show, "official"));
+        Assert.Null(TvdbShowOrderRules.ResolveTvdbSeasonType(selector, empty, empty, new JsonObject()));
     }
 }

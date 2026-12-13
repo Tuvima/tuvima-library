@@ -55,7 +55,8 @@ public sealed class IngestionOperations
 
     internal async Task RequeueTrackedIngestionOperationAsync(MediaOperation operation, CancellationToken ct)
     {
-        if (IsTerminalMediaOperation(operation))
+        if (IsTerminalMediaOperation(operation) && !(operation.Status == MediaOperationStatus.Succeeded
+            && operation.ResultSummary == IngestionConstants.AwaitingSource))
         {
             return;
         }
@@ -100,7 +101,7 @@ public sealed class IngestionOperations
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogDebug(ex, "Durable ingestion operation ensure failed for {Path}", evt.Path);
-            return null;
+            throw new IngestionTrackingException(ex);
         }
     }
 
@@ -130,7 +131,7 @@ public sealed class IngestionOperations
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogDebug(ex, "Durable ingestion operation ensure failed for {Path}", candidate.Path);
-            return null;
+            throw new IngestionTrackingException(ex);
         }
     }
 
@@ -479,3 +480,6 @@ public sealed class IngestionOperations
         }
     }
 }
+
+internal sealed class IngestionTrackingException(Exception inner)
+    : Exception("Could not verify durable intake state.", inner);

@@ -75,6 +75,12 @@
                         </a>
                     </li>
                 }
+                <li>
+                    <a class="@ItemClass(false)" href="/about/credits" @onclick="@(() => NavigateAsync("/about/credits"))" @onclick:preventDefault="true">
+                        <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Info" />
+                        <span>@L["Credits_Menu"]</span>
+                    </a>
+                </li>
                 @if (ShowSwitchProfile)
                 {
                     <li>

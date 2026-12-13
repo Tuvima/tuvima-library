@@ -1,4 +1,5 @@
 using MediaEngine.Domain.Configuration;
+using MediaEngine.Domain.Jobs;
 using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
 using Microsoft.Extensions.Logging;
@@ -7,8 +8,8 @@ namespace MediaEngine.Providers.Adapters;
 
 /// <summary>
 /// The parsed <c>flows</c> of one provider file, ready to answer fetch and search requests.
-/// A flow that fails answers "nothing found" and logs a warning, as the providers that used to
-/// code these lookups did; provider health is not touched.
+/// Automatic fetches must preserve retry deadlines and outages for the durable worker.
+/// Interactive searches can still show an empty result when a source is unavailable.
 /// </summary>
 internal sealed class ProviderFlowSet
 {
@@ -69,9 +70,23 @@ internal sealed class ProviderFlowSet
             var runner = new ProviderFlowRunner(_api, _config.Name, request, name => RequestField(request, name), limit, _logger);
             return await runner.RunAsync(program.Steps, ct).ConfigureAwait(false);
         }
+        catch (RateLimitedDependencyException) when (program == _fetch)
+        {
+            throw;
+        }
+        catch (HttpRequestException ex) when (program == _fetch && (int?)ex.StatusCode is >= 400 and < 500
+                                             && ex.StatusCode != System.Net.HttpStatusCode.RequestTimeout)
+        {
+            throw new ProviderRequestRejectedException("The provider rejected the lookup.", ex.StatusCode!.Value);
+        }
+        catch (Exception ex) when (program == _fetch && !ct.IsCancellationRequested
+                                   && ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or TimeoutException)
+        {
+            throw new ProviderUnavailableException("Provider lookup temporarily unavailable.");
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "{Provider}: lookup failed for {MediaType}", _config.Name, request.MediaType);
+            _logger.LogWarning("{Provider}: lookup failed for {MediaType} ({Failure})", _config.Name, request.MediaType, ex.GetType().Name);
             return FlowResult.Empty;
         }
     }

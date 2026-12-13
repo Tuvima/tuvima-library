@@ -1,5 +1,6 @@
 using System.Data;
 using Dapper;
+using Microsoft.Data.Sqlite;
 
 namespace MediaEngine.Storage.ReadServices;
 
@@ -345,11 +346,12 @@ public static class PersonCreditReadRepository
                   """,
             new { personId })).ToList());
 
-    public static Task<List<PersonLibraryCreditRow>> QueryLibraryCreditRowsAsync(IDbConnection conn, Guid personId)
+    public static Task<List<PersonLibraryCreditRow>> QueryLibraryCreditRowsAsync(SqliteConnection conn, Guid personId, CancellationToken ct)
     {
-        // Credits are worked out only for the files that could credit this person or one of their groups, never for
-        // the whole library (a superset found by one scan of the stored credits). The look-up stays one statement:
-        // every step is saved once (MATERIALIZED) because SQLite copies a step's text wherever it is named.
+        // Preparing the combined credit and borrowed-year query is expensive even for a person with no works.
+        // Pass only the resolved file/person/role triples between the two statements, in one read snapshot.
+        // Keep co-credits too: the collective pseudonym check below needs them.
+        ct.ThrowIfCancellationRequested();
         var candidateAssetsCte = PersonCreditSql.CandidateAssetsCte(
             "credit_candidate_assets",
             """
@@ -365,6 +367,19 @@ public static class PersonCreditReadRepository
             "credit_rows",
             "SELECT asset_id FROM credit_candidate_assets",
             "cr_");
+        using var snapshot = conn.BeginTransaction(deferred: true);
+        var credits = conn.ExecuteScalar<string>(new CommandDefinition(
+            $"""
+            WITH {candidateAssetsCte}, {scopedCreditsCte}
+            SELECT json_group_array(json_array(hex(media_asset_id), hex(person_id), role))
+            FROM credit_rows WHERE person_id IS NOT NULL;
+            """, new { personId }, snapshot, cancellationToken: ct));
+        if (credits is null or "[]")
+        {
+            return Task.FromResult(new List<PersonLibraryCreditRow>());
+        }
+
+        ct.ThrowIfCancellationRequested();
         // The borrowed audiobook year is worked out once for the person's audiobooks, not once per row.
         var relatedBookYearCte = MediaDateSql.RelatedBookOriginalYearCte(
             "credit_related_book_year",
@@ -384,11 +399,12 @@ public static class PersonCreditReadRepository
             "ma.id",
             "w.media_type",
             MediaDateSql.RelatedBookYearLookup("credit_related_book_year", "w.id", "ma.id"));
-        return Task.FromResult<List<PersonLibraryCreditRow>>((conn.Query<PersonLibraryCreditRow>(
+        var rows = conn.Query<PersonLibraryCreditRow>(new CommandDefinition(
             $"""
-            WITH {candidateAssetsCte},
-            {scopedCreditsCte},
-            person_media_credits AS MATERIALIZED (SELECT * FROM credit_rows),
+            WITH person_media_credits AS MATERIALIZED (
+                SELECT unhex(value ->> 0) AS media_asset_id, unhex(value ->> 1) AS person_id, value ->> 2 AS role
+                FROM json_each(@credits)
+            ),
             effective_credit AS MATERIALIZED (
                 SELECT direct_credit.media_asset_id,
                        direct_credit.person_id,
@@ -528,7 +544,8 @@ public static class PersonCreditReadRepository
                      primary_credit.membership_start_date, primary_credit.membership_end_date
             ORDER BY Year DESC, Title, primary_credit.role, w.id;
             """,
-            new { personId })).ToList());
+            new { personId, credits }, snapshot, cancellationToken: ct)).AsList();
+        return Task.FromResult(rows);
     }
 
     public static Task<List<PersonCreditCharacterRow>> QueryCharacterRowsAsync(

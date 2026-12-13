@@ -670,11 +670,10 @@ public sealed class SearchService : ISearchService
                     return false;
                 }
 
-                // TV editor results have one retail identity source. A local
-                // override of the TMDB catalogue must not put TMDB back into
-                // television replacement matches.
+                // Only the two sources with show and child identity support can replace a television match.
                 if (mediaType == MediaType.TV
-                    && !string.Equals(p.Name, "tvdb", StringComparison.OrdinalIgnoreCase))
+                    && !string.Equals(p.Name, "tvdb", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(p.Name, "tmdb", StringComparison.OrdinalIgnoreCase))
                 {
                     return false;
                 }

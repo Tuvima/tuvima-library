@@ -48,6 +48,24 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
 
     [MeasurementFact]
     [Trait("Category", "Measurement")]
+    public async Task AlbumFirstOpen_ReportsCompilationAndRepeatCost()
+    {
+        // Run this test by itself in a fresh process. JIT counters include all threads and may overlap elapsed time.
+        var database = _fixture.Large;
+        var target = FindTargets(database).Single(t => t.Type == DetailEntityType.MusicAlbum);
+        var pipeline = new Pipeline(new SqliteWorkCounter(database), FindProfileId(database));
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            var (stages, page) = await pipeline.RunOnceAsync(target);
+            Assert.NotNull(page);
+            var composition = stages["composition"];
+            _output.WriteLine($"Album {attempt}: projection {stages["projection"].Ms:F1} ms, composition {composition.Ms:F1} ms, " +
+                $"JIT during composition {composition.JitMs:F1} ms, {composition.Kilo} thousand SQLite instructions.");
+        }
+    }
+
+    [MeasurementFact]
+    [Trait("Category", "Measurement")]
     public async Task OpeningEachKindOfDetailPage_MeasuresEveryStage()
     {
         var results = new List<PageMeasurement>();
@@ -89,6 +107,43 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
         }
     }
 
+    [Fact]
+    [Trait("Category", "Performance")]
+    public async Task PageReads_PreserveTheComposedPageAndStayBelowTheFullLibraryCost()
+    {
+        var counter = new SqliteWorkCounter(_fixture.Small);
+        var pipeline = new Pipeline(counter, FindProfileId(_fixture.Small));
+        var reader = new DisplayWorkProjectionReader(counter);
+        var all = await reader.LoadAsync(default);
+        foreach (var target in FindTargets(_fixture.Small))
+        {
+            var referenceRows = target.Type is DetailEntityType.TvShow or DetailEntityType.MusicAlbum or DetailEntityType.BookSeries
+                or DetailEntityType.TvSeason or DetailEntityType.Collection or DetailEntityType.Universe
+                ? all
+                : await reader.LoadAsync(default, detailId: target.Id);
+            var (_, expected) = await pipeline.RunOnceAsync(target, referenceRows);
+            var (stages, actual) = await pipeline.RunOnceAsync(target);
+            Assert.NotNull(expected);
+            Assert.Equal(JsonSerializer.Serialize(expected), JsonSerializer.Serialize(actual));
+            var cost = stages["projection"].Kilo;
+            // At 4,000 works: 574 for the person's credited files, 137 for a virtual album,
+            // 1–17 for all other cases. A full browse read takes about 35,000.
+            var budget = target.Type switch
+            {
+                DetailEntityType.Person => 1_000,
+                DetailEntityType.MusicAlbum => 250,
+                DetailEntityType.Collection => 500,
+                _ => 100,
+            };
+            if (target.Type == DetailEntityType.MusicAlbum)
+            {
+                Assert.True(stages["composition"].Kilo < 1_000, "Opening the album should not build the artist's other albums.");
+            }
+            _output.WriteLine($"{target.Name}: {cost:N0} thousand SQLite instructions for the initial read.");
+            Assert.True(cost < budget, $"{target.Name}: {cost:N0} thousand instructions (budget {budget:N0}). Check for a catalogue-wide read.");
+        }
+    }
+
     private async Task<List<PageMeasurement>> MeasureLibraryAsync(int leafWorks, DatabaseConnection database)
     {
         var counter = new SqliteWorkCounter(database);
@@ -99,6 +154,11 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
         foreach (var target in targets)
         {
             results.Add(await pipeline.MeasureAsync(leafWorks, target));
+            if (target.Type == DetailEntityType.MusicAlbum)
+            {
+                results.Add(await pipeline.MeasureAsync(leafWorks, target with { Name = "Album shelf", Part = AlbumPart.MoreBy }));
+                results.Add(await pipeline.MeasureAsync(leafWorks, target with { Name = "Album including shelf", Part = AlbumPart.Full }));
+            }
         }
 
         return results;
@@ -113,6 +173,7 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
         var movie = One("SELECT id FROM works WHERE media_type = 'Movies' AND work_kind = 'standalone' ORDER BY rowid LIMIT 1");
         var seriesBook = One("SELECT id FROM works WHERE media_type = 'Books' AND collection_id IS NOT NULL ORDER BY rowid LIMIT 1");
         var seriesId = One("SELECT collection_id FROM works WHERE id = @id", new { id = GuidSql.ToBlob(seriesBook) });
+        var season = One("SELECT parent_work_id FROM works WHERE id = @id", new { id = GuidSql.ToBlob(LibraryListFixture.TvEpisodeWorkId) });
         var show = One(
             "SELECT season.parent_work_id FROM works episode INNER JOIN works season ON season.id = episode.parent_work_id WHERE episode.id = @id",
             new { id = GuidSql.ToBlob(LibraryListFixture.TvEpisodeWorkId) });
@@ -129,9 +190,13 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
             new("Book (in a series)", DetailEntityType.Book, seriesBook),
             new("Audiobook", DetailEntityType.Audiobook, LibraryListFixture.AudiobookWorkId),
             new("TV show", DetailEntityType.TvShow, show),
+            new("TV season", DetailEntityType.TvSeason, season),
             new("TV episode", DetailEntityType.TvEpisode, LibraryListFixture.TvEpisodeWorkId),
             new("Music album", DetailEntityType.MusicAlbum, album),
             new("Book series", DetailEntityType.BookSeries, seriesId),
+            // Exercise both container readers on the same stored members so their costs are comparable.
+            new("Collection", DetailEntityType.Collection, seriesId),
+            new("Universe", DetailEntityType.Universe, seriesId),
             new("Person", DetailEntityType.Person, LibraryListFixture.FeaturedPersonId),
         ];
     }
@@ -162,7 +227,7 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
         text.AppendLine("# B29 detail open measurement");
         text.AppendLine();
         text.AppendLine($"Median of {WarmRuns} warm runs after 1 warm-up. Each cell is `ms / kilo-instructions` (thousands of SQLite virtual-machine instructions).");
-        text.AppendLine("`projection` is the cold read (a fresh cache each run); for show, album and series pages it is the whole-library read (`LoadWorksAsync`), for work and person pages the one-item read (`LoadDetailWorksAsync`). The Engine caches the whole-library read for 30 seconds.");
+        text.AppendLine("`projection` is the endpoint's page-specific read with a fresh cache each run.");
         text.AppendLine("`composition` is the full `BuildAuthorizedAsync` with the profile; `personal` is the difference between the composition with and without the profile (personal actions); `unmatched` is the `StampUnmatchedAsync` pass re-run on the finished page (it is inside `composition`).");
         text.AppendLine();
         foreach (var size in results.Select(result => result.LeafWorks).Distinct())
@@ -186,9 +251,9 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
         return text.ToString();
     }
 
-    private sealed record Target(string Name, DetailEntityType Type, Guid Id);
+    private sealed record Target(string Name, DetailEntityType Type, Guid Id, AlbumPart Part = AlbumPart.Main);
 
-    private readonly record struct StageResult(double Ms, long Kilo)
+    private readonly record struct StageResult(double Ms, long Kilo, double JitMs = 0)
     {
         public override string ToString() => $"{Ms:F1} / {Kilo:N0}";
     }
@@ -275,20 +340,24 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
             return new PageMeasurement(leafWorks, target.Name, page, bytes, medians);
         }
 
-        public async Task<(Dictionary<string, StageResult> Stages, DetailPageViewModel? Page)> RunOnceAsync(Target target)
+        public async Task<(Dictionary<string, StageResult> Stages, DetailPageViewModel? Page)> RunOnceAsync(
+            Target target, IReadOnlyList<DisplayWorkRow>? referenceRows = null)
         {
             var ct = CancellationToken.None;
             var stages = new Dictionary<string, StageResult>();
             var isWork = target.Type is DetailEntityType.Movie or DetailEntityType.TvEpisode or DetailEntityType.Book
                 or DetailEntityType.Audiobook or DetailEntityType.ComicIssue or DetailEntityType.Work;
 
-            // 1. Projection: the endpoint reads one item's rows for a work or person and the whole library otherwise.
-            // A fresh cache each run, so the whole-library read is the cold one a first open after 30 seconds pays.
+            // 1. Use the endpoint's actual choice of projection. Give every run a fresh cache.
             var projection = new DisplayProjectionReadService(
-                _projectionReader, null!, null!, null!, null!, new MemoryCache(new MemoryCacheOptions()));
-            var works = await Stage(stages, "projection", () => isWork || target.Type is DetailEntityType.Person
-                ? projection.LoadDetailWorksAsync(target.Id, ct)
-                : projection.LoadWorksAsync(ct));
+                _projectionReader, new DisplayVisibleWorkReader(_counter), null!, null!, null!, new MemoryCache(new MemoryCacheOptions()));
+            CollectionPageSelection? collection = null;
+            var works = referenceRows ?? await Stage(stages, "projection", async () =>
+            {
+                if (target.Type == DetailEntityType.Collection)
+                    collection = await _composer.PrepareCollectionAsync(target.Id, _profileId, ct);
+                return await projection.LoadForPageAsync(target.Type, target.Id, ct, memberIds: collection?.MemberIds);
+            });
 
             // 2. The authorized assets of a work: the same query as the endpoint's, without the per-asset access checks.
             IReadOnlyList<Guid>? assetIds = null;
@@ -316,9 +385,14 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
 
             // 3. Composition with the profile, and the same without it so the personal actions show as the difference.
             DetailPageViewModel? page = null;
-            await Stage(stages, "composition", async () => page = await ComposeAsync(target, _profileId, assetIds, works, ct));
+            await Stage(stages, "composition", async () => page = await ComposeAsync(target, _profileId, assetIds, works, projection, referenceRows is null, collection, ct));
+            if (target.Part == AlbumPart.MoreBy)
+            {
+                stages["personal"] = stages["unmatched"] = stages["readiness"] = default;
+                return (stages, page);
+            }
             var withoutProfileStages = new Dictionary<string, StageResult>();
-            await Stage(withoutProfileStages, "composition", async () => await ComposeAsync(target, null, assetIds, works, ct));
+            await Stage(withoutProfileStages, "composition", async () => await ComposeAsync(target, null, assetIds, works, projection, referenceRows is null, collection, ct));
             stages["personal"] = new StageResult(
                 Math.Max(0, stages["composition"].Ms - withoutProfileStages["composition"].Ms),
                 Math.Max(0, stages["composition"].Kilo - withoutProfileStages["composition"].Kilo));
@@ -352,20 +426,24 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
         }
 
         private Task<DetailPageViewModel?> ComposeAsync(
-            Target target, Guid? profileId, IReadOnlyList<Guid>? assetIds, IReadOnlyList<DisplayWorkRow> works, CancellationToken ct) =>
+            Target target, Guid? profileId, IReadOnlyList<Guid>? assetIds, IReadOnlyList<DisplayWorkRow> works,
+            IDisplayProjectionReadService projection, bool scopedTracks, CollectionPageSelection? collection, CancellationToken ct) =>
             (Task<DetailPageViewModel?>)BuildAuthorized.Invoke(_composer,
             [
                 target.Type, target.Id, DetailPresentationContext.Default, ct, null, profileId, _authorization,
-                assetIds, works, null, null, null,
+                assetIds, works, null, null, null, null,
+                target.Type == DetailEntityType.MusicAlbum ? new AlbumPageRequest(target.Part, projection, scopedTracks) : null, collection,
             ])!;
 
         private async Task<T> Stage<T>(Dictionary<string, StageResult> stages, string name, Func<Task<T>> body)
         {
             _counter.Reset();
+            var compiled = System.Runtime.JitInfo.GetCompilationTime();
             var timer = Stopwatch.StartNew();
             var result = await body();
             timer.Stop();
-            stages[name] = new StageResult(timer.Elapsed.TotalMilliseconds, _counter.KiloInstructions);
+            var compilation = System.Runtime.JitInfo.GetCompilationTime() - compiled;
+            stages[name] = new StageResult(timer.Elapsed.TotalMilliseconds, _counter.KiloInstructions, compilation.TotalMilliseconds);
             return result;
         }
 

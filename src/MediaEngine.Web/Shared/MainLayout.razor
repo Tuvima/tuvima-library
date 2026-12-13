@@ -254,6 +254,10 @@
                 <div id="main-content" role="main" tabindex="-1" class="tl-main-content @MainContentClass">
                     <div class="layout-shell__container @MainContainerClass">
                         <CascadingValue Value="_phoneBarTitle" IsFixed="true">@Body</CascadingValue>
+                        @if (!IsLaneScrollRoute)
+                        {
+                            <CatalogueCredits Path="@_currentPath" />
+                        }
                     </div>
                 </div>
             </MainContent>

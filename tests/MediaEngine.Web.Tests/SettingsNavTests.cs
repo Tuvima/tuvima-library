@@ -15,13 +15,13 @@ public sealed class SettingsNavTests
     }
 
     [Fact]
-    public void TheLibrariesPage_HasFourTabsInOrder_EachNamedFromTheWordingFile()
+    public void TheLibrariesPage_HasThreeTabsInOrder_EachNamedFromTheWordingFile()
     {
         var page = SettingsNav.MenuGroups.SelectMany(group => group.Nodes).Single(node => node.Section == SettingsSection.Libraries);
 
-        Assert.Equal(["Libraries", "Needs Review", "Matching", "Rules"], page.Tabs.Select(tab => tab.Label).ToArray());
+        Assert.Equal(["Libraries", "Needs Review", "Rules"], page.Tabs.Select(tab => tab.Label).ToArray());
         Assert.Equal(
-            ["SettingsLibrariesTabs_Libraries", "SettingsLibrariesTabs_NeedsReview", "SettingsLibrariesTabs_Matching", "SettingsLibrariesTabs_Rules"],
+            ["SettingsLibrariesTabs_Libraries", "SettingsLibrariesTabs_NeedsReview", "SettingsLibrariesTabs_Rules"],
             page.Tabs.Select(tab => tab.LabelKey!).ToArray());
     }
 
@@ -202,13 +202,14 @@ public sealed class SettingsNavTests
     }
 
     [Fact]
-    public void Matching_IsATabOfLibraries_AtItsOwnAddress()
+    public void Connections_HasItsOwnServerPage()
     {
-        Assert.Empty(SettingsNav.GetSubsections(SettingsSection.Providers));
-        Assert.Equal("Matching", SettingsNav.GetItem(SettingsSection.Providers).Label);
-        Assert.Equal("/settings/matching", SettingsNav.RouteFor(SettingsSection.Providers));
-        var location = SettingsNav.FindMenuLocation(SettingsSection.Providers)!;
-        Assert.Equal(["Libraries", "Matching"], [location.Page.Label, location.Tab!.Label]);
+        Assert.Empty(SettingsNav.GetSubsections(SettingsSection.Connections));
+        Assert.Equal("Connections", SettingsNav.GetItem(SettingsSection.Connections).Label);
+        Assert.Equal("/settings/connections", SettingsNav.RouteFor(SettingsSection.Connections));
+        var location = SettingsNav.FindMenuLocation(SettingsSection.Connections)!;
+        Assert.Equal("Connections", location.Page.Label);
+        Assert.Null(location.Tab);
     }
 
     [Fact]
@@ -240,8 +241,8 @@ public sealed class SettingsNavTests
 
         Assert.True(SettingsNav.IsMobileRouteAvailable(SettingsSection.Network, "home"));
         Assert.True(SettingsNav.IsMobileRouteAvailable(SettingsSection.Network, "advanced"));
-        Assert.True(SettingsNav.IsMobileRouteAvailable(SettingsSection.Providers));
-        Assert.True(SettingsNav.IsMobileRouteAvailable(SettingsSection.Providers, null, "tmdb"));
+        Assert.True(SettingsNav.IsMobileRouteAvailable(SettingsSection.Connections));
+        Assert.True(SettingsNav.IsMobileRouteAvailable(SettingsSection.Connections, null, "tmdb"));
         Assert.True(SettingsNav.IsMobileRouteAvailable(SettingsSection.Playback, "advanced"));
         Assert.True(SettingsNav.IsMobileRouteAvailable(SettingsSection.AdminOverview, SettingsNav.LogsSubsection));
     }
@@ -272,7 +273,7 @@ public sealed class SettingsNavTests
     [InlineData(SettingsSection.AdminOverview, "/settings/system")]
     [InlineData(SettingsSection.Libraries, "/settings/libraries")]
     [InlineData(SettingsSection.DevHarness, "/settings/development-data")]
-    [InlineData(SettingsSection.Providers, "/settings/matching")]
+    [InlineData(SettingsSection.Connections, "/settings/connections")]
     [InlineData(SettingsSection.LibraryRules, "/settings/rules")]
     [InlineData(SettingsSection.LocalAi, "/settings/ai")]
     [InlineData(SettingsSection.Plugins, "/settings/plugins")]
@@ -389,6 +390,7 @@ public sealed class SettingsNavTests
     }
 
     [Theory]
+    [InlineData("matching")]
     [InlineData("providers")]
     [InlineData("wikidata")]
     public void ResolveRoute_RemovedMetadataAliases_AreUnknown(string segment)
@@ -419,14 +421,14 @@ public sealed class SettingsNavTests
         Assert.Equal(["My profile", "Security & Devices", "Household"], Labels(groups, "personal"));
         Assert.Equal(["Libraries", "Playback", "Live TV"], Labels(groups, "library"));
         Assert.Equal(
-            ["Activity", "General", "Sign-ins & households", "Network & Remote Access", "Local AI", "Plugins", "Integrations", "Backups", "System"],
+            ["Activity", "General", "Sign-ins & households", "Network & Remote Access", "Local AI", "Connections", "Plugins", "Integrations", "Backups", "System"],
             Labels(groups, "server"));
         Assert.Equal(["Developer Tools"], Labels(groups, "developer"));
 
         Assert.Equal(["Profile", "Preferences", "This device", "Activity", "Taste", "Linked accounts", "Access & safety"], TabLabels(groups, "My profile"));
         Assert.Empty(TabLabels(groups, "Household"));
         Assert.Equal(["Sign-in", "Devices"], TabLabels(groups, "Security & Devices"));
-        Assert.Equal(["Libraries", "Needs Review", "Matching", "Rules"], TabLabels(groups, "Libraries"));
+        Assert.Equal(["Libraries", "Needs Review", "Rules"], TabLabels(groups, "Libraries"));
         Assert.Equal(["Streaming", "Mobile versions", "Watch together", "Internet radio", "Advanced"], TabLabels(groups, "Playback"));
         Assert.Equal(["Name and address", "Notifications"], TabLabels(groups, "General"));
         Assert.Equal(["Now", "History", "Usage", "Performance", "Library jobs"], TabLabels(groups, "Activity"));
@@ -529,8 +531,8 @@ public sealed class SettingsNavTests
 
         Assert.Equal("Sign-ins", SettingsNav.FindMenuLocation(SettingsSection.Access, "users")!.Tab!.Label);
         Assert.Equal("Home network", SettingsNav.FindMenuLocation(SettingsSection.Network, "home")!.Tab!.Label);
-        var matching = SettingsNav.FindMenuLocation(SettingsSection.Providers)!;
-        Assert.Equal(["library", "Libraries", "Matching"], [matching.Group.Key, matching.Page.Label, matching.Tab!.Label]);
+        var matching = SettingsNav.FindMenuLocation(SettingsSection.Connections)!;
+        Assert.Equal(["server", "Connections"], [matching.Group.Key, matching.Page.Label]);
     }
 
     [Theory]
@@ -551,7 +553,7 @@ public sealed class SettingsNavTests
     [InlineData("security", SettingsSection.Security, "/settings/security")]
     [InlineData("system", SettingsSection.AdminOverview, "/settings/system")]
     [InlineData("libraries", SettingsSection.Libraries, "/settings/libraries")]
-    [InlineData("matching", SettingsSection.Providers, "/settings/matching")]
+    [InlineData("connections", SettingsSection.Connections, "/settings/connections")]
     [InlineData("rules", SettingsSection.LibraryRules, "/settings/rules")]
     [InlineData("network", SettingsSection.Network, "/settings/network/home")]
     [InlineData("playback", SettingsSection.Playback, "/settings/playback")]
@@ -614,7 +616,7 @@ public sealed class SettingsNavTests
     [InlineData(SettingsSection.Access, "authentication")]
     [InlineData(SettingsSection.LocalAi, "budget")]
     [InlineData(SettingsSection.LocalAi, "usage")]
-    [InlineData(SettingsSection.Providers, "ingestion-flow")]
+    [InlineData(SettingsSection.Connections, "ingestion-flow")]
     public void SubPagesTheServerRegroupFoldedAway_HaveNoRoute_AndNoRedirect(SettingsSection section, string slug)
     {
         // Pre-release: the old addresses are simply gone (the settings page sends an unknown sub-page to Not found).
@@ -702,7 +704,7 @@ public sealed class SettingsNavTests
 
         // Only Needs Review changed: its neighbours keep the availability they had.
         Assert.Equal(SettingsMobileAvailability.Full, SettingsNav.GetMobileAvailability(SettingsSection.LibraryRules));
-        Assert.Equal(SettingsMobileAvailability.Full, SettingsNav.GetMobileAvailability(SettingsSection.Providers));
+        Assert.Equal(SettingsMobileAvailability.Full, SettingsNav.GetMobileAvailability(SettingsSection.Connections));
     }
 
     [Fact]
@@ -822,7 +824,7 @@ public sealed class SettingsNavTests
         Assert.Contains(SettingsSection.Security, visible);
         Assert.DoesNotContain(SettingsSection.Review, visible);
         Assert.DoesNotContain(SettingsSection.Backups, visible);
-        Assert.DoesNotContain(SettingsSection.Providers, visible);
+        Assert.DoesNotContain(SettingsSection.Connections, visible);
         Assert.False(SettingsNav.ResolveRoute("access", false).RequestedSectionAllowed);
         Assert.False(SettingsNav.ResolveRoute("network", false).RequestedSectionAllowed);
     }

@@ -93,6 +93,26 @@ public sealed class HierarchyResolverTests : IDisposable
     }
 
     [Fact]
+    public async Task Music_TaggedPressingsStaySeparateAcrossCompilationsAndDiscs()
+    {
+        var release = Guid.NewGuid();
+        var first = Track("Artist", "Hits", "Opening", 1, 1);
+        first[BridgeIdKeys.MusicBrainzReleaseId] = release.ToString();
+        var second = Track("Guest", "Hits", "Closing", 1, 2);
+        second[BridgeIdKeys.MusicBrainzReleaseId] = release.ToString().ToUpperInvariant();
+        var reissue = new Dictionary<string, string>(first) { [BridgeIdKeys.MusicBrainzReleaseId] = Guid.NewGuid().ToString() };
+        var original = await _resolver.ResolveAsync(MediaType.Music, first);
+        var disc = await _resolver.ResolveAsync(MediaType.Music, second);
+        var other = await _resolver.ResolveAsync(MediaType.Music, reissue);
+        Assert.NotNull(original.ParentWorkId);
+        Assert.Equal(original.ParentWorkId, disc.ParentWorkId);
+        Assert.NotEqual(original.WorkId, disc.WorkId);
+        Assert.NotEqual(original.ParentWorkId, other.ParentWorkId);
+        Assert.NotEqual(original.WorkId, other.WorkId);
+        Assert.Equal(original.WorkId, (await _resolver.ResolveAsync(MediaType.Music, first)).WorkId);
+    }
+
+    [Fact]
     public async Task Music_DifferentAlbums_GetDifferentParents()
     {
         var a = await _resolver.ResolveAsync(MediaType.Music, Track("Radiohead", "OK Computer", "Karma Police", 6));

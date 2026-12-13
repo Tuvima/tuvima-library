@@ -64,7 +64,10 @@ public sealed class DurableWikidataResponseCache : IWikidataResponseCache
             return null;
         }
 
-        await _memory.SetAsync(key, stored.ResponseJson, TimeSpan.FromHours(1), cancellationToken).ConfigureAwait(false);
+        var maximum = TimeSpan.FromHours(1);
+        var remaining = stored.ExpiresAt - DateTimeOffset.UtcNow ?? maximum;
+        if (remaining <= TimeSpan.Zero) return null;
+        await _memory.SetAsync(key, stored.ResponseJson, remaining < maximum ? remaining : maximum, cancellationToken).ConfigureAwait(false);
         return stored.ResponseJson;
     }
 

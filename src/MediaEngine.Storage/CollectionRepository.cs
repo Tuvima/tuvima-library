@@ -5,6 +5,7 @@ using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
 using Microsoft.Data.Sqlite;
 
@@ -420,7 +421,22 @@ public sealed class CollectionRepository : ICollectionRepository
         // ── Query B: canonical values for all loaded works ────────────────────
         LoadCanonicalValuesForLoadedWorks(conn, works, visibleAssetsOnly: false);
 
-        // ── Query C: collection relationships ────────────────────────────────────────
+        return Task.FromResult(CompleteCollectionList(conn, collections, ct));
+    }
+
+    public Task<IReadOnlyList<Collection>> GetMembershipDefinitionsAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var conn = _db.CreateConnection();
+        var definitions = conn.Query<Collection>(
+            $"SELECT {CollectionSelectColumns} FROM collections ORDER BY created_at, id")
+            .Select(NormalizeCollection).ToDictionary(collection => collection.Id);
+        return Task.FromResult(CompleteCollectionList(conn, definitions, ct));
+    }
+
+    private static IReadOnlyList<Collection> CompleteCollectionList(
+        SqliteConnection conn, Dictionary<Guid, Collection> collections, CancellationToken ct)
+    {
         if (collections.Count > 0)
         {
             foreach (var collectionIds in collections.Keys.Chunk(SqliteBatching.MaxParametersPerQuery))
@@ -467,7 +483,7 @@ public sealed class CollectionRepository : ICollectionRepository
             HydrateAudienceProfiles(conn, chunk);
         }
 
-        return Task.FromResult(result);
+        return result;
     }
 
     // -------------------------------------------------------------------------
@@ -564,10 +580,19 @@ public sealed class CollectionRepository : ICollectionRepository
         return _db.ExecuteWriteAsync((conn, tx, innerCt) =>
         {
             innerCt.ThrowIfCancellationRequested();
-            conn.Execute(
+            var placed = conn.Execute(
                 "UPDATE works SET collection_id = @collectionId WHERE id = @workId AND series_placement_locked = 0;",
                 new { collectionId, workId },
                 transaction: tx);
+            // A sibling can refresh the manifest between the placement decision and this write.
+            // Verify the incoming slot again in the same transaction as the assignment.
+            if (placed == 1 && conn.ExecuteScalar<int>("""
+                SELECT EXISTS(SELECT 1 FROM series_manifest_hydrations h
+                    JOIN collections c ON c.id=h.collection_id
+                    WHERE h.collection_id=@collectionId AND c.media_type='Books'
+                      AND h.manifest_source='Tuvima.Wikidata');
+                """, new { collectionId }, tx) == 1)
+                BookManifestEvidence.LinkIncoming(conn, tx, workId, collectionId);
         }, ct);
     }
 
@@ -1451,6 +1476,70 @@ public sealed class CollectionRepository : ICollectionRepository
     }
 
     /// <inheritdoc/>
+    public Task<(Collection Shelf, bool Created)> EnsureBookShelfAsync(
+        Collection proposed, Guid? incomingWorkId, CancellationToken ct = default, BookShelfProof? proof = null)
+    {
+        if (!SeriesMediaFamily.Same(proposed.MediaType, SeriesMediaFamily.BookFormats)
+            || proposed.CollectionType != CollectionType.ContentGroup
+            || string.IsNullOrWhiteSpace(proposed.WikidataQid) && string.IsNullOrWhiteSpace(proposed.RuleHash))
+            throw new ArgumentException("A book series requires a stable key.", nameof(proposed));
+
+        return _db.ExecuteWriteAsync((conn, tx, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            // Assignment and manifest hydration can run concurrently. Read under the same write
+            // reservation as creation. Never infer Wikidata identity from a display name.
+            var args = new { workId = incomingWorkId, qid = proposed.WikidataQid, key = proposed.RuleHash };
+            var found = conn.QueryFirstOrDefault<Collection>($"""
+                -- readiness: an incoming work and any competing provisional members must be checked before Ready
+                SELECT {CollectionSelectColumns}
+                FROM collections
+                WHERE collection_type = 'ContentGroup' AND lower(media_type) IN ('books', 'audiobooks')
+                AND (
+                    (@qid IS NOT NULL AND wikidata_qid = @qid COLLATE NOCASE)
+                    OR (@qid IS NULL AND rule_hash = @key AND NULLIF(wikidata_qid, '') IS NULL)
+                    OR (id = (SELECT collection_id FROM works WHERE id = @workId)
+                        AND ((@qid IS NULL AND NULLIF(wikidata_qid, '') IS NOT NULL)
+                            OR (@qid IS NOT NULL AND NULLIF(wikidata_qid, '') IS NULL
+                                AND rule_hash LIKE 'local:books:%'
+                                AND NOT EXISTS (SELECT 1 FROM works w WHERE w.collection_id = collections.id AND w.id <> @workId)
+                                AND NOT EXISTS (SELECT 1 FROM works w WHERE w.id = @workId AND w.series_placement_locked = 1))))
+                )
+                ORDER BY CASE WHEN wikidata_qid IS NOT NULL THEN 0 ELSE 1 END, created_at, id
+                LIMIT 1;
+                """, args, tx);
+            if (found is null && proof is not null && proposed.WikidataQid is { } verified
+                && proposed.DisplayName is { } name
+                && BookManifestEvidence.ProvisionalShelf(conn, tx, verified, name, proof) is { } provisional)
+            {
+                found = conn.QuerySingle<Collection>(
+                    $"SELECT {CollectionSelectColumns} FROM collections WHERE id = @provisional;", new { provisional }, tx);
+            }
+            if (found is not null)
+            {
+                if (string.IsNullOrWhiteSpace(found.WikidataQid) && proposed.WikidataQid is not null)
+                {
+                    // Every member is independently proven. Retire the provisional
+                    // name key so it cannot attract an unrelated title in a later scan.
+                    conn.Execute("""
+                        UPDATE collections SET wikidata_qid = @qid, rule_hash = NULL WHERE id = @id;
+                        """, new { qid = proposed.WikidataQid, id = found.Id }, tx);
+                    found.WikidataQid = proposed.WikidataQid;
+                    found.RuleHash = null;
+                }
+                return (NormalizeCollection(found), false);
+            }
+
+            // The primary key is a second line of defence against duplicate verified series.
+            // Previously allocated shelf IDs remain untouched.
+            if (proposed.WikidataQid is { } qid)
+                proposed.Id = Hashing.DeterministicGuid($"book-series:{qid.ToUpperInvariant()}");
+            UpsertCollectionRow(conn, tx, proposed);
+            return (proposed, true);
+        }, ct);
+    }
+
+    /// <inheritdoc/>
     public Task<Collection?> FindSeriesShelfAsync(string qid, string mediaType, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -1613,7 +1702,7 @@ public sealed class CollectionRepository : ICollectionRepository
                    progress_position AS ProgressPosition, added_at AS AddedAt
             FROM collection_items WHERE collection_id = @CollectionId
               AND {VaultSql.NotVaultEntity("collection_items.work_id")}
-            ORDER BY sort_order LIMIT @Limit
+            ORDER BY sort_order, id LIMIT @Limit
             """,
             new { CollectionId = collectionId, Limit = limit });
         return Task.FromResult<IReadOnlyList<CollectionItem>>(items.ToList());

@@ -38,7 +38,7 @@ public sealed class MusicBrainzTaggedAlbumTests
                   "status": "Official",
                   "date": "1998-01-01",
                   "release-group": { "id": "vh1-group", "primary-type": "Album" },
-                  "cover-art-archive": { "artwork": true }
+                  "cover-art-archive": { "artwork": true, "front": true }
                 },
                 {
                   "id": "ballads-release",
@@ -46,7 +46,7 @@ public sealed class MusicBrainzTaggedAlbumTests
                   "status": "Official",
                   "date": "2003-05-05",
                   "release-group": { "id": "ballads-group", "primary-type": "Album" },
-                  "cover-art-archive": { "artwork": true }
+                  "cover-art-archive": { "artwork": true, "front": true }
                 }
               ]
             }
@@ -68,7 +68,7 @@ public sealed class MusicBrainzTaggedAlbumTests
                   "status": "Official",
                   "date": "1998-01-01",
                   "release-group": { "id": "vh1-group", "primary-type": "Album" },
-                  "cover-art-archive": { "artwork": true }
+                  "cover-art-archive": { "artwork": true, "front": true }
                 }
               ]
             }
@@ -85,7 +85,7 @@ public sealed class MusicBrainzTaggedAlbumTests
         Assert.Equal("ballads-release", ClaimValue(claims, BridgeIdKeys.MusicBrainzReleaseId));
         Assert.Equal("ballads-group", ClaimValue(claims, BridgeIdKeys.MusicBrainzReleaseGroupId));
         Assert.Equal(
-            "https://coverartarchive.org/release/ballads-release/front-500",
+            "https://coverartarchive.org/release/ballads-release/front-1200",
             ClaimValue(claims, MetadataFieldConstants.CoverUrl));
         Assert.Equal("2003", ClaimValue(claims, MetadataFieldConstants.Year));
         Assert.Equal("recording-uninvited", ClaimValue(claims, BridgeIdKeys.MusicBrainzRecordingId));
@@ -135,7 +135,7 @@ public sealed class MusicBrainzTaggedAlbumTests
                   "status": "Official",
                   "date": "1995-06-13",
                   "release-group": { "id": "jlp-group", "primary-type": "Album" },
-                  "cover-art-archive": { "artwork": true }
+                  "cover-art-archive": { "artwork": true, "front": true }
                 },
                 {
                   "id": "jlp-collectors",
@@ -144,7 +144,7 @@ public sealed class MusicBrainzTaggedAlbumTests
                   "status": "Official",
                   "date": "2015-10-30",
                   "release-group": { "id": "jlp-group", "primary-type": "Album" },
-                  "cover-art-archive": { "artwork": true }
+                  "cover-art-archive": { "artwork": true, "front": true }
                 }
               ]
             }
@@ -161,7 +161,7 @@ public sealed class MusicBrainzTaggedAlbumTests
         Assert.Equal("jlp-collectors", ClaimValue(claims, BridgeIdKeys.MusicBrainzReleaseId));
         Assert.Equal("jlp-group", ClaimValue(claims, BridgeIdKeys.MusicBrainzReleaseGroupId));
         Assert.Equal(
-            "https://coverartarchive.org/release/jlp-collectors/front-500",
+            "https://coverartarchive.org/release/jlp-collectors/front-1200",
             ClaimValue(claims, MetadataFieldConstants.CoverUrl));
         Assert.Equal("2015", ClaimValue(claims, MetadataFieldConstants.Year));
         Assert.Equal("recording-uninvited", ClaimValue(claims, BridgeIdKeys.MusicBrainzRecordingId));
@@ -187,7 +187,7 @@ public sealed class MusicBrainzTaggedAlbumTests
                       "status": "Official",
                       "date": "1995-06-13",
                       "release-group": { "id": "jlp-group", "primary-type": "Album" },
-                      "cover-art-archive": { "artwork": true }
+                      "cover-art-archive": { "artwork": true, "front": true }
                     }
                   ]
                 }
@@ -235,7 +235,7 @@ public sealed class MusicBrainzTaggedAlbumTests
              {{(disambiguation is null ? string.Empty : $"\"disambiguation\": \"{disambiguation}\",")}}
              "status": "Official", "date": "{{date}}",
              "release-group": { "id": "{{group}}", "primary-type": "{{primaryType}}"{{(secondaryType is null ? string.Empty : $", \"secondary-types\": [\"{secondaryType}\"]")}} },
-             "cover-art-archive": { "artwork": true } }
+             "cover-art-archive": { "artwork": true, "front": true } }
            """;
 
     [Fact]
@@ -417,7 +417,7 @@ public sealed class MusicBrainzTaggedAlbumTests
               "status": "Official",
               "date": "2022-05-13",
               "release-group": { "id": "damn-group", "primary-type": "Album" },
-              "cover-art-archive": { "artwork": true }
+              "cover-art-archive": { "artwork": true, "front": true }
             }
           ]
         }
@@ -436,7 +436,7 @@ public sealed class MusicBrainzTaggedAlbumTests
               "status": "Official",
               "date": "2017-04-14",
               "release-group": { "id": "damn-group", "primary-type": "Album" },
-              "cover-art-archive": { "artwork": true }
+              "cover-art-archive": { "artwork": true, "front": true }
             }
           ]
         }
@@ -465,9 +465,9 @@ public sealed class MusicBrainzTaggedAlbumTests
     {
         string[] releases =
         [
-            """{ "id": "abbey-undated", "title": "Abbey Road", "status": "Official", "release-group": { "id": "abbey-group", "primary-type": "Album" }, "cover-art-archive": { "artwork": true } }""",
-            """{ "id": "abbey-b", "title": "Abbey Road", "status": "Official", "date": "1969-09-26", "release-group": { "id": "abbey-group", "primary-type": "Album" }, "cover-art-archive": { "artwork": true } }""",
-            """{ "id": "abbey-a", "title": "Abbey Road", "status": "Official", "date": "1969-09-26", "release-group": { "id": "abbey-group", "primary-type": "Album" }, "cover-art-archive": { "artwork": true } }""",
+            """{ "id": "abbey-undated", "title": "Abbey Road", "status": "Official", "release-group": { "id": "abbey-group", "primary-type": "Album" }, "cover-art-archive": { "artwork": true, "front": true } }""",
+            """{ "id": "abbey-b", "title": "Abbey Road", "status": "Official", "date": "1969-09-26", "release-group": { "id": "abbey-group", "primary-type": "Album" }, "cover-art-archive": { "artwork": true, "front": true } }""",
+            """{ "id": "abbey-a", "title": "Abbey Road", "status": "Official", "date": "1969-09-26", "release-group": { "id": "abbey-group", "primary-type": "Album" }, "cover-art-archive": { "artwork": true, "front": true } }""",
         ];
         if (reversed)
         {

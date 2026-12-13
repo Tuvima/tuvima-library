@@ -1,4 +1,3 @@
-using MediaEngine.Contracts.Plugins;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;
 
@@ -23,22 +22,18 @@ public static class LibraryFolderHealth
     public const string WaitingForSource = "Waiting for a source";
 
     /// <summary>
-    /// The kinds whose import is held right now: Movies, TV Shows and Comics while no source that can identify them is switched on and
-    /// has its key. Read from the same plugin list the Plugins page shows, with the rule the Engine uses.
+    /// Use the same identity-source rules for folder status and the final setup screen.
+    /// Missing catalogue data does not establish that import is blocked.
     /// </summary>
-    public static IReadOnlySet<string> HeldKinds(IEnumerable<PluginSummaryResponse> plugins)
+    public static IReadOnlySet<string> HeldKinds(IEnumerable<ProviderCatalogueDto> catalogue)
     {
-        var list = plugins.ToList();
-        if (!list.Any(plugin => plugin.Provider is not null))
-        {
-            // No source was listed at all, which means the list could not be read; nothing is claimed held.
+        var sources = catalogue.ToList();
+        if (sources.Count == 0)
             return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        }
 
-        var working = list
-            .Where(plugin => plugin.Provider is not null && plugin.Enabled && string.IsNullOrWhiteSpace(plugin.LoadError)
-                && (!plugin.Provider.RequiresKey || plugin.Provider.KeyPresent))
-            .Select(plugin => plugin.Id)
+        var working = sources.Where(source => source.Enabled && (!source.RequiresKey ||
+                source.Onboarding?.Credentials.Any(field => field.Configured && field.Required) == true))
+            .Select(source => source.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return new[] { "movies", "tv", "comics" }
             .Where(kind => IdentificationSourceRules.IsHeld(kind, working.Contains))

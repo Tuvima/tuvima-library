@@ -64,8 +64,9 @@ public sealed partial class ConfigDrivenAdapter
             .Select(node => CandidateRankingEvaluator.Build(node!, set.Fields, set.Score, facts))
             .ToList();
 
+        var runSummaries = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
         if (ranking.PreferredRun is not null
-            && await TryFindInPreferredRunAsync(ranking, request, facts, ct).ConfigureAwait(false) is { } found)
+            && await TryFindInPreferredRunAsync(ranking, request, facts, candidates, runSummaries, ct).ConfigureAwait(false) is { } found)
         {
             var extra = CandidateRankingEvaluator.Build(found, set.Fields, set.Score, facts);
             extra.Score += ranking.PreferredRun.Result.ScoreBonus;
@@ -84,7 +85,7 @@ public sealed partial class ConfigDrivenAdapter
         {
             foreach (var candidate in candidates)
             {
-                await EnrichCandidateAsync(enrichment, request, candidate, ct).ConfigureAwait(false);
+                await EnrichCandidateAsync(enrichment, request, candidate, runSummaries, ct).ConfigureAwait(false);
             }
         }
 
@@ -101,6 +102,8 @@ public sealed partial class ConfigDrivenAdapter
         CandidateRankingConfiguration ranking,
         ProviderLookupRequest request,
         RankingFacts facts,
+        IReadOnlyList<RankedCandidate> candidates,
+        Dictionary<string, JsonNode> runSummaries,
         CancellationToken ct)
     {
         var run = ranking.PreferredRun!;
@@ -118,11 +121,20 @@ public sealed partial class ConfigDrivenAdapter
                 return null;
             }
 
+            foreach (var summary in runs)
+                if (summary.Field(run.Search.IdField).Text is { Length: > 0 } key)
+                    runSummaries.TryAdd(key, summary.Node);
+
             foreach (var candidate in runs)
             {
                 var values = TemplateValues(facts, candidate);
+                // The same scoped issue often arrived in the initial search. Require every
+                // configured condition including both run identity and ordinal.
+                if (run.Result.Match.Count > 0 && candidates.FirstOrDefault(item =>
+                    CandidateRankingEvaluator.Matches(item.Node, run.Result.Match, facts, values)) is { } known)
+                    return known.Node;
                 var json = await FetchJsonAsync(
-                    ExpandUrlTemplate(run.Result.Url, baseUrl, values), useResponseCache: false, notFoundIsError: true, ct)
+                    ExpandUrlTemplate(run.Result.Url, baseUrl, values), useResponseCache: true, notFoundIsError: true, ct)
                     .ConfigureAwait(false);
                 if (JsonPathEvaluator.Evaluate(json, run.Result.ItemsPath) is not JsonArray items)
                 {
@@ -159,7 +171,7 @@ public sealed partial class ConfigDrivenAdapter
         }
 
         var json = await FetchJsonAsync(
-            ExpandUrlTemplate(search.Url, baseUrl, facts.AsTemplateValues()), useResponseCache: false, notFoundIsError: true, ct)
+            ExpandUrlTemplate(search.Url, baseUrl, facts.AsTemplateValues()), useResponseCache: true, notFoundIsError: true, ct)
             .ConfigureAwait(false);
         if (JsonPathEvaluator.Evaluate(json, search.ItemsPath) is not JsonArray items)
         {
@@ -198,11 +210,18 @@ public sealed partial class ConfigDrivenAdapter
         RankingEnrichmentConfiguration enrichment,
         ProviderLookupRequest request,
         RankedCandidate candidate,
+        IReadOnlyDictionary<string, JsonNode> runSummaries,
         CancellationToken ct)
     {
         var key = candidate.Field(enrichment.KeyField).Text;
         JsonNode? item = null;
-        if (!string.IsNullOrWhiteSpace(key))
+        if (!string.IsNullOrWhiteSpace(key) && runSummaries.TryGetValue(key, out var summary))
+        {
+            var fields = CandidateRankingEvaluator.ReadFields(summary, enrichment.Adds);
+            if (fields.Values.All(v => v.Number is not null || !string.IsNullOrWhiteSpace(v.Text)))
+                item = summary;
+        }
+        if (item is null && !string.IsNullOrWhiteSpace(key))
         {
             try
             {
@@ -216,7 +235,7 @@ public sealed partial class ConfigDrivenAdapter
                     var response = enrichment.Cache?.Store == FollowUpCacheStores.Memory
                         ? await FetchRememberedJsonAsync(
                             ClaimRuleEngine.ExpandVariables(enrichment.Cache.Key ?? url, values),
-                            () => FetchJsonAsync(url, useResponseCache: false, notFoundIsError: true, ct)).ConfigureAwait(false)
+                            url, ct).ConfigureAwait(false)
                         : await FetchJsonAsync(url, useResponseCache: false, notFoundIsError: true, ct).ConfigureAwait(false);
                     item = JsonPathEvaluator.Evaluate(response, enrichment.ItemPath);
                 }

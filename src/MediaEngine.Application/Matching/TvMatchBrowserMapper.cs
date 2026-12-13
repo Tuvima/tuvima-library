@@ -45,13 +45,13 @@ internal static class TvMatchBrowserMapper
         return shows;
     }
 
-    /// <summary>The seasons of a show in TheTVDB's default order, numbered seasons only, lowest first.</summary>
-    public static IReadOnlyList<TvMatchBrowserSeasonDto> MapSeasons(JsonNode? show, string seriesId, string? currentSeasonId)
+    /// <summary>The seasons of a show in the show's selected order, numbered seasons only, lowest first.</summary>
+    public static IReadOnlyList<TvMatchBrowserSeasonDto> MapSeasons(JsonNode? show, string seriesId, string? currentSeasonId, string order = "default")
     {
         var seasons = new List<TvMatchBrowserSeasonDto>();
         foreach (var node in show?["seasons"]?.AsArray() ?? [])
         {
-            if (node is null || !TvdbShowOrderRules.IsTvdbSeasonInOrder(node, show, "default"))
+            if (node is null || !TvdbShowOrderRules.IsTvdbSeasonInOrder(node, show, order))
             {
                 continue;
             }

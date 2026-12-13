@@ -1143,7 +1143,7 @@
     <value>The setting could not be saved. Try again.</value>
   </data>
   <data name="LibraryLookupTab_YouTubeKeyRemovedLibraryIs" xml:space="preserve">
-    <value>YouTube key removed. Library is using the shared key.</value>
+    <value>YouTube key removed. Basic details are still available without a key.</value>
   </data>
   <data name="LibraryUploadZone_AddingFilesIsNotReady" xml:space="preserve">
     <value>Adding files is not ready yet. Try again in a moment.</value>
@@ -4220,24 +4220,6 @@
   <data name="HouseholdsTab_AddAHouseholdToGive" xml:space="preserve">
     <value>Add a household to give a group of people their own library space.</value>
   </data>
-  <data name="IngestionFlowEditor_NoProviderIsSetFor" xml:space="preserve">
-    <value>No provider is set for this kind of media.</value>
-  </data>
-  <data name="IngestionFlowEditor_LoadingTheIngestionFlow" xml:space="preserve">
-    <value>Loading the ingestion flow</value>
-  </data>
-  <data name="IngestionFlowEditor_TheIngestionFlowIsUnavailable" xml:space="preserve">
-    <value>The Ingestion Flow is unavailable</value>
-  </data>
-  <data name="IngestionFlowEditor_StartTheEngineAndRetry" xml:space="preserve">
-    <value>Start the server and retry. No sample flow is being shown.</value>
-  </data>
-  <data name="IngestionFlowEditor_Changed" xml:space="preserve">
-    <value>Changed</value>
-  </data>
-  <data name="IngestionFlowEditor_ThisProviderSendsTheTitles" xml:space="preserve">
-    <value>This provider sends the titles it looks up to its own website.</value>
-  </data>
   <data name="Common_AddProvider" xml:space="preserve">
     <value>Add provider</value>
   </data>
@@ -4476,7 +4458,7 @@
     <value>Lookup</value>
   </data>
   <data name="LibraryLookupTab_LibraryLooksUpAVideo" xml:space="preserve">
-    <value>Library looks up a video's title, channel and thumbnail from its YouTube ID. A key of your own adds the description and upload date.</value>
+    <value>Library looks up a video's title, channel and thumbnail from its YouTube ID. A key of your own adds the description and publication date.</value>
   </data>
   <data name="LibraryLookupTab_AboutYouTubeLookup" xml:space="preserve">
     <value>About YouTube lookup</value>
@@ -5540,12 +5522,6 @@
   <data name="MergeFolderDialog_Merge" xml:space="preserve">
     <value>Merge</value>
   </data>
-  <data name="MetadataSettingsPage_LoadingMetadataSettings" xml:space="preserve">
-    <value>Loading metadata settings</value>
-  </data>
-  <data name="MetadataSettingsPage_MetadataSettingsAreUnavailable" xml:space="preserve">
-    <value>Metadata settings are unavailable</value>
-  </data>
   <data name="ModelsTab_ResourceProfile" xml:space="preserve">
     <value>Resource profile</value>
   </data>
@@ -6604,15 +6580,6 @@
   </data>
   <data name="SetupLocaleStage_MetadataLanguage" xml:space="preserve">
     <value>Metadata language</value>
-  </data>
-  <data name="SetupMetadataStage_ConnectYourMetadataSources" xml:space="preserve">
-    <value>Where should Library look things up?</value>
-  </data>
-  <data name="SetupMetadataStage_ChooseWhereInformationAboutYour" xml:space="preserve">
-    <value>Choose where information about your media comes from. Each source below says what it can supply.</value>
-  </data>
-  <data name="SetupMetadataStage_FindingMetadataSourcesForYour" xml:space="preserve">
-    <value>Finding metadata sources for your library…</value>
   </data>
   <data name="SetupProfileStage_WhoAreYouAndHow" xml:space="preserve">
     <value>Who are you, and how do you want to sign in?</value>
@@ -7886,9 +7853,6 @@
   <data name="ManagedApplicationWebhooks_TheWebhookCouldNotBe2" xml:space="preserve">
     <value>The webhook could not be deleted. Try again.</value>
   </data>
-  <data name="MetadataSettingsPage_StartTheEngineAndRetry" xml:space="preserve">
-    <value>Start the server and retry. No sample provider state is being shown.</value>
-  </data>
   <data name="NetworkRemoteAccessSettings_NetworkSettingsCouldNotBe" xml:space="preserve">
     <value>Network settings could not be saved.</value>
   </data>
@@ -7918,9 +7882,6 @@
   </data>
   <data name="PluginSettingsTab_TheLibrariesCouldNotBe" xml:space="preserve">
     <value>The libraries could not be saved.</value>
-  </data>
-  <data name="PluginSettingsTab_TheSourceCouldNotBe" xml:space="preserve">
-    <value>The source could not be switched.</value>
   </data>
   <data name="PluginSettingsTab_SearchPluginsByNameOr" xml:space="preserve">
     <value>Search plugins by name or capability</value>
@@ -8517,13 +8478,13 @@
     <value>Replace key</value>
   </data>
   <data name="CreateLibraryDialog_NothingCanIdentifyFilms" xml:space="preserve">
-    <value>Nothing can identify films yet. Connect TMDB or TheTVDB first.</value>
+    <value>Connect TMDB for film details.</value>
   </data>
   <data name="CreateLibraryDialog_NothingCanIdentifyShows" xml:space="preserve">
-    <value>Nothing can identify TV shows yet. Connect TMDB or TheTVDB first.</value>
+    <value>Connect TheTVDB for TV show details.</value>
   </data>
   <data name="CreateLibraryDialog_NothingCanIdentifyComics" xml:space="preserve">
-    <value>Nothing can identify comics yet. Connect Comic Vine first.</value>
+    <value>Connect Comic Vine for issue details.</value>
   </data>
   <data name="CreateLibraryDialog_ConnectASource" xml:space="preserve">
     <value>Connect a source</value>
@@ -8578,9 +8539,6 @@
   </data>
   <data name="SettingsLibrariesTabs_NeedsReview" xml:space="preserve">
     <value>Needs Review</value>
-  </data>
-  <data name="SettingsLibrariesTabs_Matching" xml:space="preserve">
-    <value>Matching</value>
   </data>
   <data name="SettingsLibrariesTabs_Rules" xml:space="preserve">
     <value>Rules</value>
@@ -8687,35 +8645,14 @@
   <data name="CreateLibrary_LooksRightTitle" xml:space="preserve">
     <value>Looks right</value>
   </data>
-  <data name="SetupMetadata_NeedKeyGroup" xml:space="preserve">
-    <value>Needs a key</value>
-  </data>
-  <data name="SetupMetadata_NoKeyGroup" xml:space="preserve">
-    <value>Ready, no key needed</value>
-  </data>
   <data name="SetupMetadata_KeySaved" xml:space="preserve">
     <value>Key saved</value>
-  </data>
-  <data name="SetupMetadata_NeedsKey" xml:space="preserve">
-    <value>Needs a key</value>
-  </data>
-  <data name="SetupMetadata_NoKeyNeeded" xml:space="preserve">
-    <value>No key needed</value>
-  </data>
-  <data name="SetupMetadata_ReviewKey" xml:space="preserve">
-    <value>Review key</value>
   </data>
   <data name="SetupMetadata_Connect" xml:space="preserve">
     <value>Connect</value>
   </data>
-  <data name="SetupMetadata_Improves" xml:space="preserve">
-    <value>Improves {0}.</value>
-  </data>
-  <data name="SetupMetadata_OptionalEnrichment" xml:space="preserve">
-    <value>Optional metadata enrichment.</value>
-  </data>
   <data name="SetupReadinessStage_NoSourceWarning" xml:space="preserve">
-    <value>Your {0} will wait to be identified until you connect a metadata source. You can do that any time in Settings, Plugins.</value>
+    <value>Identification is waiting for a connection for {0}. After setup, open Settings → Connections.</value>
   </data>
   <data name="PluginPage_Activity" xml:space="preserve">
     <value>Activity</value>
@@ -12982,12 +12919,6 @@
   </data>
   <data name="SetupToolsStage_LocalAIDetail" xml:space="preserve">
     <value>Set up later in Settings, Local AI</value>
-  </data>
-  <data name="SetupMetadataStage_CouldNotLoadTitle" xml:space="preserve">
-    <value>Could not load the sources</value>
-  </data>
-  <data name="SetupMetadataStage_CouldNotLoadMessage" xml:space="preserve">
-    <value>Library could not get the list of metadata sources. Check that the Engine is running, then try again.</value>
   </data>
   <data name="SetupLibrariesStage_LoadingLibraries" xml:space="preserve">
     <value>Loading your libraries</value>
@@ -18461,8 +18392,191 @@
   <data name="Settings_NextBackup" xml:space="preserve"><value>Next scheduled backup</value></data>
   <data name="Settings_SourceRequired" xml:space="preserve"><value>Waiting for a source</value></data>
   <data name="Settings_SourceHelp" xml:space="preserve"><value>{0} needs a working identification source before new items can be added.</value></data>
-  <data name="Settings_SourceSetup" xml:space="preserve"><value>Review matching sources</value></data>
+  <data name="Settings_SourceSetup" xml:space="preserve"><value>Review connections</value></data>
   <data name="VaultProfileSettings_AllowMyProfile" xml:space="preserve"><value>Allow Vault mode on my profile</value></data>
   <data name="VaultProfileSettings_OwnAccessHelp" xml:space="preserve"><value>Save access to make Vault mode available here. You can then open it with your profile.</value></data>
   <data name="VaultProfileSettings_AllowPerson" xml:space="preserve"><value>Vault mode for {0}</value></data>
+  <data name="SetupMetadata_LibraryLanguage" xml:space="preserve">
+    <value>Library language</value>
+  </data>
+  <data name="SetupMetadata_LibraryLanguageHelp" xml:space="preserve">
+    <value>Choose the language you prefer for titles and descriptions. You can change this later in Settings.</value>
+  </data>
+  <data name="Credits_Page" xml:space="preserve">
+    <value>Credits · Library</value>
+  </data>
+  <data name="Credits_About" xml:space="preserve">
+    <value>About Library</value>
+  </data>
+  <data name="Credits_Title" xml:space="preserve">
+    <value>Credits</value>
+  </data>
+  <data name="Credits_Intro" xml:space="preserve">
+    <value>These services can supply details and artwork. Open a title’s sources to see its individual credits.</value>
+  </data>
+  <data name="Credits_Menu" xml:space="preserve">
+    <value>About &amp; credits</value>
+  </data>
+  <data name="Connections_Loading" xml:space="preserve">
+    <value>Loading connections</value>
+  </data>
+  <data name="Connections_Error" xml:space="preserve">
+    <value>Connections unavailable</value>
+  </data>
+  <data name="Connections_Retry" xml:space="preserve">
+    <value>Check that the server is running.</value>
+  </data>
+  <data name="Connections_Title" xml:space="preserve">
+    <value>Connections</value>
+  </data>
+  <data name="Connections_Help" xml:space="preserve">
+    <value>Connect an account once for this server. Saved keys stay encrypted on the server.</value>
+  </data>
+  <data name="Connections_Optional" xml:space="preserve">
+    <value>No personal key</value>
+  </data>
+  <data name="Connections_Manage" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="Connections_Lyrics" xml:space="preserve">
+    <value>Lyrics from LRCLIB are available without an account.</value>
+  </data>
+  <data name="Connections_Credits" xml:space="preserve">
+    <value>Provider credits</value>
+  </data>
+  <data name="Connections_Fanart" xml:space="preserve">
+    <value>Add your personal key alongside the project key for additional artwork.</value>
+  </data>
+  <data name="Connections_Subdl" xml:space="preserve">
+    <value>Use your own SubDL account to find subtitles for this library.</value>
+  </data>
+  <data name="Connections_YouTube" xml:space="preserve">
+    <value>Basic details work without a key. Add your own for descriptions and publication dates.</value>
+  </data>
+  <data name="Credits_Film" xml:space="preserve">
+    <value>Film and television</value>
+  </data>
+  <data name="Credits_TMDB" xml:space="preserve">
+    <value>TMDB</value>
+  </data>
+  <data name="Credits_TMDBNotice" xml:space="preserve">
+    <value>This product uses the TMDB API but is not endorsed or certified by TMDB.</value>
+  </data>
+  <data name="Credits_MetadataprovidedbyTheTVDB" xml:space="preserve">
+    <value>Metadata provided by TheTVDB</value>
+  </data>
+  <data name="Credits_YouTube" xml:space="preserve">
+    <value>YouTube</value>
+  </data>
+  <data name="Credits_YouTubeNotice" xml:space="preserve">
+    <value>Video titles, thumbnails and channel information.</value>
+  </data>
+  <data name="Credits_Art" xml:space="preserve">
+    <value>Artwork</value>
+  </data>
+  <data name="Credits_Fanarttv" xml:space="preserve">
+    <value>Fanart.tv</value>
+  </data>
+  <data name="Credits_FanarttvNotice" xml:space="preserve">
+    <value>Library uses Fanart.tv for selected backgrounds and logos. Images belong to their respective rights holders.</value>
+  </data>
+  <data name="Credits_CoverArtArchive" xml:space="preserve">
+    <value>Cover Art Archive</value>
+  </data>
+  <data name="Credits_CoverArtArchiveNotice" xml:space="preserve">
+    <value>Album covers archived by the Internet Archive.</value>
+  </data>
+  <data name="Credits_InternetArchive" xml:space="preserve">
+    <value>Internet Archive</value>
+  </data>
+  <data name="Credits_WikimediaCommons" xml:space="preserve">
+    <value>Wikimedia Commons</value>
+  </data>
+  <data name="Credits_WikimediaCommonsNotice" xml:space="preserve">
+    <value>Each file has its own licence and creator credits.</value>
+  </data>
+  <data name="Credits_Books" xml:space="preserve">
+    <value>Music and books</value>
+  </data>
+  <data name="Credits_MusicBrainz" xml:space="preserve">
+    <value>MusicBrainz</value>
+  </data>
+  <data name="Credits_MusicBrainzNotice" xml:space="preserve">
+    <value>Core data is available under CC0. Supplementary data is available under CC BY-NC-SA 3.0.</value>
+  </data>
+  <data name="Credits_CCBYNCSA30" xml:space="preserve">
+    <value>CC BY-NC-SA 3.0</value>
+  </data>
+  <data name="Credits_Apple" xml:space="preserve">
+    <value>Apple</value>
+  </data>
+  <data name="Credits_OpenLibrary" xml:space="preserve">
+    <value>Open Library</value>
+  </data>
+  <data name="Credits_ComicVine" xml:space="preserve">
+    <value>Comic Vine</value>
+  </data>
+  <data name="Credits_Subtitles" xml:space="preserve">
+    <value>Subtitles and lyrics</value>
+  </data>
+  <data name="Credits_SubDL" xml:space="preserve">
+    <value>SubDL</value>
+  </data>
+  <data name="Credits_SubDLNotice" xml:space="preserve">
+    <value>Subtitles are credited to their respective creators.</value>
+  </data>
+  <data name="Credits_LRCLIB" xml:space="preserve">
+    <value>LRCLIB</value>
+  </data>
+  <data name="Credits_LRCLIBNotice" xml:space="preserve">
+    <value>Lyrics belong to the original rights holders.</value>
+  </data>
+  <data name="Credits_Lists" xml:space="preserve">
+    <value>People, stories and lists</value>
+  </data>
+  <data name="Credits_Wikidata" xml:space="preserve">
+    <value>Wikidata</value>
+  </data>
+  <data name="Credits_WikidataNotice" xml:space="preserve">
+    <value>Structured data is available under CC0. Wiki articles and artwork have their own credits.</value>
+  </data>
+  <data name="Credits_CC0" xml:space="preserve">
+    <value>CC0</value>
+  </data>
+  <data name="Credits_MDBList" xml:space="preserve">
+    <value>MDBList</value>
+  </data>
+  <data name="Credits_Trakt" xml:space="preserve">
+    <value>Trakt</value>
+  </data>
+  <data name="ShowOrder_Title" xml:space="preserve">
+    <value>Episode order</value>
+  </data>
+  <data name="ShowOrder_Help" xml:space="preserve">
+    <value>Compare your files with TheTVDB. Applying this order changes how this show is matched. Your files and playback progress stay in place.</value>
+  </data>
+  <data name="ShowOrder_Unmatched" xml:space="preserve">
+    <value>Needs review</value>
+  </data>
+  <data name="ShowOrder_Unavailable" xml:space="preserve">
+    <value>Couldn’t confirm the episode order. Reopen the preview and try again.</value>
+  </data>
+  <data name="ShowOrder_Default" xml:space="preserve">
+    <value>Show default</value>
+  </data>
+  <data name="ShowOrder_Season" xml:space="preserve">
+    <value>Season {0}</value>
+  </data>
+  <data name="ShowOrder_Episode" xml:space="preserve">
+    <value>S{0} E{1}</value>
+  </data>
+  <data name="Credits_Audnexus" xml:space="preserve">
+    <value>Audnexus</value>
+  </data>
+  <data name="Credits_Wikipedia" xml:space="preserve">
+    <value>Wikipedia</value>
+  </data>
+  <data name="Credits_CCBYSA40" xml:space="preserve">
+    <value>CC BY-SA 4.0</value>
+  </data>
 </root>

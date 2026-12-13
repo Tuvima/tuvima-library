@@ -6,7 +6,6 @@
 @inject IEngineApiClient ApiClient
 @inject ILogger<DetailRouteHost> Logger
 @inject NavigationManager Nav
-@inject IServiceProvider Services
 @implements IDisposable
 @inject IStringLocalizer<SharedStrings> L
 
@@ -36,10 +35,18 @@
         </div>
     }
 }
+else if (_loading && Overlay?.Current.Depth > 0)
+{
+    @* Keep the shelf behind the modal visible until the real detail is ready. *@
+    <div class="tl-detail-route-progress tl-detail-route-pending" role="status" aria-live="polite">
+        <span class="tl-detail-route-progress__label">@L["Common_LoadingDetails"]</span>
+        <span class="tl-detail-route-progress__bar" aria-hidden="true"></span>
+    </div>
+}
 else if (_loading)
 {
     <div class="tl-detail-route-state">
-        <DetailHeroSkeleton Preview="_preview" IsGroup="@(Request.EntityType is { } kind && GroupPageRules.IsGroupPage(kind))" />
+        <DetailHeroSkeleton IsGroup="@(Request.EntityType is { } kind && GroupPageRules.IsGroupPage(kind))" />
     </div>
 }
 else
@@ -82,7 +89,6 @@ else
     [CascadingParameter] public DetailsOverlayState? Overlay { get; set; }
 
     private DetailPageViewModel? _detail;
-    private DetailPreview? _preview;
     private DetailPageLoadFailure _failure;
     private bool _loading = true;
     private string? _activeTab;
@@ -135,9 +141,6 @@ else
         var cts = _loadCts = new CancellationTokenSource();
         var ct = cts.Token;
 
-        // The previous page (if any) stays visible, dimmed, until the new payload replaces it. With no previous page,
-        // what the clicked tile knew (title, cover, logo, backdrop) fills the hero straight away.
-        _preview = _detail is null ? Services.GetService<DetailPreviewState>()?.TryTake(Request.EntityId) : null;
         _loading = true;
         Overlay?.SetTitle(null);
         _failure = DetailPageLoadFailure.None;
@@ -182,7 +185,6 @@ else
         // How long the Dashboard waited for the Engine (the Engine's own split is in its "DetailPerformance" log line and Server-Timing header).
         Logger.LogInformation("Details page {Type} loaded in {ElapsedMs} ms", entityType, loadTimer.ElapsedMilliseconds);
         _detail = result.Detail;
-        _preview = null;
         _failure = result.Detail is null && result.Failure == DetailPageLoadFailure.None
             ? DetailPageLoadFailure.NotFound
             : result.Failure;

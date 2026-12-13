@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MediaEngine.Domain;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Processors.Contracts;
@@ -90,9 +91,11 @@ public sealed partial class AudioProcessor : IMediaProcessor
             // Extract cover art if available.
             byte[]? coverImage = null;
             string? coverMimeType = null;
-            if (tagFile?.Tag.Pictures.Length > 0)
+            var pictures = tagFile?.Tag.Pictures;
+            var pic = pictures?.FirstOrDefault(p => p.Type == TagLib.PictureType.FrontCover)
+                ?? pictures?.FirstOrDefault(p => p.Type == TagLib.PictureType.Other);
+            if (pic is not null)
             {
-                var pic = tagFile.Tag.Pictures[0];
                 coverImage = pic.Data.Data;
                 coverMimeType = pic.MimeType ?? "image/jpeg";
             }
@@ -227,7 +230,7 @@ public sealed partial class AudioProcessor : IMediaProcessor
         //      almost always the author (Audible/audiobook convention)
         //   4. FirstAlbumArtist (TPE2) — only as last resort when no narrator detected,
         //      since TPE2 is the narrator for most audiobook files
-        var narrator = ExtractNarrator(tagFile);
+        var narrator = ExtractNarrator(tagFile, container);
         var commentAuthor = ExtractAuthorFromComment(tagFile);
         var txxxAuthor = ExtractTxxxValue(tagFile, "AUTHOR");
 
@@ -320,10 +323,29 @@ public sealed partial class AudioProcessor : IMediaProcessor
             claims.Add(Claim("track_number", tagFile.Tag.Track.ToString(), 0.7));
         }
 
+        if (tagFile?.Tag is { } tag && container != AudioContainer.M4b && string.IsNullOrWhiteSpace(narrator))
+        {
+            if (tag.Disc > 0) claims.Add(Claim(MetadataFieldConstants.DiscNumber, tag.Disc.ToString(System.Globalization.CultureInfo.InvariantCulture), 0.9));
+            if (tag.DiscCount > 0) claims.Add(Claim(MetadataFieldConstants.DiscCount, tag.DiscCount.ToString(System.Globalization.CultureInfo.InvariantCulture), 0.9));
+            foreach (var composer in tag.Composers.Where(name => !string.IsNullOrWhiteSpace(name)))
+                claims.Add(Claim(MetadataFieldConstants.Composer, composer, 0.8));
+            // MusicBrainz Track Id is the historical Picard tag for a recording. A release
+            // track is a different entity and must never inherit this identifier.
+            AddMusicId(BridgeIdKeys.MusicBrainzReleaseId, tag.MusicBrainzReleaseId);
+            AddMusicId(BridgeIdKeys.MusicBrainzReleaseGroupId, tag.MusicBrainzReleaseGroupId);
+            AddMusicId(BridgeIdKeys.MusicBrainzRecordingId, tag.MusicBrainzTrackId);
+
+            void AddMusicId(string key, string? text)
+            {
+                if (Guid.TryParse(text, out var id) && id != Guid.Empty)
+                    claims.Add(Claim(key, id.ToString("D"), 0.98));
+            }
+        }
+
         // Duration
         if (tagFile?.Properties.Duration is { TotalSeconds: > 0 } dur)
         {
-            claims.Add(Claim("duration_sec", dur.TotalSeconds.ToString("F3"), 0.8));
+            claims.Add(Claim("duration_sec", dur.TotalSeconds.ToString("F3", System.Globalization.CultureInfo.InvariantCulture), 0.8));
         }
 
         // Container format
@@ -371,7 +393,7 @@ public sealed partial class AudioProcessor : IMediaProcessor
         var sidecarPath = Path.Combine(directory, "metadata.json");
         var genre = tagFile?.Tag.FirstGenre;
         var isAudiobook = container == AudioContainer.M4b
-            || !string.IsNullOrWhiteSpace(ExtractNarrator(tagFile))
+            || !string.IsNullOrWhiteSpace(ExtractNarrator(tagFile, container))
             || !string.IsNullOrWhiteSpace(ExtractAsin(tagFile))
             || genre?.Contains("audiobook", StringComparison.OrdinalIgnoreCase) == true
             || genre?.Contains("speech", StringComparison.OrdinalIgnoreCase) == true
@@ -526,7 +548,7 @@ public sealed partial class AudioProcessor : IMediaProcessor
             // MP3 and M4A are ambiguous (could be audiobook or music).
             // Use tag-based heuristics to produce candidates when signals are present.
             // When no signals are found, return empty — IngestionEngine will call MediaTypeAdvisor.
-            _ => BuildAmbiguousAudioCandidates(tagFile),
+            _ => BuildAmbiguousAudioCandidates(tagFile, container),
         };
     }
 
@@ -541,7 +563,7 @@ public sealed partial class AudioProcessor : IMediaProcessor
     /// is returned. Otherwise, a Music candidate is returned if duration is short,
     /// or an empty list is returned for AI classification.
     /// </summary>
-    private static List<MediaTypeCandidate> BuildAmbiguousAudioCandidates(TagLib.File? tagFile)
+    private static List<MediaTypeCandidate> BuildAmbiguousAudioCandidates(TagLib.File? tagFile, AudioContainer container)
     {
         if (tagFile is null)
         {
@@ -564,7 +586,7 @@ public sealed partial class AudioProcessor : IMediaProcessor
         }
 
         // Signal 2: Narrator tag (TXXX:NARRATOR or Composers).
-        var narrator = ExtractNarrator(tagFile);
+        var narrator = ExtractNarrator(tagFile, container);
         if (!string.IsNullOrWhiteSpace(narrator))
         {
             audiobookScore += 0.25;
@@ -614,7 +636,7 @@ public sealed partial class AudioProcessor : IMediaProcessor
     /// 3. Comment field with "Narrated by ..." pattern
     /// 4. Performers (when AlbumArtist holds the author, Performers can hold the narrator)
     /// </summary>
-    private static string? ExtractNarrator(TagLib.File? tagFile)
+    private static string? ExtractNarrator(TagLib.File? tagFile, AudioContainer container)
     {
         if (tagFile is null)
         {
@@ -638,9 +660,16 @@ public sealed partial class AudioProcessor : IMediaProcessor
             }
         }
 
+        // A composer or a guest performer on a music release is not evidence of narration.
+        var genre = tagFile.Tag.FirstGenre;
+        var spoken = container == AudioContainer.M4b
+            || genre?.Contains("audiobook", StringComparison.OrdinalIgnoreCase) == true
+            || genre?.Contains("speech", StringComparison.OrdinalIgnoreCase) == true
+            || !string.IsNullOrWhiteSpace(ExtractAsin(tagFile));
+
         // 2. Composers tag — common convention in M4B audiobooks.
         var composers = tagFile.Tag.Composers;
-        if (composers is { Length: > 0 })
+        if (spoken && composers is { Length: > 0 })
         {
             var firstComposer = composers[0]?.Trim();
             if (!string.IsNullOrWhiteSpace(firstComposer))
@@ -666,7 +695,7 @@ public sealed partial class AudioProcessor : IMediaProcessor
 
         // 3. Performers — if AlbumArtist is set (author), Performers may be the narrator.
         //    Only use this when AlbumArtist is present (so we know Performers isn't the author).
-        if (!string.IsNullOrWhiteSpace(tagFile.Tag.FirstAlbumArtist))
+        if (spoken && !string.IsNullOrWhiteSpace(tagFile.Tag.FirstAlbumArtist))
         {
             var performer = tagFile.Tag.FirstPerformer?.Trim();
             if (!string.IsNullOrWhiteSpace(performer) &&

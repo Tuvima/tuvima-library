@@ -1,3 +1,4 @@
+using MediaEngine.Domain;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Services;
@@ -17,10 +18,17 @@ public sealed partial class ConfigDrivenAdapter
         if (_flows?.HasFetch != true && SharesAlbumAnswer(request))
         {
             var shared = _config.SharedAlbumClaimKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var key = LookupMemo<int>.Key(Name, request.Artist, request.Album, request.Country, request.Language);
+            var key = LookupMemo<int>.Key(Name, request.Artist, request.Album, request.Country, request.Language,
+                request.FileLanguage, request.Year, request.BaseUrl, AccessScope(), ComputeSha256(EffectiveApiKey ?? ""),
+                request.Hints?.GetValueOrDefault("apple_music_collection_id"),
+                request.Hints?.GetValueOrDefault("apple_artist_id"),
+                request.Hints?.GetValueOrDefault(BridgeIdKeys.MusicBrainzReleaseId),
+                request.Hints?.GetValueOrDefault(BridgeIdKeys.MusicBrainzReleaseGroupId),
+                request.PriorProviderBridgeIds?.GetValueOrDefault(BridgeIdKeys.MusicBrainzReleaseId),
+                request.PriorProviderBridgeIds?.GetValueOrDefault(BridgeIdKeys.MusicBrainzReleaseGroupId));
             var albumClaims = await _albumAnswers.GetAsync(
                 key,
-                async () => (await FetchMatchingArtistAsync(request, CancellationToken.None).ConfigureAwait(false))
+                async token => (await FetchMatchingArtistAsync(request, token).ConfigureAwait(false))
                     .Where(claim => shared.Contains(claim.Key))
                     .ToList(),
                 claims => claims.Count > 0,

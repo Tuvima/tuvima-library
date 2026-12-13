@@ -103,7 +103,8 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
         }
 
         var memoKey = LookupMemo<bool>.Key(name, expectedRole, language);
-        if (_notFound.TryGet(memoKey, out _))
+        var contextualKey = LookupMemo<bool>.Key(name, expectedRole, language, workTitle);
+        if (_notFound.TryGet(memoKey, out _) || _notFound.TryGet(contextualKey, out _))
         {
             _logger.LogDebug("Person reconciliation skipped: '{Name}' ({Role}) already searched without a match in this run", name, expectedRole);
             return null;
@@ -143,7 +144,8 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
             _logger.LogDebug(
                 "Person reconciliation auto-skipped: '{Name}' ({Role}) - best score {Score:F2} below threshold {Threshold:F2}",
                 name, expectedRole, libResult.Score, AutoAcceptThreshold);
-            _notFound.Set(memoKey, true);
+            // A weak candidate may score differently for another work by a namesake.
+            _notFound.Set(libResult.Score > 0 ? contextualKey : memoKey, true);
             return null;
         }
 
@@ -426,7 +428,7 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
             {
                 return await search().ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException && attempt < SearchAttempts)
+            catch (Exception ex) when (ex is (TimeoutException or HttpRequestException) && attempt < SearchAttempts)
             {
                 _logger.LogDebug(ex, "Person reconciliation search failed on attempt {Attempt}; trying again", attempt);
                 await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt), ct).ConfigureAwait(false);

@@ -38,6 +38,7 @@
       "lookup": {
         "providers": [
           "tvdb",
+          "tmdb",
           "subdl"
         ]
       },
@@ -164,6 +165,7 @@
       "format": "Audiobooks",
       "lookup": {
         "providers": [
+          "audnexus",
           "apple_api"
         ]
       },

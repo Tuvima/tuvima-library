@@ -46,6 +46,8 @@ public partial interface IEngineApiClient
         SequenceWindowQuery? sequence = null,
         CancellationToken ct = default);
 
+    Task<MusicAlbumCompanionViewModel?> GetAlbumMoreByAsync(Guid albumId, CancellationToken ct);
+
     Task<bool> SetDefaultSequenceAsync(
         DetailEntityType entityType,
         Guid id,

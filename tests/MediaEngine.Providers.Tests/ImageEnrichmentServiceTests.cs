@@ -96,12 +96,12 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             };
         });
         var client = new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator());
-        var service = new ImageEnrichmentService(
+        var service = new ImageEnrichmentService([],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
             new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
-            NullLogger<ImageEnrichmentService>.Instance, tvdb: client);
+            NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), tvdb: client);
 
         var result = await service.RefreshTvdbScopeImagesAsync(episode, "episode", "111");
 
@@ -145,12 +145,12 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             _ => ImageResponse(image),
         });
         var client = new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator());
-        var service = new ImageEnrichmentService(
+        var service = new ImageEnrichmentService([],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
             new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
-            NullLogger<ImageEnrichmentService>.Instance, tvdb: client);
+            NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), tvdb: client);
 
         var result = await service.RefreshTvdbScopeImagesAsync(season.WorkId, "season", "99");
 
@@ -327,12 +327,12 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             };
         });
         var client = new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator());
-        var service = new ImageEnrichmentService(
+        var service = new ImageEnrichmentService([],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
             new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
-            NullLogger<ImageEnrichmentService>.Instance, tvdb: client);
+            NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), tvdb: client);
 
         await service.EnrichWorkImagesAsync(asset.AssetId, null);
 
@@ -350,10 +350,62 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
         Assert.Equal("https://artworks.thetvdb.com/logo-en.png", logo.ImageUrl);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MissingTvdbImagesUseOnlyVerifiedTmdbArtworkWithoutRenumbering(bool verified)
+    {
+        ShippedProviderHarness.SaveShipped(_configLoader, "tvdb", "installation-key");
+        ShippedProviderHarness.SaveShipped(_configLoader, "tmdb", "fixture-key");
+        var show = await _works.InsertParentAsync(MediaType.TV, "tvdb:fixture:crosswalk", null, null);
+        var season = await _works.InsertParentAsync(MediaType.TV, $"season:{show}:1", show, 1);
+        var first = await _works.InsertChildAsync(MediaType.TV, season, 1);
+        var asset = await SeedAssetForExistingWorkAsync(first, Path.Combine("TV", "Proof", "Proof - s01e01.mkv"));
+        await SeedCanonicalsAsync(show, ("media_type", "TV"), (MetadataFieldConstants.IdentityProvider, "tvdb"),
+            (BridgeIdKeys.TvdbId, "56"), ("tmdb_tv_id", "321"));
+        await SeedCanonicalsAsync(season, (MetadataFieldConstants.SeasonNumber, "1"));
+        await SeedCanonicalsAsync(first, (BridgeIdKeys.TvdbEpisodeId, "9101"));
+        await SeedCanonicalsAsync(asset.AssetId, (MetadataFieldConstants.IdentityProvider, "tvdb"), (BridgeIdKeys.TvdbEpisodeId, "9101"));
+        var image = CreateLogoPng(hasVisibleContent: true);
+        var factory = new RoutingHttpClientFactory(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/v4/login" => JsonResponse("""{"data":{"token":"token"}}"""),
+            "/v4/artwork/types" => JsonResponse("""{"data":[]}"""),
+            "/v4/series/56/extended" => JsonResponse("""{"data":{"id":56,"defaultSeasonType":1,"seasons":[{"id":67,"number":1,"type":{"id":1}}],"artworks":[]}}"""),
+            var episodes when episodes.StartsWith("/v4/series/56/episodes/") => JsonResponse("""{"data":{"episodes":[{"id":9101,"seasonNumber":1,"number":1,"image":null}]},"links":{"next":null}}"""),
+            "/3/find/56" => JsonResponse("""{"tv_results":[{"id":321,"poster_path":"/cover.jpg","backdrop_path":"/scene.jpg"}]}"""),
+            "/3/tv/321/external_ids" => JsonResponse("""{"id":321,"tvdb_id":56}"""),
+            "/3/find/9101" => JsonResponse("""{"tv_episode_results":[{"id":94,"show_id":321,"season_number":2,"episode_number":4,"still_path":"/shot.jpg"}]}"""),
+            "/3/tv/321/season/2/episode/4/external_ids" => JsonResponse(verified
+                ? """{"id":94,"tvdb_id":9101}""" : """{"id":94,"tvdb_id":9102}"""),
+            _ => ImageResponse(image),
+        });
+        var limits = new ProviderRateLimiterCoordinator();
+        var config = new StubProviderConfigurationRepository();
+        var service = new ImageEnrichmentService([], _entityAssets, _mediaAssets,
+            new StubCharacterPortraitRepository(), _canonicals, _works, new StubFictionalEntityRepository(),
+            new StubPersonRepository(), config, _configLoader, _imageCache, _assetPaths,
+            new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
+            NullLogger<ImageEnrichmentService>.Instance,
+            tvdb: new ProviderApiClient(_configLoader, factory, limits),
+            episodeCrosswalk: new TvEpisodeCrosswalk(_configLoader, config, factory, limits, NullLogger<TvEpisodeCrosswalk>.Instance));
+
+        await service.EnrichWorkImagesAsync(asset.AssetId, null);
+        foreach (var (owner, type) in new[] { (first, "EpisodeStill"), (show, "CoverArt"), (show, "Background") })
+        {
+            var pictures = await _entityAssets.GetByEntityAsync(owner.ToString(), type);
+            if (verified) Assert.Equal("tmdb", Assert.Single(pictures).SourceProvider);
+            else Assert.Empty(pictures);
+        }
+        if (verified) Assert.Null(await GetCanonicalAsync(first, MetadataFieldConstants.EpisodeStillStandIn));
+        Assert.Equal("9101", await GetCanonicalAsync(first, BridgeIdKeys.TvdbEpisodeId));
+        Assert.Equal(1, Assert.Single(await _works.GetDirectChildrenAsync(season)).Ordinal);
+    }
+
     [Fact]
     public async Task TvdbImagesPass_MarksAnEpisodeWithoutAStillAsAStandIn_AndAnImageLaterClearsIt()
     {
-        // TheTVDB is the only TV source: an episode it has no picture for is recorded as data (never a file)
+        // With only TheTVDB connected, an episode it has no picture for is recorded as data (never a file)
         // with the date to check again, and a real picture arriving on a later pass clears the mark.
         ShippedProviderHarness.SaveShipped(_configLoader, "tvdb", "installation-key");
         var show = await _works.InsertParentAsync(MediaType.TV, "tvdb:fixture:standin-show", null, null);
@@ -382,12 +434,12 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
                 _ => ImageResponse(image),
             };
         });
-        ImageEnrichmentService NewService() => new(
+        ImageEnrichmentService NewService() => new([],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
             new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
-            NullLogger<ImageEnrichmentService>.Instance,
+            NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(),
             tvdb: new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator()));
 
         await NewService().EnrichWorkImagesAsync(asset.AssetId, null);
@@ -407,7 +459,7 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
     [Fact]
     public async Task TvdbImagesPass_GivesAnEpisodeWithoutAStillAFrameFromItsVideo_AndTheProviderStillTakesOverLater()
     {
-        // TheTVDB is the only TV source: an episode it has no picture for is recorded as data (never a file)
+        // With only TheTVDB connected, an episode it has no picture for is recorded as data (never a file)
         // with the date to check again, and a real picture arriving on a later pass clears the mark.
         ShippedProviderHarness.SaveShipped(_configLoader, "tvdb", "installation-key");
         var show = await _works.InsertParentAsync(MediaType.TV, "tvdb:fixture:frame-show", null, null);
@@ -436,12 +488,12 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
                 _ => ImageResponse(image),
             };
         });
-        ImageEnrichmentService NewService() => new(
+        ImageEnrichmentService NewService() => new([],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
             new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
-            NullLogger<ImageEnrichmentService>.Instance,
+            NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(),
             tvdb: new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator()),
             episodeFrames: new FixedFrameSource(image));
 
@@ -471,12 +523,12 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
         await SeedCanonicalsAsync(show, ("media_type", "TV"));
         var image = CreateLogoPng(hasVisibleContent: true);
         var factory = new RoutingHttpClientFactory(_ => ImageResponse(image));
-        var service = new ImageEnrichmentService(
+        var service = new ImageEnrichmentService([],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
             new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
-            NullLogger<ImageEnrichmentService>.Instance, episodeFrames: new FixedFrameSource(image));
+            NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), episodeFrames: new FixedFrameSource(image));
 
         await service.EnrichEpisodeStillsAsync(asset.AssetId);
 
@@ -1007,12 +1059,12 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             };
         });
         var client = new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator());
-        var service = new ImageEnrichmentService(
+        var service = new ImageEnrichmentService([],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
             new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
-            NullLogger<ImageEnrichmentService>.Instance, tvdb: client);
+            NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), tvdb: client);
 
         await service.EnrichWorkImagesAsync(asset.AssetId, null);
 
@@ -1110,12 +1162,12 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             _ => ImageResponse(image),
         });
         var client = new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator());
-        var service = new ImageEnrichmentService(
+        var service = new ImageEnrichmentService([],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
             new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
-            NullLogger<ImageEnrichmentService>.Instance, tvdb: client,
+            NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), tvdb: client,
             imageDownloadCoordinator: new ImageDownloadCoordinator());
         return (service, show, (firstWork, firstAsset.AssetId), (secondWork, secondAsset.AssetId));
     }
@@ -1505,6 +1557,35 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
         Assert.Single(await _entityAssets.GetByEntityAsync(second.WorkId.ToString(), "CoverArt"));
     }
 
+    [Theory]
+    [InlineData("/verified.jpg", true)]
+    [InlineData("https://invalid.example/foreign.jpg", false)]
+    [InlineData("/../../foreign.jpg", false)]
+    public async Task TvEpisodeStoresVerifiedStillOnEpisodeAndPosterOnShow(string path, bool expectStill)
+    {
+        var show = await _works.InsertParentAsync(MediaType.TV, "show:alternate", null, null);
+        var season = await _works.InsertParentAsync(MediaType.TV, $"season:{show}:1", show, 1);
+        var episode = await _works.InsertChildAsync(MediaType.TV, season, 2);
+        var asset = await SeedAssetForExistingWorkAsync(episode, Path.Combine("TV", "Alternate", "Season 01", "Alternate - s01e02.mkv"));
+        await SeedCanonicalsAsync(show, ("media_type", "TV"), ("tmdb_id", "54321"), ("identity_provider", "tmdb"));
+        await SeedCanonicalsAsync(episode, ("tmdb_episode_id", "123"), (MetadataFieldConstants.EpisodeStillPath, path));
+        var paths = new List<string>();
+        var service = CreateService(request =>
+        {
+            paths.Add(request.RequestUri!.AbsolutePath);
+            return request.RequestUri.AbsolutePath.EndsWith("/images", StringComparison.Ordinal)
+                ? JsonResponse("""{"posters":[{"file_path":"/poster.jpg"}],"backdrops":[],"logos":[]}""")
+                : ImageResponse(CreatePosterJpeg(240, 360));
+        });
+        await service.EnrichWorkImagesAsync(asset.AssetId, null);
+        Assert.Contains("/3/tv/54321/images", paths);
+        Assert.Equal(expectStill, paths.Contains("/t/p/original/verified.jpg"));
+        Assert.DoesNotContain(paths, item => item.Contains("foreign", StringComparison.Ordinal));
+        Assert.Single(await _entityAssets.GetByEntityAsync(show.ToString(), "CoverArt"));
+        Assert.Equal(expectStill ? 1 : 0, (await _entityAssets.GetByEntityAsync(episode.ToString(), "EpisodeStill")).Count);
+        Assert.Empty(await _entityAssets.GetByEntityAsync(show.ToString(), "EpisodeStill"));
+    }
+
     [Fact]
     public async Task EnrichWorkImagesAsync_TvSeasonWithOnlyTmdbIdentityIsNotRefreshed()
     {
@@ -1647,7 +1728,7 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
 
     private ImageEnrichmentService CreateService(Func<HttpRequestMessage, HttpResponseMessage> responder)
     {
-        return new ImageEnrichmentService(
+        return new ImageEnrichmentService([],
             _entityAssets,
             _mediaAssets,
             new StubCharacterPortraitRepository(),
@@ -1662,7 +1743,7 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             new StubAssetExportService(),
             new RoutingHttpClientFactory(responder),
             new StubFuzzyMatchingService(),
-            NullLogger<ImageEnrichmentService>.Instance);
+            NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk());
     }
 
     private CoverArtWorker CreateCoverArtWorker(Func<HttpRequestMessage, HttpResponseMessage> responder) =>
@@ -1788,6 +1869,12 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => Task.FromResult(_responder(request));
+    }
+
+    private sealed class NoCrosswalk : ITvEpisodeCrosswalk
+    {
+        public Task<TmdbEpisodeIdentity?> ResolveAsync(TvdbEpisodeIdentity identity, string? expectedTmdbShowId = null,
+            CancellationToken ct = default) => Task.FromResult<TmdbEpisodeIdentity?>(null);
     }
 
     private sealed class StubProviderConfigurationRepository : IProviderConfigurationRepository

@@ -1,4 +1,6 @@
+using Dapper;
 using MediaEngine.Api.DevSupport;
+using Microsoft.Data.Sqlite;
 
 namespace MediaEngine.Api.Tests;
 
@@ -61,6 +63,61 @@ public sealed class BaselineRunTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => BaselineRun.RunAsync(["--repo", _root, "--generate", "--sample-root", _root]));
         await Assert.ThrowsAsync<ArgumentException>(() => BaselineRun.RunAsync(["--repo", _root, "--generate", "--label", "bad label!"]));
         Assert.Empty(Directory.EnumerateFileSystemEntries(_root));
+    }
+
+    [Theory]
+    [InlineData("--warm-cache-from", "earlier")]
+    [InlineData("--restart-after-seconds", "5")]
+    public async Task CacheAndRestartExperimentsRequireReplay(string option, string value)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            BaselineRun.RunAsync(["--repo", _root, "--generate", option, value]));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_root));
+    }
+
+    [Fact]
+    public async Task WarmReplayUsesOnlyUnexpiredAnswersFromACompletedIsolatedReplay()
+    {
+        string Prepare(string id)
+        {
+            var folder = Path.Combine(_root, id);
+            var store = Path.Combine(folder, "data", "library", ".data", "database");
+            Directory.CreateDirectory(store);
+            File.WriteAllText(Path.Combine(folder, BaselinePrepare.RunMarkerFile), id);
+            var path = Path.Combine(store, "library.db");
+            using var db = new SqliteConnection($"Data Source={path};Pooling=false");
+            db.Open();
+            db.Execute("""
+                CREATE TABLE provider_response_cache (cache_key TEXT PRIMARY KEY,provider_id TEXT,query_hash TEXT,
+                    response_json TEXT,etag TEXT,fetched_at TEXT,expires_at TEXT);
+                CREATE TABLE works(id INTEGER PRIMARY KEY);
+                """);
+            return path;
+        }
+
+        var source = Prepare("source");
+        var dest = Prepare("fresh");
+        var folder = Path.Combine(_root, "fresh");
+        var info = Path.Combine(_root, "source", BaselinePrepare.RunInfoFile);
+        using (var db = new SqliteConnection($"Data Source={source};Pooling=false"))
+        {
+            db.Open();
+            db.Execute("""
+                INSERT INTO works VALUES(1);
+                INSERT INTO provider_response_cache VALUES
+                    ('good','source','hash','{"items":[1]}',NULL,'2020','2999'),
+                    ('expired','source','hash','{}',NULL,'2010','2011'),
+                    ('broken','source','hash','invalid',NULL,'2020','2999');
+                """);
+        }
+        await Assert.ThrowsAsync<ArgumentException>(() => BaselinePrepare.WarmResponsesAsync(folder, "../source"));
+        File.WriteAllText(info, """{"settled":true,"provider_answers":"record: 2 answers"}""");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => BaselinePrepare.WarmResponsesAsync(folder, "source"));
+        File.WriteAllText(info, """{"settled":true,"provider_answers":"replay: 2 answers"}""");
+        Assert.Equal(1, await BaselinePrepare.WarmResponsesAsync(folder, "source"));
+        using var check = BaselineWait.OpenReadOnly(dest);
+        Assert.Equal("good", check.QuerySingle<string>("SELECT cache_key FROM provider_response_cache"));
+        Assert.Equal(0, check.QuerySingle<int>("SELECT count(*) FROM works"));
     }
 
     [Fact]

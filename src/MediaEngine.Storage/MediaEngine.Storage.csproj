@@ -1,5 +1,49 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Supply a dedicated, reviewed JSON file only to approved release jobs. -->
+  <ItemGroup Condition="'$(TuvimaApprovedProviderKeys)' != ''">
+    <_ProviderReleaseFile Include="$(TuvimaApprovedProviderKeys)" />
+    <EmbeddedResource Include="@(_ProviderReleaseFile)" LogicalName="Tuvima.ApprovedProviderKeys" />
+  </ItemGroup>
+
+  <!-- A release resource is recoverable. Reject account bundles, unknown providers, duplicate entries
+       and even comments before embedding. Never put file contents in build diagnostics. -->
+  <UsingTask TaskName="ValidateTuvimaProviderKeys" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var valid = false;
+        if (Files.Length == 1)
+        {
+            var file = new FileInfo(Files[0].GetMetadata("FullPath"));
+            if (file.Exists && file.Length <= 16384)
+            {
+                // Accept only the small flat subset of JSON used by read credentials.
+                const string pair = @"""(?<provider>tmdb|tvdb|fanart_tv)""[ \t\r\n]*:[ \t\r\n]*""[A-Za-z0-9._+/=-]{1,4096}""";
+                const string ws = @"[ \t\r\n]*";
+                var match = Regex.Match(File.ReadAllText(file.FullName),
+                    @"\A" + ws + @"\{" + ws + pair + "(?:" + ws + "," + ws + pair + "){0,2}" + ws + @"\}" + ws + @"\z");
+                var seen = new System.Collections.Generic.HashSet<string>();
+                valid = match.Success;
+                foreach (Capture key in match.Groups["provider"].Captures)
+                    valid &= seen.Add(key.Value);
+            }
+        }
+        if (!valid) Log.LogError("Expected one reviewed JSON file containing only approved tmdb, tvdb or fanart_tv project read credentials.");
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="TuvimaCheckProviderKeys" BeforeTargets="PrepareForBuild"
+          Condition="'$(TuvimaApprovedProviderKeys)' != ''">
+    <Error Condition="'$(Configuration)' != 'Release'" Text="Project credentials are only supported in an approved Release build." />
+    <ValidateTuvimaProviderKeys Files="@(_ProviderReleaseFile)" />
+  </Target>
+
   <PropertyGroup>
     <RootNamespace>MediaEngine.Storage</RootNamespace>
     <AssemblyName>MediaEngine.Storage</AssemblyName>
