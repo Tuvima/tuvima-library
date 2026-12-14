@@ -36,7 +36,7 @@ public sealed class StartupLauncherGuardrailTests
         Assert.Contains("Start-Process -FilePath \"dotnet\"", source, StringComparison.Ordinal);
         Assert.Contains("Wait-ForDashboard -Process $dashboardProcess", source, StringComparison.Ordinal);
         Assert.Contains(
-            "Invoke-RestMethod -Uri \"http://localhost:5016/health/ready\"",
+            "Invoke-RestMethod -Uri \"http://127.0.0.1:5016/health/ready\"",
             source,
             StringComparison.Ordinal);
         Assert.Contains("Start-Process \"http://localhost:5016\"", source, StringComparison.Ordinal);
