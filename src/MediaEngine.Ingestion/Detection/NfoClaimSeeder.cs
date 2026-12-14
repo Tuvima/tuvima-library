@@ -20,9 +20,14 @@ public static class NfoClaimSeeder
 
         var evidence = new Dictionary<string, string>(hints.BridgeIds, StringComparer.OrdinalIgnoreCase);
         if (hints.TvdbSeasonType is { } type)
+        {
             evidence[MetadataFieldConstants.TvdbSeasonType] = type;
+        }
+
         if (hints.EpisodeGroupId is { } group)
+        {
             evidence[MetadataFieldConstants.EpisodeGroupId] = group;
+        }
 
         foreach (var (key, value) in evidence)
         {

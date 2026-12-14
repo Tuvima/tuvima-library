@@ -1,8 +1,8 @@
 using Bunit;
 using MediaEngine.Contracts.Settings;
+using MediaEngine.Web.Components.Artwork;
 using MediaEngine.Web.Components.Pages;
 using MediaEngine.Web.Components.Settings;
-using MediaEngine.Web.Components.Artwork;
 using MediaEngine.Web.Services.Integration;
 using MediaEngine.Web.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;

@@ -173,9 +173,18 @@ public sealed class ReconciliationAdapterFallbackTests
         var request = new WikidataResolveRequest
         {
             CorrelationKey = "issue",
-            MediaType = MediaType.Comics, Title = "Issue 2", SeriesTitle = "A Series", IssueNumber = "2",
-            BridgeIds = new Dictionary<string,string> { [BridgeIdKeys.ComicVineId] = "123", ["gcd_issue_id"] = "456",
-                ["gcd_series_id"] = "789", ["gcd_id"] = "987", [BridgeIdKeys.ComicVineVolumeId] = "111" }
+            MediaType = MediaType.Comics,
+            Title = "Issue 2",
+            SeriesTitle = "A Series",
+            IssueNumber = "2",
+            BridgeIds = new Dictionary<string, string>
+            {
+                [BridgeIdKeys.ComicVineId] = "123",
+                ["gcd_issue_id"] = "456",
+                ["gcd_series_id"] = "789",
+                ["gcd_id"] = "987",
+                [BridgeIdKeys.ComicVineVolumeId] = "111"
+            }
         };
         var query = BuildBridgeRequest(CreateAdapter(), request);
         Assert.Equal(BridgeMediaKind.ComicIssue, query.MediaKind);
@@ -185,9 +194,9 @@ public sealed class ReconciliationAdapterFallbackTests
         Assert.Equal("P5905", query.CustomWikidataProperties[BridgeIdKeys.ComicVineId]);
         Assert.True(MediaEngine.Providers.Helpers.ComicIssueEvidence.Matches(request.BridgeIds, query.BridgeIds));
         Assert.False(MediaEngine.Providers.Helpers.ComicIssueEvidence.Matches(request.BridgeIds,
-            new Dictionary<string,string> { [BridgeIdKeys.ComicVineId] = "4050-123" }));
+            new Dictionary<string, string> { [BridgeIdKeys.ComicVineId] = "4050-123" }));
         Assert.False(MediaEngine.Providers.Helpers.ComicIssueEvidence.Matches(request.BridgeIds,
-            new Dictionary<string,string> { [BridgeIdKeys.ComicVineId] = "4000-123", ["gcd_issue_id"] = "789" }));
+            new Dictionary<string, string> { [BridgeIdKeys.ComicVineId] = "4000-123", ["gcd_issue_id"] = "789" }));
     }
 
     [Fact]
@@ -619,7 +628,9 @@ public sealed class ReconciliationAdapterFallbackTests
         var adapter = CreateAdapter(reconciler);
         var request = new WikidataResolveRequest
         {
-            CorrelationKey = "film", MediaType = MediaType.Movies, Title = "Example",
+            CorrelationKey = "film",
+            MediaType = MediaType.Movies,
+            Title = "Example",
             BridgeIds = new Dictionary<string, string> { ["imdb_id"] = "tt0903747" },
             WikidataProperties = new Dictionary<string, string> { ["imdb_id"] = "P345" },
             AllowConstrainedTextFallback = true,

@@ -394,10 +394,20 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
         foreach (var (owner, type) in new[] { (first, "EpisodeStill"), (show, "CoverArt"), (show, "Background") })
         {
             var pictures = await _entityAssets.GetByEntityAsync(owner.ToString(), type);
-            if (verified) Assert.Equal("tmdb", Assert.Single(pictures).SourceProvider);
-            else Assert.Empty(pictures);
+            if (verified)
+            {
+                Assert.Equal("tmdb", Assert.Single(pictures).SourceProvider);
+            }
+            else
+            {
+                Assert.Empty(pictures);
+            }
         }
-        if (verified) Assert.Null(await GetCanonicalAsync(first, MetadataFieldConstants.EpisodeStillStandIn));
+        if (verified)
+        {
+            Assert.Null(await GetCanonicalAsync(first, MetadataFieldConstants.EpisodeStillStandIn));
+        }
+
         Assert.Equal("9101", await GetCanonicalAsync(first, BridgeIdKeys.TvdbEpisodeId));
         Assert.Equal(1, Assert.Single(await _works.GetDirectChildrenAsync(season)).Ordinal);
     }

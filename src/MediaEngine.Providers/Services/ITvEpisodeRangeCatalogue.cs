@@ -33,7 +33,10 @@ public sealed class TvdbEpisodeRangeCatalogue(ProviderApiClient client) : ITvEpi
         string seriesId, int seasonNumber, string order, CancellationToken ct = default)
     {
         if (!MediaEngine.Domain.TvOrderSelectors.TvdbTypes.Contains(order))
+        {
             return null;
+        }
+
         var episodes = await client.GetAllPagesAsync("tvdb", "series_episodes", ProviderApiClient.Args(("id", seriesId), ("season_type", order), ("lang", "eng")), ct).ConfigureAwait(false);
         var numbers = new HashSet<int>();
         foreach (var episode in episodes)

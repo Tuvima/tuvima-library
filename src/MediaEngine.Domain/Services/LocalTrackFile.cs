@@ -8,17 +8,28 @@ public static class LocalTrackFile
     public static IEnumerable<string> CandidateStems(string path)
     {
         var extension = Path.GetExtension(path).ToLowerInvariant();
-        if (extension is not (".vtt" or ".srt" or ".ass" or ".lrc" or ".txt")) yield break;
+        if (extension is not (".vtt" or ".srt" or ".ass" or ".lrc" or ".txt"))
+        {
+            yield break;
+        }
+
         var stem = path[..^extension.Length];
         yield return stem;
-        if (extension is ".lrc" or ".txt") yield break;
+        if (extension is ".lrc" or ".txt")
+        {
+            yield break;
+        }
 
         var languageFound = false;
         while (Path.GetExtension(stem) is { Length: > 1 } part)
         {
             if (!IsFlag(part[1..]))
             {
-                if (languageFound || !IsLanguage(part[1..])) yield break;
+                if (languageFound || !IsLanguage(part[1..]))
+                {
+                    yield break;
+                }
+
                 languageFound = true;
             }
             stem = stem[..^part.Length];
@@ -33,10 +44,17 @@ public static class LocalTrackFile
     public static string Language(string path, string basename)
     {
         var name = Path.GetFileNameWithoutExtension(path);
-        if (name.Length <= basename.Length) return "und";
+        if (name.Length <= basename.Length)
+        {
+            return "und";
+        }
+
         foreach (var part in name[(basename.Length + 1)..].Split('.'))
         {
-            if (!IsFlag(part) && IsLanguage(part)) return part.ToLowerInvariant();
+            if (!IsFlag(part) && IsLanguage(part))
+            {
+                return part.ToLowerInvariant();
+            }
         }
         return "und";
     }

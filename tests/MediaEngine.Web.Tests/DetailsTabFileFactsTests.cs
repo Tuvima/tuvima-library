@@ -75,7 +75,9 @@ public sealed class DetailsTabFileFactsTests : AsyncBunitContext
         await UseAsync("desktop");
         var model = new DetailPageViewModel
         {
-            Id = ItemId.ToString("D"), EntityType = DetailEntityType.TvShow, Title = "Series",
+            Id = ItemId.ToString("D"),
+            EntityType = DetailEntityType.TvShow,
+            Title = "Series",
             SourceLinks = [new ExternalSourceLinkViewModel { Key = "tvdb_id", SourceName = "TheTVDB" }],
         };
         var calls = 0;

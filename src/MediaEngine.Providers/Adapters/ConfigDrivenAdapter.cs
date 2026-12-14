@@ -169,7 +169,9 @@ public sealed partial class ConfigDrivenAdapter : IExternalMetadataProvider, IPr
             : CloneRequestWithLanguage(request, effectiveLang);
 
         if (TryFetchSeasonEpisodeAsync(effectiveRequest, strategies, ct) is { } episodeFetch)
+        {
             return await episodeFetch.ConfigureAwait(false);
+        }
 
         var outcome = new FetchOutcome();
 
@@ -318,7 +320,9 @@ public sealed partial class ConfigDrivenAdapter : IExternalMetadataProvider, IPr
         CancellationToken ct)
     {
         if (ex is RateLimitedDependencyException throttled)
+        {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(throttled);
+        }
 
         if (ex is HttpRequestException { StatusCode: { } status }
             && (int)status is >= 400 and < 500

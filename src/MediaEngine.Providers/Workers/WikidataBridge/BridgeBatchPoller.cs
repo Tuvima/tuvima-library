@@ -131,7 +131,11 @@ public sealed class BridgeBatchPoller
             await _operations.MarkBridgeCapabilityRunningAsync(job, operationByJobId.GetValueOrDefault(job.Id), ct).ConfigureAwait(false);
         }
 
-        if (searching.Count == 0) return;
+        if (searching.Count == 0)
+        {
+            return;
+        }
+
         List<BridgeJobContext> contexts;
 
         try

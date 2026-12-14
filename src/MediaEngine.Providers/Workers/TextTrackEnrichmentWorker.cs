@@ -423,7 +423,10 @@ public sealed partial class TextTrackEnrichmentWorker : ILocalTextTrackImporter
     public async Task RescanAsync(MediaAsset asset, CancellationToken ct)
     {
         var lineage = await _workRepo.GetLineageByAssetAsync(asset.Id, ct).ConfigureAwait(false);
-        if (lineage is not null) await ImportAsync(asset, lineage.MediaType, ct).ConfigureAwait(false);
+        if (lineage is not null)
+        {
+            await ImportAsync(asset, lineage.MediaType, ct).ConfigureAwait(false);
+        }
     }
 
     public async Task ImportAsync(MediaAsset asset, MediaType mediaType, CancellationToken ct)
@@ -434,7 +437,11 @@ public sealed partial class TextTrackEnrichmentWorker : ILocalTextTrackImporter
             MediaType.Music => TextTrackKind.Lyrics,
             _ => (TextTrackKind?)null
         };
-        if (kind is null) return;
+        if (kind is null)
+        {
+            return;
+        }
+
         try
         {
             await ImportLocalSidecarsAsync(asset, kind.Value, ct).ConfigureAwait(false);

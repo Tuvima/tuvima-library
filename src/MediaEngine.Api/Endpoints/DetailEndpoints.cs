@@ -67,7 +67,10 @@ public static class DetailEndpoints
                 ? await composer.PrepareCollectionAsync(id, (await authorityTask).ActiveProfileId, ct)
                 : null;
             if (collection?.Forbidden == true)
+            {
                 return ApiErrors.NotFound($"No detail page found for {entityType} '{id}'.");
+            }
+
             var authorizedWorksTask = display.LoadForPageAsync(parsedType, id, ct, containerId, collection?.MemberIds);
             await Task.WhenAll(authorityTask, authorizedWorksTask);
             var authority = await authorityTask;

@@ -96,7 +96,9 @@ public static class Mp3Builder
         frame[1] = 0xFB;
         frame[2] = 0x90;
         for (var i = 0; i < 80; i++)
+        {
             stream.Write(frame);
+        }
 
         return stream.ToArray();
     }

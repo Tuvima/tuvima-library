@@ -13,7 +13,10 @@ public static class TvMatchOrderReader
         var order = Value(MetadataFieldConstants.TvdbSeasonType);
         // The order belongs to this series. A new target must prove its own identity.
         if (Value(BridgeIdKeys.TvdbId) is { Length: > 0 } current && current != seriesId)
+        {
             return "default";
+        }
+
         return order is not null && TvOrderSelectors.TvdbTypes.Contains(order) ? order : "default";
     }
 

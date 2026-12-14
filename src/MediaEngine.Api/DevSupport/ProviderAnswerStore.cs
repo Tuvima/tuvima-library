@@ -360,11 +360,19 @@ public sealed partial class ProviderAnswerStore
             // and never make a labels-only HTTP request. Reuse just the recorded language subset.
             if (source is null || !source.Value.Records.TryGetValue(id, out var record)
                 || record["labels"] is not JsonObject labels || record["id"]?.ToString() != id)
+            {
                 return null;
+            }
 
             var selected = new JsonObject();
             foreach (var language in source.Value.Languages)
-                if (labels[language] is { } label) selected[language] = label.DeepClone();
+            {
+                if (labels[language] is { } label)
+                {
+                    selected[language] = label.DeepClone();
+                }
+            }
+
             answer[id] = new JsonObject { ["id"] = id, ["type"] = record["type"]?.DeepClone(), ["labels"] = selected };
         }
 
@@ -385,14 +393,26 @@ public sealed partial class ProviderAnswerStore
         const string languages = "languages=";
         const string full = "info|labels|descriptions|aliases|claims|sitelinks";
         var parts = group.Split(' ');
-        if (parts.Length != 3 || parts[0] != "GET" || parts[2] != "-") return null;
+        if (parts.Length != 3 || parts[0] != "GET" || parts[2] != "-")
+        {
+            return null;
+        }
+
         var uri = new Uri(parts[1]);
         var args = uri.Query.TrimStart('?').Split('&');
         var filters = args.Where(field => field.StartsWith(languages, StringComparison.Ordinal)).ToArray();
         if (filters.Length != 1 || !args.Contains(labelProps)
-            || args.Any(field => field.StartsWith("languagefallback", StringComparison.Ordinal))) return null;
+            || args.Any(field => field.StartsWith("languagefallback", StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
         var requested = Uri.UnescapeDataString(filters[0][languages.Length..]).Split('|', StringSplitOptions.RemoveEmptyEntries);
-        if (requested.Length == 0) return null;
+        if (requested.Length == 0)
+        {
+            return null;
+        }
+
         var query = string.Join('&', args.Where(field => field != filters[0])
             .Select(field => field == labelProps ? "props=" + Uri.EscapeDataString(full) : field));
         var sourceKey = $"GET {uri.GetLeftPart(UriPartial.Path)}?{query} -";
@@ -474,7 +494,10 @@ public sealed partial class ProviderAnswerStore
     internal const string ReplayCountsFile = "replay-requests.tsv";
     internal void CountReplay(Uri uri, string key)
     {
-        if (Mode != ProviderAnswerMode.Replay || string.IsNullOrWhiteSpace(_missLog)) return;
+        if (Mode != ProviderAnswerMode.Replay || string.IsNullOrWhiteSpace(_missLog))
+        {
+            return;
+        }
         // Use the same redacted request identity as replay. Never log search terms or headers here.
         var operation = uri.AbsolutePath.TrimEnd('/').Split('/').Last().ToLowerInvariant() switch
         {
@@ -487,7 +510,9 @@ public sealed partial class ProviderAnswerStore
         var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
         var path = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_missLog))!, ReplayCountsFile);
         lock (_missGate)
+        {
             File.AppendAllText(path, $"{uri.IdnHost}\t{operation}\t{id}{Environment.NewLine}");
+        }
     }
 
     private void NoteMiss(string key)

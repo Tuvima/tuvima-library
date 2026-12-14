@@ -114,7 +114,10 @@ public sealed class BridgeBatchFinisher
             try
             {
                 if (ctx.LookupFailure is { } failure)
+                {
                     throw failure;
+                }
+
                 await FinaliseJobWithWatchdogAsync(ctx, reconAdapter, allCandidates, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

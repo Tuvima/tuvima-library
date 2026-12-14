@@ -1,5 +1,5 @@
-using Tuvima.Wikidata;
 using MediaEngine.Domain.Jobs;
+using Tuvima.Wikidata;
 
 namespace MediaEngine.Providers.Models;
 
@@ -23,11 +23,15 @@ public sealed class WikidataResolveResult
     internal Exception? LookupFailure()
     {
         if (Status is not (BridgeResolutionStatus.Failed or BridgeResolutionStatus.InvalidRequest))
+        {
             return null;
+        }
 
         const string message = "Wikidata could not complete the lookup.";
         if (RetryAtUtc is { } until && until > DateTimeOffset.UtcNow)
+        {
             return new RateLimitedDependencyException(message, until - DateTimeOffset.UtcNow);
+        }
 
         return FailureKind switch
         {

@@ -349,13 +349,23 @@ public static class BaselineExport
             .Where(a => data.Works[a.WorkId].MediaType == "Audiobooks")
             .GroupBy(a => (a.WorkId, Key: data.Values[a.Id].FirstOrDefault(v => v.Key == "audiobook_recording_key")?.Value)))
         {
-            if (string.IsNullOrWhiteSpace(recording.Key.Key)) continue;
+            if (string.IsNullOrWhiteSpace(recording.Key.Key))
+            {
+                continue;
+            }
+
             var ids = recording.SelectMany(a => data.Values[a.Id])
                 .Where(v => v.Key == "wikidata_qid" && !v.Conflicted && !v.NeedsReview)
                 .Select(v => v.Value).Distinct().ToList();
-            if (ids.Count != 1) continue;
+            if (ids.Count != 1)
+            {
+                continue;
+            }
+
             foreach (var part in recording.Where(a => !data.Jobs.ContainsKey(a.Id)))
+            {
                 data.RecordingIds[part.Id] = ids[0];
+            }
         }
         var pathOf = data.Assets.ToDictionary(asset => asset.Id, asset => normalizer.RelativePath(asset.Path));
         var assetsByWork = data.Assets.GroupBy(asset => asset.WorkId)
@@ -450,9 +460,16 @@ public static class BaselineExport
         {
             var separator = claim.Value.IndexOf('|');
             if (separator <= 0 || !long.TryParse(claim.Value.AsSpan(0, separator), NumberStyles.None,
-                    CultureInfo.InvariantCulture, out var character) || character <= 0) continue;
+                    CultureInfo.InvariantCulture, out var character) || character <= 0)
+            {
+                continue;
+            }
+
             if (!ids.TryGetValue("comicvine_character_id", out var characters))
+            {
                 ids["comicvine_character_id"] = characters = new(StringComparer.Ordinal);
+            }
+
             characters.Add(character.ToString(CultureInfo.InvariantCulture));
         }
 

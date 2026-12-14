@@ -47,7 +47,11 @@ public static class AppearanceEvidenceReader
     public static IReadOnlyDictionary<string, string> Aliases(IDbConnection db, string[] keys, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (keys.Length == 0) return new Dictionary<string, string>();
+        if (keys.Length == 0)
+        {
+            return new Dictionary<string, string>();
+        }
+
         var rows = db.Query<(string External, string Qid)>(new CommandDefinition("""
             WITH verified AS NOT MATERIALIZED (
                 SELECT c.value AS external, f.wikidata_qid AS qid
@@ -74,7 +78,11 @@ public static class AppearanceEvidenceReader
 
     public static IEnumerable<AppearanceEvidence> Read(IDbConnection db, Guid[] assets, CancellationToken ct)
     {
-        if (assets.Length == 0) return [];
+        if (assets.Length == 0)
+        {
+            return [];
+        }
+
         ct.ThrowIfCancellationRequested();
         return db.Query<AppearanceEvidence>(new CommandDefinition($"""
             SELECT entity_id AS AssetId, claim_value AS Name, NULL AS Identity
@@ -100,7 +108,11 @@ public static class AppearanceEvidenceReader
 
     public static IEnumerable<AppearanceCandidate> Find(IDbConnection db, string[] ids, CancellationToken ct)
     {
-        if (ids.Length == 0) return [];
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
         ct.ThrowIfCancellationRequested();
         return db.Query<AppearanceCandidate>(new CommandDefinition($"""
             WITH evidence(asset, identity) AS (

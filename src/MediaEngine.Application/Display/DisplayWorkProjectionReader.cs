@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using MediaEngine.Application.Diagnostics;
 using MediaEngine.Storage;
-using MediaEngine.Storage.Details;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Details;
 using MediaEngine.Storage.Display;
 using MediaEngine.Storage.ReadServices;
 
@@ -65,7 +65,10 @@ public sealed class DisplayWorkProjectionReader
             // A season opens the whole show, including its other seasons. Follow merged season addresses.
             var show = await DetailWorkReadRepository.FindTvSeasonShowIdAsync(conn, WorkRedirects.Resolve(conn, id), ct);
             if (show is null)
+            {
                 return [];
+            }
+
             id = show.Value;
         }
         var personAssets = scope == DetailRowScope.Item

@@ -82,11 +82,18 @@ internal static class BridgeResolutionRules
                 && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted))
             {
                 var id = BookEvidence.TypedIsbn(file.Value);
-                if (id is null || entries.Any(e => e.IdType == id.Value.Type)) continue;
+                if (id is null || entries.Any(e => e.IdType == id.Value.Type))
+                {
+                    continue;
+                }
+
                 entries.Add(new BridgeIdEntry
                 {
-                    EntityId = jobEntityId, IdType = id.Value.Type, IdValue = id.Value.Number,
-                    ProviderId = file.WinningProviderId?.ToString(), CreatedAt = file.LastScoredAt,
+                    EntityId = jobEntityId,
+                    IdType = id.Value.Type,
+                    IdValue = id.Value.Number,
+                    ProviderId = file.WinningProviderId?.ToString(),
+                    CreatedAt = file.LastScoredAt,
                 });
             }
         }

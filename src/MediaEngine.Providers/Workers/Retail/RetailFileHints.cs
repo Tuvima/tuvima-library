@@ -148,19 +148,34 @@ public sealed class RetailFileHints
                 or MetadataFieldConstants.Series or MetadataFieldConstants.ShowName)
             || canonical.WinningProviderId is not { } winner || WellKnownProviders.IsFileSource(winner)
             || WellKnownProviders.IsUserSource(winner) || canonical.IsConflicted)
+        {
             return value;
+        }
 
         MetadataClaim? file = null;
         foreach (var claim in claims)
         {
             if (!claim.IsCurrent || !string.Equals(claim.ClaimKey, canonical.Key, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
-            if (claim.IsUserLocked || WellKnownProviders.IsUserSource(claim.ProviderId)) return value;
+            }
+
+            if (claim.IsUserLocked || WellKnownProviders.IsUserSource(claim.ProviderId))
+            {
+                return value;
+            }
+
             if (claim.ProviderId == WellKnownProviders.LocalProcessor
                 && (file is null || claim.ClaimedAt > file.ClaimedAt))
+            {
                 file = claim;
+            }
         }
-        if (file is null) return value;
+        if (file is null)
+        {
+            return value;
+        }
+
         var original = TextEncodingRepair.RepairMojibake(file.ClaimValue);
         return StraightQuotes(original) == StraightQuotes(value) ? original : value;
 

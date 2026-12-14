@@ -1,4 +1,3 @@
-using MediaEngine.Domain.Services;
 using System.Globalization;
 using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Contracts.Editing;
@@ -6,6 +5,7 @@ using MediaEngine.Contracts.Library;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 
 namespace MediaEngine.Application.Matching;
@@ -140,10 +140,18 @@ public sealed class EditorGroupMatchService(
         {
             var orders = new HashSet<string>();
             foreach (var id in request.EntityIds.Distinct())
+            {
                 if (await canEdit(id, LibraryMoveRight.Match, ct).ConfigureAwait(false))
+                {
                     orders.Add(await TvMatchOrderReader.ForItemAsync(items, works, canonicals, id, seriesId, ct));
+                }
+            }
+
             if (orders.Count > 1)
+            {
                 return Answer(request.Kind, code: EditorMatchMessageCodes.InvalidRequest);
+            }
+
             var order = orders.FirstOrDefault() ?? "default";
             var show = await tvdb.GetAsync(TvdbProvider, "series_extended", ProviderApiClient.Args(("id", seriesId)), ct).ConfigureAwait(false);
             var picked = show is null ? null : TvMatchBrowserMapper.MapSeasons(show, seriesId, null, order).FirstOrDefault(item => item.SeasonNumber == number);

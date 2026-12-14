@@ -206,8 +206,13 @@ public sealed class AdapterFallbackTests
             NullLogger<ConfigDrivenAdapter>.Instance, NullProviderHealthMonitor.Instance);
         var claims = await adapter.FetchAsync(new ProviderLookupRequest
         {
-            EntityId = Guid.NewGuid(), EntityType = EntityType.MediaAsset, MediaType = MediaType.Books,
-            Title = "Test Book", Author = "A.B. Writer", FileLanguage = "en", BaseUrl = "https://itunes.apple.com",
+            EntityId = Guid.NewGuid(),
+            EntityType = EntityType.MediaAsset,
+            MediaType = MediaType.Books,
+            Title = "Test Book",
+            Author = "A.B. Writer",
+            FileLanguage = "en",
+            BaseUrl = "https://itunes.apple.com",
         });
         Assert.Contains(claims, claim => claim.Key == "apple_books_id" && claim.Value == "101");
     }

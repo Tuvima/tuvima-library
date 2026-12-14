@@ -39,7 +39,10 @@ public sealed partial class MusicBrainzReleaseClient(
         var url = ReleaseDetailUrl(id);
         var hours = CacheHours;
         if (hours > 0 && _kept.TryGetValue(url, out var kept) && kept.Expires > DateTimeOffset.UtcNow)
+        {
             return kept.Json;
+        }
+
         var key = $"{url}|{hours}";
         return await _pending.GetAsync(key, LoadAsync, static _ => false, ct).ConfigureAwait(false);
 
@@ -66,7 +69,10 @@ public sealed partial class MusicBrainzReleaseClient(
             }
 
             var json = await GetJsonAsync(url, token, keep: false).ConfigureAwait(false);
-            if (json is null || hours <= 0 || !IsCompleteResponse(json, id)) return json;
+            if (json is null || hours <= 0 || !IsCompleteResponse(json, id))
+            {
+                return json;
+            }
 
             token.ThrowIfCancellationRequested();
             KeepRelease(json, DateTimeOffset.UtcNow.AddHours(hours));
@@ -84,7 +90,11 @@ public sealed partial class MusicBrainzReleaseClient(
 
         void KeepRelease(JsonNode answer, DateTimeOffset expiry)
         {
-            if (_kept.Count >= MaxKeptAnswers) _kept.Clear();
+            if (_kept.Count >= MaxKeptAnswers)
+            {
+                _kept.Clear();
+            }
+
             _kept[url] = (expiry, answer);
         }
     }
@@ -93,7 +103,10 @@ public sealed partial class MusicBrainzReleaseClient(
     {
         if (json is not JsonObject || !string.Equals(Text(json, "id"), id, StringComparison.OrdinalIgnoreCase)
             || json["media"] is not JsonArray { Count: > 0 } media)
+        {
             return false;
+        }
+
         var count = 0;
         var discs = new HashSet<int>();
         foreach (var medium in media)
@@ -101,13 +114,18 @@ public sealed partial class MusicBrainzReleaseClient(
             if (medium is not JsonObject || medium["tracks"] is not JsonArray { Count: > 0 } tracks
                 || !discs.Add(Whole(medium, "position") ?? 1)
                 || Whole(medium, "track-count") is { } expected && expected != tracks.Count)
+            {
                 return false;
+            }
+
             var positions = new HashSet<int>();
             foreach (var track in tracks)
             {
                 if (track is not JsonObject || (Text(track, "title") ?? Text(track["recording"], "title")) is null
                     || Whole(track, "position") is not { } position || position < 1 || !positions.Add(position))
+                {
                     return false;
+                }
             }
             count += tracks.Count;
         }
@@ -116,7 +134,11 @@ public sealed partial class MusicBrainzReleaseClient(
 
     public async Task<MusicBrainzAlbumRelease?> FetchReleaseAsync(string releaseId, CancellationToken ct)
     {
-        if (!Guid.TryParse(releaseId, out var parsedReleaseId)) return null;
+        if (!Guid.TryParse(releaseId, out var parsedReleaseId))
+        {
+            return null;
+        }
+
         var id = parsedReleaseId.ToString("D", CultureInfo.InvariantCulture);
         var release = await ReadReleaseAsync(id, ct).ConfigureAwait(false);
         return release is not null && IsCompleteResponse(release, id) ? BuildRelease(release, id) : null;
@@ -183,8 +205,10 @@ public sealed partial class MusicBrainzReleaseClient(
                 var credits = track["artist-credit"] as JsonArray ?? track["recording"]?["artist-credit"] as JsonArray;
                 item["artist"] = ReadArtistCredit(credits);
                 if (credits is not null)
+                {
                     item["artist_mbids"] = string.Join("; ", credits.Select(credit => Text(credit?["artist"], "id"))
                         .Where(value => Guid.TryParse(value, out _)));
+                }
 
                 // A release Track has its own MBID, distinct from the Recording
                 // MBID. Preserve it so reviewed pairing never has to pretend a

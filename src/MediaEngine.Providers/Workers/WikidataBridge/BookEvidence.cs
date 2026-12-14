@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
 using MediaEngine.Domain;
-using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Adapters;
 
@@ -13,7 +13,11 @@ internal static class BookEvidence
     internal static (string Type, string Number)? TypedIsbn(string value)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Any(c => !char.IsAsciiDigit(c)
-            && !char.IsWhiteSpace(c) && c is not ('-' or 'x' or 'X'))) return null;
+            && !char.IsWhiteSpace(c) && c is not ('-' or 'x' or 'X')))
+        {
+            return null;
+        }
+
         var compact = string.Concat(value.Where(char.IsAsciiLetterOrDigit)).ToUpperInvariant();
         return compact.Length switch
         {
@@ -50,7 +54,11 @@ internal static class BookEvidence
         IEnumerable<string?> titles, IEnumerable<string?> authors)
     {
         var individual = ReconciliationAdapter.IndividualBookTitle(title, series);
-        if (ReconciliationAdapter.SameSeriesLabel(individual, series)) return false;
+        if (ReconciliationAdapter.SameSeriesLabel(individual, series))
+        {
+            return false;
+        }
+
         return titles.Any(t => ExactTitle(individual, ReconciliationAdapter.IndividualBookTitle(t, series)))
             && authors.Any(a => ExactTitle(author, a));
     }

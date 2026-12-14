@@ -92,7 +92,10 @@ public sealed class ConcurrencyGuard
         lock (_hashGate)
         {
             if (!_hashLocks.TryGetValue(hash, out entry!))
+            {
                 _hashLocks.Add(hash, entry = new HashEntry());
+            }
+
             entry.Users++;
         }
 
@@ -131,7 +134,11 @@ public sealed class ConcurrencyGuard
         private int _released;
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _released, 1) != 0) return;
+            if (Interlocked.Exchange(ref _released, 1) != 0)
+            {
+                return;
+            }
+
             entry.Semaphore.Release();
             guard.DropReference(hash, entry);
         }
@@ -186,7 +193,9 @@ public sealed class ConcurrencyGuard
         get
         {
             lock (_hashGate)
+            {
                 return _folderLocks.Count + _hashLocks.Count + _qidLocks.Count + _personLocks.Count + _artworkOwnerLocks.Count;
+            }
         }
     }
 

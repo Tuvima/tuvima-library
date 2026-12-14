@@ -35,7 +35,9 @@ internal sealed class SharedWalkMemo<T>
         lock (_active)
         {
             if (_keepAnswers && _answers.TryGet(key, out var known))
+            {
                 return known;
+            }
 
             if (!_active.TryGetValue(key, out shared!))
             {
@@ -76,7 +78,12 @@ internal sealed class SharedWalkMemo<T>
             {
                 // An abandoned provider may ignore cancellation and finish after a newer request.
                 lock (_active)
-                    if (shared.Stopping is null) _answers.Set(key, answer);
+                {
+                    if (shared.Stopping is null)
+                    {
+                        _answers.Set(key, answer);
+                    }
+                }
             }
             return answer;
         }
@@ -84,10 +91,18 @@ internal sealed class SharedWalkMemo<T>
         {
             lock (_active)
             {
-                if (_active.GetValueOrDefault(key) == shared) _active.Remove(key);
+                if (_active.GetValueOrDefault(key) == shared)
+                {
+                    _active.Remove(key);
+                }
             }
             using (shared.Stop)
-                if (shared.Stopping is { } stopping) await stopping.ConfigureAwait(false);
+            {
+                if (shared.Stopping is { } stopping)
+                {
+                    await stopping.ConfigureAwait(false);
+                }
+            }
         }
     }
 }

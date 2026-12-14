@@ -118,10 +118,20 @@ public sealed class RetailMatchWorker
                 while (!work.IsCompleted && !ct.IsCancellationRequested)
                 {
                     var tick = timer.WaitForNextTickAsync(stop.Token).AsTask();
-                    if (await Task.WhenAny(work, tick).ConfigureAwait(false) == work) break;
-                    if (!await tick.ConfigureAwait(false) || work.IsCompleted) break;
+                    if (await Task.WhenAny(work, tick).ConfigureAwait(false) == work)
+                    {
+                        break;
+                    }
+
+                    if (!await tick.ConfigureAwait(false) || work.IsCompleted)
+                    {
+                        break;
+                    }
+
                     if (!await leases.RenewRetailLeaseAsync(job.Id, owner, LeaseDuration, stop.Token).ConfigureAwait(false))
+                    {
                         break; // A completed job releases its lease before final organization finishes.
+                    }
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { }

@@ -122,7 +122,10 @@ public sealed class RetailProviderAttempts
             var providerName = pipelineEntry.Name;
             if (reusedCompleteRelease && IsEnrichmentPurpose(pipelineEntry.Purpose)
                 && string.Equals(providerName, "apple_api", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             var attemptHints = attempt.Hints;
             providerRank++;
             var isFallbackIdentityAttempt = pipelineEntry.UseAsIdentityFallback
@@ -217,7 +220,11 @@ public sealed class RetailProviderAttempts
                     && pauses.TryGetValue(providerName, out var deadline))
                 {
                     var remaining = deadline - DateTimeOffset.UtcNow;
-                    if (remaining > TimeSpan.FromSeconds(5)) continue;
+                    if (remaining > TimeSpan.FromSeconds(5))
+                    {
+                        continue;
+                    }
+
                     while (remaining > TimeSpan.Zero)
                     {
                         await Task.Delay((int)Math.Ceiling(remaining.TotalMilliseconds), ct).ConfigureAwait(false);
@@ -458,7 +465,10 @@ public sealed class RetailProviderAttempts
                 {
                     var until = DateTimeOffset.UtcNow.Add(pause);
                     pauses[providerName] = until;
-                    if (retryAt is null || until > retryAt) retryAt = until;
+                    if (retryAt is null || until > retryAt)
+                    {
+                        retryAt = until;
+                    }
                 }
                 // Only genuine provider-side outages wait without consuming the poison
                 // budget. Rejected requests and local faults (e.g. a claim write that

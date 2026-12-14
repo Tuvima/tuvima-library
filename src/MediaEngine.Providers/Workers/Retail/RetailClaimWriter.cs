@@ -206,11 +206,18 @@ public sealed class RetailClaimWriter
         IReadOnlyList<CanonicalArrayEntry> authors)
     {
         var credits = claims.Where(c => c.Key == MetadataFieldConstants.Author).ToArray();
-        if (credits.Length != 1 || authors.Count < 2) return claims;
+        if (credits.Length != 1 || authors.Count < 2)
+        {
+            return claims;
+        }
+
         var parts = credits[0].Value.Split(" & ", StringSplitOptions.TrimEntries);
         if (parts.Length != authors.Count || parts.Distinct(StringComparer.OrdinalIgnoreCase).Count() != parts.Length
             || !parts.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(authors.Select(a => a.Value.Trim())))
+        {
             return claims;
+        }
+
         return claims.Where(c => c.Key != MetadataFieldConstants.Author)
             .Concat(parts.Select(name => credits[0] with { Value = name })).ToList();
     }

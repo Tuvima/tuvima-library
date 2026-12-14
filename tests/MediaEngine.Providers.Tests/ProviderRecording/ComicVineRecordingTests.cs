@@ -87,19 +87,33 @@ public sealed class ComicVineRecordingTests
         var handler = new RecordingHandler(request =>
         {
             if (request.Url.Contains("/issue/4000-321/", StringComparison.Ordinal))
+            {
                 return RecordingHandler.Json(System.Text.Json.JsonSerializer.Serialize(new
                 {
-                    results = new { id, volume = new { id = volume }, issue_number = number,
+                    results = new
+                    {
+                        id,
+                        volume = new { id = volume },
+                        issue_number = number,
                         person_credits = new[] { new { id = 56, name = "Guest Writer", role = "writer" } },
                         character_credits = new[] { new { id = 12, name = "Guest", role = "cameo" },
-                            new { id = 13, name = "On cover", role = "cover only" } } }
+                            new { id = 13, name = "On cover", role = "cover only" } }
+                    }
                 }));
+            }
+
             if (request.Url.Contains("resources=volume", StringComparison.Ordinal))
+            {
                 return RecordingHandler.Json("""{"results":[{"id":465,"name":"Saga","count_of_issues":72,"start_year":"2012"}]}""");
+            }
+
             if (request.Url.Contains("resources=issue", StringComparison.Ordinal))
+            {
                 return RecordingHandler.Json("""
                     {"results":[{"name":"Chapter Two","issue_number":"2","id":321,"volume":{"id":465,"name":"Saga"}}]}
                     """);
+            }
+
             return RecordingHandler.Json("""{"results":[]}""");
         });
         var claims = await ShippedProviderHarness.ComicVine(handler).FetchAsync(Request("Saga #2", "Saga", "2"));

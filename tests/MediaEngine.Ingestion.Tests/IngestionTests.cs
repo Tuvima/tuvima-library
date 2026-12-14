@@ -233,7 +233,8 @@ public class DebounceQueueLockProbeTests
     {
         using var queue = new DebounceQueue(new DebounceOptions
         {
-            SettleDelay = TimeSpan.Zero, QueueCapacity = 1,
+            SettleDelay = TimeSpan.Zero,
+            QueueCapacity = 1,
         });
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var now = DateTimeOffset.UtcNow;

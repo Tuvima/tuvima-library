@@ -1,6 +1,6 @@
+using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
-using MediaEngine.Domain.Aggregates;
 
 namespace MediaEngine.Domain.Contracts;
 

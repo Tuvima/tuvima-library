@@ -231,7 +231,9 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
                 current.FilePathRoot != asset.FilePathRoot || current.ContentHash != asset.ContentHash ||
                 (await _missingFileGuard.JudgeAsync(current, ct).ConfigureAwait(false)).State !=
                     MediaEngine.Ingestion.Services.AssetFileState.Gone)
+            {
                 continue;
+            }
 
             // Absence of one asset does not establish ownership of any neighbouring sidecar.
             // Delete DB records only.
@@ -638,7 +640,9 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
             .Select(source => (source.Path, source.IncludeSubdirectories))
             .ToList();
         if (_importFolders.GetImportPath() is { Length: > 0 } import)
+        {
             sources.Add((import, true));
+        }
 
         var seen = known.Select(asset => Path.GetFullPath(asset.FilePathRoot))
             .ToHashSet(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -650,7 +654,8 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
             {
                 var options = new EnumerationOptions
                 {
-                    IgnoreInaccessible = false, RecurseSubdirectories = recursive,
+                    IgnoreInaccessible = false,
+                    RecurseSubdirectories = recursive,
                     AttributesToSkip = FileAttributes.ReparsePoint,
                 };
                 foreach (var path in Directory.EnumerateFiles(root, "*", options))
@@ -659,7 +664,9 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
                     if (!seen.Add(Path.GetFullPath(path)) || _importFolders.IsViewSectionPath(path) ||
                         privateIds.Count > 0 && _libraryFolderResolver.ResolveForPath(path) is { } folder && privateIds.Contains(folder.Id) ||
                         MediaEngine.Ingestion.Pipeline.IngestionScanFilter.IgnoresPath(path))
+                    {
                         continue;
+                    }
 
                     var before = new FileInfo(path);
                     var size = before.Length;
@@ -667,7 +674,9 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
                     hashes.Add((await hasher.ComputeAsync(path, ct).ConfigureAwait(false)).Hex);
                     before.Refresh();
                     if (!before.Exists || size != before.Length || stamp != before.LastWriteTimeUtc)
+                    {
                         return null;
+                    }
                 }
             }
             return hashes;

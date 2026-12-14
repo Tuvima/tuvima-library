@@ -216,7 +216,10 @@ public sealed class DebounceQueue : IDisposable
                 var initial = Pipeline.IngestionIntakeState.GetPollFingerprint(pending.Path);
                 await Task.Delay(_options.SettleDelay, ct).ConfigureAwait(false);
                 if (pending.EventType == FileEventType.Deleted ||
-                    initial == Pipeline.IngestionIntakeState.GetPollFingerprint(pending.Path)) break;
+                    initial == Pipeline.IngestionIntakeState.GetPollFingerprint(pending.Path))
+                {
+                    break;
+                }
             }
         }
         catch (OperationCanceledException)
@@ -258,7 +261,11 @@ public sealed class DebounceQueue : IDisposable
         // a directory between the OS event and probe time).
         if (Directory.Exists(fileEvent.Path))
         {
-            if (CleanupEntry(key, ct)) RaiseFileVanished(fileEvent);
+            if (CleanupEntry(key, ct))
+            {
+                RaiseFileVanished(fileEvent);
+            }
+
             return;
         }
 
@@ -270,7 +277,11 @@ public sealed class DebounceQueue : IDisposable
         // owner is told so it can close any job it opened for the file.
         if (!File.Exists(fileEvent.Path))
         {
-            if (CleanupEntry(key, ct)) RaiseFileVanished(fileEvent);
+            if (CleanupEntry(key, ct))
+            {
+                RaiseFileVanished(fileEvent);
+            }
+
             return;
         }
 
@@ -431,7 +442,10 @@ public sealed class DebounceQueue : IDisposable
         {
             // An older probe may still be returning from a full channel when this path changes.
             if (!_timers.TryGetValue(key, out var timer) || timer.Token != token)
+            {
                 return false;
+            }
+
             _latestEvents.TryRemove(key, out _);
             CancelExistingTimer(key);
             return true;

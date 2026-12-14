@@ -1,4 +1,3 @@
-using MediaEngine.Domain.Services;
 using System.Globalization;
 using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Application.Matching;
@@ -8,6 +7,7 @@ using MediaEngine.Contracts.Matching;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 
 namespace MediaEngine.Api.Services.Matching;

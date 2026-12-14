@@ -240,7 +240,11 @@ public sealed partial class MusicBrainzReleaseClient
             _kept.TryRemove(url, out _);
         }
 
-        if (!keep) return await FetchJsonAsync(url, false, ct).ConfigureAwait(false);
+        if (!keep)
+        {
+            return await FetchJsonAsync(url, false, ct).ConfigureAwait(false);
+        }
+
         return await _pending.GetAsync($"search:{Hashing.Sha256Hex(url)}:{CacheHours}",
             token => FetchJsonAsync(url, true, token), static _ => false, ct).ConfigureAwait(false);
     }

@@ -1,5 +1,4 @@
 using System.Reflection;
-using Tuvima.Wikidata;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Enums;
@@ -8,6 +7,7 @@ using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Adapters;
 using MediaEngine.Providers.Models;
 using Microsoft.Extensions.Logging.Abstractions;
+using Tuvima.Wikidata;
 
 namespace MediaEngine.Providers.Tests;
 
@@ -31,7 +31,9 @@ public sealed class ReconciliationAdapterBookIdentityTests
         using var http = new HttpClient(new BooksHttpHandler(provider));
         using var reconciler = new WikidataReconciler(http, new WikidataReconcilerOptions
         {
-            WikidataRateLimit = ProviderRateLimitOptions.Unthrottled, MaxRetries = 0, MaxLag = 0,
+            WikidataRateLimit = ProviderRateLimitOptions.Unthrottled,
+            MaxRetries = 0,
+            MaxLag = 0,
         });
         var adapter = new ReconciliationAdapter(new ReconciliationProviderConfig(), new HttpFactory(),
             NullLogger<ReconciliationAdapter>.Instance, new TokenFuzzy(), reconciler: reconciler);
@@ -39,25 +41,36 @@ public sealed class ReconciliationAdapterBookIdentityTests
         var selected = new BridgeCandidate { Qid = "Q123", Label = provider };
         var reply = new BridgeResolutionResult
         {
-            CorrelationKey = "book", Status = BridgeResolutionStatus.Resolved, MatchedBy = strategy,
-            SelectedCandidate = selected, Candidates = [selected],
+            CorrelationKey = "book",
+            Status = BridgeResolutionStatus.Resolved,
+            MatchedBy = strategy,
+            SelectedCandidate = selected,
+            Candidates = [selected],
             Rollup = strategy == BridgeResolutionStrategy.BridgeId ? new CanonicalRollup
             {
-                ResolvedEntityQid = "Q123", CanonicalWorkQid = "Q456", IsRollup = true,
+                ResolvedEntityQid = "Q123",
+                CanonicalWorkQid = "Q456",
+                IsRollup = true,
                 RelationshipPath = [new BridgeRelationshipPathStep { SubjectQid = "Q123", PropertyId = "P629", ObjectQid = "Q456" }],
             } : null,
         };
         var request = new WikidataResolveRequest
         {
-            CorrelationKey = "book", MediaType = MediaType.Books, Title = file,
+            CorrelationKey = "book",
+            MediaType = MediaType.Books,
+            Title = file,
             SeriesTitle = file.StartsWith("The Archive", StringComparison.Ordinal) ? "The Archive" : "Percy Jackson and the Olympians",
-            Author = "Rick Riordan", AllowConstrainedTextFallback = true,
+            Author = "Rick Riordan",
+            AllowConstrainedTextFallback = true,
         };
         var results = new Dictionary<string, WikidataResolveResult>();
         await (Task)method.Invoke(adapter, [new Dictionary<string, BridgeResolutionResult> { ["book"] = reply },
             results, new Dictionary<string, WikidataResolveRequest> { ["book"] = request }, CancellationToken.None])!;
         Assert.Equal(file == provider, results["book"].Found);
-        if (file != provider) Assert.Empty(results["book"].Claims);
+        if (file != provider)
+        {
+            Assert.Empty(results["book"].Claims);
+        }
     }
 
     [Theory]
@@ -100,8 +113,11 @@ public sealed class ReconciliationAdapterBookIdentityTests
         using var http = new HttpClient(handler);
         using var reconciler = new WikidataReconciler(http, new WikidataReconcilerOptions
         {
-            WikidataRateLimit = ProviderRateLimitOptions.Unthrottled, MaxLag = 0, MaxRetries = 0,
-            MaxInlineRetryAfter = TimeSpan.FromSeconds(1), EntityBatchWindow = TimeSpan.Zero
+            WikidataRateLimit = ProviderRateLimitOptions.Unthrottled,
+            MaxLag = 0,
+            MaxRetries = 0,
+            MaxInlineRetryAfter = TimeSpan.FromSeconds(1),
+            EntityBatchWindow = TimeSpan.Zero
         });
         var config = new ReconciliationProviderConfig();
         config.InstanceOfClasses["Books"] = ["Q7725634"];
@@ -112,13 +128,19 @@ public sealed class ReconciliationAdapterBookIdentityTests
         var ids = new[] { "Q102", "Q101" };
         var replies = ids.ToDictionary(id => id, id => new BridgeResolutionResult
         {
-            CorrelationKey = id, Status = BridgeResolutionStatus.Resolved, MatchedBy = BridgeResolutionStrategy.BridgeId,
+            CorrelationKey = id,
+            Status = BridgeResolutionStatus.Resolved,
+            MatchedBy = BridgeResolutionStrategy.BridgeId,
             SelectedCandidate = new BridgeCandidate { Qid = id, Label = "The Mist" }
         });
         var requests = ids.ToDictionary(id => id, id => new WikidataResolveRequest
         {
-            CorrelationKey = id, MediaType = MediaType.Books, Title = "The Mist", Author = author,
-            SeriesTitle = "Stories", SeriesPosition = "2",
+            CorrelationKey = id,
+            MediaType = MediaType.Books,
+            Title = "The Mist",
+            Author = author,
+            SeriesTitle = "Stories",
+            SeriesPosition = "2",
         });
         var output = new Dictionary<string, WikidataResolveResult>();
         var method = typeof(ReconciliationAdapter).GetMethod("PopulateResultsAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -144,14 +166,20 @@ public sealed class ReconciliationAdapterBookIdentityTests
                     return Task.FromResult(response);
                 }
                 if (ids.Length > 1)
+                {
                     return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+                }
             }
 
             static object Statement(string property, string target) => new
             {
-                type = "statement", rank = "normal", mainsnak = new
+                type = "statement",
+                rank = "normal",
+                mainsnak = new
                 {
-                    snaktype = "value", property, datatype = "wikibase-item",
+                    snaktype = "value",
+                    property,
+                    datatype = "wikibase-item",
                     datavalue = new { type = "wikibase-entityid", value = new { id = target } }
                 },
                 qualifiers = property != "P179" ? null : new
@@ -166,11 +194,16 @@ public sealed class ReconciliationAdapterBookIdentityTests
             };
             var entities = ids.ToDictionary(id => id, id => new
             {
-                id, type = "item",
+                id,
+                type = "item",
                 labels = new { en = new { language = "en", value = id == "Q201" ? "Author One" : "Stories" } },
                 claims = id == "Q101"
-                    ? new Dictionary<string, object[]> { ["P31"] = [Statement("P31", type)],
-                        ["P50"] = [Statement("P50", "Q201")], ["P179"] = [Statement("P179", "Q202")] }
+                    ? new Dictionary<string, object[]>
+                    {
+                        ["P31"] = [Statement("P31", type)],
+                        ["P50"] = [Statement("P50", "Q201")],
+                        ["P179"] = [Statement("P179", "Q202")]
+                    }
                     : new Dictionary<string, object[]> { ["P31"] = [Statement("P31", "Q7725634")] }
             });
             return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
@@ -186,15 +219,20 @@ public sealed class ReconciliationAdapterBookIdentityTests
         {
             var entities = new[] { "Q123", "Q456", "Q8261" }.ToDictionary(id => id, id => new
             {
-                id, type = "item", labels = new { en = new { language = "en", value = title } },
-                claims = new { P31 = new[] { new
+                id,
+                type = "item",
+                labels = new { en = new { language = "en", value = title } },
+                claims = new
+                {
+                    P31 = new[] { new
                 {
                     type = "statement", rank = "normal", mainsnak = new
                     {
                         snaktype = "value", property = "P31", datatype = "wikibase-item",
                         datavalue = new { type = "wikibase-entityid", value = new { id = "Q8261" } },
                     },
-                } } },
+                } }
+                },
             });
             return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
             {

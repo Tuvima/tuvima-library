@@ -122,8 +122,12 @@ public sealed partial class ConfigDrivenAdapter
             }
 
             foreach (var summary in runs)
+            {
                 if (summary.Field(run.Search.IdField).Text is { Length: > 0 } key)
+                {
                     runSummaries.TryAdd(key, summary.Node);
+                }
+            }
 
             foreach (var candidate in runs)
             {
@@ -132,7 +136,10 @@ public sealed partial class ConfigDrivenAdapter
                 // configured condition including both run identity and ordinal.
                 if (run.Result.Match.Count > 0 && candidates.FirstOrDefault(item =>
                     CandidateRankingEvaluator.Matches(item.Node, run.Result.Match, facts, values)) is { } known)
+                {
                     return known.Node;
+                }
+
                 var json = await FetchJsonAsync(
                     ExpandUrlTemplate(run.Result.Url, baseUrl, values), useResponseCache: true, notFoundIsError: true, ct)
                     .ConfigureAwait(false);
@@ -219,7 +226,9 @@ public sealed partial class ConfigDrivenAdapter
         {
             var fields = CandidateRankingEvaluator.ReadFields(summary, enrichment.Adds);
             if (fields.Values.All(v => v.Number is not null || !string.IsNullOrWhiteSpace(v.Text)))
+            {
                 item = summary;
+            }
         }
         if (item is null && !string.IsNullOrWhiteSpace(key))
         {

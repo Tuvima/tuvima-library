@@ -268,11 +268,14 @@ public sealed partial class ReconciliationAdapter
         try
         {
             await foreach (var result in _reconciler!.Bridge.ResolveBatchStreamAsync(requests, ct).ConfigureAwait(false))
+            {
                 results[result.CorrelationKey] = result;
+            }
         }
         catch (WikidataProviderException ex)
         {
             foreach (var request in requests)
+            {
                 results.TryAdd(request.CorrelationKey, new BridgeResolutionResult
                 {
                     CorrelationKey = request.CorrelationKey,
@@ -280,15 +283,19 @@ public sealed partial class ReconciliationAdapter
                     FailureKind = ex.Kind,
                     RetryAtUtc = ex.RetryAtUtc,
                 });
+            }
         }
 
         foreach (var request in requests)
+        {
             results.TryAdd(request.CorrelationKey, new BridgeResolutionResult
             {
                 CorrelationKey = request.CorrelationKey,
                 Status = BridgeResolutionStatus.Failed,
                 FailureKind = WikidataFailureKind.TransientNetworkFailure,
             });
+        }
+
         return results;
     }
 
@@ -312,7 +319,9 @@ public sealed partial class ReconciliationAdapter
                 // independently matched siblings to finish in the same batch.
                 results[correlationKey] = new WikidataResolveResult
                 {
-                    Status = BridgeResolutionStatus.Failed, FailureKind = ex.Kind, RetryAtUtc = ex.RetryAtUtc
+                    Status = BridgeResolutionStatus.Failed,
+                    FailureKind = ex.Kind,
+                    RetryAtUtc = ex.RetryAtUtc
                 };
             }
             catch (Exception ex) when (!ct.IsCancellationRequested &&
@@ -320,7 +329,8 @@ public sealed partial class ReconciliationAdapter
             {
                 results[correlationKey] = new WikidataResolveResult
                 {
-                    Status = BridgeResolutionStatus.Failed, FailureKind = WikidataFailureKind.TransientNetworkFailure
+                    Status = BridgeResolutionStatus.Failed,
+                    FailureKind = WikidataFailureKind.TransientNetworkFailure
                 };
             }
         }
@@ -417,7 +427,10 @@ public sealed partial class ReconciliationAdapter
 
             if (input is { MediaType: MediaType.Comics, ComicVolume: not null }
                 && (libResult.MatchedBy != BridgeResolutionStrategy.BridgeId || input.IssueNumber is null)
-                && !await VerifyComicRunAsync(input, finalWorkQid, ct).ConfigureAwait(false)) return;
+                && !await VerifyComicRunAsync(input, finalWorkQid, ct).ConfigureAwait(false))
+            {
+                return;
+            }
 
             results[correlationKey] = new WikidataResolveResult
             {
@@ -497,7 +510,9 @@ public sealed partial class ReconciliationAdapter
                         && input.IsComicRunLookup
                             ? collectedBridgeIds.GetValueOrDefault(BridgeIdKeys.ComicVineId) == volume
                             : ComicIssueEvidence.Matches(input.BridgeIds, collectedBridgeIds)))
+                {
                     continue;
+                }
 
                 if (input.MediaType == MediaType.Music
                     && !MusicAlbumIdentityEvidence.Corroborates(input.Artist, input.BridgeIds ?? new Dictionary<string, string>(), claims))
@@ -510,7 +525,9 @@ public sealed partial class ReconciliationAdapter
                 // Ongoing comic runs are a subclass of comic series. Only an exact, typed volume
                 // lookup can use this relationship. The existing exclusions still apply.
                 if (IsExactOngoingRun(input, instanceOfQids, collectedBridgeIds))
+                {
                     instanceOfQids = [.. instanceOfQids, "Q14406742"];
+                }
 
                 if (!ValidateP31ForMediaType(instanceOfQids, finalWorkQid, input.MediaType, input.ResolutionScope))
                 {
@@ -559,11 +576,19 @@ public sealed partial class ReconciliationAdapter
                     {
                         var entity = (await _reconciler!.GetEntitiesAsync([finalWorkQid], resolveEntityLabels: false,
                             input.FileLanguage ?? "en", ct).ConfigureAwait(false)).GetValueOrDefault(finalWorkQid);
-                        if (entity is null) continue;
+                        if (entity is null)
+                        {
+                            continue;
+                        }
+
                         var titles = names.Concat(entity.Aliases).Append(entity.Label)
                             .Concat(entity.Claims.GetValueOrDefault("P1476")?.Select(c => c.Value?.RawValue) ?? []);
                         var authors = workClaims.Where(c => c.Key == MetadataFieldConstants.Author).Select(c => c.Value);
-                        if (!BookEvidence.Confirms(input.Title, input.SeriesTitle, input.Author, titles, authors)) continue;
+                        if (!BookEvidence.Confirms(input.Title, input.SeriesTitle, input.Author, titles, authors))
+                        {
+                            continue;
+                        }
+
                         names = titles;
                     }
                     if (!BookTitleMatches(input.Title, input.SeriesTitle, names)
@@ -805,7 +830,9 @@ public sealed partial class ReconciliationAdapter
 
         // An older provider config or bridge candidate may still accept comic characters as issues.
         if (mediaType == MediaType.Comics && instanceOfQids.Contains("Q1114461", StringComparer.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         var mediaTypeKey = string.IsNullOrWhiteSpace(resolutionScope)
             ? mediaType.ToString()

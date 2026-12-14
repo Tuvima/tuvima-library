@@ -142,12 +142,15 @@ public sealed partial class DurablePipelineTests : IDisposable
         var filePath = CreateWatchFile("Example (2020).mp4");
         var bytes = await File.ReadAllBytesAsync(filePath);
         for (var i = 0; i < 2; i++)
+        {
             _processors.QueueResult(new ProcessorResult
             {
                 FilePath = filePath,
                 DetectedType = MediaType.Movies,
                 Claims = [new ExtractedClaim { Key = "title", Value = "Example", Confidence = 0.95 }],
             });
+        }
+
         await RunPipelineAsync(account: gate);
         var asset = Assert.IsType<MediaAsset>(await _assetRepo.FindByPathRootAsync(filePath));
         Assert.Null(await _identityJobRepo.GetByEntityAsync(asset.Id));
