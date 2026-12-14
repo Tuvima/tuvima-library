@@ -90,6 +90,7 @@ tools/tesseract/*.dll
 tools/tesseract/tessdata/
 tools/reports/*.txt
 tools/reports/*.log
+tools/reports/**/*.pid
 
 # Serilog rolling log files — generated at runtime, never committed
 logs/
