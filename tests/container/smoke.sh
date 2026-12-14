@@ -43,9 +43,15 @@ docker run --detach \
     "$IMAGE" >/dev/null
 
 wait_for_health() {
-    local deadline=$((SECONDS + 180))
+    # On x86 runners QEMU can spend most of the native startup budget bringing up
+    # the two hosts. Leave time for Docker to run its next health probes.
+    local timeout=180
+    if [[ "$PLATFORM" == linux/arm64 && "$(uname -m)" == x86_64 ]]; then
+        timeout=360
+    fi
+    local deadline=$((SECONDS + timeout))
+    local status
     while [ "$SECONDS" -lt "$deadline" ]; do
-        local status
         status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}' "$CONTAINER")"
         if [ "$status" = "healthy" ]; then
             return 0
@@ -56,8 +62,8 @@ wait_for_health() {
         fi
         sleep 2
     done
-    docker inspect "$CONTAINER"
-    docker logs "$CONTAINER"
+    echo "$PLATFORM did not become healthy within ${timeout}s (last health status: $status)" >&2
+    # The EXIT trap prints the container state, probe history and recent logs.
     return 1
 }
 
