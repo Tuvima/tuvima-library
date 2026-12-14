@@ -169,6 +169,8 @@ Internal planning documents (product overview, architecture decisions, design sy
 
 Bug reports, documentation fixes, metadata providers, plugins and code are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+The Web CI job checks that Series titles and cover art stay clear of each other in Chrome. See [Series browser checks](scripts/visual-qa/series/README.md) to reproduce the desktop, tablet and phone layouts locally.
+
 Before publishing a Docker image, CI checks startup and restart on both AMD64 and ARM64. See [Docker smoke tests](tests/container/README.md) to run these checks locally.
 
 ## Security
