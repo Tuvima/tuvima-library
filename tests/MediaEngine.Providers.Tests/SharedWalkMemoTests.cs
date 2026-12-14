@@ -60,10 +60,13 @@ public sealed class SharedWalkMemoTests
         var memo = new SharedWalkMemo<int>(TimeSpan.FromMinutes(5));
         using var first = new CancellationTokenSource();
         using var second = new CancellationTokenSource();
-        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        async Task<int> Fetch(CancellationToken token)
+        // Observe the transport task itself. A second cancellation registration can
+        // be disposed by the delay's continuation before its callback gets to run.
+        Task<int>? transport = null;
+        Task<int> Fetch(CancellationToken token) => transport = WaitForCancellationAsync(token);
+
+        static async Task<int> WaitForCancellationAsync(CancellationToken token)
         {
-            using var registration = token.Register(() => stopped.TrySetResult());
             await Task.Delay(Timeout.Infinite, token);
             return -1;
         }
@@ -72,10 +75,12 @@ public sealed class SharedWalkMemoTests
         var b = memo.GetAsync("show", Fetch, _ => true, second.Token);
         await first.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a);
-        Assert.False(stopped.Task.IsCompleted);
+        Assert.NotNull(transport);
+        Assert.False(transport.IsCompleted);
         await second.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => b);
-        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => transport.WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.True(transport.IsCanceled);
         Assert.Equal(42, await memo.GetAsync("show", () => Task.FromResult(42), _ => true, default));
     }
 
