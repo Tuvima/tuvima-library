@@ -50,6 +50,17 @@ public sealed class RemoteAccessDoorCardTests : AsyncBunitContext
         });
     });
 
+    [Fact]
+    public void OpeningWithoutASecuredAdministrator_ShowsTheRemedyAndNoPortActions()
+    {
+        _openAnswer = Status(RouterDoorSituations.AdministratorNeedsPassword);
+        _openAnswer.Summary = "Add a password or passkey to a server administrator’s sign-in before opening the router port.";
+        var cut = RenderCard();
+        cut.Find("[data-door-action='open']").Click();
+        cut.WaitForAssertion(() => Assert.Equal(_openAnswer.Summary, cut.Find("[data-door-account]").TextContent));
+        Assert.Empty(cut.FindAll("[data-door-action]"));
+    }
+
     [Theory]
     [InlineData(null, null)]
     [InlineData("desktop", "desktop")]

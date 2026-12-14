@@ -1,10 +1,12 @@
 @namespace MediaEngine.Web.Components.Shared
 @using MediaEngine.Web.Services.Formatting
 @inject IEngineApiClient Api
+@inject DashboardSessionAccessor Session
+@implements IDisposable
 
 @* A small entry at the foot of a library page: "Recycle bin · 38 items · 24 GB". Shown only while the bin holds something for this
    page's library type (spec Delete a show, season, album or Series, D12). It opens the bin narrowed to that type (D19). *@
-@if (_items > 0)
+@if (Session.CanBrowseRecycleBin && _items > 0)
 {
     <a class="recycle-bin-entry" href="@Href">
         <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.DeleteOutline" Class="recycle-bin-entry__icon" />
@@ -19,6 +21,8 @@
     private int _items;
     private long _bytes;
     private string? _loadedFor;
+    private int _generation;
+    private bool _disposed;
 
     private static readonly IReadOnlyDictionary<string, string> TypesByTab = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -36,16 +40,42 @@
 
     private string Href => MediaType is { } type ? $"/recycle-bin?type={Uri.EscapeDataString(type)}" : "/recycle-bin";
 
-    protected override async Task OnParametersSetAsync()
+    protected override void OnInitialized() => Session.OnAuthorityChanged += AuthorityChanged;
+
+    private void AuthorityChanged() => _ = InvokeAsync(async () =>
     {
-        if (MediaType is not { } type || string.Equals(_loadedFor, type, StringComparison.Ordinal))
+        if (_disposed) return;
+        ++_generation;
+        _loadedFor = null;
+        _items = 0;
+        StateHasChanged();
+        await LoadAsync();
+        if (!_disposed) StateHasChanged();
+    });
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var type = Session.CanBrowseRecycleBin ? MediaType : null;
+        if (string.Equals(_loadedFor, type, StringComparison.Ordinal))
         {
             return;
         }
 
+        var generation = ++_generation;
         _loadedFor = type;
+        _items = 0;
+        if (type is null) return;
         var summary = await Api.GetRecycleBinSummaryAsync(type);
+        if (_disposed || generation != _generation || !Session.CanBrowseRecycleBin) return;
         _items = summary?.TotalItems ?? 0;
         _bytes = summary?.TotalBytes ?? 0;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Session.OnAuthorityChanged -= AuthorityChanged;
     }
 }

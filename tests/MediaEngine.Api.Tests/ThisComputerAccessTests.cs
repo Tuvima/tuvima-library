@@ -521,6 +521,32 @@ public sealed class ThisComputerAccessTests : IDisposable
 
     private const string StrongPassword = "correct horse battery staple";
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NetworkSettingsCannotOpenOrMoveBuiltInHttpsOutsideTheDoorWorkflow(bool alreadyOpen)
+    {
+        await _identity.BootstrapAdministratorAsync("owner@example.com", StrongPassword, "Owner", "d", "Browser", "Dashboard");
+        var current = new NetworkSettings();
+        current.Remote.BuiltInHttps = alreadyOpen;
+        if (alreadyOpen)
+        {
+            current.Remote.ConnectionMode = NetworkConnectionModes.DirectOnly;
+        }
+        SaveNetwork(current);
+        await using var app = BuildNetworkApplication();
+        var request = NetworkWith(NetworkConnectionModes.DirectOnly);
+        request.Remote.BuiltInHttps = true;
+        request.Remote.HttpsPort = OutsideDoor.DefaultPort + 1;
+
+        var response = await SendAsync(app, "PUT", "/settings/network/", request);
+
+        Assert.Equal(StatusCodes.Status409Conflict, response.Status);
+        var saved = _configuration.LoadNetwork();
+        Assert.Equal(alreadyOpen, saved.Remote.BuiltInHttps);
+        Assert.Equal(OutsideDoor.DefaultPort, saved.Remote.EffectiveHttpsPort);
+    }
+
     [Fact]
     public async Task TurningOnOutsideAccess_IsRefused_WhileNoAdministratorHasAPassword()
     {
@@ -1029,12 +1055,13 @@ public sealed class ThisComputerAccessTests : IDisposable
         builder.Services.AddSingleton(CreateGate());
         builder.Services.AddSingleton<NetworkStatusService>(_ => null!);
         builder.Services.AddSingleton<INetworkDiagnosticsService>(_ => null!);
+        var outsideAccess = new OutsideAccessGate(_accounts);
         builder.Services.AddSingleton(new RouterPortMappingCoordinator(
             _configuration, new FixedEnvironment(), new FixedTopology(), [_routerMapper], new NetworkRuntimeState(),
-            NullLogger<RouterPortMappingCoordinator>.Instance));
+            NullLogger<RouterPortMappingCoordinator>.Instance, outsideAccess, new UnavailableCertificateSource()));
         builder.Services.AddSingleton<IRemoteCheckService>(_ => null!);
         builder.Services.AddSingleton<MediaEngine.Application.Networking.ITuvimaAddressService>(new QuietTuvimaAddress());
-        builder.Services.AddSingleton<IOutsideAccessGate>(new OutsideAccessGate(_accounts));
+        builder.Services.AddSingleton<IOutsideAccessGate>(outsideAccess);
         builder.Services.AddSingleton<IOutsideSignInHistory>(new OutsideSignInHistory(_identities));
         var app = builder.Build();
         app.MapNetworkEndpoints();

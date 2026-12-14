@@ -13,10 +13,12 @@ public sealed class RecycleBinEntryAndCardTests : AsyncBunitContext
     private RecycleBinSummaryDto? _summary;
     private readonly List<string?> _scopes = [];
     private readonly List<Guid> _restored = [];
+    private readonly DashboardSessionAccessor _session = TestSessions.For(kids: false, administrator: false);
 
     public RecycleBinEntryAndCardTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddSingleton(_session);
         Services.AddSingleton(EngineApiClientStub.Create(stub =>
         {
             stub.SetHandler(nameof(IEngineApiClient.GetRecycleBinSummaryAsync), args =>
@@ -30,6 +32,20 @@ public sealed class RecycleBinEntryAndCardTests : AsyncBunitContext
                 return Task.FromResult(true);
             });
         }));
+    }
+
+    [Fact]
+    public async Task TheEntry_KidsNeverRequestACount_AndSwitchingProfilesRemovesAnAdultsLink()
+    {
+        _summary = new RecycleBinSummaryDto { TotalItems = 38 };
+        var cut = Render<RecycleBinEntry>(parameters => parameters.Add(entry => entry.Tab, "movies"));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("a.recycle-bin-entry")));
+        var kids = TestSessions.For(kids: true, administrator: false);
+        await cut.InvokeAsync(() => _session.Set(kids.SessionToken, kids.AccountId, kids.ActiveProfileId, kids.SessionId, kids.Authority));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("a")));
+        var direct = Render<RecycleBinEntry>(parameters => parameters.Add(entry => entry.Tab, "books"));
+        Assert.Empty(direct.FindAll("a"));
+        Assert.Equal("Movies", Assert.Single(_scopes));
     }
 
     [Fact]
