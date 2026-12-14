@@ -13,7 +13,10 @@ internal static class ComicAppearances
         if (result is not JsonObject issue || issue["character_credits"] is not JsonArray credits
             || string.IsNullOrWhiteSpace(issue["issue_number"]?.ToString())
             || issue["volume"] is not JsonObject volume || !PositiveId(volume["id"], out _)
-            || !PositiveId(issue["id"], out _)) return claims;
+            || !PositiveId(issue["id"], out _))
+        {
+            return claims;
+        }
 
         var output = claims.ToList();
         var seen = new HashSet<long>();
@@ -21,13 +24,26 @@ internal static class ComicAppearances
         {
             // Explicitly limited references do not establish a story appearance.
             if (character["role"]?.ToString().Trim().ToLowerInvariant() is "cover" or "cover only"
-                or "cover-only" or "mention" or "mentioned" or "uncertain") continue;
+                or "cover-only" or "mention" or "mentioned" or "uncertain")
+            {
+                continue;
+            }
+
             if (character["name"] is not JsonValue label || !label.TryGetValue<string>(out var text)
-                || text?.Trim() is not { Length: > 0 and <= 200 } name) continue;
+                || text?.Trim() is not { Length: > 0 and <= 200 } name)
+            {
+                continue;
+            }
+
             if (PositiveId(character["id"], out var id) && seen.Add(id))
+            {
                 output.Add(new ProviderClaim(MetadataFieldConstants.ComicCharacterId, $"{id}|{name}", 0.9));
+            }
+
             if (!output.Any(c => c.Key == "characters" && c.Value == name))
+            {
                 output.Add(new ProviderClaim("characters", name, 0.82));
+            }
         }
         return output;
     }

@@ -4,8 +4,8 @@ using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Jobs;
-using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Models;
+using MediaEngine.Providers.Services;
 using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Providers.Adapters;
@@ -57,7 +57,10 @@ public sealed partial class ConfigDrivenAdapter
         CancellationToken ct)
     {
         if (lookup.Rules.Any(r => r.Kind == ClaimRuleKinds.MatchedIssueCredits)
-            && !ComicAppearances.NeedsCredits(resultNode)) return;
+            && !ComicAppearances.NeedsCredits(resultNode))
+        {
+            return;
+        }
 
         var variables = ResolveLookupInputs(lookup, claims, parent, resultNode, request);
         if (variables is null)
@@ -91,7 +94,12 @@ public sealed partial class ConfigDrivenAdapter
                 {
                     // Use only the declared credit rules, never replace the selected identity or cover.
                     foreach (var extra in ApplyResultRules([], detail, request))
-                        if (!claims.Any(c => c.Key == extra.Key && c.Value == extra.Value)) claims.Add(extra);
+                    {
+                        if (!claims.Any(c => c.Key == extra.Key && c.Value == extra.Value))
+                        {
+                            claims.Add(extra);
+                        }
+                    }
                 }
                 continue;
             }
@@ -272,7 +280,9 @@ public sealed partial class ConfigDrivenAdapter
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         ApplyConfiguredAuthorization(request);
         if (!string.IsNullOrEmpty(etag))
+        {
             request.Headers.IfNoneMatch.Add(new EntityTagHeaderValue($"\"{etag}\""));
+        }
 
         using var response = await _rateLimiter.ExecuteAsync(
             Name, _config.RateLimit, token => SendLookupAsync(client, request, token), ct).ConfigureAwait(false);
@@ -285,9 +295,16 @@ public sealed partial class ConfigDrivenAdapter
                 ? throw new ProviderUnavailableException("The revalidated response is missing.")
                 : ParseResponse(refreshed.ResponseJson);
         }
-        if (response.StatusCode == HttpStatusCode.NotFound && !notFoundIsError) return null;
+        if (response.StatusCode == HttpStatusCode.NotFound && !notFoundIsError)
+        {
+            return null;
+        }
+
         response.EnsureSuccessStatusCode();
-        if (response.StatusCode == HttpStatusCode.NoContent) return null;
+        if (response.StatusCode == HttpStatusCode.NoContent)
+        {
+            return null;
+        }
 
         var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         var json = ParseResponse(body);

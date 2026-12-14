@@ -62,11 +62,19 @@ internal static class BookManifestEvidence
                 var values = work.Where(f => !string.IsNullOrWhiteSpace(f.Value))
                     .GroupBy(f => f.Key)
                     .ToDictionary(g => g.Key, g => g.Select(f => f.Value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
-                if (values.Any(pair => pair.Key != "series_position" && pair.Value.Length > 1)) continue;
+                if (values.Any(pair => pair.Key != "series_position" && pair.Value.Length > 1))
+                {
+                    continue;
+                }
+
                 var numbers = (values.GetValueOrDefault("series_position") ?? [])
                     .Select(value => double.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
                         out var position) ? position : double.NaN).Distinct().ToArray();
-                if (numbers.Length != 1 || !double.IsFinite(numbers[0])) continue;
+                if (numbers.Length != 1 || !double.IsFinite(numbers[0]))
+                {
+                    continue;
+                }
+
                 string? Value(string key) => values.GetValueOrDefault(key)?.FirstOrDefault();
                 result.Add(work.Key, new Book(Value("wikidata_qid"), Value("series_qid"), Value("series"),
                     Value("title"), Value("author"), numbers[0]));
@@ -91,8 +99,15 @@ internal static class BookManifestEvidence
     private static bool Matches(Book book, SeriesManifestItemRecord item, string? series, IEnumerable<Book> siblings)
     {
         if (book.Position != item.ParsedOrdinal || book.SeriesQid is not null && !Same(book.SeriesQid, item.SeriesQid))
+        {
             return false;
-        if (book.Qid is not null) return Same(book.Qid, item.ItemQid);
+        }
+
+        if (book.Qid is not null)
+        {
+            return Same(book.Qid, item.ItemQid);
+        }
+
         return Same(book.Title, item.ItemLabel) && !SeriesMatches(book.Title, book.Series)
             && SeriesMatches(book.Series, series) && siblings.Any(other => Same(book.Author, other.Author));
     }
@@ -110,10 +125,18 @@ internal static class BookManifestEvidence
               AND c.rule_hash LIKE 'local:books:%:author:%' AND NULLIF(c.wikidata_qid, '') IS NULL
               AND REPLACE(c.display_name, ' & ', ' and ') = REPLACE(@label, ' & ', ' and ') COLLATE NOCASE;
             """, new { label }, tx).AsList();
-        if (members.Count == 0) return null;
+        if (members.Count == 0)
+        {
+            return null;
+        }
+
         var books = Read(conn, tx, members.Select(m => m.Work).Append(proof.WorkId));
         if (!books.TryGetValue(proof.WorkId, out var incoming) || !Same(incoming.Qid, proof.WorkQid)
-            || items.Count(item => Matches(incoming, item, label, [])) != 1) return null;
+            || items.Count(item => Matches(incoming, item, label, [])) != 1)
+        {
+            return null;
+        }
+
         var eligible = members.GroupBy(m => m.Shelf)
             .Where(g => g.All(member => books.TryGetValue(member.Work, out var book)
                 && items.Count(item => Matches(book, item, label, [incoming])) == 1))
@@ -140,7 +163,11 @@ internal static class BookManifestEvidence
     /// </summary>
     internal static void LinkIncoming(IDbConnection conn, IDbTransaction tx, Guid workId, Guid? expectedShelf = null)
     {
-        if (!Read(conn, tx, [workId]).TryGetValue(workId, out var book)) return;
+        if (!Read(conn, tx, [workId]).TryGetValue(workId, out var book))
+        {
+            return;
+        }
+
         var rows = conn.Query<Slot>("""
             SELECT c.id AS Shelf, c.display_name AS Label, m.series_qid AS Series,
                    m.item_qid AS Item, m.item_label AS Title, m.linked_work_id AS Occupant,
@@ -158,21 +185,45 @@ internal static class BookManifestEvidence
               AND m.ordinal_scope_qid=m.series_qid AND m.order_source='SeriesOrdinal' AND m.parsed_ordinal=@position
               AND ((@qid IS NOT NULL AND m.item_qid=@qid) OR (@qid IS NULL AND m.item_label=@title COLLATE NOCASE));
             """, new { workId, position = book.Position, qid = book.Qid, title = book.Title }, tx).AsList();
-        if (rows.Count == 0) return;
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
         var siblings = Read(conn, tx, rows.Select(row => row.Sibling).OfType<Guid>());
         var candidates = rows.Where(row =>
         {
-            if (UniverseIdentityRule.NormaliseQid(row.Item) is null) return false;
-            if (book.SeriesQid is not null && !Same(book.SeriesQid, row.Series)) return false;
-            if (book.Qid is not null) return Same(book.Qid, row.Item);
+            if (UniverseIdentityRule.NormaliseQid(row.Item) is null)
+            {
+                return false;
+            }
+
+            if (book.SeriesQid is not null && !Same(book.SeriesQid, row.Series))
+            {
+                return false;
+            }
+
+            if (book.Qid is not null)
+            {
+                return Same(book.Qid, row.Item);
+            }
+
             return SeriesMatches(book.Series, row.Label) && Same(book.Title, row.Title) && !SeriesMatches(book.Title, book.Series)
                 && row.Sibling is Guid id && siblings.TryGetValue(id, out var sibling)
                 && Same(sibling.Qid, row.SiblingQid) && sibling.Position == row.SiblingPosition
                 && Same(sibling.Author, book.Author);
         }).DistinctBy(row => (row.Shelf, row.Item)).Take(2).ToArray();
-        if (candidates.Length != 1 || candidates[0].Occupant.HasValue) return;
+        if (candidates.Length != 1 || candidates[0].Occupant.HasValue)
+        {
+            return;
+        }
+
         var match = candidates[0];
-        if (expectedShelf.HasValue && match.Shelf != expectedShelf) return;
+        if (expectedShelf.HasValue && match.Shelf != expectedShelf)
+        {
+            return;
+        }
+
         conn.Execute("""
             UPDATE series_manifest_items SET ownership_state='Owned', linked_work_id=@workId
             WHERE collection_id=@shelf AND item_qid=@item AND linked_work_id IS NULL AND ownership_state='Missing';

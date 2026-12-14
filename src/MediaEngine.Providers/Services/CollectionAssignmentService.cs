@@ -142,7 +142,9 @@ public sealed class CollectionAssignmentService
             var scope = author is null ? $"work:{workId.Value:N}" : $"author:{NormalizeKey(author)}";
             retail = retail with { ProviderKey = $"{provisional}:{scope}" };
             if (_manifestRepo is not null && lookup.ContainsKey(MetadataFieldConstants.SeriesPosition))
+            {
                 await _manifestRepo.LinkIncomingBookAsync(workId.Value, ct).ConfigureAwait(false);
+            }
         }
         var memberships = _manifestRepo is null
             ? []
@@ -1065,7 +1067,9 @@ public sealed class CollectionAssignmentService
                 .Select(pair => UniverseIdentityRule.NormaliseQid(pair.ValueQid)).OfType<string>()
                 .Distinct(StringComparer.OrdinalIgnoreCase).Take(2).ToArray();
             if (matches.Length == 1)
+            {
                 lookup[ClaimedSeriesQidReader.SeriesQidKey] = matches[0];
+            }
         }
 
         // A "fictional universe" or "franchise" value that is one of the work's own characters, places, events or objects
@@ -1091,7 +1095,10 @@ public sealed class CollectionAssignmentService
         foreach (var arrays in arraysByEntity)
         {
             if (arrays.TryGetValue(MetadataFieldConstants.Author, out var authors) && authors.FirstOrDefault() is { } author)
+            {
                 lookup.TryAdd(MetadataFieldConstants.Author, author.Value);
+            }
+
             MergeArrayBackedRelationshipHintsForEntity(lookup, arrays, fictionalMembers);
         }
 

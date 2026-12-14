@@ -63,7 +63,10 @@ public sealed class SeasonEpisodeCatalogueTests
             request.Url.Contains("/season/") ? season : Show));
         var hints = new Dictionary<string, string> { [BridgeIdKeys.TmdbId] = "91" };
         if (problem == "wrong-id")
+        {
             hints[BridgeIdKeys.TmdbEpisodeId] = "900";
+        }
+
         Assert.Empty(await ShippedProviderHarness.Tmdb(handler).FetchAsync(Episode(hints)));
         Assert.Equal(2, handler.Lines.Count);
     }

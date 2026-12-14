@@ -92,18 +92,31 @@ public sealed class MusicAlbumManifestWriter
         var taggedRelease = hints.GetValueOrDefault(BridgeIdKeys.MusicBrainzReleaseId);
         var albumValues = await _canonicalRepo.GetByEntityAsync(lineage.TargetForParentScope, ct).ConfigureAwait(false);
         var rootRelease = albumValues.FirstOrDefault(v => v.Key == BridgeIdKeys.MusicBrainzReleaseId)?.Value;
-        if (!Guid.TryParse(taggedRelease ?? rootRelease, out var id) || id == Guid.Empty) return null;
-        if (rootRelease is not null && !string.Equals(rootRelease, id.ToString("D"), StringComparison.OrdinalIgnoreCase))
+        if (!Guid.TryParse(taggedRelease ?? rootRelease, out var id) || id == Guid.Empty)
+        {
             return null;
+        }
+
+        if (rootRelease is not null && !string.Equals(rootRelease, id.ToString("D"), StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
         var manifest = albumValues.FirstOrDefault(v => v.Key == MetadataFieldConstants.ChildEntitiesJson
             && v.WinningProviderId == WellKnownProviders.MusicBrainz && !v.IsConflicted);
         var releaseId = id.ToString("D");
         var lifetime = _musicBrainzReleaseClient.CacheHours;
         if (manifest is not null && lifetime > 0 && manifest.LastScoredAt.AddHours(lifetime) > DateTimeOffset.UtcNow)
+        {
             return MatchTrack(manifest.Value, releaseId, hints);
+        }
 
         // Recording-only hints cannot authorize an unverified album choice.
-        if (taggedRelease is null) return null;
+        if (taggedRelease is null)
+        {
+            return null;
+        }
+
         var release = await _musicBrainzReleaseClient.FetchReleaseAsync(releaseId, ct).ConfigureAwait(false);
         return release is null ? null : MatchTrack(release.ManifestJson, releaseId, hints);
     }
@@ -119,7 +132,9 @@ public sealed class MusicAlbumManifestWriter
 
         if (!MusicBrainzAlbumManifestJson.IsCompleteForRelease(manifestJson, releaseId)
             || !int.TryParse(hints.GetValueOrDefault(MetadataFieldConstants.TrackNumber), out var position) || position < 1)
+        {
             return null;
+        }
 
         using var document = JsonDocument.Parse(manifestJson);
         var album = document.RootElement;
@@ -136,16 +151,28 @@ public sealed class MusicAlbumManifestWriter
             || Conflicts(hints.GetValueOrDefault(BridgeIdKeys.MusicBrainzReleaseGroupId), group)
             || Conflicts(hints.GetValueOrDefault(BridgeIdKeys.MusicBrainzReleaseId), releaseId)
             || !string.IsNullOrWhiteSpace(hints.GetValueOrDefault(BridgeIdKeys.Isrc)))
+        {
             return null;
+        }
 
         var tracks = album.GetProperty("tracks").EnumerateArray().ToArray();
         var discText = hints.GetValueOrDefault(MetadataFieldConstants.DiscNumber);
         if (discText is null && tracks.All(t => t.TryGetProperty("disc_number", out var number) && number.TryGetInt32(out var n) && n == 1))
+        {
             discText = "1";
-        if (!int.TryParse(discText, out var disc) || disc < 1) return null;
+        }
+
+        if (!int.TryParse(discText, out var disc) || disc < 1)
+        {
+            return null;
+        }
+
         var matches = tracks.Where(track => track.TryGetProperty("disc_number", out var medium)
             && medium.TryGetInt32(out var d) && d == disc && track.GetProperty("track_number").GetInt32() == position).Take(2).ToArray();
-        if (matches.Length != 1) return null;
+        if (matches.Length != 1)
+        {
+            return null;
+        }
 
         var track = matches[0];
         var title = Value(track, "title");
@@ -158,14 +185,22 @@ public sealed class MusicAlbumManifestWriter
             || !Same(GetMusicCreatorHint(hints), artist)
             || Conflicts(taggedRecording, recording)
             || Conflicts(hints.GetValueOrDefault("musicbrainz_release_track_id"), releaseTrack))
+        {
             return null;
+        }
+
         if (TryGetDurationSeconds(hints, out var duration))
         {
             if (!track.TryGetProperty("duration_seconds", out var seconds)
-                || !seconds.TryGetDouble(out var length) || Math.Abs(duration - length) > 3) return null;
+                || !seconds.TryGetDouble(out var length) || Math.Abs(duration - length) > 3)
+            {
+                return null;
+            }
         }
         else if (taggedRecording is null && hints.GetValueOrDefault(BridgeIdKeys.MusicBrainzReleaseId) is null)
+        {
             return null;
+        }
 
         // Return only this recording's credits. The regular scoring and acceptance path still decides.
         var claims = new List<ProviderClaim>
@@ -182,15 +217,30 @@ public sealed class MusicAlbumManifestWriter
             new(MetadataFieldConstants.DiscNumber, disc.ToString(CultureInfo.InvariantCulture), 1),
         };
         if (Value(album, "release_date") is { Length: >= 4 } date)
+        {
             claims.Add(new(MetadataFieldConstants.Year, date[..4], 0.85));
+        }
+
         if (track.TryGetProperty("duration_seconds", out var time) && time.TryGetDouble(out var measured))
+        {
             claims.Add(new("duration_sec", measured.ToString(CultureInfo.InvariantCulture), 1));
+        }
+
         if (Value(track, "artist_mbids") is { Length: > 0 } artists)
+        {
             claims.Add(new("artist_mbids", artists, 0.84));
+        }
+
         if (Guid.TryParse(releaseTrack, out _))
+        {
             claims.Add(new("musicbrainz_release_track_id", releaseTrack!, 1));
+        }
+
         if (album.TryGetProperty("has_front", out var front) && front.ValueKind == JsonValueKind.True)
+        {
             claims.Add(new(MetadataFieldConstants.CoverUrl, $"https://coverartarchive.org/release/{releaseId}/front-1200", 0.9));
+        }
+
         return claims;
     }
 

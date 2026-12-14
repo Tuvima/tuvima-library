@@ -267,11 +267,14 @@ public sealed partial class ReconciliationAdapter
         try
         {
             await foreach (var result in _reconciler!.Bridge.ResolveBatchStreamAsync(requests, ct).ConfigureAwait(false))
+            {
                 results[result.CorrelationKey] = result;
+            }
         }
         catch (WikidataProviderException ex)
         {
             foreach (var request in requests)
+            {
                 results.TryAdd(request.CorrelationKey, new BridgeResolutionResult
                 {
                     CorrelationKey = request.CorrelationKey,
@@ -279,15 +282,19 @@ public sealed partial class ReconciliationAdapter
                     FailureKind = ex.Kind,
                     RetryAtUtc = ex.RetryAtUtc,
                 });
+            }
         }
 
         foreach (var request in requests)
+        {
             results.TryAdd(request.CorrelationKey, new BridgeResolutionResult
             {
                 CorrelationKey = request.CorrelationKey,
                 Status = BridgeResolutionStatus.Failed,
                 FailureKind = WikidataFailureKind.TransientNetworkFailure,
             });
+        }
+
         return results;
     }
 
@@ -311,7 +318,9 @@ public sealed partial class ReconciliationAdapter
                 // independently matched siblings to finish in the same batch.
                 results[correlationKey] = new WikidataResolveResult
                 {
-                    Status = BridgeResolutionStatus.Failed, FailureKind = ex.Kind, RetryAtUtc = ex.RetryAtUtc
+                    Status = BridgeResolutionStatus.Failed,
+                    FailureKind = ex.Kind,
+                    RetryAtUtc = ex.RetryAtUtc
                 };
             }
             catch (Exception ex) when (!ct.IsCancellationRequested &&
@@ -319,7 +328,8 @@ public sealed partial class ReconciliationAdapter
             {
                 results[correlationKey] = new WikidataResolveResult
                 {
-                    Status = BridgeResolutionStatus.Failed, FailureKind = WikidataFailureKind.TransientNetworkFailure
+                    Status = BridgeResolutionStatus.Failed,
+                    FailureKind = WikidataFailureKind.TransientNetworkFailure
                 };
             }
         }
@@ -489,7 +499,9 @@ public sealed partial class ReconciliationAdapter
             {
                 if (input.MediaType == MediaType.Comics && libResult.MatchedBy == BridgeResolutionStrategy.BridgeId
                     && !ComicIssueEvidence.Matches(input.BridgeIds, collectedBridgeIds))
+                {
                     continue;
+                }
 
                 if (input.MediaType == MediaType.Music
                     && !MusicAlbumIdentityEvidence.Corroborates(input.Artist, input.BridgeIds ?? new Dictionary<string, string>(), claims))
@@ -781,7 +793,9 @@ public sealed partial class ReconciliationAdapter
 
         // An older provider config or bridge candidate may still accept comic characters as issues.
         if (mediaType == MediaType.Comics && instanceOfQids.Contains("Q1114461", StringComparer.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
         var mediaTypeKey = string.IsNullOrWhiteSpace(resolutionScope)
             ? mediaType.ToString()

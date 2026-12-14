@@ -94,7 +94,9 @@ public static partial class MetadataEndpoints
         var showId = MatchedTvdbShowId(root);
         var order = root.GetValueOrDefault(TvdbSeasonTypeKey) ?? seasonScopeValues.GetValueOrDefault(TvdbSeasonTypeKey) ?? "default";
         if (!SupportedTvdbSeasonTypes.Contains(order, StringComparer.Ordinal))
+        {
             return null;
+        }
         // Same order as TheTVDB matching: the season's own number, then the item's, then "Season N" in its title.
         var foundSeason = ParseTvdbNumber(GetCanonicalValue(seasonScopeValues, MetadataFieldConstants.SeasonNumber))
             ?? ParseTvdbNumber(GetCanonicalValue(ownValues, MetadataFieldConstants.SeasonNumber))

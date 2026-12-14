@@ -1747,7 +1747,10 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal(1, reclaimed);
         Assert.NotNull(failed);
         Assert.Equal(expected, failed!.State);
-        if (poison == 5) Assert.Equal("Stuck intermediate state exceeded retry limit", failed.LastError);
+        if (poison == 5)
+        {
+            Assert.Equal("Stuck intermediate state exceeded retry limit", failed.LastError);
+        }
     }
 
     [Fact]
@@ -1852,8 +1855,12 @@ public sealed class RepositoryTests : IDisposable
         var repo = new IdentityJobRepository(_db);
         var job = new IdentityJob
         {
-            Id = Guid.NewGuid(), EntityId = Guid.NewGuid(), EntityType = nameof(EntityType.MediaAsset),
-            MediaType = nameof(MediaType.Books), Pass = "Quick", State = state.ToString(),
+            Id = Guid.NewGuid(),
+            EntityId = Guid.NewGuid(),
+            EntityType = nameof(EntityType.MediaAsset),
+            MediaType = nameof(MediaType.Books),
+            Pass = "Quick",
+            State = state.ToString(),
         };
         await repo.CreateAsync(job);
         Assert.Single(await repo.LeaseNextAsync("previous", [state], 1, TimeSpan.FromHours(1)));
@@ -1874,8 +1881,12 @@ public sealed class RepositoryTests : IDisposable
         var candidates = new WikidataCandidateRepository(_db);
         var job = new IdentityJob
         {
-            Id = Guid.NewGuid(), EntityId = Guid.NewGuid(), EntityType = nameof(EntityType.MediaAsset),
-            MediaType = nameof(MediaType.Books), Pass = "Quick", State = nameof(IdentityJobState.RetailMatched),
+            Id = Guid.NewGuid(),
+            EntityId = Guid.NewGuid(),
+            EntityType = nameof(EntityType.MediaAsset),
+            MediaType = nameof(MediaType.Books),
+            Pass = "Quick",
+            State = nameof(IdentityJobState.RetailMatched),
         };
         await repo.CreateAsync(job);
         var old = Assert.Single(await repo.LeaseNextAsync("previous", [IdentityJobState.RetailMatched], 1, TimeSpan.FromMinutes(10)));
@@ -1900,8 +1911,12 @@ public sealed class RepositoryTests : IDisposable
         var repo = new IdentityJobRepository(_db);
         var job = new IdentityJob
         {
-            Id = Guid.NewGuid(), EntityId = Guid.NewGuid(), EntityType = nameof(EntityType.MediaAsset),
-            MediaType = nameof(MediaType.Books), Pass = "Quick", State = nameof(IdentityJobState.RetailMatchedNeedsReview),
+            Id = Guid.NewGuid(),
+            EntityId = Guid.NewGuid(),
+            EntityType = nameof(EntityType.MediaAsset),
+            MediaType = nameof(MediaType.Books),
+            Pass = "Quick",
+            State = nameof(IdentityJobState.RetailMatchedNeedsReview),
         };
         await repo.CreateAsync(job);
         Assert.Single(await repo.LeaseNextAsync("previous", [IdentityJobState.RetailMatchedNeedsReview], 1, TimeSpan.FromHours(1)));
@@ -1917,8 +1932,12 @@ public sealed class RepositoryTests : IDisposable
         var id = Guid.NewGuid();
         await repo.CreateAsync(new IdentityJob
         {
-            Id = id, EntityId = Guid.NewGuid(), EntityType = nameof(EntityType.MediaAsset),
-            MediaType = nameof(MediaType.Comics), Pass = "Quick", State = IdentityJobState.Queued.ToString(),
+            Id = id,
+            EntityId = Guid.NewGuid(),
+            EntityType = nameof(EntityType.MediaAsset),
+            MediaType = nameof(MediaType.Comics),
+            Pass = "Quick",
+            State = IdentityJobState.Queued.ToString(),
         });
         var first = Assert.Single(await repo.LeaseNextAsync("worker/first", [IdentityJobState.Queued], 1, TimeSpan.FromMinutes(1)));
         await repo.UpdateStateAsync(id, IdentityJobState.RetailSearching);

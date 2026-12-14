@@ -60,11 +60,17 @@ public sealed class ProviderAnswerStoreTests : IDisposable
     {
         var network = new FakeNetwork(_ => Json(HttpStatusCode.OK, """{"title":"Dune"}"""));
         using (var recording = Client(Store(ProviderAnswerMode.Record), network))
+        {
             await recording.GetStringAsync($"https://api.example.org/search?q=dune&api_key={ApiKey}");
+        }
+
         Assert.Empty(BaselineReport.ReplayCounts(_root));
         using var replay = Client(Store(ProviderAnswerMode.Replay), new FakeNetwork(_ => throw new InvalidOperationException()));
         for (var i = 0; i < 2; i++)
+        {
             await replay.GetStringAsync($"https://api.example.org/search?q=dune&api_key={ApiKey}");
+        }
+
         using var other = await replay.GetAsync("https://api.example.org/search?q=book");
         var report = BaselineReport.ReplayCounts(_root);
         Assert.Contains("| api.example.org | search | 3 | 2 | 1 |", report);
@@ -186,7 +192,9 @@ public sealed class ProviderAnswerStoreTests : IDisposable
                          "Q2":{"id":"Q2","type":"item","labels":{"mul":{"value":"Two"}}}},"success":1}
             """));
         using (var live = Client(Store(ProviderAnswerMode.Record), network))
+        {
             await live.GetStringAsync(url + "Q1%7CQ2" + full);
+        }
 
         using var replay = Client(Store(ProviderAnswerMode.Replay), new FakeNetwork(_ => throw new InvalidOperationException()));
         var response = System.Text.Json.Nodes.JsonNode.Parse(await replay.GetStringAsync(url + "Q2%7CQ1" + names))!["entities"]!;

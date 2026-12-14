@@ -318,7 +318,9 @@ public sealed class MetadataHarvestingService : BackgroundService, IMetadataHarv
                 domainClaims.RemoveAll(c => c.ClaimKey == MetadataFieldConstants.CharacterAlias);
             }
             if (domainClaims.Count > 0)
+            {
                 await _claimRepo.InsertBatchAsync(domainClaims, ct).ConfigureAwait(false);
+            }
 
             // Load ALL claims for this entity and re-score.
             var allClaims = await _claimRepo.GetByEntityAsync(request.EntityId, ct).ConfigureAwait(false);
@@ -550,7 +552,11 @@ public sealed class MetadataHarvestingService : BackgroundService, IMetadataHarv
             await using var downloadLease = await _imageDownloadCoordinator.AcquireAsync(imageUrl, ct).ConfigureAwait(false);
             var portraits = await _entityAssetRepo.GetByEntityAsync(
                 entityId.ToString("D"), AssetType.CharacterPortrait.ToString(), ct).ConfigureAwait(false);
-            if (portraits.Any(asset => asset.IsPreferred && asset.IsUserOverride)) return;
+            if (portraits.Any(asset => asset.IsPreferred && asset.IsUserOverride))
+            {
+                return;
+            }
+
             var existing = portraits.FirstOrDefault(asset => string.Equals(asset.ImageUrl, imageUrl, StringComparison.Ordinal));
             if (existing is not null && !string.IsNullOrWhiteSpace(existing.LocalImagePath)
                                      && File.Exists(existing.LocalImagePath))

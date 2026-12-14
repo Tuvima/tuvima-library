@@ -1,8 +1,8 @@
 using MediaEngine.Domain.Configuration;
-using MediaEngine.Domain.Entities;
-using MediaEngine.Providers.Adapters;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Providers.Adapters;
 using MediaEngine.Providers.Models;
 using static MediaEngine.Providers.Workers.WikidataBridge.BridgeLookupHints;
 using static MediaEngine.Providers.Workers.WikidataBridge.BridgeResolutionRules;
@@ -33,9 +33,17 @@ public sealed class BridgeResolutionSettings
     {
         if (type is not (MediaType.Books or MediaType.Audiobooks)
             || !ReconciliationAdapter.SameSeriesLabel(title, series)
-            || job.SelectedCandidateId is not { } id) return title;
+            || job.SelectedCandidateId is not { } id)
+        {
+            return title;
+        }
+
         var selected = await _retail.GetByIdAsync(id, ct).ConfigureAwait(false);
-        if (selected is null || selected.JobId != job.Id) return title;
+        if (selected is null || selected.JobId != job.Id)
+        {
+            return title;
+        }
+
         var specific = ReconciliationAdapter.IndividualBookTitle(selected.Title, series);
         return specific != selected.Title ? specific : title;
     }

@@ -400,7 +400,10 @@ public sealed partial class ConfigDrivenAdapter
 
         var json = await FetchJsonAsync(url, useResponseCache: true, notFoundIsError: !strategy.Tolerate404, ct)
             .ConfigureAwait(false);
-        if (json is null) return [];
+        if (json is null)
+        {
+            return [];
+        }
 
         // Navigate to result object.
         var resultObj = await NavigateToResultAsync(json, strategy, request, ct)

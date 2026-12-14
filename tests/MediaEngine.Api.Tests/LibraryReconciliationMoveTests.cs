@@ -91,7 +91,9 @@ public sealed class LibraryReconciliationMoveTests : IDisposable
         var sidecar = Path.Combine(source, "library.xml");
         await File.WriteAllTextAsync(sidecar, "<library/>");
         using (var db = _database.CreateConnection())
+        {
             db.Execute("UPDATE media_assets SET content_hash = @hash WHERE id = @original", new { hash, original });
+        }
 
         _configuration.SaveLibraries(new LibrariesConfiguration
         {

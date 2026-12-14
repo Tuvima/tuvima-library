@@ -169,7 +169,9 @@ public sealed class ProviderApiClient(
 
                 var minutes = endpoint.CacheMinutes ?? api.CacheMinutes;
                 if (minutes > 0 && api.CacheMaxEntries > 0)
+                {
                     session.Cache[cacheKey] = (DateTimeOffset.UtcNow.AddMinutes(minutes), envelope.DeepClone());
+                }
             }
 
             return envelope;

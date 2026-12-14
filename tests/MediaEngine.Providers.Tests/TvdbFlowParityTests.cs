@@ -47,16 +47,32 @@ public sealed class TvdbFlowParityTests
         var handler = new RecordingHandler(request =>
         {
             if (request.Uri.AbsolutePath.EndsWith("/login", StringComparison.Ordinal))
+            {
                 return RecordingHandler.Json("""{"data":{"token":"bearer-token"}}""");
+            }
+
             var response = new HttpResponseMessage((System.Net.HttpStatusCode)status);
-            if (status == 429) response.Headers.RetryAfter = new(TimeSpan.FromMinutes(3));
+            if (status == 429)
+            {
+                response.Headers.RetryAfter = new(TimeSpan.FromMinutes(3));
+            }
+
             return response;
         });
         using var rig = new ShippedProviderHarness.TvdbRig(handler);
         var fetch = rig.Provider.FetchAsync(Request("Orbit", null));
-        if (status == 404) Assert.Empty(await fetch);
-        else if (status == 403) await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.ProviderRequestRejectedException>(() => fetch);
-        else if (status == 503) await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.ProviderUnavailableException>(() => fetch);
+        if (status == 404)
+        {
+            Assert.Empty(await fetch);
+        }
+        else if (status == 403)
+        {
+            await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.ProviderRequestRejectedException>(() => fetch);
+        }
+        else if (status == 503)
+        {
+            await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.ProviderUnavailableException>(() => fetch);
+        }
         else
         {
             var throttle = await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.RateLimitedDependencyException>(() => fetch);

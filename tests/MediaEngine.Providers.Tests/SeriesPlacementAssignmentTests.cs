@@ -88,7 +88,11 @@ public sealed class SeriesPlacementAssignmentTests : IDisposable
     public async Task FiveIncomingBooksUseOnlyTheirScopedMembershipAcrossWorkersAndReplay(bool reverse)
     {
         var numbers = new[] { 1, 2, 3, 5, 7 };
-        if (reverse) Array.Reverse(numbers);
+        if (reverse)
+        {
+            Array.Reverse(numbers);
+        }
+
         var books = numbers.Select(n => AddWork($"Volume {n}", "Books", "", "The Archive", $"{n}.0")).ToArray();
         var bystander = AddWork("Unrelated", "Books", "", "The Archive", "2");
         using var conn = _db.CreateConnection();
@@ -107,7 +111,10 @@ public sealed class SeriesPlacementAssignmentTests : IDisposable
         Assert.Equal(new double[] { 1, 2, 3, 5, 7 },
             conn.Query<double>("SELECT ordinal_sort FROM works WHERE collection_id = @shelf ORDER BY ordinal_sort", new { shelf }));
         foreach (var book in books)
+        {
             Assert.Equal(shelf, (await _assignment.AssignAsync(book.AssetId)).CollectionId);
+        }
+
         Assert.Equal(1, conn.ExecuteScalar<int>("SELECT count(*) FROM collections WHERE wikidata_qid = 'Q871'"));
     }
 
@@ -167,8 +174,11 @@ public sealed class SeriesPlacementAssignmentTests : IDisposable
         SetAuthor(anchor, "One Author");
         var proposed = new Collection
         {
-            Id = Guid.NewGuid(), DisplayName = "Archive & Sea", WikidataQid = "Q870",
-            MediaType = "Books", CreatedAt = DateTimeOffset.UtcNow,
+            Id = Guid.NewGuid(),
+            DisplayName = "Archive & Sea",
+            WikidataQid = "Q870",
+            MediaType = "Books",
+            CreatedAt = DateTimeOffset.UtcNow,
         };
         proposed.RestoreDefinition(CollectionType.ContentGroup, CollectionScope.Library, CollectionResolution.Materialized,
             CollectionMatchMode.All, CollectionSortDirection.Asc, CollectionUniverseStatus.Unknown);

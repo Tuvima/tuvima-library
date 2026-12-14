@@ -32,7 +32,10 @@ public static class TuvimaProviderServiceCollectionExtensions
         IConfigurationLoader configLoader)
     {
         foreach (var clientName in new[] { BundledProviderPlugins.MovieDatabase, "list_source_" + BundledProviderPlugins.MovieDatabase })
+        {
             services.AddHttpClient(clientName).AddHttpMessageHandler(() => new ProviderReadTokenHandler());
+        }
+
         AddHttpClientsAndConfiguredProviders(services, configLoader);
         AddWikidataReconciler(services, configLoader);
         AddReconciliationProvider(services, configLoader);

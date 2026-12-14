@@ -24,7 +24,11 @@ public interface ICollectionRepository
         var existing = proposed.WikidataQid is { } qid
             ? await FindSeriesShelfAsync(qid, proposed.MediaType!, ct)
             : await FindByRuleHashAsync(proposed.RuleHash!, ct);
-        if (existing is not null) return (existing, false);
+        if (existing is not null)
+        {
+            return (existing, false);
+        }
+
         await UpsertAsync(proposed, ct);
         return (proposed, true);
     }

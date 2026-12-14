@@ -105,9 +105,14 @@ public static partial class NfoHintReader
                         var type = root[MetadataFieldConstants.TvdbSeasonType]?.InnerText.Trim().ToLowerInvariant();
                         var groupId = root[MetadataFieldConstants.EpisodeGroupId]?.InnerText.Trim();
                         if (type is not null && TvOrderSelectors.TvdbTypes.Contains(type))
+                        {
                             seasonType = type;
+                        }
+
                         if (TvOrderSelectors.IsEpisodeGroupId(groupId))
+                        {
                             group = groupId;
+                        }
                     }
                 }
             }

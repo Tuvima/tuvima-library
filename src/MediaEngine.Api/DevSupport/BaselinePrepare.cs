@@ -97,11 +97,14 @@ public static class BaselinePrepare
     public static void ConfigureGeneratedMedia(string configDirectory)
     {
         if (!File.Exists(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(configDirectory))!, RunMarkerFile)))
+        {
             throw new InvalidOperationException("Synthetic preview settings require an isolated baseline directory.");
+        }
+
         var path = Path.Combine(configDirectory, "transcoding.json");
         var config = File.Exists(path)
             ? JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions
-              { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!.AsObject()
+            { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!.AsObject()
             : new JsonObject();
         config["scrub_previews"] ??= new JsonObject();
         config["scrub_previews"]!["enabled"] = false;
@@ -120,22 +123,33 @@ public static class BaselinePrepare
         var root = Directory.GetParent(run)!.FullName;
         if (string.IsNullOrWhiteSpace(sourceId) || sourceId is "." or ".."
             || sourceId.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
+        {
             throw new ArgumentException("Give the run ID of a completed replay.");
+        }
+
         var source = Path.Combine(root, sourceId);
         if (File.ReadAllText(Path.Combine(source, RunMarkerFile)) != sourceId
             || File.ReadAllText(Path.Combine(run, RunMarkerFile)) != Path.GetFileName(run))
+        {
             throw new InvalidOperationException("Both stores must be isolated baseline runs.");
+        }
 
         var facts = JsonNode.Parse(File.ReadAllText(Path.Combine(source, RunInfoFile)))!;
         if (facts["settled"]?.GetValue<bool>() != true
             || facts["provider_answers"]?.GetValue<string>().StartsWith("replay:", StringComparison.Ordinal) != true)
+        {
             throw new InvalidOperationException("The cache source must be a settled replay.");
+        }
 
         // No path from copied configuration is allowed to select a database. Never import
         // identities, links, assets, authentication settings or the original job state.
         static string Store(string folder) => Path.Combine(folder, "data", "library", ".data", "database", "library.db");
         using var input = BaselineWait.OpenReadOnly(Store(source));
-        if (!File.Exists(Store(run))) throw new InvalidOperationException("The destination store has not been prepared.");
+        if (!File.Exists(Store(run)))
+        {
+            throw new InvalidOperationException("The destination store has not been prepared.");
+        }
+
         using var database = new DatabaseConnection(Store(run));
         return await database.ExecuteWriteAsync((output, tx, _) =>
         {
@@ -237,7 +251,11 @@ public static class BaselinePrepare
                     IncludeSubdirectories = true,
                 },
             ];
-            if (category is "Videos" or "YouTube") library.YoutubeLookup = category == "YouTube";
+            if (category is "Videos" or "YouTube")
+            {
+                library.YoutubeLookup = category == "YouTube";
+            }
+
             library.PrimaryDestinationSourceId = null;
             library.AcceptedIntakeModes = [];
             library.OrganizationPolicy = new() { Mode = LibraryOrganizationModes.KeepOriginalFolders, WriteTags = false };

@@ -199,7 +199,9 @@ public sealed class AssetRegistrationStep
         if (!context.IsVault)
         {
             foreach (var importer in _localTracks)
+            {
                 await importer.ImportAsync(asset, resolvedMediaType, ct).ConfigureAwait(false);
+            }
         }
 
         if (resolvedMediaType == MediaType.Videos)

@@ -70,12 +70,19 @@ public sealed class StageTimeoutClock : IDisposable
         {
             var parent = Current.Value;
             var clock = Ambient.Value;
-            if (parent is null && clock is null) return NoPause.Instance;
+            if (parent is null && clock is null)
+            {
+                return NoPause.Instance;
+            }
+
             var subscription = new Subscription(this, () => parent?.PauseAll() ?? PauseClock(clock));
             lock (_subscriptions)
             {
                 _subscriptions.Add(subscription);
-                if (_pauses > 0) subscription.Suspend();
+                if (_pauses > 0)
+                {
+                    subscription.Suspend();
+                }
             }
             return subscription;
         }
@@ -85,7 +92,12 @@ public sealed class StageTimeoutClock : IDisposable
             lock (_subscriptions)
             {
                 if (++_pauses == 1)
-                    foreach (var item in _subscriptions) item.Suspend();
+                {
+                    foreach (var item in _subscriptions)
+                    {
+                        item.Suspend();
+                    }
+                }
             }
             return new ResumeGroup(this);
         }
@@ -95,11 +107,20 @@ public sealed class StageTimeoutClock : IDisposable
             private int _done;
             public void Dispose()
             {
-                if (Interlocked.Exchange(ref _done, 1) != 0) return;
+                if (Interlocked.Exchange(ref _done, 1) != 0)
+                {
+                    return;
+                }
+
                 lock (group._subscriptions)
                 {
                     if (--group._pauses == 0)
-                        foreach (var item in group._subscriptions) item.Resume();
+                    {
+                        foreach (var item in group._subscriptions)
+                        {
+                            item.Resume();
+                        }
+                    }
                 }
             }
         }

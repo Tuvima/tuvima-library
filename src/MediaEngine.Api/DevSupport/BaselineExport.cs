@@ -432,9 +432,16 @@ public static class BaselineExport
         {
             var separator = claim.Value.IndexOf('|');
             if (separator <= 0 || !long.TryParse(claim.Value.AsSpan(0, separator), NumberStyles.None,
-                    CultureInfo.InvariantCulture, out var character) || character <= 0) continue;
+                    CultureInfo.InvariantCulture, out var character) || character <= 0)
+            {
+                continue;
+            }
+
             if (!ids.TryGetValue("comicvine_character_id", out var characters))
+            {
                 ids["comicvine_character_id"] = characters = new(StringComparer.Ordinal);
+            }
+
             characters.Add(character.ToString(CultureInfo.InvariantCulture));
         }
 

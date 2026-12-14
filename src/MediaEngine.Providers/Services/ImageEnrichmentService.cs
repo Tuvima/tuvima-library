@@ -105,7 +105,9 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
             // A later pass over a sibling must not restore a placeholder above a verified still.
             var existing = await _assetRepo.GetByEntityAsync(episodeWorkId.ToString(), AssetType.EpisodeStill.ToString(), ct).ConfigureAwait(false);
             if (existing.Any(a => a.SourceProvider == TmdbProviderName && a.IsPreferred && IsHeld(a)))
+            {
                 standIn = false;
+            }
         }
         if (!standIn)
         {
@@ -694,11 +696,19 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
     {
         var order = GetValue(canonicals, MetadataFieldConstants.TvdbSeasonType) ?? "default";
         if (!TvOrderSelectors.TvdbTypes.Contains(order))
+        {
             return await PersistDiagnosticsAsync(context, new ImageEnrichmentResult
             {
-                Provider = "tvdb", ProviderName = "TheTVDB", Status = "Skipped", MediaType = "TV",
-                LastCheckedAt = checkedAt, SkippedReason = "unknown_order", Message = "Unknown TheTVDB order.",
+                Provider = "tvdb",
+                ProviderName = "TheTVDB",
+                Status = "Skipped",
+                MediaType = "TV",
+                LastCheckedAt = checkedAt,
+                SkippedReason = "unknown_order",
+                Message = "Unknown TheTVDB order.",
             }, ct).ConfigureAwait(false);
+        }
+
         var types = await _tvdb!.GetAsync("tvdb", "artwork_types", null, ct).ConfigureAwait(false);
         var typeNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (types is JsonArray typeArray)
@@ -997,7 +1007,11 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
             var poster = await Missing(root, AssetType.CoverArt).ConfigureAwait(false);
             var background = await Missing(root, AssetType.Background).ConfigureAwait(false);
             var still = await Missing(episode, AssetType.EpisodeStill).ConfigureAwait(false);
-            if (!poster && !background && !still) return;
+            if (!poster && !background && !still)
+            {
+                return;
+            }
+
             var fileValues = await _canonicalRepo.GetByEntityAsync(context.AssetId, ct).ConfigureAwait(false);
             if (fileValues.Any(c => c.Key switch
                 {
@@ -1005,19 +1019,34 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
                     BridgeIdKeys.TvdbEpisodeId => c.Value != identity.EpisodeId,
                     BridgeIdKeys.TvdbId => c.Value != identity.ShowId,
                     _ => false
-                })) return;
+                }))
+            {
+                return;
+            }
+
             var verified = await crosswalk.ResolveVerifiedAsync(identity, expectedShow, ct).ConfigureAwait(false);
-            if (verified is null) return;
+            if (verified is null)
+            {
+                return;
+            }
+
             if (still && verified.Still is { } frame)
             {
                 var stored = await ProcessRemoteImageAsync(BuildImageUrl(frame), AssetType.EpisodeStill, episode, ct).ConfigureAwait(false);
                 if (stored.HeldCount > 0)
+                {
                     await _canonicalRepo.DeleteByKeyAsync(episode, MetadataFieldConstants.EpisodeStillStandIn, ct).ConfigureAwait(false);
+                }
             }
             if (poster && verified.Poster is { } cover)
+            {
                 await ProcessRemoteImageAsync(BuildImageUrl(cover), AssetType.CoverArt, root, ct).ConfigureAwait(false);
+            }
+
             if (background && verified.Background is { } scene)
+            {
                 await ProcessRemoteImageAsync(BuildImageUrl(scene), AssetType.Background, root, ct).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

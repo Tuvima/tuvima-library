@@ -162,7 +162,10 @@ public sealed class IngestionEventIntake
             foreach (var entry in pending)
             {
                 _state.SetAsidePath(entry.Path);
-                if (!_lifetime.IsStopping) BufferFswEvent(entry);
+                if (!_lifetime.IsStopping)
+                {
+                    BufferFswEvent(entry);
+                }
             }
             throw;
         }

@@ -575,7 +575,10 @@ public static partial class MetadataEndpoints
         foreach (var season in await works.GetDirectChildrenAsync(rootWorkId, ct))
         {
             if (season.IsCatalogOnly)
+            {
                 continue;
+            }
+
             if (season.WorkKind == MediaEngine.Domain.Enums.WorkKind.Child)
             {
                 owned.Add((season, null, null));
@@ -596,7 +599,9 @@ public static partial class MetadataEndpoints
             foreach (var episode in await works.GetDirectChildrenAsync(season.WorkId, ct))
             {
                 if (!episode.IsCatalogOnly)
+                {
                     owned.Add((episode, season.Ordinal, targetSeason));
+                }
             }
         }
 
@@ -634,8 +639,13 @@ public static partial class MetadataEndpoints
         }
         var labels = new Dictionary<string, string>();
         foreach (var season in show["seasons"]?.AsArray() ?? [])
+        {
             if (GetTvdbSeasonType(season) is { } key && season?["type"] is JsonObject type && TvdbText(type, "name") is { } name)
+            {
                 labels.TryAdd(key, name);
+            }
+        }
+
         var blocked = impacts.Where(impact => !impact.IsMapped).ToList();
         var message = blocked.Count == 0 ? null
             : $"{blocked.Count} matched season or episode {(blocked.Count == 1 ? "is" : "are")} unavailable in the requested TheTVDB order. Rematch {(blocked.Count == 1 ? "it" : "them")} before changing the show order.";

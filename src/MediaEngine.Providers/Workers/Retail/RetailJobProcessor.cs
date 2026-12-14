@@ -149,7 +149,9 @@ public sealed class RetailJobProcessor
             while (!ReferenceEquals(_albums.GetOrAdd(lineage.TargetForParentScope, gate), gate))
             {
                 if (_albums.TryGetValue(lineage.TargetForParentScope, out var current))
+                {
                     await current.Task.WaitAsync(ct).ConfigureAwait(false);
+                }
             }
         }
 
@@ -159,8 +161,10 @@ public sealed class RetailJobProcessor
             attempted = await _attempts.RunAsync(
                 job, mediaType, lineage, executionConfig, pipeline, enabledProviders, hints, ct, _manifestWriter).ConfigureAwait(false);
             if (mediaType == MediaType.Music && lineage is not null)
+            {
                 await _manifestWriter.PersistAcceptedMusicBrainzAlbumManifestAsync(
                     lineage, attempted.SequentialBridgeIds, ct).ConfigureAwait(false);
+            }
         }
         finally
         {

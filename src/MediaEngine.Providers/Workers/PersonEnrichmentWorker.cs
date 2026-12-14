@@ -446,7 +446,11 @@ public sealed class PersonEnrichmentWorker
         await _personRepo.AddRoleAsync(person.Id, role, ct).ConfigureAwait(false);
         await _personRepo.LinkToMediaAssetAsync(assetId, person.Id, role, ct).ConfigureAwait(false);
 
-        if (comic) return; // The issue already supplies this credit. Avoid a separate biography request.
+        if (comic)
+        {
+            return; // The issue already supplies this credit. Avoid a separate biography request.
+        }
+
         JsonNode? profile = null;
         string? headshot = null;
         string? biography = null;
@@ -509,8 +513,16 @@ public sealed class PersonEnrichmentWorker
             var parts = claim.ClaimValue.Split("::", 2);
             if (parts.Length != 2 || !parts[1].Trim().Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)
                 || !long.TryParse(parts[0], System.Globalization.NumberStyles.None,
-                    System.Globalization.CultureInfo.InvariantCulture, out var number) || number <= 0) continue;
-            if (id is not null && id != parts[0]) return null;
+                    System.Globalization.CultureInfo.InvariantCulture, out var number) || number <= 0)
+            {
+                continue;
+            }
+
+            if (id is not null && id != parts[0])
+            {
+                return null;
+            }
+
             id = parts[0];
         }
         return id;
@@ -971,7 +983,11 @@ public sealed class PersonEnrichmentWorker
         var linkCount = 0;
         foreach (var castClaim in castClaims)
         {
-            if (string.Equals(castClaim.Rank, "deprecated", StringComparison.OrdinalIgnoreCase)) continue;
+            if (string.Equals(castClaim.Rank, "deprecated", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             var performerQid = castClaim.Value?.EntityId ?? castClaim.Value?.RawValue;
             if (string.IsNullOrWhiteSpace(performerQid))
             {

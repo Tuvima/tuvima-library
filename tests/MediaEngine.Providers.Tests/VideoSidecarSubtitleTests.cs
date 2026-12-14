@@ -23,7 +23,10 @@ public sealed class VideoSidecarSubtitleTests
     public void TrackSuffixIsScopedToOneFile(string name, bool expected, string? language)
     {
         Assert.Equal(expected, LocalTrackFile.Matches(name, "Talk.mp4"));
-        if (expected) Assert.Equal(language, LocalTrackFile.Language(name, "Talk"));
+        if (expected)
+        {
+            Assert.Equal(language, LocalTrackFile.Language(name, "Talk"));
+        }
     }
 
     [Fact]

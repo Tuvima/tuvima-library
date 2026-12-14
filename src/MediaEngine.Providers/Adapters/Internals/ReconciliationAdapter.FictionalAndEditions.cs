@@ -183,12 +183,24 @@ public sealed partial class ReconciliationAdapter
     // named "Series: Volume A" and "Series: Volume B" both reduce to the same series label.
     internal static string? IndividualBookTitle(string? title, string? series)
     {
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(series)) return title;
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(series))
+        {
+            return title;
+        }
+
         var colon = title.IndexOf(':');
-        if (colon <= 0 || colon == title.Length - 1) return title;
+        if (colon <= 0 || colon == title.Length - 1)
+        {
+            return title;
+        }
+
         var prefix = title[..colon].Trim();
         var book = prefix.LastIndexOf(", Book ", StringComparison.OrdinalIgnoreCase);
-        if (book > 0) prefix = prefix[..book];
+        if (book > 0)
+        {
+            prefix = prefix[..book];
+        }
+
         return SameSeriesLabel(prefix, series) ? title[(colon + 1)..].Trim() : title;
     }
 
@@ -204,7 +216,10 @@ public sealed partial class ReconciliationAdapter
             .Select(n => IndividualBookTitle(n, series))
             .ToList();
         if (SameSeriesLabel(workTitle, series))
+        {
             return candidates.Any(n => SameSeriesLabel(n, series));
+        }
+
         return TitleIsSameBook(workTitle, candidates);
     }
 
@@ -215,7 +230,9 @@ public sealed partial class ReconciliationAdapter
             decimal.TryParse(value, System.Globalization.NumberStyles.AllowDecimalPoint,
                 System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : null;
         if (Number(input.SeriesPosition) is not { } expected || string.IsNullOrWhiteSpace(input.SeriesTitle))
+        {
             return true;
+        }
 
         var seriesIds = claims.Where(c => c.Key == "series_qid")
             .Select(c => c.Value.Split("::", 2))

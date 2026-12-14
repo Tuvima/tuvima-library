@@ -28,12 +28,17 @@ internal static class RetailCandidateRules
 {
     internal static string BuildAlbumKey(Dictionary<string, string> hints, Guid assetId)
     {
-        if (MusicReleaseIdentity.FromTags(hints) is { } release) return release;
+        if (MusicReleaseIdentity.FromTags(hints) is { } release)
+        {
+            return release;
+        }
 
         var artist = StringHelpers.FirstNonBlank(hints.GetValueOrDefault("album_artist"), GetMusicCreatorHint(hints));
         var album = hints.GetValueOrDefault(MetadataFieldConstants.Album);
         if (string.IsNullOrWhiteSpace(artist) || string.IsNullOrWhiteSpace(album))
+        {
             return $"asset:{assetId:D}";
+        }
 
         return LookupMemo<int>.Key("album", artist, album).ToLowerInvariant();
     }

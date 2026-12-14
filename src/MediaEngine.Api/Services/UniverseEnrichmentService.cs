@@ -4,8 +4,8 @@ using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
-using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Jobs;
+using MediaEngine.Domain.Models;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
 
@@ -299,7 +299,10 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
             if (await services.LookupGuard.RefusesAsync(request.EntityId, _logger, "Universe enrichment", ct).ConfigureAwait(false))
             {
                 if (source == Stage3Source.Inline)
+                {
                     await CompleteInlineJobAsync(request, false, services.JobRepository, ct).ConfigureAwait(false);
+                }
+
                 return;
             }
 

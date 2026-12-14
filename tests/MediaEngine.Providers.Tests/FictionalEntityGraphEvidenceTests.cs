@@ -23,7 +23,7 @@ public sealed class FictionalEntityGraphEvidenceTests
             }
         };
         var evidence = ReconciliationAdapter.BuildFictionalEntityGraphEvidence(entity,
-            new DataExtensionPropertyGroup { Core = ["P5905"] }, new Dictionary<string,string> { ["P5905"] = "comic_vine_id" });
+            new DataExtensionPropertyGroup { Core = ["P5905"] }, new Dictionary<string, string> { ["P5905"] = "comic_vine_id" });
         var scalar = Assert.Single(evidence.ScalarStatements);
         Assert.Equal("character_external_alias", scalar.ClaimKey);
         Assert.Equal("cv:12", scalar.Value);

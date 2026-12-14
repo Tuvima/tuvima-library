@@ -121,7 +121,10 @@ public sealed class RetailProviderAttempts
             var providerName = pipelineEntry.Name;
             if (reusedCompleteRelease && IsEnrichmentPurpose(pipelineEntry.Purpose)
                 && string.Equals(providerName, "apple_api", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
+
             var attemptHints = attempt.Hints;
             providerRank++;
             var isFallbackIdentityAttempt = pipelineEntry.UseAsIdentityFallback
@@ -442,7 +445,10 @@ public sealed class RetailProviderAttempts
                 if (ex is RateLimitedDependencyException { RetryAfter: { } pause })
                 {
                     var until = DateTimeOffset.UtcNow.Add(pause);
-                    if (retryAt is null || until > retryAt) retryAt = until;
+                    if (retryAt is null || until > retryAt)
+                    {
+                        retryAt = until;
+                    }
                 }
                 // Only genuine provider-side outages wait without consuming the poison
                 // budget. Rejected requests and local faults (e.g. a claim write that

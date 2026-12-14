@@ -4820,7 +4820,10 @@ public sealed class WorkerPipelineTests
             values.Add(new CanonicalValue { EntityId = assetId, Key = MetadataFieldConstants.EpisodeEnd, Value = episodeEnd, LastScoredAt = DateTimeOffset.UtcNow });
         }
         if (selectedOrder is not null)
+        {
             values.Add(new CanonicalValue { EntityId = assetId, Key = MetadataFieldConstants.TvdbSeasonType, Value = selectedOrder, LastScoredAt = DateTimeOffset.UtcNow });
+        }
+
         await canonical.UpsertBatchAsync(values);
 
         var provider = new StubExternalMetadataProvider

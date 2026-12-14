@@ -72,7 +72,9 @@ public sealed class BridgeJobFinalizer
         {
             var current = await _jobRepo.GetByIdAsync(job.Id, ct);
             if (current?.LeaseOwner != job.LeaseOwner || current?.State != nameof(IdentityJobState.BridgeSearching))
+            {
                 return;
+            }
         }
 
         // Phase 3c: fetch lineage once for this job. Used by both
@@ -190,7 +192,10 @@ public sealed class BridgeJobFinalizer
             ctx.Step = "saving the resolved item";
             if (leasedStore is not null)
             {
-                if (!await leasedStore.TryFinishBridgeAsync(job, candidate, ct)) return;
+                if (!await leasedStore.TryFinishBridgeAsync(job, candidate, ct))
+                {
+                    return;
+                }
             }
             else
             {
@@ -215,7 +220,10 @@ public sealed class BridgeJobFinalizer
             // No QID found at all.
             if (leasedStore is not null)
             {
-                if (!await leasedStore.TryFinishBridgeAsync(job, null, ct)) return;
+                if (!await leasedStore.TryFinishBridgeAsync(job, null, ct))
+                {
+                    return;
+                }
             }
             else
             {

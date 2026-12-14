@@ -57,11 +57,18 @@ internal static class BridgeJobRules
 
     internal static bool MatchesComicRun(WikidataResolveResult result, string? series)
     {
-        if (string.IsNullOrWhiteSpace(series)) return false;
+        if (string.IsNullOrWhiteSpace(series))
+        {
+            return false;
+        }
+
         var qid = result.WorkQid ?? result.Qid;
         var label = result.RankedBridgeCandidates.FirstOrDefault(c => c.Qid == qid)?.Label;
         label ??= result.Claims.FirstOrDefault(c => c.Key == MetadataFieldConstants.Title)?.Value;
-        if (string.IsNullOrWhiteSpace(label)) return false;
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            return false;
+        }
         // A subtitle can denote a different run. Token overlap cannot establish a shared series.
         return label.Trim().Equals(series.Trim(), StringComparison.OrdinalIgnoreCase);
     }

@@ -38,25 +38,36 @@ public sealed partial class ConfigDrivenAdapter
             || !string.IsNullOrWhiteSpace(hints?.GetValueOrDefault(MetadataFieldConstants.TvdbSeasonType))
             || !int.TryParse(request.SeasonNumber, NumberStyles.None, CultureInfo.InvariantCulture, out var season) || season < 0
             || !int.TryParse(request.EpisodeNumber, NumberStyles.None, CultureInfo.InvariantCulture, out var episode) || episode < 1)
+        {
             return [];
+        }
 
         var baseUrl = _config.Endpoints["api"];
         var detail = _config.FollowUps?.SingleOrDefault(item => item.Name == "tv_detail");
         if (detail is null || string.IsNullOrWhiteSpace(EffectiveApiKey))
+        {
             return [];
+        }
 
         var showName = CleanTitleForSearch(request.ShowName ?? request.Series ?? request.Title);
         var showId = ResolveRequestField(request, BridgeIdKeys.TmdbId);
         if (string.IsNullOrWhiteSpace(showId))
         {
             if (string.IsNullOrWhiteSpace(showName))
+            {
                 return [];
+            }
 
             var results = await CatalogueReadAsync(BuildUrl(search, request), ct).ConfigureAwait(false);
             if (results is null)
+            {
                 return [];
+            }
+
             if (results["results"] is not JsonArray list)
+            {
                 throw new ProviderUnavailableException("The show search returned no results list.");
+            }
 
             var exact = list.OfType<JsonObject>()
                 .Where(candidate => string.Equals(candidate["name"]?.ToString(), showName, StringComparison.OrdinalIgnoreCase)
@@ -65,21 +76,30 @@ public sealed partial class ConfigDrivenAdapter
                     || candidate["first_air_date"]?.ToString().StartsWith(request.Year + "-", StringComparison.Ordinal) == true)
                 .ToList();
             if (exact.Count != 1)
+            {
                 return [];
+            }
+
             showId = exact[0]["id"]?.ToString();
         }
 
         if (!int.TryParse(showId, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+        {
             return [];
+        }
 
         var showVariables = new Dictionary<string, string>(StringComparer.Ordinal) { ["id"] = showId! };
         var showUrl = BuildLookupUrl(detail, showVariables, request);
         if (showUrl is null)
+        {
             return [];
+        }
 
         var show = await CatalogueReadAsync(showUrl, ct).ConfigureAwait(false);
         if (show is null || show["id"]?.ToString() != showId || string.IsNullOrWhiteSpace(show["name"]?.ToString()))
+        {
             return [];
+        }
 
         var groupId = hints?.GetValueOrDefault(MetadataFieldConstants.EpisodeGroupId);
         JsonObject? selected;
@@ -95,11 +115,20 @@ public sealed partial class ConfigDrivenAdapter
             var url = ExpandUrlTemplate(seasonLookup.UrlTemplate, baseUrl, variables);
             var page = await CatalogueReadAsync(url, ct).ConfigureAwait(false);
             if (page is null)
+            {
                 return [];
+            }
+
             if (page["episodes"] is not JsonArray episodes)
+            {
                 throw new ProviderUnavailableException("The season response did not contain an episode list.");
+            }
+
             if (NumberAt(page, "season_number") != season)
+            {
                 return [];
+            }
+
             selected = Unique(episodes, entry => NumberAt(entry, "season_number") == season && NumberAt(entry, "episode_number") == episode);
         }
         else
@@ -107,23 +136,37 @@ public sealed partial class ConfigDrivenAdapter
             if (!TvOrderSelectors.IsEpisodeGroupId(groupId)
                 || !_config.Endpoints.TryGetValue("tv_groups", out var listPath)
                 || !_config.Endpoints.TryGetValue("tv_group", out var detailPath))
+            {
                 return [];
+            }
+
             showVariables["group_id"] = groupId;
             // Only send credentials to this adapter's configured API origin.
             if (!listPath.StartsWith(baseUrl.TrimEnd('/') + "/", StringComparison.Ordinal)
                 || !detailPath.StartsWith(baseUrl.TrimEnd('/') + "/", StringComparison.Ordinal))
+            {
                 return [];
+            }
+
             string GroupUrl(string path) => ExpandUrlTemplate(path + "?api_key={api_key}", baseUrl, showVariables);
             var groups = await CatalogueReadAsync(GroupUrl(listPath), ct).ConfigureAwait(false);
             if (groups?["results"] is not JsonArray available || Unique(available, entry => entry["id"]?.ToString() == groupId) is null)
+            {
                 return [];
+            }
 
             var page = await CatalogueReadAsync(GroupUrl(detailPath), ct).ConfigureAwait(false);
             if (page?["id"]?.ToString() != groupId || page?["groups"] is not JsonArray sections)
+            {
                 return [];
+            }
+
             var section = Unique(sections, entry => NumberAt(entry, "order") == season);
             if (section?["episodes"] is not JsonArray episodes)
+            {
                 return [];
+            }
+
             selected = Unique(episodes, entry => NumberAt(entry, "order") == episode - 1);
         }
 
@@ -131,18 +174,24 @@ public sealed partial class ConfigDrivenAdapter
         if (selected is null || NumberAt(selected, "id") is not > 0
             || (selected["show_id"] is not null && NumberAt(selected, "show_id") != id)
             || (!string.IsNullOrWhiteSpace(expected) && selected["id"]!.ToString() != expected))
+        {
             return [];
+        }
 
         var claims = ExtractClaims(show, request.MediaType).ToList();
         var context = new ClaimRuleContext(Name, request.MediaType, showVariables);
         foreach (var rule in detail.Rules)
+        {
             ClaimRuleEngine.Apply(claims, show, rule, detail.Add, context);
+        }
 
         claims.RemoveAll(c => c.Key is MetadataFieldConstants.Title or "description" or "short_description");
         void Add(string key, string? value)
         {
             if (!string.IsNullOrWhiteSpace(value))
+            {
                 claims.Add(new ProviderClaim(key, value, 1));
+            }
         }
         Add(MetadataFieldConstants.ShowName, show["name"]!.ToString());
         Add(MetadataFieldConstants.ShowDescription, show["overview"]?.ToString());

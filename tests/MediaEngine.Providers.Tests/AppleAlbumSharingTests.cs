@@ -85,8 +85,12 @@ public sealed class AppleAlbumSharingTests
         var adapter = Adapter(urls, TrackAnswer);
         ProviderLookupRequest ForRelease(string id) => new()
         {
-            EntityId = Guid.NewGuid(), MediaType = MediaType.Music, EntityType = EntityType.MediaAsset,
-            Title = "Karma Police", Album = "OK Computer", Artist = "Radiohead",
+            EntityId = Guid.NewGuid(),
+            MediaType = MediaType.Music,
+            EntityType = EntityType.MediaAsset,
+            Title = "Karma Police",
+            Album = "OK Computer",
+            Artist = "Radiohead",
             Hints = new Dictionary<string, string> { ["musicbrainz_release_id"] = id }
         };
         var original = Guid.NewGuid().ToString();

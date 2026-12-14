@@ -1,6 +1,6 @@
 using MediaEngine.Domain.Contracts;
-using MediaEngine.Domain.Services;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Services;
 using MediaEngine.Ingestion.Contracts;
 using MediaEngine.Ingestion.Models;
 using MediaEngine.Ingestion.Services;
@@ -94,11 +94,11 @@ public sealed class FolderScanner
         foreach (var target in scanTargets)
         {
             var searchOption = new EnumerationOptions
-                {
-                    RecurseSubdirectories = target.IncludeSubdirectories,
-                    AttributesToSkip = FileAttributes.ReparsePoint,
-                    IgnoreInaccessible = true,
-                };
+            {
+                RecurseSubdirectories = target.IncludeSubdirectories,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                IgnoreInaccessible = true,
+            };
 
             try
             {
@@ -112,7 +112,10 @@ public sealed class FolderScanner
                     {
                         if (_fileMaintenance.HasTrackImporters)
                         {
-                            foreach (var stem in LocalTrackFile.CandidateStems(filePath)) sidecars.Add(stem);
+                            foreach (var stem in LocalTrackFile.CandidateStems(filePath))
+                            {
+                                sidecars.Add(stem);
+                            }
                         }
                         continue;
                     }
@@ -155,9 +158,18 @@ public sealed class FolderScanner
                     var decision = await _ops.DecideIntakeAsync(normalizedPath, ct).ConfigureAwait(false);
                     // Reopen only a locally indexed version whose source has since become available.
                     // HashDedupeStage recovers the missing job without registering another asset.
-                    if (decision is { Action: IntakeAction.Skip, Operation: { Status: MediaOperationStatus.Succeeded,
-                        ResultSummary: IngestionConstants.AwaitingSource } } && !_filter.UsesLocalFallback(normalizedPath))
+                    if (decision is
+                        {
+                            Action: IntakeAction.Skip, Operation:
+                            {
+                                Status: MediaOperationStatus.Succeeded,
+                                ResultSummary: IngestionConstants.AwaitingSource
+                            }
+                        } && !_filter.UsesLocalFallback(normalizedPath))
+                    {
                         decision = decision with { Action = IntakeAction.Resume };
+                    }
+
                     if (decision.Action == IntakeAction.Skip)
                     {
                         acceptedPaths[normalizedPath] = true;
@@ -211,7 +223,11 @@ public sealed class FolderScanner
         {
             foreach (var (path, settled) in acceptedPaths)
             {
-                if (!settled || !sidecars.Contains(Path.ChangeExtension(path, null))) continue;
+                if (!settled || !sidecars.Contains(Path.ChangeExtension(path, null)))
+                {
+                    continue;
+                }
+
                 await _fileMaintenance.RefreshLocalTracksAsync(path, ct).ConfigureAwait(false);
             }
         }

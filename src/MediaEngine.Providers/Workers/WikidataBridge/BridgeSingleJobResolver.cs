@@ -253,7 +253,10 @@ public sealed class BridgeSingleJobResolver
         }
 
         if (ctx.LookupFailure is null)
+        {
             await _fallbacks.TryResolveComicSeriesRollupAsync(ctx, reconAdapter, ct).ConfigureAwait(false);
+        }
+
         if (ctx.LookupFailure is { } failure)
         {
             var resume = job.State == nameof(IdentityJobState.RetailMatchedNeedsReview)

@@ -10,7 +10,11 @@ internal static class CharacterAppearanceReader
     internal static IReadOnlyList<CharacterAppearance> Read(IDbConnection db, Guid workId,
         IReadOnlyList<Guid> assets, ViewerCatalogue viewer, CancellationToken ct, IReadOnlySet<Guid> reached)
     {
-        if (!viewer.WorkIds.Contains(workId) || !reached.Contains(workId)) return [];
+        if (!viewer.WorkIds.Contains(workId) || !reached.Contains(workId))
+        {
+            return [];
+        }
+
         var source = AppearanceEvidenceReader.Read(db, assets.Where(viewer.CanSeeAsset).ToArray(), ct);
         var keys = source.Select(e => e.Identity).OfType<string>().Where(IsIdentity).Distinct().Take(200).ToArray();
         var aliases = AppearanceEvidenceReader.Aliases(db, keys, ct);
