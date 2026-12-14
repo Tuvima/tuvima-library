@@ -24,9 +24,9 @@ Not fixed / follow-up: <issue links or "none">
 - Only the batched visual review (or Shy) sets `state:verified` and closes a UI issue. A failed check reopens it with a comment saying what is still off.
 
 ## Where proof images live
-- Branch `bug-evidence` (never merged into main), path `evidence/<issue number>/<name>-<width>.png`, linked in the closure note as a raw GitHub URL. Keep them after the issue closes so closure notes keep working; prune only if the branch grows large.
+- The immutable [`bug-evidence` tag](https://github.com/Tuvima/tuvima-library/tree/bug-evidence/evidence) preserves the original issue links. Keep the tag and its paths intact. Do not recreate a branch with that name or move the tag.
+- For new evidence, keep QA captures under ignored `.tmp/` and attach the reviewed images to the GitHub issue. Keep the links available after closure.
 - The repo is public: screenshot only test media or sample covers, never anything private.
-- Cloud tools cannot upload binary images; the visual review session on SHY-DESKTOP pushes them with git.
 
 ## batch.md
 - Rows that verify a bug fix carry the issue number (`#n`). Rows that are not bugs stay as they are. Never track the same bug in both places.
