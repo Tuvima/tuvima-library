@@ -6,7 +6,7 @@ public sealed class ReviewRemediationOrderingTests
     public void RetagRetry_DoesNotResolveReviewUntilWorkerWriteSucceeds()
     {
         var maintenance = ReadSource("src/MediaEngine.Api/Endpoints/MaintenanceEndpoints.cs");
-        var worker = ReadSource("src/MediaEngine.Api/Services/RetagSweepWorker.cs");
+        var worker = ReadSource("src/MediaEngine.Application/Pipeline/RetagSweepWorker.cs");
 
         var retryStart = maintenance.IndexOf("/maintenance/retag-sweep/retry/{assetId:guid}", StringComparison.Ordinal);
         var retryEnd = maintenance.IndexOf(".WithTags(\"Maintenance\")", retryStart, StringComparison.Ordinal);
@@ -23,8 +23,8 @@ public sealed class ReviewRemediationOrderingTests
     [Fact]
     public void MatchEndpoints_ResolveReviewAfterRemediationSideEffects()
     {
-        var source = ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs")
-            + ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.RetailMatch.cs");
+        var source = ReadSource("src/MediaEngine.Application/ItemCanonical/ItemWikidataMatchService.cs")
+            + ReadSource("src/MediaEngine.Api/Services/Matching/RetailMatchWriter.Core.cs");
         var retailPublish = source.IndexOf("new RetailMetadataHarvestedEvent", StringComparison.Ordinal);
         var retailResolve = source.IndexOf("UpdateStatusAsync(reviewItemId", retailPublish, StringComparison.Ordinal);
         var wikidataPublish = source.IndexOf("new WikidataMetadataHarvestedEvent", StringComparison.Ordinal);

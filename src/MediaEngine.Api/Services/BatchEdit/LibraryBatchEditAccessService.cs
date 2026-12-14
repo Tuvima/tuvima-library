@@ -1,4 +1,5 @@
 using MediaEngine.Api.Security;
+using MediaEngine.Application.BatchEdit;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage;

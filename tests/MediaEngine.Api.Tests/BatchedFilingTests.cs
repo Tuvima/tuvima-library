@@ -1,6 +1,9 @@
 using Dapper;
 using MediaEngine.Api.Endpoints;
-using MediaEngine.Api.Services.FileWrites;
+using MediaEngine.Api.Http;
+using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.FileWrites;
+using MediaEngine.Application.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
@@ -301,7 +304,7 @@ public sealed class BatchedFilingTests : IDisposable
         SaveWriteBack(settings => settings.Enabled = false);
         await Files.FilingOrganizer.TryAutoOrganizeAsync(song.Asset);
 
-        var accepted = await SettingsEndpoints.StartFileWriteRunAsync(Files.Scheduler, Files.Configuration, CancellationToken.None);
+        var accepted = (await WriteBackSettingsService.StartRunAsync(Files.Scheduler, Files.Configuration, CancellationToken.None)).ToAcceptedResult();
 
         Assert.Equal(StatusCodes.Status202Accepted, Assert.IsAssignableFrom<IStatusCodeHttpResult>(accepted).StatusCode);
         await Files.Scheduler.TickAsync();

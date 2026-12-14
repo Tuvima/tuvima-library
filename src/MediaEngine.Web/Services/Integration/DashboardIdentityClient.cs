@@ -5,6 +5,7 @@ using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Backups;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Contracts.Profiles;
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Web.Services.Configuration;
 
 namespace MediaEngine.Web.Services.Integration;
@@ -15,6 +16,9 @@ public sealed record DashboardSessionAttempt(AuthSessionResponse? Session, HttpS
 
 /// <summary>The result of asking the Engine for a live-updates token: the token, or the status and how long the Engine asked us to wait.</summary>
 public sealed record IntercomTokenAttempt(IntercomTokenResponse? Token, HttpStatusCode Status, TimeSpan? RetryAfter);
+
+/// <summary>The answer to turning a verified Tuvima ID ticket into a session: the session, or (for the refusals that have words for the person) the Engine's plain sentence.</summary>
+public sealed record TuvimaIdSessionAttempt(AuthSessionResponse? Session, string? RefusalMessage);
 
 public sealed partial class DashboardIdentityClient(
     IHttpClientFactory clients,
@@ -336,15 +340,6 @@ public sealed partial class DashboardIdentityClient(
         return result?.RecoveryCodes;
     }
 
-    public async Task<string?> BeginPasswordResetAsync(BeginPasswordResetRequest request, CancellationToken ct = default)
-    {
-        using var response = await Client.PostAsJsonAsync("/auth/password/reset/begin", request, ct).ConfigureAwait(false);
-        return response.IsSuccessStatusCode ? (await response.Content.ReadFromJsonAsync<BeginPasswordResetResponse>(cancellationToken: ct).ConfigureAwait(false))?.Token : null;
-    }
-
-    public async Task<bool> CompletePasswordResetAsync(ResetPasswordTokenRequest request, CancellationToken ct = default) =>
-        (await Client.PostAsJsonAsync("/auth/password/reset/complete", request, ct).ConfigureAwait(false)).IsSuccessStatusCode;
-
     public async Task<AccountSelfServiceResponse?> GetAccountAsync(CancellationToken ct = default) =>
         await GetAsync<AccountSelfServiceResponse>(SelfServicePath(), ct).ConfigureAwait(false);
 
@@ -469,6 +464,13 @@ public sealed partial class DashboardIdentityClient(
 
         return result;
     }
+
+    /// <summary>
+    /// Removes the household's Tuvima ID link when another member holds it (a server administrator, or a household administrator of that
+    /// household). The Engine ends the Tuvima ID sign-ins its holder had open; a refusal keeps the Engine's plain reason in the failure.
+    /// </summary>
+    public Task<DashboardAccessMutationResult> RemoveHouseholdTuvimaIdLinkAsync(Guid loginId, CancellationToken ct = default) =>
+        SendMutationAsync(HttpMethod.Delete, $"/access/household-tuvima-id/{loginId:D}", ct);
 
     public async Task<List<ManagedProfileResponse>> GetManagedProfilesAsync(CancellationToken ct = default) =>
         await GetAsync<List<ManagedProfileResponse>>("/access/profiles", ct).ConfigureAwait(false) ?? [];
@@ -644,6 +646,10 @@ public sealed partial class DashboardIdentityClient(
         GetAsync<List<string>>($"/access/applications/{applicationId:D}/webhooks/event-types", ct)
             .ContinueWith(task => task.Result ?? [], ct);
 
+    public Task<List<ApplicationWebhookEventResponse>> GetApplicationWebhookEventsAsync(Guid applicationId, CancellationToken ct = default) =>
+        GetAsync<List<ApplicationWebhookEventResponse>>($"/access/applications/{applicationId:D}/webhooks/events", ct)
+            .ContinueWith(task => task.Result ?? [], ct);
+
     public Task<List<ApplicationWebhookResponse>> GetApplicationWebhooksAsync(Guid applicationId, CancellationToken ct = default) =>
         GetAsync<List<ApplicationWebhookResponse>>($"/access/applications/{applicationId:D}/webhooks", ct)
             .ContinueWith(task => task.Result ?? [], ct);
@@ -727,7 +733,7 @@ public sealed partial class DashboardIdentityClient(
         return await ReadSessionAttemptAsync(response, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Sign in with email and password; keeps the Engine's reason so an expired temporary password can be explained.</summary>
+    /// <summary>Sign in with a sign-in name and password; keeps the Engine's reason so an expired temporary password can be explained.</summary>
     public async Task<DashboardSessionAttempt> LoginDetailedAsync(LocalLoginRequest request, CancellationToken ct = default)
     {
         using var response = await Client.PostAsJsonAsync("/auth/login", request, ct).ConfigureAwait(false);
@@ -823,6 +829,74 @@ public sealed partial class DashboardIdentityClient(
             : null;
     }
 
+    /// <summary>Starts a Tuvima ID sign-in. Null means the Engine could not answer; a refusal still carries a typed outcome.</summary>
+    public async Task<BeginTuvimaIdSignInResponse?> BeginTuvimaIdSignInAsync(BeginTuvimaIdSignInRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.Begin, request, ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<BeginTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>Starts linking Tuvima ID to the signed-in profile, through its own Engine action that always checks the live session and recent sign-in.</summary>
+    public async Task<BeginTuvimaIdSignInResponse?> BeginTuvimaIdLinkAsync(BeginTuvimaIdSignInRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.BeginLink, request, ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<BeginTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>Starts a Tuvima ID sign-in from an invitation. The Engine looks the invited profile up itself; nothing is used up. Null means the Engine could not answer.</summary>
+    public async Task<BeginTuvimaIdSignInResponse?> BeginTuvimaIdInvitationAsync(BeginTuvimaIdInvitationRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.BeginInvitation, request, ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<BeginTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>
+    /// Links the person's Tuvima ID to the invited profile's household, uses the invitation up and opens their session. A refusal that has plain words for
+    /// the person (an administrator without two-step, a sign-in from outside the home network that is not allowed, a household that already has another
+    /// Tuvima ID) comes back in <see cref="TuvimaIdSessionAttempt.RefusalMessage"/>.
+    /// </summary>
+    public async Task<TuvimaIdSessionAttempt> AcceptTuvimaIdInvitationAsync(ExternalSessionRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.AcceptInvitation, request, ct).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+        {
+            return new TuvimaIdSessionAttempt(await response.Content.ReadFromJsonAsync<AuthSessionResponse>(cancellationToken: ct).ConfigureAwait(false), null);
+        }
+
+        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Conflict)
+        {
+            var failure = response.StatusCode == HttpStatusCode.Conflict ? DashboardAccessMutationFailure.Conflict : DashboardAccessMutationFailure.Forbidden;
+            var (message, code) = await ReadPlainProblemAsync(response, failure, ct, readAnyEngineSentence: true).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.Conflict)
+            {
+                // The Engine's sentence for a refused link says what to do and never whose identity it is.
+                return new TuvimaIdSessionAttempt(null, string.IsNullOrWhiteSpace(message) ? null : message);
+            }
+
+            if (TuvimaIdMessages.ForRefusal(code, message) is { } plain)
+            {
+                return new TuvimaIdSessionAttempt(null, plain);
+            }
+        }
+
+        return new TuvimaIdSessionAttempt(null, null);
+    }
+
+    /// <summary>Finishes a Tuvima ID sign-in from what the callback received. Null means the Engine could not answer.</summary>
+    public async Task<CompleteTuvimaIdSignInResponse?> CompleteTuvimaIdSignInAsync(CompleteTuvimaIdSignInRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync(TuvimaIdSignInRoutes.Complete, request, ct).ConfigureAwait(false);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<CompleteTuvimaIdSignInResponse>(cancellationToken: ct).ConfigureAwait(false)
+            : null;
+    }
+
     public async Task<AccountExternalLoginDto?> LinkExternalLoginAsync(LinkAccountExternalLoginRequest request, CancellationToken ct = default)
     {
         using var response = await Client.PostAsJsonAsync("/auth/external-link", request, ct).ConfigureAwait(false);
@@ -847,8 +921,8 @@ public sealed partial class DashboardIdentityClient(
     public Task<DashboardAccessMutationResult> UnlinkExternalLoginResultAsync(Guid id, CancellationToken ct = default) =>
         SendMutationAsync(HttpMethod.Delete, $"/access/self-service/external-logins/{id:D}", ct);
 
-    public Task<PasskeyOptionsResponse?> GetPasskeyLoginOptionsAsync(string? email, string clientIngress, bool isHttps, CancellationToken ct = default) =>
-        SendPasskeyAsync<BeginPasskeyLoginRequest, PasskeyOptionsResponse>("/auth/passkeys/login/options", new(email, clientIngress, isHttps), ct);
+    public Task<PasskeyOptionsResponse?> GetPasskeyLoginOptionsAsync(string? signInName, string clientIngress, bool isHttps, CancellationToken ct = default) =>
+        SendPasskeyAsync<BeginPasskeyLoginRequest, PasskeyOptionsResponse>("/auth/passkeys/login/options", new(signInName, clientIngress, isHttps), ct);
     public Task<AuthSessionResponse?> CompletePasskeyLoginAsync(CompletePasskeyLoginRequest body, CancellationToken ct = default) =>
         SendPasskeyAsync<CompletePasskeyLoginRequest, AuthSessionResponse>("/auth/passkeys/login/complete", body, ct);
     public async Task<PasskeyOptionsResponse?> GetPasskeyRegistrationOptionsAsync(CancellationToken ct = default) =>
@@ -1285,6 +1359,30 @@ public sealed partial class DashboardIdentityClient(
         return response.IsSuccessStatusCode
             ? await response.Content.ReadFromJsonAsync<AuthSessionResponse>(cancellationToken: ct).ConfigureAwait(false)
             : null;
+    }
+
+    /// <summary>
+    /// Turns a verified Tuvima ID ticket into a session. Like <see cref="CreateExternalSessionAsync"/>, but an administrator's sign-in without
+    /// two-step is refused with plain words the person can act on, which come back in <see cref="TuvimaIdSessionAttempt.RefusalMessage"/>.
+    /// </summary>
+    public async Task<TuvimaIdSessionAttempt> CreateTuvimaIdSessionAsync(ExternalSessionRequest request, CancellationToken ct = default)
+    {
+        using var response = await Client.PostAsJsonAsync("/auth/external-session", request, ct).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+        {
+            return new TuvimaIdSessionAttempt(await response.Content.ReadFromJsonAsync<AuthSessionResponse>(cancellationToken: ct).ConfigureAwait(false), null);
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            var (message, code) = await ReadPlainProblemAsync(response, DashboardAccessMutationFailure.Forbidden, ct, readAnyEngineSentence: true).ConfigureAwait(false);
+            if (TuvimaIdMessages.ForRefusal(code, message) is { } plain)
+            {
+                return new TuvimaIdSessionAttempt(null, plain);
+            }
+        }
+
+        return new TuvimaIdSessionAttempt(null, null);
     }
 
     /// <summary>Mints a short-lived live-updates token; a refusal carries the Engine's status and any Retry-After wait.</summary>

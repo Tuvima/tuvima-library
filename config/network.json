@@ -16,6 +16,8 @@
     "automatic_router_configuration": false,
     "external_port": null,
     "tls_termination_port": null,
+    "built_in_https": false,
+    "https_port": null,
     "public_hostname": null,
     "proxy_port": null,
     "trusted_proxies": [],

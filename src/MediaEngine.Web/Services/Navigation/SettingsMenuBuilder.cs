@@ -67,7 +67,7 @@ public static class SettingsMenuBuilder
             .ToList();
 
     /// <summary>
-    /// The phone page selector for the page this person is on. Pages a phone does not list (Local AI, Plugins, Integrations, Developer
+    /// The phone page selector for the page this person is on. Pages a phone does not list (Developer
     /// Tools, or a page the menu hides for another reason) stay reachable by address, so the current page is added under its own
     /// group when the menu leaves it out: the selector can always show where you are.
     /// </summary>
@@ -113,13 +113,6 @@ public static class SettingsMenuBuilder
             return false;
         }
 
-        // Phones and tablets are for consuming media: Local AI, Plugins and Integrations are not listed there at
-        // all (their pages stay reachable by address from a mobile browser). Developer Tools are listed for administrators (Settings alignment D13).
-        if (context.IsMobile && IsHiddenOnMobileServerPage(node))
-        {
-            return false;
-        }
-
         // Household is for administrators; for a member it is in no menu (profile-and-household D6, D7).
         if (node.Section == SettingsSection.Profiles && !context.HouseholdManagementAllowed)
         {
@@ -144,9 +137,6 @@ public static class SettingsMenuBuilder
     private static bool IsOfferedOnMobile(SettingsSection section, string? subsection) =>
         SettingsNav.IsVisibleOnMobile(section) && SettingsNav.IsMobileRouteAvailable(section, subsection);
 
-    private static bool IsHiddenOnMobileServerPage(SettingsMenuNode node) =>
-        node.Section is SettingsSection.LocalAi or SettingsSection.Plugins or SettingsSection.Integrations;
-
     /// <summary>The count drawn in the pill: the number, or "99+" above 99.</summary>
     public static string ReviewPillText(int reviewCount) =>
         reviewCount > 99 ? "99+" : reviewCount.ToString(CultureInfo.InvariantCulture);
@@ -167,8 +157,10 @@ public static class SettingsMenuBuilder
         var localAiOff = node.Section == SettingsSection.LocalAi && context.LocalAiBlocked && context.AiFeaturesOn && !context.IsMobile;
         var pluginsBroken = node.Section == SettingsSection.Plugins && context.PluginsBroken && !context.IsMobile;
         var integrationsBroken = node.Section == SettingsSection.Integrations && context.IntegrationsBroken && !context.IsMobile;
-        var toolsMissing = sections.Contains(SettingsSection.Tools) && context.ToolsMissingReason is not null && !context.IsMobile;
+        var toolsMissing = sections.Contains(SettingsSection.AdminOverview) && context.ToolsMissingReason is not null && !context.IsMobile;
 
+        var activityRoutes = new[] { SettingsNav.RouteFor(SettingsSection.ServerActivity, SettingsNav.PlayingNowSubsection),
+            SettingsNav.RouteFor(SettingsSection.ServerActivity, SettingsNav.LibraryActivitySubsection) };
         return new MediaSectionNavigationItem(
             node.Label,
             node.Route,
@@ -184,8 +176,8 @@ public static class SettingsMenuBuilder
                 ? MediaSectionAttentionLevel.Blocked
                 : MediaSectionAttentionLevel.None,
             AttentionLabel: toolsMissing ? context.ToolsMissingReason
-                : localAiOff || pluginsBroken || integrationsBroken ? "Broken" : null,
-            ActiveRoutes: sections.Select(SettingsNav.BaseRouteFor).Concat(node.Section == SettingsSection.Overview ? new[] { "=/settings" } : []).Distinct().ToList(),
-            InactiveRoutes: null);
+                : localAiOff ? "Setup needed" : pluginsBroken || integrationsBroken ? "Broken" : null,
+            ActiveRoutes: sections.Select(SettingsNav.BaseRouteFor).Concat(node.Section == SettingsSection.ServerActivity ? activityRoutes : []).Concat(node.Section == SettingsSection.Overview ? new[] { "=/settings" } : []).Distinct().ToList(),
+            InactiveRoutes: node.Section == SettingsSection.General ? activityRoutes : null);
     }
 }

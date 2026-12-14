@@ -89,7 +89,7 @@ public sealed class RetailFileHints
         {
             if (!string.IsNullOrWhiteSpace(c.Key) && !string.IsNullOrWhiteSpace(c.Value))
             {
-                hints.TryAdd(c.Key, TextEncodingRepair.RepairMojibake(c.Value));
+                hints.TryAdd(c.Key, SearchValue(c, claims));
             }
         }
 
@@ -137,6 +137,50 @@ public sealed class RetailFileHints
                 hints.TryAdd(group.Key, JoinHintValues(group.Key, values));
             }
         }
+    }
+
+    // An interrupted provider may have published its typography before the job was committed.
+    // Retain the original search spelling for equivalent quotes without changing display metadata.
+    internal static string SearchValue(CanonicalValue canonical, IReadOnlyList<MetadataClaim> claims)
+    {
+        var value = TextEncodingRepair.RepairMojibake(canonical.Value);
+        if (canonical.Key is not (MetadataFieldConstants.Title or MetadataFieldConstants.Album
+                or MetadataFieldConstants.Series or MetadataFieldConstants.ShowName)
+            || canonical.WinningProviderId is not { } winner || WellKnownProviders.IsFileSource(winner)
+            || WellKnownProviders.IsUserSource(winner) || canonical.IsConflicted)
+        {
+            return value;
+        }
+
+        MetadataClaim? file = null;
+        foreach (var claim in claims)
+        {
+            if (!claim.IsCurrent || !string.Equals(claim.ClaimKey, canonical.Key, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (claim.IsUserLocked || WellKnownProviders.IsUserSource(claim.ProviderId))
+            {
+                return value;
+            }
+
+            if (claim.ProviderId == WellKnownProviders.LocalProcessor
+                && (file is null || claim.ClaimedAt > file.ClaimedAt))
+            {
+                file = claim;
+            }
+        }
+        if (file is null)
+        {
+            return value;
+        }
+
+        var original = TextEncodingRepair.RepairMojibake(file.ClaimValue);
+        return StraightQuotes(original) == StraightQuotes(value) ? original : value;
+
+        static string StraightQuotes(string text) => text.Replace('\u2018', '\'').Replace('\u2019', '\'')
+            .Replace('\u201c', '"').Replace('\u201d', '"');
     }
 
     private static string JoinHintValues(string key, IReadOnlyList<string> values)

@@ -1,0 +1,20 @@
+.catalogue-credits {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    padding: 1.5rem clamp(1rem, 3vw, 3rem);
+    color: var(--tl-text-muted);
+    font-size: var(--tl-type-body-size);
+}
+
+.catalogue-credits a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.catalogue-credits a:hover,
+.catalogue-credits a:focus-visible {
+    color: var(--tl-text-primary);
+}

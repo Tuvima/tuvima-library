@@ -49,6 +49,12 @@
     }
     else
     {
+        @if (!IsSelf && !Embedded)
+        {
+            <AppAlert Tone="AppUiTone.Info" data-managed-profile="@ProfileId">
+                @L["Settings_ManagedPerson", _person.DisplayName, _active?.DisplayName ?? L["Settings_Unknown"].Value]
+            </AppAlert>
+        }
         @if (OnProfileTab && !Embedded)
         {
         @* The person's name is the page title above the tabs; this card holds the picture, the role and the badges, once, on the Profile tab. *@
@@ -113,8 +119,8 @@
                     {
                         @* Read-only: a sign-in is attached, changed and removed by the server administrator in Users & Households. *@
                         <SettingsNavRow Key="sign-in" Icon="@AppMaterialIcons.Outlined.Key" Title="@L["Common_SignIn"].Value" Status="@SignInStatus"
-                                        Note="Managed by the server administrator in Users & Households."
-                                        Href="@(CanOpenUsers ? UsersRoute : null)" Disabled="@(!CanOpenUsers)" ShowChevron="@CanOpenUsers" />
+                                        Note="@L["Settings_ManagedSignIn"].Value"
+                                        Href="@(CanOpenUsers ? (_managedPerson is { User: null } ? $"{UsersRoute}?invite={ProfileId:D}" : UsersRoute) : null)" Disabled="@(!CanOpenUsers)" ShowChevron="@CanOpenUsers" />
                     }
                 </li>
                 <li class="profile-detail__item">
@@ -136,7 +142,7 @@
         {
             @* The same Activity page as My profile, narrowed to this person (the Engine logs an administrator looking at someone else's activity). *@
             <div class="profile-detail__activity" data-profile-section="activity">
-                <ActivityPage Scope="@ActivityScope" />
+                <ActivityPage Scope="@ActivityScope" FixedScope="true" />
             </div>
         }
 
@@ -148,7 +154,7 @@
                                                                    AdministratorHasPin="@(_active?.HasPin == true)" />
         }
 
-        @if ((OnProfileTab || (Embedded && OnAccessTab)) && ShowRoles)
+        @if (OnAccessTab && ShowRoles && !_forbidden)
         {
             <div class="profile-detail__group" data-profile-section="roles">
             <SettingsSectionPanel Title="@L["ProfileDetailPage_Roles"].Value">
@@ -268,9 +274,9 @@
                     Profile="@_person"
                     Saving="@_editorSaving"
                     Error="@_editorError"
-                    CanDelete="@CanDelete"
+                    CanDelete="@(OnAccessTab && CanDelete)"
                     HasSignIn="@(_managedPerson is null ? null : _managedPerson.User is not null)"
-                    SignInEmail="@_managedPerson?.User?.Email"
+                    SignInName="@_managedPerson?.User?.SignInName"
                     StartInDelete="@_startInDelete"
                     OnSave="SaveEditorAsync"
                     OnDelete="DeleteAsync"
@@ -343,8 +349,8 @@
     private ProfileEditingWorkflow Workflow => _workflow ??= new ProfileEditingWorkflow(Identity, Confirmed);
 
     // The sign-in is the user attached to this profile; it is shown here and changed in Users & Households.
-    private string SignInStatus => _managedPerson?.User?.Email is { Length: > 0 } email
-        ? email
+    private string SignInStatus => _managedPerson?.User?.SignInName is { Length: > 0 } signInName
+        ? signInName
         : IsSelf ? "Managed in Security" : "No sign-in";
 
     private const string UsersRoute = "/settings/access/users";

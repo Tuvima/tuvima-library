@@ -1,7 +1,8 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Approvals;
 using MediaEngine.Api.Services.Webhooks;
+using MediaEngine.Application.Approvals;
+using MediaEngine.Application.Webhooks;
 using MediaEngine.Contracts.Approvals;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Paging;
@@ -19,6 +20,8 @@ internal static class ApplicationWebhookEndpoints
             .AddEndpointFilter(new WebhookFailureFilter());
         group.MapGet("/event-types", (ApplicationWebhookService service) => Results.Ok(service.EventTypes))
             .WithName("ListWebhookEventTypes").Produces<IReadOnlyList<string>>();
+        group.MapGet("/events", (ApplicationWebhookService service) => Results.Ok(service.Events))
+            .WithName("ListWebhookEvents").Produces<IReadOnlyList<ApplicationWebhookEventResponse>>();
         group.MapGet("/", async (Guid applicationId, ApplicationWebhookService service, CancellationToken ct) =>
             Results.Ok(await service.ListAsync(applicationId, ct)))
             .WithName("ListApplicationWebhooks").Produces<IReadOnlyList<ApplicationWebhookResponse>>();

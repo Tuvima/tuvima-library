@@ -1,5 +1,5 @@
 using Dapper;
-using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion;
@@ -148,7 +148,7 @@ public sealed partial class VideoSeriesFileMoveTests
         var writes = new RecordingFileWrites();
         var service = new EditSessionService(
             [_handler, new DetailsEditSessionChangeHandler(_items, _activity), new FileMoveEditSessionChangeHandler(null!, null!)],
-            NullLogger<EditSessionService>.Instance, writes);
+            NullLogger<EditSessionService>.Instance, new SilentLiveUpdates(), writes);
         var title = new EditSessionChange
         {
             Id = "t1",
@@ -200,7 +200,7 @@ public sealed partial class VideoSeriesFileMoveTests
         var organizer = _world.CreateOrganizer(scripted);
         var service = new EditSessionService(
             [new VideoSeriesEditSessionChangeHandler(_series, _activity, _items, PlacementOver(organizer), organizer), new FailingDetailsHandler(), new FileMoveEditSessionChangeHandler(null!, null!)],
-            NullLogger<EditSessionService>.Instance);
+            NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
         var title = new EditSessionChange
         {
             Id = "t1",

@@ -304,12 +304,13 @@ public sealed class DetailsPhoneTests : AsyncBunitContext
     {
         // Hero first (issue 1262): everything under the hero and tabs waits for the render after the first.
         var page = Read("src/MediaEngine.Web/Components/Details/DetailPage.razor");
-        var gate = page.IndexOf("@if (_belowHeroReady)", StringComparison.Ordinal);
+        var gate = page.IndexOf("<DetailBody>", StringComparison.Ordinal);
         Assert.True(gate > 0, "The below-the-hero gate is missing from DetailPage.razor.");
         Assert.True(page.IndexOf("<DetailHero Model=", StringComparison.Ordinal) < gate, "The hero must be drawn before the gate.");
         Assert.True(page.IndexOf("<DetailTabs ", StringComparison.Ordinal) < gate, "The tabs must be drawn before the gate.");
         Assert.True(page.IndexOf("tl-detail-body", StringComparison.Ordinal) > gate, "The page body must sit behind the gate.");
-        Assert.Contains("_belowHeroReady = true;", Read("src/MediaEngine.Web/Components/Details/DetailPage.razor.cs"));
+        Assert.True(page.IndexOf("</DetailBody>", StringComparison.Ordinal) > page.IndexOf("tl-detail-body", StringComparison.Ordinal));
+        Assert.DoesNotContain("_belowHeroReady", Read("src/MediaEngine.Web/Components/Details/DetailPage.razor.cs"));
     }
 
     private static string Read(string relativePath) => File.ReadAllText(Path.Combine(RepoRoot, relativePath));

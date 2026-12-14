@@ -42,7 +42,7 @@ public sealed partial class UiShellRenderTests
         var host = RenderSettingsWithHosts("overview", "preferences");
 
         host.WaitForAssertion(() => Assert.NotEmpty(host.FindAll("[data-profile-preferences]")));
-        Assert.Equal(["Watching", "Listening", "Reading", "Home"],
+        Assert.Equal(["Watching", "Listening", "Reading", "Home & appearance"],
             host.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
         Assert.NotEmpty(host.FindAll("section#playback"));
         // The person-page frame (back link, second header card) is not drawn under My profile.
@@ -50,7 +50,7 @@ public sealed partial class UiShellRenderTests
         Assert.Empty(host.FindAll(".profile-detail__back"));
         Assert.Empty(host.FindAll(".profile-detail__header"));
 
-        foreach (var (section, id) in new[] { ("Listening", "listening"), ("Reading", "reading"), ("Home", "home"), ("Watching", "playback") })
+        foreach (var (section, id) in new[] { ("Listening", "listening"), ("Reading", "reading"), ("Home & appearance", "home"), ("Watching", "playback") })
         {
             host.FindAll(".profile-detail__section-switch .app-segmented-control__item").Single(item => item.TextContent.Trim() == section).Click();
             host.WaitForAssertion(() => Assert.NotEmpty(host.FindAll($"section#{id}")));
@@ -58,17 +58,17 @@ public sealed partial class UiShellRenderTests
     }
 
     [Fact]
-    public void MyProfileWatching_EndsWithOnThisDevice_AfterTheChoicesThatFollowThePerson()
+    public void MyProfileDevice_IsSeparateFromTheChoicesThatFollowThePerson()
     {
         UseMyProfileApi();
         SignInAsMember();
 
         var host = RenderSettingsWithHosts("overview", "preferences");
 
+        host.WaitForAssertion(() => Assert.NotEmpty(host.FindAll("[data-playback-section='subtitles']")));
+        Assert.Empty(host.FindAll("[data-playback-section='on-this-device']"));
+        host = RenderSettingsWithHosts("overview", "this-device");
         host.WaitForAssertion(() => Assert.NotEmpty(host.FindAll("[data-playback-section='on-this-device']")));
-        var sections = host.FindAll("[data-playback-section]").Select(section => section.GetAttribute("data-playback-section")).ToList();
-        Assert.Equal("on-this-device", sections[^1]);
-        Assert.True(sections.IndexOf("subtitles") < sections.IndexOf("on-this-device"));
         Assert.Contains("On this device", host.Find("[data-playback-section='on-this-device']").TextContent, StringComparison.Ordinal);
     }
 

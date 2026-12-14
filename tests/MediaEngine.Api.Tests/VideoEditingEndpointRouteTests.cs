@@ -35,11 +35,13 @@ public sealed class VideoEditingEndpointRouteTests
     [Fact]
     public void RenamingFiles_GoesThroughTheSharedRenamer_AndRefusesAGroupThatIsNotWhollyManaged()
     {
-        var source = ReadCanonicalEndpoints();
-        var rename = Between(source, "\"/{entityId:guid}/video-rename\"", "group.MapGet(\"/{entityId:guid}/video-series\"");
+        // The route calls the video order service; the folder check and the rename live there (health pass WP19 file 3).
+        Assert.Contains("videoOrder.RenameAsync(", Between(ReadCanonicalEndpoints(), "\"/{entityId:guid}/video-rename\"", ".WithName(\"RenameVideoFilesToOrder\")"), StringComparison.Ordinal);
+        var service = ReadSource("src/MediaEngine.Application/ItemCanonical/ItemVideoOrderService.cs");
+        var rename = service[service.IndexOf("RenameAsync(", StringComparison.Ordinal)..];
 
         Assert.Contains("renamer.CanRenameAllAsync(", rename, StringComparison.Ordinal);
-        Assert.Contains("ApiErrors.Conflict(", rename, StringComparison.Ordinal);
+        Assert.Contains("ItemCanonicalOutcome.Conflict(", rename, StringComparison.Ordinal);
         Assert.Contains("renamer.RenameAsync(", rename, StringComparison.Ordinal);
         Assert.True(
             rename.IndexOf("CanRenameAllAsync", StringComparison.Ordinal) < rename.IndexOf("renamer.RenameAsync", StringComparison.Ordinal),
@@ -55,8 +57,9 @@ public sealed class VideoEditingEndpointRouteTests
     [Fact]
     public void JoiningOrLeavingASeries_NeverTouchesAFile()
     {
-        var source = ReadCanonicalEndpoints();
-        var series = Between(source, "group.MapGet(\"/{entityId:guid}/video-series\"", "group.MapGet(\"/{entityId:guid}/video-identify\"");
+        // The series actions live in ItemVideoSeriesService; the connection point only calls it.
+        var series = ReadSource("src/MediaEngine.Application/ItemCanonical/ItemVideoSeriesService.cs");
+        var routes = ReadCanonicalEndpoints();
 
         Assert.DoesNotContain("File.", series, StringComparison.Ordinal);
         Assert.DoesNotContain("renamer", series, StringComparison.Ordinal);
@@ -67,20 +70,28 @@ public sealed class VideoEditingEndpointRouteTests
         Assert.Contains("MetadataFieldConstants.VideoEpisodeIndex", repository, StringComparison.Ordinal);
         Assert.Contains("_db.ExecuteWriteAsync", repository, StringComparison.Ordinal);
         Assert.DoesNotContain("claimRepo", series, StringComparison.Ordinal);
+        Assert.DoesNotContain("File.", routes, StringComparison.Ordinal);
     }
 
     [Fact]
     public void TheSeriesVideoCanJoin_AreCheckedAgainstTheCallersAccess()
     {
+        // The routes hand the service the caller's own access check (asked only when the answer is needed); the service asks it.
         var source = ReadCanonicalEndpoints();
-        var list = Between(source, "group.MapGet(\"/{entityId:guid}/video-series\"", "group.MapPut(\"/{entityId:guid}/video-series\"");
-        var put = Between(source, "group.MapPut(\"/{entityId:guid}/video-series\"", ".WithName(\"PromoteVideoToSeries\")");
+        var service = ReadSource("src/MediaEngine.Application/ItemCanonical/ItemVideoSeriesService.cs");
+        var listRoute = Between(source, "group.MapGet(\"/{entityId:guid}/video-series\"", "group.MapPut(\"/{entityId:guid}/video-series\"");
+        var putRoute = Between(source, "group.MapPut(\"/{entityId:guid}/video-series\"", ".WithName(\"PromoteVideoToSeries\")");
+        var list = Between(service, "GetStateAsync(", "PromoteAsync(");
+        var put = Between(service, "PromoteAsync(", "RemoveAsync(");
 
         Assert.Contains("ListTargetsAsync(workId", list, StringComparison.Ordinal);
-        Assert.Contains("EvaluateAnyEntityAsync(", list, StringComparison.Ordinal);
-        Assert.Contains("EvaluateAnyEntityAsync(", put, StringComparison.Ordinal);
+        Assert.Contains("mayChange(", list, StringComparison.Ordinal);
+        Assert.Contains("MayChangeSeries(httpContext, resources)", listRoute, StringComparison.Ordinal);
+        Assert.Contains("MayChangeSeries(httpContext, resources)", putRoute, StringComparison.Ordinal);
+        Assert.Contains("EvaluateAnyEntityAsync(", source, StringComparison.Ordinal);
+        Assert.Contains("mayChange(", put, StringComparison.Ordinal);
         Assert.True(
-            put.IndexOf("EvaluateAnyEntityAsync", StringComparison.Ordinal) < put.IndexOf("series.PromoteAsync(", StringComparison.Ordinal),
+            put.IndexOf("mayChange(", StringComparison.Ordinal) < put.IndexOf("series.PromoteAsync(", StringComparison.Ordinal),
             "the chosen series must be checked before the video moves");
     }
 
@@ -88,8 +99,8 @@ public sealed class VideoEditingEndpointRouteTests
     public void IdentifyingFromALink_OnlyRunsWhereTheLibraryAllowsTheYoutubeLookup()
     {
         // The route hands the link to the one video writer the Match tab also uses; the checks live there.
-        var route = Between(ReadCanonicalEndpoints(), "group.MapPost(\"/{entityId:guid}/video-identify\"", "group.MapPut(\"/{entityId:guid}/display-overrides\"");
-        var identify = ReadSource("src/MediaEngine.Api/Services/Matching/VideoIdentifyWriter.cs");
+        var route = Between(ReadCanonicalEndpoints(), "group.MapPost(\"/{entityId:guid}/video-identify\"", ".WithName(\"IdentifyVideoFromLink\")");
+        var identify = ReadSource("src/MediaEngine.Application/Matching/VideoIdentifyWriter.cs");
 
         Assert.Contains("writer.ApplyAsync(", route, StringComparison.Ordinal);
         var gate = identify.IndexOf("YoutubeLookup != true", StringComparison.Ordinal);
@@ -102,14 +113,14 @@ public sealed class VideoEditingEndpointRouteTests
     [Fact]
     public void IdentifyingFromALink_NeverAsksYoutubeAboutAVaultVideo()
     {
-        var identify = ReadSource("src/MediaEngine.Api/Services/Matching/VideoIdentifyWriter.cs");
+        var identify = ReadSource("src/MediaEngine.Application/Matching/VideoIdentifyWriter.cs");
 
         var gate = identify.IndexOf("audienceGate.MayAskAboutItemAsync(\"youtube\"", StringComparison.Ordinal);
         var lookup = identify.IndexOf("lookup.LookupAsync(videoId", StringComparison.Ordinal);
         Assert.True(gate >= 0 && lookup > gate, "the audience gate must be asked before anything is sent to YouTube");
     }
 
-    private static string ReadCanonicalEndpoints() => ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.cs");
+    private static string ReadCanonicalEndpoints() => ReadSource("src/MediaEngine.Api/Endpoints/ItemCanonicalEndpoints.Video.cs");
 
     private static string Between(string source, string start, string end)
     {

@@ -3,6 +3,13 @@ using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Backups;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.Enrichment;
+using MediaEngine.Application.ProviderStatus;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.Setup;
+using MediaEngine.Application.Upkeep;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion.DependencyInjection;
@@ -214,12 +221,12 @@ public sealed class EngineCompositionValidationTests
         // A restore puts settings back and parks a person's state; the worker puts it back on its title as the title arrives.
         Assert.NotNull(provider.GetRequiredService<MediaEngine.Storage.Backup.BackupRestoreRepository>());
         Assert.NotNull(provider.GetRequiredService<MediaEngine.Storage.Backup.WaitingPersonalStateRepository>());
-        Assert.NotNull(provider.GetRequiredService<MediaEngine.Api.Services.Backups.IPendingRestoreImportService>());
+        Assert.NotNull(provider.GetRequiredService<MediaEngine.Application.Backups.IPendingRestoreImportService>());
         Assert.NotNull(provider.GetRequiredService<DatabaseBackupService>());
         Assert.Contains(
             services,
             descriptor => descriptor.ServiceType == typeof(IHostedService)
-                && descriptor.ImplementationType == typeof(MediaEngine.Api.Services.Backups.WaitingStateReattachHostedService));
+                && descriptor.ImplementationType == typeof(MediaEngine.Application.Backups.WaitingStateReattachHostedService));
     }
 
     internal static ServiceCollection BuildFullComposition()
@@ -245,49 +252,24 @@ public sealed class EngineCompositionValidationTests
         services.AddSingleton<IConfigSecretsStore>(new ConfigFolderSecretsStore(Path.Combine(repoRoot, "config")));
 
         services.AddTuvimaStorage();
-        services.AddSingleton<IPermissionRegistry, PermissionRegistry>();
-        services.AddScoped<IRequestAuthorityResolver, RequestAuthorityResolver>();
-        services.AddScoped<CatalogueResourceAuthorizationService>();
-        services.AddScoped<DashboardAuthorityProjector>();
-        services.AddScoped<IAccountAccessMutationService, AccountAccessMutationService>();
-        services.AddScoped<ApplicationAdministrationService>();
-        services.AddScoped<IntegrationHealthService>();
-        services.AddScoped<IGrantAdminUnlockService, GrantAdminUnlockService>();
-        services.AddSingleton<LibraryVisibilityRule>();
-        services.AddScoped<IAccountAccessDecisionService, AccountAccessDecisionService>();
-        services.AddScoped<ISelfServiceAuthorizationService>(provider =>
-            (AccountAccessDecisionService)provider.GetRequiredService<IAccountAccessDecisionService>());
-        services.AddScoped<MediaEngine.Domain.Contracts.IAuthorizationEvaluator, AuthorizationEvaluator>();
-        services.AddSingleton<IAuthorizationAuditWriter, AuthorizationAuditWriter>();
-        services.AddSingleton<MediaEngine.Identity.Contracts.ITwoStepSecretProtector, DataProtectionTwoStepSecretProtector>();
-        services.AddScoped<IAuthorizationHandler, EffectiveAdministratorHandler>();
-        services.AddScoped<IAuthorizationHandler, HumanSelfServiceHandler>();
-        services.AddScoped<IAuthorizationHandler, ApplicationPermissionHandler>();
-        services.AddScoped<IAuthorizationHandler, AdministratorOrApplicationHandler>();
-        services.AddScoped<IAuthorizationHandler, HumanOrApplicationPermissionHandler>();
-        // Program.cs's own registrations that sit between the modules. The AddTuvima* module calls below follow Program.cs's order
-        // (ProgramAndTestCompositionCallTheSameModulesInTheSameOrder checks it), because hosted services start in registration order;
-        // the single registrations between them sit near their Program.cs position, but their order cannot change any start order.
-        services.AddSingleton(new DashboardServiceCredentialOptions(Path.Combine(repoRoot, "config")));
-        services.AddSingleton<DashboardServiceCredentialRecognizer>();
-        services.AddSingleton<DashboardServiceCredentialBootstrapper>();
-        services.AddSingleton<IntercomTokenService>();
-        services.AddSingleton<IntercomConnectionLimiter>();
-        services.AddAuthentication(TuvimaAuthDefaults.Scheme)
-            .AddScheme<AuthenticationSchemeOptions, TuvimaAuthenticationHandler>(TuvimaAuthDefaults.Scheme, _ => { });
+        // The Engine's sign-in, authorization policies and handlers come from the same module Program.cs calls.
+        services.AddTuvimaApiSecurity(Path.Combine(repoRoot, "config"));
         services.AddTuvimaPlayback();
         services.AddTuvimaNetworking();
         services.AddMediaEngineIngestion(configuration, configLoader);
         services.AddSingleton(sp => new DatabaseBackupService(sp.GetRequiredService<MediaEngine.Storage.Backup.PersonalStateBackupRepository>(), Path.GetTempPath()));
-        services.AddSingleton<MediaEngine.Api.Services.Backups.IPendingRestoreImportService>(sp => new MediaEngine.Api.Services.Backups.PendingRestoreImportService(
+        services.AddSingleton<MediaEngine.Application.Backups.IPendingRestoreImportService>(sp => new MediaEngine.Application.Backups.PendingRestoreImportService(
             sp.GetRequiredService<MediaEngine.Storage.Backup.BackupRestoreRepository>(),
             sp.GetRequiredService<MediaEngine.Storage.Backup.IBackupPortableValueCodec>(),
             Path.GetTempPath(),
             sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MediaEngine.Api.Services.Backups.PendingRestoreImportService>>()));
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MediaEngine.Application.Backups.PendingRestoreImportService>>(),
+            sp.GetRequiredService<MediaEngine.Application.Backups.ICloudRestoredServerKey>(),
+            sp.GetRequiredService<MediaEngine.Application.Backups.RestoreImportGate>()));
         services.AddSingleton(sp => new SystemResourcesService(sp.GetRequiredService<MediaEngine.AI.Infrastructure.ResourceMonitorService>(),
             sp.GetRequiredService<IOptions<MediaEngine.Ingestion.Models.IngestionOptions>>(), Path.Combine(Path.GetTempPath(), "tuvima_di_resources.db")));
         services.AddTuvimaDisplay();
+        services.AddTuvimaSmallExtras();
         services.AddTuvimaLibraryMoves();
         services.AddTuvimaIntelligence();
         services.AddTuvimaProviders(configLoader);
@@ -302,7 +284,12 @@ public sealed class EngineCompositionValidationTests
         services.AddTuvimaHostedServices();
         services.AddTuvimaToolRequirements();
         services.AddTuvimaNotifications();
+        services.AddTuvimaWatchTogether();
+        services.AddTuvimaId();
         services.AddTuvimaBackupDestinations();
+        services.AddTuvimaLiveTv();
+        services.AddTuvimaMusicRadio();
+        services.AddTuvimaMobileVersions();
         services.AddHealthChecks();
         services.AddSingleton<StartupReadinessService>();
 
@@ -362,7 +349,7 @@ public sealed class EngineCompositionValidationTests
 
         Assert.IsType<MediaEngine.Providers.Services.ConfiguredExternalLookupGuard>(provider.GetRequiredService<IExternalLookupGuard>());
         // The one merged kinds list (plugins included) is what ingestion's folder list and the guard read.
-        Assert.IsType<MediaEngine.Api.Services.Settings.LibraryKindListService>(provider.GetRequiredService<ILibraryKindSource>());
+        Assert.IsType<MediaEngine.Application.Settings.LibraryKindListService>(provider.GetRequiredService<ILibraryKindSource>());
         Assert.NotNull(provider.GetRequiredService<IOptionsMonitor<MediaEngine.Ingestion.Models.IngestionOptions>>().CurrentValue);
         var guardKinds = typeof(MediaEngine.Providers.Services.ConfiguredExternalLookupGuard)
             .GetField("_kindSource", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
@@ -394,7 +381,7 @@ public sealed class EngineCompositionValidationTests
     }
 
     private static readonly string[] ExpectedMetadataProviderOrder =
-        ["apple_api", "comicvine", "musicbrainz", "tmdb", "wikidata_reconciliation", "tvdb"];
+        ["apple_api", "audnexus", "comicvine", "musicbrainz", "tmdb", "wikidata_reconciliation", "tvdb"];
     private static readonly string[] ExpectedTextTrackProviderOrder = ["lrclib", "subdl"];
 
     [Fact]
@@ -443,7 +430,7 @@ public sealed class EngineCompositionValidationTests
                     "MediaEngine.Api.Services.Display",
                     StringComparison.Ordinal) == true
                 || descriptor.ServiceType.Namespace?.StartsWith(
-                    "MediaEngine.Api.Services.Details",
+                    "MediaEngine.Application.Details",
                     StringComparison.Ordinal) == true).ToList();
         var requestScoped = new HashSet<Type>
         {

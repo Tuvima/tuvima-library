@@ -584,7 +584,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Accoun
   DisplayName: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.AccountInvitationPreviewResponse
-  Email: System.String | nullability=not-null | accessors=get,init
+  SignInName: System.String | nullability=not-null | accessors=get,init
   ExpiresAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.AccountInvitationResponse
@@ -597,6 +597,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Accoun
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.AccountNoticesResponse
   Dismissed: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  LocalPasswordOffer: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.AccountProfileGrantDto
   AccountId: System.Guid | nullability=not-null | accessors=get,init
@@ -624,7 +625,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Accoun
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.AccountSelfServiceResponse
   AccountId: System.Guid | nullability=not-null | accessors=get,init
-  Email: System.String | nullability=nullable | accessors=get,init
+  SignInName: System.String | nullability=nullable | accessors=get,init
   ActiveProfileId: System.Guid | nullability=not-null | accessors=get,init
   DefaultProfileId: System.Guid | nullability=not-null | accessors=get,init
   Profiles: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Authentication.AccountProfileGrantDto> | nullability=not-null | accessors=get,init
@@ -732,6 +733,10 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Applic
   DurationMs: System.Int64 | nullability=not-null | accessors=get,init
   IsTest: System.Boolean | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ApplicationWebhookEventResponse
+  EventType: System.String | nullability=not-null | accessors=get,init
+  RequiredPermissionIds: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ApplicationWebhookResponse
   Id: System.Guid | nullability=not-null | accessors=get,init
   ApplicationId: System.Guid | nullability=not-null | accessors=get,init
@@ -775,7 +780,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BeginE
   DisplayName: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BeginPasskeyLoginRequest
-  Email: System.String | nullability=nullable | accessors=get,init
+  SignInName: System.String | nullability=nullable | accessors=get,init
   OriginalClientIngress: System.String | nullability=not-null | accessors=get,init
   OriginalClientIsHttps: System.Boolean | nullability=not-null | accessors=get,init
 
@@ -783,16 +788,8 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BeginP
   OriginalClientIngress: System.String | nullability=not-null | accessors=get,init
   OriginalClientIsHttps: System.Boolean | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BeginPasswordResetRequest
-  Email: System.String | nullability=not-null | accessors=get,init
-  OriginalClientIngress: System.String | nullability=not-null | accessors=get,init
-  OriginalClientIsHttps: System.Boolean | nullability=not-null | accessors=get,init
-
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.BeginPasswordResetResponse
-  Token: System.String | nullability=nullable | accessors=get,init
-
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ChangeAccountEmailRequest
-  Email: System.String | nullability=not-null | accessors=get,init
+MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ChangeAccountSignInNameRequest
+  SignInName: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ChangePasswordRequest
   NewPassword: System.String | nullability=not-null | accessors=get,init
@@ -823,6 +820,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Client
   SupportsOfflineDownloads: System.Boolean | nullability=not-null | accessors=get,init
   HardwareDecodeVideoCodecs: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
   TenBitVideoCodecs: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  HdrFormats: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
   LearnedLimits: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Authentication.LearnedPlaybackLimitDto> | nullability=not-null | accessors=get,init
   VideoOptions: MediaEngine.Contracts.Authentication.DeviceVideoOptionsDto | nullability=not-null | accessors=get,init
 
@@ -885,16 +883,19 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Create
   Name: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.CreateUserRequest
-  Email: System.String | nullability=nullable | accessors=get,init
+  SignInName: System.String | nullability=nullable | accessors=get,init
   Method: System.String | nullability=not-null | accessors=get,init
   ProfileId: System.Guid? | nullability=nullable | accessors=get,init
   NewProfile: MediaEngine.Contracts.Authentication.NewUserProfileRequest | nullability=nullable | accessors=get,init
   TemporaryPassword: System.String | nullability=nullable | accessors=get,init
+  EmailInvitationThroughTuvimaId: System.Boolean | nullability=not-null | accessors=get,init
+  InvitationEmail: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.CreateUserResponse
   User: MediaEngine.Contracts.Authentication.UserSummaryResponse | nullability=not-null | accessors=get,init
   Invitation: MediaEngine.Contracts.Authentication.AccountInvitationResponse | nullability=nullable | accessors=get,init
   TemporaryPasswordExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
+  TuvimaIdInvitation: MediaEngine.Contracts.TuvimaId.TuvimaIdInvitationResult | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.DashboardAuthorityResponse
   AccountId: System.Guid | nullability=not-null | accessors=get,init
@@ -1031,10 +1032,9 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Learne
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.LinkAccountExternalLoginRequest
   TransactionTicket: System.String | nullability=not-null | accessors=get,init
-  Email: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.LocalLoginRequest
-  Email: System.String | nullability=nullable | accessors=get,init
+  SignInName: System.String | nullability=nullable | accessors=get,init
   Password: System.String | nullability=nullable | accessors=get,init
   DeviceId: System.String | nullability=not-null | accessors=get,init
   DeviceName: System.String | nullability=not-null | accessors=get,init
@@ -1045,7 +1045,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.LocalL
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ManagedAccountSessionsResponse
   AccountId: System.Guid | nullability=not-null | accessors=get,init
   AccountLabel: System.String | nullability=not-null | accessors=get,init
-  Email: System.String | nullability=nullable | accessors=get,init
+  SignInName: System.String | nullability=nullable | accessors=get,init
   HouseholdId: System.Guid? | nullability=nullable | accessors=get,init
   ProfileDisplayName: System.String | nullability=nullable | accessors=get,init
   Sessions: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Authentication.DeviceSessionResponse> | nullability=not-null | accessors=get,init
@@ -1083,7 +1083,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Manage
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ManagedProfileUserDto
   Id: System.Guid | nullability=not-null | accessors=get,init
-  Email: System.String | nullability=nullable | accessors=get,init
+  SignInName: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.NewUserProfileRequest
   Name: System.String | nullability=not-null | accessors=get,init
@@ -1149,7 +1149,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Profil
   ProtectionVersion: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.RecoverPasswordRequest
-  Email: System.String | nullability=not-null | accessors=get,init
+  SignInName: System.String | nullability=not-null | accessors=get,init
   RecoveryCode: System.String | nullability=not-null | accessors=get,init
   NewPassword: System.String | nullability=not-null | accessors=get,init
   OriginalClientIngress: System.String | nullability=not-null | accessors=get,init
@@ -1167,12 +1167,6 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Reorde
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReplaceHouseholdLibrariesRequest
   HiddenLibraryIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ResetPasswordTokenRequest
-  Token: System.String | nullability=not-null | accessors=get,init
-  NewPassword: System.String | nullability=not-null | accessors=get,init
-  OriginalClientIngress: System.String | nullability=not-null | accessors=get,init
-  OriginalClientIsHttps: System.Boolean | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.RevokeOtherSessionsResponse
   RevokedCount: System.Int32 | nullability=not-null | accessors=get,init
 
@@ -1189,7 +1183,6 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.SaveAp
   ApprovalHash: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.SecureAccountRequest
-  Email: System.String | nullability=nullable | accessors=get,init
   Password: System.String | nullability=nullable | accessors=get,init
   PasskeyCredentialJson: System.String | nullability=nullable | accessors=get,init
   PasskeyState: System.String | nullability=nullable | accessors=get,init
@@ -1240,6 +1233,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.SignIn
   Passkey: System.Boolean | nullability=not-null | accessors=get,init
   ExternalProviders: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Authentication.AccountExternalProviderResponse> | nullability=not-null | accessors=get,init
   InvitationCode: System.Boolean | nullability=not-null | accessors=get,init
+  TuvimaId: MediaEngine.Contracts.TuvimaId.TuvimaIdSignInAvailability | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.SwitchDeviceProfileRequest
   ProfileId: System.Guid | nullability=not-null | accessors=get,init
@@ -1301,7 +1295,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Update
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.UserDeletionPreviewResponse
   UserId: System.Guid | nullability=not-null | accessors=get,init
-  Email: System.String | nullability=nullable | accessors=get,init
+  SignInName: System.String | nullability=nullable | accessors=get,init
   ProfileName: System.String | nullability=nullable | accessors=get,init
   RemovesHousehold: System.Boolean | nullability=not-null | accessors=get,init
   HouseholdName: System.String | nullability=nullable | accessors=get,init
@@ -1312,7 +1306,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.UserDe
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.UserSummaryResponse
   Id: System.Guid | nullability=not-null | accessors=get,init
-  Email: System.String | nullability=nullable | accessors=get,init
+  SignInName: System.String | nullability=nullable | accessors=get,init
   ProfileId: System.Guid? | nullability=nullable | accessors=get,init
   ProfileName: System.String | nullability=nullable | accessors=get,init
   HouseholdId: System.Guid? | nullability=nullable | accessors=get,init
@@ -1416,6 +1410,43 @@ MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.SaveBackupDestinatio
   Username: System.String | nullability=nullable | accessors=get,set
   Secret: System.String | nullability=nullable | accessors=get,set
   ConfirmedHost: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.SetTuvimaCloudBackupEnabledRequest
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.SetTuvimaCloudPassphraseRequest
+  Passphrase: System.String | nullability=not-null | accessors=get,set
+  UnderstandsNoRecovery: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.TuvimaCloudBackupEntryDto
+  CreatedAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  SizeBytes: System.Int64 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.TuvimaCloudBackupStatusResponse
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+  PlanAvailable: System.Boolean | nullability=not-null | accessors=get,set
+  PassphraseState: System.String | nullability=not-null | accessors=get,set
+  State: System.String | nullability=not-null | accessors=get,set
+  StateLabel: System.String | nullability=not-null | accessors=get,set
+  LastBackupAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  LastBackupSizeBytes: System.Int64? | nullability=nullable | accessors=get,set
+  NextBackupAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  Reachable: System.Boolean | nullability=not-null | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+  KeepLast: System.Int32 | nullability=not-null | accessors=get,set
+  MaxBackupBytes: System.Int64 | nullability=not-null | accessors=get,set
+  MaxAccountBytes: System.Int64 | nullability=not-null | accessors=get,set
+  Backups: System.Collections.Generic.List<MediaEngine.Contracts.Backups.TuvimaCloudBackupEntryDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.TuvimaCloudPassphraseStates
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.TuvimaCloudPassphraseStrengthRequest
+  Passphrase: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.TuvimaCloudPassphraseStrengthResponse
+  Level: System.String | nullability=not-null | accessors=get,set
+  Hint: System.String | nullability=not-null | accessors=get,set
+  MeetsMinimum: System.Boolean | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Backups.MediaEngine.Contracts.Backups.UpdateBackupSettingsRequest
   Schedule: MediaEngine.Contracts.Backups.BackupScheduleDto | nullability=nullable | accessors=get,set
@@ -2242,6 +2273,10 @@ MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.WorkDto
   UniverseMismatchAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
   CanonicalValues: System.Collections.Generic.List<MediaEngine.Contracts.Collections.CanonicalValueDto> | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.AppearanceTitle
+  WorkId: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkPresentationMode
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkSet
@@ -2266,6 +2301,10 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkSet
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkSource
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.CanonicalIdentityStatus
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.CharacterAppearance
+  Name: System.String | nullability=not-null | accessors=get,init
+  AlsoIn: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.AppearanceTitle> | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.CreditGroupType
 
@@ -2444,6 +2483,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.DetailPageViewModel
   OverflowActions: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.DetailAction> | nullability=not-null | accessors=get,set
   ContributorGroups: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.CreditGroupViewModel> | nullability=not-null | accessors=get,init
   FullContributorGroups: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.CreditGroupViewModel> | nullability=not-null | accessors=get,init
+  CharacterAppearances: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.CharacterAppearance> | nullability=not-null | accessors=get,set
   PreviewContributors: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.EntityCreditViewModel> | nullability=not-null | accessors=get,init
   Tabs: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.DetailTab> | nullability=not-null | accessors=get,init
   MediaGroups: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.MediaGroupingViewModel> | nullability=not-null | accessors=get,set
@@ -2782,6 +2822,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.SequencePlacementVie
   PositionNumber: System.Int32? | nullability=nullable | accessors=get,set
   PositionSort: System.Double? | nullability=nullable | accessors=get,set
   TotalKnownItems: System.Int32? | nullability=nullable | accessors=get,init
+  OwnedCount: System.Int32? | nullability=nullable | accessors=get,set
   HasAuthoritativeTotal: System.Boolean | nullability=not-null | accessors=get,init
   PositionLabel: System.String | nullability=nullable | accessors=get,set
   PositionText: System.String | nullability=nullable | accessors=get,set
@@ -3370,6 +3411,7 @@ MediaEngine.Contracts.Display.MediaEngine.Contracts.Display.DisplayShelfDto
   Subtitle: System.String | nullability=nullable | accessors=get,init
   Items: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Display.DisplayCardDto> | nullability=not-null | accessors=get,init
   SeeAllRoute: System.String | nullability=nullable | accessors=get,init
+  HasMore: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Display.MediaEngine.Contracts.Display.DisplayShelfPageDto
   Shelf: MediaEngine.Contracts.Display.DisplayShelfDto | nullability=not-null | accessors=get,init
@@ -5148,6 +5190,335 @@ MediaEngine.Contracts.Library.MediaEngine.Contracts.Library.UnmatchedPageDto
   Total: System.Int32 | nullability=not-null | accessors=get,init
   Skip: System.Int32 | nullability=not-null | accessors=get,init
   Take: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.AddIptvSourceRequest
+  Name: System.String | nullability=not-null | accessors=get,set
+  PlaylistLocation: System.String | nullability=not-null | accessors=get,set
+  PlaylistIsFile: System.Boolean | nullability=not-null | accessors=get,set
+  GuideLocation: System.String | nullability=nullable | accessors=get,set
+  GuideIsFile: System.Boolean | nullability=not-null | accessors=get,set
+  StreamsAtOnce: System.Int32 | nullability=not-null | accessors=get,set
+  RefreshIntervalMinutes: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.ConfirmTunerRequest
+  Address: System.String | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.DiscoverTunersRequest
+  Address: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.DiscoverTunersResponse
+  Tuners: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.DiscoveredTunerDto> | nullability=not-null | accessors=get,set
+  Note: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.DiscoveredTunerDto
+  DeviceId: System.String | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  Model: System.String | nullability=not-null | accessors=get,set
+  Address: System.String | nullability=not-null | accessors=get,set
+  TunerCount: System.Int32 | nullability=not-null | accessors=get,set
+  AlreadyAdded: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.EditLiveTvChannelDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=nullable | accessors=get,set
+  IsHidden: System.Boolean? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.EditLiveTvChannelsRequest
+  Channels: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.EditLiveTvChannelDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvBusyResponse
+  Code: System.String | nullability=not-null | accessors=get,set
+  Message: System.String | nullability=not-null | accessors=get,set
+  SourceId: System.Guid | nullability=not-null | accessors=get,set
+  SourceName: System.String | nullability=not-null | accessors=get,set
+  Limit: System.Int32 | nullability=not-null | accessors=get,set
+  InUse: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvTunerUseDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvChannelDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  SourceId: System.Guid | nullability=not-null | accessors=get,set
+  Number: System.String | nullability=nullable | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  OriginalName: System.String | nullability=not-null | accessors=get,set
+  UserName: System.String | nullability=nullable | accessors=get,set
+  Group: System.String | nullability=nullable | accessors=get,set
+  SortOrder: System.Int32 | nullability=not-null | accessors=get,set
+  IsHidden: System.Boolean | nullability=not-null | accessors=get,set
+  GuideMatch: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvChannelsResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvChannelDto> | nullability=not-null | accessors=get,set
+  Total: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvGroupChoiceDto
+  Name: System.String | nullability=not-null | accessors=get,set
+  IsEnabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvGroupDto
+  Name: System.String | nullability=not-null | accessors=get,set
+  ChannelCount: System.Int32 | nullability=not-null | accessors=get,set
+  IsEnabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvGroupsResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvGroupDto> | nullability=not-null | accessors=get,set
+  Total: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvGuideMatchNames
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvNowNextDto
+  Channel: MediaEngine.Contracts.LiveTv.LiveTvChannelDto | nullability=not-null | accessors=get,set
+  Now: MediaEngine.Contracts.LiveTv.LiveTvProgramDto | nullability=nullable | accessors=get,set
+  Next: MediaEngine.Contracts.LiveTv.LiveTvProgramDto | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvNowNextResponse
+  At: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvNowNextDto> | nullability=not-null | accessors=get,set
+  Total: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvProgramDto
+  Title: System.String | nullability=not-null | accessors=get,set
+  Subtitle: System.String | nullability=nullable | accessors=get,set
+  Description: System.String | nullability=nullable | accessors=get,set
+  Category: System.String | nullability=nullable | accessors=get,set
+  ContentRating: System.String | nullability=nullable | accessors=get,set
+  SeasonNumber: System.Int32? | nullability=nullable | accessors=get,set
+  EpisodeNumber: System.Int32? | nullability=nullable | accessors=get,set
+  StartsAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  EndsAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  Origin: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRecordedShowDto
+  ShowKey: System.String | nullability=not-null | accessors=get,set
+  Title: System.String | nullability=not-null | accessors=get,set
+  Recordings: System.Int32 | nullability=not-null | accessors=get,set
+  TotalBytes: System.Int64 | nullability=not-null | accessors=get,set
+  LatestProgramStartsAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRecordedShowsResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvRecordedShowDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRecordingDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  RuleId: System.Guid? | nullability=nullable | accessors=get,set
+  ChannelId: System.Guid | nullability=not-null | accessors=get,set
+  ChannelName: System.String | nullability=not-null | accessors=get,set
+  Title: System.String | nullability=not-null | accessors=get,set
+  Subtitle: System.String | nullability=nullable | accessors=get,set
+  Description: System.String | nullability=nullable | accessors=get,set
+  SeasonNumber: System.Int32? | nullability=nullable | accessors=get,set
+  EpisodeNumber: System.Int32? | nullability=nullable | accessors=get,set
+  ProgramStartsAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  ProgramEndsAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  StartsAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  EndsAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  State: System.String | nullability=not-null | accessors=get,set
+  Note: System.String | nullability=nullable | accessors=get,set
+  FileBytes: System.Int64 | nullability=not-null | accessors=get,set
+  ProfileId: System.Guid? | nullability=nullable | accessors=get,set
+  ProfileName: System.String | nullability=nullable | accessors=get,set
+  CanManage: System.Boolean | nullability=not-null | accessors=get,set
+  InLibrary: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRecordingPermissionDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  IsKids: System.Boolean | nullability=not-null | accessors=get,set
+  IsAdministrator: System.Boolean | nullability=not-null | accessors=get,set
+  CanRecord: System.Boolean | nullability=not-null | accessors=get,set
+  IsDefault: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRecordingPermissionsResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvRecordingPermissionDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRecordingRuleDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  Title: System.String | nullability=not-null | accessors=get,set
+  ChannelId: System.Guid | nullability=not-null | accessors=get,set
+  ChannelName: System.String | nullability=not-null | accessors=get,set
+  Scope: System.String | nullability=not-null | accessors=get,set
+  KeepLast: System.Int32? | nullability=nullable | accessors=get,set
+  StartEarlyMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  EndLateMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  Status: System.String | nullability=not-null | accessors=get,set
+  Note: System.String | nullability=nullable | accessors=get,set
+  ProfileId: System.Guid | nullability=not-null | accessors=get,set
+  ProfileName: System.String | nullability=nullable | accessors=get,set
+  CanManage: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRecordingRulesResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvRecordingRuleDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRecordingSettingsDto
+  RecordingsFolder: System.String | nullability=nullable | accessors=get,set
+  DestinationLibraryId: System.String | nullability=nullable | accessors=get,set
+  DestinationLibraryName: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRecordingStates
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRecordingSummaryDto
+  CanRecord: System.Boolean | nullability=not-null | accessors=get,set
+  IsSetUp: System.Boolean | nullability=not-null | accessors=get,set
+  Upcoming: System.Int32 | nullability=not-null | accessors=get,set
+  RecordingNow: System.Int32 | nullability=not-null | accessors=get,set
+  Recorded: System.Int32 | nullability=not-null | accessors=get,set
+  NeedsAttention: System.Int32 | nullability=not-null | accessors=get,set
+  SpaceUsedBytes: System.Int64 | nullability=not-null | accessors=get,set
+  FreeBytes: System.Int64? | nullability=nullable | accessors=get,set
+  RecordingsPaused: System.Boolean | nullability=not-null | accessors=get,set
+  Warning: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRecordingsResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvRecordingDto> | nullability=not-null | accessors=get,set
+  Total: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRefreshQueuedResponse
+  OperationId: System.Guid | nullability=not-null | accessors=get,set
+  AlreadyQueued: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvRuleScopeNames
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvSourceDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  Kind: System.String | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  Status: System.String | nullability=not-null | accessors=get,set
+  DeviceModel: System.String | nullability=nullable | accessors=get,set
+  DeviceAddress: System.String | nullability=nullable | accessors=get,set
+  TunerCount: System.Int32 | nullability=not-null | accessors=get,set
+  StreamsAtOnce: System.Int32 | nullability=not-null | accessors=get,set
+  PlaylistLocationKind: System.String | nullability=nullable | accessors=get,set
+  GuideLocationKind: System.String | nullability=nullable | accessors=get,set
+  RefreshIntervalMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  NextRefreshAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  LastRefreshAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  LastGoodRefreshAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  LastRefreshOk: System.Boolean? | nullability=nullable | accessors=get,set
+  LastRefreshNote: System.String | nullability=nullable | accessors=get,set
+  GuideLastImportAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  RefreshRunning: System.Boolean | nullability=not-null | accessors=get,set
+  ChannelCount: System.Int32 | nullability=not-null | accessors=get,set
+  VisibleChannelCount: System.Int32 | nullability=not-null | accessors=get,set
+  GroupCount: System.Int32 | nullability=not-null | accessors=get,set
+  EnabledGroupCount: System.Int32 | nullability=not-null | accessors=get,set
+  UnmatchedChannelCount: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvSourceKindNames
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvSourcesResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvSourceDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvStatusDto
+  HasSources: System.Boolean | nullability=not-null | accessors=get,set
+  SourceCount: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvStreamDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  ChannelId: System.Guid | nullability=not-null | accessors=get,set
+  ChannelName: System.String | nullability=not-null | accessors=get,set
+  State: System.String | nullability=not-null | accessors=get,set
+  IsLive: System.Boolean | nullability=not-null | accessors=get,set
+  HlsUrl: System.String | nullability=nullable | accessors=get,set
+  TunedInAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  BufferedSeconds: System.Double | nullability=not-null | accessors=get,set
+  MaxRewindSeconds: System.Double | nullability=not-null | accessors=get,set
+  ExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  PlaybackPath: MediaEngine.Contracts.Playback.PlaybackPathDto | nullability=nullable | accessors=get,set
+  Now: MediaEngine.Contracts.LiveTv.LiveTvProgramDto | nullability=nullable | accessors=get,set
+  Next: MediaEngine.Contracts.LiveTv.LiveTvProgramDto | nullability=nullable | accessors=get,set
+  CanRecord: System.Boolean | nullability=not-null | accessors=get,set
+  IsRecording: System.Boolean | nullability=not-null | accessors=get,set
+  EndedReason: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvStreamStates
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvTunerStatusDto
+  SourceId: System.Guid | nullability=not-null | accessors=get,set
+  SourceName: System.String | nullability=not-null | accessors=get,set
+  Limit: System.Int32 | nullability=not-null | accessors=get,set
+  InUse: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvTunerUseDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvTunerStatusResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvTunerStatusDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.LiveTvTunerUseDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  Kind: System.String | nullability=not-null | accessors=get,set
+  ChannelName: System.String | nullability=not-null | accessors=get,set
+  Title: System.String | nullability=nullable | accessors=get,set
+  ProfileName: System.String | nullability=nullable | accessors=get,set
+  StartedAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  CanStop: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.RecordLiveTvNowRequest
+  ChannelId: System.Guid | nullability=not-null | accessors=get,set
+  Minutes: System.Int32? | nullability=nullable | accessors=get,set
+  EndLateMinutes: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.ReorderLiveTvChannelsRequest
+  ChannelIds: System.Collections.Generic.List<System.Guid> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.ScheduleLiveTvRecordingRequest
+  ChannelId: System.Guid | nullability=not-null | accessors=get,set
+  ProgramStartsAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  Scope: System.String | nullability=not-null | accessors=get,set
+  StartEarlyMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  EndLateMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  KeepLast: System.Int32? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.ScheduleLiveTvRecordingResponse
+  Recording: MediaEngine.Contracts.LiveTv.LiveTvRecordingDto | nullability=nullable | accessors=get,set
+  Rule: MediaEngine.Contracts.LiveTv.LiveTvRecordingRuleDto | nullability=nullable | accessors=get,set
+  Booked: System.Int32 | nullability=not-null | accessors=get,set
+  Conflicts: System.Int32 | nullability=not-null | accessors=get,set
+  Note: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.SetLiveTvGroupsRequest
+  Groups: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.LiveTvGroupChoiceDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.SetLiveTvRecordingPermissionRequest
+  CanRecord: System.Boolean? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.SetLiveTvRecordingSettingsRequest
+  RecordingsFolder: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.StartLiveStreamRequest
+  ChannelId: System.Guid | nullability=not-null | accessors=get,set
+  Client: System.String | nullability=nullable | accessors=get,set
+  Browser: System.String | nullability=nullable | accessors=get,set
+  ConnectionPath: System.String | nullability=nullable | accessors=get,set
+  Provider: System.String | nullability=nullable | accessors=get,set
+  BandwidthMbps: System.Double? | nullability=nullable | accessors=get,set
+  LatencyMs: System.Int32? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.UpdateLiveTvRecordingRuleRequest
+  Scope: System.String | nullability=nullable | accessors=get,set
+  KeepLast: System.Int32? | nullability=nullable | accessors=get,set
+  ClearKeepLast: System.Boolean | nullability=not-null | accessors=get,set
+  StartEarlyMinutes: System.Int32? | nullability=nullable | accessors=get,set
+  EndLateMinutes: System.Int32? | nullability=nullable | accessors=get,set
+  Status: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.UpdateLiveTvSourceRequest
+  Name: System.String | nullability=nullable | accessors=get,set
+  Status: System.String | nullability=nullable | accessors=get,set
+  StreamsAtOnce: System.Int32? | nullability=nullable | accessors=get,set
+  RefreshIntervalMinutes: System.Int32? | nullability=nullable | accessors=get,set
+  PlaylistLocation: System.String | nullability=nullable | accessors=get,set
+  PlaylistIsFile: System.Boolean | nullability=not-null | accessors=get,set
+  GuideLocation: System.String | nullability=nullable | accessors=get,set
+  GuideIsFile: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.UsbTunerDto
+  Name: System.String | nullability=not-null | accessors=get,set
+  VendorId: System.String | nullability=not-null | accessors=get,set
+  ProductId: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.LiveTv.MediaEngine.Contracts.LiveTv.UsbTunersResponse
+  ScanSupported: System.Boolean | nullability=not-null | accessors=get,set
+  SupportedModels: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
+  Found: System.Collections.Generic.List<MediaEngine.Contracts.LiveTv.UsbTunerDto> | nullability=not-null | accessors=get,set
+  Note: System.String | nullability=nullable | accessors=get,set
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.AddViewGalleryItemsResponseDto
   Added: System.Int32 | nullability=not-null | accessors=get,init
@@ -7136,6 +7507,10 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.TvdbShowOrderImpac
   EpisodeNumber: System.Int32? | nullability=nullable | accessors=get,init
   IsMapped: System.Boolean | nullability=not-null | accessors=get,init
   Message: System.String | nullability=nullable | accessors=get,init
+  FileName: System.String | nullability=nullable | accessors=get,init
+  Title: System.String | nullability=nullable | accessors=get,init
+  CurrentSeason: System.Int32? | nullability=nullable | accessors=get,init
+  CurrentEpisode: System.Int32? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.TvdbShowOrderPreviewDto
   SeriesId: System.String | nullability=not-null | accessors=get,init
@@ -7146,6 +7521,7 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.TvdbShowOrderPrevi
   AffectedScopes: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Metadata.TvdbShowOrderImpactDto> | nullability=not-null | accessors=get,init
   CanApply: System.Boolean | nullability=not-null | accessors=get,init
   BlockingMessage: System.String | nullability=nullable | accessors=get,init
+  OrderLabels: System.Collections.Generic.IReadOnlyDictionary<System.String, System.String> | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.TvdbShowOrderResultDto
   SeasonType: System.String | nullability=not-null | accessors=get,init
@@ -7157,6 +7533,81 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.WikidataAliasesRes
   Label: System.String | nullability=nullable | accessors=get,init
   Aliases: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.CueTrackDto
+  Number: System.Int32 | nullability=not-null | accessors=get,set
+  Title: System.String | nullability=not-null | accessors=get,set
+  Artist: System.String | nullability=not-null | accessors=get,set
+  StartSeconds: System.Double | nullability=not-null | accessors=get,set
+  DurationSeconds: System.Double? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.CueTracksResponse
+  WorkId: System.Guid | nullability=not-null | accessors=get,set
+  AssetId: System.Guid | nullability=not-null | accessors=get,set
+  AlbumTitle: System.String | nullability=nullable | accessors=get,set
+  Year: System.Int32? | nullability=nullable | accessors=get,set
+  Tracks: System.Collections.Generic.List<MediaEngine.Contracts.Music.CueTrackDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.InternetRadioStationDto
+  StationId: System.String | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  StreamUrl: System.String | nullability=not-null | accessors=get,set
+  HomepageUrl: System.String | nullability=nullable | accessors=get,set
+  FaviconUrl: System.String | nullability=nullable | accessors=get,set
+  Country: System.String | nullability=nullable | accessors=get,set
+  Tags: System.String | nullability=nullable | accessors=get,set
+  Codec: System.String | nullability=nullable | accessors=get,set
+  BitrateKbps: System.Int32? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.InternetRadioStationsResponse
+  Stations: System.Collections.Generic.List<MediaEngine.Contracts.Music.InternetRadioStationDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.InternetRadioStatusDto
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.MusicAnalysisProgressDto
+  TotalSongs: System.Int32 | nullability=not-null | accessors=get,set
+  Analysed: System.Int32 | nullability=not-null | accessors=get,set
+  SoundAnalysisAvailable: System.Boolean | nullability=not-null | accessors=get,set
+  IsComplete: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.MusicSongDto
+  WorkId: System.Guid | nullability=not-null | accessors=get,set
+  AssetId: System.Guid? | nullability=nullable | accessors=get,set
+  AlbumId: System.Guid? | nullability=nullable | accessors=get,set
+  Title: System.String | nullability=not-null | accessors=get,set
+  Artist: System.String | nullability=not-null | accessors=get,set
+  Album: System.String | nullability=nullable | accessors=get,set
+  CoverUrl: System.String | nullability=nullable | accessors=get,set
+  Reasons: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
+  Score: System.Double | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.RadioBatchResponse
+  SessionId: System.Guid | nullability=not-null | accessors=get,set
+  SeedKind: System.String | nullability=not-null | accessors=get,set
+  SeedLabel: System.String | nullability=not-null | accessors=get,set
+  Variety: System.String | nullability=not-null | accessors=get,set
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.Music.MusicSongDto> | nullability=not-null | accessors=get,set
+  Analysis: MediaEngine.Contracts.Music.MusicAnalysisProgressDto | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.RadioSettingsDto
+  Variety: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.SaveRadioSettingsRequest
+  Variety: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.SetInternetRadioEnabledRequest
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.SimilarSongsResponse
+  Items: System.Collections.Generic.List<MediaEngine.Contracts.Music.MusicSongDto> | nullability=not-null | accessors=get,set
+  TagsOnly: System.Boolean | nullability=not-null | accessors=get,set
+  Analysis: MediaEngine.Contracts.Music.MusicAnalysisProgressDto | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Music.MediaEngine.Contracts.Music.StartRadioRequest
+  Kind: System.String | nullability=not-null | accessors=get,set
+  Id: System.Guid? | nullability=nullable | accessors=get,set
+  Text: System.String | nullability=nullable | accessors=get,set
+
 MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.MailServerRequest
   Host: System.String | nullability=not-null | accessors=get,set
   Port: System.Int32 | nullability=not-null | accessors=get,set
@@ -7165,6 +7616,7 @@ MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.MailServ
   Password: System.String | nullability=nullable | accessors=get,set
   FromAddress: System.String | nullability=not-null | accessors=get,set
   FromName: System.String | nullability=not-null | accessors=get,set
+  AlertsToAddress: System.String | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.MailServerSettingsDto
   Configured: System.Boolean | nullability=not-null | accessors=get,set
@@ -7175,6 +7627,7 @@ MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.MailServ
   FromAddress: System.String | nullability=not-null | accessors=get,set
   FromName: System.String | nullability=not-null | accessors=get,set
   HasPassword: System.Boolean | nullability=not-null | accessors=get,set
+  AlertsToAddress: System.String | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.MarkNotificationsReadRequest
   Ids: System.Collections.Generic.List<System.Guid> | nullability=not-null | accessors=get,set
@@ -7238,6 +7691,7 @@ MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.Notifica
   Description: System.String | nullability=not-null | accessors=get,set
   Channels: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
   Quiet: System.Boolean | nullability=not-null | accessors=get,set
+  EmailAllowed: System.Boolean | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.NotificationItemDto
   Id: System.Guid | nullability=not-null | accessors=get,set
@@ -7525,6 +7979,9 @@ MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonSummaryRespons
   Biography: System.String | nullability=nullable | accessors=get,init
   Occupation: System.String | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AddFilmVersionRequest
+  Label: System.String | nullability=not-null | accessors=get,set
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AudioOutputDeviceDto
   DeviceId: System.String | nullability=not-null | accessors=get,init
   Label: System.String | nullability=not-null | accessors=get,init
@@ -7645,6 +8102,14 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AudiobookSleepTime
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AudiobookStartKinds
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AutoSkipModes
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AutoSkipModesDto
+  Intro: System.String | nullability=not-null | accessors=get,init
+  Credits: System.String | nullability=not-null | accessors=get,init
+  Recap: System.String | nullability=not-null | accessors=get,init
+  Commercials: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkClosenessLabels
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkPackChapterDto
@@ -7715,6 +8180,9 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkSetRequest
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BrowserCapabilitiesReportDto
   Browser: System.String | nullability=not-null | accessors=get,init
   Capabilities: MediaEngine.Contracts.Authentication.ClientCapabilitiesDto | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CancelFilmVersionRequest
+  Label: System.String | nullability=nullable | accessors=get,set
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CastReceivers
 
@@ -7877,6 +8345,40 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CreateAudiobookBoo
   Description: System.String | nullability=nullable | accessors=get,init
   IsGlobal: System.Boolean | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.DeliveryDayDto
+  Date: System.DateOnly | nullability=not-null | accessors=get,init
+  Starts: System.Int32 | nullability=not-null | accessors=get,init
+  ViewerSeconds: System.Double | nullability=not-null | accessors=get,init
+  Peak: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.DeliveryReportDto
+  KeepDays: System.Int32 | nullability=not-null | accessors=get,init
+  TimeZone: System.String | nullability=not-null | accessors=get,init
+  AsOf: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  Truncated: System.Boolean | nullability=not-null | accessors=get,init
+  Sessions: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.DeliverySessionDto> | nullability=not-null | accessors=get,init
+  Days: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.DeliveryDayDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.DeliverySessionDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  Profile: System.String | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Device: System.String | nullability=nullable | accessors=get,init
+  Client: System.String | nullability=nullable | accessors=get,init
+  Library: System.String | nullability=nullable | accessors=get,init
+  Kind: System.String | nullability=not-null | accessors=get,init
+  MediaType: System.String | nullability=not-null | accessors=get,init
+  Connection: System.String | nullability=not-null | accessors=get,init
+  Outcome: System.String | nullability=not-null | accessors=get,init
+  StartedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  LastSeen: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  PositionSeconds: System.Double | nullability=not-null | accessors=get,init
+  DurationSeconds: System.Double? | nullability=nullable | accessors=get,init
+  StartedInRange: System.Boolean | nullability=not-null | accessors=get,init
+  ViewerSeconds: System.Double | nullability=not-null | accessors=get,init
+  Method: System.String | nullability=not-null | accessors=get,init
+  Methods: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.DeviceDownloadDto
   AssetId: System.Guid | nullability=not-null | accessors=get,init
   VariantId: System.Guid | nullability=not-null | accessors=get,init
@@ -8009,6 +8511,33 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.EncodeJobDto
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.EncodeJobStatuses
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.FilmVersionDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  Label: System.String | nullability=not-null | accessors=get,set
+  State: System.String | nullability=not-null | accessors=get,set
+  SizeBytes: System.Int64 | nullability=not-null | accessors=get,set
+  ProgressPct: System.Int32 | nullability=not-null | accessors=get,set
+  QueueState: System.String | nullability=nullable | accessors=get,set
+  EstimateMinutes: System.Int32? | nullability=nullable | accessors=get,set
+  Picture: System.String | nullability=nullable | accessors=get,set
+  Audio: System.String | nullability=nullable | accessors=get,set
+  Subtitles: System.String | nullability=nullable | accessors=get,set
+  AudioLanguage: System.String | nullability=nullable | accessors=get,set
+  LastUsedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  KeepForGood: System.Boolean | nullability=not-null | accessors=get,set
+  RemovedOnPurpose: System.Boolean | nullability=not-null | accessors=get,set
+  LastError: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.FilmVersionsDto
+  WorkId: System.Guid | nullability=not-null | accessors=get,set
+  AssetId: System.Guid? | nullability=nullable | accessors=get,set
+  Versions: System.Collections.Generic.List<MediaEngine.Contracts.Playback.FilmVersionDto> | nullability=not-null | accessors=get,set
+  ReadOnlyReason: System.String | nullability=nullable | accessors=get,set
+  HighAddsNothing: System.Boolean | nullability=not-null | accessors=get,set
+  HighAddsNothingReason: System.String | nullability=nullable | accessors=get,set
+  HighSizeEstimateBytes: System.Int64? | nullability=nullable | accessors=get,set
+  HighTimeEstimateMinutes: System.Int32? | nullability=nullable | accessors=get,set
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.GraphicsHardwareDto
   Outcome: System.String | nullability=not-null | accessors=get,init
   CardName: System.String | nullability=nullable | accessors=get,init
@@ -8020,6 +8549,13 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.GraphicsHardwareDt
   TestedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.GraphicsHardwareOutcomes
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.KeepFilmVersionForNowRequest
+  Label: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.KeepFilmVersionRequest
+  Label: System.String | nullability=not-null | accessors=get,set
+  Keep: System.Boolean | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ListenPlaybackCommandActions
 
@@ -8089,6 +8625,101 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ListeningSettingsD
   OutputPreference: System.String | nullability=not-null | accessors=get,set
   SongTableColumns: System.Collections.Generic.Dictionary<System.String, System.String> | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MakeMobileVersionNowRequest
+  Label: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionActiveDayDto
+  Day: System.String | nullability=not-null | accessors=get,set
+  Hours: System.Collections.Generic.List<System.Int32> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionCleanupSettingsDto
+  UnusedDays: System.Int32 | nullability=not-null | accessors=get,set
+  StoragePercentToRemove: System.Int32 | nullability=not-null | accessors=get,set
+  WarnPercent: System.Int32 | nullability=not-null | accessors=get,set
+  TargetPercent: System.Int32 | nullability=not-null | accessors=get,set
+  WarnDaysBefore: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionCleanupWarningDto
+  Count: System.Int32 | nullability=not-null | accessors=get,set
+  BytesToFree: System.Int64 | nullability=not-null | accessors=get,set
+  StartsAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  PlannedRemovals: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionPlannedRemovalDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionEstimateDto
+  FilmCount: System.Int32 | nullability=not-null | accessors=get,set
+  ToMakeCount: System.Int32 | nullability=not-null | accessors=get,set
+  SkippedAddsNothingCount: System.Int32 | nullability=not-null | accessors=get,set
+  TotalSizeBytes: System.Int64 | nullability=not-null | accessors=get,set
+  EstimateMinutes: System.Int32? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionEstimateRequest
+  Filters: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionHighFilterDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionHighFilterDto
+  Kind: System.String | nullability=not-null | accessors=get,set
+  Value: System.String | nullability=nullable | accessors=get,set
+  Days: System.Int32? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionHighRulesDto
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+  Filters: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionHighFilterDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionLibraryDto
+  LibraryId: System.String | nullability=not-null | accessors=get,set
+  Name: System.String | nullability=not-null | accessors=get,set
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+  Reason: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionMeasurementDto
+  Quality: System.String | nullability=not-null | accessors=get,set
+  Encoder: System.String | nullability=not-null | accessors=get,set
+  TimesRealTime: System.Double | nullability=not-null | accessors=get,set
+  MeasuredAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  Slots: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionPauseRequest
+  Hours: System.Int32? | nullability=nullable | accessors=get,set
+  UntilResumed: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionPlannedRemovalDto
+  WorkId: System.Guid | nullability=not-null | accessors=get,set
+  AssetId: System.Guid | nullability=not-null | accessors=get,set
+  Title: System.String | nullability=not-null | accessors=get,set
+  Label: System.String | nullability=not-null | accessors=get,set
+  SizeBytes: System.Int64 | nullability=not-null | accessors=get,set
+  LastActivityAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+  RemoveAfter: System.DateTimeOffset | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionSettingsDto
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+  ActiveHours: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionActiveDayDto> | nullability=not-null | accessors=get,set
+  AlsoWhenIdle: System.Boolean | nullability=not-null | accessors=get,set
+  PausedUntil: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  PausedUntilResumed: System.Boolean | nullability=not-null | accessors=get,set
+  BackgroundSlotShare: System.Double | nullability=not-null | accessors=get,set
+  High: MediaEngine.Contracts.Playback.MobileVersionHighRulesDto | nullability=not-null | accessors=get,set
+  Cleanup: MediaEngine.Contracts.Playback.MobileVersionCleanupSettingsDto | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionStatusDto
+  State: System.String | nullability=not-null | accessors=get,set
+  StateText: System.String | nullability=not-null | accessors=get,set
+  DoneCount: System.Int32 | nullability=not-null | accessors=get,set
+  WaitingCount: System.Int32 | nullability=not-null | accessors=get,set
+  FailedCount: System.Int32 | nullability=not-null | accessors=get,set
+  EstimateMinutes: System.Int32? | nullability=nullable | accessors=get,set
+  StorageUsedBytes: System.Int64 | nullability=not-null | accessors=get,set
+  StorageLimitBytes: System.Int64 | nullability=not-null | accessors=get,set
+  PausedUntil: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  PausedUntilResumed: System.Boolean | nullability=not-null | accessors=get,set
+  Measuring: System.Boolean | nullability=not-null | accessors=get,set
+  NeedsMeasuring: System.Boolean | nullability=not-null | accessors=get,set
+  Measurements: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionMeasurementDto> | nullability=not-null | accessors=get,set
+  Libraries: System.Collections.Generic.List<MediaEngine.Contracts.Playback.MobileVersionLibraryDto> | nullability=not-null | accessors=get,set
+  RunNowActive: System.Boolean | nullability=not-null | accessors=get,set
+  CleanupWarning: MediaEngine.Contracts.Playback.MobileVersionCleanupWarningDto | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.MobileVersionWire
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.NativePlaybackPreferencesDto
   AudioLanguage: System.String | nullability=not-null | accessors=get,init
   SubtitleLanguage: System.String | nullability=not-null | accessors=get,init
@@ -8149,6 +8780,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackChapterKin
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackChapterTitleSources
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackChoiceSources
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackConnectionContextDto
   ConnectionPath: System.String | nullability=not-null | accessors=get,init
   RemoteConnectivityProvider: System.String | nullability=nullable | accessors=get,init
@@ -8157,6 +8790,20 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackConnection
   RoomId: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackConnectionPaths
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackConveniencesDto
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  ShowId: System.Guid? | nullability=nullable | accessors=get,init
+  AudioLanguage: System.String | nullability=nullable | accessors=get,init
+  SubtitleLanguage: System.String | nullability=nullable | accessors=get,init
+  LanguageSource: System.String | nullability=not-null | accessors=get,init
+  ShowChoiceSaved: System.Boolean | nullability=not-null | accessors=get,init
+  Style: MediaEngine.Contracts.Playback.SubtitleStyleDto | nullability=not-null | accessors=get,init
+  StyleIsShowOnly: System.Boolean | nullability=not-null | accessors=get,init
+  SubtitleOffsetSeconds: System.Double | nullability=not-null | accessors=get,init
+  AutoSkip: MediaEngine.Contracts.Playback.AutoSkipModesDto | nullability=not-null | accessors=get,init
+  AutoSkipNoticeSeconds: System.Double | nullability=not-null | accessors=get,init
+  TrackNames: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.TrackNameDto> | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackDeliveryModes
 
@@ -8234,6 +8881,9 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackPathDto
   Phase: System.String | nullability=not-null | accessors=get,init
   PercentPrepared: System.Int32? | nullability=nullable | accessors=get,init
   FailureDetail: System.String | nullability=nullable | accessors=get,init
+  ToneMapped: System.Boolean | nullability=not-null | accessors=get,init
+  ToneMapRanOn: System.String | nullability=not-null | accessors=get,init
+  ToneMapWarning: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackPathPhases
 
@@ -8286,6 +8936,9 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackSubtitleTr
   IsPicture: System.Boolean | nullability=not-null | accessors=get,init
   IsEmbedded: System.Boolean | nullability=not-null | accessors=get,init
   StreamIndex: System.Int32? | nullability=nullable | accessors=get,init
+  Key: System.String | nullability=nullable | accessors=get,init
+  PlainName: System.String | nullability=nullable | accessors=get,init
+  CustomName: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackTechnicalInfoDto
   Container: System.String | nullability=nullable | accessors=get,init
@@ -8301,6 +8954,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackTechnicalI
   FileName: System.String | nullability=nullable | accessors=get,init
   FileSizeBytes: System.Int64? | nullability=nullable | accessors=get,init
   ColorFormat: System.String | nullability=nullable | accessors=get,init
+  AudioFormat: System.String | nullability=nullable | accessors=get,init
+  ChannelLayout: System.String | nullability=nullable | accessors=get,init
   VideoProfile: System.String | nullability=nullable | accessors=get,init
   QualityLabel: System.String | nullability=nullable | accessors=get
 
@@ -8313,6 +8968,13 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackTrackDto
   IsDefault: System.Boolean | nullability=not-null | accessors=get,init
   Channels: System.Int32? | nullability=nullable | accessors=get,init
   BitrateKbps: System.Int32? | nullability=nullable | accessors=get,init
+  Role: System.String | nullability=nullable | accessors=get,init
+  IsExternal: System.Boolean | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=nullable | accessors=get,init
+  PlainName: System.String | nullability=nullable | accessors=get,init
+  CustomName: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackTrackKinds
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerCapabilitiesDto
   CanPlay: System.Boolean | nullability=not-null | accessors=get,init
@@ -8357,6 +9019,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerCommandReque
   RepeatMode: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerCommands
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerConvenienceOptionIds
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerExperienceModes
 
@@ -8539,10 +9203,22 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayingNowRowDto
   DurationSeconds: System.Double? | nullability=nullable | accessors=get,init
   Heaviness: System.String | nullability=nullable | accessors=get,init
   RanOn: System.String | nullability=nullable | accessors=get,init
+  ToneMapRanOn: System.String | nullability=nullable | accessors=get,init
   IsWatched: System.Boolean | nullability=not-null | accessors=get,init
   StopsInSeconds: System.Int32? | nullability=nullable | accessors=get,init
   OfflineQuality: System.String | nullability=nullable | accessors=get,init
   CanStop: System.Boolean | nullability=not-null | accessors=get,init
+  PlaybackState: System.String | nullability=nullable | accessors=get,init
+  ObservedMethod: System.String | nullability=nullable | accessors=get,init
+  Client: System.String | nullability=nullable | accessors=get,init
+  Connection: System.String | nullability=nullable | accessors=get,init
+  Source: System.String | nullability=nullable | accessors=get,init
+  Target: System.String | nullability=nullable | accessors=get,init
+  Encoder: System.String | nullability=nullable | accessors=get,init
+  Reason: System.String | nullability=nullable | accessors=get,init
+  StopToken: System.String | nullability=nullable | accessors=get,init
+  AffectedViewers: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  LastObservedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
   StartedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayingNowSteps
@@ -8589,6 +9265,14 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.RefreshTextTracksR
   track_id: System.Guid? | nullability=nullable | accessors=get,init
   message: System.String | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.RemoveFilmVersionRequest
+  Label: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SaveShowPlaybackChoiceRequest
+  AudioLanguage: System.String | nullability=nullable | accessors=get,init
+  SubtitleLanguage: System.String | nullability=nullable | accessors=get,init
+  Style: MediaEngine.Contracts.Playback.SubtitleStyleDto | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ScrubPreviewIndexDto
   Version: System.Int32 | nullability=not-null | accessors=get,init
   IntervalSeconds: System.Double | nullability=not-null | accessors=get,init
@@ -8605,10 +9289,35 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ScrubPreviewStatus
   BytesUsed: System.Int64 | nullability=not-null | accessors=get,init
   FfmpegAvailable: System.Boolean | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ServerLoadDto
+  At: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  EngineCpu: System.Double? | nullability=nullable | accessors=get,init
+  MemoryBytes: System.Int64 | nullability=not-null | accessors=get,init
+  ConversionCpu: System.Double? | nullability=nullable | accessors=get,init
+  Workers: System.Int32 | nullability=not-null | accessors=get,init
+  Queued: System.Int32 | nullability=not-null | accessors=get,init
+  Occupied: System.Int32 | nullability=not-null | accessors=get,init
+  Slots: System.Int32 | nullability=not-null | accessors=get,init
+  StreamMbps: System.Double? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SetSubtitleOffsetRequest
+  OffsetSeconds: System.Double | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SetTrackNameRequest
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SetVideoOptionRequest
   Id: System.String | nullability=not-null | accessors=get,init
   Value: System.String | nullability=not-null | accessors=get,init
   Browser: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ShowPlaybackChoiceDto
+  ShowId: System.Guid | nullability=not-null | accessors=get,init
+  AudioLanguage: System.String | nullability=nullable | accessors=get,init
+  SubtitleLanguage: System.String | nullability=nullable | accessors=get,init
+  Style: MediaEngine.Contracts.Playback.SubtitleStyleDto | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StopUnwatchedResultDto
   Stopped: System.Int32 | nullability=not-null | accessors=get,init
@@ -8629,6 +9338,27 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleLanguageSe
   SubtitleTextOpacity: System.Int32 | nullability=not-null | accessors=get,set
   SubtitleBackgroundColor: System.String | nullability=not-null | accessors=get,set
   SubtitleBackgroundOpacity: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleOffsetDto
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  OffsetSeconds: System.Double | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleStyleDto
+  Size: System.String | nullability=not-null | accessors=get,init
+  Color: System.String | nullability=not-null | accessors=get,init
+  BackgroundColor: System.String | nullability=not-null | accessors=get,init
+  BackgroundOpacity: System.Int32 | nullability=not-null | accessors=get,init
+  Position: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleSyncRequest
+  Track: System.String | nullability=not-null | accessors=get,init
+  ReferenceTrack: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleSyncResultDto
+  Synced: System.Boolean | nullability=not-null | accessors=get,init
+  OffsetSeconds: System.Double | nullability=not-null | accessors=get,init
+  MatchedLines: System.Int32 | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.TextTrackAlternativeDto
   provider: System.String | nullability=not-null | accessors=get,init
@@ -8695,6 +9425,11 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.TextTrackSourcesRe
   asset_id: System.Guid | nullability=not-null | accessors=get,init
   kind: System.String | nullability=not-null | accessors=get,init
   status: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.TrackNameDto
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.UpdateAudiobookBookmarkRequestDto
   Label: System.String | nullability=nullable | accessors=get,init
@@ -8765,6 +9500,10 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.WatchingSettingsDt
   MobileDataVideoQuality: System.String | nullability=not-null | accessors=get,set
   ConvertOnlyWhenNeeded: System.Boolean | nullability=not-null | accessors=get,set
   AllowHdr: System.Boolean | nullability=not-null | accessors=get,set
+  AutoSkipIntro: System.String | nullability=not-null | accessors=get,set
+  AutoSkipCredits: System.String | nullability=not-null | accessors=get,set
+  AutoSkipRecap: System.String | nullability=not-null | accessors=get,set
+  AutoSkipCommercials: System.String | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Plugins.MediaEngine.Contracts.Plugins.DiscoverUniverseLoreSourcesRequest
   UniverseQid: System.String | nullability=not-null | accessors=get,init
@@ -10326,10 +11065,25 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.AuthSettingsDto
   PublicAddress: System.String | nullability=not-null | accessors=get,init
   CanonicalOriginReady: System.Boolean | nullability=not-null | accessors=get,init
   PasskeyReady: System.Boolean | nullability=not-null | accessors=get,init
-  RecoveryDeliveryReady: System.Boolean | nullability=not-null | accessors=get,init
   RestartRequired: System.Boolean | nullability=not-null | accessors=get,init
   ExternalProviders: System.Collections.Generic.List<MediaEngine.Contracts.Settings.ExternalAuthProviderDto> | nullability=not-null | accessors=get,init
-  PasswordReset: MediaEngine.Contracts.Settings.PasswordResetDeliveryDto | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.AwayCertificateStates
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.AwayConnectionReasons
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.AwayConnectionSituations
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.AwayConnectionStatusDto
+  Situation: System.String | nullability=not-null | accessors=get,set
+  Summary: System.String | nullability=not-null | accessors=get,set
+  Reason: System.String | nullability=nullable | accessors=get,set
+  NextStep: System.String | nullability=nullable | accessors=get,set
+  PublicUrl: System.String | nullability=nullable | accessors=get,set
+  CheckedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  CertificateState: System.String | nullability=not-null | accessors=get,set
+  CertificateExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  PlainAddressAllowed: System.Boolean | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.BrowseServerFoldersRequest
   StorageLocationId: System.String | nullability=not-null | accessors=get,init
@@ -10841,14 +11595,6 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.OutsideSignInDto
 
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.OutsideSignInMethods
 
-MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.PasswordResetDeliveryDto
-  Mode: System.String | nullability=not-null | accessors=get,init
-  SmtpHost: System.String | nullability=not-null | accessors=get,init
-  SmtpPort: System.Int32 | nullability=not-null | accessors=get,init
-  FromAddress: System.String | nullability=not-null | accessors=get,init
-  Configured: System.Boolean | nullability=not-null | accessors=get,init
-  Ready: System.Boolean | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.PathTestResultDto
   Path: System.String | nullability=not-null | accessors=get,init
   Exists: System.Boolean | nullability=not-null | accessors=get,init
@@ -11138,6 +11884,8 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RemoteNetworkSetti
   AutomaticRouterConfiguration: System.Boolean | nullability=not-null | accessors=get,set
   ExternalPort: System.Int32? | nullability=nullable | accessors=get,set
   TlsTerminationPort: System.Int32? | nullability=nullable | accessors=get,set
+  BuiltInHttps: System.Boolean | nullability=not-null | accessors=get,set
+  HttpsPort: System.Int32? | nullability=nullable | accessors=get,set
   PublicHostname: System.String | nullability=nullable | accessors=get,set
   ProxyPort: System.Int32? | nullability=nullable | accessors=get,set
   TrustedProxies: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
@@ -11174,6 +11922,43 @@ MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RetailScoringPolic
   CreatorListMode: System.String | nullability=not-null | accessors=get,set
   AutoAcceptThreshold: System.Double? | nullability=nullable | accessors=get,set
   AmbiguousThreshold: System.Double? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorCertificateStates
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorManualStepsDto
+  ComputerAddress: System.String | nullability=nullable | accessors=get,set
+  Port: System.Int32 | nullability=not-null | accessors=get,set
+  Protocol: System.String | nullability=not-null | accessors=get,set
+  RouterAddress: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorPortRequest
+  Port: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorSituations
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorStatusDto
+  Situation: System.String | nullability=not-null | accessors=get,set
+  Port: System.Int32 | nullability=not-null | accessors=get,set
+  Steps: System.Collections.Generic.List<MediaEngine.Contracts.Settings.RouterDoorStepDto> | nullability=not-null | accessors=get,set
+  Summary: System.String | nullability=not-null | accessors=get,set
+  NextFreePort: System.Int32? | nullability=nullable | accessors=get,set
+  Manual: MediaEngine.Contracts.Settings.RouterDoorManualStepsDto | nullability=nullable | accessors=get,set
+  Method: System.String | nullability=nullable | accessors=get,set
+  SecureConnectionAvailable: System.Boolean | nullability=not-null | accessors=get,set
+  CertificateState: System.String | nullability=not-null | accessors=get,set
+  CertificateExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  CertificateExpiresSoon: System.Boolean | nullability=not-null | accessors=get,set
+  RestartRequired: System.Boolean | nullability=not-null | accessors=get,set
+  SharedAddress: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorStepDto
+  Key: System.String | nullability=not-null | accessors=get,set
+  Status: System.String | nullability=not-null | accessors=get,set
+  Detail: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorStepKeys
+
+MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.RouterDoorStepStatuses
 
 MediaEngine.Contracts.Settings.MediaEngine.Contracts.Settings.SaveSeriesMissingItemPreferenceRequest
   MediaType: System.String | nullability=not-null | accessors=get,init
@@ -11520,7 +12305,6 @@ MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupAdministratorReques
   SignIn: System.String | nullability=not-null | accessors=get,init
   OriginalClientIngress: System.String | nullability=not-null | accessors=get,init
   Pin: System.String | nullability=nullable | accessors=get,init
-  Email: System.String | nullability=not-null | accessors=get,init
   Password: System.String | nullability=not-null | accessors=get,init
   DisplayName: System.String | nullability=not-null | accessors=get,init
   DeviceId: System.String | nullability=not-null | accessors=get,init
@@ -11543,6 +12327,7 @@ MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupBackupInspectionDto
   ConfigurationFiles: System.Int32 | nullability=not-null | accessors=get,init
   Warning: System.String | nullability=not-null | accessors=get,init
   Contents: MediaEngine.Contracts.System.BackupContentsDto | nullability=nullable | accessors=get,init
+  MissingFolders: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.System.RestoreFolderDto> | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupBeginRefusalDto
   Reason: System.String | nullability=not-null | accessors=get,init
@@ -11561,6 +12346,42 @@ MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCapabilityDto
   Required: System.Boolean | nullability=not-null | accessors=get,init
   Detail: System.String | nullability=not-null | accessors=get,init
   RepairTarget: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudBackupDto
+  Name: System.String | nullability=not-null | accessors=get,init
+  CreatedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  SizeBytes: System.Int64 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudBackupListDto
+  State: System.String | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=nullable | accessors=get,init
+  Backups: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Setup.SetupCloudBackupDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudBackupListStates
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudOpenOutcomes
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudOpenRequest
+  Name: System.String | nullability=not-null | accessors=get,init
+  Passphrase: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudOpenResultDto
+  Outcome: System.String | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=nullable | accessors=get,init
+  RetryAfterSeconds: System.Int32 | nullability=not-null | accessors=get,init
+  Inspection: MediaEngine.Contracts.Setup.SetupBackupInspectionDto | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudSignInDto
+  SignInId: System.String | nullability=not-null | accessors=get,init
+  Address: System.String | nullability=nullable | accessors=get,init
+  Code: System.String | nullability=nullable | accessors=get,init
+  ExpiresAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudSignInStatusDto
+  Status: System.String | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupCloudSignInStatuses
 
 MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupLocaleDto
   DisplayLanguage: System.String | nullability=not-null | accessors=get,init
@@ -11602,6 +12423,8 @@ MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupRestoreConfirmation
   Scheduled: System.Boolean | nullability=not-null | accessors=get,init
   RestartRequired: System.Boolean | nullability=not-null | accessors=get,init
   Message: System.String | nullability=not-null | accessors=get,init
+  FoldersToScan: System.Int32 | nullability=not-null | accessors=get,init
+  FoldersOffline: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupServerIdentityDto
   ServerName: System.String | nullability=not-null | accessors=get,init
@@ -11638,6 +12461,63 @@ MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupStepStatusDto
 
 MediaEngine.Contracts.Setup.MediaEngine.Contracts.Setup.SetupWorkflow
 
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.HouseholdMessageDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  Body: System.String | nullability=not-null | accessors=get,set
+  SentAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.HouseholdMessageListResponse
+  Messages: System.Collections.Generic.List<MediaEngine.Contracts.SmallExtras.HouseholdMessageDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.ProfileExtrasParentChoiceDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,set
+  DisplayName: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.ProfileExtrasSettingsDto
+  ThemeMusicEnabled: System.Boolean | nullability=not-null | accessors=get,set
+  DigestEnabled: System.Boolean | nullability=not-null | accessors=get,set
+  DigestCopyToProfileId: System.Guid? | nullability=nullable | accessors=get,set
+  IsKidsProfile: System.Boolean | nullability=not-null | accessors=get,set
+  ParentChoices: System.Collections.Generic.List<MediaEngine.Contracts.SmallExtras.ProfileExtrasParentChoiceDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.SaveProfileExtrasSettingsRequest
+  ThemeMusicEnabled: System.Boolean | nullability=not-null | accessors=get,set
+  DigestEnabled: System.Boolean | nullability=not-null | accessors=get,set
+  DigestCopyToProfileId: System.Guid? | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.SendHouseholdMessageRequest
+  Body: System.String | nullability=not-null | accessors=get,set
+  Everyone: System.Boolean | nullability=not-null | accessors=get,set
+  ProfileIds: System.Collections.Generic.List<System.Guid> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.ThemeMusicDto
+  Enabled: System.Boolean | nullability=not-null | accessors=get,set
+  Available: System.Boolean | nullability=not-null | accessors=get,set
+  Volume: System.Double | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.WeeklyDigestDto
+  Id: System.Guid | nullability=not-null | accessors=get,set
+  ProfileId: System.Guid | nullability=not-null | accessors=get,set
+  ProfileName: System.String | nullability=not-null | accessors=get,set
+  IsOwn: System.Boolean | nullability=not-null | accessors=get,set
+  WeekStart: System.String | nullability=not-null | accessors=get,set
+  WeekEnd: System.String | nullability=not-null | accessors=get,set
+  WatchedTitles: System.Int32 | nullability=not-null | accessors=get,set
+  WatchedMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  ListenedItems: System.Int32 | nullability=not-null | accessors=get,set
+  ListenedMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  ReadTitles: System.Int32 | nullability=not-null | accessors=get,set
+  ReadMinutes: System.Int32 | nullability=not-null | accessors=get,set
+  FinishedTitles: System.Int32 | nullability=not-null | accessors=get,set
+  AddedTitles: System.Int32 | nullability=not-null | accessors=get,set
+  AddedCapped: System.Boolean | nullability=not-null | accessors=get,set
+  GeneratedAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.SmallExtras.MediaEngine.Contracts.SmallExtras.WeeklyDigestListResponse
+  Digests: System.Collections.Generic.List<MediaEngine.Contracts.SmallExtras.WeeklyDigestDto> | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Startup.MediaEngine.Contracts.Startup.DetailJsonWarmup
+
 MediaEngine.Contracts.Startup.MediaEngine.Contracts.Startup.ProcessInstanceLease
   IsAcquired: System.Boolean | nullability=not-null | accessors=get
 
@@ -11663,9 +12543,11 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.BackupStateDto
   WaitingPeriodDays: System.Int32 | nullability=not-null | accessors=get,init
   StillWaiting: System.Int32 | nullability=not-null | accessors=get,init
   LatestRestore: MediaEngine.Contracts.System.LatestRestoreDto | nullability=nullable | accessors=get,init
+  KeptFixes: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.ConfirmSetupRestoreRequest
   KeysPin: System.String | nullability=nullable | accessors=get,init
+  FolderMoves: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.System.RestoreFolderMoveDto> | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.CreateBackupRequest
   KeysPin: System.String | nullability=nullable | accessors=get,init
@@ -11686,6 +12568,14 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.LatestRestoreDto
   Attached: System.Int32 | nullability=not-null | accessors=get,init
   Yielded: System.Int32 | nullability=not-null | accessors=get,init
   Purged: System.Int32 | nullability=not-null | accessors=get,init
+  RebuildingFromFolders: System.Boolean | nullability=not-null | accessors=get,init
+  FoldersScanning: System.Int32 | nullability=not-null | accessors=get,init
+  FoldersOffline: System.Int32 | nullability=not-null | accessors=get,init
+  FixesApplied: System.Int32 | nullability=not-null | accessors=get,init
+  FixesSentToReview: System.Int32 | nullability=not-null | accessors=get,init
+  FixesWaiting: System.Int32 | nullability=not-null | accessors=get,init
+  FixesBeingApplied: System.Int32 | nullability=not-null | accessors=get,init
+  FixesKeptCurrent: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.LogExportLevels
 
@@ -11718,6 +12608,14 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.LogRetentionStatusDto
   LogFileCount: System.Int32 | nullability=not-null | accessors=get,init
   LogTotalBytes: System.Int64 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.System.MediaEngine.Contracts.System.RestoreFolderDto
+  Path: System.String | nullability=not-null | accessors=get,init
+  LibraryName: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.System.MediaEngine.Contracts.System.RestoreFolderMoveDto
+  OldPath: System.String | nullability=not-null | accessors=get,init
+  NewPath: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.RestoreValidationResultDto
   Valid: System.Boolean | nullability=not-null | accessors=get,init
   FileName: System.String | nullability=not-null | accessors=get,init
@@ -11728,6 +12626,7 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.RestoreValidationResul
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.ScheduleRestoreRequest
   FileName: System.String | nullability=not-null | accessors=get,init
   KeysPin: System.String | nullability=nullable | accessors=get,init
+  FolderMoves: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.System.RestoreFolderMoveDto> | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.ScheduleRestoreResultDto
   Scheduled: System.Boolean | nullability=not-null | accessors=get,init
@@ -11735,6 +12634,9 @@ MediaEngine.Contracts.System.MediaEngine.Contracts.System.ScheduleRestoreResultD
   Message: System.String | nullability=not-null | accessors=get,init
   KeysStatus: System.String | nullability=nullable | accessors=get,init
   RestoredKeys: System.Collections.Generic.IReadOnlyList<System.String> | nullability=nullable | accessors=get,init
+  FoldersToScan: System.Int32 | nullability=not-null | accessors=get,init
+  FoldersOffline: System.Int32 | nullability=not-null | accessors=get,init
+  FoldersRepointed: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.System.MediaEngine.Contracts.System.ScheduledTaskDto
   Key: System.String | nullability=not-null | accessors=get,set
@@ -11839,6 +12741,135 @@ MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.TasteViewDto
   IncludesOthers: System.Boolean | nullability=not-null | accessors=get,set
   People: System.Collections.Generic.List<MediaEngine.Contracts.Taste.TastePersonDto> | nullability=not-null | accessors=get,set
   Suggestions: MediaEngine.Contracts.Taste.TasteSuggestionsDto | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.BeginTuvimaIdInvitationRequest
+  Code: System.String | nullability=not-null | accessors=get,init
+  CallbackOrigin: System.String | nullability=not-null | accessors=get,init
+  ReturnPath: System.String | nullability=nullable | accessors=get,init
+  InviteRef: System.String | nullability=nullable | accessors=get,init
+  OriginalClientIngress: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInRequest
+  CallbackOrigin: System.String | nullability=not-null | accessors=get,init
+  ReturnPath: System.String | nullability=nullable | accessors=get,init
+  ProfileName: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.BeginTuvimaIdSignInResponse
+  Outcome: System.String | nullability=not-null | accessors=get,set
+  AuthorizationUrl: System.String | nullability=nullable | accessors=get,set
+  BrowserBinding: System.String | nullability=nullable | accessors=get,set
+  ExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  RetryAfterSeconds: System.Int32? | nullability=nullable | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.ChatPassResponse
+  Pass: System.String | nullability=not-null | accessors=get,set
+  ExpiresAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.ChatPassStatusResponse
+  HasPass: System.Boolean | nullability=not-null | accessors=get,set
+  CanOffer: System.Boolean | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.CompleteTuvimaIdSignInRequest
+  State: System.String | nullability=not-null | accessors=get,init
+  Code: System.String | nullability=nullable | accessors=get,init
+  Error: System.String | nullability=nullable | accessors=get,init
+  BrowserBinding: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.CompleteTuvimaIdSignInResponse
+  Outcome: System.String | nullability=not-null | accessors=get,set
+  TransactionTicket: System.String | nullability=nullable | accessors=get,set
+  ExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  Purpose: System.String | nullability=nullable | accessors=get,set
+  Person: System.String | nullability=nullable | accessors=get,set
+  Mfa: System.Boolean | nullability=not-null | accessors=get,set
+  ReturnPath: System.String | nullability=nullable | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+  ChatPass: System.String | nullability=nullable | accessors=get,set
+  ChatPassExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  AuthorizationUrl: System.String | nullability=nullable | accessors=get,set
+  BrowserBinding: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdAvailabilityNotices
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdInvitationOutcomes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdInvitationResult
+  Outcome: System.String | nullability=not-null | accessors=get,set
+  MaskedEmail: System.String | nullability=nullable | accessors=get,set
+  ExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  RetryAfterSeconds: System.Int32? | nullability=nullable | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdLinkPollResponse
+  Outcome: System.String | nullability=not-null | accessors=get,set
+  SubscribeUrl: System.String | nullability=nullable | accessors=get,set
+  ServerLimit: System.Int32? | nullability=nullable | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdLinkStates
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPersonStates
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPlanResponse
+  State: System.String | nullability=not-null | accessors=get,set
+  UnknownReason: System.String | nullability=nullable | accessors=get,set
+  Features: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
+  PaidThrough: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  GraceUntil: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  SuspendedReason: System.String | nullability=nullable | accessors=get,set
+  IdSignInAvailable: System.Boolean | nullability=not-null | accessors=get,set
+  IdSignInPaused: System.Boolean | nullability=not-null | accessors=get,set
+  PeopleNeedingLocalPassword: System.Int32 | nullability=not-null | accessors=get,set
+  HouseholdsCount: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPlanStates
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPlanUnknownReasons
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdPollOutcomes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdRoutes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdSignInAvailability
+  Available: System.Boolean | nullability=not-null | accessors=get,set
+  Notice: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdSignInBeginOutcomes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdSignInCompleteOutcomes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdSignInRefusalCodes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdSignInRoutes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdStartLinkRequest
+  ServerName: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdStartLinkResponse
+  Outcome: System.String | nullability=not-null | accessors=get,set
+  UserCode: System.String | nullability=nullable | accessors=get,set
+  VerificationUri: System.String | nullability=nullable | accessors=get,set
+  VerificationUriComplete: System.String | nullability=nullable | accessors=get,set
+  ExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  IntervalSeconds: System.Int32? | nullability=nullable | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdStartOutcomes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdStatusResponse
+  State: System.String | nullability=not-null | accessors=get,set
+  ServerName: System.String | nullability=nullable | accessors=get,set
+  LinkedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,set
+  HasKey: System.Boolean | nullability=not-null | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
+  Plan: MediaEngine.Contracts.TuvimaId.TuvimaIdPlanResponse | nullability=nullable | accessors=get,set
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdUnlinkOutcomes
+
+MediaEngine.Contracts.TuvimaId.MediaEngine.Contracts.TuvimaId.TuvimaIdUnlinkResponse
+  Outcome: System.String | nullability=not-null | accessors=get,set
+  Message: System.String | nullability=nullable | accessors=get,set
 
 MediaEngine.Contracts.Universe.MediaEngine.Contracts.Universe.EntityAppearanceGroupDto
   MediaKind: System.String | nullability=not-null | accessors=get,init
@@ -12641,6 +13672,209 @@ MediaEngine.Contracts.Vault.MediaEngine.Contracts.Vault.VaultViewPreferences
   ShowQuickCheck: System.Boolean | nullability=not-null | accessors=get,init
   HoverStills: System.Boolean | nullability=not-null | accessors=get,init
   HiddenReminderDismissed: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAdviceKinds
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEventDto
+  Id: System.String | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Description: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEvents
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementPayload
+  SessionId: System.Guid | nullability=not-null | accessors=get,init
+  Actor: System.String | nullability=not-null | accessors=get,init
+  Action: System.String | nullability=nullable | accessors=get,init
+  Reason: System.String | nullability=nullable | accessors=get,init
+  Members: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  MemberCount: System.Int32 | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementSettingsDto
+  AllOff: System.Boolean | nullability=not-null | accessors=get,init
+  AllowTitles: System.Boolean | nullability=not-null | accessors=get,init
+  Events: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEventDto> | nullability=not-null | accessors=get,init
+  WebhookCount: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementSettingsUpdateDto
+  AllOff: System.Boolean? | nullability=nullable | accessors=get,init
+  AllowTitles: System.Boolean? | nullability=nullable | accessors=get,init
+  ApprovalHash: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherBandwidthEstimateDto
+  People: System.Int32 | nullability=not-null | accessors=get,init
+  Height: System.Int32 | nullability=not-null | accessors=get,init
+  PerPersonMbps: System.Double | nullability=not-null | accessors=get,init
+  TotalMbps: System.Double | nullability=not-null | accessors=get,init
+  PerPersonText: System.String | nullability=not-null | accessors=get,init
+  TotalText: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatCapsDto
+  People: System.Int32 | nullability=not-null | accessors=get,init
+  Chars: System.Int32 | nullability=not-null | accessors=get,init
+  Rooms: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatCardAnswerDto
+  Agreed: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatCardDto
+  Title: System.String | nullability=not-null | accessors=get,init
+  Points: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  Accept: System.String | nullability=not-null | accessors=get,init
+  Decline: System.String | nullability=not-null | accessors=get,init
+  Agreed: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatErrors
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatReasons
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatRemovalDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatRoutes
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatSeatDto
+  Ticket: System.String | nullability=not-null | accessors=get,init
+  Address: System.String | nullability=not-null | accessors=get,init
+  Heading: System.String | nullability=not-null | accessors=get,init
+  Seat: System.String | nullability=not-null | accessors=get,init
+  ExpiresAtUtc: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  Caps: MediaEngine.Contracts.WatchTogether.WatchTogetherChatCapsDto | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatStatusDto
+  SessionId: System.Guid | nullability=not-null | accessors=get,init
+  Available: System.Boolean | nullability=not-null | accessors=get,init
+  On: System.Boolean | nullability=not-null | accessors=get,init
+  Reason: System.String | nullability=nullable | accessors=get,init
+  Heading: System.String | nullability=nullable | accessors=get,init
+  Caps: MediaEngine.Contracts.WatchTogether.WatchTogetherChatCapsDto | nullability=not-null | accessors=get,init
+  TuvimaIdAddress: System.String | nullability=nullable | accessors=get,init
+  TuvimaIdClientId: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherChatSwitchDto
+  On: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherClientMethods
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherControlActions
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherControlRequestDto
+  Action: System.String | nullability=not-null | accessors=get,init
+  PositionSeconds: System.Double? | nullability=nullable | accessors=get,init
+  Rate: System.Double? | nullability=nullable | accessors=get,init
+  AssetId: System.Guid? | nullability=nullable | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherEndedDto
+  SessionId: System.Guid | nullability=not-null | accessors=get,init
+  Reason: System.String | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteDto
+  SessionId: System.Guid | nullability=not-null | accessors=get,init
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
+  HostDisplayName: System.String | nullability=not-null | accessors=get,init
+  InvitedAtUtc: System.DateTimeOffset | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteListDto
+  Invites: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherInviteDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteRequestDto
+  ProfileIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteResultDto
+  Invited: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+  NotInvited: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherRefusedInviteDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteeDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  DisplayName: System.String | nullability=not-null | accessors=get,init
+  AvatarColor: System.String | nullability=nullable | accessors=get,init
+  IsOnline: System.Boolean | nullability=not-null | accessors=get,init
+  AwayReady: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherInviteeListDto
+  Invitees: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherInviteeDto> | nullability=not-null | accessors=get,init
+  AwayAccessOn: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherLastActionDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  DisplayName: System.String | nullability=not-null | accessors=get,init
+  Action: System.String | nullability=not-null | accessors=get,init
+  AtUtc: System.DateTimeOffset | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherMemberDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  DisplayName: System.String | nullability=not-null | accessors=get,init
+  AvatarColor: System.String | nullability=nullable | accessors=get,init
+  IsHost: System.Boolean | nullability=not-null | accessors=get,init
+  IsBuffering: System.Boolean | nullability=not-null | accessors=get,init
+  IsBehind: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherPlayStates
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherRefusals
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherRefusedInviteDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  Reason: System.String | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherReportDto
+  PositionSeconds: System.Double | nullability=not-null | accessors=get,init
+  IsBuffering: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherRoutes
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherSessionDto
+  SessionId: System.Guid | nullability=not-null | accessors=get,init
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
+  State: System.String | nullability=not-null | accessors=get,init
+  PositionSeconds: System.Double | nullability=not-null | accessors=get,init
+  Rate: System.Double | nullability=not-null | accessors=get,init
+  ServerTimeUtc: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  Version: System.Int64 | nullability=not-null | accessors=get,init
+  HostOnlyControl: System.Boolean | nullability=not-null | accessors=get,init
+  WaitingForProfileId: System.Guid? | nullability=nullable | accessors=get,init
+  Members: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherMemberDto> | nullability=not-null | accessors=get,init
+  LastAction: MediaEngine.Contracts.WatchTogether.WatchTogetherLastActionDto | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherSettingsDto
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  AllowInvites: System.Boolean | nullability=not-null | accessors=get,init
+  KidsMayJoin: System.Boolean | nullability=not-null | accessors=get,init
+  IsKidsProfile: System.Boolean | nullability=not-null | accessors=get,init
+  AnnounceSessions: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherSettingsUpdateDto
+  AllowInvites: System.Boolean? | nullability=nullable | accessors=get,init
+  KidsMayJoin: System.Boolean? | nullability=nullable | accessors=get,init
+  AnnounceSessions: System.Boolean? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherStartRequestDto
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid? | nullability=nullable | accessors=get,init
+  HostOnlyControl: System.Boolean | nullability=not-null | accessors=get,init
+  InviteProfileIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherStartResultDto
+  Session: MediaEngine.Contracts.WatchTogether.WatchTogetherSessionDto | nullability=not-null | accessors=get,init
+  Invited: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+  NotInvited: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.WatchTogether.WatchTogetherRefusedInviteDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.WatchTogether.MediaEngine.Contracts.WatchTogether.WatchTogetherSyncAdviceDto
+  Action: System.String | nullability=not-null | accessors=get,init
+  TargetPositionSeconds: System.Double | nullability=not-null | accessors=get,init
+  SpeedFactor: System.Double | nullability=not-null | accessors=get,init
+  DriftSeconds: System.Double | nullability=not-null | accessors=get,init
+  ShowCatchingUp: System.Boolean | nullability=not-null | accessors=get,init
+  SuggestLowerQuality: System.Boolean | nullability=not-null | accessors=get,init
+  State: System.String | nullability=not-null | accessors=get,init
+  Rate: System.Double | nullability=not-null | accessors=get,init
+  Version: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.WriteBack.MediaEngine.Contracts.WriteBack.AssetFileWriteStatusDto
   Waiting: System.Boolean | nullability=not-null | accessors=get,init

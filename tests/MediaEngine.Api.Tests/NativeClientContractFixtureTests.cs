@@ -189,6 +189,33 @@ public sealed class NativeClientContractFixtureTests
     }
 
     [Fact]
+    public void FilmVersionsFixture_MatchesThePublishedContractTypeAndStatesTheSheetWords()
+    {
+        // The phone apps draw their Download sheet from this answer (spec mobile-versions-of-films section 6): Mobile first, High only when it exists.
+        var film = Read<FilmVersionsDto>("film-versions.json");
+
+        Assert.NotEqual(Guid.Empty, film.WorkId);
+        Assert.NotNull(film.AssetId);
+        Assert.Null(film.ReadOnlyReason);
+        Assert.Equal([MobileVersionWire.LabelMobile, MobileVersionWire.LabelHigh], film.Versions.Select(version => version.Label));
+        var mobile = film.Versions[0];
+        Assert.Equal(MobileVersionWire.StateReady, mobile.State);
+        Assert.Equal(734_003_200, mobile.SizeBytes);
+        Assert.False(string.IsNullOrWhiteSpace(mobile.Audio));
+        Assert.Equal(MobileVersionWire.StatePreparing, film.Versions[1].State);
+        Assert.Equal(35, film.Versions[1].ProgressPct);
+        Assert.Equal(MobileVersionWire.QueueReady, mobile.QueueState);
+        Assert.Null(mobile.EstimateMinutes);
+        Assert.Equal(MobileVersionWire.QueuePreparing, film.Versions[1].QueueState);
+        Assert.Equal(40, film.Versions[1].EstimateMinutes);
+        Assert.False(film.HighAddsNothing);
+        Assert.Equal(5_368_709_120L, film.HighSizeEstimateBytes);
+        Assert.Equal(30, film.HighTimeEstimateMinutes);
+
+        AssertSameWireNames("film-versions.json", film);
+    }
+
+    [Fact]
     public void OfflineRequests_UseSnakeCaseWireNames()
     {
         var upsert = JsonSerializer.Serialize(new UpsertDeviceDownloadRequest

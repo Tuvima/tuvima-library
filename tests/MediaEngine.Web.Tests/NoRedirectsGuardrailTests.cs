@@ -24,13 +24,15 @@ public sealed class NoRedirectsGuardrailTests
         ["Components/Pages/BookReader.razor"] = "Item removed: the open book left the library while it was open, so the reader leaves to Home (an action's result).",
         ["Components/Pages/SetupPage.razor"] = "Setup ended: full reload to Home or the sign-in page when first-run setup completes.",
         ["Components/Browse/MediaBrowseShell.Filters.cs"] = "Own filter: the browse page rewriting its own filter, sort and display choices in its own address.",
+        ["Components/Settings/PlayingNow/DeliveryReport.razor"] = "Own filter: History and Usage update the current report's activity and date range and clear its delivery filter.",
         ["Components/Pages/SearchPage.razor"] = "Own filter: the search page rewriting its own query in its own address.",
         ["Components/Pages/MyListPage.razor.cs"] = "Own filter: My List rewriting its own kind and sort address (and dropping a choice the Engine refuses).",
         ["Components/Pages/ShelfGridPage.razor.cs"] = "Own filter: the View all grid rewriting its own sort and filter address (and dropping a choice the Engine refuses).",
         ["Components/Settings/NeedsReviewPageContent.razor"] = "Own filter: the Needs Review list rewriting its own library filter address.",
         ["Components/Settings/Libraries/LibrariesOverview.razor"] = "Own filter: the Libraries overview rewriting its own area chip address.",
-        ["Program.cs"] = "Culture cookie: the language change returns to the page the person was on.",
+        ["Startup/DashboardPipelineExtensions.cs"] = "Culture cookie: the language change returns to the page the person was on.",
         ["Services/Integration/DashboardAuthenticationEndpoints.cs"] = "Sign-in, sign-out, setup and change-password gates (security, not navigation).",
+        ["Services/Integration/DashboardTuvimaIdSignInEndpoints.cs"] = "Sign-in flow (security, not navigation): beginning sends the browser to Tuvima ID's sign-in page, and the callback sends it on to the sign-in page or the address the person chose.",
         ["Services/Integration/PasswordChangeRedirectMiddleware.cs"] = "Change-password gate: a signed-in person who must change their password is held on that page.",
     };
 

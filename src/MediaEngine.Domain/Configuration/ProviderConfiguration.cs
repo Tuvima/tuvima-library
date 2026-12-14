@@ -558,6 +558,9 @@ public sealed class ProviderRateLimitConfiguration
     [JsonPropertyName("requests_per_minute")]
     public int? RequestsPerMinute { get; set; }
 
+    [JsonPropertyName("requests_per_resource_per_hour")]
+    public int? RequestsPerResourcePerHour { get; set; }
+
     [JsonPropertyName("burst")]
     public int Burst { get; set; } = 1;
 
@@ -673,7 +676,17 @@ public sealed class HttpClientConfig
     /// Stored in the provider config file. Empty or <c>null</c> = no key configured.
     /// </summary>
     [JsonPropertyName("api_key")]
-    public string? ApiKey { get; set; }
+    public string? ConfiguredApiKey { get; set; }
+
+    [JsonIgnore]
+    public string? ProjectKey { get; set; }
+
+    [JsonIgnore]
+    public string? ApiKey
+    {
+        get => string.IsNullOrWhiteSpace(ConfiguredApiKey) ? ProjectKey : ConfiguredApiKey;
+        set => ConfiguredApiKey = value;
+    }
 
     /// <summary>Optional administrator supplied replacement for an application managed API key.</summary>
     [JsonPropertyName("api_key_override")]

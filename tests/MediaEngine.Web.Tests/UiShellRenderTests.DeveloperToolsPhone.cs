@@ -7,8 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MediaEngine.Web.Tests;
 
 /// <summary>
-/// Developer Tools on a phone (Settings alignment D13): an administrator opens each tester at phone size and sees the tool itself,
-/// never the "use a larger screen" page. The static half is <see cref="SettingsPhoneGateGuardrailTests"/>.
+/// Developer Tools on a phone (Settings alignment D13) follow the same packaging rules as desktop.
+/// The static half is <see cref="SettingsPhoneGateGuardrailTests"/>.
 /// </summary>
 public sealed partial class UiShellRenderTests
 {
@@ -24,7 +24,7 @@ public sealed partial class UiShellRenderTests
     [InlineData("developer", "[data-temporary-tool='provider-tester']")]
     [InlineData("enrichment-tester", "[data-temporary-tool='enrichment-tester']")]
     [InlineData("development-data", "[data-temporary-page='development-tools']")]
-    public async Task DeveloperTools_OnAPhone_ShowTheToolAndNoLargerScreenMessage(string address, string toolSelector)
+    public async Task DeveloperTools_OnAPhone_RespectDashboardPackagingWithoutALargerScreenMessage(string address, string toolSelector)
     {
         UseDevelopmentTools(new DevelopmentToolsResponse(EnrichmentTester: true, DevelopmentData: true));
         // The Enrichment Tester reads through the circuit's own HTTP client factory; it only draws its form here and sends nothing.
@@ -34,7 +34,7 @@ public sealed partial class UiShellRenderTests
 
         var cut = OpenSettingsAt(address);
 
-        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(toolSelector)));
+        cut.WaitForAssertion(() => AssertToolForDashboardBuild(cut, toolSelector));
         foreach (var phrase in LargerScreenWording)
         {
             Assert.DoesNotContain(phrase, cut.Markup, StringComparison.OrdinalIgnoreCase);

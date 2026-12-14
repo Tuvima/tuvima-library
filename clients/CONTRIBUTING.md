@@ -36,6 +36,7 @@ Ask first: GPL 2 only. Not allowed: SSPL, Commons Clause, proprietary. Credit it
 | android (mobile, tv) | Jetpack Compose and Material 3 | Apache 2.0 |
 | android (mobile, tv) | AndroidX Media3 (ExoPlayer, HLS, session, UI) | Apache 2.0 |
 | android (core) | kotlinx.coroutines | Apache 2.0 |
+| android (core) | OkHttp 4.12.0 (the Watch Together chat WebSocket; added 2026-12-10) | Apache 2.0 |
 | apple | none (Apple's own frameworks only) | n/a |
 | roku | none (Roku's own SceneGraph) | n/a |
 

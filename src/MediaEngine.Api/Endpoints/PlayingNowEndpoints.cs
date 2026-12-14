@@ -1,6 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +17,49 @@ internal static class PlayingNowEndpoints
     {
         var group = app.MapGroup("/playback/playing-now").WithTags("Playback");
 
+        group.AddEndpointFilter(async (context, next) =>
+        {
+            context.HttpContext.Response.Headers.CacheControl = "no-store";
+            return await next(context).ConfigureAwait(false);
+        });
+
+        group.MapGet("/history", (int days, string kind, string? date, [FromServices] DeliveryDiagnostics diagnostics, CancellationToken ct) =>
+        {
+            DateOnly? end = null;
+            if (!string.IsNullOrEmpty(date))
+            {
+                if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", out var parsed) || parsed.Year is < 2000 or > 9998)
+                {
+                    return ApiErrors.BadRequest("Use a calendar date in yyyy-MM-dd format.");
+                }
+
+                end = parsed;
+            }
+            if (days is < 1 or > 30 || kind is not ("watch" or "listen"))
+            {
+                return ApiErrors.BadRequest("Choose watch or listen and a period of 1 to 30 days.");
+            }
+
+            return Results.Ok(diagnostics.Report(days, kind, end, ct));
+        }).WithName("DeliveryHistory").WithSummary("Summarizes confirmed playback in server calendar days.")
+          .Produces<DeliveryReportDto>().RequireAdmin();
+
+        group.MapGet("/performance", ([FromServices] DeliveryDiagnostics diagnostics) => Results.Ok(diagnostics.Performance()))
+            .WithName("PlaybackPerformance").WithSummary("Returns the last fifteen minutes of Engine and conversion load.")
+            .Produces<ServerLoadDto[]>().RequireAdmin();
+
+        group.MapPost("/retention", async (int days, [FromServices] DeliveryDiagnostics diagnostics, CancellationToken ct) =>
+        {
+            if (days is not (0 or 1 or 7 or 30))
+            {
+                return ApiErrors.BadRequest("Choose 0, 1, 7 or 30 days of history.");
+            }
+
+            await diagnostics.SetRetentionAsync(days, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        }).WithName("SetDeliveryRetention").WithSummary("Changes local delivery history retention and removes expired intervals.")
+          .Produces(StatusCodes.Status204NoContent).RequireAdmin();
+
         group.MapGet("", async (
             [FromServices] PlayingNowReadService read,
             CancellationToken ct) => Results.Ok(await read.GetAsync(ct).ConfigureAwait(false)))
@@ -25,8 +68,11 @@ internal static class PlayingNowEndpoints
 
         group.MapPost("/{id:guid}/stop", async (
             Guid id,
+            string? token,
+            IConfigurationLoader configuration,
             [FromServices] PlaybackActivityRegistry registry) =>
-            await registry.StopAsync(id).ConfigureAwait(false) ? Results.NoContent() : ApiErrors.NotFound("Not found."))
+            await registry.StopCheckedAsync(id, token, TimeSpan.FromMinutes(Math.Max(1,
+                configuration.LoadTranscoding().PausedCountsAsWatchingMinutes))).ConfigureAwait(false) ? Results.NoContent() : ApiErrors.NotFound("Not found."))
             .WithName("StopPlayingNowEncode").WithSummary("Stops one encode at once and frees the processor.")
             .Produces(StatusCodes.Status204NoContent)
             .RequireAdmin();

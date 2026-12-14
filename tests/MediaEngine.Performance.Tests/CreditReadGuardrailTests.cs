@@ -1,5 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 using Xunit.Abstractions;
@@ -145,6 +146,8 @@ public sealed class CreditReadGuardrailTests : IClassFixture<LibraryListFixture>
             SELECT p.id
             FROM persons p
             INNER JOIN canonical_value_arrays cva ON cva.key = 'author' AND cva.value = p.name
+            WHERE cva.value_qid = p.wikidata_qid OR (cva.value_qid IS NULL AND NOT EXISTS (
+                SELECT 1 FROM persons other WHERE other.name = p.name COLLATE NOCASE AND other.id <> p.id))
             GROUP BY p.id
             ORDER BY COUNT(*) DESC, p.id
             LIMIT 1;

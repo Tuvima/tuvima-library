@@ -1,6 +1,8 @@
 using Dapper;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Events;
+using MediaEngine.Application.Events;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
@@ -136,8 +138,8 @@ public sealed class ApplicationEventNativeAuthorityTests : IDisposable
             new Account
             {
                 Id = _accountId,
-                Email = "events@example.com",
-                NormalizedEmail = "EVENTS@EXAMPLE.COM",
+                SignInName = "events@example.com",
+                NormalizedSignInName = "EVENTS@EXAMPLE.COM",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = now,

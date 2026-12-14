@@ -1,5 +1,6 @@
 using System.Net.Mail;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -25,7 +26,8 @@ public sealed class AccountAccessMutationService(
     TimeProvider clock,
     IUsableAdministratorService usableAdministrators,
     AuthenticationPolicyMutationGate mutationGate,
-    ILogger<AccountAccessMutationService>? logger = null) : IAccountAccessMutationService
+    ILogger<AccountAccessMutationService>? logger = null,
+    IEnumerable<IProfileNameChangeListener>? nameListeners = null) : IAccountAccessMutationService
 {
     /// <summary>What a person is told when a change would leave nobody able to sign in as a server administrator.</summary>
     public const string LastAdministratorMessage =
@@ -44,7 +46,6 @@ public sealed class AccountAccessMutationService(
             throw new ArgumentException("Choose one existing profile or make one new profile.");
         }
 
-        var email = NormalizeEmail(command.Email);
         if (command.Method == NewUserSignInMethod.TemporaryPassword && string.IsNullOrEmpty(command.TemporaryPassword))
         {
             throw new ArgumentException("Set a starting password.");
@@ -55,13 +56,12 @@ public sealed class AccountAccessMutationService(
             throw new ArgumentException("Choose a starting password or an invitation link, not both.");
         }
 
-        await RequireEmailAvailableAsync(Guid.Empty, email.ToUpperInvariant(), ct).ConfigureAwait(false);
-
         var now = clock.GetUtcNow();
         Profile? newProfile = null;
         Guid? householdId = null;
         string? newHouseholdName = null;
         Guid profileId;
+        string profileDisplayName;
         if (command.NewProfile is { } requested)
         {
             var namesNewHousehold = !string.IsNullOrWhiteSpace(requested.NewHouseholdName);
@@ -73,7 +73,7 @@ public sealed class AccountAccessMutationService(
             if (namesNewHousehold)
             {
                 // The first person of a new household looks after it, so they can't be a Kids profile (D15); and a second household
-                // is added only once every server administrator has an email and a password (D10).
+                // is added only once every server administrator has a password or passkey (D10).
                 if (requested.IsKids)
                 {
                     throw new InvalidOperationException("The first person in a new household looks after it, so they can't be a Kids profile.");
@@ -96,6 +96,7 @@ public sealed class AccountAccessMutationService(
                 CreatedAt = now,
             };
             profileId = newProfile.Id;
+            profileDisplayName = newProfile.DisplayName;
 
             if (namesNewHousehold)
             {
@@ -112,10 +113,9 @@ public sealed class AccountAccessMutationService(
         else
         {
             profileId = command.ProfileId!.Value;
-            if (await profiles.GetByIdAsync(profileId, ct).ConfigureAwait(false) is null)
-            {
-                throw new KeyNotFoundException("Profile not found.");
-            }
+            var existingProfile = await profiles.GetByIdAsync(profileId, ct).ConfigureAwait(false)
+                ?? throw new KeyNotFoundException("Profile not found.");
+            profileDisplayName = existingProfile.DisplayName;
 
             if (await profileAccess.FindUserIdOfProfileAsync(profileId, ct).ConfigureAwait(false) is not null)
             {
@@ -123,11 +123,15 @@ public sealed class AccountAccessMutationService(
             }
         }
 
+        // The administrator chooses the sign-in name; left out, it is the profile's own name.
+        var signInName = SignInNameRules.Clean(string.IsNullOrWhiteSpace(command.SignInName) ? profileDisplayName : command.SignInName);
+        await RequireSignInNameAvailableAsync(Guid.Empty, SignInNameRules.Normalize(signInName), ct).ConfigureAwait(false);
+
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
+            SignInName = signInName,
+            NormalizedSignInName = SignInNameRules.Normalize(signInName),
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = now,
@@ -152,10 +156,20 @@ public sealed class AccountAccessMutationService(
 
         // The user, its profile (with the access a new person starts with) and any new household are saved in one transaction, so a
         // failure here leaves nothing behind.
-        await accounts.CreateUserAsync(
-            account,
-            new NewUserPlacement(newProfile, householdId, newHouseholdName),
-            invitation, ct).ConfigureAwait(false);
+        try
+        {
+            await accounts.CreateUserAsync(
+                account,
+                new NewUserPlacement(newProfile, householdId, newHouseholdName),
+                invitation, ct).ConfigureAwait(false);
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19
+            && ex.Message.Contains("normalized_sign_in_name", StringComparison.Ordinal))
+        {
+            // Someone else took the name between the check above and this write: the unique index decides, and it is a plain
+            // "already used" (409), not an unexpected error. The transaction left nothing behind.
+            throw new InvalidOperationException(SignInNameRules.TakenMessage);
+        }
 
         try
         {
@@ -263,10 +277,10 @@ public sealed class AccountAccessMutationService(
             "account", accountId.ToString("D"), accountId, null, ct).ConfigureAwait(false);
     }
 
-    public async Task<Account> ChangeEmailAsync(
+    public async Task<Account> ChangeSignInNameAsync(
         RequestAuthority actor,
         Guid accountId,
-        string email,
+        string signInName,
         CancellationToken ct = default)
     {
         var target = await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false);
@@ -276,66 +290,65 @@ public sealed class AccountAccessMutationService(
         {
             throw new KeyNotFoundException("Account not found.");
         }
-        RequireMayChangeEmail(actor, target, targetProfile, householdOnly);
+        RequireMayChangeSignInName(actor, target, targetProfile, householdOnly);
 
-        var normalized = NormalizeEmail(email);
-        var normalizedKey = normalized.ToUpperInvariant();
-        await RequireEmailAvailableAsync(accountId, normalizedKey, ct).ConfigureAwait(false);
+        var clean = SignInNameRules.Clean(signInName);
+        var normalizedKey = SignInNameRules.Normalize(clean);
+        await RequireSignInNameAvailableAsync(accountId, normalizedKey, ct).ConfigureAwait(false);
 
-        target.Email = normalized;
-        target.NormalizedEmail = normalizedKey;
+        target.SignInName = clean;
+        target.NormalizedSignInName = normalizedKey;
         target.UpdatedAt = clock.GetUtcNow();
-        await UpdateAccountWithEmailGuardAsync(target, emailChanged: true, ct).ConfigureAwait(false);
-        await InvalidateChallengesForOldEmailAsync(accountId, ct).ConfigureAwait(false);
-        await ChangedAsync(actor, "account.email_changed", "account", accountId.ToString("D"),
+        await UpdateAccountWithSignInNameGuardAsync(target, ct).ConfigureAwait(false);
+        await InvalidateChallengesForOldSignInNameAsync(accountId, ct).ConfigureAwait(false);
+        await ChangedAsync(actor, "account.sign_in_name_changed", "account", accountId.ToString("D"),
             accountId, null, ct).ConfigureAwait(false);
         return (await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false))!;
     }
 
-    /// <summary>The rules for moving someone's sign-in address.</summary>
-    private static void RequireMayChangeEmail(RequestAuthority actor, Account target, Profile? targetProfile, bool householdOnly)
+    /// <summary>The rules for changing someone's sign-in name.</summary>
+    private static void RequireMayChangeSignInName(RequestAuthority actor, Account target, Profile? targetProfile, bool householdOnly)
     {
         if (actor.AccountId == target.Id)
         {
-            throw new InvalidOperationException("Email changes are made by an administrator, not for your own sign-in.");
+            throw new InvalidOperationException("Sign-in name changes are made by an administrator, not for your own sign-in.");
         }
 
         RequireNotAdministratorTarget(targetProfile, householdOnly);
 
-        // Taking over an administrator's sign-in address would let its password reset reach someone else.
+        // Taking over an administrator's sign-in name would let someone else try its password, so only an unlocked server administrator may.
         if (targetProfile is { IsServerAdministrator: true }
             && (actor.PrincipalKind != PrincipalKind.Human || !actor.ActiveProfileIsServerAdministrator))
         {
-            throw new UnauthorizedAccessException("Only an unlocked administrator can change an administrator's email.");
+            throw new UnauthorizedAccessException("Only an unlocked administrator can change an administrator's sign-in name.");
         }
     }
 
-    private async Task RequireEmailAvailableAsync(Guid accountId, string normalizedKey, CancellationToken ct)
+    private async Task RequireSignInNameAvailableAsync(Guid accountId, string normalizedKey, CancellationToken ct)
     {
-        if (await accounts.GetByNormalizedEmailAsync(normalizedKey, ct).ConfigureAwait(false) is { } existing
+        if (await accounts.GetByNormalizedSignInNameAsync(normalizedKey, ct).ConfigureAwait(false) is { } existing
             && existing.Id != accountId)
         {
-            throw new InvalidOperationException("That email already has a sign-in.");
+            throw new InvalidOperationException(SignInNameRules.TakenMessage);
         }
     }
 
-    private async Task UpdateAccountWithEmailGuardAsync(Account account, bool emailChanged, CancellationToken ct)
+    private async Task UpdateAccountWithSignInNameGuardAsync(Account account, CancellationToken ct)
     {
         try
         {
             await accounts.UpdateAccountAsync(account, ct).ConfigureAwait(false);
         }
-        catch (Microsoft.Data.Sqlite.SqliteException ex) when (emailChanged && ex.SqliteErrorCode == 19)
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19)
         {
-            // Another change took the address between the check before this write and the write itself: the unique index decides.
-            throw new InvalidOperationException("That email already has a sign-in.");
+            // Another change took the name between the check before this write and the write itself: the unique index decides.
+            throw new InvalidOperationException(SignInNameRules.TakenMessage);
         }
     }
 
-    // A password-reset link or two-step challenge sent for the old address must not outlive the move to the new one.
-    private async Task InvalidateChallengesForOldEmailAsync(Guid accountId, CancellationToken ct)
+    // A two-step challenge started under the old name must not outlive the change.
+    private async Task InvalidateChallengesForOldSignInNameAsync(Guid accountId, CancellationToken ct)
     {
-        await identities.InvalidatePasswordResetChallengesAsync(accountId, ct).ConfigureAwait(false);
         await identities.InvalidateTwoStepChallengesAsync(accountId, ct).ConfigureAwait(false);
     }
 
@@ -605,6 +618,7 @@ public sealed class AccountAccessMutationService(
             await RequireNotAdministratorProfileAsync(profile, actor, ct).ConfigureAwait(false);
         }
 
+        var nameBefore = profile.DisplayName;
         profile.DisplayName = NormalizeDisplayName(command.DisplayName);
         profile.AvatarColor = NormalizeAvatarColor(command.AvatarColor);
         if (command.AvatarIcon is not null)
@@ -626,6 +640,15 @@ public sealed class AccountAccessMutationService(
         }
 
         await accounts.UpdateManagedProfileAsync(profile, ct).ConfigureAwait(false);
+        if (!string.Equals(nameBefore, profile.DisplayName, StringComparison.Ordinal))
+        {
+            // The name Tuvima ID shows follows the linked profile's name; the listener works in the background and never fails the rename.
+            foreach (var listener in nameListeners ?? [])
+            {
+                await listener.ProfileNameChangedAsync(profile.Id, ct).ConfigureAwait(false);
+            }
+        }
+
         await ChangedAsync(actor, "profile.updated", "profile", profile.Id.ToString("D"),
             actor.AccountId ?? Guid.Empty, profile.Id, ct).ConfigureAwait(false);
         if (kidsBefore != profile.IsKidsProfile)
@@ -761,7 +784,7 @@ public sealed class AccountAccessMutationService(
                     throw new InvalidOperationException("Child profiles can't be administrators.");
                 }
 
-                // D17: the default household only, and a user with an email and a password or passkey.
+                // D17: the default household only, and a user with a password or passkey.
                 await RequireInDefaultHouseholdAsync(profile, ct).ConfigureAwait(false);
                 if (userId is not { } adminUser || !await accounts.IsUserSecuredAsync(adminUser, ct).ConfigureAwait(false))
                 {
@@ -833,7 +856,7 @@ public sealed class AccountAccessMutationService(
     }
 
     /// <summary>
-    /// Refuses starting a second household while any server administrator has no email and password (or passkey) yet (D10). A Library
+    /// Refuses starting a second household while any server administrator has no password (or passkey) yet (D10). A Library
     /// with one household may be shared without passwords; several households must not be open to anyone who reaches it.
     /// </summary>
     private async Task RequireAdministratorsSecuredAsync(CancellationToken ct)
@@ -1161,23 +1184,6 @@ public sealed class AccountAccessMutationService(
             details is null
                 ? new Dictionary<string, string?> { ["changed"] = "true" }
                 : new Dictionary<string, string?>(details) { ["changed"] = "true" }), ct).ConfigureAwait(false);
-    }
-
-    private static string NormalizeEmail(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            throw new ArgumentException("An email is needed for a sign-in that works away from home.");
-        }
-
-        try
-        {
-            return new MailAddress(raw.Trim()).Address;
-        }
-        catch (FormatException)
-        {
-            throw new ArgumentException("Enter a valid email address.");
-        }
     }
 
     private static string NormalizeDisplayName(string value)

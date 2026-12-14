@@ -60,6 +60,11 @@
     "providers": [
       {
         "rank": 1,
+        "name": "audnexus",
+        "purpose": "identity"
+      },
+      {
+        "rank": 2,
         "name": "apple_api",
         "purpose": "identity"
       }
@@ -254,8 +259,8 @@
         "apple_api"
       ],
       "cover": [
-        "apple_api",
-        "musicbrainz"
+        "musicbrainz",
+        "apple_api"
       ],
       "description": [
         "wikidata_reconciliation",
@@ -384,37 +389,50 @@
         "rank": 1,
         "name": "tvdb",
         "purpose": "identity"
+      },
+      {
+        "rank": 2,
+        "name": "tmdb",
+        "purpose": "identity"
       }
     ],
     "field_priorities": {
       "cover": [
-        "tvdb"
+        "tvdb",
+        "tmdb"
       ],
       "description": [
         "wikidata_reconciliation",
-        "tvdb"
+        "tvdb",
+        "tmdb"
       ],
       "episode_description": [
         "wikidata_reconciliation",
-        "tvdb"
+        "tvdb",
+        "tmdb"
       ],
       "show_description": [
-        "tvdb"
+        "tvdb",
+        "tmdb"
       ],
       "series": [
         "tvdb",
+        "tmdb",
         "wikidata_reconciliation"
       ],
       "show_name": [
         "tvdb",
+        "tmdb",
         "wikidata_reconciliation"
       ],
       "season_number": [
         "tvdb",
+        "tmdb",
         "wikidata_reconciliation"
       ],
       "episode_number": [
         "tvdb",
+        "tmdb",
         "wikidata_reconciliation"
       ],
       "episode_count": [

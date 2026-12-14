@@ -9,7 +9,7 @@ using static MediaEngine.Providers.Workers.WikidataBridge.BridgeResolutionRules;
 
 namespace MediaEngine.Providers.Workers.WikidataBridge;
 
-/// <summary>Builds the working state of every job in a batch with two data store reads for the whole batch.</summary>
+/// <summary>Builds the working state of every job in a batch with shared data store reads for the whole batch.</summary>
 public sealed class BridgeContextLoader
 {
     private readonly IWorkRepository _workRepo;
@@ -78,6 +78,8 @@ public sealed class BridgeContextLoader
         var entityIds = contextEntityIds.ToList();
         var allBridgeIds = await _bridgeIdRepo.GetByEntitiesAsync(entityIds, ct);
         var allCanonicals = await _canonicalRepo.GetByEntitiesAsync(entityIds, ct);
+        var credits = jobs.Any(job => job.MediaType is nameof(MediaType.Music) or nameof(MediaType.Comics))
+            ? await _arrayRepo.GetAllByEntitiesAsync(entityIds, ct).ConfigureAwait(false) : null;
 
         // ── Phase 3: Build job contexts ───────────────────────────────────────
         foreach (var job in jobs)
@@ -140,6 +142,11 @@ public sealed class BridgeContextLoader
                     mediaType,
                     canonicals,
                     lineage?.TargetForParentScope);
+            if (mediaType == MediaType.Music && credits is not null)
+            {
+                artistHint = AlbumCredit(credits, job.EntityId, lineage?.TargetForSelfScope, lineage?.TargetForParentScope) ?? artistHint;
+                authorHint = artistHint;
+            }
             authorHint ??= await ReadAuthorFromArraysAsync(_arrayRepo, _logger, mediaType, job.EntityId, lineage, ct).ConfigureAwait(false);
 
             var context = new BridgeJobContext(
@@ -148,7 +155,7 @@ public sealed class BridgeContextLoader
                 BridgeIds: bridgeIds,
                 BridgeDict: bridgeDict,
                 WikidataProps: wikidataProps,
-                TitleHint: titleHint,
+                TitleHint: await _settings.ResolveBookTitleAsync(job, mediaType, titleHint, seriesHint, ct).ConfigureAwait(false),
                 AuthorHint: authorHint,
                 YearHint: yearHint,
                 AlbumHint: albumHint,
@@ -159,6 +166,12 @@ public sealed class BridgeContextLoader
                 EpisodeNumber: episodeNumber,
                 IssueNumber: issueNumber)
             {
+                ComicVolume = ComicVolumeOf(canonicals, mediaType, lineage?.TargetForParentScope),
+                ComicWriter = mediaType == MediaType.Comics
+                    ? credits?.GetValueOrDefault(job.EntityId)?.GetValueOrDefault("author")?.FirstOrDefault()?.Value : null,
+                ComicPublisher = ComicPublisherOf(credits, mediaType, lineage?.TargetForParentScope),
+                ComicStartYear = canonicals.FirstOrDefault(c => c.Key == "series_start_year" && c.EntityId == lineage?.TargetForParentScope)?.Value,
+                SeriesPosition = canonicals.FirstOrDefault(c => c.Key == MetadataFieldConstants.SeriesPosition)?.Value,
                 Operation = operationByJobId.GetValueOrDefault(job.Id)
             };
 
@@ -180,6 +193,7 @@ public sealed class BridgeContextLoader
             contexts.Add(context);
         }
 
+        await _settings.CheckBookSourcesAsync(contexts, ct);
         return (contexts, lineagesByEntity);
     }
 }

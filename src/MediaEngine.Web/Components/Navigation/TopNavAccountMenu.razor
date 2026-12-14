@@ -109,6 +109,11 @@
                     </a>
                 }
 
+                <a class="top-nav-account-menu__item" href="/about/credits" role="menuitem" @onclick="CloseMenu">
+                    <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Info" Class="top-nav-account-menu__item-icon" />
+                    <span>@L["Credits_Menu"]</span>
+                </a>
+
                 <a class="top-nav-account-menu__item"
                    href="@ProjectLinks.DocsSite"
                    target="_blank"
@@ -162,7 +167,7 @@
 
 @code {
     [Parameter] public string DisplayName { get; set; } = string.Empty;
-    /// <summary>Signed-in account (email); the header falls back to <see cref="DisplayName"/> when unavailable.</summary>
+    /// <summary>Signed-in account (sign-in name); the header falls back to <see cref="DisplayName"/> when unavailable.</summary>
     [Parameter] public string? AccountLabel { get; set; }
     [Parameter] public bool CanManageProfiles { get; set; }
     public const string ManageProfilesHref = "/settings/household";
@@ -193,7 +198,7 @@
 
     // The household's order decides each person's circle colour (D13), so the menu and the switcher agree.
     private ProfileViewModel? ActiveProfile => ActiveProfileId is { } id ? Profiles.FirstOrDefault(profile => profile.Id == id) : null;
-    // Names the signed-in account too (when the shell knows it), since the email is no longer printed in the menu.
+    // Names the signed-in account too (when the shell knows it), since the sign-in name is not printed in the menu.
     private string? OwnRowAriaLabel => string.IsNullOrWhiteSpace(AccountLabel)
         ? null
         : string.Join(", ", DisplayName, L["TopNavAccountMenu_ProfileAndPreferences"].Value, AccountLabel);

@@ -176,6 +176,8 @@ internal static partial class ProviderDeclarativeValidator
             "add", "path", "where_not_blank", "where", "sort", "take", "distinct_by", "role", "each", "first", "joined",
         ],
         [ClaimRuleKinds.Lookup] = ["lookup"],
+        [ClaimRuleKinds.IssueAppearances] = [],
+        [ClaimRuleKinds.MatchedIssueCredits] = [],
         [ClaimRuleKinds.Sequence] =
         [
             "add", "items_path", "item", "order_by", "current_id", "emit", "manifest",

@@ -13,10 +13,10 @@ public sealed class SetupStepsTidyTests : AsyncBunitContext
     public SetupStepsTidyTests() => JSInterop.Mode = JSRuntimeMode.Loose;
 
     private static readonly string[] SixSteps =
-        ["Your Library", "Your profile", "Tools", "Libraries", "Metadata", "All set"];
+        ["Your Library", "Your profile", "Tools", "Libraries", "Language", "All set"];
 
     private static readonly string[] SevenSteps =
-        ["Your Library", "Your profile", "Tools", "Vault", "Libraries", "Metadata", "All set"];
+        ["Your Library", "Your profile", "Tools", "Vault", "Libraries", "Language", "All set"];
 
     private static readonly ToolRequirementsDto NoToolsNeeded = new(
         ToolInstallKinds.Source, DateTimeOffset.UnixEpoch, false, []);
@@ -273,169 +273,31 @@ public sealed class SetupStepsTidyTests : AsyncBunitContext
     }
 
     [Fact]
-    public void MetadataStep_ShowsSkipForNowAndContinueTogether_ContinueWaitingForASavedKey()
+    public void LanguageStep_IsIndependentOfProviderCredentials()
     {
-        var none = Render<SetupMetadataStage>(parameters => parameters.Add(p => p.Catalogue, [Provider(configured: false)]));
-        var noneButtons = none.FindAll("footer .app-button");
-        Assert.Equal(["Skip for now", "Continue"], noneButtons.Select(button => button.TextContent.Trim()).ToArray());
-        Assert.Contains("app-button--text", noneButtons[0].ClassName, StringComparison.Ordinal);
-        Assert.False(noneButtons[0].HasAttribute("disabled"));
-        Assert.Contains("app-button--filled", noneButtons[1].ClassName, StringComparison.Ordinal);
-        Assert.True(noneButtons[1].HasAttribute("disabled"));
-
-        var saved = Render<SetupMetadataStage>(parameters => parameters.Add(p => p.Catalogue, [Provider(configured: true)]));
-        var savedButtons = saved.FindAll("footer .app-button");
-        Assert.Equal(["Skip for now", "Continue"], savedButtons.Select(button => button.TextContent.Trim()).ToArray());
-        Assert.False(savedButtons[1].HasAttribute("disabled"));
-    }
-
-    [Fact]
-    public void MetadataStep_SkipForNowAndContinueEachRaiseTheirOwnCallback()
-    {
-        var continued = 0;
-        var deferred = 0;
+        var advanced = false;
         var cut = Render<SetupMetadataStage>(parameters => parameters
-            .Add(p => p.Catalogue, [Provider(configured: true)])
-            .Add(p => p.Continue, EventCallback.Factory.Create(this, () => continued++))
-            .Add(p => p.Defer, EventCallback.Factory.Create(this, () => deferred++)));
+            .Add(p => p.Locale, new SetupLocaleDto("en", "en", "US"))
+            .Add(p => p.Continue, () => advanced = true));
 
-        cut.FindAll("footer .app-button").Single(button => button.TextContent.Trim() == "Skip for now").Click();
-        cut.FindAll("footer .app-button").Single(button => button.TextContent.Trim() == "Continue").Click();
-
-        Assert.Equal(1, deferred);
-        Assert.Equal(1, continued);
+        Assert.Single(cut.FindAll("select"));
+        Assert.Empty(cut.FindAll("input[type=password], .setup-provider-grid, [role=switch]"));
+        var next = Assert.Single(cut.FindAll("button"), button => button.TextContent.Trim() == "Continue");
+        Assert.False(next.HasAttribute("disabled"));
+        next.Click();
+        Assert.True(advanced);
     }
 
     [Fact]
-    public void MetadataStep_IsHeadedWhereShouldLibraryLookThingsUp()
+    public void LanguageStep_OffersRetryIfTheLocaleCouldNotBeRead()
     {
-        var cut = Render<SetupMetadataStage>(parameters => parameters.Add(p => p.Catalogue, [Provider(configured: false)]));
-
-        Assert.Equal("Where should Library look things up?", cut.Find("#setup-stage-title").TextContent.Trim());
+        var retry = false;
+        var cut = Render<SetupMetadataStage>(parameters => parameters.Add(p => p.Retry, () => retry = true));
+        var buttons = cut.FindAll("button");
+        Assert.True(Assert.Single(buttons, b => b.TextContent.Trim() == "Continue").HasAttribute("disabled"));
+        Assert.Single(buttons, b => b.TextContent.Trim() == "Try again").Click();
+        Assert.True(retry);
     }
-
-    [Fact]
-    public void EnhanceStep_DoesNotListWhatTheLibraryNeeds()
-    {
-        var source = new ProviderCatalogueDto { DisplayName = "Example", MediaTypes = ["Movies"], Capabilities = ["artwork"] };
-
-        var cut = Render<SetupMetadataStage>(parameters => parameters.Add(p => p.Catalogue, [source]));
-
-        Assert.DoesNotContain("What your library needs", cut.Markup, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("[data-testid='setup-need']"));
-    }
-
-    [Fact]
-    public void EnhanceStep_ShowsAGreenCheckForProvidersThatNeedNoKeyAndForConfiguredKeys()
-    {
-        var free = new ProviderCatalogueDto { DisplayName = "Free source", RequiresKey = false };
-        var withKey = Provider(configured: true);
-        var withKeyAlso = Provider(configured: false);
-        withKeyAlso.DisplayName = "Needs a key";
-
-        var cut = Render<SetupMetadataStage>(parameters => parameters.Add(p => p.Catalogue, [free, withKey, withKeyAlso]));
-
-        var noKey = cut.FindAll(".app-status-badge").Single(x => x.TextContent.Contains("No key needed", StringComparison.Ordinal));
-        Assert.Contains("app-tone--success", noKey.ClassList);
-        Assert.NotNull(noKey.QuerySelector("svg, .tl-icon-root"));
-
-        var configured = cut.FindAll(".app-status-badge").Single(x => x.TextContent.Contains("Key saved", StringComparison.Ordinal));
-        Assert.Contains("app-tone--success", configured.ClassList);
-        Assert.NotNull(configured.QuerySelector("svg, .tl-icon-root"));
-
-        // A provider whose key is still missing shows no done-badge.
-        Assert.Single(cut.FindAll(".app-status-badge"), x => x.TextContent.Contains("Key saved", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void MetadataStep_ListsEverySource_WithNoSourcesFilterAndNoLayoutSwitch()
-    {
-        var movies = new ProviderCatalogueDto { DisplayName = "Movie source", RequiresKey = false, MediaTypes = ["Movies"] };
-        var comics = new ProviderCatalogueDto { DisplayName = "Comic source", RequiresKey = false, MediaTypes = ["Comics"] };
-
-        var cut = Render<SetupMetadataStage>(parameters => parameters.Add(p => p.Catalogue, [movies, comics]));
-
-        Assert.Contains("Movie source", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains("Comic source", cut.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("Show all sources", cut.Markup, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("[data-testid='setup-sources-list']"));
-        Assert.Empty(cut.FindAll(".app-layout-switch"));
-        Assert.Empty(cut.FindAll(".setup-sources-bar"));
-    }
-
-    [Fact]
-    public void MetadataStep_KeepsTheMetadataLanguageLine_BecauseNoOtherStepChoosesIt()
-    {
-        var locale = new SetupLocaleDto("en", "en", "US");
-        var cut = Render<SetupMetadataStage>(parameters => parameters
-            .Add(p => p.Catalogue, [Provider(configured: false)])
-            .Add(p => p.Locale, locale));
-        var welcome = Render<SetupWelcomeStage>(parameters => parameters
-            .Add(p => p.ServerName, "Home")
-            .Add(p => p.Locale, locale));
-
-        Assert.Contains("Metadata language", cut.Find(".setup-locale-form").TextContent, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Metadata language", welcome.Find(".setup-locale-form").TextContent, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void MetadataStep_ShowsTileSkeletonsWhileTheSourcesLoad()
-    {
-        var cut = Render<SetupMetadataStage>(parameters => parameters
-            .Add(p => p.Catalogue, [])
-            .Add(p => p.Loaded, false));
-
-        var skeleton = cut.Find("[data-testid='setup-sources-skeleton']");
-        Assert.Equal(6, skeleton.QuerySelectorAll(".app-skeleton").Length);
-        Assert.Empty(cut.FindAll("[data-testid='setup-sources-error']"));
-        Assert.Empty(cut.FindAll(".app-spinner"));
-    }
-
-    [Fact]
-    public async Task MetadataStep_ShowsAnErrorWithTryAgain_WhenTheSourcesCouldNotBeLoaded_AndTryAgainAsksAgain()
-    {
-        var asked = 0;
-        var cut = Render<SetupMetadataStage>(parameters => parameters
-            .Add(p => p.Catalogue, [])
-            .Add(p => p.Loaded, true)
-            .Add(p => p.RefreshRequested, EventCallback.Factory.Create(this, () => asked++)));
-
-        var error = cut.Find("[data-testid='setup-sources-error']");
-        Assert.NotNull(error.QuerySelector(".app-error-state"));
-        Assert.Empty(cut.FindAll("[data-testid='setup-sources-skeleton']"));
-        var tryAgain = cut.Find("[data-testid='setup-sources-try-again']");
-        Assert.Equal("Try again", tryAgain.TextContent.Trim());
-
-        await cut.InvokeAsync(() => tryAgain.Click());
-
-        Assert.Equal(1, asked);
-    }
-
-    [Fact]
-    public void MetadataStep_OffersConnectOnlyWhereAKeyIsNeeded_WithNoSwitchOrMenu()
-    {
-        var free = new ProviderCatalogueDto { DisplayName = "Free source", RequiresKey = false };
-        var needsKey = Provider(configured: false);
-        needsKey.DisplayName = "Keyed source";
-
-        var cut = Render<SetupMetadataStage>(parameters => parameters.Add(p => p.Catalogue, [free, needsKey]));
-
-        Assert.Contains("Needs a key", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains("No key needed", cut.Markup, StringComparison.Ordinal);
-        Assert.Single(cut.FindAll("button"), button => button.TextContent.Trim() == "Connect");
-        Assert.Empty(cut.FindAll("[role='switch']"));
-        Assert.Contains("data-testid=\"setup-sources-cards\"", cut.Markup, StringComparison.Ordinal);
-    }
-
-    private static ProviderCatalogueDto Provider(bool configured) => new()
-    {
-        DisplayName = "Example",
-        RequiresKey = true,
-        Onboarding = new ProviderOnboardingDto
-        {
-            Credentials = [new ProviderCredentialFieldDto { Key = "api_key", Label = "Key", Required = true, Configured = configured }],
-        },
-    };
 
     [Fact]
     public void NetworkNameCancel_KeepsItsOwnWidth_BesideTheField()

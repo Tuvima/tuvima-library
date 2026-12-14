@@ -6,6 +6,9 @@ namespace MediaEngine.Contracts.Backups;
 public static class BackupDestinationIds
 {
     public const string Local = "local";
+
+    /// <summary>Tuvima Cloud: the sealed, opt-in backup kept with Tuvima. The Settings card for it is separate from the plain destinations list.</summary>
+    public const string TuvimaCloud = "tuvima-cloud";
 }
 
 /// <summary>The kinds of destination an administrator can add (Developer tools spec WP26).</summary>

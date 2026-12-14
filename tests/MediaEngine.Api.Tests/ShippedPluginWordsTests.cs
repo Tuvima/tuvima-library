@@ -1,6 +1,6 @@
 using System.Text.Json;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
-using MediaEngine.Api.Services.Plugins.Trakt;
+using MediaEngine.Application.Plugins.AiFeatures;
+using MediaEngine.Application.Plugins.Trakt;
 using MediaEngine.Contracts.Plugins;
 using MediaEngine.Plugin.CommercialSkip;
 using MediaEngine.Plugin.FandomLore;
@@ -92,8 +92,8 @@ public sealed class ShippedPluginWordsTests
     {
         var categories = Sources().Select(source => source.Category).Concat(Plugins().Select(plugin => plugin.Category)).ToList();
 
-        Assert.Equal(11, categories.Count(category => category == "intake"));
-        Assert.Equal(9, categories.Count(category => category == "enrichment"));
+        Assert.Equal(12, categories.Count(category => category == "intake"));
+        Assert.Equal(10, categories.Count(category => category == "enrichment"));
         Assert.Equal(2, categories.Count(category => category == "accounts"));
     }
 

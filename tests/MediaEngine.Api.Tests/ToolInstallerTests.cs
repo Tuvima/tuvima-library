@@ -7,10 +7,12 @@ using System.Text.Json;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.LocalAssets.Ocr;
 using MediaEngine.Api.Services.Settings;
-using MediaEngine.Api.Services.Tools;
-using MediaEngine.Api.Services.Tools.ExifTool;
+using MediaEngine.Application.LocalAssets.Ocr;
+using MediaEngine.Application.Settings;
+using MediaEngine.Application.Setup;
+using MediaEngine.Application.Tools;
+using MediaEngine.Application.Tools.ExifTool;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
@@ -778,6 +780,7 @@ public sealed class ToolInstallerTests : IDisposable
         Assert.Equal("#!/usr/bin/perl\nfake exiftool", File.ReadAllText(Path.Combine(folder, "exiftool")));
         Assert.Equal("copyright and licence", File.ReadAllText(Path.Combine(folder, "README")));
         Assert.Equal("a module", File.ReadAllText(Path.Combine(folder, "lib", "Image", "ExifTool.pm")));
+        Assert.Empty(File.ReadAllBytes(Path.Combine(folder, "t", "QuickTime_19.out")));
         Assert.Equal(ToolInstallPhase.Idle, _installer.GetSnapshot(ToolRequirementIds.ExifTool).Phase);
     }
 
@@ -970,6 +973,7 @@ public sealed class ToolInstallerTests : IDisposable
             {
                 ("Image-ExifTool-13.59/exiftool", "#!/usr/bin/perl\nfake exiftool"),
                 ("Image-ExifTool-13.59/README", "copyright and licence"),
+                ("Image-ExifTool-13.59/t/QuickTime_19.out", ""),
                 ("Image-ExifTool-13.59/lib/Image/ExifTool.pm", "a module"),
             })
             {

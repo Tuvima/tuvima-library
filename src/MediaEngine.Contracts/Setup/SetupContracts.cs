@@ -106,8 +106,8 @@ public sealed class SetupAdministratorRequest
     [JsonPropertyName("sign_in")] public string SignIn { get; init; } = SetupSignInModes.Password;
     [JsonPropertyName("original_client_ingress")] public string OriginalClientIngress { get; init; } = ClientIngressValues.Remote;
     [JsonPropertyName("pin")] public string? Pin { get; init; }
-    [JsonPropertyName("email")] public string Email { get; init; } = string.Empty;
     [JsonPropertyName("password")] public string Password { get; init; } = string.Empty;
+    /// <summary>The administrator's name: shown on the profile and also the name they sign in with. No email is asked.</summary>
     [JsonPropertyName("display_name")] public string DisplayName { get; init; } = "Administrator";
     [JsonPropertyName("device_id")] public string DeviceId { get; init; } = string.Empty;
     [JsonPropertyName("device_name")] public string DeviceName { get; init; } = string.Empty;
@@ -146,12 +146,15 @@ public sealed record SetupBackupInspectionDto(
     [property: JsonPropertyName("entry_count")] int EntryCount,
     [property: JsonPropertyName("configuration_files")] int ConfigurationFiles,
     [property: JsonPropertyName("warning")] string Warning,
-    [property: JsonPropertyName("contents")] BackupContentsDto? Contents = null);
+    [property: JsonPropertyName("contents")] BackupContentsDto? Contents = null,
+    [property: JsonPropertyName("missing_folders")] IReadOnlyList<RestoreFolderDto>? MissingFolders = null);
 
 public sealed record SetupRestoreConfirmationDto(
     [property: JsonPropertyName("scheduled")] bool Scheduled,
     [property: JsonPropertyName("restart_required")] bool RestartRequired,
-    [property: JsonPropertyName("message")] string Message);
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("folders_to_scan")] int FoldersToScan = 0,
+    [property: JsonPropertyName("folders_offline")] int FoldersOffline = 0);
 
 public sealed record SetupCapabilityDto(
     [property: JsonPropertyName("key")] string Key,

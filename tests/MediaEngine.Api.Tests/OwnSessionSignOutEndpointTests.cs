@@ -154,8 +154,8 @@ public sealed class OwnSessionSignOutEndpointTests : IDisposable
         {
             ProfileId = person.Id,
             Id = Guid.NewGuid(),
-            Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
+            SignInName = email,
+            NormalizedSignInName = email.ToUpperInvariant(),
             IsEnabled = true,
             CreatedAt = _clock.GetUtcNow(),
             UpdatedAt = _clock.GetUtcNow(),

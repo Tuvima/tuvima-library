@@ -133,7 +133,6 @@
             <dl class="security-settings__facts" aria-labelledby="security-group-status">
                 <div><dt>@L["SecurityTab_PublicAddress"]</dt><dd>@CanonicalOriginStatus <a href="/settings/network/remote">@L["SecurityTab_ChangeItInNetworkSettings"]</a></dd></div>
                 <div><dt>@L["SecurityTab_Passkeys"]</dt><dd>@PasskeyStatus</dd></div>
-                <div data-recovery-email-status><dt>@L["SecurityTab_PasswordRecoveryEmail"]</dt><dd>@RecoveryStatus <a href="@SettingsNav.RouteFor(SettingsSection.General, SettingsNav.NotificationsSubsection)">@L["SecurityTab_SetUpInNotificationsChannelsEmail"]</a></dd></div>
             </dl>
             <div class="security-settings__actions tl-sp-mt-5">
                 <SettingsSaveBar @ref="_saveBar" Saving="@_saving" OnSave="SaveAsync" />
@@ -180,7 +179,7 @@
         : _authSettings.CanonicalOriginReady
             ? _authSettings.PublicAddress
             : string.IsNullOrWhiteSpace(_authSettings.PublicAddress)
-                ? "Not set. Set the public address in Network settings for passkeys, linked sign-in and reset links."
+                ? "Not set. Set the public address in Network settings for passkeys and linked sign-in."
                 : "Use an https address with no path (http is allowed only for localhost).";
     private string PasskeyStatus => _authSettings is null
         ? "Unavailable"
@@ -189,14 +188,6 @@
             : !_passkeySignInEnabled
                 ? "Enable passkey sign-in."
                 : CanonicalOriginStatus;
-    private string RecoveryStatus => _authSettings is null
-        ? "Unavailable"
-        : !_authSettings.PasswordReset.Configured
-            ? L["SecurityTab_EmailNotConfigured"].Value
-            : _authSettings.RecoveryDeliveryReady
-                ? L["SecurityTab_EmailConfigured"].Value
-                : L["SecurityTab_EmailConfiguredNeedsAddress"].Value;
-
     protected override async Task OnInitializedAsync()
     {
         _glow.Changed += OnGlowCleared;

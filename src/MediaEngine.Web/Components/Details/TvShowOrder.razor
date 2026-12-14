@@ -1,0 +1,103 @@
+@namespace MediaEngine.Web.Components.Details
+@using MediaEngine.Contracts.Metadata
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="tl-show-order" aria-label="@L["ShowOrder_Title"].Value">
+    @if (_preview is { } preview)
+    {
+        <div class="tl-show-order__controls">
+            <AppSelect Label="@L["ShowOrder_Title"].Value" Options="@Options(preview)"
+                       Value="@preview.RequestedSeasonType" ValueChanged="LoadAsync" Disabled="_busy" />
+            <AppButton Label="@L["Common_Close"].Value" OnClick="Close" Disabled="_busy" />
+        </div>
+        <p>@L["ShowOrder_Help"]</p>
+        @if (preview.AffectedScopes.Count > 0)
+        {
+            <ul class="tl-show-order__items">
+                @foreach (var item in preview.AffectedScopes)
+                {
+                    <li>
+                        <span>@(item.FileName ?? L["Common_Season"].Value) @item.Title</span>
+                        <span>@Position(item.CurrentSeason, item.CurrentEpisode) → @(item.IsMapped ? Position(item.SeasonNumber, item.EpisodeNumber) : L["ShowOrder_Unmatched"].Value)</span>
+                    </li>
+                }
+            </ul>
+        }
+        @if (!preview.CanApply)
+        {
+            <p role="status">@(preview.BlockingMessage ?? L["ShowOrder_Unmatched"].Value)</p>
+        }
+        <div class="tl-show-order__apply">
+            <AppButton Label="@L["Common_Apply"].Value" OnClick="ApplyAsync"
+                       Disabled="@(_busy || !preview.CanApply || preview.RequestedSeasonType == preview.CurrentSeasonType)" />
+        </div>
+    }
+    else
+    {
+        <AppButton Label="@L["ShowOrder_Title"].Value" Loading="_busy" Disabled="_busy" OnClick="@(() => LoadAsync(null))" />
+    }
+    @if (_message is not null)
+    {
+        <p role="status">@_message</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid ShowId { get; set; }
+    private TvdbShowOrderPreviewDto? _preview;
+    private bool _busy;
+    private string? _message;
+
+    private IReadOnlyList<AppSelectOption> Options(TvdbShowOrderPreviewDto preview) =>
+        preview.AvailableSeasonTypes.Select(key => new AppSelectOption(key,
+            preview.OrderLabels?.GetValueOrDefault(key) ?? (key == "default" ? L["ShowOrder_Default"].Value : key.ToUpperInvariant()))).ToList();
+
+    private string Position(int? season, int? episode) => season is null ? "—" :
+        episode is null ? L["ShowOrder_Season", season.Value].Value : L["ShowOrder_Episode", season.Value, episode.Value].Value;
+
+    private void Close()
+    {
+        _preview = null;
+        _message = null;
+    }
+
+    private async Task LoadAsync(string? order)
+    {
+        if (_busy) return;
+        _busy = true;
+        _message = null;
+        try
+        {
+            _preview = await Api.GetTvdbShowOrderPreviewAsync(ShowId, order ?? string.Empty);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or OperationCanceledException)
+        {
+            _preview = null;
+        }
+        finally { _busy = false; }
+        if (_preview is null) _message = L["ShowOrder_Unavailable"].Value;
+    }
+
+    private async Task ApplyAsync()
+    {
+        if (_busy || _preview is not { CanApply: true } preview || preview.RequestedSeasonType == preview.CurrentSeasonType)
+            return;
+        _busy = true;
+        try
+        {
+            var result = await Api.ApplyTvdbShowOrderAsync(ShowId, new(preview.RequestedSeasonType, preview.CurrentRevision));
+            _message = result is null ? L["ShowOrder_Unavailable"].Value : L["Common_Saved"].Value;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or OperationCanceledException)
+        {
+            _message = L["ShowOrder_Unavailable"].Value;
+        }
+        finally
+        {
+            _preview = null;
+            _busy = false;
+        }
+    }
+}

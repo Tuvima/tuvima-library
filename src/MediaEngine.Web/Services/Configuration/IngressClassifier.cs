@@ -27,12 +27,17 @@ public enum IngressKind
 public sealed class IngressClassifier
 {
     private readonly int? _proxyPort;
+    private readonly int? _outsidePort;
     private readonly IReadOnlyList<System.Net.IPNetwork> _trustedNetworks;
     private readonly IReadOnlyList<IPAddress> _proxyAddresses;
     private readonly IReadOnlyList<System.Net.IPNetwork> _proxyNetworks;
     private readonly IReadOnlyList<IPAddress> _containerGateways;
 
     /// <param name="proxyPort">The dedicated proxy port, or null when none is configured.</param>
+    /// <param name="outsidePort">
+    /// The built-in secure connection's port, or null when it is off. Everything arriving on it is outside traffic, even from a
+    /// home address (a router that loops outside requests back to the home network must not grant no-password sign-in).
+    /// </param>
     /// <param name="trustedLocalNetworks"><c>auth.trusted_local_networks</c>: extra ranges that count as the home network.</param>
     /// <param name="trustedProxies">
     /// Configured reverse-proxy addresses/networks. A connection straight from one of them on the main port is a
@@ -43,8 +48,10 @@ public sealed class IngressClassifier
         IEnumerable<string>? trustedLocalNetworks,
         IEnumerable<string>? trustedProxies = null,
         IEnumerable<string>? trustedProxyNetworks = null,
-        IEnumerable<IPAddress>? containerGateways = null)
+        IEnumerable<IPAddress>? containerGateways = null,
+        int? outsidePort = null)
     {
+        _outsidePort = outsidePort;
         // Behind Docker NAT an internet visitor arrives as the bridge gateway, so on a container install that one
         // address is not the home network unless the owner trusts it explicitly in auth.trusted_local_networks.
         _containerGateways = (containerGateways ?? [])
@@ -79,7 +86,7 @@ public sealed class IngressClassifier
     /// </summary>
     public bool IsProxyOnMainPort(IPAddress? address, int localPort)
     {
-        if (address is null || (_proxyPort is int proxyPort && localPort == proxyPort))
+        if (address is null || (_proxyPort is int proxyPort && localPort == proxyPort) || IsOutsidePort(localPort))
         {
             return false;
         }
@@ -100,7 +107,7 @@ public sealed class IngressClassifier
     /// </summary>
     public IngressKind Classify(IPAddress? address, int localPort)
     {
-        if ((_proxyPort is int proxyPort && localPort == proxyPort) || address is null)
+        if ((_proxyPort is int proxyPort && localPort == proxyPort) || IsOutsidePort(localPort) || address is null)
         {
             return IngressKind.Remote;
         }
@@ -145,7 +152,7 @@ public sealed class IngressClassifier
         var port = context.Connection.LocalPort;
         return OutsideRequestEvidence.IsClearlyOutside(
             context.WasForwarded(),
-            (_proxyPort is int proxyPort && port == proxyPort) || IsProxyOnMainPort(address, port),
+            (_proxyPort is int proxyPort && port == proxyPort) || IsOutsidePort(port) || IsProxyOnMainPort(address, port),
             address,
             _containerGateways);
     }
@@ -161,6 +168,8 @@ public sealed class IngressClassifier
             ? ClientIngressValues.Outside
             : kind.ToWireValue();
     }
+
+    private bool IsOutsidePort(int localPort) => _outsidePort is int outsidePort && localPort == outsidePort;
 
     private bool IsConfiguredProxy(IPAddress address) =>
         _proxyAddresses.Any(proxy => proxy.Equals(address)) || IsInAny(_proxyNetworks, address);

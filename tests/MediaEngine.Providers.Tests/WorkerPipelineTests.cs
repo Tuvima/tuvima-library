@@ -2357,8 +2357,11 @@ public sealed class WorkerPipelineTests
         Assert.Equal(IdentityJobState.RetailNoMatch.ToString(), updatedJob!.State);
     }
 
-    [Fact]
-    public async Task RetailMatchWorker_ConfiguredAcceptedTransition_RetriesEarlierProviderWithAcceptedClaims()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100)]
+    [InlineData(60000)]
+    public async Task RetailMatchWorker_ConfiguredAcceptedTransition_RetriesEarlierProviderWithAcceptedClaims(int pauseMs)
     {
         var entityId = Guid.NewGuid();
         var jobId = Guid.NewGuid();
@@ -2381,7 +2384,15 @@ public sealed class WorkerPipelineTests
             Name = "musicbrainz",
             ProviderId = musicBrainzProviderId,
         };
-        musicBrainz.ClaimResults.Enqueue([]);
+        if (pauseMs == 0)
+        {
+            musicBrainz.ClaimResults.Enqueue([]);
+        }
+        else
+        {
+            musicBrainz.FirstPause = TimeSpan.FromMilliseconds(pauseMs);
+        }
+
         musicBrainz.ClaimResults.Enqueue(
         [
             new ProviderClaim(MetadataFieldConstants.Title, "Canonical Track", 0.95),
@@ -2484,8 +2495,15 @@ public sealed class WorkerPipelineTests
             NullLogger<RetailMatchWorker>.Instance);
 
         Assert.Equal(1, await worker.PollAsync(CancellationToken.None));
-        Assert.Equal(2, musicBrainz.Requests.Count);
         Assert.Single(apple.Requests);
+        if (pauseMs == 60000)
+        {
+            Assert.Single(musicBrainz.Requests);
+            Assert.Equal(Assert.Single(candidateRepo.Candidates).Id, (await jobRepo.GetByIdAsync(jobId))!.SelectedCandidateId);
+            return;
+        }
+        Assert.Equal(2, musicBrainz.Requests.Count);
+        Assert.False(musicBrainz.RetriedEarly);
         Assert.Equal("Canonical Track", musicBrainz.Requests[1].Title);
         Assert.Equal("Canonical Artist", musicBrainz.Requests[1].Artist);
         Assert.Equal("Canonical Album", musicBrainz.Requests[1].Album);
@@ -2497,7 +2515,7 @@ public sealed class WorkerPipelineTests
     }
 
     [Fact]
-    public async Task RetailMatchWorker_TvWithOnlyTmdbStaysQueuedWithoutLegacyFallback()
+    public async Task RetailMatchWorker_TvWithOnlyTmdbTriesItsAdapterAndRespectsNoMatch()
     {
         var entityId = Guid.NewGuid();
         var jobId = Guid.NewGuid();
@@ -2534,8 +2552,8 @@ public sealed class WorkerPipelineTests
             }), null!, NullLogger<RetailMatchWorker>.Instance);
 
         Assert.Equal(1, await worker.PollAsync(CancellationToken.None));
-        Assert.Equal("Queued", (await jobs.GetByIdAsync(jobId))!.State);
-        Assert.Empty(provider.Requests);
+        Assert.Equal("RetailNoMatch", (await jobs.GetByIdAsync(jobId))!.State);
+        Assert.Single(provider.Requests);
         Assert.Empty(requests);
     }
     [Fact]
@@ -3876,6 +3894,9 @@ public sealed class WorkerPipelineTests
         public IReadOnlyList<ProviderClaim> Claims { get; set; } = [];
         public Queue<IReadOnlyList<ProviderClaim>> ClaimResults { get; } = new();
         public List<ProviderLookupRequest> Requests { get; } = [];
+        public TimeSpan? FirstPause { get; set; }
+        private DateTimeOffset _resumeAt;
+        public bool RetriedEarly { get; private set; }
         public Exception? Failure { get; set; }
 
         public bool CanHandle(MediaType mediaType) => true;
@@ -3884,6 +3905,12 @@ public sealed class WorkerPipelineTests
         public Task<IReadOnlyList<ProviderClaim>> FetchAsync(ProviderLookupRequest request, CancellationToken ct = default)
         {
             Requests.Add(request);
+            if (Requests.Count == 1 && FirstPause is { } pause)
+            {
+                _resumeAt = DateTimeOffset.UtcNow + pause;
+                throw new MediaEngine.Domain.Jobs.RateLimitedDependencyException("Pause", pause);
+            }
+            RetriedEarly |= DateTimeOffset.UtcNow < _resumeAt;
             if (Failure is not null)
             {
                 throw Failure;
@@ -4674,6 +4701,24 @@ public sealed class WorkerPipelineTests
     }
 
     [Fact]
+    public async Task RetailMatchWorker_TvEpisodeRange_NoDefaultOrderFallbackForDvd()
+    {
+        var run = await RunTvEpisodeRangeAsync("2", new HashSet<int> { 1, 2 }, selectedOrder: "dvd");
+        Assert.Equal(IdentityJobState.RetailMatchedNeedsReview.ToString(), run.Job.State);
+        Assert.Empty(run.CatalogueRequests);
+        Assert.Empty(await run.Coverage.ListByAssetAsync(run.AssetId));
+    }
+
+    [Fact]
+    public async Task RetailMatchWorker_TvEpisodeRange_TmdbMatchCannotUseTheTvdbCatalogue()
+    {
+        var run = await RunTvEpisodeRangeAsync("2", new HashSet<int> { 1, 2 }, tmdb: true);
+        Assert.Equal(IdentityJobState.RetailMatchedNeedsReview.ToString(), run.Job.State);
+        Assert.Empty(run.CatalogueRequests);
+        Assert.Empty(await run.Coverage.ListByAssetAsync(run.AssetId));
+    }
+
+    [Fact]
     public async Task RetailMatchWorker_TvEpisodeRange_EpisodeMissingAtProvider_GoesToReview()
     {
         var run = await RunTvEpisodeRangeAsync("2", new HashSet<int> { 1 });
@@ -4771,7 +4816,9 @@ public sealed class WorkerPipelineTests
         bool seedStaleCoverage = false,
         bool firstEpisodeMismatch = false,
         string seedCoverageSource = MediaAssetCoverage.SourceFilename,
-        double compositeScore = 0.95)
+        double compositeScore = 0.95,
+        string? selectedOrder = null,
+        bool tmdb = false)
     {
         var assetId = Guid.NewGuid();
         var jobId = Guid.NewGuid();
@@ -4799,12 +4846,17 @@ public sealed class WorkerPipelineTests
         {
             values.Add(new CanonicalValue { EntityId = assetId, Key = MetadataFieldConstants.EpisodeEnd, Value = episodeEnd, LastScoredAt = DateTimeOffset.UtcNow });
         }
+        if (selectedOrder is not null)
+        {
+            values.Add(new CanonicalValue { EntityId = assetId, Key = MetadataFieldConstants.TvdbSeasonType, Value = selectedOrder, LastScoredAt = DateTimeOffset.UtcNow });
+        }
+
         await canonical.UpsertBatchAsync(values);
 
         var provider = new StubExternalMetadataProvider
         {
-            Name = "tvdb",
-            ProviderId = WellKnownProviders.Tvdb,
+            Name = tmdb ? "tmdb" : "tvdb",
+            ProviderId = tmdb ? WellKnownProviders.Tmdb : WellKnownProviders.Tvdb,
             Claims =
             [
                 new ProviderClaim(MetadataFieldConstants.Title, "Pilot", 0.95),
@@ -4814,7 +4866,7 @@ public sealed class WorkerPipelineTests
         };
         var loader = new StubConfigurationLoader
         {
-            Providers = [new ProviderConfiguration { Name = "tvdb", Enabled = true, ProviderId = WellKnownProviders.Tvdb.ToString(), Weight = 0.9 }],
+            Providers = [new ProviderConfiguration { Name = provider.Name, Enabled = true, ProviderId = provider.ProviderId.ToString(), Weight = 0.9 }],
             PipelineConfiguration = new PipelineConfiguration
             {
                 Pipelines = new Dictionary<string, MediaTypePipeline>(StringComparer.OrdinalIgnoreCase)
@@ -4822,7 +4874,7 @@ public sealed class WorkerPipelineTests
                     ["TV"] = new()
                     {
                         Strategy = ProviderStrategy.Waterfall,
-                        Providers = [new PipelineProviderEntry { Rank = 1, Name = "tvdb", Purpose = "identity" }],
+                        Providers = [new PipelineProviderEntry { Rank = 1, Name = provider.Name, Purpose = "identity" }],
                     },
                 },
             },

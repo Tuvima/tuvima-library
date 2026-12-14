@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.LocalAssets.Ocr;
+using MediaEngine.Application.LocalAssets.Ocr;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
@@ -98,7 +98,9 @@ public sealed class RealTesseractTests : IDisposable
     {
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.White);
-        using var font = new SKFont(SKTypeface.Default, 72);
+        // Skia can return a default face with zero glyphs on Linux, leaving the fixture blank.
+        using var fallback = SKTypeface.Default.GlyphCount == 0 ? SKTypeface.FromFamilyName("Arial") : null;
+        using var font = new SKFont(fallback ?? SKTypeface.Default, 72);
         using var paint = new SKPaint { Color = SKColors.Black, IsAntialias = true };
         canvas.DrawText(text, 30, 180, SKTextAlign.Left, font, paint);
     }

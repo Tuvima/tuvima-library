@@ -4,7 +4,7 @@ using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Backups;
+using MediaEngine.Application.Backups;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Backup;
 using MediaEngine.TestSupport;
@@ -581,7 +581,7 @@ public sealed class DatabaseBackupServiceTests : IDisposable
         using var connection = database.CreateConnection();
         connection.Execute(
             """
-            INSERT INTO accounts(id, created_at, updated_at, profile_id) VALUES(@account,@now,@now,(SELECT id FROM profiles LIMIT 1));
+            INSERT INTO accounts(id, sign_in_name, normalized_sign_in_name, created_at, updated_at, profile_id) VALUES(@account, hex(@account), hex(@account), @now,@now,(SELECT id FROM profiles LIMIT 1));
             INSERT INTO account_two_step(account_id, secret_protected, created_at) VALUES(@account,@secret,@now);
             """,
             new { account, secret = sealedSecret, now = Now });

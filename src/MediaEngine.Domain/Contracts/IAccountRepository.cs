@@ -5,7 +5,7 @@ namespace MediaEngine.Domain.Contracts;
 public interface IAccountRepository : IAccessRepository, IAccountAccessMutationRepository
 {
     Task<Account?> GetByIdAsync(Guid id, CancellationToken ct = default);
-    Task<Account?> GetByNormalizedEmailAsync(string normalizedEmail, CancellationToken ct = default);
+    Task<Account?> GetByNormalizedSignInNameAsync(string normalizedSignInName, CancellationToken ct = default);
     Task<IReadOnlyList<Account>> GetAllAsync(CancellationToken ct = default);
     /// <summary>Every enabled user attached to a server administrator profile (the role is the profile's).</summary>
     Task<IReadOnlyList<Account>> GetEnabledServerAdministratorsAsync(CancellationToken ct = default);
@@ -22,11 +22,11 @@ public interface IAccountRepository : IAccessRepository, IAccountAccessMutationR
     /// <summary>The profile the user signs in as (the one it is attached to), or <see langword="null"/> when it has none.</summary>
     Task<Guid?> GetDefaultProfileIdAsync(Guid accountId, CancellationToken ct = default);
     /// <summary>
-    /// True when every server administrator profile has a user with an email and a password or passkey (users, profiles and households
+    /// True when every server administrator profile has a user with a password or passkey (users, profiles and households
     /// D10). Judged on all of them, enabled or not. A Library with no server administrator yet answers true.
     /// </summary>
     Task<bool> AreServerAdministratorsSecuredAsync(CancellationToken ct = default);
-    /// <summary>True when the user has an email and a password or passkey (the sign-in a server administrator needs, D10, D17).</summary>
+    /// <summary>True when the user has a password or passkey (the sign-in a server administrator needs, D10, D17).</summary>
     Task<bool> IsUserSecuredAsync(Guid userId, CancellationToken ct = default);
     Task InsertInvitationAsync(AccountInvitation invitation, CancellationToken ct = default);
     Task<AccountInvitation?> GetActiveInvitationAsync(string tokenHash, DateTimeOffset now, CancellationToken ct = default);

@@ -1,0 +1,8 @@
+# Service files that landed in the shell's services folder from other threads concurrently with WP22 (Services/LiveTv and Services/WatchTogether).
+# The 21 LiveTv files and the Watch Together files that could move went into the Application module with WP28 part B, so no file is listed one by one any more.
+# A line ending in "/" is a folder exception: it is allowed whether or not files exist under it, it never goes stale, and the seam ratchets do not count its files.
+# Never add a line.
+# WatchTogether/ : two web-bound files stay here for good (WatchTogetherLiveChannel, the SignalR hub context; CatalogueWatchTogetherTitleAccess, the shell's
+# catalogue authorization). They are on shell-services-baseline.txt with their reasons, and EveryFileInAnExceptionFolder_IsAlsoOnTheBaseline fails for any
+# other file under the folder, so the exception covers nothing new.
+WatchTogether/

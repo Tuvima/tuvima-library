@@ -1,6 +1,6 @@
-using MediaEngine.Api.Services.Notifications;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Tools;
+using MediaEngine.Application.Notifications;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Tools;
 using MediaEngine.Contracts.Notifications;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Authorization;
@@ -22,12 +22,10 @@ public sealed class NotificationServiceTests : IDisposable
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"tuvima_notification_service_{Guid.NewGuid():N}.db");
     private readonly DatabaseConnection _db;
     private readonly NotificationRepository _repository;
-    private readonly AccountRepository _accounts;
-    private Guid? _household;
     private readonly MutableClock _clock = new(Start);
     private readonly SpyEvents _events = new();
     private readonly SpyChannel _email = new(NotificationChannelIds.Email, "Email");
-    private readonly SpyChannel _phone = new("channel:phone", "Phone alerts") { NeedsRecipientsValue = false };
+    private readonly SpyChannel _phone = new("channel:phone", "Phone alerts");
     private readonly NotificationService _service;
     private readonly NotificationSettingsAccessor _settings;
 
@@ -38,9 +36,8 @@ public sealed class NotificationServiceTests : IDisposable
         _db.InitializeSchema();
         _db.RunStartupChecks();
         _repository = new NotificationRepository(_db);
-        _accounts = new AccountRepository(_db);
         _settings = new NotificationSettingsAccessor(_repository, _clock);
-        _service = new NotificationService(_repository, _settings, [_email, _phone], [], [], new ChannelTypeCatalogue(), _accounts, _events, new NotificationSummaryService(_repository, _clock), _clock, NullLogger<NotificationService>.Instance);
+        _service = new NotificationService(_repository, _settings, [_email, _phone], [], [], new ChannelTypeCatalogue(), _events, new NotificationSummaryService(_repository, _clock), _clock, NullLogger<NotificationService>.Instance);
     }
 
     public void Dispose()
@@ -56,35 +53,18 @@ public sealed class NotificationServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task AFailedBackup_ReachesAnAdministratorByEmail_AndNeverANonAdministrator()
+    public async Task AFailedBackup_ReachesTheEmailChannelOnce_WithoutAnyAccountHoldingAnEmail()
     {
-        await AddAccountAsync("admin@example.com", administrator: true);
-        await AddAccountAsync("viewer@example.com", administrator: false);
-
         await _service.DispatchAsync(new NotificationRequest(NotificationEventIds.BackupFailed, "manual", "The drive is full."), CancellationToken.None);
 
-        var sent = Assert.Single(_email.Sent);
-        Assert.Equal(["admin@example.com"], sent.Recipients);
+        Assert.Single(_email.Sent);
         var inbox = Assert.Single(await _repository.ListAsync(10));
         Assert.Equal("The drive is full.", inbox.Body);
     }
 
     [Fact]
-    public async Task ADisabledAdministratorOrOneWithoutAnEmail_IsNotWrittenTo()
-    {
-        await AddAccountAsync("off@example.com", administrator: true, enabled: false);
-        await AddAccountAsync(null, administrator: true);
-
-        await _service.DispatchAsync(new NotificationRequest(NotificationEventIds.BackupFailed, "manual", "Detail."), CancellationToken.None);
-
-        Assert.Empty(_email.Sent);
-        Assert.Single(await _repository.ListAsync(10));
-    }
-
-    [Fact]
     public async Task ByDefault_OnlyAGenericLineLeavesTheComputer_AndDetailsGoOutOnlyWhenChosen()
     {
-        await AddAccountAsync("admin@example.com", administrator: true);
         await _service.DispatchAsync(new NotificationRequest(NotificationEventIds.PluginBroken, "p1", "Fandom Lore stopped working: it crashed."), CancellationToken.None);
 
         var generic = Assert.Single(_email.Sent);
@@ -99,9 +79,45 @@ public sealed class NotificationServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task APhoneChannel_StillSends_WhenNoAdministratorHasAnEmailAddress()
+    public async Task AWatchTogetherAnnouncement_GoesNowhereUntilTheAdministratorRoutesIt()
     {
-        await AddAccountAsync(null, administrator: true);
+        await _service.DispatchAsync(new NotificationRequest(MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEvents.Started, "session", "Alex started a Watch Together session.", DetailMayLeave: true), CancellationToken.None);
+
+        Assert.Empty(_phone.Sent);
+        Assert.Empty(_email.Sent);
+        Assert.Empty(await _repository.ListAsync(10));
+        Assert.Empty(_events.Drafts);
+    }
+
+    [Fact]
+    public async Task ARoutedWatchTogetherAnnouncement_ReachesAChatChannelAsItsPlainLine_EvenWithDetailsOffForThatChannel()
+    {
+        const string eventId = MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEvents.Started;
+        await _service.UpdateSettingsAsync(new UpdateNotificationSettingsRequest { Routes = { [eventId] = ["channel:phone"] } }, CancellationToken.None);
+
+        await _service.DispatchAsync(new NotificationRequest(eventId, "session", "Alex started a Watch Together session.", DetailMayLeave: true), CancellationToken.None);
+
+        var sent = Assert.Single(_phone.Sent);
+        Assert.Equal("A Watch Together session started", sent.Message.Title);
+        Assert.Equal("Alex started a Watch Together session.", sent.Message.Body);
+        // The service itself does not also offer a bare event to webhooks: the announcer raises the one with names.
+        Assert.Empty(_events.Drafts);
+    }
+
+    [Fact]
+    public async Task AnAnnouncementThatIsNotMarkedSafeToLeave_StillGoesOutAsOnlyTheGenericLine()
+    {
+        const string eventId = MediaEngine.Contracts.WatchTogether.WatchTogetherAnnouncementEvents.Joined;
+        await _service.UpdateSettingsAsync(new UpdateNotificationSettingsRequest { Routes = { [eventId] = ["channel:phone"] } }, CancellationToken.None);
+
+        await _service.DispatchAsync(new NotificationRequest(eventId, "session", "Alex joined a Watch Together session."), CancellationToken.None);
+
+        Assert.Equal("Open your Library to see what happened.", Assert.Single(_phone.Sent).Message.Body);
+    }
+
+    [Fact]
+    public async Task APhoneChannel_SendsAlongsideEmail_WithoutAnyAccountHoldingAnEmail()
+    {
         await _service.UpdateSettingsAsync(new UpdateNotificationSettingsRequest
         {
             Routes = { [NotificationEventIds.BackupFailed] = [NotificationChannelIds.Dashboard, NotificationChannelIds.Email, "channel:phone"] },
@@ -109,7 +125,7 @@ public sealed class NotificationServiceTests : IDisposable
 
         await _service.DispatchAsync(new NotificationRequest(NotificationEventIds.BackupFailed, "manual", "The drive is full."), CancellationToken.None);
 
-        Assert.Empty(_email.Sent);
+        Assert.Single(_email.Sent);
         var sent = Assert.Single(_phone.Sent);
         Assert.Equal("A backup did not finish", sent.Message.Title);
     }
@@ -117,7 +133,6 @@ public sealed class NotificationServiceTests : IDisposable
     [Fact]
     public async Task DetailsAreChosenPerChannel_ADetailedEmailLeavesAGenericPhoneAlert()
     {
-        await AddAccountAsync("admin@example.com", administrator: true);
         await _service.UpdateSettingsAsync(new UpdateNotificationSettingsRequest
         {
             Routes = { [NotificationEventIds.BackupFailed] = [NotificationChannelIds.Email, "channel:phone"] },
@@ -144,6 +159,7 @@ public sealed class NotificationServiceTests : IDisposable
     [InlineData(NotificationEventIds.LibraryDriveOffline)]
     [InlineData(NotificationEventIds.LibraryUpdateAvailable)]
     [InlineData(NotificationEventIds.EncodeFailedRepeatedly)]
+    [InlineData(NotificationEventIds.MobileVersionsCleanupWarning)]
     public async Task EachNewEvent_IsInTheTable_AndLandsInTheInboxOnce(string eventId)
     {
         var definition = NotificationEventCatalogue.Find(eventId);
@@ -155,6 +171,46 @@ public sealed class NotificationServiceTests : IDisposable
         Assert.Single(inbox);
         Assert.Empty(_phone.Sent);
         Assert.Equal(definition!.Title, inbox[0].Title);
+    }
+
+    [Theory]
+    [InlineData(NotificationEventIds.AccountNewDevice)]
+    [InlineData(NotificationEventIds.SecurityFailedSignIns)]
+    [InlineData(NotificationEventIds.AccountInvited)]
+    public async Task AccountSecurityEvents_CannotBeRoutedToEmail_AndNothingIsSaved(string eventId)
+    {
+        var problem = await _service.UpdateSettingsAsync(new UpdateNotificationSettingsRequest { Routes = { [eventId] = [NotificationChannelIds.Dashboard, NotificationChannelIds.Email] } }, CancellationToken.None);
+
+        Assert.NotNull(problem);
+        Assert.Null(await _repository.GetSettingAsync("settings"));
+    }
+
+    [Theory]
+    [InlineData(NotificationEventIds.AccountNewDevice)]
+    [InlineData(NotificationEventIds.SecurityFailedSignIns)]
+    public async Task AccountSecurityEvents_NeverReachEmail_EvenWhenAnOldSavedRouteNamesIt_ButStillReachThePhoneAndTheInbox(string eventId)
+    {
+        var settings = new NotificationSettingsDocument();
+        settings.Routes[eventId] = [NotificationChannelIds.Dashboard, NotificationChannelIds.Email, "channel:phone"];
+        await _settings.SaveAsync(settings, CancellationToken.None);
+
+        await _service.DispatchAsync(new NotificationRequest(eventId, "x", "Something happened."), CancellationToken.None);
+
+        Assert.Empty(_email.Sent);
+        Assert.Equal(0, _email.Attempts);
+        Assert.Single(_phone.Sent);
+        Assert.Single(await _repository.ListAsync(10));
+    }
+
+    [Fact]
+    public async Task TheSettingsPage_OffersNoEmailChoiceForAccountSecurityEvents_ButDoesForTheRest()
+    {
+        var response = await _service.GetSettingsAsync(CancellationToken.None);
+
+        Assert.False(response.Events.Single(e => e.Id == NotificationEventIds.AccountNewDevice).EmailAllowed);
+        Assert.False(response.Events.Single(e => e.Id == NotificationEventIds.SecurityFailedSignIns).EmailAllowed);
+        Assert.True(response.Events.Single(e => e.Id == NotificationEventIds.BackupFailed).EmailAllowed);
+        Assert.DoesNotContain(NotificationChannelIds.Email, response.Events.Single(e => e.Id == NotificationEventIds.AccountNewDevice).Channels);
     }
 
     [Fact]
@@ -218,6 +274,34 @@ public sealed class NotificationServiceTests : IDisposable
         Assert.Equal(NotificationEventIds.SecurityFailedSignIns, published[0].EventId);
     }
 
+    [Fact]
+    public void FailedSignIns_AreCountedPerNameWhateverTheCaseOrSpacing_AndImpossibleNamesAreNotCounted()
+    {
+        var published = new List<NotificationRequest>();
+        var watcher = new SignInWatcher(null!, new CapturingPublisher(published), _clock, NullLogger<SignInWatcher>.Instance);
+
+        // The same name typed five ways is one person being guessed at.
+        foreach (var typed in new[] { "Sam Smith", "sam smith", "  SAM   SMITH ", "Sam  Smith", "sAm sMiTh" })
+        {
+            watcher.Failed(typed);
+        }
+
+        var alert = Assert.Single(published);
+        Assert.Contains("sam smith", alert.Detail, StringComparison.OrdinalIgnoreCase);
+
+        // A name no account could have (blank, too long, invisible characters) is ignored and never throws.
+        published.Clear();
+        for (var i = 0; i < SignInWatcher.FailuresBeforeAlert * 2; i++)
+        {
+            watcher.Failed(new string('a', 500));
+            watcher.Failed("ow​ner");
+            watcher.Failed("   ");
+            watcher.Failed(null);
+        }
+
+        Assert.Empty(published);
+    }
+
     private sealed class CapturingPublisher(List<NotificationRequest> sink) : INotificationPublisher
     {
         public void Publish(NotificationRequest request) => sink.Add(request);
@@ -226,7 +310,6 @@ public sealed class NotificationServiceTests : IDisposable
     [Fact]
     public async Task QuietHours_HoldBackOutsideMessages_ButTheInboxStillFills()
     {
-        await AddAccountAsync("admin@example.com", administrator: true);
         // The test clock reads noon, local time is UTC, so a window across noon is quiet.
         await _service.UpdateSettingsAsync(new UpdateNotificationSettingsRequest
         {
@@ -253,7 +336,6 @@ public sealed class NotificationServiceTests : IDisposable
     [Fact]
     public async Task OutsideMessages_AreLimitedToOneAMinutePerEvent_AndTheNextOneSaysHowManyWereHeldBack()
     {
-        await AddAccountAsync("admin@example.com", administrator: true);
         var request = new NotificationRequest(NotificationEventIds.BackupFailed, "manual", "Detail.");
 
         await _service.DispatchAsync(request, CancellationToken.None);
@@ -271,7 +353,6 @@ public sealed class NotificationServiceTests : IDisposable
     [Fact]
     public async Task AChannelThatKeepsFailing_SwitchesItselfOff_ShowsNeedsAttention_AndStopsBeingTried()
     {
-        await AddAccountAsync("admin@example.com", administrator: true);
         _email.Fail = true;
 
         for (var i = 0; i < NotificationService.FailuresBeforeOff + 2; i++)
@@ -295,7 +376,6 @@ public sealed class NotificationServiceTests : IDisposable
     [Fact]
     public async Task AChannelThatIsNotSetUp_IsSkippedAndNeverCountedAsFailing()
     {
-        await AddAccountAsync("admin@example.com", administrator: true);
         _email.Configured = false;
 
         await _service.DispatchAsync(new NotificationRequest(NotificationEventIds.BackupFailed, "manual", "x"), CancellationToken.None);
@@ -311,10 +391,10 @@ public sealed class NotificationServiceTests : IDisposable
         await _repository.RecordChannelResultAsync(NotificationChannelIds.Email, false, "x", Start, 1);
         _email.Fail = false;
 
-        var result = await _service.SendTestAsync(NotificationChannelIds.Email, new NotificationRecipient(Guid.NewGuid(), "me@example.com"), CancellationToken.None);
+        var result = await _service.SendTestAsync(NotificationChannelIds.Email, CancellationToken.None);
 
         Assert.True(result.Success);
-        Assert.Equal(["me@example.com"], Assert.Single(_email.Sent).Recipients);
+        Assert.Single(_email.Sent);
         Assert.Equal(NotificationChannelStates.Healthy, (await _repository.GetChannelStateAsync(NotificationChannelIds.Email))!.State);
     }
 
@@ -425,11 +505,11 @@ public sealed class NotificationServiceTests : IDisposable
     {
         foreach (var definition in NotificationEventCatalogue.All)
         {
-            Assert.True(MediaEngine.Api.Services.Events.ApplicationEventRegistry.IsKnownType(definition.Id), definition.Id);
+            Assert.True(MediaEngine.Application.Events.ApplicationEventRegistry.IsKnownType(definition.Id), definition.Id);
         }
 
         // An event that is only a notification today is still there for webhooks: the list is one list.
-        Assert.True(MediaEngine.Api.Services.Events.ApplicationEventRegistry.IsKnownType(NotificationEventIds.DiskLow));
+        Assert.True(MediaEngine.Application.Events.ApplicationEventRegistry.IsKnownType(NotificationEventIds.DiskLow));
     }
 
     private sealed class SpyEvents : MediaEngine.Domain.Events.IApplicationEventProducer
@@ -443,38 +523,7 @@ public sealed class NotificationServiceTests : IDisposable
         }
     }
 
-    private async Task AddAccountAsync(string? email, bool administrator, bool enabled = true)
-    {
-        // The administrator role is the profile's, so each sign-in opens a profile of its own.
-        var accountId = Guid.NewGuid();
-        var profile = new MediaEngine.Domain.Aggregates.Profile
-        {
-            Id = Guid.NewGuid(),
-            DisplayName = email ?? "Administrator",
-            Role = MediaEngine.Domain.Enums.ProfileRole.StandardUser,
-            CreatedAt = Start,
-        };
-        await _accounts.CreateAccountAsync(
-            new Account
-            {
-                Id = accountId,
-                Email = email,
-                NormalizedEmail = email?.ToUpperInvariant(),
-                IsEnabled = enabled,
-                CreatedAt = Start,
-                UpdatedAt = Start,
-            },
-            new TestGrant(accountId, profile.Id, IsDefault: true, AdminEnabled: administrator),
-            newProfile: profile,
-            // Every server administrator lives in the Library's own household.
-            householdId: administrator ? _household : null);
-        if (administrator)
-        {
-            _household ??= await _accounts.GetHouseholdIdAsync(_db, accountId);
-        }
-    }
-
-    private sealed record SentMessage(OutgoingNotification Message, string[] Recipients);
+    private sealed record SentMessage(OutgoingNotification Message);
 
     private sealed class SpyChannel(string id, string name) : INotificationChannel
     {
@@ -492,11 +541,7 @@ public sealed class NotificationServiceTests : IDisposable
 
         public bool IsConfigured => Configured;
 
-        public bool NeedsRecipientsValue { get; set; } = true;
-
-        public bool NeedsRecipients => NeedsRecipientsValue;
-
-        public Task<ChannelSendResult> SendAsync(OutgoingNotification message, IReadOnlyList<NotificationRecipient> recipients, CancellationToken ct)
+        public Task<ChannelSendResult> SendAsync(OutgoingNotification message, CancellationToken ct)
         {
             Attempts++;
             if (Fail)
@@ -504,7 +549,7 @@ public sealed class NotificationServiceTests : IDisposable
                 return Task.FromResult(new ChannelSendResult(false, "The mail server could not be reached."));
             }
 
-            Sent.Add(new SentMessage(message, [.. recipients.Select(recipient => recipient.Email)]));
+            Sent.Add(new SentMessage(message));
             return Task.FromResult(ChannelSendResult.Sent);
         }
     }

@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dapper;
-using MediaEngine.Api.Services.LocalAssets;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
+using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Domain.Services;
@@ -29,6 +29,7 @@ public static class BaselinePrepare
         ("music", "Music"),
         ("comics", "Comics"),
         ("videos", "Videos"),
+        ("youtube", "YouTube"),
     ];
 
     /// <summary>The library kind (<c>library_kinds.json</c>) each catalogue category is made from on a checkout that ships no libraries.</summary>
@@ -41,6 +42,7 @@ public static class BaselinePrepare
         ["Music"] = "music",
         ["Comics"] = "comics",
         ["Videos"] = "other_videos",
+        ["YouTube"] = "youtube",
     };
 
     /// <summary>The sample folders (<see cref="CatalogueFolders"/>) that exist under <paramref name="sampleRoot"/>.</summary>
@@ -53,7 +55,9 @@ public static class BaselinePrepare
     /// </summary>
     internal static LibraryFolderConfig FindOrCreateLibrary(LibrariesConfiguration libraries, string configDirectory, string category)
     {
-        var existing = libraries.Libraries.FirstOrDefault(l => string.Equals(l.Category, category, StringComparison.OrdinalIgnoreCase));
+        var existing = libraries.Libraries.FirstOrDefault(l => category == "YouTube"
+            ? l.KindKey == "youtube"
+            : l.KindKey != "youtube" && string.Equals(l.Category, category, StringComparison.OrdinalIgnoreCase));
         if (existing is not null)
         {
             return existing;
@@ -73,13 +77,13 @@ public static class BaselinePrepare
             // A fixed id per category keeps two runs of the same samples comparable.
             Id = new Guid(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes("baseline-library/" + kindKey))).ToString(),
             Name = category,
-            Category = category,
+            Category = category == "YouTube" ? "Videos" : category,
             Kind = LibraryKinds.Catalogued,
             KindKey = kindKey,
             Area = kind["area"]!.GetValue<string>(),
             MetadataPolicy = LibraryMetadataPolicies.Enriched,
             MediaTypes = [kind["format"]!.GetValue<string>()],
-            YoutubeLookup = false,
+            YoutubeLookup = kindKey == "youtube",
         };
         libraries.Libraries.Add(created);
         return created;
@@ -90,11 +94,79 @@ public static class BaselinePrepare
     /// <summary>Written by <c>--run-baseline</c> into its run folder; prepare refuses any folder without it.</summary>
     public const string RunMarkerFile = ".baseline-run";
 
+    public static void ConfigureGeneratedMedia(string configDirectory)
+    {
+        if (!File.Exists(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(configDirectory))!, RunMarkerFile)))
+        {
+            throw new InvalidOperationException("Synthetic preview settings require an isolated baseline directory.");
+        }
+
+        var path = Path.Combine(configDirectory, "transcoding.json");
+        var config = File.Exists(path)
+            ? JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions
+            { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!.AsObject()
+            : new JsonObject();
+        config["scrub_previews"] ??= new JsonObject();
+        config["scrub_previews"]!["enabled"] = false;
+        File.WriteAllText(path, config.ToJsonString());
+    }
+
     public static string DataDirectoryFor(string configDirectory) =>
         Path.Combine(Path.GetDirectoryName(Path.GetFullPath(configDirectory))!, "data");
 
     public static string RunInfoPathFor(string configDirectory) =>
         Path.Combine(Path.GetDirectoryName(Path.GetFullPath(configDirectory))!, RunInfoFile);
+
+    /// <summary>Seed only still-valid provider responses from a completed isolated replay.</summary>
+    internal static async Task<int> WarmResponsesAsync(string run, string sourceId)
+    {
+        var root = Directory.GetParent(run)!.FullName;
+        if (string.IsNullOrWhiteSpace(sourceId) || sourceId is "." or ".."
+            || sourceId.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_' or '.')))
+        {
+            throw new ArgumentException("Give the run ID of a completed replay.");
+        }
+
+        var source = Path.Combine(root, sourceId);
+        if (File.ReadAllText(Path.Combine(source, RunMarkerFile)) != sourceId
+            || File.ReadAllText(Path.Combine(run, RunMarkerFile)) != Path.GetFileName(run))
+        {
+            throw new InvalidOperationException("Both stores must be isolated baseline runs.");
+        }
+
+        var facts = JsonNode.Parse(File.ReadAllText(Path.Combine(source, RunInfoFile)))!;
+        if (facts["settled"]?.GetValue<bool>() != true
+            || facts["provider_answers"]?.GetValue<string>().StartsWith("replay:", StringComparison.Ordinal) != true)
+        {
+            throw new InvalidOperationException("The cache source must be a settled replay.");
+        }
+
+        // No path from copied configuration is allowed to select a database. Never import
+        // identities, links, assets, authentication settings or the original job state.
+        static string Store(string folder) => Path.Combine(folder, "data", "library", ".data", "database", "library.db");
+        using var input = BaselineWait.OpenReadOnly(Store(source));
+        if (!File.Exists(Store(run)))
+        {
+            throw new InvalidOperationException("The destination store has not been prepared.");
+        }
+
+        using var database = new DatabaseConnection(Store(run));
+        return await database.ExecuteWriteAsync((output, tx, _) =>
+        {
+            var rows = input.Query<ResponseRow>("""
+                SELECT cache_key AS CacheKey, provider_id AS Provider, query_hash AS Hash, response_json AS Body,
+                       etag AS Tag, fetched_at AS Fetched, expires_at AS Expires
+                FROM provider_response_cache WHERE expires_at > @now AND json_valid(response_json)
+                """, new { now = DateTimeOffset.UtcNow.ToString("O") }, buffered: false);
+            return output.Execute("""
+                INSERT INTO provider_response_cache(cache_key, provider_id, query_hash, response_json, etag, fetched_at, expires_at)
+                VALUES (@CacheKey, @Provider, @Hash, @Body, @Tag, @Fetched, @Expires)
+                """, rows, tx);
+        }).ConfigureAwait(false);
+    }
+
+    private sealed record ResponseRow(string CacheKey, string Provider, string Hash, string Body,
+        string? Tag, string Fetched, string Expires);
 
     /// <summary>Offline command: <c>--prepare-baseline &lt;config-dir&gt; &lt;sample-root&gt;</c>.</summary>
     public static async Task RunAsync(string configDirectory, string sampleRoot)
@@ -179,6 +251,11 @@ public static class BaselinePrepare
                     IncludeSubdirectories = true,
                 },
             ];
+            if (category is "Videos" or "YouTube")
+            {
+                library.YoutubeLookup = category == "YouTube";
+            }
+
             library.PrimaryDestinationSourceId = null;
             library.AcceptedIntakeModes = [];
             library.OrganizationPolicy = new() { Mode = LibraryOrganizationModes.KeepOriginalFolders, WriteTags = false };

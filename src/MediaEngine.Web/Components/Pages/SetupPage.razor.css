@@ -14,7 +14,7 @@
 ::deep .setup-actions--end { justify-content: flex-end; margin-top: auto; }
 ::deep .setup-actions--secondary { padding-top: 4px; }
 ::deep .setup-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-/* Email, Password and Confirm password stack in one column at one width (issue 1153). */
+/* Sign-in name, Password and Confirm password stack in one column at one width (issue 1153). */
 ::deep .setup-form-grid--stack { grid-template-columns: minmax(0, 1fr); }
 
 
@@ -51,10 +51,6 @@
 
 
 
-::deep .setup-provider-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: start; align-items: stretch; gap: 14px; }
-::deep .setup-provider-group { display: grid; gap: 8px; margin-bottom: 18px; }
-::deep .setup-provider-group h3 { margin: 0; font-size: var(--tl-type-subheading-size); color: var(--tl-text-muted); }
-@media (max-width: 600px) { ::deep .setup-provider-grid { grid-template-columns: 1fr; } }
 ::deep .setup-restore { display: grid; gap: 14px; }
 ::deep .setup-file-input { min-height: 48px; width: 100%; padding: 10px; border: 1px dashed var(--tl-border-strong); border-radius: 10px; color: var(--tl-text-primary); }
 @media (max-width: 1180px) {

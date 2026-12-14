@@ -1,10 +1,10 @@
 using System.Globalization;
 using MediaEngine.Api.Http;
-using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Collections;
-using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Collections;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Paging;
@@ -53,7 +53,7 @@ public static class CollectionClientEndpoints
             }
 
             var page = PagedRequest.From(offset, limit, defaultLimit: 24);
-            var profile = await ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var allowedWorkIds = await LoadAllowedWorkIdsAsync(display, ct);
             var visible = (await catalog.GetCatalogAsync(profile, ct, allowedWorkIds))
                 .Where(collection => collection.ItemCount > 0)
@@ -89,7 +89,7 @@ public static class CollectionClientEndpoints
             }
 
             var page = PagedRequest.From(offset, limit, defaultLimit: 50, maxLimit: 100);
-            var profile = await ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var ordered = new List<ManagedCollectionDto>();
             if (profile is not null)
             {
@@ -123,7 +123,7 @@ public static class CollectionClientEndpoints
             UniverseClientReadService universes,
             CancellationToken ct) =>
         {
-            var profile = await ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var allowedWorkIds = await LoadAllowedWorkIdsAsync(display, ct);
             var summary = await catalog.GetSummaryAsync(id, profile, ct, allowedWorkIds);
             return summary is null || summary.ItemCount == 0
@@ -156,7 +156,7 @@ public static class CollectionClientEndpoints
             var page = await catalog.IsPlaylistAsync(id, ct)
                 ? PagedRequest.From(offset, limit, defaultLimit: 100, maxLimit: 200)
                 : PagedRequest.From(offset, limit, defaultLimit: 24);
-            var profile = await ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var allowedWorkIds = await LoadAllowedWorkIdsAsync(display, ct);
             // The read lists shows, comic series and albums as their root work and authorises those roots itself.
             var result = await catalog.GetItemPageAsync(
@@ -189,7 +189,7 @@ public static class CollectionClientEndpoints
             UniverseClientReadService universes,
             CancellationToken ct) =>
         {
-            var profile = await ResolveActiveProfileAsync(http, profiles, ct);
+            var profile = await ActiveProfileResolver.ResolveActiveProfileAsync(http, profiles, ct);
             var detail = await universes.LoadAsync(qid, profile, ct);
             return detail is null ? ApiErrors.NotFound(NotFoundDetail) : Results.Ok(detail);
         })
@@ -231,18 +231,4 @@ public static class CollectionClientEndpoints
         IDisplayProjectionReadService display,
         CancellationToken ct) =>
         await display.LoadVisibleWorkIdsAsync(ct);
-
-    // The profile always comes from the device token, never from a request value.
-    internal static async Task<Profile?> ResolveActiveProfileAsync(
-        HttpContext http,
-        IProfileRepository profiles,
-        CancellationToken ct)
-    {
-        var authority = await http.RequestServices
-            .GetRequiredService<IRequestAuthorityResolver>()
-            .ResolveAsync(http, ct);
-        return authority.ActiveProfileId is { } profileId
-            ? await profiles.GetByIdAsync(profileId, ct)
-            : null;
-    }
 }

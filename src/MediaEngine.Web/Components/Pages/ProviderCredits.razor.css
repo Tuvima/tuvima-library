@@ -1,0 +1,31 @@
+.provider-credits {
+    max-width: 48rem;
+    margin-inline: auto;
+    padding: clamp(1rem, 4vw, 3rem);
+    line-height: 1.55;
+}
+.provider-credits header > span {
+    color: var(--tl-text-muted);
+}
+.provider-credits h1 {
+    margin-block: .25rem .75rem;
+}
+.provider-credits h2 {
+    font-size: var(--tl-type-subheading-size);
+    margin: 0 0 .75rem;
+}
+.provider-credits section {
+    padding-block: 1.25rem;
+    border-top: 1px solid var(--tl-divider);
+}
+.provider-credits a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+.provider-credits img {
+    display: block;
+}
+.provider-credits p {
+    margin-block: .5rem;
+}

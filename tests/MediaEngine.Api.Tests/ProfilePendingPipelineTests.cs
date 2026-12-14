@@ -6,6 +6,7 @@ using System.Text.Json;
 using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Profiles;
 using MediaEngine.Domain.Authorization;
@@ -95,7 +96,7 @@ public sealed class ProfilePendingPipelineTests : IDisposable
     [Fact]
     public void TheProfilePendingStep_SitsAfterSignInAndBeforeAuthorizationAndEveryRoute_InTheEnginesOwnPipeline()
     {
-        var program = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Program.cs"));
+        var program = EngineStartupSources.Pipeline;
 
         var authentication = program.IndexOf("app.UseAuthentication();", StringComparison.Ordinal);
         var pending = program.IndexOf("app.UseMiddleware<ProfilePendingMiddleware>();", StringComparison.Ordinal);
@@ -134,6 +135,7 @@ public sealed class ProfilePendingPipelineTests : IDisposable
         builder.Services.AddScoped<ISelfServiceAuthorizationService>(sp => (AccountAccessDecisionService)sp.GetRequiredService<IAccountAccessDecisionService>());
         builder.Services.AddScoped<IAuthorizationHandler, EffectiveAdministratorHandler>();
         builder.Services.AddScoped<IAuthorizationHandler, HumanSelfServiceHandler>();
+        builder.Services.AddScoped<TuvimaIdMemberRule>();
         builder.Services.AddAuthentication(TuvimaAuthDefaults.Scheme)
             .AddScheme<AuthenticationSchemeOptions, TuvimaAuthenticationHandler>(TuvimaAuthDefaults.Scheme, _ => { });
         builder.Services.AddAuthorization(options =>
@@ -225,7 +227,8 @@ public sealed class ProfilePendingPipelineTests : IDisposable
         foreach (var type in assemblies.SelectMany(assembly => assembly.GetExportedTypes()))
         {
             if (type.IsGenericTypeDefinition || type.IsEnum || type.IsValueType || type.IsSealed && type.IsAbstract ||
-                typeof(Exception).IsAssignableFrom(type) || typeof(Attribute).IsAssignableFrom(type) ||
+                // A list of listeners that is simply empty when none is built (the profile service takes them as an optional list).
+                typeof(Exception).IsAssignableFrom(type) || type == typeof(IProfileNameChangeListener) || typeof(Attribute).IsAssignableFrom(type) ||
                 type.Namespace?.StartsWith("MediaEngine.Contracts", StringComparison.Ordinal) != false ||
                 !type.IsInterface && (type.IsAbstract || !ServiceSuffixes.Any(suffix => type.Name.EndsWith(suffix, StringComparison.Ordinal))))
             {

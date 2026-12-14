@@ -8,12 +8,13 @@ using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.FileWrites;
-using MediaEngine.Api.Services.Libraries;
-using MediaEngine.Api.Services.Libraries.Moves;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.FileWrites;
+using MediaEngine.Application.Libraries;
+using MediaEngine.Application.Libraries.Moves;
+using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.Settings;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain;
@@ -1580,8 +1581,8 @@ public sealed class FolderKindChangeTests : IDisposable
             var account = new Account
             {
                 Id = Guid.NewGuid(),
-                Email = email,
-                NormalizedEmail = email.ToUpperInvariant(),
+                SignInName = email,
+                NormalizedSignInName = email.ToUpperInvariant(),
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = Now,

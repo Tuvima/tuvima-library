@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Dapper;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Display;
+using MediaEngine.Application.Display;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
@@ -37,6 +37,8 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Equal([shape.Normal.WorkId], (await service.LoadHomeWorksAsync(default)).Select(row => row.WorkId).ToArray());
         Assert.Equal([shape.Normal.AssetId], (await service.LoadAuthorizedAssetsAsync(default)).Select(row => row.AssetId).ToArray());
         Assert.DoesNotContain(shape.Secret.WorkId, (await service.LoadDetailWorksAsync(shape.Secret.WorkId, default)).Select(row => row.WorkId));
+        Assert.Empty(await service.LoadPageRowsAsync(shape.Secret.WorkId, DetailRowScope.Item, default));
+        Assert.Empty(await service.LoadPageRowsAsync(shape.Secret.WorkId, DetailRowScope.Group, default));
     }
 
     [Theory]

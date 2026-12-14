@@ -2,6 +2,7 @@ using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -94,7 +95,7 @@ public sealed class VideoSeriesTargetAccessTests : IDisposable
         var theirs = AddSeries(_theirs);
         var video = Guid.NewGuid();
         var handler = new RecordingSeriesHandler();
-        var service = new EditSessionService([handler], NullLogger<EditSessionService>.Instance);
+        var service = new EditSessionService([handler], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
         using var scope = _services.CreateScope();
         var (http, resources) = Caller(scope);
         List<EditSessionChange> refusedChanges = [new() { Id = "c1", Kind = EditSessionChangeKinds.VideoSeries, EntityId = video, TargetId = theirs.ToString() }];

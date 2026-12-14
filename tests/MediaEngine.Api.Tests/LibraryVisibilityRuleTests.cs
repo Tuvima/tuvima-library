@@ -1,5 +1,6 @@
 using Dapper;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
@@ -223,8 +224,8 @@ public sealed class LibraryVisibilityRuleTests : IDisposable
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
+            SignInName = email,
+            NormalizedSignInName = email.ToUpperInvariant(),
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _now,

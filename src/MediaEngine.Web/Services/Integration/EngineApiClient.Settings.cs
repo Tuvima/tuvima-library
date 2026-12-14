@@ -169,26 +169,47 @@ public sealed partial class EngineApiClient
 
     public async Task<List<ProfileViewModel>> GetProfilesAsync(CancellationToken ct = default)
     {
-        const string endpoint = "GET /profiles";
+        var raw = await GetSettingsResourceAsync<List<ProfileResponseDto>>("/profiles", ct);
+        return raw?.Select(MapProfile).ToList() ?? [];
+    }
+
+    // Reads that need the HTTP response for optimistic concurrency or permission loss.
+    private async Task<T?> GetSettingsResourceAsync<T>(string path, CancellationToken ct,
+        Action<T, HttpResponseMessage>? received = null, bool propagateDenial = false) where T : class
+    {
+        var endpoint = $"GET {path}";
         try
         {
-            var response = await _http.GetAsync("/profiles", ct);
+            using var response = await _http.GetAsync(path, ct);
             if (!response.IsSuccessStatusCode)
             {
+                if (propagateDenial && response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+                {
+                    response.EnsureSuccessStatusCode();
+                }
+
                 await RecordHttpFailureAsync(endpoint, response, ct);
-                return [];
+                return null;
             }
 
-            var raw = await response.Content.ReadFromJsonAsync<List<ProfileResponseDto>>(cancellationToken: ct);
+            var value = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct);
+            if (value is not null)
+            {
+                received?.Invoke(value, response);
+            }
+
             ClearFailure(endpoint);
-            return raw?.Select(MapProfile).ToList() ?? [];
+            return value;
         }
-        catch (OperationCanceledException) { return []; }
+        catch (OperationCanceledException) { return null; }
+        catch (HttpRequestException ex) when (propagateDenial && ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "GET /profiles failed");
-            RecordExceptionFailure(endpoint, ex);
-            return [];
+            RecordExceptionFailure(endpoint, ex, logAsWarning: !propagateDenial);
+            return null;
         }
     }
 
@@ -543,10 +564,20 @@ public sealed partial class EngineApiClient
             "GET /library/areas/{area}/readiness", $"/library/areas/{Uri.EscapeDataString(area)}/readiness", logAsWarning: false, ct: ct);
 
     public Task<PlayingNowDto?> GetPlayingNowAsync(CancellationToken ct = default) =>
-        GetAsync<PlayingNowDto>("GET /playback/playing-now", "/playback/playing-now", logAsWarning: false, ct: ct);
+        GetSettingsResourceAsync<PlayingNowDto>("/playback/playing-now", ct, propagateDenial: true);
 
-    public Task<bool> StopPlayingNowAsync(Guid id, CancellationToken ct = default) =>
-        PostAsync<object?>("POST /playback/playing-now/{id}/stop", $"/playback/playing-now/{id:D}/stop", null, ct: ct);
+    public Task<DeliveryReportDto?> GetDeliveryReportAsync(int days, string kind, DateOnly? date = null, CancellationToken ct = default) =>
+        GetAsync<DeliveryReportDto>("GET /playback/playing-now/history",
+            $"/playback/playing-now/history?days={days}&kind={Uri.EscapeDataString(kind)}&date={date:yyyy-MM-dd}", ct: ct);
+
+    public Task<bool> SetDeliveryRetentionAsync(int days, CancellationToken ct = default) =>
+        PostAsync<object?>("POST /playback/playing-now/retention", $"/playback/playing-now/retention?days={days}", null, ct: ct);
+
+    public Task<ServerLoadDto[]?> GetServerLoadAsync(CancellationToken ct = default) =>
+        GetAsync<ServerLoadDto[]>("GET /playback/playing-now/performance", "/playback/playing-now/performance", ct: ct);
+
+    public Task<bool> StopPlayingNowAsync(Guid id, CancellationToken ct = default, string? token = null) =>
+        PostAsync<object?>("POST /playback/playing-now/{id}/stop", $"/playback/playing-now/{id:D}/stop?token={token}", null, ct: ct);
 
     public async Task<int?> StopUnwatchedPlayingNowAsync(CancellationToken ct = default) =>
         (await PostAsync<object?, StopUnwatchedResultDto>("POST /playback/playing-now/stop-unwatched", "/playback/playing-now/stop-unwatched", null, ct: ct))?.Stopped;

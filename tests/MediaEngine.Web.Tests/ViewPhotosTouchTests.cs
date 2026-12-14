@@ -302,6 +302,29 @@ public sealed class ViewPhotosTouchTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task ConfirmingArchiveAfterTheSelectionWasClearedDoesNothingAndReportsNoSuccess()
+    {
+        await UseAsync("desktop", touch: false);
+        var handler = new PhotosHandler([Photo("one"), Photo("two")]);
+        RegisterPageServices(handler);
+        var dialogs = Render<AppDialogHost>();
+        var cut = Render<ViewPage>();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("article.view-tile").Count));
+        cut.FindAll(".view-tile__select-control")[0].Click();
+
+        await cut.InvokeAsync(() => cut.Find(".view-selection-toolbar").QuerySelectorAll("button").Single(button => button.TextContent.Trim() == "Archive").Click());
+        dialogs.WaitForAssertion(() => Assert.Contains("Archive this item?", dialogs.Markup, StringComparison.Ordinal));
+
+        // The selection is cleared while the question is open, so there is nothing left to archive.
+        cut.Find(".view-selection-toolbar__close").Click();
+        await dialogs.InvokeAsync(() => dialogs.FindAll("footer button").Single(button => button.TextContent.Trim() == "Archive").Click());
+
+        dialogs.WaitForAssertion(() => Assert.DoesNotContain("Archive this item?", dialogs.Markup, StringComparison.Ordinal));
+        Assert.DoesNotContain(handler.Requests, request => request.EndsWith("/archive", StringComparison.Ordinal));
+        Assert.Null(Services.GetRequiredService<ViewRibbonState>().Message);
+    }
+
+    [Fact]
     public async Task SectionNavigationKeepsGalleryEditingOnPhones()
     {
         await UseAsync("phone", touch: true);

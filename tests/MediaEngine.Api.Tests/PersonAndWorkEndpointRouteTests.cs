@@ -46,7 +46,8 @@ public sealed class PersonAndWorkEndpointRouteTests
     public void WorkAndCollectionCastEndpoints_ShareTheSameCastCreditShape()
     {
         var workEndpointSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/WorkEndpoints.cs"));
-        var collectionEndpointSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/CollectionEndpoints.cs"));
+        // The route is thin; the cast lookup sits in the service it calls.
+        var collectionEndpointSource = CollectionSurfaceSource.All();
         var dtoSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Contracts/Collections/CollectionGroups.cs"));
         var programSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/DependencyInjection/ApiEndpointRouteBuilderExtensions.cs"));
 
@@ -73,8 +74,8 @@ public sealed class PersonAndWorkEndpointRouteTests
         // The album-track manifest logic moved out of the endpoint file into
         // AlbumTrackManifestService in stage 5A; scan both as one surface.
         var endpointSource =
-            File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/CollectionEndpoints.cs"))
-            + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/Collections/AlbumTrackManifestService.cs"))
+            CollectionSurfaceSource.All()
+            + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/Collections/AlbumTrackManifestService.cs"))
             + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Providers/Services/AppleAlbumManifestJson.cs"));
         var dtoSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Contracts/Collections/CollectionGroups.cs"));
 
@@ -120,7 +121,7 @@ public sealed class PersonAndWorkEndpointRouteTests
     {
         // The Cast action is a thin call; the read itself lives in the shared connections read service.
         var graphSource = File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Endpoints/UniverseGraphEndpoints.cs"))
-            + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Api/Services/ReadServices/UniverseConnectionsReadService.cs"));
+            + File.ReadAllText(GetRepoFilePath(@"src/MediaEngine.Application/ReadServices/UniverseConnectionsReadService.cs"));
 
         Assert.Contains("IPersonRepository people", graphSource, StringComparison.Ordinal);
         Assert.Contains("people.GetCharacterPerformersAsync(", graphSource, StringComparison.Ordinal);

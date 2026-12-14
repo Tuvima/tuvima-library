@@ -7,8 +7,8 @@ namespace MediaEngine.Web.Services.Integration;
 /// <summary>
 /// Per-client-address limit on anonymous sign-in attempts. The Engine sees every Dashboard-forwarded sign-in as
 /// coming from the Dashboard, so the Dashboard is where each person is limited: 10 attempts a minute from a
-/// home or this-computer address, 5 from a remote one (an IPv6 remote visitor is keyed by its /64, because a
-/// single device can rotate through the whole prefix). All remote visitors together are capped at
+/// home or this-computer address, 5 from a remote one (an IPv6 visitor, at home or away, is keyed by its /64, because a
+/// single device can rotate through the whole prefix and would otherwise fill the table of remembered addresses). All remote visitors together are capped at
 /// <see cref="RemoteTotalPerMinute"/>, below the Engine's 300 a minute for the Dashboard, so home sign-ins
 /// always keep a share. One person's wrong passwords never slow anyone else down.
 /// A remote caller whose address cannot be determined, or who arrives through a reverse proxy that is pointed at the
@@ -46,6 +46,7 @@ public sealed class SignInAttemptLimiter
     private readonly ILogger<SignInAttemptLimiter>? _logger;
     private readonly object _gate = new();
     private DateTimeOffset _lastSweep;
+    private int _proxyMistakeLogged;
 
     public SignInAttemptLimiter(IngressClassifier classifier, TimeProvider? clock = null, ILogger<SignInAttemptLimiter>? logger = null)
     {
@@ -65,7 +66,22 @@ public sealed class SignInAttemptLimiter
     /// The reason a request cannot sign in at all from where it is (no usable address, or a reverse proxy pointed at the
     /// main port), or null when it can. Logs the proxy mistake once per process so the owner can fix it.
     /// </summary>
-    public string? PlaceRefusal(HttpContext context) => null;
+    public string? PlaceRefusal(HttpContext context)
+    {
+        var address = context.Connection.RemoteIpAddress;
+        if (_classifier.IsProxyOnMainPort(address, context.Connection.LocalPort))
+        {
+            if (Interlocked.Exchange(ref _proxyMistakeLogged, 1) == 0)
+            {
+                _logger?.LogWarning(
+                    "A reverse proxy is connecting to the Dashboard's main port, so every visitor shows the proxy's address and sign-in is refused. Point the proxy at the proxy port (remote.proxy_port).");
+            }
+
+            return UseProxyPortMessage;
+        }
+
+        return address is null && _classifier.Classify(context) == IngressKind.Remote ? AddressUnknownMessage : null;
+    }
 
     /// <summary>Counts one attempt for the request's connection address.</summary>
     public bool TryAcquire(HttpContext context, out TimeSpan retryAfter) =>
@@ -74,8 +90,14 @@ public sealed class SignInAttemptLimiter
     /// <summary>Counts one attempt for the request's connection address and says why it was refused, if it was.</summary>
     public SignInAttemptResult Acquire(HttpContext context, out TimeSpan retryAfter)
     {
-        retryAfter = TimeSpan.Zero;
-        return SignInAttemptResult.Allowed;
+        if (_classifier.IsProxyOnMainPort(context.Connection.RemoteIpAddress, context.Connection.LocalPort))
+        {
+            PlaceRefusal(context);
+            retryAfter = TimeSpan.Zero;
+            return SignInAttemptResult.UseProxyPort;
+        }
+
+        return Acquire(context.Connection.RemoteIpAddress, _classifier.Classify(context), out retryAfter);
     }
 
     /// <summary>Counts one attempt for a known address and place. Refused attempts are reported as <c>false</c>.</summary>
@@ -88,9 +110,19 @@ public sealed class SignInAttemptLimiter
     /// </summary>
     public SignInAttemptResult Acquire(IPAddress? address, IngressKind kind, out TimeSpan retryAfter)
     {
-        // Per-address sign-in limits are off: where a visitor connects from is no longer checked.
-        retryAfter = TimeSpan.Zero;
-        return SignInAttemptResult.Allowed;
+        // Always on, with no switch: outside traffic is counted per address whatever the settings say (spec sign-in-without-email D4).
+        var isRemote = kind == IngressKind.Remote;
+        if (address is null)
+        {
+            retryAfter = TimeSpan.Zero;
+            return isRemote ? SignInAttemptResult.AddressUnknown : SignInAttemptResult.Allowed;
+        }
+
+        var key = (isRemote ? "remote:" : "home:") + KeyFor(address, isRemote);
+        var allowed = isRemote
+            ? TryAcquireCore(key, RemotePerMinute, RemoteTotalKey, out retryAfter)
+            : TryAcquireCore(key, HomePerMinute, null, out retryAfter);
+        return allowed ? SignInAttemptResult.Allowed : SignInAttemptResult.TooManyAttempts;
     }
 
     /// <summary>Counts one attempt against an arbitrary key, such as a profile whose PIN is being guessed.</summary>
@@ -113,9 +145,9 @@ public sealed class SignInAttemptLimiter
 
             if (mine is null && _attempts.Count >= MaxTrackedKeys)
             {
-                // The table is full of live entries: refuse new addresses rather than grow without bound.
-                retryAfter = Window;
-                return false;
+                // The table is full: forget the addresses that have been quiet longest instead of refusing everyone new, so a flood of
+                // made-up addresses cannot lock real visitors out and memory still stays bounded.
+                EvictIdle(now, totalKey);
             }
 
             if (mine is not null)
@@ -170,9 +202,10 @@ public sealed class SignInAttemptLimiter
             address = address.MapToIPv4();
         }
 
-        if (isRemote && address.AddressFamily == AddressFamily.InterNetworkV6)
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
         {
-            // One device can use any address in its /64, so the whole prefix shares one allowance.
+            // One device can use any address in its /64, so the whole prefix shares one allowance (at home too: a device
+            // rotating its privacy addresses must not fill the table of remembered addresses).
             var bytes = address.GetAddressBytes();
             Array.Clear(bytes, 8, 8);
             return new IPAddress(bytes) + "/64";
@@ -191,6 +224,27 @@ public sealed class SignInAttemptLimiter
 
         _lastSweep = now;
         foreach (var key in _attempts.Where(p => Trim(p.Value, now) == 0).Select(p => p.Key).ToList())
+        {
+            _attempts.Remove(key);
+        }
+    }
+
+    // Makes room in a full table: first anything that has gone quiet for a whole window, then, if every entry is live, the ones whose last
+    // attempt is oldest (a batch, so a flood does not scan the table for every new address). The all-visitors total is never forgotten.
+    private void EvictIdle(DateTimeOffset now, string? keepKey)
+    {
+        foreach (var key in _attempts.Where(p => p.Key != keepKey && Trim(p.Value, now) == 0).Select(p => p.Key).ToList())
+        {
+            _attempts.Remove(key);
+        }
+
+        if (_attempts.Count < MaxTrackedKeys)
+        {
+            return;
+        }
+
+        var batch = Math.Max(1, MaxTrackedKeys / 64);
+        foreach (var key in _attempts.Where(p => p.Key != keepKey && p.Key != RemoteTotalKey).OrderBy(p => p.Value.Last()).Take(batch).Select(p => p.Key).ToList())
         {
             _attempts.Remove(key);
         }

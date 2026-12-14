@@ -105,6 +105,8 @@ public sealed record PlaybackTelemetryTransition(
     bool WasCreated,
     bool WasIgnored)
 {
+    public double CreditedSeconds { get; init; }
+
     public bool StateChanged => !WasIgnored &&
         (WasCreated || !string.Equals(PreviousState, Session.State, StringComparison.Ordinal));
 }

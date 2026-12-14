@@ -28,6 +28,9 @@ public interface ISeriesManifestRepository
         Guid workId,
         CancellationToken ct = default);
 
+    /// <summary>Link one incoming book only if one verified, positioned manifest item matches it.</summary>
+    Task LinkIncomingBookAsync(Guid workId, CancellationToken ct = default) => Task.CompletedTask;
+
     Task<IReadOnlyDictionary<string, IReadOnlyList<Guid>>> FindWorkIdsByQidsAsync(
         IReadOnlyCollection<string> qids,
         CancellationToken ct = default);

@@ -16,6 +16,28 @@ public sealed class EngineApiClientDetailLoadTests
     private static readonly Guid Id = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
     [Fact]
+    public async Task Album_RequestsMainAndShelfSeparately_AndShelfFailureLeavesPageAlone()
+    {
+        var queries = new List<string>();
+        var client = ClientReplying(request =>
+        {
+            queries.Add(request.RequestUri!.Query);
+            return new HttpResponseMessage(queries.Count == 1 ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable)
+            {
+                Content = new StringContent("{\"title\":\"First album\"}", Encoding.UTF8, "application/json")
+            };
+        });
+
+        var page = await client.LoadDetailPageAsync(DetailEntityType.MusicAlbum, Id);
+        Assert.Equal("First album", page.Detail!.Title);
+        Assert.Single(queries);
+        Assert.Contains("albumPart=main", queries[0]);
+        Assert.Null(await client.GetAlbumMoreByAsync(Id, default));
+        Assert.Contains("albumPart=moreBy", queries[1]);
+        Assert.Null(client.LastError);
+    }
+
+    [Fact]
     public async Task LoadDetailPageAsync_ReturnsThePageWhenTheEngineAnswersOk()
     {
         const string json = """

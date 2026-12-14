@@ -32,6 +32,7 @@ public static class IdentifierNormalizationService
             "P434" => NormalizeMusicBrainzId(rawValue),
             "P2969" => NormalizeGoodreadsId(rawValue),
             "P5905" => NormalizeComicVineId(rawValue),
+            "P11308" or "P3589" => Regex.IsMatch(rawValue.Trim(), @"^[1-9][0-9]*$") ? rawValue.Trim() : null,
             "P1243" => NormalizeIsrc(rawValue),
             "P244" => NormalizeLccn(rawValue),
             _ => rawValue.Trim()

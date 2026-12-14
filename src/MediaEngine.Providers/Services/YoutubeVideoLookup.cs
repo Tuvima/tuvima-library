@@ -46,7 +46,7 @@ public sealed partial class YoutubeVideoLookup : IVideoOnlineLookup
 
     public async Task<VideoOnlineInfo?> LookupAsync(string youtubeVideoId, CancellationToken ct = default)
     {
-        if (!IdPattern().IsMatch(youtubeVideoId ?? string.Empty))
+        if (youtubeVideoId is null || !IdPattern().IsMatch(youtubeVideoId))
         {
             return null;
         }
@@ -59,66 +59,45 @@ public sealed partial class YoutubeVideoLookup : IVideoOnlineLookup
 
         var oembed = provider?.Endpoints.GetValueOrDefault("oembed") ?? DefaultOEmbed;
         var api = provider?.Endpoints.GetValueOrDefault("api") ?? DefaultApi;
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        if (api != DefaultApi || oembed != DefaultOEmbed)
         {
-            var wait = TimeSpan.FromMilliseconds(250) - (DateTime.UtcNow - _lastCallUtc);
-            if (wait > TimeSpan.Zero)
-            {
-                await Task.Delay(wait, ct).ConfigureAwait(false);
-            }
-
-            _lastCallUtc = DateTime.UtcNow;
-        }
-        finally
-        {
-            _gate.Release();
+            return null;
         }
 
         try
         {
-            var client = _http.CreateClient(HttpClientName);
             string? title = null, channel = null, thumbnailUrl = null, description = null;
             DateOnly? published = null;
-
-            var embedUrl = $"{oembed}?url={Uri.EscapeDataString($"https://www.youtube.com/watch?v={youtubeVideoId}")}&format=json";
-            using (var response = await client.GetAsync(embedUrl, ct).ConfigureAwait(false))
+            var key = await _secrets.GetAsync(SecretOwner.Provider(ProviderName), KeySecretName, ct).ConfigureAwait(false);
+            using var client = _http.CreateClient(HttpClientName);
+            if (!string.IsNullOrWhiteSpace(key))
             {
+                var snippet = await QueueDetailsAsync(youtubeVideoId, key, ct).ConfigureAwait(false);
+                if (snippet is { } details)
+                {
+                    title = Text(details, "title");
+                    channel = Text(details, "channelTitle");
+                    description = Text(details, "description");
+                    published = Text(details, "publishedAt") is { Length: >= 10 } at
+                        && DateOnly.TryParse(at[..10], CultureInfo.InvariantCulture, out var date) ? date : null;
+                    if (details.TryGetProperty("thumbnails", out var images) && images.TryGetProperty("high", out var high))
+                    {
+                        thumbnailUrl = Text(high, "url");
+                    }
+                }
+            }
+
+            if (title is null && channel is null && description is null)
+            {
+                await WaitForRequestAsync(ct).ConfigureAwait(false);
+                var embedUrl = $"{oembed}?url={Uri.EscapeDataString($"https://www.youtube.com/watch?v={youtubeVideoId}")}&format=json";
+                using var response = await client.GetAsync(embedUrl, ct).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode)
                 {
                     using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
                     title = Text(doc.RootElement, "title");
                     channel = Text(doc.RootElement, "author_name");
                     thumbnailUrl = Text(doc.RootElement, "thumbnail_url");
-                }
-                else
-                {
-                    _logger.LogInformation("YouTube lookup found nothing for a video ID (status {Status})", (int)response.StatusCode);
-                }
-            }
-
-            var key = await _secrets.GetAsync(SecretOwner.Provider(ProviderName), KeySecretName, ct).ConfigureAwait(false);
-            if (!string.IsNullOrWhiteSpace(key))
-            {
-                using var request = new HttpRequestMessage(HttpMethod.Get, $"{api}/videos?part=snippet&id={youtubeVideoId}");
-                request.Headers.Add("x-goog-api-key", key);
-                using var response = await client.SendAsync(request, ct).ConfigureAwait(false);
-                if (response.IsSuccessStatusCode)
-                {
-                    using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
-                    if (doc.RootElement.TryGetProperty("items", out var items) && items.GetArrayLength() > 0
-                        && items[0].TryGetProperty("snippet", out var snippet))
-                    {
-                        title ??= Text(snippet, "title");
-                        channel ??= Text(snippet, "channelTitle");
-                        description = Text(snippet, "description");
-                        published = Text(snippet, "publishedAt") is { Length: >= 10 } at
-                            && DateOnly.TryParse(at[..10], CultureInfo.InvariantCulture, out var date) ? date : null;
-                    }
-                }
-                else
-                {
-                    _logger.LogWarning("The YouTube key was not accepted or the allowance is used up (status {Status})", (int)response.StatusCode);
                 }
             }
 
@@ -137,8 +116,110 @@ public sealed partial class YoutubeVideoLookup : IVideoOnlineLookup
                 throw;
             }
 
-            _logger.LogInformation("YouTube lookup unavailable: {Reason}", ex.Message);
+            _logger.LogInformation("YouTube lookup unavailable ({Reason})", ex.GetType().Name);
             return null;
+        }
+    }
+
+    private sealed record Pending(string Id, string Key, CancellationToken Cancellation,
+        TaskCompletionSource<JsonElement?> Completion);
+
+    private readonly object _sync = new();
+    private List<Pending> _pending = [];
+
+    // Collect only overlapping calls. A consumer can cancel without cancelling a neighbour's lookup.
+    internal Task<JsonElement?> QueueDetailsAsync(string id, string key, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var request = new Pending(id, key, ct, new(TaskCreationOptions.RunContinuationsAsynchronously));
+        lock (_sync)
+        {
+            _pending.Add(request);
+            if (_pending.Count == 1)
+            {
+                _ = FlushAsync();
+            }
+        }
+
+        return request.Completion.Task.WaitAsync(ct);
+    }
+
+    private async Task FlushAsync()
+    {
+        await Task.Delay(60).ConfigureAwait(false);
+        List<Pending> batch;
+        lock (_sync)
+        {
+            batch = _pending;
+            _pending = [];
+        }
+
+        foreach (var group in batch.GroupBy(p => p.Key, StringComparer.Ordinal))
+        {
+            foreach (var chunk in group.GroupBy(p => p.Id, StringComparer.Ordinal).Chunk(50))
+            {
+                var results = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                try
+                {
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                    await WaitForRequestAsync(timeout.Token).ConfigureAwait(false);
+                    var ids = chunk.Where(g => g.Any(p => !p.Cancellation.IsCancellationRequested)).Select(g => g.Key).ToArray();
+                    if (ids.Length == 0 || _configuration.LoadProvider(ProviderName) is { Enabled: false }
+                        || await _secrets.GetAsync(SecretOwner.Provider(ProviderName), KeySecretName, timeout.Token).ConfigureAwait(false) != group.Key)
+                    {
+                        continue;
+                    }
+
+                    using var client = _http.CreateClient(HttpClientName);
+                    using var request = new HttpRequestMessage(HttpMethod.Get, $"{DefaultApi}/videos?part=snippet&id={string.Join(",", ids)}");
+                    request.Headers.Add("x-goog-api-key", group.Key);
+                    using var response = await client.SendAsync(request, timeout.Token).ConfigureAwait(false);
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        _logger.LogInformation("YouTube details unavailable ({Status})", (int)response.StatusCode);
+                        continue;
+                    }
+                    using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false));
+                    foreach (var item in doc.RootElement.GetProperty("items").EnumerateArray())
+                    {
+                        if (Text(item, "id") is { } id && item.TryGetProperty("snippet", out var snippet)
+                            && snippet.ValueKind == JsonValueKind.Object)
+                        {
+                            results[id] = snippet.Clone();
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogInformation("YouTube details unavailable ({Reason})", ex.GetType().Name);
+                }
+                finally
+                {
+                    foreach (var pending in chunk.SelectMany(g => g))
+                    {
+                        pending.Completion.TrySetResult(results.TryGetValue(pending.Id, out var value) ? value : null);
+                    }
+                }
+            }
+        }
+    }
+
+    private async Task WaitForRequestAsync(CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var wait = TimeSpan.FromMilliseconds(250) - (DateTime.UtcNow - _lastCallUtc);
+            if (wait > TimeSpan.Zero)
+            {
+                await Task.Delay(wait, ct).ConfigureAwait(false);
+            }
+
+            _lastCallUtc = DateTime.UtcNow;
+        }
+        finally
+        {
+            _gate.Release();
         }
     }
 

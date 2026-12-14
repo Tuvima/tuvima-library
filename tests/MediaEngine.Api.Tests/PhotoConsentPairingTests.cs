@@ -5,6 +5,8 @@ using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Aggregates;
@@ -73,8 +75,8 @@ public sealed class PhotoConsentPairingTests : IAsyncLifetime
             new Account
             {
                 Id = Account.SeedAccountId,
-                Email = "owner@example.com",
-                NormalizedEmail = "OWNER@EXAMPLE.COM",
+                SignInName = "owner@example.com",
+                NormalizedSignInName = "OWNER@EXAMPLE.COM",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = DateTimeOffset.UtcNow,
@@ -107,6 +109,7 @@ public sealed class PhotoConsentPairingTests : IAsyncLifetime
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         // The real bearer-token handler; only the Dashboard-service and no-credential paths use the two stand-ins.
+        builder.Services.AddScoped(_ => new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database)));
         builder.Services.AddAuthentication(TuvimaAuthDefaults.Scheme)
             .AddScheme<AuthenticationSchemeOptions, TuvimaAuthenticationHandler>(TuvimaAuthDefaults.Scheme, _ => { });
         builder.Services.AddAuthorization(options =>

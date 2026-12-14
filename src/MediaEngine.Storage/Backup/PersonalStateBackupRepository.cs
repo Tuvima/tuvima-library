@@ -61,6 +61,19 @@ public sealed class PersonalStateBackupRepository
     }
 
     /// <summary>
+    /// How many kept fixes (spec D21) the next backup will hold: the same read the backup itself makes, so the Backup screen's "Includes N
+    /// fixes you made" never disagrees with the file. A count only; no fix is returned.
+    /// </summary>
+    public int CountKeptFixes(CancellationToken ct = default)
+    {
+        using var connection = _db.CreateConnection();
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var count = new KeptFixExporter(connection, transaction, new TitleRecognitionReader(connection, transaction, _isWithheld)).Read(ct).Count;
+        transaction.Commit();
+        return count;
+    }
+
+    /// <summary>
     /// How many titles that have personal state (for any profile) have no external id of their own or their parent's,
     /// so a restore can match them by exact file only. The Backup screen shows this as a warning. It reads only the
     /// distinct catalogue references of the personal state tables, never the rows themselves.
@@ -129,7 +142,8 @@ public sealed class PersonalStateBackupRepository
         var keptMachineBound = 0;
 
         var rules = (includeConfiguration ? BackupTableClassification.OfKind(BackupDataKind.Configuration) : [])
-            .Concat(BackupTableClassification.OfKind(BackupDataKind.PersonalState));
+            .Concat(BackupTableClassification.OfKind(BackupDataKind.PersonalState))
+            .Where(rule => !BackupTableClassification.WrittenAsOwnEntry.Contains(rule.Table));
         foreach (var rule in rules)
         {
             ct.ThrowIfCancellationRequested();
@@ -183,6 +197,16 @@ public sealed class PersonalStateBackupRepository
             }
         }
 
+        // Structural fixes belong to the Library, so a profile export holds none (like the corrections above).
+        var keptFixes = new List<KeptFix>();
+        var keptFixesLeftOut = 0;
+        if (!scope.IsProfile)
+        {
+            var exporter = new KeptFixExporter(connection, transaction, new TitleRecognitionReader(connection, transaction, isWithheld));
+            keptFixes = exporter.Read(ct);
+            keptFixesLeftOut = exporter.LeftOut;
+        }
+
         var configuration = tables.Where(table => table.Kind == BackupDataKind.Configuration).ToList();
         var contents = new BackupExportContents(
             scope,
@@ -196,8 +220,10 @@ public sealed class PersonalStateBackupRepository
             dropped,
             corrections.Sum(table => table.Rows.Count),
             keptMachineBound,
-            withheld);
-        return new BackupExport(tables, choices, book.Titles, contents, corrections);
+            withheld,
+            keptFixes.Count,
+            keptFixesLeftOut);
+        return new BackupExport(tables, choices, book.Titles, contents, corrections) { KeptFixes = keptFixes };
     }
 
     private static BackupExportTable ExportTable(

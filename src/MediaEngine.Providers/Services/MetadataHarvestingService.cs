@@ -307,8 +307,20 @@ public sealed class MetadataHarvestingService : BackgroundService, IMetadataHarv
                 })
                 .ToList();
 
-            // Persist claims (append-only).
-            await _claimRepo.InsertBatchAsync(domainClaims, ct).ConfigureAwait(false);
+            // A successful graph refresh may withdraw a character identifier. Retain its history
+            // but only trust the current observation. An unavailable graph leaves it untouched.
+            if (request.EntityType == EntityType.Character && graphEvidence is not null
+                && provider.ProviderId == WellKnownProviders.Wikidata)
+            {
+                var aliases = domainClaims.Where(c => c.ClaimKey == MetadataFieldConstants.CharacterAlias).ToList();
+                await _claimRepo.ReplaceCurrentProviderClaimsAsync(request.EntityId, provider.ProviderId,
+                    [MetadataFieldConstants.CharacterAlias], aliases, ct).ConfigureAwait(false);
+                domainClaims.RemoveAll(c => c.ClaimKey == MetadataFieldConstants.CharacterAlias);
+            }
+            if (domainClaims.Count > 0)
+            {
+                await _claimRepo.InsertBatchAsync(domainClaims, ct).ConfigureAwait(false);
+            }
 
             // Load ALL claims for this entity and re-score.
             var allClaims = await _claimRepo.GetByEntityAsync(request.EntityId, ct).ConfigureAwait(false);
@@ -536,11 +548,16 @@ public sealed class MetadataHarvestingService : BackgroundService, IMetadataHarv
 
         try
         {
-            var existing = (await _entityAssetRepo.GetByEntityAsync(
-                    entityId.ToString("D"),
-                    AssetType.CharacterPortrait.ToString(),
-                    ct).ConfigureAwait(false))
-                .FirstOrDefault(asset => string.Equals(asset.ImageUrl, imageUrl, StringComparison.OrdinalIgnoreCase));
+            // Recheck after acquiring the URL lease. Two works can discover one character concurrently.
+            await using var downloadLease = await _imageDownloadCoordinator.AcquireAsync(imageUrl, ct).ConfigureAwait(false);
+            var portraits = await _entityAssetRepo.GetByEntityAsync(
+                entityId.ToString("D"), AssetType.CharacterPortrait.ToString(), ct).ConfigureAwait(false);
+            if (portraits.Any(asset => asset.IsPreferred && asset.IsUserOverride))
+            {
+                return;
+            }
+
+            var existing = portraits.FirstOrDefault(asset => string.Equals(asset.ImageUrl, imageUrl, StringComparison.Ordinal));
             if (existing is not null && !string.IsNullOrWhiteSpace(existing.LocalImagePath)
                                      && File.Exists(existing.LocalImagePath))
             {
@@ -548,7 +565,6 @@ public sealed class MetadataHarvestingService : BackgroundService, IMetadataHarv
                 return;
             }
 
-            await using var downloadLease = await _imageDownloadCoordinator.AcquireAsync(imageUrl, ct).ConfigureAwait(false);
             byte[] bytes;
             var cachedPath = await _imageCache.FindBySourceUrlAsync(imageUrl, ct).ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(cachedPath) && File.Exists(cachedPath))
@@ -571,7 +587,7 @@ public sealed class MetadataHarvestingService : BackgroundService, IMetadataHarv
 
             var asset = existing ?? new EntityAsset
             {
-                Id = Guid.NewGuid(),
+                Id = Hashing.DeterministicGuid($"portrait:{entityId:D}:{imageUrl}"),
                 EntityId = entityId.ToString("D"),
                 EntityType = "FictionalEntity",
                 AssetTypeValue = AssetType.CharacterPortrait.ToString(),

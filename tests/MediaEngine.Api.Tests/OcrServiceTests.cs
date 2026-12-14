@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.LocalAssets.Ocr;
+using MediaEngine.Application.LocalAssets.Ocr;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;

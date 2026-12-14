@@ -47,8 +47,8 @@ Engine's route for making a playlist is not under `/api/v1`, so no paired app ca
 | Recently added | The newest titles (`/display/recent`) with Watch, Read and Listen filters (not for a Kids profile). |
 | Details | Poster, facts, synopsis, cast and editions; Play or Resume (an album plays its songs, with Shuffle), Download, Download next episodes, Download all, and the My List plus with a "..." menu. The menu ends with **Edit in browser** (below). |
 | Search | `/display/search` as you type (from two characters): the top result first, then a heading per kind, each title once; a playlist of your own opens its page. |
-| Downloads | The offline library: artwork, title, size, quality and expiry for each download, Play from the device's own file (no connection needed), Pause and Resume, Delete, and "Download next episodes" for a show. Quality (Small, Standard, Audio) is picked each time a download is started from a poster or a details page. |
-| Settings | Server address, profile switch (PIN prompt on a `428`), photo access state, default download quality and sign out (removes the device on the server). People are listed first. A Kids profile sees only the people and Sign out (also what an adult sees until the profile list can be read). |
+| Downloads | The offline library: artwork, title, size, the one mobile size and expiry for each download, Play from the device's own file (no connection needed), Pause and Resume, Delete, and "Download next episodes" for a show. There is no quality choice (spec `mobile-versions-of-films` D4): a video asks the Engine for the `mobile` profile, audio for `audio-mobile`. A film's Download opens its sheet (see "Film downloads" below). |
+| Settings | Server address, profile switch (PIN prompt on a `428`), photo access state, the download storage limit and sign out (removes the device on the server). People are listed first. A Kids profile sees only the people and Sign out (also what an adult sees until the profile list can be read). |
 
 ### First connect
 
@@ -141,7 +141,16 @@ The screens are the Android TV app's (`clients/android/tv`), and no others:
 | Error | "Library needs attention" and **Connect again** (forgets the sign-in). |
 
 The remote's Back button goes to the page before (there are no on-screen Back buttons). As on Android TV there is no
-playlists page, profile switch or settings page; a paired television changes person only by pairing again.
+playlists page or profile switch; a paired television changes person only by pairing again. Home has a **SETTINGS** button with one choice,
+**Match frame rate and resolution** (off until turned on, kept on this Apple TV only under `tv.matchFrameRate`; spec `hdr-and-surround`, D5).
+With it on, a film or show asks the Apple TV for its own frame rate when it starts (`TVDisplayMatch.requestedRate` from the manifest's
+`technical.frameRate`, then `AVDisplayManager.preferredDisplayCriteria` built with the stream's video format in
+`tvOS/Player/TVPlayerController+Display.swift`) and the screen goes back to the system's choice when the player closes; tvOS picks the mode and
+the picture size itself, and the system's own Match Content settings still apply.
+
+**Smaller Home rows** (spec `tv-speed-and-remote-navigation`, D7): Home asks for `limit=12` (`TVRowPaging.pageSize`); a row the Engine cut has
+`hasMore`, and drawing a card within four of the last loaded one reads the next 12 from `/display/shelves/{key}?offset=&limit=` and adds them to
+the row in place (`TVPagedShelf`). A failed page says so under the row's title and is tried again when a card near the end is next drawn.
 
 The player (`tvOS/Player/`) follows the contract's **Televisions** section and the approved mock-up
 (`engineering/design/mockups/tv-player/tv-player-panels.html`), drawn at the mock's own sizes (text below 24 in the
@@ -177,6 +186,59 @@ Siri capability and a SiriKit media intents extension; neither is set up, so the
 request. Offline, downloaded titles are not listed in the car. Signed builds need Apple's CarPlay Audio entitlement
 (not requested yet); the Simulator's CarPlay screen (I/O, External Displays) needs a signed-to-run-locally build.
 
+## Watch Together
+
+Spec `watch-together-v5`, WP6. The iPhone, iPad and Apple TV apps can receive a Watch Together invitation, join, play in step
+(pause, seek, speed and episode change both ways) and leave, over the Engine's existing `/api/v1/watch-together` routes only (no
+new Engine work, no live channel: the apps poll). The rules are in `Shared/` so they are tested without a player, and port the Android
+core (`WatchTogether*.kt`) and the Dashboard's `WatchTogetherAdvicePlan` and `WatchTogetherLocalActionDetector`:
+
+- `WatchTogetherModels.swift`: the wire shapes, the answer type (`WatchTogetherCall`: ok, refused with the Engine's own sentence, or
+  down) and the seven-call `WatchTogetherServing` protocol. `TuvimaAPIClient+WatchTogether.swift` holds the routes, the calls and the
+  real `WatchTogetherEngine`.
+- `WatchTogetherRoom.swift`: the one room this app is in and the invitations waiting. `GET /invites` about every 2 seconds while no
+  room is joined; in a room the player's place goes to `POST /report` about every 2 seconds and a newer `version` in the answer
+  triggers `GET /sessions/{id}`; a player that cannot report reads the session every 2 seconds, and a 404 or not-member answer means
+  the room ended.
+- `WatchTogetherSync.swift` and `WatchTogetherDriver.swift`: the advice plan (none, nudge, seek, hold onto play, pause, seek and
+  speed), the local-action detector (what the person did goes to the room; what the room made the player do never echoes back) and
+  the driver that looks at the player every half second through a `WatchTogetherPlayerPort`.
+
+**iPhone and iPad** (`iOS/WatchTogetherViews.swift`, `iOS/Player/PlaybackCoordinator+Together.swift`): an invitation card floats
+over the shell ("Maya invited you to watch together", the title, Join, Not now; a refusal such as "ask a parent" is said in the
+card). Join opens the title in the one video player. A small strip over the picture shows "Together", everyone in the room, who just
+paused or jumped, "Catching up" and the slow-connection note, with **Leave** (the person carries on alone). Closing the video also
+leaves the room. Going to the background pauses the video and stops looking, so that pause is not sent to the room. Picking another
+episode in the Episodes panel changes it for everyone.
+
+**Apple TV** (`tvOS/TVWatchTogether.swift`, `tvOS/Player/TVPlayerController+Together.swift`): an invitation covers the screen while the
+person is browsing, with **Join** (focused) and **Not now** (the Menu button is Not now). Inside a room the television follows the room
+only: Previous, Next, the Episodes tool and the end card's auto-play are off, and the end of an episode waits for the room's next
+title instead of closing. The tool row ends with **Leave Watch together** (a television has no Leave button to point at); Back from
+the player also leaves. A line about the room (it ended, a join was refused) stays 8 seconds.
+
+Not done here: the invitation card while the video is on screen (nothing is asked then), and a check on a real
+device: this code was written without a Swift compiler and has not been built or run.
+
+### Watch Together chat (spec `watch-together-v5`, WP9 and WP10)
+
+Same behaviour as the Dashboard's chat. The Engine only reports whether chat is on (`GET`/`POST .../sessions/{id}/chat`), holds the
+first-use card and this profile's answer (`GET`/`PUT .../chat/card`) and signs a seat ticket (`POST .../chat/seat`); the words go
+straight to Tuvima Social over a `URLSessionWebSocketTask` whose first frame is `{ t: "join", ticket, pass }`. A locally signed-in app
+(status `hidden`) shows nothing about chat. Nothing is stored: the 6-hour chat pass, the names and the messages live in memory.
+
+- **iPhone**: a chat button (only when chat is not hidden) opens a sheet; **iPad**: a docked panel. First-use card (Chat, Not now), messages,
+  reactions row, mute, block and report, the caps notes, "Chat is unavailable" and "Chat is paused". When the pass ends a quiet "Sign in
+  again to keep chatting" shows and playback is never interrupted; with Tuvima ID but no pass the app shows the large device sign-in code.
+- **Apple TV**: read-only. A Chat tool in the player's tool row opens a panel (card, latest messages, four reactions, "Chat on your
+  phone", the sign-in code at sofa size) and a three-line strip sits over the picture. No mute, block, report or writing.
+
+Shared logic (`WatchTogetherChat*.swift`, `TVChatPanel.swift`) is in `Shared/` with XCTests (`WatchTogetherChat*Tests.swift`,
+`TVChatPanelTests.swift`). The Swift in this wave was written without a Swift compiler: it has not been built, and its tests have not
+run. Gaps: no Engine route hands a native app a chat pass, and the apps learn Tuvima ID's address and their client id from the Engine's chat status
+(`tuvimaIdAddress`, `tuvimaIdClientId`; `TuvimaIDChatPass.learnTuvimaID`), and until a status gives both the code step reads "Chat is unavailable". The code-screen wording
+("Approve this code at Tuvima ID to chat") is new and not in a spec.
+
 ## Signing, TestFlight and the App Store
 
 `release/testflight.sh` archives the iPhone and iPad app, signs it with an App Store Connect key read from the
@@ -196,7 +258,9 @@ switch), and `OfflineLogicTests.swift` (the offline rules above and the device-d
 `FindAnotherSheetTests.swift` (the phone sheet), `TVPlayerTests.swift` (the television's keys, focus, panels, Find
 another focus and browse rules), `ServerDiscoveryTests.swift` (first connect),
 `EditInBrowserTests.swift` and
-`ListsFixtureTests.swift` and `ListsLogicTests.swift` (the list pages' wire shapes, routes, rules and words). The `TuvimaCoreTests`
+`ListsFixtureTests.swift` and `ListsLogicTests.swift` (the list pages' wire shapes, routes, rules and words) and the
+`WatchTogether*Tests.swift` files (Watch Together's wire shapes, advice plan, detector, room and player driver, against a
+hand-written stand-in for the Engine). The `TuvimaCoreTests`
 target in `project.yml` runs them on a Mac and CI runs them on every change that touches the apps
 (`.github/workflows/native-clients.yml`, job **iOS and CarPlay**, which also builds the Apple TV app). After `xcodegen generate`:
 
@@ -241,9 +305,11 @@ settings, Chapters, Lyrics), paused details, the end card and the Find another w
 Cancel, or with Autoplay off) closes on a second Cancel or Back, as on the iPhone, so Back is never trapped. A held
 arrow repeats; a swipe on the touch surface moves focus; Rewind and Fast-forward come from remotes that have them.
 
-Gaps for **Apple TV**: it has been run on the tvOS 27.2 simulator (connect, pairing, Home, a film and its panels) but not on a television; no queue, so one song plays at a
+Gaps for **Apple TV**: it has been run on the tvOS 27.2 simulator (connect, pairing, Home, a film and its panels, and a set of test clips in every common format: see `engineering/validation/batch.md`) but not on a television; an MP4 whose HEVC picture is labelled hev1 shows no picture (issue 1507), a 4K HDR film repackaged from an MKV was refused by the simulator (issue 1510), and AirPlay of a converted film cannot work because the other device cannot send this app's sign-in; no queue, so one song plays at a
 time (Shuffle only shows its state, Repeat replays the song, music Next is dimmed); no Lessons list or Homework block
 (no route returns them); an audiobook has Chapters only (no Speed, Sleep timer or Bookmarks tool, as on Android TV);
 picture subtitles are not listed; no hidden-title (Spoilers) rule; the home and outside address are not switched
 between as Android does; VoiceOver hears the focused player control but does not move it; a search result or a card
 without a playable file has no PLAY button.
+
+**Film downloads** (spec `mobile-versions-of-films` WP6). A film's Download is one more icon in its page's icon row and opens a sheet that reads `GET /films/{workId}/versions` (the Engine's `FilmVersionsDto`, pinned by `tests/fixtures/native-client-v1/film-versions.json`; this route is the Dashboard's own and is not under `/api/v1`). The sheet states where the Mobile copy stands in the Dashboard's words ("Ready to download · 0.7 GB", "Preparing · about 40 minutes", "Waiting for tonight", "Paused", "Not enough space", "Checking this computer", "Trying again", "Not available · folder is read-only"), what the copy holds, and a Download button. The words come from each version's own `queue_state` and `estimate_minutes` in that answer. A device always downloads the Mobile copy (`mobile`); High is never downloaded, so when a film also has a finished High copy the sheet only lists it with its size ("also on your computer, only plays on your home network"), and only versions that exist are listed. Mobile copies never expire, so the sheet says they stay until you remove them. The words are pure functions in `Shared/FilmVersions.swift` (`FilmVersionWords`), mirrored by Android's `FilmVersionWords`, and tested in `FilmVersionsTests.swift`. Episodes, music and audiobooks keep downloading at once with no sheet.

@@ -42,7 +42,7 @@
         }
         else
         {
-            @if (_settings.CanManageShared)
+            @if (SharedOnly && _settings.CanManageShared)
             {
                 <SettingsSectionPanel Title="@L["HomeLanesSettings_SharedLanes"].Value"
                                       Description="@L["HomeLanesSettings_CollectionsShownHereForEveryone"].Value">
@@ -76,7 +76,7 @@
                 </SettingsSectionPanel>
             }
 
-            @if (_settings.Mine.Count > 0)
+            @if (!SharedOnly && _settings.Mine.Count > 0)
             {
                 <SettingsSectionPanel Title="@L["HomeLanesSettings_YourOwnLanes"].Value"
                                       Description="@L["HomeLanesSettings_YourPrivateCollectionsShownOn"].Value">
@@ -102,7 +102,7 @@
                 </SettingsSectionPanel>
             }
 
-            @if (_settings.HiddenByMe.Count > 0)
+            @if (!SharedOnly && _settings.HiddenByMe.Count > 0)
             {
                 <SettingsSectionPanel Title="@L["HomeLanesSettings_LanesYouHid"].Value"
                                       Description="@L["HomeLanesSettings_YouChoseHideThisLane"].Value">
@@ -121,7 +121,7 @@
                 </SettingsSectionPanel>
             }
 
-            @if (!_settings.CanManageShared && _settings.Mine.Count == 0 && _settings.HiddenByMe.Count == 0)
+            @if (!SharedOnly && _settings.Mine.Count == 0 && _settings.HiddenByMe.Count == 0)
             {
                 <SettingsSectionPanel Title="@L["HomeLanesSettings_NothingToChangeHere"].Value"
                                       Description="@L["HomeLanesSettings_SharedLanesAreSetBy"].Value" />
@@ -131,6 +131,8 @@
 </div>
 
 @code {
+    [Parameter] public bool SharedOnly { get; set; }
+
     private static readonly IReadOnlyList<AppSelectOption> Places =
     [
         new("home", "Home"),

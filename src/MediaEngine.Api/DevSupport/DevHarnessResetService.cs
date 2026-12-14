@@ -1,5 +1,6 @@
 using System.IO.Enumeration;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
@@ -76,7 +77,6 @@ public sealed class DevHarnessResetService
         "application_permission_grants",
         "application_client_bindings",
         "account_passkeys",
-        "password_reset_challenges",
         "client_devices",
         "device_pairing_requests",
         "client_tokens",

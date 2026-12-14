@@ -3,15 +3,15 @@ namespace MediaEngine.Api.Tests;
 public sealed class RateLimitingGuardrailTests
 {
     [Fact]
-    public void Program_RunsRateLimiterBeforeAuthentication()
+    public void Pipeline_RunsRateLimiterBeforeAuthentication()
     {
-        var source = Read(@"src/MediaEngine.Api/Program.cs");
+        var source = EngineStartupSources.Pipeline;
 
         var rateLimiterIndex = source.IndexOf("app.UseRateLimiter();", StringComparison.Ordinal);
         var authenticationIndex = source.IndexOf("app.UseAuthentication();", StringComparison.Ordinal);
 
-        Assert.True(rateLimiterIndex >= 0, "app.UseRateLimiter() was not found in Program.cs.");
-        Assert.True(authenticationIndex >= 0, "app.UseAuthentication() was not found in Program.cs.");
+        Assert.True(rateLimiterIndex >= 0, "app.UseRateLimiter() was not found in the Engine pipeline.");
+        Assert.True(authenticationIndex >= 0, "app.UseAuthentication() was not found in the Engine pipeline.");
         Assert.True(
             rateLimiterIndex < authenticationIndex,
             "app.UseRateLimiter() must run before authentication so credential floods are rejected before identity storage is consulted.");
@@ -20,7 +20,7 @@ public sealed class RateLimitingGuardrailTests
     [Fact]
     public void IntercomNegotiation_RequiresPurposeTokenAfterRateLimiting()
     {
-        var source = Read(@"src/MediaEngine.Api/Program.cs");
+        var source = EngineStartupSources.Pipeline;
         var middleware = Read(@"src/MediaEngine.Api/Security/IntercomTokenAuthenticationMiddleware.cs");
 
         var rateLimiterIndex = source.IndexOf("app.UseRateLimiter();", StringComparison.Ordinal);
@@ -33,12 +33,12 @@ public sealed class RateLimitingGuardrailTests
     }
 
     [Fact]
-    public void Program_RegistersAGlobalRateLimiterDefault()
+    public void RateLimiting_RegistersAGlobalRateLimiterDefault()
     {
-        var source = Read(@"src/MediaEngine.Api/Program.cs");
+        var source = EngineStartupSources.RateLimiting;
 
         var addRateLimiterIndex = source.IndexOf("AddRateLimiter(options =>", StringComparison.Ordinal);
-        Assert.True(addRateLimiterIndex >= 0, "builder.Services.AddRateLimiter(options => ...) was not found in Program.cs.");
+        Assert.True(addRateLimiterIndex >= 0, "builder.Services.AddRateLimiter(options => ...) was not found in the rate limiting module.");
 
         Assert.Contains(
             "options.GlobalLimiter",
@@ -57,7 +57,7 @@ public sealed class RateLimitingGuardrailTests
     public void GeneralLimiter_AllowsDashboardRequestFanOutAndAdvertisesRetryTiming()
     {
         var defaults = new MediaEngine.Domain.Configuration.RateLimitingSettings();
-        var source = Read(@"src/MediaEngine.Api/Program.cs");
+        var source = EngineStartupSources.RateLimiting;
 
         Assert.True(defaults.General.PermitLimit >= 600);
         Assert.Contains("options.OnRejected", source, StringComparison.Ordinal);
@@ -68,7 +68,7 @@ public sealed class RateLimitingGuardrailTests
     [Fact]
     public void LiveUpdates_TokenMintAndHubs_UseTheirOwnPoliciesAndNeverTheSignInBudget()
     {
-        var program = Read(@"src/MediaEngine.Api/Program.cs");
+        var program = EngineStartupSources.RateLimiting;
         var routes = Read(@"src/MediaEngine.Api/DependencyInjection/ApiEndpointRouteBuilderExtensions.cs");
         var authentication = Read(@"src/MediaEngine.Api/Endpoints/AuthenticationEndpoints.cs");
 
@@ -94,6 +94,20 @@ public sealed class RateLimitingGuardrailTests
             MediaEngine.Api.Security.LiveUpdatesRateLimitPolicies.ApplicationEventsHub,
             "authentication",
         }.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public void Program_RegistersTheRateLimitsBeforeBuildingTheApp_AndRunsThePipelineBeforeMappingActions()
+    {
+        var program = EngineStartupSources.Program;
+
+        var registered = program.IndexOf("AddEngineRateLimiting(", StringComparison.Ordinal);
+        var built = program.IndexOf("builder.Build()", StringComparison.Ordinal);
+        var pipeline = program.IndexOf("app.UseEnginePipeline(", StringComparison.Ordinal);
+        var actions = program.IndexOf("app.MapEngineEndpoints()", StringComparison.Ordinal);
+
+        Assert.True(registered >= 0 && built > registered, "The rate limits must be registered before the app is built.");
+        Assert.True(pipeline > built && actions > pipeline, "The pipeline must be set up after the app is built and before the Engine's actions are mapped.");
     }
 
     private static string Read(string relativePath) =>

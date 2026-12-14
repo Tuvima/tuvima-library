@@ -47,8 +47,8 @@ public sealed class RepositoryTests : IDisposable
         await accountRepo.InsertAsync(new Account
         {
             Id = Account.SeedAccountId,
-            Email = "owner@example.com",
-            NormalizedEmail = "OWNER@EXAMPLE.COM",
+            SignInName = "owner@example.com",
+            NormalizedSignInName = "OWNER@EXAMPLE.COM",
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,
             ProfileId = Profile.SeedProfileId,
@@ -100,8 +100,8 @@ public sealed class RepositoryTests : IDisposable
         var secondAccount = new Account
         {
             Id = Guid.NewGuid(),
-            Email = "other@example.com",
-            NormalizedEmail = "OTHER@EXAMPLE.COM",
+            SignInName = "other@example.com",
+            NormalizedSignInName = "OTHER@EXAMPLE.COM",
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,
             ProfileId = secondProfile,
@@ -1705,8 +1705,10 @@ public sealed class RepositoryTests : IDisposable
         Assert.Empty(leased);
     }
 
-    [Fact]
-    public async Task IdentityJob_ReclaimStuckJobsAsync_FailsRetryExhaustedIntermediateJobs()
+    [Theory]
+    [InlineData(0, "QidResolved")]
+    [InlineData(5, "Failed")]
+    public async Task IdentityJob_RecoveryCountsPoisonFailuresOnly(int poison, string expected)
     {
         var repo = new IdentityJobRepository(_db);
         var job = new IdentityJob
@@ -1726,10 +1728,11 @@ public sealed class RepositoryTests : IDisposable
             {
                 cmd.CommandText = """
                     UPDATE identity_jobs
-                    SET attempt_count = 5,
+                    SET attempt_count = 5, poison_attempt_count = @poison,
                         updated_at = @updatedAt
                     WHERE id = @id;
                 """;
+                cmd.Parameters.AddWithValue("@poison", poison);
                 cmd.Parameters.AddWithValue("@updatedAt", DateTimeOffset.UtcNow.AddMinutes(-10).ToString("O"));
                 cmd.Parameters.Add("@id", Microsoft.Data.Sqlite.SqliteType.Blob).Value = GuidSql.ToBlob(job.Id);
                 cmd.ExecuteNonQuery();
@@ -1743,8 +1746,11 @@ public sealed class RepositoryTests : IDisposable
 
         Assert.Equal(1, reclaimed);
         Assert.NotNull(failed);
-        Assert.Equal(IdentityJobState.Failed.ToString(), failed!.State);
-        Assert.Equal("Stuck intermediate state exceeded retry limit", failed.LastError);
+        Assert.Equal(expected, failed!.State);
+        if (poison == 5)
+        {
+            Assert.Equal("Stuck intermediate state exceeded retry limit", failed.LastError);
+        }
     }
 
     [Fact]
@@ -1837,6 +1843,114 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal(1, reclaimed);
         Assert.Equal(IdentityJobState.QidResolved.ToString(), recoveredHydration!.State);
         Assert.Equal(IdentityJobState.UniverseEnriching.ToString(), untouchedUniverse!.State);
+    }
+
+    [Theory]
+    [InlineData(IdentityJobState.Queued)]
+    [InlineData(IdentityJobState.RetailMatched)]
+    [InlineData(IdentityJobState.RetailMatchedNeedsReview)]
+    [InlineData(IdentityJobState.QidResolved)]
+    public async Task RestartReleasesReservationsBeforeTransitionAndPreservesRetryTime(IdentityJobState state)
+    {
+        var repo = new IdentityJobRepository(_db);
+        var job = new IdentityJob
+        {
+            Id = Guid.NewGuid(),
+            EntityId = Guid.NewGuid(),
+            EntityType = nameof(EntityType.MediaAsset),
+            MediaType = nameof(MediaType.Books),
+            Pass = "Quick",
+            State = state.ToString(),
+        };
+        await repo.CreateAsync(job);
+        Assert.Single(await repo.LeaseNextAsync("previous", [state], 1, TimeSpan.FromHours(1)));
+        Assert.Equal(1, await repo.RecoverInterruptedJobsAsync());
+        var resumed = Assert.Single(await repo.LeaseNextAsync("new", [state], 1, TimeSpan.FromMinutes(1)));
+        Assert.Equal(job.Id, resumed.Id);
+        var due = DateTimeOffset.UtcNow.AddMinutes(20);
+        await repo.ScheduleRetryAsync(job.Id, state, due, "wait");
+        Assert.Equal(0, await repo.RecoverInterruptedJobsAsync());
+        Assert.Empty(await repo.LeaseNextAsync("new", [state], 1, TimeSpan.FromMinutes(1)));
+        Assert.Equal(due, (await repo.GetByIdAsync(job.Id))!.NextRetryAt);
+    }
+
+    [Fact]
+    public async Task IdentityJob_OnlyCurrentBridgeLeaseCanCommitCandidateAndResult()
+    {
+        var repo = new IdentityJobRepository(_db);
+        var candidates = new WikidataCandidateRepository(_db);
+        var job = new IdentityJob
+        {
+            Id = Guid.NewGuid(),
+            EntityId = Guid.NewGuid(),
+            EntityType = nameof(EntityType.MediaAsset),
+            MediaType = nameof(MediaType.Books),
+            Pass = "Quick",
+            State = nameof(IdentityJobState.RetailMatched),
+        };
+        await repo.CreateAsync(job);
+        var old = Assert.Single(await repo.LeaseNextAsync("previous", [IdentityJobState.RetailMatched], 1, TimeSpan.FromMinutes(10)));
+        await repo.RecoverInterruptedJobsAsync();
+        var current = Assert.Single(await repo.LeaseNextAsync("current", [IdentityJobState.RetailMatched], 1, TimeSpan.FromMinutes(10)));
+        await repo.UpdateStateAsync(current.Id, IdentityJobState.BridgeSearching);
+        var candidate = new WikidataBridgeCandidate { JobId = current.Id, Qid = "Q123", Label = "Example", MatchedBy = "bridge_id", Outcome = "AutoAccepted" };
+        Assert.False(await repo.TryFinishBridgeAsync(old, candidate));
+        Assert.Empty(await candidates.GetByJobAsync(job.Id));
+        Assert.True(await repo.TryFinishBridgeAsync(current, candidate));
+        Assert.False(await repo.TryFinishBridgeAsync(current, null));
+        Assert.Equal("Q123", Assert.Single(await candidates.GetByJobAsync(job.Id)).Qid);
+        var resolved = await repo.GetByIdAsync(job.Id);
+        Assert.Equal(nameof(IdentityJobState.QidResolved), resolved!.State);
+        Assert.Equal("Q123", resolved.ResolvedQid);
+        Assert.Null(resolved.LeaseOwner);
+    }
+
+    [Fact]
+    public async Task RestartPreservesReviewIntentDuringBridgeSearch()
+    {
+        var repo = new IdentityJobRepository(_db);
+        var job = new IdentityJob
+        {
+            Id = Guid.NewGuid(),
+            EntityId = Guid.NewGuid(),
+            EntityType = nameof(EntityType.MediaAsset),
+            MediaType = nameof(MediaType.Books),
+            Pass = "Quick",
+            State = nameof(IdentityJobState.RetailMatchedNeedsReview),
+        };
+        await repo.CreateAsync(job);
+        Assert.Single(await repo.LeaseNextAsync("previous", [IdentityJobState.RetailMatchedNeedsReview], 1, TimeSpan.FromHours(1)));
+        await repo.UpdateStateAsync(job.Id, IdentityJobState.BridgeSearching);
+        Assert.Equal(1, await repo.RecoverInterruptedJobsAsync());
+        Assert.Equal(nameof(IdentityJobState.RetailMatchedNeedsReview), (await repo.GetByIdAsync(job.Id))!.State);
+    }
+
+    [Fact]
+    public async Task IdentityJob_SlowProviderRenewalProtectsOnlyItsOwnActiveReservation()
+    {
+        var repo = new IdentityJobRepository(_db);
+        var id = Guid.NewGuid();
+        await repo.CreateAsync(new IdentityJob
+        {
+            Id = id,
+            EntityId = Guid.NewGuid(),
+            EntityType = nameof(EntityType.MediaAsset),
+            MediaType = nameof(MediaType.Comics),
+            Pass = "Quick",
+            State = IdentityJobState.Queued.ToString(),
+        });
+        var first = Assert.Single(await repo.LeaseNextAsync("worker/first", [IdentityJobState.Queued], 1, TimeSpan.FromMinutes(1)));
+        await repo.UpdateStateAsync(id, IdentityJobState.RetailSearching);
+        var extension = TimeSpan.FromMinutes(5);
+        Assert.True(await repo.RenewRetailLeaseAsync(id, "worker/first", extension, default));
+        using var db = _db.CreateConnection();
+        Assert.True(DateTimeOffset.Parse(db.QuerySingle<string>(
+            "SELECT lease_expires_at FROM identity_jobs WHERE id=@id", new { id })) > first.LeaseExpiresAt);
+        Assert.Equal(1, await repo.RecoverInterruptedJobsAsync());
+        Assert.Single(await repo.LeaseNextAsync("worker/new", [IdentityJobState.Queued], 1, extension));
+        Assert.False(await repo.RenewRetailLeaseAsync(id, "worker/first", extension, default));
+        await repo.UpdateStateAsync(id, IdentityJobState.RetailMatched);
+        Assert.False(await repo.RenewRetailLeaseAsync(id, "worker/new", extension, default));
     }
 
     [Fact]

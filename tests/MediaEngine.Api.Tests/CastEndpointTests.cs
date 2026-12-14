@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -254,7 +255,7 @@ public sealed class CastEndpointTests : IAsyncLifetime
         _authorizer.Allow = false;
         using (await _client.GetAsync($"/cast/v1/{grant}/media")) { }
 
-        // The web server's own request lines spell the address; Program.cs drops every event that contains "/cast/v1/".
+        // The web server's own request lines spell the address; the Engine's log setup (EngineHostExtensions.UseEngineLogging) drops every event that contains "/cast/v1/".
         var ours = _logs.MessagesFrom("MediaEngine.Api.CastReceiver");
         Assert.NotEmpty(ours);
         Assert.DoesNotContain(ours, message =>
@@ -265,10 +266,10 @@ public sealed class CastEndpointTests : IAsyncLifetime
     [Fact]
     public void TheEngineDropsEveryLogEventThatSpellsACastAddress()
     {
-        var program = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "MediaEngine.Api", "Program.cs"));
+        var logSetup = EngineStartupSources.Host;
 
-        Assert.Contains("Filter.ByExcluding", program, StringComparison.Ordinal);
-        Assert.Contains("\"/cast/v1/\"", program, StringComparison.Ordinal);
+        Assert.Contains("Filter.ByExcluding", logSetup, StringComparison.Ordinal);
+        Assert.Contains("\"/cast/v1/\"", logSetup, StringComparison.Ordinal);
     }
 
     private static string FindRepoRoot()
@@ -402,8 +403,8 @@ internal sealed record PairedDevice(
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = $"{Guid.NewGuid():N}@example.com",
-            NormalizedEmail = $"{Guid.NewGuid():N}@EXAMPLE.COM",
+            SignInName = $"{Guid.NewGuid():N}@example.com",
+            NormalizedSignInName = $"{Guid.NewGuid():N}@EXAMPLE.COM",
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = now,

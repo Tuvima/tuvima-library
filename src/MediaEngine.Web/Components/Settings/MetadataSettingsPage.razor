@@ -1,53 +1,92 @@
 @namespace MediaEngine.Web.Components.Settings
-@using MediaEngine.Web.Services.Settings
-@inject MetadataSettingsStateService StateService
-@inject ILogger<MetadataSettingsPage> Logger
+@using MediaEngine.Contracts.Settings
+@using MediaEngine.Web.Components.Shared.Providers
+@inject IEngineApiClient ApiClient
+@inject IAppDialogService DialogService
+@inject IServiceProvider Services
 @inject IStringLocalizer<SharedStrings> L
 
-@* Metadata now holds only the Ingestion Flow. Each source (provider) is a plugin with its own page under Plugins
-   (Plugins and Integrations screens v3 D18). *@
-<MetadataAdminShell ActiveSubsection="ingestion-flow">
-    @if (_loading)
-    {
-        <AppPageState Kind="AppPageStateKind.Loading" Title="@L["MetadataSettingsPage_LoadingMetadataSettings"].Value" Class="tl-sp-py-8" />
-    }
-    else if (!string.IsNullOrWhiteSpace(_loadError) || _snapshot is null)
-    {
-        <AppPageState Kind="AppPageStateKind.Error"
-                      Icon="@AppMaterialIcons.Outlined.CloudOff"
-                      Title="@L["MetadataSettingsPage_MetadataSettingsAreUnavailable"].Value"
-                      Message="@(_loadError ?? "The server did not return metadata configuration.")" />
-    }
-    else
-    {
-        <div class="metadata-experience metadata-flow-page">
-            <IngestionFlowEditor Snapshot="@_snapshot" />
+@if (_loading)
+{
+    <AppPageState Kind="AppPageStateKind.Loading" Title="@L["Connections_Loading"].Value" />
+}
+else if (_catalogue.Count == 0)
+{
+    <AppErrorState Title="@L["Connections_Error"].Value" Message="@L["Connections_Retry"].Value" />
+    <AppButton Label="@L["Common_TryAgain"].Value" OnClick="LoadAsync" />
+}
+else
+{
+    <section aria-label="@L["Connections_Title"].Value" data-testid="provider-connections">
+        <p>@L["Connections_Help"]</p>
+        <div class="connections-grid">
+            @foreach (var provider in _catalogue.Where(HasAccount).OrderBy(p => p.DisplayName))
+            {
+                var saved = provider.Onboarding!.Credentials.Any(field => UserField(field) && field.Configured);
+                <AppListCard @key="provider.Name" Title="@provider.DisplayName" Description="@Description(provider)">
+                    <Logo>
+                        <AppProviderLogo ImageUrl="@provider.IconPath" Icon="@provider.MaterialIcon" AccentColor="@provider.AccentColor" FallbackText="@provider.DisplayName" AltText="" />
+                    </Logo>
+                    <Status>
+                        <AppStatusBadge Text="@(saved ? L["SetupMetadata_KeySaved"].Value : L["Connections_Optional"].Value)" Tone="@(saved ? AppUiTone.Success : AppUiTone.Neutral)" />
+                    </Status>
+                    <Footer>
+                        <AppButton Label="@(saved ? L["Connections_Manage"].Value : L["SetupMetadata_Connect"].Value)" ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Compact" OnClick="@(() => OpenAsync(provider))" />
+                    </Footer>
+                </AppListCard>
+            }
         </div>
-    }
-</MetadataAdminShell>
+        @if (_catalogue.Any(provider => provider.Enabled && provider.Name == "lrclib"))
+        {
+            <p><a href="https://lrclib.net/" target="_blank" rel="noopener noreferrer">@L["Connections_Lyrics"]</a></p>
+        }
+        <AppLink Href="/about/credits">@L["Connections_Credits"]</AppLink>
+    </section>
+}
 
 @code {
-    [Parameter] public string? Subsection { get; set; }
-    [Parameter] public string? Detail { get; set; }
-
-    private MetadataSettingsSnapshot? _snapshot;
-    private string? _loadError;
+    private IReadOnlyList<ProviderCatalogueDto> _catalogue = [];
     private bool _loading = true;
 
-    protected override async Task OnInitializedAsync()
+    private static bool UserField(ProviderCredentialFieldDto field) =>
+        string.Equals(field.Ownership, "user_supplied", StringComparison.OrdinalIgnoreCase);
+
+    private static bool HasAccount(ProviderCatalogueDto provider) =>
+        provider.Onboarding?.Credentials.Any(UserField) == true &&
+        (provider.Onboarding.Credentials.Any(field => UserField(field) && field.Configured) ||
+            provider.Enabled && provider.Onboarding.Credentials
+                .Where(field => field.Required && !UserField(field)).All(field => field.Configured));
+
+    private string Description(ProviderCatalogueDto provider) => provider.Name switch
     {
-        try
+        "fanart_tv" => L["Connections_Fanart"].Value,
+        "subdl" => L["Connections_Subdl"].Value,
+        "youtube" => L["Connections_YouTube"].Value,
+        _ => provider.Onboarding?.Intro?.Summary ?? string.Empty,
+    };
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try { _catalogue = await ApiClient.GetProviderCatalogueAsync(); }
+        finally { _loading = false; }
+    }
+
+    private async Task OpenAsync(ProviderCatalogueDto provider)
+    {
+        var parameters = new AppDialogParameters<ProviderOnboardingDialog>
         {
-            _snapshot = await StateService.LoadAsync();
-        }
-        catch (Exception ex)
+            { component => component.Catalogue, provider },
+            { component => component.Operation, ProviderOnboardingOperation.Connect },
+        };
+        var dialog = await DialogService.ShowAsync<ProviderOnboardingDialog>(string.Empty, parameters,
+            new AppDialogOptions { MaxWidth = AppMaxWidth.Small, FullWidth = true, CloseButton = false, CloseOnEscapeKey = true });
+        if (await dialog.Result is { Canceled: false, Data: ProviderOnboardingDialogResult })
         {
-            Logger.LogWarning(ex, "Could not load the Metadata settings experience.");
-            _loadError = L["MetadataSettingsPage_StartTheEngineAndRetry"].Value;
-        }
-        finally
-        {
-            _loading = false;
+            Services.GetService<MediaEngine.Web.Services.Integration.ProviderCatalogueService>()?.Invalidate();
+            await LoadAsync();
         }
     }
 }

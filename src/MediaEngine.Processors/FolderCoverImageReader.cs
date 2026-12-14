@@ -82,7 +82,7 @@ public static class FolderCoverImageReader
             }
 
             var present = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var file in Directory.EnumerateFiles(directory))
+            foreach (var file in Directory.EnumerateFiles(directory).Order(StringComparer.Ordinal))
             {
                 present.TryAdd(Path.GetFileName(file), file);
             }
@@ -99,7 +99,20 @@ public static class FolderCoverImageReader
             {
                 if (present.TryGetValue(name, out var candidatePath))
                 {
-                    return ReadAndValidate(candidatePath);
+                    if (!includeNamedAfterFile)
+                    {
+                        return ReadAndValidate(candidatePath);
+                    }
+                    // Skip broken video thumbnails and keep trying the remaining local options.
+                    try
+                    {
+                        if ((File.GetAttributes(candidatePath) & FileAttributes.ReparsePoint) == 0
+                            && ReadAndValidate(candidatePath) is { } cover)
+                        {
+                            return cover;
+                        }
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 }
             }
 

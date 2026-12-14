@@ -95,6 +95,8 @@ public partial class DetailPage
             UniverseLink = () => Model?.UniverseLink is { Qid.Length: > 0 } link ? new EditorUniverseLink(link.Qid, link.Name) : null,
         };
         Orchestrator.OnLibraryItemsRemoved += OnLibraryItemsRemoved;
+        LiveState.ManualMetadataSavedReceived += OnManualMetadataSaved;
+        Editor.Closed += OnEditorClosedForLiveRefresh;
         Editor.Changed += OnEditorChanged;
         UpdateEditingEligibility();
     }
@@ -118,18 +120,8 @@ public partial class DetailPage
             var profile = await Orchestrator.GetActiveProfileAsync();
             _setSummary = await ApiClient.GetCollectionSummaryAsync(setId, profile?.Id);
         }
-    }
 
-    // The part of the page under the hero and tabs waits one render, so the hero and Play reach the screen first (issue 1262).
-    private bool _belowHeroReady;
-
-    protected override void OnAfterRender(bool firstRender)
-    {
-        if (firstRender && !_belowHeroReady && !_disposed)
-        {
-            _belowHeroReady = true;
-            StateHasChanged();
-        }
+        await LoadFilmVersionsAsync();
     }
 
     private Guid? _setSummaryFor;
@@ -155,6 +147,8 @@ public partial class DetailPage
     {
         _disposed = true;
         Orchestrator.OnLibraryItemsRemoved -= OnLibraryItemsRemoved;
+        LiveState.ManualMetadataSavedReceived -= OnManualMetadataSaved;
+        Editor.Closed -= OnEditorClosedForLiveRefresh;
         Editor.Changed -= OnEditorChanged;
 
         // The editor outlives the page. When it is open on this page it goes with it (the leave guards have already asked).

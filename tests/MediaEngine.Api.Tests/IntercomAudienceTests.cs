@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Aggregates;
@@ -260,8 +261,8 @@ public sealed class IntercomAudienceTests : IDisposable
             new Account
             {
                 Id = _accountId,
-                Email = "viewer@example.com",
-                NormalizedEmail = "VIEWER@EXAMPLE.COM",
+                SignInName = "viewer@example.com",
+                NormalizedSignInName = "VIEWER@EXAMPLE.COM",
                 IsEnabled = true,
                 CreatedAt = now,
                 UpdatedAt = now,

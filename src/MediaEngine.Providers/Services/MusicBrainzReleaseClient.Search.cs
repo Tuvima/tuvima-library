@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Providers.Services;
@@ -78,7 +79,7 @@ public sealed partial class MusicBrainzReleaseClient
         }
 
         var id = parsed.ToString("D", CultureInfo.InvariantCulture);
-        return ParseReleaseDetail(await GetJsonAsync(ReleaseDetailUrl(id), ct).ConfigureAwait(false), id);
+        return ParseReleaseDetail(await ReadReleaseAsync(id, ct).ConfigureAwait(false), id);
     }
 
     /// <summary>
@@ -182,7 +183,7 @@ public sealed partial class MusicBrainzReleaseClient
         var trackCount = Whole(node, "track-count") ?? media.Sum(medium => Whole(medium, "track-count") ?? medium["tracks"]?.AsArray().Count ?? 0);
         var date = Text(node, "date");
         var labels = (node["label-info"]?.AsArray() ?? []).Select(info => Text(info?["label"], "name")).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var front = node["cover-art-archive"]?["front"]?.GetValue<bool?>() == true || node["cover-art-archive"]?["artwork"]?.GetValue<bool?>() == true;
+        var front = node["cover-art-archive"]?["front"]?.GetValue<bool?>() == true;
         return new MusicBrainzReleaseSummary(
             id,
             Text(node["release-group"], "id"),
@@ -227,9 +228,9 @@ public sealed partial class MusicBrainzReleaseClient
     private const int MaxKeptAnswers = 100;
 
     // One rate-limited GET, kept for the provider's cache_ttl_hours when it answered with something. Null when it did not answer.
-    private async Task<JsonNode?> GetJsonAsync(string url, CancellationToken ct)
+    private async Task<JsonNode?> GetJsonAsync(string url, CancellationToken ct, bool keep = true)
     {
-        if (_kept.TryGetValue(url, out var kept))
+        if (keep && CacheHours > 0 && _kept.TryGetValue(url, out var kept))
         {
             if (kept.Expires > DateTimeOffset.UtcNow)
             {
@@ -239,6 +240,17 @@ public sealed partial class MusicBrainzReleaseClient
             _kept.TryRemove(url, out _);
         }
 
+        if (!keep)
+        {
+            return await FetchJsonAsync(url, false, ct).ConfigureAwait(false);
+        }
+
+        return await _pending.GetAsync($"search:{Hashing.Sha256Hex(url)}:{CacheHours}",
+            token => FetchJsonAsync(url, true, token), static _ => false, ct).ConfigureAwait(false);
+    }
+
+    private async Task<JsonNode?> FetchJsonAsync(string url, bool keep, CancellationToken ct)
+    {
         try
         {
             using var client = httpFactory.CreateClient("musicbrainz");
@@ -249,7 +261,7 @@ public sealed partial class MusicBrainzReleaseClient
                 ct).ConfigureAwait(false);
             var hours = configurationSnapshots?.Current.Providers
                 .FirstOrDefault(provider => string.Equals(provider.Name, "musicbrainz", StringComparison.OrdinalIgnoreCase))?.CacheTtlHours;
-            if (json is not null && hours is > 0 && HasContent(json))
+            if (keep && json is not null && hours is > 0 && HasContent(json))
             {
                 if (_kept.Count >= MaxKeptAnswers)
                 {

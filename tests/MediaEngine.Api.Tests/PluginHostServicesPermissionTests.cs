@@ -1,5 +1,5 @@
-using MediaEngine.Api.Services.Approvals;
 using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Approvals;
 using MediaEngine.Plugin.CommercialSkip;
 using MediaEngine.Plugin.FandomLore;
 using MediaEngine.Plugin.MediaSegments;

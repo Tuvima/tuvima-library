@@ -88,13 +88,17 @@ public sealed class CoverSelectionStep
         }
         else
         {
+            // A plain local library has exhausted its permitted sources. No online worker
+            // will come along to close this search. A temporary provider outage is different.
+            var complete = context.LocalFallback || (context.Library?.BypassesExternalIdentity == true
+                && context.Library.LookupMode != MediaEngine.Domain.Configuration.LibraryLookupMode.YouTube);
             canonicals.AddRange(ArtworkCanonicalHelper.CreateFlags(
                 assetId,
-                coverState: "pending",
+                coverState: complete ? "missing" : "pending",
                 coverSource: null,
                 heroState: "missing",
                 lastScoredAt: scored.ScoredAt,
-                settled: false));
+                settled: complete));
         }
     }
 }

@@ -4,6 +4,9 @@ using System.Text.Json.Nodes;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Providers.Services;
+using MediaEngine.Providers.Workers.Retail;
+using MediaEngine.Storage;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Providers.Tests;
@@ -150,6 +153,36 @@ public sealed class MusicBrainzReleaseSearchTests
         Assert.Null(await Client(http).SearchReleasesAsync(null, "Low Water", null, 10, CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConcurrentSiblingsShareARequestEvenWithRetentionDisabled(bool detail)
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var limiter = new LimiterSpy { Gate = gate.Task };
+        var http = new FakeHttp(_ => Json(detail ? SixSongs() : ReleaseSearch));
+        var client = Client(http, limiter, cacheHours: 0);
+        async Task Lookup()
+        {
+            if (detail)
+            {
+                Assert.NotNull(await client.FetchReleaseAsync(ReleaseA, default));
+            }
+            else
+            {
+                Assert.NotEmpty((await client.SearchReleasesAsync(null, "Low Water", null, 10, default))!);
+            }
+        }
+
+        var tracks = Enumerable.Range(0, 6).Select(_ => Lookup()).ToList();
+        gate.SetResult();
+        await Task.WhenAll(tracks);
+        Assert.Single(limiter.Names);
+        Assert.Single(http.Requests);
+        await Lookup();
+        Assert.Equal(2, http.Requests.Count);
+    }
+
     [Fact]
     public async Task EveryRequest_GoesThroughTheProvidersRateLimiter()
     {
@@ -230,7 +263,114 @@ public sealed class MusicBrainzReleaseSearchTests
 
     // ----- helpers -------------------------------------------------------------------------------------------------------------
 
-    private static MusicBrainzReleaseClient Client(FakeHttp http, IProviderRateLimiterCoordinator? limiter = null, int? cacheHours = null)
+    private static string SixSongs(bool front = true, int expected = 6)
+    {
+        var tracks = new JsonArray();
+        foreach (var number in Enumerable.Range(1, 6))
+        {
+            tracks.Add(new JsonObject
+            {
+                ["position"] = number,
+                ["title"] = $"Song {number}",
+                ["length"] = 180000,
+                ["artist-credit"] = new JsonArray(new JsonObject { ["name"] = number == 4 ? "Guest" : "Artist" }),
+                ["recording"] = new JsonObject { ["id"] = $"33333333-3333-4333-8333-{number:000000000000}" },
+            });
+        }
+        return new JsonObject
+        {
+            ["id"] = ReleaseA,
+            ["title"] = "Album",
+            ["date"] = "2018",
+            ["release-group"] = new JsonObject { ["id"] = ReleaseB },
+            ["cover-art-archive"] = new JsonObject { ["artwork"] = true, ["front"] = front },
+            ["artist-credit"] = new JsonArray(new JsonObject { ["name"] = "Artist" }),
+            ["media"] = new JsonArray(new JsonObject { ["position"] = 1, ["track-count"] = expected, ["tracks"] = tracks }),
+        }.ToJsonString();
+    }
+
+    private static Dictionary<string, string> Hints(int track) => new()
+    {
+        ["artist"] = track == 4 ? "Guest" : "Artist",
+        ["album_artist"] = "Artist",
+        ["album"] = "Album",
+        ["title"] = $"Song {track}",
+        ["duration_sec"] = "180",
+        ["track_number"] = track.ToString(),
+        ["musicbrainz_release_id"] = ReleaseA,
+    };
+
+    [Fact]
+    public async Task OneThenFive_ExactReleasePersistsOnRestartAndGivesEachSongItsOwnCredits()
+    {
+        DapperConfiguration.Configure();
+        var path = Path.Combine(Path.GetTempPath(), $"mb-reuse-{Guid.NewGuid():N}.db");
+        var http = new FakeHttp(_ => Json(SixSongs()));
+        try
+        {
+            using (var db = new DatabaseConnection(path))
+            {
+                db.InitializeSchema();
+                db.RunStartupChecks();
+                var first = Client(http, cacheHours: 24, cache: new ProviderResponseCacheRepository(db));
+                var album = await first.FetchReleaseAsync(ReleaseA, CancellationToken.None);
+                Assert.NotNull(album);
+                Assert.EndsWith("/front-1200", album.CoverUrl, StringComparison.Ordinal);
+                Assert.NotNull(MusicAlbumManifestWriter.MatchTrack(album.ManifestJson, ReleaseA, Hints(1)));
+            }
+            using var restarted = new DatabaseConnection(path);
+            var client = Client(http, cacheHours: 24, cache: new ProviderResponseCacheRepository(restarted));
+            for (var i = 2; i <= 6; i++)
+            {
+                var release = await client.FetchReleaseAsync(ReleaseA, CancellationToken.None);
+                Assert.NotNull(release);
+                var hints = Hints(i);
+                var matched = MusicAlbumManifestWriter.MatchTrack(release.ManifestJson, ReleaseA, hints);
+                Assert.NotNull(matched);
+                Assert.Equal(hints["artist"], Assert.Single(matched, c => c.Key == "artist").Value);
+                Assert.Equal("Artist", Assert.Single(matched, c => c.Key == "album_artist").Value);
+                Assert.EndsWith($"{i:000000000000}", Assert.Single(matched, c => c.Key == "musicbrainz_recording_id").Value, StringComparison.Ordinal);
+            }
+            Assert.Single(http.Requests);
+        }
+        finally
+        {
+            TestTemp.DeleteDatabase(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("album", "Album (Deluxe)")]
+    [InlineData("artist", "Different performer")]
+    [InlineData("disc_number", "2")]
+    [InlineData("disc_count", "2")]
+    [InlineData("track_number", "6")]
+    [InlineData("duration_sec", "195")]
+    [InlineData("musicbrainz_release_id", ReleaseB)]
+    [InlineData("musicbrainz_recording_id", ReleaseB)]
+    public void ContradictionsKeepARecordingOutOfTheSharedAnswer(string key, string value)
+    {
+        var hints = Hints(1);
+        hints[key] = value;
+        var release = MusicBrainzReleaseClient.BuildRelease(JsonNode.Parse(SixSongs()), ReleaseA)!;
+        Assert.Null(MusicAlbumManifestWriter.MatchTrack(release.ManifestJson, ReleaseA, hints));
+    }
+
+    [Fact]
+    public async Task IncompleteResultsAreRetriedAndNonFrontArtIsNeverShownAsACover()
+    {
+        var attempts = 0;
+        var http = new FakeHttp(_ => Json(SixSongs(front: false, expected: ++attempts == 1 ? 7 : 6)));
+        var client = Client(http, cacheHours: 24);
+        Assert.Null(await client.FetchReleaseAsync(ReleaseA, CancellationToken.None));
+        var complete = await client.FetchReleaseAsync(ReleaseA, CancellationToken.None);
+        Assert.NotNull(complete);
+        Assert.Null(complete.CoverUrl);
+        Assert.Equal(2, http.Requests.Count);
+        Assert.False(client.KeptReleaseDetail(ReleaseA)!.Summary.HasFrontCover);
+    }
+
+    private static MusicBrainzReleaseClient Client(FakeHttp http, IProviderRateLimiterCoordinator? limiter = null, int? cacheHours = null, IProviderResponseCacheRepository? cache = null)
     {
         var snapshot = new PipelineExecutionSnapshot(
             0,
@@ -247,7 +387,7 @@ public sealed class MusicBrainzReleaseSearchTests
                     Endpoints = new Dictionary<string, string> { ["api"] = "https://musicbrainz.test/ws/2" },
                 },
             ]);
-        return new MusicBrainzReleaseClient(http, limiter ?? new ProviderRateLimiterCoordinator(), NullLogger<MusicBrainzReleaseClient>.Instance, new FixedSnapshots(snapshot));
+        return new MusicBrainzReleaseClient(http, limiter ?? new ProviderRateLimiterCoordinator(), NullLogger<MusicBrainzReleaseClient>.Instance, cache ?? new DiscardedResponses(), new FixedSnapshots(snapshot));
     }
 
     private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK)
@@ -284,11 +424,13 @@ public sealed class MusicBrainzReleaseSearchTests
 
         public List<double?> Rates { get; } = [];
 
-        public Task<T> ExecuteAsync<T>(string providerName, ProviderRateLimitConfiguration? rateLimit, Func<CancellationToken, Task<T>> operation, CancellationToken ct)
+        public Task Gate { get; init; } = Task.CompletedTask;
+        public async Task<T> ExecuteAsync<T>(string providerName, ProviderRateLimitConfiguration? rateLimit, Func<CancellationToken, Task<T>> operation, CancellationToken ct)
         {
             Names.Add(providerName);
             Rates.Add(rateLimit?.RequestsPerSecond);
-            return operation(ct);
+            await Gate.WaitAsync(ct);
+            return await operation(ct);
         }
 
         public Task ExecuteAsync(string providerName, ProviderRateLimitConfiguration? rateLimit, Func<CancellationToken, Task> operation, CancellationToken ct)

@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion;
@@ -139,7 +139,7 @@ public sealed partial class VideoSeriesFileMoveTests
     }
 
     private EditSessionService ServiceKnowingVideos() => new(
-        [_handler, new FileMoveEditSessionChangeHandler(null!, null!)], NullLogger<EditSessionService>.Instance, null, _items);
+        [_handler, new FileMoveEditSessionChangeHandler(null!, null!)], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates(), null, _items);
 
     // ----- An undo whose forward move is refused -----
 

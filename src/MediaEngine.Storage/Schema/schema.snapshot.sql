@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0095 drop_deferred_enrichment_queue).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0114 delivery_history).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -28,7 +28,7 @@ CREATE TABLE account_external_logins (
     email         TEXT,
     display_name  TEXT,
     linked_at     TEXT NOT NULL,
-    last_login_at TEXT,
+    last_login_at TEXT, linked_profile_id BLOB REFERENCES profiles(id) ON DELETE SET NULL,
     UNIQUE(provider, issuer, subject)
 );
 
@@ -67,8 +67,8 @@ CREATE TABLE account_two_step (
 
 CREATE TABLE "accounts" (
     id               BLOB NOT NULL PRIMARY KEY,
-    email            TEXT,
-    normalized_email TEXT,
+    sign_in_name     TEXT NOT NULL CHECK (length(trim(sign_in_name)) > 0),
+    normalized_sign_in_name TEXT NOT NULL CHECK (length(trim(normalized_sign_in_name)) > 0),
     is_enabled       INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
     authorization_version INTEGER NOT NULL DEFAULT 1 CHECK (authorization_version > 0),
     created_at       TEXT NOT NULL,
@@ -417,7 +417,7 @@ CREATE TABLE backup_restores (
     attached_rows     INTEGER NOT NULL DEFAULT 0,
     purged_rows       INTEGER NOT NULL DEFAULT 0,
     yielded_rows      INTEGER NOT NULL DEFAULT 0
-);
+, fixes_applied   INTEGER NOT NULL DEFAULT 0, fixes_to_review INTEGER NOT NULL DEFAULT 0, fixes_kept_current INTEGER NOT NULL DEFAULT 0);
 
 CREATE TABLE backup_settings (
     setting_key  TEXT NOT NULL PRIMARY KEY,
@@ -506,7 +506,7 @@ CREATE TABLE client_devices (
     revoked_at        TEXT,
     revoked_reason    TEXT,
     backup_profile_id BLOB REFERENCES profiles(id) ON DELETE SET NULL
-);
+, paired_with_tuvima_id INTEGER NOT NULL DEFAULT 0 CHECK (paired_with_tuvima_id IN (0, 1)));
 
 CREATE TABLE client_tokens (
     id              BLOB NOT NULL PRIMARY KEY,
@@ -678,12 +678,36 @@ CREATE TABLE consumption_history (
     UNIQUE(profile_id, asset_id, session_key)
 );
 
+CREATE TABLE conversion_speed_measurements (
+    hardware_fingerprint  TEXT NOT NULL,
+    encoder               TEXT NOT NULL,
+    quality               TEXT NOT NULL CHECK (quality IN ('mobile', 'high')),
+    times_real_time       REAL NOT NULL,
+    measured_at           TEXT NOT NULL,        -- ISO 8601 UTC
+    PRIMARY KEY (hardware_fingerprint, encoder, quality)
+);
+
 CREATE TABLE data_store_upgrades (
     number         INTEGER NOT NULL PRIMARY KEY,
     name           TEXT    NOT NULL,
     fingerprint    TEXT    NOT NULL,
     applied_at     TEXT    NOT NULL,
     engine_version TEXT    NOT NULL
+);
+
+CREATE TABLE delivery_history_policy (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    keep_days INTEGER NOT NULL CHECK (keep_days IN (0, 1, 7, 30)),
+    collecting_since INTEGER NOT NULL
+);
+
+CREATE TABLE delivery_intervals (
+    session_id BLOB NOT NULL REFERENCES personal_activity(telemetry_session_id) ON DELETE CASCADE,
+    end_ms INTEGER NOT NULL,
+    start_ms INTEGER NOT NULL,
+    is_start INTEGER NOT NULL,
+    method TEXT NOT NULL,
+    PRIMARY KEY(session_id, end_ms)
 );
 
 CREATE TABLE device_downloads (
@@ -721,7 +745,7 @@ CREATE TABLE device_pairing_requests (
     expires_at             TEXT NOT NULL,
     decided_at             TEXT,
     consumed_at            TEXT
-);
+, approved_with_tuvima_id INTEGER NOT NULL DEFAULT 0 CHECK (approved_with_tuvima_id IN (0, 1)));
 
 CREATE TABLE device_photo_downloads (
     device_id    BLOB NOT NULL REFERENCES client_devices(id) ON DELETE CASCADE,
@@ -1146,6 +1170,28 @@ CREATE TABLE household_library_hidden (
     PRIMARY KEY (household_id, library_id)
 );
 
+CREATE TABLE household_message_dismissals (
+    message_id    BLOB NOT NULL REFERENCES household_messages(id) ON DELETE CASCADE,
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    dismissed_at  TEXT NOT NULL,
+    PRIMARY KEY (message_id, profile_id)
+);
+
+CREATE TABLE household_message_recipients (
+    message_id  BLOB NOT NULL REFERENCES household_messages(id) ON DELETE CASCADE,
+    profile_id  BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    PRIMARY KEY (message_id, profile_id)
+);
+
+CREATE TABLE household_messages (
+    id                  BLOB NOT NULL PRIMARY KEY,
+    body                TEXT NOT NULL,
+    audience            TEXT NOT NULL CHECK (audience IN ('everyone', 'chosen')),
+    sent_by_profile_id  BLOB REFERENCES profiles(id) ON DELETE SET NULL,
+    created_at          TEXT NOT NULL,       -- ISO 8601 UTC
+    expires_at          TEXT NOT NULL        -- ISO 8601 UTC
+);
+
 CREATE TABLE households (
     id         BLOB NOT NULL PRIMARY KEY,
     name       TEXT NOT NULL,
@@ -1239,6 +1285,27 @@ CREATE TABLE ingestion_log (
     updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
+CREATE TABLE internet_radio_favourites (
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    station_uuid  TEXT NOT NULL,
+    name          TEXT NOT NULL,
+    stream_url    TEXT NOT NULL,
+    homepage_url  TEXT,
+    favicon_url   TEXT,
+    country       TEXT,
+    tags          TEXT,
+    codec         TEXT,
+    bitrate_kbps  INTEGER,
+    added_at      TEXT NOT NULL,                -- ISO 8601 UTC
+    PRIMARY KEY (profile_id, station_uuid)
+);
+
+CREATE TABLE internet_radio_settings (
+    id          INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    enabled     INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+    updated_at  TEXT    NOT NULL                -- ISO 8601 UTC
+);
+
 CREATE TABLE item_extra_groups (
     id          BLOB NOT NULL PRIMARY KEY,
     item_folder TEXT NOT NULL COLLATE NOCASE,
@@ -1275,6 +1342,155 @@ CREATE TABLE item_extras (
 , extra_kind TEXT
     CHECK (extra_kind IS NULL OR extra_kind IN ('trailer', 'featurette', 'behind_the_scenes', 'deleted_scene', 'interview', 'document', 'pictures', 'other_clip')), place_season INTEGER, place_episode INTEGER, place_track INTEGER, own_title TEXT, own_description TEXT, role TEXT, inferred_role TEXT, group_id BLOB REFERENCES item_extra_groups(id) ON DELETE SET NULL, group_source TEXT
     CHECK (group_source IS NULL OR group_source IN ('folder', 'you')), inferred_group TEXT, scope TEXT, inferred_scope TEXT NOT NULL DEFAULT 'root', alongside TEXT, inferred_alongside TEXT, missing_since TEXT);
+
+CREATE TABLE "kept_fixes" (
+    fingerprint   TEXT NOT NULL CHECK (length(fingerprint) = 64),
+    kind          TEXT NOT NULL CHECK (kind IN ('match', 'series_placement', 'episode_coverage', 'edition_move', 'parent_match')),
+    fix_json      TEXT NOT NULL,
+    kept_at       TEXT NOT NULL,   -- ISO 8601 UTC, when the fix was brought in
+    deferred_at   TEXT,
+    settled_tries INTEGER NOT NULL DEFAULT 0,
+    last_tried_at TEXT,
+    PRIMARY KEY (fingerprint, kind)
+) WITHOUT ROWID;
+
+CREATE TABLE live_tv_channels (
+    id                   BLOB PRIMARY KEY,
+    source_id            BLOB NOT NULL REFERENCES live_tv_sources(id) ON DELETE CASCADE,
+    -- Stable across refreshes: the provider's own channel id, else the name and group, so a rename or a hidden channel survives a refresh.
+    source_channel_key   TEXT NOT NULL,
+    provider_channel_id  TEXT NULL,
+    guide_number         TEXT NULL,
+    original_name        TEXT NOT NULL,
+    user_name            TEXT NULL,
+    group_name           TEXT NULL,
+    sort_order           INTEGER NOT NULL,
+    is_hidden            INTEGER NOT NULL DEFAULT 0,
+    stream_url_protected TEXT NULL,
+    -- Which XMLTV channel supplies this channel's guide, and how it was found: 'id' (the playlist's channel id), 'name', 'unmatched' (a guide exists, nothing matched) or 'none'.
+    guide_channel_id     TEXT NULL,
+    guide_match          TEXT NOT NULL DEFAULT 'none' CHECK (guide_match IN ('none', 'id', 'name', 'unmatched')),
+    -- Set when a refresh no longer lists the channel; it is hidden at once and removed after a retention period, so a provider hiccup never loses a rename.
+    missing_since        TEXT NULL,
+    created_at           TEXT NOT NULL,
+    updated_at           TEXT NOT NULL,
+    UNIQUE (source_id, source_channel_key)
+);
+
+CREATE TABLE live_tv_guide_entries (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel_id     BLOB NOT NULL REFERENCES live_tv_channels(id) ON DELETE CASCADE,
+    source_id      BLOB NOT NULL REFERENCES live_tv_sources(id) ON DELETE CASCADE,
+    origin         TEXT NOT NULL CHECK (origin IN ('tuner', 'xmltv')),
+    starts_at      TEXT NOT NULL,
+    ends_at        TEXT NOT NULL,
+    title          TEXT NOT NULL,
+    subtitle       TEXT NULL,
+    description    TEXT NULL,
+    category       TEXT NULL,
+    content_rating TEXT NULL,
+    season_number  INTEGER NULL,
+    episode_number INTEGER NULL,
+    UNIQUE (channel_id, origin, starts_at)
+);
+
+CREATE TABLE live_tv_recording_permissions (
+    profile_id BLOB PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    allowed    INTEGER NOT NULL CHECK (allowed IN (0, 1)),
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE live_tv_recording_rules (
+    id                  BLOB PRIMARY KEY,
+    profile_id          BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    scope               TEXT NOT NULL CHECK (scope IN ('series_new', 'series_all')),
+    title               TEXT NOT NULL,
+    title_key           TEXT NOT NULL,
+    channel_id          BLOB NOT NULL,
+    channel_name        TEXT NOT NULL,
+    keep_last           INTEGER NULL CHECK (keep_last IS NULL OR keep_last >= 1),
+    start_early_seconds INTEGER NOT NULL DEFAULT 0 CHECK (start_early_seconds >= 0),
+    end_late_seconds    INTEGER NOT NULL DEFAULT 0 CHECK (end_late_seconds >= 0),
+    status              TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused')),
+    last_note           TEXT NULL,
+    created_at          TEXT NOT NULL,
+    updated_at          TEXT NOT NULL
+);
+
+CREATE TABLE live_tv_recording_settings (
+    id                     INTEGER PRIMARY KEY CHECK (id = 1),
+    recordings_folder      TEXT NULL,
+    destination_library_id TEXT NULL,
+    destination_source_id  TEXT NULL,
+    updated_at             TEXT NOT NULL
+);
+
+CREATE TABLE live_tv_recordings (
+    id                  BLOB PRIMARY KEY,
+    rule_id             BLOB NULL REFERENCES live_tv_recording_rules(id) ON DELETE SET NULL,
+    profile_id          BLOB NULL REFERENCES profiles(id) ON DELETE SET NULL,
+    channel_id          BLOB NOT NULL,
+    channel_name        TEXT NOT NULL,
+    source_id           BLOB NOT NULL,
+    source_name         TEXT NOT NULL,
+    title               TEXT NOT NULL,
+    title_key           TEXT NOT NULL,
+    subtitle            TEXT NULL,
+    description         TEXT NULL,
+    season_number       INTEGER NULL,
+    episode_number      INTEGER NULL,
+    content_rating      TEXT NULL,
+    program_key         TEXT NOT NULL,
+    program_starts_at   TEXT NOT NULL,
+    program_ends_at     TEXT NOT NULL,
+    starts_at           TEXT NOT NULL,
+    ends_at             TEXT NOT NULL,
+    status              TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'conflict', 'recording', 'recorded', 'partial', 'failed', 'missed', 'cancelled')),
+    status_note         TEXT NULL,
+    attempts            INTEGER NOT NULL DEFAULT 0,
+    file_path           TEXT NULL,
+    file_bytes          INTEGER NOT NULL DEFAULT 0,
+    started_at          TEXT NULL,
+    finished_at         TEXT NULL,
+    handed_to_library_at TEXT NULL,
+    created_at          TEXT NOT NULL,
+    updated_at          TEXT NOT NULL
+);
+
+CREATE TABLE live_tv_source_groups (
+    source_id     BLOB NOT NULL REFERENCES live_tv_sources(id) ON DELETE CASCADE,
+    name          TEXT NOT NULL,
+    channel_count INTEGER NOT NULL DEFAULT 0,
+    is_enabled    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (source_id, name)
+);
+
+CREATE TABLE live_tv_sources (
+    id                       BLOB PRIMARY KEY,
+    kind                     TEXT NOT NULL CHECK (kind IN ('network_tuner', 'iptv')),
+    name                     TEXT NOT NULL,
+    status                   TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused')),
+    -- Network tuners only: what the box reported when the person confirmed it.
+    device_id                TEXT NULL,
+    device_model             TEXT NULL,
+    device_address           TEXT NULL,
+    tuner_count              INTEGER NOT NULL DEFAULT 0,
+    -- How many streams this source allows at once (D12). A tuner starts at its tuner count; a provider at 1.
+    max_streams              INTEGER NOT NULL DEFAULT 1 CHECK (max_streams >= 1),
+    -- Whether the playlist and the optional guide are an address or a file on this computer. The location itself is in the secrets store.
+    playlist_location_kind   TEXT NULL CHECK (playlist_location_kind IS NULL OR playlist_location_kind IN ('address', 'file')),
+    guide_location_kind      TEXT NULL CHECK (guide_location_kind IS NULL OR guide_location_kind IN ('address', 'file')),
+    -- Minutes between scheduled refreshes; 0 means only when the person asks.
+    refresh_interval_minutes INTEGER NOT NULL DEFAULT 0 CHECK (refresh_interval_minutes >= 0),
+    next_refresh_at          TEXT NULL,
+    last_refresh_at          TEXT NULL,
+    last_good_refresh_at     TEXT NULL,
+    last_refresh_ok          INTEGER NULL,
+    last_refresh_note        TEXT NULL,
+    guide_last_import_at     TEXT NULL,
+    created_at               TEXT NOT NULL,
+    updated_at               TEXT NOT NULL
+);
 
 CREATE TABLE local_file_sources (
     id                  BLOB NOT NULL PRIMARY KEY,
@@ -1634,6 +1850,29 @@ CREATE TABLE media_operations (
   idempotency_key     TEXT NOT NULL
 , requested_audience TEXT NULL);
 
+CREATE TABLE media_versions (
+    id                  BLOB    NOT NULL PRIMARY KEY,
+    asset_id            BLOB    NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    label               TEXT    NOT NULL CHECK (label IN ('mobile', 'high')),
+    state               TEXT    NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'preparing', 'ready', 'failed', 'removed')),
+    path                TEXT,
+    size_bytes          INTEGER NOT NULL DEFAULT 0,
+    progress_pct        INTEGER NOT NULL DEFAULT 0 CHECK (progress_pct BETWEEN 0 AND 100),
+    picture_summary     TEXT,
+    audio_summary       TEXT,
+    subtitle_summary    TEXT,
+    audio_language      TEXT,
+    created_at          TEXT    NOT NULL,       -- ISO 8601 UTC
+    last_used_at        TEXT,                   -- last streamed or downloaded; ISO 8601 UTC
+    make_now_at         TEXT,                   -- when a person asked for it now; ISO 8601 UTC
+    removed_on_purpose  INTEGER NOT NULL DEFAULT 0 CHECK (removed_on_purpose IN (0, 1)),
+    keep_for_good       INTEGER NOT NULL DEFAULT 0 CHECK (keep_for_good IN (0, 1)),
+    warned_at           TEXT,                   -- when the clean-up warning for this copy was first shown; ISO 8601 UTC
+    last_error          TEXT,
+    retry_count         INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (asset_id, label)
+);
+
 CREATE TABLE metadata_claims (
     id          BLOB NOT NULL PRIMARY KEY,  -- UUID
     entity_id   BLOB NOT NULL,              -- FK → works.id | editions.id (polymorphic)
@@ -1819,15 +2058,6 @@ CREATE TABLE password_recovery_codes (
     expires_at  TEXT NOT NULL,
     consumed_at TEXT,
     UNIQUE(account_id, code_hash)
-);
-
-CREATE TABLE password_reset_challenges (
-    id         BLOB NOT NULL PRIMARY KEY,
-    account_id BLOB NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-    token_hash TEXT NOT NULL UNIQUE,
-    created_at TEXT NOT NULL,
-    expires_at TEXT NOT NULL,
-    consumed_at TEXT
 );
 
 CREATE TABLE person_aliases (
@@ -2221,6 +2451,15 @@ CREATE TABLE profile_credentials (
     UNIQUE(profile_id, credential_kind)
 );
 
+CREATE TABLE profile_extras_settings (
+    profile_id                 BLOB    NOT NULL PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    theme_music_enabled        INTEGER NOT NULL DEFAULT 0 CHECK (theme_music_enabled IN (0, 1)),
+    digest_enabled             INTEGER NOT NULL DEFAULT 0 CHECK (digest_enabled IN (0, 1)),
+    digest_copy_to_profile_id  BLOB    REFERENCES profiles(id) ON DELETE SET NULL,
+    digest_enabled_at          TEXT,              -- ISO 8601 UTC; when the digest was last switched on, so a new week is not built for a week before it was on
+    updated_at                 TEXT    NOT NULL   -- ISO 8601 UTC
+);
+
 CREATE TABLE profile_grid_preferences (
     profile_id  BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     grid_key    TEXT NOT NULL CHECK (grid_key IN ('watch', 'read', 'listen', 'my-list', 'liked')),
@@ -2279,6 +2518,12 @@ CREATE TABLE profile_pinned_playlists (
     PRIMARY KEY (profile_id, collection_id)
 );
 
+CREATE TABLE profile_radio_settings (
+    profile_id  BLOB NOT NULL PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    variety     TEXT NOT NULL DEFAULT 'Mixed' CHECK (variety IN ('Familiar', 'Mixed', 'Adventurous')),
+    updated_at  TEXT NOT NULL                   -- ISO 8601 UTC
+);
+
 CREATE TABLE "profile_reactions" (
     profile_id   BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     entity_kind  TEXT NOT NULL CHECK(entity_kind IN ('Movie','TvShow','Book','Comic','Audiobook','Album','Song','Collection','Playlist')),
@@ -2306,6 +2551,24 @@ CREATE TABLE profile_sequence_preferences (
     PRIMARY KEY (profile_id, media_type, container_key)
 );
 
+CREATE TABLE profile_show_playback_choices (
+    profile_id         BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    show_id            BLOB NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+    audio_language     TEXT,
+    subtitle_language  TEXT,
+    style_json         TEXT,
+    updated_at         TEXT NOT NULL,   -- ISO 8601 UTC
+    PRIMARY KEY (profile_id, show_id)
+);
+
+CREATE TABLE profile_subtitle_offsets (
+    profile_id  BLOB    NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    asset_id    BLOB    NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    offset_ms   INTEGER NOT NULL CHECK (offset_ms BETWEEN -120000 AND 120000),
+    updated_at  TEXT    NOT NULL,       -- ISO 8601 UTC
+    PRIMARY KEY (profile_id, asset_id)
+);
+
 CREATE TABLE profile_taste_overrides (
     profile_id  BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     taste_group TEXT NOT NULL CHECK (taste_group IN ('genre', 'mood', 'era')),
@@ -2313,6 +2576,16 @@ CREATE TABLE profile_taste_overrides (
     action      TEXT NOT NULL CHECK (action IN ('removed', 'added')),
     created_at  TEXT NOT NULL,   -- ISO 8601 UTC
     PRIMARY KEY (profile_id, taste_group, value)
+);
+
+CREATE TABLE profile_track_names (
+    profile_id  BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    asset_id    BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    track_kind  TEXT NOT NULL CHECK (track_kind IN ('audio', 'subtitle')),
+    track_key   TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    updated_at  TEXT NOT NULL,          -- ISO 8601 UTC
+    PRIMARY KEY (profile_id, asset_id, track_kind, track_key)
 );
 
 CREATE TABLE profile_view_policies (
@@ -2339,6 +2612,13 @@ CREATE TABLE profile_view_preferences (
         OR (last_scope_kind IS NULL OR last_scope_kind IN ('shared', 'mine'))
            AND last_scope_profile_id IS NULL)
 );
+
+CREATE TABLE profile_watch_together_settings (
+    profile_id    BLOB    NOT NULL PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    allow_invites INTEGER NOT NULL DEFAULT 1 CHECK (allow_invites IN (0, 1)),
+    kids_may_join INTEGER NOT NULL DEFAULT 0 CHECK (kids_may_join IN (0, 1)),
+    updated_at    TEXT    NOT NULL   -- ISO 8601 UTC
+, chat_card_agreed INTEGER NOT NULL DEFAULT 0 CHECK (chat_card_agreed IN (0, 1)));
 
 CREATE TABLE profile_work_preferences (
     profile_id                 BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -2577,6 +2857,15 @@ CREATE TABLE setup_codes (
     invalidated_at TEXT
 );
 
+CREATE TABLE song_fingerprints (
+    work_id              BLOB    NOT NULL PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
+    fingerprint_version  INTEGER NOT NULL,
+    tags_json            TEXT    NOT NULL,
+    sound_vector         BLOB,
+    sound_analyser       TEXT,
+    analysed_at          TEXT    NOT NULL       -- ISO 8601 UTC
+);
+
 CREATE TABLE storage_metadata (
     key   TEXT NOT NULL PRIMARY KEY,
     value TEXT NOT NULL
@@ -2689,6 +2978,40 @@ CREATE TABLE transaction_log (
     entity_type TEXT    NOT NULL,
     entity_id   BLOB    NOT NULL,  -- UUID of affected entity
     timestamp   TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE tuvima_id_link (
+    id                    INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    installation_id       TEXT    NOT NULL,
+    server_id             TEXT,
+    client_id             TEXT,
+    server_name           TEXT,
+    hostname              TEXT,
+    plan_proof            TEXT,
+    plan_proof_fetched_at TEXT,   -- ISO 8601 UTC
+    key_thumbprint        TEXT,
+    linked_at             TEXT,   -- ISO 8601 UTC
+    dropped_by_tuvima_id_at TEXT, -- ISO 8601 UTC
+    created_at            TEXT    NOT NULL   -- ISO 8601 UTC
+);
+
+CREATE TABLE tuvima_id_person_state (
+    external_login_id     BLOB NOT NULL PRIMARY KEY REFERENCES account_external_logins(id) ON DELETE CASCADE,
+    lapse_notice_shown_at TEXT
+);
+
+CREATE TABLE tuvima_id_sync (
+    id                         INTEGER NOT NULL PRIMARY KEY CHECK (id = 1) REFERENCES tuvima_id_link(id) ON DELETE CASCADE,
+    changes_cursor             TEXT,
+    changes_checked_at         TEXT,
+    suspended_reason           TEXT,
+    suspended_at               TEXT,
+    plan_proof_keys            TEXT,
+    plan_proof_keys_fetched_at TEXT,
+    plan_checked_at            TEXT,
+    plan_refresh_requested     INTEGER NOT NULL DEFAULT 0,
+    plan_proof_rejected_at     TEXT,
+    latest_time_seen_at        TEXT
 );
 
 CREATE TABLE tv_episode_credits (
@@ -3257,6 +3580,22 @@ CREATE TABLE waiting_personal_state (
     last_checked_at TEXT
 );
 
+CREATE TABLE weekly_digest_dismissals (
+    digest_id     BLOB NOT NULL REFERENCES weekly_digests(id) ON DELETE CASCADE,
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    dismissed_at  TEXT NOT NULL,
+    PRIMARY KEY (digest_id, profile_id)
+);
+
+CREATE TABLE weekly_digests (
+    id            BLOB NOT NULL PRIMARY KEY,
+    profile_id    BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    week_start    TEXT NOT NULL,
+    generated_at  TEXT NOT NULL,       -- ISO 8601 UTC
+    payload_json  TEXT NOT NULL,
+    UNIQUE (profile_id, week_start)
+);
+
 CREATE TABLE wikidata_bridge_candidates (
     id                    BLOB PRIMARY KEY,
     job_id                BLOB NOT NULL REFERENCES identity_jobs(id) ON DELETE CASCADE,
@@ -3560,6 +3899,10 @@ CREATE INDEX idx_folder_organise_log_old_path
 CREATE INDEX idx_folder_organise_log_source
   ON folder_organise_log(source_id, at);
 
+CREATE INDEX idx_household_message_recipients_profile ON household_message_recipients(profile_id);
+
+CREATE INDEX idx_household_messages_expires ON household_messages(expires_at);
+
 CREATE INDEX idx_identity_audit_profile_occurred
     ON identity_audit_events(profile_id, occurred_at DESC);
 
@@ -3586,6 +3929,32 @@ CREATE INDEX idx_ingestion_log_media_asset ON ingestion_log(media_asset_id);
 
 CREATE INDEX idx_ingestion_log_status
     ON ingestion_log(status);
+
+CREATE INDEX idx_live_tv_channels_source_group ON live_tv_channels(source_id, group_name);
+
+CREATE INDEX idx_live_tv_channels_source_order ON live_tv_channels(source_id, sort_order);
+
+CREATE INDEX idx_live_tv_guide_channel_time ON live_tv_guide_entries(channel_id, starts_at);
+
+CREATE INDEX idx_live_tv_guide_ends ON live_tv_guide_entries(ends_at);
+
+CREATE INDEX idx_live_tv_guide_source_origin ON live_tv_guide_entries(source_id, origin);
+
+CREATE INDEX idx_live_tv_recording_rules_status ON live_tv_recording_rules(status);
+
+CREATE INDEX idx_live_tv_recordings_program ON live_tv_recordings(channel_id, program_key);
+
+CREATE INDEX idx_live_tv_recordings_rule ON live_tv_recordings(rule_id, program_starts_at);
+
+CREATE INDEX idx_live_tv_recordings_show ON live_tv_recordings(title_key, program_starts_at);
+
+CREATE INDEX idx_live_tv_recordings_source_time ON live_tv_recordings(source_id, starts_at, ends_at);
+
+CREATE INDEX idx_live_tv_recordings_status_start ON live_tv_recordings(status, starts_at);
+
+CREATE UNIQUE INDEX idx_live_tv_sources_device ON live_tv_sources(device_id) WHERE device_id IS NOT NULL;
+
+CREATE INDEX idx_live_tv_sources_next_refresh ON live_tv_sources(next_refresh_at) WHERE refresh_interval_minutes > 0;
 
 CREATE INDEX idx_media_artwork_writeback_status
     ON media_artwork_writeback(status, updated_at);
@@ -3641,8 +4010,14 @@ CREATE INDEX idx_media_operations_type_created ON media_operations (operation_ty
 
 CREATE INDEX idx_media_operations_type_status ON media_operations (operation_type, status);
 
+CREATE INDEX idx_media_versions_state_label ON media_versions(state, label);
+
 CREATE INDEX idx_metadata_claims_claimed_at
     ON metadata_claims (claimed_at);
+
+CREATE INDEX idx_metadata_claims_comic_character
+    ON metadata_claims (provider_id, 'cv:' || substr(claim_value,1,instr(claim_value,'|')-1), entity_id)
+    WHERE is_current=1 AND claim_key='comicvine_character';
 
 CREATE INDEX idx_metadata_claims_current_lookup
     ON metadata_claims (entity_id, provider_id, claim_key, is_current);
@@ -3745,6 +4120,8 @@ CREATE INDEX idx_profile_saved_items_recent
 CREATE INDEX idx_profile_sequence_preferences_container
     ON profile_sequence_preferences(media_type, container_key, profile_id);
 
+CREATE INDEX idx_profile_show_playback_choices_show ON profile_show_playback_choices(show_id);
+
 CREATE INDEX idx_profile_work_preferences_work
     ON profile_work_preferences(work_id, profile_id);
 
@@ -3790,6 +4167,8 @@ CREATE INDEX idx_series_members_series
 
 CREATE INDEX idx_setup_codes_active
     ON setup_codes(consumed_at, invalidated_at, expires_at);
+
+CREATE INDEX idx_song_fingerprints_version ON song_fingerprints(fingerprint_version);
 
 CREATE INDEX idx_subtitle_index_tracks_asset ON subtitle_index_tracks(asset_id);
 
@@ -3911,6 +4290,8 @@ CREATE INDEX ix_collection_view_sources_collection
 
 CREATE INDEX ix_collection_view_sources_owner
     ON collection_view_sources(owner_profile_id, source_kind, collection_id, id);
+
+CREATE INDEX ix_delivery_intervals_time ON delivery_intervals(end_ms);
 
 CREATE INDEX ix_doc_field_values_field
     ON doc_field_values(field_id, item_id);
@@ -4094,8 +4475,8 @@ CREATE INDEX ix_view_sources_space_activity
 
 CREATE INDEX ix_view_tidy_jobs_source ON view_tidy_jobs(source_id, state);
 
-CREATE UNIQUE INDEX ux_accounts_normalized_email
-    ON accounts(normalized_email);
+CREATE UNIQUE INDEX ux_accounts_normalized_sign_in_name
+    ON accounts(normalized_sign_in_name);
 
 CREATE UNIQUE INDEX ux_accounts_profile ON accounts(profile_id);
 
@@ -4495,7 +4876,7 @@ BEGIN UPDATE works SET series_placement_locked = 0 WHERE collection_id = OLD.id 
 CREATE VIEW primary_person_media_credits AS
 WITH asset_scope AS (
     SELECT ma.id AS media_asset_id,
-           w.id AS work_id,
+           w.id AS work_id, w.media_type AS media_type,
            COALESCE(gp.id, p.id, w.id) AS root_work_id
     FROM media_assets ma
     INNER JOIN editions e ON e.id = ma.edition_id
@@ -4519,7 +4900,7 @@ array_candidates AS (
         ON cva.entity_id IN (scope.root_work_id, scope.work_id, scope.media_asset_id)
     WHERE cva.key IN (
               'author', 'narrator', 'director', 'artist', 'performer',
-              'composer', 'illustrator', 'screenwriter', 'cast_member')
+              'composer', 'illustrator', 'screenwriter', 'cast_member', 'voice_actor')
       AND NULLIF(TRIM(cva.value), '') IS NOT NULL
 ),
 selected_arrays AS (
@@ -4550,9 +4931,9 @@ claim_candidates AS (
     FROM asset_scope scope
     INNER JOIN metadata_claims mc
         ON mc.entity_id IN (scope.root_work_id, scope.work_id, scope.media_asset_id)
-    WHERE mc.claim_key IN (
+    WHERE mc.is_current = 1 AND mc.claim_key IN (
               'author', 'narrator', 'director', 'artist', 'performer',
-              'composer', 'illustrator', 'screenwriter', 'cast_member')
+              'composer', 'illustrator', 'screenwriter', 'cast_member', 'voice_actor')
       AND NULLIF(TRIM(mc.claim_value), '') IS NOT NULL
       AND NOT EXISTS (
           SELECT 1
@@ -4591,7 +4972,7 @@ scalar_candidates AS (
         ON cv.entity_id IN (scope.root_work_id, scope.work_id, scope.media_asset_id)
     WHERE cv.key IN (
               'author', 'narrator', 'director', 'artist', 'performer',
-              'composer', 'illustrator', 'screenwriter', 'cast_member')
+              'composer', 'illustrator', 'screenwriter', 'cast_member', 'voice_actor')
       AND NULLIF(TRIM(cv.value), '') IS NOT NULL
       AND NOT EXISTS (
           SELECT 1
@@ -4643,13 +5024,22 @@ SELECT DISTINCT credit.media_asset_id,
            WHEN 'illustrator' THEN 'Illustrator'
            WHEN 'screenwriter' THEN 'Screenwriter'
            WHEN 'cast_member' THEN 'Actor'
+           WHEN 'voice_actor' THEN 'Voice Actor'
        END AS role
 FROM selected_credits credit
+INNER JOIN asset_scope item ON item.media_asset_id = credit.media_asset_id
+    AND (item.media_type <> 'Music' OR credit.credit_key NOT IN ('author','narrator'))
 INNER JOIN persons person
     ON (credit.person_qid IS NOT NULL
         AND person.wikidata_qid = credit.person_qid COLLATE NOCASE)
     OR (credit.person_qid IS NULL
-        AND person.name = credit.person_name COLLATE NOCASE)
+        AND person.name = credit.person_name COLLATE NOCASE
+        AND NOT EXISTS (
+            SELECT 1 FROM persons other
+            WHERE other.name = credit.person_name COLLATE NOCASE
+              AND other.id != person.id
+              AND (credit.credit_key != 'author' OR other.is_pseudonym >= person.is_pseudonym)
+        ))
 WHERE credit.credit_key != 'author'
    OR NOT EXISTS (
     SELECT 1
@@ -4658,7 +5048,13 @@ WHERE credit.credit_key != 'author'
         ON (collective_credit.person_qid IS NOT NULL
             AND collective_person.wikidata_qid = collective_credit.person_qid COLLATE NOCASE)
         OR (collective_credit.person_qid IS NULL
-            AND collective_person.name = collective_credit.person_name COLLATE NOCASE)
+            AND collective_person.name = collective_credit.person_name COLLATE NOCASE
+        AND NOT EXISTS (
+            SELECT 1 FROM persons other
+            WHERE other.name = collective_credit.person_name COLLATE NOCASE
+              AND other.id != collective_person.id
+              AND (collective_credit.credit_key != 'author' OR other.is_pseudonym >= collective_person.is_pseudonym)
+        ))
     WHERE collective_credit.media_asset_id = credit.media_asset_id
       AND collective_credit.credit_key = credit.credit_key
       AND collective_person.is_pseudonym = 1

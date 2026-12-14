@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
-using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Metadata;
 using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain;
@@ -8,6 +7,8 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Providers.Services;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
+using static MediaEngine.Application.Metadata.TvdbShowOrderRules;
 
 namespace MediaEngine.Api.Endpoints;
 
@@ -43,7 +44,7 @@ public static partial class MetadataEndpoints
 
     /// <summary>
     /// A season or episode with no TheTVDB identity of its own uses the confirmed show above it: the show's TheTVDB id
-    /// is read from the show, then the season or episode id is worked out from TheTVDB's default order.
+    /// is read from the show, then the season or episode id is worked out from the selected TheTVDB order.
     /// </summary>
     private static async Task<string?> ResolveInheritedTvdbIdAsync(
         EditorScopeResolution scope, IReadOnlyDictionary<string, string> ownValues, EditorScopeResolution? seriesScope,
@@ -60,8 +61,8 @@ public static partial class MetadataEndpoints
         {
             return await ResolveInheritedTvdbIdCoreAsync(scope, ownValues, seasonValues, seriesScope, canonicals,
                 (showId, token) => tvdb.GetAsync("tvdb", "series_extended", ProviderApiClient.Args(("id", showId)), token),
-                (showId, token) => tvdb.GetAllPagesAsync("tvdb", "series_episodes",
-                    ProviderApiClient.Args(("id", showId), ("season_type", "default")), token), ct);
+                (showId, order, token) => tvdb.GetAllPagesAsync("tvdb", "series_episodes",
+                    ProviderApiClient.Args(("id", showId), ("season_type", order)), token), ct);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
         {
@@ -76,7 +77,7 @@ public static partial class MetadataEndpoints
         IReadOnlyDictionary<string, string> seasonScopeValues, EditorScopeResolution? seriesScope,
         ICanonicalValueRepository canonicals,
         Func<string, CancellationToken, Task<JsonNode?>> getSeries,
-        Func<string, CancellationToken, Task<IReadOnlyList<JsonNode>>> getEpisodes,
+        Func<string, string, CancellationToken, Task<IReadOnlyList<JsonNode>>> getEpisodes,
         CancellationToken ct)
     {
         if (seriesScope is null || scope.ScopeId is not ("season" or "episode")
@@ -89,7 +90,13 @@ public static partial class MetadataEndpoints
         {
             return null;
         }
-        var showId = await ResolveMatchedTvdbShowIdAsync(seriesScope, canonicals, ct);
+        var root = BuildLatestCanonicalMap(await canonicals.GetByEntityAsync(seriesScope.FieldEntityId, ct));
+        var showId = MatchedTvdbShowId(root);
+        var order = root.GetValueOrDefault(TvdbSeasonTypeKey) ?? seasonScopeValues.GetValueOrDefault(TvdbSeasonTypeKey) ?? "default";
+        if (!SupportedTvdbSeasonTypes.Contains(order, StringComparer.Ordinal))
+        {
+            return null;
+        }
         // Same order as TheTVDB matching: the season's own number, then the item's, then "Season N" in its title.
         var foundSeason = ParseTvdbNumber(GetCanonicalValue(seasonScopeValues, MetadataFieldConstants.SeasonNumber))
             ?? ParseTvdbNumber(GetCanonicalValue(ownValues, MetadataFieldConstants.SeasonNumber))
@@ -100,10 +107,10 @@ public static partial class MetadataEndpoints
         }
         if (scope.ScopeId == "season")
         {
-            return FindTvdbSeasonId(await getSeries(showId, ct), seasonNumber);
+            return FindTvdbSeasonId(await getSeries(showId, ct), seasonNumber, order);
         }
         return int.TryParse(GetCanonicalValue(ownValues, "episode_number"), out var episodeNumber)
-            ? FindTvdbEpisodeId(await getEpisodes(showId, ct), seasonNumber, episodeNumber)
+            ? FindTvdbEpisodeId(await getEpisodes(showId, order, ct), seasonNumber, episodeNumber)
             : null;
     }
 
@@ -112,14 +119,19 @@ public static partial class MetadataEndpoints
         EditorScopeResolution seriesScope, ICanonicalValueRepository canonicals, CancellationToken ct)
     {
         var values = BuildLatestCanonicalMap(await canonicals.GetByEntityAsync(seriesScope.FieldEntityId, ct));
+        return MatchedTvdbShowId(values);
+    }
+
+    private static string? MatchedTvdbShowId(IReadOnlyDictionary<string, string> values)
+    {
         return string.Equals(GetCanonicalValue(values, MetadataFieldConstants.IdentityProvider), "tvdb", StringComparison.OrdinalIgnoreCase)
             && GetCanonicalValue(values, BridgeIdKeys.TvdbId) is { Length: > 0 } id && id.All(char.IsDigit)
                 ? id : null;
     }
 
-    internal static string? FindTvdbSeasonId(JsonNode? series, int seasonNumber) =>
+    internal static string? FindTvdbSeasonId(JsonNode? series, int seasonNumber, string order = "default") =>
         series?["seasons"] is JsonArray seasons
-            ? seasons.Where(season => season is not null && IsDefaultTvdbSeason(season, series)
+            ? seasons.Where(season => season is not null && IsTvdbSeasonInOrder(season, series, order)
                     && ParseTvdbNumber(TvdbText(season, "number")) == seasonNumber)
                 .Select(season => TvdbText(season, "id")).FirstOrDefault(id => !string.IsNullOrWhiteSpace(id))
             : null;

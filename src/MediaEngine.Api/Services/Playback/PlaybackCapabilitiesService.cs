@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
-using Dapper;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.Playback.MobileVersions;
+using MediaEngine.Application.PlayerConveniences;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Aggregates;
@@ -13,6 +15,7 @@ using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Playback;
+using static MediaEngine.Application.Playback.PlaybackStreamFacts;
 
 namespace MediaEngine.Api.Services.Playback;
 
@@ -41,6 +44,7 @@ public sealed class PlaybackCapabilitiesService
     private readonly HlsAccessGrantService _hlsGrants;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ILogger<PlaybackCapabilitiesService> _logger;
+    private readonly FilmVersionPlayback _filmVersions;
     private readonly ScrubPreviewCache? _scrubPreviews;
 
     public PlaybackCapabilitiesService(
@@ -57,8 +61,10 @@ public sealed class PlaybackCapabilitiesService
         HlsAccessGrantService hlsGrants,
         IHttpContextAccessor httpContextAccessor,
         ILogger<PlaybackCapabilitiesService> logger,
+        FilmVersionPlayback filmVersions,
         ScrubPreviewCache? scrubPreviews = null)
     {
+        _filmVersions = filmVersions;
         _scrubPreviews = scrubPreviews;
         _assets = assets;
         _ffmpeg = ffmpeg;
@@ -131,6 +137,7 @@ public sealed class PlaybackCapabilitiesService
         var durationSeconds = ResolveManifestDurationSeconds(chapters, probe);
         var sourceBitrateKbps = (durationSeconds is > 0 && probe?.FileSizeBytes > 0 ? (int?)Math.Min(int.MaxValue, probe.FileSizeBytes * 8d / durationSeconds.Value / 1000d) : null);
         var technical = BuildTechnicalInfo(extension, probe, asset.FilePathRoot);
+        var warningsBeforeChoices = warnings.Count;
         if (ShouldUseAdaptiveRemoteDelivery(
             mediaType,
             connection,
@@ -173,6 +180,16 @@ public sealed class PlaybackCapabilitiesService
             warnings.Add(hdrOffReason);
         }
 
+        // A screen that cannot show the picture's HDR range gets the colours converted to SDR (hdr-and-surround spec D2): HDR off for the profile
+        // converts them whatever the screen shows, and a screen that did not measure itself is never assumed to lack HDR.
+        var toneMap = !isVideoFile ? null
+            : choices.AllowHdr ? HdrScreen.Need(probe, negotiatedCapabilities) : HdrScreen.TurnedOff(probe);
+        if (toneMap is { TurnedOff: false } && networkCap is null)
+        {
+            recommendedDelivery = PlaybackDeliveryModes.Hls;
+            conversionReason = toneMap.Reason(profile.DisplayName);
+        }
+
         // A viewer's browser cannot switch audio tracks of a direct-play file, so the player asks for the adaptive stream, which carries
         // every audio track as a selectable rendition (video-player-controls-and-bookmarks D10).
         var forceStreamableCopy = false;
@@ -206,7 +223,7 @@ public sealed class PlaybackCapabilitiesService
             decision = PlaybackLadder.Decide(new PlaybackLadderInput(
                 extension, profile, probe, forceStreamableCopy, networkCap is not null || hdrOffReason is not null,
                 networkCap is not null ? conversionReason : hdrOffReason, learnedMinimum, tenBitCodecs,
-                choices.StereoOnly, streamableCopyReason));
+                choices.StereoOnly, streamableCopyReason, negotiatedCapabilities?.MaxAudioChannels, toneMap));
             recommendedDelivery = decision.Rung == PlaybackRungs.Direct ? PlaybackDeliveryModes.DirectStream : PlaybackDeliveryModes.Hls;
         }
 
@@ -214,10 +231,34 @@ public sealed class PlaybackCapabilitiesService
         var burn = burnSubtitleStream is { } wantedStream && probe?.SubtitleStreams.FirstOrDefault(stream => stream.StreamIndex == wantedStream && stream.IsPicture) is not null
             ? burnSubtitleStream
             : null;
+
+        // A film with a ready version the device and connection can use streams that before any live conversion (mobile-versions-of-films D17,
+        // D18). A picture subtitle to burn in or an audio track the version does not hold needs the original, so those keep the ladder's answer.
+        FilmVersionPlan? versionPlan = null;
+        if (isVideoFile && burn is null && !forceAdaptive && mediaType.Equals("Movies", StringComparison.OrdinalIgnoreCase))
+        {
+            versionPlan = await _filmVersions.PlanAsync(new FilmVersionRequest(
+                assetId, profileId, profile, probe, asset.FilePathRoot, choices, connection, negotiatedCapabilities,
+                OriginalPlaysWithoutPictureEncode: decision is { } ladderAnswer && ladderAnswer.Rung != PlaybackRungs.EncodePicture,
+                MaxHeight: networkCap?.MaxHeight, MaxBitrateKbps: networkCap?.MaxBitrateKbps,
+                PreferStream: !choices.ConvertOnlyWhenNeeded, Record: !describeOnly), ct);
+        }
+
+        if (versionPlan is not null)
+        {
+            // The reasons the live conversion would have had (a remote cap, HDR off, a screen without HDR) no longer apply to this start.
+            warnings.RemoveRange(warningsBeforeChoices, warnings.Count - warningsBeforeChoices);
+            conversionReason = versionPlan.Reason;
+            decision = versionPlan.Delivery == FilmVersionDelivery.DirectFile
+                ? new PlaybackDecision(PlaybackRungs.Direct, versionPlan.Reason, CopyVideo: false, [], "film-version")
+                : new PlaybackDecision(PlaybackRungs.Repackage, versionPlan.Reason, CopyVideo: true, FilmVersionRules.CopyAudioFor(profile), "film-version");
+            recommendedDelivery = versionPlan.Delivery == FilmVersionDelivery.DirectFile ? PlaybackDeliveryModes.DirectStream : PlaybackDeliveryModes.Hls;
+        }
+
         if (burn is not null && isVideoFile)
         {
             decision = new PlaybackDecision(PlaybackRungs.EncodePicture, "A picture subtitle was chosen, so it is burned into the video", false,
-                decision?.CopyAudioCodecs ?? [], "burn-subtitle");
+                decision?.CopyAudioCodecs ?? [], "burn-subtitle", decision?.AudioConversionPlan, decision?.ToneMap);
             recommendedDelivery = PlaybackDeliveryModes.Hls;
             conversionReason = "A picture subtitle was chosen, so it is burned into the video";
         }
@@ -225,11 +266,13 @@ public sealed class PlaybackCapabilitiesService
         // One line for every playback decision, so a stream that behaves oddly can be explained from the log (issue 1053): what the file is,
         // what the player was told to do and why.
         _logger.LogInformation(
-            "Play decision for asset {AssetId}: {Delivery}, rung {Rung}, because {Code}; file {Extension} video {VideoCodec} {Height}p audio {AudioCodec}; picture subtitle burned: {Burned}",
+            "Play decision for asset {AssetId}: {Delivery}, rung {Rung}, because {Code}; file {Extension} video {VideoCodec} {Height}p {HdrFormat} audio {AudioCodec}; picture subtitle burned: {Burned}; colours converted for the screen: {ToneMap}",
             assetId, recommendedDelivery, decision?.Rung ?? "none", decision?.Code ?? "no ladder", extension.TrimStart('.'),
-            probe?.VideoCodec ?? "none", probe?.Height ?? 0, probe?.AudioCodec ?? "none", burn is not null);
+            probe?.VideoCodec ?? "none", probe?.Height ?? 0, MediaFormatDetection.HdrFormatOf(probe) ?? "unknown range", probe?.AudioCodec ?? "none", burn is not null,
+            decision?.ToneMap?.Describe ?? "no");
 
-        var audioTracks = BuildAudioTracks(probe);
+        // The film's own sound, then any audio files that sit beside the video with its name (spec player-conveniences D7).
+        var audioTracks = WithExternalAudio(BuildAudioTracks(probe), probe, asset.FilePathRoot);
         string? hlsUrl = null;
         string? hlsStatus = null;
         DateTimeOffset? hlsExpiresAt = null;
@@ -268,6 +311,11 @@ public sealed class PlaybackCapabilitiesService
                 var plan = new HlsStartPlan(streamDecision, maxHeight, networkCap?.MaxBitrateKbps, networkCap?.OfferLowerQuality ?? false, burn is null ? null : probe!.SubtitleStreams.OrderBy(stream => stream.StreamIndex).ToList().FindIndex(stream => stream.StreamIndex == burn), burn,
                     StreamStartFor(startSeconds ?? resume?.PositionSeconds, durationSeconds, _configuration.LoadTranscoding().AdaptiveHls.SegmentSeconds),
                     profileId is null && deviceId is null ? null : $"{profileId:D}:{deviceId:D}");
+                if (versionPlan is not null)
+                {
+                    // The pictures are cut as they are, so the limits of a live conversion mean nothing to this stream and it can be shared by every device.
+                    plan = plan with { MaxHeight = null, MaxBitrateKbps = null, OfferLowerQuality = false, Versions = versionPlan.Streams };
+                }
                 streamStartSeconds = plan.StartSeconds > 0 ? plan.StartSeconds : null;
                 var preparation = await _adaptiveHls.EnsurePackageAsync(assetId, sourceHash, audioTracks, ct, plan);
                 hlsStatus = preparation.Status;
@@ -319,8 +367,10 @@ public sealed class PlaybackCapabilitiesService
             MediaType = mediaType,
             SourceExtension = extension,
             RecommendedDelivery = recommendedDelivery,
-            DirectPlaySupported = directPlay,
-            DirectStreamUrl = $"/stream/{assetId}",
+            DirectPlaySupported = directPlay || versionPlan is { Delivery: FilmVersionDelivery.DirectFile },
+            DirectStreamUrl = versionPlan is { Delivery: FilmVersionDelivery.DirectFile } direct
+                ? $"/stream/{assetId}/version/{direct.ChosenLabel}"
+                : $"/stream/{assetId}",
             HlsUrl = hlsUrl,
             HlsStatus = hlsStatus,
             HlsExpiresAt = hlsExpiresAt,
@@ -559,11 +609,12 @@ public sealed class PlaybackCapabilitiesService
             return null;
         }
 
+        // The two retired film keys become "mobile" here, the one place a request's key is mapped.
         var profileKey = string.IsNullOrWhiteSpace(request.ProfileKey)
-            ? "mobile-standard"
-            : request.ProfileKey.Trim().ToLowerInvariant();
+            ? EncodeProfiles.Mobile
+            : EncodeProfiles.Normalize(request.ProfileKey);
 
-        return await _playbackState.QueueEncodeJobAsync(
+        var job = await _playbackState.QueueEncodeJobAsync(
             assetId,
             profileKey,
             BuildSourceHash(asset),
@@ -571,7 +622,27 @@ public sealed class PlaybackCapabilitiesService
             ownerProfileId,
             ownerDeviceId,
             ct);
+        if (profileKey != EncodeProfiles.Mobile || job.Status is not (EncodeJobStatuses.Queued or EncodeJobStatuses.Scheduled))
+        {
+            return job;
+        }
+
+        // A film that has its own Mobile version hands that out instead of converting it a second time: ready now, the download is complete at once;
+        // still being made, it stays queued (the app shows it as preparing) and the queue hands it out the moment the version is ready.
+        var handedOut = await _playbackState.CompleteJobsFromReadyFilmVersionsAsync(job.Id, ct);
+        if (handedOut.Count == 0)
+        {
+            await _filmVersions.AskForMobileNowAsync(assetId, ct);
+            return job;
+        }
+
+        // The version counts as used when the phone really downloads it (NoteOfflineDownloadAsync), not when it is handed out.
+        return (await _playbackState.ListEncodeJobsAsync(ownerProfileId, ownerDeviceId, ct)).FirstOrDefault(listed => listed.Id == job.Id) ?? job;
     }
+
+    /// <summary>A prepared copy was downloaded: when it is a film's version, that version counts as used (clean-up leaves recently used copies alone).</summary>
+    public Task NoteOfflineDownloadAsync(string outputPath, CancellationToken ct = default) =>
+        _filmVersions.NoteDownloadedAsync(outputPath, ct);
 
     public Task<IReadOnlyList<EncodeJobDto>> ListEncodeJobsAsync(
         Guid? ownerProfileId = null,
@@ -643,24 +714,14 @@ public sealed class PlaybackCapabilitiesService
     private bool IsVaultAsset(Guid assetId)
     {
         using var conn = _db.CreateConnection();
-        return conn.ExecuteScalar<long>(
-            $"SELECT CASE WHEN {MediaEngine.Storage.VaultSql.NotVaultAsset("@assetId")} THEN 0 ELSE 1 END;",
-            new { assetId }) == 1;
+        return PlaybackManifestReadRepository.IsVaultAsset(conn, assetId);
     }
 
     private async Task<string> ResolveMediaTypeAsync(MediaAsset asset, string extension, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var conn = _db.CreateConnection();
-        var mediaType = conn.QueryFirstOrDefault<string>("""
-            SELECT w.media_type
-            FROM media_assets ma
-            JOIN editions e ON e.id = ma.edition_id
-            JOIN works w ON w.id = e.work_id
-            WHERE ma.id = @assetId
-            LIMIT 1;
-            """,
-            new { assetId = asset.Id });
+        var mediaType = PlaybackManifestReadRepository.QueryMediaType(conn, asset.Id);
 
         if (!string.IsNullOrWhiteSpace(mediaType))
         {
@@ -683,17 +744,7 @@ public sealed class PlaybackCapabilitiesService
         }
 
         using var conn = _db.CreateConnection();
-        var row = conn.QueryFirstOrDefault<ResumeRow>("""
-            SELECT progress_pct AS ProgressPct,
-                   last_accessed AS LastAccessed,
-                   extended_properties AS ExtendedProperties
-            FROM user_states
-            WHERE user_id = @profileId
-              AND asset_id = @assetId
-            ORDER BY last_accessed DESC
-            LIMIT 1;
-            """,
-            new { profileId = activeProfileId, assetId });
+        var row = PlaybackManifestReadRepository.QueryResume(conn, activeProfileId, assetId);
 
         await Task.CompletedTask;
         if (row is null)
@@ -902,9 +953,12 @@ public sealed class PlaybackCapabilitiesService
                 Kind = "audio",
                 Language = s.Language,
                 Codec = s.Codec,
-                DisplayName = string.IsNullOrWhiteSpace(s.Language) ? $"Audio {s.Index + 1}" : $"Audio ({s.Language})",
+                // A name the file gives the track ("Director's Commentary") is kept, so the player can tell what it is for.
+                DisplayName = !string.IsNullOrWhiteSpace(s.Title) ? s.Title : string.IsNullOrWhiteSpace(s.Language) ? $"Audio {s.Index + 1}" : $"Audio ({s.Language})",
+                Role = TrackNaming.RoleOf(s.Title, s.IsCommentary, s.IsDescriptive),
+                Key = $"a:{s.Index}",
+                Channels = s.Channels is > 0 ? s.Channels : s.Index == 0 && probe.Channels is > 0 ? probe.Channels : null,
                 IsDefault = s.IsDefault,
-                Channels = s.Index == 0 && probe.Channels is > 0 ? probe.Channels : null,
                 BitrateKbps = s.Index == 0 && probe.AudioBitrate is > 0 ? probe.AudioBitrate : null,
             }).ToList();
         }
@@ -929,6 +983,36 @@ public sealed class PlaybackCapabilitiesService
         ];
     }
 
+    /// <summary>
+    /// Adds an audio file found beside the video as an extra audio track (spec player-conveniences D7). Only a video with its own sound is given
+    /// extra tracks, and at most the finder's limit. The file's name is the track's key; its path never leaves the Engine.
+    /// </summary>
+    internal static IReadOnlyList<PlaybackTrackDto> WithExternalAudio(IReadOnlyList<PlaybackTrackDto> own, MediaProbeResult? probe, string? videoPath)
+    {
+        if (own.Count == 0 || probe is null || string.IsNullOrWhiteSpace(probe.VideoCodec) || ExternalAudioFinder.Find(videoPath) is not { Count: > 0 } found)
+        {
+            return own;
+        }
+
+        var tracks = own.ToList();
+        foreach (var file in found)
+        {
+            tracks.Add(new PlaybackTrackDto
+            {
+                Index = tracks.Count,
+                Kind = "audio",
+                Language = file.Language,
+                Codec = file.Codec,
+                DisplayName = TrackNaming.AudioName(file.Language, null, file.Role, isExternal: true, tracks.Count),
+                Role = file.Role,
+                IsExternal = true,
+                Key = $"x:{file.FileName}",
+            });
+        }
+
+        return tracks;
+    }
+
     internal static PlaybackTechnicalInfoDto BuildTechnicalInfo(
         string extension,
         MediaProbeResult? probe,
@@ -949,7 +1033,9 @@ public sealed class PlaybackCapabilitiesService
             Channels = probe?.Channels is > 0 ? probe.Channels : null,
             FileName = FileNameOnly(filePath),
             FileSizeBytes = probe?.FileSizeBytes is > 0 ? probe.FileSizeBytes : null,
-            ColorFormat = ColorFormatFor(probe?.ColorTransfer),
+            ColorFormat = MediaFormatDetection.HdrFormatOf(probe),
+            AudioFormat = string.IsNullOrWhiteSpace(probe?.AudioFormat) ? null : probe.AudioFormat,
+            ChannelLayout = string.IsNullOrWhiteSpace(probe?.AudioChannelLayout) ? null : probe.AudioChannelLayout,
             VideoProfile = string.IsNullOrWhiteSpace(probe?.VideoProfile) ? null : probe.VideoProfile.Trim(),
         };
     }
@@ -973,14 +1059,8 @@ public sealed class PlaybackCapabilitiesService
         return string.IsNullOrWhiteSpace(name) ? null : name;
     }
 
-    /// <summary>SDR, HDR10 or HLG from the video stream's transfer characteristic; null when it is missing or not one the player can name.</summary>
-    internal static string? ColorFormatFor(string? colorTransfer) => colorTransfer?.Trim().ToLowerInvariant() switch
-    {
-        "smpte2084" => "HDR10",
-        "arib-std-b67" => "HLG",
-        "bt709" or "smpte170m" or "bt470bg" or "bt470m" or "smpte240m" or "bt2020-10" or "bt2020-12" or "iec61966-2-1" or "iec61966-2-4" or "srgb" => "SDR",
-        _ => null,
-    };
+    /// <summary>SDR, HDR10 or HLG from the video stream's transfer characteristic; null when it is missing or not one the player can name. Dolby Vision and HDR10+ need the stream's side data and come from the stored range.</summary>
+    internal static string? ColorFormatFor(string? colorTransfer) => MediaFormatDetection.ClassifyHdr(colorTransfer, hasDolbyVision: false, hasHdr10Plus: false);
 
     private async Task<(IReadOnlyList<PlaybackSubtitleTrackDto> Tracks, bool Preparing)> BuildSubtitleTracksAsync(
         Guid assetId,
@@ -1079,30 +1159,6 @@ public sealed class PlaybackCapabilitiesService
         }).ToList();
     }
 
-    /// <summary>One entry per subtitle stream of the file, in the file's order: its name, forced and hearing-impaired flags, and where a text track is read from.</summary>
-    internal static IReadOnlyList<PlaybackSubtitleTrackDto> BuildEmbeddedSubtitleTracks(Guid assetId, IReadOnlyList<EmbeddedSubtitleStream> streams) =>
-        streams.OrderBy(stream => stream.StreamIndex).Select((stream, index) =>
-        {
-            var named = !string.IsNullOrWhiteSpace(stream.Title);
-            var sdh = stream.IsHearingImpaired
-                || named && (stream.Title!.Contains("SDH", StringComparison.OrdinalIgnoreCase) || stream.Title.Contains("hearing", StringComparison.OrdinalIgnoreCase));
-            return new PlaybackSubtitleTrackDto
-            {
-                Index = index,
-                Language = stream.Language,
-                Codec = stream.Codec,
-                Title = named ? stream.Title!.Trim() : null,
-                DisplayName = named ? stream.Title!.Trim() : string.Equals(stream.Language, "und", StringComparison.OrdinalIgnoreCase) ? "Subtitles" : $"Subtitles ({stream.Language.ToUpperInvariant()})",
-                IsDefault = false,
-                IsForced = stream.IsForced,
-                IsHearingImpaired = sdh,
-                IsPicture = stream.IsPicture,
-                IsEmbedded = true,
-                StreamIndex = stream.StreamIndex,
-                DeliveryUrl = stream.IsText ? $"/stream/{assetId}/subtitles/embedded/{stream.StreamIndex}" : null,
-            };
-        }).ToList();
-
     private async Task<IReadOnlyList<PlaybackChapterDto>> BuildChaptersAsync(
         Guid assetId,
         MediaProbeResult? probe,
@@ -1173,31 +1229,6 @@ public sealed class PlaybackCapabilitiesService
         }
 
         return result;
-    }
-
-    internal static string NormalizeCodecName(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return string.Empty;
-        }
-
-        var normalized = value.Trim().ToLowerInvariant().Replace("_", string.Empty).Replace("-", string.Empty);
-        return normalized switch
-        {
-            "avc" or "mpeg4avc" or "h264" => "h264",
-            "hevc" or "h265" => "hevc",
-            "aaclc" or "aac" => "aac",
-            "mpeg1audiolayer3" or "mp3" => "mp3",
-            "pcm" or "pcms16le" => "pcm_s16le",
-            "vorbis" => "vorbis",
-            "opus" => "opus",
-            "flac" => "flac",
-            "vp8" => "vp8",
-            "vp9" => "vp9",
-            "av1" => "av1",
-            _ => value.Trim().ToLowerInvariant(),
-        };
     }
 
     private static string NormalizeClient(string? client) =>
@@ -1357,7 +1388,6 @@ public sealed class PlaybackCapabilitiesService
         SupportsSubtitles = true,
     };
 
-    private sealed record ResumeRow(double ProgressPct, string? LastAccessed, string? ExtendedProperties);
 }
 
 /// <summary>The durable facts about a title that a cast session is built from.</summary>

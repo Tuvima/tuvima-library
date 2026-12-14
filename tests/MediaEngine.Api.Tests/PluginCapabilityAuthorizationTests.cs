@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using MediaEngine.AI.EngineRoom;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Plugin.CommercialSkip;
@@ -427,10 +427,10 @@ public sealed class PluginCapabilityAuthorizationTests
                 "Contacts www.wikidata.org: Wikidata item IDs (QIDs) of Universes already in your Library, to find their Fandom wiki",
                 "Contacts *.fandom.com: Requests for the page list of a wiki you approved; nothing about your Library",
             ],
-            MediaEngine.Api.Services.Approvals.ApprovalStatementBuilder.PluginAllowedTo(new FandomLorePlugin().Manifest).Take(2));
+            MediaEngine.Application.Approvals.ApprovalStatementBuilder.PluginAllowedTo(new FandomLorePlugin().Manifest).Take(2));
         Assert.Equal(
             "www.wikidata.org, *.fandom.com",
-            MediaEngine.Api.Services.Approvals.ApprovalStatementBuilder.PluginSendsDataTo(new FandomLorePlugin().Manifest));
+            MediaEngine.Application.Approvals.ApprovalStatementBuilder.PluginSendsDataTo(new FandomLorePlugin().Manifest));
         Assert.All(
             new ITuvimaPlugin[] { new CommercialSkipPlugin(), new FandomLorePlugin(), new SkipMarkersPlugin() },
             plugin => Assert.Null(PluginCompatibility.ValidateManifest(plugin.Manifest)));

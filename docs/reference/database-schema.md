@@ -959,13 +959,13 @@ API keys for Engine authentication.
 
 ### accounts
 
-One row per person who signs in. A sign-in that works away from this computer has an email. The only account without one is a this-computer account made at setup (`this_computer_only = 1`); it gets an email when it is secured. There are no email-less "local-only" accounts. `email` and `normalized_email` allow NULL, and the baseline step creates `accounts` that way.
+One row per person who signs in. Every account has a sign-in name, a plain name (not an email address) that is unique ignoring case and spacing; email is no one's sign-in identity. A this-computer account made at setup (`this_computer_only = 1`) has a sign-in name too, and gets a password or passkey when it is secured. There are no "local-only" accounts.
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | BLOB | GUID, primary key |
-| `email` | TEXT | Sign-in email as entered. Null only for a this-computer account that has not been secured yet. |
-| `normalized_email` | TEXT | Upper-cased form used for lookups. Unique; many rows may be null. |
+| `sign_in_name` | TEXT | The sign-in name as shown (trimmed, runs of spaces made one, up to 64 characters). Required. |
+| `normalized_sign_in_name` | TEXT | Upper-cased form used for lookups. Required and unique. |
 | `is_enabled` | INTEGER | 1 when the account can sign in |
 | `authorization_version` | INTEGER | Bumped whenever access changes, so open sessions re-check |
 | `created_at`, `updated_at` | TEXT | Timestamps |
@@ -1071,10 +1071,6 @@ Linked sign-ins: an account at an outside provider, linked under **Settings > Se
 ### password_recovery_codes
 
 The saved one-time recovery codes for an account, made under **Settings > Security > Extra protection > Recovery codes**. `id`, `account_id`, `code_hash` (unique per account), `created_at`, `expires_at` and `consumed_at`. Only a hash is stored, and each code works once.
-
-### password_reset_challenges
-
-Email password-reset links, used only when email recovery is set up. `id`, `account_id`, `token_hash` (unique), `created_at`, `expires_at` (30 minutes) and `consumed_at`. Only a hash is stored, and each link works once.
 
 ### account_invitations
 
@@ -1797,6 +1793,17 @@ Which plugins' Home slides a person switched off for themselves (Home page redes
 |---|---|---|
 | `profile_id` | BLOB | The profile. References `profiles(id)` with `ON DELETE CASCADE`. Part of the primary key. |
 | `plugin_id` | TEXT | The plugin's manifest id. Part of the primary key. |
+| `updated_at` | TEXT | ISO 8601 UTC. |
+
+### profile_watch_together_settings
+
+What a person chose about Watch Together (watch-together spec D7 and section 5). Added by upgrade step `0097_profile_watch_together_settings`. One row per profile; a profile with no row gets the defaults (invites allowed, a Kid's profile not allowed to join). This is the only thing Watch Together stores: the session itself (title, position, who is in) lives in the Engine's memory and is gone when the last person leaves. Deleting a profile removes its row.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `profile_id` | BLOB | The profile. References `profiles(id)` with `ON DELETE CASCADE`. Primary key. |
+| `allow_invites` | INTEGER | 1 lets other people invite this person to watch together, 0 stops invites. |
+| `kids_may_join` | INTEGER | 1 is a parent's yes for a Kid's profile to join a session; read only for a Kid's profile. |
 | `updated_at` | TEXT | ISO 8601 UTC. |
 
 ### profile_grid_preferences

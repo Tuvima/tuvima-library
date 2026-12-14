@@ -3,6 +3,7 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Networking;
 using MediaEngine.Api.Services.Security;
+using MediaEngine.Application.Networking;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -174,6 +175,7 @@ public static class NetworkEndpoints
         network.MapPost("/remote-off", async (
             IConfigurationLoader configuration,
             RouterPortMappingCoordinator routerMappings,
+            [FromServices] ITuvimaAddressService tuvimaAddress,
             [FromServices] IOutsideSessionEnder outsideSessions,
             [FromServices] IOutsideAccessPolicy outsidePolicy,
             CancellationToken ct) =>
@@ -184,6 +186,8 @@ public static class NetworkEndpoints
             {
                 current.Remote.ConnectionMode = NetworkConnectionModes.LocalOnly;
                 current.Remote.AutomaticRouterConfiguration = false;
+                // The built-in secure connection is part of away-from-home access, so it goes off too (it stops listening at the next restart).
+                current.Remote.BuiltInHttps = false;
                 try
                 {
                     configuration.SaveNetwork(current);
@@ -201,6 +205,9 @@ public static class NetworkEndpoints
             // signed out. Home sessions are not touched. Safe to repeat.
             await outsideSessions.EndOutsideSessionsAsync(OutsideSignInRefusedException.AccessOffCode, ct).ConfigureAwait(false);
 
+            // Tuvima ID stops publishing the address. Best effort: it only reports a problem, and home use is never touched.
+            await tuvimaAddress.SetRemoteAccessAsync(false, null, ct).ConfigureAwait(false);
+
             // With the mode back at local-only the coordinator removes the door it opened (and does nothing when there is none).
             await routerMappings.EnsureMappingAsync(ct).ConfigureAwait(false);
             return Results.Ok(new RemoteOffResultDto { WasOn = wasOn, ConnectionMode = NetworkConnectionModes.LocalOnly });
@@ -210,6 +217,59 @@ public static class NetworkEndpoints
         .Produces<RemoteOffResultDto>()
         .ProducesProblem(StatusCodes.Status400BadRequest)
         .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
+
+        // The router door and the built-in secure connection (spec built-in-https-and-router-door). Opening is always the owner's
+        // act: nothing here runs at install or on its own.
+        network.MapGet("/door", async ([FromServices] RouterDoorService door, CancellationToken ct) => Results.Ok(await door.GetStatusAsync(ct)))
+            .WithName("GetRouterDoor")
+            .WithSummary("Where the router door and secure connection stand, in plain terms.")
+            .Produces<RouterDoorStatusDto>()
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
+
+        network.MapPost("/door/open", async ([FromServices] RouterDoorService door, CancellationToken ct) => Results.Ok(await door.OpenAsync(ct)))
+            .RequireSecuredAccount()
+            .WithName("OpenRouterDoor")
+            .WithSummary("Turn on the secure connection and ask the router to open its port.")
+            .Produces<RouterDoorStatusDto>()
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
+
+        network.MapPost("/door/check", async ([FromServices] RouterDoorService door, CancellationToken ct) => Results.Ok(await door.CheckAgainAsync(ct)))
+            .WithName("CheckRouterDoorAgain")
+            .WithSummary("Ask the router again and read the result.")
+            .Produces<RouterDoorStatusDto>()
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
+
+        network.MapPost("/door/port", async (RouterDoorPortRequest request, [FromServices] RouterDoorService door, CancellationToken ct) =>
+            Results.Ok(await door.UsePortAsync(request.Port, ct)))
+            .RequireSecuredAccount()
+            .WithName("MoveRouterDoorPort")
+            .WithSummary("Open the door on another port that is free on this computer.")
+            .Produces<RouterDoorStatusDto>()
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
+
+        // The away connection by Tuvima address (away connection spec). Both calls are the owner's own act; reading asks Tuvima ID for the
+        // address but starts no check.
+        network.MapGet("/away", async ([FromServices] AwayConnectionService away, CancellationToken ct) => Results.Ok(await away.GetStatusAsync(ct)))
+            .WithName("GetAwayConnection")
+            .WithSummary("Where the away-from-home connection by Tuvima address stands, in plain terms.")
+            .Produces<AwayConnectionStatusDto>()
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
+
+        network.MapPost("/away/check", async ([FromServices] AwayConnectionService away, CancellationToken ct) => Results.Ok(await away.CheckAsync(ct)))
+            .WithName("CheckAwayConnection")
+            .WithSummary("Turn remote access on at Tuvima ID and ask for the outside check.")
+            .Produces<AwayConnectionStatusDto>()
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.NetworkConfigWrite);
+
+        // The Dashboard's secure address answers Tuvima's outside check with its own service credential. A word Library did not ask for
+        // is a plain not-found, so nothing is revealed to anyone else.
+        network.MapGet("/away/probe/{token}", (string token, [FromServices] ProbeTokenRegister tokens) =>
+            tokens.IsExpected(token) ? Results.Text(token, "text/plain") : ApiErrors.NotFound("Not found."))
+            .WithName("AnswerAwayProbe")
+            .WithSummary("Return a check word Tuvima ID's outside check asked for, for the Dashboard's secure address.")
+            .Produces<string>(contentType: "text/plain")
+            .Produces(StatusCodes.Status404NotFound)
+            .RequireAuthorization(AuthPolicies.DashboardService);
 
         // The Apps page shows these two addresses to every signed-in person; the address is not a secret, and nothing else
         // from the network settings or status is returned.

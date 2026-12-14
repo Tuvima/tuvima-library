@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MediaEngine.Application.Security;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
@@ -46,6 +47,13 @@ public sealed class RequestAuthorityResolver(
         var activeProfile = accountId is { } profileAccount && profileId is { } activeProfileKey
             ? await accounts.GetActiveProfileAccessAsync(profileAccount, activeProfileKey, ct).ConfigureAwait(false)
             : null;
+        // A session a Tuvima ID opened keeps administrator powers to the one profile that Tuvima ID stands for (the person who linked it); the sign-in
+        // handler marks the session when it acts as any other profile of the household, which is then a normal member (contract 4.5 rule 5).
+        if (activeProfile is not null && user.HasClaim(TuvimaClaimTypes.TuvimaIdMemberOnly, "true"))
+        {
+            activeProfile = TuvimaIdMemberRule.AsMember(activeProfile);
+        }
+
         var application = applicationId is { } applicationKey
             ? await applications.GetApplicationAsync(applicationKey, ct).ConfigureAwait(false)
             : null;
@@ -56,7 +64,8 @@ public sealed class RequestAuthorityResolver(
             ApplicationEnabled: application?.IsEnabled == true,
             AccountAuthorizationVersion: account?.AuthorizationVersion ?? 0,
             ApplicationAuthorizationVersion: application?.AuthorizationVersion ?? 0,
-            ApplicationIsAdministrator: application?.IsAdministrator == true)
+            ApplicationIsAdministrator: application?.IsAdministrator == true,
+            SignedInWithTuvimaId: user.HasClaim(TuvimaClaimTypes.TuvimaIdSession, "true"))
             .WithActiveProfile(activeProfile);
     }
 
@@ -70,44 +79,6 @@ public sealed class AuthorizationAuditWriter(IAccountRepository repository) : IA
         AuthorizationAuditEvent auditEvent,
         CancellationToken cancellationToken = default) =>
         new(repository.WriteAuthorizationAuditAsync(auditEvent, cancellationToken));
-}
-
-internal static class AuthorityValidity
-{
-    public static AuthorizationDecision? Validate(RequestAuthority authority)
-    {
-        if (!authority.IsAuthenticated)
-        {
-            return AuthorizationDecision.Deny(AuthorizationDenialReason.Unauthenticated);
-        }
-
-        return authority.PrincipalKind switch
-        {
-            PrincipalKind.Human when authority.HasHumanContext &&
-                authority.AccountEnabled && authority.ActiveProfileInUserHousehold => null,
-            PrincipalKind.DelegatedUserClient when authority.HasHumanContext &&
-                authority.HasApplicationContext && authority.AccountEnabled &&
-                authority.ActiveProfileInUserHousehold && authority.ApplicationEnabled => null,
-            PrincipalKind.ServiceApplication when authority.HasApplicationContext &&
-                authority.ApplicationEnabled => null,
-            PrincipalKind.Human or PrincipalKind.DelegatedUserClient or PrincipalKind.ServiceApplication =>
-                AuthorizationDecision.Deny(AuthorizationDenialReason.DisabledPrincipal),
-            _ => AuthorizationDecision.Deny(AuthorizationDenialReason.WrongPrincipalKind),
-        };
-    }
-
-    public static AuthorizationDecision? ValidateHuman(RequestAuthority authority)
-    {
-        var invalid = Validate(authority);
-        if (invalid is not null)
-        {
-            return invalid;
-        }
-
-        return authority.PrincipalKind is PrincipalKind.Human or PrincipalKind.DelegatedUserClient
-            ? null
-            : AuthorizationDecision.Deny(AuthorizationDenialReason.MissingHumanContext);
-    }
 }
 
 public sealed class AccountAccessDecisionService(

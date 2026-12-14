@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
-using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
 using MediaEngine.Domain.Aggregates;
@@ -24,7 +23,7 @@ public sealed class FirstPartyIdentityService(
     ITwoStepSecretProtector? twoStepSecrets = null,
     INsfwAccessRepository? nsfwAccess = null,
     IFirstRunSetupState? firstRunSetup = null,
-    IOutsideAccessPolicy? outsideAccess = null) : IFirstPartyIdentityService, IHostAdministratorRecoveryService, IHostTwoStepRecoveryService, IProfilePinVerifier, IOutsideSessionEnder
+    IOutsideAccessPolicy? outsideAccess = null) : IFirstPartyIdentityService, IHostAdministratorRecoveryService, IHostTwoStepRecoveryService, IProfilePinVerifier, IOutsideSessionEnder, IExternalInvitationAcceptance
 {
     /// <summary>The name an authenticator app shows for this server.</summary>
     public const string TwoStepIssuer = "Tuvima Library";
@@ -37,28 +36,85 @@ public sealed class FirstPartyIdentityService(
     private const int MaxFailedAttempts = ProfileSecretFormat.MaxFailedAttempts;
     private const int MinimumPasswordLength = 12;
     private const int MaximumPasswordLength = 128;
-    private const string PasswordRuleMessage = "Use at least 12 characters, and avoid common passwords or your email address.";
+    /// <summary>The refusal, in plain words, for switching to an administrator profile with no PIN from outside the home.</summary>
+    public const string AdministratorNeedsPinAwayMessage = "This administrator profile has no PIN, so it can only be used at home. Set a PIN on it first.";
+    private const string PasswordRuleMessage = "Use at least 12 characters, and avoid common passwords or your sign-in name.";
     private const string CommonPasswordsResourceName = "MediaEngine.Identity.common-passwords.txt";
     private static readonly FrozenSet<string> CommonPasswords = LoadCommonPasswords();
     private static readonly TimeSpan LockoutDuration = ProfileSecretFormat.LockoutDuration;
     private static readonly TimeSpan RecoveryLifetime = TimeSpan.FromDays(365);
-    private static readonly TimeSpan PasswordResetLifetime = TimeSpan.FromMinutes(30);
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> sessionIssueLocks = new();
     private readonly SemaphoreSlim bootstrapGate = new(1, 1);
+    // A made-up password the unknown-name path checks against, so it costs the same as a wrong password for a real name.
+    private readonly Lazy<AccountCredential> decoyCredential = new(() =>
+    {
+        var decoy = new AccountCredential { Id = Guid.Empty, AccountId = Guid.Empty, Kind = AccountCredentialKind.Password, SecurityStamp = "decoy", CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
+        decoy.SecretHash = accountPasswordHasher.HashPassword(decoy, $"tuvima:{decoy.Kind}:v1\n{RandomToken(24)}");
+        return decoy;
+    }, LazyThreadSafetyMode.ExecutionAndPublication);
     private readonly ConcurrentDictionary<Guid, (int Count, DateTimeOffset BlockedUntil)> homeSecondFactorFailures = new();
+
+    // Wrong tries for sign-in names that no enabled password account has, kept in memory only (a restart forgets them). They are
+    // paused exactly as a real account's are, so a "paused" reply cannot be used to find out which names exist.
+    private const string InvalidNameKey = "\0invalid-name";
+    private readonly object unknownNameEvictionGate = new();
+    private readonly ConcurrentDictionary<string, (int Failures, DateTimeOffset PausedUntil, DateTimeOffset LastFailureAt)> unknownNameFailures = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// How many unknown names are remembered at once (default 10,000). When the table is full the names whose last wrong try is oldest are forgotten
+    /// first, so a flood of made-up names can neither grow memory nor stop a new name from being paused. Settable so tests can keep the table small.
+    /// </summary>
+    public int MaxTrackedUnknownNames { get; init; } = 10_000;
+
+    private bool UnknownNameIsPaused(string nameKey, DateTimeOffset now) =>
+        unknownNameFailures.TryGetValue(nameKey, out var entry) && entry.PausedUntil > now;
+
+    /// <summary>Counts one wrong try for an unknown name; true when this try used up the allowance and paused the name.</summary>
+    private bool RecordUnknownNameFailure(string nameKey, DateTimeOffset now)
+    {
+        if (unknownNameFailures.Count >= MaxTrackedUnknownNames && !unknownNameFailures.ContainsKey(nameKey))
+        {
+            // Full: forget the names that were tried longest ago (a batch, so a flood does not scan the table for every new name). The newest
+            // names, the ones being guessed now, are always kept and so are always paused.
+            lock (unknownNameEvictionGate)
+            {
+                if (unknownNameFailures.Count >= MaxTrackedUnknownNames)
+                {
+                    var batch = Math.Max(1, MaxTrackedUnknownNames / 100);
+                    foreach (var oldest in unknownNameFailures.OrderBy(pair => pair.Value.LastFailureAt).Take(batch).Select(pair => pair.Key).ToArray())
+                    {
+                        unknownNameFailures.TryRemove(oldest, out _);
+                    }
+                }
+            }
+        }
+
+        var paused = false;
+        unknownNameFailures.AddOrUpdate(
+            nameKey,
+            _ => (1, DateTimeOffset.MinValue, now),
+            (_, current) =>
+            {
+                // Like a real account, the count is not reset when a pause ends: the next wrong try pauses again.
+                var failures = current.Failures + 1;
+                paused = failures >= MaxFailedAttempts;
+                return (failures, paused ? now.Add(LockoutDuration) : DateTimeOffset.MinValue, now);
+            });
+        return paused;
+    }
 
     public Task<bool> IsAdministratorConfiguredAsync(CancellationToken ct = default) =>
         identities.IsAdministratorBootstrapCompletedAsync(ct);
 
-    public Task<SessionIssueResult> BootstrapAdministratorAsync(string email, string password, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null, string ingress = ClientIngress.Remote) =>
-        BootstrapCoreAsync(email, password, displayName, deviceId, deviceName, client, pin, ingress, ct);
+    public Task<SessionIssueResult> BootstrapAdministratorAsync(string signInName, string password, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null, string ingress = ClientIngress.Remote) =>
+        BootstrapCoreAsync(signInName, password, displayName, deviceId, deviceName, client, pin, ingress, ct);
 
     /// <summary>
-    /// Desktop "use on this computer" start: the administrator has a name but no password and no email, so the
-    /// account works only on this computer until it is secured. The session is issued from this computer.
+    /// Desktop "use on this computer" start: the administrator has a name but no password, so the account works only on
+    /// this computer until it is secured. The session is issued from this computer.
     /// </summary>
-    public Task<SessionIssueResult> BootstrapThisComputerAdministratorAsync(string? email, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null) =>
-        BootstrapCoreAsync(email, null, displayName, deviceId, deviceName, client, pin, ClientIngress.ThisComputer, ct);
+    public Task<SessionIssueResult> BootstrapThisComputerAdministratorAsync(string signInName, string displayName, string deviceId, string deviceName, string client, CancellationToken ct = default, string? pin = null) =>
+        BootstrapCoreAsync(signInName, null, displayName, deviceId, deviceName, client, pin, ClientIngress.ThisComputer, ct);
 
     public async Task<SessionIssueResult?> SignInThisComputerAccountAsync(string deviceId, string deviceName, string client, string? clientIngress = null, CancellationToken ct = default)
     {
@@ -98,7 +154,7 @@ public sealed class FirstPartyIdentityService(
             .OrderBy(account => account.CreatedAt)
             .FirstOrDefault();
 
-    private async Task<SessionIssueResult> BootstrapCoreAsync(string? email, string? password, string displayName, string deviceId, string deviceName, string client, string? pin, string ingress, CancellationToken ct)
+    private async Task<SessionIssueResult> BootstrapCoreAsync(string signInName, string? password, string displayName, string deviceId, string deviceName, string client, string? pin, string ingress, CancellationToken ct)
     {
         var withPassword = password is not null;
         await bootstrapGate.WaitAsync(ct).ConfigureAwait(false);
@@ -119,12 +175,12 @@ public sealed class FirstPartyIdentityService(
                 ValidatePin(pin);
             }
 
-            // A password account signs in by email, so it needs one. A this-computer account needs none until it is secured.
-            var hasEmail = !string.IsNullOrWhiteSpace(email);
-            var normalizedEmail = withPassword || hasEmail ? NormalizeEmail(email!) : null;
+            // Every sign-in has a name (the one typed in setup); a this-computer account has no password until it is secured.
+            var cleanName = SignInNameRules.Clean(signInName);
+            var normalizedName = SignInNameRules.Normalize(cleanName);
             if (withPassword)
             {
-                RejectPasswordMatchingIdentity(password!, email, displayName);
+                RejectPasswordMatchingIdentity(password!, cleanName, displayName);
             }
 
             var profile = await profiles.GetByIdAsync(Profile.SeedProfileId, ct).ConfigureAwait(false)
@@ -136,7 +192,7 @@ public sealed class FirstPartyIdentityService(
             }
 
             var now = UtcNow;
-            var account = new Account { Id = Account.SeedAccountId, Email = hasEmail ? email!.Trim() : null, NormalizedEmail = normalizedEmail, IsEnabled = true, AuthorizationVersion = 1, CreatedAt = now, UpdatedAt = now, ProfileId = profile.Id };
+            var account = new Account { Id = Account.SeedAccountId, SignInName = cleanName, NormalizedSignInName = normalizedName, IsEnabled = true, AuthorizationVersion = 1, CreatedAt = now, UpdatedAt = now, ProfileId = profile.Id };
             if (!withPassword)
             {
                 account.MarkThisComputerOnly();
@@ -173,20 +229,25 @@ public sealed class FirstPartyIdentityService(
         }
     }
 
-    public async Task<AuthenticationAttemptResult> AuthenticatePasswordAsync(string email, string password, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote)
+    public async Task<AuthenticationAttemptResult> AuthenticatePasswordAsync(string signInName, string password, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote)
     {
         Account? account;
-        try { account = await accounts.GetByNormalizedEmailAsync(NormalizeEmail(email), ct).ConfigureAwait(false); }
+        var nameKey = InvalidNameKey;
+        try
+        {
+            nameKey = SignInNameRules.Normalize(signInName);
+            account = await accounts.GetByNormalizedSignInNameAsync(nameKey, ct).ConfigureAwait(false);
+        }
         catch (ArgumentException) { account = null; }
         var credential = account is null ? null : await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false);
-        return await AuthenticateAccountAsync(account, credential, password, deviceId, deviceName, client, ingress, ct).ConfigureAwait(false);
+        return await AuthenticateAccountAsync(account, credential, nameKey, password, deviceId, deviceName, client, ingress, ct).ConfigureAwait(false);
     }
 
-    public async Task<SessionIssueResult> CreateExternalSessionAsync(Guid accountId, string provider, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote)
+    public async Task<SessionIssueResult> CreateExternalSessionAsync(Guid accountId, string provider, string deviceId, string deviceName, string client, CancellationToken ct = default, string ingress = ClientIngress.Remote, bool securedByTuvimaId = false)
     {
         var account = await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false) ?? throw new KeyNotFoundException($"Account '{accountId}' was not found.");
         var profile = await OwnProfileAsync(account.Id, ct).ConfigureAwait(false);
-        var issued = await IssueSignInSessionAsync(account, profile, $"external:{provider.Trim().ToLowerInvariant()}", "Oidc", deviceId, deviceName, client, ingress, ct).ConfigureAwait(false);
+        var issued = await IssueSignInSessionAsync(account, profile, $"external:{provider.Trim().ToLowerInvariant()}", "Oidc", deviceId, deviceName, client, ingress, ct, securedByTuvimaId: securedByTuvimaId).ConfigureAwait(false);
         await AuditAsync(account.Id, profile.Id, issued.Session.Id, "login_oidc", true, provider, ct).ConfigureAwait(false);
         return issued;
     }
@@ -208,13 +269,13 @@ public sealed class FirstPartyIdentityService(
 
         var invitation = await accounts.GetActiveInvitationAsync(InvitationCode.Hash(normalized), UtcNow, ct).ConfigureAwait(false);
         var account = invitation is null ? null : await accounts.GetByIdAsync(invitation.AccountId, ct).ConfigureAwait(false);
-        if (invitation is null || account is null || !account.IsEnabled || string.IsNullOrWhiteSpace(account.Email)
+        if (invitation is null || account is null || !account.IsEnabled || string.IsNullOrWhiteSpace(account.SignInName)
             || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is not null)
         {
             return null;
         }
 
-        return new InvitationPreview(account.Email, invitation.ExpiresAt);
+        return new InvitationPreview(account.SignInName, invitation.ExpiresAt);
     }
 
     public async Task SetTemporaryPasswordAsync(Guid accountId, string password, DateTimeOffset expiresAt, bool mustChange = true, CancellationToken ct = default)
@@ -239,7 +300,6 @@ public sealed class FirstPartyIdentityService(
 
         await identities.UpsertAccountCredentialAsync(credential, ct).ConfigureAwait(false);
         await accounts.SetTemporaryPasswordStateAsync(accountId, mustChange, mustChange ? expiresAt : null, UtcNow, ct).ConfigureAwait(false);
-        await identities.InvalidatePasswordResetChallengesAsync(accountId, ct).ConfigureAwait(false);
         var eventType = mustChange ? "temporary_password_set" : "password_set_by_administrator";
         await identities.RevokeAccountSessionsAsync(accountId, UtcNow, eventType, null, ct).ConfigureAwait(false);
         await AuditAsync(accountId, null, null, eventType, true, null, ct).ConfigureAwait(false);
@@ -319,6 +379,98 @@ public sealed class FirstPartyIdentityService(
         var credential = NewAccountCredential(account.Id, password); await identities.UpsertAccountCredentialAsync(credential, ct).ConfigureAwait(false);
         var profile = await OwnProfileAsync(account.Id, ct).ConfigureAwait(false); var issued = await IssueSignInSessionAsync(account, profile, credential.SecurityStamp, "Password", deviceId, deviceName, client, ingress, ct).ConfigureAwait(false);
         await AuditAsync(account.Id, profile.Id, issued.Session.Id, "invitation_accepted", true, null, ct).ConfigureAwait(false); return issued;
+    }
+
+    public async Task<InvitationTarget?> FindInvitationAsync(string code, CancellationToken ct = default)
+    {
+        if (InvitationCode.Normalize(code) is not { } normalized)
+        {
+            return null;
+        }
+
+        var invitation = await accounts.GetActiveInvitationAsync(InvitationCode.Hash(normalized), UtcNow, ct).ConfigureAwait(false);
+        var account = invitation is null ? null : await accounts.GetByIdAsync(invitation.AccountId, ct).ConfigureAwait(false);
+        if (invitation is null || account is null || !account.IsEnabled || string.IsNullOrWhiteSpace(account.SignInName)
+            || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is not null)
+        {
+            return null;
+        }
+
+        return new InvitationTarget(account.Id, invitation.ExpiresAt);
+    }
+
+    public async Task<SessionIssueResult> AcceptInvitationExternallyAsync(
+        string code,
+        string provider,
+        Func<Guid, CancellationToken, Task<Guid>> linkAsync,
+        Func<Guid, CancellationToken, Task> unlinkAsync,
+        string deviceId,
+        string deviceName,
+        string client,
+        CancellationToken ct = default,
+        string ingress = ClientIngress.Remote)
+    {
+        ArgumentNullException.ThrowIfNull(linkAsync);
+        ArgumentNullException.ThrowIfNull(unlinkAsync);
+        ArgumentException.ThrowIfNullOrWhiteSpace(provider);
+        if (InvitationCode.Normalize(code) is not { } normalizedCode)
+        {
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        var invitation = await accounts.GetActiveInvitationAsync(InvitationCode.Hash(normalizedCode), UtcNow, ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        var account = await accounts.GetByIdAsync(invitation.AccountId, ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        if (!account.IsEnabled || string.IsNullOrWhiteSpace(account.SignInName)
+            || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is not null)
+        {
+            // The same test FindInvitationAsync makes, so a code the begin step turns away is turned away here too.
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        // The same refusals as accepting with a password, and the one the session door would make, all before anything changes: a refused
+        // person must not leave a used-up invitation or a link behind.
+        RefuseOutsideWhileOff(ingress);
+        var outside = !ClientIngress.IsOnLocalNetwork(ingress);
+        if (ClientIngress.ParseCurrent(ingress) == ClientIngress.Remote
+            && await OwnProfileAsync(account.Id, ct).ConfigureAwait(false) is { IsServerAdministrator: true })
+        {
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        var tuvimaId = string.Equals(provider.Trim(), TuvimaIdSignIn.Provider, StringComparison.OrdinalIgnoreCase);
+        if (outside && (account.IsThisComputerOnly || !await IsSecuredForOutsideAsync(account.Id, tuvimaId, ct).ConfigureAwait(false)))
+        {
+            throw new OutsideSignInRefusedException();
+        }
+
+        // Link first, use the code up second: a link that fails (for example the household already has another Tuvima ID, or another request linked
+        // the same one a moment ago) burns nothing.
+        var linkId = await linkAsync(account.Id, ct).ConfigureAwait(false);
+
+        // From here on the link exists, so using the code up and any undo run with CancellationToken.None: a request that is abandoned half way must
+        // never leave a link behind that nobody was let in with.
+        bool consumed;
+        try
+        {
+            consumed = await accounts.ConsumeInvitationAsync(invitation.Id, UtcNow, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Any failure of using the code up takes the link back, then the failure goes on to the caller unchanged.
+            await unlinkAsync(linkId, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+
+        if (!consumed)
+        {
+            // Another request used this code up between the check and now: take the link back, so the code never gives two people the account.
+            await unlinkAsync(linkId, CancellationToken.None).ConfigureAwait(false);
+            throw new UnauthorizedAccessException("The invitation is invalid or expired.");
+        }
+
+        var issued = await CreateExternalSessionAsync(account.Id, provider, deviceId, deviceName, client, ct, ingress, securedByTuvimaId: tuvimaId).ConfigureAwait(false);
+        await AuditAsync(account.Id, issued.Profile.Id, issued.Session.Id, "invitation_accepted", true, provider, ct).ConfigureAwait(false);
+        return issued;
     }
 
     public async Task<SessionValidationResult?> ValidateSessionAsync(string plaintextToken, bool touch = true, CancellationToken ct = default, string? currentIngress = null)
@@ -445,16 +597,16 @@ public sealed class FirstPartyIdentityService(
         await AuditAsync(accountId, null, currentSessionId, "password_changed", true, null, ct).ConfigureAwait(false);
     }
 
-    public async Task<IReadOnlyList<string>> ResetPasswordWithRecoveryCodeAsync(string email, string recoveryCode, string newPassword, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> ResetPasswordWithRecoveryCodeAsync(string signInName, string recoveryCode, string newPassword, CancellationToken ct = default)
     {
         ValidatePassword(newPassword);
-        // A blank email cannot have recovery codes (an account without an email has no email recovery): same answer as any wrong email.
-        if (string.IsNullOrWhiteSpace(email))
+        // A blank or unknown name gets the same answer as a wrong recovery code.
+        if (string.IsNullOrWhiteSpace(signInName))
         {
             throw InvalidRecovery();
         }
 
-        var account = await accounts.GetByNormalizedEmailAsync(NormalizeEmail(email), ct).ConfigureAwait(false) ?? throw InvalidRecovery();
+        var account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(signInName), ct).ConfigureAwait(false) ?? throw InvalidRecovery();
         var credential = await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) ?? throw InvalidRecovery();
         await RejectPasswordMatchingAccountAsync(account.Id, newPassword, ct).ConfigureAwait(false);
         var code = await identities.GetActiveRecoveryCodeAsync(account.Id, HashToken(NormalizeRecoveryCode(recoveryCode)), UtcNow, ct).ConfigureAwait(false) ?? throw InvalidRecovery();
@@ -467,56 +619,31 @@ public sealed class FirstPartyIdentityService(
         return await ReplaceRecoveryCodesAsync(account.Id, ct).ConfigureAwait(false);
     }
 
-    public async Task<string?> BeginPasswordResetAsync(string email, CancellationToken ct = default)
-    {
-        Account? account;
-        try { account = await accounts.GetByNormalizedEmailAsync(NormalizeEmail(email), ct).ConfigureAwait(false); }
-        catch (ArgumentException) { return null; }
-        if (account is null || !account.IsEnabled || await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false) is null)
-        {
-            return null;
-        }
-
-        var token = RandomToken(32); var now = UtcNow;
-        await identities.InvalidatePasswordResetChallengesAsync(account.Id, ct).ConfigureAwait(false);
-        await identities.InsertPasswordResetChallengeAsync(new PasswordResetChallenge { Id = Guid.NewGuid(), AccountId = account.Id, TokenHash = HashToken(token), CreatedAt = now, ExpiresAt = now.Add(PasswordResetLifetime) }, ct).ConfigureAwait(false);
-        await AuditAsync(account.Id, null, null, "password_reset_requested", true, null, ct).ConfigureAwait(false);
-        return token;
-    }
-
-    public async Task ResetPasswordWithTokenAsync(string token, string newPassword, CancellationToken ct = default)
-    {
-        ValidatePassword(newPassword);
-        if (string.IsNullOrWhiteSpace(token))
-        {
-            throw InvalidRecovery();
-        }
-
-        var challenge = await identities.GetActivePasswordResetChallengeAsync(HashToken(token), UtcNow, ct).ConfigureAwait(false) ?? throw InvalidRecovery();
-        await RejectPasswordMatchingAccountAsync(challenge.AccountId, newPassword, ct).ConfigureAwait(false);
-        if (!await identities.ConsumePasswordResetChallengeAsync(challenge.Id, UtcNow, ct).ConfigureAwait(false))
-        {
-            throw InvalidRecovery();
-        }
-
-        var credential = await identities.GetAccountCredentialAsync(challenge.AccountId, AccountCredentialKind.Password, ct).ConfigureAwait(false) ?? throw InvalidRecovery();
-        await ReplacePasswordAsync(challenge.AccountId, credential, newPassword, "password_reset", ct).ConfigureAwait(false);
-        await identities.InvalidatePasswordResetChallengesAsync(challenge.AccountId, ct).ConfigureAwait(false);
-    }
-
-    public async Task<IReadOnlyList<string>> ResetAdministratorPasswordFromHostAsync(string email, string newPassword, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> ResetAdministratorPasswordFromHostAsync(string signInName, string newPassword, CancellationToken ct = default)
     {
         ValidatePassword(newPassword);
         Account? account;
-        try { account = await accounts.GetByNormalizedEmailAsync(NormalizeEmail(email), ct).ConfigureAwait(false); }
+        try { account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(signInName), ct).ConfigureAwait(false); }
         catch (ArgumentException) { account = null; }
-        var credential = account is null ? null : await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false);
-        if (account is null || credential is null
-            || await profiles.GetByIdAsync(account.ProfileId, ct).ConfigureAwait(false) is not { IsServerAdministrator: true })
+        // The caller holds administrator access to the computer that hosts Library, so the reason a reset is refused can be said plainly.
+        if (account is null)
         {
-            throw new UnauthorizedAccessException("The local administrator information is invalid.");
+            throw new UnauthorizedAccessException("No account has that sign-in name. Check the spelling; capital letters and extra spaces do not matter.");
         }
 
+        if (await profiles.GetByIdAsync(account.ProfileId, ct).ConfigureAwait(false) is not { IsServerAdministrator: true })
+        {
+            throw new UnauthorizedAccessException("That account is not a server administrator. Reset its password from Settings > Security as an administrator.");
+        }
+
+        if (account.IsThisComputerOnly)
+        {
+            throw new UnauthorizedAccessException("That administrator works only on this computer and has no password to reset. Add a password from Settings > Security.");
+        }
+
+        // An administrator who signs in with a passkey only and lost it has no password yet; this gives the account one.
+        var credential = await identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password, ct).ConfigureAwait(false)
+            ?? NewAccountCredential(account.Id, newPassword);
         await RejectPasswordMatchingAccountAsync(account.Id, newPassword, ct).ConfigureAwait(false);
         await ReplacePasswordAsync(account.Id, credential, newPassword, "host_administrator_password_reset", ct).ConfigureAwait(false);
         return await ReplaceRecoveryCodesAsync(account.Id, ct).ConfigureAwait(false);
@@ -532,7 +659,7 @@ public sealed class FirstPartyIdentityService(
         return codes;
     }
 
-    public async Task ValidateSecureThisComputerAccountAsync(Guid accountId, string? password, CancellationToken ct = default, string? email = null)
+    public async Task ValidateSecureThisComputerAccountAsync(Guid accountId, string? password, CancellationToken ct = default)
     {
         var account = await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false) ?? throw new KeyNotFoundException("Account was not found.");
         if (!account.IsThisComputerOnly)
@@ -540,42 +667,14 @@ public sealed class FirstPartyIdentityService(
             throw new InvalidOperationException("This account is already secured.");
         }
 
-        var newEmail = await ResolveEmailForSecuringAsync(account, email, ct).ConfigureAwait(false);
         if (!string.IsNullOrEmpty(password))
         {
             ValidatePassword(password);
             await RejectPasswordMatchingAccountAsync(accountId, password, ct).ConfigureAwait(false);
-            RejectPasswordMatchingIdentity(password, newEmail?.Display, null);
         }
     }
 
-    /// <summary>
-    /// A sign-in that works away from this computer needs an email. An account that already has one keeps it (nothing
-    /// is asked); an account made without one must be given one now. Null when the account already has an email.
-    /// </summary>
-    private async Task<(string Display, string Normalized)?> ResolveEmailForSecuringAsync(Account account, string? email, CancellationToken ct)
-    {
-        if (account.HasEmail)
-        {
-            return null;
-        }
-
-        if (string.IsNullOrWhiteSpace(email))
-        {
-            throw new ArgumentException("Add an email to secure this account.");
-        }
-
-        var normalized = NormalizeEmail(email);
-        var existing = await accounts.GetByNormalizedEmailAsync(normalized, ct).ConfigureAwait(false);
-        if (existing is not null && existing.Id != account.Id)
-        {
-            throw new InvalidOperationException("That email is already used.");
-        }
-
-        return (new MailAddress(email.Trim()).Address, normalized);
-    }
-
-    public async Task<SessionIssueResult> SecureThisComputerAccountAsync(Guid accountId, string? password, bool hasPasskey, string deviceId, string deviceName, string client, CancellationToken ct = default, string? email = null)
+    public async Task<SessionIssueResult> SecureThisComputerAccountAsync(Guid accountId, string? password, bool hasPasskey, string deviceId, string deviceName, string client, CancellationToken ct = default)
     {
         var withPassword = !string.IsNullOrEmpty(password);
         if (!withPassword && !hasPasskey)
@@ -584,22 +683,8 @@ public sealed class FirstPartyIdentityService(
         }
 
         // Everything that can be refused is checked before anything is changed.
-        await ValidateSecureThisComputerAccountAsync(accountId, password, ct, email).ConfigureAwait(false);
+        await ValidateSecureThisComputerAccountAsync(accountId, password, ct).ConfigureAwait(false);
         var account = await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false) ?? throw new KeyNotFoundException("Account was not found.");
-        var newEmail = await ResolveEmailForSecuringAsync(account, email, ct).ConfigureAwait(false);
-
-        // The email goes in first: if another sign-in took it in the meantime the unique index refuses it here,
-        // before a password or recovery codes are written, and the account is left as it was.
-        if (newEmail is { } added)
-        {
-            account.Email = added.Display;
-            account.NormalizedEmail = added.Normalized;
-            account.UpdatedAt = UtcNow;
-            if (!await accounts.UpdateAsync(account, ct).ConfigureAwait(false))
-            {
-                throw new InvalidOperationException("The account could not be updated.");
-            }
-        }
 
         var profile = await OwnProfileAsync(accountId, ct).ConfigureAwait(false);
         AccountCredential? credential = null;
@@ -732,7 +817,7 @@ public sealed class FirstPartyIdentityService(
             throw new InvalidOperationException("Two-step codes are already on.");
         }
 
-        return new TwoStepEnrollment(secret, TotpGenerator.BuildUri(TwoStepIssuer, account.Email ?? accountId.ToString("D"), secret));
+        return new TwoStepEnrollment(secret, TotpGenerator.BuildUri(TwoStepIssuer, account.SignInName, secret));
     }
 
     public async Task<IReadOnlyList<string>> EnableTwoStepAsync(Guid accountId, string code, CancellationToken ct = default)
@@ -798,13 +883,13 @@ public sealed class FirstPartyIdentityService(
         return had;
     }
 
-    public async Task<bool> ResetTwoStepFromHostAsync(string email, CancellationToken ct = default)
+    public async Task<bool> ResetTwoStepFromHostAsync(string signInName, CancellationToken ct = default)
     {
         Account? account;
-        try { account = await accounts.GetByNormalizedEmailAsync(NormalizeEmail(email), ct).ConfigureAwait(false); }
+        try { account = await accounts.GetByNormalizedSignInNameAsync(SignInNameRules.Normalize(signInName), ct).ConfigureAwait(false); }
         catch (ArgumentException) { account = null; }
         return account is null
-            ? throw new UnauthorizedAccessException("No account has that email address.")
+            ? throw new UnauthorizedAccessException("No account has that sign-in name.")
             : await ResetTwoStepAsync(account.Id, "host_two_step_reset", ct).ConfigureAwait(false);
     }
 
@@ -827,6 +912,11 @@ public sealed class FirstPartyIdentityService(
         if (OutsideAccessIsOffFor(ingress))
         {
             return new AuthenticationAttemptResult(false, false, OutsideSignInRefusedException.AccessOffMessage, null);
+        }
+
+        if (TuvimaIdOnlyFor(ingress))
+        {
+            return new AuthenticationAttemptResult(false, false, OutsideSignInRefusedException.TuvimaIdOnlyMessage, null);
         }
 
         // Compare the place as it really is (this computer, home network or not home), not the folded one that treats
@@ -900,6 +990,18 @@ public sealed class FirstPartyIdentityService(
 
         // Everyone, a server administrator included, switches only inside their own household (checked above by the data store).
         var target = await profiles.GetByIdAsync(targetProfileId, ct).ConfigureAwait(false) ?? throw new KeyNotFoundException($"Profile '{targetProfileId}' was not found.");
+
+        // Away from home (spec sign-in-without-email D5), an administrator's profile other than the person's own asks for its PIN: the
+        // password they signed in with proves who they are, not that they may act as someone else. An administrator profile with no PIN
+        // therefore stays at home until a PIN is set on it, instead of being open to anyone else in the household who signs in from outside.
+        // Where the request is comes from the caller (the Dashboard says it for every request); a caller that does not say counts as outside.
+        if (!ClientIngress.IsOnLocalNetwork(currentIngress)
+            && target.Id != current.Account.ProfileId
+            && await accounts.GetActiveProfileAccessAsync(current.Account.Id, target.Id, ct).ConfigureAwait(false) is { IsServerAdministrator: true } or { IsHouseholdAdministrator: true }
+            && !await HasProfilePinAsync(target.Id, ct).ConfigureAwait(false))
+        {
+            throw new UnauthorizedAccessException(AdministratorNeedsPinAwayMessage);
+        }
 
         // Same rule as profile sign-in: only sessions made from outside the home count toward, or are
         // blocked by, the PIN lockout. A session's issuing place is checked on every request by the Dashboard.
@@ -978,12 +1080,28 @@ public sealed class FirstPartyIdentityService(
     public async Task<bool> ValidateServiceCredentialAsync(string plaintextToken, CancellationToken ct = default) =>
         !string.IsNullOrWhiteSpace(plaintextToken) && await identities.GetServiceCredentialByHashAsync(HashToken(plaintextToken), ct).ConfigureAwait(false) is not null;
 
-    private async Task<AuthenticationAttemptResult> AuthenticateAccountAsync(Account? account, AccountCredential? credential, string secret, string deviceId, string deviceName, string client, string ingress, CancellationToken ct)
+    private async Task<AuthenticationAttemptResult> AuthenticateAccountAsync(Account? account, AccountCredential? credential, string nameKey, string secret, string deviceId, string deviceName, string client, string ingress, CancellationToken ct)
     {
         var now = UtcNow;
         // With away-from-home access off, an outside attempt is turned away before the password is looked at, so it tells a guesser nothing.
         if (OutsideAccessIsOffFor(ingress)) { return new(false, false, OutsideSignInRefusedException.AccessOffMessage, null); }
-        if (account is null || !account.IsEnabled || credential is null) { await AuditAsync(account?.Id, null, null, "login_failed", false, "unknown_credential", ct).ConfigureAwait(false); return new(false, false, "Invalid credentials.", null); }
+        if (TuvimaIdOnlyFor(ingress)) { return new(false, false, OutsideSignInRefusedException.TuvimaIdOnlyMessage, null); }
+        if (account is null || !account.IsEnabled || credential is null)
+        {
+            // A name nobody has is paused after the same number of wrong tries as a real one, with the same words, and a wrong password
+            // for it takes as long to refuse: neither the reply nor its time says whether the name exists.
+            if (UnknownNameIsPaused(nameKey, now))
+            {
+                return new(false, true, "Too many attempts. Try again later.", null);
+            }
+
+            Verify(decoyCredential.Value, secret, out _);
+            var pausedNow = RecordUnknownNameFailure(nameKey, now);
+            await AuditAsync(account?.Id, null, null, "login_failed", false, "unknown_credential", ct).ConfigureAwait(false);
+            // The try that uses up the allowance is answered like a real account's: wrong, and now paused.
+            return new(false, pausedNow, "Invalid credentials.", null);
+        }
+
         // Only internet attempts count toward, or are blocked by, the lockout; home and
         // this-computer attempts are throttled per client address by the Dashboard instead.
         var countsTowardLockout = true; // Account lockout applies wherever the attempt comes from.
@@ -1169,7 +1287,7 @@ public sealed class FirstPartyIdentityService(
     /// picks one of their household's profiles, with its PIN when set (users, profiles and households spec D3). A session that must first
     /// replace a temporary password is not marked: it can do nothing but change the password, and the session that follows is.
     /// </summary>
-    private async Task<SessionIssueResult> IssueSignInSessionAsync(Account account, Profile profile, string stamp, string method, string deviceId, string deviceName, string client, string ingress, CancellationToken ct, bool duringSetup = false)
+    private async Task<SessionIssueResult> IssueSignInSessionAsync(Account account, Profile profile, string stamp, string method, string deviceId, string deviceName, string client, string ingress, CancellationToken ct, bool duringSetup = false, bool securedByTuvimaId = false)
     {
         // The one door every interactive sign-in goes through (password, two-step, passkey, linked sign-in, invitation, this
         // computer): from anywhere that is not this computer or the home network (a forwarded, proxied or tunnelled visitor
@@ -1186,7 +1304,13 @@ public sealed class FirstPartyIdentityService(
             throw OutsideSignInRefusedException.AccessOff();
         }
 
-        if (outside && (account.IsThisComputerOnly || !await accounts.IsUserSecuredAsync(account.Id, ct).ConfigureAwait(false)))
+        // The Tuvima address is brokered by Tuvima ID: from clearly outside only a Tuvima ID sign-in opens a session. First-run setup is exempt.
+        if (clearlyOutside && !duringSetup && method != "Oidc" && outsideAccess?.RequiresTuvimaIdFromOutside() == true)
+        {
+            throw OutsideSignInRefusedException.TuvimaIdOnly();
+        }
+
+        if (outside && (account.IsThisComputerOnly || !await IsSecuredForOutsideAsync(account.Id, securedByTuvimaId, ct).ConfigureAwait(false)))
         {
             await identities.WriteOutsideSignInAsync(account.Id, profile.Id, null, false, ClientIngress.ParseCurrent(ingress), method, UtcNow, ct).ConfigureAwait(false);
             throw new OutsideSignInRefusedException();
@@ -1278,11 +1402,38 @@ public sealed class FirstPartyIdentityService(
 
     // No policy wired (a host that never configures remote access) means outside access is on: the rules that always apply
     // (a password or passkey is needed) still hold. The Engine always wires the configuration-backed policy.
+    /// <summary>
+    /// Whether this person may sign in from outside the home network: a password or passkey of their own, as always. One owner decision (Shy, 2026-12-03)
+    /// adds a second way: a person the Engine verified through Tuvima ID (<paramref name="securedByTuvimaId"/>) counts as secured too, because Tuvima ID did
+    /// the sign-in. It never applies to an administrator (who keeps the rule above, and needs two-step on Tuvima ID's side besides), nor to a
+    /// this-computer-only account (the callers refuse that first), nor to any other outside sign-in method.
+    /// </summary>
+    private async Task<bool> IsSecuredForOutsideAsync(Guid accountId, bool securedByTuvimaId, CancellationToken ct)
+    {
+        if (await accounts.IsUserSecuredAsync(accountId, ct).ConfigureAwait(false))
+        {
+            return true;
+        }
+
+        // Same test the Tuvima ID sign-in uses for "an administrator's account": the profile the person signs in as holds an administrator role.
+        // When that profile cannot be found the answer is no (the safe side).
+        if (!securedByTuvimaId || await accounts.GetDefaultProfileIdAsync(accountId, ct).ConfigureAwait(false) is not { } profileId)
+        {
+            return false;
+        }
+
+        var access = await accounts.GetActiveProfileAccessAsync(accountId, profileId, ct).ConfigureAwait(false);
+        return access is not null && !access.IsServerAdministrator && !access.IsHouseholdAdministrator;
+    }
+
     private bool IsOutsideAccessOn() => outsideAccess?.IsOutsideAccessOn() ?? true;
 
     // The off switch turns away only a request that is clearly from outside (ClientIngress.IsClearlyOutside); the password rule for
     // outside sign-ins is separate and still applies to every place that is not this computer or the home network.
     private bool OutsideAccessIsOffFor(string ingress) => ClientIngress.IsClearlyOutside(ingress) && !IsOutsideAccessOn();
+
+    // While the Tuvima address is in use, a password attempt from clearly outside is turned away before the password is looked at.
+    private bool TuvimaIdOnlyFor(string ingress) => ClientIngress.IsClearlyOutside(ingress) && outsideAccess?.RequiresTuvimaIdFromOutside() == true;
 
     private void RefuseOutsideWhileOff(string ingress)
     {
@@ -1366,7 +1517,6 @@ public sealed class FirstPartyIdentityService(
     private bool Verify(ProfileCredential c, string secret, out bool rehash) { var r = profileSecretHasher.VerifyHashedPassword(c, c.SecretHash, ProfileSecretFormat.Format(c.Kind, secret)); rehash = r == PasswordVerificationResult.SuccessRehashNeeded; return r is PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded; }
     private Task AuditAsync(Guid? accountId, Guid? profileId, Guid? sessionId, string type, bool ok, string? detail, CancellationToken ct) => identities.WriteAuditEventAsync(accountId, profileId, sessionId, type, ok, detail, UtcNow, ct);
     private DateTimeOffset UtcNow => timeProvider.GetUtcNow();
-    private static string NormalizeEmail(string value) { if (string.IsNullOrWhiteSpace(value)) { throw new ArgumentException("Email is required."); } try { return new MailAddress(value.Trim()).Address.ToUpperInvariant(); } catch (FormatException) { throw new ArgumentException("Enter a valid email address.", nameof(value)); } }
     private static bool StampMatches(string? actual, string expected) => actual is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(actual), Encoding.UTF8.GetBytes(expected));
     private static string NewSecurityStamp() => RandomToken(24);
     private static string RandomToken(int bytes) => Convert.ToBase64String(RandomNumberGenerator.GetBytes(bytes)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
@@ -1387,9 +1537,9 @@ public sealed class FirstPartyIdentityService(
             throw new ArgumentException(PasswordRuleMessage);
         }
     }
-    private static void RejectPasswordMatchingIdentity(string password, string? email, string? displayName)
+    private static void RejectPasswordMatchingIdentity(string password, string? signInName, string? displayName)
     {
-        if ((!string.IsNullOrWhiteSpace(email) && string.Equals(password, email.Trim(), StringComparison.OrdinalIgnoreCase))
+        if ((!string.IsNullOrWhiteSpace(signInName) && string.Equals(password, signInName.Trim(), StringComparison.OrdinalIgnoreCase))
             || (!string.IsNullOrWhiteSpace(displayName) && string.Equals(password, displayName.Trim(), StringComparison.OrdinalIgnoreCase)))
         {
             throw new ArgumentException(PasswordRuleMessage);
@@ -1399,7 +1549,7 @@ public sealed class FirstPartyIdentityService(
     {
         var account = await accounts.GetByIdAsync(accountId, ct).ConfigureAwait(false) ?? throw new KeyNotFoundException("Account was not found.");
         var profile = await OwnProfileAsync(accountId, ct).ConfigureAwait(false);
-        RejectPasswordMatchingIdentity(password, account.Email, profile.DisplayName);
+        RejectPasswordMatchingIdentity(password, account.SignInName, profile.DisplayName);
     }
     private static FrozenSet<string> LoadCommonPasswords()
     {

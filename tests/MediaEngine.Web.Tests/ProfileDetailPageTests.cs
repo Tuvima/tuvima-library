@@ -98,13 +98,13 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         var cut = RenderFor(OwnId, "preferences");
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("section#playback")));
-        Assert.Equal(["Watching", "Listening", "Reading", "Home"], cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
+        Assert.Equal(["Watching", "Listening", "Reading", "Home & appearance"], cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
         // One section at a time: Watching first, then each switch shows only its own section.
         Assert.Equal(["Watching"], cut.FindAll(".profile-detail__section-heading").Select(heading => heading.TextContent));
         cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Single(item => item.TextContent.Trim() == "Listening").Click();
         Assert.Equal(["Listening"], cut.FindAll(".profile-detail__section-heading").Select(heading => heading.TextContent));
         Assert.Empty(cut.FindAll("section#playback"));
-        cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Single(item => item.TextContent.Trim() == "Home").Click();
+        cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Single(item => item.TextContent.Trim() == "Home & appearance").Click();
         Assert.Equal(["Home"], cut.FindAll(".profile-detail__section-heading").Select(heading => heading.TextContent));
         Assert.NotEmpty(cut.FindAll("section#home"));
         Assert.Equal("preferences", cut.Find("[data-profile-section='detail']").GetAttribute("data-profile-tab"));
@@ -178,7 +178,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         var cut = RenderFor(SamId, "preferences");
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("section#playback")));
-        Assert.Equal(["Watching", "Listening", "Reading"], cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
+        Assert.Equal(["Watching", "Listening", "Reading", "Appearance & digest"], cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
         Assert.Equal(["Watching"], cut.FindAll(".profile-detail__section-heading").Select(heading => heading.TextContent));
     }
 
@@ -408,7 +408,8 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-nav-row='details']")));
         Row(cut, "details").Click();
 
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".profile-editor__delete")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".profile-editor__name")));
+        Assert.Empty(cut.FindAll(".profile-editor__delete"));
         Assert.Empty(cut.FindAll(".profile-editor__confirm"));
     }
 
@@ -477,7 +478,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("sam@home.test", Row(cut, "sign-in").TextContent));
         var row = Row(cut, "sign-in");
-        Assert.Contains("Managed by the server administrator in Users & Households", row.TextContent);
+        Assert.Contains("Manage this person’s access in Sign-ins & households.", row.TextContent);
         Assert.Equal("/settings/access/users", row.GetAttribute("href"));
         Assert.Empty(cut.FindAll(".sign-in-sheet"));
         Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Contains("Give own sign-in", StringComparison.Ordinal));
@@ -516,7 +517,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         Setup(actions: ["household.manage"], navigation: []);
         _managed.AddRange([Person(OwnId, "Test User", false, householdAdmin: true, signInEmail: "me@home.test"), Person(SamId, "Sam", false, signInEmail: "sam@home.test")]);
 
-        var cut = RenderFor(SamId);
+        var cut = RenderFor(SamId, "access");
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-profile-section='roles']")));
         var household = RoleSwitch(cut, "household-administrator");
@@ -531,7 +532,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         Setup(actions: ["access.manage"], navigation: ["settings.administration"]);
         _managed.AddRange([Person(OwnId, "Test User", false, householdAdmin: true, serverAdmin: true, signInEmail: "me@home.test"), Person(SamId, "Sam", false, signInEmail: "sam@home.test")]);
 
-        var cut = RenderFor(SamId);
+        var cut = RenderFor(SamId, "access");
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-role-switch='server-administrator']")));
         Assert.False(RoleSwitch(cut, "server-administrator").HasAttribute("disabled"));
@@ -547,7 +548,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
             Person(OwnId, "Test User", false, householdAdmin: true, serverAdmin: true, signInEmail: "me@home.test"),
             Person(SamId, "Sam", false, signInEmail: "sam@cabin.test", household: otherHousehold)]);
 
-        var cut = RenderFor(SamId);
+        var cut = RenderFor(SamId, "access");
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-role-switch='household-administrator']")));
         Assert.Empty(cut.FindAll("[data-role-switch='server-administrator']"));
@@ -559,7 +560,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         Setup(actions: ["household.manage"], navigation: []);
         _managed.AddRange([Person(OwnId, "Test User", false, householdAdmin: true, signInEmail: "me@home.test"), Person(SamId, "Sam", false)]);
 
-        var cut = RenderFor(SamId);
+        var cut = RenderFor(SamId, "access");
 
         cut.WaitForAssertion(() => Assert.True(RoleSwitch(cut, "household-administrator").HasAttribute("disabled")));
         Assert.Contains("needs a sign-in", cut.Find("[data-role-switch='household-administrator']").TextContent, StringComparison.Ordinal);
@@ -571,7 +572,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         Setup(actions: ["household.manage"], navigation: []);
         _managed.AddRange([Person(OwnId, "Test User", false, householdAdmin: true, signInEmail: "me@home.test"), Person(KidId, "Robin", true, signInEmail: "robin@home.test")]);
 
-        var cut = RenderFor(KidId);
+        var cut = RenderFor(KidId, "access");
 
         cut.WaitForAssertion(() => Assert.True(RoleSwitch(cut, "household-administrator").HasAttribute("disabled")));
         Assert.Contains("A Kids profile can't look after a household.", cut.Find("[data-role-switch='household-administrator']").TextContent, StringComparison.Ordinal);
@@ -583,7 +584,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         Setup(actions: ["household.manage"], navigation: []);
         _managed.AddRange([Person(OwnId, "Test User", false, householdAdmin: true, signInEmail: "me@home.test"), Person(SamId, "Sam", false, signInEmail: "sam@home.test")]);
 
-        var cut = RenderFor(OwnId);
+        var cut = RenderFor(OwnId, "access");
 
         cut.WaitForAssertion(() => Assert.True(RoleSwitch(cut, "household-administrator").HasAttribute("disabled")));
         Assert.True(RoleSwitch(cut, "household-administrator").HasAttribute("checked"));
@@ -596,10 +597,10 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         Setup(actions: ["access.manage"], navigation: ["settings.administration"]);
         _managed.AddRange([Person(OwnId, "Test User", false, householdAdmin: true, serverAdmin: true, signInEmail: "me@home.test"), Person(SamId, "Sam", false)]);
 
-        var cut = RenderFor(SamId);
+        var cut = RenderFor(SamId, "access");
 
         cut.WaitForAssertion(() => Assert.True(RoleSwitch(cut, "server-administrator").HasAttribute("disabled")));
-        Assert.Contains("needs a sign-in with an email and password", cut.Find("[data-role-switch='server-administrator']").TextContent, StringComparison.Ordinal);
+        Assert.Contains("needs a sign-in with a password or passkey", cut.Find("[data-role-switch='server-administrator']").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -608,7 +609,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         Setup(actions: ["household.manage"], navigation: []);
         _managed.AddRange([Person(OwnId, "Test User", false, householdAdmin: true, signInEmail: "me@home.test"), Person(SamId, "Sam", false, signInEmail: "sam@home.test")]);
 
-        var cut = RenderFor(SamId);
+        var cut = RenderFor(SamId, "access");
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-role-switch='household-administrator']")));
         cut.InvokeAsync(() => RoleSwitch(cut, "household-administrator").Change(true));
 
@@ -627,7 +628,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
         _rolesStatus = HttpStatusCode.Conflict;
         _rolesDetail = "A household administrator needs a sign-in. Attach one to this profile first.";
 
-        var cut = RenderFor(SamId);
+        var cut = RenderFor(SamId, "access");
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-role-switch='household-administrator']")));
         cut.InvokeAsync(() => RoleSwitch(cut, "household-administrator").Change(true));
 
@@ -644,6 +645,7 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
 
         var access = RenderFor(OwnId, "access");
         access.WaitForAssertion(() => Assert.Equal("access", access.Find("[data-profile-section='detail']").GetAttribute("data-profile-tab")));
+        Assert.Empty(access.FindAll("[data-profile-section='roles']"));
         Assert.Empty(access.FindAll("[data-profile-section='access']"));
         // A profile carries no library lists or area switches of its own: a library is on or off for the household.
         Assert.Empty(access.FindAll("[data-access-section]"));
@@ -732,8 +734,10 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
             Person(OwnId, "Test User", false, householdAdmin: true, serverAdmin: true, signInEmail: "me@home.test"),
             Person(SamId, "Sam", false, signInEmail: "sam@home.test")]);
 
-        var cut = RenderFor(SamId);
-
+        var profile = RenderFor(SamId);
+        profile.WaitForAssertion(() => Assert.NotEmpty(profile.FindAll("[data-nav-row='sign-in']")));
+        Assert.Empty(profile.FindAll("[data-profile-section='roles']"));
+        var cut = RenderFor(SamId, "access");
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-profile-section='roles']")));
         Assert.DoesNotContain("computer or tablet", cut.Markup, StringComparison.Ordinal);
 
@@ -750,8 +754,10 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
             Person(OwnId, "Test User", false, householdAdmin: true, serverAdmin: true, signInEmail: "me@home.test"),
             Person(SamId, "Sam", false, signInEmail: "sam@home.test")]);
 
-        var cut = RenderFor(SamId);
-
+        var profile = RenderFor(SamId);
+        profile.WaitForAssertion(() => Assert.NotEmpty(profile.FindAll("[data-nav-row='sign-in']")));
+        Assert.Empty(profile.FindAll("[data-profile-section='roles']"));
+        var cut = RenderFor(SamId, "access");
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-profile-section='roles']")));
         Assert.DoesNotContain("Manage on a computer or tablet", cut.Markup);
 

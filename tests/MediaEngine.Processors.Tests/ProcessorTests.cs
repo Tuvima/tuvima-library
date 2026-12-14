@@ -937,12 +937,32 @@ public class MediaProcessorRouterTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task SongWithGuestAndComposerCarriesReleaseTagsWithoutInventingANarrator()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"album_{Guid.NewGuid():N}.mp3");
+        try
+        {
+            await File.WriteAllBytesAsync(path, MinimalTaggedMp3("Song", "Guest Artist", "Main Artist", "", "", music: true));
+            var result = await new AudioProcessor().ProcessAsync(path);
+            Assert.DoesNotContain(result.Claims, c => c.Key == "narrator");
+            Assert.Contains(result.Claims, c => c.Key == "composer" && c.Value == "Song Writer");
+            Assert.Contains(result.Claims, c => c.Key == "disc_number" && c.Value == "2");
+            Assert.Contains(result.Claims, c => c.Key == "musicbrainz_release_id" && c.Value == "11111111-1111-4111-8111-111111111111");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static byte[] MinimalTaggedMp3(
         string title,
         string author,
         string narrator,
         string series,
-        string seriesIndex)
+        string seriesIndex,
+        bool music = false)
     {
         using var stream = new MemoryStream();
         using var frames = new MemoryStream();
@@ -951,11 +971,21 @@ public class MediaProcessorRouterTests : IDisposable
         WriteTextFrame(frames, "TPE1", author);
         WriteTextFrame(frames, "TPE2", narrator);
         WriteTextFrame(frames, "TALB", title);
-        WriteTextFrame(frames, "TCON", "Audiobook");
-        WriteTxxxFrame(frames, "NARRATOR", narrator);
-        WriteTxxxFrame(frames, "AUTHOR", author);
-        WriteTxxxFrame(frames, "SERIES", series);
-        WriteTxxxFrame(frames, "SERIES_INDEX", seriesIndex);
+        if (music)
+        {
+            WriteTextFrame(frames, "TCON", "Rock");
+            WriteTextFrame(frames, "TPOS", "2/3");
+            WriteTextFrame(frames, "TCOM", "Song Writer");
+            WriteTxxxFrame(frames, "MusicBrainz Album Id", "11111111-1111-4111-8111-111111111111");
+        }
+        else
+        {
+            WriteTextFrame(frames, "TCON", "Audiobook");
+            WriteTxxxFrame(frames, "NARRATOR", narrator);
+            WriteTxxxFrame(frames, "AUTHOR", author);
+            WriteTxxxFrame(frames, "SERIES", series);
+            WriteTxxxFrame(frames, "SERIES_INDEX", seriesIndex);
+        }
 
         var frameData = frames.ToArray();
         stream.Write("ID3"u8);

@@ -1,4 +1,5 @@
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Application.Artwork;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Persons;
 using MediaEngine.Domain.Contracts;
@@ -765,7 +766,7 @@ public sealed class PersonCreditReadService : IPersonCreditReadService
     {
         ct.ThrowIfCancellationRequested();
         using var conn = _db.CreateConnection();
-        var baseRows = await PersonCreditReadRepository.QueryLibraryCreditRowsAsync(conn, personId);
+        var baseRows = await PersonCreditReadRepository.QueryLibraryCreditRowsAsync(conn, personId, ct);
 
         baseRows.RemoveAll(row => row.IsThroughGroup && !MembershipOverlapsWork(row));
 

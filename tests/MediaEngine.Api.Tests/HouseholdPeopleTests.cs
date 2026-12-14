@@ -253,7 +253,7 @@ public sealed class HouseholdPeopleTests
             "mary@example.com", mary.Id, null, NewUserSignInMethod.TemporaryPassword, "short")));
         await Assert.ThrowsAnyAsync<ArgumentException>(() => mutations.CreateUserAsync(actor, new CreateUserCommand(
             "mary@example.com", mary.Id, null, NewUserSignInMethod.TemporaryPassword, "mary@example.com")));
-        Assert.Null(await accounts.GetByNormalizedEmailAsync("MARY@EXAMPLE.COM"));
+        Assert.Null(await accounts.GetByNormalizedSignInNameAsync("MARY@EXAMPLE.COM"));
 
         // The invitation path: no password yet, a code to choose one with.
         var invited = await mutations.CreateUserAsync(actor, new CreateUserCommand(
@@ -279,79 +279,50 @@ public sealed class HouseholdPeopleTests
     }
 
     [Fact]
-    public async Task ChangeEmail_ByAServerAdministrator_NormalizesAuditsAndRefusesDuplicates()
+    public async Task ChangeSignInName_ByAServerAdministrator_NormalizesAuditsAndRefusesDuplicates()
     {
         await using var fixture = await Fixture.CreateAsync();
         var (mutations, accounts, actor) = (fixture.Mutations, fixture.Accounts, fixture.Actor);
         await fixture.CreateOwnerAsync();
         var given = await fixture.CreateSignedInPersonAsync("Mary", "mary@example.com");
 
-        var changed = await mutations.ChangeEmailAsync(actor, given.Id, "  Mary.New@Example.com ");
+        var changed = await mutations.ChangeSignInNameAsync(actor, given.Id, "  Mary.New@Example.com ");
 
-        Assert.Equal("Mary.New@Example.com", changed.Email);
-        Assert.Equal("MARY.NEW@EXAMPLE.COM", changed.NormalizedEmail);
-        Assert.Null(await accounts.GetByNormalizedEmailAsync("MARY@EXAMPLE.COM"));
-        Assert.Equal(given.Id, (await accounts.GetByNormalizedEmailAsync("MARY.NEW@EXAMPLE.COM"))!.Id);
-        Assert.Contains(fixture.Audit.Events, audit => audit.EventType == "account.email_changed" && audit.SubjectId == given.Id.ToString("D"));
+        Assert.Equal("Mary.New@Example.com", changed.SignInName);
+        Assert.Equal("MARY.NEW@EXAMPLE.COM", changed.NormalizedSignInName);
+        Assert.Null(await accounts.GetByNormalizedSignInNameAsync("MARY@EXAMPLE.COM"));
+        Assert.Equal(given.Id, (await accounts.GetByNormalizedSignInNameAsync("MARY.NEW@EXAMPLE.COM"))!.Id);
+        Assert.Contains(fixture.Audit.Events, audit => audit.EventType == "account.sign_in_name_changed" && audit.SubjectId == given.Id.ToString("D"));
         // The password and the rest of the account are untouched.
         Assert.NotNull(await fixture.Identities.GetAccountCredentialAsync(given.Id, AccountCredentialKind.Password));
 
         // Changing to the same address in another case is still the same account, not a duplicate.
-        Assert.Equal("MARY.NEW@example.com", (await mutations.ChangeEmailAsync(actor, given.Id, "MARY.NEW@example.com")).Email);
+        Assert.Equal("MARY.NEW@example.com", (await mutations.ChangeSignInNameAsync(actor, given.Id, "MARY.NEW@example.com")).SignInName);
 
         // Another account's address is a conflict (409 at the Engine door) and nothing changes.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => mutations.ChangeEmailAsync(actor, given.Id, "owner@example.com"));
-        await Assert.ThrowsAsync<ArgumentException>(() => mutations.ChangeEmailAsync(actor, given.Id, "not an email"));
-        await Assert.ThrowsAsync<ArgumentException>(() => mutations.ChangeEmailAsync(actor, given.Id, "  "));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => mutations.ChangeEmailAsync(actor, Guid.NewGuid(), "someone@example.com"));
-        Assert.Equal("MARY.NEW@example.com", (await accounts.GetByIdAsync(given.Id))!.Email);
-    }
-
-    [Theory]
-    [InlineData("email")]
-    [InlineData("password")]
-    public async Task ChangingTheEmailOrPassword_EndsPasswordResetLinksAlreadySent(string change)
-    {
-        await using var fixture = await Fixture.CreateAsync();
-        var (mutations, actor) = (fixture.Mutations, fixture.Actor);
-        var given = await fixture.CreateSignedInPersonAsync("Mary", "mary@example.com");
-        var token = await fixture.Identity.BeginPasswordResetAsync("mary@example.com");
-        Assert.NotNull(token);
-
-        if (change == "email")
-        {
-            await mutations.ChangeEmailAsync(actor, given.Id, "mary.new@example.com");
-        }
-        else
-        {
-            await mutations.SetTemporaryPasswordAsync(actor, given.Id, "another long password", mustChangePassword: false);
-        }
-
-        // A link mailed to the old address (or issued before the password was set) must not still work.
-        var refused = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            fixture.Identity.ResetPasswordWithTokenAsync(token, "a thief chosen password"));
-        Assert.Equal("The recovery information is invalid.", refused.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => mutations.ChangeSignInNameAsync(actor, given.Id, "owner@example.com"));
+        await Assert.ThrowsAsync<ArgumentException>(() => mutations.ChangeSignInNameAsync(actor, given.Id, "  "));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => mutations.ChangeSignInNameAsync(actor, Guid.NewGuid(), "someone@example.com"));
+        Assert.Equal("MARY.NEW@example.com", (await accounts.GetByIdAsync(given.Id))!.SignInName);
     }
 
     [Fact]
-    public async Task ChangeEmail_IsNeverSelfService()
+    public async Task ChangeSignInName_IsNeverSelfService()
     {
         await using var fixture = await Fixture.CreateAsync();
         var owner = await fixture.CreateOwnerAsync();
         var self = fixture.Actor with { AccountId = owner.Id };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Mutations.ChangeEmailAsync(self, owner.Id, "elsewhere@example.com"));
-        Assert.Equal("owner@example.com", (await fixture.Accounts.GetByIdAsync(owner.Id))!.Email);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Mutations.ChangeSignInNameAsync(self, owner.Id, "elsewhere@example.com"));
+        Assert.Equal("owner@example.com", (await fixture.Accounts.GetByIdAsync(owner.Id))!.SignInName);
     }
 
     [Fact]
-    public async Task ChangeEmail_EndsPasswordResetLinksAndTwoStepChallengesAlreadySent()
+    public async Task ChangeSignInName_EndsTwoStepChallengesAlreadySent()
     {
         await using var fixture = await Fixture.CreateAsync();
         var (mutations, accounts, actor) = (fixture.Mutations, fixture.Accounts, fixture.Actor);
         var given = await fixture.CreateSignedInPersonAsync("Mary", "mary@example.com");
-        var token = await fixture.Identity.BeginPasswordResetAsync("mary@example.com");
-        Assert.NotNull(token);
         await fixture.Identities.InsertTwoStepChallengeAsync(new TwoStepChallenge
         {
             Id = Guid.NewGuid(),
@@ -364,19 +335,16 @@ public sealed class HouseholdPeopleTests
         });
         Assert.NotNull(await fixture.Identities.GetActiveTwoStepChallengeAsync("two-step-hash", DateTimeOffset.UtcNow));
 
-        var updated = await mutations.ChangeEmailAsync(actor, given.Id, "  Mary.New@Example.com ");
+        var updated = await mutations.ChangeSignInNameAsync(actor, given.Id, "  Mary.New@Example.com ");
 
-        Assert.Equal("Mary.New@Example.com", updated.Email);
-        Assert.Equal(given.Id, (await accounts.GetByNormalizedEmailAsync("MARY.NEW@EXAMPLE.COM"))!.Id);
-        // A link mailed to the old address, and a sign-in step started for it, must not still work.
-        var refused = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            fixture.Identity.ResetPasswordWithTokenAsync(token, "a thief chosen password"));
-        Assert.Equal("The recovery information is invalid.", refused.Message);
+        Assert.Equal("Mary.New@Example.com", updated.SignInName);
+        Assert.Equal(given.Id, (await accounts.GetByNormalizedSignInNameAsync("MARY.NEW@EXAMPLE.COM"))!.Id);
+        // A sign-in step started under the old name must not still work.
         Assert.Null(await fixture.Identities.GetActiveTwoStepChallengeAsync("two-step-hash", DateTimeOffset.UtcNow));
     }
 
     [Fact]
-    public async Task ChangeEmail_ToAnotherAccountsEmail_IsAConflictNotAStorageError()
+    public async Task ChangeSignInName_ToAnotherAccountsName_IsAConflictNotAStorageError()
     {
         await using var fixture = await Fixture.CreateAsync();
         var (mutations, accounts, actor) = (fixture.Mutations, fixture.Accounts, fixture.Actor);
@@ -385,33 +353,33 @@ public sealed class HouseholdPeopleTests
 
         // The Engine door turns InvalidOperationException into 409; a storage error would surface as 500.
         var conflict = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            mutations.ChangeEmailAsync(actor, given.Id, "OWNER@example.com"));
+            mutations.ChangeSignInNameAsync(actor, given.Id, "OWNER@example.com"));
 
-        Assert.Equal("That email already has a sign-in.", conflict.Message);
-        Assert.Equal("mary@example.com", (await accounts.GetByIdAsync(given.Id))!.Email);
+        Assert.Equal("That sign-in name is already used.", conflict.Message);
+        Assert.Equal("mary@example.com", (await accounts.GetByIdAsync(given.Id))!.SignInName);
     }
 
     [Fact]
-    public async Task EmailChange_LosingTheRaceForTheAddress_IsTheSameConflict()
+    public async Task SignInNameChange_LosingTheRaceForTheAddress_IsTheSameConflict()
     {
         await using var fixture = await Fixture.CreateAsync();
         await fixture.CreateOwnerAsync();
         var given = await fixture.CreateSignedInPersonAsync("Mary", "mary@example.com");
         // Hides the other account from the availability check, as if it took the address just after the check: only the
         // unique index (SQLite error 19) is left to refuse the write.
-        var blind = DispatchProxy.Create<IAccountRepository, HidesEmailOwners>();
-        ((HidesEmailOwners)(object)blind).Inner = fixture.Accounts;
+        var blind = DispatchProxy.Create<IAccountRepository, HidesSignInNameOwners>();
+        ((HidesSignInNameOwners)(object)blind).Inner = fixture.Accounts;
         var racing = fixture.MutationsOver(blind);
 
         var viaChange = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            racing.ChangeEmailAsync(fixture.Actor, given.Id, "owner@example.com"));
+            racing.ChangeSignInNameAsync(fixture.Actor, given.Id, "owner@example.com"));
 
-        Assert.Equal("That email already has a sign-in.", viaChange.Message);
-        Assert.Equal("mary@example.com", (await fixture.Accounts.GetByIdAsync(given.Id))!.Email);
+        Assert.Equal("That sign-in name is already used.", viaChange.Message);
+        Assert.Equal("mary@example.com", (await fixture.Accounts.GetByIdAsync(given.Id))!.SignInName);
     }
 
     [Fact]
-    public async Task ChangeEmail_ByAnApplication_CannotChangeAnAdministratorsEmail_ButAnUnlockedAdministratorCan()
+    public async Task ChangeSignInName_ByAnApplication_CannotChangeAnAdministratorsSignInName_ButAnUnlockedAdministratorCan()
     {
         await using var fixture = await Fixture.CreateAsync();
         var (mutations, accounts, actor) = (fixture.Mutations, fixture.Accounts, fixture.Actor);
@@ -422,21 +390,21 @@ public sealed class HouseholdPeopleTests
         var application = actor with { PrincipalKind = PrincipalKind.ServiceApplication, ActiveProfileIsServerAdministrator = false };
 
         // A trusted application with identity.users.write could otherwise move the address and then reset the password to it.
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => mutations.ChangeEmailAsync(application, admin.Id, "attacker@example.com"));
-        Assert.Equal("admin@example.com", (await accounts.GetByIdAsync(admin.Id))!.Email);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => mutations.ChangeSignInNameAsync(application, admin.Id, "attacker@example.com"));
+        Assert.Equal("admin@example.com", (await accounts.GetByIdAsync(admin.Id))!.SignInName);
 
-        var changed = await mutations.ChangeEmailAsync(actor, admin.Id, "admin.new@example.com");
-        Assert.Equal("admin.new@example.com", changed.Email);
+        var changed = await mutations.ChangeSignInNameAsync(actor, admin.Id, "admin.new@example.com");
+        Assert.Equal("admin.new@example.com", changed.SignInName);
     }
 
     /// <summary>Forwards everything to the real repository except the email lookup, which finds no one.</summary>
-    public class HidesEmailOwners : DispatchProxy
+    public class HidesSignInNameOwners : DispatchProxy
     {
         public IAccountRepository Inner { get; set; } = null!;
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
-            if (targetMethod!.Name == nameof(IAccountRepository.GetByNormalizedEmailAsync))
+            if (targetMethod!.Name == nameof(IAccountRepository.GetByNormalizedSignInNameAsync))
             {
                 return Task.FromResult<Account?>(null);
             }

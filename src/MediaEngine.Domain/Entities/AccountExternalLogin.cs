@@ -23,4 +23,11 @@ public sealed class AccountExternalLogin
     public DateTimeOffset LinkedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public DateTimeOffset? LastLoginAt { get; set; }
+
+    /// <summary>
+    /// For a Tuvima ID, which profile of the household belongs to the person who linked it (the profile that did the one-time local sign-in; spec
+    /// sign-in-without-email D3 and the self-hosted apps contract 4.5). A Tuvima ID stands for one person, so only that profile may get administrator
+    /// powers from a Tuvima ID sign-in. Moving the link to another person changes it. Null for any other kind of external login.
+    /// </summary>
+    public Guid? LinkedProfileId { get; set; }
 }

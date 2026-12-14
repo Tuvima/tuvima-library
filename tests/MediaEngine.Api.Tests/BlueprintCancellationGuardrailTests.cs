@@ -1,8 +1,15 @@
 using System.Data;
 using System.Text.RegularExpressions;
+using MediaEngine.Storage.Artwork;
 using MediaEngine.Storage.Details;
 using MediaEngine.Storage.Display;
+using MediaEngine.Storage.Enrichment;
+using MediaEngine.Storage.Matching;
+using MediaEngine.Storage.Playback;
+using MediaEngine.Storage.Reading;
 using MediaEngine.Storage.ReadServices;
+using MediaEngine.Storage.Security;
+using MediaEngine.Storage.View;
 
 namespace MediaEngine.Api.Tests;
 
@@ -12,7 +19,16 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class BlueprintCancellationGuardrailTests
 {
-    private static readonly string[] BlueprintFolders = ["Display", "Details", "EditSession", "ReadServices"];
+    private static readonly string[] BlueprintFolders = ["Display", "Details", "EditSession", "ReadServices", "View", "Security", "Matching", "Reading", "Enrichment", "Pipeline", "Upkeep", "Artwork"];
+
+    // The Playback folder also holds older repositories (with their own connections and queues), so its blueprints are named.
+    private static readonly string[] BlueprintFiles =
+    [
+        "Playback/AudiobookChapterOwnershipReadRepository.cs",
+        "Playback/PlaybackManifestReadRepository.cs",
+        "Playback/PlayerPlayableWorkReadRepository.cs",
+        "Playback/UserPlaybackSettingsStoreRepository.cs",
+    ];
 
     private static readonly Regex MethodStart = new(
         @"^[ \t]*(?:public|internal)\s+(?:static\s+|async\s+)*[^=;(\n]*?\b(?<name>\w+)\s*(?:<[^>]*>)?\s*\(",
@@ -26,16 +42,16 @@ public sealed class BlueprintCancellationGuardrailTests
         var root = FindRepoRoot();
         var offenders = new List<string>();
         var checkedMethods = 0;
-        foreach (var folder in BlueprintFolders)
+        var files = BlueprintFolders
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, "src", "MediaEngine.Storage", folder), "*.cs"))
+            .Concat(BlueprintFiles.Select(file => Path.Combine(root, "src", "MediaEngine.Storage", file)));
+        foreach (var path in files)
         {
-            foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "src", "MediaEngine.Storage", folder), "*.cs"))
+            var source = File.ReadAllText(path);
+            checkedMethods += CountMethodsWithToken(source);
+            foreach (var name in MethodsThatNeverCheckTheirToken(source))
             {
-                var source = File.ReadAllText(path);
-                checkedMethods += CountMethodsWithToken(source);
-                foreach (var name in MethodsThatNeverCheckTheirToken(source))
-                {
-                    offenders.Add($"src/MediaEngine.Storage/{folder}/{Path.GetFileName(path)}: {name}");
-                }
+                offenders.Add($"{Path.GetRelativePath(root, path).Replace('\\', '/')}: {name}");
             }
         }
 
@@ -87,6 +103,25 @@ public sealed class BlueprintCancellationGuardrailTests
         yield return Read("DetailMediaGroupReadRepository.QueryAudiobookAssetRowsAsync", (conn, ct) => DetailMediaGroupReadRepository.QueryAudiobookAssetRowsAsync(conn, Guid.NewGuid(), ct));
         yield return Read("ArtworkLibraryReadRepository.ReadBaseRows", (conn, ct) => ArtworkLibraryReadRepository.ReadBaseRows(conn, null, null, ct));
         yield return Read("CollectionCatalogReadRepository.CountSongsAsync", (conn, ct) => CollectionCatalogReadRepository.CountSongsAsync(conn, Guid.NewGuid(), ct));
+        yield return Read("AudiobookChapterOwnershipReadRepository.OwnsAudiobookAssetAsync", (conn, ct) => AudiobookChapterOwnershipReadRepository.OwnsAudiobookAssetAsync(conn, Guid.NewGuid(), Guid.NewGuid(), ct));
+        yield return Read("EpisodeStillReviewReadRepository.QueryArtworkLinkIds", (conn, ct) => EpisodeStillReviewReadRepository.QueryArtworkLinkIds(conn, Guid.NewGuid(), ct));
+        yield return Read("PairingAssetReadRepository.QueryPairingAssets", (conn, ct) => PairingAssetReadRepository.QueryPairingAssets(conn, [Guid.NewGuid()], ct));
+        yield return Read("TvPairingLocalTargetReadRepository.QueryShowsBySeriesId", (conn, ct) => TvPairingLocalTargetReadRepository.QueryShowsBySeriesId(conn, "1", ct));
+        yield return Read("TvPairingLocalTargetReadRepository.QueryLocalTargets", (conn, ct) => TvPairingLocalTargetReadRepository.QueryLocalTargets(conn, Guid.NewGuid(), "1", ["2"], ct));
+        yield return Read("ArtworkWritebackRepository.QueryMusicAssetIdsAfter", (conn, ct) => ArtworkWritebackRepository.QueryMusicAssetIdsAfter(conn, null, 40, ct));
+        yield return Read("MusicAlbumManifestReadRepository.QueryCandidates", (conn, ct) => MusicAlbumManifestReadRepository.QueryCandidates(conn, 100, ["blocked"], ct));
+        yield return Read("MusicBrainzCandidateReadRepository.QueryCandidates", (conn, ct) => MusicBrainzCandidateReadRepository.QueryCandidates(conn, 25, ["blocked"], ct));
+        yield return Read("ReaderTitleReadRepository.QueryTopLineFacts", (conn, ct) => ReaderTitleReadRepository.QueryTopLineFacts(conn, Guid.NewGuid(), ct));
+        yield return Read("ReaderNextIssueReadRepository.QueryOwningWork", (conn, ct) => ReaderNextIssueReadRepository.QueryOwningWork(conn, Guid.NewGuid(), ct));
+        yield return Read("ReaderNextIssueReadRepository.QueryOwnedMembers", (conn, ct) => ReaderNextIssueReadRepository.QueryOwnedMembers(conn, Guid.NewGuid(), ct));
+        yield return Read("AccountPasskeyStoreRepository.QueryPasskeyJson", (conn, ct) => AccountPasskeyStoreRepository.QueryPasskeyJson(conn, Guid.NewGuid(), ct));
+        yield return Read("AuthorizedDisplayProjectionReadRepository.QueryAuthorizedAssets", (conn, ct) => AuthorizedDisplayProjectionReadRepository.QueryAuthorizedAssets(conn, false, ct));
+        yield return Read("CatalogueResourceReadRepository.QueryAssetResource", (conn, ct) => CatalogueResourceReadRepository.QueryAssetResource(conn, Guid.NewGuid(), ct));
+        yield return Read("CatalogueResourceReadRepository.QueryEntityAssetIds", (conn, ct) => CatalogueResourceReadRepository.QueryEntityAssetIds(conn, "unknown", Guid.NewGuid(), ct));
+        yield return Read("ViewOtherPeopleReadRepository.QueryOtherPeople", (conn, ct) => ViewOtherPeopleReadRepository.QueryOtherPeople(conn, null, ct));
+        yield return Read("ViewPersistenceReadRepository.QueryAuthorizedContent", (conn, ct) => ViewPersistenceReadRepository.QueryAuthorizedContent(conn, Guid.NewGuid(), "primary", Guid.NewGuid(), ct));
+        yield return Read("ViewSharedContributionStoreRepository.QueryContribution", (conn, ct) => ViewSharedContributionStoreRepository.QueryContribution(conn, Guid.NewGuid(), ct));
+        yield return Read("ViewSharedTransferStoreRepository.QueryTransferFiles", (conn, ct) => ViewSharedTransferStoreRepository.QueryTransferFiles(conn, Guid.NewGuid(), ct));
     }
 
     [Theory]

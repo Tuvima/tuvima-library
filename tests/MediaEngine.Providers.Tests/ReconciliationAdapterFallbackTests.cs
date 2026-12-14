@@ -168,6 +168,38 @@ public sealed class ReconciliationAdapterFallbackTests
     }
 
     [Fact]
+    public void IssueBridgeKeepsResourceTypeAndDoesNotTurnTheRunOrClassificationIntoAnIssue()
+    {
+        var request = new WikidataResolveRequest
+        {
+            CorrelationKey = "issue",
+            MediaType = MediaType.Comics,
+            Title = "Issue 2",
+            SeriesTitle = "A Series",
+            IssueNumber = "2",
+            BridgeIds = new Dictionary<string, string>
+            {
+                [BridgeIdKeys.ComicVineId] = "123",
+                ["gcd_issue_id"] = "456",
+                ["gcd_series_id"] = "789",
+                ["gcd_id"] = "987",
+                [BridgeIdKeys.ComicVineVolumeId] = "111"
+            }
+        };
+        var query = BuildBridgeRequest(CreateAdapter(), request);
+        Assert.Equal(BridgeMediaKind.ComicIssue, query.MediaKind);
+        Assert.Equal(2, query.BridgeIds.Count);
+        Assert.Equal("4000-123", query.BridgeIds[BridgeIdKeys.ComicVineId]);
+        Assert.Equal("P11308", query.CustomWikidataProperties!["gcd_issue_id"]);
+        Assert.Equal("P5905", query.CustomWikidataProperties[BridgeIdKeys.ComicVineId]);
+        Assert.True(MediaEngine.Providers.Helpers.ComicIssueEvidence.Matches(request.BridgeIds, query.BridgeIds));
+        Assert.False(MediaEngine.Providers.Helpers.ComicIssueEvidence.Matches(request.BridgeIds,
+            new Dictionary<string, string> { [BridgeIdKeys.ComicVineId] = "4050-123" }));
+        Assert.False(MediaEngine.Providers.Helpers.ComicIssueEvidence.Matches(request.BridgeIds,
+            new Dictionary<string, string> { [BridgeIdKeys.ComicVineId] = "4000-123", ["gcd_issue_id"] = "789" }));
+    }
+
+    [Fact]
     public void BuildBridgeResolutionRequest_TvEpisodeInputUsesSeriesRollup()
     {
         var adapter = CreateAdapter();
@@ -406,6 +438,15 @@ public sealed class ReconciliationAdapterFallbackTests
     }
 
     [Fact]
+    public void ValidateP31ForMediaType_RejectsComicCharacterEvenWithAnAllowedClass()
+    {
+        var method = typeof(ReconciliationAdapter).GetMethod(
+            "ValidateP31ForMediaType", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.False((bool)method!.Invoke(CreateAdapter(),
+            [new[] { "Q1114461", "Q3297186" }, "Q123", MediaType.Comics, null])!);
+    }
+
+    [Fact]
     public void ValidateP31ForMediaType_AcceptsGraphicNovelForComicMatches()
     {
         var adapter = CreateAdapter();
@@ -574,7 +615,45 @@ public sealed class ReconciliationAdapterFallbackTests
     private static bool GetAttemptUsesPrimaryRollup(object attempt) =>
         (bool)attempt.GetType().GetField("Item3")!.GetValue(attempt)!;
 
-    private static ReconciliationAdapter CreateAdapter()
+    [Fact]
+    public async Task RateLimitPreservesRetryDeadlineAndDoesNotTriggerTextFallback()
+    {
+        var handler = new ThrottledHandler();
+        using var http = new HttpClient(handler);
+        using var reconciler = new WikidataReconciler(http, new WikidataReconcilerOptions
+        {
+            MaxInlineRetryAfter = TimeSpan.FromSeconds(1),
+            WikidataRateLimit = ProviderRateLimitOptions.Unthrottled,
+        });
+        var adapter = CreateAdapter(reconciler);
+        var request = new WikidataResolveRequest
+        {
+            CorrelationKey = "film",
+            MediaType = MediaType.Movies,
+            Title = "Example",
+            BridgeIds = new Dictionary<string, string> { ["imdb_id"] = "tt0903747" },
+            WikidataProperties = new Dictionary<string, string> { ["imdb_id"] = "P345" },
+            AllowConstrainedTextFallback = true,
+        };
+        var result = await adapter.ResolveAsync(request).WaitAsync(TimeSpan.FromSeconds(5));
+        var failure = Assert.IsType<MediaEngine.Domain.Jobs.RateLimitedDependencyException>(result.LookupFailure());
+        Assert.True(failure.RetryAfter > TimeSpan.FromMinutes(9));
+        Assert.Equal(1, handler.Count);
+    }
+
+    private sealed class ThrottledHandler : HttpMessageHandler
+    {
+        public int Count { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Count++;
+            var response = new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromMinutes(10));
+            return Task.FromResult(response);
+        }
+    }
+
+    private static ReconciliationAdapter CreateAdapter(WikidataReconciler? reconciler = null)
     {
         var config = new ReconciliationProviderConfig
         {
@@ -610,7 +689,7 @@ public sealed class ReconciliationAdapterFallbackTests
             config,
             new StubHttpClientFactory(),
             NullLogger<ReconciliationAdapter>.Instance,
-            new StubFuzzyMatchingService());
+            new StubFuzzyMatchingService(), reconciler: reconciler);
     }
 
     private sealed class StubHttpClientFactory : IHttpClientFactory

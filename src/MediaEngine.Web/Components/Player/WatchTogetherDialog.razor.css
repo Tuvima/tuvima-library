@@ -1,0 +1,49 @@
+.watch-together-dialog {
+    display: grid;
+    gap: var(--tl-space-3, 12px);
+}
+
+.watch-together-dialog__people,
+.watch-together-dialog__refused {
+    display: grid;
+    gap: var(--tl-space-1, 4px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.watch-together-dialog__person {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--tl-space-3, 12px);
+}
+
+.watch-together-dialog__avatar {
+    display: block;
+    width: 40px;
+    height: 40px;
+}
+
+.watch-together-dialog__lead,
+.watch-together-dialog__empty {
+    margin: 0;
+    color: var(--tl-text-muted);
+}
+
+.watch-together-dialog__note {
+    display: grid;
+    gap: var(--tl-space-1, 4px);
+    padding: var(--tl-space-3, 12px);
+    border: 1px solid var(--tl-border-subtle);
+    border-radius: var(--tl-radius-md, 8px);
+    color: var(--tl-text-muted);
+}
+
+.watch-together-dialog__link {
+    color: var(--tl-accent-primary);
+}
+
+.watch-together-dialog__loading {
+    min-height: 120px;
+}

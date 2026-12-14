@@ -211,7 +211,7 @@ class PhonePlayerLogicTest {
     private fun download(asset: String, show: String?, label: String?, state: DownloadState = DownloadState.Complete, expires: Long? = null, queued: Long = 0L) =
         DownloadRecord(
             assetId = asset, variantId = "v-$asset", title = "Title $asset", subtitle = label, artworkUrl = null, artworkPath = null,
-            entityType = "tvEpisode", showId = show, profileKey = "mobile-standard", state = state, bytesDone = 10, totalBytes = 10,
+            entityType = "tvEpisode", showId = show, profileKey = OfflineLogic.QUALITY_MOBILE, state = state, bytesDone = 10, totalBytes = 10,
             storedAtMs = 1L, expiresAtMs = expires, filePath = "/f/$asset", reportedToServer = true, variantRequested = true, error = null,
             queuedAtMs = queued, workId = "w-$asset",
         )

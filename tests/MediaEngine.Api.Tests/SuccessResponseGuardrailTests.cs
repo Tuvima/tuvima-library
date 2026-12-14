@@ -15,7 +15,6 @@ public sealed partial class SuccessResponseGuardrailTests
         "SaveCollectionDisplayOverrides",
         "CancelEncodeJob",
         "CancelMediaOperation",
-        "CompletePasswordReset",
         "DeleteAudiobookBookmark",
         "DeleteAudiobookChapterTitleOverride",
         "DeleteBookmark",
@@ -76,6 +75,8 @@ public sealed partial class SuccessResponseGuardrailTests
         "RetryMediaOperation",
         "StartAiModelDownload",
         "StreamAsset",
+        // A film's Mobile or High version is an mp4 file read with byte ranges, like the film itself, not JSON.
+        "StreamFilmVersion",
         "SetDetailDefaultSequence",
         "SetProfilePin",
         "DecideDevicePairing",
@@ -226,7 +227,8 @@ public sealed partial class SuccessResponseGuardrailTests
             RepoRoot,
             "src",
             "MediaEngine.Api",
-            "Program.cs"));
+            "DependencyInjection",
+            "EngineHostExtensions.cs"));
 
         Assert.Contains("options.CustomSchemaIds(", program, StringComparison.Ordinal);
         Assert.Contains("type.FullName", program, StringComparison.Ordinal);

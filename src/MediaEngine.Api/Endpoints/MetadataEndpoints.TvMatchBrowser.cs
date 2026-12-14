@@ -1,13 +1,15 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.Matching;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
+using static MediaEngine.Application.Metadata.EditorScopeRules;
+using static MediaEngine.Application.Metadata.TvdbShowOrderRules;
 
 namespace MediaEngine.Api.Endpoints;
 
@@ -100,7 +102,7 @@ public static partial class MetadataEndpoints
                 }
                 var name = await ReadTvdbShowNameAsync(tvdb, seriesId, show, ct);
                 return Results.Ok(new TvMatchBrowserSeasonsDto(seriesId, name,
-                    TvMatchBrowserMapper.MapSeasons(show, seriesId, context.CurrentSeasonId),
+                    TvMatchBrowserMapper.MapSeasons(show, seriesId, context.CurrentSeasonId, context.Order),
                     TvMatchBrowserMapper.GenreText(show), TvdbText(show, "overview"), TvdbText(show, "year"), TvdbText(show, "image")));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -130,7 +132,7 @@ public static partial class MetadataEndpoints
                 {
                     return ApiErrors.NotFound("That show is no longer on TheTVDB.");
                 }
-                var season = TvMatchBrowserMapper.MapSeasons(show, seriesId, context.CurrentSeasonId)
+                var season = TvMatchBrowserMapper.MapSeasons(show, seriesId, context.CurrentSeasonId, context.Order)
                     .FirstOrDefault(item => item.SeasonNumber == seasonNumber);
                 if (season is null)
                 {
@@ -138,7 +140,7 @@ public static partial class MetadataEndpoints
                 }
                 var name = await ReadTvdbShowNameAsync(tvdb, seriesId, show, ct);
                 var ordered = await tvdb.GetAllPagesAsync("tvdb", "series_episodes",
-                    ProviderApiClient.Args(("id", seriesId), ("season_type", "default"), ("lang", "eng")), ct);
+                    ProviderApiClient.Args(("id", seriesId), ("season_type", context.Order), ("lang", "eng")), ct);
                 var inSeason = TvMatchBrowserMapper.SelectSeasonEpisodes(ordered, season);
                 var files = new Dictionary<string, Guid>(StringComparer.Ordinal);
                 foreach (var node in inSeason)
@@ -188,9 +190,9 @@ public static partial class MetadataEndpoints
                 }
                 var name = await ReadTvdbShowNameAsync(tvdb, seriesId, show, ct);
                 var ordered = await tvdb.GetAllPagesAsync("tvdb", "series_episodes",
-                    ProviderApiClient.Args(("id", seriesId), ("season_type", "default"), ("lang", "eng")), ct);
+                    ProviderApiClient.Args(("id", seriesId), ("season_type", context.Order), ("lang", "eng")), ct);
                 var found = TvMatchBrowserMapper.FindByAbsoluteNumber(
-                    ordered, seriesId, name, TvMatchBrowserMapper.MapSeasons(show, seriesId, context.CurrentSeasonId), absoluteNumber);
+                    ordered, seriesId, name, TvMatchBrowserMapper.MapSeasons(show, seriesId, context.CurrentSeasonId, context.Order), absoluteNumber);
                 return found is null ? ApiErrors.NotFound($"This show has no episode numbered {absoluteNumber} straight through.") : Results.Ok(found);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -204,7 +206,7 @@ public static partial class MetadataEndpoints
     }
 
     private sealed record TvMatchBrowserContext(
-        IResult? Error, string? CurrentSeasonId, string? CurrentEpisodeId);
+        IResult? Error, string? CurrentSeasonId, string? CurrentEpisodeId, string Order = "default");
 
     private static async Task<TvMatchBrowserContext> ResolveTvMatchBrowserContextAsync(
         Guid entityId, string seriesId, HttpContext http, ICanonicalValueRepository canonicals,
@@ -235,7 +237,9 @@ public static partial class MetadataEndpoints
                 ? GetCanonicalValue(BuildLatestCanonicalMap(await canonicals.GetByEntityAsync(scope.FieldEntityId, ct)), key)
                 : null;
 
-        return new(null, await ValueAsync("season", BridgeIdKeys.TvdbSeasonId), await ValueAsync("episode", BridgeIdKeys.TvdbEpisodeId));
+        var order = await TvMatchOrderReader.ReadAsync(canonicals, root.FieldEntityId, seriesId, ct);
+        return new(null, await ValueAsync("season", BridgeIdKeys.TvdbSeasonId),
+            await ValueAsync("episode", BridgeIdKeys.TvdbEpisodeId), order);
     }
 
     private static async Task<string> ReadTvdbShowNameAsync(

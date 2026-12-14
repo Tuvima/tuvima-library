@@ -291,7 +291,7 @@ public sealed class DevicesPageTests : AsyncBunitContext
         Assert.Contains("owner@example.test", owner.TextContent, StringComparison.Ordinal);
         Assert.Equal(2, owner.QuerySelectorAll("[data-session-row]").Length);
         Assert.Single(owner.QuerySelectorAll("[data-session-tag='this-device']"));
-        Assert.Contains("No email", cut.Find($"[data-session-person='{_handler.MaryAccount}']").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Mary", cut.Find($"[data-session-person='{_handler.MaryAccount}']").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -383,16 +383,30 @@ public sealed class DevicesPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public void ProfileQueryValue_ThatIsNotAPersonTheAdministratorCanSee_LeavesTheFilterOnAll()
+    public void ProfileQueryValue_ThatIsNotAPersonTheAdministratorCanSee_FallsBackToOwnAccount()
     {
         SignIn(DevicesScope.HouseholdAdministrator);
         Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()
             .NavigateTo($"/settings/security/devices?profile={_handler.MaryProfile}");
         var cut = Render<DevicesTab>();
 
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-device-row]")));
+        Assert.Empty(cut.FindAll("[data-devices-filters]"));
+        Assert.Contains("That profile is unavailable", cut.Markup);
+    }
+
+    [Fact]
+    public void Administrator_StartsOnOwnAccountAndCanChooseManagedDevices()
+    {
+        SignIn(DevicesScope.ServerAdministrator);
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()
+            .NavigateTo("/settings/security/devices");
+        var cut = Render<DevicesTab>();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-device-row]")));
+        Assert.Empty(cut.FindAll("[data-devices-filters]"));
+        cut.Find("select[data-devices-scope]").Change("managed");
         cut.WaitForElement("[data-devices-filter='profile']");
-        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("[data-device-row]").Count));
-        Assert.Equal(string.Empty, cut.Find("select[data-devices-filter='profile']").GetAttribute("value") ?? string.Empty);
+        cut.WaitForAssertion(() => Assert.True(cut.FindAll("[data-device-row]").Count > 1));
     }
 
     [Fact]
@@ -590,6 +604,8 @@ public sealed class DevicesPageTests : AsyncBunitContext
 
     private void SignIn(DevicesScope scope)
     {
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()
+            .NavigateTo("/settings/security/devices?scope=managed");
         _handler.Scope = scope;
         _session.Set("session", _handler.OwnerAccount, _handler.OwnerProfile, _handler.CurrentSession, _handler.Authority(scope));
     }

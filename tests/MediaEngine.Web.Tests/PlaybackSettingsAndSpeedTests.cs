@@ -274,12 +274,12 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task PlaybackSettings_SkipBackOffersFiveTenFifteenAndThirtySecondsAndSkipForwardTenThirtySixtyAndNinety()
+    public async Task PlaybackSettings_SkipBackOffersFiveTenFifteenAndThirtySecondsAndSkipForwardTenFifteenThirtyAndSixty()
     {
         var cut = await OpenSettingsAsync(PlaybackBarMedia.Movie);
 
         Assert.Equal(["5", "10", "15", "30"], cut.FindAll("[data-psp-row='skip-back'] option").Select(option => option.GetAttribute("value")));
-        Assert.Equal(["10", "30", "60", "90"], cut.FindAll("[data-psp-row='skip-forward'] option").Select(option => option.GetAttribute("value")));
+        Assert.Equal(["10", "15", "30", "60"], cut.FindAll("[data-psp-row='skip-forward'] option").Select(option => option.GetAttribute("value")));
         Assert.Equal("10", cut.Find("[data-psp-row='skip-back'] select").GetAttribute("value"));
         Assert.Equal("30", cut.Find("[data-psp-row='skip-forward'] select").GetAttribute("value"));
     }
@@ -413,6 +413,34 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
             "How it is playing", "Delivery: Converting for this browser", "Why: This browser cannot play HEVC.", "Connection: Home network · 85 Mb/s",
             "Buffer: 12 s ahead", "Playing on: Edge on Windows",
         ], InfoLines(cut)));
+    }
+
+    [Fact]
+    public async Task PlaybackInformation_ForAPictureWhoseColorsAreConverted_NotesItBesideTheRange()
+    {
+        var module = JSInterop.SetupModule("./js/playback-information.js");
+        module.Setup<string?>("clientName").SetResult("Edge on Windows");
+        module.Setup<int?>("bufferAhead", PlaybackRemoteController.VideoElementId).SetResult(12);
+        var manifest = FourKHdrConvertingVideo() with
+        {
+            PlaybackPath = new PlaybackPathDto { Rung = PlaybackRungs.EncodePicture, ToneMapped = true, ToneMapRanOn = PlaybackEncodePlaces.Processor },
+        };
+
+        var cut = await OpenInformationAsync(PlaybackBarMedia.Movie, manifest);
+
+        cut.WaitForAssertion(() => Assert.Contains("Color: HDR10 · Color converted", InfoLines(cut)));
+    }
+
+    [Fact]
+    public async Task PlaybackInformation_ForAPictureWhoseColorsAreNotConverted_HasNoNote()
+    {
+        var module = JSInterop.SetupModule("./js/playback-information.js");
+        module.Setup<string?>("clientName").SetResult("Edge on Windows");
+        module.Setup<int?>("bufferAhead", PlaybackRemoteController.VideoElementId).SetResult(12);
+
+        var cut = await OpenInformationAsync(PlaybackBarMedia.Movie, FourKHdrConvertingVideo());
+
+        cut.WaitForAssertion(() => Assert.Contains("Color: HDR10", InfoLines(cut)));
     }
 
     private static PlaybackManifestDto Converting(string rung, string reason, PlaybackProfileDto profile, PlaybackTechnicalInfoDto technical, string ranOn = PlaybackEncodePlaces.None) => new()
@@ -874,14 +902,14 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
         var cut = await OpenVideoGearAsync();
 
         await cut.Find("[data-psp-row='skip-back'] select").ChangeAsync(new ChangeEventArgs { Value = "15" });
-        await cut.Find("[data-psp-row='skip-forward'] select").ChangeAsync(new ChangeEventArgs { Value = "90" });
+        await cut.Find("[data-psp-row='skip-forward'] select").ChangeAsync(new ChangeEventArgs { Value = "60" });
 
         cut.WaitForAssertion(() => Assert.Equal(2, saved.Count));
         Assert.Equal(profile, saved[^1].ProfileId);
         Assert.Equal(15, saved[^1].Watching.SkipBackSeconds);
-        Assert.Equal(90, saved[^1].Watching.SkipForwardSeconds);
+        Assert.Equal(60, saved[^1].Watching.SkipForwardSeconds);
         Assert.Equal(15, playback.SkipBackSeconds);
-        Assert.Equal(90, playback.SkipForwardSeconds);
+        Assert.Equal(60, playback.SkipForwardSeconds);
     }
 
     [Fact]
@@ -948,7 +976,7 @@ public sealed class PlaybackSettingsAndSpeedTests : AsyncBunitContext
 
     [Theory]
     [InlineData(true, PlaybackSkipDirection.Back, new[] { 5, 10, 15, 30 })]
-    [InlineData(true, PlaybackSkipDirection.Forward, new[] { 10, 30, 60, 90 })]
+    [InlineData(true, PlaybackSkipDirection.Forward, new[] { 10, 15, 30, 60 })]
     [InlineData(false, PlaybackSkipDirection.Back, new[] { 10, 15, 30 })]
     [InlineData(false, PlaybackSkipDirection.Forward, new[] { 15, 30, 60 })]
     public void SkipChoices_OfferExactlyTheLengthsTheEngineAcceptsForEachMedia(bool video, PlaybackSkipDirection direction, int[] expected)

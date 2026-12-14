@@ -33,7 +33,7 @@ public sealed class ServerFolderPickerUiTests
     public void Picker_ShowsPathsExactlyAsTheEngineReportsThemWithNoHostTranslation()
     {
         var picker = Read("src/MediaEngine.Web/Components/Shared/ServerFolderPicker.razor");
-        var engine = Read("src/MediaEngine.Api/Services/Settings/ServerFolderBrowserService.cs");
+        var engine = Read("src/MediaEngine.Application/Settings/ServerFolderBrowserService.cs");
 
         // The line above the list and the footer take the Engine's own text (display path / validated path), never a host-mapped one.
         Assert.Contains("_selectedPathText = browse.DisplayPath", picker, StringComparison.Ordinal);
@@ -171,7 +171,7 @@ public sealed class ServerFolderPickerUiTests
         var picker = Read("src/MediaEngine.Web/Components/Shared/ServerFolderPicker.razor");
         var preflight = Read("src/MediaEngine.Web/Components/Setup/SetupToolsStage.razor");
 
-        Assert.Contains("\"metadata\" => \"Metadata\"", stepper, StringComparison.Ordinal);
+        Assert.Contains("\"metadata\" => \"Language\"", stepper, StringComparison.Ordinal);
         Assert.Contains("\"welcome\" => \"Your Library\"", stepper, StringComparison.Ordinal);
         Assert.DoesNotContain("ProviderStatus(", providers, StringComparison.Ordinal);
         Assert.Contains("Media locations", picker, StringComparison.Ordinal);

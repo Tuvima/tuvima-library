@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -112,6 +113,7 @@ public sealed class VaultExistenceLeakTests : IAsyncLifetime
             ["EvaluateFeatureAsync"] = _ => ValueTask.FromResult(AuthorizationDecision.Allow()),
             ["EvaluateLibraryAsync"] = _ => ValueTask.FromResult(AuthorizationDecision.Allow()),
         }));
+        services.AddScoped<ViewLibraryCapacityService>();
 
         var (status, body) = await CallAsync(Route("GetLibraryCapacity"), services.BuildServiceProvider(), "?area=watch");
 

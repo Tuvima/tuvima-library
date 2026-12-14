@@ -43,12 +43,34 @@ as a Tizen or webOS app.
   the transport and tool rows with right-hand panels, paused details, and an
   Up next end card from `/api/v1/details/show/{id}/next-episodes` (see Player
   below).
+- **Watch together** (`watch-together.js`): no live channel, so the TV reads
+  `GET /api/v1/watch-together/invites` and the room (`GET .../sessions/{id}`) about every
+  2 seconds. An invitation shows as a window ("Alex invited you to watch together", Join,
+  Not now; never over a playing picture). Join (`POST .../join`) opens the player at the
+  room's place; the player reports its place about every 2 seconds (`POST .../report`) and
+  does what the Engine's advice says (hold, jump, small speed nudge), the same mapping as
+  the Dashboard. A pause, play, jump or speed change on the TV is sent to the room
+  (`POST .../control`); a room change of file opens that file here. Leave (a button in the
+  tool row, or Back) calls `POST .../leave`; a room that ended is said in a plain sentence.
+  Chat is below.
+- **Watch together chat** (`watch-together-chat.js`, spec `watch-together-v5` WP10, decisions D34 to D38): read only. The
+  Engine says whether chat can be offered (`GET .../sessions/{id}/chat`), keeps the first-use card and this profile's answer
+  (`GET` and `PUT .../chat/card`) and signs a seat ticket (`POST .../chat/seat`); it never sees a message. The words go straight to
+  Tuvima Social over one WebSocket whose first frame is `{ t: "join", ticket, pass }`. A TV not paired with Tuvima ID gets the status
+  `hidden` and draws nothing about chat. Otherwise the player gains a **Chat** tool: the first-use card (Chat or Not now), then the
+  latest messages, four reactions on the remote (Laugh, Wow, Heart, Sad; at most five a second) and "Chat on your phone" (a TV does not
+  write, mute, block or report), plus a three-line strip over the picture while the panel is closed. After the 6-hour chat pass ends a
+  quiet "Sign in again to keep chatting" line shows and playback is never touched. A TV holding no pass signs in for chat with the device
+  flow (a large code approved at Tuvima ID, scope `rooms`). Nothing is stored: the pass and messages live in memory and go when the room
+  is left. Tuvima ID's address and this app's client id come from the Engine's chat status (`tuvimaIdAddress`, `tuvimaIdClientId`; `createPass().learn`), and
+  the code step reads "Chat is unavailable" until a status gives both (and Tuvima ID would need to allow this app's origin for the browser calls).
+  Tests: `tests/native/tv-web-chat.test.js`.
 - **Profiles**: `GET /api/v1/devices/current/profiles` and
   `POST /api/v1/devices/current/switch-profile`. A person without an avatar
   shows their initials. `428` opens an on-screen PIN pad; `403`, `409` and `429`
   show a plain message.
 - **Settings**: video quality (caps the adaptive ladder), HEVC on or off,
-  profile, server, and Sign out, which revokes the device
+  Row density (Normal, Compact or Large), Reduce animation, profile, server, and Sign out, which revokes the device
   (`DELETE /api/v1/devices/{deviceId}`) and forgets the tokens.
 
 ## Tokens and refresh
@@ -108,9 +130,10 @@ the `Authorization` and `Content-Type` headers, no credentials, and only routes
 the app door allows. See `docs/reference/configuration.md`.
 
 The client sends its bearer token only to the paired server's address (artwork
-and caption addresses on other hosts get no token). Back on the first screen
-leaves the app through the platform (`tizen.application...exit()`, or
-`webOS.platformBack()` / `window.close()` on webOS); in a desktop browser it does
+and caption addresses on other hosts get no token). Leaving the app goes through
+the platform (`tizen.application...exit()`, or `webOS.platformBack()` /
+`window.close()` on webOS) and only ever happens from Home after the question
+"Leave Library?" (see the remote rules below); in a desktop browser it does
 nothing.
 
 ## Remote control and layout
@@ -123,15 +146,78 @@ is 24 px at 1080p (it scales with the screen height), every control is at least
 56 px, content keeps 5 percent safe margins, and the focused control has a white
 ring.
 
+### Remote rules (spec `tv-speed-and-remote-navigation`, D4 to D6)
+
+The decisions live in `tv-rules.js` (no DOM, tested by `tests/native/tv-web-rules.test.js`); `app.js` and `nav.js` act on them.
+
+- **Back goes up one level.** The screen before this one; a tab or page with nothing before it goes to Home; on Home the first
+  Back moves the focus to the top bar and the next one asks "Leave Library?" (Back on that question says no). Only the
+  confirmed Leave closes the app. The start, connect and pair screens ignore Back.
+- **Focus never jumps when content finishes loading.** A screen shows placeholder shapes while it loads, and when its content
+  arrives it takes the focus only if the person has not moved it since asking for the screen (`nav.moves()`); it then restores the
+  remembered element, else a preferred one, else the first. When "Load more" had the focus and goes, the first new tile gets it.
+- **Long rows wrap.** In a row of 10 or more tiles (a long season), Left on the first tile goes to the last and Right on the last
+  goes to the first.
+- **PIN entry** takes the number keys (top row, number pad and the remote's 0 to 9, which the Tizen package registers) and
+  Backspace or Delete; Enter submits once digits were typed and otherwise presses the focused pad button. Escape and the remote's
+  Back still cancel.
+- **Play on a focused tile plays it** (the Play and Play/Pause keys; a show plays its next episode, a movie or song its file).
+  Books and groups say "Press OK to open this." **OK (Enter) still opens the tile's page**, except on a Continue card and on an
+  episode tile, which already play.
+- **The player has Previous and Next** (transport buttons, dimmed when there is none).
+
+### Device settings (kept on this TV only)
+
+**Row density** (Normal, Compact, Large) changes the tile sizes and gaps, and **Reduce animation** turns off transitions, the
+focus zoom and the placeholder pulse. Both are `localStorage` entries (`tuvima.tv.density`, `tuvima.tv.reduceAnimation`) that
+are never sent to the Engine and survive Sign out. Reduce animation is on by default on a slow TV: about 400 ms after the first
+start, `requestAnimationFrame` times 30 frames and a median frame slower than 28 ms stores `tuvima.tv.speedProbe = slow`
+(`tv-rules.js`, tune `SLOW_FRAME_MS` after the first real measurements). A choice made in Settings always wins over the probe.
+
+### Smaller Home rows (spec `tv-speed-and-remote-navigation`, D7)
+
+Home asks for `GET /api/v1/display/home?includeCatalog=false&limit=12` (`TV.rules.HOME_ROW_LIMIT`); a row the Engine cut says `hasMore`.
+When the focus gets within four cards of the last loaded one (`TV.rules.shouldLoadMore`), the row reads the next 12 from
+`GET /api/v1/display/shelves/{key}?offset={cards held}&limit=12` and adds them before its "See all" tile. A page that fails shows a toast
+and is tried again on the next focus move; a row still waiting for more does not wrap (wrapping starts once the last page is in).
+Continue and Recently added keep their own routes and sizes.
+
+### Frame-rate matching
+
+Not offered on the TV web app (spec `hdr-and-surround`, D5): a web page plays video through the browser's `<video>` element on Tizen and
+webOS, and neither exposes a way to ask the television for a display mode or refresh rate. Samsung and LG sets switch (or do not) by
+their own picture settings.
+
+### Speed measurement (`?perf=1`)
+
+`perf.js` times the spec's D2 numbers on the device: first usable Home (page start to Home drawn and focused), a focus move (key to
+the ring painted, two frames later), a title page opened a second time (warm), and playback start (Play to the first frame). Open
+the app with `?perf=1` (it stays on in that browser until `?perf=0`): each number is logged as `[tv-perf]`, shown on a line at the
+bottom of the screen, and the report is kept in `localStorage['tuvima.tv.perf.report']`. Copy that into a file, one per device, and run
+
+```
+node clients/tv-web/tools/measure.mjs samsung.json lg.json
+node clients/tv-web/tools/measure.mjs --budget
+```
+
+It prints a table per platform against the budget (4 s, 100 ms, 1 s, 5 s, judged on the 95th percentile) and exits 1 on a miss,
+2 when a number was never measured. "From cache" is measured as the second open of a title in the same session (its artwork is
+cached; the client keeps no cache of the details answer itself). A packaged Samsung or LG app has no address bar, so open the
+client once from the Dashboard's address with `?perf=1` to switch it on, or set the localStorage flag from the web inspector.
+
 ## Files
 
 | File | Role |
 | --- | --- |
 | `index.html` | Page shell; loads the classic scripts in order |
 | `api.js` | Server address, pairing, token rotation, display, details, playback calls, artwork |
+| `tv-rules.js` | Remote rules and device settings logic with no DOM: what Back does, row wrapping, PIN keys, density choices, the Reduce animation default and the speed probe (Node-testable) |
+| `perf.js` | Speed measurements against the TV speed budget (`?perf=1`); no DOM in its logic (Node-testable) |
+| `tools/measure.mjs` | Reads saved speed reports and prints them against the budget |
 | `universe.js` | Universe page logic (totals, cast and adaptation lines, which rows each Series shows); no DOM |
 | `nav.js` | Key map and spatial navigation |
 | `find-another.js` | Find another (subtitles): the one-second rest rule, read-once cache, key map and wording (no DOM, Node-testable) and the window |
+| `watch-together-chat.js` | Watch Together chat (read only): surface rules, frames, retry rules, room log, the chat pass and device sign-in, panel and strip models (no DOM, Node-testable) |
 | `player-logic.js` | Player decisions with no DOM: transport and tool rows, the tv-keys key map, panel state, the one line, end card, episode and bookmark rows, skip seconds (Node-testable) |
 | `player.js` | hls.js player: controls overlay, the four side panels and Lyrics, captions, resume, heartbeat, end card |
 | `app.js` | Screens and routing |
@@ -148,7 +234,9 @@ pwsh -NoProfile -File tests/native/Test-TvWebClient.ps1
 The gate runs `node --check` on every script, refuses hard-coded server
 addresses and credentials, checks the required screens and routes, checks the
 wire names against `tests/fixtures/native-client-v1`, and runs the Node
-behaviour checks for the API layer, the Universe page logic, remote input and the player logic
+behaviour checks for the API layer, the Universe page logic, remote input, the remote rules
+(`tv-web-rules.test.js`, `tv-web-remote.test.js`, `tv-web-app.test.js`: Back, focus on load, PIN keys, Play key, density and
+Reduce animation, against a fake page), the speed measurements (`tv-web-perf.test.js`) and the player logic
 (`tv-web-player.test.js`, which also compares the player's words and rows with the
 contract file).
 

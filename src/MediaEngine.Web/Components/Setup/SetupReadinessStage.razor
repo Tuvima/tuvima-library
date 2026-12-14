@@ -1,5 +1,6 @@
 @namespace MediaEngine.Web.Components.Setup
 @using MediaEngine.Contracts.Setup
+@using MediaEngine.Web.Components.Settings.MobileVersions
 @inject IStringLocalizer<SharedStrings> L
 
 <div class="setup-stage-content">
@@ -48,6 +49,10 @@
                 </article>
             }
         </div>
+        @* The Mobile versions row (spec mobile-versions-of-films D8, WP12; Shy 2026-12-02): it sits on the last step because the Tools step comes before
+           Libraries, so no film library exists yet there. Switch on by default and "Change hours"; shown only once a Managed film library exists, and it never
+           holds Open my library back. *@
+        <MobileVersionsToolsRow InSetup="true" FfmpegReady="@FfmpegReady" />
         @if (DownloadRunning)
         {
             <AppAlert Tone="AppUiTone.Info" data-testid="setup-download-note">@L["SetupReadinessStage_ADownloadIsStillRunning"]</AppAlert>
@@ -77,9 +82,11 @@
             ? L["SetupReadinessStage_HereIsHowSetupWent"].Value
             : "A few things need attention before you open your library.";
 
+    private bool FfmpegReady => Tools?.Tools.Any(tool => tool.Id == ToolRequirementIds.Ffmpeg && tool.State == ToolRequirementStates.Ready) == true;
+
     private bool DownloadRunning => Tools?.Tools.Any(tool => tool.State == ToolRequirementStates.Downloading) == true;
 
-    private static string CapabilityLabel(string key) => key switch { "welcome" => "Welcome", "profile" => "Your profile", "tools" => "Tools", "libraries" => "Libraries", "metadata" => "Metadata", _ => key.Replace('-', ' ') };
+    private static string CapabilityLabel(string key) => key switch { "welcome" => "Welcome", "profile" => "Your profile", "tools" => "Tools", "libraries" => "Libraries", "metadata" => "Language", _ => key.Replace('-', ' ') };
     private static string CapabilityIcon(string key) => key switch { "welcome" => AppMaterialIcons.Outlined.Dns, "tools" => AppMaterialIcons.Outlined.Build, "profile" => AppMaterialIcons.Outlined.PersonOutline, "libraries" => AppMaterialIcons.Outlined.FolderOpen, "metadata" => AppMaterialIcons.Outlined.Storage, _ => AppMaterialIcons.Outlined.CheckCircleOutline };
     private static string StatusLabel(string status) => status switch { "passed" => "Ready", "deferred" => "Later", "blocked" => "Needs attention", _ => "Needs attention" };
     private static AppUiTone StatusTone(string status) => status switch { "passed" => AppUiTone.Success, "deferred" => AppUiTone.Neutral, _ => AppUiTone.Error };

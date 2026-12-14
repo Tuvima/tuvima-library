@@ -44,6 +44,9 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapBookmarkFrameEndpoints();
         app.MapEditorBookmarkEndpoints();
         app.MapCompanionEndpoints();
+        app.MapWatchTogetherEndpoints();
+        app.MapWatchTogetherChatEndpoints();
+        app.MapWatchTogetherAnnouncementEndpoints();
         app.MapReadEndpoints();
         app.MapReaderEndpoints();
         app.MapIngestionEndpoints();
@@ -97,7 +100,17 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapPluginEndpoints();
         app.MapPluginSourceEndpoints();
         app.MapNotificationEndpoints();
+        app.MapSmallExtrasEndpoints();
+        app.MapTuvimaIdEndpoints();
+        app.MapTuvimaIdSignInEndpoints();
+        app.MapPlayerConvenienceEndpoints();
+        app.MapMusicRadioEndpoints();
+        app.MapMobileVersionEndpoints();
         app.MapBackupDestinationEndpoints();
+        app.MapLiveTvEndpoints();
+        app.MapLiveTvChannelEndpoints();
+        app.MapLiveTvStreamEndpoints();
+        app.MapLiveTvRecordingEndpoints();
         app.MapPluginHostEndpoints();
         app.MapPluginPageEndpoints();
         app.MapApprovalEndpoints();

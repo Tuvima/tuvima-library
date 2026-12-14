@@ -1,5 +1,5 @@
 using Dapper;
-using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
@@ -162,7 +162,7 @@ public sealed class MatchRemovalEditSessionTests : IDisposable
             .AddSingleton<ISystemActivityRepository>(new SystemActivityRepository(database))
             .BuildServiceProvider()
             .GetRequiredService<IServiceScopeFactory>();
-        return new EditSessionService([new MatchRemovalEditSessionChangeHandler(scopes)], NullLogger<EditSessionService>.Instance);
+        return new EditSessionService([new MatchRemovalEditSessionChangeHandler(scopes)], NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
     }
 
     private static EditSessionRequest Request(bool previewOnly, Guid item) => new()

@@ -8,8 +8,8 @@ namespace MediaEngine.Storage.Backup;
 /// <summary>
 /// Writes and reads a <see cref="BackupExport"/> as the <c>data/</c> part of a backup archive:
 /// <c>data/configuration/&lt;table&gt;.json</c>, <c>data/personal/&lt;table&gt;.json</c>,
-/// <c>data/choices/&lt;table&gt;.json</c>, <c>data/corrections/&lt;table&gt;.json</c>, <c>data/titles.json</c> and
-/// <c>data/contents.json</c>. Values keep their SQLite storage class: JSON null, number (an integer has no fraction or
+/// <c>data/choices/&lt;table&gt;.json</c>, <c>data/corrections/&lt;table&gt;.json</c>, <c>data/titles.json</c>,
+/// <c>data/fixes.json</c> (the kept fixes, written only when there are some) and <c>data/contents.json</c>. Values keep their SQLite storage class: JSON null, number (an integer has no fraction or
 /// exponent, a real always does), string, <c>{"b64": "..."}</c> for a BLOB, <c>{"title": "t1"}</c> for a reference to a
 /// title (with <c>"text": true</c> when the original id was TEXT rather than a BLOB) and <c>{"portable": "..."}</c> for
 /// a value that was protected with one computer's key and is written readable so any computer can use it.
@@ -30,6 +30,18 @@ public static class BackupArchiveFormat
 
     /// <summary>The recognition data of every title the rows refer to.</summary>
     public const string TitlesEntry = "data/titles.json";
+
+    /// <summary>
+    /// The kept fixes (backup and restore spec D21, D22): each a file fingerprint and the fix, with its target named by canonical id.
+    /// Written only when there is at least one; a backup without the entry holds none.
+    /// </summary>
+    public const string FixesEntry = "data/fixes.json";
+
+    /// <summary>
+    /// The folder of entries only a Tuvima Cloud backup carries (the server's Tuvima ID key, spec tuvima-cloud-backup D5). The data reader skips it when
+    /// reading a backup to restore; the Engine's restore reads the entries itself.
+    /// </summary>
+    public const string CloudEntryFolder = "cloud/";
 
     /// <summary>The counts and the kind of backup.</summary>
     public const string ContentsEntry = "data/contents.json";
@@ -61,6 +73,11 @@ public static class BackupArchiveFormat
 
         WriteEntry(archive, ContentsEntry, writer => WriteContents(writer, export.Contents));
         WriteEntry(archive, TitlesEntry, writer => WriteTitles(writer, export.Titles));
+        if (export.KeptFixes.Count > 0)
+        {
+            WriteEntry(archive, FixesEntry, writer => KeptFixJson.WriteAll(writer, export.KeptFixes));
+        }
+
         foreach (var table in export.Tables)
         {
             var (folder, kind) = table.Kind switch
@@ -108,6 +125,7 @@ public static class BackupArchiveFormat
         var corrections = new List<BackupExportTable>();
         JsonDocument? titlesDocument = null;
         JsonDocument? contentsDocument = null;
+        var keptFixes = new List<KeptFix>();
         try
         {
             if (archive.Entries.Count > maxEntries)
@@ -144,6 +162,8 @@ public static class BackupArchiveFormat
                     && (string.Equals(name, "manifest.json", StringComparison.Ordinal)
                         // The optional sealed keys entry (Encrypted keys EK2) is read by the Engine, not by the data reader.
                         || string.Equals(name, "keys.sealed", StringComparison.Ordinal)
+                        // The cloud backup's own entries (the server's key, spec tuvima-cloud-backup D5): read by the Engine's restore, not by the data reader.
+                        || name.StartsWith(CloudEntryFolder, StringComparison.Ordinal)
                         || name.StartsWith("config/", StringComparison.Ordinal)))
                 {
                     continue;
@@ -164,6 +184,11 @@ public static class BackupArchiveFormat
                 else if (name == TitlesEntry)
                 {
                     titlesDocument = ParseEntry(entry, budget);
+                }
+                else if (name == FixesEntry)
+                {
+                    using var fixesDocument = ParseEntry(entry, budget);
+                    keptFixes = KeptFixJson.ReadAll(fixesDocument.RootElement);
                 }
                 else if (TryTableEntry(name, out var folder, out var table))
                 {
@@ -213,7 +238,7 @@ public static class BackupArchiveFormat
                 }
             }
 
-            return new BackupExport(tables, choices, titles, ReadContents(contentsDocument.RootElement), corrections);
+            return new BackupExport(tables, choices, titles, ReadContents(contentsDocument.RootElement), corrections) { KeptFixes = keptFixes };
         }
         catch (Exception ex) when (ex is FormatException or OverflowException or InvalidOperationException)
         {
@@ -262,6 +287,8 @@ public static class BackupArchiveFormat
         writer.WriteNumber("correction_rows", contents.CorrectionRows);
         writer.WriteNumber("portable_values_kept_machine_bound", contents.PortableValuesKeptMachineBound);
         writer.WriteNumber("withheld_rows", contents.WithheldRows);
+        writer.WriteNumber("kept_fix_rows", contents.KeptFixRows);
+        writer.WriteNumber("kept_fixes_left_out", contents.KeptFixesLeftOut);
         writer.WriteEndObject();
     }
 
@@ -503,7 +530,9 @@ public static class BackupArchiveFormat
     private static BackupTableRule RuleFor(string folder, string table)
     {
         var rule = BackupTableClassification.Find(table);
-        if (rule is null || !string.Equals(rule.Table, table, StringComparison.Ordinal))
+        if (rule is null
+            || !string.Equals(rule.Table, table, StringComparison.Ordinal)
+            || BackupTableClassification.WrittenAsOwnEntry.Contains(table))
         {
             throw new InvalidDataException($"The backup holds a table this version does not know: {table}.");
         }
@@ -791,7 +820,9 @@ public static class BackupArchiveFormat
             RequiredInt(root, "dropped_rows"),
             RequiredInt(root, "correction_rows"),
             RequiredInt(root, "portable_values_kept_machine_bound"),
-            RequiredInt(root, "withheld_rows"));
+            RequiredInt(root, "withheld_rows"),
+            OptionalInt(root, "kept_fix_rows") ?? 0,
+            OptionalInt(root, "kept_fixes_left_out") ?? 0);
     }
 
     private static string RequiredString(JsonElement element, string name) =>

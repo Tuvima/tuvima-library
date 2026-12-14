@@ -507,7 +507,8 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `RecycleBinEntry` - the small "Recycle bin" line at the foot of a library page.
 - `RecoveryCodesDisplay` - shows a person's one-time recovery codes with copy and download.
 - `ToolRequirementRow` - one tool or download and its state, shared by setup and Settings.
-- `ToolsSummaryLine` - the "5 tools detected, 4 ready" summary chips.
+- `ToolsStatusLine` - the one status line of the Tools tab and the setup Tools step: "All ready", "1 needs a fix" or "Downloading 1", when it was checked, and the one Check again.
+- `ToolsFeatureRow` - one feature on the Tools tab and the setup step (name, one line, status, optional switch, Manage).
 - `ProviderCredentialForm` - the key and secret fields of a provider, shown masked.
 
 ### Icons and pictures
@@ -537,6 +538,7 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppPopout` - the sized pop-out surface (menu or panel) drawn inside a popover.
 - `AppPopoverHost` - mounted by each layout to place pop-overs in the top layer; never placed on a page.
 - `AppViewer` - the full-screen surface for photos, pages and documents with its own close.
+- `CatalogueCredits` - the footer with public source links for TV shows, comics and mixed catalogue pages.
 - `MediaViewerShell` - the photo and video viewer's frame with next, previous and actions.
 - `DeleteFromLibraryDialog` - the one confirmation for removing titles from the library.
 - `ServerFolderPicker` - the dialog or inline form for choosing a folder on the server.

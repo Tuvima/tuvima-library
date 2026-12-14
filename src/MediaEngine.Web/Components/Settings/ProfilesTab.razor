@@ -213,7 +213,7 @@ else
     private string PersonLine(ProfileViewModel person)
     {
         var managed = Managed(person.Id);
-        return ProfileManageRules.PersonLine(managed?.IsHouseholdAdmin == true || managed?.IsServerAdmin == true, person.IsRestricted, managed?.User?.Email, person.HasPin);
+        return ProfileManageRules.PersonLine(managed?.IsHouseholdAdmin == true || managed?.IsServerAdmin == true, person.IsRestricted, managed?.User?.SignInName, person.HasPin);
     }
 
     private static string AddLabel(Household group) => $"Add profile to {group.Title}";

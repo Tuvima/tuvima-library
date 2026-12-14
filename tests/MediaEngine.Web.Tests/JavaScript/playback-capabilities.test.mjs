@@ -92,6 +92,41 @@ test('the tallest smooth picture sets the size limit, and HDR needs an HDR scree
     assert.equal(only1080.max_height, 1080);
 });
 
+test('an HDR screen reports each picture range the browser says it can show, and an ordinary screen reports none', async () => {
+    const decodes = { avc1: hardwareH264, 'hvc1.2.4': hardwareH264 };
+    const environment = browser({ decodes, opens: ['video/mp4'], hdr: true });
+    const original = environment.navigator.mediaCapabilities.decodingInfo;
+    // The browser shows HDR10 and HLG but not HDR10+ or Dolby Vision.
+    environment.navigator.mediaCapabilities.decodingInfo = async configuration => {
+        const metadata = configuration.video?.hdrMetadataType;
+        if (metadata === 'smpteSt2094-40' || metadata === 'smpteSt2094-10') {
+            return { supported: false, smooth: false, powerEfficient: false };
+        }
+
+        return original(configuration);
+    };
+
+    const hdr = await measure(environment);
+    const sdr = await measure(browser({ decodes, opens: ['video/mp4'], hdr: false }));
+
+    assert.deepEqual(hdr.hdr_formats, ['hdr10', 'hlg']);
+    assert.equal(hdr.supports_hdr, true);
+    assert.deepEqual(sdr.hdr_formats, []);
+    assert.equal(sdr.supports_hdr, false);
+});
+
+test('an HDR screen whose browser shows no HDR range is not reported as an HDR screen', async () => {
+    const environment = browser({ decodes: { avc1: hardwareH264, 'hvc1.2.4': hardwareH264 }, opens: ['video/mp4'], hdr: true });
+    const original = environment.navigator.mediaCapabilities.decodingInfo;
+    environment.navigator.mediaCapabilities.decodingInfo = async configuration =>
+        configuration.video?.transferFunction ? { supported: false, smooth: false, powerEfficient: false } : original(configuration);
+
+    const report = await measure(environment);
+
+    assert.deepEqual(report.hdr_formats, []);
+    assert.equal(report.supports_hdr, false);
+});
+
 test('audio containers and documents ride along with the video containers', async () => {
     const report = await measure(browser({
         decodes: { avc1: hardwareH264, 'mp4a.40.2': hardwareH264, 'audio/mpeg': hardwareH264 },
@@ -133,7 +168,7 @@ test('buildReport carries nothing but codecs, containers, sizes, HDR and audio c
     });
 
     assert.deepEqual(Object.keys(report).sort(), [
-        'audio_codecs', 'containers', 'hardware_decode_video_codecs', 'max_audio_channels', 'max_height', 'schema_version',
+        'audio_codecs', 'containers', 'hardware_decode_video_codecs', 'hdr_formats', 'max_audio_channels', 'max_height', 'schema_version',
         'subtitle_formats', 'supports_hdr', 'supports_offline_downloads', 'supports_playback_speed', 'ten_bit_video_codecs', 'video_codecs',
     ]);
     assert.equal(report.max_audio_channels, 6);

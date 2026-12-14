@@ -217,7 +217,7 @@ test('only one panel is open at a time: opening another closes the first', () =>
 
 test('every tool opens the panel of the same name', () => {
   assert.deepStrictEqual(L.PANEL_OF_TOOL, {
-    episodes: 'episodes', 'audio-subtitles': 'audio', bookmarks: 'bookmarks', 'playback-settings': 'settings', lyrics: 'lyrics'
+    episodes: 'episodes', 'audio-subtitles': 'audio', bookmarks: 'bookmarks', chat: 'chat', 'playback-settings': 'settings', lyrics: 'lyrics'
   });
 });
 

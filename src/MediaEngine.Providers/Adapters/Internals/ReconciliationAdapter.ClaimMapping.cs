@@ -129,11 +129,13 @@ public sealed partial class ReconciliationAdapter
         foreach (var (pCode, rawClaims) in properties)
         {
             // Cap multi-valued cast member properties to prevent storing dozens of minor roles.
-            var claims = rawClaims;
-            if (string.Equals(pCode, "P161", StringComparison.OrdinalIgnoreCase)
-                && castMemberLimit > 0 && rawClaims.Count > castMemberLimit)
+            IReadOnlyList<WikidataClaim> claims = pCode is "P161" or "P725" or "P674" or "P1441"
+                ? rawClaims.Where(c => !string.Equals(c.Rank, "deprecated", StringComparison.OrdinalIgnoreCase)).ToArray()
+                : rawClaims;
+            if ((string.Equals(pCode, "P161", StringComparison.OrdinalIgnoreCase) || string.Equals(pCode, "P725", StringComparison.OrdinalIgnoreCase))
+                && castMemberLimit > 0 && claims.Count > castMemberLimit)
             {
-                claims = rawClaims.Take(castMemberLimit).ToList();
+                claims = claims.Take(castMemberLimit).ToList();
             }
             // ── Magic suffix handling (Len, Den, etc.) ──
             // L{lang} returns the entity label in the user's language.
@@ -473,7 +475,7 @@ public sealed partial class ReconciliationAdapter
         "P2281" => true, // apple_music_collection_id
         "P2850" => true, // apple_artist_id
         "P10110" => true, // apple_music_id
-        "P5905" => true, // comic_vine_id
+        "P5905" or "P11308" or "P3589" => true, // typed comic identifiers
         "P434" => true, // musicbrainz_artist_id
         "P435" => true, // musicbrainz_work_id
         "P436" => true, // musicbrainz_release_group_id

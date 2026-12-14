@@ -1,12 +1,16 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.Playback;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Api.Services.Security;
+using MediaEngine.Application.Notifications;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.TuvimaId;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Contracts.Profiles;
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -29,6 +33,7 @@ public static class AccountEndpoints
         MapManagedProfiles(access);
         MapManagedDevices(access);
         MapManagedSessions(access);
+        MapManagedTuvimaIdLink(access);
         return app;
     }
 
@@ -208,6 +213,35 @@ public static class AccountEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
+    /// <summary>
+    /// A household's one Tuvima ID link can be held by any member. A server administrator, or a household administrator of that household,
+    /// removes it when the member who linked it is not the one asking, so "remove it before linking another" can always be done by someone.
+    /// </summary>
+    private static void MapManagedTuvimaIdLink(RouteGroupBuilder access)
+    {
+        access.MapDelete("/household-tuvima-id/{loginId:guid}", async (Guid loginId, HttpContext http,
+            IRequestAuthorityResolver resolver, [FromServices] ManagedTuvimaIdLinkService service,
+            [FromServices] RecentSignInGuard recentSignIn, CancellationToken ct) => await ExecuteAsync(async () =>
+        {
+            if (await recentSignIn.RefuseHumanIfStaleAsync(http.User, ct).ConfigureAwait(false) is { } stale)
+            {
+                return stale;
+            }
+
+            return await service.RemoveAsync(await resolver.ResolveAsync(http, ct), loginId, ct) switch
+            {
+                ManagedTuvimaIdLinkRemoveOutcome.Removed => Results.NoContent(),
+                ManagedTuvimaIdLinkRemoveOutcome.Forbidden => ApiErrors.Forbidden("That link belongs to someone you do not look after."),
+                _ => ApiErrors.NotFound("That link was not found."),
+            };
+        }))
+            .RequireEffectiveAdministratorOrHouseholdAdministrator()
+            .WithName("RemoveHouseholdTuvimaIdLink")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
     private static void MapSelfService(RouteGroupBuilder access)
     {
         var self = access.MapGroup("/self-service").RequireHumanSelfService();
@@ -236,7 +270,7 @@ public static class AccountEndpoints
             var linkedLogins = await externalLogins.GetByAccountAsync(account.Id, ct).ConfigureAwait(false);
 
             var passkeyReady = policy.PasskeySignInEnabled
-                && AuthenticationEndpoints.IsCanonicalOriginReady(network);
+                && AuthenticationReadiness.IsCanonicalOriginReady(network);
             var availableProviders = AuthenticationEndpoints.AvailableExternalProviders(
                 policy, network, originalClientIngress, originalClientIsHttps);
 
@@ -256,7 +290,7 @@ public static class AccountEndpoints
                 availableProviders.Count > 0,
                 availableProviders,
                 await identities.GetAccountTwoStepAsync(account.Id, ct) is { IsEnabled: true });
-            return Results.Ok(new AccountSelfServiceResponse(account.Id, account.Email,
+            return Results.Ok(new AccountSelfServiceResponse(account.Id, account.SignInName,
                 authority.ActiveProfileId.GetValueOrDefault(), defaultId, grants, methods, capabilities));
         }).Produces<AccountSelfServiceResponse>();
 
@@ -320,10 +354,16 @@ public static class AccountEndpoints
         // One-time reminders ("Not now") belong to the signed-in account; the account is never read from the request.
         self.MapGet("/notices", async (HttpContext http, IRequestAuthorityResolver resolver,
             ISelfServiceAuthorizationService decisions, [FromServices] AccountNoticeService notices,
-            CancellationToken ct) =>
+            [FromServices] ITuvimaIdPlan? tuvimaIdPlan, CancellationToken ct) =>
         {
             var authority = await RequireSelfAsync(http, resolver, decisions, ct);
-            return Results.Ok(await notices.ListAsync(authority.AccountId!.Value, ct));
+            var listed = await notices.ListAsync(authority.AccountId!.Value, ct);
+            // At every Tuvima ID sign-in while the plan is ending, a person with only the Tuvima ID is offered a password or passkey of their
+            // own (the Dashboard shows it as an in-place banner). A session no Tuvima ID opened is never offered it.
+            var offer = tuvimaIdPlan is not null
+                && http.User.HasClaim(TuvimaClaimTypes.TuvimaIdSession, "true")
+                && (await tuvimaIdPlan.GetLapseNoticeAsync(authority.AccountId.Value, ct)).ShouldOfferAtSignIn;
+            return Results.Ok(listed with { LocalPasswordOffer = offer });
         })
         .WithName("ListAccountNotices")
         .Produces<AccountNoticesResponse>();
@@ -397,7 +437,7 @@ public static class AccountEndpoints
 
     /// <summary>
     /// Actions on a user (sign-in) that the Users and Sign-in list calls by user id: a starting password, and turning two-step codes off.
-    /// Making, finding, changing the email of and deleting users are under <c>/access/users</c>; roles and access are the profile's.
+    /// Making, finding, changing the sign-in name of and deleting users are under <c>/access/users</c>; roles and access are the profile's.
     /// </summary>
     private static void MapManagedAccounts(RouteGroupBuilder access)
     {
@@ -451,7 +491,7 @@ public static class AccountEndpoints
 
     /// <summary>
     /// Users (sign-ins) under users, profiles and households: only a server administrator (or an application trusted with
-    /// identity.users.write) lists, makes, changes the email of and deletes them (D4). Access and roles are the profile's, not here.
+    /// identity.users.write) lists, makes, changes the sign-in name of and deletes them (D4). Access and roles are the profile's, not here.
     /// </summary>
     private static void MapManagedUsers(RouteGroupBuilder access)
     {
@@ -475,11 +515,26 @@ public static class AccountEndpoints
         group.MapPost("/", async (CreateUserRequest request, HttpContext http, IRequestAuthorityResolver resolver,
             IAccountAccessMutationService mutations, IIdentityRepository identities, IProfileRepository profiles,
             [FromServices] IHouseholdRepository households, IConfigurationLoader configuration,
-            [FromServices] RecentSignInGuard recentSignIn, CancellationToken ct) => await ExecuteAsync(async () =>
+            [FromServices] RecentSignInGuard recentSignIn, [FromServices] ITuvimaIdEmailInvitations? tuvimaInvitations,
+            [FromServices] ILogger<TuvimaIdEmailInvitations> logger, CancellationToken ct) => await ExecuteAsync(async () =>
         {
             if (await recentSignIn.RefuseHumanIfStaleAsync(http.User, ct).ConfigureAwait(false) is { } stale)
             {
                 return stale;
+            }
+
+            // The optional email invitation (spec A7 and A15) is checked before anything is made, so a refused request leaves nothing behind. The address
+            // is typed for this one call: it is not an account's email (Library holds none), it is never saved or logged, and only goes to Tuvima ID to be mailed.
+            string? emailTo = null;
+            if (request.EmailInvitationThroughTuvimaId)
+            {
+                if (!string.Equals(request.Method?.Trim(), "invitation", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException("Only an invitation can be sent by email through Tuvima ID.");
+                }
+
+                emailTo = TuvimaIdEmailInvitations.CleanEmail(request.InvitationEmail)
+                    ?? throw new ArgumentException("Enter one email address to send the invitation to.");
             }
 
             var method = request.Method?.Trim().ToLowerInvariant() switch
@@ -489,7 +544,7 @@ public static class AccountEndpoints
                 _ => throw new ArgumentException("method must be 'invitation' or 'temporary_password'."),
             };
             var created = await mutations.CreateUserAsync(await resolver.ResolveAsync(http, ct),
-                new CreateUserCommand(request.Email, request.ProfileId,
+                new CreateUserCommand(request.SignInName, request.ProfileId,
                     request.NewProfile is null ? null : new NewUserProfileCommand(
                         request.NewProfile.Name, null, request.NewProfile.HouseholdId,
                         request.NewProfile.NewHouseholdName, request.NewProfile.IsKids),
@@ -501,16 +556,45 @@ public static class AccountEndpoints
                     PublicAddress.IsValid(configuration.LoadNetwork().Remote.PublicHostname)
                         ? configuration.LoadNetwork().Remote.PublicHostname!.Trim().TrimEnd('/')
                         : null);
+            // Optional, chosen by the administrator: Tuvima ID emails the invitation. The link and code made above are the default and stay valid
+            // whatever this answers, and the address is not kept after the call.
+            TuvimaIdInvitationResult? emailed = null;
+            if (emailTo is not null && created.Invitation is { } made)
+            {
+                if (tuvimaInvitations is null)
+                {
+                    emailed = new TuvimaIdInvitationResult { Outcome = TuvimaIdInvitationOutcomes.ComingSoon, Message = "Tuvima ID is coming soon." };
+                }
+                else
+                {
+                    try
+                    {
+                        emailed = await tuvimaInvitations.SendAsync(emailTo, $"/invite/{made.Code}", made.ExpiresAt, ct).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                    {
+                        // The user and their link and code already exist: whatever went wrong while asking Tuvima ID to mail it must never turn this
+                        // into an error that hides them from the administrator. Logged without the address or the code.
+                        logger.LogWarning(ex, "Asking Tuvima ID to email an invitation failed unexpectedly; the invitation link and code were still made.");
+                        emailed = new TuvimaIdInvitationResult
+                        {
+                            Outcome = TuvimaIdInvitationOutcomes.Unreachable,
+                            Message = "Tuvima ID can't be reached right now. Share the link or code instead.",
+                        };
+                    }
+                }
+            }
+
             return Results.Created($"/access/users/{created.User.Id:D}",
                 new CreateUserResponse(await MapUser(created.User, identities, profiles, households, ct), invitation,
-                    created.User.TemporaryPasswordExpiresAt));
+                    created.User.TemporaryPasswordExpiresAt, emailed));
         })).RequireSecuredAccount()
            .RequireAdministratorOrApplication(ApplicationPermissionIds.IdentityUsersWrite)
            .WithName("CreateUser")
            .Produces<CreateUserResponse>(StatusCodes.Status201Created);
 
-        // The email a person signs in with. Their profile, roles, access and everything in it stay exactly as they were (D2).
-        group.MapPut("/{userId:guid}/email", async (Guid userId, ChangeAccountEmailRequest request, HttpContext http,
+        // The sign-in name a person signs in with. Their profile, roles, access and everything in it stay exactly as they were (D2).
+        group.MapPut("/{userId:guid}/sign-in-name", async (Guid userId, ChangeAccountSignInNameRequest request, HttpContext http,
             IRequestAuthorityResolver resolver, IAccountAccessMutationService mutations, IIdentityRepository identities,
             IProfileRepository profiles, [FromServices] IHouseholdRepository households,
             [FromServices] RecentSignInGuard recentSignIn, CancellationToken ct) => await ExecuteAsync(async () =>
@@ -520,11 +604,11 @@ public static class AccountEndpoints
                 return stale;
             }
 
-            var changed = await mutations.ChangeEmailAsync(await resolver.ResolveAsync(http, ct), userId, request.Email, ct);
+            var changed = await mutations.ChangeSignInNameAsync(await resolver.ResolveAsync(http, ct), userId, request.SignInName, ct);
             return Results.Ok(await MapUser(changed, identities, profiles, households, ct));
         })).RequireSecuredAccount()
            .RequireAdministratorOrApplication(ApplicationPermissionIds.IdentityUsersWrite)
-           .WithName("ChangeUserEmail")
+           .WithName("ChangeUserSignInName")
            .Produces<UserSummaryResponse>();
 
         // What deleting the user does, so the confirmation can say it. Changes nothing.
@@ -534,7 +618,7 @@ public static class AccountEndpoints
         {
             var preview = await mutations.PreviewDeleteUserAsync(await resolver.ResolveAsync(http, ct), userId, ct);
             return Results.Ok(new UserDeletionPreviewResponse(
-                preview.Plan.UserId, preview.Plan.Email, preview.Plan.ProfileName, preview.Plan.RemovesHousehold,
+                preview.Plan.UserId, preview.Plan.SignInName, preview.Plan.ProfileName, preview.Plan.RemovesHousehold,
                 preview.Plan.RemovesHousehold ? preview.Plan.HouseholdName : null,
                 preview.Plan.HouseholdProfiles.Select(profile => new AccountDeletionProfileDto(profile.Id, profile.DisplayName)).ToList(),
                 preview.RefusedReason, preview.HouseholdHasPersonalPhotos, preview.HouseholdHasSharedPhotos));
@@ -570,7 +654,7 @@ public static class AccountEndpoints
     {
         var profile = user.ProfileId is { } profileId ? await profiles.GetByIdAsync(profileId, ct) : null;
         var household = profile?.HouseholdId is { } householdId ? await households.GetByIdAsync(householdId, ct) : null;
-        return new UserSummaryResponse(user.Id, user.Email, profile?.Id, profile?.DisplayName, profile?.HouseholdId, household?.Name,
+        return new UserSummaryResponse(user.Id, user.SignInName, profile?.Id, profile?.DisplayName, profile?.HouseholdId, household?.Name,
             await identities.GetAccountCredentialAsync(user.Id, AccountCredentialKind.Password, ct) is not null,
             await identities.GetAccountTwoStepAsync(user.Id, ct) is { IsEnabled: true },
             user.IsEnabled, user.IsThisComputerOnly);
@@ -924,7 +1008,7 @@ public static class AccountEndpoints
     private static ManagedProfileResponse MapProfileDetail(MediaEngine.Domain.Aggregates.Profile profile, Account? user) =>
         MapProfile(profile) with
         {
-            User = user is null ? null : new ManagedProfileUserDto(user.Id, user.Email),
+            User = user is null ? null : new ManagedProfileUserDto(user.Id, user.SignInName),
         };
 
     private static ValueTask WriteAuditAsync(IAuthorizationAuditWriter audit, TimeProvider clock,

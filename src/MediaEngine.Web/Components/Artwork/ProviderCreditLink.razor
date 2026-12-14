@@ -1,0 +1,27 @@
+@namespace MediaEngine.Web.Components.Artwork
+@if (Credit is { } credit)
+{
+    <a href="@credit.Url" target="_blank" rel="noopener noreferrer">@credit.Label</a>
+}
+else
+{
+    @(string.IsNullOrWhiteSpace(Source) ? "Library" : Source)
+}
+
+@code {
+    [Parameter] public string? Source { get; set; }
+
+    private (string Label, string Url)? Credit => Source?.ToLowerInvariant() switch
+    {
+        "fanart_tv" or "fanart.tv" => ("Fanart.tv", "https://fanart.tv/"),
+        "tvdb" or "thetvdb" => ("TheTVDB", "https://thetvdb.com/"),
+        "tmdb" => ("TMDB", "https://www.themoviedb.org/"),
+        "comicvine" => ("Comic Vine", "https://comicvine.gamespot.com/"),
+        "musicbrainz" => ("MusicBrainz", "https://musicbrainz.org/"),
+        "coverartarchive" => ("Cover Art Archive", "https://coverartarchive.org/"),
+        "openlibrary" => ("Open Library", "https://openlibrary.org/"),
+        "apple_api" => ("Apple", "https://www.apple.com/"),
+        "wikidata" or "wikidata_reconciliation" => ("Wikidata", "https://www.wikidata.org/"),
+        _ => null,
+    };
+}

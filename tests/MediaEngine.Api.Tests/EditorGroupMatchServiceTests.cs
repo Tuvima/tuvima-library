@@ -1,9 +1,9 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.Libraries.Moves;
-using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.Libraries.Moves;
+using MediaEngine.Application.Matching;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Library;
 using MediaEngine.Contracts.Matching;
@@ -269,9 +269,12 @@ public sealed class EditorGroupMatchServiceTests : IDisposable
             reader, new NoProviders(), new NoSearch(), new EditorConfigurationProvider(() => null), verdicts, kinds, new NoVideos());
         var coordinator = new ProviderRateLimiterCoordinator();
         var brainz = new MusicBrainzReleaseClient(
-            new Factory(request => (musicBrainz ?? (_ => Json(ReleaseDetail)))(request)), coordinator, NullLogger<MusicBrainzReleaseClient>.Instance);
+            new Factory(request => (musicBrainz ?? (_ => Json(ReleaseDetail)))(request)), coordinator, NullLogger<MusicBrainzReleaseClient>.Instance, new MediaEngine.TestSupport.DiscardedResponses());
         return new EditorGroupMatchService(
-            search, reader, kinds, new PlacementSpy(), brainz, TvdbClient(tvdb), NullLogger<EditorGroupMatchService>.Instance);
+            search, reader, kinds, new PlacementSpy(), brainz, TvdbClient(tvdb),
+            new ItemCanonicalRepository(_world.Database, NullLogger<ItemCanonicalRepository>.Instance),
+            new WorkRepository(_world.Database), new CanonicalValueRepository(_world.Database),
+            NullLogger<EditorGroupMatchService>.Instance);
     }
 
     private ProviderApiClient TvdbClient(Func<HttpRequestMessage, HttpResponseMessage>? answer)

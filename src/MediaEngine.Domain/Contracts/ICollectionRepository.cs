@@ -4,6 +4,8 @@ using MediaEngine.Domain.Enums;
 
 namespace MediaEngine.Domain.Contracts;
 
+public sealed record BookShelfProof(Guid WorkId, string WorkQid, IReadOnlyList<SeriesManifestItemRecord> Items);
+
 public sealed record CollectionBackfillCandidate(Guid WorkId, Guid MediaAssetId);
 
 /// <summary>A collection deleted by <see cref="ICollectionRepository.DeleteEmptyCuratedCollectionsAsync"/>.</summary>
@@ -15,11 +17,30 @@ public sealed record RemovedCollection(Guid Id, string Name);
 /// </summary>
 public interface ICollectionRepository
 {
+    /// <summary>Recheck an incoming book's verified series or provisional local key, then reuse or create the shelf atomically.</summary>
+    async Task<(Collection Shelf, bool Created)> EnsureBookShelfAsync(
+        Collection proposed, Guid? incomingWorkId, CancellationToken ct = default, BookShelfProof? proof = null)
+    {
+        var existing = proposed.WikidataQid is { } qid
+            ? await FindSeriesShelfAsync(qid, proposed.MediaType!, ct)
+            : await FindByRuleHashAsync(proposed.RuleHash!, ct);
+        if (existing is not null)
+        {
+            return (existing, false);
+        }
+
+        await UpsertAsync(proposed, ct);
+        return (proposed, true);
+    }
+
     /// <summary>
     /// Returns all collections, each populated with their Works, Relationships,
     /// and each Work's CanonicalValues. Editions and MediaAssets are NOT loaded.
     /// </summary>
     Task<IReadOnlyList<Collection>> GetAllAsync(CancellationToken ct = default);
+
+    /// <summary>Collection definitions, audience and relationships for membership resolution, without member metadata.</summary>
+    Task<IReadOnlyList<Collection>> GetMembershipDefinitionsAsync(CancellationToken ct = default) => GetAllAsync(ct);
 
     /// <summary>
     /// Finds a collection by its display name (case-insensitive).

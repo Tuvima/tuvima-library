@@ -4,6 +4,13 @@ using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
+using MediaEngine.Application.Backups;
+using MediaEngine.Application.Enrichment;
+using MediaEngine.Application.LocalAi;
+using MediaEngine.Application.ProviderStatus;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.Setup;
+using MediaEngine.Application.Upkeep;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion;
@@ -103,6 +110,38 @@ public sealed class MappedEndpointInventoryTests
         {
             Assert.Single(operations, endpoint => endpoint.Name == name).RequiresNamedPolicy(AuthPolicies.Administrator);
         }
+    }
+
+    [Fact]
+    public async Task MobileVersionEndpoints_SettingsAreAdministratorOnly_AndFilmActionsNeedEditRightsOverTheFilm()
+    {
+        await using var app = BuildEndpointOnlyApplication();
+        var inventory = EndpointInventory.From(app);
+
+        string[] administratorOnly =
+        [
+            "GetMobileVersionSettings", "UpdateMobileVersionSettings", "GetMobileVersionStatus",
+            "PauseMobileVersions", "ResumeMobileVersions", "MeasureMobileVersionSpeed",
+        ];
+        foreach (var name in administratorOnly)
+        {
+            var endpoint = Assert.Single(inventory.Endpoints, endpoint => endpoint.Name == name);
+            endpoint.RequiresNamedPolicy(AuthPolicies.Administrator);
+            Assert.StartsWith("/settings/mobile-versions", endpoint.Pattern, StringComparison.Ordinal);
+        }
+
+        string[] editors = ["MakeFilmVersionNow", "AddFilmVersion", "RemoveFilmVersion", "KeepFilmVersion"];
+        foreach (var name in editors)
+        {
+            var endpoint = Assert.Single(inventory.Endpoints, endpoint => endpoint.Name == name);
+            endpoint.RequiresAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite);
+            Assert.Contains("POST", endpoint.Methods);
+            Assert.StartsWith("/films/{workId:guid}/versions", endpoint.Pattern, StringComparison.Ordinal);
+        }
+
+        var read = Assert.Single(inventory.Endpoints, endpoint => endpoint.Name == "GetFilmVersions");
+        read.RequiresNamedPolicy(AuthPolicies.Authenticated);
+        Assert.False(read.AllowsAnonymousEndpoint);
     }
 
     [Fact]
@@ -499,6 +538,7 @@ public sealed class MappedEndpointInventoryTests
         builder.Services.AddTuvimaScheduledTasks();
         builder.Services.AddTuvimaToolRequirements();
         builder.Services.AddTuvimaNotifications();
+        builder.Services.AddTuvimaWatchTogether();
         builder.Services.AddTuvimaBackupDestinations();
         builder.Services.AddTuvimaPlugins();
         builder.Services.AddPluginApplicationServices();
@@ -506,6 +546,7 @@ public sealed class MappedEndpointInventoryTests
         builder.Services.AddApplicationWebhooks();
         builder.Services.AddTuvimaApprovals();
         builder.Services.AddSingleton<AppleRetailClient>();
+        builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IProviderResponseCacheRepository>(new MediaEngine.TestSupport.DiscardedResponses());
         builder.Services.AddSingleton<MusicBrainzReleaseClient>();
         builder.Services.AddSingleton<EnrichmentRefreshScheduleService>();
         builder.Services.AddSingleton<IHydrationPipelineService, SynchronousIdentityPipelineService>();
@@ -522,9 +563,9 @@ public sealed class MappedEndpointInventoryTests
         builder.Services.AddSingleton<TimelineRecorder>();
         builder.Services.AddSingleton<MediaEngine.Providers.Services.SeriesPlacementChoiceService>(_ => throw new InvalidOperationException(
             "Endpoint inventory must not resolve collection placement."));
-        builder.Services.AddSingleton<MediaEngine.Api.Services.Metadata.MediaTypeReclassifyService>(_ => throw new InvalidOperationException(
+        builder.Services.AddSingleton<MediaEngine.Application.Metadata.MediaTypeReclassifyService>(_ => throw new InvalidOperationException(
             "Endpoint inventory must not resolve the media type change."));
-        builder.Services.AddSingleton<MediaEngine.Api.Services.Review.IReviewChooseService>(_ => throw new InvalidOperationException(
+        builder.Services.AddSingleton<MediaEngine.Application.Review.IReviewChooseService>(_ => throw new InvalidOperationException(
             "Endpoint inventory must not resolve the review choice."));
         builder.Services.AddSingleton<Tuvima.Wikidata.WikidataReconciler>(_ => throw new InvalidOperationException(
             "Endpoint inventory must not resolve external reconciliation."));

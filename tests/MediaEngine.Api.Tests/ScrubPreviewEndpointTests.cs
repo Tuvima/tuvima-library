@@ -5,7 +5,7 @@ using System.Text.Encodings.Web;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
@@ -196,7 +196,7 @@ public sealed class ScrubPreviewEndpointTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         using var connection = _world.Database.CreateConnection();
         connection.Execute(
-            "INSERT INTO accounts(id, email, normalized_email, created_at, updated_at, profile_id) VALUES(@account,@email,@email,@now,@now,@profile);",
+            "INSERT INTO accounts(id, sign_in_name, normalized_sign_in_name, created_at, updated_at, profile_id) VALUES(@account,@email,@email,@now,@now,@profile);",
             new { account, email = $"{account:N}@example.com", now = now.ToString("O"), profile = MediaEngine.Domain.Aggregates.Profile.SeedProfileId });
         connection.Execute("UPDATE profiles SET role='StandardUser' WHERE id=@profile;", new { profile = MediaEngine.Domain.Aggregates.Profile.SeedProfileId });
         connection.Execute(

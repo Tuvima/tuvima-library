@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
@@ -301,8 +302,8 @@ public sealed class VisibilityAfterMoveReadServiceTests : IDisposable
         var account = new Account
         {
             Id = Guid.NewGuid(),
-            Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
+            SignInName = email,
+            NormalizedSignInName = email.ToUpperInvariant(),
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = Now,

@@ -1,16 +1,16 @@
 using System.Text.Json;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Approvals;
-using MediaEngine.Api.Services.LocalAi;
-using MediaEngine.Api.Services.Plugins;
-using MediaEngine.Api.Services.Plugins.AiFeatures;
-using MediaEngine.Api.Services.Plugins.Declarative;
-using MediaEngine.Api.Services.Plugins.Files;
-using MediaEngine.Api.Services.Plugins.Service;
-using MediaEngine.Api.Services.Plugins.Setup;
-using MediaEngine.Api.Services.Plugins.Sources;
-using MediaEngine.Api.Services.Vault;
+using MediaEngine.Application.Approvals;
+using MediaEngine.Application.LocalAi;
+using MediaEngine.Application.Plugins;
+using MediaEngine.Application.Plugins.AiFeatures;
+using MediaEngine.Application.Plugins.Declarative;
+using MediaEngine.Application.Plugins.Files;
+using MediaEngine.Application.Plugins.Service;
+using MediaEngine.Application.Plugins.Setup;
+using MediaEngine.Application.Plugins.Sources;
+using MediaEngine.Application.Vault;
 using MediaEngine.Contracts.Approvals;
 using MediaEngine.Contracts.Operations;
 using MediaEngine.Contracts.Paging;
@@ -33,12 +33,12 @@ internal static class PluginEndpoints
     {
         var group = routes.MapGroup("/plugins")
             .WithTags("Plugins");
+        group.AddEndpointFilter<ManagedPluginFilter>();
 
         group.MapGet("", async (
             PluginCatalog catalog,
             [FromServices] IConfigSecretsStore secrets,
             [FromServices] PluginHostServicesReader hostServices,
-            [FromServices] ProviderListings providers,
             ILoggerFactory loggers,
             CancellationToken ct) =>
         {
@@ -51,8 +51,6 @@ internal static class PluginEndpoints
                     await hostServices.DescribeAsync(registration, ct).ConfigureAwait(false)));
             }
 
-            // The metadata providers are tiles in the same list (Plugins and Integrations screens v3 D15).
-            summaries.AddRange(providers.List());
             return Results.Ok(summaries);
         })
             .WithName("ListPlugins")

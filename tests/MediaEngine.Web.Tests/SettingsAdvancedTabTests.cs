@@ -32,7 +32,7 @@ public sealed class SettingsAdvancedTabTests : AsyncBunitContext
     {
         var playback = SettingsNav.MenuGroups.SelectMany(group => group.Nodes).Single(node => node.Label == "Playback");
         var advanced = playback.Tabs.Single(tab => tab.IsAdvanced);
-        var quality = playback.Tabs.Single(tab => !tab.IsAdvanced);
+        var quality = playback.Tabs.First(tab => !tab.IsAdvanced);
 
         var cut = Render<SettingsPageTabs>(parameters => parameters
             .Add(component => component.Tabs, new[] { advanced, quality })
@@ -40,7 +40,7 @@ public sealed class SettingsAdvancedTabTests : AsyncBunitContext
             .Add(component => component.PageLabel, "Playback"));
 
         var tabs = cut.FindAll("a.tl-tab");
-        Assert.Equal(["Quality", "Advanced"], tabs.Select(tab => tab.TextContent.Trim()));
+        Assert.Equal(["Streaming", "Advanced"], tabs.Select(tab => tab.TextContent.Trim()));
 
         var last = tabs[^1];
         Assert.Contains("tl-tab--advanced", last.ClassList);
@@ -53,7 +53,7 @@ public sealed class SettingsAdvancedTabTests : AsyncBunitContext
     [Fact]
     public void AdvancedTab_AtRest_IsAmberToo_AndOnlyAdvancedTabsAre()
     {
-        var access = SettingsNav.MenuGroups.SelectMany(group => group.Nodes).Single(node => node.Label == "Users & Households");
+        var access = SettingsNav.MenuGroups.SelectMany(group => group.Nodes).Single(node => node.Label == "Sign-ins & households");
 
         var cut = Render<SettingsPageTabs>(parameters => parameters
             .Add(component => component.Tabs, access.Tabs)

@@ -8,6 +8,7 @@ using MediaEngine.Domain.Services;
 using MediaEngine.Intelligence.Contracts;
 using MediaEngine.Intelligence.Models;
 using MediaEngine.Providers.Contracts;
+using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Models;
 using Microsoft.Extensions.Logging;
 
@@ -224,6 +225,16 @@ public static class ScoringHelper
                         qidClaims);
 
                     var entries = BuildCanonicalArrayEntries(winningClaims, qidClaims);
+                    if (fieldScore.WinningProviderId == WellKnownProviders.MusicBrainz
+                        && fieldScore.Key == MetadataFieldConstants.Artist && entries.Count == 1 && qidClaims.Count == 0)
+                    {
+                        var pairs = MusicArtistIdPairs.Build(allClaims);
+                        var names = entries[0].Value.Split(';', StringSplitOptions.TrimEntries);
+                        if (names.Length > 1 && names.Length == pairs.Count && names.All(pairs.ContainsKey))
+                        {
+                            entries = names.Select((name, index) => new CanonicalArrayEntry { Ordinal = index, Value = name }).ToList();
+                        }
+                    }
                     if (entries.Count == 0)
                     {
                         continue;

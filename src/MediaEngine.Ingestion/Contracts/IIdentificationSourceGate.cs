@@ -9,4 +9,7 @@ public interface IIdentificationSourceGate
 {
     /// <summary>True when <paramref name="fullPath"/> lives in a library whose kind needs an identification source and none works yet.</summary>
     bool IsHeld(string fullPath);
+
+    /// <summary>Index in place using the same local-only pipeline as a files-only library.</summary>
+    bool UsesLocalFallback(string fullPath) => false;
 }

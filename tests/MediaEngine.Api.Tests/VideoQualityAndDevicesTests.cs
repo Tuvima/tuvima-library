@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Aggregates;
@@ -77,7 +78,7 @@ public sealed class VideoQualityAndDevicesTests : IAsyncLifetime
             assets, ffmpeg, _database, _state, new PlaybackSegmentRepository(_database), tracks,
             new AudiobookChapterTitleOverrideRepository(_database), new MediaTypeExtensionCatalog(), configuration, hls,
             new HlsAccessGrantService(protection, configuration, accounts, applications, identities, clients, new PermissionRegistry()),
-            new HttpContextAccessor(), NullLogger<PlaybackCapabilitiesService>.Instance);
+            new HttpContextAccessor(), NullLogger<PlaybackCapabilitiesService>.Instance, TestFilmVersions.Create(_database));
     }
 
     public Task DisposeAsync()

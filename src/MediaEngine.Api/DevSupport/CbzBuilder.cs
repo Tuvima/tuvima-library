@@ -31,7 +31,8 @@ public static class CbzBuilder
         string? summary = null,
         string? publisher = null,
         string? penciller = null,
-        int pageCount = 1)
+        int pageCount = 1,
+        string? characters = null)
     {
         using var stream = new MemoryStream();
         using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
@@ -47,7 +48,7 @@ public static class CbzBuilder
             }
 
             // 2. Add ComicInfo.xml with metadata
-            string comicInfo = BuildComicInfoXml(title, writer, series, number, year, genre, summary, publisher, penciller, pageCount);
+            string comicInfo = BuildComicInfoXml(title, writer, series, number, year, genre, summary, publisher, penciller, pageCount, characters);
             var xmlEntry = archive.CreateEntry("ComicInfo.xml", CompressionLevel.Fastest);
             xmlEntry.LastWriteTime = FixedEntryTime;
             using (var xmlStream = new StreamWriter(xmlEntry.Open(), new UTF8Encoding(false)))
@@ -62,12 +63,16 @@ public static class CbzBuilder
     private static string BuildComicInfoXml(
         string title, string? writer, string? series, int? number,
         int year, string? genre, string? summary, string? publisher,
-        string? penciller, int pageCount)
+        string? penciller, int pageCount, string? characters)
     {
         var sb = new StringBuilder();
         sb.AppendLine("<?xml version=\"1.0\" encoding=\"utf-8\"?>");
         sb.AppendLine("<ComicInfo>");
         sb.AppendLine($"  <Title>{Escape(title)}</Title>");
+        if (characters is not null)
+        {
+            sb.AppendLine($"  <Characters>{Escape(characters)}</Characters>");
+        }
 
         if (writer is not null)
         {

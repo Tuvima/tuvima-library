@@ -1,4 +1,9 @@
+using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Networking;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Networking;
+using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services.ServerCertificates;
 
 namespace MediaEngine.Api.DependencyInjection;
 
@@ -6,33 +11,36 @@ public static class TuvimaNetworkServiceCollectionExtensions
 {
     public static IServiceCollection AddTuvimaNetworking(this IServiceCollection services)
     {
-        services.AddSingleton<NetworkRuntimeState>();
+        services.AddTuvimaNetworkingArea();
         services.AddSingleton(TimeProvider.System);
+        // Built-in HTTPS: the key and certificate live in the protected key folder (never in a backup), shared with the Dashboard.
+        services.AddSingleton(provider => new ServerCertificateStore(Path.Combine(
+            Environment.GetEnvironmentVariable("TUVIMA_DATA_PROTECTION_DIR")
+                ?? Path.Combine(provider.GetRequiredService<IConfigurationLoader>().ConfigDirectoryPath, ".keys"),
+            "server-certificate")));
+        // Tuvima ID orders the certificate (away connection spec C1). Tuvima's address and certificate service ships in its wave 4: until
+        // Tuvima ID is configured in this build the source says so plainly, and a development build with no Tuvima ID gets a stand-in so
+        // the secure connection and the router door can be tried end to end with a test certificate.
+        services.AddSingleton<ICertificateSource>(provider =>
+        {
+            var configured = provider.GetRequiredService<MediaEngine.Application.TuvimaId.TuvimaIdConfigurationProvider>().Current.IsEnabled;
+            if (configured)
+            {
+                return ActivatorUtilities.CreateInstance<TuvimaCertificateSource>(provider);
+            }
+
+            return provider.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>()?.IsDevelopment() == true
+                ? new StandInCertificateSource(provider.GetRequiredService<TimeProvider>())
+                : new UnavailableCertificateSource();
+        });
+        services.AddHostedService<CertificateRenewalHostedService>();
+        services.AddSingleton<ITuvimaAddressService, TuvimaAddressService>();
+        services.AddSingleton<ServerCertificateService>();
         services.AddSingleton<NetworkConnectionClassifier>();
-        services.AddSingleton<IUdpGatewayTransport, UdpGatewayTransport>();
-        services.AddSingleton<IRouterNonceSource, RouterNonceSource>();
-        services.AddSingleton<IUpnpDiscoveryTransport, UpnpDiscoveryTransport>();
-        services.AddSingleton<ICommandRunner, SystemCommandRunner>();
-        services.AddSingleton<INetworkEnvironmentService, NetworkEnvironmentService>();
-        services.AddSingleton<IGatewayDiscoveryService, GatewayDiscoveryService>();
-        services.AddSingleton(NetworkTopologyProbe.Capture());
-        services.AddSingleton<INetworkTopologyService, NetworkTopologyService>();
-        services.AddSingleton<NetworkStatusService>();
-        services.AddSingleton<IRemoteAddressProbe, RemoteAddressProbe>();
-        services.AddSingleton<IRemoteSignInReadinessReader, RemoteSignInReadinessReader>();
-        services.AddSingleton<IOutsideSignInHistory, OutsideSignInHistory>();
-        services.AddSingleton<IOutsideAccessGate, OutsideAccessGate>();
-        services.AddSingleton<IRemoteCheckService, RemoteCheckService>();
-        services.AddSingleton<IRemoteFixService, RemoteFixService>();
-        services.AddSingleton<IRouterPortMapper, PcpRouterPortMapper>();
-        services.AddSingleton<IRouterPortMapper, NatPmpRouterPortMapper>();
         services.AddHttpClient<UpnpRouterPortMapper>(client => client.Timeout = TimeSpan.FromSeconds(8));
-        services.AddSingleton<IRouterPortMapper>(provider => provider.GetRequiredService<UpnpRouterPortMapper>());
-        services.AddSingleton<RouterPortMappingCoordinator>();
         services.AddHostedService(provider => provider.GetRequiredService<RouterPortMappingCoordinator>());
         services.AddHostedService<LocalDiscoveryHostedService>();
         services.AddHttpClient<TailscaleRemoteConnectivityProvider>(client => client.Timeout = TimeSpan.FromSeconds(5));
-        services.AddSingleton<IRemoteConnectivityProvider>(provider => provider.GetRequiredService<TailscaleRemoteConnectivityProvider>());
         services.AddHostedService<RemoteConnectivityMonitor>();
         services.AddHttpClient<INetworkDiagnosticsService, NetworkDiagnosticsService>(client =>
         {

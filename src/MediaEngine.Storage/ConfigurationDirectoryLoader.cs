@@ -73,6 +73,7 @@ public sealed class ConfigurationDirectoryLoader : IConfigurationLoader, IDispos
     private const string TranscodingFileName = "transcoding.json";
     private const string OcrFileName = "ocr.json";
     private const string PhotoFilingFileName = "photo_filing.json";
+    private const string LiveTvFileName = "live_tv.json";
     private const string ToolDownloadsFileName = "tool_downloads.json";
     private const string NetworkFileName = "network.json";
     private const string FieldPrioritiesFileName = "field_priorities.json";
@@ -194,6 +195,10 @@ public sealed class ConfigurationDirectoryLoader : IConfigurationLoader, IDispos
     /// <inheritdoc/>
     public void SavePhotoFiling(PhotoFilingSettings settings) =>
         SaveFile(PhotoFilingFileName, settings);
+
+    /// <inheritdoc/>
+    public LiveTvSettings LoadLiveTv() =>
+        LoadFile<LiveTvSettings>(LiveTvFileName) ?? new();
 
     /// <inheritdoc/>
     public ToolDownloadSettings LoadToolDownloads()
@@ -414,6 +419,11 @@ public sealed class ConfigurationDirectoryLoader : IConfigurationLoader, IDispos
         }
 
         _unreadableSecrets.TryRemove(owner.Name, out _);
+        // A subscriber PIN belongs to its original project. Never attach a lone PIN to a release key.
+        if (!secrets.ContainsKey("pin") || secrets.ContainsKey("api_key"))
+        {
+            ReleaseProviderAccess.Apply(config);
+        }
         if (secrets.Count == 0)
         {
             return;

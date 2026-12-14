@@ -3,7 +3,7 @@ namespace MediaEngine.Contracts.Playback;
 /// <summary>What one row of Playing now is, for the Dashboard's wording (playing-now spec section 3, D9-D10).</summary>
 public static class PlayingNowKinds
 {
-    /// <summary>Someone is watching and nothing is being prepared for them.</summary>
+    /// <summary>A viewing session displayed separately from preparation jobs.</summary>
     public const string Watching = "watching";
 
     /// <summary>A video is being prepared for a player that is playing or about to play it.</summary>
@@ -16,6 +16,8 @@ public static class PlayingNowKinds
 /// <summary>The plain label for what a row is doing (the four steps of the playback path, plus Preparing).</summary>
 public static class PlayingNowSteps
 {
+    /// <summary>Watching without a uniquely attributable delivery step.</summary>
+    public const string Watching = "watching";
     public const string PlayingDirectly = "playing_directly";
     public const string Repackaging = "repackaging";
     public const string ConvertingAudio = "converting_audio";
@@ -89,6 +91,9 @@ public sealed record PlayingNowRowDto
     /// <summary>"Processor" or "Graphics card", or null.</summary>
     public string? RanOn { get; init; }
 
+    /// <summary>"Processor" or "Graphics card" when this encode is also converting HDR colours to SDR for the screen (its cost), or null when it is not.</summary>
+    public string? ToneMapRanOn { get; init; }
+
     /// <summary>True while a player is playing, paused within the allowed time, or has just read the stream.</summary>
     public bool IsWatched { get; init; }
 
@@ -101,6 +106,17 @@ public sealed record PlayingNowRowDto
     /// <summary>True when the row has an encode that can be stopped.</summary>
     public bool CanStop { get; init; }
 
+    public string? PlaybackState { get; init; }
+    public string? ObservedMethod { get; init; }
+    public string? Client { get; init; }
+    public string? Connection { get; init; }
+    public string? Source { get; init; }
+    public string? Target { get; init; }
+    public string? Encoder { get; init; }
+    public string? Reason { get; init; }
+    public string? StopToken { get; init; }
+    public IReadOnlyList<string> AffectedViewers { get; init; } = [];
+    public DateTimeOffset? LastObservedAt { get; init; }
     public DateTimeOffset StartedAt { get; init; }
 }
 

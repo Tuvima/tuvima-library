@@ -23,34 +23,36 @@ public sealed class WikidataCandidateRepository : IWikidataCandidateRepository
             return Task.CompletedTask;
         }
 
-        return _db.ExecuteWriteAsync((conn, tx, innerCt) =>
-        {
-            conn.Execute("""
-                INSERT INTO wikidata_bridge_candidates
-                    (id, job_id, qid, label, description, matched_by, bridge_id_type,
-                     is_exact_match, score_total, score_breakdown_json, outcome, created_at)
-                VALUES
-                    (@Id, @JobId, @Qid, @Label, @Description, @MatchedBy, @BridgeIdType,
-                     @IsExactMatch, @ScoreTotal, @ScoreBreakdownJson, @Outcome, @CreatedAt);
-                """,
-                candidates.Select(c => new
-                {
-                    c.Id,
-                    c.JobId,
-                    c.Qid,
-                    c.Label,
-                    c.Description,
-                    c.MatchedBy,
-                    c.BridgeIdType,
-                    IsExactMatch = c.IsExactMatch ? 1 : 0,
-                    c.ScoreTotal,
-                    c.ScoreBreakdownJson,
-                    c.Outcome,
-                    CreatedAt = c.CreatedAt.ToString("O"),
-                }),
-                tx);
+        return _db.ExecuteWriteAsync((conn, tx, _) => Insert(conn, tx, candidates), ct);
+    }
 
-        }, ct);
+    internal static void Insert(System.Data.IDbConnection conn, System.Data.IDbTransaction tx,
+        IReadOnlyList<WikidataBridgeCandidate> candidates)
+    {
+        conn.Execute("""
+            INSERT INTO wikidata_bridge_candidates
+                (id, job_id, qid, label, description, matched_by, bridge_id_type,
+                 is_exact_match, score_total, score_breakdown_json, outcome, created_at)
+            VALUES
+                (@Id, @JobId, @Qid, @Label, @Description, @MatchedBy, @BridgeIdType,
+                 @IsExactMatch, @ScoreTotal, @ScoreBreakdownJson, @Outcome, @CreatedAt);
+            """,
+            candidates.Select(c => new
+            {
+                c.Id,
+                c.JobId,
+                c.Qid,
+                c.Label,
+                c.Description,
+                c.MatchedBy,
+                c.BridgeIdType,
+                IsExactMatch = c.IsExactMatch ? 1 : 0,
+                c.ScoreTotal,
+                c.ScoreBreakdownJson,
+                c.Outcome,
+                CreatedAt = c.CreatedAt.ToString("O"),
+            }),
+            tx);
     }
 
     public Task<IReadOnlyList<WikidataBridgeCandidate>> GetByJobAsync(Guid jobId, CancellationToken ct = default)

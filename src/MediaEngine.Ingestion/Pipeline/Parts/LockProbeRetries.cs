@@ -27,6 +27,22 @@ public sealed class LockProbeRetries
         _logger = logger;
     }
 
+    internal async Task RetryRefreshAsync(IngestionPipelineContext context, string reason, CancellationToken ct)
+    {
+        var operation = context.DurableOperation;
+        if (operation is not null && operation.AttemptCount < _options.LockProbeRetryMaxAttempts)
+        {
+            var retryAt = DateTimeOffset.UtcNow.Add(ComputeLockProbeRetryDelay(operation.AttemptCount));
+            await _ops.MarkRetryableOperationAsync(operation, reason, retryAt, ct).ConfigureAwait(false);
+            ScheduleLockProbeRetry(context.Candidate, retryAt);
+        }
+        else
+        {
+            await _ops.MarkInterruptedOperationAsync(operation, reason, ct).ConfigureAwait(false);
+        }
+        context.Complete();
+    }
+
     internal TimeSpan ComputeLockProbeRetryDelay(int attempt)
     {
         var baseSeconds = Math.Max(1, _options.LockProbeRetryBaseDelaySeconds);

@@ -1,5 +1,6 @@
 using MediaEngine.Api.Services.Matching;
-using MediaEngine.Api.Services.Metadata;
+using MediaEngine.Application.Metadata;
+using MediaEngine.Application.Review;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;

@@ -29,7 +29,7 @@ public sealed class ChronicleExplorerEditingGuardrailTests
 
         Assert.False(File.Exists(Path.Combine(root, "Services", "Editing", "MediaEditorLauncherService.cs")));
         Assert.Empty(Directory.GetFiles(Path.Combine(root, "Components"), "SharedEntityEditorWorkspace.razor", SearchOption.AllDirectories));
-        Assert.DoesNotContain("MediaEditorLauncherService", Read("src/MediaEngine.Web/Program.cs"), StringComparison.Ordinal);
+        Assert.DoesNotContain("MediaEditorLauncherService", DashboardStartupSource.All, StringComparison.Ordinal);
         Assert.DoesNotContain("SharedEntityTarget", Read("src/MediaEngine.Web/Services/Editing/MediaEditorModels.cs"), StringComparison.Ordinal);
     }
 

@@ -1,6 +1,8 @@
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Providers.Adapters;
 using MediaEngine.Providers.Models;
 using static MediaEngine.Providers.Workers.WikidataBridge.BridgeLookupHints;
 using static MediaEngine.Providers.Workers.WikidataBridge.BridgeResolutionRules;
@@ -13,12 +15,58 @@ public sealed class BridgeResolutionSettings
     private readonly IPipelineExecutionSnapshotProvider _configurationSnapshots;
     private readonly IConfigurationLoader _configLoader;
 
+    private readonly IRetailCandidateRepository _retail;
+    private readonly IMetadataClaimRepository _claims;
+
     public BridgeResolutionSettings(
         IPipelineExecutionSnapshotProvider configurationSnapshots,
-        IConfigurationLoader configLoader)
+        IConfigurationLoader configLoader,
+        IRetailCandidateRepository retail,
+        IMetadataClaimRepository claims)
     {
         _configurationSnapshots = configurationSnapshots;
         _configLoader = configLoader;
+        _retail = retail;
+        _claims = claims;
+    }
+
+    // A retailer's own byline must not corroborate a conflicting author from the file.
+    internal async Task CheckBookSourcesAsync(IReadOnlyList<BridgeJobContext> contexts, CancellationToken ct)
+    {
+        var unsure = contexts.Where(c => BookEvidence.RequiresIndependentCheck(c)
+            && c.ResolvedQid is null && !c.LookupSkipped).ToList();
+        if (unsure.Count == 0)
+        {
+            return;
+        }
+
+        var claims = await _claims.GetByEntitiesAsync(unsure.Select(c => c.Job.EntityId).Distinct().ToArray(), ct);
+        foreach (var ctx in unsure)
+        {
+            ctx.BookSourceConflict = BookEvidence.ConflictsWithFile(ctx.TitleHint, ctx.SeriesHint, ctx.AuthorHint,
+                claims.GetValueOrDefault(ctx.Job.EntityId) ?? []);
+        }
+    }
+
+    // A generic embedded title can win canonical scoring over a more specific retail subtitle.
+    // Use only this job's accepted retail result and only when it explicitly names the same series.
+    internal async Task<string?> ResolveBookTitleAsync(IdentityJob job, MediaType type, string? title, string? series, CancellationToken ct)
+    {
+        if (type is not (MediaType.Books or MediaType.Audiobooks)
+            || !ReconciliationAdapter.SameSeriesLabel(title, series)
+            || job.SelectedCandidateId is not { } id)
+        {
+            return title;
+        }
+
+        var selected = await _retail.GetByIdAsync(id, ct).ConfigureAwait(false);
+        if (selected is null || selected.JobId != job.Id)
+        {
+            return title;
+        }
+
+        var specific = ReconciliationAdapter.IndividualBookTitle(selected.Title, series);
+        return specific != selected.Title ? specific : title;
     }
 
     internal PipelineExecutionSnapshot GetExecutionSnapshot() =>
@@ -37,6 +85,11 @@ public sealed class BridgeResolutionSettings
         WikidataProperties = ctx.WikidataProps,
         IsEditionAware = ctx.MediaType is MediaType.Books or MediaType.Audiobooks or MediaType.Music,
         AllowConstrainedTextFallback = ShouldAllowConstrainedTextFallback(ctx),
+        ComicStartYear = ctx.ComicStartYear,
+        ComicWriter = ctx.ComicWriter,
+        ComicPublisher = ctx.ComicPublisher,
+        ComicVolume = ctx.ComicVolume,
+        RequireBookEvidence = BookEvidence.RequiresIndependentCheck(ctx),
         AlbumTitle = ctx.AlbumHint,
         Artist = ctx.ArtistHint,
         Title = ctx.TitleHint,
@@ -44,6 +97,7 @@ public sealed class BridgeResolutionSettings
         Year = BuildBridgeYearHint(ctx.MediaType, ctx.SeriesHint, ctx.YearHint),
         FileLanguage = ctx.LanguageHint,
         SeriesTitle = ctx.SeriesHint,
+        SeriesPosition = ctx.SeriesPosition,
         SeasonNumber = ctx.MediaType == MediaType.TV ? null : ctx.SeasonNumber,
         EpisodeNumber = ctx.MediaType == MediaType.TV ? null : ctx.EpisodeNumber,
         IssueNumber = ctx.IssueNumber,
@@ -51,7 +105,8 @@ public sealed class BridgeResolutionSettings
 
     private bool ShouldAllowConstrainedTextFallback(BridgeJobContext ctx)
     {
-        if (!string.Equals(ctx.Job.State, IdentityJobState.RetailMatched.ToString(), StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(ctx.Job.State, IdentityJobState.RetailMatched.ToString(), StringComparison.OrdinalIgnoreCase)
+            && !BookEvidence.CanVerifyAmbiguousBook(ctx))
         {
             return false;
         }

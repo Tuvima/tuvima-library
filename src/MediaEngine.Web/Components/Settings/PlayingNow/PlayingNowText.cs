@@ -75,6 +75,8 @@ public static class PlayingNowText
     /// <summary>The resource key for the label of what a row is doing.</summary>
     public static string StepKey(string step) => step switch
     {
+        "unknown" => "Settings_Unknown",
+        PlayingNowSteps.Watching => "ProfileDetailPage_Watching",
         PlayingNowSteps.Repackaging => "PlayingNow_Repackaging",
         PlayingNowSteps.ConvertingAudio => "PlayingNow_ConvertingAudio",
         PlayingNowSteps.EncodingPicture => "PlayingNow_EncodingPicture",

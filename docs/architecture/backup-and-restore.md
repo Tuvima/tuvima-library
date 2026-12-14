@@ -19,8 +19,8 @@ Every table in the Library's data store is classified as one of four kinds, in o
 - `src/MediaEngine.Storage/Backup/BackupTableRule.cs` and `BackupDataKind.cs`
 - `tests/MediaEngine.Storage.Tests/BackupTableClassificationGuardrailTests.cs` (the guardrail)
 - `src/MediaEngine.Storage/Backup/PersonalStateBackupRepository.cs`, `TitleRecognitionReader.cs` and `BackupArchiveFormat.cs` (the exporter that follows the registry, the one place that reads a title's recognition data, and the file format it writes)
-- `src/MediaEngine.Storage/Backup/BackupRestoreRepository.cs` (puts an export into the data store), `WaitingPersonalStateRepository.cs` (the waiting area and the re-attach pass), `LiveTitleResolver.cs` (finds the live row a recorded title now is), `WaitingStateTimePositions.cs` (which tables hold time positions) and `src/MediaEngine.Domain/Services/RestoredTitleRules.cs` (the pure rules for which file is the same title and cut); `src/MediaEngine.Api/Services/Backups/WaitingStateReattachHostedService.cs` runs the pass
-- `src/MediaEngine.Api/Services/DatabaseBackupService.cs` (makes a backup file, stages a restore and, before the data store opens, puts the old store aside), `RestoreArchiveValidator.cs` (the one check every route into a restore uses), `RestoreMarkers.cs` and `PendingRestoreImportService.cs` (imports the staged backup into the fresh store at start-up), all under `src/MediaEngine.Api/Services/`
+- `src/MediaEngine.Storage/Backup/BackupRestoreRepository.cs` (puts an export into the data store), `WaitingPersonalStateRepository.cs` (the waiting area and the re-attach pass), `LiveTitleResolver.cs` (finds the live row a recorded title now is), `WaitingStateTimePositions.cs` (which tables hold time positions) and `src/MediaEngine.Domain/Services/RestoredTitleRules.cs` (the pure rules for which file is the same title and cut); `src/MediaEngine.Application/Backups/WaitingStateReattachHostedService.cs` runs the pass
+- `src/MediaEngine.Application/Backups/DatabaseBackupService.cs` (makes a backup file, stages a restore and, before the data store opens, puts the old store aside), `RestoreArchiveValidator.cs` (the one check every route into a restore uses), `RestoreMarkers.cs` and `PendingRestoreImportService.cs` (imports the staged backup into the fresh store at start-up), all under `src/MediaEngine.Application/Backups/`
 - `src/MediaEngine.Storage/Backup/IBackupPortableValueCodec.cs` (the port that makes a machine-protected value readable for a backup) and `src/MediaEngine.Api/Security/DataProtectionBackupPortableValueCodec.cs` (the Engine's implementation for the two-step secret, registered with the exporter in `src/MediaEngine.Api/DependencyInjection/TuvimaBackupServiceCollectionExtensions.cs`)
 
 ## What a backup is for
@@ -137,6 +137,7 @@ See "What a backup file holds" above. The restore screens come in the next step.
 | `profile_grid_preferences` | How a profile sorts each grid. | none | none | all rows |
 | `profile_hero_settings` | How a profile wants the Home hero to behave. | none | none | all rows |
 | `profile_hero_plugin_switches` | Which plugins' Home slides a profile switched off. | none | none | all rows |
+| `profile_watch_together_settings` | Whether a profile allows Watch Together invites, and whether a parent lets a Kid's profile join. | none | none | all rows |
 | `profile_notice_dismissals` | Notices a profile has dismissed, so they do not return. | none | none | all rows |
 | `profile_sequence_preferences` | Whether a profile shows missing items in a series or sequence. | `container_key` (other, text) | none | all rows |
 | `profile_view_policies` | What a profile may do in View (access, sharing, documents). | none | none | all rows |
@@ -299,7 +300,6 @@ None of these are kept.
 | `service_credentials` | Service credentials; they are issued again. |
 | `account_invitations` | One-time invitation tokens. |
 | `password_recovery_codes` | One-time recovery codes. |
-| `password_reset_challenges` | One-time reset links. |
 | `two_step_challenges` | One-time sign-in challenges. |
 | `setup_codes` | One-time setup codes. |
 | `grant_admin_unlocks` | Temporary administrator unlocks. |

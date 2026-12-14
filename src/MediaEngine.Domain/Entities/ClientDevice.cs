@@ -21,6 +21,9 @@ public sealed class ClientDevice
     /// <summary>The person this phone backs its photos up to. Null until someone chooses one.</summary>
     public Guid? BackupProfileId { get; set; }
 
+    /// <summary>The person who approved this device's pairing was signed in with Tuvima ID at the time (watch-together spec v5 D36), so its chat may be offered.</summary>
+    public bool PairedWithTuvimaId { get; set; }
+
     public bool IsActive => RevokedAt is null;
 }
 
@@ -48,6 +51,9 @@ public sealed class DevicePairingRequest
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? DecidedAt { get; set; }
     public DateTimeOffset? ConsumedAt { get; set; }
+
+    /// <summary>The person who approved this pairing was signed in with Tuvima ID (watch-together spec v5 D36).</summary>
+    public bool ApprovedWithTuvimaId { get; set; }
 }
 
 public sealed class ClientToken

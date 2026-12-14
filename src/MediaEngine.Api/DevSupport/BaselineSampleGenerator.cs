@@ -24,7 +24,7 @@ public static class BaselineSampleGenerator
     public static readonly DateTime FileTimeUtc = new(2024, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
     public static readonly string[] Folders =
-        ["books", "audiobooks", "movies", "tv", "music", "comics", "videos", "personal_photos", "personal_videos"];
+        ["books", "audiobooks", "movies", "tv", "music", "comics", "videos", "youtube", "personal_photos", "personal_videos"];
 
     private const int PhotosPerCity = 3;
 
@@ -77,6 +77,9 @@ public static class BaselineSampleGenerator
             await WriteAsync(Path.Combine(sampleRoot, "personal_videos", name), Mp4Builder.Create(title, year: year),
                 FileTimeUtc, written, sampleRoot, ct).ConfigureAwait(false);
         }
+
+        await WriteAsync(Path.Combine(sampleRoot, "youtube", "Big Buck Bunny [aqz-KE-bpKQ].mp4"),
+            Mp4Builder.Create("Big Buck Bunny", year: 2008), FileTimeUtc, written, sampleRoot, ct).ConfigureAwait(false);
 
         // Videos: a saved-channel download named by its YouTube ID, and a small numbered course with one section.
         foreach (var (relative, title, year) in new[]

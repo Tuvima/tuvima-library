@@ -27,6 +27,12 @@ Client rules:
 - re-pair to switch profiles until a separately approved public profile-switch
   contract exists.
 
+One route sits outside `/api/v1`: a film's versions, `GET /films/{workId}/versions`
+(`FilmVersionsDto`, pinned by `film-versions.json`), is the Dashboard's own route
+for the phone apps' Download sheet. Clients read each version's `queue_state` and
+`estimate_minutes` for the wording, download only the Mobile copy (profile key
+`mobile`) and show High as information only.
+
 Changing an existing v1 field name, type, meaning, route, or required status is
 a breaking change and requires a new major API path. New optional fields are
 allowed when all clients remain tolerant readers.

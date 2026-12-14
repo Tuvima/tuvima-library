@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Playback;
+using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
@@ -264,8 +264,8 @@ public sealed class ProfilePlaybackSettingsAuthorizationTests : IDisposable
         var account = new Account
         {
             Id = id,
-            Email = $"{id:N}@example.com",
-            NormalizedEmail = $"{id:N}@EXAMPLE.COM",
+            SignInName = $"{id:N}@example.com",
+            NormalizedSignInName = $"{id:N}@EXAMPLE.COM",
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = Now,

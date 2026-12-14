@@ -2,7 +2,6 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
-using MediaEngine.Api.Services;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;
@@ -27,6 +26,15 @@ public static class TuvimaClaimTypes
     public const string ActiveProfileId = "tuvima:active_profile_id";
     public const string SessionId = "tuvima:session_id";
     public const string AuthenticationMethod = "tuvima:authentication_method";
+
+    /// <summary>Present on a person's session when a Tuvima ID sign-in opened it.</summary>
+    public const string TuvimaIdSession = "tuvima:tuvima_id_session";
+
+    /// <summary>
+    /// Present on a Tuvima ID session that is acting as a profile other than the linked one: it acts as a normal member of that profile and the
+    /// administrator powers are withheld (<see cref="TuvimaIdMemberRule"/>).
+    /// </summary>
+    public const string TuvimaIdMemberOnly = "tuvima:tuvima_id_member_only";
     public const string DashboardService = "tuvima:dashboard_service";
     public const string DeviceId = "tuvima:device_id";
     public const string DeviceClass = "tuvima:device_class";
@@ -66,6 +74,7 @@ public sealed class TuvimaAuthenticationHandler(
     IFirstPartyIdentityService identity,
     ClientAuthorizationService clientAuthorization,
     IApplicationRepository applications,
+    TuvimaIdMemberRule tuvimaIdMembers,
     IOutsideAccessPolicy? outsideAccess = null)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
@@ -118,6 +127,12 @@ public sealed class TuvimaAuthenticationHandler(
             };
             claims.AddRange(ClientAuthorizationService.SplitScopes(client.Token.Scopes)
                 .Select(scope => new Claim(TuvimaClaimTypes.Scope, scope)));
+            if (client.Device.PairedWithTuvimaId)
+            {
+                // The person who paired this app was signed in with Tuvima ID: its chat may be offered (watch-together spec v5 D36).
+                claims.Add(new Claim(TuvimaClaimTypes.TuvimaIdSession, "true"));
+            }
+
             if (client.Account.MustChangePassword)
             {
                 // A paired app cannot be used to get around choosing a new password first.
@@ -155,7 +170,7 @@ public sealed class TuvimaAuthenticationHandler(
                     return AuthenticateResult.Fail("Invalid or revoked user session.");
                 }
 
-                AddSessionClaims(claims, session);
+                await AddSessionClaimsAsync(claims, session).ConfigureAwait(false);
             }
 
             return Success(claims);
@@ -193,7 +208,7 @@ public sealed class TuvimaAuthenticationHandler(
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
     }
 
-    private static void AddSessionClaims(List<Claim> claims, SessionValidationResult result)
+    private async Task AddSessionClaimsAsync(List<Claim> claims, SessionValidationResult result)
     {
         claims.Add(new Claim(ClaimTypes.NameIdentifier, result.Account.Id.ToString("D")));
         claims.Add(new Claim(ClaimTypes.Name, result.ActiveProfile.DisplayName));
@@ -211,6 +226,15 @@ public sealed class TuvimaAuthenticationHandler(
         if (result.Account.MustChangePassword)
         {
             claims.Add(new Claim(TuvimaClaimTypes.PasswordChangeRequired, "true"));
+        }
+
+        if (TuvimaIdMemberRule.IsTuvimaIdSession(result.Session.SecurityStamp))
+        {
+            claims.Add(new Claim(TuvimaClaimTypes.TuvimaIdSession, "true"));
+            if (await tuvimaIdMembers.IsOtherThanLinkedProfileAsync(result.Account.Id, result.ActiveProfile.Id, Context.RequestAborted).ConfigureAwait(false))
+            {
+                claims.Add(new Claim(TuvimaClaimTypes.TuvimaIdMemberOnly, "true"));
+            }
         }
 
         if (result.Session.ProfilePending)

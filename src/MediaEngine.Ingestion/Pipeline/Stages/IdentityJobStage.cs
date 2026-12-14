@@ -54,7 +54,7 @@ public sealed class IdentityJobStage
         var fileIsInLibrary = context.FileIsInLibrary;
         var tagsWritten = context.TagsWritten;
         var coverWritten = context.CoverWritten;
-        var bypassesExternalIdentity = context.Library?.BypassesExternalIdentity == true;
+        var bypassesExternalIdentity = context.BypassesExternalIdentity;
         // Phase 9 pipeline: enqueue non-blocking three-stage hydration pipeline.
         // IMPORTANT: placed AFTER the organization gate so that any LowConfidence review
         // item created above already exists in the database before the hydration pipeline's
@@ -66,6 +66,15 @@ public sealed class IdentityJobStage
             var identityJobCt = context.DeferredWriteBackFailure is OperationCanceledException
                 ? CancellationToken.None
                 : ct;
+
+            // A fix a restored backup kept for this exact file (its fingerprint) goes in before any guess is made (backup spec D23). A locked
+            // match is already the person's link, so the bridge keeps it; the retail match still runs (it supplies cover art and display text).
+            // A Series, episode or move whose target is not in the Library yet is put off and tried again after hydration (KeptFixRetryService).
+            if (_identityStageDependencies.KeptFixes is { } applier)
+            {
+                await applier.ApplyAsync(assetId, hash.Hex, identityJobCt).ConfigureAwait(false);
+            }
+
             await _identityJobRepo.CreateAsync(new Domain.Entities.IdentityJob
             {
                 EntityId = assetId,
@@ -248,7 +257,7 @@ public sealed class IdentityJobStage
 
         // -- Performance log --------------------------------------------------
         pipelineStopwatch.Stop();
-        await _ops.CompleteOperationAsync(durableOperation, "ingestion completed", ct).ConfigureAwait(false);
+        await _ops.CompleteOperationAsync(durableOperation, context.LocalFallback ? AwaitingSource : "ingestion completed", ct).ConfigureAwait(false);
 
         _logger.LogInformation(
             "[PERF] {FileName}: Total={TotalMs}ms Hash={HashMs}ms (type={MediaType}, confidence={Confidence:P0})",

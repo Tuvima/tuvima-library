@@ -82,6 +82,8 @@ final class PlaybackCoordinator: ObservableObject {
     @Published var endCardOffer: NextEpisodeOffer = .none
     @Published var endCardClosed = false
     @Published var pictureInPictureActive = false
+    /// The Watch Together room this app is in, when the server is connected (spec watch-together-v5, WP6).
+    @Published private(set) var together: TogetherLink?
 
     let clock = PlayerClock()
     let player = AVPlayer()
@@ -146,6 +148,19 @@ final class PlaybackCoordinator: ObservableObject {
 
     func attachOffline(_ manager: OfflineDownloadManager) { offline = manager }
 
+    /// The room of the server just connected to (nil after a sign-out). A link to an earlier room lets go of it first.
+    func attachTogether(_ room: WatchTogetherRoom?, chat: WatchTogetherChat? = nil) {
+        together?.closed(tellServer: false)
+        together = room.map { room in
+            TogetherLink(
+                room: room,
+                chat: chat,
+                player: TogetherPlayer(playback: self),
+                isLooking: { [weak self] in self?.togetherMayLook ?? false }
+            )
+        }
+    }
+
     // MARK: Starting
 
     /// Plays an asset. With `preferLocal`, a finished download on this device plays from its file (no connection
@@ -172,6 +187,12 @@ final class PlaybackCoordinator: ObservableObject {
         let queue = PlayQueue(entries, startIndex: startIndex, shuffled: shuffled, using: &random)
         guard queue.current != nil else { return }
         start(queue, source: source, preferLocal: preferLocal, unresolved: [])
+    }
+
+    /// Plays the title a Watch Together room is on. Its kind is read from the playback answer, and it always streams: everyone in
+    /// the room plays from the Engine.
+    func playRoom(_ entry: PlaybackQueueEntry) {
+        start(PlayQueue([entry]), source: nil, preferLocal: false, unresolved: [entry.assetID])
     }
 
     private func start(_ queue: PlayQueue, source: String?, preferLocal: Bool, unresolved: Set<UUID>) {
@@ -353,11 +374,11 @@ final class PlaybackCoordinator: ObservableObject {
         let address = ClientRoutes.clientPath(path)
         let url = try await api.absoluteURL(path: address)
         var options: [String: Any] = [:]
-        // A converted (HLS) stream carries its own short-lived grant in its address; a direct one needs this device's token.
-        if answer.recommendedDelivery == "direct-stream" {
-            let request = try await api.authorizedRequest(path: address)
-            options["AVURLAssetHTTPHeaderFieldsKey"] = request.allHTTPHeaderFields ?? [:]
-        }
+        // Both the file as it is and a converted (HLS) stream need this device's token: the Dashboard refuses an app's
+        // stream request without one, even for an address that carries its own grant. `authorizedRequest` adds it only
+        // for the person's own server.
+        let request = try await api.authorizedRequest(path: address)
+        options["AVURLAssetHTTPHeaderFieldsKey"] = request.allHTTPHeaderFields ?? [:]
         return AVPlayerItem(asset: AVURLAsset(url: url, options: options))
     }
 
@@ -655,6 +676,8 @@ final class PlaybackCoordinator: ObservableObject {
     /// Stops and clears the player: nothing is left for the lock screen or a headset to restart.
     func stop(tellServer: Bool = true) {
         let wasLoaded = current != nil
+        // Closing the video is leaving the room: nothing is left to keep in step.
+        together?.closed(tellServer: tellServer)
         leaveCurrentItem(tellServer: tellServer)
         generation += 1
         loadTask?.cancel()

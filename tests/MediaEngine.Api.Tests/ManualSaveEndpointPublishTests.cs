@@ -3,7 +3,7 @@ using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.EditSession;
+using MediaEngine.Application.EditSession;
 using MediaEngine.Contracts.Realtime;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;
@@ -58,6 +58,8 @@ public sealed class ManualSaveEndpointPublishTests : IDisposable
         builder.Services.AddSingleton(new EditorSeriesGuard(_db, null!));
         builder.Services.AddSingleton<IFileWriteQueue, NoFileWrites>();
         builder.Services.AddSingleton<IEventPublisher>(_published);
+        builder.Services.AddScoped<MediaEngine.Application.Metadata.MetadataClaimLockService>();
+        builder.Services.AddScoped<MediaEngine.Application.ItemCanonical.ItemPreferenceService>();
         builder.Services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         _app = builder.Build();
         _routes = new RouteBuilder(new EveryEngineServiceIsAService(_app.Services));

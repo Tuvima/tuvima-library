@@ -6,7 +6,9 @@
 @using MediaEngine.Contracts.Playback
 @using MediaEngine.Contracts.Setup
 @using MediaEngine.Contracts.Settings
+@using MediaEngine.Contracts.System
 @using MediaEngine.Web.Components.Setup
+@using MediaEngine.Web.Components.Settings
 @using MediaEngine.Web.Services.Navigation
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
@@ -64,14 +66,21 @@
                 case "welcome" when ShowIntro:
                     <SetupIntroStage GetStarted="DismissIntro" Restore="RestoreFromIntro" />
                     break;
+                case "welcome" when _showRestore && _restoreSource == RestoreSource.None:
+                    <SetupRestoreChooser Local="ChooseLocalRestore" Cloud="ChooseCloudRestore" Back="BackFromRestoreChooser" />
+                    break;
+                case "welcome" when _showRestore && _restoreSource == RestoreSource.Cloud && _backup is null:
+                    <SetupCloudRestorePanel SetupSession="@(_setupSession ?? string.Empty)" Opened="CloudBackupOpened" UseLocal="ChooseLocalRestore" Back="BackToRestoreChooser" />
+                    break;
                 case "welcome":
                     <SetupWelcomeStage Locale="@_locale" LocaleChanged="@((SetupLocaleDto value) => _locale = value)"
                                       ServerName="@_serverName" ServerNameChanged="@((string value) => _serverName = value)"
                                       HostName="@_hostName" HostNameChanged="@((string value) => _hostName = value)"
                                       HostNameDerived="@_hostDerived" HostNameDerivedChanged="@((bool value) => _hostDerived = value)"
                                       Busy="@_busy" Save="SaveWelcomeAsync"
-                                      Backup="@_backup" BackupError="@_backupError" ShowRestore="@_showRestore" CancelRestore="CancelRestore"
-                                      UploadBackup="UploadBackupAsync" ConfirmRestore="ConfirmRestoreAsync" RestorePin="@_restorePin" RestorePinChanged="@((string? value) => _restorePin = value ?? string.Empty)" />
+                                      Backup="@_backup" BackupError="@_backupError" ShowRestore="@_showRestore" FromCloud="@(_restoreSource == RestoreSource.Cloud)" CancelRestore="CancelRestore"
+                                      UploadBackup="UploadBackupAsync" ConfirmRestore="ConfirmRestoreAsync" RestorePin="@_restorePin" RestorePinChanged="@((string? value) => _restorePin = value ?? string.Empty)"
+                                      FolderMoves="@_folderMoves" FolderMovesChanged="@((IReadOnlyList<RestoreFolderMoveDto> value) => _folderMoves = value)" SetupSession="@_setupSession" />
                     break;
                 case "tools":
                     <SetupToolsStage Preflight="@_preflight" Graphics="@_graphics" Capacity="@_capacity" Benchmarking="@_capacityRunning" Error="@_preflightError" Busy="@_busy" Retry="RunPreflightManualAsync" Continue="ContinuePastToolsAsync"
@@ -80,7 +89,6 @@
                     break;
                 case "profile":
                     <SetupProfileStage DisplayName="@_displayName" DisplayNameChanged="@((string? value) => _displayName = value ?? string.Empty)"
-                                             Email="@_email" EmailChanged="@((string? value) => _email = value ?? string.Empty)"
                                              Password="@_password" PasswordChanged="@((string? value) => _password = value ?? string.Empty)"
                                              PasswordConfirmation="@_passwordConfirmation" PasswordConfirmationChanged="@((string? value) => _passwordConfirmation = value ?? string.Empty)"
                                              Pin="@_pin" PinChanged="@((string? value) => _pin = value ?? string.Empty)"
@@ -99,9 +107,9 @@
                     <SetupVaultOffer ProfileId="@vaultProfileId" AdministratorHasPin="@_vaultProfileHasPin" SetupSession="@_setupSession" AlreadyOn="@SetupVaultStepRules.IsAlreadyOn(StepState("vault"), Nsfw.IsAvailable)" Finished="VaultFinishedAsync" TurnedOn="VaultTurnedOnAsync" Back="GoBackAsync" />
                     break;
                 case "metadata":
-                    <SetupMetadataStage Catalogue="@_providerCatalogue" Loaded="@_providersLoaded" SetupSession="@_setupSession" Busy="@_busy"
+                    <SetupMetadataStage Busy="@_busy"
                                          Locale="@_locale" LocaleChanged="@((SetupLocaleDto value) => _locale = value)"
-                                         RefreshRequested="RefreshProvidersAsync" Continue="SaveProviderResultAsync" Defer="DeferProviderResultAsync"
+                                         Retry="LoadLanguageAsync" Continue="SaveLanguageAsync"
                                          Back="GoBackAsync" />
                     break;
                 default:
@@ -141,7 +149,6 @@
     private SetupReadinessDto? _readiness;
     private bool _readinessFailed;
     private string? _setupSession;
-    private string _email = string.Empty;
     private string _password = string.Empty;
     private string _pin = string.Empty, _pinConfirmation = string.Empty;
     private string _passwordConfirmation = string.Empty;
@@ -149,21 +156,19 @@
     private IReadOnlyList<string> _recoveryCodes = [];
     private IReadOnlyList<ProviderCatalogueDto> _providerCatalogue = [];
 
-    // Kinds that wait for a metadata source: shown on All set only when a library of that kind exists and no source was connected during setup.
     private IReadOnlyList<string> HeldKinds
     {
         get
         {
-            if (HasConfiguredSource) return [];
-            var kinds = _setupLibraries?.Libraries.Where(library => library.Sources.Count > 0).Select(library => library.KindKey).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
-            var held = new List<string>();
-            if (kinds.Contains("movies")) held.Add("films");
-            if (kinds.Contains("tv")) held.Add("TV shows");
-            if (kinds.Contains("comics")) held.Add("comics");
-            return held;
+            var held = LibraryFolderHealth.HeldKinds(_providerCatalogue);
+            return _setupLibraries?.Libraries
+                .Where(library => library.Sources.Count > 0 && held.Contains(library.KindKey))
+                .Select(library => library.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList() ?? [];
         }
     }
-    private bool HasConfiguredSource => SetupMetadataStage.HasConfiguredKey(_providerCatalogue);
+
     private bool _loading = true;
     private bool _busy;
     private bool _showRestore;
@@ -177,7 +182,6 @@
     private string? _codeMessage;
     private bool _codeBusy; // separate from _busy: the wizard loads its first step only while _busy is false
     private string? _selectedStep;
-    private bool _providersLoaded;
     private SetupLocaleDto? _locale;
     private string _serverName = string.Empty, _hostName = string.Empty;
     private bool _serverIdentityLoaded, _hostDerived = true;
@@ -239,7 +243,7 @@
         "tools" => "Check the tools Library needs on this server.",
         "profile" => "Create the first authenticated administrator and household profile.",
         "libraries" => "Connect read-only sources separately from storage Library may manage.",
-        "metadata" => "Connect the metadata services that make each media lane useful.",
+        "metadata" => "Choose a language for titles and descriptions.",
         _ => "Review what passed, what was deferred, and anything that still needs repair.",
     };
 
@@ -413,13 +417,8 @@
         }
         if (CurrentStep == "libraries" && _setupLibraries is null)
             _setupLibraries = await ApiClient.GetSetupLibrariesAsync(_setupSession);
-        if (CurrentStep == "metadata" && !_providersLoaded && !_busy)
-        {
-            _locale = await ApiClient.GetSetupLocaleAsync(_setupSession);
-            _setupLibraries = await ApiClient.GetSetupLibrariesAsync(_setupSession);
-            await LoadProvidersAsync();
-            _providersLoaded = true;
-        }
+        if (CurrentStep == "metadata" && _locale is null && !_busy)
+            await LoadLanguageAsync();
         if (CurrentStep == "done" && !_busy)
         {
             // All set names kinds that still wait for a metadata source, so it needs the libraries and the sources as they are now.
@@ -611,11 +610,28 @@
             await RunPreflightAsync();
     }
     private void DismissIntro() => _introDismissed = true;
-    private void RestoreFromIntro() { _introDismissed = true; _showRestore = true; }
+    private void RestoreFromIntro() { _introDismissed = true; _showRestore = true; _restoreSource = RestoreSource.None; }
     private string _restorePin = string.Empty;
-    private void CancelRestore() { _showRestore = false; _backup = null; _backupError = null; _restorePin = string.Empty; }
-    private async Task UploadBackupAsync(InputFileChangeEventArgs args) { _busy = true; try { await using var stream = args.File.OpenReadStream(2L * 1024 * 1024 * 1024); _backupError = null; _backup = await ApiClient.UploadSetupBackupAsync(stream, args.File.Name, _setupSession ?? string.Empty); if (_backup is null) { _backupError = ApiClient.LastError is { Length: > 0 } sentence ? sentence : "The backup failed validation."; } } finally { _busy = false; } }
-    private async Task ConfirmRestoreAsync() { if (_backup is null || _setupSession is null) return; _busy = true; var result = await ApiClient.ConfirmSetupRestoreAsync(_backup.OperationId, _setupSession, _restorePin.Length == 4 && _restorePin.All(char.IsAsciiDigit) ? _restorePin : null); _busy = false; if (result is null) ShowStageNotice(L["Common_TheRestoreCouldNotBe"].Value, AppUiTone.Error); else ShowStageNotice(L["SetupPage_RestoreScheduledLibraryIsRestarting"].Value, AppUiTone.Info); }
+    private IReadOnlyList<RestoreFolderMoveDto> _folderMoves = [];
+    private void CancelRestore() { _showRestore = false; _restoreSource = RestoreSource.None; _backup = null; _backupError = null; _restorePin = string.Empty; _folderMoves = []; }
+    // Restore offers two ways (spec tuvima-cloud-backup D7): a local backup file, or Tuvima Cloud. Either ends in the same first look and confirmation.
+    private enum RestoreSource { None, Local, Cloud }
+    private RestoreSource _restoreSource = RestoreSource.None;
+    private void ChooseLocalRestore() { _restoreSource = RestoreSource.Local; _backup = null; _backupError = null; }
+    private void ChooseCloudRestore() { _restoreSource = RestoreSource.Cloud; _backup = null; _backupError = null; }
+    private void BackToRestoreChooser() { _restoreSource = RestoreSource.None; _backup = null; _backupError = null; _restorePin = string.Empty; _folderMoves = []; }
+    private void BackFromRestoreChooser() { _showRestore = false; _introDismissed = false; _restoreSource = RestoreSource.None; }
+    private void CloudBackupOpened(SetupBackupInspectionDto inspection) { _backup = inspection; _backupError = null; _restorePin = string.Empty; _folderMoves = []; }
+    private async Task UploadBackupAsync(InputFileChangeEventArgs args) { _busy = true; try { await using var stream = args.File.OpenReadStream(2L * 1024 * 1024 * 1024); _backupError = null; _folderMoves = []; _backup = await ApiClient.UploadSetupBackupAsync(stream, args.File.Name, _setupSession ?? string.Empty); if (_backup is null) { _backupError = ApiClient.LastError is { Length: > 0 } sentence ? sentence : "The backup failed validation."; } } finally { _busy = false; } }
+    private async Task ConfirmRestoreAsync() { if (_backup is null || _setupSession is null) return; _busy = true; var result = await ApiClient.ConfirmSetupRestoreAsync(_backup.OperationId, _setupSession, _restorePin.Length == 4 && _restorePin.All(char.IsAsciiDigit) ? _restorePin : null, _folderMoves.Count > 0 ? _folderMoves : null); _busy = false; if (result is null) ShowStageNotice(L["Common_TheRestoreCouldNotBe"].Value, AppUiTone.Error); else ShowStageNotice(RestoreScheduledNotice(result), AppUiTone.Info); }
+    // The restart note, plus the plain line that the Library fills itself from the folders that are there (spec D24) and which could not be found.
+    private string RestoreScheduledNotice(SetupRestoreConfirmationDto result)
+    {
+        var line = L["SetupPage_RestoreScheduledLibraryIsRestarting"].Value;
+        if (result.FoldersToScan - result.FoldersOffline > 0) line += " " + L["RestoreSummary_Rebuilding"].Value;
+        if (result.FoldersOffline > 0) line += " " + string.Format(L["RestoreSummary_FoldersOffline"].Value, result.FoldersOffline);
+        return line;
+    }
     // The no-password start is offered only on the computer that runs Library, never to a phone or laptop on the home
     // network and never to one a tunnel or proxy may be relaying. The Engine checks all of this again.
     private bool ThisComputerAvailable =>
@@ -636,7 +652,7 @@
         {
             SignIn = UsesThisComputer ? SetupSignInModes.ThisComputer : SetupSignInModes.Password,
             OriginalClientIngress = ClientForwarded ? ClientIngressValues.Outside : (ClientIngress ?? ClientIngressValues.Remote),
-            Email = _email, Password = UsesThisComputer ? string.Empty : _password,
+            Password = UsesThisComputer ? string.Empty : _password,
             Pin = UsesThisComputer || string.IsNullOrEmpty(_pin) ? null : _pin,
             DisplayName = _displayName, DeviceId = Guid.NewGuid().ToString("D"), DeviceName = "Setup browser",
         }, _setupSession);
@@ -745,18 +761,14 @@
     }
     // The Libraries panel saves each folder as it is added; the person moves on with Continue.
     private async Task LibraryCreatedAsync() { _setupLibraries = await ApiClient.GetSetupLibrariesAsync(_setupSession); }
-    // An empty answer right after a fresh start usually means the Engine is still warming up, so the list is asked for once more before the step
-    // says it could not load it (it then offers Try again); the step never looks finished while empty (issue 971).
-    private async Task<IReadOnlyList<ProviderCatalogueDto>> FetchProvidersWithRetryAsync()
+    private async Task LoadLanguageAsync()
     {
-        var catalogue = await ApiClient.GetProviderCatalogueAsync();
-        if (catalogue.Count > 0) return catalogue;
-        await Task.Delay(1500);
-        return await ApiClient.GetProviderCatalogueAsync();
+        _busy = true;
+        try { _locale = await ApiClient.GetSetupLocaleAsync(_setupSession); }
+        finally { _busy = false; }
     }
-    private async Task LoadProvidersAsync() { _busy = true; try { _providerCatalogue = await FetchProvidersWithRetryAsync(); } finally { _busy = false; } }
-    private async Task RefreshProvidersAsync() { _providerCatalogue = await FetchProvidersWithRetryAsync(); }
-    private async Task SaveProviderResultAsync()
+
+    private async Task SaveLanguageAsync()
     {
         _stageNotice = null;
         if (_locale is null || await ApiClient.SaveSetupLocaleAsync(_locale, _setupSession) is null)
@@ -764,19 +776,9 @@
             ShowStageNotice(L["SetupPage_LanguageSettingsCouldNotBe"].Value, AppUiTone.Error);
             return;
         }
-        await DecideStepAsync("metadata", "passed", "Language and provider setup reviewed.");
+        await DecideStepAsync("metadata", "passed", "Library language saved.");
     }
     private Task DeferMediaAsync() => DecideStepAsync("libraries", "deferred", "Media folders can be added later in Settings · Libraries.");
-    private async Task DeferProviderResultAsync()
-    {
-        _stageNotice = null;
-        if (_locale is null || await ApiClient.SaveSetupLocaleAsync(_locale, _setupSession) is null)
-        {
-            ShowStageNotice(L["SetupPage_LanguageSettingsCouldNotBe"].Value, AppUiTone.Error);
-            return;
-        }
-        await DecideStepAsync("metadata", "deferred", "Languages saved; optional provider credentials deferred.");
-    }
     private async Task DecideStepAsync(string step, string status, string detail) { _stageNotice = null; _status = await ApiClient.DecideSetupStepAsync(step, status, detail, _setupSession); _selectedStep = null; _readiness = null; if (_status is null) ShowStageNotice(L["SetupPage_TheSetupChoiceCouldNot"].Value, AppUiTone.Error); else await EnsureCurrentStageDataAsync(); }
     private async Task LoadReadinessAsync()
     {
@@ -812,7 +814,20 @@
         else ShowStageNotice(L["SetupPage_InstallerCouldNotStart", tool.Name].Value, AppUiTone.Warning);
         _preflight = await ApiClient.RunSetupPreflightAsync(_setupSession) ?? _preflight;
     }
-    private async Task CompleteAsync() { _stageNotice = null; _busy = true; var result = await ApiClient.CompleteSetupAsync(_setupSession); _busy = false; if (result?.State == "complete") { await Nsfw.LockAsync(); try { await Storage.DeleteAsync(SetupSessionKey); } catch { _setupSession = null; } Navigation.NavigateTo(_authenticated ? "/" : "/auth/login", forceLoad: true); } else ShowStageNotice(L["SetupPage_RequiredSetupChecksAreStill"].Value, AppUiTone.Error); }
+    private async Task CompleteAsync() { _stageNotice = null; _busy = true; var result = await ApiClient.CompleteSetupAsync(_setupSession); _busy = false; if (result?.State == "complete") { await MeasureMobileVersionsAsync(); await Nsfw.LockAsync(); try { await Storage.DeleteAsync(SetupSessionKey); } catch { _setupSession = null; } Navigation.NavigateTo(_authenticated ? "/" : "/auth/login", forceLoad: true); } else ShowStageNotice(L["SetupPage_RequiredSetupChecksAreStill"].Value, AppUiTone.Error); }
+    // At the end of setup the Engine times this computer for mobile versions (spec mobile-versions-of-films D4, WP12). It runs in the background and is
+    // best effort: setup finishes whatever the answer, and Settings > Playback > Mobile versions offers Measure this computer if it did not run.
+    private async Task MeasureMobileVersionsAsync()
+    {
+        try
+        {
+            await ApiClient.MeasureMobileVersionSpeedAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Setup could not start measuring this computer for mobile versions");
+        }
+    }
     private string StepState(string key) => _status?.Steps.FirstOrDefault(step => step.Key == key)?.Status ?? "not_started";
     private bool CanNavigateTo(string key) => (key != "vault" || VaultOffered)
         && (Array.IndexOf(SetupWorkflow.StepKeys, key) <= Array.IndexOf(SetupWorkflow.StepKeys, WorkflowStep) || StepState(key) is "passed" or "deferred");

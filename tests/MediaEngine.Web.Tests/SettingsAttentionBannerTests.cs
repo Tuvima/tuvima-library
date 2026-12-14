@@ -387,7 +387,7 @@ public sealed class SettingsAttentionBannerTests : AsyncBunitContext
         var cut = Render<SettingsAttentionBanner>();
 
         Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() == "Install for me");
-        Assert.Contains(cut.FindAll("a"), link => link.TextContent.Trim() == "See tools" && link.GetAttribute("href") == "/settings/tools");
+        Assert.Contains(cut.FindAll("a"), link => link.TextContent.Trim() == "See tools" && link.GetAttribute("href") == "/settings/system/tools");
     }
 
     [Fact]
@@ -457,7 +457,7 @@ public sealed class SettingsAttentionBannerTests : AsyncBunitContext
         _reviewCount = 2;
         _onTools = () => Tools(Tool("ffmpeg", "FFmpeg", canInstall: true));
         await State.StartAsync();
-        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("/settings/tools");
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("/settings/system/tools");
 
         var cut = Render<SettingsAttentionBanner>();
 
@@ -541,7 +541,7 @@ public sealed class SettingsAttentionBannerTests : AsyncBunitContext
 
         var cut = Render<LocalAiBlockedNotice>();
 
-        Assert.Contains(cut.FindAll("a"), link => link.TextContent.Trim() == "See tools" && link.GetAttribute("href") == "/settings/tools");
+        Assert.Contains(cut.FindAll("a"), link => link.TextContent.Trim() == "See tools" && link.GetAttribute("href") == "/settings/system/tools");
         Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() == "Download");
     }
 
@@ -622,7 +622,7 @@ public sealed class SettingsAttentionBannerTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task LocalAiBlocked_MakesTheMenuRowRedWithBroken_AndToolsAreNeverShaded()
+    public async Task LocalAiBlocked_ShowsSetupNeeded_AndToolsAreNeverShaded()
     {
         SignIn(SettingsRole.ServerAdministrator);
         _reviewCount = 3;
@@ -633,10 +633,9 @@ public sealed class SettingsAttentionBannerTests : AsyncBunitContext
         var rows = Flatten(groups).ToArray();
 
         Assert.Equal(MediaSectionAttentionLevel.Blocked, rows.Single(row => row.Label == "Local AI").Attention);
-        Assert.Equal("Broken", rows.Single(row => row.Label == "Local AI").AttentionLabel);
+        Assert.Equal("Setup needed", rows.Single(row => row.Label == "Local AI").AttentionLabel);
         Assert.Equal(MediaSectionAttentionLevel.None, rows.Single(row => row.Label == "Libraries").Attention);
         Assert.Equal("3", rows.Single(row => row.Label == "Libraries").Meta);
-        Assert.Equal(MediaSectionAttentionLevel.None, rows.Single(row => row.Label == "Tools").EffectiveAttention);
         Assert.Equal(MediaSectionAttentionLevel.None, rows.Single(row => row.Label == "System").EffectiveAttention);
     }
 

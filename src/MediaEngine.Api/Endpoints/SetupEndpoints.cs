@@ -3,10 +3,15 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Networking;
-using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.Security;
 using MediaEngine.Api.Services.Settings;
-using MediaEngine.Api.Services.Tools;
+using MediaEngine.Application.Backups;
+using MediaEngine.Application.Networking;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.ProviderStatus;
+using MediaEngine.Application.Settings;
+using MediaEngine.Application.Setup;
+using MediaEngine.Application.Tools;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Contracts.Setup;
@@ -233,19 +238,19 @@ public static class SetupEndpoints
                         return ApiErrors.BadRequest("Leave the password empty to start without one.");
                     }
 
-                    // Only a name: an email is asked for later, when the account is secured for use away from this computer.
+                    // Only a name: it is the profile's name and the sign-in name. A password is added later, when the account is secured.
                     if (string.IsNullOrWhiteSpace(request.DisplayName))
                     {
                         return ApiErrors.BadRequest("Enter a name.");
                     }
 
                     issued = await identity.BootstrapThisComputerAdministratorAsync(
-                        null, request.DisplayName, request.DeviceId, request.DeviceName, "Library Setup", ct, request.Pin).ConfigureAwait(false);
+                        request.DisplayName, request.DisplayName, request.DeviceId, request.DeviceName, "Library Setup", ct, request.Pin).ConfigureAwait(false);
                 }
                 else
                 {
                     issued = await identity.BootstrapAdministratorAsync(
-                        request.Email, request.Password, request.DisplayName,
+                        request.DisplayName, request.Password, request.DisplayName,
                         request.DeviceId, request.DeviceName, "Library Setup", ct, request.Pin).ConfigureAwait(false);
                 }
 
@@ -287,7 +292,7 @@ public static class SetupEndpoints
 
             // The Vault is in no library list, including the one setup shows (Videos spec D45).
             return Results.Ok(SettingsContractMapper.ToContract(
-                MediaEngine.Api.Services.Vault.VaultLibrarySettings.WithoutVault(
+                MediaEngine.Application.Vault.VaultLibrarySettings.WithoutVault(
                     configuration.LoadLibraries(), await vaultLibraries.GetIdsAsync(ct).ConfigureAwait(false)), configuration));
         }).Produces<LibrariesConfigurationDto>();
 
@@ -305,7 +310,7 @@ public static class SetupEndpoints
 
         group.MapPut("/libraries", async (
             UpdateLibrariesRequest request, HttpContext context, ClaimsPrincipal user,
-            SetupSessionService sessions, IConfigurationLoader configuration, [FromServices] LibraryKindListService libraryKinds, MediaEngine.Api.Services.Settings.ServerFolderBrowserService folders, MediaEngine.Ingestion.Contracts.IFileOrganizer organizer,
+            SetupSessionService sessions, IConfigurationLoader configuration, [FromServices] LibraryKindListService libraryKinds, MediaEngine.Application.Settings.ServerFolderBrowserService folders, MediaEngine.Ingestion.Contracts.IFileOrganizer organizer,
             [Microsoft.AspNetCore.Mvc.FromServices] IVaultLibraryRepository vaultLibraries, CancellationToken ct) =>
         {
             if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
@@ -318,18 +323,18 @@ public static class SetupEndpoints
             // Setup is for the ordinary libraries only. A Vault library is never made or changed here, and saving never drops one that exists:
             // a submitted Vault entry is refused with the same wording as any other unusable library, and the existing ones are kept as they are.
             var vaultIds = await vaultLibraries.GetIdsAsync(ct).ConfigureAwait(false);
-            if (config.Libraries.Any(library => MediaEngine.Api.Services.Vault.VaultLibrarySettings.IsVault(library, vaultIds)))
+            if (config.Libraries.Any(library => MediaEngine.Application.Vault.VaultLibrarySettings.IsVault(library, vaultIds)))
             {
                 return ApiErrors.BadRequest("That can't be done.");
             }
 
-            MediaEngine.Api.Services.Vault.VaultLibrarySettings.KeepVault(configuration.LoadLibraries(), config, vaultIds);
+            MediaEngine.Application.Vault.VaultLibrarySettings.KeepVault(configuration.LoadLibraries(), config, vaultIds);
             libraryKinds.NormaliseLookupFields(config);
-            var error = SettingsEndpoints.ValidateViewStorage(config)
-                ?? SettingsEndpoints.ValidateViewRootChange(configuration.LoadLibraries(), config)
+            var error = LibraryConfigurationValidation.ValidateViewStorage(config)
+                ?? LibraryConfigurationValidation.ValidateViewRootChange(configuration.LoadLibraries(), config)
                 ?? ImportFolderValidation.Validate(config)
-                ?? libraryKinds.ValidateLibraries(MediaEngine.Api.Services.Vault.VaultLibrarySettings.WithoutVault(config, vaultIds))
-                ?? SettingsEndpoints.ValidateConfiguredPaths(config);
+                ?? libraryKinds.ValidateLibraries(MediaEngine.Application.Vault.VaultLibrarySettings.WithoutVault(config, vaultIds))
+                ?? LibraryConfigurationValidation.ValidateConfiguredPaths(config);
             if (error is not null)
             {
                 return ApiErrors.BadRequest(error);
@@ -341,14 +346,14 @@ public static class SetupEndpoints
                 return ApiErrors.BadRequest(string.Join(" ", validationErrors));
             }
 
-            var sourceError = SettingsEndpoints.ValidateLibrarySources(config, folders, organizer);
+            var sourceError = LibraryConfigurationValidation.ValidateLibrarySources(config, folders, organizer);
             if (sourceError is not null)
             {
                 return ApiErrors.BadRequest(sourceError);
             }
 
             // Folders chosen in setup are new folders too: their first check starts before they are saved (setup has no Vault libraries).
-            if (context.RequestServices.GetService<MediaEngine.Api.Services.Libraries.FolderFirstCheckService>() is { } firstChecks)
+            if (context.RequestServices.GetService<MediaEngine.Application.Libraries.FolderFirstCheckService>() is { } firstChecks)
             {
                 await firstChecks.SaveLibrariesWithFirstChecksAsync(
                     configuration.SaveLibraries, configuration.LoadLibraries(), config, vaultIds, ct);
@@ -359,8 +364,8 @@ public static class SetupEndpoints
             }
 
             // Setup only prepares the folders; the engine starts watching once first-run setup is complete.
-            context.RequestServices.GetService<MediaEngine.Api.Services.Settings.ImportFolderApplier>()?.CreateFolders();
-            return Results.Ok(SettingsContractMapper.ToContract(MediaEngine.Api.Services.Vault.VaultLibrarySettings.WithoutVault(config, vaultIds), configuration));
+            context.RequestServices.GetService<MediaEngine.Application.Settings.ImportFolderApplier>()?.CreateFolders();
+            return Results.Ok(SettingsContractMapper.ToContract(MediaEngine.Application.Vault.VaultLibrarySettings.WithoutVault(config, vaultIds), configuration));
         }).Produces<LibrariesConfigurationDto>()
           .ProducesProblem(StatusCodes.Status400BadRequest);
 
@@ -502,6 +507,65 @@ public static class SetupEndpoints
                 new RequestFormLimitsAttribute { MultipartBodyLengthLimit = 2L * 1024 * 1024 * 1024 })
             .DisableAntiforgery();
 
+        // Restore from Tuvima Cloud (spec tuvima-cloud-backup D7 to D9, CB-WP3): sign in with Tuvima ID, list the account's backups, open one with its
+        // passphrase. An opened backup is staged exactly like an upload, so the confirm action below restores it.
+        group.MapPost("/restore/cloud/sign-in", async (
+            HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
+            [FromServices] TuvimaCloudRestoreService restore, CancellationToken ct) =>
+        {
+            if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
+            {
+                return Results.Unauthorized();
+            }
+
+            try
+            {
+                return Results.Ok(await restore.BeginSignInAsync(ct).ConfigureAwait(false));
+            }
+            catch (CloudBackupException ex)
+            {
+                return ApiErrors.Problem(StatusCodes.Status503ServiceUnavailable, "Tuvima Cloud is not available", ex.Message);
+            }
+        }).Produces<SetupCloudSignInDto>();
+
+        group.MapGet("/restore/cloud/sign-in/{signInId}", async (
+            string signInId, HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
+            [FromServices] TuvimaCloudRestoreService restore, CancellationToken ct) =>
+        {
+            if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await restore.CheckSignInAsync(signInId, ct).ConfigureAwait(false));
+        }).Produces<SetupCloudSignInStatusDto>();
+
+        group.MapGet("/restore/cloud/{signInId}/backups", async (
+            string signInId, HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
+            [FromServices] TuvimaCloudRestoreService restore, CancellationToken ct) =>
+        {
+            if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await restore.ListBackupsAsync(signInId, ct).ConfigureAwait(false));
+        }).Produces<SetupCloudBackupListDto>();
+
+        group.MapPost("/restore/cloud/{signInId}/open", async (
+            string signInId, SetupCloudOpenRequest request, HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
+            [FromServices] TuvimaCloudRestoreService restore, OnboardingRepository onboarding, CancellationToken ct) =>
+        {
+            if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
+            {
+                return Results.Unauthorized();
+            }
+
+            // The passphrase is only ever read from this body: it is never logged, kept or put in an address.
+            return Results.Ok(await restore.OpenAsync(
+                signInId, request.Name, request.Passphrase, TuvimaCloudRestoreService.SetupClient, onboarding, ct).ConfigureAwait(false));
+        }).Produces<SetupCloudOpenResultDto>();
+
         group.MapPost("/restore/{operationId:guid}/confirm", async (
             Guid operationId, HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
             DatabaseBackupService backups, OnboardingRepository onboarding,
@@ -514,7 +578,7 @@ public static class SetupEndpoints
 
             try
             {
-                var result = backups.ConfirmUploadedRestore(operationId, onboarding, body?.KeysPin);
+                var result = backups.ConfirmUploadedRestore(operationId, onboarding, body?.KeysPin, body?.FolderMoves);
                 if (ContainerEnvironment.IsContainer())
                 {
                     _ = Task.Run(async () =>
@@ -523,7 +587,7 @@ public static class SetupEndpoints
                         lifetime.StopApplication();
                     });
                 }
-                return Results.Ok(new SetupRestoreConfirmationDto(result.Scheduled, result.RestartRequired, result.Message));
+                return Results.Ok(new SetupRestoreConfirmationDto(result.Scheduled, result.RestartRequired, result.Message, result.FoldersToScan, result.FoldersOffline));
             }
             catch (FileNotFoundException ex) { return ApiErrors.NotFound(ex.Message); }
             catch (InvalidDataException ex) { return ApiErrors.BadRequest(ex.Message); }
@@ -544,16 +608,21 @@ public static class SetupEndpoints
 
         group.MapPost("/complete", async (
             HttpContext context, ClaimsPrincipal user, SetupSessionService sessions,
-            OnboardingRepository onboarding, CancellationToken ct) =>
+            OnboardingRepository onboarding, DatabaseBackupService backups, CancellationToken ct) =>
         {
             if (!await AuthorizedAsync(context, user, sessions, ct).ConfigureAwait(false))
             {
                 return Results.Unauthorized();
             }
 
-            return await onboarding.CompleteAsync(ct).ConfigureAwait(false)
-                ? Results.Ok(await sessions.GetStatusAsync(ct).ConfigureAwait(false))
-                : ApiErrors.Conflict("Required setup capabilities are still blocked.");
+            if (!await onboarding.CompleteAsync(ct).ConfigureAwait(false))
+            {
+                return ApiErrors.Conflict("Required setup capabilities are still blocked.");
+            }
+
+            // Setup is over: a backup opened from Tuvima Cloud and never confirmed (plain, and possibly holding the server's key) is not kept.
+            backups.DiscardCloudCopies();
+            return Results.Ok(await sessions.GetStatusAsync(ct).ConfigureAwait(false));
         }).Produces<SetupStatusDto>();
 
         return app;

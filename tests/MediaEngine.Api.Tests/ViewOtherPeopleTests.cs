@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.View;
 using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
@@ -447,7 +448,7 @@ public sealed class ViewOtherPeopleTests
             var profile = AddProfile($"Person of {email}", household);
             using var connection = _database.CreateConnection();
             connection.Execute("""
-                INSERT INTO accounts(id,email,normalized_email,is_enabled,authorization_version,created_at,updated_at,profile_id)
+                INSERT INTO accounts(id,sign_in_name,normalized_sign_in_name,is_enabled,authorization_version,created_at,updated_at,profile_id)
                 VALUES(@id,@email,@normalized,1,1,@now,@now,@profile);
                 """, new { id, email, normalized = email.ToUpperInvariant(), now = DateTimeOffset.UtcNow.ToString("O"), profile });
             return id;

@@ -19,7 +19,7 @@
   var MAX_SKIP = 600;
 
   // The profile's choices for video (the contract's skip-defaults table); used by the Skip back and Skip forward views.
-  var SKIP_CHOICES = { back: [5, 10, 15, 30], forward: [10, 30, 60, 90] };
+  var SKIP_CHOICES = { back: [5, 10, 15, 30], forward: [10, 15, 30, 60] };
 
   // Speed presets (the contract's speed-presets table) and the fine steps Left and Right take on a television.
   var SPEED_PRESETS = [0.75, 1, 1.25, 1.5, 2];
@@ -35,6 +35,7 @@
     lessons: 'Lessons',
     audioSubtitles: 'Audio & subtitles',
     bookmarks: 'Bookmarks',
+    chat: 'Chat',
     playbackSettings: 'Playback settings',
     lyrics: 'Lyrics',
     close: 'Close',
@@ -240,7 +241,7 @@
 
   /**
    * The tool row, in the Dashboard's order without Volume, Fullscreen, Close and Picture in picture (a television owns
-   * them). A tool the media or the app does not support is absent. caps: { hasEpisodes, canBookmark }
+   * them). A tool the media or the app does not support is absent. caps: { hasEpisodes, canBookmark, canChat }
    */
   function toolsFor(kind, caps) {
     var c = caps || {};
@@ -252,6 +253,7 @@
     }
     tools.push({ key: 'audio-subtitles', label: WORDS.audioSubtitles });
     if (c.canBookmark) { tools.push({ key: 'bookmarks', label: WORDS.bookmarks }); }
+    if (c.canChat) { tools.push({ key: 'chat', label: WORDS.chat }); }
     tools.push({ key: 'playback-settings', label: WORDS.playbackSettings });
     return tools;
   }
@@ -261,6 +263,7 @@
     episodes: 'episodes',
     'audio-subtitles': 'audio',
     bookmarks: 'bookmarks',
+    chat: 'chat',
     'playback-settings': 'settings',
     lyrics: 'lyrics'
   };

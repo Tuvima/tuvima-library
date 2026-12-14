@@ -1,7 +1,8 @@
-using MediaEngine.Api.Services.Collections.ListImport;
-using MediaEngine.Api.Services.Collections.ListImport.Sources;
-using MediaEngine.Api.Services.Import;
-using MediaEngine.Api.Services.Plugins.Trakt;
+using MediaEngine.Application.Collections.ListImport;
+using MediaEngine.Application.Collections.ListImport.Sources;
+using MediaEngine.Application.DependencyInjection;
+using MediaEngine.Application.Import;
+using MediaEngine.Application.Plugins.Trakt;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MediaEngine.Api.DependencyInjection;
@@ -22,10 +23,8 @@ public static class TuvimaImportServiceCollectionExtensions
         //   - the pack file kind (PackFileImportKindHandler) reads through the packs packet's IPackFileImporter;
         //   - a Goodreads library import that also sets reading status would add its own kind.
         services.AddSingleton<IImportKindHandler, BookmarkPackImportKindHandler>();
-        services.AddSingleton<IImportKindHandler, PackFileImportKindHandler>();
+        services.AddTuvimaImportArea();
         services.AddSingleton<IImportKindHandler, PluginSettingsImportKindHandler>();
-        services.AddSingleton<IImportKindHandler, CollectionListImportKindHandler>();
-        services.AddSingleton<ImportRecogniser>();
 
         // The web list sources (Collections and lists spec D7, 4d): each recognises its own addresses and reads a list through its
         // site's documented API, and each is also the refresh job's fetcher for lists that came from it. The sources are metadata

@@ -27,9 +27,9 @@ public sealed class ProviderResponseCacheRepository : IProviderResponseCacheRepo
         ArgumentException.ThrowIfNullOrWhiteSpace(cacheKey);
 
         using var conn = _db.CreateConnection();
-        var row = conn.QueryFirstOrDefault<(string ResponseJson, string? Etag)>("""
+        var row = conn.QueryFirstOrDefault<(string ResponseJson, string? Etag, string ExpiresAt)>("""
             SELECT response_json AS ResponseJson,
-                   etag          AS Etag
+                   etag          AS Etag, expires_at AS ExpiresAt
             FROM   provider_response_cache
             WHERE  cache_key  = @cacheKey
               AND  expires_at > @now;
@@ -40,7 +40,10 @@ public sealed class ProviderResponseCacheRepository : IProviderResponseCacheRepo
             return Task.FromResult<CachedResponse?>(null);
         }
 
-        return Task.FromResult<CachedResponse?>(new CachedResponse(row.ResponseJson, row.Etag));
+        return Task.FromResult<CachedResponse?>(new CachedResponse(row.ResponseJson, row.Etag)
+        {
+            ExpiresAt = DateTimeOffset.Parse(row.ExpiresAt, System.Globalization.CultureInfo.InvariantCulture),
+        });
     }
 
     /// <inheritdoc/>

@@ -1,5 +1,5 @@
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Details.Internals;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -85,7 +85,7 @@ public sealed class DashboardMetadataCapabilityTests : IDisposable
     public void ProjectorAndDetailPolicy_AskTheSameHelperAndNeitherRepeatsTheAdministratorCheck()
     {
         var root = FindRepoRoot();
-        var policy = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api", "Services", "Details", "Internals", "DetailActionAuthorizationPolicy.cs"));
+        var policy = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Application", "Details", "Internals", "DetailActionAuthorizationPolicy.cs"));
         var projector = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Api", "Security", "DashboardAuthorityProjector.cs"));
 
         Assert.Contains("DetailActionAuthorizationPolicy.MayManageMetadataAsHumanAsync(", projector);
@@ -115,7 +115,8 @@ public sealed class DashboardMetadataCapabilityTests : IDisposable
         new ProfileRepository(_database),
         new ProfileAccessRepository(_database),
         Unlocks(),
-        Decisions());
+        Decisions(),
+        new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database)));
 
     private GrantAdminUnlockService Unlocks() => new(new ProfileAccessRepository(_database), _pins, _clock);
 
@@ -150,8 +151,8 @@ public sealed class DashboardMetadataCapabilityTests : IDisposable
             new Account
             {
                 Id = accountId,
-                Email = $"{accountId:N}@example.com",
-                NormalizedEmail = $"{accountId:N}@EXAMPLE.COM",
+                SignInName = $"{accountId:N}@example.com",
+                NormalizedSignInName = $"{accountId:N}@EXAMPLE.COM",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = _clock.GetUtcNow(),

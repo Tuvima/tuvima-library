@@ -8,6 +8,31 @@ public sealed class BaselineWaitTests
         new(assets, viewFiles, Works: assets, ResolvedWorks: assets, PendingWorks: 0, claims, Derived: derived, jobs, operations, ReviewItems: 0, states);
 
     [Fact]
+    public void ReportShowsPendingIdentityBackoffEvenBetweenOperations()
+    {
+        using var db = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        db.Open();
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            CREATE TABLE identity_jobs(entity_id INTEGER, state TEXT, last_outcome_category TEXT, next_retry_at TEXT);
+            CREATE TABLE canonical_values(entity_id INTEGER, key TEXT);
+            INSERT INTO identity_jobs VALUES
+                (1, 'Queued', 'ContentFailure', '2026-12-01T12:00:00Z'),
+                (2, 'Queued', 'ContentFailure', '2026-12-01T12:02:00Z'),
+                (3, 'Ready', NULL, NULL), (4, 'UniverseEnriching', NULL, NULL);
+            INSERT INTO canonical_values VALUES (4, 'stage3_enhanced_at');
+            """;
+        command.ExecuteNonQuery();
+        command.CommandText = IngestionSettleQueries.ActiveJobsThroughStage3;
+        var row = Assert.Single(IngestionSettleQueries.IdentityWaits(db));
+        Assert.Equal(2L, row.Count);
+        Assert.Equal(command.ExecuteScalar(), row.Count);
+        Assert.Equal("Queued", row.State);
+        Assert.Equal("ContentFailure", row.Outcome);
+        Assert.Equal("2026-12-01T12:00:00Z", row.EarliestRetry);
+    }
+
+    [Fact]
     public void Observe_SettlesAfterThreeIdenticalSnapshotsWithNoActiveWork()
     {
         var tracker = new IngestionSettleTracker(expectedAssets: 10);

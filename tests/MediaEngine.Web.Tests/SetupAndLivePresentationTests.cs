@@ -24,7 +24,6 @@ public sealed class SetupAndLivePresentationTests : AsyncBunitContext
     {
         var cut = Render<SetupProfileStage>(p => p
             .Add(x => x.DisplayName, "Owner")
-            .Add(x => x.Email, "owner@example.com")
             .Add(x => x.Password, "seven77")
             .Add(x => x.PasswordConfirmation, "seven77"));
         Assert.NotEmpty(cut.FindAll(".tl-input-error"));
@@ -93,7 +92,7 @@ public sealed class SetupAndLivePresentationTests : AsyncBunitContext
         var cut = Render<SetupReadinessStage>(parameters => parameters.Add(component => component.Readiness, readiness));
 
         var names = cut.FindAll(".setup-checks strong").Select(item => item.TextContent.Trim()).ToList();
-        Assert.Equal(["Tools", "Your profile", "Libraries", "Metadata"], names);
+        Assert.Equal(["Tools", "Your profile", "Libraries", "Language"], names);
         Assert.DoesNotContain("Core server capabilities", cut.Markup, StringComparison.Ordinal);
         var links = cut.FindAll(".setup-checks a").Select(link => link.TextContent.Trim()).ToList();
         Assert.Equal(["Set up in Settings", "Set up in Settings"], links);

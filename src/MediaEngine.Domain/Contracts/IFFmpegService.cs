@@ -62,4 +62,22 @@ public interface IFFmpegService
                     ? $"\"{argument.Replace("\"", "\\\"")}\""
                     : argument)),
             ct);
+
+    /// <summary>
+    /// Like <see cref="RunAsync(string, CancellationToken)"/>, but the process runs at low priority so background work (mobile versions of
+    /// films) never competes with playback or the rest of the computer, and cancelling stops the process. Implementations without priority
+    /// control run it as an ordinary process.
+    /// </summary>
+    Task<(int ExitCode, string Output, string Error)> RunBackgroundAsync(
+        string arguments, CancellationToken ct = default) =>
+        RunAsync(arguments, ct);
+
+    /// <summary>
+    /// Like <see cref="RunBackgroundAsync(string, CancellationToken)"/>, and <paramref name="started"/> is called once with the process's
+    /// identity as soon as it is running, so the caller can note it for the next start if the Engine is killed before the process ends.
+    /// Implementations that cannot report it run the process without calling it.
+    /// </summary>
+    Task<(int ExitCode, string Output, string Error)> RunBackgroundAsync(
+        string arguments, Action<BackgroundProcessStart> started, CancellationToken ct) =>
+        RunBackgroundAsync(arguments, ct);
 }

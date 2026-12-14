@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.LocalAssets;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Domain.Constants;
 using Microsoft.Extensions.Logging.Abstractions;
 

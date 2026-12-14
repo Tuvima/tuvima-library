@@ -1,8 +1,7 @@
 using System.Security.Claims;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.ReadServices;
-using MediaEngine.Api.Services.Review;
+using MediaEngine.Application.Review;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
@@ -265,7 +264,8 @@ public sealed class NeedsReviewAccessTests : IDisposable
         new GrantAdminUnlockService(new ProfileAccessRepository(_database), new StubProfilePins(), _clock),
         new AccountAccessDecisionService(new ProfileAccessRepository(_database), new GrantAdminUnlockService(
             new ProfileAccessRepository(_database), new StubProfilePins(), _clock),
-            TestLibraryVisibility.Rule(new VaultLibraryRepository(_database))));
+            TestLibraryVisibility.Rule(new VaultLibraryRepository(_database))),
+        new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database)));
 
     private async Task<Guid> AddKidsProfileAsync(Guid accountId)
     {
@@ -330,8 +330,8 @@ public sealed class NeedsReviewAccessTests : IDisposable
             new Account
             {
                 Id = id,
-                Email = $"{id:N}@example.com",
-                NormalizedEmail = $"{id:N}@EXAMPLE.COM",
+                SignInName = $"{id:N}@example.com",
+                NormalizedSignInName = $"{id:N}@EXAMPLE.COM",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = _clock.GetUtcNow(),

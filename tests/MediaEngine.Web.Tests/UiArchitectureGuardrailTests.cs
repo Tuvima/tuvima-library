@@ -128,7 +128,7 @@ public sealed class UiArchitectureGuardrailTests
         Assert.False(File.Exists(Path.Combine(
             RepoRoot, "src", "MediaEngine.Web", "Services", "Integration", "Clients", "CollectionClient.cs")));
 
-        var program = Read("src/MediaEngine.Web/Program.cs");
+        var program = DashboardStartupSource.All;
         Assert.DoesNotContain("AddScoped<LibraryClient>", program);
         Assert.DoesNotContain("AddScoped<CollectionClient>", program);
     }
@@ -182,24 +182,23 @@ public sealed class UiArchitectureGuardrailTests
         var settings = Read("src/MediaEngine.Web/Components/Pages/Settings.razor");
 
         Assert.DoesNotContain("<ProviderStageSelector", markup);
-        Assert.Contains("[Parameter] public string? Subsection", markup);
-        Assert.Contains("[Parameter] public string? Detail", markup);
-        Assert.Contains("<MetadataSettingsPage Subsection=\"ingestion-flow\" Detail=\"@Detail\" />", settings);
+        Assert.DoesNotContain("[Parameter] public string? Subsection", markup);
+        Assert.DoesNotContain("[Parameter] public string? Detail", markup);
+        Assert.Contains("<MetadataSettingsPage />", settings);
     }
 
     [Fact]
     public void MetadataAdministration_UsesTheSharedSettingsHeaderAndTheMenuTreeInsteadOfATabStrip()
     {
-        var shell = Read("src/MediaEngine.Web/Components/Settings/MetadataAdminShell.razor");
         var settings = Read("src/MediaEngine.Web/Components/Pages/Settings.razor");
         var metadata = Read("src/MediaEngine.Web/Components/Settings/MetadataSettingsPage.razor");
 
-        Assert.DoesNotContain("<SidebarPageHeader", shell, StringComparison.Ordinal);
-        Assert.DoesNotContain("<nav", shell, StringComparison.Ordinal);
+        Assert.DoesNotContain("<SidebarPageHeader", metadata, StringComparison.Ordinal);
+        Assert.DoesNotContain("<nav", metadata, StringComparison.Ordinal);
         Assert.Contains("<SettingsPageFrame", settings, StringComparison.Ordinal);
         Assert.Contains("<SidebarPageHeader", Read("src/MediaEngine.Web/Components/Settings/Frame/SettingsPageFrame.razor"), StringComparison.Ordinal);
         Assert.DoesNotContain("<SettingsSubsectionNav", settings, StringComparison.Ordinal);
-        Assert.Contains("<MetadataAdminShell ActiveSubsection=\"ingestion-flow\">", metadata, StringComparison.Ordinal);
+        Assert.DoesNotContain("ingestion-flow", metadata, StringComparison.Ordinal);
         Assert.DoesNotContain("<SettingsSubsectionNav", metadata, StringComparison.Ordinal);
         Assert.DoesNotContain("Source Priority", metadata, StringComparison.Ordinal);
         Assert.DoesNotContain("DragIndicator", metadata, StringComparison.Ordinal);

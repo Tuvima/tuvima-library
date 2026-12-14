@@ -1,8 +1,9 @@
 using MediaEngine.Api.Realtime;
 using MediaEngine.Api.Services;
-using MediaEngine.Api.Services.EditSession;
 using MediaEngine.Api.Services.Events;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.Pipeline;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion;
 using MediaEngine.Ingestion.Services;

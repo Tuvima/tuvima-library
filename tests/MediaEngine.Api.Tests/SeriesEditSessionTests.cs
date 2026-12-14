@@ -1,6 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.Extras;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.Extras;
 using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Details;
@@ -46,7 +47,7 @@ public sealed class SeriesEditSessionTests : IDisposable
         var details = new DetailsEditSessionChangeHandler(items, activity, seriesGuard: guard);
         _service = new EditSessionService(
             [details, new IdentityEditSessionChangeHandler(_scopes, guard), new MatchRemovalEditSessionChangeHandler(_scopes, guard)],
-            NullLogger<EditSessionService>.Instance);
+            NullLogger<EditSessionService>.Instance, new SilentLiveUpdates());
     }
 
     public void Dispose()

@@ -31,6 +31,7 @@ public static class BridgeIdKeys
     public const string MusicBrainzReleaseGroupId = "musicbrainz_release_group_id";
     public const string Isrc = "isrc";
     public const string ComicVineId = "comic_vine_id";
+    public const string ComicVinePersonId = "comic_vine_person_id";
     public const string ComicVineVolumeId = "comic_vine_volume_id";
     public const string SpotifyId = "spotify_id";
     public const string OpenLibraryId = "open_library_id";
@@ -58,7 +59,7 @@ public static class BridgeIdKeys
         AppleBooksId, AudibleId, GoodreadsId, MusicBrainzId,
         MusicBrainzArtistId, MusicBrainzWorkId, MusicBrainzReleaseId,
         MusicBrainzRecordingId, MusicBrainzReleaseGroupId, Isrc,
-        ComicVineId, ComicVineVolumeId, SpotifyId, OpenLibraryId,
+        ComicVineId, ComicVineVolumeId, ComicVinePersonId, SpotifyId, OpenLibraryId,
         AppleMusicId, AppleMusicCollectionId, AppleArtistId,
         AuthorRealNameQid, AuthorPseudonym
     };

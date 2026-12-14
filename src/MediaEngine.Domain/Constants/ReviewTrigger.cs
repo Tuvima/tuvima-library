@@ -151,4 +151,12 @@ public static class ReviewTrigger
     /// <see cref="MetadataConflict"/> row on the same item.
     /// </summary>
     public const string BatchEditFailed = "BatchEditFailed";
+
+    /// <summary>
+    /// A fix a restored backup kept for this exact file (a Series placement, the episodes it covers, or the title an edition was
+    /// moved to) could not be put back: after the file's Wikidata hydration finished, the Series, episode or title it names was
+    /// still not in the Library. <c>detail</c> holds the one plain line. It has its own trigger so no automatic step resolves it
+    /// as superseded by a later match: it is not in the post-pipeline auto-resolve or superseded lists, and only a person closes it.
+    /// </summary>
+    public const string KeptFixTargetGone = "KeptFixTargetGone";
 }

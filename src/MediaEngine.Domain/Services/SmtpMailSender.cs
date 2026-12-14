@@ -13,8 +13,8 @@ public sealed record MailSendResult(bool Success, string? Error)
 }
 
 /// <summary>
-/// Sends one plain-text email through the Library's configured mail server. Shared by password reset (from the Dashboard) and
-/// the notification service (from the Engine), so there is one place that knows how to talk to the mail server.
+/// Sends one plain-text email through the Library's configured mail server. Used by the notification service, so there is
+/// one place that knows how to talk to the mail server. Sign-in does not send email.
 /// </summary>
 public static class SmtpMailSender
 {
@@ -23,6 +23,10 @@ public static class SmtpMailSender
         && !string.IsNullOrWhiteSpace(settings.SmtpHost)
         && settings.SmtpPort is > 0 and <= 65535
         && !string.IsNullOrWhiteSpace(settings.FromAddress);
+
+    /// <summary>True when the mail server is set up and the administrator has named the address notification email goes to.</summary>
+    public static bool CanSendAlerts(PasswordResetDeliverySettings settings) =>
+        IsConfigured(settings) && !string.IsNullOrWhiteSpace(settings.AlertsToAddress);
 
     public static async Task<MailSendResult> SendAsync(
         PasswordResetDeliverySettings settings,

@@ -77,7 +77,9 @@ public static class ViewDensityFixtures
                 sample.Width / 12f - 5, height, paint);
         }
         paint.Color = SKColors.White;
-        using var font = new SKFont(SKTypeface.Default, 26);
+        // Skia can return a default face with zero glyphs on Linux, leaving the fixture blank.
+        using var fallback = SKTypeface.Default.GlyphCount == 0 ? SKTypeface.FromFamilyName("Arial") : null;
+        using var font = new SKFont(fallback ?? SKTypeface.Default, 26);
         canvas.DrawText("SYNTHETIC TEST IMAGE", 24, 48, SKTextAlign.Left, font, paint);
         canvas.DrawText($"{sample.City} / {sample.Number:D3}", 24, 90, SKTextAlign.Left, font, paint);
         canvas.DrawText(sample.CapturedAt.ToString("yyyy-MM-dd"), 24, 130, SKTextAlign.Left, font, paint);

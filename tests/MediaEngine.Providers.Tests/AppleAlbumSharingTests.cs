@@ -79,6 +79,30 @@ public sealed class AppleAlbumSharingTests
     }
 
     [Fact]
+    public async Task ReleaseIdentitySeparatesAlbumsWithIdenticalDisplayText()
+    {
+        var urls = new List<string>();
+        var adapter = Adapter(urls, TrackAnswer);
+        ProviderLookupRequest ForRelease(string id) => new()
+        {
+            EntityId = Guid.NewGuid(),
+            MediaType = MediaType.Music,
+            EntityType = EntityType.MediaAsset,
+            Title = "Karma Police",
+            Album = "OK Computer",
+            Artist = "Radiohead",
+            Hints = new Dictionary<string, string> { ["musicbrainz_release_id"] = id }
+        };
+        var original = Guid.NewGuid().ToString();
+        await adapter.FetchAsync(ForRelease(original));
+        var first = urls.Count;
+        await adapter.FetchAsync(ForRelease(original));
+        Assert.Equal(first, urls.Count);
+        await adapter.FetchAsync(ForRelease(Guid.NewGuid().ToString()));
+        Assert.True(urls.Count > first);
+    }
+
+    [Fact]
     public async Task ASongWithNoAlbum_AsksForItself()
     {
         var urls = new List<string>();

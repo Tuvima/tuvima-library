@@ -1,4 +1,5 @@
-using MediaEngine.Api.Services;
+
+using MediaEngine.Application.ScheduledTasks;
 
 namespace MediaEngine.Api.Tests;
 

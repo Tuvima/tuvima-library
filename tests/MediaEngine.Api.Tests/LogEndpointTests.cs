@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.EngineLogs;
+using MediaEngine.Application.EngineLogs;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 using MediaEngine.TestSupport;

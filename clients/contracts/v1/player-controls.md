@@ -98,7 +98,7 @@ profile's saved pair and uses these numbers when nothing is saved.
 | Setting | Default | Video choices | Audio choices |
 | --- | --- | --- | --- |
 | Skip back | 10 | 5, 10, 15, 30 | 10, 15, 30 |
-| Skip forward | 30 | 10, 30, 60, 90 | 15, 30, 60 |
+| Skip forward | 30 | 10, 15, 30, 60 | 15, 30, 60 |
 | Previous restarts a song after | 3 | none | none |
 
 The last row is in seconds and applies to music only.

@@ -1,5 +1,5 @@
 using Dapper;
-using MediaEngine.Api.Services.LocalAssets;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Configuration;
@@ -42,7 +42,7 @@ public sealed class ViewLibraryServiceTests
         fixture.Service.FreeBytesAtDestination = _ => 10;
         await using var content = new MemoryStream([1, 2, 3, 4]);
 
-        var refused = await Assert.ThrowsAsync<MediaEngine.Api.Services.LocalAssets.Intake.IntakeRefusedException>(() =>
+        var refused = await Assert.ThrowsAsync<MediaEngine.Application.LocalAssets.Intake.IntakeRefusedException>(() =>
             fixture.Service.UploadAsync(fixture.OwnerProfileId, "phone-photo.jpg", content));
 
         Assert.Equal(507, refused.StatusCode);
@@ -458,7 +458,7 @@ public sealed class ViewLibraryServiceTests
         private readonly DatabaseConnection _database;
 
         public ViewFixture(
-            MediaEngine.Api.Services.LocalAssets.Ocr.IOcrService? ocr = null,
+            MediaEngine.Application.LocalAssets.Ocr.IOcrService? ocr = null,
             bool withFiling = false,
             string contentKind = ViewContentKinds.Photos,
             bool addedByAdministrator = false,
@@ -534,9 +534,9 @@ public sealed class ViewLibraryServiceTests
             Operations = new MediaOperationRepository(_database, new WorkSignal());
             if (ocr is not null)
             {
-                OcrQueue = new MediaEngine.Api.Services.LocalAssets.Ocr.DocumentOcrQueue(
+                OcrQueue = new MediaEngine.Application.LocalAssets.Ocr.DocumentOcrQueue(
                     Operations, Repository, ocr, _configuration,
-                    NullLogger<MediaEngine.Api.Services.LocalAssets.Ocr.DocumentOcrQueue>.Instance);
+                    NullLogger<MediaEngine.Application.LocalAssets.Ocr.DocumentOcrQueue>.Instance);
             }
 
             if (withFiling)
@@ -544,15 +544,15 @@ public sealed class ViewLibraryServiceTests
                 FilingRepository = new DocumentFilingRepository(_database);
                 RulesRepository = new DocumentRuleRepository(_database);
                 Catalogue = new ViewCatalogueRepository(_database);
-                RulesQueue = new MediaEngine.Api.Services.LocalAssets.Filing.DocumentRulesQueue(
+                RulesQueue = new MediaEngine.Application.LocalAssets.Filing.DocumentRulesQueue(
                     Operations, FilingRepository,
-                    NullLogger<MediaEngine.Api.Services.LocalAssets.Filing.DocumentRulesQueue>.Instance);
-                FilingWorker = new MediaEngine.Api.Services.LocalAssets.Filing.DocumentApplyRulesOperationWorker(
+                    NullLogger<MediaEngine.Application.LocalAssets.Filing.DocumentRulesQueue>.Instance);
+                FilingWorker = new MediaEngine.Application.LocalAssets.Filing.DocumentApplyRulesOperationWorker(
                     Operations,
                     new WorkSignal(),
-                    new MediaEngine.Api.Services.LocalAssets.Filing.DocumentFilingService(
-                        FilingRepository, NullLogger<MediaEngine.Api.Services.LocalAssets.Filing.DocumentFilingService>.Instance),
-                    NullLogger<MediaEngine.Api.Services.LocalAssets.Filing.DocumentApplyRulesOperationWorker>.Instance);
+                    new MediaEngine.Application.LocalAssets.Filing.DocumentFilingService(
+                        FilingRepository, NullLogger<MediaEngine.Application.LocalAssets.Filing.DocumentFilingService>.Instance),
+                    NullLogger<MediaEngine.Application.LocalAssets.Filing.DocumentApplyRulesOperationWorker>.Instance);
             }
 
             Service = new ViewLibraryService(
@@ -579,8 +579,8 @@ public sealed class ViewLibraryServiceTests
         public DocumentFilingRepository? FilingRepository { get; }
         public DocumentRuleRepository? RulesRepository { get; }
         public ViewCatalogueRepository? Catalogue { get; }
-        public MediaEngine.Api.Services.LocalAssets.Filing.DocumentRulesQueue? RulesQueue { get; }
-        public MediaEngine.Api.Services.LocalAssets.Filing.DocumentApplyRulesOperationWorker? FilingWorker { get; }
+        public MediaEngine.Application.LocalAssets.Filing.DocumentRulesQueue? RulesQueue { get; }
+        public MediaEngine.Application.LocalAssets.Filing.DocumentApplyRulesOperationWorker? FilingWorker { get; }
 
         /// <summary>Runs the auto-filing worker until its queue is empty.</summary>
         public async Task DrainFilingQueueAsync()
@@ -590,7 +590,7 @@ public sealed class ViewLibraryServiceTests
             }
         }
 
-        public MediaEngine.Api.Services.LocalAssets.Ocr.DocumentOcrQueue? OcrQueue { get; }
+        public MediaEngine.Application.LocalAssets.Ocr.DocumentOcrQueue? OcrQueue { get; }
         public ConfigurationDirectoryLoader Configuration => _configuration;
         public DocumentTextReadService TextReader { get; }
         public DocumentTextReadOperationWorker Worker { get; }

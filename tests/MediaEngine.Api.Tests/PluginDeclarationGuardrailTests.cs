@@ -1,4 +1,4 @@
-using MediaEngine.Api.Services.Plugins.AiFeatures;
+using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugin.CommercialSkip;
 using MediaEngine.Plugin.FandomLore;
@@ -96,7 +96,7 @@ public sealed class PluginDeclarationGuardrailTests : IDisposable
     private static List<ITuvimaPlugin> BuiltInPlugins()
     {
         var services = new ServiceCollection().BuildServiceProvider();
-        Type[] assemblyMarkers = [typeof(AiFeaturePluginIds), typeof(SkipMarkersPlugin), typeof(CommercialSkipPlugin), typeof(FandomLorePlugin), typeof(ListenBrainzPlugin)];
+        Type[] assemblyMarkers = [typeof(AiFeaturePluginIds), typeof(SmartFilingPlugin), typeof(SkipMarkersPlugin), typeof(CommercialSkipPlugin), typeof(FandomLorePlugin), typeof(ListenBrainzPlugin)];
         return assemblyMarkers
             .Select(marker => marker.Assembly)
             .Distinct()
@@ -111,7 +111,7 @@ public sealed class PluginDeclarationGuardrailTests : IDisposable
     }
 
     [Fact]
-    public void TheOnDemandSources_AreForEveryone_AndEachOffersItsLookupAction()
+    public void OnDemandLookups_KeepAccountBackedDownloadsWithAdministrators()
     {
         var lyrics = Assert.IsType<ProviderConfiguration>(_loader.LoadProvider("lrclib"));
         var subtitles = Assert.IsType<ProviderConfiguration>(_loader.LoadProvider("subdl"));
@@ -119,7 +119,7 @@ public sealed class PluginDeclarationGuardrailTests : IDisposable
         Assert.Equal("everyone", lyrics.Declaration!.Audience);
         Assert.Equal("find_lyrics", Assert.Single(lyrics.Declaration.Actions).Kind);
         Assert.Equal("lyrics", lyrics.Declaration.TextTrack);
-        Assert.Equal("everyone", subtitles.Declaration!.Audience);
+        Assert.Equal("administrators", subtitles.Declaration!.Audience);
         Assert.Equal("find_subtitles", Assert.Single(subtitles.Declaration.Actions).Kind);
         Assert.Equal("subtitles", subtitles.Declaration.TextTrack);
     }

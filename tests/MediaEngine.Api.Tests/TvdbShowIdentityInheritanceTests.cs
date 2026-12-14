@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using MediaEngine.Api.Endpoints;
+using MediaEngine.Application.Metadata;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 
@@ -93,23 +94,40 @@ public sealed class TvdbShowIdentityInheritanceTests
         Assert.Null(MetadataEndpoints.FindTvdbSeasonId(JsonNode.Parse(Series), 7));
     }
 
+    [Fact]
+    public async Task SeasonAndEpisodeArtworkInheritSelectedOrderFromShow()
+    {
+        MatchShow();
+        _canonicals.Add(_showId, "tvdb_season_type", "dvd");
+        Assert.Equal("201", await Resolve(Scope("season", _seasonId), Values(("season_number", "1"))));
+        var id = await MetadataEndpoints.ResolveInheritedTvdbIdCoreAsync(
+            Scope("episode", _episodeId), Values(("episode_number", "2")), Values(("season_number", "1")),
+            Scope("series", _showId), _canonicals, (_, _) => throw new InvalidOperationException(),
+            (_, order, _) =>
+            {
+                Assert.Equal("dvd", order);
+                return Task.FromResult<IReadOnlyList<JsonNode>>([JsonNode.Parse("""{"id":888,"seasonNumber":1,"number":2}""")!]);
+            }, CancellationToken.None);
+        Assert.Equal("888", id);
+    }
+
     private void MatchShow()
     {
         _canonicals.Add(_showId, "identity_provider", "tvdb");
         _canonicals.Add(_showId, "tvdb_id", "10");
     }
 
-    private Task<string?> Resolve(MetadataEndpoints.EditorScopeResolution scope, IReadOnlyDictionary<string, string> own,
+    private Task<string?> Resolve(EditorScopeResolution scope, IReadOnlyDictionary<string, string> own,
         IReadOnlyDictionary<string, string>? seasonValues = null) =>
         MetadataEndpoints.ResolveInheritedTvdbIdCoreAsync(scope, own, seasonValues ?? own, Scope("series", _showId), _canonicals,
             (_, _) => Task.FromResult<JsonNode?>(JsonNode.Parse(Series)),
-            (_, _) => Task.FromResult<IReadOnlyList<JsonNode>>(JsonNode.Parse(Episodes)!.AsArray().Select(node => node!).ToList()),
+            (_, _, _) => Task.FromResult<IReadOnlyList<JsonNode>>(JsonNode.Parse(Episodes)!.AsArray().Select(node => node!).ToList()),
             CancellationToken.None);
 
     private static IReadOnlyDictionary<string, string> Values(params (string Key, string Value)[] pairs) =>
         pairs.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
 
-    private static MetadataEndpoints.EditorScopeResolution Scope(string scopeId, Guid entityId) =>
+    private static EditorScopeResolution Scope(string scopeId, Guid entityId) =>
         new(scopeId, scopeId, 0, entityId, "Work", null, null, scopeId, null, scopeId, scopeId, null, null,
             true, true, "TV", null, null);
 

@@ -84,7 +84,7 @@ public sealed class SettingsActivityTabWorkingIconTests : AsyncBunitContext
 
     private IRenderedComponent<SettingsPageTabs> RenderTabs()
     {
-        var libraries = SettingsNav.MenuGroups.SelectMany(group => group.Nodes).Single(node => node.Label == "General");
+        var libraries = SettingsNav.MenuGroups.SelectMany(group => group.Nodes).Single(node => node.Label == "Activity");
         return Render<SettingsPageTabs>(parameters => parameters
             .Add(component => component.Tabs, libraries.Tabs)
             .Add(component => component.Active, libraries.Tabs[0])

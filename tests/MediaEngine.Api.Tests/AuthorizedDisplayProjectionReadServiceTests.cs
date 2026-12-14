@@ -1,11 +1,13 @@
 using System.Security.Claims;
 using Dapper;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Details;
-using MediaEngine.Api.Services.Details.Internals;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.Playback;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Details.Internals;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
@@ -1723,8 +1725,8 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests : IDispo
             new Account
             {
                 Id = accountId,
-                Email = $"{accountId:N}@example.com",
-                NormalizedEmail = $"{accountId:N}@EXAMPLE.COM",
+                SignInName = $"{accountId:N}@example.com",
+                NormalizedSignInName = $"{accountId:N}@EXAMPLE.COM",
                 IsEnabled = true,
                 AuthorizationVersion = 1,
                 CreatedAt = DateTimeOffset.UtcNow,

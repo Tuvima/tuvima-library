@@ -461,7 +461,8 @@ public sealed class AccessAuthorityIntegrationTests : IDisposable
             new ProfileRepository(_database),
             new ProfileAccessRepository(_database),
             new GrantAdminUnlockService(new ProfileAccessRepository(_database), new StubProfilePins(), _clock),
-            CreateDecisions());
+            CreateDecisions(),
+            new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database)));
 
         var projected = await projector.ProjectAsync(_accountId, Profile.SeedProfileId, Guid.NewGuid());
         Assert.True(projected.EffectiveAdministrator);
@@ -593,8 +594,8 @@ public sealed class AccessAuthorityIntegrationTests : IDisposable
         return new()
         {
             Id = id,
-            Email = $"{id:N}@example.com",
-            NormalizedEmail = $"{id:N}@EXAMPLE.COM",
+            SignInName = $"{id:N}@example.com",
+            NormalizedSignInName = $"{id:N}@EXAMPLE.COM",
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = _clock.GetUtcNow(),

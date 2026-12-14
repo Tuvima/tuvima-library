@@ -67,6 +67,8 @@ public struct PlayerManifest: Decodable, Sendable {
         public let videoCodec: String?
         public let width: Int?
         public let height: Int?
+        /// The picture's frames a second as the Engine measured them; used by "Match frame rate and resolution".
+        public let frameRate: Double?
         public let audioCodec: String?
         public let channels: Int?
     }
@@ -74,7 +76,9 @@ public struct PlayerManifest: Decodable, Sendable {
     /// The address to play now; nil while the Engine is still preparing it, or when there is none.
     public var playablePath: String? {
         switch recommendedDelivery {
-        case "hls": hlsStatus == "ready" ? hlsUrl : nil
+        // "streaming" is a stream the Engine is still making: it plays from its start while the rest is made, as in the Dashboard.
+        // Waiting for "ready" would mean a film that needs its picture converted never starts (issue 1511).
+        case "hls": hlsStatus == "ready" || hlsStatus == "streaming" ? hlsUrl : nil
         case "direct-stream": directStreamUrl
         default: nil
         }
@@ -143,8 +147,11 @@ private struct ReactionAnswer: Decodable {
 }
 
 public extension ClientRoutes {
+    /// `start=0` asks for a converted stream that begins at the start of the film. Without it the Engine begins the stream at the
+    /// resume point (the Dashboard adds that point back; the apps do not), and the app's own jump to the resume point then lands twice
+    /// as far in, or past the end (issue 1509). The app jumps to the resume point itself.
     static func playbackManifest(_ assetID: UUID, delivery: String? = nil) -> String {
-        "/api/v1/playback/\(assetID.uuidString.lowercased())/manifest?connectionPath=local"
+        "/api/v1/playback/\(assetID.uuidString.lowercased())/manifest?connectionPath=local&start=0"
             + (delivery.map { "&delivery=\($0)" } ?? "")
     }
 

@@ -7,6 +7,12 @@ using MediaEngine.Api.Services;
 using MediaEngine.Api.Services.Networking;
 using MediaEngine.Api.Services.Security;
 using MediaEngine.Api.Services.Settings;
+using MediaEngine.Application.Backups;
+using MediaEngine.Application.Networking;
+using MediaEngine.Application.ProviderStatus;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.Settings;
+using MediaEngine.Application.Setup;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Settings;
 using MediaEngine.Contracts.Setup;
@@ -32,7 +38,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace MediaEngine.Api.Tests;
 
 /// <summary>
-/// "Use on this computer": a desktop owner starts with a name and email, the account works only on this computer,
+/// "Use on this computer": a desktop owner starts with just a name, the account works only on this computer,
 /// and anything that would let others in waits until it has a password or passkey.
 /// </summary>
 public sealed class ThisComputerAccessTests : IDisposable
@@ -61,7 +67,7 @@ public sealed class ThisComputerAccessTests : IDisposable
         _accounts = new AccountRepository(_database);
         _identities = new IdentityRepository(_database);
         _onboarding = new OnboardingRepository(_database);
-        _outsidePolicy = new ConfigurationOutsideAccessPolicy(_configuration, _policyTime);
+        _outsidePolicy = new ConfigurationOutsideAccessPolicy(_configuration, new TuvimaIdLinkRepository(_database), _policyTime);
         _identity = new FirstPartyIdentityService(
             _identities, _accounts, new ProfileRepository(_database),
             new PasswordHasher<AccountCredential>(), new PasswordHasher<ProfileCredential>(),
@@ -96,8 +102,8 @@ public sealed class ThisComputerAccessTests : IDisposable
         Assert.Equal(0, response.Json.GetProperty("recovery_codes").GetArrayLength());
         var account = Assert.Single(await _accounts.GetAllAsync());
         Assert.True(account.IsThisComputerOnly);
-        Assert.Null(account.Email);
-        Assert.Null(account.NormalizedEmail);
+        Assert.Equal("Owner", account.SignInName);
+        Assert.Equal("OWNER", account.NormalizedSignInName);
         Assert.Null(await _identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password));
     }
 
@@ -113,7 +119,6 @@ public sealed class ThisComputerAccessTests : IDisposable
         var response = await SendAsync(app, "POST", "/setup/v1/administrator", new SetupAdministratorRequest
         {
             SignIn = SetupSignInModes.ThisComputer,
-            Email = "owner@example.com",
             DisplayName = "Owner",
             OriginalClientIngress = ClientIngress.ThisComputer,
         }, setupToken: token);
@@ -136,7 +141,6 @@ public sealed class ThisComputerAccessTests : IDisposable
         var response = await SendAsync(app, "POST", "/setup/v1/administrator", new SetupAdministratorRequest
         {
             SignIn = SetupSignInModes.ThisComputer,
-            Email = "owner@example.com",
             DisplayName = "Owner",
             OriginalClientIngress = ClientIngress.HomeNetwork,
         }, setupToken: token);
@@ -155,7 +159,6 @@ public sealed class ThisComputerAccessTests : IDisposable
         var withPassword = await SendAsync(app, "POST", "/setup/v1/administrator", new SetupAdministratorRequest
         {
             SignIn = SetupSignInModes.ThisComputer,
-            Email = "owner@example.com",
             Password = "correct horse battery staple",
             DisplayName = "Owner",
             OriginalClientIngress = ClientIngress.ThisComputer,
@@ -173,7 +176,7 @@ public sealed class ThisComputerAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task Setup_WithAPasswordButNoEmail_IsRefused()
+    public async Task Setup_WithAPasswordAndAName_NeedsNoEmail_AndTheNameSignsIn()
     {
         await using var app = BuildSetupApplication();
         var token = await BeginSetupAsync(ClientIngress.ThisComputer);
@@ -181,72 +184,51 @@ public sealed class ThisComputerAccessTests : IDisposable
         var response = await SendAsync(app, "POST", "/setup/v1/administrator", new SetupAdministratorRequest
         {
             Password = "correct horse battery staple",
-            DisplayName = "Owner",
+            DisplayName = "Owner Name",
+        }, setupToken: token);
+
+        Assert.Equal(StatusCodes.Status200OK, response.Status);
+        var account = Assert.Single(await _accounts.GetAllAsync());
+        Assert.Equal("Owner Name", account.SignInName);
+        var signIn = await _identity.AuthenticatePasswordAsync("owner  name", "correct horse battery staple", "tv", "TV", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        Assert.True(signIn.Succeeded);
+    }
+
+    [Fact]
+    public async Task Setup_WithAPasswordButNoName_IsRefused()
+    {
+        await using var app = BuildSetupApplication();
+        var token = await BeginSetupAsync(ClientIngress.ThisComputer);
+
+        var response = await SendAsync(app, "POST", "/setup/v1/administrator", new SetupAdministratorRequest
+        {
+            Password = "correct horse battery staple",
+            DisplayName = " ",
         }, setupToken: token);
 
         Assert.Equal(StatusCodes.Status400BadRequest, response.Status);
         Assert.False(await _identity.IsAdministratorConfiguredAsync());
     }
 
-    // ---- Securing an account that has no email ----
+    // ---- Securing an account that has only a name ----
 
     [Fact]
-    public async Task Secure_WithoutAnEmail_OnAnAccountWithNone_IsRefusedAndChangesNothing()
+    public async Task Secure_NeedsOnlyAPassword_AndTheAccountsOwnNameThenSignsIn()
     {
-        var issued = await _identity.BootstrapThisComputerAdministratorAsync(null, "Owner", "d", "Browser", "Dashboard");
+        var issued = await _identity.BootstrapThisComputerAdministratorAsync("Owner", "Owner", "d", "Browser", "Dashboard");
         await using var app = BuildAuthenticationApplication();
 
         var response = await SendAsync(app, "POST", "/auth/account/secure",
             new SecureAccountRequest { Password = "correct horse battery staple", DeviceId = "d", DeviceName = "Browser" },
             ingress: ClientIngress.ThisComputer, accountId: issued.Account.Id);
 
-        Assert.Equal(StatusCodes.Status400BadRequest, response.Status);
-        Assert.Contains("Add an email to secure this account.", response.Text);
-        var account = (await _accounts.GetByIdAsync(issued.Account.Id))!;
-        Assert.True(account.IsThisComputerOnly);
-        Assert.Null(account.Email);
-        Assert.Null(await _identities.GetAccountCredentialAsync(account.Id, AccountCredentialKind.Password));
-    }
-
-    [Fact]
-    public async Task Secure_WithAnEmail_StoresItAndTheEmailThenSignsIn()
-    {
-        var issued = await _identity.BootstrapThisComputerAdministratorAsync(null, "Owner", "d", "Browser", "Dashboard");
-        await using var app = BuildAuthenticationApplication();
-
-        var response = await SendAsync(app, "POST", "/auth/account/secure",
-            new SecureAccountRequest { Email = " Owner@Example.com ", Password = "correct horse battery staple", DeviceId = "d", DeviceName = "Browser" },
-            ingress: ClientIngress.ThisComputer, accountId: issued.Account.Id);
-
         Assert.Equal(StatusCodes.Status200OK, response.Status);
         var account = (await _accounts.GetByIdAsync(issued.Account.Id))!;
         Assert.False(account.IsThisComputerOnly);
-        Assert.Equal("Owner@Example.com", account.Email);
-        Assert.Equal("OWNER@EXAMPLE.COM", account.NormalizedEmail);
-        var signIn = await _identity.AuthenticatePasswordAsync("owner@example.com", "correct horse battery staple", "tv", "TV", "Dashboard", ingress: ClientIngress.HomeNetwork);
+        Assert.Equal("Owner", account.SignInName);
+        Assert.Equal("OWNER", account.NormalizedSignInName);
+        var signIn = await _identity.AuthenticatePasswordAsync("owner", "correct horse battery staple", "tv", "TV", "Dashboard", ingress: ClientIngress.HomeNetwork);
         Assert.True(signIn.Succeeded);
-    }
-
-    [Fact]
-    public async Task Secure_WithAnEmailAnotherAccountUses_IsRefused()
-    {
-        var issued = await _identity.BootstrapThisComputerAdministratorAsync(null, "Owner", "d", "Browser", "Dashboard");
-        var now = DateTimeOffset.UtcNow;
-        var otherId = Guid.NewGuid();
-        var otherProfile = new MediaEngine.Domain.Aggregates.Profile { Id = Guid.NewGuid(), DisplayName = "Other", CreatedAt = now };
-        await _accounts.CreateAccountAsync(
-            new Account { Id = otherId, Email = "taken@example.com", NormalizedEmail = "TAKEN@EXAMPLE.COM", IsEnabled = true, AuthorizationVersion = 1, CreatedAt = now, UpdatedAt = now },
-            new TestGrant(otherId, otherProfile.Id, IsDefault: true, AdminEnabled: false), newProfile: otherProfile);
-        await using var app = BuildAuthenticationApplication();
-
-        var response = await SendAsync(app, "POST", "/auth/account/secure",
-            new SecureAccountRequest { Email = "TAKEN@example.com", Password = "another long password here", DeviceId = "d", DeviceName = "Browser" },
-            ingress: ClientIngress.ThisComputer, accountId: issued.Account.Id);
-
-        Assert.Equal(StatusCodes.Status409Conflict, response.Status);
-        var account = (await _accounts.GetByIdAsync(issued.Account.Id))!;
-        Assert.Null(account.Email);
-        Assert.True(account.IsThisComputerOnly);
     }
 
     [Fact]
@@ -257,7 +239,6 @@ public sealed class ThisComputerAccessTests : IDisposable
 
         var response = await SendAsync(app, "POST", "/setup/v1/administrator", new SetupAdministratorRequest
         {
-            Email = "owner@example.com",
             Password = "correct horse battery staple",
             DisplayName = "Owner",
             DeviceId = "browser",
@@ -280,7 +261,6 @@ public sealed class ThisComputerAccessTests : IDisposable
         var response = await SendAsync(app, "POST", "/setup/v1/administrator", new SetupAdministratorRequest
         {
             SignIn = "anything-else",
-            Email = "owner@example.com",
             DisplayName = "Owner",
         }, setupToken: token);
 
@@ -332,7 +312,6 @@ public sealed class ThisComputerAccessTests : IDisposable
         var response = await SendAsync(app, "POST", "/setup/v1/administrator", new SetupAdministratorRequest
         {
             SignIn = SetupSignInModes.ThisComputer,
-            Email = "owner@example.com",
             DisplayName = "Owner",
             OriginalClientIngress = ClientIngress.ThisComputer,
         }, setupToken: token);
@@ -633,7 +612,7 @@ public sealed class ThisComputerAccessTests : IDisposable
 
         var response = await SendAsync(app, "POST", "/auth/login", new LocalLoginRequest
         {
-            Email = "owner@example.com",
+            SignInName = "owner@example.com",
             Password = StrongPassword,
             DeviceId = "phone",
             DeviceName = "Phone",
@@ -814,7 +793,7 @@ public sealed class ThisComputerAccessTests : IDisposable
         await using var app = BuildAuthenticationApplication(withOutsideAccessRule: true);
 
         var response = await SendAsync(app, "POST", "/auth/login",
-            new LocalLoginRequest { Email = "owner@example.com", Password = StrongPassword, DeviceId = "d", DeviceName = "Phone", Client = "Dashboard", OriginalClientIngress = ClientIngress.Outside });
+            new LocalLoginRequest { SignInName = "owner@example.com", Password = StrongPassword, DeviceId = "d", DeviceName = "Phone", Client = "Dashboard", OriginalClientIngress = ClientIngress.Outside });
 
         Assert.Equal(StatusCodes.Status403Forbidden, response.Status);
         Assert.Equal("outside_access_off", response.Json.GetProperty("code").GetString());
@@ -830,7 +809,7 @@ public sealed class ThisComputerAccessTests : IDisposable
         await using var app = BuildAuthenticationApplication(withOutsideAccessRule: true);
 
         var response = await SendAsync(app, "POST", "/auth/login",
-            new LocalLoginRequest { Email = "owner@example.com", Password = StrongPassword, DeviceId = "d", DeviceName = "Phone", Client = "Dashboard", OriginalClientIngress = ClientIngress.Remote });
+            new LocalLoginRequest { SignInName = "owner@example.com", Password = StrongPassword, DeviceId = "d", DeviceName = "Phone", Client = "Dashboard", OriginalClientIngress = ClientIngress.Remote });
 
         Assert.Equal(StatusCodes.Status200OK, response.Status);
     }
@@ -842,7 +821,7 @@ public sealed class ThisComputerAccessTests : IDisposable
         await using var app = BuildAuthenticationApplication(withOutsideAccessRule: true);
 
         var response = await SendAsync(app, "POST", "/auth/login",
-            new LocalLoginRequest { Email = "owner@example.com", Password = StrongPassword, DeviceId = "d", DeviceName = "TV", Client = "Dashboard", OriginalClientIngress = ClientIngress.HomeNetwork });
+            new LocalLoginRequest { SignInName = "owner@example.com", Password = StrongPassword, DeviceId = "d", DeviceName = "TV", Client = "Dashboard", OriginalClientIngress = ClientIngress.HomeNetwork });
 
         Assert.Equal(StatusCodes.Status200OK, response.Status);
     }
@@ -938,8 +917,8 @@ public sealed class ThisComputerAccessTests : IDisposable
         var invited = new Account
         {
             Id = Guid.NewGuid(),
-            Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
+            SignInName = email,
+            NormalizedSignInName = email.ToUpperInvariant(),
             IsEnabled = true,
             AuthorizationVersion = 1,
             CreatedAt = now,
@@ -992,7 +971,8 @@ public sealed class ThisComputerAccessTests : IDisposable
             new ProfileRepository(_database),
             new ProfileAccessRepository(_database),
             new GrantAdminUnlockService(new ProfileAccessRepository(_database), new StubProfilePins(), TimeProvider.System),
-            ProjectorDecisions()));
+            ProjectorDecisions(),
+            new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database))));
         var app = builder.Build();
         app.MapSetupEndpoints();
         return app;
@@ -1026,7 +1006,8 @@ public sealed class ThisComputerAccessTests : IDisposable
             new ProfileRepository(_database),
             new ProfileAccessRepository(_database),
             new GrantAdminUnlockService(new ProfileAccessRepository(_database), new StubProfilePins(), TimeProvider.System),
-            ProjectorDecisions()));
+            ProjectorDecisions(),
+            new TuvimaIdMemberRule(new AccountExternalLoginRepository(_database), new IdentityRepository(_database))));
         builder.Services.AddSingleton(new ExternalIdentityTransactionService(TimeProvider.System));
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<AuthenticationPolicyMutationGate>();
@@ -1052,6 +1033,7 @@ public sealed class ThisComputerAccessTests : IDisposable
             _configuration, new FixedEnvironment(), new FixedTopology(), [_routerMapper], new NetworkRuntimeState(),
             NullLogger<RouterPortMappingCoordinator>.Instance));
         builder.Services.AddSingleton<IRemoteCheckService>(_ => null!);
+        builder.Services.AddSingleton<MediaEngine.Application.Networking.ITuvimaAddressService>(new QuietTuvimaAddress());
         builder.Services.AddSingleton<IOutsideAccessGate>(new OutsideAccessGate(_accounts));
         builder.Services.AddSingleton<IOutsideSignInHistory>(new OutsideSignInHistory(_identities));
         var app = builder.Build();
@@ -1243,6 +1225,19 @@ public sealed class ThisComputerAccessTests : IDisposable
             Removed++;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class QuietTuvimaAddress : MediaEngine.Application.Networking.ITuvimaAddressService
+    {
+        public MediaEngine.Application.Networking.TuvimaAddress? Known => null;
+
+        public Task<MediaEngine.Application.Networking.TuvimaAddressResult> GetAsync(CancellationToken ct) =>
+            Task.FromResult(new MediaEngine.Application.Networking.TuvimaAddressResult(MediaEngine.Application.Networking.TuvimaAddressOutcome.NotConfigured));
+
+        public Task<MediaEngine.Application.Networking.TuvimaAddressResult> SetRemoteAccessAsync(bool enabled, int? directPort, CancellationToken ct) => GetAsync(ct);
+
+        public Task<(string? Token, MediaEngine.Application.Networking.TuvimaAddressResult Result)> RequestProbeTokenAsync(CancellationToken ct) =>
+            Task.FromResult<(string?, MediaEngine.Application.Networking.TuvimaAddressResult)>((null, new(MediaEngine.Application.Networking.TuvimaAddressOutcome.NotConfigured)));
     }
 
     private sealed class FixedTopology : INetworkTopologyService

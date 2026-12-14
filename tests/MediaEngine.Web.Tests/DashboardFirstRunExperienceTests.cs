@@ -13,7 +13,7 @@ public sealed class DashboardFirstRunExperienceTests
         var setupClient = Read("src/MediaEngine.Web/Services/Integration/EngineApiClient.Setup.cs");
         var preflight = Read("src/MediaEngine.Web/Components/Setup/SetupWelcomeStage.razor");
         var engine = Read("src/MediaEngine.Api/Endpoints/AuthenticationEndpoints.cs");
-        var setupSessions = Read("src/MediaEngine.Api/Services/SetupSessionService.cs");
+        var setupSessions = Read("src/MediaEngine.Application/Setup/SetupSessionService.cs");
 
         Assert.Contains("Results.Redirect(\"/setup\")", dashboard, StringComparison.Ordinal);
         Assert.Contains("BeginSetupAsync", setup, StringComparison.Ordinal);
@@ -105,7 +105,7 @@ public sealed class DashboardFirstRunExperienceTests
         var preflight = Read("src/MediaEngine.Web/Components/Setup/SetupToolsStage.razor");
         var providers = Read("src/MediaEngine.Web/Components/Setup/SetupMetadataStage.razor");
         var providerDialog = Read("src/MediaEngine.Web/Components/Shared/Providers/ProviderOnboardingDialog.razor");
-        var metadataSettings = Read("src/MediaEngine.Web/Components/Settings/Plugins/PluginSetupPage.razor");
+        var metadataSettings = Read("src/MediaEngine.Web/Components/Settings/MetadataSettingsPage.razor");
         var readiness = Read("src/MediaEngine.Web/Components/Setup/SetupReadinessStage.razor");
         var stageFooter = Read("src/MediaEngine.Web/Components/Setup/SetupStageFooter.razor");
         var workflow = Read("src/MediaEngine.Contracts/Setup/SetupContracts.cs");
@@ -118,11 +118,11 @@ public sealed class DashboardFirstRunExperienceTests
         Assert.Contains("CanNavigateTo(key)", setup, StringComparison.Ordinal);
         Assert.Contains("Label=\"Back\"", stageFooter, StringComparison.Ordinal);
         Assert.Contains("SetupStageFooter", readiness, StringComparison.Ordinal);
-        Assert.Contains("ProviderOnboardingDialog", providers, StringComparison.Ordinal);
+        Assert.DoesNotContain("ProviderOnboardingDialog", providers, StringComparison.Ordinal);
         Assert.Contains("ProviderOnboardingDialog", metadataSettings, StringComparison.Ordinal);
         Assert.DoesNotContain("setup-needs", providers, StringComparison.Ordinal);
         Assert.DoesNotContain("What your library needs", providers, StringComparison.Ordinal);
-        Assert.Contains("Skip for now", providers, StringComparison.Ordinal);
+        Assert.DoesNotContain("Skip for now", providers, StringComparison.Ordinal);
         Assert.DoesNotContain("Set up later", providers, StringComparison.Ordinal);
         Assert.DoesNotContain("TMDB", providers, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Fanart.tv", providers, StringComparison.OrdinalIgnoreCase);
@@ -160,6 +160,14 @@ public sealed class DashboardFirstRunExperienceTests
         Assert.Contains("cannot be invoked through an externally exposed Dashboard", dashboard, StringComparison.Ordinal);
         Assert.Contains("Use one of the one-time recovery codes", dashboard, StringComparison.Ordinal);
         Assert.Contains("Reset with recovery code", dashboard, StringComparison.Ordinal);
+        // Reset by email is gone: no email action on the recovery page, no reset-link route, no client call, no Engine action.
+        Assert.DoesNotContain("email-reset", dashboard, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"/auth/reset\"", dashboard, StringComparison.Ordinal);
+        Assert.DoesNotContain("reset link", dashboard, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("PasswordReset", client, StringComparison.Ordinal);
+        Assert.DoesNotContain("/password/reset", engine, StringComparison.Ordinal);
+        Assert.DoesNotContain("PasswordReset", publicIdentityContract, StringComparison.Ordinal);
+        Assert.DoesNotContain("ResetPasswordWithTokenAsync", identity, StringComparison.Ordinal);
         Assert.Contains("ResetAdministratorPasswordFromHostAsync", hostRecoveryContract, StringComparison.Ordinal);
         Assert.Contains("IsServerAdministrator: true", identity, StringComparison.Ordinal);
         Assert.DoesNotContain("ProfileRole.Administrator", identity, StringComparison.Ordinal);

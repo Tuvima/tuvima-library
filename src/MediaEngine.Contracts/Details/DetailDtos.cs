@@ -1,5 +1,8 @@
 namespace MediaEngine.Contracts.Details;
 
+public sealed record CharacterAppearance(string Name, IReadOnlyList<AppearanceTitle> AlsoIn);
+public sealed record AppearanceTitle(Guid WorkId, string Title);
+
 public sealed class DetailPageViewModel
 {
     public string Id { get; init; } = string.Empty;
@@ -42,6 +45,7 @@ public sealed class DetailPageViewModel
 
     public IReadOnlyList<CreditGroupViewModel> ContributorGroups { get; init; } = [];
     public IReadOnlyList<CreditGroupViewModel> FullContributorGroups { get; init; } = [];
+    public IReadOnlyList<CharacterAppearance> CharacterAppearances { get; set; } = [];
     public IReadOnlyList<EntityCreditViewModel> PreviewContributors { get; init; } = [];
 
     public IReadOnlyList<DetailTab> Tabs { get; init; } = [];
@@ -476,6 +480,11 @@ public sealed class SequencePlacementViewModel
     public int? PositionNumber { get; set; }
     public double? PositionSort { get; set; }
     public int? TotalKnownItems { get; init; }
+    /// <summary>
+    /// How many titles of the Series the person owns, counted by the Engine from every owned member (novellas and short stories
+    /// included), when that is wider than the numbered placement below (issue 1191). Null leaves the count to the placement's own items.
+    /// </summary>
+    public int? OwnedCount { get; set; }
     public bool HasAuthoritativeTotal { get; init; }
     public string? PositionLabel { get; set; }
     public string? PositionText { get; set; }

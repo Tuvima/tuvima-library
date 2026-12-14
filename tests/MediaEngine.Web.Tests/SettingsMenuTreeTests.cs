@@ -42,9 +42,9 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
         Assert.Equal(
             ["My profile", "Security & Devices", "Household"],
             groups[0].Items.Select(row => row.Label));
-        Assert.Equal(["Libraries", "Playback"], groups.Single(group => group.Label == "Library").Items.Select(row => row.Label));
+        Assert.Equal(["Libraries", "Playback", "Live TV"], groups.Single(group => group.Label == "Library").Items.Select(row => row.Label));
         Assert.Equal(
-            ["General", "Users & Households", "Network & Remote Access", "Tools", "Local AI", "Plugins", "Integrations", "Backups", "System"],
+            ["Activity", "General", "Sign-ins & households", "Network & Remote Access", "Local AI", "Connections", "Plugins", "Integrations", "Backups", "System"],
             groups.Single(group => group.Label == "Server").Items.Select(row => row.Label));
         Assert.Equal(["Developer Tools"], groups.Single(group => group.Label == "Developer").Items.Select(row => row.Label));
 
@@ -67,7 +67,8 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
         var libraries = Flatten(groups).Single(row => row.Label == "Libraries");
         Assert.False(libraries.Exact);
         Assert.Contains("/settings/libraries", libraries.ActiveRoutes!);
-        Assert.Contains("/settings/matching", libraries.ActiveRoutes!);
+        Assert.DoesNotContain("/settings/matching", libraries.ActiveRoutes!);
+        Assert.Equal("/settings/connections", Flatten(groups).Single(row => row.Label == "Connections").Route);
         Assert.Contains("/settings/review", libraries.ActiveRoutes!);
         Assert.Contains("/settings/rules", libraries.ActiveRoutes!);
 
@@ -99,11 +100,11 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
     public void UsersAndHouseholds_IsInTheMenuOnlyForTheServerAdministrator()
     {
         var member = Flatten(SettingsMenuBuilder.Build(Context(administrator: false))).Select(row => row.Label).ToArray();
-        Assert.DoesNotContain("Users & Households", member);
+        Assert.DoesNotContain("Sign-ins & households", member);
         Assert.DoesNotContain("Integrations", member);
 
         var server = Flatten(SettingsMenuBuilder.Build(Context(administrator: true))).ToArray();
-        var users = server.Single(row => row.Label == "Users & Households");
+        var users = server.Single(row => row.Label == "Sign-ins & households");
         Assert.Equal("/settings/access/users", users.Route);
         Assert.Contains("/settings/access", users.ActiveRoutes!);
         Assert.Equal("/settings/household", server.Single(row => row.Label == "Household").Route);
@@ -123,13 +124,13 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
     }
 
     [Fact]
-    public void LocalAiBlocked_WithAnAiFeatureOn_MakesItsRowRedWithBroken_ButOtherPagesStayUnshaded()
+    public void LocalAiBlocked_WithAnAiFeatureOn_RequestsSetup_ButOtherPagesStayUnshaded()
     {
         var groups = SettingsMenuBuilder.Build(Context(administrator: true) with { LocalAiBlocked = true });
 
         var localAi = Flatten(groups).Single(row => row.Label == "Local AI");
         Assert.Equal(MediaSectionAttentionLevel.Blocked, localAi.Attention);
-        Assert.Equal("Broken", localAi.AttentionLabel);
+        Assert.Equal("Setup needed", localAi.AttentionLabel);
         Assert.Equal(MediaSectionAttentionLevel.Blocked, groups.Single(group => group.Label == "Server").Items.Max(row => row.EffectiveAttention));
         Assert.Equal(MediaSectionAttentionLevel.None, Flatten(groups).Single(row => row.Label == "System").EffectiveAttention);
         Assert.Equal(MediaSectionAttentionLevel.None, Flatten(groups).Single(row => row.Label == "Libraries").EffectiveAttention);
@@ -146,14 +147,14 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
     }
 
     [Fact]
-    public void OnAPhoneOrTablet_LocalAiPluginsAndIntegrationsAreNotListed_ButDeveloperToolsAre()
+    public void OnAPhoneOrTablet_AdministratorPagesAreDiscoverable()
     {
         var groups = SettingsMenuBuilder.Build(Context(administrator: true) with { IsMobile = true });
 
         var labels = Flatten(groups).Select(row => row.Label).ToArray();
-        Assert.DoesNotContain("Local AI", labels);
-        Assert.DoesNotContain("Plugins", labels);
-        Assert.DoesNotContain("Integrations", labels);
+        Assert.Contains("Local AI", labels);
+        Assert.Contains("Plugins", labels);
+        Assert.Contains("Integrations", labels);
         // Settings alignment D13: Developer Tools are open to administrators on a phone, so the area is listed.
         Assert.Contains(groups, group => group.Label is "Developer");
         Assert.Contains(SettingsMenuBuilder.BuildPhoneSelector(groups), group => group.Label is "Developer");
@@ -299,8 +300,9 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
     }
 
     [Theory]
-    [InlineData("/settings/matching", "/settings/libraries")]
-    [InlineData("/settings/general/library-activity", "/settings/general")]
+    [InlineData("/settings/connections", "/settings/connections")]
+    [InlineData("/settings/general/library-activity", "/settings/general/playing-now")]
+    [InlineData("/settings/activity/usage", "/settings/general/playing-now")]
     [InlineData("/settings/security/devices", "/settings/security")]
     [InlineData("/settings/backups/destinations", "/settings/backups")]
     [InlineData("/settings/system/advanced", "/settings/system")]
@@ -402,9 +404,9 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
     public void ToolsRow_ShowsRedWithTheReasonWhenARequiredToolIsMissing_AndStaysPlainOtherwise()
     {
         var red = Flatten(SettingsMenuBuilder.Build(Context(administrator: true) with { ToolsMissingReason = "FFmpeg missing" }))
-            .Single(item => item.Label == "Tools");
+            .Single(item => item.Label == "System");
         var plain = Flatten(SettingsMenuBuilder.Build(Context(administrator: true)))
-            .Single(item => item.Label == "Tools");
+            .Single(item => item.Label == "System");
 
         Assert.Equal(MediaSectionAttentionLevel.Blocked, red.EffectiveAttention);
         Assert.Equal("FFmpeg missing", red.AttentionLabel);
@@ -510,11 +512,11 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
         var none = SettingsMenuBuilder.FilteredGroups(Context(administrator: true));
         var offered = SettingsMenuBuilder.FilteredGroups(Context(administrator: true) with { AccountsOffered = true });
 
-        Assert.Equal(["Profile", "Preferences", "Activity", "Taste", "Access & safety"], ProfileTabs(none));
-        Assert.Equal(["Profile", "Preferences", "Activity", "Taste", "Linked accounts", "Access & safety"], ProfileTabs(offered));
+        Assert.Equal(["Profile", "Preferences", "This device", "Activity", "Taste", "Access & safety"], ProfileTabs(none));
+        Assert.Equal(["Profile", "Preferences", "This device", "Activity", "Taste", "Linked accounts", "Access & safety"], ProfileTabs(offered));
         // Everyone sees it the same way: it follows the plugins, not the person's rights.
-        Assert.Equal(["Profile", "Preferences", "Activity", "Taste", "Linked accounts"], ProfileTabs(SettingsMenuBuilder.FilteredGroups(Context(administrator: false) with { AccountsOffered = true })));
-        Assert.Equal(["Profile", "Preferences", "Activity", "Taste"], ProfileTabs(SettingsMenuBuilder.FilteredGroups(Context(administrator: false))));
+        Assert.Equal(["Profile", "Preferences", "This device", "Activity", "Taste", "Linked accounts"], ProfileTabs(SettingsMenuBuilder.FilteredGroups(Context(administrator: false) with { AccountsOffered = true })));
+        Assert.Equal(["Profile", "Preferences", "This device", "Activity", "Taste"], ProfileTabs(SettingsMenuBuilder.FilteredGroups(Context(administrator: false))));
     }
 
     [Fact]

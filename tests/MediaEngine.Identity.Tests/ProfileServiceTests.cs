@@ -41,6 +41,56 @@ public sealed class ProfileServiceTests
         Assert.Equal(0, repository.UpdateCount);
     }
 
+    [Fact]
+    public async Task UpdateProfileAsync_TellsTheNameListeners_WhenTheDisplayNameChanged()
+    {
+        var stored = NewProfile(ProfileRole.StandardUser);
+        var listener = new SpyNameListener();
+        var service = new ProfileService(new FakeProfileRepository(stored), [listener]);
+        var update = Clone(stored);
+        update.DisplayName = "A new name";
+
+        Assert.True(await service.UpdateProfileAsync(update));
+
+        Assert.Equal([stored.Id], listener.Changed);
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_DoesNotTellTheNameListeners_WhenOnlyTheColourChanged()
+    {
+        var stored = NewProfile(ProfileRole.StandardUser);
+        var listener = new SpyNameListener();
+        var service = new ProfileService(new FakeProfileRepository(stored), [listener]);
+        var update = Clone(stored);
+        update.AvatarColor = "#123456";
+
+        Assert.True(await service.UpdateProfileAsync(update));
+
+        Assert.Empty(listener.Changed);
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_DoesNotTellTheNameListeners_WhenTheProfileIsMissing()
+    {
+        var listener = new SpyNameListener();
+        var service = new ProfileService(new FakeProfileRepository(), [listener]);
+
+        Assert.False(await service.UpdateProfileAsync(NewProfile(ProfileRole.StandardUser)));
+
+        Assert.Empty(listener.Changed);
+    }
+
+    private sealed class SpyNameListener : IProfileNameChangeListener
+    {
+        public List<Guid> Changed { get; } = [];
+
+        public Task ProfileNameChangedAsync(Guid profileId, CancellationToken ct = default)
+        {
+            Changed.Add(profileId);
+            return Task.CompletedTask;
+        }
+    }
+
     private static Profile NewProfile(ProfileRole role) => new()
     {
         Id = Guid.NewGuid(),

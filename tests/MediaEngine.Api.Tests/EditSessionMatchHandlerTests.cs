@@ -1,7 +1,9 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Services.EditSession;
-using MediaEngine.Api.Services.Libraries.Moves;
 using MediaEngine.Api.Services.Matching;
+using MediaEngine.Application.EditSession;
+using MediaEngine.Application.Libraries.Moves;
+using MediaEngine.Application.Matching;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Domain.Constants;
@@ -489,7 +491,7 @@ public sealed class EditSessionMatchHandlerTests : IDisposable
             handlers.Add(extra);
         }
 
-        return new EditSessionService(handlers, _log);
+        return new EditSessionService(handlers, _log, new SilentLiveUpdates());
     }
 
     private readonly CapturingLogger _log = new();

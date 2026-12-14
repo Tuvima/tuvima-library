@@ -2,10 +2,13 @@ using System.Net.Mail;
 using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Notifications;
-using MediaEngine.Api.Services.ReadServices;
 using MediaEngine.Api.Services.Security;
+using MediaEngine.Application.Notifications;
+using MediaEngine.Application.ReadServices;
+using MediaEngine.Application.Security;
+using MediaEngine.Application.TuvimaId;
 using MediaEngine.Contracts.Authentication;
+using MediaEngine.Contracts.TuvimaId;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -32,20 +35,24 @@ public static class AuthenticationEndpoints
         // One call per sign-in page load; nothing is cached. The Dashboard says where the visitor is (header) and
         // whether they came over HTTPS (query); every answer uses the same rules the sign-in actions enforce.
         group.MapGet("/sign-in-methods", async (HttpRequest request, bool? https, IConfigurationLoader configuration,
-            AuthenticationProviderConfigurationService providerConfiguration, IAccountRepository accounts, CancellationToken ct) =>
-            Results.Ok(WithPasswordAvailability(
-                BuildSignInMethods(
-                    providerConfiguration.LoadWithSecrets(),
-                    configuration.LoadNetwork(),
-                    request.Headers[ClientIngressValues.ValidateHeader].ToString(),
-                    https == true),
-                await accounts.GetAllAsync(ct).ConfigureAwait(false))))
+            AuthenticationProviderConfigurationService providerConfiguration, IAccountRepository accounts,
+            [FromServices] ITuvimaIdAvailability? tuvimaId, CancellationToken ct) =>
+            Results.Ok(WithTuvimaId(
+                WithPasswordAvailability(
+                    BuildSignInMethods(
+                        providerConfiguration.LoadWithSecrets(),
+                        configuration.LoadNetwork(),
+                        request.Headers[ClientIngressValues.ValidateHeader].ToString(),
+                        https == true),
+                    await accounts.GetAllAsync(ct).ConfigureAwait(false)),
+                // What the server already holds, never a call to Tuvima ID; a server that is not linked says "not available" and nothing else.
+                tuvimaId is null ? null : await tuvimaId.GetSignInAsync(ct).ConfigureAwait(false))))
             .WithName("GetSignInMethods")
             .Produces<SignInMethodsResponse>()
             .RequireAuthorization(AuthPolicies.DashboardService);
 
         // Sign in again on the computer that runs Tuvima, without a password, for an account that was started with
-        // just a name and email. Only a visitor on this computer (the Dashboard says so in the ingress header) is
+        // just a name. Only a visitor on this computer (the Dashboard says so in the ingress header) is
         // ever told the account exists; everyone else gets the same plain 404 as when there is no such account.
         group.MapGet("/this-computer", async (HttpRequest request, IFirstPartyIdentityService identity, CancellationToken ct) =>
         {
@@ -83,7 +90,7 @@ public static class AuthenticationEndpoints
         group.MapPost("/login", async (LocalLoginRequest request, IFirstPartyIdentityService identity,
             DashboardAuthorityProjector projector, [FromServices] SignInWatcher? watcher, CancellationToken ct) =>
         {
-            var result = await identity.AuthenticatePasswordAsync(request.Email ?? string.Empty, request.Password ?? string.Empty,
+            var result = await identity.AuthenticatePasswordAsync(request.SignInName ?? string.Empty, request.Password ?? string.Empty,
                 request.DeviceId, request.DeviceName, request.Client, ct, ClientIngress.ParseCurrentKeepingEvidence(request.OriginalClientIngress)).ConfigureAwait(false);
 
             if (OutsideSignInRefusedException.CodeForMessage(result.Error) is { } refusalCode)
@@ -107,11 +114,11 @@ public static class AuthenticationEndpoints
                 return Results.Ok(await ToResponseAsync(result.IssuedSession, projector, ct));
             }
 
-            watcher?.Failed(request.Email);
+            watcher?.Failed(request.SignInName);
             return ApiErrors.Problem(
                 StatusCodes.Status401Unauthorized,
                 "Authentication failed.",
-                result.LockedOut ? "The credential is temporarily locked." : result.Error ?? "Invalid credentials.");
+                result.LockedOut ? SignInLockout.Detail : result.Error ?? "Invalid credentials.");
         })
         .Produces<AuthSessionResponse>()
         .Produces<TwoStepRequiredResponse>(StatusCodes.Status202Accepted)
@@ -149,7 +156,7 @@ public static class AuthenticationEndpoints
             return ApiErrors.Problem(
                 StatusCodes.Status401Unauthorized,
                 "Authentication failed.",
-                result.LockedOut ? "The credential is temporarily locked." : result.Error ?? "Invalid code.");
+                result.LockedOut ? SignInLockout.Detail : result.Error ?? "Invalid code.");
         })
         .WithName("CompleteTwoStepSignIn")
         .Produces<AuthSessionResponse>()
@@ -169,8 +176,8 @@ public static class AuthenticationEndpoints
             CancellationToken ct) =>
         {
             var policy = providerConfiguration.LoadWithSecrets();
-            if (!IsExternalSignInEnabled(policy) ||
-                !IsConfiguredProvider(policy, configuration.LoadNetwork(), request.Provider, request.Issuer))
+            if (!AuthenticationReadiness.IsExternalSignInEnabled(policy) ||
+                !AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), request.Provider, request.Issuer))
             {
                 return Results.Unauthorized();
             }
@@ -209,6 +216,8 @@ public static class AuthenticationEndpoints
             AuthenticationProviderConfigurationService providerConfiguration,
             IConfigurationLoader configuration,
             ExternalIdentityTransactionService transactions,
+            [FromServices] ITuvimaIdSignInService? tuvimaSignIn,
+            IAccountRepository accounts,
             DashboardAuthorityProjector projector,
             CancellationToken ct) =>
         {
@@ -216,7 +225,10 @@ public static class AuthenticationEndpoints
             var verified = transactions.Consume(
                 request.TransactionTicket,
                 ExternalIdentityTransactionPurposes.SignIn);
-            if (verified is null || !IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer))
+            // A Tuvima ID identity is vouched for by the Engine's own check of Tuvima ID's token (ID-WP2), not by a configured provider.
+            if (verified is null
+                || !(AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer)
+                    || (tuvimaSignIn is not null && await tuvimaSignIn.AcceptsIdentityAsync(verified.Provider, verified.Issuer, verified.EngineVerified, ct).ConfigureAwait(false))))
             {
                 return Results.Unauthorized();
             }
@@ -230,9 +242,21 @@ public static class AuthenticationEndpoints
                     return Results.Unauthorized();
                 }
 
+                // Admin powers from a Tuvima ID sign-in need Tuvima ID's two-step (amendment A2, contract 4.5 rule 5). The check is
+                // keyed on the Engine-verified Tuvima ID identity only, so every other provider keeps its existing behaviour.
+                if (verified.Provider == TuvimaIdSignInRoutes.Provider && !verified.TuvimaMfa
+                    && await TuvimaIdAdministratorGate.CanActAsAdministratorAsync(accounts, linked.AccountId, ct).ConfigureAwait(false))
+                {
+                    return ApiErrors.Forbidden(TuvimaIdAdministratorGate.Code, TuvimaIdAdministratorGate.Message);
+                }
+
                 await externalLogins.RecordLoginAsync(linked.Id, ct).ConfigureAwait(false);
+                // A person Tuvima ID vouched for counts as secured away from home (non-administrators only; the identity service decides that part).
+                var byTuvimaId = verified.Provider == TuvimaIdSignInRoutes.Provider && tuvimaSignIn is not null
+                    && await tuvimaSignIn.AcceptsIdentityAsync(verified.Provider, verified.Issuer, verified.EngineVerified, ct).ConfigureAwait(false);
                 return Results.Ok(await ToResponseAsync(await identity.CreateExternalSessionAsync(
-                    linked.AccountId, verified.Provider, request.DeviceId, request.DeviceName, request.Client, ct, ClientIngress.ParseCurrentKeepingEvidence(request.OriginalClientIngress)).ConfigureAwait(false), projector, ct));
+                    linked.AccountId, verified.Provider, request.DeviceId, request.DeviceName, request.Client, ct, ClientIngress.ParseCurrentKeepingEvidence(request.OriginalClientIngress),
+                    securedByTuvimaId: byTuvimaId).ConfigureAwait(false), projector, ct));
             }
             catch (OutsideSignInRefusedException refused) { return OutsideRefusal(refused.ReasonCode, refused.Message); }
             catch (KeyNotFoundException ex) { return ApiErrors.NotFound(ex.Message); }
@@ -242,7 +266,8 @@ public static class AuthenticationEndpoints
               (services, request) => AllowsClient(
                   services.GetRequiredService<IConfigurationLoader>().LoadNetwork(),
                   request.OriginalClientIngress, request.OriginalClientIsHttps,
-                  IsExternalSignInEnabled(services.GetRequiredService<AuthenticationProviderConfigurationService>().LoadWithSecrets())),
+                  AuthenticationReadiness.IsExternalSignInEnabled(services.GetRequiredService<AuthenticationProviderConfigurationService>().LoadWithSecrets())
+                  || services.GetService<ITuvimaIdSignInService>()?.IsAvailable == true),
               () => Results.Unauthorized())
           .RequireAuthorization(AuthPolicies.DashboardService);
 
@@ -255,6 +280,7 @@ public static class AuthenticationEndpoints
             AuthenticationProviderConfigurationService providerConfiguration,
             IConfigurationLoader configuration,
             ExternalIdentityTransactionService transactions,
+            [FromServices] ITuvimaIdSignInService? tuvimaSignIn,
             [FromServices] RecentSignInGuard recentSignIn,
             CancellationToken ct) =>
         {
@@ -272,7 +298,7 @@ public static class AuthenticationEndpoints
             }
 
             var policy = providerConfiguration.LoadWithSecrets();
-            if (!IsExternalSignInEnabled(policy))
+            if (!AuthenticationReadiness.IsExternalSignInEnabled(policy) && tuvimaSignIn?.IsAvailable != true)
             {
                 return Results.Forbid();
             }
@@ -282,13 +308,18 @@ public static class AuthenticationEndpoints
                 ExternalIdentityTransactionPurposes.Link,
                 accountId,
                 sessionId);
-            if (verified is null || !IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer))
+            if (verified is null
+                || !(AuthenticationReadiness.IsConfiguredProvider(policy, configuration.LoadNetwork(), verified.Provider, verified.Issuer)
+                    || (tuvimaSignIn is not null && await tuvimaSignIn.AcceptsIdentityAsync(verified.Provider, verified.Issuer, verified.EngineVerified, ct).ConfigureAwait(false))))
             {
                 return Results.Unauthorized();
             }
 
             try
             {
+                // A Tuvima ID links the signed-in person's whole household, by this one local sign-in (a recent one is the proof, as for every
+                // link): there is no email match (spec sign-in-without-email D3). The household keeps one link, the person linking is the
+                // profile it opens on, and a Kids profile cannot link it. Linking never creates an administrator (A2).
                 var linked = await externalLogins.LinkAsync(
                     accountId,
                     verified.Provider,
@@ -296,14 +327,11 @@ public static class AuthenticationEndpoints
                     verified.Subject,
                     verified.Email,
                     verified.DisplayName,
-                    ct,
-                    request.Email).ConfigureAwait(false);
+                    ct).ConfigureAwait(false);
                 return Results.Ok(ProfileContractMapper.ToResponse(linked));
             }
             catch (ArgumentException ex) { return ApiErrors.BadRequest(ex.Message); }
             catch (InvalidOperationException ex) { return ApiErrors.Conflict(ex.Message); }
-            // Another sign-in took the email between the check and the save.
-            catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19) { return ApiErrors.Conflict("That email is already used."); }
         }).WithName("LinkExternalIdentity")
           .Produces<AccountExternalLoginDto>()
           .RequireRateLimiting("authentication")
@@ -331,7 +359,7 @@ public static class AuthenticationEndpoints
         {
             // A wrong, used or expired code all look the same, so a guess learns nothing.
             return await identity.PreviewInvitationAsync(request.Code, ct).ConfigureAwait(false) is { } preview
-                ? Results.Ok(new AccountInvitationPreviewResponse(preview.Email, preview.ExpiresAt))
+                ? Results.Ok(new AccountInvitationPreviewResponse(preview.SignInName, preview.ExpiresAt))
                 : ApiErrors.NotFound("That invitation is invalid, expired, or already used.");
         }).WithName("PreviewAccountInvitation").Produces<AccountInvitationPreviewResponse>().RequireRateLimiting("authentication")
           .AdmitClient<PreviewAccountInvitationRequest>(IsPasswordSignInAdmitted, () => Results.Unauthorized()).RequireAuthorization(AuthPolicies.DashboardService);
@@ -531,51 +559,20 @@ public static class AuthenticationEndpoints
 
             try
             {
-                var codes = await identity.ResetPasswordWithRecoveryCodeAsync(request.Email, request.RecoveryCode, request.NewPassword, ct).ConfigureAwait(false);
+                var codes = await identity.ResetPasswordWithRecoveryCodeAsync(request.SignInName, request.RecoveryCode, request.NewPassword, ct).ConfigureAwait(false);
                 return Results.Ok(new RecoveryCodesResponse(codes));
             }
             catch (ArgumentException ex) { return ApiErrors.BadRequest(ex.Message); }
             catch (UnauthorizedAccessException) { return Results.Unauthorized(); }
         }).WithName("RecoverPassword").Produces<RecoveryCodesResponse>().RequireRateLimiting("authentication").RequireAuthorization(AuthPolicies.DashboardService);
 
-        group.MapPost("/password/reset/begin", async (BeginPasswordResetRequest request,
-            IConfigurationLoader configuration, IFirstPartyIdentityService identity, CancellationToken ct) =>
-        {
-            var policy = configuration.LoadCore().Auth;
-            if (!AllowsClient(configuration.LoadNetwork(), request.OriginalClientIngress, request.OriginalClientIsHttps,
-                policy.PasswordSignInEnabled))
-            {
-                return Results.Accepted(value: new BeginPasswordResetResponse(null));
-            }
-
-            var token = await identity.BeginPasswordResetAsync(request.Email, ct).ConfigureAwait(false);
-            return Results.Accepted(value: new BeginPasswordResetResponse(token));
-        }).WithName("BeginPasswordReset").Produces<BeginPasswordResetResponse>(StatusCodes.Status202Accepted).RequireRateLimiting("authentication").RequireAuthorization(AuthPolicies.DashboardService);
-
-        group.MapPost("/password/reset/complete", async (ResetPasswordTokenRequest request,
-            IConfigurationLoader configuration, IFirstPartyIdentityService identity, CancellationToken ct) =>
-        {
-            var policy = configuration.LoadCore().Auth;
-            if (!AllowsClient(configuration.LoadNetwork(), request.OriginalClientIngress, request.OriginalClientIsHttps,
-                policy.PasswordSignInEnabled))
-            {
-                return Results.Unauthorized();
-            }
-
-            try { await identity.ResetPasswordWithTokenAsync(request.Token, request.NewPassword, ct).ConfigureAwait(false); return Results.NoContent(); }
-            catch (ArgumentException ex) { return ApiErrors.BadRequest(ex.Message); }
-            catch (UnauthorizedAccessException) { return Results.Unauthorized(); }
-        }).WithName("CompletePasswordReset").Produces(StatusCodes.Status204NoContent).RequireRateLimiting("authentication").RequireAuthorization(AuthPolicies.DashboardService);
-
         group.MapPost("/passkeys/login/options", async (BeginPasskeyLoginRequest request, HttpContext context,
-            IAccountRepository accounts, IPasskeyHandler<Account> passkeys, CancellationToken ct) =>
+            IPasskeyHandler<Account> passkeys, CancellationToken ct) =>
         {
-            Account? account = null;
-            if (!string.IsNullOrWhiteSpace(request.Email))
-            {
-                try { account = await accounts.GetByNormalizedEmailAsync(new MailAddress(request.Email.Trim()).Address.ToUpperInvariant(), ct).ConfigureAwait(false); } catch (FormatException) { }
-            }
-            var result = await passkeys.MakeRequestOptionsAsync(account!, context).ConfigureAwait(false);
+            // The options never depend on the name typed: asking for a known person's passkeys would list them (and an unknown name
+            // would not), which tells a stranger who has an account. Everyone gets the same username-less request and the passkey
+            // itself says who is signing in when it is checked in /passkeys/login/complete.
+            var result = await passkeys.MakeRequestOptionsAsync(null!, context).ConfigureAwait(false);
             return Results.Ok(new PasskeyOptionsResponse(result.RequestOptionsJson, result.AssertionState ?? string.Empty));
         }).Produces<PasskeyOptionsResponse>()
           .AdmitClient<BeginPasskeyLoginRequest>(
@@ -624,7 +621,9 @@ public static class AuthenticationEndpoints
             }
 
             var account = await accounts.GetByIdAsync(RequiredGuidClaim(user, TuvimaClaimTypes.AccountId), ct).ConfigureAwait(false) ?? throw new UnauthorizedAccessException();
-            var entity = new PasskeyUserEntity { Id = account.Id.ToString("D"), Name = account.Email ?? account.Id.ToString("D"), DisplayName = account.Email ?? "Library account" };
+            var entity = new PasskeyUserEntity { Id = account.Id.ToString("D"), Name = account.SignInName, DisplayName = account.SignInName };
+            // New passkeys are discoverable (resident key required, see PublicAddressPasskeyOptions), because sign-in options are name-less.
+            // A passkey registered before this was not necessarily discoverable and must be registered again (pre-beta).
             var result = await passkeys.MakeCreationOptionsAsync(entity, context).ConfigureAwait(false);
             return Results.Ok(new PasskeyOptionsResponse(result.CreationOptionsJson, result.AttestationState ?? string.Empty));
         }).Produces<PasskeyOptionsResponse>().RequireAuthorization(AuthPolicies.HumanSelfService);
@@ -790,7 +789,7 @@ public static class AuthenticationEndpoints
             [FromServices] IAccountRepository accounts, [FromServices] IPasskeyHandler<Account> passkeys,
             [FromServices] UserManager<Account> users, CancellationToken ct) =>
         {
-            if (!configuration.LoadCore().Auth.PasskeySignInEnabled || !IsCanonicalOriginReady(configuration.LoadNetwork()))
+            if (!configuration.LoadCore().Auth.PasskeySignInEnabled || !AuthenticationReadiness.IsCanonicalOriginReady(configuration.LoadNetwork()))
             {
                 return Results.Unauthorized();
             }
@@ -834,7 +833,7 @@ public static class AuthenticationEndpoints
             // Refuse a weak password before the passkey is saved, so nothing is left behind.
             try
             {
-                await identity.ValidateSecureThisComputerAccountAsync(accountId, request.Password, ct, request.Email).ConfigureAwait(false);
+                await identity.ValidateSecureThisComputerAccountAsync(accountId, request.Password, ct).ConfigureAwait(false);
             }
             catch (ArgumentException ex) { return ApiErrors.BadRequest(ex.Message); }
             catch (InvalidOperationException ex) { return ApiErrors.Conflict(ex.Message); }
@@ -862,13 +861,11 @@ public static class AuthenticationEndpoints
             try
             {
                 issued = await identity.SecureThisComputerAccountAsync(accountId, request.Password, hasPasskey,
-                    request.DeviceId, request.DeviceName, request.Client, ct, request.Email).ConfigureAwait(false);
+                    request.DeviceId, request.DeviceName, request.Client, ct).ConfigureAwait(false);
             }
             catch (ArgumentException ex) { return ApiErrors.BadRequest(ex.Message); }
             catch (InvalidOperationException ex) { return ApiErrors.Conflict(ex.Message); }
             catch (KeyNotFoundException ex) { return ApiErrors.NotFound(ex.Message); }
-            // Another sign-in took the email between the check and the save; nothing else was written yet.
-            catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19) { return ApiErrors.Conflict("That email is already used."); }
 
             return Results.Ok(await ToResponseAsync(issued, projector, ct));
         }).WithName("SecureThisComputerAccount").Produces<AuthSessionResponse>()
@@ -1043,32 +1040,7 @@ public static class AuthenticationEndpoints
         string? originalClientIngress,
         bool originalClientIsHttps) =>
         AllowsClient(network, originalClientIngress, originalClientIsHttps,
-            policy.PasskeySignInEnabled && IsCanonicalOriginReady(network));
-
-    internal static bool IsConfiguredProvider(AuthSettings policy, NetworkSettings network, string providerId, string issuer)
-    {
-        var provider = policy.ExternalProviders.FirstOrDefault(candidate =>
-            candidate.Enabled && candidate.Id.Equals(providerId?.Trim(), StringComparison.OrdinalIgnoreCase));
-        if (provider is null || string.IsNullOrWhiteSpace(issuer))
-        {
-            return false;
-        }
-
-        var configured = !string.IsNullOrWhiteSpace(provider.ClientId)
-            && (provider.Kind.Equals(ExternalAuthProviderKinds.OpenIdConnect, StringComparison.OrdinalIgnoreCase)
-                ? IsHttps(provider.Authority) && provider.Scopes.Contains("openid", StringComparer.Ordinal)
-                : !string.IsNullOrWhiteSpace(provider.ClientSecret)
-                  && IsHttps(provider.Issuer)
-                  && IsHttps(provider.AuthorizationEndpoint)
-                  && IsHttps(provider.TokenEndpoint)
-                  && IsHttps(provider.UserInformationEndpoint));
-        if (!configured || !IsCanonicalOriginReady(network))
-        {
-            return false;
-        }
-
-        return ExternalIssuerMatcher.Matches(provider.Issuer, provider.Authority, issuer);
-    }
+            policy.PasskeySignInEnabled && AuthenticationReadiness.IsCanonicalOriginReady(network));
 
     internal static SignInMethodsResponse BuildSignInMethods(
         AuthSettings policy,
@@ -1082,14 +1054,18 @@ public static class AuthenticationEndpoints
             AllowsClient(network, originalClientIngress, originalClientIsHttps, true));
 
     /// <summary>
-    /// The email and password form is only offered while some enabled account can use one: an account that has an email and
-    /// is not the this-computer-only account (which has no password). An install with only a passwordless owner shows no
+    /// The name and password form is only offered while some enabled account can use one: an account that is not the
+    /// this-computer-only account (which has no password). An install with only a passwordless owner shows no
     /// password form at all; the owner continues with the this-computer button, or straight in.
     /// </summary>
     internal static SignInMethodsResponse WithPasswordAvailability(SignInMethodsResponse methods, IEnumerable<Account> accounts) =>
-        methods.Password && !accounts.Any(account => account.IsEnabled && !account.IsThisComputerOnly && account.HasEmail)
+        methods.Password && !accounts.Any(account => account.IsEnabled && !account.IsThisComputerOnly)
             ? methods with { Password = false }
             : methods;
+
+    /// <summary>Adds the "Sign in with Tuvima ID" answer (spec tuvima-id-sign-in, ID-WP6). Without the feature wired in there is nothing to add.</summary>
+    internal static SignInMethodsResponse WithTuvimaId(SignInMethodsResponse methods, TuvimaIdSignInAvailability? availability) =>
+        availability is null ? methods : methods with { TuvimaId = availability };
 
     /// <summary>The configured sign-in providers a visitor may use from where they are.</summary>
     internal static List<AccountExternalProviderResponse> AvailableExternalProviders(
@@ -1097,9 +1073,9 @@ public static class AuthenticationEndpoints
         NetworkSettings network,
         string? originalClientIngress,
         bool originalClientIsHttps) =>
-        AllowsClient(network, originalClientIngress, originalClientIsHttps, IsExternalSignInEnabled(policy))
+        AllowsClient(network, originalClientIngress, originalClientIsHttps, AuthenticationReadiness.IsExternalSignInEnabled(policy))
             ? policy.ExternalProviders
-                .Where(provider => provider.Enabled && IsConfiguredProvider(
+                .Where(provider => provider.Enabled && AuthenticationReadiness.IsConfiguredProvider(
                     policy,
                     network,
                     provider.Id,
@@ -1109,12 +1085,6 @@ public static class AuthenticationEndpoints
                 .Select(provider => new AccountExternalProviderResponse(provider.Id, provider.DisplayName))
                 .ToList()
             : [];
-
-    internal static bool IsExternalSignInEnabled(AuthSettings policy) =>
-        policy.ExternalSignInEnabled && policy.Mode is "Optional" or "Required";
-
-    /// <summary>The one public address (<c>network.remote.public_hostname</c>) is set and valid.</summary>
-    internal static bool IsCanonicalOriginReady(NetworkSettings network) => network.HasValidPublicAddress();
 
     internal static async Task<bool> HasUsableAccountSignInAsync(
         AuthSettings policy,
@@ -1141,7 +1111,7 @@ public static class AuthenticationEndpoints
             return true;
         }
 
-        if (policy.PasskeySignInEnabled && IsCanonicalOriginReady(network))
+        if (policy.PasskeySignInEnabled && AuthenticationReadiness.IsCanonicalOriginReady(network))
         {
             var passkeys = await users.GetPasskeysAsync(account).ConfigureAwait(false);
             if (passkeys.Any(passkey => excludedPasskeyCredentialId is null ||
@@ -1151,11 +1121,11 @@ public static class AuthenticationEndpoints
             }
         }
 
-        if (IsExternalSignInEnabled(policy))
+        if (AuthenticationReadiness.IsExternalSignInEnabled(policy))
         {
             var linked = await externalLogins.GetByAccountAsync(accountId, ct).ConfigureAwait(false);
             if (linked.Any(login => login.Id != excludedExternalLoginId &&
-                    IsConfiguredProvider(policy, network, login.Provider, login.Issuer)))
+                    AuthenticationReadiness.IsConfiguredProvider(policy, network, login.Provider, login.Issuer)))
             {
                 return true;
             }
@@ -1163,7 +1133,4 @@ public static class AuthenticationEndpoints
 
         return false;
     }
-
-    private static bool IsHttps(string value) =>
-        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 }

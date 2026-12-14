@@ -7,17 +7,17 @@ public sealed class ResetAdministratorPasswordCommand(
     IHostAdministratorRecoveryService recovery,
     IAdminConsole console)
 {
-    public async Task<int> ExecuteAsync(string? suppliedEmail, CancellationToken ct = default)
+    public async Task<int> ExecuteAsync(string? suppliedName, CancellationToken ct = default)
     {
         try
         {
             authorizer.EnsureAuthorized();
-            var email = string.IsNullOrWhiteSpace(suppliedEmail)
-                ? console.ReadLine("Administrator email: ")
-                : suppliedEmail;
-            if (string.IsNullOrWhiteSpace(email))
+            var signInName = string.IsNullOrWhiteSpace(suppliedName)
+                ? console.ReadLine("Administrator sign-in name: ")
+                : suppliedName;
+            if (string.IsNullOrWhiteSpace(signInName))
             {
-                console.WriteError("Administrator email is required.");
+                console.WriteError("A sign-in name is required. Pass it with --name \"<sign-in name>\" or type it when asked. Nothing was changed.");
                 return 2;
             }
 
@@ -30,7 +30,7 @@ public sealed class ResetAdministratorPasswordCommand(
             }
 
             var recoveryCodes = await recovery.ResetAdministratorPasswordFromHostAsync(
-                email,
+                signInName,
                 password,
                 ct).ConfigureAwait(false);
 

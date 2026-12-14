@@ -3,6 +3,10 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Display;
 using MediaEngine.Api.Services.ReadServices;
+using MediaEngine.Application.Activity;
+using MediaEngine.Application.Details;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Display;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Enums;
@@ -556,14 +560,14 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         services.AddSingleton<IDisplayProjectionReadService>(display);
         services.AddSingleton<MediaEngine.Domain.Contracts.IProfileStateRepository>(new ProfileStateRepository(_database));
         services.AddSingleton(new ProfileStateAccessService(display, CreateGridCatalog(), new ProfileRepository(_database)));
-        services.AddSingleton(new MediaEngine.Api.Services.Activity.PersonalActivityRecorder(
+        services.AddSingleton(new MediaEngine.Application.Activity.PersonalActivityRecorder(
             activity,
             new VaultLibraryRepository(_database),
-            new MediaEngine.Api.Services.Activity.PersonalActivityArtworkService(
+            new MediaEngine.Application.Activity.PersonalActivityArtworkService(
                 new WorkRepository(_database), new EntityAssetRepository(_database), activity,
-                Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaEngine.Api.Services.Activity.PersonalActivityArtworkService>.Instance),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaEngine.Application.Activity.PersonalActivityArtworkService>.Instance),
             TimeProvider.System,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaEngine.Api.Services.Activity.PersonalActivityRecorder>.Instance));
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaEngine.Application.Activity.PersonalActivityRecorder>.Instance));
     }
 
     [Theory]
@@ -665,7 +669,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             services =>
             {
                 services.AddSingleton<IDisplayProjectionReadService>(CreateService(context, RealReaders()));
-                foreach (var inferredOnly in new[] { typeof(MediaEngine.Api.Services.Details.DetailComposerService), typeof(MediaEngine.Api.Services.Details.ContributorReadiness), typeof(MediaEngine.Api.Services.Details.DetailUnmatchedStateService), typeof(MediaEngine.Api.Services.Details.DetailExtrasService), typeof(MediaEngine.Api.Services.Details.DetailYourCopyService), typeof(MediaEngine.Domain.Contracts.ICanonicalValueRepository) })
+                foreach (var inferredOnly in new[] { typeof(MediaEngine.Application.Details.DetailComposerService), typeof(MediaEngine.Application.Details.ContributorReadiness), typeof(MediaEngine.Application.Details.DetailUnmatchedStateService), typeof(MediaEngine.Application.Details.DetailExtrasService), typeof(MediaEngine.Application.Details.DetailYourCopyService), typeof(MediaEngine.Domain.Contracts.ICanonicalValueRepository) })
                 {
                     services.AddSingleton(inferredOnly, _ => null!);
                 }
@@ -708,7 +712,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             services =>
             {
                 services.AddSingleton<IDisplayProjectionReadService>(CreateService(HumanContext(stranger, ProfileOf(stranger)), RealReaders()));
-                foreach (var inferredOnly in new[] { typeof(MediaEngine.Api.Services.Details.DetailComposerService), typeof(MediaEngine.Api.Services.Details.ContributorReadiness), typeof(MediaEngine.Api.Services.Details.DetailUnmatchedStateService), typeof(MediaEngine.Api.Services.Details.DetailExtrasService), typeof(MediaEngine.Api.Services.Details.DetailYourCopyService), typeof(MediaEngine.Domain.Contracts.ICanonicalValueRepository) })
+                foreach (var inferredOnly in new[] { typeof(MediaEngine.Application.Details.DetailComposerService), typeof(MediaEngine.Application.Details.ContributorReadiness), typeof(MediaEngine.Application.Details.DetailUnmatchedStateService), typeof(MediaEngine.Application.Details.DetailExtrasService), typeof(MediaEngine.Application.Details.DetailYourCopyService), typeof(MediaEngine.Domain.Contracts.ICanonicalValueRepository) })
                 {
                     services.AddSingleton(inferredOnly, _ => null!);
                 }
@@ -730,6 +734,10 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         // The show's own page keeps the Unmatched episode (it plays from there); the lanes do not.
         Assert.Equal(3, detail.Count);
         Assert.Equal(2, lanes.Count);
+        Assert.Equal(detail.Select(row => row.AssetId),
+            (await service.LoadPageRowsAsync(world.Show, DetailRowScope.Item, default)).Select(row => row.AssetId));
+        Assert.Equal(lanes.Select(row => row.AssetId),
+            (await service.LoadPageRowsAsync(world.Show, DetailRowScope.Group, default)).Select(row => row.AssetId));
         Assert.Contains(world.SecondAsset, detail.Select(row => row.AssetId));
         Assert.DoesNotContain(world.SecondAsset, lanes.Select(row => row.AssetId));
     }

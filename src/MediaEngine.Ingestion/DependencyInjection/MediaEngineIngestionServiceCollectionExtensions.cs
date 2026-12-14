@@ -143,7 +143,8 @@ public static class MediaEngineIngestionServiceCollectionExtensions
             sp.GetService<IAssetExportService>(),
             sp.GetService<IFileWriteQueue>()));
         services.TryAddSingleton(sp => new IdentityJobStageDependencies(
-            sp.GetService<IIdentityPipelineSignal>()));
+            sp.GetService<IIdentityPipelineSignal>(),
+            sp.GetService<KeptFixApplier>()));
         services.TryAddSingleton<IEnrichmentConcurrencyLimiter>(sp =>
             new EnrichmentConcurrencyLimiter(
                 sp.GetRequiredService<IConfigurationLoader>().LoadHydration(),
@@ -188,6 +189,7 @@ public static class MediaEngineIngestionServiceCollectionExtensions
         services.TryAddSingleton<IngestionLifetime>();
         services.TryAddSingleton<IngestionOperations>();
         services.TryAddSingleton<IngestionReviewItems>();
+        services.TryAddSingleton<IVideoVersionFileObserver, NoVideoVersionFileObserver>();
         services.TryAddSingleton<IngestionScanFilter>();
         services.TryAddSingleton<IngestionVaultGuard>();
         services.TryAddSingleton<LocalArrayFields>();

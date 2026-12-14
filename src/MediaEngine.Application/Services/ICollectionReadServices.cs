@@ -3,8 +3,11 @@ using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Search;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Application.Services;
+
+public sealed record MusicAlbumSelection(ContentGroupDto Group, IReadOnlyList<Guid> TrackIds, IReadOnlySet<Guid> RootIds);
 
 public interface ICollectionBrowseReadService
 {
@@ -49,11 +52,18 @@ public interface ICollectionBrowseReadService
     /// Album groups merge roots that share a name (one album split across roots), so a root that is not
     /// the group's representative id still resolves to its group. Returns <c>null</c> when no album group holds it.
     /// </summary>
-    async Task<ContentGroupDto?> GetMusicAlbumGroupForRootAsync(Guid rootWorkId, CancellationToken ct)
-    {
-        var groups = await GetSystemViewGroupsAsync("Music", "album", ct).ConfigureAwait(false);
-        return groups.FirstOrDefault(group => group.RootWorkId == rootWorkId);
-    }
+    async Task<ContentGroupDto?> GetMusicAlbumGroupForRootAsync(Guid rootWorkId, CancellationToken ct) =>
+        (await SelectMusicAlbumAsync(rootWorkId, null, ct))?.Group;
+
+    Task<MusicAlbumSelection?> SelectMusicAlbumAsync(Guid rootWorkId, IReadOnlySet<Guid>? allowedWorkIds, CancellationToken ct,
+        IReadOnlyList<DisplayWorkRow>? scopedTracks = null)
+        => Task.FromResult<MusicAlbumSelection?>(null);
+
+    Task<IReadOnlyList<CollectionSystemViewDetailWorkReadModel>> GetMusicAlbumTracksAsync(IReadOnlyList<Guid> trackIds, CancellationToken ct)
+        => Task.FromResult<IReadOnlyList<CollectionSystemViewDetailWorkReadModel>>([]);
+
+    Task<List<ContentGroupDto>> GetMusicAlbumsForRootsAsync(IReadOnlySet<Guid> roots, IReadOnlyList<DisplayWorkRow>? allowedTracks, CancellationToken ct)
+        => Task.FromResult(new List<ContentGroupDto>());
 }
 
 public interface ICollectionMediaLookupReadService

@@ -27,7 +27,7 @@ class OfflineLogicTest {
         artworkPath = null,
         entityType = "movie",
         showId = null,
-        profileKey = "mobile-standard",
+        profileKey = OfflineLogic.QUALITY_MOBILE,
         state = state,
         bytesDone = bytesDone,
         totalBytes = totalBytes,
@@ -299,7 +299,7 @@ class OfflineLogicTest {
     // ---- kinds, quality, variants ----
 
     @Test
-    fun kindsDecideTheQualityChoices() {
+    fun kindsDecideWhatIsOffered() {
         assertEquals(DownloadKind.Video, OfflineLogic.downloadKindFor("movie"))
         assertEquals(DownloadKind.Video, OfflineLogic.downloadKindFor("tvEpisode"))
         assertEquals(DownloadKind.Audio, OfflineLogic.downloadKindFor("audiobook"))
@@ -307,35 +307,29 @@ class OfflineLogicTest {
         assertEquals(DownloadKind.Excluded, OfflineLogic.downloadKindFor("book"))
         assertEquals(DownloadKind.Excluded, OfflineLogic.downloadKindFor("comicIssue"))
         assertEquals(DownloadKind.Unknown, OfflineLogic.downloadKindFor("work"))
-
-        assertEquals(
-            listOf("mobile-small", "mobile-standard"),
-            OfflineLogic.qualityChoicesFor(DownloadKind.Video).map { it.key },
-        )
-        assertEquals(listOf("audio-mobile"), OfflineLogic.qualityChoicesFor(DownloadKind.Audio).map { it.key })
-        assertEquals(3, OfflineLogic.qualityChoicesFor(DownloadKind.Unknown).size)
-        assertTrue(OfflineLogic.qualityChoicesFor(DownloadKind.Excluded).isEmpty())
     }
 
     @Test
-    fun theDefaultQualityFitsTheKind() {
-        assertEquals("mobile-small", OfflineLogic.defaultQualityFor(DownloadKind.Video, "mobile-small"))
-        assertEquals("audio-mobile", OfflineLogic.defaultQualityFor(DownloadKind.Audio, "mobile-small"))
-        assertEquals("mobile-standard", OfflineLogic.defaultQualityFor(DownloadKind.Video, "audio-mobile"))
+    fun videoAsksForTheOneMobileSizeAndAudioForTheAudioCopyWithNoQualityChoice() {
+        assertEquals("mobile", OfflineLogic.profileKeyFor(DownloadKind.Video))
+        assertEquals("audio-mobile", OfflineLogic.profileKeyFor(DownloadKind.Audio))
+        assertEquals("mobile", OfflineLogic.profileKeyFor(DownloadKind.Unknown))
+        // The retired small and standard keys are never sent, and a video is labelled by its one size.
+        assertEquals("Mobile", OfflineLogic.qualityLabel(OfflineLogic.profileKeyFor(DownloadKind.Video)))
     }
 
     @Test
     fun theKnownVariantIsKeptAndOtherwiseTheLongestLivedReadyOneForTheProfile() {
         val variants = listOf(
-            OfflineVariant("pending", "a", "pending", null, null, "mobile-standard", null),
-            OfflineVariant("old", "a", "ready", null, 10L, "mobile-standard", 1_000L),
-            OfflineVariant("new", "a", "ready", null, 10L, "mobile-standard", 5_000L),
-            OfflineVariant("small", "a", "ready", null, 10L, "mobile-small", 9_000L),
+            OfflineVariant("pending", "a", "pending", null, null, "mobile", null),
+            OfflineVariant("old", "a", "ready", null, 10L, "mobile", 1_000L),
+            OfflineVariant("new", "a", "ready", null, 10L, "mobile", 5_000L),
+            OfflineVariant("high", "a", "ready", null, 10L, "high", 9_000L),
         )
-        assertEquals("new", OfflineLogic.chooseReadyVariant(variants, "mobile-standard", null)?.id)
-        assertEquals("small", OfflineLogic.chooseReadyVariant(variants, "mobile-small", null)?.id)
-        assertEquals("old", OfflineLogic.chooseReadyVariant(variants, "mobile-standard", "old")?.id)
-        assertNull(OfflineLogic.chooseReadyVariant(variants, "mobile-standard", "pending"))
+        assertEquals("new", OfflineLogic.chooseReadyVariant(variants, "mobile", null)?.id)
+        assertEquals("high", OfflineLogic.chooseReadyVariant(variants, "high", null)?.id)
+        assertEquals("old", OfflineLogic.chooseReadyVariant(variants, "mobile", "old")?.id)
+        assertNull(OfflineLogic.chooseReadyVariant(variants, "mobile", "pending"))
         assertNull(OfflineLogic.chooseReadyVariant(variants, "audio-mobile", null))
     }
 
@@ -550,14 +544,14 @@ class OfflineLogicTest {
     @Test
     fun aKeptPhotoReadsAsAPreviewAndHasItsOwnRoute() {
         assertEquals("Preview (2048 px)", OfflineLogic.qualityLabel(OfflineLogic.PHOTO_PROFILE_KEY))
-        assertEquals("Standard (720p)", OfflineLogic.qualityLabel(OfflineLogic.QUALITY_STANDARD))
+        assertEquals("Mobile", OfflineLogic.qualityLabel(OfflineLogic.QUALITY_MOBILE))
         assertEquals(2048, OfflineLogic.PHOTO_PREVIEW_EDGE)
         assertEquals("/api/v1/devices/current/downloads/photos/i1", ClientRoutes.devicePhotoDownload("i1"))
         assertEquals("/api/v1/view/items/i1/preview?size=2048", ClientRoutes.viewPreview("i1", OfflineLogic.PHOTO_PREVIEW_EDGE))
         assertTrue(photo("p1").isPhoto)
         assertFalse(record("a").isPhoto)
-        // Photos still never get a video or audio quality choice.
-        assertTrue(OfflineLogic.qualityChoicesFor(OfflineLogic.downloadKindFor("photo")).isEmpty())
+        // A photo is never offered as a video or audio download.
+        assertEquals(DownloadKind.Excluded, OfflineLogic.downloadKindFor("photo"))
     }
 
     @Test

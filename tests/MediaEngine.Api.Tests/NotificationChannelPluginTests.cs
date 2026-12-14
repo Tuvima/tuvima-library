@@ -1,6 +1,6 @@
 using System.Text.Json;
-using MediaEngine.Api.Services.Notifications;
-using MediaEngine.Api.Services.Plugins;
+using MediaEngine.Application.Notifications;
+using MediaEngine.Application.Plugins;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Plugins;
 using MediaEngine.Storage;
@@ -57,7 +57,7 @@ public sealed class NotificationChannelPluginTests : IDisposable
         _contexts.Secrets["token"] = "s3cret-value";
 
         var result = await Assert.Single(_source.GetChannels())
-            .SendAsync(new OutgoingNotification("backup.failed", "Backup \"failed\"", "Line one\nLine two"), [], CancellationToken.None);
+            .SendAsync(new OutgoingNotification("backup.failed", "Backup \"failed\"", "Line one\nLine two"), CancellationToken.None);
 
         Assert.True(result.Success);
         var sent = Assert.Single(_contexts.Requests);
@@ -75,7 +75,7 @@ public sealed class NotificationChannelPluginTests : IDisposable
         _catalog.SetEnabled("json.hook", true);
 
         var result = await Assert.Single(_source.GetChannels())
-            .SendAsync(new OutgoingNotification("backup.failed", "Title", "Body"), [], CancellationToken.None);
+            .SendAsync(new OutgoingNotification("backup.failed", "Title", "Body"), CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Contains("login", result.Error);
@@ -91,7 +91,7 @@ public sealed class NotificationChannelPluginTests : IDisposable
         _contexts.Status = System.Net.HttpStatusCode.Unauthorized;
 
         var result = await Assert.Single(_source.GetChannels())
-            .SendAsync(new OutgoingNotification("backup.failed", "Title", "Body"), [], CancellationToken.None);
+            .SendAsync(new OutgoingNotification("backup.failed", "Title", "Body"), CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.DoesNotContain("s3cret", result.Error);

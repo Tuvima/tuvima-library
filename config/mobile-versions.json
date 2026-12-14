@@ -1,0 +1,25 @@
+{
+  "_comment": "Automatic mobile versions of films (spec mobile-versions-of-films). enabled: make a mobile version of every film in a managed folder. active_hours: for each day, the hours (0-23) conversion may run; the default is 1 AM to 5 AM every night. also_when_idle: also run outside those hours while nobody is playing and nothing is being scanned. paused_until: leave empty, Settings > Playback > Mobile versions sets it with Pause. background_slot_share: the share (above 0, at most 1) of the measured speed that background conversion may use. high: make a High (1080p) version too for films that match all of the filters. cleanup: unused High versions are removed only after unused_days AND only when storage is at storage_percent_to_remove or more; the warning starts at warn_percent, listed for warn_days_before days, and removal stops under target_percent. Edit and save, or change it in Settings.",
+  "enabled": true,
+  "active_hours": [
+    { "day": "sunday", "hours": [1, 2, 3, 4] },
+    { "day": "monday", "hours": [1, 2, 3, 4] },
+    { "day": "tuesday", "hours": [1, 2, 3, 4] },
+    { "day": "wednesday", "hours": [1, 2, 3, 4] },
+    { "day": "thursday", "hours": [1, 2, 3, 4] },
+    { "day": "friday", "hours": [1, 2, 3, 4] },
+    { "day": "saturday", "hours": [1, 2, 3, 4] }
+  ],
+  "also_when_idle": false,
+  "paused_until": null,
+  "paused_until_resumed": false,
+  "background_slot_share": 0.5,
+  "high": { "enabled": false, "filters": [] },
+  "cleanup": {
+    "unused_days": 30,
+    "storage_percent_to_remove": 90,
+    "warn_percent": 85,
+    "target_percent": 80,
+    "warn_days_before": 3
+  }
+}

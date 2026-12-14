@@ -71,6 +71,12 @@ public sealed class WikidataResolveRequest
     /// match when provider bridge IDs are absent or do not resolve.
     /// </summary>
     public bool AllowConstrainedTextFallback { get; init; }
+    internal bool IsComicRunLookup { get; init; }
+    internal string? ComicVolume { get; init; }
+    internal string? ComicWriter { get; init; }
+    internal string? ComicPublisher { get; init; }
+    internal string? ComicStartYear { get; init; }
+    internal bool RequireBookEvidence { get; init; }
 
     // ── Music album strategy ─────────────────────────────────────────────────
 
@@ -104,6 +110,9 @@ public sealed class WikidataResolveRequest
     /// issue-level entity is missing on Wikidata.
     /// </summary>
     public string? SeriesTitle { get; init; }
+
+    /// <summary>Ordinal within SeriesTitle. Never compare positions across unrelated sequences.</summary>
+    public string? SeriesPosition { get; init; }
 
     /// <summary>Optional TV season hint used by bridge scoring.</summary>
     public int? SeasonNumber { get; init; }

@@ -156,7 +156,7 @@ public sealed class LibraryActivityMatchesMockupTests : AsyncBunitContext
         var settings = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Web", "Components", "Pages", "Settings.razor"));
         var shell = File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Web", "Components", "Settings", "Libraries", "LibraryShell.razor"));
 
-        Assert.Contains("<LibraryActivityPage ShowTitle=\"false\" />", File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Web", "Components", "Settings", "General", "GeneralPage.razor")), StringComparison.Ordinal);
+        Assert.Contains("<LibraryActivityPage ShowTitle=\"false\" />", File.ReadAllText(Path.Combine(root, "src", "MediaEngine.Web", "Components", "Settings", "PlayingNow", "ServerActivityPage.razor")), StringComparison.Ordinal);
         Assert.Contains("<LibraryActivityPage LibraryId=\"@Library.Id\" ShowTitle=\"false\" />", shell, StringComparison.Ordinal);
     }
 

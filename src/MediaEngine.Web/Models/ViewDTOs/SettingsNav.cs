@@ -15,15 +15,17 @@ public enum SettingsSection
     AdminOverview,
     Libraries,
     DevHarness,
-    /// <summary>The Matching tab of Libraries (was Ingestion Flow).</summary>
-    Providers,
+    /// <summary>The server page for metadata service connections.</summary>
+    Connections,
     /// <summary>The Rules tab of Libraries: the rules every library follows.</summary>
     LibraryRules,
     LocalAi,
     Plugins,
     Playback,
-    Tools,
+    /// <summary>Live TV: antenna boxes and IPTV sources, where recordings are saved and who may record (spec live-tv-and-dvr).</summary>
+    LiveTv,
     General,
+    ServerActivity,
     Network,
     Access,
     Integrations,
@@ -197,11 +199,21 @@ public static class SettingsNav
     private static bool _productionMode;
     private static readonly AsyncLocal<bool?> _scopedProductionMode = new();
 
-    /// <summary>The Households sub-page of Users & Households (server administrators only).</summary>
+    /// <summary>The Households sub-page of Sign-ins & households (server administrators only).</summary>
     public const string HouseholdsSubsection = "households";
 
     /// <summary>The Advanced tab of any page that has one (settings-and-setup-simplified D1): always the same address segment.</summary>
     public const string AdvancedSubsection = "advanced";
+
+    /// <summary>The Watch together tab of Playback (server administrators only): announcements, chat and the one switch that turns every outside connection off.</summary>
+    public const string WatchTogetherSubsection = "watch-together";
+    public const string InternetRadioSubsection = "internet-radio";
+
+    /// <summary>The Mobile versions tab of Playback (server administrators only): the nightly hours, speed, storage, the High rules and clean-up.</summary>
+    public const string MobileVersionsSubsection = "mobile-versions";
+
+    /// <summary>The Recording tab of Live TV: where recordings are saved and who may record.</summary>
+    public const string LiveTvRecordingSubsection = "recording";
 
     /// <summary>The Destinations tab of Backups.</summary>
     public const string DestinationsSubsection = "destinations";
@@ -214,6 +226,12 @@ public static class SettingsNav
 
     /// <summary>The Logs sub-page of System: the Activity log (Events), technical log, retention and export (server administrators only).</summary>
     public const string LogsSubsection = "logs";
+
+    /// <summary>The Tools tab of System: this computer, the programs Library needs and the features that use them (spec system-tools-tab D1). The old /settings/tools address is not found.</summary>
+    public const string ToolsSubsection = "tools";
+
+    /// <summary>Where the Tools tab opens.</summary>
+    public static string ToolsRoute => RouteFor(SettingsSection.AdminOverview, ToolsSubsection);
 
     /// <summary>The Scheduled Tasks sub-page of System: every task with its status, schedule, last and next run and recent runs (server administrators only).</summary>
     public const string ScheduledTasksSubsection = "scheduled-tasks";
@@ -228,6 +246,10 @@ public static class SettingsNav
     public const string LibraryActivitySubsection = "library-activity";
 
     /// <summary>The Playing now tab of Server &gt; General: what is being watched and prepared, for everyone (administrators only).</summary>
+    public const string DeviceSubsection = "this-device";
+    public const string HistorySubsection = "history";
+    public const string UsageSubsection = "usage";
+    public const string PerformanceSubsection = "performance";
     public const string PlayingNowSubsection = "playing-now";
 
     /// <summary>The Taste sub-page of Overview: your taste in plain groups (Genres, Moods, Eras), editable for your own and read-only for others.</summary>
@@ -280,14 +302,15 @@ public static class SettingsNav
             [SettingsSection.Security] = Complete(),
             [SettingsSection.AdminOverview] = Complete(),
             [SettingsSection.Libraries] = Complete(),
-            [SettingsSection.Providers] = Complete(),
+            [SettingsSection.Connections] = Complete(),
             [SettingsSection.LibraryRules] = Complete(),
             [SettingsSection.Review] = Complete(),
             [SettingsSection.Network] = Complete(),
             [SettingsSection.Backups] = Complete(),
             [SettingsSection.LocalAi] = Complete(),
             [SettingsSection.Playback] = Complete(),
-            [SettingsSection.Tools] = Complete(),
+            [SettingsSection.LiveTv] = Complete(),
+            [SettingsSection.ServerActivity] = Complete(),
             [SettingsSection.General] = Complete(),
             [SettingsSection.Access] = Complete(),
             [SettingsSection.Integrations] = Complete(),
@@ -334,18 +357,19 @@ public static class SettingsNav
         new(SettingsSection.Security, "personal", "security", AppMaterialIcons.Outlined.Lock, "Security & Devices", false, null, "sqlite", Status: SettingsStatusKind.Live),
         new(SettingsSection.Profiles, "personal", "household", AppMaterialIcons.Outlined.Group, "Household", false, null, "sqlite", Status: SettingsStatusKind.Live),
 
-        // Library: the media and how it is matched and played. Libraries, Activity, Needs Review, Matching and Rules are the five tabs of one page.
+        // Library: the media and how it is matched and played. Libraries, Needs Review and Rules are tabs of one page.
         new(SettingsSection.Libraries, "library", "libraries", AppMaterialIcons.Outlined.Folder, "Libraries", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.Review, "library", "review", AppMaterialIcons.Outlined.RateReview, "Needs Review", true, "review", "mixed", Status: SettingsStatusKind.Live),
-        new(SettingsSection.Providers, "library", "matching", AppMaterialIcons.Outlined.AccountTree, "Matching", true, null, Status: SettingsStatusKind.Live),
+        new(SettingsSection.Connections, "server", "connections", AppMaterialIcons.Outlined.Link, "Connections", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.LibraryRules, "library", "rules", AppMaterialIcons.Outlined.Tune, "Rules", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.Playback, "library", "playback", AppMaterialIcons.Outlined.Stream, "Playback", true, null, Status: SettingsStatusKind.Live),
+        new(SettingsSection.LiveTv, "library", "live-tv", AppMaterialIcons.Outlined.LiveTv, "Live TV", true, null, Status: SettingsStatusKind.Live),
 
         // Server: this machine and who may reach it. Retired addresses are not forwarded (settings-and-setup-simplified D19).
+        new(SettingsSection.ServerActivity, "server", "activity", AppMaterialIcons.Outlined.PlayCircle, "Activity", true, null, "sqlite", Status: SettingsStatusKind.Live),
         new(SettingsSection.General, "server", "general", AppMaterialIcons.Outlined.Settings, "General", true, null, "sqlite", Status: SettingsStatusKind.Live),
-        new(SettingsSection.Access, "server", "access", AppMaterialIcons.Outlined.AdminPanelSettings, "Users & Households", true, null, Status: SettingsStatusKind.Live),
+        new(SettingsSection.Access, "server", "access", AppMaterialIcons.Outlined.AdminPanelSettings, "Sign-ins & households", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.Network, "server", "network", AppMaterialIcons.Outlined.WifiTethering, "Network & Remote Access", true, null, "json+runtime", Status: SettingsStatusKind.Live),
-        new(SettingsSection.Tools, "server", "tools", AppMaterialIcons.Outlined.Build, "Tools", true, null, "runtime", Status: SettingsStatusKind.Live),
         new(SettingsSection.LocalAi, "server", "ai", AppMaterialIcons.Outlined.Memory, "Local AI", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.Plugins, "server", "plugins", AppMaterialIcons.Outlined.Extension, "Plugins", true, null, "sqlite", Status: SettingsStatusKind.Partial),
         new(SettingsSection.Integrations, "server", "integrations", AppMaterialIcons.Outlined.Link, "Integrations", true, null, "sqlite", Status: SettingsStatusKind.Live),
@@ -374,6 +398,7 @@ public static class SettingsNav
             [
                 Tab("Profile", AppMaterialIcons.Outlined.AccountCircle, SettingsSection.Overview),
                 Tab("Preferences", AppMaterialIcons.Outlined.Tune, SettingsSection.Overview, PreferencesSubsection),
+                Tab("This device", AppMaterialIcons.Outlined.Devices, SettingsSection.Overview, DeviceSubsection),
                 Tab("Activity", AppMaterialIcons.Outlined.History, SettingsSection.Overview, ActivitySubsection),
                 Tab("Taste", AppMaterialIcons.Outlined.Category, SettingsSection.Overview, TasteSubsection),
                 Tab("Linked accounts", AppMaterialIcons.Outlined.Link, SettingsSection.Overview, AccountsSubsection),
@@ -393,27 +418,40 @@ public static class SettingsNav
             [
                 Tab("Libraries", AppMaterialIcons.Outlined.Folder, SettingsSection.Libraries, labelKey: "SettingsLibrariesTabs_Libraries"),
                 Tab("Needs Review", AppMaterialIcons.Outlined.RateReview, SettingsSection.Review, labelKey: "SettingsLibrariesTabs_NeedsReview"),
-                Tab("Matching", AppMaterialIcons.Outlined.AccountTree, SettingsSection.Providers, labelKey: "SettingsLibrariesTabs_Matching"),
                 Tab("Rules", AppMaterialIcons.Outlined.Tune, SettingsSection.LibraryRules, labelKey: "SettingsLibrariesTabs_Rules"),
             ]),
             Page("Playback", AppMaterialIcons.Outlined.Stream, SettingsSection.Playback,
             [
-                Tab("Quality", AppMaterialIcons.Outlined.Speed, SettingsSection.Playback),
+                Tab("Streaming", AppMaterialIcons.Outlined.Speed, SettingsSection.Playback),
+                Tab("Mobile versions", AppMaterialIcons.Outlined.Smartphone, SettingsSection.Playback, MobileVersionsSubsection),
+                Tab("Watch together", AppMaterialIcons.Outlined.Groups, SettingsSection.Playback, WatchTogetherSubsection),
+                Tab("Internet radio", AppMaterialIcons.Outlined.Podcasts, SettingsSection.Playback, InternetRadioSubsection),
                 AdvancedTab(SettingsSection.Playback),
+            ]),
+            Page("Live TV", AppMaterialIcons.Outlined.LiveTv, SettingsSection.LiveTv,
+            [
+                Tab("Sources", AppMaterialIcons.Outlined.LiveTv, SettingsSection.LiveTv),
+                Tab("Recording", AppMaterialIcons.Outlined.Videocam, SettingsSection.LiveTv, LiveTvRecordingSubsection),
             ]),
         ]),
         new("server", "Server", AppMaterialIcons.Outlined.Dns,
         [
+            Page("Activity", AppMaterialIcons.Outlined.PlayCircle, SettingsSection.ServerActivity,
+            [
+                Tab("Now", AppMaterialIcons.Outlined.PlayCircle, SettingsSection.ServerActivity, PlayingNowSubsection),
+                Tab("History", AppMaterialIcons.Outlined.History, SettingsSection.ServerActivity, HistorySubsection),
+                Tab("Usage", AppMaterialIcons.Outlined.Category, SettingsSection.ServerActivity, UsageSubsection),
+                Tab("Performance", AppMaterialIcons.Outlined.DesktopWindows, SettingsSection.ServerActivity, PerformanceSubsection),
+                Tab("Library jobs", AppMaterialIcons.Outlined.Storage, SettingsSection.ServerActivity, LibraryActivitySubsection),
+            ]),
             Page("General", AppMaterialIcons.Outlined.Settings, SettingsSection.General,
             [
                 Tab("Name and address", AppMaterialIcons.Outlined.Settings, SettingsSection.General),
                 Tab("Notifications", AppMaterialIcons.Outlined.Mail, SettingsSection.General, NotificationsSubsection),
-                Tab("Library activity", AppMaterialIcons.Outlined.History, SettingsSection.General, LibraryActivitySubsection),
-                Tab("Playing now", AppMaterialIcons.Outlined.PlayCircle, SettingsSection.General, PlayingNowSubsection),
             ]),
-            Page("Users & Households", AppMaterialIcons.Outlined.AdminPanelSettings, SettingsSection.Access,
+            Page("Sign-ins & households", AppMaterialIcons.Outlined.AdminPanelSettings, SettingsSection.Access,
             [
-                Tab("Users", AppMaterialIcons.Outlined.ManageAccounts, SettingsSection.Access, "users"),
+                Tab("Sign-ins", AppMaterialIcons.Outlined.ManageAccounts, SettingsSection.Access, "users"),
                 Tab("Households", AppMaterialIcons.Outlined.Home, SettingsSection.Access, HouseholdsSubsection),
                 AdvancedTab(SettingsSection.Access),
             ]),
@@ -423,12 +461,12 @@ public static class SettingsNav
                 Tab("Remote access", AppMaterialIcons.Outlined.Public, SettingsSection.Network, RemoteAccessSubsection),
                 AdvancedTab(SettingsSection.Network),
             ]),
-            Page("Tools", AppMaterialIcons.Outlined.Build, SettingsSection.Tools),
             Page("Local AI", AppMaterialIcons.Outlined.Memory, SettingsSection.LocalAi,
             [
                 Tab("Status and models", AppMaterialIcons.Outlined.Memory, SettingsSection.LocalAi, "status"),
                 AdvancedTab(SettingsSection.LocalAi),
             ]),
+            Page("Connections", AppMaterialIcons.Outlined.Link, SettingsSection.Connections),
             Page("Plugins", AppMaterialIcons.Outlined.Extension, SettingsSection.Plugins),
             Page("Integrations", AppMaterialIcons.Outlined.Link, SettingsSection.Integrations),
             Page("Backups", AppMaterialIcons.Outlined.Backup, SettingsSection.Backups,
@@ -440,6 +478,7 @@ public static class SettingsNav
             Page("System", AppMaterialIcons.Outlined.DesktopWindows, SettingsSection.AdminOverview,
             [
                 Tab("Health", AppMaterialIcons.Outlined.HealthAndSafety, SettingsSection.AdminOverview),
+                Tab("Tools", AppMaterialIcons.Outlined.Build, SettingsSection.AdminOverview, ToolsSubsection),
                 Tab("Scheduled tasks", AppMaterialIcons.Outlined.Schedule, SettingsSection.AdminOverview, ScheduledTasksSubsection),
                 Tab("Logs", AppMaterialIcons.Outlined.List, SettingsSection.AdminOverview, LogsSubsection),
                 AdvancedTab(SettingsSection.AdminOverview),
@@ -476,6 +515,7 @@ public static class SettingsNav
         {
             [SettingsSection.Overview] =
             [
+                new(DeviceSubsection, "This device", AppMaterialIcons.Outlined.Devices),
                 new(PreferencesSubsection, "Preferences", AppMaterialIcons.Outlined.Tune),
                 new(AccessSubsection, "Access & safety", AppMaterialIcons.Outlined.Shield),
                 new(ActivitySubsection, "Activity", AppMaterialIcons.Outlined.History),
@@ -490,13 +530,14 @@ public static class SettingsNav
             ],
             [SettingsSection.AdminOverview] =
             [
+                new(ToolsSubsection, "Tools", AppMaterialIcons.Outlined.Build),
                 new(ScheduledTasksSubsection, "Scheduled Tasks", AppMaterialIcons.Outlined.Schedule),
                 new(LogsSubsection, "Logs", AppMaterialIcons.Outlined.List),
                 new(AdvancedSubsection, "Advanced", AppMaterialIcons.Outlined.Settings),
             ],
             [SettingsSection.Libraries] = [],
             [SettingsSection.DevHarness] = [],
-            [SettingsSection.Providers] = [],
+            [SettingsSection.Connections] = [],
             [SettingsSection.LibraryRules] = [],
             [SettingsSection.LocalAi] =
             [
@@ -506,7 +547,14 @@ public static class SettingsNav
             [SettingsSection.Plugins] = [],
             [SettingsSection.Playback] =
             [
+                new(MobileVersionsSubsection, "Mobile versions", AppMaterialIcons.Outlined.Smartphone),
+                new(WatchTogetherSubsection, "Watch together", AppMaterialIcons.Outlined.Groups),
+                new(InternetRadioSubsection, "Internet radio", AppMaterialIcons.Outlined.Podcasts),
                 new(AdvancedSubsection, "Advanced", AppMaterialIcons.Outlined.Settings),
+            ],
+            [SettingsSection.LiveTv] =
+            [
+                new(LiveTvRecordingSubsection, "Recording", AppMaterialIcons.Outlined.Videocam),
             ],
             [SettingsSection.Network] =
             [
@@ -516,12 +564,19 @@ public static class SettingsNav
             ],
             [SettingsSection.Access] =
             [
-                new("users", "Users", AppMaterialIcons.Outlined.ManageAccounts),
+                new("users", "Sign-ins", AppMaterialIcons.Outlined.ManageAccounts),
                 new(HouseholdsSubsection, "Households", AppMaterialIcons.Outlined.Home),
                 new(AdvancedSubsection, "Advanced", AppMaterialIcons.Outlined.Settings),
             ],
             [SettingsSection.Integrations] = [],
-            [SettingsSection.Tools] = [],
+            [SettingsSection.ServerActivity] =
+            [
+                new(PlayingNowSubsection, "Now", AppMaterialIcons.Outlined.PlayCircle),
+                new(HistorySubsection, "History", AppMaterialIcons.Outlined.History),
+                new(UsageSubsection, "Usage", AppMaterialIcons.Outlined.Category),
+                new(PerformanceSubsection, "Performance", AppMaterialIcons.Outlined.DesktopWindows),
+                new(LibraryActivitySubsection, "Library jobs", AppMaterialIcons.Outlined.Storage),
+            ],
             [SettingsSection.General] =
             [
                 new(NotificationsSubsection, "Notifications", AppMaterialIcons.Outlined.Mail),
@@ -558,10 +613,10 @@ public static class SettingsNav
         SettingsSection.AdminOverview,
         SettingsSection.Libraries,
         SettingsSection.Review,
-        SettingsSection.Providers,
+        SettingsSection.Connections,
         SettingsSection.LibraryRules,
         SettingsSection.Playback,
-        SettingsSection.Tools,
+        SettingsSection.LiveTv,
         SettingsSection.General,
         SettingsSection.Access,
         SettingsSection.Integrations,
@@ -633,6 +688,11 @@ public static class SettingsNav
     /// </summary>
     public static SettingsMenuLocation? FindMenuLocation(SettingsSection section, string? subsection = null)
     {
+        if (section == SettingsSection.General && subsection is PlayingNowSubsection or LibraryActivitySubsection)
+        {
+            section = SettingsSection.ServerActivity;
+        }
+
         foreach (var group in MenuGroups)
         {
             foreach (var node in group.Nodes)
@@ -739,6 +799,11 @@ public static class SettingsNav
 
     public static string RouteFor(SettingsSection section)
     {
+        if (section == SettingsSection.ServerActivity)
+        {
+            return RouteFor(section, PlayingNowSubsection);
+        }
+
         var sectionRoute = SectionRouteFor(section);
         if (section == SettingsSection.Access)
         {
@@ -782,6 +847,12 @@ public static class SettingsNav
         if (GetSubsections(section).Count == 0)
         {
             return SectionRouteFor(section);
+        }
+
+        // The existing live and library-job addresses are also linked from the top bar.
+        if (section == SettingsSection.ServerActivity && subsection.Slug is PlayingNowSubsection or LibraryActivitySubsection)
+        {
+            return $"{SectionRouteFor(SettingsSection.General)}/{subsection.Slug}";
         }
 
         return $"{SectionRouteFor(section)}/{subsection.Slug}";

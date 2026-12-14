@@ -1,11 +1,22 @@
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Enums;
 using MediaEngine.Identity.Contracts;
 
 namespace MediaEngine.Identity;
 
 public sealed class AccountExternalLoginService : IAccountExternalLoginService
 {
+    /// <summary>Said when the identity is already linked somewhere else, without saying where.</summary>
+    public const string AlreadyLinkedMessage = "That external sign-in account is already linked.";
+
+    public const string HouseholdAlreadyLinkedMessage = "This household already has a Tuvima ID linked. Remove it before linking another. The person who linked it, or an administrator, can do that.";
+
+    /// <summary>Said when moving the household's Tuvima ID to another person would leave the person who holds it with no way to sign in away.</summary>
+    public const string HolderNeedsAnotherSignInMessage = "The person who linked this Tuvima ID has no password or passkey of their own, so it can't be moved to another person yet. Ask them to add one, or ask an administrator to remove the link first.";
+
+    public const string KidsCannotLinkMessage = "A Kids profile can't link Tuvima ID for the household. Ask an adult in the household to do it.";
+
     private readonly IAccountExternalLoginRepository _loginRepository;
     private readonly IAccountRepository _accountRepository;
 
@@ -37,7 +48,7 @@ public sealed class AccountExternalLoginService : IAccountExternalLoginService
         string? email,
         string? displayName,
         CancellationToken ct = default,
-        string? accountEmail = null)
+        bool requireNewLink = false)
     {
         ValidateIdentity(provider, issuer, subject);
 
@@ -50,21 +61,6 @@ public sealed class AccountExternalLoginService : IAccountExternalLoginService
         var normalizedProvider = provider.Trim();
         var normalizedIssuer = NormalizeIssuer(issuer);
         var normalizedSubject = subject.Trim();
-        var existing = await _loginRepository
-            .GetByProviderSubjectAsync(normalizedProvider, normalizedIssuer, normalizedSubject, ct)
-            .ConfigureAwait(false);
-        if (existing is not null)
-        {
-            throw new InvalidOperationException("That external sign-in account is already linked.");
-        }
-
-        var needsEmail = !account.HasEmail;
-        (string Display, string Normalized)? addedEmail = null;
-        if (needsEmail)
-        {
-            addedEmail = await ChooseAccountEmailAsync(account, email, accountEmail, ct).ConfigureAwait(false);
-        }
-
         var login = new AccountExternalLogin
         {
             Id = Guid.NewGuid(),
@@ -77,79 +73,65 @@ public sealed class AccountExternalLoginService : IAccountExternalLoginService
             LinkedAt = DateTimeOffset.UtcNow,
         };
 
-        if (addedEmail is { } chosen)
+        if (normalizedProvider == TuvimaIdSignIn.Provider)
         {
-            account.Email = chosen.Display;
-            account.NormalizedEmail = chosen.Normalized;
-            account.UpdatedAt = DateTimeOffset.UtcNow;
-            if (!await _accountRepository.UpdateAsync(account, ct).ConfigureAwait(false))
-            {
-                throw new InvalidOperationException("The account could not be updated.");
-            }
+            return await LinkHouseholdAsync(login, requireNewLink, ct).ConfigureAwait(false);
+        }
+
+        var existing = await _loginRepository
+            .GetByProviderSubjectAsync(normalizedProvider, normalizedIssuer, normalizedSubject, ct)
+            .ConfigureAwait(false);
+        if (existing is not null)
+        {
+            throw new InvalidOperationException(AlreadyLinkedMessage);
         }
 
         await _loginRepository.InsertAsync(login, ct).ConfigureAwait(false);
         return login;
     }
 
-    /// <summary>The provider's email when it is usable and free, otherwise the one the person typed; one of them is required.</summary>
-    private async Task<(string Display, string Normalized)> ChooseAccountEmailAsync(
-        Account account, string? providerEmail, string? typedEmail, CancellationToken ct)
+    // A Tuvima ID stands for the whole household. The profile of whoever links is the one a sign-in with it starts on; everyone else in the
+    // household reaches theirs from the household's profile choice. Only the household's own people can reach this: the account is the live
+    // session's, and the household is that account's profile's.
+    private async Task<AccountExternalLogin> LinkHouseholdAsync(AccountExternalLogin login, bool requireNewLink, CancellationToken ct)
     {
-        if (TryNormalize(providerEmail, out var providerNormalized)
-            && await IsFreeAsync(account, providerNormalized, ct).ConfigureAwait(false))
+        var profileId = await _accountRepository.GetDefaultProfileIdAsync(login.AccountId, ct).ConfigureAwait(false);
+        var access = profileId is { } id
+            ? await _accountRepository.GetActiveProfileAccessAsync(login.AccountId, id, ct).ConfigureAwait(false)
+            : null;
+        if (access is null)
         {
-            return (CanonicalAddress(providerEmail!), providerNormalized);
+            throw new InvalidOperationException($"Account '{login.AccountId}' has no household.");
         }
 
-        if (string.IsNullOrWhiteSpace(typedEmail))
+        if (access.Role == ProfileRole.RestrictedProfile)
         {
-            throw new ArgumentException("Add an email to link this sign-in.");
+            throw new InvalidOperationException(KidsCannotLinkMessage);
         }
 
-        if (!TryNormalize(typedEmail, out var typedNormalized))
+        var result = await _loginRepository.LinkToHouseholdAsync(login, allowMove: !requireNewLink, ct).ConfigureAwait(false);
+        return result.Outcome switch
         {
-            throw new ArgumentException("Enter a valid email address.");
-        }
-
-        if (!await IsFreeAsync(account, typedNormalized, ct).ConfigureAwait(false))
-        {
-            throw new InvalidOperationException("That email is already used.");
-        }
-
-        return (CanonicalAddress(typedEmail), typedNormalized);
-    }
-
-    private async Task<bool> IsFreeAsync(Account account, string normalized, CancellationToken ct)
-    {
-        var owner = await _accountRepository.GetByNormalizedEmailAsync(normalized, ct).ConfigureAwait(false);
-        return owner is null || owner.Id == account.Id;
-    }
-
-    // The address as stored for display: the bare address, so Identity's user-name validation accepts it.
-    private static string CanonicalAddress(string value) => new System.Net.Mail.MailAddress(value.Trim()).Address;
-
-    private static bool TryNormalize(string? value, out string normalized)
-    {
-        normalized = string.Empty;
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return false;
-        }
-
-        try
-        {
-            normalized = new System.Net.Mail.MailAddress(value.Trim()).Address.ToUpperInvariant();
-            return true;
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
+            HouseholdLoginLinkOutcome.Linked => result.Login ?? login,
+            HouseholdLoginLinkOutcome.MovedToLinkingAccount or HouseholdLoginLinkOutcome.AlreadyLinkedToThisAccount when !requireNewLink
+                => result.Login ?? login,
+            HouseholdLoginLinkOutcome.MovedToLinkingAccount or HouseholdLoginLinkOutcome.AlreadyLinkedToThisAccount or HouseholdLoginLinkOutcome.HeldByAnotherAccount
+                => throw new InvalidOperationException(AlreadyLinkedMessage),
+            HouseholdLoginLinkOutcome.HouseholdHasAnotherLink => throw new InvalidOperationException(HouseholdAlreadyLinkedMessage),
+            HouseholdLoginLinkOutcome.IdentityInAnotherHousehold => throw new InvalidOperationException(AlreadyLinkedMessage),
+            HouseholdLoginLinkOutcome.PreviousHolderWouldHaveNoSignIn => throw new InvalidOperationException(HolderNeedsAnotherSignInMessage),
+            _ => throw new InvalidOperationException($"Account '{login.AccountId}' has no household."),
+        };
     }
 
     public Task<bool> UnlinkAsync(Guid id, CancellationToken ct = default) =>
         _loginRepository.DeleteAsync(id, ct);
+
+    public Task<AccountExternalLogin?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        _loginRepository.GetByIdAsync(id, ct);
+
+    public Task<bool> RemoveHouseholdLinkAsync(Guid id, CancellationToken ct = default) =>
+        _loginRepository.RemoveHouseholdLinkAsync(id, ct);
 
     public Task<bool> RecordLoginAsync(Guid id, CancellationToken ct = default) =>
         _loginRepository.TouchLastLoginAsync(id, DateTimeOffset.UtcNow, ct);
