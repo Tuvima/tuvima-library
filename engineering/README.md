@@ -628,6 +628,7 @@ Published pages are listed in `website/publication.json`; status comes from each
 | [scripts/visual-qa/css-ownership/README.md](../scripts/visual-qa/css-ownership/README.md) | Current |
 | [scripts/visual-qa/home-media-cards/README.md](../scripts/visual-qa/home-media-cards/README.md) | Current |
 | [scripts/visual-qa/player-update/README.md](../scripts/visual-qa/player-update/README.md) | Current |
+| [Series title and cover browser checks](../scripts/visual-qa/series/README.md) | Web CI |
 | [src/MediaEngine.Web/wwwroot/lib/foliate-js/PINNED.md](../src/MediaEngine.Web/wwwroot/lib/foliate-js/PINNED.md) | Current |
 | [src/MediaEngine.Web/wwwroot/vendor/hls/README.md](../src/MediaEngine.Web/wwwroot/vendor/hls/README.md) | Current |
 | [src/MediaEngine.Web/wwwroot/vendor/pdfjs/README.md](../src/MediaEngine.Web/wwwroot/vendor/pdfjs/README.md) | Current |

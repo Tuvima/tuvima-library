@@ -355,7 +355,8 @@ public sealed class GroupPageTests : AsyncBunitContext
     private IRenderedComponent<DetailPrimaryModule> RenderPrimaryModule(DetailPageViewModel model) =>
         Render<DetailPrimaryModule>(parameters => parameters.Add(p => p.Model, model));
 
-    private static DetailPageViewModel GroupModel(string? chosenCover, int ownedWithCovers = 3, IReadOnlyList<DetailEntityType>? shapes = null)
+    internal static DetailPageViewModel GroupModel(string? chosenCover, int ownedWithCovers = 3,
+        IReadOnlyList<DetailEntityType>? shapes = null, string title = "The Expanse")
     {
         var placement = Placement(owned: ownedWithCovers, total: 11, alsoOwned: 0);
         return new DetailPageViewModel
@@ -363,7 +364,7 @@ public sealed class GroupPageTests : AsyncBunitContext
             Id = SeriesId.ToString("D"),
             EntityType = DetailEntityType.BookSeries,
             PresentationContext = DetailPresentationContext.Read,
-            Title = "The Expanse",
+            Title = title,
             Tabs = [new DetailTab { Key = "overview", Label = "In order" }, new DetailTab { Key = "details", Label = "Details" }],
             Artwork = new ArtworkSet { CoverUrl = chosenCover },
             SequencePlacement = placement,
