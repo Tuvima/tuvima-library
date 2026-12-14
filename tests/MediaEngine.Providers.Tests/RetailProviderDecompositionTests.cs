@@ -196,8 +196,13 @@ public sealed class RetailProviderDecompositionTests
     public void MusicBatchKeysRespectPressingsCompilationsAndUntaggedSingles()
     {
         var release = Guid.NewGuid();
-        var first = new Dictionary<string, string> { ["album"] = "Hits", ["artist"] = "A",
-            ["album_artist"] = "Various", [BridgeIdKeys.MusicBrainzReleaseId] = release.ToString() };
+        var first = new Dictionary<string, string>
+        {
+            ["album"] = "Hits",
+            ["artist"] = "A",
+            ["album_artist"] = "Various",
+            [BridgeIdKeys.MusicBrainzReleaseId] = release.ToString()
+        };
         var other = new Dictionary<string, string>(first) { ["artist"] = "B" };
         string Key(Dictionary<string, string> hints) => RetailCandidateRules.BuildAlbumKey(hints, Guid.NewGuid());
         Assert.Equal(Key(first), Key(other));

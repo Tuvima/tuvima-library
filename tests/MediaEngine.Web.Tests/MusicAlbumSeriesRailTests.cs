@@ -21,7 +21,8 @@ public sealed class MusicAlbumSeriesRailTests : AsyncBunitContext
         };
         MusicAlbumCompanionViewModel Shelf(string title) => new()
         {
-            PrimaryArtistId = artist, PrimaryArtistName = "The Artist",
+            PrimaryArtistId = artist,
+            PrimaryArtistName = "The Artist",
             MoreByAlbums = [new() { Title = title, Year = "2026", Route = "/details/musicalbum/" + Guid.NewGuid() }]
         };
         var requests = new List<(Guid Album, CancellationToken Token, TaskCompletionSource<MusicAlbumCompanionViewModel?> Result)>();

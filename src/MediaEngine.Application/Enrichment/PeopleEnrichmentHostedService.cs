@@ -90,7 +90,11 @@ public sealed class PeopleEnrichmentHostedService(
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is RateLimitedDependencyException or ProviderUnavailableException)
         {
             var delay = (ex as RateLimitedDependencyException)?.RetryAfter ?? TimeSpan.FromMinutes(1);
-            if (delay < TimeSpan.FromSeconds(5)) delay = TimeSpan.FromSeconds(5);
+            if (delay < TimeSpan.FromSeconds(5))
+            {
+                delay = TimeSpan.FromSeconds(5);
+            }
+
             await Operations.MarkFailedRetryableForOutcomeAsync(job.Id, "Waiting for contributor provider",
                 DateTimeOffset.UtcNow.Add(delay), BackgroundJobOutcomeCategory.TransientDependencyFailure, stoppingToken);
         }

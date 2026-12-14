@@ -45,7 +45,11 @@ public sealed class SharedWalkMemoTests
 
         var tracks = Enumerable.Range(0, 6).Select(_ => Fetch()).ToArray();
         signal.SetException(new InvalidOperationException("offline"));
-        foreach (var track in tracks) await Assert.ThrowsAsync<InvalidOperationException>(() => track);
+        foreach (var track in tracks)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => track);
+        }
+
         Assert.Equal(1, calls);
         Assert.Equal(3, await memo.GetAsync("album", () => Task.FromResult(3), _ => true, default));
     }
@@ -85,7 +89,11 @@ public sealed class SharedWalkMemoTests
         var result = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         async Task<int> Read()
         {
-            using (StageTimeoutClock.PauseAmbient()) await gate.Task;
+            using (StageTimeoutClock.PauseAmbient())
+            {
+                await gate.Task;
+            }
+
             released.SetResult();
             return await result.Task;
         }

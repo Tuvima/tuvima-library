@@ -219,8 +219,12 @@ public sealed class PersonEnrichmentWorkerTests : IDisposable
         var claims = new MetadataClaimRepository(_db);
         MetadataClaim Claim(string key, string value) => new()
         {
-            Id = Guid.NewGuid(), EntityId = asset, ProviderId = WellKnownProviders.ComicVine,
-            ClaimKey = key, ClaimValue = value, ClaimedAt = DateTimeOffset.UtcNow
+            Id = Guid.NewGuid(),
+            EntityId = asset,
+            ProviderId = WellKnownProviders.ComicVine,
+            ClaimKey = key,
+            ClaimValue = value,
+            ClaimedAt = DateTimeOffset.UtcNow
         };
         await claims.InsertBatchAsync([
             Claim("illustrator", "Guest Artist"),
@@ -243,7 +247,10 @@ public sealed class PersonEnrichmentWorkerTests : IDisposable
         await worker.EnrichFromClaimsAsync(asset, CancellationToken.None);
         await worker.EnrichFromClaimsAsync(asset, CancellationToken.None);
         var linked = await people.GetByMediaAssetsAsync([asset]);
-        if (ambiguous) Assert.Empty(linked);
+        if (ambiguous)
+        {
+            Assert.Empty(linked);
+        }
         else
         {
             var artist = Assert.Single(linked);

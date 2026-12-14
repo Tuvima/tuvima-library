@@ -328,7 +328,9 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
                       AND NOT EXISTS (SELECT 1 FROM series_manifest_items m WHERE m.linked_work_id=w.id);
                     """, new { collectionId = hydration.CollectionId }, tx).AsList();
                 foreach (var workId in local)
+                {
                     BookManifestEvidence.LinkIncoming(conn, tx, workId, hydration.CollectionId);
+                }
             }
 
         }, ct);

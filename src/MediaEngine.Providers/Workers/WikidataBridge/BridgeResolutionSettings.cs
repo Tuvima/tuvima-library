@@ -1,8 +1,8 @@
 using MediaEngine.Domain.Configuration;
-using MediaEngine.Domain.Entities;
-using MediaEngine.Providers.Adapters;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Providers.Adapters;
 using MediaEngine.Providers.Models;
 using static MediaEngine.Providers.Workers.WikidataBridge.BridgeLookupHints;
 using static MediaEngine.Providers.Workers.WikidataBridge.BridgeResolutionRules;
@@ -35,11 +35,17 @@ public sealed class BridgeResolutionSettings
     {
         var unsure = contexts.Where(c => BookEvidence.RequiresIndependentCheck(c)
             && c.ResolvedQid is null && !c.LookupSkipped).ToList();
-        if (unsure.Count == 0) return;
+        if (unsure.Count == 0)
+        {
+            return;
+        }
+
         var claims = await _claims.GetByEntitiesAsync(unsure.Select(c => c.Job.EntityId).Distinct().ToArray(), ct);
         foreach (var ctx in unsure)
+        {
             ctx.BookSourceConflict = BookEvidence.ConflictsWithFile(ctx.TitleHint, ctx.SeriesHint, ctx.AuthorHint,
                 claims.GetValueOrDefault(ctx.Job.EntityId) ?? []);
+        }
     }
 
     // A generic embedded title can win canonical scoring over a more specific retail subtitle.
@@ -48,9 +54,17 @@ public sealed class BridgeResolutionSettings
     {
         if (type is not (MediaType.Books or MediaType.Audiobooks)
             || !ReconciliationAdapter.SameSeriesLabel(title, series)
-            || job.SelectedCandidateId is not { } id) return title;
+            || job.SelectedCandidateId is not { } id)
+        {
+            return title;
+        }
+
         var selected = await _retail.GetByIdAsync(id, ct).ConfigureAwait(false);
-        if (selected is null || selected.JobId != job.Id) return title;
+        if (selected is null || selected.JobId != job.Id)
+        {
+            return title;
+        }
+
         var specific = ReconciliationAdapter.IndividualBookTitle(selected.Title, series);
         return specific != selected.Title ? specific : title;
     }

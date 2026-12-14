@@ -29,7 +29,9 @@ public static class LibraryFolderHealth
     {
         var sources = catalogue.ToList();
         if (sources.Count == 0)
+        {
             return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
 
         var working = sources.Where(source => source.Enabled && (!source.RequiresKey ||
                 source.Onboarding?.Credentials.Any(field => field.Configured && field.Required) == true))

@@ -1,6 +1,6 @@
 using MediaEngine.Domain.Jobs;
-using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Models;
+using MediaEngine.Providers.Services;
 using Tuvima.Wikidata;
 
 namespace MediaEngine.Providers.Tests;
@@ -14,16 +14,19 @@ public sealed class SeriesDeadlineTests
         Assert.Null(missing.LookupFailure());
         Assert.IsType<InvalidDataException>(new WikidataResolveResult
         {
-            Status = BridgeResolutionStatus.InvalidRequest, FailureKind = WikidataFailureKind.NotFound
+            Status = BridgeResolutionStatus.InvalidRequest,
+            FailureKind = WikidataFailureKind.NotFound
         }.LookupFailure());
         Assert.IsType<RateLimitedDependencyException>(new WikidataResolveResult
         {
-            Status = BridgeResolutionStatus.Failed, FailureKind = WikidataFailureKind.NotFound,
+            Status = BridgeResolutionStatus.Failed,
+            FailureKind = WikidataFailureKind.NotFound,
             RetryAtUtc = DateTimeOffset.UtcNow.AddMinutes(1)
         }.LookupFailure());
         Assert.IsType<ProviderUnavailableException>(new WikidataResolveResult
         {
-            Status = BridgeResolutionStatus.Failed, FailureKind = WikidataFailureKind.TransientNetworkFailure
+            Status = BridgeResolutionStatus.Failed,
+            FailureKind = WikidataFailureKind.TransientNetworkFailure
         }.LookupFailure());
     }
 

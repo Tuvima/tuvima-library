@@ -18,7 +18,9 @@ public static class TvOrderSelectors
         {
             var normalized = selector?.Trim().ToLowerInvariant();
             if (normalized is not null && TvdbTypes.Contains(normalized))
+            {
                 return normalized;
+            }
         }
         var id = type is JsonObject ? type["id"]?.ToString() : null;
         return id switch { "1" => "official", "2" => "dvd", "3" => "absolute", _ => null };
@@ -27,7 +29,10 @@ public static class TvOrderSelectors
     public static bool MatchesOrder(JsonNode? season, JsonNode? show, string order)
     {
         if (order != "default")
+        {
             return ResolveType(season) == order;
+        }
+
         var type = season?["type"];
         var typeId = type is JsonObject ? type["id"]?.ToString() : type?.ToString();
         var defaultType = show?["defaultSeasonType"];

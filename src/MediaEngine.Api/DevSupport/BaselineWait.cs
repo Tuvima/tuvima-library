@@ -47,8 +47,11 @@ public static class IngestionSettleQueries
         using var reader = command.ExecuteReader();
         var rows = new List<BaselineReport.Pending>();
         while (reader.Read())
+        {
             rows.Add(new("identity", reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1),
                 reader.GetInt64(2), reader.IsDBNull(3) ? null : reader.GetString(3)));
+        }
+
         return rows;
     }
 

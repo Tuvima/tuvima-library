@@ -1,4 +1,3 @@
-using MediaEngine.Domain.Services;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Matching;
@@ -6,6 +5,7 @@ using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
 using static MediaEngine.Application.Metadata.EditorScopeRules;

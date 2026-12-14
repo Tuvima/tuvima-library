@@ -53,7 +53,9 @@ public sealed class ConfiguredIdentityBypassLibrariesTests
     {
         var movie = new LibraryFolderConfig
         {
-            Id = "films", KindKey = "movies", MetadataPolicy = LibraryMetadataPolicies.Enriched,
+            Id = "films",
+            KindKey = "movies",
+            MetadataPolicy = LibraryMetadataPolicies.Enriched,
             Sources = [new LibrarySourceConfig { Path = "Films" }]
         };
         var loader = new LibrariesOnlyLoader(movie);

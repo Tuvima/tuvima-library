@@ -266,7 +266,10 @@ public sealed class BridgeQidFollowUp
     internal async Task PrepareBookSeriesAsync(BridgeJobContext ctx, ReconciliationAdapter adapter, CancellationToken ct)
     {
         if (ctx.ResolvedQid is not { } qid || ctx.MediaType is not (MediaType.Books or MediaType.Audiobooks)
-            || string.IsNullOrWhiteSpace(ctx.SeriesHint)) return;
+            || string.IsNullOrWhiteSpace(ctx.SeriesHint))
+        {
+            return;
+        }
 
         ctx.Step = "checking the reading order";
         ctx.PreFetchedClaims ??= await adapter.FetchAsync(new ProviderLookupRequest

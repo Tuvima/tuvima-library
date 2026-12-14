@@ -1,4 +1,3 @@
-using MediaEngine.Domain.Services;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using MediaEngine.Api.Http;
@@ -9,6 +8,7 @@ using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
@@ -145,9 +145,15 @@ public static partial class MetadataEndpoints
                     }
                     var orders = new HashSet<string>();
                     foreach (var root in selected.Select(item => item.RootWorkId).Distinct())
+                    {
                         orders.Add(await TvMatchOrderReader.ReadAsync(canonicals, root, targetId, ct));
+                    }
+
                     if (orders.Count != 1)
+                    {
                         return ApiErrors.Conflict("Select episodes using the same TheTVDB order.");
+                    }
+
                     var episodes = await tvdb.GetAllPagesAsync("tvdb", "series_episodes", ProviderApiClient.Args(("id", targetId), ("season_type", orders.Single()), ("lang", "eng")), ct);
                     catalogue = ParentFirstCatalogueAdapters.FromTvdbDefaultEpisodes(targetId, episodes);
                 }

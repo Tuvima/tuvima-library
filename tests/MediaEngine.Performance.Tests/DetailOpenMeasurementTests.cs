@@ -355,7 +355,10 @@ public sealed class DetailOpenMeasurementTests : IClassFixture<LibraryListFixtur
             var works = referenceRows ?? await Stage(stages, "projection", async () =>
             {
                 if (target.Type == DetailEntityType.Collection)
+                {
                     collection = await _composer.PrepareCollectionAsync(target.Id, _profileId, ct);
+                }
+
                 return await projection.LoadForPageAsync(target.Type, target.Id, ct, memberIds: collection?.MemberIds);
             });
 

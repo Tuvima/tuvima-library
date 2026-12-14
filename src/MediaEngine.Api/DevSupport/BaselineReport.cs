@@ -30,7 +30,11 @@ public static class BaselineReport
     public static string ReplayCounts(string run)
     {
         var path = Path.Combine(run, ProviderAnswerStore.ReplayCountsFile);
-        if (!File.Exists(path)) return string.Empty;
+        if (!File.Exists(path))
+        {
+            return string.Empty;
+        }
+
         var rows = File.ReadLines(path).Select(line => line.Split('\t'))
             .Where(parts => parts.Length == 3 && parts[2].Length == 64 && parts[2].All(char.IsAsciiHexDigit))
             .GroupBy(parts => (Host: parts[0], Operation: parts[1]))
@@ -58,8 +62,16 @@ public static class BaselineReport
         md.AppendLine($"Started {Cell(meta.StartedAt)}. Elapsed {Seconds(record.Timings.TotalSeconds)} seconds. " +
             $"Input inventory unchanged: {(unchanged ? "yes" : "no")}. Replay misses: {meta.ProviderAnswersNotRecorded.Count}.");
         md.AppendLine();
-        if (seeded > 0) md.AppendLine($"Reused {seeded} unexpired provider responses in a fresh catalogue.\n");
-        if (restart is not null) md.AppendLine(Cell(restart) + "\n");
+        if (seeded > 0)
+        {
+            md.AppendLine($"Reused {seeded} unexpired provider responses in a fresh catalogue.\n");
+        }
+
+        if (restart is not null)
+        {
+            md.AppendLine(Cell(restart) + "\n");
+        }
+
         md.AppendLine($"Registered {record.Items.Count} catalogue files and {record.ViewItems.Count} View files. " +
             $"{ready.Count} catalogue files have a stored Ready timestamp from this run. " +
             $"Held files: {meta.HeldKinds.Sum(k => k.Files.Count)}. Unattached reviews: {record.UnattachedReview.Count}.");
@@ -93,7 +105,10 @@ public static class BaselineReport
         }
 
         if (generated)
+        {
             md.AppendLine("\nSynthetic MP4s have no frames. Playback preview generation was disabled in this run's configuration.");
+        }
+
         if (pending is not null)
         {
             md.AppendLine($"\n## Outstanding work ({pending.Sum(p => p.Count)})\n");
@@ -102,7 +117,9 @@ public static class BaselineReport
                 md.AppendLine("| Operation | State | Outcome | Count | Earliest retry |");
                 md.AppendLine("|---|---|---|---:|---|");
                 foreach (var row in pending)
+                {
                     md.AppendLine($"| {Cell(row.Operation)} | {Cell(row.State)} | {Cell(row.Outcome)} | {row.Count} | {Cell(row.EarliestRetry)} |");
+                }
             }
         }
 

@@ -249,7 +249,10 @@ public sealed class AppleRetailClient
                 var wrapperType = node["wrapperType"]?.GetValue<string>();
                 if (string.Equals(wrapperType, "collection", StringComparison.OrdinalIgnoreCase)
                     && node["trackCount"] is JsonValue count && count.TryGetValue<int>(out var total))
+                {
                     expectedCount = total;
+                }
+
                 var kind = node["kind"]?.GetValue<string>();
                 if (string.Equals(wrapperType, "track", StringComparison.OrdinalIgnoreCase)
                     && (string.IsNullOrWhiteSpace(kind)

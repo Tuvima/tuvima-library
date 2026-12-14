@@ -4,8 +4,8 @@ using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Providers.Adapters;
-using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Helpers;
+using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Workers.Retail;
 using MediaEngine.Providers.Workers.WikidataBridge;
 
@@ -76,7 +76,10 @@ public sealed class ProviderCoverageTests
     {
         var request = new WikidataResolveRequest
         {
-            CorrelationKey = "test", MediaType = MediaType.Comics, IsComicRunLookup = run, ComicVolume = "4050-12",
+            CorrelationKey = "test",
+            MediaType = MediaType.Comics,
+            IsComicRunLookup = run,
+            ComicVolume = "4050-12",
         };
         Assert.Equal(expected, ReconciliationAdapter.IsExactOngoingRun(request, ["Q7093850"],
             new Dictionary<string, string> { [BridgeIdKeys.ComicVineId] = result }));

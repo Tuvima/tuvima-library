@@ -41,9 +41,9 @@ public sealed class BridgeAuthorFromListTests
         var credits = new Dictionary<Guid, IReadOnlyDictionary<string, IReadOnlyList<CanonicalArrayEntry>>>
         {
             [file] = new Dictionary<string, IReadOnlyList<CanonicalArrayEntry>>
-                { ["artist"] = [new() { Value = "Guest" }] },
+            { ["artist"] = [new() { Value = "Guest" }] },
             [album] = new Dictionary<string, IReadOnlyList<CanonicalArrayEntry>>
-                { ["album_artist"] = [new() { Value = "Eminem" }] },
+            { ["album_artist"] = [new() { Value = "Eminem" }] },
         };
         Assert.Equal("Eminem", BridgeLookupHints.AlbumCredit(credits, file, track, album));
         Assert.Equal("Guest", BridgeLookupHints.AlbumCredit(credits, file, track, Guid.NewGuid()));

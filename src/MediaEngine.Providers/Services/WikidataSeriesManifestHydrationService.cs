@@ -4,8 +4,8 @@ using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
-using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Jobs;
+using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Models;
 using Microsoft.Extensions.Logging;
@@ -79,7 +79,11 @@ public sealed class WikidataSeriesManifestHydrationService
     internal async Task PrepareBookSeriesAsync(MediaType type, string qid, string? series,
         IReadOnlyList<ProviderClaim> claims, CancellationToken ct)
     {
-        if (type is not (MediaType.Books or MediaType.Audiobooks)) return;
+        if (type is not (MediaType.Books or MediaType.Audiobooks))
+        {
+            return;
+        }
+
         var candidates = ResolveClaimedSeriesManifestCandidates(claims, type, qid, series);
         foreach (var candidate in candidates)
         {
@@ -88,7 +92,11 @@ public sealed class WikidataSeriesManifestHydrationService
             if (cached is not null && IsCachedHydrationCurrent(cached)
                 && DateTimeOffset.UtcNow - cached.LastHydratedAt < TimeSpan.FromDays(Math.Max(1, _configLoader.LoadHydration().SeriesManifestRefreshDays))
                 && (await _manifestRepo.GetItemsBySeriesQidAsync(candidate.Qid, family, ct).ConfigureAwait(false))
-                    .Any(row => string.Equals(row.ItemQid, qid, StringComparison.OrdinalIgnoreCase))) continue;
+                    .Any(row => string.Equals(row.ItemQid, qid, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
             try
             {
                 var language = NormalizeLanguage(_configLoader.LoadCore().Language.Metadata);
@@ -96,7 +104,11 @@ public sealed class WikidataSeriesManifestHydrationService
             }
             catch (WikidataProviderException ex)
             {
-                if (SeriesRetry(ex) is { } retry) throw retry;
+                if (SeriesRetry(ex) is { } retry)
+                {
+                    throw retry;
+                }
+
                 _logger.LogDebug("No usable reading order for {Series} ({Kind})", candidate.Qid, ex.Kind);
             }
         }
@@ -923,7 +935,10 @@ public sealed class WikidataSeriesManifestHydrationService
             CollectionUniverseStatus.Unknown);
 
         if (bookFamily)
+        {
             return (await _collectionRepo.EnsureBookShelfAsync(collection, null, ct, proof).ConfigureAwait(false)).Shelf;
+        }
+
         await _collectionRepo.UpsertAsync(collection, ct).ConfigureAwait(false);
         return collection;
     }

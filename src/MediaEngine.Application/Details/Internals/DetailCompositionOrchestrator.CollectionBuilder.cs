@@ -1452,7 +1452,10 @@ internal sealed partial class DetailCompositionOrchestrator
             case DetailEntityType.MusicAlbum:
                 await AddTextCreditAsync("Artists", CreditGroupType.PrimaryArtists, "Artist", "artist");
                 if (artistOnly)
+                {
                     break;
+                }
+
                 await AddTextCreditAsync("Performers", CreditGroupType.FeaturedArtists, "Performer", "performer");
                 await AddTextCreditAsync("Composers", CreditGroupType.MusicCredits, "Composer", "composer");
                 break;

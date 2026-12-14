@@ -22,19 +22,32 @@ internal sealed class ProviderResourceBudget
 
     internal void Reserve(Uri request)
     {
-        if (!_api.IsBaseOf(request)) return;
+        if (!_api.IsBaseOf(request))
+        {
+            return;
+        }
         // Only the first route segment, never an identifier, query or credential.
         var resource = request.AbsolutePath[_api.AbsolutePath.Length..].TrimStart('/').Split('/', 2)[0];
         lock (_windows)
         {
-            if (!_windows.TryGetValue(resource, out var window)) _windows[resource] = window = new();
+            if (!_windows.TryGetValue(resource, out var window))
+            {
+                _windows[resource] = window = new();
+            }
+
             var now = _clock.GetTimestamp();
             var hour = TimeSpan.FromHours(1);
             while (window.Count > 0 && _clock.GetElapsedTime(window.Peek(), now) >= hour)
+            {
                 window.Dequeue();
+            }
+
             if (window.Count >= _limit)
+            {
                 throw new RateLimitedDependencyException("Hourly provider resource limit reached.",
                     hour - _clock.GetElapsedTime(window.Peek(), now));
+            }
+
             window.Enqueue(now);
         }
     }

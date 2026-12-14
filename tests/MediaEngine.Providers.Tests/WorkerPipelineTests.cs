@@ -2384,8 +2384,15 @@ public sealed class WorkerPipelineTests
             Name = "musicbrainz",
             ProviderId = musicBrainzProviderId,
         };
-        if (pauseMs == 0) musicBrainz.ClaimResults.Enqueue([]);
-        else musicBrainz.FirstPause = TimeSpan.FromMilliseconds(pauseMs);
+        if (pauseMs == 0)
+        {
+            musicBrainz.ClaimResults.Enqueue([]);
+        }
+        else
+        {
+            musicBrainz.FirstPause = TimeSpan.FromMilliseconds(pauseMs);
+        }
+
         musicBrainz.ClaimResults.Enqueue(
         [
             new ProviderClaim(MetadataFieldConstants.Title, "Canonical Track", 0.95),
@@ -4840,7 +4847,10 @@ public sealed class WorkerPipelineTests
             values.Add(new CanonicalValue { EntityId = assetId, Key = MetadataFieldConstants.EpisodeEnd, Value = episodeEnd, LastScoredAt = DateTimeOffset.UtcNow });
         }
         if (selectedOrder is not null)
+        {
             values.Add(new CanonicalValue { EntityId = assetId, Key = MetadataFieldConstants.TvdbSeasonType, Value = selectedOrder, LastScoredAt = DateTimeOffset.UtcNow });
+        }
+
         await canonical.UpsertBatchAsync(values);
 
         var provider = new StubExternalMetadataProvider

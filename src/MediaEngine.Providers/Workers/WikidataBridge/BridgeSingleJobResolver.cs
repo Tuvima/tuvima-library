@@ -165,7 +165,10 @@ public sealed class BridgeSingleJobResolver
             var ids = new Guid?[] { job.EntityId, lineage?.TargetForSelfScope, lineage?.TargetForParentScope };
             var credits = await _arrayRepo.GetAllByEntitiesAsync(ids.OfType<Guid>().Distinct().ToArray(), ct).ConfigureAwait(false);
             if (mediaType == MediaType.Comics)
+            {
                 writer = credits.GetValueOrDefault(job.EntityId)?.GetValueOrDefault("author")?.FirstOrDefault()?.Value;
+            }
+
             publisher = ComicPublisherOf(credits, mediaType, lineage?.TargetForParentScope);
             if (mediaType == MediaType.Music)
             {
@@ -265,7 +268,10 @@ public sealed class BridgeSingleJobResolver
         }
 
         if (ctx.LookupFailure is null)
+        {
             await _fallbacks.TryResolveComicSeriesRollupAsync(ctx, reconAdapter, ct).ConfigureAwait(false);
+        }
+
         if (ctx.LookupFailure is { } failure)
         {
             var resume = job.State == nameof(IdentityJobState.RetailMatchedNeedsReview)

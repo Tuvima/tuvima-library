@@ -39,7 +39,10 @@ public static class PersonReferenceExtractor
         {
             AddPersonRefsFromLists(refs, "Author", byKey, MetadataFieldConstants.Author, "author_qid");
             if (mediaType == MediaType.Comics)
+            {
                 AddPersonRefsFromLists(refs, "Illustrator", byKey, MetadataFieldConstants.Illustrator, "illustrator_qid");
+            }
+
             AddPersonRefsFromLists(refs, "Narrator", byKey, MetadataFieldConstants.Narrator, "narrator_qid");
         }
         AddPersonRefsFromLists(refs, performerRole, byKey, "performer", "performer_qid");
@@ -99,7 +102,10 @@ public static class PersonReferenceExtractor
         {
             AddPersonRefsFromLists(refs, "Author", byKey, MetadataFieldConstants.Author, "author_qid");
             if (mediaType == MediaType.Comics)
+            {
                 AddPersonRefsFromLists(refs, "Illustrator", byKey, MetadataFieldConstants.Illustrator, "illustrator_qid");
+            }
+
             AddPersonRefsFromLists(refs, "Narrator", byKey, MetadataFieldConstants.Narrator, "narrator_qid");
         }
         AddPersonRefsFromLists(refs, performerRole, byKey, "performer", "performer_qid");
@@ -144,7 +150,10 @@ public static class PersonReferenceExtractor
         {
             AddPersonRefsFromArrays(refs, "Author", arrays, MetadataFieldConstants.Author, "author_qid");
             if (mediaType == MediaType.Comics)
+            {
                 AddPersonRefsFromArrays(refs, "Illustrator", arrays, MetadataFieldConstants.Illustrator, "illustrator_qid");
+            }
+
             AddPersonRefsFromArrays(refs, "Narrator", arrays, MetadataFieldConstants.Narrator, "narrator_qid");
         }
         AddPersonRefsFromArrays(refs, performerRole, arrays, "performer", "performer_qid");

@@ -325,10 +325,20 @@ public sealed partial class AudioProcessor : IMediaProcessor
 
         if (tagFile?.Tag is { } tag && container != AudioContainer.M4b && string.IsNullOrWhiteSpace(narrator))
         {
-            if (tag.Disc > 0) claims.Add(Claim(MetadataFieldConstants.DiscNumber, tag.Disc.ToString(System.Globalization.CultureInfo.InvariantCulture), 0.9));
-            if (tag.DiscCount > 0) claims.Add(Claim(MetadataFieldConstants.DiscCount, tag.DiscCount.ToString(System.Globalization.CultureInfo.InvariantCulture), 0.9));
+            if (tag.Disc > 0)
+            {
+                claims.Add(Claim(MetadataFieldConstants.DiscNumber, tag.Disc.ToString(System.Globalization.CultureInfo.InvariantCulture), 0.9));
+            }
+
+            if (tag.DiscCount > 0)
+            {
+                claims.Add(Claim(MetadataFieldConstants.DiscCount, tag.DiscCount.ToString(System.Globalization.CultureInfo.InvariantCulture), 0.9));
+            }
+
             foreach (var composer in tag.Composers.Where(name => !string.IsNullOrWhiteSpace(name)))
+            {
                 claims.Add(Claim(MetadataFieldConstants.Composer, composer, 0.8));
+            }
             // MusicBrainz Track Id is the historical Picard tag for a recording. A release
             // track is a different entity and must never inherit this identifier.
             AddMusicId(BridgeIdKeys.MusicBrainzReleaseId, tag.MusicBrainzReleaseId);
@@ -338,7 +348,9 @@ public sealed partial class AudioProcessor : IMediaProcessor
             void AddMusicId(string key, string? text)
             {
                 if (Guid.TryParse(text, out var id) && id != Guid.Empty)
+                {
                     claims.Add(Claim(key, id.ToString("D"), 0.98));
+                }
             }
         }
 

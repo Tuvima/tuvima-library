@@ -233,7 +233,10 @@ internal sealed partial class ProviderFlowRunner(
                     && TextOf(Evaluate(test.Expected)) is { Length: > 0 } expected
                     && CultureInfo.InvariantCulture.CompareInfo.Compare(actual, expected,
                         CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0)).ToList();
-            if (matches.Count == 1) return matches[0]!.DeepClone();
+            if (matches.Count == 1)
+            {
+                return matches[0]!.DeepClone();
+            }
         }
         // Exact tests are tried against every candidate before any word-overlap test, so a close name never
         // outranks an exact one further down the list.

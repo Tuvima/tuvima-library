@@ -151,7 +151,11 @@ internal static class BridgeLookupHints
 
     internal static string? ComicVolumeOf(IReadOnlyList<CanonicalValue> values, MediaType type, Guid? parent)
     {
-        if (type != MediaType.Comics || parent is null) return null;
+        if (type != MediaType.Comics || parent is null)
+        {
+            return null;
+        }
+
         var ids = values.Where(c => c.EntityId == parent && c.Key == BridgeIdKeys.ComicVineVolumeId
                 && c.WinningProviderId == WellKnownProviders.ComicVine && !c.IsConflicted)
             .Select(c => c.Value.Trim()).Distinct().ToArray();
@@ -175,9 +179,16 @@ internal static class BridgeLookupHints
             foreach (var id in new Guid?[] { albumId, fileId, trackId })
             {
                 if (id is not Guid entity || !arrays.TryGetValue(entity, out var values)
-                    || !values.TryGetValue(key, out var credits)) continue;
+                    || !values.TryGetValue(key, out var credits))
+                {
+                    continue;
+                }
+
                 var first = credits.OrderBy(c => c.Ordinal).FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.Value));
-                if (first is not null) return TextEncodingRepair.RepairMojibake(first.Value.Trim());
+                if (first is not null)
+                {
+                    return TextEncodingRepair.RepairMojibake(first.Value.Trim());
+                }
             }
         }
         return null;

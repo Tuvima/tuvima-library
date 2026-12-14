@@ -592,7 +592,9 @@ public sealed class CollectionRepository : ICollectionRepository
                     WHERE h.collection_id=@collectionId AND c.media_type='Books'
                       AND h.manifest_source='Tuvima.Wikidata');
                 """, new { collectionId }, tx) == 1)
+            {
                 BookManifestEvidence.LinkIncoming(conn, tx, workId, collectionId);
+            }
         }, ct);
     }
 
@@ -1482,7 +1484,9 @@ public sealed class CollectionRepository : ICollectionRepository
         if (!SeriesMediaFamily.Same(proposed.MediaType, SeriesMediaFamily.BookFormats)
             || proposed.CollectionType != CollectionType.ContentGroup
             || string.IsNullOrWhiteSpace(proposed.WikidataQid) && string.IsNullOrWhiteSpace(proposed.RuleHash))
+        {
             throw new ArgumentException("A book series requires a stable key.", nameof(proposed));
+        }
 
         return _db.ExecuteWriteAsync((conn, tx, token) =>
         {
@@ -1533,7 +1537,10 @@ public sealed class CollectionRepository : ICollectionRepository
             // The primary key is a second line of defence against duplicate verified series.
             // Previously allocated shelf IDs remain untouched.
             if (proposed.WikidataQid is { } qid)
+            {
                 proposed.Id = Hashing.DeterministicGuid($"book-series:{qid.ToUpperInvariant()}");
+            }
+
             UpsertCollectionRow(conn, tx, proposed);
             return (proposed, true);
         }, ct);

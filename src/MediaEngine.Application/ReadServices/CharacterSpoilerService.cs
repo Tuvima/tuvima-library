@@ -57,9 +57,16 @@ public sealed class CharacterSpoilerService(
     // require progress on the specific work, including each cross-reference separately.
     public async Task<IReadOnlySet<Guid>> ReachedWorksAsync(Guid? profileId, ViewerCatalogue viewer, CancellationToken ct)
     {
-        if (profileId is not Guid id) return new HashSet<Guid>();
+        if (profileId is not Guid id)
+        {
+            return new HashSet<Guid>();
+        }
+
         if (await settings.GetSpoilerLevelAsync(id, ct).ConfigureAwait(false) == SpoilerLevel.Everything)
+        {
             return viewer.WorkIds;
+        }
+
         return (await progress.GetStartedWorksAsync(id, ct).ConfigureAwait(false))
             .Where(p => p.ProgressPct > 0 && viewer.WorkIds.Contains(p.WorkId)).Select(p => p.WorkId).ToHashSet();
     }

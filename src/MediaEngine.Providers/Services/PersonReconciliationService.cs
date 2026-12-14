@@ -228,7 +228,11 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
                 externalId.WikidataPropertyId, externalId.Value, language, ct), ct).ConfigureAwait(false);
             if (items.Count == 1 && !string.IsNullOrWhiteSpace(items[0].Id))
             {
-                if (!NameAgrees(items[0].Label)) return null;
+                if (!NameAgrees(items[0].Label))
+                {
+                    return null;
+                }
+
                 var found = new PersonSearchResult(items[0].Id, items[0].Label ?? name, 1.0);
                 _matchedByExternalId.Set(key, found);
                 _logger.LogInformation(

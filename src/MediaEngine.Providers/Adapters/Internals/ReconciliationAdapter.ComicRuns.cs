@@ -16,7 +16,11 @@ public sealed partial class ReconciliationAdapter
     {
         var statements = await BridgeEvidenceReader.ReadAsync(_reconciler!, qid, ["P5905", "P571", "P580", "P123", "P50"],
             input.FileLanguage ?? "en", ct).ConfigureAwait(false);
-        if (statements is null) return false;
+        if (statements is null)
+        {
+            return false;
+        }
+
         var publishers = statements.GetValueOrDefault("P123") ?? [];
         var labels = publishers.Select(p => p.Value?.EntityLabel).OfType<string>().ToList();
         // Comic catalogues sometimes name the publishing house where Wikidata names the imprint.
@@ -50,7 +54,10 @@ public sealed partial class ReconciliationAdapter
         IEnumerable<string?> ids, IEnumerable<string?> starts, IEnumerable<string?> publishers, bool sameWriter = false)
     {
         var volumes = ids.Where(id => id?.StartsWith("4050-", StringComparison.Ordinal) == true).ToList();
-        if (volumes.Count > 0 && !volumes.Contains(volume)) return false;
+        if (volumes.Count > 0 && !volumes.Contains(volume))
+        {
+            return false;
+        }
 
         var years = starts.OfType<string>().Select(v => v.TrimStart('+').Split('-')[0])
             .Where(v => v.Length == 4 && v.All(char.IsAsciiDigit)).ToList();

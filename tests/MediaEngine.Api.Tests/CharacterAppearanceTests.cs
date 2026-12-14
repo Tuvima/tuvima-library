@@ -42,15 +42,20 @@ public sealed class CharacterAppearanceTests
                         (@work,'title',@title,CURRENT_TIMESTAMP),(@asset,'wikidata_qid_scope',@scope,CURRENT_TIMESTAMP);
                     """, new { work, kind, qid, edition = Guid.NewGuid(), asset, title, scope });
                 if (kind == "Books")
+                {
                     await conn.ExecuteAsync("""
                         INSERT INTO canonical_value_arrays(entity_id,key,ordinal,value,value_qid)
                         VALUES (@asset,'characters',0,'Traveller','Q555')
                         """, new { asset });
+                }
                 else
+                {
                     await conn.ExecuteAsync("""
                         INSERT INTO fictional_entity_work_links(id,appearance_key,entity_id,work_qid,link_type,appearance_role)
                         VALUES (@id,@qid,@character,@qid,@link,@role)
                         """, new { id = Guid.NewGuid(), qid, character, link = kind == "Movies" ? "portrayed_in" : "appears_in", role });
+                }
+
                 files.Add(new(work, asset, DateTimeOffset.UtcNow));
             }
             var viewer = new ViewerCatalogue(files);
@@ -75,9 +80,17 @@ public sealed class CharacterAppearanceTests
                 INSERT INTO metadata_claims(id,entity_id,provider_id,claim_key,claim_value) VALUES
                     (@observation,@character,@wd,'character_external_alias','cv:42'),
                     (@guest,@asset,@comic,'comicvine_character','42|Different label');
-                """, new { work = graphic.WorkId, asset = graphic.AssetId, edition = Guid.NewGuid(), character,
-                    comic = WellKnownProviders.ComicVine, wd = WellKnownProviders.Wikidata,
-                    observation = Guid.NewGuid(), guest = Guid.NewGuid() });
+                """, new
+            {
+                work = graphic.WorkId,
+                asset = graphic.AssetId,
+                edition = Guid.NewGuid(),
+                character,
+                comic = WellKnownProviders.ComicVine,
+                wd = WellKnownProviders.Wikidata,
+                observation = Guid.NewGuid(),
+                guest = Guid.NewGuid()
+            });
             files.Add(graphic);
             viewer = new ViewerCatalogue(files);
             reached.Add(graphic.WorkId);

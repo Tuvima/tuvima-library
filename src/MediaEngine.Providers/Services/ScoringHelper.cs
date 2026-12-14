@@ -231,7 +231,9 @@ public static class ScoringHelper
                         var pairs = MusicArtistIdPairs.Build(allClaims);
                         var names = entries[0].Value.Split(';', StringSplitOptions.TrimEntries);
                         if (names.Length > 1 && names.Length == pairs.Count && names.All(pairs.ContainsKey))
+                        {
                             entries = names.Select((name, index) => new CanonicalArrayEntry { Ordinal = index, Value = name }).ToList();
+                        }
                     }
                     if (entries.Count == 0)
                     {

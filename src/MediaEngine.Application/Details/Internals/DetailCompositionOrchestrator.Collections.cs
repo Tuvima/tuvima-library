@@ -97,13 +97,18 @@ internal sealed partial class DetailCompositionOrchestrator
                 : null;
             var result = await _collectionCatalog.GetItemsAsync(collectionId, profile, int.MaxValue, ct);
             if (result.Found)
+            {
                 return new(result.Items, Forbidden: result.Forbidden);
+            }
         }
 
         // A virtual audiobook series has no collection row. Its id is derived from the browse group.
         var group = await LoadAudiobookSeriesSystemViewGroupAsync(collectionId, ct);
         if (group is null || _collectionBrowse is null)
+        {
             return new([]);
+        }
+
         var rows = await _collectionBrowse.GetSystemViewDetailWorksAsync(
             "series", group.DisplayName, "Audiobooks", group.Creator, ct, rootWorkId: group.RootWorkId);
         return new([], group, rows);
@@ -140,7 +145,9 @@ internal sealed partial class DetailCompositionOrchestrator
         {
             var roots = scopedTracks.Select(track => track.RootWorkId).ToHashSet();
             if (!roots.Contains(collectionId))
+            {
                 return null;
+            }
 
             if (album?.Part == AlbumPart.MoreBy)
             {
@@ -173,7 +180,9 @@ internal sealed partial class DetailCompositionOrchestrator
         {
             collection ??= await PrepareCollectionAsync(collectionId, profileId, ct);
             if (collection.Forbidden)
+            {
                 return null;
+            }
         }
         var audiobookSeriesGroup = hasCollectionRow ? null : collection?.AudioSeries;
         var row = hasCollectionRow

@@ -51,9 +51,15 @@ public sealed class IngestionFileMaintenance
         try
         {
             var asset = await _assetRepo.FindByPathRootAsync(path, ct).ConfigureAwait(false);
-            if (asset is null || await _vaultHook.IsVaultLibraryAsync(asset.LibraryId, ct).ConfigureAwait(false)) return;
+            if (asset is null || await _vaultHook.IsVaultLibraryAsync(asset.LibraryId, ct).ConfigureAwait(false))
+            {
+                return;
+            }
+
             foreach (var importer in _localTracks)
+            {
                 await importer.RescanAsync(asset, ct).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

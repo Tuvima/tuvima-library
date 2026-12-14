@@ -321,7 +321,11 @@ public sealed class ProviderApiClientTests : IDisposable
             }
 
             Started?.TrySetResult();
-            if (Hold is not null) await Hold.WaitAsync(cancellationToken);
+            if (Hold is not null)
+            {
+                await Hold.WaitAsync(cancellationToken);
+            }
+
             Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
             Assert.Equal("bearer-token", request.Headers.Authorization?.Parameter);
             if (request.RequestUri.AbsolutePath.EndsWith("/search", StringComparison.Ordinal))

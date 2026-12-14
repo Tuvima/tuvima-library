@@ -22,12 +22,12 @@ public class FanartConnectionTests
                  "http_client":{"timeout_seconds":12},"endpoints":{"api":"https://webservice.fanart.tv/v3.2"}}
                 """);
             var store = new ConfigFolderSecretsStore(root.FullName, new FileSecretsRootKey(Path.Combine(root.FullName, "root")));
-            await store.SetAsync(SecretOwner.Provider("fanart_tv"), new Dictionary<string,string>
-                { ["api_key"] = "example-project", ["client_key"] = "example-personal" });
+            await store.SetAsync(SecretOwner.Provider("fanart_tv"), new Dictionary<string, string>
+            { ["api_key"] = "example-project", ["client_key"] = "example-personal" });
             using var loader = new ConfigurationDirectoryLoader(root.FullName, store);
             using var recorder = new Recorder();
             var art = new FanartArtworkProvider(loader, recorder, new ProviderRateLimiterCoordinator(), recorder);
-            var keys = new Dictionary<string,string> { [BridgeIdKeys.TmdbId] = "75" };
+            var keys = new Dictionary<string, string> { [BridgeIdKeys.TmdbId] = "75" };
             Assert.Empty(await art.GetAsync(Guid.Empty, MediaType.Movies, keys, default));
             var items = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ =>
                 art.GetAsync(Guid.NewGuid(), MediaType.Movies, keys, default)));

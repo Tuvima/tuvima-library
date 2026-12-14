@@ -588,7 +588,9 @@ public sealed class IdentityJobRepository : IIdentityJobRepository, ILeasedBridg
     public Task<bool> TryFinishBridgeAsync(IdentityJob reservation, WikidataBridgeCandidate? match, CancellationToken ct = default)
     {
         if (match is not null && match.JobId != reservation.Id)
+        {
             throw new ArgumentException("Candidate belongs to a different job.", nameof(match));
+        }
 
         return _db.ExecuteWriteAsync((conn, tx, token) =>
         {
@@ -599,13 +601,23 @@ public sealed class IdentityJobRepository : IIdentityJobRepository, ILeasedBridg
                     last_error = NULL, last_outcome_category = NULL, next_retry_at = NULL, updated_at = @now
                 WHERE id = @id AND state = 'BridgeSearching' AND lease_owner = @owner AND lease_expires_at > @now;
                 """, new
-                {
-                    id = reservation.Id, owner = reservation.LeaseOwner, qid = match?.Qid,
-                    state = (match is null ? IdentityJobState.QidNoMatch : IdentityJobState.QidResolved).ToString(),
-                    now = DateTimeOffset.UtcNow.ToString("O"),
-                }, tx);
-            if (changed == 0) return false;
-            if (match is not null) WikidataCandidateRepository.Insert(conn, tx, [match]);
+            {
+                id = reservation.Id,
+                owner = reservation.LeaseOwner,
+                qid = match?.Qid,
+                state = (match is null ? IdentityJobState.QidNoMatch : IdentityJobState.QidResolved).ToString(),
+                now = DateTimeOffset.UtcNow.ToString("O"),
+            }, tx);
+            if (changed == 0)
+            {
+                return false;
+            }
+
+            if (match is not null)
+            {
+                WikidataCandidateRepository.Insert(conn, tx, [match]);
+            }
+
             return true;
         }, ct);
     }

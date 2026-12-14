@@ -80,8 +80,17 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             UPDATE works SET work_kind='child', parent_work_id=@season WHERE id IN (@episode, @hidden);
             UPDATE works SET work_kind='child', parent_work_id=@second WHERE id=@sibling;
             INSERT INTO canonical_values(entity_id,key,value,last_scored_at) VALUES (@merged,'merged_into_work_id',@redirect,CURRENT_TIMESTAMP);
-            """, new { show, season, second = Guid.NewGuid(), episode = episode.WorkId, hidden = hidden.WorkId,
-                sibling = sibling.WorkId, merged, redirect = season.ToString("D") });
+            """, new
+        {
+            show,
+            season,
+            second = Guid.NewGuid(),
+            episode = episode.WorkId,
+            hidden = hidden.WorkId,
+            sibling = sibling.WorkId,
+            merged,
+            redirect = season.ToString("D")
+        });
         var service = CreateService(SeedProfileContext(account), RealReaders());
         foreach (var container in new[] { null, show.ToString() })
         {

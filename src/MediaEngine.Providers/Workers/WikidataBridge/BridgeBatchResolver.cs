@@ -63,7 +63,10 @@ public sealed class BridgeBatchResolver
         foreach (var ctx in contexts)
         {
             if (!resolveResults.TryGetValue(ctx.Job.Id.ToString(), out var result))
+            {
                 continue;
+            }
+
             if (!result.Found)
             {
                 ctx.LookupFailure = result.LookupFailure();

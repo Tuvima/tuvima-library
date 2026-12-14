@@ -163,12 +163,17 @@ public sealed class ProviderCredentialService
         {
             if (baseUrl != "https://www.googleapis.com/youtube/v3" || requestUri.AbsolutePath != "/youtube/v3/videos"
                 || !string.Equals(probe.Method, "GET", StringComparison.OrdinalIgnoreCase))
+            {
                 return Failure("probe_unavailable", "YouTube has an invalid connection check endpoint.");
+            }
+
             publicVideoCheck = string.IsNullOrWhiteSpace(effectiveCredentials.GetValueOrDefault("api_key"));
             if (publicVideoCheck)
             {
                 if (provider.Endpoints.GetValueOrDefault("oembed") != "https://www.youtube.com/oembed")
+                {
                     return Failure("probe_unavailable", "YouTube has an invalid public metadata endpoint.");
+                }
                 // Check the same keyless route used by ingestion. No account data belongs on this request.
                 requestUri = new Uri("https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Daqz-KE-bpKQ&format=json");
             }
@@ -259,7 +264,10 @@ public sealed class ProviderCredentialService
             var classified = ClassifyStatus(response.StatusCode);
             if (publicVideoCheck && response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden
                 or HttpStatusCode.Unauthorized or HttpStatusCode.NotFound)
+            {
                 return Failure("provider_outage", "YouTube public metadata is unavailable.");
+            }
+
             if (string.Equals(provider.Name, "youtube", StringComparison.OrdinalIgnoreCase)
                 && response.StatusCode == HttpStatusCode.BadRequest)
             {

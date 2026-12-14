@@ -3,10 +3,10 @@ using System.Text;
 using System.Text.Json.Nodes;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers.Retail;
 using MediaEngine.Storage;
 using MediaEngine.TestSupport;
-using MediaEngine.Providers.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Providers.Tests;
@@ -164,8 +164,14 @@ public sealed class MusicBrainzReleaseSearchTests
         var client = Client(http, limiter, cacheHours: 0);
         async Task Lookup()
         {
-            if (detail) Assert.NotNull(await client.FetchReleaseAsync(ReleaseA, default));
-            else Assert.NotEmpty((await client.SearchReleasesAsync(null, "Low Water", null, 10, default))!);
+            if (detail)
+            {
+                Assert.NotNull(await client.FetchReleaseAsync(ReleaseA, default));
+            }
+            else
+            {
+                Assert.NotEmpty((await client.SearchReleasesAsync(null, "Low Water", null, 10, default))!);
+            }
         }
 
         var tracks = Enumerable.Range(0, 6).Select(_ => Lookup()).ToList();
@@ -264,14 +270,18 @@ public sealed class MusicBrainzReleaseSearchTests
         {
             tracks.Add(new JsonObject
             {
-                ["position"] = number, ["title"] = $"Song {number}", ["length"] = 180000,
+                ["position"] = number,
+                ["title"] = $"Song {number}",
+                ["length"] = 180000,
                 ["artist-credit"] = new JsonArray(new JsonObject { ["name"] = number == 4 ? "Guest" : "Artist" }),
                 ["recording"] = new JsonObject { ["id"] = $"33333333-3333-4333-8333-{number:000000000000}" },
             });
         }
         return new JsonObject
         {
-            ["id"] = ReleaseA, ["title"] = "Album", ["date"] = "2018",
+            ["id"] = ReleaseA,
+            ["title"] = "Album",
+            ["date"] = "2018",
             ["release-group"] = new JsonObject { ["id"] = ReleaseB },
             ["cover-art-archive"] = new JsonObject { ["artwork"] = true, ["front"] = front },
             ["artist-credit"] = new JsonArray(new JsonObject { ["name"] = "Artist" }),
@@ -281,8 +291,12 @@ public sealed class MusicBrainzReleaseSearchTests
 
     private static Dictionary<string, string> Hints(int track) => new()
     {
-        ["artist"] = track == 4 ? "Guest" : "Artist", ["album_artist"] = "Artist", ["album"] = "Album",
-        ["title"] = $"Song {track}", ["duration_sec"] = "180", ["track_number"] = track.ToString(),
+        ["artist"] = track == 4 ? "Guest" : "Artist",
+        ["album_artist"] = "Artist",
+        ["album"] = "Album",
+        ["title"] = $"Song {track}",
+        ["duration_sec"] = "180",
+        ["track_number"] = track.ToString(),
         ["musicbrainz_release_id"] = ReleaseA,
     };
 

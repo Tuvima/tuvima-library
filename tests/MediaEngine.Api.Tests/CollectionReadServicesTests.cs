@@ -842,9 +842,19 @@ public sealed class CollectionReadServicesTests : IDisposable
                 UPDATE canonical_values SET value = 'Private Album' WHERE entity_id IN (@hiddenRoot, @hiddenAsset) AND value = 'The Album';
                 UPDATE works SET parent_work_id = @hiddenRoot WHERE id = @publicTrack;
                 UPDATE canonical_value_arrays SET value = 'Various Artists' WHERE entity_id = @hiddenRoot AND key = 'album_artist';
-                """, new { artist, guest = guest.AssetId, one = first.AssetId, two = second.AssetId, three = third.AssetId,
-                    nextRoot = next.AlbumWorkId, nextAsset = next.AssetId, hiddenRoot = hidden.AlbumWorkId, hiddenAsset = hidden.AssetId,
-                    publicTrack = compilation.TrackWorkId });
+                """, new
+            {
+                artist,
+                guest = guest.AssetId,
+                one = first.AssetId,
+                two = second.AssetId,
+                three = third.AssetId,
+                nextRoot = next.AlbumWorkId,
+                nextAsset = next.AssetId,
+                hiddenRoot = hidden.AlbumWorkId,
+                hiddenAsset = hidden.AssetId,
+                publicTrack = compilation.TrackWorkId
+            });
         }
         var reader = new DisplayWorkProjectionReader(_database);
         var compilationRows = await reader.LoadPageRowsAsync(hidden.AlbumWorkId, DetailRowScope.Album, default);
@@ -887,11 +897,17 @@ public sealed class CollectionReadServicesTests : IDisposable
             Reads++;
             RequestedRoots.UnionWith(roots);
             var rows = await reader.LoadAlbumTrackRowsAsync(roots, ct);
-            if (!alternateEdition) return rows.Where(row => row.WorkId != hidden).ToList();
+            if (!alternateEdition)
+            {
+                return rows.Where(row => row.WorkId != hidden).ToList();
+            }
             // The viewer sees a different edition of this same work. Only the private
             // file proves the artist credit. A check against the work ID alone would leak it.
             foreach (var row in rows.Where(row => row.WorkId == hidden))
+            {
                 row.AssetId = _visibleEditionAsset;
+            }
+
             return rows;
         }
         private readonly Guid _visibleEditionAsset = Guid.NewGuid();

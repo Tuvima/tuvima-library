@@ -25,8 +25,11 @@ public sealed class EditionAndVideoLookupTests
     {
         var request = new ProviderLookupRequest
         {
-            MediaType = MediaType.Audiobooks, Asin = "B000000001", Country = "GB",
-            Narrator = "A Reader", FileLanguage = "en",
+            MediaType = MediaType.Audiobooks,
+            Asin = "B000000001",
+            Country = "GB",
+            Narrator = "A Reader",
+            FileLanguage = "en",
             Hints = new Dictionary<string, string> { ["abridgement"] = "Unabridged", ["edition_duration_seconds"] = "3600" },
         };
         var book = JsonNode.Parse("""
@@ -34,8 +37,15 @@ public sealed class EditionAndVideoLookupTests
              "narrators":[{"name":"A Reader"}],"formatType":"Unabridged","runtimeLengthMin":60}
             """)!;
         Assert.True(AudnexusEdition.Matches(request, book));
-        if (field == "narrators") book[field]![0]!["name"] = conflict;
-        else book[field] = conflict;
+        if (field == "narrators")
+        {
+            book[field]![0]!["name"] = conflict;
+        }
+        else
+        {
+            book[field] = conflict;
+        }
+
         Assert.False(AudnexusEdition.Matches(request, book));
     }
 
@@ -46,16 +56,16 @@ public sealed class EditionAndVideoLookupTests
         try
         {
             var secrets = new ConfigFolderSecretsStore(root.FullName, new FileSecretsRootKey(Path.Combine(root.FullName, "root")));
-            await secrets.SetAsync(SecretOwner.Provider("youtube"), new Dictionary<string,string> { ["api_key"] = "synthetic" });
+            await secrets.SetAsync(SecretOwner.Provider("youtube"), new Dictionary<string, string> { ["api_key"] = "synthetic" });
             using var loader = new ConfigurationDirectoryLoader(root.FullName, secrets);
             using var http = new VideoResponses();
             var service = new YoutubeVideoLookup(loader, secrets, http, NullLogger<YoutubeVideoLookup>.Instance);
-            var ids = Enumerable.Range(0,51).Select(i => i.ToString("D11")).Append("00000000001").ToArray();
+            var ids = Enumerable.Range(0, 51).Select(i => i.ToString("D11")).Append("00000000001").ToArray();
             var answers = await Task.WhenAll(ids.Select(id => service.QueueDetailsAsync(id, "synthetic", default)));
             Assert.Equal(ids, answers.Select(a => a!.Value.GetProperty("title").GetString()));
             Assert.Equal([50, 1], http.Calls.Select(c => c.Ids.Length));
             Assert.All(http.Calls, c => Assert.True(c.SafeHeader));
-            await secrets.SetAsync(SecretOwner.Provider("youtube"), new Dictionary<string,string> { ["api_key"] = "replacement" });
+            await secrets.SetAsync(SecretOwner.Provider("youtube"), new Dictionary<string, string> { ["api_key"] = "replacement" });
             Assert.Null(await service.QueueDetailsAsync(ids[0], "synthetic", default));
             Assert.Equal(2, http.Calls.Count);
         }
@@ -74,7 +84,7 @@ public sealed class EditionAndVideoLookupTests
                 request.Headers.GetValues("x-goog-api-key").Single() == "synthetic"));
             var items = ids.Reverse().Select(id => new { id, snippet = new { title = id } });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                { Content = new StringContent(JsonSerializer.Serialize(new { items })) });
+            { Content = new StringContent(JsonSerializer.Serialize(new { items })) });
         }
     }
 }

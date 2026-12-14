@@ -12,7 +12,10 @@ internal static class BridgeEvidenceReader
         // class and qualifier label, and can lose the entire result if that secondary request fails.
         var entities = await reconciler.GetEntitiesAsync([qid], resolveEntityLabels: false, language, ct)
             .ConfigureAwait(false);
-        if (!entities.TryGetValue(qid, out var entity)) return null;
+        if (!entities.TryGetValue(qid, out var entity))
+        {
+            return null;
+        }
 
         var selected = entity.Claims.Where(p => properties.Contains(p.Key, StringComparer.OrdinalIgnoreCase))
             .ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
@@ -21,7 +24,10 @@ internal static class BridgeEvidenceReader
         var names = selected.Where(p => p.Key is "P50" or "P86" or "P175" or "P179" or "P123")
             .SelectMany(p => p.Value).Select(c => c.Value)
             .OfType<WikidataValue>().Where(v => !string.IsNullOrWhiteSpace(v.EntityId)).ToArray();
-        if (names.Length == 0) return selected;
+        if (names.Length == 0)
+        {
+            return selected;
+        }
 
         if (!await ResolveNamesAsync(names).ConfigureAwait(false))
         {
@@ -30,11 +36,17 @@ internal static class BridgeEvidenceReader
             // prevent us from checking a writer's name.
             foreach (var (property, claims) in selected)
             {
-                if (property is not ("P50" or "P86" or "P175" or "P179" or "P123")) continue;
+                if (property is not ("P50" or "P86" or "P175" or "P179" or "P123"))
+                {
+                    continue;
+                }
+
                 var group = claims.Select(c => c.Value).OfType<WikidataValue>()
                     .Where(v => !string.IsNullOrWhiteSpace(v.EntityId)).ToArray();
                 if (group.Length > 0 && group.Length < names.Length)
+                {
                     await ResolveNamesAsync(group).ConfigureAwait(false);
+                }
             }
         }
         return selected;
@@ -46,7 +58,10 @@ internal static class BridgeEvidenceReader
             {
                 var labels = await reconciler.Labels.GetBatchAsync(ids, language, cancellationToken: ct).ConfigureAwait(false);
                 foreach (var value in group)
+                {
                     value.EntityLabel = labels.GetValueOrDefault(value.EntityId!);
+                }
+
                 return true;
             }
             catch (WikidataProviderException ex) when (ex.Kind == WikidataFailureKind.NotFound)

@@ -17,7 +17,11 @@ internal static class Mp4EpisodeTags
                 || !string.Equals(tags.GetValueOrDefault("tvsh"), series, StringComparison.OrdinalIgnoreCase)
                 || tags.GetValueOrDefault("©day") is not { Length: >= 4 } date
                 || !int.TryParse(date.AsSpan(0, 4), out var year) || year is < 1900 or > 2100
-                || date.Length > 4 && date[4] != '-') return null;
+                || date.Length > 4 && date[4] != '-')
+            {
+                return null;
+            }
+
             return date[..4];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -37,17 +41,36 @@ internal static class Mp4EpisodeTags
             var type = Encoding.Latin1.GetString(header[4..8]);
             if (size == 1)
             {
-                if (end - file.Position < 8) return false;
+                if (end - file.Position < 8)
+                {
+                    return false;
+                }
+
                 file.ReadExactly(header[..8]);
                 size = BinaryPrimitives.ReadInt64BigEndian(header);
             }
-            else if (size == 0) size = end - start;
-            if (size < file.Position - start || size > end - start) return false;
+            else if (size == 0)
+            {
+                size = end - start;
+            }
+
+            if (size < file.Position - start || size > end - start)
+            {
+                return false;
+            }
+
             var next = start + size;
             if (depth < 5 && type is "moov" or "udta" or "meta" or "ilst")
             {
-                if (type == "meta" && next - file.Position >= 4) file.Position += 4;
-                if (!ReadBoxes(file, next, depth + 1, tags, ref remaining)) return false;
+                if (type == "meta" && next - file.Position >= 4)
+                {
+                    file.Position += 4;
+                }
+
+                if (!ReadBoxes(file, next, depth + 1, tags, ref remaining))
+                {
+                    return false;
+                }
             }
             else if (depth >= 2 && type is "tvsh" or "©day" && next - file.Position >= 16)
             {
@@ -58,7 +81,10 @@ internal static class Mp4EpisodeTags
                 {
                     var bytes = new byte[length - 16];
                     file.ReadExactly(bytes);
-                    if (!tags.TryAdd(type, Encoding.UTF8.GetString(bytes).Trim())) return false;
+                    if (!tags.TryAdd(type, Encoding.UTF8.GetString(bytes).Trim()))
+                    {
+                        return false;
+                    }
                 }
             }
             file.Position = next;
