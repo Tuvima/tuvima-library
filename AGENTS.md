@@ -183,6 +183,8 @@ Watch Together chat follows [the self-hosted contract, sections 0a and 14](engin
 
 Keep the Recycle bin page unavailable until a current, non-restricted profile is confirmed. Invitation acceptance stays in the browser. Never put an invitation code in an app URI or store link. Opening, moving or retrying the built-in HTTPS router mapping requires a secured administrator, a certificate source and no known shared public address. Use simulated networking for automated checks.
 
+Keep the Remote access password check separate from authorization. Household Tuvima ID links can satisfy member readiness only while sign-in is available. Administrators still need their own local credential. Preserve HTTP 429 and Retry-After on throttled device polls and return the OAuth slow_down interval without changing the rate limits.
+
 ## Repository Map
 
 ### Main application code

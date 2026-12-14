@@ -230,7 +230,7 @@ public sealed class RemoteCheckService(
         {
             findings.Add(Finding(RemoteCheckFindingKeys.AdminWithoutPassword, RemoteCheckStatuses.Fail,
                 "The server administrator has no password",
-                "Away from home everyone signs in with a password or passkey, and nobody who looks after Library has one yet.",
+                "At least one server administrator needs a password or passkey before you can turn on remote access.",
                 "Add a password or passkey to the server administrator's sign-in."));
         }
 
@@ -240,7 +240,7 @@ public sealed class RemoteCheckService(
                 readiness.HomeOnlyProfileNames.Count == 1
                     ? "One person can only sign in at home"
                     : $"{readiness.HomeOnlyProfileNames.Count} people can only sign in at home",
-                $"{NameList(readiness.HomeOnlyProfileNames)} no password or passkey, so Library will not let them in from outside.",
+                $"{NameList(readiness.HomeOnlyProfileNames)} no password or passkey and no usable Tuvima ID sign-in.",
                 "Set a password for each of them if they should be able to sign in away from home."));
         }
     }

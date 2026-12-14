@@ -15552,10 +15552,10 @@
     <value>Continue stays off until the person who looks after Library has a password or passkey, so nobody gets locked out away from home. Set one, then choose Check again.</value>
   </data>
   <data name="RemoteAccessPasswordsStep_EveryoneReady" xml:space="preserve">
-    <value>Everyone can sign in away from home</value>
+    <value>Sign-in options are set up</value>
   </data>
   <data name="RemoteAccessPasswordsStep_EveryoneReadyDetail" xml:space="preserve">
-    <value>Every profile has a password or passkey.</value>
+    <value>Each person has a password, a passkey or a household Tuvima ID. Use the Test step to check your connection.</value>
   </data>
   <data name="RemoteAccessPasswordsStep_HomeOnly" xml:space="preserve">
     <value>Home only</value>
@@ -15567,7 +15567,7 @@
     <value>Ready</value>
   </data>
   <data name="RemoteAccessPasswordsStep_Rule" xml:space="preserve">
-    <value>Away from home, every sign-in needs a password or passkey. Profiles without one will keep working at home but cannot sign in from outside.</value>
+    <value>Administrators need a password or passkey. Signing in as an administrator with Tuvima ID also requires two-step verification. Other household members can use a linked Tuvima ID.</value>
   </data>
   <data name="RemoteAccessPasswordsStep_SetPassword" xml:space="preserve">
     <value>Set a password</value>
@@ -15597,19 +15597,19 @@
     <value>Phones, TVs and computers on your home network can open your Library right now. Nothing more to do.</value>
   </data>
   <data name="RemoteAccessStartPage_OnOwnAddress" xml:space="preserve">
-    <value>Library can be reached away from home at your own address, {0}. Outside sign-in always needs a password.</value>
+    <value>Library can be reached away from home at your own address, {0}. Use a password, passkey or available Tuvima ID to sign in.</value>
   </data>
   <data name="RemoteAccessStartPage_OnOwnAddressNoName" xml:space="preserve">
     <value>Your own address is the way in, but no web address is saved yet. Add it to finish.</value>
   </data>
   <data name="RemoteAccessStartPage_OnRouterDoor" xml:space="preserve">
-    <value>A door in your router is the way in. You can change it under Advanced. Outside sign-in always needs a password.</value>
+    <value>Your router connects you to Library. Use Tuvima ID to sign in through your linked Tuvima address.</value>
   </data>
   <data name="RemoteAccessStartPage_OnTailscale" xml:space="preserve">
-    <value>Tailscale is the way in away from home. Outside sign-in always needs a password.</value>
+    <value>Tailscale connects you to Library away from home. Use a password, passkey or available Tuvima ID to sign in.</value>
   </data>
   <data name="RemoteAccessStartPage_SafetyText" xml:space="preserve">
-    <value>Outside access always needs a password. People without one can still use your Library at home. You will be asked about this in step 3.</value>
+    <value>Remote access requires a server administrator with a password or passkey. Step 3 checks sign-in options for everyone else, including Tuvima ID.</value>
   </data>
   <data name="RemoteAccessStartPage_SafetyTitle" xml:space="preserve">
     <value>Safety, before anything is switched on</value>

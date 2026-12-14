@@ -15,13 +15,15 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class DocumentTextReadWorkerPinTests : IDisposable
 {
-    private readonly WorkSignal _signals = new();
+    private readonly SteppingClock _clock = new(DateTimeOffset.UnixEpoch);
+    private readonly WorkSignal _signals;
     private readonly ViewLibraryServiceTests.ViewFixture _fixture = new(contentKind: ViewContentKinds.Documents);
     private readonly RecordingOperationRepository _operations;
     private readonly DocumentTextReadOperationWorker _worker;
 
     public DocumentTextReadWorkerPinTests()
     {
+        _signals = new WorkSignal(_clock);
         _operations = new RecordingOperationRepository(_fixture.Operations);
         _worker = new DocumentTextReadOperationWorker(_operations, _signals, _fixture.TextReader, NullLogger<DocumentTextReadOperationWorker>.Instance);
     }
@@ -113,27 +115,22 @@ public sealed class DocumentTextReadWorkerPinTests : IDisposable
     [Fact]
     public async Task WhenTheListIsEmpty_TheLoopWaitsForWork_AndAfterAnErrorLooksAgainAfterFive()
     {
-        _operations.FailNextLeases(1);
-
-        await _worker.StartAsync(CancellationToken.None);
-        await WorkerPin.AssertWaitsForWorkAsync(_operations, _signals, MediaOperationType.ViewDocumentTextRead, looks: 2);
-        await _worker.StopAsync(CancellationToken.None);
-
-        var leases = _operations.LeaseSnapshot();
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(4.8), TimeSpan.FromSeconds(8));
+        await WorkerPin.AssertFailureWaitAsync(_worker, _operations, _clock, 5, _signals, MediaOperationType.ViewDocumentTextRead);
     }
 }
 
 /// <summary>Pins how the auto-filing worker uses the shared task list (health pass WP17: written before the move to the shared base).</summary>
 public sealed class DocumentApplyRulesWorkerPinTests : IDisposable
 {
-    private readonly WorkSignal _signals = new();
+    private readonly SteppingClock _clock = new(DateTimeOffset.UnixEpoch);
+    private readonly WorkSignal _signals;
     private readonly ViewLibraryServiceTests.ViewFixture _fixture = new(contentKind: ViewContentKinds.Documents, withFiling: true);
     private readonly RecordingOperationRepository _operations;
     private readonly DocumentApplyRulesOperationWorker _worker;
 
     public DocumentApplyRulesWorkerPinTests()
     {
+        _signals = new WorkSignal(_clock);
         _operations = new RecordingOperationRepository(_fixture.Operations);
         _worker = new DocumentApplyRulesOperationWorker(
             _operations, _signals, new DocumentFilingService(_fixture.FilingRepository!, NullLogger<DocumentFilingService>.Instance),
@@ -219,14 +216,7 @@ public sealed class DocumentApplyRulesWorkerPinTests : IDisposable
     [Fact]
     public async Task WhenTheListIsEmpty_TheLoopWaitsForWork_AndAfterAnErrorLooksAgainAfterFive()
     {
-        _operations.FailNextLeases(1);
-
-        await _worker.StartAsync(CancellationToken.None);
-        await WorkerPin.AssertWaitsForWorkAsync(_operations, _signals, MediaOperationType.ViewDocumentApplyRules, looks: 2);
-        await _worker.StopAsync(CancellationToken.None);
-
-        var leases = _operations.LeaseSnapshot();
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(4.8), TimeSpan.FromSeconds(8));
+        await WorkerPin.AssertFailureWaitAsync(_worker, _operations, _clock, 5, _signals, MediaOperationType.ViewDocumentApplyRules);
     }
 }
 
@@ -248,9 +238,9 @@ public sealed class DocumentOcrWorkerPinTests : IDisposable
 
     public void Dispose() => _fixture.Dispose();
 
-    private DocumentOcrOperationWorker Worker(DocumentOcrWorkerTiming? timing = null) => new(
+    private DocumentOcrOperationWorker Worker(DocumentOcrWorkerTiming? timing = null, TimeProvider? clock = null) => new(
         _operations,
-        new WorkSignal(),
+        new WorkSignal(clock),
         new DocumentOcrService(_fixture.Repository, _fixture.Configuration, _ocr, OcrEngineRoom.For(_ocr, _fixture.Configuration), NullLogger<DocumentOcrService>.Instance),
         _fixture.OcrQueue!,
         new ManualPlaybackProbe(),
@@ -337,14 +327,8 @@ public sealed class DocumentOcrWorkerPinTests : IDisposable
     [Fact]
     public async Task AfterAnUnexpectedError_TheLoopLooksAgainAfterFiveSeconds()
     {
-        _operations.FailNextLeases(1);
-        var worker = Worker(DocumentOcrWorkerTiming.Default with { IdleDelay = TimeSpan.FromSeconds(30) });
-
-        await worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount >= 2, TimeSpan.FromSeconds(20)));
-        await worker.StopAsync(CancellationToken.None);
-
-        var leases = _operations.LeaseSnapshot();
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(4.8), TimeSpan.FromSeconds(8));
+        var clock = new SteppingClock(DateTimeOffset.UnixEpoch);
+        var worker = Worker(DocumentOcrWorkerTiming.Default with { IdleDelay = TimeSpan.FromSeconds(30) }, clock);
+        await WorkerPin.AssertFailureWaitAsync(worker, _operations, clock, 5);
     }
 }

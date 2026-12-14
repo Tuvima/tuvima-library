@@ -685,6 +685,22 @@ public sealed class NativeApiForwarderTests
         Assert.True(throttle.TryAcquire("10.0.0.99"));
     }
 
+    [Fact]
+    public async Task PairingPoll_PreservesTheEnginesSlowDownResponseAndRetryDeadline()
+    {
+        await using var engine = await TestApplication.StartThrottledEngineAsync();
+        await using var dashboard = await TestApplication.StartDashboardAsync(engine.Address);
+        using var client = new HttpClient { BaseAddress = dashboard.Address };
+        using var response = await client.PostAsJsonAsync("/api/v1/oauth/token", new { client_id = "test" });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.Equal(TimeSpan.FromSeconds(17), response.Headers.RetryAfter?.Delta);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var error = Assert.IsType<OAuthErrorResponse>(await response.Content.ReadFromJsonAsync<OAuthErrorResponse>());
+        Assert.Equal("slow_down", error.Error);
+        Assert.Equal(17, error.Interval);
+    }
+
     private sealed class ManualClock : TimeProvider
     {
         private DateTimeOffset now = new(2026, 10, 8, 12, 0, 0, TimeSpan.Zero);
@@ -711,6 +727,15 @@ public sealed class NativeApiForwarderTests
                 // A hostile Engine response must not be able to plant cookies on an app.
                 context.Response.Headers.SetCookie = "engine=1";
                 return Task.CompletedTask;
+            }));
+
+        public static Task<TestApplication> StartThrottledEngineAsync() =>
+            StartAsync(null, app => app.Run(context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                context.Response.Headers.RetryAfter = "17";
+                context.Response.Headers.CacheControl = "no-store";
+                return context.Response.WriteAsJsonAsync(new OAuthErrorResponse { Error = "slow_down", Interval = 17 });
             }));
 
         public static Task<TestApplication> StartDashboardAsync(Uri engine) =>

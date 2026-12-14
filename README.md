@@ -95,6 +95,8 @@ Other ways to install:
 
 Accept a [Library invitation](https://docs.tuvima.com/products/library/guides/away-from-home/invite-friends/) in your browser, then pair your devices. Kids profiles go Home if they follow a Recycle bin link. To open a router port through Library, first set a password or passkey for a server administrator.
 
+Remote access recognizes an available household Tuvima ID for members. Administrators still need a password or passkey and must use two-step verification when signing in with Tuvima ID. If the server is busy while pairing a phone or TV, it tells the app how long to wait before asking again.
+
 Watch Together chat goes through Tuvima Social. Messages are not end-to-end encrypted and are deleted when the session ends. Tuvima staff never review chat. You can mute or block someone and ask your server owner for help.
 
 - Your media, catalogue, artwork and optional AI models stay on your own machine.
