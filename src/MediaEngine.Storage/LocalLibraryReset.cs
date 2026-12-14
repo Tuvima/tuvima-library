@@ -1,17 +1,17 @@
+#if DEBUG
 using System.Text.Json;
 using Dapper;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Services;
-using MediaEngine.Storage;
 using MediaEngine.Storage.Backup;
 using Microsoft.Data.Sqlite;
 
-namespace MediaEngine.Api.DevSupport;
+namespace MediaEngine.Storage;
 
 /// <summary>Runs under the Engine process lease, before any hosted worker or watcher has opened the store.</summary>
-internal static class LocalLibraryReset
+public static class LocalLibraryReset
 {
-    internal static void Prepare(string config, bool fresh)
+    public static void Prepare(string config, bool fresh)
     {
         if (!File.Exists(Path.Combine(config, "core.json")) ||
             File.Exists(Path.Combine(config, "real-media-harness.json")) ||
@@ -92,11 +92,13 @@ internal static class LocalLibraryReset
         Console.WriteLine($"Previous database: {backup}");
     }
 
-    internal static void ClearCatalogue(SqliteConnection db)
+    internal static void ClearCatalogue(SqliteConnection db) =>
+        DatabaseConnection.ExecuteStartupTransaction(db, transaction => ClearCatalogue(db, transaction));
+
+    private static void ClearCatalogue(SqliteConnection db, SqliteTransaction transaction)
     {
         // Keep foreign keys active. Cascades clear dependent credits, bookmarks and track rows.
         // Only catalogue state is disposable. Unknown tables, authentication, settings and View are left alone.
-        using var transaction = db.BeginTransaction();
         // Use the same list of rebuildable records as backup/restore. View and its documents,
         // the TV guide and the private gallery have separate scanners and are not reset here.
         // entity_artwork_links restricts deletion of any image that is still referenced.
@@ -120,6 +122,6 @@ internal static class LocalLibraryReset
             DELETE FROM folder_first_checks;
             DELETE FROM search_index;
             """, transaction: transaction);
-        transaction.Commit();
     }
 }
+#endif

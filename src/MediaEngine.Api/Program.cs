@@ -115,7 +115,7 @@ if (launchingSamples || resetting)
     }
     else
     {
-        LocalLibraryReset.Prepare(launchConfig, fresh: args[0] == "--fresh-database-confirmed");
+        MediaEngine.Storage.LocalLibraryReset.Prepare(launchConfig, fresh: args[0] == "--fresh-database-confirmed");
     }
 
     args = [];
