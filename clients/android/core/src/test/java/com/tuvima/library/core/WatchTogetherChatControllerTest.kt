@@ -9,7 +9,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -356,7 +355,7 @@ class WatchTogetherChatControllerTest {
     }
 
     @Test
-    fun theMenuMutesBlocksAndReportsOneMessageThroughTheRoomOnly() = runBlocking {
+    fun theMenuMutesAndBlocksThroughTheRoomOnly() = runBlocking {
         pass.set("pass-1", clock + 21_600_000L)
         val chat = controller()
         chat.follow("session-1")
@@ -378,16 +377,12 @@ class WatchTogetherChatControllerTest {
         assertTrue("jo-seat" !in chat.state.value.room.mutedSeats)
 
         chat.openMenu("m1", "jo-seat", "Jordan")
-        chat.beginReport()
-        assertTrue(chat.state.value.reporting)
-        chat.sendReport("illegal_content", "note")
+        chat.toggleBlock(chat.state.value.menu!!)
         assertNull(chat.state.value.menu)
-        val report = sockets.last.sent.last()
-        assertEquals("report", report.getString("t"))
-        assertEquals("m1", report.getString("messageId"))
+        assertTrue("jo-seat" in chat.state.value.room.blockedSeats)
+        assertEquals("block", sockets.last.sent.last().getString("t"))
         // Nothing about the message went to the Engine.
         assertTrue(engine.calls.none { it.contains("report") || it.contains("hello") })
-        assertNotNull(report)
     }
 
     @Test

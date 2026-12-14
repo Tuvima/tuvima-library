@@ -48,7 +48,7 @@ public struct WatchTogetherChatState: Equatable, Sendable {
     public var panelOpen = false
     /// The room has been started for this person at least once; the connection then stays until they leave.
     public var started = false
-    /// One quiet sentence (a limit reached, "Chat is unavailable", a report sent), or nil.
+    /// One quiet sentence (a limit reached, "Chat is unavailable"), or nil.
     public var note: String?
     /// "Try again" makes sense (the chat service was busy or unreachable).
     public var canRetry = false
@@ -60,7 +60,6 @@ public struct WatchTogetherChatState: Equatable, Sendable {
     public var roomHeading: String?
     public var typingLine = ""
     public var menu: ChatMenuTarget?
-    public var reportingOpen = false
     /// The device sign-in code to show, large, while the person has to approve one at Tuvima ID (spec v5 D38).
     public var signIn: ChatDeviceCode?
     public var rows: [ChatRow] = []
@@ -155,7 +154,7 @@ public final class WatchTogetherChat: ObservableObject {
 
     @Published public private(set) var state = WatchTogetherChatState()
 
-    /// False on a television: it reads the room and reacts, and never writes, mutes, blocks or reports.
+    /// False on a television: it reads the room and reacts, and never writes, mutes or blocks.
     public let canWrite: Bool
 
     private let api: any WatchTogetherChatServing
@@ -293,7 +292,6 @@ public final class WatchTogetherChat: ObservableObject {
         update {
             $0.panelOpen = false
             $0.menu = nil
-            $0.reportingOpen = false
         }
     }
 
@@ -380,19 +378,13 @@ public final class WatchTogetherChat: ObservableObject {
         guard canWrite else { return }
         update {
             $0.menu = ChatMenuTarget(messageID: messageID, seat: seat, name: name)
-            $0.reportingOpen = false
         }
     }
 
     public func closeMenu() {
         update {
             $0.menu = nil
-            $0.reportingOpen = false
         }
-    }
-
-    public func beginReport() {
-        if state.menu != nil { update { $0.reportingOpen = true } }
     }
 
     /// Hides (or shows again) one profile's messages on this connection only. Nobody is told.
@@ -411,13 +403,6 @@ public final class WatchTogetherChat: ObservableObject {
         applyHidden(seat)
         _ = send(ChatFrames.moderation(blocked ? "block" : "unblock", seat: seat) ?? "")
         closeMenu()
-    }
-
-    /// Sends the report for the message whose options are open. The note is sent to the room and nowhere else.
-    @discardableResult
-    public func report(reason: String, note: String) -> Bool {
-        guard canWrite, let menu = state.menu, let frame = ChatFrames.report(messageID: menu.messageID, reason: reason, note: note) else { return false }
-        return send(frame)
     }
 
     /// "Try again" after a note about a busy or unreachable chat service.
@@ -454,10 +439,7 @@ public final class WatchTogetherChat: ObservableObject {
         update {
             $0.phase = .idle
             $0.started = false
-            $0.peopleHere = 0
             $0.signIn = nil
-            $0.rows = []
-            $0.typingLine = ""
         }
     }
 
@@ -614,14 +596,8 @@ public final class WatchTogetherChat: ObservableObject {
             retryOrEnd(reason)
         case .error(let code):
             if let note = WatchTogetherChatWording.noteForError(code, caps: state.caps) { update { $0.note = note } }
-        case .ok(let kind):
-            if kind == "report" {
-                update {
-                    $0.note = WatchTogetherChatWording.reportSent
-                    $0.reportingOpen = false
-                    $0.menu = nil
-                }
-            }
+        case .ok:
+            break
         }
     }
 
@@ -722,6 +698,15 @@ public final class WatchTogetherChat: ObservableObject {
         unreadTold = false
         waitingForPanel = false
         attempt = 0
+        update {
+            $0.rows = []
+            $0.peopleHere = 0
+            $0.typingLine = ""
+            $0.menu = nil
+            $0.unread = false
+            $0.mutedSeats = []
+            $0.blockedSeats = []
+        }
     }
 
     private func teardown() {

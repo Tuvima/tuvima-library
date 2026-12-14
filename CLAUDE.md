@@ -78,6 +78,8 @@ Only one Engine may run on the machine at a time, across all sessions: claim the
 11. `git add -A`, merge work Shy hasn't approved (see Agent workflow step 9), or commit `*.db`, `bin/`, `obj/`, `.vs/`, `.idea/`, `tuvima_master.json`, `appsettings.*.json` with real keys, `.codex/`, `site/`, or QA screenshots (those stay in ignored `.tmp/`).
 12. Present guesses as facts — name the options and ask Shy.
 
+Watch Together chat follows [the self-hosted contract, sections 0a and 14](engineering/contracts/self-hosted-apps-contract.md). The server owner moderates. Keep personal mute and block, owner removal and undo, and playback position updates. Never offer chat reporting or retain messages after a session. All clients use the Engine's first-use notice.
+
 ## Where things live
 
 | Need | Read |

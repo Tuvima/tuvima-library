@@ -18,8 +18,8 @@ public static class WatchTogetherChatCardWording
         "Chat goes through Tuvima, not through this Library.",
         "It is not end-to-end encrypted.",
         "Tuvima can read it while it is kept.",
-        "It is kept only while the session lasts, and deleted within 10 minutes after it ends.",
-        "Reports go to Tuvima staff with a few earlier messages.",
+        "Messages are kept only while the session lasts and are deleted when it ends.",
+        "Only the server owner moderates chat. Tuvima staff never review it. Tell the owner if you need help.",
         "The film and your Library's details are never sent.",
     ];
 }

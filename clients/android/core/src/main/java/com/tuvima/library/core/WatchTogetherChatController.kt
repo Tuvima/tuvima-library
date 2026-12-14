@@ -48,7 +48,6 @@ data class WatchTogetherChatUiState(
     /** A quiet note about an action (the switch was refused). Room notes are in [room]. */
     val note: String? = null,
     val menu: ChatMenuTarget? = null,
-    val reporting: Boolean = false,
     val room: WatchTogetherChatRoomState = WatchTogetherChatRoomState(),
 ) {
     /** Chat is not this person's: draw nothing about it, not a button, a card, a line or a reaction row (D36). */
@@ -169,7 +168,7 @@ class WatchTogetherChatController(
     }
 
     fun closePanel() {
-        mutable.update { it.copy(panelOpen = false, menu = null, reporting = false) }
+        mutable.update { it.copy(panelOpen = false, menu = null) }
         client?.setVisible(false)
     }
 
@@ -242,7 +241,13 @@ class WatchTogetherChatController(
         client = room
         mutable.update { it.copy(started = true, signIn = ChatSignInState.None, passEnded = false) }
         room.setVisible(mutable.value.panelOpen)
-        mirrorJob = scope.launch { room.state.collect { latest -> mutable.update { it.copy(room = latest) } } }
+        mirrorJob = scope.launch {
+            room.state.collect { latest ->
+                mutable.update {
+                    it.copy(room = latest, menu = if (latest.phase == WatchTogetherChatPhase.Stopped) null else it.menu)
+                }
+            }
+        }
         roomJob = scope.launch {
             room.run()
             // The room stopped because this app holds no pass (it ended between two looks): offer the code, once.
@@ -291,7 +296,7 @@ class WatchTogetherChatController(
         roomJob = null
         mirrorJob = null
         client = null
-        mutable.update { it.copy(started = false, room = WatchTogetherChatRoomState(), menu = null, reporting = false) }
+        mutable.update { it.copy(started = false, room = WatchTogetherChatRoomState(), menu = null) }
     }
 
     private fun stopEverything() {
@@ -324,13 +329,9 @@ class WatchTogetherChatController(
     }
 
     fun openMenu(messageId: String, seat: String, name: String) =
-        mutable.update { it.copy(menu = ChatMenuTarget(messageId, seat, name), reporting = false) }
+        mutable.update { it.copy(menu = ChatMenuTarget(messageId, seat, name)) }
 
-    fun closeMenu() = mutable.update { it.copy(menu = null, reporting = false) }
-
-    fun beginReport() {
-        if (mutable.value.menu != null) mutable.update { it.copy(reporting = true) }
-    }
+    fun closeMenu() = mutable.update { it.copy(menu = null) }
 
     fun toggleMute(target: ChatMenuTarget) {
         val room = client ?: return
@@ -346,14 +347,7 @@ class WatchTogetherChatController(
 
     // The room's list is mirrored from the connection on another coroutine; a mute or block is shown at once rather than a moment later.
     private fun closeMenuWith(room: WatchTogetherChatClient) =
-        mutable.update { it.copy(menu = null, reporting = false, room = room.state.value) }
-
-    /** Sends the report of the open message (the optional note goes to the room only, never to the Engine). */
-    fun sendReport(reason: String, note: String?) {
-        val target = mutable.value.menu ?: return
-        client?.report(target.messageId, reason, note)
-        closeMenu()
-    }
+        mutable.update { it.copy(menu = null, room = room.state.value) }
 
     private companion object {
         const val STATUS_EVERY_MS = 10_000L

@@ -8,7 +8,6 @@ import org.json.JSONObject
 
 object WatchTogetherChatLimits {
     const val SAY_CHARS = 500
-    const val REPORT_NOTE_CHARS = 1000
     const val FRAME_BYTES = 4096
     const val SAY_INTERVAL_MS = 1_000L
     const val REACT_INTERVAL_MS = 200L
@@ -23,7 +22,6 @@ object WatchTogetherChatLimits {
 }
 
 val WATCH_TOGETHER_CHAT_REACTION_CODES: List<String> = WatchTogetherChatWording.REACTIONS.map { it.first }
-val WATCH_TOGETHER_CHAT_REPORT_CODES: List<String> = WatchTogetherChatWording.REPORT_REASONS.map { it.first }
 
 /** What a say frame's text check found. */
 sealed interface ChatSayCheck {
@@ -108,19 +106,6 @@ object WatchTogetherChatProtocol {
     /** `mute`, `unmute`, `block` or `unblock` of one seat. */
     fun whoFrame(kind: String, seat: String): String? =
         if (kind in WHO_FRAMES) encodeFrame(JSONObject().put("t", kind).put("who", seat)) else null
-
-    /** The report frame, with the optional note cut until the whole frame fits in 4 KB; null for a reason or message the room would refuse. */
-    fun reportFrame(messageId: String?, reason: String?, note: String?): String? {
-        if (messageId.isNullOrEmpty() || reason !in WATCH_TOGETHER_CHAT_REPORT_CODES) return null
-        var text = note?.trim().orEmpty().take(WatchTogetherChatLimits.REPORT_NOTE_CHARS)
-        while (true) {
-            val frame = JSONObject().put("t", "report").put("messageId", messageId).put("reason", reason)
-            if (text.isNotEmpty()) frame.put("note", text)
-            encodeFrame(frame)?.let { return it }
-            if (text.isEmpty()) return null
-            text = text.take((text.length * 0.8).toInt())
-        }
-    }
 
     /** Only a web-socket address is ever opened. */
     fun isSocketAddress(address: String?): Boolean = address != null && SOCKET_ADDRESS.matches(address)
