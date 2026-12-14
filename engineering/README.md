@@ -640,4 +640,4 @@ Published pages are listed in `website/publication.json`; status comes from each
 | [tools/test-data/VIEW_PHOTO_HARNESS.md](../tools/test-data/VIEW_PHOTO_HARNESS.md) | Current |
 | [website/LICENSES.md](../website/LICENSES.md) | Current |
 | [website/README.md](../website/README.md) | Current |
-| [tools/reports/](../tools/reports/) | Historical — 471 generated QA report files |
+| [tools/reports/](../tools/reports/) | Historical QA evidence and generated reports |
