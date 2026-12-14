@@ -90,6 +90,7 @@ public sealed partial class DetailsOverlayGuardrailTests
         ["Components/Pages/Settings.razor"] = (3, "A Kids profile or a page switched off for this device goes Home; your own id under Household opens My profile, replacing the entry so Back does not return to a page that does not exist (an address that is not a Settings page shows the not-found page in place, with no replace)."),
         ["Components/Pages/SetupPage.razor"] = (1, "Full reload to Home or the sign-in page when setup ends."),
         ["Components/Pages/MyListPage.razor.cs"] = (4, "My List rewriting its own kind and sort address."),
+        ["Components/Pages/RecycleBinPage.razor"] = (1, "A denied Recycle bin visit always goes Home and removes the inaccessible address from Back history."),
         ["Components/Pages/ShelfGridPage.razor.cs"] = (4, "The View all grid rewriting its own sort and filter address."),
         ["Shared/MainLayout.razor"] = (1, "Full reload to the profile picker."),
         ["Services/Navigation/DetailsOverlayState.cs"] = (4, "The overlay's own replaces (DetailsOverlayNavigation and dismissal), which carry their history state."),

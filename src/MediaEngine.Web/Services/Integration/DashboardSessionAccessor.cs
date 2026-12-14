@@ -234,6 +234,12 @@ public sealed class DashboardSessionAccessor
     public bool HasAction(string capability) =>
         Authority?.ActionCapabilities.Contains(capability, StringComparer.Ordinal) == true;
 
+    public bool CanBrowseRecycleBin =>
+        Authority is { AccountEnabled: true, GrantEnabled: true } authority
+        && authority.AccountId == AccountId && authority.ActiveProfileId == ActiveProfileId
+        && authority.ProfileGrants.Any(grant => grant.ProfileId == authority.ActiveProfileId
+            && grant.IsEnabled && !grant.IsRestricted);
+
     /// <summary>
     /// True when the Engine says the signed-in profile may edit item details ("metadata.manage"). Read-only information about an existing
     /// permission: it only decides whether Edit is offered, and the Engine still checks every save. An unknown or missing authority means no.
