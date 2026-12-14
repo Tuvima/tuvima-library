@@ -136,7 +136,7 @@ public sealed class RemoteAccessFlowTests : AsyncBunitContext
         Assert.Contains("Away from home: not set up", away.TextContent, StringComparison.Ordinal);
         Assert.Equal("Set up away-from-home access", cut.Find("[data-remote-action='set-up']").TextContent.Trim());
         Assert.Equal("I already have a proxy or tunnel", cut.Find("[data-remote-action='own-address']").TextContent.Trim());
-        Assert.Contains("Outside access always needs a password", cut.Find("[data-remote-card='safety']").TextContent, StringComparison.Ordinal);
+        Assert.Contains("a server administrator with a password or passkey", cut.Find("[data-remote-card='safety']").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-remote-stepper]"));
         Assert.Empty(cut.FindAll("input[type='radio']"));
         Assert.DoesNotContain("Remote access is off", cut.Markup, StringComparison.Ordinal);
@@ -362,6 +362,8 @@ public sealed class RemoteAccessFlowTests : AsyncBunitContext
         Click(cut, "choose-tailscale");
 
         Assert.NotEmpty(cut.FindAll("[data-remote-row='everyone']"));
+        Assert.Contains("household Tuvima ID", cut.Find("[data-remote-row='everyone']").TextContent, StringComparison.Ordinal);
+        Assert.Contains("two-step verification", cut.Find("[data-remote-card='rule']").TextContent, StringComparison.Ordinal);
         Assert.False(cut.Find("[data-remote-action='continue']").HasAttribute("disabled"));
     }
 
@@ -454,7 +456,8 @@ public sealed class RemoteAccessFlowTests : AsyncBunitContext
 
         var away = cut.Find("[data-remote-card='away']");
         Assert.Contains("Away from home: on", away.TextContent, StringComparison.Ordinal);
-        Assert.Contains("Tailscale is the way in", away.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Tailscale connects you to Library", away.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Tuvima ID", away.TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-remote-action='set-up']"));
         Assert.Empty(cut.FindAll("[data-remote-action='turn-off']"));
 

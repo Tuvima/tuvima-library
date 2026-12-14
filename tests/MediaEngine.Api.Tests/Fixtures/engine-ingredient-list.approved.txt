@@ -604,6 +604,7 @@ Singleton MediaEngine.Application.Services.IPersonWorksReadService -> MediaEngin
 Singleton MediaEngine.Application.Services.IProfileOverviewReadService -> MediaEngine.Application.ReadServices.ProfileOverviewReadService
 Singleton MediaEngine.Application.Services.IReviewQueueReadService -> MediaEngine.Application.ReadServices.ReviewQueueReadService
 Singleton MediaEngine.Application.Services.ITuvimaIdAddress -> MediaEngine.Application.TuvimaId.TuvimaIdAddress
+Singleton MediaEngine.Application.Services.ITuvimaIdAvailability -> MediaEngine.Application.TuvimaId.TuvimaIdAvailability
 Singleton MediaEngine.Application.Services.ITuvimaIdHouseholdLogin -> MediaEngine.Application.TuvimaId.TuvimaIdHouseholdLogin
 Singleton MediaEngine.Application.Services.ITuvimaIdPlan -> MediaEngine.Application.TuvimaId.TuvimaIdPlanService
 Singleton MediaEngine.Application.Services.ITuvimaSocialClient -> MediaEngine.Application.TuvimaId.TuvimaSocialClient
@@ -648,7 +649,6 @@ Singleton MediaEngine.Application.Tools.IToolRequirementsService -> MediaEngine.
 Singleton MediaEngine.Application.Tools.IToolRuntimeProbe -> MediaEngine.Application.Tools.ToolRuntimeProbe
 Singleton MediaEngine.Application.Tools.ToolInstallPlatform -> instance of MediaEngine.Application.Tools.ToolInstallPlatform
 Singleton MediaEngine.Application.Tools.ToolLocationService -> MediaEngine.Application.Tools.ToolLocationService
-Singleton MediaEngine.Application.TuvimaId.ITuvimaIdAvailability -> MediaEngine.Application.TuvimaId.TuvimaIdAvailability
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdDiscovery -> MediaEngine.Application.TuvimaId.TuvimaIdDiscovery
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdEmailInvitations -> MediaEngine.Application.TuvimaId.TuvimaIdEmailInvitations
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdLinkService -> MediaEngine.Application.TuvimaId.TuvimaIdLinkService

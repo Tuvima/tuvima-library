@@ -49,6 +49,7 @@ public sealed partial class AppNameGuardrailTests
         new("src/MediaEngine.Application/LocalAssets/FileWrites/ViewProfileNameFormats.cs", "\"Tuvima Added By\"", "Name of the custom property Library writes into Word, Excel and PowerPoint files (batched write-back D7); a technical name that other tools read, so it stays as the spec fixes it."),
         new("src/MediaEngine.Api/DependencyInjection/TuvimaHttpClientRegistration.cs", "\"Tuvima Library/1.0", "User-Agent sent to metadata providers, who ask for a stable product name."),
         new("src/MediaEngine.Web/Services/Integration/ExternalAuthenticationRegistration.cs", "\"Tuvima-Library/1.0\"", "User-Agent sent to sign-in providers."),
+        new("src/MediaEngine.Application/Networking/RemoteCheckService.cs", "Tuvima ID", "The remote sign-in check names the separate household identity service."),
         new("src/MediaEngine.Api/Endpoints/TuvimaIdSignInEndpoints.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
         new("src/MediaEngine.Api/Security/TuvimaIdAdministratorGate.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
         new("src/MediaEngine.Application/TuvimaId/TuvimaIdIdTokenValidator.cs", "Tuvima ID", "Tuvima ID is the name of the separate Tuvima sign-in service (its own product, not this app), so people see it by that name."),
