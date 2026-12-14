@@ -75,6 +75,10 @@ public static class LibraryWorkFeedReadRepository
                     ROW_NUMBER() OVER (
                         PARTITION BY w.id
                         ORDER BY
+                            CASE WHEN w.media_type = 'Audiobooks' AND EXISTS (
+                                SELECT 1 FROM canonical_values cv
+                                WHERE cv.entity_id = ad.asset_id AND cv.key = 'audiobook_part_number' AND cv.value = '1'
+                            ) THEN 0 ELSE 1 END,
                             CASE WHEN ad.created_at IS NULL THEN 1 ELSE 0 END,
                             ad.created_at ASC,
                             ad.asset_id

@@ -89,6 +89,21 @@ public static class BaselineReport
                 $"{group.Count(i => i.People.Count != 0)} | {group.Count(i => i.TextTracks.Count != 0)} | {group.Count(i => i.Review.Any(r => r.Status == "Pending"))} |");
         }
 
+        md.AppendLine("\n## Identity, picture and credit checks\n");
+        md.AppendLine("Counts are files with a value. Recording links come from another part of the same recording. A linked contributor has a person QID. A portrait counts a saved local headshot reference for at least one credited person.\n");
+        md.AppendLine("| Kind | Job QID | Inherited recording | Primary | Background | Logo | Episode still | Linked contributor | Portrait |");
+        md.AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|");
+        foreach (var group in record.Items.GroupBy(i => i.MediaType).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            int Pictures(string role) => group.Count(i => i.Artwork.Any(a =>
+                a.Key.EndsWith("/" + role, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(a.Value.ContentHash)));
+            md.AppendLine($"| {Cell(group.Key)} | {group.Count(i => i.Identity.ResolvedQid is not null)} | " +
+                $"{group.Count(i => i.Identity.RecordingQid is not null)} | {Pictures("Primary")} | {Pictures("Background")} | " +
+                $"{Pictures("Logo")} | {group.Count(i => i.Values.TryGetValue("work", out var work)
+                    && work.Scalars.TryGetValue("episode_still", out var still) && !string.IsNullOrWhiteSpace(still.Value))} | " +
+                $"{group.Count(i => i.People.Any(p => p.Qid is not null))} | {group.Count(i => i.People.Any(p => p.HasPortrait))} |");
+        }
+
         if (generated)
         {
             md.AppendLine("\nSynthetic MP4s have no frames. Playback preview generation was disabled in this run's configuration.");

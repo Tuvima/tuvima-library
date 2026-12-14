@@ -186,6 +186,9 @@ public sealed class BaselineItem
 
 public sealed class BaselineIdentity
 {
+    [JsonPropertyName("recording_qid")]
+    public string? RecordingQid { get; set; }
+
     [JsonPropertyName("job_state")]
     public string? JobState { get; set; }
 
@@ -302,6 +305,10 @@ public sealed class BaselineArtwork
 
 public sealed class BaselinePerson
 {
+    [JsonPropertyName("has_portrait")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasPortrait { get; set; }
+
     [JsonPropertyName("role")]
     public string Role { get; set; } = string.Empty;
 

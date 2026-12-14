@@ -239,6 +239,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 | Doc | Status |
 |---|---|
 | [Faster detail pages in Tuvima Library](reports/2026-12-12-detail-performance.md) | 2026-12-12 · Engine fixes, Blazor rendering, Home refreshes and browser timings. |
+| [Ingestion coverage after the matching changes](reports/2026-12-13-ingestion-coverage-results.md) | 2026-12-13 · Before and after results, match checks, provider recovery and timing for the full generated catalogue. |
 | [Ingestion coverage by media type](reports/2026-12-13-ingestion-coverage.md) | 2026-12-13 · Provider data, Wikidata, artwork, credits and specific gaps in the generated catalogue. |
 | [Wikidata reliability and fresh ingestion](reports/2026-12-12-wikidata-reliability.md) | 2026-12-13 · Live comparisons, offline replay limitations and cross-format ordering. |
 | [Metadata and identity verification](reports/2026-12-12-ingestion-completion.md) | 2026-12-12 · Full scan, regression checks and release conditions. |

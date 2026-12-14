@@ -79,7 +79,8 @@ public sealed class BridgeFallbackResolvers
                 lineage?.TargetForSelfScope,
                 ct: ct).ConfigureAwait(false);
 
-            if (match is null || string.IsNullOrWhiteSpace(match.WikidataQid))
+            if (match is null || string.IsNullOrWhiteSpace(match.WikidataQid)
+                || (BookEvidence.RequiresIndependentCheck(ctx) && !BookEvidence.ExactTitle(ctx.TitleHint, match.Title)))
             {
                 return;
             }
@@ -132,6 +133,11 @@ public sealed class BridgeFallbackResolvers
                         CorrelationKey = $"comic-series-rollup:{rollupKey}",
                         MediaType = MediaType.Comics,
                         Strategy = ResolveStrategy.Auto,
+                        IsComicRunLookup = true,
+                        ComicVolume = ctx.ComicVolume,
+                        ComicWriter = ctx.ComicWriter,
+                        ComicPublisher = ctx.ComicPublisher,
+                        ComicStartYear = ctx.ComicStartYear,
                         BridgeIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
                         WikidataProperties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
                         IsEditionAware = false,

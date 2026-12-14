@@ -11,6 +11,16 @@ public sealed class VideoStillFrameServiceTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima-stills-{Guid.NewGuid():N}");
 
+    [Fact]
+    public void InvalidThumbnailDoesNotHideTheNextLocalPicture()
+    {
+        var video = Path.Combine(_root, "clip.mp4");
+        File.WriteAllText(Path.Combine(_root, "clip.jpg"), "not an image");
+        var bytes = Busy();
+        File.WriteAllBytes(Path.Combine(_root, "clip-thumb.png"), bytes);
+        Assert.Equal(bytes, FolderCoverImageReader.TryReadForVideo(video, _root)?.Bytes);
+    }
+
     public VideoStillFrameServiceTests() => Directory.CreateDirectory(_root);
 
     public void Dispose() => Directory.Delete(_root, recursive: true);

@@ -149,6 +149,26 @@ internal static class BridgeLookupHints
         return null;
     }
 
+    internal static string? ComicVolumeOf(IReadOnlyList<CanonicalValue> values, MediaType type, Guid? parent)
+    {
+        if (type != MediaType.Comics || parent is null)
+        {
+            return null;
+        }
+
+        var ids = values.Where(c => c.EntityId == parent && c.Key == BridgeIdKeys.ComicVineVolumeId
+                && c.WinningProviderId == WellKnownProviders.ComicVine && !c.IsConflicted)
+            .Select(c => c.Value.Trim()).Distinct().ToArray();
+        return ids.Length == 1 && ids[0].Length > 0 && ids[0][0] != '0' && ids[0].All(char.IsAsciiDigit)
+            ? "4050-" + ids[0] : null;
+    }
+
+    internal static string? ComicPublisherOf(
+        IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, IReadOnlyList<CanonicalArrayEntry>>>? arrays,
+        MediaType type, Guid? parent) =>
+        type == MediaType.Comics && parent.HasValue && arrays is not null
+            ? arrays.GetValueOrDefault(parent.Value)?.GetValueOrDefault("publisher")?.FirstOrDefault()?.Value : null;
+
     internal static string? AlbumCredit(
         IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, IReadOnlyList<CanonicalArrayEntry>>> arrays,
         Guid fileId, Guid? trackId, Guid? albumId)

@@ -106,6 +106,7 @@ public static class MetadataFieldConstants
     /// <summary>How the video was identified: youtube_id, info_json, nfo or file_name.</summary>
     public const string VideoIdentifiedBy = "video_identified_by";
     /// <summary>The YouTube video ID found in the file name or its .info.json.</summary>
+    public const string VideoChannel = "video_channel";
     public const string YoutubeVideoId = "youtube_video_id";
     /// <summary>"youtube" once an online lookup matched the video (by its ID in the file name, or a link a person pasted). Absent means not matched.</summary>
     public const string VideoLookupSource = "video_lookup_source";

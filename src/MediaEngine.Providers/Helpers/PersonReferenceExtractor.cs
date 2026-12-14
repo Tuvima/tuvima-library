@@ -5,6 +5,7 @@ using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Models;
+using MediaEngine.Providers.Services;
 
 namespace MediaEngine.Providers.Helpers;
 
@@ -74,6 +75,7 @@ public static class PersonReferenceExtractor
 
         // QID-first: only emit references with a confirmed Wikidata QID.
         return CollapseEquivalentRoles(refs
+            .Where(r => !IsCompilationPlaceholder(r, mediaType))
             .Where(r => !string.IsNullOrEmpty(r.WikidataQid))
             .GroupBy(r => $"{r.WikidataQid}::{r.Role}", StringComparer.OrdinalIgnoreCase)
             .Select(g => g.First())
@@ -122,6 +124,7 @@ public static class PersonReferenceExtractor
         }
 
         return refs
+            .Where(r => !IsCompilationPlaceholder(r, mediaType))
             .Where(r => string.IsNullOrEmpty(r.WikidataQid) && !string.IsNullOrWhiteSpace(r.Name))
             .GroupBy(r => $"{r.Role}::{r.Name}".ToUpperInvariant())
             .Select(g => g.First())
@@ -169,12 +172,19 @@ public static class PersonReferenceExtractor
         }
 
         return CollapseEquivalentRoles(refs
+            .Where(r => !IsCompilationPlaceholder(r, mediaType))
             .GroupBy(r => $"{r.Role}::{r.WikidataQid ?? r.Name}", StringComparer.OrdinalIgnoreCase)
             .Select(g => g.First())
             .ToList());
     }
 
     // ── Private helpers ──────────────────────────────────────────────────────
+
+    // Wikidata also represents "various artists" as an entity. Keep the album attribution
+    // but never materialize a person for that placeholder, including localized labels.
+    private static bool IsCompilationPlaceholder(PersonReference reference, MediaType type) =>
+        type == MediaType.Music && (reference.WikidataQid == "Q3108914"
+            || PersonReconciliationService.IsPlaceholderName(reference.Name));
 
     private static string ResolvePerformerRole(MediaType mediaType) => mediaType switch
     {

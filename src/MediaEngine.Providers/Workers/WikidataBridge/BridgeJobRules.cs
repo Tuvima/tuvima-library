@@ -17,7 +17,9 @@ internal static class BridgeJobRules
     {
         return string.IsNullOrWhiteSpace(ctx.ResolvedQid)
             && !string.IsNullOrWhiteSpace(ctx.TitleHint)
-            && string.Equals(ctx.Job.State, IdentityJobState.RetailMatched.ToString(), StringComparison.OrdinalIgnoreCase)
+            && (string.Equals(ctx.Job.State, IdentityJobState.RetailMatched.ToString(), StringComparison.OrdinalIgnoreCase)
+                || (BookEvidence.CanVerifyAmbiguousBook(ctx) && ctx.SeriesPosition is null
+                    && ctx.BridgeIds.Any(e => e.IdType is BridgeIdKeys.Isbn10 or BridgeIdKeys.Isbn13)))
             && ctx.MediaType is MediaType.Books or MediaType.Audiobooks;
     }
 
@@ -34,6 +36,11 @@ internal static class BridgeJobRules
     {
         var volume = ctx.BridgeIds.FirstOrDefault(entry =>
             string.Equals(entry.IdType, BridgeIdKeys.ComicVineVolumeId, StringComparison.OrdinalIgnoreCase));
+        if (ctx.ComicVolume is { } typed)
+        {
+            return $"volume:{typed}|{ctx.ComicStartYear}|{ctx.ComicPublisher}|{ctx.LanguageHint?.ToLowerInvariant()}";
+        }
+
         var run = volume is not null
             ? $"volume:{volume.IdValue}"
             : $"series:{ctx.SeriesHint!.Trim().ToLowerInvariant()}";

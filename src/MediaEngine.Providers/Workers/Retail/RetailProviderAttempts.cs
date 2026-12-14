@@ -81,6 +81,7 @@ public sealed class RetailProviderAttempts
         var providerRank = 0;
         var providerFailures = 0;
         DateTimeOffset? retryAt = null;
+        var pauses = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
         // Failures where the provider rejected our request (HTTP 4xx). When these are the only
         // failures the job consumes its poison budget instead of waiting for a provider forever.
         var rejectedProviderFailures = 0;
@@ -212,6 +213,24 @@ public sealed class RetailProviderAttempts
                     && string.Equals(providerName, "musicbrainz", StringComparison.OrdinalIgnoreCase)
                     ? await manifests.TryReadTrackAsync(lineage, attemptHints, ct).ConfigureAwait(false)
                     : null;
+                // Only the configured return to a provider after accepting a fallback needs
+                // this wait. A cached release can still answer at once. Do not tie up a
+                // worker for a long outage when the fallback already identified this file.
+                if (reusedTrack is null && acceptedIdentity && !attempt.AllowAcceptedTransition
+                    && pauses.TryGetValue(providerName, out var deadline))
+                {
+                    var remaining = deadline - DateTimeOffset.UtcNow;
+                    if (remaining > TimeSpan.FromSeconds(5))
+                    {
+                        continue;
+                    }
+
+                    while (remaining > TimeSpan.Zero)
+                    {
+                        await Task.Delay((int)Math.Ceiling(remaining.TotalMilliseconds), ct).ConfigureAwait(false);
+                        remaining = deadline - DateTimeOffset.UtcNow;
+                    }
+                }
                 var claims = reusedTrack ?? await provider.FetchAsync(lookupRequest, ct);
                 if (claims.Count == 0)
                 {
@@ -445,6 +464,7 @@ public sealed class RetailProviderAttempts
                 if (ex is RateLimitedDependencyException { RetryAfter: { } pause })
                 {
                     var until = DateTimeOffset.UtcNow.Add(pause);
+                    pauses[providerName] = until;
                     if (retryAt is null || until > retryAt)
                     {
                         retryAt = until;

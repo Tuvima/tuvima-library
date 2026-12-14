@@ -21,7 +21,7 @@ internal static class BridgeEvidenceReader
             .ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
         // P31 and the qualifiers used for ordering are compared by ID or ordinal. Only names that
         // can actually be consumed as credits or series labels belong in the label request.
-        var names = selected.Where(p => p.Key is "P50" or "P86" or "P175" or "P179")
+        var names = selected.Where(p => p.Key is "P50" or "P86" or "P175" or "P179" or "P123")
             .SelectMany(p => p.Value).Select(c => c.Value)
             .OfType<WikidataValue>().Where(v => !string.IsNullOrWhiteSpace(v.EntityId)).ToArray();
         if (names.Length == 0)
@@ -36,7 +36,7 @@ internal static class BridgeEvidenceReader
             // prevent us from checking a writer's name.
             foreach (var (property, claims) in selected)
             {
-                if (property is not ("P50" or "P86" or "P175" or "P179"))
+                if (property is not ("P50" or "P86" or "P175" or "P179" or "P123"))
                 {
                     continue;
                 }

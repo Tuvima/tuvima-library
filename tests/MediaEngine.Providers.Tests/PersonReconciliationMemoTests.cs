@@ -53,7 +53,38 @@ public sealed class PersonReconciliationMemoTests
         Assert.Equal(afterFirst, handler.Requests);
     }
 
-    private sealed class CountingHandler(string? body = null) : HttpMessageHandler
+    [Fact]
+    public async Task ComicCreatorIdRequiresTheSameNameEvenWhenTheResultIsCached()
+    {
+        var handler = new CountingHandler("""{"success":1,"search":[],"query":{"search":[{"title":"Q123"}]},"entities":{"Q123":{"type":"item","id":"Q123","labels":{"en":{"language":"en","value":"Example Writer"}},"claims":{}}}}""");
+        var reconciler = new WikidataReconciler(
+            new HttpClient(handler, disposeHandler: false),
+            new WikidataReconcilerOptions { UserAgent = "Tuvima-Tests/1.0", MaxLag = 0 });
+        var service = new PersonReconciliationService(
+            new CoreOnlyLoader(), NullLogger<PersonReconciliationService>.Instance, reconciler);
+        var id = ExternalPersonId.ComicVinePerson("123");
+        var first = await service.SearchPersonAsync("Example Writer", "Author", externalId: id);
+        Assert.Equal("Q123", first?.WikidataQid);
+        Assert.Null(await service.SearchPersonAsync("Another Writer", "Author", externalId: id));
+    }
+
+    [Fact]
+    public async Task ProviderPauseOnCreatorIdIsNotANameMissOrPermissionToGuess()
+    {
+        var handler = new CountingHandler(paused: true);
+        var reconciler = new WikidataReconciler(
+            new HttpClient(handler, disposeHandler: false),
+            new WikidataReconcilerOptions { UserAgent = "Tuvima-Tests/1.0", MaxLag = 0, MaxRetries = 0 });
+        var service = new PersonReconciliationService(
+            new CoreOnlyLoader(), NullLogger<PersonReconciliationService>.Instance, reconciler);
+
+        var failure = await Assert.ThrowsAsync<WikidataProviderException>(() =>
+            service.SearchPersonAsync("Example Writer", "Author", externalId: ExternalPersonId.ComicVinePerson("123")));
+        Assert.True(failure.RetryAtUtc > DateTimeOffset.UtcNow.AddMinutes(9));
+        Assert.Equal(1, handler.Requests);
+    }
+
+    private sealed class CountingHandler(string? body = null, bool paused = false) : HttpMessageHandler
     {
         private int _requests;
 
@@ -62,6 +93,12 @@ public sealed class PersonReconciliationMemoTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _requests);
+            if (paused)
+            {
+                var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+                response.Headers.RetryAfter = new(TimeSpan.FromMinutes(10));
+                return Task.FromResult(response);
+            }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(body ?? """{"success":1,"search":[],"query":{"search":[]},"entities":{}}""", Encoding.UTF8, "application/json"),

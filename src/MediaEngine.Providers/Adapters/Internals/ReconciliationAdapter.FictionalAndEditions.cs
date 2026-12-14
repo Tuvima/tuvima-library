@@ -884,9 +884,16 @@ public sealed partial class ReconciliationAdapter
         if (r.MediaType == MediaType.Comics)
         {
             realBridgeIds = ComicIssueEvidence.IssueIds(realBridgeIds);
+            if (r.ComicVolume is { } volume && r.IssueNumber is null && realBridgeIds.Count == 0
+                && r.IsComicRunLookup)
+            {
+                realBridgeIds[BridgeIdKeys.ComicVineVolumeId] = volume;
+            }
+
             properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 [BridgeIdKeys.ComicVineId] = "P5905",
+                [BridgeIdKeys.ComicVineVolumeId] = "P5905",
                 [ComicIssueEvidence.GcdIssue] = "P11308",
             };
         }
@@ -921,7 +928,8 @@ public sealed partial class ReconciliationAdapter
             // dependency search that this scope explicitly prohibits.
             Title = r.AllowConstrainedTextFallback ? title : null,
             Creator = r.Artist ?? r.Author,
-            Year = int.TryParse(r.Year, out var parsedYear) ? parsedYear : null,
+            Year = int.TryParse(r.MediaType == MediaType.Comics && r.IssueNumber is null
+                ? r.ComicStartYear ?? r.Year : r.Year, out var parsedYear) ? parsedYear : null,
             SeriesTitle = GetSeriesHint(r),
             SeasonNumber = r.SeasonNumber,
             EpisodeNumber = r.EpisodeNumber,
@@ -1018,6 +1026,8 @@ public sealed partial class ReconciliationAdapter
         // Wikidata identity is deliberately resolved at the root show. Episode
         // coordinates remain provider-local facts used by TMDB and subtitles.
         MediaType.TV => BridgeMediaKind.TvSeries,
+        MediaType.Comics when request.ComicVolume is not null && request.IssueNumber is null
+            && request.IsComicRunLookup => BridgeMediaKind.ComicSeries,
         MediaType.Comics when realBridgeIdCount > 0 => BridgeMediaKind.ComicIssue,
         MediaType.Comics => !string.IsNullOrWhiteSpace(request.SeriesTitle)
             ? BridgeMediaKind.ComicSeries

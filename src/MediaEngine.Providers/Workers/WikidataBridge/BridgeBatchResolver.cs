@@ -51,7 +51,7 @@ public sealed class BridgeBatchResolver
         }
 
         var resolveRequests = contexts
-            .Where(ctx => ctx.ResolvedQid is null && !ctx.LookupSkipped)
+            .Where(ctx => ctx.ResolvedQid is null && !ctx.LookupSkipped && !ctx.BookSourceConflict)
             .Select(ctx => _settings.BuildResolveRequest(ctx, ctx.Job.Id.ToString()))
             .ToList();
 
