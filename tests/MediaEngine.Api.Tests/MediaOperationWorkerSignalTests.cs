@@ -17,11 +17,11 @@ public sealed class MediaOperationWorkerSignalTests
     [Fact]
     public async Task AnIdleWorker_LooksAgainAtOnce_WhenATaskOfItsKindIsAnnounced_EvenWithASixtySecondSafetyTimer()
     {
-        var signals = new WorkSignal();
+        var clock = new SteppingClock(DateTimeOffset.UnixEpoch);
+        var signals = new WorkSignal(clock);
         var worker = new Probe(signals) { Safety = TimeSpan.FromSeconds(60) };
         await worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => worker.Polls >= 1, Prompt));
-        await Task.Delay(400);
+        await clock.ExpectTimerAsync(worker, worker.Safety);
         Assert.Equal(1, worker.Polls);
 
         signals.Raise(Probe.Kind);
@@ -33,13 +33,15 @@ public sealed class MediaOperationWorkerSignalTests
     [Fact]
     public async Task AnIdleWorker_DoesNotLookAgain_WhenATaskOfAnotherKindIsAnnounced()
     {
-        var signals = new WorkSignal();
+        var clock = new SteppingClock(DateTimeOffset.UnixEpoch);
+        var signals = new WorkSignal(clock);
         var worker = new Probe(signals) { Safety = TimeSpan.FromSeconds(60) };
         await worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => worker.Polls >= 1, Prompt));
+        await clock.ExpectTimerAsync(worker, worker.Safety);
 
         signals.Raise("a-kind-nobody-takes");
-        await Task.Delay(500);
+        // Wait until the watch has processed the unrelated signal and rearmed its timer.
+        Assert.True(await WorkerPin.UntilAsync(() => clock.TimersCreated >= 2, Prompt));
 
         Assert.Equal(1, worker.Polls);
         await worker.StopAsync(CancellationToken.None);
@@ -48,10 +50,13 @@ public sealed class MediaOperationWorkerSignalTests
     [Fact]
     public async Task AnIdleWorker_GivenNoSignal_StillLooksAgainOnTheSafetyTimer()
     {
-        var worker = new Probe(new WorkSignal()) { Safety = TimeSpan.FromMilliseconds(200) };
+        var clock = new SteppingClock(DateTimeOffset.UnixEpoch);
+        var worker = new Probe(new WorkSignal(clock)) { Safety = TimeSpan.FromMilliseconds(200) };
 
         await worker.StartAsync(CancellationToken.None);
 
+        clock.Fire(await clock.ExpectTimerAsync(worker, worker.Safety));
+        clock.Fire(await clock.ExpectTimerAsync(worker, worker.Safety));
         Assert.True(await WorkerPin.UntilAsync(() => worker.Polls >= 3, Prompt));
         await worker.StopAsync(CancellationToken.None);
     }
@@ -72,7 +77,7 @@ public sealed class MediaOperationWorkerSignalTests
             },
         };
         await worker.StartAsync(CancellationToken.None);
-        await inPass.WaitAsync(Prompt);
+        Assert.True(await inPass.WaitAsync(Prompt));
 
         signals.Raise(Probe.Kind);
         finishPass.Release();
@@ -81,39 +86,35 @@ public sealed class MediaOperationWorkerSignalTests
         await worker.StopAsync(CancellationToken.None);
     }
 
-    [Fact]
-    public async Task AWaitAPassAsksForOnPurpose_IsNotCutShortByASignal()
+    [Theory]
+    [InlineData(false, 1500)]
+    [InlineData(true, 600)]
+    public async Task ExplicitAndFailureWaits_AreNotCutShortByASignal(bool fail, int milliseconds)
     {
-        var signals = new WorkSignal();
-        var worker = new Probe(signals) { Safety = TimeSpan.FromSeconds(60), FirstWait = TimeSpan.FromMilliseconds(1500) };
-        await worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => worker.Polls >= 1, Prompt));
-
-        signals.Raise(Probe.Kind);
-        await Task.Delay(500);
-        Assert.Equal(1, worker.Polls);
-
-        Assert.True(await WorkerPin.UntilAsync(() => worker.Polls >= 2, Prompt));
-        Assert.InRange(worker.PollTimes[1] - worker.PollTimes[0], TimeSpan.FromMilliseconds(1300), TimeSpan.FromSeconds(4));
-        await worker.StopAsync(CancellationToken.None);
-    }
-
-    [Fact]
-    public async Task AFailedPass_IsRetriedAfterTheFailureWait_NotOnASignalOrTheSafetyTimer()
-    {
-        var signals = new WorkSignal();
+        var clock = new SteppingClock(DateTimeOffset.UnixEpoch);
+        var signals = new WorkSignal(clock);
         var worker = new Probe(signals)
         {
             Safety = TimeSpan.FromSeconds(60),
-            FailFirstPass = true,
+            FirstWait = TimeSpan.FromMilliseconds(1500),
+            FailFirstPass = fail,
             FailureWaitTime = TimeSpan.FromMilliseconds(600),
         };
 
         await worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => worker.Polls >= 2, Prompt));
-
-        Assert.InRange(worker.PollTimes[1] - worker.PollTimes[0], TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(3));
-        await worker.StopAsync(CancellationToken.None);
+        try
+        {
+            var timer = await clock.ExpectTimerAsync(worker, TimeSpan.FromMilliseconds(milliseconds));
+            signals.Raise(Probe.Kind);
+            Assert.Equal(1, worker.Polls);
+            clock.Fire(timer);
+            await clock.ExpectTimerAsync(worker, worker.Safety);
+            Assert.Equal(2, worker.Polls);
+        }
+        finally
+        {
+            await worker.StopAsync(CancellationToken.None);
+        }
     }
 
     [Fact]
@@ -126,7 +127,6 @@ public sealed class MediaOperationWorkerSignalTests
     {
         public const string Kind = "probe.kind";
 
-        private readonly List<DateTimeOffset> _pollTimes = [];
         private int _polls;
 
         public TimeSpan Safety { get; init; } = TimeSpan.FromSeconds(30);
@@ -137,17 +137,6 @@ public sealed class MediaOperationWorkerSignalTests
 
         public int Polls => Volatile.Read(ref _polls);
 
-        public IReadOnlyList<DateTimeOffset> PollTimes
-        {
-            get
-            {
-                lock (_pollTimes)
-                {
-                    return [.. _pollTimes];
-                }
-            }
-        }
-
         protected override TimeSpan FailureWait => FailureWaitTime;
 
         protected override IReadOnlyList<string> OperationTypes { get; } = [Kind];
@@ -156,19 +145,12 @@ public sealed class MediaOperationWorkerSignalTests
 
         protected override async Task<TimeSpan> PollAsync(CancellationToken ct)
         {
-            int number;
-            lock (_pollTimes)
-            {
-                _pollTimes.Add(DateTimeOffset.UtcNow);
-                number = _pollTimes.Count;
-            }
-
+            var number = Interlocked.Increment(ref _polls);
             if (number == 1 && DuringFirstPass is { } during)
             {
                 await during();
             }
 
-            Interlocked.Increment(ref _polls);
             if (number == 1 && FailFirstPass)
             {
                 throw new InvalidOperationException("The first pass failed.");

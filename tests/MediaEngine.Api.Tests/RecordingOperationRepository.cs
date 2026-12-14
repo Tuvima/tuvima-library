@@ -14,7 +14,7 @@ internal sealed record RecordedRenewal(string Owner, Guid[] Ids, TimeSpan Durati
 /// A hand-written spy over the real task list: every call goes to the real repository, and the calls a worker makes are written down
 /// (the claim, each renewal, each finish) so a test can say exactly how a worker used the list. A lease can be made to throw.
 /// </summary>
-internal sealed class RecordingOperationRepository(IMediaOperationRepository inner) : IMediaOperationRepository
+internal sealed class RecordingOperationRepository(IMediaOperationRepository inner, TimeProvider? clock = null) : IMediaOperationRepository
 {
     private readonly object _sync = new();
     private int _failLeases;
@@ -68,7 +68,7 @@ internal sealed class RecordingOperationRepository(IMediaOperationRepository inn
     {
         lock (_sync)
         {
-            Leases.Add(new RecordedLease(workerName, [.. operationTypes], batchSize, leaseDuration, DateTimeOffset.UtcNow));
+            Leases.Add(new RecordedLease(workerName, [.. operationTypes], batchSize, leaseDuration, (clock ?? TimeProvider.System).GetUtcNow()));
             if (_failLeases > 0)
             {
                 _failLeases--;
