@@ -93,6 +93,8 @@ Other ways to install:
 
 ## Private by design
 
+Watch Together chat goes through Tuvima Social. Messages are not end-to-end encrypted and are deleted when the session ends. Tuvima staff never review chat. You can mute or block someone and ask your server owner for help.
+
 - Your media, catalogue, artwork and optional AI models stay on your own machine.
 - No Tuvima account or subscription is required. Playback diagnostics stay on your server.
 - In **Settings → Server → Activity**, administrators can inspect live playback, conversion load and library jobs. **History** keeps up to 30 days of new diagnostic intervals. Choose 1 day, 7 days or Off to keep less. Turning collection off clears these intervals and leaves personal activity intact.

@@ -83,8 +83,7 @@
 }
 
 .wtc__actions,
-.wtc__reactions,
-.wtc__reasons {
+.wtc__reactions {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -160,8 +159,4 @@
 .wtc__input-mount {
     flex: 1 1 auto;
     min-width: 0;
-}
-
-.wtc__note-mount--hidden {
-    display: none;
 }

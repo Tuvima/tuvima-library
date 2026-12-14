@@ -11,7 +11,7 @@
 <link href="css/watch-together-chat.css" rel="stylesheet" />
 
 @* The chat panel inside the in-player Watch Together strip (watch-together spec v4, WT-WP9 and WT-WP12): the server's own name as the heading, the
-   room's list, four reactions, the composer, a menu for each message (mute, block, report) and quiet notes. A bottom sheet on a phone. The list and
+   room's list, four reactions, the composer, a menu for each message (mute and block) and quiet notes. A bottom sheet on a phone. The list and
    the composer are drawn and read by the browser's chat client, so chat text never reaches the Library's server; this component only places the
    boxes it fills and shows what the client reports. Chat never touches playback: every failure is a quiet note. *@
 @if (Chat.ShowLapseCard)
@@ -89,34 +89,9 @@ else if (Chat.CanChat)
         {
             <div class="wtc__menu" role="group" data-watch-together-chat-menu aria-label="@WatchTogetherChatWording.MessageOptions">
                 <p class="wtc__menu-title">@menu.Name</p>
-                @if (!Chat.ReportingOpen)
-                {
-                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Normal" OnClick="@(() => MuteAsync(menu))" data-watch-together-chat-mute>@(Chat.IsMuted(menu.Seat) ? WatchTogetherChatWording.UnmuteLabel : WatchTogetherChatWording.MuteLabel)</AppButton>
-                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Normal" OnClick="@(() => BlockAsync(menu))" data-watch-together-chat-block>@(Chat.IsBlocked(menu.Seat) ? WatchTogetherChatWording.UnblockLabel : WatchTogetherChatWording.BlockLabel)</AppButton>
-                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Normal" OnClick="BeginReport" data-watch-together-chat-report>@WatchTogetherChatWording.ReportLabel</AppButton>
-                    <AppButton ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Normal" OnClick="CloseMenu" data-watch-together-chat-menu-cancel>@WatchTogetherChatWording.CancelLabel</AppButton>
-                }
-                else
-                {
-                    <p class="wtc__menu-title">@WatchTogetherChatWording.ReportTitle</p>
-                    <div class="wtc__reasons" role="group" aria-label="@WatchTogetherChatWording.ReportTitle">
-                        @foreach (var reason in WatchTogetherChatWording.ReportReasons)
-                        {
-                            var reasonCode = reason.Code;
-                            <AppButton ButtonStyle="@(_reason == reasonCode ? AppButtonStyle.Filled : AppButtonStyle.Outlined)" Size="AppControlSize.Normal" OnClick="@(() => ChooseReason(reasonCode))" aria-pressed="@(_reason == reasonCode ? "true" : "false")" data-watch-together-chat-reason="@reasonCode">@reason.Label</AppButton>
-                        }
-                    </div>
-                }
-            </div>
-        }
-
-        @* The report note's box is made by the browser's chat client and read by it when Send report is pressed, so the note never passes through this server. *@
-        <div class="@NoteMountClass" data-wtc-note-mount></div>
-        @if (Chat.Menu is not null && Chat.ReportingOpen)
-        {
-            <div class="wtc__actions">
-                <AppButton ButtonStyle="AppButtonStyle.Filled" Size="AppControlSize.Normal" Disabled="@(_reason is null)" OnClick="SendReportAsync" data-watch-together-chat-report-send>@WatchTogetherChatWording.ReportSend</AppButton>
-                <AppButton ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Normal" OnClick="CloseMenu" data-watch-together-chat-report-cancel>@WatchTogetherChatWording.CancelLabel</AppButton>
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Normal" OnClick="@(() => MuteAsync(menu))" data-watch-together-chat-mute>@(Chat.IsMuted(menu.Seat) ? WatchTogetherChatWording.UnmuteLabel : WatchTogetherChatWording.MuteLabel)</AppButton>
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" Size="AppControlSize.Normal" OnClick="@(() => BlockAsync(menu))" data-watch-together-chat-block>@(Chat.IsBlocked(menu.Seat) ? WatchTogetherChatWording.UnblockLabel : WatchTogetherChatWording.BlockLabel)</AppButton>
+                <AppButton ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Normal" OnClick="CloseMenu" data-watch-together-chat-menu-cancel>@WatchTogetherChatWording.CancelLabel</AppButton>
             </div>
         }
 
@@ -164,7 +139,6 @@ else if (Chat.CanChat)
     private ElementReference _root;
     private IJSObjectReference? _module;
     private DotNetObjectReference<WatchTogetherChatBridge>? _bridge;
-    private string? _reason;
     private bool _starting;
     private bool _running;
     private bool _lastVisible;
@@ -179,9 +153,6 @@ else if (Chat.CanChat)
         Sheet ? "wtc--sheet" : null,
         Chat.PanelOpen ? null : "wtc--closed",
     }.Where(part => part is not null));
-
-    // Hidden (not removed) while no report is being written, so the browser keeps the box it made.
-    private string NoteMountClass => Chat.Menu is not null && Chat.ReportingOpen ? "wtc__note-mount" : "wtc__note-mount wtc__note-mount--hidden";
 
     // Hidden (not removed) until chat is on, so the browser keeps its boxes.
     private string RoomClass => Chat.IsOn && Chat.FirstUseAccepted ? "wtc__room" : "wtc__room wtc__room--hidden";
@@ -340,26 +311,7 @@ else if (Chat.CanChat)
         Chat.RecordHidden(menu.Seat, muteOrBlock: false, on: block);
     }
 
-    private void BeginReport()
-    {
-        _reason = null;
-        Chat.BeginReport();
-    }
-
-    private void ChooseReason(string code) => _reason = code;
-
     private void CloseMenu() => Chat.CloseMenu();
-
-    private async Task SendReportAsync()
-    {
-        if (Chat.Menu is not { } menu || _reason is null || _module is null)
-        {
-            return;
-        }
-
-        await _module.InvokeVoidAsync("report", menu.MessageId, _reason);
-        _reason = null;
-    }
 
     public async ValueTask DisposeAsync()
     {

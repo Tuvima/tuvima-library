@@ -9,7 +9,6 @@ import Foundation
 
 public enum ChatLimits {
     public static let sayChars = 500
-    public static let reportNoteChars = 1000
     public static let frameBytes = 4096
     public static let sayIntervalMs: Int64 = 1000
     public static let reactIntervalMs: Int64 = 200
@@ -47,9 +46,9 @@ public enum ChatIncoming: Equatable, Sendable {
     case closed
     /// `server_off`, `full`, `not_allowed` or `try_later`.
     case unavailable(reason: String)
-    /// `slow_down`, `too_long`, `empty`, `bad_frame` or `report_limit`.
+    /// A refusal from the chat room.
     case error(code: String?)
-    /// A report, block, unblock, mute or unmute was done.
+    /// The room acknowledged a mute, unmute, block or unblock.
     case ok(for: String?)
 }
 
@@ -89,7 +88,9 @@ public enum ChatFrames {
         case "closed": return .closed
         case "unavailable": return .unavailable(reason: string("reason") ?? "try_later")
         case "error": return .error(code: string("code"))
-        case "ok": return .ok(for: string("for"))
+        case "ok":
+            guard let kind = string("for"), ["mute", "unmute", "block", "unblock"].contains(kind) else { return nil }
+            return .ok(for: kind)
         default: return nil
         }
     }
@@ -118,27 +119,10 @@ public enum ChatFrames {
     public static func moderation(_ kind: String, seat: String) -> String? {
         ["mute", "unmute", "block", "unblock"].contains(kind) ? encode(["t": kind, "who": seat]) : nil
     }
-
-    /// The report frame, with the optional note cut until the whole frame fits in 4 KB; nil for a reason or message the room would refuse.
-    public static func report(messageID: String, reason: String, note: String?) -> String? {
-        guard !messageID.isEmpty, ChatReportReasons.codes.contains(reason) else { return nil }
-        var text = String((note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(ChatLimits.reportNoteChars))
-        while true {
-            var frame: [String: Any] = ["t": "report", "messageId": messageID, "reason": reason]
-            if !text.isEmpty { frame["note"] = text }
-            if let encoded = encode(frame) { return encoded }
-            if text.isEmpty { return nil }
-            text = String(text.prefix(Int(Double(text.count) * 0.8)))
-        }
-    }
 }
 
 public enum ChatReactions {
     public static let codes = ["laugh", "wow", "heart", "sad"]
-}
-
-public enum ChatReportReasons {
-    public static let codes = ["threat_of_violence", "danger_to_someone", "illegal_content", "child_safety"]
 }
 
 // MARK: Rules
@@ -226,7 +210,7 @@ public struct ChatRow: Equatable, Identifiable, Sendable {
     public let own: Bool
     /// Muted or blocked: drawn nowhere.
     public var hidden: Bool
-    /// The room's own id for a message (what a report names); empty for notes and reactions.
+    /// The room's own id for a message; empty for notes and reactions.
     public let messageID: String
 }
 

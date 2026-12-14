@@ -4,7 +4,7 @@ import UIKit
 
 // Watch Together chat on the iPhone and iPad (spec watch-together-v5, WP9): the same chat as the Dashboard, in the same words. A Chat button
 // in the strip over the video (only when the Engine says chat can be offered: nothing at all for a locally signed-in app), the first-use card,
-// the room, block, mute and report, four reactions and the quiet notes. On an iPhone the panel is a sheet over the player; on an iPad it is
+// the room, block and mute, four reactions and the quiet notes. On an iPhone the panel is a sheet over the player; on an iPad it is
 // docked at the side. The room, the connection and every rule are `TuvimaCore` (`WatchTogetherChat`); this file is only the screens. Dark
 // only, the existing tokens, 44 pt controls, no toasts. Chat text goes to Tuvima Social, never to the Library's Engine, and is not stored.
 
@@ -85,8 +85,6 @@ struct WatchTogetherChatLayer: View {
 struct WatchTogetherChatPanel: View {
     @ObservedObject var chat: WatchTogetherChat
     @State private var draft = ""
-    @State private var reason: String?
-    @State private var reportNote = ""
 
     var body: some View {
         let state = chat.state
@@ -104,6 +102,9 @@ struct WatchTogetherChatPanel: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .foregroundStyle(TuvimaTokens.textPrimary)
         .accessibilityElement(children: .contain)
+        .onChange(of: state.phase) { _, phase in
+            if phase == .stopped || phase == .idle { draft = "" }
+        }
     }
 
     // MARK: Header
@@ -259,54 +260,21 @@ struct WatchTogetherChatPanel: View {
         if chat.say(draft) == .sent { draft = "" }
     }
 
-    // MARK: A message's options: mute, block, report
+    // MARK: Personal message controls
 
     @ViewBuilder
     private func menuView(_ menu: ChatMenuTarget, _ state: WatchTogetherChatState) -> some View {
         VStack(alignment: .leading, spacing: TuvimaTokens.space2) {
             Text(menu.name).font(.subheadline.weight(.semibold))
-            if !state.reportingOpen {
-                HStack(spacing: TuvimaTokens.space2) {
-                    let muted = state.mutedSeats.contains(menu.seat)
-                    let blocked = state.blockedSeats.contains(menu.seat)
-                    Button(muted ? WatchTogetherChatWording.unmuteLabel : WatchTogetherChatWording.muteLabel) { chat.setMuted(menu.seat, !muted) }
-                    Button(blocked ? WatchTogetherChatWording.unblockLabel : WatchTogetherChatWording.blockLabel) { chat.setBlocked(menu.seat, !blocked) }
-                    Button(WatchTogetherChatWording.reportLabel) {
-                        reason = nil
-                        reportNote = ""
-                        chat.beginReport()
-                    }
-                    Button(WatchTogetherChatWording.cancelLabel) { chat.closeMenu() }
-                }
-                .buttonStyle(.bordered)
-                .frame(minHeight: TuvimaTokens.tapTarget)
-            } else {
-                Text(WatchTogetherChatWording.reportTitle).font(.footnote.weight(.semibold))
-                ForEach(WatchTogetherChatWording.reportReasons) { item in
-                    Button(item.label) { reason = item.code }
-                        .buttonStyle(.bordered)
-                        .tint(reason == item.code ? TuvimaTokens.accentPrimary : nil)
-                        .frame(minHeight: TuvimaTokens.tapTarget)
-                        .accessibilityAddTraits(reason == item.code ? .isSelected : [])
-                }
-                // The note is sent to the room and nowhere else.
-                TextField(WatchTogetherChatWording.reportNoteLabel, text: $reportNote, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
-                    .lineLimit(1...3)
-                    .onChange(of: reportNote) { _, value in
-                        if value.count > ChatLimits.reportNoteChars { reportNote = String(value.prefix(ChatLimits.reportNoteChars)) }
-                    }
-                HStack(spacing: TuvimaTokens.space2) {
-                    Button(WatchTogetherChatWording.reportSend) {
-                        if let reason, chat.report(reason: reason, note: reportNote) { reportNote = "" }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(TuvimaTokens.accentPrimary)
-                    .disabled(reason == nil)
-                    Button(WatchTogetherChatWording.cancelLabel) { chat.closeMenu() }.buttonStyle(.bordered)
-                }
-                .frame(minHeight: TuvimaTokens.tapTarget)
+            HStack(spacing: TuvimaTokens.space2) {
+                let muted = state.mutedSeats.contains(menu.seat)
+                let blocked = state.blockedSeats.contains(menu.seat)
+                Button(muted ? WatchTogetherChatWording.unmuteLabel : WatchTogetherChatWording.muteLabel) { chat.setMuted(menu.seat, !muted) }
+                Button(blocked ? WatchTogetherChatWording.unblockLabel : WatchTogetherChatWording.blockLabel) { chat.setBlocked(menu.seat, !blocked) }
+                Button(WatchTogetherChatWording.cancelLabel) { chat.closeMenu() }
             }
+            .buttonStyle(.bordered)
+            .frame(minHeight: TuvimaTokens.tapTarget)
         }
         .padding(TuvimaTokens.space3)
         .background(TuvimaTokens.bgSurfaceRaised, in: RoundedRectangle(cornerRadius: TuvimaTokens.radiusXl))

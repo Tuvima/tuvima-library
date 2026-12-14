@@ -341,18 +341,17 @@ public sealed class WatchTogetherChatStateTests
     }
 
     [Fact]
-    public async Task AReportThatWentThrough_SaysSo_AndClosesTheMenu()
+    public async Task AClosedRoomDiscardsTheCurrentMessageMenuAndPresence()
     {
         var harness = new Harness();
         await harness.InRoomAndAgreedAsync();
         harness.Chat.OpenMenu("m1", "seat-maya", "Maya");
-        harness.Chat.BeginReport();
+        harness.Chat.ApplyClientEvent("presence", null, 2);
+        harness.Chat.ApplyClientEvent("closed", null, 0);
 
-        harness.Chat.ApplyClientEvent("done", "report", 0);
-
-        Assert.Equal("Report sent.", harness.Chat.Note);
+        Assert.Equal(WatchTogetherChatWording.Closed, harness.Chat.Note);
         Assert.Null(harness.Chat.Menu);
-        Assert.False(harness.Chat.ReportingOpen);
+        Assert.Equal(0, harness.Chat.PeopleHere);
     }
 
     [Fact]

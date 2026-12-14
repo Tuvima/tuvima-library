@@ -72,8 +72,7 @@
     roomsNote: 'This server can have {0} chat rooms open at once, and they are all in use.',
     seatsNote: 'A chat room has {0} seats, and all of them are taken.',
     serverOff: 'Chat is not switched on for this server right now.',
-    notAllowed: 'Chat is not open to you in this room.',
-    reportLimit: 'Too many reports for now. Try again later.'
+    notAllowed: 'Chat is not open to you in this room.'
   };
 
   function text(value) { return value === undefined || value === null ? '' : String(value); }
@@ -333,9 +332,6 @@
         case 'removed': end(WORDS.removed); return;
         case 'closed': end(WORDS.closed); return;
         case 'unavailable': retryOrEnd(typeof frame.reason === 'string' ? frame.reason : 'try_later'); return;
-        case 'error':
-          if (frame.code === 'report_limit') { s.note = WORDS.reportLimit; } else { return; }
-          break;
         default:
           return;
       }

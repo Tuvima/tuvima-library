@@ -228,10 +228,10 @@ straight to Tuvima Social over a `URLSessionWebSocketTask` whose first frame is 
 (status `hidden`) shows nothing about chat. Nothing is stored: the 6-hour chat pass, the names and the messages live in memory.
 
 - **iPhone**: a chat button (only when chat is not hidden) opens a sheet; **iPad**: a docked panel. First-use card (Chat, Not now), messages,
-  reactions row, mute, block and report, the caps notes, "Chat is unavailable" and "Chat is paused". When the pass ends a quiet "Sign in
+  reactions row, mute and block, the caps notes, "Chat is unavailable" and "Chat is paused". When the pass ends a quiet "Sign in
   again to keep chatting" shows and playback is never interrupted; with Tuvima ID but no pass the app shows the large device sign-in code.
 - **Apple TV**: read-only. A Chat tool in the player's tool row opens a panel (card, latest messages, four reactions, "Chat on your
-  phone", the sign-in code at sofa size) and a three-line strip sits over the picture. No mute, block, report or writing.
+  phone", the sign-in code at sofa size) and a three-line strip sits over the picture. No mute, block or writing.
 
 Shared logic (`WatchTogetherChat*.swift`, `TVChatPanel.swift`) is in `Shared/` with XCTests (`WatchTogetherChat*Tests.swift`,
 `TVChatPanelTests.swift`). The Swift in this wave was written without a Swift compiler: it has not been built, and its tests have not

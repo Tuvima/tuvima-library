@@ -276,65 +276,32 @@ private fun MessageList(chat: WatchTogetherChatController, state: WatchTogetherC
     }
 }
 
-/** Mute, Block and Report for one message (the Dashboard's menu). The report's note goes to the room only, never to the Library. */
+/** Personal controls for a message sender. */
 @Composable
 private fun MessageMenu(chat: WatchTogetherChatController, state: WatchTogetherChatUiState, menu: ChatMenuTarget) {
-    var reason by remember(menu.messageId) { mutableStateOf<String?>(null) }
-    var note by remember(menu.messageId) { mutableStateOf("") }
     Column(
         Modifier.fillMaxWidth().background(TuvimaTokens.bgSurfaceRaised, RoundedCornerShape(TuvimaTokens.radiusMd)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(menu.name, color = TuvimaTokens.textPrimary, fontWeight = FontWeight.SemiBold)
-        if (!state.reporting) {
-            val muted = menu.seat in state.room.mutedSeats
-            val blocked = menu.seat in state.room.blockedSeats
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { chat.toggleMute(menu) }, modifier = Modifier.defaultMinSize(minHeight = TuvimaTokens.controlHeight)) {
-                    Text(if (muted) WatchTogetherChatWording.UNMUTE_LABEL else WatchTogetherChatWording.MUTE_LABEL)
-                }
-                OutlinedButton(onClick = { chat.toggleBlock(menu) }, modifier = Modifier.defaultMinSize(minHeight = TuvimaTokens.controlHeight)) {
-                    Text(if (blocked) WatchTogetherChatWording.UNBLOCK_LABEL else WatchTogetherChatWording.BLOCK_LABEL)
-                }
-                OutlinedButton(onClick = chat::beginReport, modifier = Modifier.defaultMinSize(minHeight = TuvimaTokens.controlHeight)) {
-                    Text(WatchTogetherChatWording.REPORT_LABEL)
-                }
+        val muted = menu.seat in state.room.mutedSeats
+        val blocked = menu.seat in state.room.blockedSeats
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { chat.toggleMute(menu) }, modifier = Modifier.defaultMinSize(minHeight = TuvimaTokens.controlHeight)) {
+                Text(if (muted) WatchTogetherChatWording.UNMUTE_LABEL else WatchTogetherChatWording.MUTE_LABEL)
             }
-            TextButton(onClick = chat::closeMenu, modifier = Modifier.defaultMinSize(minHeight = TuvimaTokens.tapTarget)) { Text(WatchTogetherChatWording.CANCEL_LABEL) }
-        } else {
-            Text(WatchTogetherChatWording.REPORT_TITLE, color = TuvimaTokens.textSecondaryColor)
-            WatchTogetherChatWording.REPORT_REASONS.forEach { (code, label) ->
-                val chosen = reason == code
-                val modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = TuvimaTokens.controlHeight)
-                if (chosen) {
-                    Button(onClick = { reason = code }, modifier = modifier) { Text(label) }
-                } else {
-                    OutlinedButton(onClick = { reason = code }, modifier = modifier) { Text(label) }
-                }
-            }
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it.take(1000) },
-                placeholder = { Text(WatchTogetherChatWording.REPORT_NOTE_LABEL) },
-                modifier = Modifier.fillMaxWidth(),
-                maxLines = 3,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = { reason?.let { chat.sendReport(it, note) } },
-                    enabled = reason != null,
-                    modifier = Modifier.defaultMinSize(minHeight = TuvimaTokens.controlHeight),
-                ) { Text(WatchTogetherChatWording.REPORT_SEND) }
-                TextButton(onClick = chat::closeMenu, modifier = Modifier.defaultMinSize(minHeight = TuvimaTokens.tapTarget)) { Text(WatchTogetherChatWording.CANCEL_LABEL) }
+            OutlinedButton(onClick = { chat.toggleBlock(menu) }, modifier = Modifier.defaultMinSize(minHeight = TuvimaTokens.controlHeight)) {
+                Text(if (blocked) WatchTogetherChatWording.UNBLOCK_LABEL else WatchTogetherChatWording.BLOCK_LABEL)
             }
         }
+        TextButton(onClick = chat::closeMenu, modifier = Modifier.defaultMinSize(minHeight = TuvimaTokens.tapTarget)) { Text(WatchTogetherChatWording.CANCEL_LABEL) }
     }
 }
 
 @Composable
 private fun Composer(chat: WatchTogetherChatController, state: WatchTogetherChatUiState) {
     // What is typed stays in this box and goes only to the room: it is never kept anywhere else.
-    var text by remember { mutableStateOf("") }
+    var text by remember(state.room.phase == WatchTogetherChatPhase.Stopped) { mutableStateOf("") }
     val limit = state.caps.chars
     val submit = {
         if (chat.say(text) == "sent") text = ""

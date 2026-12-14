@@ -178,6 +178,8 @@ Treat stale references to old all-in-one workspace components, retired CSS prefi
 - Before finalizing code changes, run at minimum `dotnet restore MediaEngine.slnx`, `dotnet build MediaEngine.slnx --no-restore`, and `dotnet test MediaEngine.slnx --no-build`. Run docs, Docker, format, and dependency checks when those areas are touched.
 - For sequence/artwork ingestion fixes, validate with a fresh ingest rather than in-place repair. Stop Engine/Web, wipe only `C:\temp\tuvima-watch\books`, `C:\temp\tuvima-watch\audiobooks`, `C:\temp\tuvima-watch\tv`, `C:\temp\tuvima-watch\movies`, `C:\temp\tuvima-watch\music`, `C:\temp\tuvima-watch\comics`, and `C:\temp\tuvima-library`, then restart and inspect database/API results before visual Dashboard checks.
 
+Watch Together chat follows [the self-hosted contract, sections 0a and 14](engineering/contracts/self-hosted-apps-contract.md). The server owner moderates. Keep personal mute and block, owner removal and undo, and playback position updates. Never offer chat reporting or retain messages after a session. All clients use the Engine's first-use notice.
+
 ## Repository Map
 
 ### Main application code
