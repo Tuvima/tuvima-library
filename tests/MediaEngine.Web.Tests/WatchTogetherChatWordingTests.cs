@@ -58,12 +58,10 @@ public sealed class WatchTogetherChatWordingTests
     }
 
     [Fact]
-    public void TheFourReactionsAndFourReportReasons_AreTheCodesTheChatServiceAccepts()
+    public void TheFourReactions_AreTheCodesTheChatServiceAccepts()
     {
         Assert.Equal(["laugh", "wow", "heart", "sad"], WatchTogetherChatWording.Reactions.Select(reaction => reaction.Code));
-        Assert.Equal(
-            ["threat_of_violence", "danger_to_someone", "illegal_content", "child_safety"],
-            WatchTogetherChatWording.ReportReasons.Select(reason => reason.Code));
+        Assert.Null(WatchTogetherChatWording.NoteForError("report_limit", new()));
     }
 
     [Fact]

@@ -8,7 +8,6 @@
 
 export const LIMITS = Object.freeze({
     sayChars: 500,
-    reportNoteChars: 1000,
     frameBytes: 4096,
     sayIntervalMs: 1000,
     reactIntervalMs: 200,
@@ -21,7 +20,6 @@ export const LIMITS = Object.freeze({
 });
 
 export const REACTIONS = Object.freeze(['laugh', 'wow', 'heart', 'sad']);
-export const REPORT_REASONS = Object.freeze(['threat_of_violence', 'danger_to_someone', 'illegal_content', 'child_safety']);
 
 // ---- Pure rules (no browser needed) ---------------------------------------------------------------------------------------
 
@@ -83,20 +81,6 @@ export function decideUnavailable(reason, attempt) {
             : { retry: false, kind: 'try_later' };
     }
     return { retry: false, kind: reason === 'server_off' || reason === 'full' || reason === 'not_allowed' ? reason : 'try_later' };
-}
-
-/** The report frame, with the optional note cut until the whole frame fits in 4 KB; null for a reason or message the room would refuse. */
-export function buildReportFrame(messageId, reason, note) {
-    if (typeof messageId !== 'string' || messageId.length === 0 || !REPORT_REASONS.includes(reason)) return null;
-    let text = typeof note === 'string' ? note.trim().slice(0, LIMITS.reportNoteChars) : '';
-    for (;;) {
-        const frame = { t: 'report', messageId, reason };
-        if (text.length > 0) frame.note = text;
-        const encoded = encodeFrame(frame);
-        if (encoded !== null) return encoded;
-        if (text.length === 0) return null;
-        text = text.slice(0, Math.floor(text.length * 0.8));
-    }
 }
 
 /** Only a web-socket address is ever opened. */
@@ -246,9 +230,18 @@ export function createChatClient(deps) {
         }
     }
 
+    function clearRoom() {
+        names.clear();
+        muted.clear();
+        blocked.clear();
+        view.clear(clearTimer);
+        deps.clearDraft?.();
+    }
+
     function end(kind, value) {
         phase = 'ended';
         closeSocket();
+        clearRoom();
         notify(kind, value ?? null, 0);
     }
 
@@ -332,10 +325,10 @@ export function createChatClient(deps) {
                 retryOrEnd(typeof frame.reason === 'string' ? frame.reason : 'try_later');
                 break;
             case 'error':
-                notify('error', typeof frame.code === 'string' ? frame.code : null, 0);
+                if (['slow_down', 'too_long', 'empty', 'bad_frame'].includes(frame.code)) notify('error', frame.code, 0);
                 break;
             case 'ok':
-                notify('done', typeof frame.for === 'string' ? frame.for : null, 0);
+                if (['block', 'unblock', 'mute', 'unmute'].includes(frame.for)) notify('done', frame.for, 0);
                 break;
             default:
                 break;
@@ -464,13 +457,6 @@ export function createChatClient(deps) {
             return send({ t: 'unblock', who: seat });
         },
 
-        report(messageId, reason, note) {
-            const text = buildReportFrame(messageId, reason, note);
-            if (text === null || phase !== 'joined' || !socket) return false;
-            socket.send(text);
-            return true;
-        },
-
         setVisible(value) {
             visible = value;
             if (value) unreadTold = false;
@@ -482,7 +468,7 @@ export function createChatClient(deps) {
             closeSocket();
             if (retryTimer !== null) clearTimer(retryTimer);
             retryTimer = null;
-            view.clear(clearTimer);
+            clearRoom();
         },
 
         dispose() {
@@ -490,7 +476,7 @@ export function createChatClient(deps) {
             if (retryTimer !== null) clearTimer(retryTimer);
             retryTimer = null;
             closeSocket();
-            view.clear(clearTimer);
+            clearRoom();
         },
 
         get phase() {
@@ -571,14 +557,6 @@ export function start(root, dotNetRef, options) {
         placeholder: labels.composer ?? '',
         'data-wtc-input': '',
     });
-    const noteBox = ensureBox(document, root.querySelector('[data-wtc-note-mount]'), 'textarea', {
-        class: 'tl-input wtc__note-box',
-        maxlength: String(LIMITS.reportNoteChars),
-        rows: '3',
-        'aria-label': labels.note ?? '',
-        placeholder: labels.note ?? '',
-        'data-wtc-note': '',
-    });
     const sendButton = root.querySelector('[data-wtc-send]');
     if (!list) return;
 
@@ -589,6 +567,7 @@ export function start(root, dotNetRef, options) {
         fetchPass: createPassFetcher(globalThis.fetch.bind(globalThis)),
         openSocket: address => new WebSocket(address),
         view,
+        clearDraft: () => { if (input) input.value = ''; },
         notify: tell,
         labels,
     });
@@ -625,7 +604,7 @@ export function start(root, dotNetRef, options) {
         client.typing();
     });
 
-    active = { client, listeners, noteBox };
+    active = { client, listeners };
     void client.connect();
 }
 
@@ -651,14 +630,6 @@ export function block(seat) {
 
 export function unblock(seat) {
     active?.client.unblock(seat);
-}
-
-/** The note's text is read from the box here, so it never travels through the server. */
-export function report(messageId, reason) {
-    if (!active) return false;
-    const sent = active.client.report(messageId, reason, active.noteBox?.value ?? '');
-    if (sent && active.noteBox) active.noteBox.value = '';
-    return sent;
 }
 
 export function leave() {

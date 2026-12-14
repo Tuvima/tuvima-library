@@ -187,7 +187,7 @@ final class WatchTogetherChatTests: XCTestCase {
         XCTAssertEqual(chat.state.peopleHere, 2)
     }
 
-    // MARK: Mute, block, report
+    // MARK: Mute, block and room closure
 
     func testMutingHidesThatSeatsMessagesNowAndLaterAndTellsTheRoomOnly() async {
         let chat = await ready()
@@ -221,28 +221,22 @@ final class WatchTogetherChatTests: XCTestCase {
         XCTAssertEqual(chat.state.visibleRows.count, 1)
     }
 
-    func testAReportNamesTheMessageAndTheRoomsOkTellsThePerson() async throws {
+    func testRoomClosureClearsTheListAndOpenMenu() async {
         let chat = await ready()
         let socket = await joined(chat)
         socket.say(#"{"t":"said","id":"m1","seat":"seat-maya","name":"Maya","text":"one"}"#)
         await eventually { chat.state.rows.count == 1 }
         chat.openMenu(messageID: "m1", seat: "seat-maya", name: "Maya")
-        chat.beginReport()
-        XCTAssertTrue(chat.state.reportingOpen)
-        XCTAssertFalse(chat.report(reason: "rude", note: ""))
-        XCTAssertTrue(chat.report(reason: "illegal_content", note: "why"))
-        await eventually { socket.sent.contains { $0.contains(#""t":"report""#) } }
-        let frame = try XCTUnwrap(socket.sent.first { $0.contains(#""t":"report""#) })
-        XCTAssertTrue(frame.contains(#""messageId":"m1""#))
-        XCTAssertTrue(frame.contains(#""note":"why""#))
-        socket.say(#"{"t":"ok","for":"report"}"#)
-        await eventually { chat.state.note == "Report sent." }
+        socket.say(#"{"t":"closed"}"#)
+        await eventually { chat.state.phase == .stopped }
+        XCTAssertTrue(chat.state.rows.isEmpty)
+        XCTAssertEqual(chat.state.peopleHere, 0)
         XCTAssertNil(chat.state.menu)
     }
 
     // MARK: A television reads and reacts, never writes
 
-    func testATelevisionCannotWriteMuteBlockOrReportButCanReact() async {
+    func testATelevisionCannotWriteMuteOrBlockButCanReact() async {
         let chat = await ready(canWrite: false)
         let socket = await joined(chat)
         XCTAssertEqual(chat.say("hello"), .offline)
@@ -250,7 +244,6 @@ final class WatchTogetherChatTests: XCTestCase {
         XCTAssertNil(chat.state.menu)
         chat.setMuted("seat-maya", true)
         chat.setBlocked("seat-maya", true)
-        XCTAssertFalse(chat.report(reason: "illegal_content", note: ""))
         XCTAssertTrue(chat.react("heart"))
         await eventually { socket.sent.contains(#"{"r":"heart","t":"react"}"#) }
         XCTAssertFalse(socket.sent.contains { $0.contains("mute") || $0.contains("block") || $0.contains("report") || $0.contains("say") })
