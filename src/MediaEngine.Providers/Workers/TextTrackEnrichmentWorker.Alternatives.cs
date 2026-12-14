@@ -273,8 +273,11 @@ public sealed partial class TextTrackEnrichmentWorker
                 return new("Unavailable", kind, before.Count, before.Count, null, "The result could not be downloaded.");
             }
 
+            // The previous choice is explicit. Two switches can share a storage timestamp.
+            var previous = before.FirstOrDefault(track => track.IsPreferred && track.Id != saved.Id
+                && string.Equals(track.Language, saved.Language, StringComparison.OrdinalIgnoreCase));
             await _trackRepo.SetPreferredAsync(saved.Id, ct).ConfigureAwait(false);
-            await AfterChoiceAsync(session.Asset!, saved.Id, kind, ct).ConfigureAwait(false);
+            await AfterChoiceAsync(session.Asset!, saved.Id, kind, ct, previous?.Id).ConfigureAwait(false);
             var after = await _trackRepo.GetByAssetAsync(assetId, kind, ct).ConfigureAwait(false);
             return new("Updated", kind, before.Count, after.Count, saved.Id, $"Now using the {source.DisplayName} result.");
         }
@@ -335,10 +338,10 @@ public sealed partial class TextTrackEnrichmentWorker
     }
 
     /// <summary>Keeps the current track and the one before it, and (lyrics) replaces the file beside the song when write-back allows.</summary>
-    private async Task AfterChoiceAsync(MediaAsset asset, Guid chosenId, TextTrackKind kind, CancellationToken ct)
+    private async Task AfterChoiceAsync(MediaAsset asset, Guid chosenId, TextTrackKind kind, CancellationToken ct, Guid? previousId = null)
     {
         var chosen = await _trackRepo.FindByIdAsync(chosenId, ct).ConfigureAwait(false);
-        if (chosen is null)
+        if (chosen is not { IsPreferred: true })
         {
             return;
         }
@@ -347,7 +350,9 @@ public sealed partial class TextTrackEnrichmentWorker
             .Where(other => other.Id != chosen.Id
                 && !other.IsUserOwned
                 && string.Equals(other.Language, chosen.Language, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(other => other.UpdatedAt ?? other.CreatedAt)
+            .OrderByDescending(other => other.Id == previousId)
+            .ThenByDescending(other => other.UpdatedAt ?? other.CreatedAt)
+            .ThenBy(other => other.Id)
             .Skip(1)
             .ToList();
         foreach (var stale in older)
