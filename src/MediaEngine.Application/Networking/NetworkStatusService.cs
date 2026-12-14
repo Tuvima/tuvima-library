@@ -186,7 +186,7 @@ public sealed class NetworkStatusService
         Status = current.Status,
     };
 
-    private static bool IsPrivateOrCarrierGradeAddress(string? value)
+    internal static bool IsPrivateOrCarrierGradeAddress(string? value)
     {
         if (!IPAddress.TryParse(value, out var address)
             || address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)

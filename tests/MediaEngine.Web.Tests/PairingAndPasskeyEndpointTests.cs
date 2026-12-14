@@ -158,8 +158,10 @@ public sealed class PairingAndPasskeyEndpointTests : IDisposable
         Assert.Equal("no-referrer", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
     }
 
-    [Fact]
-    public async Task InviteLink_WithAValidCode_OpensThePasswordFormWithTheSignInNameReadOnly()
+    [Theory]
+    [InlineData("/auth/invite?code=KQ7M4-XH2TA")]
+    [InlineData("/invite/KQ7M4-XH2TA?tuvima_invite=reference")]
+    public async Task InviteLink_WithAValidCode_StaysInTheBrowserWithTheSignInNameReadOnly(string route)
     {
         string? previewBody = null;
         await using var engine = await StartAsync(app => app.Run(async context =>
@@ -177,12 +179,16 @@ public sealed class PairingAndPasskeyEndpointTests : IDisposable
         await using var dashboard = await StartAsync(_ => { }, engine.Address, withAuthEndpoints: true);
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
 
-        using var response = await client.GetAsync(new Uri(dashboard.Address, "/auth/invite?code=KQ7M4-XH2TA"));
+        using var response = await client.GetAsync(new Uri(dashboard.Address, route));
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("KQ7M4-XH2TA", previewBody);
         Assert.Equal("no-referrer", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.DoesNotContain("tuvima://", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("data-invite-open-app", html, StringComparison.Ordinal);
+        Assert.Contains("method=\"post\" action=\"/auth/invite\"", html);
         Assert.Contains("value=\"friend\" readonly", html);
         Assert.Contains("name=\"code\" value=\"KQ7M4-XH2TA\"", html);
         Assert.Contains("name=\"password\"", html);

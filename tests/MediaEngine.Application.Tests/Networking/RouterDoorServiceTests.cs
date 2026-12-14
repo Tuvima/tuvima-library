@@ -12,6 +12,50 @@ public sealed class RouterDoorServiceTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"tuvima-door-{Guid.NewGuid():N}");
 
     [Fact]
+    public async Task Startup_WhenTheRouterFirstReportsASharedAddress_UndoesTheMappingAndSkipsRenewal()
+    {
+        var kit = Kit(answerWithPublicAddress: "100.72.10.4");
+        EnableAutomaticHttps(kit);
+
+        var result = await kit.Coordinator.EnsureMappingAsync(CancellationToken.None);
+        var next = await kit.Coordinator.EnsureMappingAsync(CancellationToken.None);
+
+        Assert.Equal(RouterDoorSituations.SharedAddress, result.ReasonCode);
+        Assert.Equal(RouterDoorSituations.SharedAddress, next.ReasonCode);
+        Assert.Equal(Assert.Single(kit.Mapper.Calls), Assert.Single(kit.Mapper.Removals));
+    }
+
+    [Theory]
+    [InlineData(RouterDoorSituations.AdministratorNeedsPassword)]
+    [InlineData(RouterDoorSituations.SecureUnavailable)]
+    [InlineData(RouterDoorSituations.SharedAddress)]
+    public async Task AutomaticHttps_WhenPrerequisitesAreMissing_NeverOpensOrSuggestsManualForwarding(string reason)
+    {
+        var kit = Kit(secured: reason != RouterDoorSituations.AdministratorNeedsPassword,
+            source: reason == RouterDoorSituations.SecureUnavailable ? new UnavailableCertificateSource() : null,
+            knownPublicAddress: reason == RouterDoorSituations.SharedAddress ? "100.72.10.4" : null);
+        EnableAutomaticHttps(kit);
+
+        var result = await kit.Coordinator.EnsureMappingAsync(CancellationToken.None);
+        var status = await kit.Door.GetStatusAsync(CancellationToken.None);
+
+        Assert.Equal(RouterMappingState.NotAttempted, result.State);
+        Assert.Equal(reason, result.ReasonCode);
+        Assert.Equal(reason, status.Situation);
+        Assert.Null(status.Manual);
+        Assert.Empty(kit.Mapper.Calls);
+    }
+
+    private static void EnableAutomaticHttps(Harness kit)
+    {
+        var settings = kit.Settings;
+        settings.Remote.ConnectionMode = NetworkConnectionModes.DirectOnly;
+        settings.Remote.BuiltInHttps = true;
+        settings.Remote.AutomaticRouterConfiguration = true;
+        kit.Loader.SaveNetwork(settings);
+    }
+
+    [Fact]
     public async Task StatusBeforeAnyAction_IsClosed_AndNeverAsksTheRouter()
     {
         var kit = Kit();
@@ -152,6 +196,81 @@ public sealed class RouterDoorServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UsePort_WhenCertificatesAreUnavailable_LeavesNetworkAndRouterAlone()
+    {
+        var kit = Kit(source: new UnavailableCertificateSource());
+
+        var status = await kit.Door.UsePortAsync(OutsideDoor.DefaultPort + 1, CancellationToken.None);
+
+        Assert.Equal(RouterDoorSituations.SecureUnavailable, status.Situation);
+        AssertUnchanged(kit);
+    }
+
+    [Fact]
+    public async Task UsePort_WithAKnownSharedAddress_LeavesNetworkAndRouterAlone()
+    {
+        var kit = Kit(knownPublicAddress: "100.72.10.4");
+
+        var status = await kit.Door.UsePortAsync(OutsideDoor.DefaultPort + 1, CancellationToken.None);
+
+        Assert.Equal(RouterDoorSituations.SharedAddress, status.Situation);
+        AssertUnchanged(kit);
+    }
+
+    [Fact]
+    public async Task OpeningOrMovingTheDoor_RequiresASecuredAdministrator()
+    {
+        var kit = Kit(secured: false);
+
+        var opened = await kit.Door.OpenAsync(CancellationToken.None);
+        var moved = await kit.Door.UsePortAsync(OutsideDoor.DefaultPort + 1, CancellationToken.None);
+
+        Assert.Equal(RouterDoorSituations.AdministratorNeedsPassword, opened.Situation);
+        Assert.Equal(RouterDoorSituations.AdministratorNeedsPassword, moved.Situation);
+        AssertUnchanged(kit);
+    }
+
+    [Fact]
+    public async Task RecheckWithoutASecuredAdministrator_CannotMapAPort_ButTurningOffStillWorks()
+    {
+        var kit = Kit(secured: false);
+        EnableAutomaticHttps(kit);
+
+        var status = await kit.Door.CheckAgainAsync(CancellationToken.None);
+
+        Assert.Equal(RouterDoorSituations.AdministratorNeedsPassword, status.Situation);
+        Assert.Empty(kit.Mapper.Calls);
+        await kit.Door.TurnOffAsync(CancellationToken.None);
+        Assert.False(kit.Settings.Remote.BuiltInHttps);
+    }
+
+    private static void AssertUnchanged(Harness kit)
+    {
+        Assert.False(kit.Settings.Remote.BuiltInHttps);
+        Assert.False(kit.Settings.Remote.AutomaticRouterConfiguration);
+        Assert.Equal(NetworkConnectionModes.LocalOnly, kit.Settings.Remote.ConnectionMode);
+        Assert.Null(kit.Settings.Remote.HttpsPort);
+        Assert.Empty(kit.Mapper.Calls);
+    }
+
+    [Fact]
+    public async Task MovingAnOpenDoor_ReleasesTheOldPortAndOnlyRenewsTheNewOne()
+    {
+        var kit = Kit();
+        await kit.Door.OpenAsync(CancellationToken.None);
+        var first = Assert.Single(kit.Mapper.Calls);
+
+        var moved = await kit.Door.UsePortAsync(OutsideDoor.DefaultPort + 1, CancellationToken.None);
+        await kit.Coordinator.EnsureMappingAsync(CancellationToken.None);
+
+        Assert.Equal(first, Assert.Single(kit.Mapper.Removals));
+        Assert.Equal(OutsideDoor.DefaultPort + 1, moved.Port);
+        Assert.Equal([first.ExternalPort, moved.Port, moved.Port], kit.Mapper.Calls.Select(c => c.ExternalPort).ToArray());
+        await kit.Door.TurnOffAsync(CancellationToken.None);
+        Assert.Equal([first.ExternalPort, moved.Port], kit.Mapper.Removals.Select(c => c.ExternalPort).ToArray());
+    }
+
+    [Fact]
     public async Task UsePort_MovesTheDoorToTheOfferedPort()
     {
         var kit = Kit(takenPorts: [OutsideDoor.DefaultPort]);
@@ -222,7 +341,8 @@ public sealed class RouterDoorServiceTests : IDisposable
         int[]? takenPorts = null,
         bool probeAnswers = false,
         ICertificateSource? source = null,
-        TimeSpan? certificateLifetime = null)
+        TimeSpan? certificateLifetime = null,
+        bool secured = true)
     {
         Directory.CreateDirectory(_root);
         var loader = new ConfigurationDirectoryLoader(_root);
@@ -237,15 +357,16 @@ public sealed class RouterDoorServiceTests : IDisposable
         var environment = new FakeEnvironment();
         var topology = new FakeTopology();
         var mapper = new FakeMapper(mapperState, acceptOnlyExternal, answerWithPublicAddress);
-        var coordinator = new RouterPortMappingCoordinator(loader, environment, topology, [mapper], runtime, NullLogger<RouterPortMappingCoordinator>.Instance);
+        var certificateSource = source ?? new StandInCertificateSource(time, certificateLifetime);
+        var coordinator = new RouterPortMappingCoordinator(loader, environment, topology, [mapper], runtime,
+            NullLogger<RouterPortMappingCoordinator>.Instance, new Gate(secured), certificateSource);
         var status = new NetworkStatusService(loader, environment, topology, runtime, time);
         var store = new ServerCertificateStore(Path.Combine(_root, "keys", "server-certificate"));
-        var certificateSource = source ?? new StandInCertificateSource(time, certificateLifetime);
         var certificates = new ServerCertificateService(store, certificateSource, time);
         var door = new RouterDoorService(
             loader, coordinator, status, runtime, topology, environment, certificates, store, certificateSource,
             new FakeProbe(probeAnswers, store), new FakePorts(takenPorts ?? []), time);
-        return new Harness(door, loader, mapper);
+        return new Harness(door, loader, mapper, coordinator);
     }
 
     public void Dispose()
@@ -256,7 +377,12 @@ public sealed class RouterDoorServiceTests : IDisposable
         }
     }
 
-    private sealed record Harness(RouterDoorService Door, ConfigurationDirectoryLoader Loader, FakeMapper Mapper)
+    private sealed class Gate(bool secured) : IOutsideAccessGate
+    {
+        public Task<bool> HasSecuredAdministratorAsync(CancellationToken ct) => Task.FromResult(secured);
+    }
+
+    private sealed record Harness(RouterDoorService Door, ConfigurationDirectoryLoader Loader, FakeMapper Mapper, RouterPortMappingCoordinator Coordinator)
     {
         public NetworkSettings Settings => Loader.LoadNetwork();
     }
@@ -281,6 +407,7 @@ public sealed class RouterDoorServiceTests : IDisposable
         public int Priority => 1;
 
         public List<RouterMappingRequest> Calls { get; } = [];
+        public List<RouterMappingRequest> Removals { get; } = [];
 
         public Task<RouterMappingResult> TryCreateAsync(RouterMappingRequest request, CancellationToken ct)
         {
@@ -291,7 +418,11 @@ public sealed class RouterDoorServiceTests : IDisposable
 
         public Task<RouterMappingResult> TryRenewAsync(RouterMappingRequest request, CancellationToken ct) => TryCreateAsync(request, ct);
 
-        public Task RemoveOwnedAsync(RouterMappingRequest request, CancellationToken ct) => Task.CompletedTask;
+        public Task RemoveOwnedAsync(RouterMappingRequest request, CancellationToken ct)
+        {
+            Removals.Add(request);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeProbe(bool answers, ServerCertificateStore store) : ISecureConnectionProbe

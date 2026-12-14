@@ -181,6 +181,8 @@ Treat stale references to old all-in-one workspace components, retired CSS prefi
 
 Watch Together chat follows [the self-hosted contract, sections 0a and 14](engineering/contracts/self-hosted-apps-contract.md). The server owner moderates. Keep personal mute and block, owner removal and undo, and playback position updates. Never offer chat reporting or retain messages after a session. All clients use the Engine's first-use notice.
 
+Keep the Recycle bin page unavailable until a current, non-restricted profile is confirmed. Invitation acceptance stays in the browser. Never put an invitation code in an app URI or store link. Opening, moving or retrying the built-in HTTPS router mapping requires a secured administrator, a certificate source and no known shared public address. Use simulated networking for automated checks.
+
 ## Repository Map
 
 ### Main application code

@@ -138,6 +138,11 @@ public sealed class RouterDoorService
         }
 
         var mapping = _runtime.RouterMapping;
+        if (mapping is not { State: RouterMappingState.Active } && await RefusalAsync(ct).ConfigureAwait(false) is { } refusal)
+        {
+            return refusal;
+        }
+
         var opened = mapping is { State: RouterMappingState.Active };
         var port = settings.Remote.EffectiveHttpsPort;
         var thumbprint = TryThumbprint();
@@ -200,15 +205,9 @@ public sealed class RouterDoorService
     public async Task<RouterDoorStatusDto> OpenAsync(CancellationToken ct)
     {
         var settings = _configuration.LoadNetwork();
-        if (_status.GetStatus().CgnatSuspected)
+        if (await RefusalAsync(ct).ConfigureAwait(false) is { } refusal)
         {
-            return await GetStatusAsync(ct).ConfigureAwait(false);
-        }
-
-        if (!_source.IsAvailable)
-        {
-            // Nothing is changed: opening a door to a secure connection that cannot start would only expose a closed gate.
-            return await GetStatusAsync(ct).ConfigureAwait(false);
+            return refusal;
         }
 
         var preferred = settings.Remote.BuiltInHttps ? settings.Remote.EffectiveHttpsPort : OutsideDoor.DefaultPort;
@@ -230,6 +229,11 @@ public sealed class RouterDoorService
     /// <summary>Moves the door to another port the owner chose (for example the one offered when the first was taken).</summary>
     public async Task<RouterDoorStatusDto> UsePortAsync(int port, CancellationToken ct)
     {
+        if (await RefusalAsync(ct).ConfigureAwait(false) is { } refusal)
+        {
+            return refusal;
+        }
+
         var settings = _configuration.LoadNetwork();
         if (port is < 1024 or > 65535 || port == settings.Local.Port || port == settings.Remote.ProxyPort || !_ports.IsFree(port))
         {
@@ -245,11 +249,37 @@ public sealed class RouterDoorService
         var settings = _configuration.LoadNetwork();
         if (settings.Remote.BuiltInHttps)
         {
+            if (await RefusalAsync(ct).ConfigureAwait(false) is { } refusal)
+            {
+                return refusal;
+            }
+
             await _coordinator.EnsureMappingAsync(ct).ConfigureAwait(false);
             await EnsureCertificateAsync(settings, ct).ConfigureAwait(false);
         }
 
         return await GetStatusAsync(ct).ConfigureAwait(false);
+    }
+
+    // Choosing a different port and rechecking an existing mapping can contact the router just like Open.
+    private async Task<RouterDoorStatusDto?> RefusalAsync(CancellationToken ct)
+    {
+        var reason = await _coordinator.BuiltInHttpsRefusalAsync(ct).ConfigureAwait(false);
+        if (reason is null)
+        {
+            return null;
+        }
+
+        var status = Base(_configuration.LoadNetwork(), _certificates.GetStatus());
+        status.Situation = reason;
+        status.SharedAddress = reason == RouterDoorSituations.SharedAddress;
+        status.Summary = reason switch
+        {
+            RouterDoorSituations.SharedAddress => SharedAddressSummary,
+            RouterDoorSituations.SecureUnavailable => UnavailableCertificateSource.Reason,
+            _ => "Add a password or passkey to a server administrator’s sign-in before opening the router port.",
+        };
+        return status;
     }
 
     private async Task<RouterDoorStatusDto> TurnOnAsync(int port, CancellationToken ct)
@@ -280,8 +310,7 @@ public sealed class RouterDoorService
             _configuration.SaveNetwork(settings);
         }
 
-        var status = _status.GetStatus();
-        if (status.CgnatSuspected && result.State == RouterMappingState.Active)
+        if (result.ReasonCode == RouterDoorSituations.SharedAddress)
         {
             // The router answered with an address that is not the home's own: take the door down again and say so.
             await TurnOffAsync(ct).ConfigureAwait(false);
