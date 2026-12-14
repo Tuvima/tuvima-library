@@ -95,8 +95,32 @@ if (args.Length > 0 && args[0] == "--prepare-real-media")
     await RealMediaHarness.PrepareAsync(args[1], args[2], args[3], args.Length == 5 ? Guid.Parse(args[4]) : null);
     return;
 }
-#endif
 
+const string sampleOption = "--launch-samples=";
+var launchingSamples = args.Length == 1 && args[0].StartsWith(sampleOption, StringComparison.Ordinal);
+var resetting = args.Length == 1 && args[0] is "--reingest-confirmed" or "--fresh-database-confirmed";
+if (launchingSamples || resetting)
+{
+    if (Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") != "Development"
+        || Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") != "Development")
+    {
+        throw new InvalidOperationException("Use the local development launcher.");
+    }
+
+    var launchConfig = Environment.GetEnvironmentVariable("TUVIMA_CONFIG_DIR")
+        ?? throw new InvalidOperationException("The local launcher must set the configuration directory.");
+    if (launchingSamples)
+    {
+        await LocalTestLibrary.PrepareAsync(launchConfig, args[0][sampleOption.Length..]);
+    }
+    else
+    {
+        MediaEngine.Storage.LocalLibraryReset.Prepare(launchConfig, fresh: args[0] == "--fresh-database-confirmed");
+    }
+
+    args = [];
+}
+#endif
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 ConfigurationManager config = builder.Configuration;
 string configDirectory =
@@ -211,6 +235,12 @@ if (!await EngineStartup.PrepareAsync(app))
     return;
 }
 
+#if DEBUG
+if (launchingSamples)
+{
+    await LocalTestLibrary.CreateOwnerAsync(app.Services);
+}
+#endif
 app.UseEnginePipeline(useRealMediaProtection: protectedRealMediaRun);
 app.MapEngineEndpoints();
 app.MapDevelopmentEngineEndpoints();

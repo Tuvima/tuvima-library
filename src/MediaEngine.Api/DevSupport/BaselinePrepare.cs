@@ -81,7 +81,7 @@ public static class BaselinePrepare
             Kind = LibraryKinds.Catalogued,
             KindKey = kindKey,
             Area = kind["area"]!.GetValue<string>(),
-            MetadataPolicy = LibraryMetadataPolicies.Enriched,
+            MetadataPolicy = category is "Videos" or "YouTube" ? LibraryMetadataPolicies.LocalOnly : LibraryMetadataPolicies.Enriched,
             MediaTypes = [kind["format"]!.GetValue<string>()],
             YoutubeLookup = kindKey == "youtube",
         };
@@ -198,7 +198,7 @@ public static class BaselinePrepare
         }
 
         var catalogue = CatalogueFolders.Where(entry => Directory.Exists(Path.Combine(sampleRoot, entry.Folder))).ToArray();
-        if (catalogue.Length == 0)
+        if (catalogue.Length == 0 && !ViewFolders.Any(folder => Directory.Exists(Path.Combine(sampleRoot, folder))))
         {
             throw new InvalidOperationException($"Sample root '{sampleRoot}' has none of the folders {string.Join(", ", CatalogueFolders.Select(e => e.Folder))}.");
         }
