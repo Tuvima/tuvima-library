@@ -16,12 +16,16 @@ export function activeTimelineSection(sections, scroller, viewportHeight) {
   const {start, range, travel} = geometry(sections, scroller, viewportHeight);
   const progress = range > 0 ? Math.max(0, Math.min(1, scroller.scrollTop / range)) : 0;
   const line = start + travel * progress;
-  let current = sections[0];
-  for (const section of sections) {
-    if (section.getBoundingClientRect().top <= line + 1) current = section;
-    else break;
+  // Periods are stacked in document order, even when dates run backwards.
+  // Find the last heading above the reading line without measuring every row.
+  let low = 0;
+  let high = sections.length;
+  while (low + 1 < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (sections[middle].getBoundingClientRect().top <= line + 1) low = middle;
+    else high = middle;
   }
-  return current;
+  return sections[low];
 }
 
 export function scrollToTimelineSection(section, sections, scroller, viewportHeight) {

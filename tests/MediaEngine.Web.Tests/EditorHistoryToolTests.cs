@@ -18,6 +18,7 @@ public sealed class EditorHistoryToolTests : AsyncBunitContext
 
     private readonly List<Guid> _asked = [];
     private string? _error;
+    private bool _detailed;
 
     public EditorHistoryToolTests()
     {
@@ -27,12 +28,26 @@ public sealed class EditorHistoryToolTests : AsyncBunitContext
             stub.SetHandler(nameof(IEngineApiClient.GetItemHistoryWithStatusAsync), args =>
             {
                 _asked.Add((Guid)args![0]!);
+                _detailed = (bool)args[2]!;
                 return Task.FromResult((new List<LibraryItemHistoryDto>
                 {
-                    new() { Id = "1", EntityId = ItemId, OccurredAt = DateTimeOffset.Now.AddHours(-3), EventType = "ArtworkUpdated", Label = "Poster changed", Category = "artwork", ActorLabel = "Shy" },
-                    new() { Id = "2", EntityId = ItemId, OccurredAt = DateTimeOffset.Now.AddHours(-1), EventType = "MetadataEdited", Label = "Title edited", Detail = "Dune to Dune: Part One", Category = "metadata", ActorLabel = "Shy" },
+                    new() { Id = "1", EntityId = ItemId, OccurredAt = new DateTimeOffset(2026, 9, 15, 10, 0, 0, TimeSpan.Zero), EventType = "ArtworkUpdated", Label = "Poster changed", Category = "artwork", ActorLabel = "Shy" },
+                    new() { Id = "2", EntityId = ItemId, OccurredAt = new DateTimeOffset(2026, 9, 15, 12, 0, 0, TimeSpan.Zero), EventType = "MetadataEdited", Label = "Title edited", Detail = "Dune to Dune: Part One", Category = "metadata", ActorLabel = "Shy" },
                 }, _error));
             })));
+    }
+
+    [Fact]
+    public void LogAndMilestonesReloadTheSameItemWithTheSelectedDetailLevel()
+    {
+        var cut = Render<EditorHistoryTool>(p => p.Add(x => x.EntityId, ItemId));
+        cut.WaitForAssertion(() => Assert.Single(_asked));
+        Assert.False(_detailed);
+        cut.FindAll("button").Single(button => button.TextContent.Contains("Detailed log")).Click();
+        cut.WaitForAssertion(() => Assert.True(_detailed));
+        cut.FindAll("button").Single(button => button.TextContent.Contains("Milestones")).Click();
+        cut.WaitForAssertion(() => Assert.False(_detailed));
+        Assert.Equal([ItemId, ItemId, ItemId], _asked);
     }
 
     [Fact]

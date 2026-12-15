@@ -23,8 +23,26 @@
 ::deep .view-timeline-scrubber__months button{grid-template-columns:1fr .9rem;min-height:1.5rem;padding:.15rem 0;text-align:right;gap:0}
 .view-timeline-scrubber__months em{grid-column:1;grid-row:1;padding-right:.28rem}
 .view-timeline-scrubber__months span{grid-column:2;grid-row:1;justify-self:center}
-::deep .view-timeline-scrubber__months button:focus-visible{outline:2px solid var(--tl-focus-ring);outline-offset:-2px;border-radius:.2rem}
+::deep :is(.view-timeline-scrubber__months, .view-timeline-scrubber__year) > button:focus-visible{outline:2px solid var(--tl-focus-ring);outline-offset:-2px;border-radius:.2rem}
+.view-timeline-scrubber[data-embedded] {
+    order: 1;
+    position: sticky;
+    inset: 0 auto auto;
+    height: auto;
+    max-height: 55dvh;
+    justify-content: start;
+}
+
 @media(max-width:900px){
+ .view-timeline-scrubber[data-embedded] .view-timeline-scrubber__year {
+    display: none;
+ }
+ .view-timeline-scrubber[data-embedded] {
+    order: 0;
+    position: static;
+    flex-basis: 100%;
+    max-width: 100%;
+ }
  .view-timeline-scrubber{display:flex;flex-direction:row;align-items:center;gap:.25rem}
  .view-timeline-scrubber__mobile-picker{display:block;flex:none}
  .view-timeline-scrubber__mobile-picker ::deep select{min-height:2.75rem}

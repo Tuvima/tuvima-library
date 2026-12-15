@@ -692,7 +692,11 @@ public sealed class ActivityPageTests : AsyncBunitContext
         var cut = RenderPage();
 
         Assert.Contains("activity-page--phone", cut.Find("[data-activity-page]").ClassName, StringComparison.Ordinal);
-        Assert.Equal(["2026", "2025"], cut.Find("select[aria-label='Jump to period']").QuerySelectorAll("option").Select(option => option.TextContent).ToArray());
+        var picker = cut.Find("select[aria-label='Jump to period']");
+        Assert.Equal(["2026", "Oct · 2026", "2025", "Jan · 2025"],
+            picker.QuerySelectorAll("option").Select(option => option.TextContent).ToArray());
+        picker.Change("2025/1");
+        cut.WaitForAssertion(() => Assert.Equal(ActivityListPresentation.JumpBefore(2025, 1), _engine.Lists.Last().To));
         // Filters collapse into one button; the controls only draw once it is opened.
         Assert.Empty(cut.FindAll("[data-activity-filters]"));
         var filters = cut.FindAll("button").Single(button => button.TextContent.Contains("Filters", StringComparison.Ordinal));
