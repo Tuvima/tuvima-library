@@ -39,7 +39,7 @@ public static class BaselineSampleGenerator
     /// Generates the sample library. Refuses a folder that already holds anything, so a real media folder can
     /// never receive generated files.
     /// </summary>
-    public static async Task<IReadOnlyList<BaselineSampleFile>> GenerateAsync(string sampleRoot, CancellationToken ct = default)
+    public static async Task<IReadOnlyList<BaselineSampleFile>> GenerateAsync(string sampleRoot, CancellationToken ct = default, bool expanded = false)
     {
         sampleRoot = Path.GetFullPath(sampleRoot);
         if (Directory.Exists(sampleRoot) && Directory.EnumerateFileSystemEntries(sampleRoot).Any())
@@ -54,7 +54,7 @@ public static class BaselineSampleGenerator
         }
 
         var written = new List<string>();
-        foreach (var relative in await DevSeedEndpoints.WriteBaselineCatalogueAsync(sampleRoot, FileTimeUtc, ct).ConfigureAwait(false))
+        foreach (var relative in await DevSeedEndpoints.WriteBaselineCatalogueAsync(sampleRoot, FileTimeUtc, ct, expanded).ConfigureAwait(false))
         {
             written.Add(relative);
         }
@@ -64,7 +64,7 @@ public static class BaselineSampleGenerator
 
         foreach (var city in ViewDensityFixtures.Create().GroupBy(sample => sample.City))
         {
-            foreach (var sample in city.Take(PhotosPerCity))
+            foreach (var sample in city.Take(expanded ? 20 : PhotosPerCity))
             {
                 var path = Path.Combine(sampleRoot, "personal_photos", sample.City, sample.FileName);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -93,6 +93,28 @@ public static class BaselineSampleGenerator
             var path = Path.Combine(sampleRoot, "videos", relative);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await WriteAsync(path, Mp4Builder.Create(title, year: year), FileTimeUtc, written, sampleRoot, ct).ConfigureAwait(false);
+        }
+
+        if (expanded)
+        {
+            async Task AddAsync(string relative, byte[] bytes)
+            {
+                var path = Path.Combine(sampleRoot, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await WriteAsync(path, bytes, FileTimeUtc, written, sampleRoot, ct);
+            }
+
+            // Same filename in two folders exercises relative document identity.
+            await AddAsync("documents/Travel/Receipt.txt", "PrivateTripMarker Seattle ferry"u8.ToArray());
+            await AddAsync("documents/Home/Receipt.txt", "PrivateHouseMarker roof repair"u8.ToArray());
+            await AddAsync("documents/Statement.pdf", TextLayerPdf());
+            await AddAsync("documents/Scan.pdf", ScannedPdf());
+            await AddAsync("videos/Sample Course/Workbook.pdf", TextLayerPdf());
+            for (var i = 1; i <= 8; i++)
+            {
+                await AddAsync($"personal_videos/Trip {i}.mp4", Mp4Builder.Create($"Trip {i}", year: 2015 + i));
+                await AddAsync($"vault/PrivateClip{i}.mp4", Mp4Builder.Create($"PrivateClip{i}", year: 2015 + i));
+            }
         }
 
         // Directory times also carry the fixed time so a rerun looks identical to the file system.

@@ -19,6 +19,8 @@ The root `Launch-Library.bat` and `Reset-And-Launch-Library.bat` remain shortcut
 
 ## Sample libraries
 
+**All media** uses the full development catalogue. Check Dune across books, narrated editions and movies, Breaking Bad across seasons, and 8 Mile alongside its soundtrack and subtitles. The sample course has a workbook. Personal Space has photos, videos, two receipts with the same filename in different folders, a searchable PDF and a scanned PDF. Eight synthetic clips belong to a separate local-only Vault with no access granted by the generator. Check that private clips and receipt text stay out of public search. The single-type choices and repeatable ingestion benchmark keep the smaller sample set.
+
 Run `tools\Launch-Library.bat Test` for the media picker. Use `all`, `books`, `comics`, `movies`, `tv`, `music`, `audiobooks`, `videos`, `youtube`, `personal_photos` or `personal_videos` to skip the picker. For example, `tools\Launch-Library.bat Test movies` includes the movie sidecars. Append `-NoBrowser` to keep the browser closed.
 
 Each test launch uses a fresh folder under `.tmp/launch/` for data, files, settings and logs. The test Dashboard only listens on this computer. It uses the normal local account flow. The generator includes difficult matches and synthetic video containers without playable footage. Use these samples to check ingestion, artwork, browsing and review. Configured providers may receive lookups and consume quota. The isolated configuration can contain encrypted copies of saved provider credentials. Keep the folder private and remove the individual run folder when done, with the apps stopped.

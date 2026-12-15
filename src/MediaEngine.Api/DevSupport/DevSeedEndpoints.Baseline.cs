@@ -85,13 +85,13 @@ public static partial class DevSeedEndpoints
     /// file time. Returns the written paths relative to the sample root, in a stable order.
     /// </summary>
     internal static async Task<IReadOnlyList<string>> WriteBaselineCatalogueAsync(
-        string sampleRoot, DateTime fileTimeUtc, CancellationToken ct = default)
+        string sampleRoot, DateTime fileTimeUtc, CancellationToken ct = default, bool expanded = false)
     {
         var logger = NullLogger.Instance;
         var written = new List<string>();
 
         var booksDir = Directory.CreateDirectory(Path.Combine(sampleRoot, "books")).FullName;
-        foreach (var book in SeedBooks.Where(b => BaselineBookTitles.Contains(b.Title)))
+        foreach (var book in SeedBooks.Where(b => expanded || BaselineBookTitles.Contains(b.Title)))
         {
             var path = Path.Combine(booksDir, $"{SanitizeFileName(book.Title)}.epub");
             var bytes = EpubBuilder.Create(
@@ -101,7 +101,7 @@ public static partial class DevSeedEndpoints
         }
 
         var audiobooksDir = Directory.CreateDirectory(Path.Combine(sampleRoot, "audiobooks")).FullName;
-        foreach (var audiobook in SeedAudiobooks.Where(a => BaselineAudiobookKeys.Contains($"{a.Title}|{a.Narrator}")))
+        foreach (var audiobook in SeedAudiobooks.Where(a => expanded || BaselineAudiobookKeys.Contains($"{a.Title}|{a.Narrator}")))
         {
             var fixture = await CreateAudiobookFixtureAsync(audiobooksDir, audiobook, logger).ConfigureAwait(false);
             foreach (var path in fixture.CreatedPaths)
@@ -111,7 +111,7 @@ public static partial class DevSeedEndpoints
             }
         }
 
-        foreach (var video in SeedVideos.Where(v => BaselineVideoKeys.Contains(
+        foreach (var video in SeedVideos.Where(v => expanded || BaselineVideoKeys.Contains(
                      $"{v.MediaType}|{v.Title}|{v.SeasonNumber}|{v.EpisodeNumber}")))
         {
             var videoDir = Directory.CreateDirectory(Path.Combine(sampleRoot, video.MediaType == "TV" ? "tv" : "movies")).FullName;
@@ -139,7 +139,7 @@ public static partial class DevSeedEndpoints
         }
 
         var musicDir = Directory.CreateDirectory(Path.Combine(sampleRoot, "music")).FullName;
-        foreach (var track in SeedMusicTracks.Where(t => BaselineMusicTitles.Contains(t.Title)))
+        foreach (var track in SeedMusicTracks.Where(t => expanded || BaselineMusicTitles.Contains(t.Title)))
         {
             var path = Path.Combine(musicDir, $"{SanitizeFileName(track.Artist)} - {SanitizeFileName(track.Title)}.flac");
             var bytes = FlacBuilder.Create(
@@ -148,7 +148,7 @@ public static partial class DevSeedEndpoints
         }
 
         var comicsDir = Directory.CreateDirectory(Path.Combine(sampleRoot, "comics")).FullName;
-        foreach (var comic in SeedComics.Where(c => BaselineComicTitles.Contains(c.Title)))
+        foreach (var comic in SeedComics.Where(c => expanded || BaselineComicTitles.Contains(c.Title)))
         {
             var path = Path.Combine(comicsDir, $"{SanitizeFileName(comic.Title)}.cbz");
             var bytes = CbzBuilder.Create(

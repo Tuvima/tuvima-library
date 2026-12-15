@@ -92,7 +92,7 @@ internal static class LocalTestLibrary
 
         BaselinePrepare.ConfigureGeneratedMedia(config);
         var samples = await GenerateAsync(run.FullName, media);
-        await BaselinePrepare.RunAsync(config, samples);
+        await BaselinePrepare.RunAsync(config, samples, expanded: media == "all");
         var states = BaselineKeys.Inspect(config);
         foreach (var held in BaselineKeys.FindHeldKinds(config, samples, BaselinePrepare.CatalogueFoldersPresent(samples), states))
         {
@@ -108,7 +108,7 @@ internal static class LocalTestLibrary
         }
 
         var samples = Path.Combine(run, "samples");
-        var files = await BaselineSampleGenerator.GenerateAsync(samples);
+        var files = await BaselineSampleGenerator.GenerateAsync(samples, expanded: media == "all");
         if (media != "all")
         {
             // The generator only writes to an empty directory. Discard only its own known fixtures.

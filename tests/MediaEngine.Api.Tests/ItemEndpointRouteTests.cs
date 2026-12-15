@@ -50,6 +50,9 @@ public sealed class ItemEndpointRouteTests
     public void TrackedSource_IgnoresGeneratedSiteFilesAndBenignSlashSeparatedProse()
     {
         Assert.True(IsIgnoredGeneratedSiteFile(Path.Combine("site", "search", "search_index.json")));
+        var root = GetRepoFilePath("");
+        Assert.True(IsIgnoredDirectory(Path.Combine(root, "scripts", "visual-qa", "series", "node_modules"), root));
+        Assert.False(IsIgnoredDirectory(Path.Combine(root, "scripts", "visual-qa", "series"), root));
         Assert.False(ContainsRemovedLibraryItemSurface("gateway/registry integration"));
     }
 
@@ -297,6 +300,7 @@ public sealed class ItemEndpointRouteTests
         return IsIgnoredGeneratedSiteFile(Path.GetRelativePath(root, path))
             || path.Contains($"{separator}bin{separator}", StringComparison.OrdinalIgnoreCase)
             || path.Contains($"{separator}obj{separator}", StringComparison.OrdinalIgnoreCase)
+            || path.Contains($"{separator}node_modules{separator}", StringComparison.OrdinalIgnoreCase)
             || path.Contains($"{separator}.data{separator}", StringComparison.OrdinalIgnoreCase)
             || path.Contains($"{separator}logs{separator}", StringComparison.OrdinalIgnoreCase)
             || path.Contains($"{separator}artifacts{separator}", StringComparison.OrdinalIgnoreCase)
