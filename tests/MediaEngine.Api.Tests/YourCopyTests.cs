@@ -50,6 +50,20 @@ public sealed class YourCopyTests : IDisposable
     private static DetailPageViewModel Page(DetailEntityType type, DetailFactsViewModel? facts = null, ProgressViewModel? progress = null) =>
         new() { EntityType = type, Facts = facts, Progress = progress };
 
+    [Fact]
+    public void AudiobookTracksShareFileDetailsOnlyWithinTheirRecording()
+    {
+        var page = Page(DetailEntityType.Audiobook);
+        var tracks = Enumerable.Range(1, 3)
+            .Select(i => File($"/books/{i}.mp3", Film()) with { RecordingKey = "reading-a" }).ToList();
+        var block = OnlyBlock(YourCopyBuilder.Build(page, tracks, includeLocation: false));
+        Assert.Null(block.Label);
+        Assert.Contains("3 tracks", block.Chips);
+        tracks.Add(File("/books/alternate.mp3", Film()) with { RecordingKey = "reading-b" });
+        Assert.Equal(2, YourCopyBuilder.Build(page, tracks, includeLocation: false)!.Blocks.Count);
+        Assert.Equal(3, YourCopyBuilder.Build(page, tracks.Take(3).Select(t => t with { RecordingKey = null }).ToList(), includeLocation: false)!.Blocks.Count);
+    }
+
     private static DetailYourCopyBlockViewModel OnlyBlock(DetailYourCopyViewModel? copy) => Assert.Single(Assert.IsType<DetailYourCopyViewModel>(copy).Blocks);
 
     private static IReadOnlyList<string> Lines(DetailYourCopyBlockViewModel block, string group) =>

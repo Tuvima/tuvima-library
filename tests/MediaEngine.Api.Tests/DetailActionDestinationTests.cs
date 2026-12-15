@@ -24,7 +24,7 @@ public sealed class DetailActionDestinationTests : IDisposable
     // DetailActionKeysTests repeats the same list, so adding a key on one side only fails a test.
     private static readonly string[] DashboardHandledKeys =
     [
-        "play-from-beginning", "read", "listen", "play-album", "shuffle", "shuffle-collection",
+        "play-from-beginning", "read", "listen", "play-album", "shuffle",
         "play-next", "add-queue", "add-playlist",
         "status-complete", "status-reset", "status-hide", "status-show", "status-history",
         "edit", "edit-media", "my-list",
@@ -123,6 +123,8 @@ public sealed class DetailActionDestinationTests : IDisposable
         Assert.Empty(pages["tv show without episodes"].PrimaryActions);
         Assert.Empty(pages["universe without timeline"].PrimaryActions);
         Assert.Empty(pages["person"].PrimaryActions);
+        Assert.Empty(pages["curated collection"].PrimaryActions);
+        Assert.Empty(pages["movie series"].PrimaryActions);
         foreach (var page in pages.Values)
         {
             Assert.DoesNotContain(page.PrimaryActions, action => action.Key == "open");

@@ -1,18 +1,26 @@
 @namespace MediaEngine.Web.Components.Details
 @inject IStringLocalizer<SharedStrings> L
 
-<tl-episode-synopsis @key="Text" data-synopsis="@Text">
-    <p><span></span><span class="episode-action" hidden><AppRowButton Class="episode-more" OnClick="@(() => _open = true)" aria-haspopup="dialog"><span class="episode-link">@L["Common_More"].Value.ToLowerInvariant()</span></AppRowButton></span></p>
-    <div class="tl-episode-tip" popover="manual" aria-hidden="true">@Text</div>
-</tl-episode-synopsis>
-@if (_open)
+@if (!string.IsNullOrWhiteSpace(Text))
 {
-    <AppDialogShell Framed="true" Visible="true" Size="Small" Title="@L["Common_ShowMore"].Value" OnClose="@(() => _open = false)">
-        <div>@Text</div>
-    </AppDialogShell>
+    <tl-episode-synopsis @key="Text" class="@(_open ? "expanded" : null)">
+        <p>@Text</p>
+        <span class="episode-toggle"><AppRowButton Class="episode-more" OnClick="@(() => _open = !_open)" aria-expanded="@(_open ? "true" : "false")">
+            @L[_open ? "OverviewHeatmap_Less" : "Common_More"]
+        </AppRowButton></span>
+    </tl-episode-synopsis>
 }
 
 @code {
     private bool _open;
+    private string? _previous;
     [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+    protected override void OnParametersSet()
+    {
+        if (_previous != Text)
+        {
+            _previous = Text;
+            _open = false;
+        }
+    }
 }

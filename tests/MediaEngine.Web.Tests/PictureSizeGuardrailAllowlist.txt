@@ -2,6 +2,7 @@
 # One per line: file under src/MediaEngine.Web|src expression exactly as in the markup|reason.
 # Prefer sizing the picture over adding a line here.
 # WP4b
+Components/Details/ExtrasSection.razor|@thumbnail|YouTube mqdefault is a fixed 320 × 180 preview for a 16:9 trailer tile. No original is requested.
 Components/MediaTiles/MediaTile.razor|@Item.LogoUrl|Title logo: logos have no size copies (the Engine serves them as stored).
 Components/MediaTiles/RecentMediaFeed.razor|@ViewAdapter.ThumbnailUrl(asset, profile)|Photo (View) thumbnail: photos keep their own sized copies and are out of this rule's scope.
 

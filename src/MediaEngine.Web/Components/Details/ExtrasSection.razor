@@ -8,7 +8,7 @@
    one plain row with no group headings. A picture folder is one card however many pictures it holds. A document has a paper icon and opens in the
    Documents reader. Every card is a link, so it works with a remote, a keyboard and a finger. No extras means no row. On an episode or lesson page the
    same row lists the files shown alongside it. *@
-@if (Cards.Count > 0 || TitleLinks.Any(link => link.Kind == "trailer"))
+@if (Cards.Count > 0 || Trailer is not null)
 {
     var groups = ExtrasRowRules.Groups(Cards, CardsPerGroup);
     var fileCount = ExtrasRowRules.FileCount(Cards);
@@ -23,8 +23,33 @@
                 </span>
             }
         </div>
-        <ProviderLinks Links="TitleLinks" Kind="trailer" />
+
         <div class="tl-extras__groups">
+        @if (Trailer is { } trailer)
+        {
+            var videoId = YouTubeId(trailer);
+            <div class="tl-extras__group" data-count="1">
+                <ul class="tl-extras__shelf">
+                    <li class="tl-extras__item">
+                        <a class="tl-extras-card" data-kind="trailer" href="@trailer.Url" target="_blank" rel="noopener noreferrer">
+                            <div class="tl-extras-card__art" aria-hidden="true">
+                                @if (videoId is not null && _failedVideo != videoId)
+                                {
+                                    var thumbnail = $"https://i.ytimg.com/vi/{videoId}/mqdefault.jpg";
+                                    <img src="@thumbnail" width="320" height="180"
+                                         alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" @onerror="@(() => _failedVideo = videoId)" />
+                                }
+                                <span class="tl-extras-card__play"><AppMaterialIcon Icon="@AppMaterialIcons.Filled.PlayCircle" Size="AppIconSize.Tile32" /></span>
+                            </div>
+                            <div class="tl-extras-card__text">
+                                <span class="tl-extras-card__title">@L["ProviderLinks_Trailer"]</span>
+                                <span class="tl-extras-card__subtitle">@(videoId is null ? new Uri(trailer.Url).Host : "YouTube")</span>
+                            </div>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        }
         @foreach (var group in groups)
         {
             <div class="tl-extras__group" data-testid="extras-group" data-count="@Math.Min(group.Shown.Count, 4)">
@@ -105,6 +130,17 @@
 
     /// <summary>Raised by "See all"; the page opens the whole list read-only. Without a handler the row offers no "See all".</summary>
     [Parameter] public EventCallback OnSeeAll { get; set; }
+
+    private string? _failedVideo;
+    private TitleLinkDto? Trailer => TitleLinks.Where(link => link.Kind == "trailer")
+        .OrderByDescending(link => YouTubeId(link) is not null).FirstOrDefault();
+
+    private static string? YouTubeId(TitleLinkDto link)
+    {
+        var key = MediaEngine.Domain.Models.ProviderTitleLink.DestinationKey(link.Kind, new Uri(link.Url));
+        return key.StartsWith("youtube:", StringComparison.Ordinal) && key.Length == 19
+            && key[8..].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? key[8..] : null;
+    }
 
     private IReadOnlyList<DetailExtraCardViewModel> Cards => Extras ?? [];
 

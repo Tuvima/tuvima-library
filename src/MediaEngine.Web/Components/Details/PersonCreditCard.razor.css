@@ -41,6 +41,17 @@
     background: var(--tl-scrim-dark-1);
 }
 
+:where(.tl-detail-page) .tl-credit-grid--cast .tl-credit-card {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0.5rem;
+}
+
+:where(.tl-detail-page) .tl-credit-grid--cast .tl-credit-card__image {
+    width: 100%;
+    height: auto;
+}
+
 /* The photo and its initials fill the tile's own rounded square, never a circle (PersonAvatar's styles size them inside this tile). */
 
 :where(.tl-detail-page) .tl-credit-card__body {

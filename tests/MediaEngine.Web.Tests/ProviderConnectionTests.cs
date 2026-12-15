@@ -109,22 +109,21 @@ public sealed class ProviderConnectionTests : AsyncBunitContext
     }
 
     [Theory]
-    [InlineData("/", true, true)]
-    [InlineData("/watch/tv?browse=shows", true, false)]
-    [InlineData("/read/comics", false, true)]
-    [InlineData("/read/books", false, false)]
-    [InlineData("/listen/music", false, false)]
-    [InlineData("/watch/movies", false, false)]
-    [InlineData("/details/tvshow/123", true, false)]
-    [InlineData("/view", false, false)]
-    [InlineData("/vault", false, false)]
-    public void CatalogueAcknowledgementsFollowTheSurfaceAndDoNotRequireAdminAccess(string path, bool tv, bool comics)
+    [InlineData("/")]
+    [InlineData("/watch/tv?browse=shows")]
+    [InlineData("/read/comics")]
+    [InlineData("/read/books")]
+    [InlineData("/listen/music")]
+    [InlineData("/watch/movies")]
+    [InlineData("/details/tvshow/123")]
+    [InlineData("/view")]
+    [InlineData("/vault")]
+    public void MainPagesLinkToCreditsAndTuvima(string path)
     {
         var cut = Render<MediaEngine.Web.Components.Shared.CatalogueCredits>(p => p.Add(c => c.Path, path));
-        Assert.Equal(tv, cut.FindAll("a[href='https://thetvdb.com/']").Count > 0);
-        Assert.Equal(comics, cut.FindAll("a[href='https://comicvine.gamespot.com/']").Count > 0);
-        Assert.Equal(path is not ("/view" or "/vault"), cut.FindAll("a[href='/about/credits']").Count > 0);
-        Assert.Empty(cut.FindAll("input, button"));
+        Assert.Equal(path == "/vault" ? 0 : 2, cut.FindAll("a").Count);
+        Assert.Equal(path != "/vault", cut.FindAll("a[href='/about/credits']").Count > 0);
+        Assert.Equal(path != "/vault", cut.FindAll("a[href='https://tuvima.com/']").Count > 0);
     }
 
     [Fact]

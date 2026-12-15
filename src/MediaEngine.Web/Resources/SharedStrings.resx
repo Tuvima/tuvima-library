@@ -1481,6 +1481,15 @@
   <data name="SequencePlacementPanel_ChooseSeason" xml:space="preserve">
     <value>Choose season</value>
   </data>
+  <data name="SequencePlacementPanel_Owned" xml:space="preserve">
+    <value>Owned</value>
+  </data>
+  <data name="SequencePlacementPanel_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="SequencePlacementPanel_Visibility" xml:space="preserve">
+    <value>Titles shown</value>
+  </data>
   <data name="SequencePlacementPanel_ShowMissing" xml:space="preserve">
     <value>Show missing</value>
   </data>
@@ -7567,12 +7576,6 @@
   </data>
   <data name="DetailPage_ThisAlbumHasNoPlayable" xml:space="preserve">
     <value>This album has no playable owned tracks.</value>
-  </data>
-  <data name="DetailPage_ThisCollectionHasNoOwned" xml:space="preserve">
-    <value>This collection has no owned items to shuffle.</value>
-  </data>
-  <data name="DetailPage_TheSelectedItemCannotBe" xml:space="preserve">
-    <value>The selected item cannot be opened yet.</value>
   </data>
   <data name="ReviewChangesView_RemoveThisChange" xml:space="preserve">
     <value>Remove this change</value>
@@ -18836,5 +18839,11 @@
   </data>
   <data name="PersonMatch_Error" xml:space="preserve">
     <value>Could not check the match. Reopen the person and try again.</value>
+  </data>
+  <data name="CatalogueCredits_Copyright" xml:space="preserve">
+    <value>© {0} Tuvima</value>
+  </data>
+  <data name="CatalogueCredits_Site" xml:space="preserve">
+    <value>Tuvima.com</value>
   </data>
 </root>

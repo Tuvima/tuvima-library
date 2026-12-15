@@ -7,7 +7,7 @@ namespace MediaEngine.Application.Details.Internals;
 
 internal static class TitleLinkReader
 {
-    public static IReadOnlyList<TitleLinkDto> Read(IReadOnlyDictionary<string, string> values, DetailEntityType type)
+    public static IReadOnlyList<TitleLinkDto> Read(IReadOnlyDictionary<string, string> values, DetailEntityType type, string metadataLanguage = "en")
     {
         var result = new List<TitleLinkDto>();
         var seen = new Dictionary<(string Key, string? Language, string Kind), int>();
@@ -24,6 +24,7 @@ internal static class TitleLinkReader
             return result;
         }
 
+        var language = LanguageCodeNormalizer.ToIso6391(metadataLanguage);
         foreach (var (key, json) in values.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
             if (ProviderTitleLinks.TryReadField(key, out var fieldScope, out var kind, out var identity)
@@ -58,6 +59,11 @@ internal static class TitleLinkReader
             foreach (var link in snapshot.Links)
             {
                 if (link is null || link.Kind != kind || OutsideLinks.WebPage(link.Url) is not { } url)
+                {
+                    continue;
+                }
+
+                if (kind == "trailer" && (language is null || LanguageCodeNormalizer.ToIso6391(link.Language) != language))
                 {
                     continue;
                 }

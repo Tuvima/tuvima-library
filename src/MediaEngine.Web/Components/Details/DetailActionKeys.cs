@@ -14,7 +14,6 @@ public static class DetailActionKeys
     public const string Listen = "listen";
     public const string PlayAlbum = "play-album";
     public const string Shuffle = "shuffle";
-    public const string ShuffleCollection = "shuffle-collection";
     public const string PlayNext = "play-next";
     public const string AddQueue = "add-queue";
     public const string AddPlaylist = "add-playlist";
@@ -65,7 +64,6 @@ public static class DetailActionKeys
         Listen,
         PlayAlbum,
         Shuffle,
-        ShuffleCollection,
         PlayNext,
         AddQueue,
         AddPlaylist,

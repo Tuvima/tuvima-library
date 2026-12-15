@@ -5,7 +5,7 @@
 @* One member in the numbered cover grid of a Series' or collection's page (spec group-pages-and-tiles D4, WP3): the cover in its own shape
    with its number in the corner, then the title and the year. A title that is not in the library is dimmed with a dashed outline and cannot be
    opened. *@
-<li class="@CellClass">
+<li class="@CellClass" aria-current="@(IsCurrent ? "page" : null)">
     @if (!string.IsNullOrWhiteSpace(Route))
     {
         <a class="group-member__link" href="@Route" aria-label="@(Number is null ? $"Open {Title}" : $"Open {Title}, number {Number}")">
@@ -31,6 +31,7 @@
     /// <summary>The line under the title, usually the year.</summary>
     [Parameter] public string? Detail { get; set; }
 
+    [Parameter] public bool IsCurrent { get; set; }
     [Parameter] public bool IsOwned { get; set; } = true;
 
     /// <summary>Where the member opens; none for one that is not in the library.</summary>

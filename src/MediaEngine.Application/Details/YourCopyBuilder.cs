@@ -47,7 +47,12 @@ internal static class YourCopyBuilder
         }
         else
         {
-            var editions = assets.GroupBy(asset => asset.EditionId).ToList();
+            // A multipart recording can have one storage edition per track. Only the
+            // recording identity joins them, never the title or a shared book ID.
+            var editions = assets.GroupBy(asset => kind == DetailYourCopyKinds.Audiobook
+                && !string.IsNullOrWhiteSpace(asset.RecordingKey)
+                ? (Recording: asset.RecordingKey, Edition: Guid.Empty)
+                : (Recording: (string?)null, Edition: asset.EditionId)).ToList();
             parts = editions
                 .Select((group, index) => (
                     Label: editions.Count > 1 ? group.First().EditionLabel ?? $"Edition {index + 1}" : null,
@@ -398,6 +403,10 @@ internal static class YourCopyBuilder
         var language = string.IsNullOrWhiteSpace(page.Facts?.Language) ? null : page.Facts!.Language!.Trim();
 
         var chips = new List<string>(formats.Take(2));
+        if (audiobook && files.Count > 1)
+        {
+            chips.Add(Count(files.Count, "track"));
+        }
         if (pages is { } pageCount)
         {
             chips.Add(Count(pageCount, "page"));

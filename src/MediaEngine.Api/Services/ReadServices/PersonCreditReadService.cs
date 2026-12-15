@@ -199,18 +199,43 @@ public sealed class PersonCreditReadService : IPersonCreditReadService
                 && string.Equals(existing.WikidataQid, incoming.WikidataQid, StringComparison.OrdinalIgnoreCase))
             || string.Equals(existing.Name, incoming.Name, StringComparison.OrdinalIgnoreCase);
 
+    private static string? ReadableCharacterName(string? value)
+    {
+        var name = value?.Trim();
+        return string.IsNullOrEmpty(name) || (name.Length > 1 && name[0] is 'Q' or 'q' && name.Skip(1).All(char.IsAsciiDigit))
+            ? null : name;
+    }
+
     private static void MergeCharacterPortrayals(CastCreditDto target, CastCreditDto source)
     {
+        // Keep the real character identity for spoiler checks when a provider supplies its missing label.
+        if (target.Characters is [{ CharacterName: null } linked]
+            && source.Characters is [{ CharacterName: not null, CharacterQid: null } named])
+        {
+            target.Characters[0] = new CharacterPortrayalDto
+            {
+                FictionalEntityId = linked.FictionalEntityId,
+                CharacterQid = linked.CharacterQid,
+                PortraitUrl = linked.PortraitUrl,
+                CharacterName = named.CharacterName,
+            };
+            return;
+        }
+
         foreach (var character in source.Characters)
         {
             var duplicate = target.Characters.Any(existing =>
                 (character.FictionalEntityId != Guid.Empty && existing.FictionalEntityId == character.FictionalEntityId)
                 || (!string.IsNullOrWhiteSpace(character.CharacterQid)
                     && string.Equals(existing.CharacterQid, character.CharacterQid, StringComparison.OrdinalIgnoreCase))
-                || string.Equals(existing.CharacterName, character.CharacterName, StringComparison.OrdinalIgnoreCase));
+                || (character.CharacterName is not null && string.Equals(existing.CharacterName, character.CharacterName, StringComparison.OrdinalIgnoreCase)));
             if (!duplicate)
             {
-                target.Characters.Add(character);
+                var unnamed = target.Characters.FindIndex(item => item.CharacterName is null);
+                if (unnamed >= 0 && character.CharacterName is not null)
+                    target.Characters.Insert(unnamed, character);
+                else
+                    target.Characters.Add(character);
             }
         }
     }
@@ -259,7 +284,7 @@ public sealed class PersonCreditReadService : IPersonCreditReadService
                                 Character = new CharacterPortrayalDto
                                 {
                                     FictionalEntityId = characterGroup.Key.CharacterId,
-                                    CharacterName = characterGroup.Key.CharacterName,
+                                    CharacterName = ReadableCharacterName(characterGroup.Key.CharacterName),
                                     CharacterQid = characterGroup.Key.CharacterQid,
                                     PortraitUrl = ApiImageUrls.BuildCharacterPortraitUrl(
                                         preferred.PortraitId,
@@ -361,7 +386,7 @@ public sealed class PersonCreditReadService : IPersonCreditReadService
         var rightQid = ExtractQid(right.CharacterQid);
         return (!string.IsNullOrWhiteSpace(leftQid)
                 && string.Equals(leftQid, rightQid, StringComparison.OrdinalIgnoreCase))
-            || string.Equals(left.CharacterName?.Trim(), right.CharacterName?.Trim(), StringComparison.OrdinalIgnoreCase);
+            || (left.CharacterName is not null && string.Equals(left.CharacterName.Trim(), right.CharacterName?.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
     private static async Task<List<CastCreditDto>> BuildActorOnlyCreditsFromMediaLinksAsync(
@@ -560,7 +585,7 @@ public sealed class PersonCreditReadService : IPersonCreditReadService
         string actorName,
         IReadOnlyList<string> characterNames)
         => characterNames
-            .Where(characterName => !string.IsNullOrWhiteSpace(characterName))
+            .Where(characterName => ReadableCharacterName(characterName) is not null)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(characterName => new CharacterPortrayalDto
             {
@@ -798,7 +823,7 @@ public sealed class PersonCreditReadService : IPersonCreditReadService
                             return new CharacterPortrayalDto
                             {
                                 FictionalEntityId = characterGroup.Key.CharacterId,
-                                CharacterName = characterGroup.Key.CharacterName,
+                                CharacterName = ReadableCharacterName(characterGroup.Key.CharacterName),
                                 CharacterQid = characterGroup.Key.CharacterQid,
                                 PortraitUrl = ApiImageUrls.BuildCharacterPortraitUrl(
                                     preferred.PortraitId,

@@ -998,9 +998,9 @@
     }
 }
 
-/* A phone: the covers sit on top (8.25rem tall, under the top bar), so the text starts under them. */
+/* A phone: the covers sit on top (under the top bar), so the text starts under them. */
 @media (width < 840px) {
     .tl-detail-hero__inner.tl-detail-hero--collection-art.tl-detail-hero--collection-art.tl-detail-hero--collection-art.tl-detail-hero--collection-art.tl-detail-hero--collection-art {
-        padding-top: calc(var(--app-topbar-height, 65px) + 1.25rem + 8.25rem + 1.5rem);
+        padding-top: calc(var(--app-topbar-height, 65px) + 1.25rem + var(--tl-group-cover-height, 8.25rem) + 1.5rem);
     }
 }

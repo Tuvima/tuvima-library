@@ -1,43 +1,19 @@
-tl-episode-synopsis {
-    display: block;
-    min-width: 0;
-    text-align: start;
-    overflow-wrap: anywhere;
+tl-episode-synopsis { display: block; min-width: 0; text-align: start; overflow-wrap: anywhere; }
+p { margin: .5rem 0; line-height: 1.5; color: var(--tl-text-secondary); }
+tl-episode-synopsis:not(.expanded) p {
+    display: -webkit-box;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
-p {
-    margin: .5rem 0 .875rem;
-    line-height: 1.45;
-    height: 4.35em;
-    color: var(--tl-text-secondary);
-}
-.episode-action { display: inline-block; }
-.episode-link {
-    display: inline-block;
-    position: relative;
-    min-width: 44px;
-    font: inherit;
+tl-episode-synopsis:not(.expanded):not([data-overflow]) .episode-toggle { display: none; }
+tl-episode-synopsis .episode-toggle {
+    display: inline-flex;
+    min-height: var(--tl-touch-target-min);
     color: var(--tl-text-primary);
+    font-weight: 600;
     text-decoration: underline;
-    text-underline-offset: .18em;
-}
-.episode-link::after {
-    content: "";
-    position: absolute;
-    inset: 50% 0 auto;
-    height: 44px;
-    transform: translateY(-50%);
-}
-.episode-action[hidden] { display: none; }
-.tl-episode-tip {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    padding: .875rem;
-    width: min(24rem, 94vw);
-    max-height: 45dvh;
-    background: var(--tl-bg-surface);
-    color: var(--tl-text-primary);
-    border: 0;
-    border-radius: .75rem;
-    pointer-events: none;
+    text-decoration-color: var(--tl-accent-primary);
+    text-underline-offset: .25em;
 }

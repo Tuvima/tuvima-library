@@ -50,23 +50,25 @@ public sealed class SequencePlacementPreferenceNoticeTests : AsyncBunitContext
     }
 
     [Fact]
-    public void ASeriesStartsUnticked_WithOnePlainCheckMarkAndNoUseMediaDefaultButton()
+    public void ASeriesStartsWithOwnedSelectedBesideTheCount()
     {
         var cut = RenderPanel();
 
-        Assert.False(cut.Find(".tl-series-detail__missing input[type=checkbox]").HasAttribute("checked"));
+        Assert.Equal("true", cut.Find(".tl-series-detail__missing button:first-child").GetAttribute("aria-pressed"));
         Assert.DoesNotContain("Use media default", cut.Markup, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(cut.FindAll(".tl-series-detail__missing button"));
-        // Only the owned books show until the box is ticked; the missing ones are not drawn at all.
+        Assert.Equal(2, cut.FindAll(".tl-series-detail__missing button").Count);
+        Assert.NotNull(cut.Find(".tl-series-detail__missing .tl-detail-owned-line"));
+        Assert.Empty(cut.FindAll(".tl-series-detail__header"));
+        // Only the owned books show until All is selected.
         Assert.Equal(2, cut.FindAll(".tl-series-item").Count);
     }
 
     [Fact]
-    public async Task TickingShowMissing_ShowsTheMissingBooksDimmedAsNotInYourLibrary()
+    public async Task SelectingAll_ShowsTheMissingBooksDimmedAsNotInYourLibrary()
     {
         var cut = RenderPanel();
 
-        await cut.Find(".tl-series-detail__missing input[type=checkbox]").ChangeAsync(new ChangeEventArgs { Value = true });
+        await cut.Find(".tl-series-detail__missing button:last-child").ClickAsync();
 
         cut.WaitForAssertion(() => Assert.Equal(4, cut.FindAll(".tl-series-item").Count));
         Assert.Equal(2, cut.FindAll(".tl-series-item.is-missing").Count);
@@ -88,7 +90,7 @@ public sealed class SequencePlacementPreferenceNoticeTests : AsyncBunitContext
     {
         var cut = RenderPanel();
 
-        await cut.Find(".tl-series-detail__missing input[type=checkbox]").ChangeAsync(new ChangeEventArgs { Value = true });
+        await cut.Find(".tl-series-detail__missing button:last-child").ClickAsync();
 
         cut.WaitForAssertion(() => Assert.Equal(1, _saveCalls));
         Assert.Empty(cut.FindAll("[data-missing-preference-notice]"));
@@ -100,10 +102,10 @@ public sealed class SequencePlacementPreferenceNoticeTests : AsyncBunitContext
         _saveSucceeds = false;
         var cut = RenderPanel();
 
-        await cut.Find(".tl-series-detail__missing input[type=checkbox]").ChangeAsync(new ChangeEventArgs { Value = true });
+        await cut.Find(".tl-series-detail__missing button:last-child").ClickAsync();
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-missing-preference-notice][role=alert]")));
-        Assert.False(cut.Find(".tl-series-detail__missing input[type=checkbox]").HasAttribute("checked"));
+        Assert.Equal("true", cut.Find(".tl-series-detail__missing button:first-child").GetAttribute("aria-pressed"));
 
         await cut.Find("[data-missing-preference-notice] .tl-alert-close").ClickAsync();
 

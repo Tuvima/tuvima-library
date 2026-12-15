@@ -150,6 +150,10 @@ public static class GroupPageRules
     public static string OwnedLine(SequencePlacementViewModel placement)
     {
         ArgumentNullException.ThrowIfNull(placement);
+        if (placement.CurrentItem.EntityType is DetailEntityType.ComicIssue or DetailEntityType.ComicSeries)
+        {
+            return $"{DisplayFormat.FormatCountNoun(SeriesOwnedCount.Of(placement), "issue")} owned";
+        }
         return OwnedLine(
             SeriesOwnedCount.Of(placement),
             SeriesOwnedCount.KnownTotal(placement),

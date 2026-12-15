@@ -1211,24 +1211,13 @@ internal sealed partial class DetailCompositionOrchestrator
     }
 
     private static IReadOnlyList<DetailAction> BuildCollectionActions(
-        Guid id,
         DetailEntityType entityType,
-        DetailPresentationContext context,
         ProgressViewModel? heroProgress,
         IReadOnlyList<CollectionWorkSummary> works)
         => entityType switch
         {
             DetailEntityType.TvShow => BuildTvShowWatchActions(works, heroProgress, VideoFolderWording.IsVideoFolderMediaType(works.FirstOrDefault()?.MediaType)),
             DetailEntityType.MusicAlbum => BuildMusicAlbumActions(),
-            DetailEntityType.Collection or DetailEntityType.BookSeries or DetailEntityType.ComicSeries or DetailEntityType.MovieSeries
-                => [new DetailAction
-                {
-                    Key = "shuffle-collection",
-                    Label = "Shuffle",
-                    Icon = "shuffle",
-                    Tooltip = "Open a random owned item",
-                    IsPrimary = true,
-                }],
             _ => [],
         };
 

@@ -25,6 +25,15 @@ public sealed class ExtrasSectionTests : AsyncBunitContext
     }
 
     [Fact]
+    public void OneYouTubePreviewIsShownForDuplicateTrailers()
+    {
+        var cut = Render<ExtrasSection>(p => p.Add(c => c.TitleLinks, [
+            new TitleLinkDto("trailer", "https://youtu.be/AbCdEF12345", "Trailer", "en", "TVDB"),
+            new TitleLinkDto("trailer", "https://youtu.be/AbCdEF12346", "Trailer", "en", "TVDB")]));
+        Assert.Equal("https://i.ytimg.com/vi/AbCdEF12345/mqdefault.jpg", Assert.Single(cut.FindAll("img")).GetAttribute("src"));
+    }
+
+    [Fact]
     public void WithoutExtras_TheSectionShowsNothing()
     {
         var cut = Render<ExtrasSection>(p => p.Add(c => c.Extras, []));
@@ -43,8 +52,8 @@ public sealed class ExtrasSectionTests : AsyncBunitContext
         var external = cut.Find("a[target='_blank']");
         Assert.Equal("https://video.example/watch", external.GetAttribute("href"));
         Assert.Contains("video.example", external.TextContent);
-        Assert.Contains("TMDB", external.TextContent);
-        Assert.Equal($"/extras/{ClipId}", cut.Find("a.tl-extras-card").GetAttribute("href"));
+        Assert.DoesNotContain("TMDB", external.TextContent);
+        Assert.Equal($"/extras/{ClipId}", cut.Find("a.tl-extras-card:not([target])").GetAttribute("href"));
         Assert.Empty(cut.FindAll("video,iframe,a[href='https://film.example/']"));
     }
 

@@ -374,6 +374,7 @@ internal sealed partial class DetailCompositionOrchestrator
             DetailEntityType.Collection when context == DetailPresentationContext.Listen
                 && row.CollectionType is "Series" or "ContentGroup" => "Audiobooks",
             DetailEntityType.BookSeries when ownedWorks.Any(work => work.MediaType == "Books") => "Books",
+            DetailEntityType.ComicSeries when ownedWorks.Any(work => work.MediaType == "Comics") => "Comics",
             DetailEntityType.MovieSeries when ownedWorks.Any(work => work.MediaType == "Movies") => "Movies",
             _ => null,
         };
@@ -666,7 +667,7 @@ internal sealed partial class DetailCompositionOrchestrator
             sameFileLinks,
             sequenceWindow);
         var sequencePlacement = usesSequence ? BuildPlacement(displayWorks) : null;
-        var titleLinks = TitleLinkReader.Read(values, entityType);
+        var titleLinks = TitleLinkReader.Read(values, entityType, MetadataLanguage);
         if (entityType == DetailEntityType.TvShow && sequencePlacement is not null)
         {
             // The first pass only decided which episodes this response carries. Read their descriptions and stills
@@ -763,7 +764,7 @@ internal sealed partial class DetailCompositionOrchestrator
             Metadata = WithListOwnedPill(BuildCollectionMetadata(entityType, displayWorks, values, tvPlaybackEpisode, tvPlaybackValues), collectionInfo),
             CollectionInfo = collectionInfo,
             IsAudiobookShelf = audiobookSeriesGroup is not null || shelfFormat == "Audiobooks",
-            PrimaryActions = BuildCollectionActions(collectionId, entityType, context, heroProgress, displayWorks),
+            PrimaryActions = BuildCollectionActions(entityType, heroProgress, displayWorks),
             SecondaryActions = BuildSecondaryActions(rootWorkId ?? collectionId, entityType, favoriteWorkIds.Contains(rootWorkId ?? collectionId)),
             OverflowActions = BuildOverflowActions(collectionId, entityType, actionAuthorization,
                 isVideoFolder: VideoFolderWording.IsVideoFolderMediaType(displayWorks.FirstOrDefault()?.MediaType)),

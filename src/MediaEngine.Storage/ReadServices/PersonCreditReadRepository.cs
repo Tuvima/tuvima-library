@@ -237,6 +237,7 @@ public static class PersonCreditReadRepository
                    mc.claim_value AS ClaimValue
             FROM metadata_claims mc
             WHERE mc.entity_id = @workId
+              AND mc.is_current = 1
               AND mc.claim_key IN ('cast_member', 'cast_member_qid', 'cast_member_character')
               AND NULLIF(mc.claim_value, '') IS NOT NULL
             ORDER BY mc.rowid;

@@ -10,3 +10,19 @@
 @media (max-width: 600px) {
     .tl-source-link { display: flex; }
 }
+
+.tl-official-site {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    min-height: var(--tl-touch-target-min);
+    padding: .5rem 1rem;
+    margin: .75rem .5rem .5rem 0;
+    border-radius: var(--tl-radius-pill);
+    border: 1px solid var(--tl-wash-light-4);
+    color: var(--tl-text-primary);
+    background: var(--tl-wash-light-2);
+    font: 500 var(--tl-type-secondary-size) var(--font-ui);
+    text-decoration: none;
+}
+.tl-official-site:is(:hover,:focus-visible) { border-color: var(--tl-accent-primary); }

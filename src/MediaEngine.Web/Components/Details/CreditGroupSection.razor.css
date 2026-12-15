@@ -99,3 +99,7 @@
     min-width: 9rem;
     margin-top: 0.25rem;
 }
+
+:where(.tl-detail-page) .tl-credit-grid.tl-credit-grid--cast {
+    grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+}

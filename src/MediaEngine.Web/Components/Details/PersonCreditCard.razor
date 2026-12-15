@@ -1,4 +1,4 @@
-﻿@namespace MediaEngine.Web.Components.Details
+@namespace MediaEngine.Web.Components.Details
 @using MediaEngine.Contracts.Details
 
 @if (!string.IsNullOrWhiteSpace(Route))
@@ -56,9 +56,7 @@ else
     private const int AvatarDrawnPx = 140;
 
     private string? PreferredImageUrl
-        => !string.IsNullOrWhiteSpace(Credit.CharacterName) && !string.IsNullOrWhiteSpace(Credit.CharacterImageUrl)
-            ? Credit.CharacterImageUrl
-            : Credit.ImageUrl;
+        => string.IsNullOrWhiteSpace(Credit.ImageUrl) ? Credit.CharacterImageUrl : Credit.ImageUrl;
 
     private string? Route
     {

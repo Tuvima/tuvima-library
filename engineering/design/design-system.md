@@ -538,8 +538,8 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppPopout` - the sized pop-out surface (menu or panel) drawn inside a popover.
 - `AppPopoverHost` - mounted by each layout to place pop-overs in the top layer; never placed on a page.
 - `AppViewer` - the full-screen surface for photos, pages and documents with its own close.
-- `CatalogueCredits` - the footer with public source links for TV shows, comics and mixed catalogue pages.
-- `MetadataNotices` - direct provider links for television and comics in footers and item overviews.
+- `CatalogueCredits` - the shared main-page footer with copyright, Credits and a link to the company site.
+- `MetadataNotices` - direct provider links for television and comics on the Credits page.
 - `MediaViewerShell` - the photo and video viewer's frame with next, previous and actions.
 - `DeleteFromLibraryDialog` - the one confirmation for removing titles from the library.
 - `ServerFolderPicker` - the dialog or inline form for choosing a folder on the server.

@@ -230,7 +230,7 @@
                 }
             </CapabilityContent>
             <ActionContent>
-                <HeroActionRow PrimaryActions="Model.PrimaryActions"
+                <HeroActionRow PrimaryActions="HeroPrimaryActions"
                                SecondaryActions="Model.SecondaryActions"
                                OverflowActions="Model.OverflowActions"
                                Progress="Presentation.Progress"
@@ -241,7 +241,7 @@
                                DeleteActions="DeleteActions"
                                ExtraActions="ExtraActions"
                                ActionAttributes="ActionAttributes"
-                               OnActionSelected="OnActionSelected" />
+                               OnActionSelected="HandleHeroActionAsync" />
             </ActionContent>
             <SynopsisTrailingContent>
                 @if (Presentation.HeroCopyHasMore)
@@ -318,6 +318,32 @@
             _index = 0;
         _selection = (Model.Id, Format);
     }
+
+    [Parameter] public EventCallback<MediaGroupingItemViewModel> OnFeaturedSelected { get; set; }
+
+    private MediaGroupingItemViewModel? FeaturedItem =>
+        IsGroupPage && ChosenGroupCoverUrl is null && _featured.Count > 0 ? _featured[_index] : null;
+
+    private IReadOnlyList<DetailAction> HeroPrimaryActions
+    {
+        get
+        {
+            if (!IsGroupPage) return Model.PrimaryActions;
+            return FeaturedItem?.EntityType switch
+            {
+                DetailEntityType.Book or DetailEntityType.ComicIssue =>
+                    [new DetailAction { Key = "read", Label = L["Nav_Read"], Icon = "menu_book", IsPrimary = true }],
+                DetailEntityType.Movie or DetailEntityType.TvEpisode =>
+                    [new DetailAction { Key = "watch", Label = L["Nav_Watch"], Icon = "play_arrow", IsPrimary = true }],
+                _ => [],
+            };
+        }
+    }
+
+    private Task HandleHeroActionAsync(DetailAction action)
+        => action.IsPrimary && action.Key is "read" or "watch" && FeaturedItem is { } item
+            ? OnFeaturedSelected.InvokeAsync(item)
+            : OnActionSelected.InvokeAsync(action);
 
     private void Step(int direction)
     {

@@ -122,7 +122,9 @@ public sealed class MovieSeriesRowTests : AsyncBunitContext
         Assert.Null(row.QuerySelector(".app-section-row__title"));
         Assert.Null(row.QuerySelector(".app-section-row__summary"));
         Assert.Equal("28 Days Later", row.GetAttribute("aria-label"));
-        Assert.Contains("owned", cut.Find("#detail-primary-module .tl-detail-owned-line").TextContent);
+        Assert.Contains("You own", cut.Find("#detail-primary-module .tl-detail-owned-line").TextContent);
+        Assert.Equal(otherMovieOwned ? 2 : 1, cut.FindAll(".group-member").Count);
+        Assert.Single(cut.FindAll(".group-member[aria-current='page']"));
     }
 
     [Fact]

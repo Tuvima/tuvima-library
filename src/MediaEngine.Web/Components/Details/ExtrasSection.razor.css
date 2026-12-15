@@ -89,7 +89,7 @@
 .tl-extras__item {
     flex: 1 1 0;
     min-width: 9.5rem;
-    max-width: 16rem;
+    max-width: var(--tl-episode-width, 16rem);
     scroll-snap-align: start;
 }
 
@@ -227,7 +227,7 @@ a.tl-extras-card:focus-visible .tl-extras-card__art {
     }
 
     .tl-extras__item {
-        flex: 0 0 200px;
+        flex: 0 0 var(--tl-episode-width, 200px);
         min-width: 0;
         max-width: none;
     }

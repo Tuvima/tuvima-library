@@ -10,6 +10,11 @@
     text-decoration: none;
 }
 
+.group-member[aria-current="page"] .group-member__art {
+    outline: 2px solid var(--tl-accent-primary-hover);
+    box-shadow: 0 0 1rem color-mix(in srgb, var(--tl-accent-primary-hover) 50%, transparent);
+}
+
 a.group-member__link:hover .group-member__title {
     color: var(--tl-text-primary);
 }
