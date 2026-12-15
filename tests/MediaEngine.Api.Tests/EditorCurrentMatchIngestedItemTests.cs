@@ -29,6 +29,30 @@ public sealed class EditorCurrentMatchIngestedItemTests : IDisposable
     private readonly string _config = Path.Combine(Path.GetTempPath(), $"tuvima_ingested_match_{Guid.NewGuid():N}");
     private readonly MemoryCache _previews = new(new MemoryCacheOptions());
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FreshEpisodeIngestionKeepsTheSeriesSynopsisProvider(bool useTvdb)
+    {
+        var show = _world.Work("TV", "parent", "Orbit");
+        var season = _world.Work("TV", "parent", "Season 1", show, 1);
+        var episode = _world.Work("TV", "child", "Landing", season, 2);
+        var provider = useTvdb ? WellKnownProviders.Tvdb : WellKnownProviders.Tmdb;
+        await IngestAsync(_world.File(episode, "Orbit S01E02.mkv"), provider,
+            (MetadataFieldConstants.Title, "Landing"), (MetadataFieldConstants.ShowName, "Orbit"),
+            (useTvdb ? BridgeIdKeys.TvdbId : BridgeIdKeys.TmdbId, "300"),
+            (useTvdb ? BridgeIdKeys.TvdbEpisodeId : BridgeIdKeys.TmdbEpisodeId, "902"),
+            (MetadataFieldConstants.ShowDescription, "The series."),
+            (MetadataFieldConstants.EpisodeDescription, "An episode."));
+
+        using var connection = _world.Database.CreateConnection();
+        var winner = MediaEngine.Storage.Details.DetailWorkReadRepository.FindEpisodeSynopsisProvider(
+            connection, show, episode, "The series.", CancellationToken.None);
+        Assert.Null(MediaEngine.Storage.Details.DetailWorkReadRepository.FindEpisodeSynopsisProvider(
+            connection, Guid.NewGuid(), episode, "The series.", CancellationToken.None));
+        Assert.Equal(provider, winner);
+    }
+
     [Fact]
     public async Task AMovieIngestionMatchedOnTmdb_IsShownAsMatched_ByItsWorkId()
     {

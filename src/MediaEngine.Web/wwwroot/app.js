@@ -1418,13 +1418,14 @@ window.detailOrigin = (() => {
     const restore = () => {
         if (freshRoute === routeKey()) { resetFresh(); freshRoute = null; return; }
         const epoch = navigationEpoch;
+        const route = routeKey();
         try {
             const raw = sessionStorage.getItem(prefix + routeKey());
             if (!raw) return;
             const state = JSON.parse(raw);
             window.requestAnimationFrame(() => {
                 window.setTimeout(() => {
-                    if (epoch !== navigationEpoch) return;
+                    if (epoch !== navigationEpoch || route !== routeKey()) return;
                     if (freshRoute === routeKey()) { resetFresh(); return; }
                     window.scrollTo({ top: Number(state.scrollY) || 0, behavior: 'instant' });
                     const scrollContainers = scrollTargets();
@@ -1463,6 +1464,10 @@ window.detailOrigin = (() => {
                 : null;
             if (!(link instanceof HTMLAnchorElement)) return;
             const destination = new URL(link.href, window.location.href);
+            if (destination.origin === window.location.origin && destination.pathname === '/about/credits'
+                && window.location.pathname !== destination.pathname && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                capture();
+            }
             const destinationRoute = `${destination.pathname}${destination.search}`;
             if (destination.origin === window.location.origin
                 && destination.pathname.startsWith('/details/')
