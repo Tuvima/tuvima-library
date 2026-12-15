@@ -36,6 +36,9 @@ internal static class ClaimRuleEngine
             case ClaimRuleKinds.Field:
                 ApplyField(claims, node, rule, defaultAdd, roleKey);
                 break;
+            case ClaimRuleKinds.TitleLinks:
+                TitleLinkExtractor.Apply(claims, node, rule, defaultAdd, context.ProviderName);
+                break;
             case ClaimRuleKinds.PriorityPick:
                 ApplyPriorityPick(claims, node, rule, defaultAdd);
                 break;

@@ -8,6 +8,8 @@
   "capability_tags": [],
   "provider_capabilities": ["identity", "metadata", "artwork", "ratings", "people", "relationships", "lists"],
   "available_fields": [
+    "tmdb_movie_links_website", "tmdb_movie_links_trailer",
+    "tmdb_show_links_website", "tmdb_show_links_trailer",
     "title",
     "director",
     "cast_member",
@@ -98,11 +100,12 @@
           "result:id"
         ]
       },
-      "url": "{base_url}/movie/{id}?language=en-US&append_to_response=credits,release_dates,external_ids,images&api_key={api_key}",
+      "url": "{base_url}/movie/{id}?language=en-US&append_to_response=credits,release_dates,external_ids,images,videos&api_key={api_key}",
       "cache": {
         "store": "response_cache"
       },
       "rules": [
+        {"kind": "title_links", "claim_key": "tmdb_movie_links", "confidence": 1.0},
         {
           "claim_key": "description",
           "json_path": "overview",
@@ -390,11 +393,12 @@
           "result:id"
         ]
       },
-      "url": "{base_url}/tv/{id}?language={locale}&append_to_response=aggregate_credits,content_ratings,external_ids,images&api_key={api_key}",
+      "url": "{base_url}/tv/{id}?language={locale}&append_to_response=aggregate_credits,content_ratings,external_ids,images,videos&api_key={api_key}",
       "cache": {
         "store": "response_cache"
       },
       "rules": [
+        {"kind": "title_links", "claim_key": "tmdb_show_links", "confidence": 1.0},
         {
           "claim_key": "description",
           "json_path": "overview",

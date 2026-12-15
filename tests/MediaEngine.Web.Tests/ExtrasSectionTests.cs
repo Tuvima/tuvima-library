@@ -33,6 +33,22 @@ public sealed class ExtrasSectionTests : AsyncBunitContext
     }
 
     [Fact]
+    public void ExternalTrailerAndLocalTrailerHaveIndependentDestinations()
+    {
+        var cut = Render<ExtrasSection>(p => p
+            .Add(c => c.Extras, [new DetailExtraCardViewModel { Id = ClipId, Kind = DetailExtraCardKinds.Clip, Title = "Local trailer" }])
+            .Add(c => c.TitleLinks, [
+                new TitleLinkDto("trailer", "https://video.example/watch", "English trailer", "en", "TMDB"),
+                new TitleLinkDto("website", "https://film.example/", "", null, "TMDB")]));
+        var external = cut.Find("a[target='_blank']");
+        Assert.Equal("https://video.example/watch", external.GetAttribute("href"));
+        Assert.Contains("video.example", external.TextContent);
+        Assert.Contains("TMDB", external.TextContent);
+        Assert.Equal($"/extras/{ClipId}", cut.Find("a.tl-extras-card").GetAttribute("href"));
+        Assert.Empty(cut.FindAll("video,iframe,a[href='https://film.example/']"));
+    }
+
+    [Fact]
     public void ACardWithAKindAndPlace_ShowsItsBadge_AndACardWithoutOneShowsNone()
     {
         var cut = Render<ExtrasSection>(p => p.Add(c => c.Extras,

@@ -1758,6 +1758,7 @@ public sealed partial class EngineApiClient : IEngineApiClient, IDisposable
             Description = detail.Description,
             DescriptionAttribution = detail.DescriptionAttribution,
             SourceLinks = detail.SourceLinks,
+            TitleLinks = detail.TitleLinks,
             PersonDetails = NormalizePersonDetails(detail.PersonDetails),
             Facts = detail.Facts,
             Artwork = new ArtworkSet

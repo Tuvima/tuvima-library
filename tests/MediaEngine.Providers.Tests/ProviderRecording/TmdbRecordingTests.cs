@@ -17,6 +17,12 @@ public sealed class TmdbRecordingTests
     private const string MovieDetail = """
         {
           "id": 78, "title": "Blade Runner", "overview": "A detail overview.", "tagline": "Man has made his match.", "runtime": 117,
+          "homepage": "https://film.example/",
+          "videos": { "results": [
+            { "type": "Trailer", "site": "YouTube", "key": "sample", "name": "Official trailer", "iso_639_1": "en" },
+            { "type": "Trailer", "site": "YouTube", "key": "sample", "name": "Official trailer", "iso_639_1": "en" },
+            { "type": "Teaser", "site": "YouTube", "key": "skip" }
+          ] },
           "belongs_to_collection": { "id": 422837, "name": "Blade Runner Collection" },
           "production_companies": [
             { "name": "Warner Bros.", "logo_path": "/wb.png" }, { "name": "The Ladd Company", "logo_path": null },

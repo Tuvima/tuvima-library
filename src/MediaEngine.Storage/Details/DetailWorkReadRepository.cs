@@ -4,6 +4,8 @@ using MediaEngine.Domain;
 
 namespace MediaEngine.Storage.Details;
 
+public sealed record SeasonLinkValue(Guid AssetId, string Key, string Value);
+
 public sealed record CanonicalPair(string Key, string Value);
 
 /// <summary>Read blueprints for the detail pages.</summary>
@@ -18,6 +20,14 @@ public static class DetailWorkReadRepository
             new { workId },
             cancellationToken: ct)));
     }
+
+    public static Task<IEnumerable<SeasonLinkValue>> QuerySeasonLinkValuesAsync(
+        IDbConnection conn, IEnumerable<Guid> visibleAssetIds, CancellationToken ct)
+        => conn.QueryAsync<SeasonLinkValue>(new CommandDefinition("""
+            SELECT entity_id AS AssetId, key AS Key, value AS Value FROM canonical_values
+            WHERE entity_id IN (SELECT unhex(value) FROM json_each(@ids))
+              AND (key GLOB '*_season_id' OR key GLOB '*_season_links_*')
+            """, new { ids = GuidSql.ToJsonHexArray(visibleAssetIds.ToArray()) }, cancellationToken: ct));
 
     /// <summary>Every single-valued canonical value of one record.</summary>
     public static Task<IEnumerable<CanonicalPair>> QueryCanonicalPairsAsync(IDbConnection conn, byte[] entityIdBlob, CancellationToken ct)

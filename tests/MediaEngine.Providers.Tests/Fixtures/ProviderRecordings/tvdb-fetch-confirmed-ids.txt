@@ -3,8 +3,15 @@ POST https://api4.thetvdb.com/v4/login | {"apikey":"installation-key"}
 GET https://api4.thetvdb.com/v4/series/389597/extended [auth:Bearer]
 GET https://api4.thetvdb.com/v4/series/389597/translations/eng [auth:Bearer]
 GET https://api4.thetvdb.com/v4/episodes/111/extended [auth:Bearer]
+GET https://api4.thetvdb.com/v4/seasons/765/extended [auth:Bearer]
 GET https://api4.thetvdb.com/v4/episodes/111/translations/eng [auth:Bearer]
 == claims ==
+tvdb_show_links_website={"recordId":"389597","source":"tvdb","links":[{"kind":"website","url":"https://show.example/","label":null,"language":null}]}@1
+tvdb_show_links_related={"recordId":"389597","source":"tvdb","links":[{"kind":"related","url":"https://www.youtube.com/@example","label":"YouTube","language":null}]}@1
+tvdb_show_links_trailer={"recordId":"389597","source":"tvdb","links":[{"kind":"trailer","url":"https://video.example/show","label":null,"language":"eng"}]}@1
+tvdb_episode_links_trailer={"recordId":"111","source":"tvdb","links":[{"kind":"trailer","url":"https://video.example/episode","label":null,"language":"eng"}]}@1
+tvdb_season_id=765@1
+tvdb_season_links_trailer={"recordId":"765","source":"tvdb","links":[{"kind":"trailer","url":"https://video.example/season","label":null,"language":"fra"}]}@1
 show_name=Solo Leveling@0.9
 author=Solo Leveling@0.8
 tvdb_id=389597@1

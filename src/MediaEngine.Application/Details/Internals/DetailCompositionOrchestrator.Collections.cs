@@ -516,6 +516,7 @@ internal sealed partial class DetailCompositionOrchestrator
             sameFileLinks,
             sequenceWindow);
         var sequencePlacement = usesSequence ? BuildPlacement(displayWorks) : null;
+        var titleLinks = TitleLinkReader.Read(values, entityType);
         if (entityType == DetailEntityType.TvShow && sequencePlacement is not null)
         {
             // The first pass only decided which episodes this response carries. Read their descriptions and stills
@@ -527,6 +528,10 @@ internal sealed partial class DetailCompositionOrchestrator
                 .ToList();
             var (carriedWorks, _) = await EnrichTvEpisodeSubsetAsync(displayWorks, carriedEpisodeIds, enrichedEpisodeIds, ct);
             sequencePlacement = BuildPlacement(carriedWorks);
+            if (sequencePlacement is not null && !placementOnly)
+            {
+                await LoadSeasonLinksAsync(sequencePlacement, ownedWorks, ct);
+            }
             if (sequencePlacement is not null
                 && sequencePlacement.EmittedItems().Any(item => item.PictureIsStandIn))
             {
@@ -598,6 +603,7 @@ internal sealed partial class DetailCompositionOrchestrator
                     ? new DescriptionAttributionViewModel { SourceName = "TheTVDB", SourceTitle = "Series synopsis", SourceUrl = OutsideLinks.TvdbSeries(GetValue(values, BridgeIdKeys.TvdbId)) ?? "https://thetvdb.com", LicenseName = "TheTVDB terms", LicenseUrl = "https://thetvdb.com/tos" }
                     : new DescriptionAttributionViewModel { SourceName = "TMDB", SourceTitle = "Series synopsis", SourceUrl = OutsideLinks.Tmdb(GetValue(values, "tmdb_id"), "TV") }
                 : BuildWikipediaDescriptionAttribution(longDescription, GetValue(values, "wikipedia_url")),
+            TitleLinks = titleLinks,
             SourceLinks = await WithArtworkCreditAsync(
                 entityType is DetailEntityType.TvShow or DetailEntityType.MusicAlbum ? rootWorkId : null,
                 BuildExternalSourceLinks(row.WikidataQid, GetValue(values, "wikipedia_url"), values), ct),
