@@ -45,6 +45,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The app uses only the system's own encryption (HTTPS).
         ITSAppUsesNonExemptEncryption: false
+        UIAppFonts: [inter_player.ttf]
         UILaunchScreen: {}
         UIBackgroundModes: [audio, fetch]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

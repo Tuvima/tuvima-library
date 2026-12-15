@@ -499,6 +499,15 @@ public sealed class NowPlayingPageTests : AsyncBunitContext
 
         await page.Find("[role='tab'][data-playback-list-tab='chapters']").ClickAsync();
         bar.WaitForAssertion(() => Assert.Equal("true", bar.Find(ChaptersTool).GetAttribute("aria-pressed")));
+
+        var playback = Services.GetRequiredService<PlaybackSessionController>();
+        var position = playback.CurrentTimeSeconds;
+        var request = playback.PlaybackRequestVersion;
+        var reveal = page.Find("now-playing-view").GetAttribute("reveal");
+        await bar.Find(ChaptersTool).ClickAsync();
+        page.WaitForAssertion(() => Assert.NotEqual(reveal, page.Find("now-playing-view").GetAttribute("reveal")));
+        Assert.Equal(position, playback.CurrentTimeSeconds);
+        Assert.Equal(request, playback.PlaybackRequestVersion);
     }
 
     [Fact]
@@ -765,7 +774,7 @@ public sealed class NowPlayingPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task TheLyricsSheetOfThePhonesNowPlayingOffersNoOpenNowPlayingButtonButTheDesktopDockDoes()
+    public async Task PhoneLyricsAndQueueShareTheTransportAndClosingQueueRestoresLyrics()
     {
         var playback = AddServices(Song("Current", "Artist"), Song("Next", "Artist"));
         Render<AppPopoverHost>();
@@ -778,9 +787,14 @@ public sealed class NowPlayingPageTests : AsyncBunitContext
         await bar.InvokeAsync(() => bar.Instance.SetAudioPresentationViewport(390));
         await bar.InvokeAsync(() => playback.SetPresentationSurface(PlaybackPresentationSurface.NowPlaying));
         bar.WaitForAssertion(() => Assert.Single(bar.FindAll("[data-playback-full]")));
-        await bar.InvokeAsync(() => bar.FindComponent<PlaybackLyricsPanel>().Instance.OpenAsync());
-
-        bar.WaitForAssertion(() => Assert.NotEmpty(bar.FindAll("[data-playback-lyrics-panel],.playback-panel")));
+        await bar.Find("[data-playback-tool='Lyrics'] button").ClickAsync();
+        bar.WaitForAssertion(() => Assert.Single(bar.FindAll("[data-playback-full] [data-playback-lyrics]")));
+        await bar.Find("[data-playback-tool='Queue'] button").ClickAsync();
+        Assert.Single(bar.FindAll("[data-playback-full-transport]"));
+        Assert.Single(bar.FindAll("[data-playback-full] [data-queue-heading]"));
+        Assert.Equal(2, bar.FindAll("[data-playback-full] .qp__modes button").Count);
+        await bar.Find("[data-playback-tool='Queue'] button").ClickAsync();
+        Assert.Single(bar.FindAll("[data-playback-full] [data-playback-lyrics]"));
         Assert.Empty(bar.FindAll("button[aria-label='Open Now playing']"));
     }
 
