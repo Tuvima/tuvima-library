@@ -10256,9 +10256,6 @@
   <data name="LibraryActivity_WorkingNowMany" xml:space="preserve">
     <value>Working now · {0:N0} titles</value>
   </data>
-  <data name="LibraryActivity_InProgress" xml:space="preserve">
-    <value>In progress</value>
-  </data>
   <data name="LibraryActivity_FilesProcessed" xml:space="preserve">
     <value>{0} of {1} files processed</value>
   </data>
