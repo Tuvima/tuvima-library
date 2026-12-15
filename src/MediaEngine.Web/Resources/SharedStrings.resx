@@ -10268,9 +10268,6 @@
   <data name="LibraryActivity_WorkingNowMany" xml:space="preserve">
     <value>Working now · {0:N0} titles</value>
   </data>
-  <data name="LibraryActivity_InProgress" xml:space="preserve">
-    <value>In progress</value>
-  </data>
   <data name="LibraryActivity_FilesProcessed" xml:space="preserve">
     <value>{0} of {1} files processed</value>
   </data>
@@ -13477,6 +13474,9 @@
   </data>
   <data name="PersonalStatusMenuItems_ListeningStatusUpdated" xml:space="preserve">
     <value>Listening status updated.</value>
+  </data>
+  <data name="SystemActivityIndicator_PreparingVideo" xml:space="preserve">
+    <value>Preparing video for playback</value>
   </data>
   <data name="SystemActivityIndicator_NeedsAttentionState" xml:space="preserve">
     <value>Needs attention</value>
@@ -18414,6 +18414,54 @@
   <data name="SetupMetadata_LibraryLanguageHelp" xml:space="preserve">
     <value>Choose the language you prefer for titles and descriptions. You can change this later in Settings.</value>
   </data>
+  <data name="Credits_Software" xml:space="preserve">
+    <value>Software libraries</value>
+  </data>
+  <data name="Credits_SoftwareIntro" xml:space="preserve">
+    <value>The Engine and Dashboard use these libraries and their dependencies. The complete notices include copyright and license information for bundled resources and build tools.</value>
+  </data>
+  <data name="Credits_Notices" xml:space="preserve">
+    <value>Read third-party notices and licenses</value>
+  </data>
+  <data name="Credits_Tools" xml:space="preserve">
+    <value>PDF.js and foliate-js display documents and books. hls.js and FFmpeg support video playback. Cytoscape.js draws relationship graphs. MapLibre, Natural Earth and OpenStreetMap contributors supply maps and geographic data.</value>
+  </data>
+  <data name="Credits_Packages" xml:space="preserve">
+    <value>Browse packages and versions</value>
+  </data>
+  <data name="Credits_FontInter" xml:space="preserve">
+    <value>Inter · SIL OFL 1.1</value>
+  </data>
+  <data name="Credits_FontBrand" xml:space="preserve">
+    <value>Tuvima Sans · SIL OFL 1.1</value>
+  </data>
+  <data name="Credits_FontMerriweather" xml:space="preserve">
+    <value>Merriweather · SIL OFL 1.1</value>
+  </data>
+  <data name="Credits_FontMono" xml:space="preserve">
+    <value>JetBrains Mono · SIL OFL 1.1</value>
+  </data>
+  <data name="Credits_Fonts" xml:space="preserve">
+    <value>Fonts and icons</value>
+  </data>
+  <data name="Credits_Icons" xml:space="preserve">
+    <value>Interface icons by Google Material Icons and Font Awesome Free (Fonticons, Inc.).</value>
+  </data>
+  <data name="Credits_Platform" xml:space="preserve">
+    <value>.NET, ASP.NET Core and Blazor run the Engine and Dashboard. SQLite and Dapper store and retrieve library records. SkiaSharp processes images.</value>
+  </data>
+  <data name="Credits_Development" xml:space="preserve">
+    <value>Development and documentation tools include NUglify, xUnit, bUnit, coverlet, Astro and Starlight.</value>
+  </data>
+  <data name="Credits_Projects" xml:space="preserve">
+    <value>Project roles and license details</value>
+  </data>
+  <data name="Credits_Editions" xml:space="preserve">
+    <value>These services identify book and audiobook editions, comic issues and cover art.</value>
+  </data>
+  <data name="Credits_ListNotice" xml:space="preserve">
+    <value>MDBList and Trakt provide lists and ratings.</value>
+  </data>
   <data name="Credits_Page" xml:space="preserve">
     <value>Credits · Library</value>
   </data>
@@ -18424,7 +18472,7 @@
     <value>Credits</value>
   </data>
   <data name="Credits_Intro" xml:space="preserve">
-    <value>These services can supply details and artwork. Open a title’s sources to see its individual credits.</value>
+    <value>The services, software and people behind your library. Open a title’s sources for its individual credits.</value>
   </data>
   <data name="Credits_Menu" xml:space="preserve">
     <value>About &amp; credits</value>

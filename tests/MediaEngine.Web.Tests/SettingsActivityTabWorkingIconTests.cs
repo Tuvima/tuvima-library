@@ -1,5 +1,6 @@
 using Bunit;
 using MediaEngine.Contracts.Ingestion;
+using MediaEngine.Contracts.Realtime;
 using MediaEngine.Web.Components.Settings;
 using MediaEngine.Web.Models.ViewDTOs;
 using MediaEngine.Web.Services.Integration;
@@ -82,10 +83,45 @@ public sealed class SettingsActivityTabWorkingIconTests : AsyncBunitContext
         Assert.Contains("animation: none", reduced, StringComparison.Ordinal);
     }
 
-    private IRenderedComponent<SettingsPageTabs> RenderTabs()
+    [Theory]
+    [InlineData("completed")]
+    [InlineData("cancelled")]
+    [InlineData("failed")]
+    public async Task ReturningWithOneOfTwoJobsStillRunning_KeepsTheIndicatorUntilTheLastEnds(string status)
+    {
+        var first = new MediaOperationChangedEvent(Guid.NewGuid(), "organise_folder", "maintenance", "running", null, 0, 0, 0, DateTimeOffset.UtcNow);
+        var second = first with { Id = Guid.NewGuid() };
+        _state.SetMediaOperationActivity([first, second]);
+        var original = RenderTabs();
+        Assert.Single(original.FindAll(".app-sync-icon"));
+        await DisposeComponentsAsync();
+
+        _state.PushMediaOperationChanged(first with { Status = "completed" });
+        var returned = RenderTabs();
+        Assert.Single(returned.FindAll(".app-sync-icon"));
+        _state.PushMediaOperationChanged(second with { Status = status });
+        returned.WaitForAssertion(() => Assert.Empty(returned.FindAll(".app-sync-icon")));
+    }
+
+    [Fact]
+    public void PhoneOptions_AnnounceLibraryWorkAndClearWhenItEnds()
+    {
+        var cut = RenderTabs(phone: true);
+        const string selector = "option[value='/settings/general/library-activity']";
+        Assert.Equal("Library jobs", cut.Find(selector).TextContent.Trim());
+
+        _state.PushIngestionQueueProgress(new IngestionQueueProgressDto { State = "working", UpdatedAt = DateTimeOffset.UtcNow });
+        cut.WaitForAssertion(() => Assert.Equal("Library jobs, Working", cut.Find(selector).TextContent.Trim()));
+
+        _state.PushIngestionQueueProgress(new IngestionQueueProgressDto { State = "idle", UpdatedAt = DateTimeOffset.UtcNow });
+        cut.WaitForAssertion(() => Assert.Equal("Library jobs", cut.Find(selector).TextContent.Trim()));
+    }
+
+    private IRenderedComponent<SettingsPageTabs> RenderTabs(bool phone = false)
     {
         var libraries = SettingsNav.MenuGroups.SelectMany(group => group.Nodes).Single(node => node.Label == "Activity");
         return Render<SettingsPageTabs>(parameters => parameters
+            .Add(component => component.Phone, phone)
             .Add(component => component.Tabs, libraries.Tabs)
             .Add(component => component.Active, libraries.Tabs[0])
             .Add(component => component.PageLabel, libraries.Label));

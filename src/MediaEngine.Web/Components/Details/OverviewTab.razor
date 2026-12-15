@@ -3,16 +3,7 @@
 @inject IStringLocalizer<SharedStrings> L
 
 <div class="@OverviewSurfaceClass">
-    @if (Model.SourceLinks.Any(link => Uri.TryCreate(link.Url, UriKind.Absolute, out var url)
-        && (url.Host == "thetvdb.com" || url.Host.EndsWith(".thetvdb.com", StringComparison.OrdinalIgnoreCase))))
-    {
-        <a class="tl-source-link" href="https://thetvdb.com/" target="_blank" rel="noopener noreferrer">@L["Credits_MetadataprovidedbyTheTVDB"]</a>
-    }
-    @if (Model.SourceLinks.Any(link => Uri.TryCreate(link.Url, UriKind.Absolute, out var url)
-        && url.Host.Equals("comicvine.gamespot.com", StringComparison.OrdinalIgnoreCase)))
-    {
-        <a class="tl-source-link" href="https://comicvine.gamespot.com/" target="_blank" rel="noopener noreferrer">@L["Credits_ComicVine"]</a>
-    }
+    <MediaEngine.Web.Components.Shared.MetadataNotices Television="@HasTvdb" Comics="@HasComicVine" />
     @if (Model.EntityType == DetailEntityType.Person && Model.PersonDetails is not null)
     {
         <section class="tl-overview-section tl-overview-section--copy">
@@ -180,6 +171,12 @@
 </div>
 
 @code {
+    private bool HasTvdb => Model.SourceLinks.Any(link => Uri.TryCreate(link.Url, UriKind.Absolute, out var url)
+        && (url.Host == "thetvdb.com" || url.Host.EndsWith(".thetvdb.com", StringComparison.OrdinalIgnoreCase)));
+
+    private bool HasComicVine => Model.SourceLinks.Any(link => Uri.TryCreate(link.Url, UriKind.Absolute, out var url)
+        && url.Host.Equals("comicvine.gamespot.com", StringComparison.OrdinalIgnoreCase));
+
     [Parameter, EditorRequired] public DetailPageViewModel Model { get; set; } = default!;
     [Parameter] public EventCallback<string> OnTabRequested { get; set; }
     [Parameter] public EventCallback<SequenceContainerOptionViewModel> OnContainerSelected { get; set; }

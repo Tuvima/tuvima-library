@@ -19,6 +19,59 @@ public static class DetailWorkReadRepository
             cancellationToken: ct)));
     }
 
+    public static Guid? FindDescriptionProvider(
+        IDbConnection connection, Guid owner, string key, string text, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return connection.QuerySingleOrDefault<Guid?>(new CommandDefinition(
+            "SELECT winning_provider_id FROM canonical_values WHERE entity_id = @owner AND key = @key AND value = @text;",
+            new { owner = GuidSql.ToBlob(owner), key, text }, cancellationToken: ct));
+    }
+
+    // TV series IDs live on the parent. The episode ID and the borrowed show text
+    // must belong to the same provider and file, even for multi-edition episodes.
+    public static Guid? FindEpisodeSynopsisProvider(
+        IDbConnection connection, Guid show, Guid episode, string text, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return connection.QuerySingleOrDefault<Guid?>(new CommandDefinition(
+            """
+            -- readiness: validate the selected owned episode and its show by id for detail attribution
+            WITH candidate AS (
+                SELECT cv.entity_id, cv.value, cv.winning_provider_id
+                FROM canonical_values cv
+                WHERE cv.key = @key AND (cv.entity_id = @episode OR cv.entity_id IN (
+                    SELECT ma.id FROM editions e JOIN media_assets ma ON ma.edition_id = e.id
+                    WHERE e.work_id = @episode AND ma.status = 'Normal'))
+                ORDER BY cv.entity_id = @episode DESC, cv.entity_id
+                LIMIT 1
+            )
+            SELECT c.winning_provider_id FROM candidate c
+            JOIN works w ON w.id = @episode
+            JOIN works parent ON parent.id = w.parent_work_id
+            JOIN canonical_values series ON series.entity_id = @show
+            JOIN canonical_values item ON item.entity_id = c.entity_id
+            WHERE (parent.id = @show OR parent.parent_work_id = @show)
+              AND c.value = @text AND item.winning_provider_id = c.winning_provider_id
+              AND CAST(series.value AS INTEGER) > 0 AND CAST(item.value AS INTEGER) > 0
+              AND ((c.winning_provider_id = @tvdb AND series.key = @tvSeries AND item.key = @tvEpisode)
+                OR (c.winning_provider_id = @tmdb AND series.key = @tmSeries AND item.key = @tmEpisode));
+            """,
+            new
+            {
+                show = GuidSql.ToBlob(show),
+                episode = GuidSql.ToBlob(episode),
+                text,
+                key = MetadataFieldConstants.ShowDescription,
+                tvdb = WellKnownProviders.Tvdb,
+                tvSeries = BridgeIdKeys.TvdbId,
+                tvEpisode = BridgeIdKeys.TvdbEpisodeId,
+                tmdb = WellKnownProviders.Tmdb,
+                tmSeries = BridgeIdKeys.TmdbId,
+                tmEpisode = BridgeIdKeys.TmdbEpisodeId,
+            }, cancellationToken: ct));
+    }
+
     /// <summary>Every single-valued canonical value of one record.</summary>
     public static Task<IEnumerable<CanonicalPair>> QueryCanonicalPairsAsync(IDbConnection conn, byte[] entityIdBlob, CancellationToken ct)
     {
