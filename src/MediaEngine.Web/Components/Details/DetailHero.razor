@@ -11,7 +11,7 @@
                       Title="@Model.Title"
                       ShowTitleBar="Presentation.ShowTitleBar"
                       Class="@($"cinematic-hero-surface--detail {Presentation.HeroClass} {TitleDensityClass}")"
-                      Css="Presentation.GradientStyle">
+                      Css="@Presentation.GradientStyle">
     @if (HasCollectionArtwork)
     {
         @* The artwork slot of a Series or collection page: its covers in their own shape at one height (GroupHeroCovers), not a tile. *@
@@ -170,6 +170,42 @@
                             <li class="@(pill.IsType ? "tl-detail-group-pill tl-detail-group-pill--type" : "tl-detail-group-pill")">@pill.Text</li>
                         }
                     </ul>
+                    @if (_formats.Count > 1)
+                    {
+                        <div class="group-formats" role="group" aria-label="Filter collection by format">
+                            <AppRowButton Bare Class="group-format" aria-pressed="@(Format is null ? "true" : "false")"
+                                          OnClick="@(() => FormatChanged.InvokeAsync(null))">All @_members.Count</AppRowButton>
+                            @foreach (var option in _formats)
+                            {
+                                <AppRowButton Bare Class="group-format" aria-pressed="@(Format == option.Key ? "true" : "false")"
+                                              OnClick="@(() => FormatChanged.InvokeAsync(option.Key))">
+                                    @GroupPageRules.FormatName(option.Key) @option.Count()
+                                </AppRowButton>
+                            }
+                        </div>
+                    }
+                    @if (_featured.Count > 0 && ChosenGroupCoverUrl is null)
+                    {
+                        var current = _featured[_index];
+                        <div class="group-feature">
+                            @if (_featured.Count > 1)
+                            {
+                                <AppRowButton Bare AriaLabel="@L["CinematicHeroCarousel_PreviousFeaturedItem"].Value" OnClick="@(() => Step(-1))">
+                                    <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronLeft" Size="AppIconSize.Control20" />
+                                </AppRowButton>
+                            }
+                            <a href="@DetailPrimaryModule.ResolveRoute(current)" aria-live="polite">
+                                @DetailPrimaryModule.MediaTypeLabel(current.EntityType) · @current.Title
+                                <small>@(_index + 1) / @_featured.Count</small>
+                            </a>
+                            @if (_featured.Count > 1)
+                            {
+                                <AppRowButton Bare AriaLabel="@L["CinematicHeroCarousel_NextFeaturedItem"].Value" OnClick="@(() => Step(1))">
+                                    <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" Size="AppIconSize.Control20" />
+                                </AppRowButton>
+                            }
+                        </div>
+                    }
                 }
                 else
                 {
@@ -254,16 +290,40 @@
     private IReadOnlyList<(string Label, string Value)> HeroCreditLines => BuildHeroCreditLines();
     private bool IsStructuralContainer => GroupPageRules.IsGroupPage(Model.EntityType);
     private bool IsGroupPage => IsStructuralContainer;
-    private (string Label, string Href) GroupPathRoot => GroupPageRules.PathRoot(Model.EntityType);
+    private (string Label, string Href) GroupPathRoot => Model.IsAudiobookShelf ? ("Listen", "/listen") : GroupPageRules.PathRoot(Model.EntityType);
     private IReadOnlyList<GroupPagePill> GroupPills => GroupPageRules.Pills(Model);
 
     // A cover somebody chose for the group shows whole in place of its members' covers, as it does on the group's tile.
     private string? ChosenGroupCoverUrl => IsStructuralContainer && !string.IsNullOrWhiteSpace(Model.Artwork.CoverUrl) ? Model.Artwork.CoverUrl : null;
     private IReadOnlyList<ArtworkStackItem> CollectionHeroArtwork => BuildCollectionHeroArtwork();
     private bool HasCollectionArtwork => IsStructuralContainer && (ChosenGroupCoverUrl is not null || CollectionHeroArtwork.Count > 0);
-    private int CollectionHeroArtworkTotal => Model.MediaGroups
-        .SelectMany(group => group.Items)
-        .Count(item => item.IsOwned);
+    private int CollectionHeroArtworkTotal => _featured.Count;
+    [Parameter] public DetailEntityType? Format { get; set; }
+    [Parameter] public EventCallback<DetailEntityType?> FormatChanged { get; set; }
+
+    private IReadOnlyList<MediaGroupingItemViewModel> _members = [];
+    private IReadOnlyList<MediaGroupingItemViewModel> _featured = [];
+    private IReadOnlyList<IGrouping<DetailEntityType, MediaGroupingItemViewModel>> _formats = [];
+    private int _index;
+    private (string Id, DetailEntityType? Format) _selection;
+
+    protected override void OnParametersSet()
+    {
+        _members = IsStructuralContainer ? GroupPageRules.OwnedMembers(Model) : [];
+        _formats = Model.EntityType == DetailEntityType.Collection && Model.PrimaryModule.Kind == DetailPrimaryModuleKind.CollectionItems
+            ? _members.GroupBy(item => item.EntityType).ToList()
+            : [];
+        _featured = Format is null ? _members : _members.Where(item => item.EntityType == Format).ToList();
+        if (_selection != (Model.Id, Format) || _index >= _featured.Count)
+            _index = 0;
+        _selection = (Model.Id, Format);
+    }
+
+    private void Step(int direction)
+    {
+        if (_featured.Count > 0)
+            _index = (_index + direction + _featured.Count) % _featured.Count;
+    }
     private string HeroCreditStackClass => Model.EntityType == DetailEntityType.Audiobook
         ? "tl-detail-hero-credit-stack tl-detail-hero-credit-stack--audiobook"
         : "tl-detail-hero-credit-stack";
@@ -482,11 +542,10 @@
         if (!IsStructuralContainer)
             return [];
 
-        return Model.MediaGroups
-            .SelectMany(group => group.Items)
-            .Where(item => item.IsOwned && !string.IsNullOrWhiteSpace(item.ArtworkUrl))
-            .DistinctBy(item => $"{item.EntityType}:{item.Id}", StringComparer.OrdinalIgnoreCase)
-            .Take(GroupCollageLayout.MaxCovers)
+        return _featured.Skip(_index).Concat(_featured.Take(_index))
+            .Where(item => !string.IsNullOrWhiteSpace(item.ArtworkUrl))
+            .DistinctBy(item => item.ArtworkUrl)
+            .Take(GroupHeroCovers.PageCovers)
             .Select(item => new ArtworkStackItem
             {
                 Id = $"{item.EntityType}:{item.Id}",

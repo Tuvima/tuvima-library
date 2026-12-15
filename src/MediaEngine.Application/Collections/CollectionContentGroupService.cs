@@ -3,6 +3,8 @@ using MediaEngine.Application.Collections;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
+using MediaEngine.Domain.Aggregates;
+using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using static MediaEngine.Application.Collections.CollectionResponseFormatting;
@@ -38,19 +40,36 @@ internal sealed class CollectionContentGroupService(
                 .Select(work => work.Id),
             ct);
 
-        var dtos = collections.Select(h =>
+        var dtos = collections.SelectMany(h =>
         {
-            var visibleWorks = h.Works.Where(work => visibleWorkIds.Contains(work.Id)).ToList();
-            // Mixed-format groups belong to cross-media Collections rather than
-            // being presented as a lane-local shelf based on a simple majority.
-            var mediaTypeGroups = visibleWorks
-                .GroupBy(w => w.MediaType.ToString())
-                .OrderByDescending(g => g.Count())
-                .ToList();
-            var primaryMediaType = mediaTypeGroups.Count > 1
-                ? "CrossMedia"
-                : mediaTypeGroups.FirstOrDefault()?.Key ?? "Unknown";
+            var visible = h.Works.Where(work => visibleWorkIds.Contains(work.Id)).ToList();
+            var formats = visible.GroupBy(work => work.MediaType.ToString()).ToList();
+            if (formats.Count <= 1)
+                return new[] { Project(h, visible, formats.FirstOrDefault()?.Key ?? "Unknown") };
 
+            // Retain the aggregate for cross-media consumers. A structural series can also
+            // supply independently counted shelves, all under the same access boundary.
+            var result = new List<ContentGroupDto> { Project(h, visible, "CrossMedia") };
+            if (h.CollectionType is CollectionType.Series or CollectionType.ContentGroup)
+            {
+                foreach (var format in formats.Where(group => group.Key is "Books" or "Audiobooks" or "Movies"))
+                {
+                    var shelf = Project(h, format.ToList(), format.Key);
+                    if (shelf.DistinctTitleCount >= 2)
+                        result.Add(shelf);
+                }
+            }
+
+            return result.ToArray();
+        })
+        .Where(group => group.WorkCount > 0)
+        .OrderBy(group => group.DisplayName)
+        .ToList();
+
+        return dtos;
+
+        ContentGroupDto Project(Collection h, List<Work> visibleWorks, string primaryMediaType)
+        {
             // Cover from the first work that has a media asset.
             string? cover = null;
             string? background = null;
@@ -191,11 +210,6 @@ internal sealed class CollectionContentGroupService(
                         .Count()
                     : null,
             };
-        })
-        .Where(group => group.WorkCount > 0)
-        .OrderBy(d => d.DisplayName)
-        .ToList();
-
-        return dtos;
+        }
     }
 }

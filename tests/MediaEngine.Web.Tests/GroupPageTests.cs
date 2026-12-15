@@ -158,8 +158,8 @@ public sealed class GroupPageTests : AsyncBunitContext
     {
         var cut = RenderHero(GroupModel(chosenCover: null, ownedWithCovers: 8));
 
-        Assert.Equal(3, cut.FindAll(".group-hero-covers__cover").Count);
-        Assert.Equal("+5", cut.Find(".group-hero-covers__more").TextContent.Trim());
+        Assert.Equal(7, cut.FindAll(".group-hero-covers__cover").Count);
+        Assert.Equal("+1", cut.Find(".group-hero-covers__more").TextContent.Trim());
     }
 
     [Fact]
@@ -260,7 +260,7 @@ public sealed class GroupPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public void ABookPageInsideASeries_KeepsTheOldCarouselAndItsOwnedCountLine()
+    public void ABookPageInsideASeries_UsesTheSameNumberedGridAsTheSeries()
     {
         var model = SeriesModel(owned: 10, total: 11);
         model = new DetailPageViewModel
@@ -275,18 +275,18 @@ public sealed class GroupPageTests : AsyncBunitContext
 
         var cut = RenderPrimaryModule(model);
 
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".tl-series-detail__strip")));
-        Assert.Empty(cut.FindAll(".group-member"));
-        Assert.Equal("10 books owned", cut.Find(".tl-detail-owned-line").TextContent.Trim());
+        cut.WaitForAssertion(() => Assert.Equal(10, cut.FindAll(".group-member__number").Count));
+        Assert.Empty(cut.FindAll(".tl-series-detail__strip"));
+        Assert.Contains("10", cut.Find(".tl-detail-owned-line").TextContent);
     }
 
     [Fact]
-    public void ACollectionPage_ListsItsTitlesAsNumberedCovers_WithOneLine()
+    public void AutomaticCollection_DoesNotInventMissingPositions()
     {
         var cut = RenderPrimaryModule(CollectionModel(titles: 4));
 
         Assert.Equal(4, cut.FindAll(".group-member").Count);
-        Assert.Equal(["1", "2", "3", "4"], cut.FindAll(".group-member__number").Select(number => number.TextContent.Trim()));
+        Assert.Empty(cut.FindAll(".group-member__number"));
         Assert.Empty(cut.FindAll(".media-shelf-scroller, .tl-detail-primary-module__rail"));
         Assert.Equal("You own 4 titles.", cut.Find(".tl-detail-owned-line").TextContent.Trim());
     }
@@ -306,8 +306,25 @@ public sealed class GroupPageTests : AsyncBunitContext
     {
         var cut = RenderPrimaryModule(CollectionModel(titles: 3, mixed: true));
 
-        Assert.Equal(["portrait", "square", "portrait"], cut.FindAll(".group-member").Select(cell =>
+        Assert.Equal(["portrait", "portrait", "square"], cut.FindAll(".group-member").Select(cell =>
             cell.ClassList.First(name => name.StartsWith("group-member--", StringComparison.Ordinal))["group-member--".Length..]));
+    }
+
+    [Fact]
+    public void FormatFilter_UsesEntityTypeEvenWhenTheLaneMatches()
+    {
+        var model = CollectionModel(titles: 3, mixed: true);
+        DetailEntityType? selected = null;
+        var hero = Render<DetailHero>(p => p.Add(c => c.Model, model)
+            .Add(c => c.FormatChanged, (DetailEntityType? format) => selected = format));
+        hero.FindAll(".group-feature button").Last().Click();
+        Assert.Contains("Title 2", hero.Find(".group-feature a").TextContent);
+        Assert.Contains("60000002", hero.Find(".group-feature a").GetAttribute("href"));
+        hero.FindAll(".group-formats button").Single(b => b.TextContent.Contains("Albums")).Click();
+        Assert.Equal(DetailEntityType.MusicAlbum, selected);
+        var module = Render<DetailPrimaryModule>(p => p.Add(c => c.Model, model).Add(c => c.Format, selected));
+        Assert.Equal("Title 2", module.Find(".group-member__title").TextContent);
+        Assert.Single(module.FindAll(".group-member"));
     }
 
     // The tabs and the loading state ---------------------------------------------------------------------------------------------

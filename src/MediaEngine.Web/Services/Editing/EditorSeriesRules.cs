@@ -54,14 +54,14 @@ public static class EditorSeriesRules
             return [.. fields.SubjectMembers
                 .Where(member => !string.IsNullOrWhiteSpace(member.Title))
                 .Select(member => Line(
-                    member.Id, member.Title, member.Number?.ToString(CultureInfo.InvariantCulture),
+                    member.Id, member.Title, member.PositionLabel ?? member.Number?.ToString(CultureInfo.InvariantCulture),
                     member.MediaType, member.Year, member.PlacedBy))];
         }
 
         return fields.Header is { } header
             ? [.. header.Level.Items
                 .Where(member => !string.IsNullOrWhiteSpace(member.Title))
-                .Select(member => Line(member.Id, member.Title, !string.IsNullOrWhiteSpace(member.Code) ? member.Code : member.Number?.ToString(CultureInfo.InvariantCulture)))]
+                .Select(member => Line(member.Id, member.Title, !string.IsNullOrWhiteSpace(member.Code) ? member.Code : member.Number?.ToString(CultureInfo.InvariantCulture), member.Kind))]
             : [];
     }
 

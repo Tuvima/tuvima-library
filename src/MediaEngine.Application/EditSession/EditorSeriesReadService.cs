@@ -126,8 +126,10 @@ public sealed class EditorSeriesReadService(
                 continue;
             }
 
+            var entry = EditorSeriesOrder.EntryOf(work);
             rows.Add(new Row(
-                work.Id, TitleOf(work), work.Ordinal, work.Ordinal?.ToString(CultureInfo.InvariantCulture), Owned: !state[work.Id]));
+                work.Id, entry.Title, work.Ordinal, entry.PositionLabel ?? work.Ordinal?.ToString(CultureInfo.InvariantCulture),
+                Owned: !state[work.Id], Position: entry.Position));
         }
 
         var manifest = await manifests.GetViewByCollectionIdAsync(collectionId, ct).ConfigureAwait(false);
@@ -205,7 +207,7 @@ public sealed class EditorSeriesReadService(
         return false;
     }
 
-    private async Task<List<Work>> OwnedWorksAsync(Guid collectionId, CancellationToken ct)
+    internal async Task<List<Work>> OwnedWorksAsync(Guid collectionId, CancellationToken ct)
     {
         var full = await collections.GetCollectionWithWorksAsync(collectionId, ct).ConfigureAwait(false);
         var state = ReadWorkState(collectionId);

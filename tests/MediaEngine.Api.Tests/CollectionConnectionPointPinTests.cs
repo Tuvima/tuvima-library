@@ -249,6 +249,26 @@ public sealed class CollectionConnectionPointPinTests : IDisposable
         Assert.Equal(2, item["work_count"]!.GetValue<int>());
     }
 
+    [Fact]
+    public async Task TheContentGroups_MixedSeriesExposesOnlyEligibleFormatShelvesAlongsideTheCollection()
+    {
+        SeedStructural("The Expanse", "Series", parent: null,
+            SeedWork("Book one", mediaType: "Books"), SeedWork("Book two", mediaType: "Books"),
+            SeedWork("Audio one", mediaType: "Audiobooks"), SeedWork("Audio two", mediaType: "Audiobooks"),
+            SeedWork("Adaptation", mediaType: "TV"));
+        await using var app = await StartAsync(Caller.Administrator);
+
+        var (status, body) = await GetAsync(app, "/collections/content-groups");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var groups = body!.AsArray().ToDictionary(item => item!["primary_media_type"]!.GetValue<string>(),
+            item => item!["work_count"]!.GetValue<int>());
+        Assert.Equal(3, groups.Count);
+        Assert.Equal(5, groups["CrossMedia"]);
+        Assert.Equal(2, groups["Books"]);
+        Assert.Equal(2, groups["Audiobooks"]);
+    }
+
     // ── The catalogue reads ──────────────────────────────────────────────────
 
     [Fact]
