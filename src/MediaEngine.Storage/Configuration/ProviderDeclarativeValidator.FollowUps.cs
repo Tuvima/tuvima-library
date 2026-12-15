@@ -170,6 +170,7 @@ internal static partial class ProviderDeclarativeValidator
             "claim_key", "json_path", "json_paths", "confidence", "transform", "transform_args", "prefix",
             "trim_leading_slash", "template", "join", "add", "value", "requires_claim", "trim", "min_length",
         ],
+        [ClaimRuleKinds.TitleLinks] = ["claim_key", "json_path", "confidence"],
         [ClaimRuleKinds.PriorityPick] = ["claim_key", "confidence", "add", "array", "key_path", "order", "value_path"],
         [ClaimRuleKinds.Items] =
         [
@@ -210,6 +211,10 @@ internal static partial class ProviderDeclarativeValidator
         {
             case ClaimRuleKinds.Field:
                 ValidateFieldRule(rule, path, insideItems, errors);
+                break;
+            case ClaimRuleKinds.TitleLinks:
+                AddRequired(errors, rule.ClaimKey, $"{path}.claim_key");
+                AddConfidence(rule.Confidence, $"{path}.confidence", errors);
                 break;
             case ClaimRuleKinds.PriorityPick:
                 AddRequired(errors, rule.ClaimKey, $"{path}.claim_key");

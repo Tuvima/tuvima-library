@@ -58,6 +58,9 @@ public sealed class TvdbRecordingTests
         {
             return RecordingHandler.Json("""
                 {"data":{"id":389597,"firstAired":"2024-01-07","year":"2024","image":"https://artworks.thetvdb.com/anime.jpg","overview":"Details",
+                 "defaultSeasonType":1,"seasons":[{"id":765,"number":1,"type":{"id":1}}],
+                 "trailers":[{"id":5,"url":"https://video.example/show","language":"eng"}],
+                 "remoteIds":[{"sourceName":"Official Website","id":"https://show.example/"},{"sourceName":"YouTube","id":"https://www.youtube.com/@example"}],
                  "characters":[
                    {"personName":"Taito Ban","peopleId":"1001","peopleType":"Actor","name":"Jinwoo","personImgURL":"https://artworks.thetvdb.com/p1.jpg"},
                    {"personName":"Director Dan","peopleId":"1002","peopleType":"Director","name":"-"},
@@ -79,9 +82,14 @@ public sealed class TvdbRecordingTests
                 : """{"data":{"episodes":[{"id":111,"seasonNumber":1,"number":1,"aired":"2024-01-07"}]},"links":{"next":null}}""");
         }
 
+        if (path.EndsWith("/seasons/765/extended", StringComparison.Ordinal))
+        {
+            return RecordingHandler.Json("""{"data":{"id":765,"trailers":[{"url":"https://video.example/season","language":"fra"}]}}""");
+        }
+
         if (path.EndsWith("/episodes/111/extended", StringComparison.Ordinal))
         {
-            return RecordingHandler.Json("""{"data":{"id":111,"seriesId":389597,"aired":"2024-01-07"}}""");
+            return RecordingHandler.Json("""{"data":{"id":111,"seriesId":389597,"aired":"2024-01-07","trailers":[{"url":"https://video.example/episode","language":"eng"}]}}""");
         }
 
         if (path.EndsWith("/episodes/222/extended", StringComparison.Ordinal))

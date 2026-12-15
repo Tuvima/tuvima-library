@@ -51,7 +51,7 @@ public sealed class RenamedProviderTests
                 Country = "US",
             });
 
-        Assert.Contains("GET https://api.themoviedb.org/3/movie/78?language=en-US&append_to_response=credits,release_dates,external_ids,images", handler.Lines);
+        Assert.Contains("GET https://api.themoviedb.org/3/movie/78?language=en-US&append_to_response=credits,release_dates,external_ids,images,videos", handler.Lines);
         Assert.Contains("GET https://api.themoviedb.org/3/collection/422837?language=en-US", handler.Lines);
         Assert.Contains(claims, claim => claim is { Key: "series_position", Value: "1" });
         Assert.Contains(claims, claim => claim is { Key: "director", Value: "Ridley Scott" });

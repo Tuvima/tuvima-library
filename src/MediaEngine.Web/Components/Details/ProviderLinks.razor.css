@@ -1,0 +1,12 @@
+.tl-source-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    min-height: 44px;
+    padding-inline: .5rem;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+    .tl-source-link { display: flex; }
+}

@@ -1759,6 +1759,7 @@ public sealed partial class EngineApiClient : IEngineApiClient, IDisposable
             Description = detail.Description,
             DescriptionAttribution = detail.DescriptionAttribution,
             SourceLinks = detail.SourceLinks,
+            TitleLinks = detail.TitleLinks,
             PersonDetails = NormalizePersonDetails(detail.PersonDetails),
             Facts = detail.Facts,
             Artwork = new ArtworkSet
@@ -2047,6 +2048,7 @@ public sealed partial class EngineApiClient : IEngineApiClient, IDisposable
             ItemCount = group.ItemCount,
             ItemOffset = group.ItemOffset,
             Items = group.Items.Select(NormalizeSequenceItem).OfType<SequenceItemViewModel>().ToList(),
+            TitleLinks = group.TitleLinks,
             OwnedCount = group.OwnedCount,
             CompletedCount = group.CompletedCount,
         };
