@@ -9,6 +9,9 @@
 }
 
 .catalogue-credits a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tl-touch-target-min);
     color: inherit;
     text-decoration: underline;
     text-underline-offset: 0.2em;

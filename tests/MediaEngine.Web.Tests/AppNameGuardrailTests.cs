@@ -32,6 +32,8 @@ public sealed partial class AppNameGuardrailTests
     /// <summary>The places "Tuvima" is kept on purpose: (file, text the line contains, why).</summary>
     private static readonly AllowedUse[] Allowed =
     [
+        new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Tuvima Sans · SIL OFL", "The license link names the bundled typeface."),
+        new("src/MediaEngine.Web/Resources/SoftwareCredits.json", "\"Authors\": \"Tuvima\"", "Package metadata credits the company as the author of the Wikidata libraries."),
         new("src/MediaEngine.AI/Infrastructure/SharedAiRuntime.cs", "\"Tuvima\", \"AI Runtimes\"", "Folder name on disk; renaming it would orphan installed AI runtimes."),
         new("src/MediaEngine.Domain/Services/TuvimaDataPaths.cs", "\"Tuvima\", \"data\"", "Folder name on disk for the data store and managed library."),
         new("src/MediaEngine.Api/Program.cs", "ServiceName = \"Tuvima Library\"", "Windows service identity used by the installer and service manager."),

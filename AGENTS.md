@@ -43,6 +43,7 @@ There is also a standalone `src/MediaEngine.Ingestion` worker host, but the main
 - Application startup uses .NET restore/run. Public documentation lives in the separate `tuvima-docs` repository (Node 24 there).
 - Required SDK: `.NET 10.0.100` from `global.json`
 - Restore dependencies: `dotnet restore MediaEngine.slnx`
+- When dependencies or third-party assets change, run `python3 tools/software_credits.py` after solution restore and review the generated inventory and offline notices. Verify with `python3 tools/software_credits.py --check`.
 - Optional sanity build: `dotnet build MediaEngine.slnx`
 - The Web CI job runs [Series browser checks](scripts/visual-qa/series/README.md) against the rendered Dashboard overlay and compiled CSS. Repeat them locally after changes to Series title or cover layout.
 - Native build/publish assets are limited to the explicit runtime or SDK host and its RID fallbacks. Do not disable this for ordinary verification. Stop the Engine/Dashboard and use `pwsh -File tools/Clean-RepoOutputs.ps1` to clear obsolete configurations; `-IncludeQa` clears only its listed QA build folders, and `-WhatIf` previews. Keep QA outputs under ignored `.tmp/`, retain evidence needed for review, and clean compiled QA copies after acceptance. See the repository storage guide on docs.tuvima.com.
