@@ -258,16 +258,14 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task TappingThePage_HidesTheFramesBars_AndTappingAgainShowsThem()
+    public void TheBookFooterTurnsPagesUsingTheReader()
     {
         var cut = Open();
-        Assert.Equal("shown", cut.Find(".rf-shell").GetAttribute("data-chrome"));
-
-        await cut.InvokeAsync(() => cut.Instance.OnToggleChrome());
-        Assert.Equal("hidden", cut.Find(".rf-shell").GetAttribute("data-chrome"));
-
-        await cut.InvokeAsync(() => cut.Instance.OnToggleChrome());
-        Assert.Equal("shown", cut.Find(".rf-shell").GetAttribute("data-chrome"));
+        Assert.Empty(cut.FindAll(".rf-tap-hint"));
+        cut.Find(".rf-bar--bottom button[aria-label='Previous page']").Click();
+        cut.Find(".rf-bar--bottom button[aria-label='Next page']").Click();
+        Assert.Single(_module.Invocations["prev"]);
+        Assert.Single(_module.Invocations["next"]);
     }
 
     [Theory]

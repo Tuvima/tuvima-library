@@ -15,6 +15,7 @@
 //   * reports the reading position as a standard EPUB CFI.
 // ============================================================================
 
+import { bindReaderChrome } from './reader-chrome.js';
 import { configure, ZipReader, BlobReader, BlobWriter, TextWriter } from '../lib/foliate-js/vendor/zip.js';
 import { EPUB } from '../lib/foliate-js/epub.js';
 import '../lib/foliate-js/view.js'; // registers <foliate-view>
@@ -855,6 +856,8 @@ function listen(state, target, type, handler, options) {
 }
 
 function bindInput(state) {
+    state.chrome = bindReaderChrome(state.host.closest('.rf-shell') ?? state.host);
+    state.listeners.push(() => state.chrome.dispose());
     listen(state, document, 'keydown', e => onKey(state, e));
     // Clicks in the host's own margins (outside the book frame) behave like taps on the page.
     listen(state, state.host, 'click', e => {
@@ -888,6 +891,8 @@ function onSectionLoad(state, doc, index) {
     const win = doc.defaultView;
     const frame = win?.frameElement;
     if (!state.view?.isFixedLayout) unwrapNoWrap(doc);
+    // Pointer events inside a Foliate document do not bubble to the reader shell.
+    doc.addEventListener('pointermove', e => state.chrome?.revealAtEdge(e, frame), { signal: state.controller.signal });
     doc.addEventListener('keydown', e => onKey(state, e));
     // A tap that only dismisses a text selection is not a page turn.
     doc.addEventListener('pointerdown', () => { state.suppressTap = state.selection !== null; }, true);
@@ -950,7 +955,9 @@ function reportSelection(state, doc, index) {
 
 /** While a panel or the highlight editor is open, taps and keys must not turn the page behind it. */
 export function setInputPaused(paused) {
-    if (session) session.paused = !!paused;
+    if (!session) return;
+    session.paused = !!paused;
+    session.chrome?.setPaused(session.paused);
 }
 
 function onTap(state, clientX) {
@@ -959,7 +966,7 @@ function onTap(state, clientX) {
     const ratio = rect.width > 0 ? (clientX - rect.left) / rect.width : 0.5;
     if (ratio < 0.3) state.view.goLeft();
     else if (ratio > 0.7) state.view.goRight();
-    else notify(state, 'OnToggleChrome');
+    else state.chrome.toggle();
 }
 
 function onKey(state, e) {
@@ -969,7 +976,9 @@ function onKey(state, e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const interactive = e.target?.closest?.('button, a[href], input, select, textarea, [contenteditable="true"], [role="button"]');
     const view = state.view;
+    if (e.key === 'Escape' && document.fullscreenElement) return;
     if (e.key === 'Escape') { notify(state, 'OnEscape'); e.preventDefault(); return; }
+    if (e.target?.closest?.('.rf-tap-hint')) return;
     // Typing in a note box, or moving between buttons with a remote's arrows, belongs to the control, not the page.
     if (e.target?.closest?.('input, select, textarea, [contenteditable="true"]')) return;
     if (interactive && e.key.startsWith('Arrow') && e.target.closest?.('.rf-bar, .rf-panel, .br-float')) return;
@@ -985,7 +994,7 @@ function onKey(state, e) {
             break;
         case 'Enter':
             if (interactive) return;                           // Enter belongs to a focused button or link
-            notify(state, 'OnToggleChrome');                   // a remote's OK button shows the bars
+            state.chrome.toggle();                   // a remote's OK button shows the bars
             break;
         default: return;
     }

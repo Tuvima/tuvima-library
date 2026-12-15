@@ -9,12 +9,12 @@
 
 <link href="css/reader-frame.css" rel="stylesheet" />
 
-<AppViewer Class="@ShellClass" Role="" Surface="AppViewerSurface.Page" data-state="@StateName" data-chrome="@(ChromeHidden ? "hidden" : "shown")" @attributes="AdditionalAttributes">
+<AppViewer Class="@ShellClass" Role="" Surface="AppViewerSurface.Page" data-state="@StateName" data-chrome="shown" @attributes="AdditionalAttributes">
 
     @* The reader mounts its page or book view in here. *@
     <div class="rf-stage">@Stage</div>
 
-    <header class="rf-bar rf-bar--top" aria-label="@BarLabel" aria-hidden="@BarHidden">
+    <header class="rf-bar rf-bar--top" aria-label="@BarLabel">
         <div class="rf-title">
             <span class="rf-title-text">@Title</span>
             @if (!string.IsNullOrWhiteSpace(Subtitle))
@@ -39,6 +39,11 @@
                     }
                 }
 
+                @if (!OnPhone && OnToggleFit.HasDelegate)
+                {
+                    <AppIconButton Icon="@AppMaterialIcons.Outlined.FitScreen" ButtonStyle="AppButtonStyle.Text" Class="rf-ib"
+                                   Tooltip="@L["ViewDocumentViewer_FitToWidth"].Value" aria-pressed="@(FitWidth ? "true" : "false")" OnClick="OnToggleFit" />
+                }
                 @if (OnPhone && SheetTools.Any())
                 {
                     @* On a phone the tools do not fit: one "..." holds them in a bottom sheet. Bookmark this page stays on the line. *@
@@ -50,12 +55,31 @@
         </div>
     </header>
 
-    <footer class="rf-bar rf-bar--bottom" aria-hidden="@BarHidden">
+    <footer class="rf-bar rf-bar--bottom">
         @if (IsReady)
         {
+            @if (OnPrevious.HasDelegate)
+            {
+                <AppIconButton Icon="@AppMaterialIcons.Filled.ChevronLeft" ButtonStyle="AppButtonStyle.Text" Class="rf-ib"
+                               Tooltip="@(RightToLeft ? NextLabel : PreviousLabel)" OnClick="@(RightToLeft ? OnNext : OnPrevious)" />
+            }
             @Bottom
+            @if (OnNext.HasDelegate)
+            {
+                <AppIconButton Icon="@AppMaterialIcons.Filled.ChevronRight" ButtonStyle="AppButtonStyle.Text" Class="rf-ib"
+                               Tooltip="@(RightToLeft ? PreviousLabel : NextLabel)" OnClick="@(RightToLeft ? OnPrevious : OnNext)" />
+            }
         }
     </footer>
+
+    @if (ShowMobileHint && _showHint && !HasPanel)
+    {
+        <div class="rf-tap-hint">
+            <span role="status">@L["ReaderFrame_TapHint"]</span>
+            <AppIconButton Icon="@AppMaterialIcons.Filled.Check" ButtonStyle="AppButtonStyle.Text" Class="rf-ib"
+                           Tooltip="@L["Common_Dismiss"].Value" OnClick="DismissHintAsync" />
+        </div>
+    }
 
     <div class="rf-live" role="status" aria-live="polite">@(IsReady ? LiveText : string.Empty)<span>@Announcement</span></div>
 

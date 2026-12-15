@@ -149,4 +149,7 @@
   <data name="ViewPage_EmptyFavorites" xml:space="preserve">
     <value>No favourites yet</value>
   </data>
+  <data name="ReaderFrame_TapHint" xml:space="preserve">
+    <value>Tap the centre to show reading controls.</value>
+  </data>
 </root>
