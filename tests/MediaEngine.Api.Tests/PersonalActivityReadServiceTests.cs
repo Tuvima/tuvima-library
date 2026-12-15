@@ -316,7 +316,7 @@ public sealed class PersonalActivityReadServiceTests
     }
 
     [Fact]
-    public async Task AMusicSession_IsOneItemWithCountsAndAtMostNineRandomDistinctAlbumCovers()
+    public async Task AMusicSession_IsOneItemWithCountsAndThreeStableDistinctAlbumCovers()
     {
         await using var world = PersonalActivityWorld.Create();
         var covers = Enumerable.Range(0, 12).Select(album => Convert.ToHexStringLower(new byte[32].Select((_, index) => (byte)(album + index)).ToArray())).ToList();
@@ -346,6 +346,7 @@ public sealed class PersonalActivityReadServiceTests
         Assert.Null(session.Songs);
 
         var songs = Assert.Single(expanded.Value!.Items).Songs!;
+        Assert.Equal(session.CoverUrls, Assert.Single(expanded.Value.Items).CoverUrls);
         Assert.Equal(50, songs.Count);
         Assert.Equal("Song 0", songs[0].Title);
         Assert.Equal("Song 49", songs[^1].Title);
@@ -555,6 +556,18 @@ public sealed class PersonalActivityReadServiceTests
     }
 
     // ----- Export -----
+
+    [Fact]
+    public async Task LegacySetupDeviceMatchesItsDisplayedLabelInTheListAndExport()
+    {
+        await using var world = PersonalActivityWorld.Create();
+        await world.AddAsync(world.MemberA, PersonalActivityKinds.Watch, "First film", Day, device: "Library Setup");
+        var query = new PersonalActivityQuery { Device = "Web browser" };
+        var list = await world.Service.ListAsync(world.MemberOfA, query, default);
+        Assert.Equal("Web browser", Assert.Single(list.Value!.Items).DeviceName);
+        var export = await world.Service.ExportAsync(world.MemberOfA, query, default);
+        Assert.Contains("Web browser", await ReadAsync(export.Value!), StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task AMember_ExportsTheirOwnMatchingActivityAsCsv_WithoutAPersonColumn()

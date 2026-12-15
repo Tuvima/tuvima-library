@@ -84,7 +84,7 @@ public sealed partial class PersonalActivityReadService(
     /// <summary>The rolling window of the Overview: Finished, Days active and the heatmap.</summary>
     public const int RollingDays = 30;
 
-    internal const int MaxCoversPerSession = 9;
+    internal const int MaxCoversPerSession = 3;
     private const int ExportPageSize = 500;
     private const string ArtworkRoute = "/api/v1/activity/artwork/";
 
@@ -623,13 +623,13 @@ public sealed partial class PersonalActivityReadService(
         _ => PersonalActivityShapeValues.Portrait,
     };
 
-    /// <summary>Up to nine distinct album covers from the session, a different selection on each request.</summary>
+    /// <summary>Distinct session artwork in first-play order.</summary>
     private static List<string> CoverUrls(IReadOnlyList<PersonalActivityEntry> songs, string scopeText) =>
-        songs.Select(song => song.ArtworkKey)
+        songs.OrderBy(song => song.StartedAt).ThenBy(song => song.Id)
+            .Select(song => song.ArtworkKey)
             .Where(key => key is not null)
             .Select(key => key!)
             .Distinct(StringComparer.Ordinal)
-            .OrderBy(_ => Random.Shared.Next())
             .Take(MaxCoversPerSession)
             .Select(key => ArtworkUrl(key, scopeText)!)
             .ToList();

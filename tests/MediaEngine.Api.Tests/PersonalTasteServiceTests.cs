@@ -39,6 +39,33 @@ public sealed class PersonalTasteServiceTests : IAsyncLifetime
 
     public Task DisposeAsync() => _world.DisposeAsync().AsTask();
 
+    [Fact]
+    public async Task ExplicitRatingsAreScopedToThePersonAndExcludeClearedReactions()
+    {
+        using var connection = _world.Database.CreateConnection();
+        var liked = Guid.NewGuid();
+        foreach (var row in new[]
+        {
+            new { profile = _world.MemberA.ProfileId, entity = liked, reaction = "Like" },
+            new { profile = _world.MemberA.ProfileId, entity = Guid.NewGuid(), reaction = "Dislike" },
+            new { profile = _world.AdminA.ProfileId, entity = Guid.NewGuid(), reaction = "Like" },
+        })
+        {
+            connection.Execute("""
+                INSERT INTO profile_reactions(profile_id, entity_kind, entity_id, reaction, updated_at)
+                VALUES (@profile, 'Movie', @entity, @reaction, CURRENT_TIMESTAMP)
+                """, row);
+        }
+
+        var view = await _service.GetAsync(_world.MemberOfA, null, default);
+        var person = Assert.Single(view.Value!.People);
+        Assert.Equal(1, person.LikeCount);
+        Assert.Equal(1, person.DislikeCount);
+        connection.Execute("DELETE FROM profile_reactions WHERE entity_id = @liked", new { liked });
+        view = await _service.GetAsync(_world.MemberOfA, null, default);
+        Assert.Equal(0, Assert.Single(view.Value!.People).LikeCount);
+    }
+
     // ----- Reading -----
 
     [Fact]
