@@ -489,7 +489,8 @@ public static class StreamEndpoints
             }
 
             var requester = PluginAccessGate.RequesterOf(await authorityResolver.ResolveAsync(http, ct));
-            var result = await textTrackWorker.FindAlternativesAsync(assetId, textTrackKind, requester, ct, language, query);
+            var result = await textTrackWorker.FindAlternativesAsync(assetId, textTrackKind, requester, ct, language, query,
+                deferSubtitlePreview: http.Request.Query["deferSubtitlePreview"] == "true");
             return Results.Ok(new TextTrackAlternativesResponse
             {
                 asset_id = assetId,

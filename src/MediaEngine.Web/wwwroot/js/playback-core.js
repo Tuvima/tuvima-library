@@ -630,7 +630,7 @@ window.listenPlayback = (function () {
         var streamOffset = Number(payload.streamOffsetSeconds ?? payload.StreamOffsetSeconds ?? 0);
         element._tuvimaStreamOffset = Number.isFinite(streamOffset) && streamOffset > 0 ? streamOffset : 0;
         try {
-            if (streamUrl && element.dataset.playbackSource !== streamUrl) {
+            if (streamUrl && (element.dataset.playbackSource !== streamUrl || element.error || element._tuvimaHls?.fatalPlaybackError)) {
                 ensureAudioSource(element, streamUrl);
             }
             if (element._tuvimaSourceReady) {
@@ -760,7 +760,7 @@ window.listenPlayback = (function () {
     }
 
     function setNativeSource(element, streamUrl) {
-        if (element.getAttribute('src') !== streamUrl) {
+        if (element.getAttribute('src') !== streamUrl || element.error) {
             element.setAttribute('src', streamUrl);
             element.load();
             if (/\.m3u8(?:[?#]|$)/i.test(streamUrl)) discoverPreparedCaptions(element, streamUrl);
@@ -790,7 +790,8 @@ window.listenPlayback = (function () {
         const hls = new Hls({ startPosition: 0, enableWorker: true });
         element._tuvimaHls = hls;
         hls.on(Hls.Events.ERROR, (_, data) => {
-            if (data.fatal) {
+            if (data.fatal && element._tuvimaHls === hls && element.dataset.playbackSource === streamUrl) {
+                hls.fatalPlaybackError = true;
                 element.dataset.playbackError = data.details || 'Video stream failed';
                 element.dispatchEvent(new Event('error'));
             }
@@ -823,7 +824,11 @@ window.listenPlayback = (function () {
         if (!element || !streamUrl) return Promise.resolve();
 
         try {
-            if (element.dataset.playbackSource === streamUrl) return element._tuvimaSourceReady || Promise.resolve();
+            // Retry can return exactly the same URL. A failed element needs load() again, and a fatal HLS session needs replacement.
+            if (element.dataset.playbackSource === streamUrl && !element.error && !element._tuvimaHls?.fatalPlaybackError) {
+                return element._tuvimaSourceReady || Promise.resolve();
+            }
+            delete element.dataset.playbackError;
             clearPreparedCaptions(element);
             if (element._tuvimaHls) {
                 element._tuvimaHls.destroy();
@@ -1462,6 +1467,9 @@ window.listenPlayback = (function () {
         startFailure: function (element) { return element?.dataset.playbackStartFailure || "PlaybackError"; },
         // What the element's error event really was (issue 1257): an aborted load (code 1) and the error a cleared source raises while the next
         // track is being set up are not failures a person should see.
+        videoErrorCode: function (element) {
+            return element?.dataset.playbackError ? -1 : element?.error?.code || 0;
+        },
         audioErrorState: function (element) {
             return {
                 code: element?.error?.code || 0,

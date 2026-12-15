@@ -47,3 +47,15 @@
         min-height: var(--playback-control-target);
     }
 }
+
+.subtitle-preview {
+    padding-block: 12px;
+    font: 400 14px/1.45 var(--font-ui);
+    color: var(--playback-text);
+}
+
+.subtitle-preview p {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    margin: 4px 0 0;
+}
