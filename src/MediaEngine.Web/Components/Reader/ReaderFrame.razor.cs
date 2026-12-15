@@ -3,11 +3,13 @@ using MediaEngine.Web.Resources;
 using MediaEngine.Web.Services.Theming;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
+using Microsoft.JSInterop;
 
 namespace MediaEngine.Web.Components.Reader;
 
 public partial class ReaderFrame : IDisposable
 {
+    [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private DeviceContextService DeviceContext { get; set; } = default!;
     [Inject] private IStringLocalizer<SharedStrings> L { get; set; } = default!;
 
@@ -28,8 +30,12 @@ public partial class ReaderFrame : IDisposable
     /// <summary>The tools this reader has. Drawn in the fixed order (Search, Contents, Pages, Bookmark this page, Bookmarks, Reading settings) whatever order they are listed in. Close is always there.</summary>
     [Parameter] public IReadOnlyCollection<ReaderTool> Tools { get; set; } = ReaderTools.All;
 
-    /// <summary>True once the bars have auto-hidden. The reader decides when (a tap, a pause, a key); the frame draws the state.</summary>
-    [Parameter] public bool ChromeHidden { get; set; }
+    [Parameter] public Guid? ProfileId { get; set; }
+    [Parameter] public bool RightToLeft { get; set; }
+    [Parameter] public EventCallback OnToggleFit { get; set; }
+    [Parameter] public bool FitWidth { get; set; }
+    [Parameter] public EventCallback OnPrevious { get; set; }
+    [Parameter] public EventCallback OnNext { get; set; }
 
     // ---- Slots ----------------------------------------------------------------------------------------------------------
 
@@ -103,11 +109,13 @@ public partial class ReaderFrame : IDisposable
 
     // The form factor the Dashboard already tracks decides what fits; the frame adds no breakpoint of its own.
     private bool OnPhone => DeviceContext.IsPhone;
+    private bool ShowMobileHint => IsReady && (OnPhone || DeviceContext.IsMobile);
     private bool IsReady => State == ReaderFrameState.Ready;
     private string StateName => State.ToString().ToLowerInvariant();
     private string ShellClass => string.IsNullOrWhiteSpace(Class) ? "rf-shell" : $"rf-shell {Class}";
     private string BarLabel => string.IsNullOrWhiteSpace(Title) ? L["ReaderFrame_Reader"].Value : Title!;
-    private string? BarHidden => ChromeHidden ? "true" : null;
+    private string PreviousLabel => L["ViewDocumentViewer_PreviousPage"].Value;
+    private string NextLabel => L["ViewDocumentViewer_NextPage"].Value;
     private bool HasPanel => IsReady && OpenPanel is { } tool && tool != ReaderTool.BookmarkThisPage;
 
     private IEnumerable<ReaderTool> OrderedTools => Enum.GetValues<ReaderTool>().Where(tool => Tools.Contains(tool));
@@ -150,6 +158,53 @@ public partial class ReaderFrame : IDisposable
             OnClick = EventCallback.Factory.Create(this, () => OnToolClick.InvokeAsync(tool)),
         })
         .ToList();
+
+    private string? _hintKey;
+    private bool _showHint;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!ShowMobileHint)
+        {
+            return;
+        }
+
+        var key = $"tuvima.reader.tapHint.v1.{ProfileId?.ToString("N") ?? "device"}";
+        if (_hintKey == key)
+        {
+            return;
+        }
+        _hintKey = key;
+        string? dismissed = null;
+        try
+        {
+            dismissed = await JS.InvokeAsync<string?>("localStorage.getItem", key);
+        }
+        catch (JSException)
+        {
+            // Storage can be disabled. The hint can still be dismissed for this reading session.
+        }
+
+        if (_hintKey != key)
+        {
+            return;
+        }
+        _showHint = dismissed != "1";
+        StateHasChanged();
+    }
+
+    private async Task DismissHintAsync()
+    {
+        _showHint = false;
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.setItem", _hintKey, "1");
+        }
+        catch (JSException)
+        {
+            // The browser declined persistent storage.
+        }
+    }
 
     protected override void OnInitialized() => DeviceContext.OnChanged += OnDeviceChanged;
 

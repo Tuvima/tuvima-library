@@ -1,6 +1,7 @@
 using MediaEngine.Application.EditSession;
 using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Application.Matching;
+using MediaEngine.Application.ReadModels;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain.Entities;
@@ -16,6 +17,32 @@ public sealed class EditorFollowUpAndRematchTests
 
     private static ShowChildRematchPlan.Child Child(int? season, string? number, string file = "x.mkv") =>
         new(Guid.NewGuid(), Guid.NewGuid(), file, season, number);
+
+    [Theory]
+    [InlineData(499)]
+    [InlineData(500)]
+    [InlineData(501)]
+    [InlineData(1001)]
+    public async Task InventoryReadsEveryOwnedFileAndRejectsIncompletePages(int count)
+    {
+        var show = Guid.NewGuid();
+        var files = Enumerable.Range(1, count).Select(number => new MediaEditorOwnedChildEnvelope(
+            Guid.NewGuid(), Guid.NewGuid(), show, show, "Episode", null, number.ToString(),
+            $"episode-{number}.mkv", "", "matched", "present", 1, null, null)).ToList();
+
+        Task<MediaEditorOwnedChildSearchEnvelope?> Read(int page) =>
+            Task.FromResult<MediaEditorOwnedChildSearchEnvelope?>(new(show, page, 100, count, files.Skip((page - 1) * 100).Take(100).ToList()));
+
+        var inventory = await ShowChildRematchPlan.ReadInventoryAsync(Read, (_, _, _) => ValueTask.FromResult(true), default);
+        Assert.NotNull(inventory);
+        Assert.Equal(files.Select(file => file.AssetId), inventory.Children.Select(child => child.AssetId));
+        var denied = files[^1].WorkId;
+        var restricted = await ShowChildRematchPlan.ReadInventoryAsync(Read, (id, _, _) => ValueTask.FromResult(id != denied), default);
+        Assert.True(restricted!.Blocked);
+        Assert.DoesNotContain(restricted.Children, child => child.WorkId == denied);
+        files.RemoveAt(files.Count - 1);
+        Assert.Null(await ShowChildRematchPlan.ReadInventoryAsync(Read, (_, _, _) => ValueTask.FromResult(true), default));
+    }
 
     [Fact]
     public void Pair_GivesEachEpisodeTheSlotWithItsSeasonAndNumber_AndKeepsTheOnesTheShowLacks()

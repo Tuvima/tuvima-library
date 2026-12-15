@@ -42,6 +42,56 @@ internal sealed partial class DetailCompositionOrchestrator
         }).OrderBy(g => g.GroupType).ToList();
     }
 
+    private async Task<IReadOnlyList<CreditGroupViewModel>> ApplyShowPeopleAsync(
+        IReadOnlyList<CreditGroupViewModel> groups, IReadOnlyDictionary<string, string> overrides, CancellationToken ct)
+    {
+        var result = groups.ToList();
+        foreach (var (key, role, type) in new[] { ("show_cast", "Actor", CreditGroupType.Cast), ("show_creators", "Creator", CreditGroupType.CreativeTeam) })
+        {
+            if (!overrides.TryGetValue(key, out var value))
+            {
+                continue;
+            }
+
+            var names = value.Split([',', ';', '|'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var people = (await _persons.FindByNamesAsync(names, ct)).GroupBy(person => person.Name, StringComparer.OrdinalIgnoreCase)
+                .Where(group => group.Count() == 1).ToDictionary(group => group.Key, group => group.Single(), StringComparer.OrdinalIgnoreCase);
+            var prior = result.FirstOrDefault(group => group.GroupType == type);
+            var credits = new List<EntityCreditViewModel>();
+            foreach (var name in names.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var existing = prior?.Credits.Where(credit => credit.PrimaryRole == role && string.Equals(credit.DisplayName, name, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (existing is { Count: > 0 })
+                {
+                    credits.AddRange(existing);
+                    continue;
+                }
+
+                people.TryGetValue(name, out var person);
+                credits.Add(new EntityCreditViewModel
+                {
+                    EntityId = person?.Id.ToString("D") ?? string.Empty,
+                    EntityType = RelatedEntityType.Person,
+                    DisplayName = name,
+                    PrimaryRole = role,
+                    FallbackInitials = Initials(name),
+                    ImageUrl = person is not null && !string.IsNullOrWhiteSpace(person.LocalHeadshotPath)
+                        ? ApiImageUrls.BuildPersonHeadshotUrl(person.Id, person.LocalHeadshotPath, null) : null,
+                });
+            }
+            if (prior is not null)
+            {
+                result.Remove(prior);
+                if (type == CreditGroupType.CreativeTeam)
+                {
+                    credits.AddRange(prior.Credits.Where(credit => credit.PrimaryRole != role));
+                }
+            }
+            result.Add(new CreditGroupViewModel { GroupType = type, Title = prior?.Title ?? (type == CreditGroupType.Cast ? "Cast" : "Creators"), Credits = credits });
+        }
+        return result.OrderBy(group => group.GroupType).ToList();
+    }
+
     private static CreditGroupType TvCreditGroup(string job) => job switch
     {
         "Actor" => CreditGroupType.Cast,

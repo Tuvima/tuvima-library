@@ -970,6 +970,18 @@
   <data name="ReaderFrame_ReadingSettings" xml:space="preserve">
     <value>Leseeinstellungen</value>
   </data>
+  <data name="ViewDocumentViewer_PreviousPage" xml:space="preserve">
+    <value>Vorherige Seite</value>
+  </data>
+  <data name="ViewDocumentViewer_NextPage" xml:space="preserve">
+    <value>Nächste Seite</value>
+  </data>
+  <data name="ViewDocumentViewer_FitToWidth" xml:space="preserve">
+    <value>An Breite anpassen</value>
+  </data>
+  <data name="ReaderFrame_TapHint" xml:space="preserve">
+    <value>Tippe auf die Mitte, um die Lesesteuerung einzublenden.</value>
+  </data>
   <data name="ReaderFrame_Close" xml:space="preserve">
     <value>Schließen</value>
   </data>

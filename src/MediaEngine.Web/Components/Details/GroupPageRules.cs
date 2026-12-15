@@ -16,6 +16,27 @@ public sealed record GroupPagePill(string Text, bool IsType);
 /// </summary>
 public static class GroupPageRules
 {
+    public static IReadOnlyList<MediaGroupingItemViewModel> OwnedMembers(DetailPageViewModel model) =>
+        model.MediaGroups
+            .Where(group => model.PrimaryModule.GroupKeys.Count == 0
+                || model.PrimaryModule.GroupKeys.Contains(group.Key, StringComparer.OrdinalIgnoreCase))
+            .SelectMany(group => group.Items)
+            .Where(item => item.IsOwned)
+            .DistinctBy(item => $"{item.EntityType}:{item.Id}", StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    public static string FormatName(DetailEntityType type) => type switch
+    {
+        DetailEntityType.Book => "Books",
+        DetailEntityType.Audiobook => "Audiobooks",
+        DetailEntityType.Movie => "Movies",
+        DetailEntityType.TvShow => "TV",
+        DetailEntityType.TvEpisode => "Episodes",
+        DetailEntityType.MusicAlbum => "Albums",
+        DetailEntityType.ComicIssue => "Comics",
+        _ => DetailPrimaryModule.MediaTypeLabel(type),
+    };
+
     /// <summary>A Series (books, comics, films) or a collection: the pages that open from a group tile.</summary>
     public static bool IsGroupPage(DetailEntityType entityType) => entityType is DetailEntityType.Collection or DetailEntityType.BookSeries
         or DetailEntityType.ComicSeries or DetailEntityType.MovieSeries;
@@ -81,7 +102,7 @@ public static class GroupPageRules
             return pills;
         }
 
-        pills.Add(new GroupPagePill("Collection", true));
+        pills.Add(new GroupPagePill(model.IsAudiobookShelf ? "Audiobook series" : "Collection", true));
         // An imported list says "You own 2 of 4" in place of the plain item count (Collections and lists 4g).
         var hasListCount = model.Metadata.Any(item => string.Equals(item.Kind, "list_owned", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(item.Label));
         foreach (var kind in new[] { "year", hasListCount ? "list_owned" : "item_count" })

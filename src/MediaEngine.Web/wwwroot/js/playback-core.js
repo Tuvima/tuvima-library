@@ -1632,6 +1632,13 @@ window.listenPlayback = (function () {
 window.playbackTools = window.playbackTools || {
     dockObserver: null,
     dockObserverOwnerKey: null,
+    openCredits: function () {
+        const title = document.getElementById('provider-credits-title');
+        if (!title || location.hash) return;
+        const pane = title.closest('.context-sidebar-shell__main');
+        if (pane) pane.scrollTop = 0;
+        title.focus({ preventScroll: true });
+    },
     resetContentScroll: function () {
         const content = document.querySelector('.playback-app-frame__content');
         if (content) content.scrollTop = 0;

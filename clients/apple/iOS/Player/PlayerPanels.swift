@@ -93,6 +93,24 @@ struct QueuePanel: View {
                 Text(QueueWords.history).tag(true)
             }
             .pickerStyle(.segmented)
+            if !history {
+                HStack {
+                    Button { playback.setShuffle(!queue.isShuffled) } label: {
+                        Image(systemName: "shuffle").frame(maxWidth: .infinity, minHeight: 48)
+                    }
+                    .accessibilityLabel("Shuffle")
+                    .accessibilityValue(queue.isShuffled ? "On" : "Off")
+                    .foregroundStyle(queue.isShuffled ? TuvimaTokens.accentPrimaryHover : TuvimaTokens.textPrimary)
+                    Button { playback.cycleRepeat() } label: {
+                        Image(systemName: playback.repeatChoice == .one ? "repeat.1" : "repeat")
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                    }
+                    .accessibilityLabel("Repeat")
+                    .accessibilityValue(String(describing: playback.repeatChoice))
+                    .foregroundStyle(playback.repeatChoice == .off ? TuvimaTokens.textPrimary : TuvimaTokens.accentPrimaryHover)
+                }
+                .buttonStyle(.plain)
+            }
             if history {
                 ForEach(queue.history, id: \.index) { row(at: $0.index, $0.entry) }
             } else {
@@ -163,23 +181,34 @@ struct ChaptersPanel: View {
     @EnvironmentObject private var playback: PlaybackCoordinator
     @EnvironmentObject private var clock: PlayerClock
 
+    var reveal = 0
+
     var body: some View {
-        List {
-            if let identity = ChapterPanel.identity(playback.chapters, position: clock.position, duration: clock.duration) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(identity.0).font(.headline)
-                    Text(identity.1).font(.caption).foregroundStyle(TuvimaTokens.textSecondaryColor)
+        let rows = ChapterPanel.rows(playback.chapters, position: clock.position, duration: clock.duration)
+        ScrollViewReader { proxy in
+            List {
+                if let identity = ChapterPanel.identity(playback.chapters, position: clock.position, duration: clock.duration) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(identity.0).font(.headline)
+                        Text(identity.1).font(.caption).foregroundStyle(TuvimaTokens.textSecondaryColor)
+                    }
+                }
+                Section {
+                    ForEach(rows) { row in
+                        CheckRow(title: row.title, detail: row.detail, checked: row.finished) {
+                            playback.seek(to: row.startSeconds)
+                        }
+                        .id(row.id)
+                        .listRowBackground(row.current ? TuvimaTokens.bgSurfaceHover : nil)
+                    }
+                } footer: {
+                    Text(ChapterPanel.hint)
                 }
             }
-            Section {
-                ForEach(ChapterPanel.rows(playback.chapters, position: clock.position, duration: clock.duration)) { row in
-                    CheckRow(title: row.title, detail: row.detail, checked: row.finished) {
-                        playback.seek(to: row.startSeconds)
-                    }
-                    .listRowBackground(row.current ? TuvimaTokens.bgSurfaceHover : nil)
+            .onChange(of: reveal, initial: true) { _, _ in
+                if let current = rows.first(where: \.current) {
+                    proxy.scrollTo(current.id, anchor: .center)
                 }
-            } footer: {
-                Text(ChapterPanel.hint)
             }
         }
         .navigationTitle("Chapters")

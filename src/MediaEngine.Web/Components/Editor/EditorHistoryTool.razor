@@ -1,5 +1,6 @@
 @namespace MediaEngine.Web.Components.Editor
 @using System.Globalization
+@implements IDisposable
 @using MediaEngine.Web.Models.ViewDTOs
 @using MediaEngine.Web.Services.Integration
 @inject IEngineApiClient Api
@@ -10,7 +11,11 @@
    filter by kind of activity. It is read-only; nothing here is staged or saved. It reads again whenever the item being edited changes. *@
 <div class="@(Phone ? "tl-history tl-history--phone tl-editor-touch" : "tl-history")" data-phone="@(Phone ? "true" : null)">
     <div class="tl-history__toolbar">
-        <small>@L["EditorHistoryTool_WhatHasHappenedToThis"]</small>
+        @if (IsCatalogue)
+        {
+            <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="ToggleLogAsync"
+                       Label="@(_detailed ? L["EditorHistoryTool_Milestones"].Value : L["EditorHistoryTool_DetailedLog"].Value)" />
+        }
         <AppSelect
                    Value="@_filter"
                    ValueChanged="OnFilterChanged"
@@ -18,6 +23,20 @@
                    Class="tl-history__filter" />
     </div>
 
+    @if (_previous.Count > 0 || _more)
+    {
+        <div class="tl-history__toolbar">
+            @if (_previous.Count > 0)
+            {
+                <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="NewerAsync" Label="@L["EditorHistoryTool_Newer"].Value" />
+            }
+            <small>@L["EditorHistoryTool_Partial"]</small>
+            @if (_more)
+            {
+                <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="OlderAsync" Label="@L["EditorHistoryTool_Older"].Value" />
+            }
+        </div>
+    }
     @if (_loading)
     {
         <EditorPanelBusy Label="@L["EditorHistoryTool_LoadingThisItemSHistory"].Value" />
@@ -25,14 +44,14 @@
     else if (!string.IsNullOrWhiteSpace(_error))
     {
         <div class="tl-history__empty" role="alert">@_error</div>
-        @if (Phone)
+        @if (Phone || IsCatalogue)
         {
             @* Offline or the Engine did not answer (v6 section 4a): the plain line and Try again; nothing staged is lost. *@
             <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Neutral" Class="tl-history__retry" data-history-retry="true"
                        OnClick="RetryAsync">@L["Common_TryAgain"]</AppButton>
         }
     }
-    else if (Visible.Count == 0)
+    else if (_visible.Count == 0)
     {
         <div class="tl-history__empty">
             <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.History" />
@@ -41,58 +60,67 @@
     }
     else
     {
-        <div class="tl-history__list">
-            @foreach (var day in Visible.GroupBy(entry => entry.OccurredAt.LocalDateTime.Date))
+        <div class="tl-history__timeline">
+            @if (_periods.Count > 1 || _periods.FirstOrDefault()?.Children?.Count > 1)
             {
-                <section class="tl-history__day">
-                    <h3 class="tl-history__date">@DayLabel(day.Key)</h3>
-                    @foreach (var entry in day)
-                    {
-                        var look = AppHistoryPresentation.For(entry.EventType, entry.Category);
-                        if (Phone)
-                        {
-                            @* A list; an entry's details open on a tap (v6 section 4a, D21). *@
-                            var open = _opened.Contains(entry);
-                            <div class="tl-history__row tl-history__row--phone" data-open="@(open ? "true" : "false")">
-                                <AppRowButton Class="tl-history__tap" aria-expanded="@(open ? "true" : "false")" data-history-entry="true" OnClick="@(() => Toggle(entry))">
-                                    <span class="tl-history__time">@entry.OccurredAt.LocalDateTime.ToString("t", CultureInfo.CurrentCulture)</span>
-                                    <span class="tl-history__icon @look.ToneClass" aria-hidden="true">
-                                        <AppMaterialIcon Icon="@look.Icon" Size="AppIconSize.Control20" />
-                                    </span>
-                                    <span class="tl-history__title">@entry.Label</span>
-                                    <AppMaterialIcon Icon="@(open ? AppMaterialIcons.Outlined.ExpandLess : AppMaterialIcons.Outlined.ExpandMore)" Size="AppIconSize.Control20" />
-                                </AppRowButton>
-                                @if (open)
-                                {
-                                    <div class="tl-history__more" data-history-details="true">
-                                        @if (!string.IsNullOrWhiteSpace(entry.Detail))
-                                        {
-                                            <div class="tl-history__detail">@entry.Detail</div>
-                                        }
-                                        <div class="tl-history__actor">by @entry.ActorLabel</div>
-                                    </div>
-                                }
-                            </div>
-                            continue;
-                        }
-
-                        <div class="tl-history__row">
-                            <span class="tl-history__time">@entry.OccurredAt.LocalDateTime.ToString("t", CultureInfo.CurrentCulture)</span>
-                            <span class="tl-history__icon @look.ToneClass" aria-hidden="true">
-                                <AppMaterialIcon Icon="@look.Icon" Size="AppIconSize.Control20" />
-                            </span>
-                            <div class="tl-history__copy">
-                                <div class="tl-history__title">@entry.Label</div>
-                                @if (!string.IsNullOrWhiteSpace(entry.Detail))
-                                {
-                                    <div class="tl-history__detail">@entry.Detail</div>
-                                }
-                                <div class="tl-history__actor">by @entry.ActorLabel</div>
-                            </div>
-                        </div>
-                    }
-                </section>
+                <AppTimelineNavigator Embedded="true" Periods="_periods" ActiveKey="_year" ActiveChildKey="_month"
+                                      ChildLabel="Months" OnJump="Jump" />
             }
+            <div class="tl-history__list" @key="(_year, _month)">
+                @foreach (var day in _visible.GroupBy(entry => entry.OccurredAt.LocalDateTime.Date))
+                {
+                    <section class="tl-history__day">
+                        <h3 class="tl-history__date">@DayLabel(day.Key)</h3>
+                        @foreach (var entry in day)
+                        {
+                            var look = AppHistoryPresentation.For(entry.EventType, entry.Category);
+                            if (Phone)
+                            {
+                                @* A list; an entry's details open on a tap (v6 section 4a, D21). *@
+                                var open = _opened.Contains(entry);
+                                <div class="tl-history__row tl-history__row--phone" data-open="@(open ? "true" : "false")">
+                                    <AppRowButton Class="tl-history__tap" aria-expanded="@(open ? "true" : "false")" data-history-entry="true" OnClick="@(() => Toggle(entry))">
+                                        <span class="tl-history__time">@entry.OccurredAt.LocalDateTime.ToString("t", CultureInfo.CurrentCulture)</span>
+                                        <span class="tl-history__icon @look.ToneClass" aria-hidden="true">
+                                            <AppMaterialIcon Icon="@look.Icon" Size="AppIconSize.Control20" />
+                                        </span>
+                                        <span class="tl-history__title">@entry.Label</span>
+                                        <AppMaterialIcon Icon="@(open ? AppMaterialIcons.Outlined.ExpandLess : AppMaterialIcons.Outlined.ExpandMore)" Size="AppIconSize.Control20" />
+                                    </AppRowButton>
+                                    @if (open)
+                                    {
+                                        <div class="tl-history__more" data-history-details="true">
+                                            @if (!string.IsNullOrWhiteSpace(entry.Detail))
+                                            {
+                                                <div class="tl-history__detail">@entry.Detail</div>
+                                            }
+                                            <div class="tl-history__actor">by @entry.ActorLabel</div>
+                                        </div>
+                                    }
+                                </div>
+                                continue;
+                            }
+
+                            <div class="tl-history__row">
+                                <span class="tl-history__icon @look.ToneClass" aria-hidden="true">
+                                    <AppMaterialIcon Icon="@look.Icon" Size="AppIconSize.Control20" />
+                                </span>
+                                <details class="tl-history__copy" @key="entry">
+                                    <summary>
+                                        <span class="tl-history__title">@entry.Label</span>
+                                        <span class="tl-history__time">@entry.OccurredAt.LocalDateTime.ToString("t", CultureInfo.CurrentCulture)</span>
+                                    </summary>
+                                    @if (!string.IsNullOrWhiteSpace(entry.Detail))
+                                    {
+                                        <div class="tl-history__detail">@entry.Detail</div>
+                                    }
+                                    <div class="tl-history__actor">by @entry.ActorLabel</div>
+                                </details>
+                            </div>
+                        }
+                    </section>
+                }
+            </div>
         </div>
     }
 </div>
@@ -109,6 +137,18 @@
 
     private readonly HashSet<LibraryItemHistoryDto> _opened = [];
     private List<LibraryItemHistoryDto> _all = [];
+    private bool IsCatalogue => !ForUniverse && SupportingFileTitleId == Guid.Empty;
+    private bool _detailed;
+    private bool _more;
+    private bool _loadedUniverse;
+    private long? _cursor;
+    private readonly Stack<long?> _previous = [];
+    private CancellationTokenSource? _read;
+    private IReadOnlyList<TimelinePeriod> _periods = [];
+    private IReadOnlyList<LibraryItemHistoryDto> _visible = [];
+    private ILookup<(int Year, int Month), LibraryItemHistoryDto>? _months;
+    private int? _year;
+    private int? _month;
     private Guid _loadedFor;
     private Guid _loadedForTitle;
     private string _filter = "all";
@@ -130,24 +170,47 @@
     /// </summary>
     [Parameter] public Guid SupportingFileTitleId { get; set; }
 
-    private IReadOnlyList<LibraryItemHistoryDto> Visible => _all
-        .Where(entry => _filter switch
-        {
-            "match" => string.Equals(entry.Category, "match", StringComparison.OrdinalIgnoreCase),
-            "artwork" => string.Equals(entry.Category, "artwork", StringComparison.OrdinalIgnoreCase),
-            "metadata" => entry.Category is "metadata" or "manual",
-            "file" => string.Equals(entry.Category, "file", StringComparison.OrdinalIgnoreCase),
-            _ => true,
-        })
-        .OrderByDescending(entry => entry.OccurredAt)
-        .ToArray();
+    private void IndexPage()
+    {
+        _months = _all
+            .Where(entry => _filter switch
+            {
+                "match" => string.Equals(entry.Category, "match", StringComparison.OrdinalIgnoreCase),
+                "artwork" => string.Equals(entry.Category, "artwork", StringComparison.OrdinalIgnoreCase),
+                "metadata" => entry.Category is "metadata" or "manual",
+                "file" => string.Equals(entry.Category, "file", StringComparison.OrdinalIgnoreCase),
+                _ => true,
+            })
+            .OrderByDescending(entry => entry.OccurredAt)
+            .ToLookup(entry => (entry.OccurredAt.LocalDateTime.Year, entry.OccurredAt.LocalDateTime.Month));
+        _periods = _months.GroupBy(month => month.Key.Year)
+            .Select(year => new TimelinePeriod(year.Key, year.Key.ToString(), year.Sum(month => month.Count()),
+                year.Select(month => new TimelinePeriod(month.Key.Month,
+                    CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedMonthName(month.Key.Month), month.Count())).ToList()))
+            .ToList();
+        _visible = [];
+        if (_periods.Count > 0)
+            Jump(_periods[0]);
+    }
+
+    private void Jump(TimelinePeriod period)
+    {
+        _year = period.ParentKey ?? period.Key;
+        _month = period.Children?.FirstOrDefault()?.Key ?? period.Key;
+        _visible = _months![(_year.Value, _month.Value)].ToArray();
+        _opened.Clear();
+    }
 
     private static string DayLabel(DateTime day) =>
         day.Date == DateTime.Today ? "Today"
         : day.Date == DateTime.Today.AddDays(-1) ? "Yesterday"
         : day.ToString("D", CultureInfo.CurrentCulture);
 
-    private void OnFilterChanged(string value) => _filter = value;
+    private void OnFilterChanged(string value)
+    {
+        _filter = value;
+        IndexPage();
+    }
 
     private void Toggle(LibraryItemHistoryDto entry)
     {
@@ -157,52 +220,89 @@
         }
     }
 
-    // Try again after the history did not come back: the same read, made again.
-    private Task RetryAsync()
+    private Task RetryAsync() => LoadAsync();
+
+    private Task ToggleLogAsync()
     {
-        _loadedFor = Guid.Empty;
-        _loadedForTitle = Guid.Empty;
-        return OnParametersSetAsync();
+        _detailed = !_detailed;
+        _previous.Clear();
+        _cursor = null;
+        return LoadAsync();
     }
 
-    protected override async Task OnParametersSetAsync()
+    private Task OlderAsync()
     {
-        if (EntityId == _loadedFor && SupportingFileTitleId == _loadedForTitle)
-        {
-            return;
-        }
+        if (!_more || !long.TryParse(_all[^1].Id, out var next))
+            return Task.CompletedTask;
+
+        _previous.Push(_cursor);
+        _cursor = next;
+        return LoadAsync();
+    }
+
+    private Task NewerAsync()
+    {
+        _cursor = _previous.Pop();
+        return LoadAsync();
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (EntityId == _loadedFor && SupportingFileTitleId == _loadedForTitle && ForUniverse == _loadedUniverse)
+            return Task.CompletedTask;
 
         _loadedFor = EntityId;
         _loadedForTitle = SupportingFileTitleId;
-        _all = [];
-        _opened.Clear();
-        _error = null;
-        if (EntityId == Guid.Empty)
-        {
-            return;
-        }
+        _loadedUniverse = ForUniverse;
+        _previous.Clear();
+        _cursor = null;
+        _filter = "all";
+        _detailed = false;
+        return LoadAsync();
+    }
 
-        _loading = true;
+    private async Task LoadAsync()
+    {
+        _read?.Cancel();
+        using var read = new CancellationTokenSource();
+        _read = read;
+        _all = [];
+        _visible = [];
+        _opened.Clear();
+        _more = false;
+        _error = null;
+        _loading = EntityId != Guid.Empty;
         try
         {
-            var (items, error) = SupportingFileTitleId != Guid.Empty ? await Api.GetSupportingFileHistoryAsync(SupportingFileTitleId, EntityId)
-                : ForUniverse ? await Api.GetEditorSubjectHistoryAsync(EntityId)
-                : await Api.GetItemHistoryWithStatusAsync(EntityId);
-            if (_loadedFor != EntityId || _loadedForTitle != SupportingFileTitleId)
-            {
+            if (!_loading)
                 return;
-            }
 
-            _all = items;
-            _error = string.IsNullOrWhiteSpace(error) ? null : "The history could not be read just now. Try again in a moment.";
+            var (items, error) = SupportingFileTitleId != Guid.Empty
+                ? await Api.GetSupportingFileHistoryAsync(SupportingFileTitleId, EntityId, read.Token)
+                : ForUniverse ? await Api.GetEditorSubjectHistoryAsync(EntityId, read.Token)
+                : await Api.GetItemHistoryWithStatusAsync(EntityId, read.Token, _detailed, _cursor);
+            if (read.IsCancellationRequested)
+                return;
+
+            _more = IsCatalogue && items.Count > 200;
+            _all = _more ? items.GetRange(0, 200) : items;
+            IndexPage();
             if (error is not null)
             {
+                _error = L["EditorHistoryTool_Unavailable"].Value;
                 Logger.LogWarning("History could not be read for an item: {Error}", error);
             }
         }
+        catch (OperationCanceledException) when (read.IsCancellationRequested) { }
         finally
         {
-            _loading = false;
+            if (_read == read)
+            {
+                _read = null;
+                _loading = false;
+            }
         }
     }
+
+    public void Dispose() => _read?.Cancel();
 }

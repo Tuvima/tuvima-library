@@ -18,7 +18,9 @@ public sealed class LibraryItemCurationRepository(IDatabaseConnection db) : ILib
 {
     public Task<IReadOnlyList<LibraryItemHistoryEntry>> GetHistoryAsync(
         Guid workId,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool detailed = false,
+        long? beforeId = null)
     {
         ct.ThrowIfCancellationRequested();
         using var connection = db.CreateConnection();
@@ -44,8 +46,54 @@ public sealed class LibraryItemCurationRepository(IDatabaseConnection db) : ILib
                 FROM works child
                 INNER JOIN work_tree parent ON child.parent_work_id = parent.id
             ),
+            scope AS (
+                SELECT id FROM work_tree
+                UNION ALL
+                SELECT ma.id FROM work_tree wt
+                JOIN editions e ON e.work_id = wt.id
+                JOIN media_assets ma ON ma.edition_id = e.id
+            ),
+            -- No ingestion run IDs are stored. Summarise routine system work by UTC day
+            -- within this item only. Every edit, match, artwork change and failure stands alone.
+            events AS (
+                SELECT sa.id, sa.occurred_at,
+                       CASE
+                           WHEN sa.profile_id IS NOT NULL THEN sa.id
+                           WHEN sa.action_type IN ('FileDetected','FileIngested','FileHashed','FileProcessed',
+                               'MetadataExtracted','ConfidenceScored','MovedToStaging','Promoted','FileScored',
+                               'EntityChainCreated','HydrationEnqueued','HydrationStarted','HydrationCompleted')
+                               THEN 'processing:' || date(sa.occurred_at)
+                           WHEN sa.action_type = 'NarrativeRootResolved'
+                               THEN 'root:' || hex(sa.entity_id) || ':' || coalesce(sa.detail, '')
+                           ELSE sa.id
+                       END AS bucket
+                FROM system_activity sa
+                WHERE NOT @detailed AND sa.entity_id IN (SELECT id FROM scope)
+            ),
+            -- SQLite selects the row holding the single MAX aggregate. The fixed-width
+            -- ID suffix breaks timestamp ties in the same order as the page cursor.
+            milestones AS (
+                SELECT id, occurred_at, count(*) AS steps, bucket,
+                       max(occurred_at || '/' || printf('%020d', id)) AS latest
+                FROM events
+                GROUP BY bucket
+            ),
+            page AS MATERIALIZED (
+                SELECT id, CASE WHEN bucket LIKE 'processing:%' THEN steps ELSE 1 END AS Steps, occurred_at
+                FROM milestones
+                WHERE (@beforeId IS NULL OR (occurred_at, id) <
+                    (SELECT occurred_at, id FROM system_activity WHERE id = @beforeId AND entity_id IN (SELECT id FROM scope)))
+                UNION ALL
+                SELECT id, 1, occurred_at
+                FROM system_activity
+                WHERE @detailed AND entity_id IN (SELECT id FROM scope)
+                  AND (@beforeId IS NULL OR (occurred_at, id) <
+                    (SELECT occurred_at, id FROM system_activity WHERE id = @beforeId AND entity_id IN (SELECT id FROM scope)))
+                ORDER BY occurred_at DESC, id DESC
+                LIMIT 201
+            ),
             scoped_activity AS (
-                SELECT sa.id AS Id,
+                SELECT sa.id AS Id, page.Steps,
                        sa.occurred_at AS OccurredAt,
                        sa.action_type AS EventType,
                        sa.entity_id AS EntityId,
@@ -80,11 +128,12 @@ public sealed class LibraryItemCurationRepository(IDatabaseConnection db) : ILib
                        ) AS ContextTitle
                 FROM work_tree wt
                 INNER JOIN system_activity sa ON sa.entity_id = wt.id
+                INNER JOIN page ON page.id = sa.id
                 LEFT JOIN works parent ON parent.id = wt.parent_work_id
 
                 UNION ALL
 
-                SELECT sa.id AS Id,
+                SELECT sa.id AS Id, page.Steps,
                        sa.occurred_at AS OccurredAt,
                        sa.action_type AS EventType,
                        sa.entity_id AS EntityId,
@@ -132,30 +181,26 @@ public sealed class LibraryItemCurationRepository(IDatabaseConnection db) : ILib
                 INNER JOIN editions e ON e.work_id = wt.id
                 INNER JOIN media_assets ma ON ma.edition_id = e.id
                 INNER JOIN system_activity sa ON sa.entity_id = ma.id
+                INNER JOIN page ON page.id = sa.id
                 LEFT JOIN works parent ON parent.id = wt.parent_work_id
             )
             SELECT *
             FROM scoped_activity
-            ORDER BY OccurredAt DESC
-            LIMIT 200;
+            ORDER BY OccurredAt DESC, Id DESC;
             """,
-            new { workId },
+            new { workId, detailed, beforeId },
             cancellationToken: ct));
 
         IReadOnlyList<LibraryItemHistoryEntry> history = rows
-            .GroupBy(row => IsRepeatableNarrativeEvent(row.EventType)
-                ? $"{row.EntityId:D}|{row.EventType}|{row.Detail}"
-                : row.Id.ToString(), StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.OrderByDescending(row => row.OccurredAt).First())
-            .OrderByDescending(row => row.OccurredAt)
             .Select(row => new LibraryItemHistoryEntry(
                 row.Id.ToString(),
                 row.EntityId ?? workId,
                 row.OccurredAt,
                 row.EventType ?? string.Empty,
-                FormatActionTypeLabel(row.EventType ?? string.Empty),
-                FormatHistoryDetail(row.EventType, row.Detail, BuildHistoryContext(row)),
-                ResolveHistoryCategory(row.EventType),
+                row.Steps > 1 ? $"{row.Steps:N0} processing steps" : FormatActionTypeLabel(row.EventType ?? string.Empty),
+                row.Steps > 1 ? $"Routine processing on {row.OccurredAt.UtcDateTime:yyyy-MM-dd} UTC. See the detailed log for each step."
+                    : FormatHistoryDetail(row.EventType, row.Detail, BuildHistoryContext(row)),
+                row.Steps > 1 ? "file" : ResolveHistoryCategory(row.EventType),
                 row.ProfileId.HasValue ? "You" : "System"))
             .ToList();
         return Task.FromResult(history);
@@ -200,9 +245,6 @@ public sealed class LibraryItemCurationRepository(IDatabaseConnection db) : ILib
         "MatchUpdated" => "Match updated",
         _ => HumanizeActionType(actionType),
     };
-
-    private static bool IsRepeatableNarrativeEvent(string? eventType) =>
-        string.Equals(eventType, "NarrativeRootResolved", StringComparison.OrdinalIgnoreCase);
 
     private static string ResolveHistoryCategory(string? eventType)
     {
@@ -318,6 +360,7 @@ public sealed class LibraryItemCurationRepository(IDatabaseConnection db) : ILib
     private sealed class HistoryRow
     {
         public long Id { get; init; }
+        public int Steps { get; init; }
         public DateTimeOffset OccurredAt { get; init; }
         public string? EventType { get; init; }
         public Guid? EntityId { get; init; }

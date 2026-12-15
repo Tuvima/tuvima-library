@@ -1,11 +1,18 @@
 @namespace MediaEngine.Web.Components.Shared
 @inject IStringLocalizer<SharedStrings> L
-<nav class="view-timeline-scrubber" aria-label="@L["AppTimelineNavigator_JumpToDate"].Value">
+<nav class="view-timeline-scrubber" data-embedded="@(Embedded ? "true" : null)" aria-label="@L["AppTimelineNavigator_JumpToDate"].Value">
     <div class="view-timeline-scrubber__mobile-picker">
-        <AppNativeSelect Value="@ActiveKey" OnChange="MobileJump" aria-label="@L["AppTimelineNavigator_JumpToPeriod"].Value">
+        <AppNativeSelect Value="@MobileValue" OnChange="MobileJump" aria-label="@L["AppTimelineNavigator_JumpToPeriod"].Value">
             @foreach (var period in Periods.Where(p => p.Count > 0))
             {
                 <option value="@period.Key">@period.Label</option>
+                @if (period.Children is { } children)
+                {
+                    @foreach (var child in children.Where(child => child.Count > 0))
+                    {
+                        <option value="@($"{period.Key}/{child.Key}")">@child.Label · @period.Label</option>
+                    }
+                }
             }
         </AppNativeSelect>
     </div>
@@ -24,7 +31,7 @@
                     {
                         <AppRowButton Bare Type="button" Class="@(child.Key == ActiveChildKey ? "is-active" : "")"
                             aria-current="@(child.Key == ActiveChildKey ? "date" : null)" AriaLabel="@($"Jump to {child.Label} {period.Label}, {child.Count:N0} items")"
-                            OnClick="@(_ => OnJump.InvokeAsync(child))"><span></span><em>@child.Label</em></AppRowButton>
+                            OnClick="@(_ => JumpChild(period, child))"><span></span><em>@child.Label</em></AppRowButton>
                     }
                 </div>
             }
@@ -33,10 +40,31 @@
 </nav>
 @code {
     [Parameter] public IReadOnlyList<TimelinePeriod> Periods { get; set; } = [];
+    /// <summary>Keep the navigator inside a scrollable editor instead of floating over the page.</summary>
+    [Parameter] public bool Embedded { get; set; }
     [Parameter] public int? ActiveKey { get; set; }
     [Parameter] public int? ActiveChildKey { get; set; }
     [Parameter] public string ChildLabel { get; set; } = "Years";
     [Parameter] public EventCallback<TimelinePeriod> OnJump { get; set; }
-    private Task MobileJump(ChangeEventArgs args) => int.TryParse(args.Value?.ToString(), out var key)
-        && Periods.FirstOrDefault(p => p.Key == key) is { } period ? OnJump.InvokeAsync(period) : Task.CompletedTask;
+    private string? MobileValue => ActiveChildKey is { } child &&
+        Periods.FirstOrDefault(period => period.Key == ActiveKey)?.Children?.Any(p => p.Key == child && p.Count > 0) == true
+            ? $"{ActiveKey}/{child}" : ActiveKey?.ToString();
+
+    private Task JumpChild(TimelinePeriod parent, TimelinePeriod child) =>
+        OnJump.InvokeAsync(child with { ParentKey = parent.Key });
+
+    private Task MobileJump(ChangeEventArgs args)
+    {
+        var keys = args.Value?.ToString()?.Split('/');
+        if (keys is null || !int.TryParse(keys[0], out var key)
+            || Periods.FirstOrDefault(p => p.Key == key && p.Count > 0) is not { } period)
+            return Task.CompletedTask;
+
+        if (keys.Length == 1)
+            return OnJump.InvokeAsync(period);
+
+        return int.TryParse(keys[1], out var childKey)
+            && period.Children?.FirstOrDefault(p => p.Key == childKey && p.Count > 0) is { } child
+            ? JumpChild(period, child) : Task.CompletedTask;
+    }
 }

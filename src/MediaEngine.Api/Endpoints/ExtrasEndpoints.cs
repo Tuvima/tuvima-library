@@ -14,7 +14,7 @@ namespace MediaEngine.Api.Endpoints;
 
 /// <summary>
 /// Opens the Extras of a title (Extras spec WP2, WP3): the files behind a card, one file's bytes, and a small picture for a card. An
-/// Extra has no Work of its own, so access follows its title: a viewer may open an Extra only when they may open at least one of the
+/// Extra has no Work of its own, so access follows its title: documents require access to all of the
 /// title's own files (hidden libraries, Kids levels and the Vault are applied by that check).
 /// </summary>
 public static class ExtrasEndpoints
@@ -60,7 +60,7 @@ public static class ExtrasEndpoints
                 Kind = extra.Kind == ItemExtraKinds.Picture ? DetailExtraCardKinds.Pictures
                     : extra.Kind == ItemExtraKinds.Clip ? DetailExtraCardKinds.Clip
                     : DetailExtraCardKinds.Document,
-                Title = extra.Kind == ItemExtraKinds.Picture ? ExtraTitleOfGroup(extra) : extra.Title,
+                Title = extra.Kind == ItemExtraKinds.Picture ? ExtraTitleOfGroup(extra) : extra.DisplayTitle,
                 Subtitle = null,
                 Items = [.. siblings.Select(row => new ExtraViewItemDto
                 {
@@ -154,7 +154,7 @@ public static class ExtrasEndpoints
         return string.IsNullOrWhiteSpace(name) ? "Pictures" : name.Replace('_', ' ').Trim();
     }
 
-    /// <summary>Allowed when the viewer may open at least one of the title's own files.</summary>
+    /// <summary>Documents require every owning file to be accessible. Other kinds require one.</summary>
     private static async Task<CatalogueResourceAccess> AuthorizeAsync(
         HttpContext context,
         ItemExtra extra,
@@ -164,6 +164,18 @@ public static class ExtrasEndpoints
         CancellationToken ct)
     {
         var files = await assets.ListFilesUnderAsync(extra.ItemFolder, ct);
+        // Match the document index: a visible sibling cannot unlock a restricted document.
+        if (extra.Kind == ItemExtraKinds.Document)
+        {
+            foreach (var file in files)
+            {
+                var access = await authorization.EvaluateAssetAsync(context, file.AssetId, permission, ct);
+                if (access != CatalogueResourceAccess.Allowed) return access;
+            }
+
+            return files.Count > 0 ? CatalogueResourceAccess.Allowed : CatalogueResourceAccess.NotFound;
+        }
+
         var sawDenied = false;
         foreach (var file in files.Take(MaxFilesToCheck))
         {

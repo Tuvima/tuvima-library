@@ -9,6 +9,9 @@ public partial interface IEngineApiClient
     /// The tags, correspondents, document types and custom fields this person can see. With a scope the counts
     /// describe that scope (what the page shows); without one the lists cover everything they can open.
     /// </summary>
+    Task<IReadOnlyList<MediaDocumentDto>?> GetMediaDocumentsAsync(ViewScopeKind scope, string? search, CancellationToken ct = default);
+    Task<bool> SetMediaDocumentTagAsync(ViewScopeKind scope, Guid extraId, MediaDocumentTagRequest request, CancellationToken ct = default);
+
     Task<ViewDocumentCatalogueDto?> GetViewCatalogueAsync(ViewScopeKind? scope = null, Guid? scopeProfileId = null, IReadOnlyList<string>? kinds = null, CancellationToken ct = default);
     Task<LocalAssetDocumentInfoDto?> GetViewDocumentDetailsAsync(Guid itemId, ViewScopeKind scope, Guid? scopeProfileId = null, CancellationToken ct = default);
     Task<ViewCatalogueResult<LocalAssetDocumentInfoDto>> UpdateViewDocumentDetailsAsync(Guid itemId, UpdateViewDocumentDetailsRequest request, CancellationToken ct = default);

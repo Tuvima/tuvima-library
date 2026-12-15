@@ -56,6 +56,34 @@ public sealed class ItemExtraRepository(IDatabaseConnection db, IExtrasConfigura
         LEFT JOIN item_extra_groups g ON g.id = e.group_id
         """;
 
+    public Task<IReadOnlyList<ItemExtra>> ListDocumentsAsync(Guid profileId, CancellationToken ct = default)
+    {
+        using var connection = db.CreateConnection();
+        var rows = connection.Query<Row>(new CommandDefinition(
+            SelectSql + " WHERE e.kind = 'document' AND e.origin <> 'user_episode' ORDER BY e.found_at DESC, e.id;",
+            cancellationToken: ct)).ToList();
+        var personal = connection.Query<TagRow>(new CommandDefinition(
+            "SELECT extra_id AS ExtraId, name AS Name FROM profile_document_tags WHERE profile_id = @profileId ORDER BY name_key;",
+            new { profileId }, cancellationToken: ct)).ToLookup(tag => tag.ExtraId, tag => tag.Name);
+        return Task.FromResult<IReadOnlyList<ItemExtra>>(rows.Select(row => ToModel(row, personal[row.Id].ToList())).ToList());
+    }
+
+    public Task SetDocumentTagAsync(Guid profileId, Guid extraId, string name, bool present, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var tag = name.Trim();
+        var sql = present
+            ? """
+              INSERT INTO profile_document_tags(profile_id, extra_id, name, name_key)
+              SELECT @profileId, id, @tag, @key FROM item_extras
+              WHERE id = @extraId AND kind = 'document' AND origin <> 'user_episode'
+              ON CONFLICT(profile_id, extra_id, name_key) DO NOTHING;
+              """
+            : "DELETE FROM profile_document_tags WHERE profile_id = @profileId AND extra_id = @extraId AND name_key = @key;";
+        return db.ExecuteWriteAsync((connection, transaction, token) => connection.Execute(new CommandDefinition(
+            sql, new { profileId, extraId, tag, key = tag.ToUpperInvariant() }, transaction, cancellationToken: token)), ct);
+    }
+
     public Task<IReadOnlyList<ItemExtra>> ListByItemFoldersAsync(IReadOnlyCollection<string> itemFolders, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(itemFolders);

@@ -1,5 +1,14 @@
 # Third-party artwork and build tools
 
+## Dashboard fonts
+
+All four font families use the SIL Open Font License 1.1. The license text is bundled with the Dashboard under `fonts/Inter-OFL.txt`.
+
+- Inter 4.001, copyright 2016 The Inter Project Authors (<https://github.com/rsms/inter>). Dashboard interface.
+- Tuvima Sans 9.000, derived from Montserrat, copyright 2024 The Montserrat.Git Project Authors (<https://github.com/JulietaUla/Montserrat.git>). The capital A has a modified crossbar. Used for branding and navigation.
+- Merriweather 2.100, copyright 2024 The Merriweather Project Authors (<https://github.com/EbenSorkin/Merriweather4>) with Reserved Font Name "Merriweather". Book reader.
+- JetBrains Mono 2.305, copyright 2020 The JetBrains Mono Project Authors (<https://github.com/JetBrains/JetBrainsMono>). Paths and technical text.
+
 ## Google Material Icons
 
 The first-party Material icon catalog contains the used, unmodified SVG path data from Google Material Icons, distributed under the Apache License 2.0. Copyright Google LLC.

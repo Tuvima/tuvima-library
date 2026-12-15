@@ -31,7 +31,7 @@ Tuvima Library starts with the story instead of the file type. Point it at your 
 
 - **Every format in one library.** Books, comics, movies, TV, music and audiobooks live together, organised into **Read**, **Watch** and **Listen**. You don't need a separate app for each.
 - **Your stories, connected.** Tuvima links a novel to its film adaptation, its audiobook narration and its soundtrack, and groups them into a Universe you can explore. *Dune* becomes one place: the novels, the films, the audiobooks and the score.
-- **Read, watch and listen built in.** Read EPUBs in the browser. Play music with lyrics and a queue. Listen to audiobooks with chapters, bookmarks, speed and a sleep timer. Watch films and shows with subtitles and Up Next. **Continue Across Media** puts your unfinished book, show and audiobook in one row.
+- **Read, watch and listen built in.** Read EPUBs, comics and PDFs in the browser. Move the pointer to the top edge or tap the centre to show the controls. Close stays visible in the top right. Play music with lyrics and a queue. Listen to audiobooks with chapters, bookmarks, speed and a sleep timer. Watch films and shows with subtitles and Up Next. **Continue Across Media** puts your unfinished book, show and audiobook in one row.
 - **It organises itself, and asks when it isn't sure.** Tuvima reads each file's metadata, checks trusted catalogues and open knowledge from Wikidata and Wikipedia, and fills in titles, artwork, series order, cast and creators. When a match is uncertain, it goes to a **Review Queue** instead of being silently guessed.
 - **A private space for personal media.** **View** gives every profile its own Personal Space for photos, home videos and documents, with a timeline, folders, galleries and favourites. Documents, including scans and photos of paper, are read on your own computer so you can search them, then filed with tags, correspondents and an Inbox. Personal files never go to online catalogues.
 - **Made for households.** Households group up to eight people. Each person gets a profile with their own progress, lists and favourites, optional PINs and per-library access, and can have their own sign-in.
@@ -140,7 +140,7 @@ Tuvima Library stands on the work of many open-source projects. Thank you to eve
 | [Serilog](https://serilog.net/), [Polly](https://github.com/App-vNext/Polly), [Cronos](https://github.com/HangfireIO/Cronos) and [QRCoder](https://github.com/codebude/QRCoder) | Logging, reliable connections, schedules and invitation QR codes |
 | [Astro](https://astro.build/) and [Starlight](https://starlight.astro.build/) | The documentation site |
 
-Every project keeps its own licence. The full list, with versions and licences, is on the [Attributions](https://docs.tuvima.com/products/library/policies/attributions/) page, and the notices each licence requires are in [third-party notices](THIRD-PARTY-NOTICES.md).
+Open **About & credits** in the Dashboard to browse providers, software libraries, fonts and icons, or read bundled notices offline. Every project keeps its own licence. The full list, with versions and licences, is on the [Attributions](https://docs.tuvima.com/products/library/policies/attributions/) page, and the notices each licence requires are in [third-party notices](THIRD-PARTY-NOTICES.md).
 
 ## Why I built Tuvima Library
 

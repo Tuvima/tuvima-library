@@ -131,8 +131,11 @@ public interface IActivityRunStore
 
     Task<ActivityAssetContext?> GetAssetContextAsync(Guid assetId, CancellationToken ct = default);
 
-    /// <summary>The runs that match, with counts per media type, newest or oldest first.</summary>
+    /// <summary>The runs that match, with counts per media type, newest or oldest first. Offset and limit count distinct scan entries.</summary>
     Task<IReadOnlyList<ActivityRunSummary>> ListRunsAsync(ActivityRunQuery query, CancellationToken ct = default);
+
+    /// <summary>The first groups of each visible scan, limited independently per entry.</summary>
+    Task<ILookup<Guid, ActivityRunGroup>> ListCoversAsync(IReadOnlyList<Guid> entryIds, ActivityRunScope scope, int limit, CancellationToken ct = default);
 
     Task<ActivityRunRecord?> GetRunAsync(Guid entryId, CancellationToken ct = default);
 

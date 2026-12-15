@@ -312,7 +312,7 @@ public sealed class TvdbFlowParityTests
 
         if (path.Contains("/series/300/translations/eng", StringComparison.Ordinal))
         {
-            return RecordingHandler.Json("""{"data":{"name":"Shimmer and Shine"}}""");
+            return RecordingHandler.Json("""{"data":{"name":"Shimmer and Shine","overview":"Two genies."}}""");
         }
 
         if (path.Contains("/episodes/902/translations/eng", StringComparison.Ordinal))
@@ -335,6 +335,8 @@ public sealed class TvdbFlowParityTests
 
         Assert.Contains(claims, claim => claim.Key == "tvdb_episode_id" && claim.Value == "902");
         Assert.Contains(claims, claim => claim.Key == "episode_title" && claim.Value == "Pet Palooza");
+        Assert.Contains(claims, claim => claim.Key == "show_description" && claim.Value == "Two genies.");
+        Assert.Contains(claims, claim => claim.Key == "episode_description" && claim.Value == "A genie story.");
     }
 
     [Fact]

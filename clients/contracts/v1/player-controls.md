@@ -206,9 +206,22 @@ these buttons. It has no tools and no Favorite.
 The expanded player for music and audiobooks has a top line (collapse, "Playing
 from ...", the "..." menu), the artwork, the title line with Favorite (and Like
 and Dislike for music), the timeline, these transport buttons with a large Play,
-and then one row of at most four tools. There is no volume control: the phone's
-own buttons set the volume. Music Bookmarks, Playback settings and the item
-actions are in the "..." menu.
+and one row of icon controls with accessible names. Music Bookmarks, Playback
+settings and the item actions live in the overflow menu. Mobile web relies on
+device volume. Native iOS adds AirPlay and the system volume slider for music.
+Android uses hardware volume and offers the system output picker on API 34+.
+
+Lyrics, Queue and Chapters take the place of the cover. Closing Queue restores
+the previous lyrics or artwork view. Shuffle and Repeat stay available inside
+the music queue. Selecting Chapters again brings the current row into view
+without seeking. Selecting a chapter row starts that chapter. The two timeline
+ends show media time. The listening estimate accounts for playback speed.
+
+After five seconds without interaction during playback, the expanded
+view can use the transport area for content. Interaction restores the controls.
+Keep controls visible while paused or using an auxiliary panel. On desktop the
+Now playing page uses the shared dock. The collapsed player stays available
+while browsing.
 
 <!-- contract-table: phone-transport -->
 | Media | Buttons |
@@ -230,7 +243,7 @@ player, with every "Shown when" condition on:
 | Film | audio-subtitles: Audio & subtitles, bookmarks: Bookmarks, fullscreen: Fullscreen |
 | Folder video or lesson | audio-subtitles: Audio & subtitles, episodes: Lessons, bookmarks: Bookmarks, fullscreen: Fullscreen |
 
-Panels are bottom sheets on a phone and on a touch tablet up to 1024 px wide;
+Other panels use bottom sheets on phones and touch tablets up to 1024 px wide;
 nothing depends on hover, and the name of an icon-only button shows on a long
 press.
 

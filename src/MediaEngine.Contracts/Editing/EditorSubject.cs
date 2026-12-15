@@ -177,6 +177,10 @@ public sealed class EditorSubjectMemberDto
     [JsonPropertyName("title")]
     public string Title { get; init; } = string.Empty;
 
+    [JsonPropertyName("position_label")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PositionLabel { get; init; }
+
     /// <summary>The member's place in the Series; null when the Series gives it none.</summary>
     [JsonPropertyName("number")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

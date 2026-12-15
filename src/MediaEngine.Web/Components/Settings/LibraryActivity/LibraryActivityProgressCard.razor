@@ -1,11 +1,12 @@
 @namespace MediaEngine.Web.Components.Settings.LibraryActivity
 @using MediaEngine.Contracts.Ingestion
+@using MediaEngine.Web.Services.Integration
 @using MediaEngine.Web.Components.Navigation
 @using MediaEngine.Web.Components.Settings
 @inject IStringLocalizer<SharedStrings> L
 
 @* The one slim progress card (spec library-activity D32, D36), drawn on the Activity page only (the Libraries page has just a one-line status, no bar).
-   Left: the same animated sync icon as the top bar, the title and an "In progress" dot-label. Under it one line, "427 of 538 files processed ·
+   Left: the same animated sync icon as the top bar, the title and an "Working" dot-label. Under it one line, "427 of 538 files processed ·
    16 min elapsed". Right: one amber "N need review" pill that opens Needs Review (hidden at zero). Along the bottom: a thin bar with the percent at
    its right end, the same truthful number as the top bar (D23). With the total not yet known it reads "412 files found" over a moving bar and shows no
    percent. When nothing runs it is replaced by the up-to-date sentence, which has no icon and no bar. *@
@@ -15,7 +16,7 @@
         <span class="lact-progress__icon"><AppSyncActivityIcon Percent="@Percent" Working="true" Spinning="true" /></span>
         <div class="lact-progress__head">
             <strong class="lact-progress__title">@L["LibraryActivity_Updating"]</strong>
-            <span class="lact-progress__state" data-testid="activity-in-progress"><i class="lact-progress__dot" aria-hidden="true"></i>@L["LibraryActivity_InProgress"]</span>
+            <span class="lact-progress__state" data-testid="activity-in-progress"><i class="lact-progress__dot" aria-hidden="true"></i>@L["AppCountTabs_Working"]</span>
         </div>
         <span class="lact-progress__line" data-testid="activity-progress-counts">@Line</span>
         @if (ReviewCount > 0 && ShowReview)
@@ -25,12 +26,21 @@
             </div>
         }
         <div class="lact-progress__bar">
-            <AppProgressBar Value="@(Percent ?? 0)"
+            <AppProgressBar Color="AppColor.Secondary"
+                            Value="@(Percent ?? 0)"
                             ShowValue="@(Percent is not null)"
                             Indeterminate="@(Percent is null)"
                             Title="@L["LibraryActivity_Progress"].Value"
                             data-testid="activity-progress-bar" />
         </div>
+    </section>
+}
+else if (Activity is { IsWorking: true } active)
+{
+    <section class="lact-progress" role="status">
+        <span class="lact-progress__icon"><AppSyncActivityIcon Working="true" SpinGlyph="true" /></span>
+        <strong class="lact-progress__head">@L["AppCountTabs_Working"]</strong>
+        <span class="lact-progress__line">@SystemActivityText.Tooltip(active, DateTimeOffset.UtcNow)</span>
     </section>
 }
 else
@@ -53,6 +63,7 @@ else
 }
 
 @code {
+    [Parameter] public ShellActivitySnapshot? Activity { get; set; }
     [Parameter] public IngestionQueueProgressDto? Queue { get; set; }
     [Parameter] public IngestionPresentationSnapshotDto? Presentation { get; set; }
 
@@ -64,7 +75,9 @@ else
     /// <summary>The "N need review" pill; a host that is not for administrators turns it off.</summary>
     [Parameter] public bool ShowReview { get; set; } = true;
 
-    private bool Working => Queue is { State: "working" } || Presentation is { IsRunning: true };
+    private bool Working => Activity is not null
+        ? Activity.Primary?.Kind == ShellActivityKind.Ingestion
+        : Queue is { State: "working" } || Presentation is { IsRunning: true };
 
     // With area chips chosen every number on the card belongs to those areas (D5); the top bar's ring keeps the whole library's percent.
     private bool Scoped => MediaTypes is { Count: > 0 };

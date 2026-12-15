@@ -44,8 +44,10 @@ public static class LibraryItemEndpoints
         group.MapGet("/{entityId:guid}/history", async (
             Guid entityId,
             ILibraryItemCurationRepository store,
-            CancellationToken ct) =>
-            Results.Ok((await store.GetHistoryAsync(entityId, ct)).Select(item => item.ToContract()).ToList()))
+            CancellationToken ct,
+            bool detailed = false,
+            long? beforeId = null) =>
+            Results.Ok((await store.GetHistoryAsync(entityId, ct, detailed, beforeId)).Select(item => item.ToContract()).ToList()))
         .WithName("GetLibraryCatalogItemHistory")
         .WithSummary("Get processing history timeline for a library item.")
         .Produces<IReadOnlyList<LibraryItemHistoryDto>>(StatusCodes.Status200OK)

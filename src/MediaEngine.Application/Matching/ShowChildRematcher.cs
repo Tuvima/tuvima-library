@@ -1,5 +1,6 @@
 using System.Globalization;
 using MediaEngine.Application.Libraries.Moves;
+using MediaEngine.Application.ReadModels;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Metadata;
@@ -31,11 +32,58 @@ public interface IShowChildRematcher
 /// <summary>The rules of the show re-match that need no provider, kept apart so they can be tested directly.</summary>
 public static class ShowChildRematchPlan
 {
-    /// <summary>The most episodes one show is re-matched in a single save (a longer show is matched in its first part and the rest left).</summary>
-    public const int MaxEpisodes = 500;
-
     /// <summary>One episode the library holds under the show, as the owned-children read says it.</summary>
     public sealed record Child(Guid WorkId, Guid AssetId, string SourceFileName, int? Season, string? Number);
+
+    internal sealed record Inventory(IReadOnlyList<Child> Children, bool Blocked);
+
+    internal static async Task<Inventory?> ReadInventoryAsync(
+        Func<int, Task<MediaEditorOwnedChildSearchEnvelope?>> readPage, LibraryMoveAccess canEdit, CancellationToken ct)
+    {
+        var children = new List<Child>();
+        var seen = new HashSet<(Guid Work, Guid Asset)>();
+        int? expected = null;
+        var blocked = false;
+        for (var page = 1; ; page++)
+        {
+            var found = await readPage(page).ConfigureAwait(false);
+            if (found is null)
+            {
+                return null;
+            }
+
+            expected ??= found.TotalCount;
+            if (found.TotalCount != expected || found.Items.Count == 0 && seen.Count < expected)
+            {
+                return null;
+            }
+
+            foreach (var item in found.Items)
+            {
+                if (!seen.Add((item.WorkId, item.AssetId)))
+                {
+                    return null;
+                }
+
+                if (!await canEdit(item.WorkId, LibraryMoveRight.Match, ct).ConfigureAwait(false))
+                {
+                    blocked = true;
+                    continue;
+                }
+
+                children.Add(new(item.WorkId, item.AssetId, item.SourceFileName, item.SeasonNumber, item.MatchedNumber));
+            }
+            if (seen.Count > expected)
+            {
+                return null;
+            }
+
+            if (seen.Count == expected)
+            {
+                return new Inventory(children, blocked);
+            }
+        }
+    }
 
     /// <summary>One episode and the slot of the chosen show it takes (<see cref="Target"/> null when the show has none).</summary>
     public sealed record Row(Child Child, int Season, int Episode, TvMatchBrowserEpisodeDto? Target)

@@ -37,7 +37,7 @@
                     <AppButton Label="@L["Common_AutoFilingRules"].Value" StartIcon="@AppMaterialIcons.Outlined.AutoAwesome" ButtonStyle="AppButtonStyle.Outlined" Href="/view/documents/rules" Class="view-documents-rules" />
                 }
 
-                @if (CanSelect)
+                @if (CanSelect && !MediaOnly)
                 {
                     <AppButton Label="@(_selectMode ? "Done" : "Select")" ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Outlined.CheckCircleOutline" OnClick="ToggleSelectMode" Class="view-documents-select" />
                 }
@@ -56,14 +56,76 @@
             }
             else
             {
-                <AppDiscoveryFilterBar SearchValue="@_search" SearchChanged="SearchChanged" SearchPlaceholder="Search documents and the words inside them" SearchAriaLabel="Search documents">
+                <AppDiscoveryFilterBar SearchValue="@_search" SearchChanged="SearchChanged" SearchPlaceholder="Search titles, text, tags or media" SearchAriaLabel="Search documents">
                     <QuickFilters>
                         @if (Device.IsPhone)
                         {
                             <AppButton ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Outlined.Tune" data-view-options="true" aria-haspopup="dialog" OnClick="@(() => _sheetOpen = true)" Label="@("View options" + (_filter.IsActive ? $" ({_filter.ActiveCount})" : string.Empty))" />
                         }
+                        @if (CanDropFiles && !_uploadsOff)
+                        {
+                            <label class="document-add">
+                                <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Add" /> Add documents
+                                <InputFile multiple OnChange="PickDocumentsAsync" aria-label="Add documents" />
+                            </label>
+                        }
                     </QuickFilters>
                 </AppDiscoveryFilterBar>
+
+                @if (CanShowMedia)
+                {
+                    <div class="document-sources">
+                        <AppSegmentedControl Options="Sources" Value="@_source" ValueChanged="ChangeSourceAsync" AriaLabel="Document source" />
+                        @if (Device.IsPhone)
+                        {
+                            @LayoutPicker
+                        }
+                    </div>
+                    <div class="document-facets">
+                        <AppSelect Native="true" aria-label="Format" Value="@_format" ValueChanged="@(value => SetFacet(ref _format, value))">
+                            <option value="">All formats</option>
+                            @foreach (var format in Formats)
+                            {
+                                <option value="@format">@(format == "MD" ? "Markdown" : format)</option>
+                            }
+                        </AppSelect>
+                        <AppSelect Native="true" aria-label="Availability" Value="@_availability" ValueChanged="@(value => SetFacet(ref _availability, value))">
+                            <option value="">Any availability</option>
+                            <option value="available">Available</option>
+                            <option value="missing">Unavailable</option>
+                        </AppSelect>
+                        @if (MediaOnly)
+                        {
+                            <AppSelect Native="true" aria-label="Media type" Value="@_mediaType" ValueChanged="@(value => _mediaType = value ?? string.Empty)">
+                                <option value="">All media types</option>
+                                @foreach (var kind in _attachments.Select(file => file.MediaType).Distinct().Order())
+                                {
+                                    <option value="@kind">@kind</option>
+                                }
+                            </AppSelect>
+                            <AppSelect Native="true" aria-label="Document role" Value="@_role" ValueChanged="@(value => _role = value ?? string.Empty)">
+                                <option value="">All roles</option>
+                                @foreach (var role in _attachments.Select(file => file.Role).Distinct().Order())
+                                {
+                                    <option value="@role">@role</option>
+                                }
+                            </AppSelect>
+                            <AppSelect Native="true" aria-label="Attachment tag" Value="@_mediaTag" ValueChanged="@(value => _mediaTag = value ?? string.Empty)">
+                                <option value="">All attachment tags</option>
+                                @foreach (var tag in MediaTags)
+                                {
+                                    <option value="@tag">@tag</option>
+                                }
+                            </AppSelect>
+                        }
+                    </div>
+                }
+                @if (_attachmentError)
+                {
+                    <AppAlert Tone="AppUiTone.Warning">Media attachments could not be loaded.
+                        <AppButton Label="Retry" ButtonStyle="AppButtonStyle.Text" OnClick="LoadAsync" />
+                    </AppAlert>
+                }
 
                 @* Who added the documents: only in the Shared Library and only when two or more people did. The chips carry the bare name. *@
                 <ViewFolderFilter ProfileId="@_profileId" Folders="_folders" Kind="@ViewContentKinds.Documents" Selected="_folder" SelectedChanged="FolderChangedAsync" />
@@ -105,6 +167,7 @@
                     <AppButton Label="@L["ViewDocumentsPage_DoneSelecting"].Value" ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Outlined.CheckCircleOutline" OnClick="ToggleSelectMode" Class="view-documents-select" />
                 }
 
+                @{ var results = DocumentsIterator().Take(_shown + 1).ToList(); }
                 @if (_loading)
                 {
                     <AppPageState Kind="AppPageStateKind.Loading" Title="@(string.IsNullOrWhiteSpace(_search) ? "Loading documents" : "Searching documents")" />
@@ -113,7 +176,19 @@
                 {
                     <AppErrorState Title="@L["ViewDocumentsPage_DocumentsCouldNotBeLoaded"].Value" Message="The Engine did not return the documents list." Retry="LoadAsync" />
                 }
-                else if (_items.Count == 0)
+                else if (results.Count == 0 && HasExtraFilters && CanShowMedia)
+                {
+                    <AppPageState Kind="AppPageStateKind.Empty" Title="No matching documents">
+                        <Actions>
+                            <AppButton Label="Clear filters" OnClick="ClearFiltersAsync" />
+                            @if (!MediaOnly && _page.HasMore)
+                            {
+                                <AppButton Label="Search more documents" OnClick="MoreDocumentsAsync" Disabled="@_loadingMore" />
+                            }
+                        </Actions>
+                    </AppPageState>
+                }
+                else if (results.Count == 0)
                 {
                     @if (_filter.InboxOnly && !_filter.IsActive && string.IsNullOrWhiteSpace(_search))
                     {
@@ -154,6 +229,7 @@
                 }
                 else if (_filter.InboxOnly)
                 {
+                    <p class="documents-count" role="status">@_items.Count @(_items.Count == 1 ? "document" : "documents")@(_page.HasMore ? " shown" : "")</p>
                     <ul class="@ListClass" aria-label="@L["ViewDocumentsPage_DocumentsToFile"].Value">
                         @foreach (var item in _items)
                         {
@@ -184,9 +260,40 @@
                 }
                 else
                 {
+                    <p class="documents-count" role="status">@Math.Min(results.Count, _shown) @(results.Count == 1 ? "document" : "documents")@((results.Count > _shown || _page.HasMore && !MediaOnly) ? " shown" : "")</p>
                     <ul class="@ListClass" aria-label="@L["Common_Documents"].Value">
-                        @foreach (var item in _items)
+                        @foreach (var row in results.Take(_shown))
                         {
+                            @if (row.Attachment is { } attachment)
+                            {
+                                <li class="view-document-card media-document" @key="attachment">
+                                    <AppRowButton Bare Type="button" Class="view-document-card__open" AriaLabel="@($"Details of {attachment.Title}")" OnClick="@(_ => ShowDetails(attachment))">
+                                        <span class="view-document-card__thumb">
+                                            @if (attachment.Format == "PDF" && !attachment.Missing && !_brokenPreviews.Contains(attachment.ExtraId))
+                                            {
+                                                <img src="@($"/engine-extra/{attachment.ExtraId:D}/thumbnail")" loading="lazy" alt="" @onerror="@(() => _brokenPreviews.Add(attachment.ExtraId))" />
+                                            }
+                                            else
+                                            {
+                                                <span class="view-document-card__tile"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Description" /><strong>@attachment.Format</strong></span>
+                                            }
+                                        </span>
+                                        <span class="view-document-card__body">
+                                            <strong class="view-document-card__title">@attachment.Title</strong>
+                                            <small class="view-document-card__date">@attachment.Format @PageLabel(attachment.PageCount) · @attachment.Added.LocalDateTime.ToString("d MMM yyyy")</small>
+                                            @if (attachment.Missing) { <strong class="document-missing">Unavailable</strong> }
+                                            <span class="view-document-card__chips">
+                                                <AppChip Text="@attachment.MediaType" Tone="AppUiTone.Primary" />
+                                                <AppChip Text="@attachment.Role" Tone="AppUiTone.Primary" />
+                                                @foreach (var tag in attachment.PersonalTags.Take(3)) { <AppChip Text="@tag" /> }
+                                            </span>
+                                        </span>
+                                    </AppRowButton>
+                                    <a class="document-parent" href="@attachment.ParentRoute">@attachment.Parent</a>
+                                </li>
+                                continue;
+                            }
+                            var item = row.Local!;
                             <li class="view-document-card@(_selected.Contains(item.Id) ? " is-selected" : string.Empty)" @key="item.Id"
                                 @onpointerdown="@(() => PressStarted(item))" @onpointerup="PressEnded" @onpointercancel="PressEnded" @onpointerleave="PressEnded"
                                 @oncontextmenu="PressEnded" @oncontextmenu:preventDefault="@(Device.IsPhone && CanSelect)">
@@ -203,7 +310,8 @@
                                     </span>
                                     <span class="view-document-card__body">
                                         <strong class="view-document-card__title">@ViewDocumentPresentation.DisplayTitle(item)</strong>
-                                        <small class="view-document-card__date">@(ViewDocumentPresentation.UsesAddedDate(item) ? "Added " : string.Empty)<time datetime="@ViewDocumentPresentation.DateValue(item)">@ViewDocumentPresentation.DateLabel(item)</time></small>
+                                        <small class="view-document-card__date">@(ViewDocumentPresentation.UsesAddedDate(item) ? "Added " : string.Empty)<time datetime="@ViewDocumentPresentation.DateValue(item)">@ViewDocumentPresentation.DateLabel(item)</time>@PageLabel(item.PageCount)</small>
+                                        @if (item.FileMissing) { <strong class="document-missing">Unavailable</strong> }
                                         @if (!string.IsNullOrEmpty(item.Snippet))
                                         {
                                             <span class="view-document-card__snippet">@foreach (var part in ViewDocumentPresentation.SnippetParts(item.Snippet)) { if (part.Highlight) { <mark>@part.Text</mark> } else { <text>@part.Text</text> } }</span>
@@ -243,9 +351,9 @@
                     {
                         @BulkToolbar
                     }
-                    @if (_page.HasMore)
+                    @if (results.Count > _shown || !MediaOnly && _page.HasMore)
                     {
-                        <AppButton Label="@L["Common_LoadMore"].Value" ButtonStyle="AppButtonStyle.Outlined" Disabled="@_loadingMore" Loading="@_loadingMore" OnClick="LoadMoreAsync" Class="view-documents-more" />
+                        <AppButton Label="@L["Common_LoadMore"].Value" ButtonStyle="AppButtonStyle.Outlined" Disabled="@_loadingMore" Loading="@_loadingMore" OnClick="MoreDocumentsAsync" Class="view-documents-more" />
                     }
                 }
                 </div>
@@ -254,6 +362,49 @@
         </ChildContent>
     </ViewContentPage>
 </ViewSectionShell>
+
+@if (_details is { } file)
+{
+    <AppDialogFrame Open="true" Title="@file.Title" DialogOptions="SheetOptions" OnCancel="CloseDetailsAsync">
+        <div class="document-details">
+            <a class="document-parent" href="@file.ParentRoute">@file.Parent</a>
+            <strong>Automatic tags</strong>
+            <div class="view-document-card__chips">
+                @foreach (var tag in file.AutomaticTags) { <AppChip Text="@tag" Tone="AppUiTone.Primary" /> }
+            </div>
+            <strong>Personal tags</strong>
+            <div class="view-document-card__chips">
+                @foreach (var tag in file.PersonalTags)
+                {
+                    <AppButton Label="@($"{tag} ×")" aria-label="@($"Remove {tag}")" Disabled="@_savingTag" OnClick="@(() => ChangeTagAsync(tag, false))" />
+                }
+            </div>
+            @if (!Device.IsTv)
+            {
+                <form @onsubmit="@(() => ChangeTagAsync(_newTag, true))" @onsubmit:preventDefault>
+                    <AppNativeInput Type="text" AriaLabel="Personal tag" Placeholder="New personal tag" maxlength="64" Value="@_newTag" OnInput="@(args => _newTag = args.Value?.ToString() ?? string.Empty)" />
+                    <AppButton Label="Add tag" Disabled="@(_savingTag || string.IsNullOrWhiteSpace(_newTag))" OnClick="@(() => ChangeTagAsync(_newTag, true))" />
+                </form>
+            }
+            @if (_tagError) { <AppAlert Tone="AppUiTone.Warning">Could not save your tag. Try again.</AppAlert> }
+            @if (file.Missing)
+            {
+                <p role="status">The original file is unavailable.</p>
+            }
+            else
+            {
+                <div class="document-actions">
+                    @if (file.Format != "EPUB")
+                    {
+                        <AppButton Label="Preview" Href="@($"/extras/{file.ExtraId:D}")" ButtonStyle="AppButtonStyle.Filled" />
+                    }
+                    <a class="document-parent" href="@($"/engine-extra/{file.ExtraId:D}/file")" download="@($"{file.Title}.{file.Format.ToLowerInvariant()}")">Download @file.Format</a>
+                </div>
+            }
+            <AppButton Label="Close" ButtonStyle="AppButtonStyle.Text" OnClick="CloseDetailsAsync" />
+        </div>
+    </AppDialogFrame>
+}
 
 @if (_sheetOpen)
 {
@@ -276,8 +427,8 @@
     {
         <ViewImmersiveViewer Item="@_active" ContentUrl="@ResourceUrl(_active, ViewMediaResourceKind.Preview)"
             OriginalUrl="@ResourceUrl(_active, ViewMediaResourceKind.Content)" ThumbnailUrl="@ThumbnailUrl(_active)"
-            HasPrevious="@(ActiveIndex > 0)" HasNext="@(ActiveIndex >= 0 && ActiveIndex < _items.Count - 1)"
-            OnPrevious="PreviousItem" OnNext="NextItem" PositionLabel="@($"{ActiveIndex + 1} of {_items.Count}")"
+            HasPrevious="@(ActiveIndex > 0)" HasNext="@(ActiveIndex >= 0 && ActiveIndex < FilteredItems.Count - 1)"
+            OnPrevious="PreviousItem" OnNext="NextItem" PositionLabel="@($"{ActiveIndex + 1} of {FilteredItems.Count}")"
             OnClose="CloseActive" CanEdit="@(Workspace.ScopeKind == ViewScopeKind.Mine)"
             OnItemUpdated="ItemUpdated" />
     }
@@ -285,7 +436,7 @@
     {
         <ViewDocumentViewer Item="@_active" OriginalUrl="@ResourceUrl(_active, ViewMediaResourceKind.Content)"
             ScopeKind="@Workspace.ScopeKind" ScopeProfileId="@Workspace.ScopeProfileId" SearchTerm="@_search"
-            HasPrevious="@(ActiveIndex > 0)" HasNext="@(ActiveIndex >= 0 && ActiveIndex < _items.Count - 1)"
+            HasPrevious="@(ActiveIndex > 0)" HasNext="@(ActiveIndex >= 0 && ActiveIndex < FilteredItems.Count - 1)"
             OnPrevious="PreviousItem" OnNext="NextItem" OnClose="CloseActive"
             CanEditDetails="CanEditDetails" OnEditDetails="@(() => EditDetailsAsync(_active))" />
     }
@@ -370,7 +521,11 @@
             if (chosen.Count == 0) return;
             var result = await DropUploader.UploadAsync(chosen, accepts: name => ViewDropUploader.IsDocument(name) || (toPhotos && ViewDropUploader.IsPicture(name)));
             DropUploader.Report(result, notAddedKey: "ViewDrop_NotAddedToDocuments");
-            if (result.ItemIds.Count > 0) await LoadAsync();
+            if (result.ItemIds.Count > 0)
+            {
+                ResetSources();
+                await LoadAsync();
+            }
         }
         finally { _dropping = false; }
     }
@@ -390,17 +545,17 @@
     private bool CanFileInbox => !Device.IsTv && Workspace.ScopeKind == ViewScopeKind.Mine;
     // Saved views belong to the person's own documents on a screen that can pick and name them (not a television).
     private bool CanUseSavedViews => !Device.IsTv && Workspace.ScopeKind == ViewScopeKind.Mine;
-    private bool CanSaveView => CanUseSavedViews && ViewDocumentSavedViews.CanSave(_filter, _search);
-    private EventCallback ExportCallback => Device.IsTv ? default : EventCallback.Factory.Create(this, ExportAsync);
+    private bool CanSaveView => !HasExtraFilters && CanUseSavedViews && ViewDocumentSavedViews.CanSave(_filter, _search);
+    private EventCallback ExportCallback => Device.IsTv || HasExtraFilters ? default : EventCallback.Factory.Create(this, ExportAsync);
     private IReadOnlyList<ViewGalleryDto> SavedViews => Workspace.OwnedGalleries
         .Where(gallery => gallery.Kind == ViewGalleryKind.Smart && ViewSmartGalleryRules.IsDocumentView(gallery.SmartRuleJson)).ToList();
     private IReadOnlyList<string> CorrespondentNames => (_catalogue?.Correspondents ?? []).Select(item => item.Name).ToList();
     private IReadOnlyList<string> DocumentTypeNames => (_catalogue?.DocumentTypes ?? []).Select(item => item.Name).ToList();
     private IReadOnlyList<string> TagNames => (_catalogue?.Tags ?? []).Select(item => item.Name).ToList();
     private string ListClass => $"view-documents-grid{(_list ? " view-documents-grid--list" : string.Empty)}";
-    private int ActiveIndex => _active is null ? -1 : _items.FindIndex(item => item.Id == _active.Id);
+    private int ActiveIndex => _active is null ? -1 : FilteredItems.FindIndex(item => item.Id == _active.Id);
 
-    private RenderFragment LayoutPicker => @<AppSegmentedControl Options="LayoutOptions" Value="@(_list ? "list" : "grid")" ValueChanged="LayoutChanged" AriaLabel="Documents layout" Class="view-documents-layout" />;
+    private RenderFragment LayoutPicker => @<AppSegmentedControl Options="LayoutOptions" Value="@(_list ? "list" : "grid")" ValueChanged="LayoutChanged" AriaLabel="Documents layout" Class="view-documents-layout-picker" />;
 
     protected override async Task OnInitializedAsync()
     {
@@ -475,6 +630,7 @@
 
     private async Task ShowAllDocumentsAsync()
     {
+        ResetSources();
         _filter.InboxOnly = false;
         _filter.TrashOnly = false;
         await LoadAsync();
@@ -692,6 +848,7 @@
 
     private async Task ClearFiltersAsync()
     {
+        ResetSources();
         _filter.Clear();
         await LoadAsync();
     }
@@ -750,12 +907,23 @@
     {
         var version = ++_loadVersion;
         _loading = true; _loadingMore = false; _selected.Clear(); _active = null;
-        var page = await ApiClient.GetViewAssetsAsync(Query());
+        _details = null;
+        _tagsChanged = false;
+        _shown = PageSize;
+        _attachmentError = false;
+        _attachments = [];
+        var fetchMedia = CanShowMedia && _source != "standalone";
+        var attachments = fetchMedia ? ApiClient.GetMediaDocumentsAsync(Workspace.ScopeKind, _search) : null;
+        var page = MediaOnly ? new ViewAssetTimelinePageDto([], null, false) : await ApiClient.GetViewAssetsAsync(Query());
+        var files = attachments is null ? null : await attachments;
         if (version != _loadVersion)
         {
             return;
         }
 
+        _attachmentError = fetchMedia && files is null;
+        _attachments = files ?? [];
+        if (MediaOnly && !MediaTags.Contains(_mediaTag, StringComparer.OrdinalIgnoreCase)) _mediaTag = "";
         _page = page;
         _items.Clear();
         if (page is not null)
@@ -813,6 +981,7 @@
         await InvokeAsync(async () =>
         {
             _selectMode = false;
+            ResetSources();
             _filter.Clear();
             await Task.WhenAll(LoadAsync(), LoadCatalogueAsync(), LoadInboxCountAsync());
             StateHasChanged();
@@ -849,8 +1018,8 @@
     // Shift and click selects everything between the last document picked and this one, on screens with a keyboard.
     private void SelectRange(Guid id)
     {
-        var from = _selectionAnchor is { } anchor ? _items.FindIndex(item => item.Id == anchor) : -1;
-        var to = _items.FindIndex(item => item.Id == id);
+        var from = _selectionAnchor is { } anchor ? FilteredItems.FindIndex(item => item.Id == anchor) : -1;
+        var to = FilteredItems.FindIndex(item => item.Id == id);
         if (from < 0 || to < 0)
         {
             ToggleSelection(id);
@@ -859,7 +1028,7 @@
 
         for (var index = Math.Min(from, to); index <= Math.Max(from, to); index++)
         {
-            _selected.Add(_items[index].Id);
+            _selected.Add(FilteredItems[index].Id);
         }
     }
 
@@ -1069,7 +1238,7 @@
     {
         if (ActiveIndex > 0)
         {
-            _active = _items[ActiveIndex - 1];
+            _active = FilteredItems[ActiveIndex - 1];
         }
     }
 
@@ -1081,14 +1250,14 @@
             return;
         }
 
-        if (index == _items.Count - 1 && _page?.HasMore == true)
+        if (index == FilteredItems.Count - 1 && _page?.HasMore == true)
         {
             await LoadMoreAsync();
         }
 
-        if (index + 1 < _items.Count)
+        if (index + 1 < FilteredItems.Count)
         {
-            _active = _items[index + 1];
+            _active = FilteredItems[index + 1];
         }
     }
 

@@ -8,6 +8,7 @@ public sealed class DetailPageViewModel
     public string Id { get; init; } = string.Empty;
     public DetailEntityType EntityType { get; init; }
     public DetailPresentationContext PresentationContext { get; init; }
+    public bool IsAudiobookShelf { get; init; }
     public DetailEditorTarget? EditorTarget { get; init; }
 
     public string Title { get; init; } = string.Empty;
@@ -753,6 +754,8 @@ public sealed class MediaGroupingViewModel
 
 public sealed class MediaGroupingItemViewModel
 {
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? SeriesNumber { get; init; }
     public string Id { get; init; } = string.Empty;
     public DetailEntityType EntityType { get; init; }
     public string Title { get; init; } = string.Empty;

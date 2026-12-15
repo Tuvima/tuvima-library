@@ -177,7 +177,7 @@ public sealed class EditorPhoneHeaderTests : AsyncBunitContext
         cut.Find("[data-testid=phone-nav-second]").Click();
 
         var seasons = cut.Find("[data-testid=phone-nav-sheet] [role=listbox][aria-label=Season]");
-        Assert.Equal(["Season 1", "Season 2"], seasons.QuerySelectorAll(".tl-hnav__option .tl-hnav__text > b").Select(entry => entry.TextContent.Trim()).ToArray());
+        Assert.Equal(["Entire show", "Season 1", "Season 2"], seasons.QuerySelectorAll(".tl-hnav__option .tl-hnav__text > b").Select(entry => entry.TextContent.Trim()).ToArray());
         Assert.Empty(cut.FindAll(".tl-popover.tl-hnav__surface--second"));
     }
 

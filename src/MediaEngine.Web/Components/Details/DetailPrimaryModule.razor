@@ -19,8 +19,9 @@
                          && Model.SequencePlacement is not null)
                     {
                         <SequencePlacementPanel Placement="Model.SequencePlacement"
+                                                SeriesSource="@(Model.EntityType == DetailEntityType.TvShow ? Model.DescriptionAttribution : null)"
                                                 DetailSurface="true"
-                                                MemberGrid="@GroupPageRules.IsSeries(Model.EntityType)"
+                                                MemberGrid="@(GroupPageRules.IsSeries(Model.EntityType) || Model.EntityType == DetailEntityType.Book)"
                                                 Extras="Model.Extras"
                                                 RequestedSeasonId="SelectedSeasonId"
                                                 OnSeasonSelected="OnSeasonSelected"
@@ -34,22 +35,30 @@
                     {
                         @if (IsCollectionGrid)
                         {
-                            @* A collection's own page: its titles as a numbered cover grid, like a Series (spec group-pages-and-tiles D4). *@
-                            <GroupMemberGrid AriaLabel="@RowTitle">
-                                @for (var index = 0; index < FilteredItems.Count; index++)
-                                {
-                                    var item = FilteredItems[index];
-                                    <GroupMemberCell @key="@($"{item.EntityType}:{item.Id}")"
-                                                     Title="@item.Title"
-                                                     Number="@((index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture))"
-                                                     ArtworkUrl="@item.ArtworkUrl"
-                                                     Detail="@item.Year"
-                                                     IsOwned="item.IsOwned"
-                                                     Route="@(item.IsOwned ? ResolveRoute(item) : null)"
-                                                     Shape="@GroupPageRules.MemberShape(item.EntityType)"
-                                                     Icon="@MediaTypeIcon(item.EntityType)" />
-                                }
-                            </GroupMemberGrid>
+                            @foreach (var group in FilteredItems.GroupBy(item => item.EntityType))
+                            {
+                                var formatName = GroupPageRules.FormatName(group.Key);
+                                <h3 class="collection-format-heading">
+                                    <AppMaterialIcon Icon="@MediaTypeIcon(group.Key)" Size="AppIconSize.Control20" />
+                                    @formatName
+                                </h3>
+                                <GroupMemberGrid AriaLabel="@formatName">
+                                    @{ var position = 0; }
+                                    @foreach (var item in group)
+                                    {
+                                        position++;
+                                        <GroupMemberCell @key="item.Id"
+                                                         Title="@item.Title"
+                                                         Number="@MemberNumber(item, position)"
+                                                         ArtworkUrl="@item.ArtworkUrl"
+                                                         Detail="@item.Year"
+                                                         IsOwned="item.IsOwned"
+                                                         Route="@ResolveRoute(item)"
+                                                         Shape="@GroupPageRules.MemberShape(item.EntityType)"
+                                                         Icon="@MediaTypeIcon(item.EntityType)" />
+                                    }
+                                </GroupMemberGrid>
+                            }
                         }
                         else if (Model.PrimaryModule.Kind == DetailPrimaryModuleKind.CollectionItems)
                         {
@@ -77,6 +86,7 @@
 
 @code {
     [Parameter, EditorRequired] public DetailPageViewModel Model { get; set; } = default!;
+    [Parameter] public DetailEntityType? Format { get; set; }
     [Parameter] public Guid? SelectedSeasonId { get; set; }
     [Parameter] public EventCallback<Guid> OnSeasonSelected { get; set; }
     [Parameter] public EventCallback<SequenceContainerOptionViewModel> OnContainerSelected { get; set; }
@@ -100,26 +110,14 @@
         }
     }
 
-    private IReadOnlyList<MediaGroupingViewModel> PrimaryGroups
-        => Model.PrimaryModule.GroupKeys.Count == 0
-            ? Model.MediaGroups
-            : Model.MediaGroups
-                .Where(group => Model.PrimaryModule.GroupKeys.Contains(group.Key, StringComparer.OrdinalIgnoreCase))
-                .ToList();
-
-    private IReadOnlyList<MediaGroupingItemViewModel> AllItems
-        => PrimaryGroups
-            .SelectMany(group => group.Items)
-            .Where(item => item.IsOwned)
-            .GroupBy(item => $"{item.EntityType}:{item.Id}", StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.First())
-            .ToList();
+    private IReadOnlyList<MediaGroupingItemViewModel> AllItems => GroupPageRules.OwnedMembers(Model);
 
     private IReadOnlyList<MediaGroupingItemViewModel> FilteredItems
     {
         get
         {
             var filtered = AllItems
+                .Where(item => Format is null || item.EntityType == Format)
                 .Where(item => _selectedLane == "all" || string.Equals(ResolveLane(item), _selectedLane, StringComparison.OrdinalIgnoreCase))
                 .Where(item => _selectedRole == "all" || item.Roles.Contains(_selectedRole, StringComparer.OrdinalIgnoreCase));
 
@@ -189,7 +187,7 @@
     private bool IsPersonSurface => Model.EntityType == DetailEntityType.Person;
     private bool ShowRoleFilter => Model.PrimaryModule.SupportsRoleFilter
         && RoleOptions.Count(option => option.Key != "all") > 1;
-    private bool ShowLaneFilters => Model.PrimaryModule.SupportsLaneFilter
+    private bool ShowLaneFilters => !IsCollectionGrid && Model.PrimaryModule.SupportsLaneFilter
         && HasMultipleOwnedLanes;
     private bool ShowWorksTools => IsPersonSurface
         && Model.PrimaryModule.Kind == DetailPrimaryModuleKind.Works
@@ -319,11 +317,21 @@
         get
         {
             var owned = FilteredItems.Count(item => item.IsOwned);
-            var missing = Model.CollectionInfo?.List?.Missing.Count ?? 0;
+            var missing = Format is null ? Model.CollectionInfo?.List?.Missing.Count ?? 0 : 0;
             return missing > 0 || owned == 0
                 ? GroupPageRules.OwnedLine(owned, owned + missing, "title")
                 : $"You own {DisplayFormat.FormatCountNoun(owned, "title")}.";
         }
+    }
+
+    private string? MemberNumber(MediaGroupingItemViewModel item, int position)
+    {
+        if (item.EntityType is DetailEntityType.TvShow or DetailEntityType.MusicAlbum)
+            return null;
+
+        return Model.IsAudiobookShelf || (Model.CollectionInfo?.FillKind == "automatic" && Model.CollectionInfo.List is null)
+            ? item.SeriesNumber
+            : position.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private bool ShowHeader => Model.PrimaryModule.Kind is not DetailPrimaryModuleKind.Chapters
@@ -360,7 +368,7 @@
     private static string MediaTypeBadgeClass(MediaGroupingItemViewModel item)
         => $"tl-detail-primary-module__media-type tl-detail-primary-module__media-type--{ResolveLane(item)}";
 
-    private static string MediaTypeLabel(DetailEntityType entityType) => entityType switch
+    internal static string MediaTypeLabel(DetailEntityType entityType) => entityType switch
     {
         DetailEntityType.Movie => "Movie",
         DetailEntityType.TvShow => "TV Series",
@@ -384,7 +392,7 @@
         _ => AppMaterialIcons.Outlined.MenuBook,
     };
 
-    private static string ResolveRoute(MediaGroupingItemViewModel item)
+    internal static string ResolveRoute(MediaGroupingItemViewModel item)
         => item.Actions.FirstOrDefault(action => !string.IsNullOrWhiteSpace(action.Route))?.Route
            ?? FallbackDetailRoute(item);
 

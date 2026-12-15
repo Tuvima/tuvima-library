@@ -146,7 +146,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("<GroupHeroCovers", hero);
         Assert.DoesNotContain("<MediaArtworkGroupPreview", hero);
         Assert.Contains("CollectionHeroArtwork", hero);
-        Assert.Contains(".Take(GroupCollageLayout.MaxCovers)", hero);
+        Assert.Contains(".Take(GroupHeroCovers.PageCovers)", hero);
         Assert.Contains("tl-detail-collection-artwork", hero);
         Assert.Contains("usePrimaryHeroChrome ? string.Empty : FormatEntityType", presentation);
         Assert.Contains("UsesPrimaryHeroChrome", presentation);

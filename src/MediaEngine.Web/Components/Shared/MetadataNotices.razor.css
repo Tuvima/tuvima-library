@@ -1,0 +1,13 @@
+.tl-source-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tl-touch-target-min);
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.tl-source-link:hover,
+.tl-source-link:focus-visible {
+    color: var(--tl-text-primary);
+}

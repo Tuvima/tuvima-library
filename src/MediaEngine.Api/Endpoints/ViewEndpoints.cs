@@ -111,6 +111,7 @@ public static partial class ViewEndpoints
 
         MapDocumentOrganisation(group);
         MapDocumentFiling(group);
+        MapMediaDocuments(group);
         MapDocumentBulk(group);
         MapMapPreference(group);
         MapPhotoWordsPreference(group);

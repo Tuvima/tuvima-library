@@ -66,6 +66,8 @@ else if (Model is not null)
         }
         <section class="@DetailStageClass">
             <DetailHero Model="Model"
+                        Format="_collectionFormat"
+                        FormatChanged="@(format => _collectionFormat = format)"
                         CanDelete="@CanDeleteFromLibrary"
                         CanAddToCollection="@CanAddToCollection"
                         DeleteActions="GroupDeleteMenuActions"
@@ -99,7 +101,7 @@ else if (Model is not null)
             @if (ShowPrimaryModuleAfterNavigation)
             {
                 <section class="tl-detail-page__primary-content">
-                <DetailPrimaryModule Model="Model"
+                <DetailPrimaryModule Model="Model" Format="_collectionFormat"
                                      SelectedSeasonId="SelectedSeasonId"
                                      OnSeasonSelected="SelectedSeasonChanged"
                                      OnContainerSelected="HandleContainerSelectedAsync" />

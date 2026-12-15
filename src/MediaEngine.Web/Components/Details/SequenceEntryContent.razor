@@ -86,7 +86,7 @@
                 }
             </div>
         }
-        @if (IsSeasonContainer && Item.IsOwned && !string.IsNullOrWhiteSpace(Item.Description))
+        @if (ShowDescription && IsSeasonContainer && Item.IsOwned && !string.IsNullOrWhiteSpace(Item.Description))
         {
             <div class="tl-series-item__description-wrap">
                 <p class="tl-series-item__description">@Item.Description</p>
@@ -99,6 +99,7 @@
 
 @code {
     [Parameter, EditorRequired] public SequenceItemViewModel Item { get; set; } = default!;
+    [Parameter] public bool ShowDescription { get; set; } = true;
     [Parameter] public bool IsSeasonContainer { get; set; }
     [Parameter] public bool ShowConnector { get; set; }
     [Parameter] public string PositionLabel { get; set; } = string.Empty;

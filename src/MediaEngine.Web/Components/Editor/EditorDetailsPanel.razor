@@ -157,6 +157,12 @@ else if (Mode is { IsOn: true } mode && Session is { IsActive: true } session &&
                     }
                 </div>
             }
+            else if (field.OverrideKey is "show_cast" or "show_creators")
+            {
+                <MediaEditorTagEditor Label="@field.Label" HideLabel="true"
+                                      AddLabel="Add person" HelpText="People listed here appear on the entire show. Revert restores the provider list."
+                                      Value="@shown" ValueChanged="@(value => Stage(fields, session, field, value))" />
+            }
             else if (field.IsChips)
             {
                 <MediaEditorTagEditor Label="@field.Label"

@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1205 actions
+# 1207 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -592,6 +592,7 @@ GET	/view/assets/on-this-day	policy authenticated_user	-
 GET	/view/assets/timeline-index	policy authenticated_user	-
 GET	/view/catalogue	policy authenticated_user	-
 GET	/view/document-rules	policy authenticated_user	-
+GET	/view/documents/attachments	policy authenticated_user	-
 GET	/view/documents/export	policy authenticated_user	-
 GET	/view/documents/inbox-summary	policy authenticated_user	-
 GET	/view/faces/groups	policy authenticated_user	-
@@ -1194,6 +1195,7 @@ PUT	/view/document-fields/{id:guid}	policy authenticated_user	-
 PUT	/view/document-rules/order	policy authenticated_user	-
 PUT	/view/document-rules/{id:guid}	policy authenticated_user	-
 PUT	/view/document-types/{id:guid}	policy authenticated_user	-
+PUT	/view/documents/attachments/{id:guid}/tag	policy authenticated_user	-
 PUT	/view/faces/groups/{personId:guid}/cover	policy authenticated_user	-
 PUT	/view/faces/groups/{personId:guid}/hidden	policy authenticated_user	-
 PUT	/view/galleries/{id:guid}	policy authenticated_user	-
