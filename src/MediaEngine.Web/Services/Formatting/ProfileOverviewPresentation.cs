@@ -24,7 +24,7 @@ public sealed record ShiftSegment(string Genre, int Count, int Index);
 
 /// <summary>
 /// Everything the Profile pages work out from the Engine's figures: the stat strip, the 30-day calendar, the genre donut, the
-/// "You love ..." sentence, the format mix and the monthly shifts. Nothing is invented: a figure the Engine did not supply is left
+/// activity sentence, the format mix and the monthly shifts. Nothing is invented: a figure the Engine did not supply is left
 /// out, and zero is shown only where zero is an answer.
 /// </summary>
 public static class ProfileOverviewPresentation
@@ -179,7 +179,7 @@ public static class ProfileOverviewPresentation
 
     // ----- Taste -----
 
-    /// <summary>"You love sci-fi, drama and mystery." from the top three genres; null when there are none.</summary>
+    /// <summary>A neutral summary from the top three activity-derived genres; null when there are none.</summary>
     public static string? Sentence(TastePersonDto person, bool learned)
     {
         if (!learned)
@@ -188,7 +188,7 @@ public static class ProfileOverviewPresentation
         }
 
         var top = person.Genres
-            .Where(item => !string.IsNullOrWhiteSpace(item.Value))
+            .Where(item => item.Source == TasteValues.SourceLearned && !string.IsNullOrWhiteSpace(item.Value))
             .OrderByDescending(item => item.Weight ?? 0)
             .ThenBy(item => item.Value, StringComparer.CurrentCultureIgnoreCase)
             .Take(3)
@@ -200,16 +200,16 @@ public static class ProfileOverviewPresentation
         }
 
         var who = person.IsYou
-            ? "You love"
-            : string.IsNullOrWhiteSpace(person.Person) ? "They love" : $"{person.Person} loves";
+            ? "Your activity includes"
+            : string.IsNullOrWhiteSpace(person.Person) ? "Their activity includes" : $"{person.Person}’s activity includes";
         return $"{who} {JoinList(top)}.";
     }
 
-    /// <summary>The donut: the biggest genres by weight and the rest as Other. Added-by-hand genres without a weight share equally.</summary>
+    /// <summary>The donut: the biggest genres by weight and the rest as Other.</summary>
     public static IReadOnlyList<TasteSlice> GenreSlices(TastePersonDto person)
     {
         var weighted = person.Genres
-            .Where(item => !string.IsNullOrWhiteSpace(item.Value))
+            .Where(item => item.Source == TasteValues.SourceLearned && !string.IsNullOrWhiteSpace(item.Value))
             .Select(item => (Label: item.Value.Trim(), Weight: item.Weight is > 0 ? item.Weight.Value : 0d))
             .Where(item => item.Weight > 0)
             .OrderByDescending(item => item.Weight)

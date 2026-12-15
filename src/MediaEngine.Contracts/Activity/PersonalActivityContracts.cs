@@ -112,7 +112,7 @@ public sealed class PersonalActivityItemDto
     [JsonPropertyName("album_count")]
     public int? AlbumCount { get; set; }
 
-    /// <summary>For a music session: up to nine distinct album covers, chosen at random on each request. Null otherwise.</summary>
+    /// <summary>For a music session: up to three distinct covers in first-play order. Null otherwise.</summary>
     [JsonPropertyName("cover_urls")]
     public IReadOnlyList<string>? CoverUrls { get; set; }
 
