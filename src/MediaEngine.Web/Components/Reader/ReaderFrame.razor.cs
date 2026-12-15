@@ -164,10 +164,16 @@ public partial class ReaderFrame : IDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!ShowMobileHint) return;
+        if (!ShowMobileHint)
+        {
+            return;
+        }
 
         var key = $"tuvima.reader.tapHint.v1.{ProfileId?.ToString("N") ?? "device"}";
-        if (_hintKey == key) return;
+        if (_hintKey == key)
+        {
+            return;
+        }
         _hintKey = key;
         string? dismissed = null;
         try
@@ -179,7 +185,10 @@ public partial class ReaderFrame : IDisposable
             // Storage can be disabled. The hint can still be dismissed for this reading session.
         }
 
-        if (_hintKey != key) return;
+        if (_hintKey != key)
+        {
+            return;
+        }
         _showHint = dismissed != "1";
         StateHasChanged();
     }
