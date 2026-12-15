@@ -73,6 +73,18 @@ public sealed class RetailMatrixTests
         Assert.Contains("gate_show_title_failed", score.AutoAcceptBlockReasons);
     }
     [Fact]
+    public void SameShowNameAndNumbersDoNotOverrideContradictoryEpisodeTitles()
+    {
+        var hints = Hints();
+        hints["episode_title"] = "The Mathematician's Ghost";
+        hints.Remove("year");
+        var score = Scorer().ScoreCandidate(hints, "Philip Rosedale of SecondLife", null, "2011", MediaType.TV,
+            extendedMetadata: new() { Scope = "episode", Signals = Hints(), Series = "Example" });
+        Assert.InRange(score.CompositeScore, 0, .5);
+        Assert.Contains("episode_title_contradiction", score.AutoAcceptBlockReasons);
+    }
+
+    [Fact]
     public void ShowAndEpisodeNumbersAreEnoughWhenEpisodeTitleIsAbsent()
     {
         var hints = Hints(); hints.Remove("episode_title"); hints.Remove("year");

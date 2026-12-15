@@ -352,12 +352,12 @@ public sealed class VideoProcessor : IMediaProcessor
                     // The show folder's own year tells two shows with one name apart (Doctor Who 1963 / 2005).
                     claims.Add(Claim("show_year", folderYear, 0.55));
                 }
-                else if (container == VideoContainer.Mp4 && seasonNum == 1 && episodeNum == 1
+                else if (container == VideoContainer.Mp4 && seasonNum == 1 && episodeNum is > 0
                          && !TrailingYearRegex.IsMatch(seriesTitle)
-                         && Mp4EpisodeTags.FirstEpisodeYear(filePath, seriesTitle) is { } pilotYear)
+                         && Mp4EpisodeTags.ReleaseYear(filePath, seriesTitle) is { } releaseYear)
                 {
-                    // This is a ranking hint. A later release of the pilot may carry a different date.
-                    claims.Add(Claim("episode_release_year", pilotYear, 0.5));
+                    // A first season may span two years. Never write this hint as the show's premiere.
+                    claims.Add(Claim("episode_release_year", releaseYear, 0.5));
                 }
             }
             else if (seasonNum.HasValue)

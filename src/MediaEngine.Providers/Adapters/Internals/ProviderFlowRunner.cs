@@ -44,11 +44,55 @@ internal sealed partial class ProviderFlowRunner(
     private readonly Dictionary<string, JsonNode?> _variables = new(StringComparer.Ordinal);
     private readonly List<ProviderClaim> _claims = [];
     private readonly List<SearchResultItem> _items = [];
+    private readonly List<JsonNode> _otherShows = [];
 
     public async Task<FlowResult> RunAsync(IReadOnlyList<FlowStep> steps, CancellationToken ct)
     {
-        var signal = await RunStepsAsync(steps, ct).ConfigureAwait(false);
-        return signal == Signal.Stop ? FlowResult.Empty : new FlowResult(_claims, _items);
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var signal = await RunStepAsync(steps[i], ct).ConfigureAwait(false);
+            if (signal == Signal.Stop)
+            {
+                return FlowResult.Empty;
+            }
+            if (signal == Signal.Return)
+            {
+                break;
+            }
+            if (_otherShows.Count > 0 && _variables.GetValueOrDefault("show") is { } selected)
+            {
+                return await ResolveEpisodeAsync(selected, steps.Skip(i + 1).ToArray(), ct).ConfigureAwait(false);
+            }
+        }
+        return new FlowResult(_claims, _items);
+    }
+
+    // Continue the configured lookup from the show selection. Each trial gets its own
+    // state so a rejected show's IDs, cast and artwork never reach the chosen episode.
+    private async Task<FlowResult> ResolveEpisodeAsync(JsonNode selected, FlowStep[] remaining, CancellationToken ct)
+    {
+        var title = _request.Hints?.GetValueOrDefault("episode_title");
+        FlowResult? first = null;
+        foreach (var show in _otherShows.Prepend(selected))
+        {
+            ct.ThrowIfCancellationRequested();
+            var trial = new ProviderFlowRunner(_api, _providerName, _request, _requestField, _limit, _logger);
+            foreach (var pair in _variables)
+            {
+                trial._variables[pair.Key] = pair.Value;
+            }
+            trial._variables["show"] = show;
+            var result = await trial.RunAsync(remaining, ct).ConfigureAwait(false);
+            first ??= result;
+            var name = result.Claims.FirstOrDefault(c => c.Key == "episode_title")?.Value;
+            if (RetailTextSimilarity.AreEquivalentNames(title, name)
+                || (!string.IsNullOrWhiteSpace(name) && RetailTextSimilarity.ComputeWordOverlap(title!, name) >= .8))
+            {
+                return result;
+            }
+        }
+        // Preserve the primary candidate for normal scoring and review, never a guessed alternative.
+        return first ?? FlowResult.Empty;
     }
 
     private async Task<Signal> RunStepsAsync(IReadOnlyList<FlowStep> steps, CancellationToken ct)
@@ -223,19 +267,31 @@ internal sealed partial class ProviderFlowRunner(
                 .Where(node => node is not null).Take(pick.Take).ToList();
         // A year plus a unique exact name, including a translated name, outranks the first
         // spelling match. Local placement and provider-ID paths remain unchanged.
-        if (pick.Variable == "show" && _request.MediaType == MediaEngine.Domain.Enums.MediaType.TV
-            && (_request.Hints?.GetValueOrDefault("show_year") ?? _request.Hints?.GetValueOrDefault("episode_release_year"))
-                is { Length: 4 } year && year.All(char.IsAsciiDigit))
+        if (pick.Variable == "show" && _request.MediaType == MediaEngine.Domain.Enums.MediaType.TV)
         {
-            var matches = candidates.Where(c => c?["year"]?.ToString() == year
-                && pick.Tests.Any(test => test.Via is null && test.IgnoreCase && test.MinWordOverlap is null
+            var hints = _request.Hints;
+            var showYear = hints?.GetValueOrDefault("show_year");
+            var year = showYear ?? hints?.GetValueOrDefault("episode_release_year");
+            var exact = candidates.OfType<JsonObject>().Where(c =>
+                pick.Tests.Any(test => test.Via is null && test.IgnoreCase && test.MinWordOverlap is null
                     && TrimmedTextOf(JsonPathEvaluator.Evaluate(c, test.Path)) is { Length: > 0 } actual
                     && TextOf(Evaluate(test.Expected)) is { Length: > 0 } expected
-                    && CultureInfo.InvariantCulture.CompareInfo.Compare(actual, expected,
-                        CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0)).ToList();
-            if (matches.Count == 1)
+                    && (RetailTextSimilarity.AreEquivalentNames(actual, expected)
+                        || (c["year"]?.ToString() is { Length: 4 } suffix
+                            && RetailTextSimilarity.AreEquivalentNames(actual, $"{expected} ({suffix})"))))).ToList();
+            var matches = exact.Where(c => year is { Length: 4 } && year.All(char.IsAsciiDigit)
+                && c["year"]?.ToString() == year).ToList();
+            var preferred = matches.Count == 1 ? matches[0] : null;
+            if (exact.Count > 1 && string.IsNullOrWhiteSpace(showYear)
+                && hints?.GetValueOrDefault("episode_title") is { Length: > 0 } title
+                && !RetailTextSimilarity.AreEquivalentNames(title, _request.ShowName ?? _request.Series))
             {
-                return matches[0]!.DeepClone();
+                preferred ??= exact[0];
+                _otherShows.AddRange(exact.Where(c => c != preferred).Take(2));
+            }
+            if (preferred is not null)
+            {
+                return preferred.DeepClone();
             }
         }
         // Exact tests are tried against every candidate before any word-overlap test, so a close name never

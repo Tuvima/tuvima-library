@@ -158,6 +158,36 @@ public sealed class TvdbFlowParityTests
         Assert.DoesNotContain(handler.Lines, line => line.Contains("/series/2/extended", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("2021", false)]
+    [InlineData("2011", true)]
+    [InlineData(null, true)]
+    public async Task SameNameShowsUseEpisodeEvidenceEvenWhenTheReleaseHintIsMissingOrWrong(string? year, bool triesEarlier)
+    {
+        var handler = new RecordingHandler(request => RecordingHandler.Json(request.Uri.AbsolutePath switch
+        {
+            "/v4/login" => """{"data":{"token":"bearer-token"}}""",
+            "/v4/search" => """{"data":[{"tvdb_id":"1","name":"Foundation","year":"2011"},{"tvdb_id":"2","name":"Foundation (2021)","year":"2021"}]}""",
+            "/v4/series/1/extended" => """{"data":{"id":1,"year":"2011"}}""",
+            "/v4/series/2/extended" => """{"data":{"id":2,"year":"2021"}}""",
+            "/v4/series/1/episodes/default/eng" => """{"data":{"episodes":[{"id":11,"seasonNumber":1,"number":3}]},"links":{"next":null}}""",
+            "/v4/series/2/episodes/default/eng" => """{"data":{"episodes":[{"id":22,"seasonNumber":1,"number":3}]},"links":{"next":null}}""",
+            "/v4/episodes/11/translations/eng" => """{"data":{"name":"Philip Rosedale of SecondLife"}}""",
+            "/v4/episodes/22/translations/eng" => """{"data":{"name":"The Mathematician's Ghost"}}""",
+            _ => """{"data":null}"""
+        }));
+        using var rig = new ShippedProviderHarness.TvdbRig(handler);
+        var hints = new Dictionary<string, string> { ["episode_title"] = "The Mathematician's Ghost" };
+        if (year is not null)
+        {
+            hints["episode_release_year"] = year;
+        }
+        var claims = await rig.Provider.FetchAsync(Request("Foundation", null, hints, episode: "3"));
+        Assert.Equal("2", Assert.Single(claims, c => c.Key == "tvdb_id").Value);
+        Assert.Equal("22", Assert.Single(claims, c => c.Key == "tvdb_episode_id").Value);
+        Assert.Equal(triesEarlier, handler.Lines.Any(line => line.Contains("/series/1/extended", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public async Task EpisodeWithoutSeason_StillSearchesTheShowAsSeasonOne()
     {
