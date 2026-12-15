@@ -66,3 +66,32 @@ test('the takeover listeners are removed when the first second is over', () => {
     finish();
     assert.equal(listeners.size, 0);
 });
+
+test('Credits resets its owning pane once and leaves fragment navigation and overlays alone', () => {
+    const source = readFileSync(new URL('../../../src/MediaEngine.Web/wwwroot/js/playback-core.js', import.meta.url), 'utf8');
+    const start = source.indexOf('    openCredits: function');
+    const end = source.indexOf('    resetContentScroll:', start);
+    const pane = { scrollTop: 900 };
+    let focused = false;
+    const heading = {
+        closest(selector) {
+            assert.equal(selector, '.context-sidebar-shell__main');
+            return pane;
+        },
+        focus(options) { focused = options.preventScroll; },
+    };
+    const location = { hash: '' };
+    const document = { getElementById: id => id === 'provider-credits-title' ? heading : null };
+    const tools = vm.runInNewContext('({' + source.slice(start, end) + '})', { document, location });
+    tools.openCredits();
+    assert.equal(pane.scrollTop, 0);
+    assert.equal(focused, true);
+    pane.scrollTop = 220;
+    location.hash = '#Software';
+    tools.openCredits();
+    assert.equal(pane.scrollTop, 220);
+    location.hash = '';
+    document.getElementById = () => null;
+    tools.openCredits();
+    assert.equal(pane.scrollTop, 220);
+});

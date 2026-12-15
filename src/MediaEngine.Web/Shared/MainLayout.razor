@@ -353,6 +353,7 @@
     private string _avatarColor = "var(--tl-accent-primary)";
     private string? _avatarImageUrl;
     private string _avatarInitial = string.Empty;
+    private bool _openingCredits;
     private string _currentPath = "/";
     private bool _overlayWasOpen;
 
@@ -479,6 +480,11 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_disposed) return;
+        if (_openingCredits)
+        {
+            _openingCredits = false;
+            await JS.InvokeVoidAsync("playbackTools.openCredits");
+        }
         var shouldLockBody = DeviceContext.IsMobile && _contextSidebar is not null;
         if (shouldLockBody != _modalBodyLocked)
         {
@@ -700,6 +706,7 @@
         SyncLocationState();
         // Opening, swapping or dismissing the details overlay leaves the page under it exactly as it was, scroll included.
         var keepScroll = (Overlay?.IsOpen == true || _overlayWasOpen) && string.Equals(_currentPath, previousPath, StringComparison.Ordinal);
+        _openingCredits = !keepScroll && _currentPath == "/about/credits" && previousPath != _currentPath;
         _overlayWasOpen = Overlay?.IsOpen == true;
         _librariesOpen = false;
         _menuOpen = false;

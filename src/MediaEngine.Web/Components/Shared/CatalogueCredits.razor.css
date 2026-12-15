@@ -8,13 +8,16 @@
     font-size: var(--tl-type-body-size);
 }
 
-.catalogue-credits a {
+.catalogue-credits ::deep a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tl-touch-target-min);
     color: inherit;
     text-decoration: underline;
     text-underline-offset: 0.2em;
 }
 
-.catalogue-credits a:hover,
-.catalogue-credits a:focus-visible {
+.catalogue-credits ::deep a:hover,
+.catalogue-credits ::deep a:focus-visible {
     color: var(--tl-text-primary);
 }

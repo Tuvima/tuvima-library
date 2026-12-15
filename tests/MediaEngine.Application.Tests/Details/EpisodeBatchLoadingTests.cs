@@ -3,6 +3,8 @@ using System.Text.Json;
 using Dapper;
 using MediaEngine.Application.Details.Internals;
 using MediaEngine.Contracts.Details;
+using MediaEngine.Domain;
+using MediaEngine.Storage.Details;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
@@ -31,6 +33,43 @@ public sealed class EpisodeBatchLoadingTests : IDisposable
         connection.Execute(
             "INSERT INTO metadata_providers (id, name, version, is_enabled) VALUES (@provider, 'batch-test', '1', 1);",
             new { provider = _provider });
+    }
+
+    [Fact]
+    public void ShowTextUsesItsOwnProviderAndRejectsConflictingEpisodeIdentity()
+    {
+        var show = new Dictionary<string, string> { ["tvdb_id"] = "300", ["overview"] = "Fallback" };
+        var episode = new Dictionary<string, string>
+        {
+            ["tvdb_id"] = "300", ["episode_number"] = "2", ["show_description"] = "Two genies."
+        };
+        var selected = DetailCompositionOrchestrator.SelectShowSynopsis(show, episode, "1", "2");
+        Assert.Equal(("Two genies.", "show_description", true), selected);
+        var credit = DetailCompositionOrchestrator.ShowAttribution(WellKnownProviders.Tvdb, selected.Text!, episode);
+        Assert.Equal("https://thetvdb.com/dereferrer/series/300", credit?.SourceUrl);
+        Assert.Null(DetailCompositionOrchestrator.ShowAttribution(null, "Unknown", show));
+        Assert.Equal("Library", DetailCompositionOrchestrator.ShowAttribution(WellKnownProviders.UserManual, "Edit", show)?.SourceName);
+        Assert.Null(DetailCompositionOrchestrator.ShowAttribution(WellKnownProviders.Tmdb, "Text", show)?.SourceUrl);
+        show["tmdb_id"] = "44";
+        Assert.Equal("https://www.themoviedb.org/tv/44", DetailCompositionOrchestrator.ShowAttribution(WellKnownProviders.Tmdb, "Text", show)?.SourceUrl);
+        Assert.Equal("Fallback", DetailCompositionOrchestrator.SelectShowSynopsis(show, episode, "1", "3").Text);
+        episode["tmdb_id"] = "45";
+        Assert.Equal("Fallback", DetailCompositionOrchestrator.SelectShowSynopsis(show, episode, "1", "2").Text);
+    }
+
+    [Fact]
+    public void SynopsisWinnerMatchesTheSelectedOwnerKeyAndText()
+    {
+        var work = SeedEpisodes(1).Single();
+        using var connection = _db.CreateConnection();
+        connection.Execute("""
+            INSERT INTO canonical_values(entity_id,key,value,last_scored_at,winning_provider_id)
+            VALUES (@work,'show_description','Show text','2026-01-01',@provider);
+            """, new { work, provider = _provider });
+        Assert.Equal(_provider, DetailWorkReadRepository.FindDescriptionProvider(
+            connection, work, "show_description", "Show text", CancellationToken.None));
+        Assert.Null(DetailWorkReadRepository.FindDescriptionProvider(
+            connection, work, "show_description", "Old text", CancellationToken.None));
     }
 
     [Fact]
