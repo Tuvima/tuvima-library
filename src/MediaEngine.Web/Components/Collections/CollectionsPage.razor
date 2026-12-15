@@ -964,7 +964,7 @@
         _shelves.Clear();
         _shelves.AddRange(shelves
             .Where(shelf => shelf.DistinctTitleCount >= 2 && IsShelfMediaType(shelf.PrimaryMediaType))
-            .GroupBy(shelf => $"{NormalizeShelfMediaType(shelf.PrimaryMediaType)}:{shelf.DisplayName}", StringComparer.OrdinalIgnoreCase)
+            .GroupBy(shelf => $"{NormalizeShelfMediaType(shelf.PrimaryMediaType)}:{shelf.CollectionId:D}", StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First()));
     }
 

@@ -6,7 +6,7 @@ Use the repository root, .NET 10, Node 24 and an installed Chrome browser (Edge 
 
 ```powershell
 $env:TUVIMA_SERIES_FIXTURES = "$PWD/.tmp/series-browser"
-dotnet test tests/MediaEngine.Web.Tests --filter FullyQualifiedName~SeriesOverlay_ShowsTheFullTitleAndThreeCovers
+dotnet test tests/MediaEngine.Web.Tests --filter FullyQualifiedName~SeriesOverlay_ShowsTheFullTitleAndSevenCovers
 npm ci --prefix scripts/visual-qa/series --ignore-scripts
 node scripts/visual-qa/series/check.mjs
 ```

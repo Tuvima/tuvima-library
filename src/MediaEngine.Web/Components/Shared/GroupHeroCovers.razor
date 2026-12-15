@@ -3,10 +3,7 @@
 @using MediaEngine.Web.Models.ViewDTOs
 @using MediaEngine.Web.Services.MediaTiles
 
-@* The artwork on the right of a Series' or collection's page (spec group-pages-and-tiles D2, WP2): the group's own covers in their native
-   shape, one height, never cropped, with the same "+N" as the group tile. It is not a tile and has no hover. A cover somebody chose for the
-   group is shown whole instead. Which covers and how many are decided by GroupCollageLayout, the rule the tile uses, so the page and the
-   tile name the same first covers in the same order. *@
+@* The first member is the featured cover. Its neighbours fan out behind it. *@
 @if (HasPictures)
 {
     <div class="group-hero-covers" role="img" aria-label="@AriaLabel" style="@_style">
@@ -21,7 +18,7 @@
         }
         else
         {
-            @foreach (var cover in _plan.Covers)
+            @foreach (var cover in _covers)
             {
                 <span @key="cover.Item.Id" class="group-hero-covers__cover" data-shape="@ShapeName(cover.Item.Shape)" style="@CoverStyle(cover)">
                     <img src="@MediaTileArtworkUrl.ForDrawnSize(cover.Item.ImageUrl, DrawnPx)"
@@ -31,9 +28,9 @@
                 </span>
             }
 
-            @if (_plan.HiddenCount > 0)
+            @if (HiddenCount > 0)
             {
-                <span class="group-hero-covers__more">+@_plan.HiddenCount.ToString(CultureInfo.CurrentCulture)</span>
+                <span class="group-hero-covers__more">+@HiddenCount.ToString(CultureInfo.CurrentCulture)</span>
             }
         }
     </div>
@@ -54,22 +51,20 @@
     /// <summary>The long side one cover is drawn at, in CSS pixels (the medium copy).</summary>
     [Parameter] public int DrawnPx { get; set; } = 640;
 
-    /// <summary>How many covers the page draws, whatever the width: the tile's narrow tier.</summary>
-    public const int PageCovers = GroupCollageLayout.NarrowCovers;
-
-    private GroupCollagePlan _plan = GroupCollageLayout.PlanForTier([], 0, PageCovers);
+    public const int PageCovers = 7;
+    private IReadOnlyList<GroupCollageCover> _covers = [];
     private string _style = string.Empty;
-
-    private bool HasPictures => _plan.Arrangement != GroupCollageArrangement.Empty || !string.IsNullOrWhiteSpace(ChosenCoverUrl);
+    private int HiddenCount => Math.Max(0, TotalCount - _covers.Count);
+    private bool HasPictures => _covers.Count > 0 || !string.IsNullOrWhiteSpace(ChosenCoverUrl);
 
     protected override void OnParametersSet()
     {
-        _plan = GroupCollageLayout.PlanForTier(Members, TotalCount, PageCovers);
-        // How many covers and their aspects added up: the stylesheet shrinks the one height so the row never outgrows its room.
-        // A "+N" chip takes room of its own.
-        _style = $"--n:{_plan.Covers.Count.ToString(CultureInfo.InvariantCulture)};"
-            + $"--sa:{Number(Math.Max(_plan.AspectSum, 0.1))};"
-            + $"--chip:{(_plan.HiddenCount > 0 ? "3.5rem" : "0rem")};";
+        _covers = Members.Where(member => !string.IsNullOrWhiteSpace(member.ImageUrl))
+            .Take(PageCovers)
+            .Select(member => new GroupCollageCover(member, GroupCollageLayout.AspectOf(member.Shape), 0))
+            .ToList();
+        var widest = _covers.Count == 0 ? 1 : _covers.Max(cover => cover.Aspect);
+        _style = $"--widest:{Number(widest)};--depth:{_covers.Count / 2};";
     }
 
     private static string CoverStyle(GroupCollageCover cover) => $"--a:{Number(cover.Aspect)};";

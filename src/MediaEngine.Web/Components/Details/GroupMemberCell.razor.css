@@ -71,6 +71,19 @@ a.group-member__link:hover .group-member__title {
     white-space: nowrap;
 }
 
+.group-member__link:is(:hover, :focus-within) .group-member__title,
+.group-member.is-missing .group-member__title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@media (any-pointer: coarse) {
+    .group-member__title {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+
 .group-member__detail {
     display: block;
     margin-top: 0.125rem;

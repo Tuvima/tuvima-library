@@ -139,6 +139,7 @@ else if (!_removed)
                                    TotalCount="@MediaTileLabels.GroupTotal(Item)"
                                    Title="@Item.Title"
                                    CountText="@BottomLabel"
+                                   FormatIcon="@(Item.MediaKind == "Shelf" ? Item.MediaCounts.FirstOrDefault()?.Icon : null)"
                                    CustomCoverUrl="@CollageCoverUrl"
                                    Eager="@EagerArtwork" />
             }

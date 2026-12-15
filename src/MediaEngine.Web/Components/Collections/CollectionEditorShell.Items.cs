@@ -194,8 +194,20 @@ public partial class CollectionEditorShell
         ClearNotice();
         var ordered = _manualItems.OrderBy(existing => existing.SortOrder).ToList();
         var index = ordered.FindIndex(existing => existing.Id == item.Id && existing.WorkId == item.WorkId);
+        if (index < 0 || direction is not (-1 or 1))
+        {
+            return;
+        }
+
+        // Swap only matching slots so interleaved formats retain their persisted order.
         var targetIndex = index + direction;
-        if (index < 0 || targetIndex < 0 || targetIndex >= ordered.Count)
+        while (targetIndex >= 0 && targetIndex < ordered.Count
+            && !string.Equals(ordered[targetIndex].MediaType, item.MediaType, StringComparison.OrdinalIgnoreCase))
+        {
+            targetIndex += direction;
+        }
+
+        if (targetIndex < 0 || targetIndex >= ordered.Count)
         {
             return;
         }

@@ -129,7 +129,8 @@ public partial class CollectionEditorShell
             ? _manualItems.Select(item => (item.WorkId, item.Title, item.CoverUrl, item.MediaType))
             : (_previewResult?.Items ?? []).Select(item => (item.EntityId, item.Title, item.CoverUrl, item.MediaType)))
         .Where(item => !string.IsNullOrWhiteSpace(item.Item3))
-        .Take(4)
+        .DistinctBy(item => item.Item3)
+        .Take(Services.MediaTiles.GroupCollageLayout.MaxCovers)
         .Select(item => new ArtworkStackItem
         {
             Id = item.Item1.ToString("N"),
@@ -137,7 +138,7 @@ public partial class CollectionEditorShell
             Title = item.Item2,
             ImageUrl = item.Item3!,
             MediaType = item.Item4,
-            Shape = item.Item4.Equals("Music", StringComparison.OrdinalIgnoreCase) ? ArtworkShape.Square : ArtworkShape.Portrait,
+            Shape = item.Item4 is "Music" or "Audiobooks" or "Audiobook" ? ArtworkShape.Square : ArtworkShape.Portrait,
         }).ToList();
 
     private async Task RemoveArtworkAsync()

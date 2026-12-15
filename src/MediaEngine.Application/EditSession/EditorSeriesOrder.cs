@@ -22,7 +22,10 @@ public static class EditorSeriesOrder
     ];
 
     /// <summary>What the ordering reads about one member.</summary>
-    public readonly record struct Entry(Guid Id, string Title, int? Number, string? MediaType, string? Date);
+    public readonly record struct Entry(Guid Id, string Title, int? Number, string? MediaType, string? Date, string? PositionLabel = null)
+    {
+        public double? Position => SeriesPositionPairs.SortValueOf(PositionLabel) ?? Number;
+    }
 
     /// <summary>Reads a work's ordering facts: its title, its own number in the Series, its media type and its publication date or year.</summary>
     public static Entry EntryOf(Work work)
@@ -38,7 +41,8 @@ public static class EditorSeriesOrder
             Value(MetadataFieldConstants.Title) ?? string.Empty,
             work.Ordinal,
             work.MediaType.ToString(),
-            DateKeys.Select(Value).FirstOrDefault(text => text is not null));
+            DateKeys.Select(Value).FirstOrDefault(text => text is not null),
+            SeriesOrdering.DisplayNumber(null, Value(MetadataFieldConstants.SeriesPosition), work.OrdinalSort));
     }
 
     /// <summary>The members that have a title, in the Series' order, each naming the rule that placed it.</summary>
@@ -48,11 +52,14 @@ public static class EditorSeriesOrder
         var named = entries.Where(entry => entry.Title.Length > 0);
         return
         [
-            .. SeriesOrdering.Order(named, InputOf).Select(entry => new EditorSubjectMemberDto
+            .. named.GroupBy(entry => entry.MediaType, StringComparer.OrdinalIgnoreCase)
+                .SelectMany(group => SeriesOrdering.Order(group.OrderBy(entry => entry.Id), InputOf))
+                .Select(entry => new EditorSubjectMemberDto
             {
                 Id = entry.Id,
                 Title = entry.Title,
                 Number = entry.Number,
+                PositionLabel = entry.PositionLabel,
                 MediaType = entry.MediaType,
                 Year = YearOf(entry.Date),
                 PlacedBy = RuleOf(entry),
@@ -62,12 +69,12 @@ public static class EditorSeriesOrder
 
     /// <summary>The first rule that applies to the member: it has a number, else a publication date, else it is placed by its title alone.</summary>
     public static string RuleOf(Entry entry) =>
-        entry.Number.HasValue ? EditorSeriesOrderRuleKeys.Number
+        entry.Position.HasValue ? EditorSeriesOrderRuleKeys.Number
         : !string.IsNullOrWhiteSpace(entry.Date) ? EditorSeriesOrderRuleKeys.Date
         : EditorSeriesOrderRuleKeys.Title;
 
     private static SeriesOrderInput InputOf(Entry entry) =>
-        new(Scope: null, ManifestOrdinal: null, WorkOrdinalSort: entry.Number, PublicationDate: entry.Date, Title: entry.Title);
+        new(Scope: null, ManifestOrdinal: null, WorkOrdinalSort: entry.Position, PublicationDate: entry.Date, Title: entry.Title);
 
     // The date as stored is ISO or just a year; the detail line shows the year.
     private static string? YearOf(string? date) =>

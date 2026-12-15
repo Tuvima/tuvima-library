@@ -275,6 +275,8 @@ public sealed class CollectionRepository : ICollectionRepository
             CollectionId = collection.Id,
             MediaType = Enum.Parse<MediaType>(reader.GetString(20), ignoreCase: true),
             Ordinal = reader.IsDBNull(21) ? null : reader.GetInt32(21),
+            OrdinalSort = reader.IsDBNull(35) ? null : reader.GetDouble(35),
+            ParentWorkId = ReadNullableGuid(reader, 36),
         };
         work.RestoreWikidataState(
             wikidataQid,
@@ -398,7 +400,7 @@ public sealed class CollectionRepository : ICollectionRepository
                        w.universe_mismatch, w.universe_mismatch_at,
                        w.wikidata_status, w.wikidata_checked_at, w.wikidata_qid,
                        h.membership_mode, h.primary_area, h.owner_kind, h.audience, h.universe_qid,
-                       h.max_items, h.season_from, h.season_to
+                       h.max_items, h.season_from, h.season_to, w.ordinal_sort, w.parent_work_id
                 FROM   collections h
                 LEFT JOIN works w ON w.collection_id = h.id
                 ORDER  BY h.created_at, w.id;
@@ -1906,7 +1908,7 @@ public sealed class CollectionRepository : ICollectionRepository
                        w.universe_mismatch, w.universe_mismatch_at,
                        w.wikidata_status, w.wikidata_checked_at, w.wikidata_qid,
                        h.membership_mode, h.primary_area, h.owner_kind, h.audience, h.universe_qid,
-                       h.max_items, h.season_from, h.season_to
+                       h.max_items, h.season_from, h.season_to, w.ordinal_sort, w.parent_work_id
                 FROM   collections h
                 INNER JOIN works w ON w.collection_id = h.id
                                AND {visibleWorkPredicate}
@@ -1975,7 +1977,7 @@ public sealed class CollectionRepository : ICollectionRepository
                        w.universe_mismatch, w.universe_mismatch_at,
                        w.wikidata_status, w.wikidata_checked_at, w.wikidata_qid,
                        h.membership_mode, h.primary_area, h.owner_kind, h.audience, h.universe_qid,
-                       h.max_items, h.season_from, h.season_to
+                       h.max_items, h.season_from, h.season_to, w.ordinal_sort, w.parent_work_id
                 FROM   collections h
                 LEFT JOIN works w ON w.collection_id = h.id
                 WHERE  h.id IN ({string.Join(", ", parameterNames)})
