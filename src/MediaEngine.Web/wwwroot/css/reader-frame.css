@@ -74,10 +74,47 @@
     color: var(--rf-sub);
 }
 
-.rf-shell[data-chrome="hidden"] .rf-bar {
-    opacity: 0;
+/* Keep Close hit-testable throughout the transition, including between touch down and click. */
+.rf-shell[data-chrome="hidden"] .rf-bar--top {
+    background: none;
+    pointer-events: none;
+}
+
+.rf-shell[data-chrome="hidden"] .rf-title,
+.rf-shell[data-chrome="hidden"] .rf-tools,
+.rf-shell[data-chrome="hidden"] .rf-bar--bottom {
     visibility: hidden;
     pointer-events: none;
+}
+
+.rf-shell[data-chrome="hidden"] .rf-bar--bottom {
+    opacity: 0;
+}
+
+.rf-close {
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.rf-shell[data-chrome="hidden"] .rf-close {
+    background: var(--rf-page);
+    color: var(--rf-text);
+}
+
+.rf-tap-hint {
+    position: absolute;
+    bottom: calc(var(--rf-bar-bottom) + env(safe-area-inset-bottom) + 8px);
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    margin-inline: auto;
+    max-width: 28rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 6px 4px 16px;
+    background: var(--rf-page);
+    border-radius: var(--tl-radius-xl);
+    box-shadow: 0 2px 12px var(--tl-scrim-dark-2);
 }
 
 /* ── Title ─────────────────────────────────────────────────────────────── */
