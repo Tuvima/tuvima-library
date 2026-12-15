@@ -288,6 +288,7 @@ public static class DashboardAuthenticationEndpoints
         app.MapGet("/auth/invite", async (HttpContext context, IAntiforgery antiforgery, DashboardIdentityClient identity, DashboardConfigurationReader configuration,
             string? code, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "tuvima_invite")] string? inviteRef) =>
         {
+            ProtectInvitationResponse(context);
             if (!string.IsNullOrWhiteSpace(code) && RejectIfTooManyAttempts(context) is { } limited)
             {
                 return limited;
@@ -299,6 +300,7 @@ public static class DashboardAuthenticationEndpoints
         app.MapGet("/invite/{code}", async (HttpContext context, IAntiforgery antiforgery, DashboardIdentityClient identity, DashboardConfigurationReader configuration,
             string? code, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "tuvima_invite")] string? inviteRef) =>
         {
+            ProtectInvitationResponse(context);
             if (!string.IsNullOrWhiteSpace(code) && RejectIfTooManyAttempts(context) is { } limited)
             {
                 return limited;
@@ -309,6 +311,7 @@ public static class DashboardAuthenticationEndpoints
         app.MapPost("/auth/invite", async (HttpContext context, DashboardConfigurationReader configuration,
             DashboardIdentityClient identity, IAntiforgery antiforgery) =>
         {
+            ProtectInvitationResponse(context);
             if (RejectIfTooManyAttempts(context) is { } limited)
             {
                 return limited;
@@ -863,17 +866,21 @@ public static class DashboardAuthenticationEndpoints
 
     private const string InvalidInvitationMessage = "That invitation code is not valid, has expired, or was already used.";
 
+    private static void ProtectInvitationResponse(HttpContext context)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    }
+
     /// <summary>
     /// The invitation page: the code in <c>/auth/invite?code=</c>, or in <c>/invite/{code}</c>, the address an invitation emailed through Tuvima ID returns to
     /// (contract 7.2, which then adds <c>?tuvima_invite=</c> and the invitation's reference). Both show the same page, and its forms always post to <c>/auth/invite</c>
-    /// or <c>/auth/tuvima/start</c>. The routes count the visitor's attempt before calling this.
+    /// or <c>/auth/tuvima/start</c>.
     /// </summary>
     private static async Task<IResult> InvitePageAsync(
         HttpContext context, IAntiforgery antiforgery, DashboardIdentityClient identity, DashboardConfigurationReader configuration,
         string? code, [Microsoft.AspNetCore.Mvc.FromQuery(Name = "tuvima_invite")] string? inviteRef)
     {
-        // The invitation code is in this address, so no link on the page may carry it to another site as a referrer.
-        context.Response.Headers["Referrer-Policy"] = "no-referrer";
         if (string.IsNullOrWhiteSpace(code))
         {
             // Someone who was handed a code rather than a link: ask for it, then continue with the same page.
@@ -889,11 +896,10 @@ public static class DashboardAuthenticationEndpoints
         }
 
         var anti = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
-        // The page is served from the address the friend was given, so that address is the one the app is told to use.
-        var handoff = InviteAppHandoff.Render($"{context.Request.Scheme}://{context.Request.Host}", code.Trim(), context.Request.Headers.UserAgent.ToString(), configuration.LoadAppStoreLinks());
+        var form = InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.SignInName, null,
+            await TuvimaIdAvailabilityAsync(identity, context.RequestAborted).ConfigureAwait(false), inviteRef);
         return Results.Content(
-            Shell(handoff + InvitePasswordBody(anti, EnsureDeviceCookie(context), code.Trim(), preview.SignInName, null,
-                await TuvimaIdAvailabilityAsync(identity, context.RequestAborted).ConfigureAwait(false), inviteRef)),
+            Shell(form + InviteAppHandoff.Render(context.Request.Headers.UserAgent.ToString(), configuration.LoadAppStoreLinks())),
             "text/html", Encoding.UTF8);
     }
 

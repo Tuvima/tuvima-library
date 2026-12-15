@@ -59,8 +59,10 @@ public partial class MediaBrowseShell
             return;
         }
 
-        // The heart on the row or tile shows the new state once the list reloads; that is the confirmation.
-        await LoadBrowseContentAsync();
+        if (kind != ProfileEntityKind.Song)
+        {
+            await LoadBrowseContentAsync();
+        }
     }
 
     private ProfileEntityKind ProfileEntityKindForBrowse() => Preset.HeroVariant switch
@@ -165,17 +167,18 @@ public partial class MediaBrowseShell
     // ---- The phone Songs header (music table spec D21) -------------------------------------------------------------
 
     // A sort chosen in the phone header (or remembered for the profile). The browse sort menu still works; choosing there takes over again.
-    private SongSortState? _phoneSongSort;
+    private ListenPageState SongsState => _songsState ??= Services.GetService<ListenPageState>() ?? new();
+    private ListenPageState? _songsState;
 
     private bool ShowSongsPlayButtons => !DeviceContext.IsPhone && IsMusicSongsGrouping && UseListLayout && !_loading && !_loadFailed;
 
     private bool UsePhoneSongsHeader => DeviceContext.IsPhone && IsMusicSongsGrouping && UseListLayout;
 
-    private SongSortState SongListSort => _phoneSongSort ?? BrowseQueryBuilder.SongListSort(_sortBy);
+    private SongSortState SongListSort => SongsState.SongsSort(_activeProfileId) ?? BrowseQueryBuilder.SongListSort(_sortBy);
 
-    private Task OnPhoneSongsSortAsync(SongSortState sort)
+    private Task OnSongsSortAsync(SongSortState sort)
     {
-        _phoneSongSort = sort;
+        SongsState.SetSongsSort(_activeProfileId, sort);
         return Task.CompletedTask;
     }
 

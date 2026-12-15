@@ -140,6 +140,11 @@ public static partial class BaselineComparer
             Add("total", totalBefore, totalAfter);
         }
 
+        foreach (var path in before.Timings.StartToReady.Keys.Intersect(after.Timings.StartToReady.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        {
+            Add($"ready/{path}", before.Timings.StartToReady[path], after.Timings.StartToReady[path]);
+        }
+
         foreach (var path in before.Timings.RegisteredToIdentified.Keys.Intersect(after.Timings.RegisteredToIdentified.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             Add(path, before.Timings.RegisteredToIdentified[path], after.Timings.RegisteredToIdentified[path]);

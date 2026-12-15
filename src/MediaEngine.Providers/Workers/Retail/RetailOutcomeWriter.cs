@@ -82,7 +82,8 @@ public sealed class RetailOutcomeWriter
         bool rejectedBudgetExhausted,
         PipelineExecutionSnapshot executionConfig,
         IReadOnlyList<string> enabledProviders,
-        CancellationToken ct)
+        CancellationToken ct,
+        DateTimeOffset? providerRetryAt = null)
     {
         // Determine final job state based on best candidate
         if (bestCandidate is not null && bestCandidate.Outcome == "AutoAccepted" && rangeReviewReason is null)
@@ -154,7 +155,7 @@ public sealed class RetailOutcomeWriter
             await _jobRepo.ScheduleRetryForOutcomeAsync(
                 job.Id,
                 IdentityJobState.Queued,
-                DateTimeOffset.UtcNow.AddMinutes(10),
+                providerRetryAt ?? DateTimeOffset.UtcNow.AddMinutes(10),
                 message,
                 rejectedOnly
                     ? BackgroundJobOutcomeCategory.ContentFailure

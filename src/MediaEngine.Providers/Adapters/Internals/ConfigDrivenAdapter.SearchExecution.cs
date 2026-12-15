@@ -57,7 +57,7 @@ public sealed partial class ConfigDrivenAdapter
         using var response = await _rateLimiter.ExecuteAsync(
             Name,
             _config.RateLimit,
-            token => client.SendAsync(httpRequest, token),
+            token => SendLookupAsync(client, httpRequest, token),
             ct).ConfigureAwait(false);
 
         _logger.LogInformation(
@@ -398,133 +398,8 @@ public sealed partial class ConfigDrivenAdapter
         var url = BuildUrl(strategy, request, fetchLimit);
         _logger.LogDebug("{Provider}/{Strategy}: FETCH", Name, strategy.Name);
 
-        // -- Response cache check ---------------------------------------------
-        var cacheKey = BuildCacheKey(url);
-        var cacheTtlHours = _config.CacheTtlHours ?? 168; // Default: 7 days
-
-        if (_responseCache is not null)
-        {
-            var cached = await _responseCache.FindAsync(cacheKey, ct).ConfigureAwait(false);
-            if (cached is not null)
-            {
-                _logger.LogDebug(
-                    "{Provider}/{Strategy}: cache HIT", Name, strategy.Name);
-
-                var cachedJson = JsonNode.Parse(cached.ResponseJson);
-                if (cachedJson is not null)
-                {
-                    var resultNode = await NavigateToResultAsync(cachedJson, strategy, request, ct)
-                        .ConfigureAwait(false);
-                    if (resultNode is not null)
-                    {
-                        return await ExtractAndValidateClaimsAsync(strategy, request, resultNode, ct)
-                            .ConfigureAwait(false);
-                    }
-                }
-            }
-        }
-
-        // -- HTTP call with provider-level rate limiting ----------------------
-        using var client = _httpFactory.CreateClient(_config.Name);
-
-        // ETag conditional revalidation for expired entries.
-        string? existingEtag = null;
-        if (_responseCache is not null)
-        {
-            existingEtag = await _responseCache.FindExpiredEtagAsync(cacheKey, ct)
-                .ConfigureAwait(false);
-        }
-
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Get, url);
-        if (!string.IsNullOrEmpty(existingEtag))
-        {
-            httpRequest.Headers.IfNoneMatch.Add(
-                new System.Net.Http.Headers.EntityTagHeaderValue($"\"{existingEtag}\""));
-        }
-
-        // Apply bearer API key header if configured.
-        if (_config.HttpClient is { ApiKeyDelivery: "bearer" }
-            && !string.IsNullOrWhiteSpace(EffectiveApiKey))
-        {
-            httpRequest.Headers.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue(
-                    "Bearer", EffectiveApiKey);
-        }
-        // Apply HTTP Basic Authentication if configured.
-        else if (_config.HttpClient is { ApiKeyDelivery: "basic" }
-            && !string.IsNullOrWhiteSpace(_config.HttpClient.Username)
-            && !string.IsNullOrWhiteSpace(_config.HttpClient.Password))
-        {
-            var credentials = Convert.ToBase64String(
-                System.Text.Encoding.UTF8.GetBytes(
-                    $"{_config.HttpClient.Username}:{_config.HttpClient.Password}"));
-            httpRequest.Headers.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue(
-                    "Basic", credentials);
-        }
-
-        using var response = await _rateLimiter.ExecuteAsync(
-            Name,
-            _config.RateLimit,
-            token => client.SendAsync(httpRequest, token),
-            ct).ConfigureAwait(false);
-
-        // ETag 304: cache is still valid — refresh expiry and use it.
-        if (response.StatusCode == System.Net.HttpStatusCode.NotModified
-            && _responseCache is not null)
-        {
-            _logger.LogDebug(
-                "{Provider}/{Strategy}: 304 Not Modified — refreshing cache",
-                Name, strategy.Name);
-            await _responseCache.RefreshExpiryAsync(cacheKey, cacheTtlHours, ct)
-                .ConfigureAwait(false);
-
-            // Re-read the now-refreshed cached response.
-            var refreshed = await _responseCache.FindAsync(cacheKey, ct)
-                .ConfigureAwait(false);
-            if (refreshed is not null)
-            {
-                var cachedJson = JsonNode.Parse(refreshed.ResponseJson);
-                if (cachedJson is not null)
-                {
-                    var resultNode = await NavigateToResultAsync(cachedJson, strategy, request, ct)
-                        .ConfigureAwait(false);
-                    if (resultNode is not null)
-                    {
-                        return await ExtractAndValidateClaimsAsync(strategy, request, resultNode, ct)
-                            .ConfigureAwait(false);
-                    }
-                }
-            }
-            return [];
-        }
-
-        // Tolerate 404 for direct-lookup APIs (e.g. Audnexus).
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound
-            && strategy.Tolerate404)
-        {
-            _logger.LogDebug(
-                "{Provider}/{Strategy}: 404 tolerated", Name, strategy.Name);
-            return [];
-        }
-
-        response.EnsureSuccessStatusCode();
-
-        var responseBody = await response.Content.ReadAsStringAsync(ct)
+        var json = await FetchJsonAsync(url, useResponseCache: true, notFoundIsError: !strategy.Tolerate404, ct)
             .ConfigureAwait(false);
-
-        // Cache the response, unless it says "nothing here": an empty answer would hide the title from the provider for the whole cache period.
-        if (_responseCache is not null && !EmptyProviderAnswer.IsEmpty(responseBody))
-        {
-            var etag = response.Headers.ETag?.Tag?.Trim('"');
-            var queryHash = ComputeSha256(url);
-            await _responseCache.UpsertAsync(
-                cacheKey, _providerId.ToString(), queryHash,
-                responseBody, etag, cacheTtlHours, ct)
-                .ConfigureAwait(false);
-        }
-
-        var json = JsonNode.Parse(responseBody);
         if (json is null)
         {
             return [];

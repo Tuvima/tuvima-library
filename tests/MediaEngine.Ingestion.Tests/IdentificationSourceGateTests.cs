@@ -90,6 +90,19 @@ public sealed class IdentificationSourceGateTests : IDisposable
         Assert.True(Gate().IsHeld("/media/comics/Saga 01.cbz"));
     }
 
+    [Theory]
+    [InlineData("tv")]
+    [InlineData("movies")]
+    [InlineData("comics")]
+    public void ReadOnlyFolder_WithoutAProvider_UsesLocalIdentity(string kind)
+    {
+        _folders.Kind = kind;
+        _folders.InPlace = true;
+        var gate = Gate();
+        Assert.False(gate.IsHeld("/media/example"));
+        Assert.True(gate.UsesLocalFallback("/media/example"));
+    }
+
     [Fact]
     public void AFileOutsideEveryLibrary_IsNotHeld()
     {
@@ -108,11 +121,12 @@ public sealed class IdentificationSourceGateTests : IDisposable
     private sealed class SpyResolver : ILibraryFolderResolver
     {
         public string? Kind { get; set; }
+        public bool InPlace { get; set; }
 
         public LibraryFolderEntry? ResolveById(string libraryId) => null;
 
         public LibraryFolderEntry? ResolveForPath(string absolutePath) =>
-            Kind is null ? null : new LibraryFolderEntry { Id = "lib", Name = "Library", KindKey = Kind };
+            Kind is null ? null : new LibraryFolderEntry { Id = "lib", Name = "Library", KindKey = Kind, Sources = InPlace ? [new LibrarySourceEntry { Path = "/media" }] : [] };
 
         public ResolvedLibrarySource? ResolveSourceForPath(string absolutePath) => null;
 

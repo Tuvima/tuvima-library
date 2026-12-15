@@ -5,50 +5,30 @@ namespace MediaEngine.Web.Tests;
 public sealed class MetadataSettingsCompositionTests
 {
     [Fact]
-    public void MetadataSettings_ComposesOnlyTheIngestionFlow_AndSourcesAreOnThePluginsPage()
+    public void Connections_OnlyExposeAccounts()
     {
         var page = Read("src/MediaEngine.Web/Components/Settings/MetadataSettingsPage.razor");
         var nav = Read("src/MediaEngine.Web/Models/ViewDTOs/SettingsNav.cs");
 
-        Assert.Contains("IngestionFlowEditor", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("IngestionFlowEditor", page, StringComparison.Ordinal);
         Assert.DoesNotContain("ProvidersPage()", page, StringComparison.Ordinal);
         Assert.DoesNotContain("ProviderDetailPage()", page, StringComparison.Ordinal);
         Assert.DoesNotContain("\"providers\", \"Providers\"", nav, StringComparison.Ordinal);
-        Assert.Contains("new(SettingsSection.Providers, \"library\", \"matching\"", nav, StringComparison.Ordinal);
+        Assert.Contains("new(SettingsSection.Connections, \"server\", \"connections\"", nav, StringComparison.Ordinal);
         Assert.DoesNotContain("\"enrichment\", \"Enrichment\"", nav, StringComparison.Ordinal);
         Assert.DoesNotContain("\"canonical\", \"Canonical & Universes\"", nav, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Providers_AreListedAsPluginTilesByTheEngine()
+    public void MetadataSourcesAreExcludedFromPluginControls()
     {
-        var state = Read("src/MediaEngine.Web/Services/Integration/MetadataSettingsStateService.cs");
-        var listings = Read("src/MediaEngine.Application/Plugins/Sources/ProviderListings.cs");
         var tab = Read("src/MediaEngine.Web/Components/Settings/PluginSettingsTab.razor");
-
-        Assert.Contains("Where(IsUserVisibleProvider)", state, StringComparison.Ordinal);
-        Assert.DoesNotContain("ContextualProviderName", state, StringComparison.Ordinal);
-        Assert.Contains("ListingKind = \"provider\"", listings, StringComparison.Ordinal);
-        Assert.Contains("IsProvider(plugin)", tab, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void IngestionFlow_DerivesRolesStagesAndOutputsFromLiveConfiguration()
-    {
+        Assert.Contains("Where(plugin => !IsProvider(plugin))", tab, StringComparison.Ordinal);
+        Assert.DoesNotContain("/settings/matching", tab, StringComparison.Ordinal);
         var page = Read("src/MediaEngine.Web/Components/Settings/MetadataSettingsPage.razor");
-        var state = Read("src/MediaEngine.Web/Services/Integration/MetadataSettingsStateService.cs");
-
-        Assert.Contains("GetPipelinesAsync", state, StringComparison.Ordinal);
-        Assert.Contains("GetProviderStatusAsync", state, StringComparison.Ordinal);
-        Assert.Contains("GetHydrationSettingsAsync", state, StringComparison.Ordinal);
-        Assert.Contains("RoleLabel(entry, index)", state, StringComparison.Ordinal);
-        Assert.Contains("\"Primary\"", state, StringComparison.Ordinal);
-        Assert.Contains("\"Secondary\"", state, StringComparison.Ordinal);
-        Assert.Contains("\"Fallback\"", state, StringComparison.Ordinal);
-        Assert.Contains("catalogue.RequiredSystemProvider ? \"Required\" : \"Optional\"", state, StringComparison.Ordinal);
-        var editor = Read("src/MediaEngine.Web/Components/Settings/IngestionFlowEditor.razor");
-        Assert.Contains("IngestionFlowEditor", page, StringComparison.Ordinal);
-        Assert.Contains("GetPipelinesAsync", editor, StringComparison.Ordinal);
+        Assert.Contains("ProviderOnboardingDialog", page);
+        Assert.DoesNotContain("GetPipelinesAsync", page);
+        Assert.DoesNotContain("SaveProviderConfigAsync", page);
     }
 
     [Fact]

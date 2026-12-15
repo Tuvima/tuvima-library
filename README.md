@@ -89,12 +89,20 @@ Other ways to install:
 - **Windows 10 or 11:** the [Windows installer](https://docs.tuvima.com/products/library/install/windows/) (Early Access) runs Tuvima as Windows services.
 - **NAS:** step-by-step guides for [Unraid](https://docs.tuvima.com/products/library/install/unraid/), [Synology](https://docs.tuvima.com/products/library/install/synology/), [QNAP](https://docs.tuvima.com/products/library/install/qnap/) and [TrueNAS SCALE](https://docs.tuvima.com/products/library/install/truenas-scale/).
 - **From source:** for developers and evaluators, see [Run from source](https://docs.tuvima.com/products/library/install/from-source/).
+- **Windows from source:** double-click [tools/Launch-Library.bat](tools/Launch-Library.bat) to open your library or an isolated sample library. See [launcher options](tools/README.md) before resetting any data.
 - **On a Mac (from source):** run `Launch-Library.command` in the repository folder. It needs the .NET SDK and, from Homebrew, `ffmpeg-full`, `tesseract` and `exiftool`.
 
 ## Private by design
 
+Accept a [Library invitation](https://docs.tuvima.com/products/library/guides/away-from-home/invite-friends/) in your browser, then pair your devices. Kids profiles go Home if they follow a Recycle bin link. To open a router port through Library, first set a password or passkey for a server administrator.
+
+Remote access recognizes an available household Tuvima ID for members. Administrators still need a password or passkey and must use two-step verification when signing in with Tuvima ID. If the server is busy while pairing a phone or TV, it tells the app how long to wait before asking again.
+
+Watch Together chat goes through Tuvima Social. Messages are not end-to-end encrypted and are deleted when the session ends. Tuvima staff never review chat. You can mute or block someone and ask your server owner for help.
+
 - Your media, catalogue, artwork and optional AI models stay on your own machine.
-- No Tuvima account, no subscription and no built-in tracking.
+- No Tuvima account or subscription is required. Playback diagnostics stay on your server.
+- In **Settings → Server → Activity**, administrators can inspect live playback, conversion load and library jobs. **History** keeps up to 30 days of new diagnostic intervals. Choose 1 day, 7 days or Off to keep less. Turning collection off clears these intervals and leaves personal activity intact.
 - Online metadata, artwork, lyrics and subtitle services are contacted only when they are configured and needed.
 - Optional local AI improves matching and descriptions entirely on your hardware.
 - Uncertain matches are shown to you, never silently treated as correct.
@@ -165,6 +173,10 @@ Internal planning documents (product overview, architecture decisions, design sy
 ## Contributing
 
 Bug reports, documentation fixes, metadata providers, plugins and code are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+The Web CI job checks that Series titles and cover art stay clear of each other in Chrome. See [Series browser checks](scripts/visual-qa/series/README.md) to reproduce the desktop, tablet and phone layouts locally.
+
+Before publishing a Docker image, CI checks startup and restart on both AMD64 and ARM64. See [Docker smoke tests](tests/container/README.md) to run these checks locally.
 
 ## Security
 

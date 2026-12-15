@@ -257,7 +257,10 @@ public partial interface IEngineApiClient
     Task<PlayingNowDto?> GetPlayingNowAsync(CancellationToken ct = default);
 
     /// <summary>Stops one encode at once. False when it was already gone or could not be stopped.</summary>
-    Task<bool> StopPlayingNowAsync(Guid id, CancellationToken ct = default);
+    Task<DeliveryReportDto?> GetDeliveryReportAsync(int days, string kind, DateOnly? date = null, CancellationToken ct = default);
+    Task<bool> SetDeliveryRetentionAsync(int days, CancellationToken ct = default);
+    Task<ServerLoadDto[]?> GetServerLoadAsync(CancellationToken ct = default);
+    Task<bool> StopPlayingNowAsync(Guid id, CancellationToken ct = default, string? token = null);
 
     /// <summary>Stops every playback encode nobody is watching; returns how many stopped, or null when the call failed.</summary>
     Task<int?> StopUnwatchedPlayingNowAsync(CancellationToken ct = default);

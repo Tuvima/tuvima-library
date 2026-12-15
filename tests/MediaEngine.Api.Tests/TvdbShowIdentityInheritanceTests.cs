@@ -94,6 +94,23 @@ public sealed class TvdbShowIdentityInheritanceTests
         Assert.Null(MetadataEndpoints.FindTvdbSeasonId(JsonNode.Parse(Series), 7));
     }
 
+    [Fact]
+    public async Task SeasonAndEpisodeArtworkInheritSelectedOrderFromShow()
+    {
+        MatchShow();
+        _canonicals.Add(_showId, "tvdb_season_type", "dvd");
+        Assert.Equal("201", await Resolve(Scope("season", _seasonId), Values(("season_number", "1"))));
+        var id = await MetadataEndpoints.ResolveInheritedTvdbIdCoreAsync(
+            Scope("episode", _episodeId), Values(("episode_number", "2")), Values(("season_number", "1")),
+            Scope("series", _showId), _canonicals, (_, _) => throw new InvalidOperationException(),
+            (_, order, _) =>
+            {
+                Assert.Equal("dvd", order);
+                return Task.FromResult<IReadOnlyList<JsonNode>>([JsonNode.Parse("""{"id":888,"seasonNumber":1,"number":2}""")!]);
+            }, CancellationToken.None);
+        Assert.Equal("888", id);
+    }
+
     private void MatchShow()
     {
         _canonicals.Add(_showId, "identity_provider", "tvdb");
@@ -104,7 +121,7 @@ public sealed class TvdbShowIdentityInheritanceTests
         IReadOnlyDictionary<string, string>? seasonValues = null) =>
         MetadataEndpoints.ResolveInheritedTvdbIdCoreAsync(scope, own, seasonValues ?? own, Scope("series", _showId), _canonicals,
             (_, _) => Task.FromResult<JsonNode?>(JsonNode.Parse(Series)),
-            (_, _) => Task.FromResult<IReadOnlyList<JsonNode>>(JsonNode.Parse(Episodes)!.AsArray().Select(node => node!).ToList()),
+            (_, _, _) => Task.FromResult<IReadOnlyList<JsonNode>>(JsonNode.Parse(Episodes)!.AsArray().Select(node => node!).ToList()),
             CancellationToken.None);
 
     private static IReadOnlyDictionary<string, string> Values(params (string Key, string Value)[] pairs) =>

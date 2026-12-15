@@ -141,7 +141,7 @@
                                   Message="@(_statusMessage ?? "You can only see activity you are allowed to.")"
                                   Class="app-page-state--compact">
                         <Actions>
-                            @if (_scope != PersonalActivityRequest.MeScope)
+                            @if (!FixedScope && _scope != PersonalActivityRequest.MeScope)
                             {
                                 <AppButton Label="@L["ActivityPage_BackToMyActivity"].Value" OnClick="BackToMeAsync" />
                             }
@@ -297,7 +297,7 @@
                 <label class="activity-field">
                     <span class="activity-field__label">@L["ActivityPage_WhoseHistory"]</span>
                     <AppSelect Native="true" Value="@_deleteScope" ValueChanged="OnDeleteScopeChanged" aria-label="@L["ActivityPage_WhoseHistoryToDelete"].Value" data-activity-delete-scope="true">
-                        @foreach (var option in _scopeOptions)
+                        @foreach (var option in _scopeOptions.Where(item => !FixedScope || item.Value == _scope))
                         {
                             <option value="@option.Value">@option.Label</option>
                         }
@@ -369,6 +369,7 @@
 
     /// <summary>Opens the page already narrowed to one person, household or everyone, such as from a person's page. Ignored unless the viewer may use it.</summary>
     [Parameter] public string? Scope { get; set; }
+    [Parameter] public bool FixedScope { get; set; }
 
     /// <summary>The clock the date headings count "Today" from; the system clock unless a test supplies one.</summary>
     [Parameter] public TimeProvider? Clock { get; set; }
@@ -489,12 +490,12 @@
 
     /// <summary>The filter controls: a popover on desktop, the same controls in the phone sheet.</summary>
     private RenderFragment FilterFields(bool inSheet) => @<div class="@("activity-filters" + (inSheet ? " activity-filters--sheet" : string.Empty))" data-activity-filters>
-        @if (CanChooseScope)
+        @if (CanChooseScope && !FixedScope)
         {
             <label class="activity-field">
                 <span class="activity-field__label">@L["Common_Scope"]</span>
                 <AppSelect Native="true" Value="@_scope" ValueChanged="OnScopeChanged" aria-label="@L["Common_Scope"].Value" data-activity-scope="true">
-                    @foreach (var option in _scopeOptions)
+                    @foreach (var option in _scopeOptions.Where(item => !FixedScope || item.Value == _scope))
                     {
                         <option value="@option.Value">@option.Label</option>
                     }
@@ -729,6 +730,15 @@
     // Returns whether the scope changed. A scope the viewer could not choose themselves is ignored, so a typed address cannot widen it.
     private bool ApplyScopeParameter()
     {
+        if (FixedScope)
+        {
+            var pinned = string.IsNullOrWhiteSpace(Scope) ? PersonalActivityRequest.MeScope : Scope;
+            if (_scope == pinned) return false;
+            _scope = pinned;
+            ResetPaging();
+            return true;
+        }
+
         var requested = Scope?.Trim();
         if (string.IsNullOrEmpty(requested) || !CanChooseScope)
         {

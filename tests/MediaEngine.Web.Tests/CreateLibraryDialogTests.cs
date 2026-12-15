@@ -113,7 +113,7 @@ public sealed class CreateLibraryDialogTests : AsyncBunitContext
                 _rescans.Add((string?)args![0]);
                 return Task.FromResult(true);
             });
-            stub.SetHandler(nameof(IEngineApiClient.GetPluginsAsync), _ => Task.FromResult<IReadOnlyList<MediaEngine.Contracts.Plugins.PluginSummaryResponse>>(_plugins));
+            stub.SetHandler(nameof(IEngineApiClient.GetProviderCatalogueAsync), _ => Task.FromResult<IReadOnlyList<ProviderCatalogueDto>>(_sources));
             stub.SetHandler(nameof(IEngineApiClient.GetServerFolderRootsAsync), _ => Task.FromResult<IReadOnlyList<ServerStorageLocationDto>>(_configuration.StorageLocations));
             stub.SetHandler(nameof(IEngineApiClient.BrowseServerFoldersAsync), _ => Task.FromResult<BrowseServerFoldersResultDto?>(new() { DisplayPath = _picked.Path }));
             stub.SetHandler(nameof(IEngineApiClient.GetSetupServerFolderRootsAsync), _ => Task.FromResult<IReadOnlyList<ServerStorageLocationDto>>(_configuration.StorageLocations));
@@ -869,32 +869,32 @@ public sealed class CreateLibraryDialogTests : AsyncBunitContext
         Assert.Contains("TV Shows", _dialogs.Markup, StringComparison.Ordinal);
     }
 
-    private IReadOnlyList<MediaEngine.Contracts.Plugins.PluginSummaryResponse> _plugins = [];
+    private IReadOnlyList<ProviderCatalogueDto> _sources = [];
 
-    private static MediaEngine.Contracts.Plugins.PluginSummaryResponse Source(string id, bool keyPresent) => new()
+    private static ProviderCatalogueDto Source(string id, bool keyPresent) => new()
     {
-        Id = id,
         Name = id,
         Enabled = true,
-        Provider = new MediaEngine.Contracts.Plugins.PluginProviderInfoDto { RequiresKey = true, KeyPresent = keyPresent },
+        RequiresKey = true,
+        Onboarding = new ProviderOnboardingDto { Credentials = [new ProviderCredentialFieldDto { Key = "api_key", Required = true, Configured = keyPresent }] },
     };
 
     [Fact]
     public async Task ATvLibrary_WarnsInAmber_WhileNothingCanIdentifyShows_AndOffersToConnectASource()
     {
-        _plugins = [Source("tmdb", keyPresent: false), Source("tvdb", keyPresent: false)];
+        _sources = [Source("tmdb", keyPresent: false), Source("tvdb", keyPresent: false)];
 
         await OpenAsync(kind: "tv");
 
         var held = _dialogs.WaitForElement("[data-testid=create-library-held]");
-        Assert.Contains("Nothing can identify TV shows yet. Connect TMDB or TheTVDB first.", held.TextContent);
+        Assert.Contains("Connect TheTVDB for TV show details.", held.TextContent);
         Assert.Contains(held.QuerySelectorAll("button"), button => button.TextContent.Trim() == "Connect a source");
     }
 
     [Fact]
     public async Task ATvLibrary_SaysNothing_OnceOneSourceHasItsKey()
     {
-        _plugins = [Source("tmdb", keyPresent: true), Source("tvdb", keyPresent: false)];
+        _sources = [Source("tmdb", keyPresent: false), Source("tvdb", keyPresent: true)];
 
         await OpenAsync(kind: "tv");
 
@@ -907,8 +907,8 @@ public sealed class CreateLibraryDialogTests : AsyncBunitContext
         var none = new[] { Source("tmdb", keyPresent: false), Source("tvdb", keyPresent: false), Source("comicvine", keyPresent: false) };
         Assert.Equal(new[] { "comics", "movies", "tv" }, LibraryFolderHealth.HeldKinds(none).Order().ToArray());
 
-        var tmdb = new[] { Source("tmdb", keyPresent: true), Source("tvdb", keyPresent: false), Source("comicvine", keyPresent: false) };
-        Assert.Equal(new[] { "comics" }, LibraryFolderHealth.HeldKinds(tmdb).ToArray());
+        var video = new[] { Source("tmdb", keyPresent: true), Source("tvdb", keyPresent: true), Source("comicvine", keyPresent: false) };
+        Assert.Equal(new[] { "comics" }, LibraryFolderHealth.HeldKinds(video).ToArray());
 
         Assert.Empty(LibraryFolderHealth.HeldKinds([]));
     }

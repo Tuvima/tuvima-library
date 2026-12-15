@@ -1,5 +1,7 @@
 using Dapper;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Display;
+using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Authorization;
 using Microsoft.AspNetCore.Http;
 
@@ -33,6 +35,86 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     }
 
     [Fact]
+    public async Task CollectionAndUniverse_ReadOnlyVisibleMembers_AndIncludeResolvedRuleMatches()
+    {
+        var account = Guid.NewGuid();
+        var hiddenLibrary = Guid.NewGuid();
+        await CreateHumanAsync(account, EveryFeature, new HashSet<Guid> { hiddenLibrary });
+        var library = Guid.NewGuid();
+        var stored = await InsertOwnedWorkWithIdAsync(library, "Stored", "Movies");
+        var matched = await InsertOwnedWorkWithIdAsync(library, "Rule match", "Movies");
+        var hidden = await InsertOwnedWorkWithIdAsync(hiddenLibrary, "Hidden", "Movies");
+        await InsertOwnedWorkWithIdAsync(library, "Unrelated", "Movies");
+        var collectionId = Guid.NewGuid();
+        using var conn = _database.CreateConnection();
+        conn.Execute("""
+            INSERT INTO collections(id, display_name, collection_type) VALUES (@collectionId, 'Test', 'Custom');
+            INSERT INTO collection_items(id, collection_id, work_id, sort_order)
+            VALUES (randomblob(16), @collectionId, @storedId, 0), (randomblob(16), @collectionId, @hiddenId, 1);
+            """, new { collectionId, storedId = stored.WorkId, hiddenId = hidden.WorkId });
+        var service = CreateService(SeedProfileContext(account), RealReaders());
+        var universe = await service.LoadForPageAsync(DetailEntityType.Universe, collectionId, default);
+        Assert.Equal(stored.WorkId, Assert.Single(universe).WorkId);
+        var collection = await service.LoadForPageAsync(DetailEntityType.Collection, collectionId, default,
+            memberIds: [matched.WorkId, hidden.WorkId]);
+        Assert.Equal(new HashSet<Guid> { stored.WorkId, matched.WorkId }, collection.Select(row => row.WorkId).ToHashSet());
+    }
+
+    [Fact]
+    public async Task MergedSeason_OpensOnlyItsShow_WithVisibleSiblings()
+    {
+        var account = Guid.NewGuid();
+        var hiddenLibrary = Guid.NewGuid();
+        await CreateHumanAsync(account, EveryFeature, new HashSet<Guid> { hiddenLibrary });
+        var episode = await InsertOwnedWorkWithIdAsync(Guid.NewGuid(), "First", "TV");
+        var sibling = await InsertOwnedWorkWithIdAsync(Guid.NewGuid(), "Second", "TV");
+        var hidden = await InsertOwnedWorkWithIdAsync(hiddenLibrary, "Hidden episode", "TV");
+        await InsertOwnedWorkWithIdAsync(Guid.NewGuid(), "Elsewhere", "TV");
+        var show = Guid.NewGuid();
+        var season = Guid.NewGuid();
+        var merged = Guid.NewGuid();
+        using var conn = _database.CreateConnection();
+        conn.Execute("""
+            INSERT INTO works(id, media_type, work_kind, parent_work_id) VALUES
+              (@show, 'TV', 'parent', NULL), (@season, 'TV', 'parent', @show), (@second, 'TV', 'parent', @show);
+            UPDATE works SET work_kind='child', parent_work_id=@season WHERE id IN (@episode, @hidden);
+            UPDATE works SET work_kind='child', parent_work_id=@second WHERE id=@sibling;
+            INSERT INTO canonical_values(entity_id,key,value,last_scored_at) VALUES (@merged,'merged_into_work_id',@redirect,CURRENT_TIMESTAMP);
+            """, new
+        {
+            show,
+            season,
+            second = Guid.NewGuid(),
+            episode = episode.WorkId,
+            hidden = hidden.WorkId,
+            sibling = sibling.WorkId,
+            merged,
+            redirect = season.ToString("D")
+        });
+        var service = CreateService(SeedProfileContext(account), RealReaders());
+        foreach (var container in new[] { null, show.ToString() })
+        {
+            var rows = await service.LoadForPageAsync(DetailEntityType.TvSeason, merged, default, container);
+            Assert.Equal(new HashSet<Guid> { episode.WorkId, sibling.WorkId }, rows.Select(row => row.WorkId).ToHashSet());
+        }
+        Assert.Empty(await service.LoadForPageAsync(DetailEntityType.TvSeason, Guid.NewGuid(), default));
+    }
+
+    [Fact]
+    public async Task AlbumShelf_OnlyReadsRequestedTracksInVisibleLibraries()
+    {
+        var account = Guid.NewGuid();
+        var hiddenLibrary = Guid.NewGuid();
+        await CreateHumanAsync(account, EveryFeature, new HashSet<Guid> { hiddenLibrary });
+        var visible = await InsertOwnedWorkWithIdAsync(Guid.NewGuid(), "Visible track", "Music");
+        var hidden = await InsertOwnedWorkWithIdAsync(hiddenLibrary, "Private track", "Music");
+        await InsertOwnedWorkWithIdAsync(Guid.NewGuid(), "Unrelated track", "Music");
+        var service = CreateService(SeedProfileContext(account), RealReaders());
+        var rows = await service.LoadAlbumTrackRowsAsync(new HashSet<Guid> { visible.WorkId, hidden.WorkId }, default);
+        Assert.Equal(visible.AssetId, Assert.Single(rows).AssetId);
+    }
+
+    [Fact]
     public async Task ALibraryHiddenFromOneAccount_IsAbsentFromItsListsCountsStreamsAndArtwork_ButStillVisibleToAnotherAccountWithTheSameArea()
     {
         var shownLibrary = Guid.NewGuid();
@@ -53,6 +135,8 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.False((await samService.LoadLibraryScopeAsync(default)).Allows(hiddenLibrary));
         Assert.False((await samService.LoadLibraryAccessAsync(default)).Allows(hiddenLibrary.ToString("D"), "Movie"));
         Assert.DoesNotContain(secret.WorkId, (await samService.LoadDetailWorksAsync(secret.WorkId, default)).Select(row => row.WorkId));
+        Assert.Empty(await samService.LoadPageRowsAsync(secret.WorkId, DetailRowScope.Item, default));
+        Assert.Empty(await samService.LoadPageRowsAsync(secret.WorkId, DetailRowScope.Group, default));
 
         // The player, the stream and the artwork all ask the same question about the file's library.
         foreach (var permission in new[] { ApplicationPermissionIds.PlaybackRead, ApplicationPermissionIds.ArtworkRead })

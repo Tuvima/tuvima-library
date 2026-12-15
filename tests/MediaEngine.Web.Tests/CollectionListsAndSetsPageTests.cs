@@ -14,6 +14,7 @@ using MediaEngine.Web.Models.ViewDTOs;
 using MediaEngine.Web.Services.Editing;
 using MediaEngine.Web.Services.Integration;
 using MediaEngine.Web.Services.MediaTiles;
+using MediaEngine.Web.Services.Navigation;
 using MediaEngine.Web.Services.Playback;
 using MediaEngine.Web.Services.Theming;
 using MediaEngine.Web.Services.Ui;
@@ -222,6 +223,46 @@ public sealed class CollectionListsAndSetsPageTests : AsyncBunitContext
 
     private IRenderedComponent<DetailPage> RenderPage(DetailPageViewModel model) =>
         Render<DetailPage>(parameters => parameters.Add(page => page.Model, model));
+
+    // The browser gate measures these actual Razor components, including the phone sheet and scoped CSS.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("tablet")]
+    [InlineData("phone")]
+    public async Task SeriesOverlay_ShowsTheFullTitleAndThreeCovers(string formFactor)
+    {
+        JSInterop.SetupModule("./js/app-dialog.js").Mode = JSRuntimeMode.Loose;
+        Services.AddSingleton<IDetailsOverlayHistory>(new NoHistory());
+        Services.AddScoped<DetailsOverlayState>();
+        await UseDeviceAsync(formFactor, fine: formFactor == "desktop", hover: formFactor == "desktop");
+
+        var output = Environment.GetEnvironmentVariable("TUVIMA_SERIES_FIXTURES");
+        foreach (var (key, title) in new[]
+        {
+            ("expanse", "The Expanse"),
+            ("percy", "Percy Jackson & the Olympians"),
+            ("long", "The Chronicles of Narnia and the Adventures of the Pevensie Children"),
+        })
+        {
+            var model = GroupPageTests.GroupModel(null, ownedWithCovers: 5, title: title);
+            var cut = Render<DetailsOverlayHost>(host => host
+                .AddChildContent<DetailPage>(page => page.Add(p => p.Model, model)));
+            Assert.Equal(title, cut.Find(".tl-detail-hero h1").TextContent);
+            Assert.Equal(3, cut.FindAll(".group-hero-covers__cover").Count);
+            Assert.Equal("+2", cut.Find(".group-hero-covers__more").TextContent);
+            Assert.Equal(formFactor == "phone", cut.Find("dialog").ClassList.Contains("tl-details-overlay--sheet"));
+            if (!string.IsNullOrWhiteSpace(output))
+            {
+                Directory.CreateDirectory(output);
+                await File.WriteAllTextAsync(Path.Combine(output, $"{key}-{formFactor}.html"), cut.Markup);
+            }
+        }
+    }
+
+    private sealed class NoHistory : IDetailsOverlayHistory
+    {
+        public ValueTask<bool> GoBackAsync(int steps) => ValueTask.FromResult(true);
+    }
 
     private static IReadOnlyList<AngleSharp.Dom.IElement> OpenPageMoreMenu(IRenderedComponent<DetailPage> cut)
     {

@@ -14,7 +14,16 @@
    and a song with lyrics gets "This one is wrong", under a hairline. The lyrics panel puts this in its fixed footer; the Now playing page places it
    under the lyrics. *@
 <div class="playback-lyrics-footer" data-playback-lyrics-footer>
-    <span class="playback-lyrics-footer__source" data-lyrics-source>@SourceText</span>
+    <span class="playback-lyrics-footer__source" data-lyrics-source>
+        @if (Presenter.Source == PlaybackLyricsSource.Lrclib)
+        {
+            <a href="https://lrclib.net/" target="_blank" rel="noopener noreferrer">@SourceText</a>
+        }
+        else
+        {
+            @SourceText
+        }
+    </span>
     @if (_editNotice is not null)
     {
         @* Edit lyrics that is not available for this song: said here, in place, until the next try or the close button. *@

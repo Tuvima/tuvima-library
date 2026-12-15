@@ -320,11 +320,12 @@ public sealed class ParentFirstArtworkRouteTests
             builder.Services.AddScoped<CatalogueResourceAuthorizationService>();
             builder.Services.AddSingleton<MediaEditorCommitRepository>();
             builder.Services.AddSingleton<MusicPairingCommitRepository>();
+            builder.Services.AddSingleton<ICanonicalValueRepository>(new CanonicalValueRepository(Database));
             builder.Services.AddSingleton<IMediaEditorOwnedChildReadService, MediaEditorOwnedChildReadService>();
             builder.Services.AddMemoryCache();
             builder.Services.AddSingleton(new ProviderApiClient(null!, null!, null!));
             builder.Services.AddSingleton(new MusicBrainzReleaseClient(null!, null!,
-                Microsoft.Extensions.Logging.Abstractions.NullLogger<MusicBrainzReleaseClient>.Instance));
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<MusicBrainzReleaseClient>.Instance, new MediaEngine.TestSupport.DiscardedResponses()));
             _app = builder.Build();
             _app.UseAuthentication();
             _app.UseAuthorization();

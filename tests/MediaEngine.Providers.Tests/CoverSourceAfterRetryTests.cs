@@ -25,9 +25,10 @@ public sealed class CoverSourceAfterRetryTests
     [Theory]
     [InlineData("embedded")]
     [InlineData("folder")]
-    public void SuccessfulDownload_KeepsARealEarlierSource(string source)
+    public void DownloadedVariant_HasItsOwnSource(string source)
     {
-        Assert.Equal(source, CoverArtWorker.InferCoverSource([CoverSource(source)], AppleCover));
+        Assert.Equal("provider", CoverArtWorker.InferCoverSource([CoverSource(source)], AppleCover));
+        Assert.Equal(source, CoverArtWorker.InferCoverSource([CoverSource(source)], null));
     }
 
     private static CanonicalValue CoverSource(string value) => new()

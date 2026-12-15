@@ -81,7 +81,7 @@ public sealed class OrganizeStage
         // AutoOrganizeService moves them directly to the library after Stage 1 produces
         // a resolved title. Review items are still created when the gate signals them.
         context.CurrentPath = candidate.Path;
-        if (gateResult.ReviewTrigger is not null && !context.IsVault && context.Library?.BypassesExternalIdentity != true
+        if (gateResult.ReviewTrigger is not null && !context.IsVault && !context.BypassesExternalIdentity
             && !(gateResult.ReviewTrigger == ReviewTrigger.LowConfidence && !mediaTypeNeedsReview
                 && (candidateCanonicals.ContainsKey("audiobook_recording_key")
                     || _libraryFolderResolver.ResolveSourceForPath(candidate.Path)?.Source.ManagementMode

@@ -229,6 +229,12 @@ public sealed class LibraryListFixture : IDisposable
             UNION ALL
             SELECT show_id, 'show_name', 'Show ' || group_no, @readyAt FROM seed_group
             UNION ALL
+            SELECT season_id, 'season_number', '1', @readyAt FROM seed_group
+            UNION ALL
+            SELECT work_id, 'season_number', '1', @readyAt FROM seed_leaf WHERE media_type = 'TV'
+            UNION ALL
+            SELECT work_id, 'episode_number', CAST(seq % 100 AS TEXT), @readyAt FROM seed_leaf WHERE media_type = 'TV'
+            UNION ALL
             SELECT album_id, 'album', 'Album ' || group_no, @readyAt FROM seed_group;
 
             -- Credits on the book, audiobook, comic and movie works.

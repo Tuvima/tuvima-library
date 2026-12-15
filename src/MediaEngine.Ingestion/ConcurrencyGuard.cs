@@ -29,7 +29,8 @@ namespace MediaEngine.Ingestion;
 public sealed class ConcurrencyGuard
 {
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _folderLocks = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _hashLocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, HashEntry> _hashLocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _hashGate = new();
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _qidLocks = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _personLocks = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _artworkOwnerLocks = new(StringComparer.OrdinalIgnoreCase);
@@ -84,13 +85,64 @@ public sealed class ConcurrencyGuard
         return key is null ? null : await AcquireFolderLockAsync(key, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Acquires (or creates) the hash-level lock.</summary>
-    public SemaphoreSlim GetHashLock(string hashHex)
-        => _hashLocks.GetOrAdd(hashHex, _ => new SemaphoreSlim(1, 1));
+    // Count waiters as well as the owner so a third caller cannot bypass a queued waiter.
+    public async Task<IDisposable> AcquireHashLockAsync(string hash, CancellationToken ct)
+    {
+        HashEntry entry;
+        lock (_hashGate)
+        {
+            if (!_hashLocks.TryGetValue(hash, out entry!))
+            {
+                _hashLocks.Add(hash, entry = new HashEntry());
+            }
 
-    /// <summary>Releases and removes the hash lock entry after processing completes.</summary>
-    public void ReleaseHashLock(string hashHex)
-        => _hashLocks.TryRemove(hashHex, out _);
+            entry.Users++;
+        }
+
+        try
+        {
+            await entry.Semaphore.WaitAsync(ct).ConfigureAwait(false);
+            return new HashLease(this, hash, entry);
+        }
+        catch
+        {
+            DropReference(hash, entry);
+            throw;
+        }
+    }
+
+    private void DropReference(string hash, HashEntry entry)
+    {
+        lock (_hashGate)
+        {
+            if (--entry.Users == 0)
+            {
+                _hashLocks.Remove(hash);
+                entry.Semaphore.Dispose();
+            }
+        }
+    }
+
+    private sealed class HashEntry
+    {
+        internal readonly SemaphoreSlim Semaphore = new(1, 1);
+        internal int Users;
+    }
+
+    private sealed class HashLease(ConcurrencyGuard guard, string hash, HashEntry entry) : IDisposable
+    {
+        private int _released;
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) != 0)
+            {
+                return;
+            }
+
+            entry.Semaphore.Release();
+            guard.DropReference(hash, entry);
+        }
+    }
 
     /// <summary>
     /// Acquires the artwork-owner lock and returns a releaser. If <see cref="Cleanup"/> evicted the
@@ -129,7 +181,6 @@ public sealed class ConcurrencyGuard
     {
         int removed = 0;
         removed += CleanupDictionary(_folderLocks);
-        removed += CleanupDictionary(_hashLocks);
         removed += CleanupDictionary(_qidLocks);
         removed += CleanupDictionary(_personLocks);
         removed += CleanupDictionary(_artworkOwnerLocks);
@@ -137,8 +188,16 @@ public sealed class ConcurrencyGuard
     }
 
     /// <summary>Current number of tracked locks across all categories (for diagnostics).</summary>
-    public int TotalTrackedLocks =>
-        _folderLocks.Count + _hashLocks.Count + _qidLocks.Count + _personLocks.Count + _artworkOwnerLocks.Count;
+    public int TotalTrackedLocks
+    {
+        get
+        {
+            lock (_hashGate)
+            {
+                return _folderLocks.Count + _hashLocks.Count + _qidLocks.Count + _personLocks.Count + _artworkOwnerLocks.Count;
+            }
+        }
+    }
 
     private static int CleanupDictionary(ConcurrentDictionary<string, SemaphoreSlim> dict)
     {

@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using MediaEngine.Application.Diagnostics;
+using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Details;
 using MediaEngine.Storage.Display;
+using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Application.Display;
 
@@ -46,6 +49,48 @@ public sealed class DisplayWorkProjectionReader
         return (await DisplayWorkProjectionReadRepository.QueryTvEpisodeSkeletonAsync(conn, rootIds, ct)).ToList();
     }
 
+    internal async Task<IReadOnlyList<DisplayWorkRow>> LoadAlbumTrackRowsAsync(IReadOnlySet<Guid> roots, CancellationToken ct)
+    {
+        var tracks = await new CollectionBrowseReadRepository(_db).ReadReadyMusicWorkIdsAsync(ct, roots);
+        using var conn = _db.CreateConnection();
+        return DisplayWorkProjectionReadRepository.QueryTrackRows(conn, tracks, ct).ToList();
+    }
+
+    internal async Task<IReadOnlyList<DisplayWorkRow>> LoadPageRowsAsync(Guid id, DetailRowScope scope, CancellationToken ct,
+        IReadOnlyCollection<Guid>? memberIds = null)
+    {
+        using var conn = _db.CreateConnection();
+        if (scope == DetailRowScope.Season)
+        {
+            // A season opens the whole show, including its other seasons. Follow merged season addresses.
+            var show = await DetailWorkReadRepository.FindTvSeasonShowIdAsync(conn, WorkRedirects.Resolve(conn, id), ct);
+            if (show is null)
+            {
+                return [];
+            }
+
+            id = show.Value;
+        }
+        var personAssets = scope == DetailRowScope.Item
+            ? await DisplayWorkProjectionReadRepository.LoadPersonAssetsAsync(conn, id, ct)
+            : "[]";
+        var rows = DisplayWorkProjectionReadRepository.QueryPageRows(
+            conn, id, scope != DetailRowScope.Item, scope == DetailRowScope.Album, personAssets, ct, memberIds).ToList();
+        foreach (var row in rows)
+        {
+            ResolveMemberArtwork(row);
+        }
+        return rows;
+    }
+
+    private static void ResolveMemberArtwork(DisplayWorkRow row)
+    {
+        row.CoverUrl = DisplayArtworkUrlResolver.Resolve(row.CoverUrl, row.AssetId, "cover", row.CoverState);
+        row.SquareUrl = DisplayArtworkUrlResolver.Resolve(row.SquareUrl, row.AssetId, "square", row.SquareState);
+        row.BannerUrl = DisplayArtworkUrlResolver.Resolve(row.BannerUrl, row.AssetId, "banner", row.BannerState);
+        row.BackgroundUrl = DisplayArtworkUrlResolver.Resolve(row.BackgroundUrl, row.AssetId, "background", row.BackgroundState);
+    }
+
     public async Task<IReadOnlyList<DisplayWorkRow>> LoadAsync(CancellationToken ct, int limit = int.MaxValue, Guid? detailId = null, DisplayRecentGroupFilter? groups = null, bool lean = false)
     {
         var startedAt = Stopwatch.GetTimestamp();
@@ -60,10 +105,7 @@ public sealed class DisplayWorkProjectionReader
             row.Author = NormalizeContributorList(row.Author, pseudonymNames, preferCollectivePseudonym: true);
             row.Artist = NormalizeContributorList(row.Artist, pseudonymNames, preferCollectivePseudonym: false);
             row.Director = NormalizeContributorList(row.Director, pseudonymNames, preferCollectivePseudonym: false);
-            row.CoverUrl = DisplayArtworkUrlResolver.Resolve(row.CoverUrl, row.AssetId, "cover", row.CoverState);
-            row.SquareUrl = DisplayArtworkUrlResolver.Resolve(row.SquareUrl, row.AssetId, "square", row.SquareState);
-            row.BannerUrl = DisplayArtworkUrlResolver.Resolve(row.BannerUrl, row.AssetId, "banner", row.BannerState);
-            row.BackgroundUrl = DisplayArtworkUrlResolver.Resolve(row.BackgroundUrl, row.AssetId, "background", row.BackgroundState);
+            ResolveMemberArtwork(row);
             row.LogoUrl = DisplayArtworkUrlResolver.Resolve(row.LogoUrl, row.AssetId, "logo", row.LogoState);
             row.RootCoverUrl = DisplayArtworkUrlResolver.Resolve(row.RootCoverUrl, row.AssetId, "cover", row.RootCoverState);
             row.RootSquareUrl = DisplayArtworkUrlResolver.Resolve(row.RootSquareUrl, row.AssetId, "square", row.RootSquareState);

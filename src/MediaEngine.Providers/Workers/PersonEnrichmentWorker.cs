@@ -4,6 +4,7 @@ using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Domain.Jobs;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Adapters;
@@ -107,6 +108,10 @@ public sealed class PersonEnrichmentWorker
         }
 
         var claims = (await _claimRepo.GetByEntityAsync(entityId, ct)).ToList();
+        // Preserve the source and asset boundary before adding any parent metadata.
+        var issueCredits = claims.Where(c => c.IsCurrent && c.ProviderId == WellKnownProviders.ComicVine
+                && c.ClaimKey is "author_comicvine_identity" or "illustrator_comicvine_identity")
+            .ToArray();
         var canonicals = (await _canonicalRepo.GetByEntityAsync(entityId, ct)).ToList();
         var canonicalArrays = new Dictionary<string, List<CanonicalArrayEntry>>(StringComparer.OrdinalIgnoreCase);
         await AddCanonicalArraysAsync(entityId, canonicalArrays, ct).ConfigureAwait(false);
@@ -279,8 +284,10 @@ public sealed class PersonEnrichmentWorker
                 {
                     var searchResult = await _personReconciliation.SearchPersonAsync(
                         unlinked.Name, unlinked.Role, titleHint, ct, contextText,
-                        ExternalIdFor(unlinked, artistIds, tmdbImageHints,
-                            name => FindTvdbCastHint(providerClaims, name).Id));
+                        mediaType == MediaType.Comics && IssueCreatorId(issueCredits, unlinked.Name, unlinked.Role) is { } creatorId
+                            ? ExternalPersonId.ComicVinePerson(creatorId)
+                            : ExternalIdFor(unlinked, artistIds, tmdbImageHints,
+                                name => FindTvdbCastHint(providerClaims, name).Id));
 
                     if (searchResult is not null)
                     {
@@ -330,6 +337,18 @@ public sealed class PersonEnrichmentWorker
                         }
                     }
                 }
+                // A paused search is not evidence of a namesake. Defer this pass before
+                // materializing a second, provider-only person for a known contributor.
+                catch (WikidataProviderException ex) when (PersonReconciliationService.IsTemporary(ex))
+                {
+                    if (ex.Kind == WikidataFailureKind.RateLimited || ex.RetryAtUtc is not null)
+                    {
+                        throw new RateLimitedDependencyException("Contributor provider requested a pause.",
+                            ex.RetryAtUtc - DateTimeOffset.UtcNow);
+                    }
+
+                    throw new ProviderUnavailableException("Contributor search temporarily unavailable.", ex);
+                }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     _logger.LogWarning(ex,
@@ -371,7 +390,7 @@ public sealed class PersonEnrichmentWorker
             try
             {
                 await EnrichProviderIdentifiedPersonAsync(entityId, unlinked.Name,
-                    unlinked.Role, mediaType, providerClaims, tmdbImageHints, ct).ConfigureAwait(false);
+                    unlinked.Role, mediaType, providerClaims, tmdbImageHints, issueCredits, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -386,6 +405,7 @@ public sealed class PersonEnrichmentWorker
         Guid assetId, string name, string role, MediaType mediaType,
         IReadOnlyList<ProviderClaim> claims,
         IReadOnlyDictionary<string, TmdbPersonImageHint> tmdbHints,
+        IReadOnlyList<MetadataClaim> issueCredits,
         CancellationToken ct)
     {
         if (_bridgeIds is null)
@@ -399,8 +419,9 @@ public sealed class PersonEnrichmentWorker
         {
             return;
         }
-        var idType = useTvdb ? BridgeIdKeys.TvdbPersonId : BridgeIdKeys.TmdbPersonId;
-        var providerId = useTvdb ? tvdbId : tmdb?.PersonId?.ToString();
+        var comic = mediaType == MediaType.Comics;
+        var idType = comic ? BridgeIdKeys.ComicVinePersonId : useTvdb ? BridgeIdKeys.TvdbPersonId : BridgeIdKeys.TmdbPersonId;
+        var providerId = comic ? IssueCreatorId(issueCredits, name, role) : useTvdb ? tvdbId : tmdb?.PersonId?.ToString();
         if (string.IsNullOrWhiteSpace(providerId))
         {
             return;
@@ -428,7 +449,7 @@ public sealed class PersonEnrichmentWorker
                     EntityId = person.Id,
                     IdType = idType,
                     IdValue = providerId,
-                    ProviderId = useTvdb ? "tvdb" : "tmdb",
+                    ProviderId = comic ? "comicvine" : useTvdb ? "tvdb" : "tmdb",
                     CreatedAt = DateTimeOffset.UtcNow,
                 }, ct).ConfigureAwait(false);
             }
@@ -439,6 +460,11 @@ public sealed class PersonEnrichmentWorker
         }
         await _personRepo.AddRoleAsync(person.Id, role, ct).ConfigureAwait(false);
         await _personRepo.LinkToMediaAssetAsync(assetId, person.Id, role, ct).ConfigureAwait(false);
+
+        if (comic)
+        {
+            return; // The issue already supplies this credit. Avoid a separate biography request.
+        }
 
         JsonNode? profile = null;
         string? headshot = null;
@@ -491,6 +517,30 @@ public sealed class PersonEnrichmentWorker
                         tmdbPersonId, headshot ?? tmdb.ProfileUrl).ConfigureAwait(false);
             }
         }
+    }
+
+    private static string? IssueCreatorId(IReadOnlyList<MetadataClaim> claims, string name, string role)
+    {
+        var key = role.ToLowerInvariant() + "_comicvine_identity";
+        string? id = null;
+        foreach (var claim in claims.Where(c => c.ClaimKey == key))
+        {
+            var parts = claim.ClaimValue.Split("::", 2);
+            if (parts.Length != 2 || !parts[1].Trim().Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)
+                || !long.TryParse(parts[0], System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out var number) || number <= 0)
+            {
+                continue;
+            }
+
+            if (id is not null && id != parts[0])
+            {
+                return null;
+            }
+
+            id = parts[0];
+        }
+        return id;
     }
 
     private static (string? Id, string? Image) FindTvdbCastHint(
@@ -929,10 +979,14 @@ public sealed class PersonEnrichmentWorker
             return;
         }
 
-        var extension = await _reconciliationAdapter.ExtendAsync([workQid], ["P161"], ct).ConfigureAwait(false);
-        if (!extension.TryGetValue(workQid, out var properties)
-            || !properties.TryGetValue("P161", out var castClaims)
-            || castClaims.Count == 0)
+        var extension = await _reconciliationAdapter.ExtendAsync([workQid], ["P161", "P725"], ct).ConfigureAwait(false);
+        if (!extension.TryGetValue(workQid, out var properties))
+        {
+            return;
+        }
+
+        var castClaims = properties.Where(pair => pair.Key is "P161" or "P725").SelectMany(pair => pair.Value).ToList();
+        if (castClaims.Count == 0)
         {
             _logger.LogDebug(
                 "Actor-character mapping found no qualified live cast-member claims for entity {EntityId} ({Qid}); independent cast and character arrays are not pairing evidence",
@@ -944,6 +998,11 @@ public sealed class PersonEnrichmentWorker
         var linkCount = 0;
         foreach (var castClaim in castClaims)
         {
+            if (string.Equals(castClaim.Rank, "deprecated", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             var performerQid = castClaim.Value?.EntityId ?? castClaim.Value?.RawValue;
             if (string.IsNullOrWhiteSpace(performerQid))
             {

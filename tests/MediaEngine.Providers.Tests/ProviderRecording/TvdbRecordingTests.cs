@@ -160,11 +160,19 @@ public sealed class TvdbRecordingTests
                 : null);
 
     [Fact]
-    public Task FetchWhenSearchFails_SwallowsTheErrorAndReturnsNothing() =>
-        RecordFetchAsync("tvdb-fetch-search-500", Request(), request =>
+    public async Task FetchWhenSearchFails_PreservesProviderOutage()
+    {
+        var handler = new RecordingHandler(r => Respond(r, request =>
             request.Uri.AbsolutePath.EndsWith("/search", StringComparison.Ordinal)
                 ? RecordingHandler.Status(HttpStatusCode.InternalServerError)
-                : null);
+                : null));
+        using var rig = new ShippedProviderHarness.TvdbRig(handler);
+        var outage = await Assert.ThrowsAsync<MediaEngine.Domain.Jobs.ProviderUnavailableException>(
+            () => rig.Provider.FetchAsync(Request()));
+        RecordingSnapshot.Verify("tvdb-fetch-search-500",
+            RecordingText.Section("requests", handler.Lines),
+            RecordingText.Section("outcome", [outage.GetType().Name]));
+    }
 
     [Fact]
     public Task FetchWhenTokenExpires_LogsInAgainOnceAndRetries()

@@ -27,6 +27,10 @@ public sealed partial class ConfigDrivenAdapter
         JsonNode resultNode,
         CancellationToken ct)
     {
+        if (Name == "audnexus" && !AudnexusEdition.Matches(request, resultNode))
+        {
+            return [];
+        }
         IReadOnlyList<ProviderClaim> claims;
         if (strategy.ReleaseSelection is not null)
         {

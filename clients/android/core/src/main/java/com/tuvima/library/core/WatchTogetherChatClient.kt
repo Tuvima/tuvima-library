@@ -58,7 +58,7 @@ data class WatchTogetherChatRoomState(
     /** "Maya is typing", until [typingUntilMs] (call [WatchTogetherChatClient.expireTyping] on a tick). */
     val typing: String? = null,
     val typingUntilMs: Long = 0L,
-    /** One quiet sentence (a limit reached, "Chat is unavailable", a report sent), or null. */
+    /** One quiet sentence (a limit reached, "Chat is unavailable"), or null. */
     val note: String? = null,
     /** "Try again" makes sense (the chat service was busy or unreachable). */
     val canRetry: Boolean = false,
@@ -140,7 +140,21 @@ class WatchTogetherChatClient(
                 }
             }
         } finally {
-            socket = null
+            synchronized(lock) {
+                socket = null
+                allRows.clear()
+                names.clear()
+                muted.clear()
+                blocked.clear()
+                ownSeat = null
+                unreadTold = false
+                mutable.update { old ->
+                    WatchTogetherChatRoomState(
+                        phase = WatchTogetherChatPhase.Stopped, note = old.note,
+                        canRetry = old.canRetry, needsPass = old.needsPass,
+                    )
+                }
+            }
         }
     }
 
@@ -294,9 +308,6 @@ class WatchTogetherChatClient(
             "error" -> WatchTogetherChatWording.noteForError(frame.optionalString("code"), currentCaps())?.let { note ->
                 mutable.update { it.copy(note = note) }
             }
-            "ok" -> if (frame.optionalString("for") == "report") {
-                mutable.update { it.copy(note = WatchTogetherChatWording.REPORT_SENT) }
-            }
         }
         return null
     }
@@ -342,12 +353,6 @@ class WatchTogetherChatClient(
     fun block(seat: String): Boolean = hide(seat, mute = false, on = true)
 
     fun unblock(seat: String): Boolean = hide(seat, mute = false, on = false)
-
-    /** Sends a report of one message; the optional [note] is cut to fit. True when it was sent. */
-    fun report(messageId: String, reason: String, note: String?): Boolean = synchronized(lock) {
-        val frame = WatchTogetherChatProtocol.reportFrame(messageId, reason, note) ?: return false
-        sendNow(frame)
-    }
 
     /** The panel is showing (true) or not (false); showing clears the "new messages" mark. */
     fun setVisible(value: Boolean) = synchronized(lock) {

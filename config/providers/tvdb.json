@@ -135,7 +135,7 @@
         "path": "/series/{id}/episodes/{season_type}[/{lang}]?page={page}",
         "args": {
           "id": "digits",
-          "season_type": "one_of:default,official,dvd,absolute",
+          "season_type": "one_of:default,official,dvd,absolute,alternate,regional,altdvd,alttwo",
           "lang": "alpha3?"
         },
         "defaults": {
@@ -182,6 +182,7 @@
         },
         {
           "stop_if": [
+            { "not_null": "@hint.episode_group_id" },
             {
               "blank": "$season"
             },
@@ -364,6 +365,11 @@
                       "ignore_case": true
                     },
                     {
+                      "path": "translations.eng",
+                      "equals": "$show_name",
+                      "ignore_case": true
+                    },
+                    {
                       "via": {
                         "call": "series_translation",
                         "args": {
@@ -501,6 +507,7 @@
             {
               "pages": "series_episodes",
               "args": {
+                "season_type": { "first_non_null": ["@hint.tvdb_season_type", { "literal": "default" }] },
                 "id": "$show_id",
                 "lang": "eng"
               },
@@ -530,6 +537,7 @@
                 {
                   "pages": "series_episodes",
                   "args": {
+                    "season_type": { "first_non_null": ["@hint.tvdb_season_type", { "literal": "default" }] },
                     "id": "$show_id"
                   },
                   "into": "episodes_any_language"
@@ -1016,6 +1024,7 @@
             {
               "pages": "series_episodes",
               "args": {
+                "season_type": { "first_non_null": ["@hint.tvdb_season_type", { "literal": "default" }] },
                 "id": "$show_id",
                 "lang": "eng"
               },

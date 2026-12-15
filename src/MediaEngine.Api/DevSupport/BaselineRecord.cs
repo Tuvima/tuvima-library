@@ -186,6 +186,9 @@ public sealed class BaselineItem
 
 public sealed class BaselineIdentity
 {
+    [JsonPropertyName("recording_qid")]
+    public string? RecordingQid { get; set; }
+
     [JsonPropertyName("job_state")]
     public string? JobState { get; set; }
 
@@ -302,6 +305,10 @@ public sealed class BaselineArtwork
 
 public sealed class BaselinePerson
 {
+    [JsonPropertyName("has_portrait")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasPortrait { get; set; }
+
     [JsonPropertyName("role")]
     public string Role { get; set; } = string.Empty;
 
@@ -425,6 +432,10 @@ public sealed class BaselineTimings
 {
     [JsonPropertyName("total_seconds")]
     public double? TotalSeconds { get; set; }
+
+    /// <summary>Seconds from run start to the work's durable Ready mark, excluding works already ready before this run.</summary>
+    [JsonPropertyName("start_to_ready_seconds")]
+    public IDictionary<string, double> StartToReady { get; set; } = new SortedDictionary<string, double>(StringComparer.Ordinal);
 
     /// <summary>Seconds from registration to the last identity step, by item path.</summary>
     [JsonPropertyName("registered_to_identified_seconds")]

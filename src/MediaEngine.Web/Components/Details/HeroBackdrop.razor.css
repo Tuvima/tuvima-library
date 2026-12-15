@@ -605,12 +605,10 @@
     }
 }
 
-@media (min-width: 840px) {
 :where(.tl-detail-page, .cinematic-hero-surface-scope) .tl-detail-stage--music-album .tl-detail-media-stage--music-cover-background .tl-detail-media-stage__background {
-        object-position: center !important;
-        filter: blur(clamp(2.2rem, 3.4vw, 4rem)) saturate(92%) brightness(70%) !important;
-        transform: scale(1.12) !important;
-    }
+    object-position: center !important;
+    filter: blur(clamp(2.2rem, 3.4vw, 4rem)) saturate(92%) brightness(70%) !important;
+    transform: scale(1.12) !important;
 }
 
 @media (min-width: 840px) {

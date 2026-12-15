@@ -1163,6 +1163,8 @@ public sealed class LibrariesOverviewTests : AsyncBunitContext
         var offline = new LibraryHealth(false, "1 folder unavailable");
 
         Assert.Equal(LibraryStatusKind.FolderOffline, LibraryListing.StatusOf(library, 10, offline).Status);
+        Assert.Equal(LibraryStatusKind.WaitingForSource,
+            LibraryListing.StatusOf(library, 10, new LibraryHealth(false, LibraryFolderHealth.WaitingForSource)).Status);
         Assert.Equal(LibraryStatusKind.NeedsReview, LibraryListing.StatusOf(library, 10, LibraryHealth.Ok).Status);
         library.UnmatchedCount = 0;
         library.ReviewCount = 1;

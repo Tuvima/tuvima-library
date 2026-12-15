@@ -70,25 +70,13 @@ class WatchTogetherChatProtocolTest {
     }
 
     @Test
-    fun aReportCutsItsNoteUntilTheWholeFrameFitsInFourKilobytes() {
-        val frame = WatchTogetherChatProtocol.reportFrame("m1", "illegal_content", "é".repeat(1_000))!!
-        assertTrue(WatchTogetherChatProtocol.byteLength(frame) <= WatchTogetherChatLimits.FRAME_BYTES)
-        val parsed = JSONObject(frame)
-        assertEquals("report", parsed.getString("t"))
-        assertEquals("m1", parsed.getString("messageId"))
-        assertTrue(parsed.getString("note").isNotEmpty())
-    }
-
-    @Test
-    fun aReportWithoutANoteHasNoNoteField() {
-        assertFalse(JSONObject(WatchTogetherChatProtocol.reportFrame("m1", "child_safety", "  ")!!).has("note"))
-    }
-
-    @Test
-    fun aReportWithAnUnknownReasonOrNoMessageIsRefused() {
-        assertNull(WatchTogetherChatProtocol.reportFrame("m1", "rude", null))
-        assertNull(WatchTogetherChatProtocol.reportFrame("", "child_safety", null))
-        assertNull(WatchTogetherChatProtocol.reportFrame(null, "child_safety", null))
+    fun onlyPersonalModerationFramesAreAllowed() {
+        assertNull(WatchTogetherChatProtocol.whoFrame("report", "seat"))
+        for (action in listOf("mute", "unmute", "block", "unblock")) {
+            val frame = JSONObject(WatchTogetherChatProtocol.whoFrame(action, "seat")!!)
+            assertEquals(action, frame.getString("t"))
+            assertEquals("seat", frame.getString("who"))
+        }
     }
 
     @Test

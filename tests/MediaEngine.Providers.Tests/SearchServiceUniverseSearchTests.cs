@@ -161,7 +161,7 @@ public sealed class SearchServiceUniverseSearchTests
     }
 
     [Fact]
-    public async Task TelevisionEditorSearch_QueriesTvdbWithoutOfferingTmdb()
+    public async Task TelevisionEditorSearch_OffersTvdbAndTmdb()
     {
         var tvdb = new CapturingTvRetailProvider("tvdb", WellKnownProviders.Tvdb);
         var tmdb = new CapturingTvRetailProvider("tmdb", WellKnownProviders.Tmdb);
@@ -172,20 +172,20 @@ public sealed class SearchServiceUniverseSearchTests
             LocalTitle: "Solo Leveling"));
 
         Assert.Equal(1, tvdb.SearchCount);
-        Assert.Equal(0, tmdb.SearchCount);
-        Assert.All(result.Candidates, candidate => Assert.Equal("tvdb", candidate.ProviderName));
+        Assert.Equal(1, tmdb.SearchCount);
+        Assert.All(result.Candidates, candidate => Assert.Contains(candidate.ProviderName, new[] { "tvdb", "tmdb" }));
     }
 
     [Fact]
-    public void TelevisionPipelineAndTmdbCatalogue_DoNotEnableTmdbForTv()
+    public void TelevisionPipelineAndTmdbCatalogue_OfferTmdbAfterTvdb()
     {
         var loader = new ConfigurationDirectoryLoader(Path.Combine(FindRepoRoot(), "config"));
         var tmdb = Assert.IsType<ProviderConfiguration>(loader.LoadProvider("tmdb"));
         var tvPipeline = loader.LoadPipelines().GetPipelineForMediaType("TV");
 
-        Assert.DoesNotContain(tmdb.CanHandle!.MediaTypes,
+        Assert.Contains(tmdb.CanHandle!.MediaTypes,
             mediaType => string.Equals(mediaType, "TV", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(tvPipeline.Providers,
+        Assert.Contains(tvPipeline.Providers,
             provider => string.Equals(provider.Name, "tmdb", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(tvPipeline.Providers,
             provider => string.Equals(provider.Name, "tvdb", StringComparison.OrdinalIgnoreCase));

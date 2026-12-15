@@ -1,0 +1,7 @@
+{
+  "name": "tuvima-series-layout-tests",
+  "private": true,
+  "dependencies": {
+    "playwright-core": "1.63.0"
+  }
+}

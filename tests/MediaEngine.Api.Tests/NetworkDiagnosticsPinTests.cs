@@ -26,11 +26,17 @@ public sealed class NetworkDiagnosticsPinTests : IDisposable
 
     public void Dispose() => Directory.Delete(_path, recursive: true);
 
+    private sealed class NoAdministrator : IOutsideAccessGate
+    {
+        public Task<bool> HasSecuredAdministratorAsync(CancellationToken ct) => Task.FromResult(false);
+    }
+
     private NetworkDiagnosticsService Service(NetworkRuntimeState runtime, params string[] addresses) => new(
         _loader,
         new FixedEnvironment(addresses),
         runtime,
-        new RouterPortMappingCoordinator(_loader, new FixedEnvironment(addresses), new NativeTopology(), [], runtime, NullLogger<RouterPortMappingCoordinator>.Instance),
+        new RouterPortMappingCoordinator(_loader, new FixedEnvironment(addresses), new NativeTopology(), [], runtime,
+            NullLogger<RouterPortMappingCoordinator>.Instance, new NoAdministrator(), new UnavailableCertificateSource()),
         [],
         new HttpClient(),
         NullLogger<NetworkDiagnosticsService>.Instance);

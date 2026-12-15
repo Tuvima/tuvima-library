@@ -93,7 +93,7 @@ public abstract class MediaOperationWorker : BackgroundService
                 }
                 else if (wait > TimeSpan.Zero)
                 {
-                    await Task.Delay(wait, stoppingToken).ConfigureAwait(false);
+                    await _signals.DelayAsync(wait, stoppingToken).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -103,7 +103,7 @@ public abstract class MediaOperationWorker : BackgroundService
             catch (Exception ex)
             {
                 LogPollFailure(ex);
-                await Task.Delay(FailureWait, stoppingToken).ConfigureAwait(false);
+                await _signals.DelayAsync(FailureWait, stoppingToken).ConfigureAwait(false);
             }
         }
     }

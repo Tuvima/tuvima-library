@@ -1,4 +1,5 @@
 using MediaEngine.Application.Playback;
+using MediaEngine.Application.Services;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
@@ -50,6 +51,24 @@ public sealed class CharacterSpoilerService(
         return ids
             .Where(id => visibleLinks.Contains(id) && view.Evaluate(visibleLinks[id]) == CharacterVisibility.Hidden)
             .ToHashSet();
+    }
+
+    // Local appearances have no story position or spoiler qualifiers. In protected mode
+    // require progress on the specific work, including each cross-reference separately.
+    public async Task<IReadOnlySet<Guid>> ReachedWorksAsync(Guid? profileId, ViewerCatalogue viewer, CancellationToken ct)
+    {
+        if (profileId is not Guid id)
+        {
+            return new HashSet<Guid>();
+        }
+
+        if (await settings.GetSpoilerLevelAsync(id, ct).ConfigureAwait(false) == SpoilerLevel.Everything)
+        {
+            return viewer.WorkIds;
+        }
+
+        return (await progress.GetStartedWorksAsync(id, ct).ConfigureAwait(false))
+            .Where(p => p.ProgressPct > 0 && viewer.WorkIds.Contains(p.WorkId)).Select(p => p.WorkId).ToHashSet();
     }
 
     public async Task<CharacterSpoilerView> LoadAsync(Profile? profile, CancellationToken ct = default)

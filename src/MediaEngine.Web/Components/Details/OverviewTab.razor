@@ -3,6 +3,16 @@
 @inject IStringLocalizer<SharedStrings> L
 
 <div class="@OverviewSurfaceClass">
+    @if (Model.SourceLinks.Any(link => Uri.TryCreate(link.Url, UriKind.Absolute, out var url)
+        && (url.Host == "thetvdb.com" || url.Host.EndsWith(".thetvdb.com", StringComparison.OrdinalIgnoreCase))))
+    {
+        <a class="tl-source-link" href="https://thetvdb.com/" target="_blank" rel="noopener noreferrer">@L["Credits_MetadataprovidedbyTheTVDB"]</a>
+    }
+    @if (Model.SourceLinks.Any(link => Uri.TryCreate(link.Url, UriKind.Absolute, out var url)
+        && url.Host.Equals("comicvine.gamespot.com", StringComparison.OrdinalIgnoreCase)))
+    {
+        <a class="tl-source-link" href="https://comicvine.gamespot.com/" target="_blank" rel="noopener noreferrer">@L["Credits_ComicVine"]</a>
+    }
     @if (Model.EntityType == DetailEntityType.Person && Model.PersonDetails is not null)
     {
         <section class="tl-overview-section tl-overview-section--copy">
@@ -101,6 +111,26 @@
                         </div>
                     }
                 </dl>
+            }
+            @if (Model.CharacterAppearances.Count > 0)
+            {
+                <h3>@L["Universe_GuideFilterCharacters"]</h3>
+                <ul class="tl-character-appearances">
+                    @foreach (var character in Model.CharacterAppearances)
+                    {
+                        <li>
+                            @character.Name
+                            @if (character.AlsoIn.Count > 0)
+                            {
+                                <span> · @L["CompanionScreen_AlsoIn"] </span>
+                                @foreach (var title in character.AlsoIn)
+                                {
+                                    <a href="@($"/details/work/{title.WorkId:D}")">@title.Title</a>
+                                }
+                            }
+                        </li>
+                    }
+                </ul>
             }
             @if (OverviewDescriptionParagraphs.Count > 0)
             {

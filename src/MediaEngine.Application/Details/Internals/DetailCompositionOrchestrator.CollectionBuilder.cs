@@ -77,12 +77,16 @@ internal sealed partial class DetailCompositionOrchestrator
         };
     }
 
+    private static bool UsesCollectionSequence(DetailEntityType type) =>
+        type is DetailEntityType.TvShow or DetailEntityType.MovieSeries
+            or DetailEntityType.BookSeries or DetailEntityType.ComicSeries;
+
     private static IReadOnlyList<CollectionWorkSummary> MergeCollectionManifestPlaceholders(
         DetailEntityType entityType,
         IReadOnlyList<CollectionWorkSummary> works,
         SeriesManifestViewDto? manifest)
     {
-        if (manifest?.Items.Count is not > 0 || entityType is not (DetailEntityType.BookSeries or DetailEntityType.ComicSeries or DetailEntityType.MovieSeries or DetailEntityType.TvShow))
+        if (manifest?.Items.Count is not > 0 || !UsesCollectionSequence(entityType))
         {
             return works;
         }
@@ -499,10 +503,7 @@ internal sealed partial class DetailCompositionOrchestrator
         IReadOnlyDictionary<Guid, IReadOnlyList<SequenceCoverageLinkViewModel>>? sameFileLinks = null,
         SequenceWindowRequest? window = null)
     {
-        if (entityType is not (DetailEntityType.TvShow
-            or DetailEntityType.MovieSeries
-            or DetailEntityType.BookSeries
-            or DetailEntityType.ComicSeries))
+        if (!UsesCollectionSequence(entityType))
         {
             return null;
         }
@@ -823,10 +824,8 @@ internal sealed partial class DetailCompositionOrchestrator
                     DetailEntityType.ComicSeries => "Issues",
                     _ => "Items",
                 },
-                Items = (entityType == DetailEntityType.MusicAlbum
-                        ? SortMusicAlbumTracks(works)
-                        : works)
-                    .Select(work => ToMediaItem(work, favoriteWorkIds))
+                // MergeMusicAlbumManifestTracks has already sorted both owned and missing tracks.
+                Items = works.Select(work => ToMediaItem(work, favoriteWorkIds))
                     .ToList(),
                 TotalCount = expectedTotal is > 0 ? expectedTotal.Value : 0,
             }),
@@ -1388,7 +1387,8 @@ internal sealed partial class DetailCompositionOrchestrator
         Guid collectionId,
         DetailEntityType entityType,
         IReadOnlyDictionary<string, string> canonicalValues,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool artistOnly = false)
     {
         var groups = new List<CreditGroupViewModel>();
 
@@ -1451,6 +1451,11 @@ internal sealed partial class DetailCompositionOrchestrator
                 break;
             case DetailEntityType.MusicAlbum:
                 await AddTextCreditAsync("Artists", CreditGroupType.PrimaryArtists, "Artist", "artist");
+                if (artistOnly)
+                {
+                    break;
+                }
+
                 await AddTextCreditAsync("Performers", CreditGroupType.FeaturedArtists, "Performer", "performer");
                 await AddTextCreditAsync("Composers", CreditGroupType.MusicCredits, "Composer", "composer");
                 break;

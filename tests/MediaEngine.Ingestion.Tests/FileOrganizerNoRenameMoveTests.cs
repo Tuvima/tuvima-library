@@ -94,6 +94,48 @@ public sealed class FileOrganizerNoRenameMoveTests : IDisposable
     }
 
     [Fact]
+    public async Task ExactMove_RetriesTemporaryAccessDenial_AndLeavesNoPlaceholder()
+    {
+        var source = Write("a/Clip.mp4", "mine");
+        var destination = Path.Combine(_root, "b", "Clip.mp4");
+        var attempts = 0;
+        var organizer = new FileOrganizer(NullLogger<FileOrganizer>.Instance,
+            moveFile: (from, to, overwrite) =>
+            {
+                if (++attempts == 1)
+                {
+                    throw new UnauthorizedAccessException("Temporary lock");
+                }
+
+                File.Move(from, to, overwrite);
+            }, retryDelay: TimeSpan.Zero);
+
+        Assert.Equal(destination, await organizer.ExecuteMoveWithoutRenameAsync(source, destination));
+        Assert.Equal(2, attempts);
+        Assert.False(File.Exists(source));
+        Assert.Equal("mine", File.ReadAllText(destination));
+    }
+
+    [Fact]
+    public async Task ExactMove_CancelledDuringBackoff_ReleasesItsClaim()
+    {
+        var source = Write("a/Clip.mp4", "mine");
+        var destination = Path.Combine(_root, "b", "Clip.mp4");
+        using var stop = new CancellationTokenSource();
+        var organizer = new FileOrganizer(NullLogger<FileOrganizer>.Instance,
+            moveFile: (_, _, _) =>
+            {
+                stop.Cancel();
+                throw new IOException("In use");
+            });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            organizer.ExecuteMoveWithoutRenameAsync(source, destination, stop.Token));
+        Assert.False(File.Exists(destination));
+        Assert.Equal("mine", File.ReadAllText(source));
+    }
+
+    [Fact]
     public async Task AMoveThatFinishes_KeepsTheMovedFile_EvenIfSomethingAfterTheMoveFails()
     {
         var source = Write("a/Clip.mp4", "mine");
@@ -105,7 +147,7 @@ public sealed class FileOrganizerNoRenameMoveTests : IDisposable
 
         var result = await organizer.ExecuteMoveWithoutRenameAsync(source, destination);
 
-        Assert.Null(result);
+        Assert.Equal(destination, result);
         Assert.Equal("mine", File.ReadAllText(destination));
         Assert.False(File.Exists(source));
     }

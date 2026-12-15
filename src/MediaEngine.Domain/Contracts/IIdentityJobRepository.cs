@@ -4,6 +4,18 @@ using MediaEngine.Domain.Jobs;
 
 namespace MediaEngine.Domain.Contracts;
 
+/// <summary>Extends a specific live retail reservation while waiting on a provider's request limit.</summary>
+public interface IRetailLeaseStore
+{
+    Task<bool> RenewRetailLeaseAsync(Guid id, string owner, TimeSpan duration, CancellationToken ct);
+}
+
+/// <summary>Bridge stores that can commit the outcome and candidate together under the original reservation.</summary>
+public interface ILeasedBridgeJobRepository
+{
+    Task<bool> TryFinishBridgeAsync(IdentityJob reservation, WikidataBridgeCandidate? match, CancellationToken ct = default);
+}
+
 /// <summary>
 /// Persistence contract for the <c>identity_jobs</c> table.
 ///

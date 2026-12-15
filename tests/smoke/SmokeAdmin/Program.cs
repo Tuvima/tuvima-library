@@ -31,11 +31,11 @@ var loginPath = Path.Combine(root, "smoke-login.json");
 if (args.Length >= 3 && args[2] is "--complete" or "--probe")
 {
     using var login = JsonDocument.Parse(await File.ReadAllTextAsync(loginPath));
-    var loginEmail = login.RootElement.GetProperty("email").GetString();
+    var signInName = login.RootElement.GetProperty("sign_in_name").GetString();
     var loginPassword = login.RootElement.GetProperty("password").GetString();
     using var response = await client.PostAsJsonAsync("/auth/login", new
     {
-        email = loginEmail, password = loginPassword, device_id = Guid.NewGuid().ToString("D"), device_name = "Isolated smoke fixture",
+        sign_in_name = signInName, password = loginPassword, device_id = Guid.NewGuid().ToString("D"), device_name = "Isolated smoke fixture",
         client = "Dashboard", original_client_ingress = "home_network", original_client_is_https = false,
     });
     response.EnsureSuccessStatusCode();
@@ -84,14 +84,13 @@ var setupSession = begin.RootElement.GetProperty("setup_session_token").GetStrin
     ?? throw new InvalidOperationException("The disposable setup session was not returned.");
 
 var password = "Smoke!a1" + Convert.ToHexString(RandomNumberGenerator.GetBytes(15));
-const string email = "smoke-admin@example.invalid";
+const string administrator = "Smoke Administrator";
 using var adminRequest = new HttpRequestMessage(HttpMethod.Post, "/setup/v1/administrator")
 {
     Content = JsonContent.Create(new
     {
-        email,
         password,
-        display_name = "Smoke Administrator",
+        display_name = administrator,
         device_id = Guid.NewGuid().ToString("D"),
         device_name = "Isolated smoke fixture"
     })
@@ -105,5 +104,5 @@ if (!result.RootElement.GetProperty("created").GetBoolean())
     throw new InvalidOperationException("Disposable administrator was not created.");
 }
 
-await File.WriteAllTextAsync(loginPath, JsonSerializer.Serialize(new { email, password }));
+await File.WriteAllTextAsync(loginPath, JsonSerializer.Serialize(new { sign_in_name = administrator, password }));
 Console.WriteLine("Created disposable administrator. Login is stored only in the fixture's smoke-login.json.");

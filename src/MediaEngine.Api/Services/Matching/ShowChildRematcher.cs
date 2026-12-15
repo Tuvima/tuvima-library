@@ -7,6 +7,7 @@ using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 
 namespace MediaEngine.Api.Services.Matching;
@@ -17,6 +18,7 @@ public sealed class ShowChildRematcher(
     ProviderApiClient tvdb,
     IRetailMatchWriter writer,
     IReviewQueueRepository reviews,
+    ICanonicalValueRepository canonicals,
     ILogger<ShowChildRematcher> logger) : IShowChildRematcher
 {
     public async Task<ShowChildRematchPreviewDto?> PreviewAsync(Guid showEntityId, string seriesId, LibraryMoveAccess canEdit, CancellationToken ct)
@@ -142,11 +144,12 @@ public sealed class ShowChildRematcher(
         var show = await tvdb.GetAsync("tvdb", "series_extended", ProviderApiClient.Args(("id", seriesId)), ct).ConfigureAwait(false);
         var english = await tvdb.GetAsync("tvdb", "series_translation", ProviderApiClient.Args(("id", seriesId)), ct).ConfigureAwait(false);
         var showName = Text(english, "name") ?? Text(show, "name") ?? $"TheTVDB series {seriesId}";
+        var order = await TvMatchOrderReader.ReadAsync(canonicals, showEntityId, seriesId, ct);
         var ordered = await tvdb.GetAllPagesAsync("tvdb", "series_episodes",
-            ProviderApiClient.Args(("id", seriesId), ("season_type", "default"), ("lang", "eng")), ct).ConfigureAwait(false);
+            ProviderApiClient.Args(("id", seriesId), ("season_type", order), ("lang", "eng")), ct).ConfigureAwait(false);
 
         var slots = new Dictionary<(int Season, int Episode), TvMatchBrowserEpisodeDto>();
-        foreach (var season in TvMatchBrowserMapper.MapSeasons(show, seriesId, null))
+        foreach (var season in TvMatchBrowserMapper.MapSeasons(show, seriesId, null, order))
         {
             foreach (var episode in TvMatchBrowserMapper.MapEpisodes(
                          TvMatchBrowserMapper.SelectSeasonEpisodes(ordered, season), seriesId, showName, season, null, new Dictionary<string, Guid>()))

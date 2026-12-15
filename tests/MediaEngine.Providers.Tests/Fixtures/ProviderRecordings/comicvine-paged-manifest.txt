@@ -1,6 +1,7 @@
 == requests ==
 GET https://comicvine.gamespot.com/api/search/?query=Saga%20%231&resources=issue&limit=10&format=json
 GET https://comicvine.gamespot.com/api/search/?query=Saga&resources=volume&limit=25&format=json
+GET https://comicvine.gamespot.com/api/issue/4000-1001/?format=json&field_list=id,volume,issue_number,person_credits,character_credits
 GET https://comicvine.gamespot.com/api/volume/4050-900/?format=json
 GET https://comicvine.gamespot.com/api/issues/?filter=volume:900&field_list=id%2Cissue_number%2Cname%2Ccover_date%2Csite_detail_url%2Cvolume&limit=100&offset=0&format=json
 GET https://comicvine.gamespot.com/api/issues/?filter=volume:900&field_list=id%2Cissue_number%2Cname%2Ccover_date%2Csite_detail_url%2Cvolume&limit=100&offset=100&format=json

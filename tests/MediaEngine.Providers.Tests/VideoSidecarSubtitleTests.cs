@@ -12,6 +12,23 @@ namespace MediaEngine.Providers.Tests;
 
 public sealed class VideoSidecarSubtitleTests
 {
+    [Theory]
+    [InlineData("Talk.cut.en.srt", false, null)]
+    [InlineData("Talk.extended.en.srt", false, null)]
+    [InlineData("Talk.en-US.forced.srt", true, "en-us")]
+    [InlineData("Talk.sdh.eng.ass", true, "eng")]
+    [InlineData("Talk.forced.vtt", true, "und")]
+    [InlineData("Talk.lrc", true, "und")]
+    [InlineData("Talk.Other.lrc", false, null)]
+    public void TrackSuffixIsScopedToOneFile(string name, bool expected, string? language)
+    {
+        Assert.Equal(expected, LocalTrackFile.Matches(name, "Talk.mp4"));
+        if (expected)
+        {
+            Assert.Equal(language, LocalTrackFile.Language(name, "Talk"));
+        }
+    }
+
     [Fact]
     public async Task VideoWithASubtitleFileBesideIt_ImportsItWithNoProviderAndNoNetwork()
     {
@@ -64,6 +81,14 @@ public sealed class VideoSidecarSubtitleTests
             Assert.Equal("local", track.Provider);
             Assert.Equal("en", track.Language);
             Assert.True(File.Exists(track.LocalPath));
+
+            File.WriteAllText(Path.Combine(folder, "Talk.extended.de.srt"), "1\n00:00:01,000 --> 00:00:02,000\nWrong cut\n");
+            File.WriteAllText(Path.Combine(folder, "Talk.es.forced.srt"), "1\n00:00:01,000 --> 00:00:02,000\nHola\n");
+            await worker.RescanAsync(asset, default);
+            await worker.RescanAsync(asset, default);
+            Assert.Equal(2, tracks.Count);
+            Assert.Equal("en", Assert.Single(tracks, t => t.IsPreferred).Language);
+            Assert.Contains(tracks, t => t.Language == "es");
         }
         finally
         {

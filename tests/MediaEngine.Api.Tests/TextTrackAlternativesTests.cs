@@ -1,3 +1,4 @@
+using Dapper;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
@@ -91,6 +92,31 @@ public sealed class TextTrackAlternativesTests : IDisposable
         Assert.Equal(["b", "c"], kept.Select(track => track.SourceId).Order());
         Assert.Equal("c", kept.Single(track => track.IsPreferred).SourceId);
         Assert.All(kept, track => Assert.True(File.Exists(track.LocalPath)));
+    }
+
+    [Fact]
+    public async Task EqualTimestamps_KeepTheLastExplicitChoice_EvenWhenAnOlderResultScoredHigher()
+    {
+        using var connection = _world.Files!.Database.CreateConnection();
+        connection.Execute("""
+            CREATE TRIGGER same_track_time AFTER UPDATE OF is_preferred ON text_tracks
+            BEGIN
+                UPDATE text_tracks SET updated_at = '2026-01-01 12:00:00.000' WHERE id = NEW.id;
+            END;
+            """);
+        _source.Results = [Result("a", 0.9), Result("b", 0.8), Result("c", 0.7)];
+        foreach (var id in new[] { "a", "b", "c", "c" })
+        {
+            var result = await _worker.ChooseAlternativeAsync(_assetId, TextTrackKind.Lyrics, _source.Name, id, null);
+            Assert.Equal("Updated", result.Status);
+        }
+
+        var kept = await _tracks.GetByAssetAsync(_assetId, TextTrackKind.Lyrics);
+        Assert.Equal(["b", "c"], kept.Select(track => track.SourceId).Order());
+        var current = kept.Single(track => track.IsPreferred);
+        Assert.Equal("c", current.SourceId);
+        await _worker.MarkWrongAsync(_assetId, current.Id);
+        Assert.Equal("b", (await _tracks.GetPreferredAsync(_assetId, TextTrackKind.Lyrics))?.SourceId);
     }
 
     [Fact]

@@ -225,7 +225,7 @@ public partial class ListenPage
 
     private async Task RefreshFavoritesAfterChangeAsync()
     {
-        if (_disposed || !IsFavoritesPlaylist)
+        if (_disposed || !(IsFavoritesPlaylist || IsSongsView))
         {
             return;
         }
@@ -241,9 +241,13 @@ public partial class ListenPage
     }
 
     // A fresh read straight from the Engine. When it cannot be read the list on screen stays as it is rather than going empty.
+    private int _favoriteRead;
     private async Task RefreshFavoriteOrderAsync()
     {
-        if (!_activeProfileId.HasValue || await SavedItems.TryGetListAsync() is not { } saved)
+        var read = ++_favoriteRead;
+        var profile = _activeProfileId;
+        if (!profile.HasValue || await SavedItems.TryGetListAsync() is not { } saved
+            || _disposed || read != _favoriteRead || profile != _activeProfileId)
         {
             return;
         }

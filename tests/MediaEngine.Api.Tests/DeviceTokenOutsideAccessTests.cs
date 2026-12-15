@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;
+using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Identity.Contracts;
@@ -130,7 +132,72 @@ public sealed class DeviceTokenOutsideAccessTests : IDisposable
         Assert.All(devices, device => Assert.True(device.IsActive));
     }
 
-    private async Task<Host> StartAsync(bool outsideAccessOn)
+    [Fact]
+    public async Task TwoDevicesWaitingForOverAMinute_CanPairWhileAnotherDeviceRefreshes()
+    {
+        var clock = new ManualTestClock(DateTimeOffset.UtcNow);
+        await using var host = await StartAsync(outsideAccessOn: true, clock);
+        var existing = await host.PairAsync();
+        var authorization = host.Services.GetRequiredService<ClientAuthorizationService>();
+        var tv = await host.BeginAsync("television");
+        var phone = await host.BeginAsync("mobile");
+        var interval = TimeSpan.FromSeconds(Math.Max(tv.Interval, phone.Interval));
+        for (var poll = 0; poll < 14; poll++)
+        {
+            clock.Advance(interval);
+            foreach (var device in new[] { tv, phone })
+            {
+                using var response = await host.PollAsync(device);
+                Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+                Assert.Equal("authorization_pending", (await response.Content.ReadFromJsonAsync<OAuthErrorResponse>())?.Error);
+            }
+
+            if (poll == 10)
+            {
+                using var refreshed = await host.RefreshAsync(existing.RefreshToken, LanAddress);
+                Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+            }
+        }
+
+        clock.Advance(interval);
+        var devices = new HashSet<Guid>();
+        foreach (var device in new[] { tv, phone })
+        {
+            Assert.True(await authorization.DecideAsync(
+                new PairingDecisionRequest { UserCode = device.UserCode, Approved = true, Scopes = ["library.read"] },
+                existing.AccountId, existing.ProfileId, existing.ProfileId));
+            using var approved = await host.PollAsync(device);
+            Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+            var token = Assert.IsType<OAuthTokenResponse>(await approved.Content.ReadFromJsonAsync<OAuthTokenResponse>());
+            Assert.True(devices.Add(token.DeviceId));
+            using var probe = await host.ProbeAsync(token.AccessToken, LanAddress);
+            Assert.Equal(HttpStatusCode.OK, probe.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task AThrottledTokenPoll_ReportsTheRetryInterval_AndLeavesThePairingPending()
+    {
+        await using var host = await StartAsync(outsideAccessOn: true);
+        await host.PairAsync();
+        var device = await host.BeginAsync("television");
+        for (var i = 0; i < AuthenticationRateLimitPartition.TokenPermitLimit; i++)
+        {
+            using var pending = await host.PollAsync(device);
+            Assert.Equal(HttpStatusCode.BadRequest, pending.StatusCode);
+        }
+
+        using var limited = await host.PollAsync(device);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.True(limited.Headers.CacheControl?.NoStore);
+        var error = Assert.IsType<OAuthErrorResponse>(await limited.Content.ReadFromJsonAsync<OAuthErrorResponse>());
+        Assert.Equal("slow_down", error.Error);
+        Assert.True(error.Interval > 0);
+        Assert.Equal(TimeSpan.FromSeconds(error.Interval.Value), limited.Headers.RetryAfter?.Delta);
+        Assert.NotNull(await host.Services.GetRequiredService<ClientAuthorizationService>().ReviewAsync(device.UserCode));
+    }
+
+    private async Task<Host> StartAsync(bool outsideAccessOn, TimeProvider? clock = null)
     {
         Directory.CreateDirectory(_configPath);
         await File.WriteAllTextAsync(
@@ -144,11 +211,12 @@ public sealed class DeviceTokenOutsideAccessTests : IDisposable
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddHttpClient();
         builder.Services.AddMemoryCache();
-        builder.Services.AddRateLimiter(_ => { });
+        builder.Services.AddEngineRateLimiting(new RateLimitingSettings());
         builder.Services.AddSingleton<IDatabaseConnection>(_database);
         builder.Services.AddSingleton<IConfigurationLoader>(new ConfigurationDirectoryLoader(_configPath));
         builder.Services.AddTuvimaStorage();
         builder.Services.AddTuvimaSecurity();
+        builder.Services.AddSingleton(clock ?? TimeProvider.System);
         builder.Services.AddDataProtection();
         builder.Services.AddSingleton<ITwoStepSecretProtector, DataProtectionTwoStepSecretProtector>();
         builder.Services.AddSingleton<IPermissionRegistry, PermissionRegistry>();
@@ -179,6 +247,8 @@ public sealed class DeviceTokenOutsideAccessTests : IDisposable
 
             await next();
         });
+        app.UseRouting();
+        app.UseRateLimiter();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapGet("/probe/signed-in", () => Results.Ok("signed in")).RequireAuthorization(AuthPolicies.Authenticated);
@@ -202,7 +272,13 @@ public sealed class DeviceTokenOutsideAccessTests : IDisposable
         try { Directory.Delete(_configPath, recursive: true); } catch (IOException) { /* Already gone or still held. */ }
     }
 
-    private sealed record PairedApp(string AccessToken, string RefreshToken, Guid ProfileId);
+    private sealed class ManualTestClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+        public void Advance(TimeSpan by) => now += by;
+    }
+
+    private sealed record PairedApp(string AccessToken, string RefreshToken, Guid ProfileId, Guid AccountId);
 
     private sealed class Host(WebApplication app, Uri address) : IAsyncDisposable
     {
@@ -227,16 +303,7 @@ public sealed class DeviceTokenOutsideAccessTests : IDisposable
                 DateTimeOffset.UtcNow);
 
             var authorization = Services.GetRequiredService<ClientAuthorizationService>();
-            var started = await authorization.BeginAsync(new DeviceAuthorizationRequest
-            {
-                ClientId = ClientId,
-                ClientName = "Test app",
-                ClientVersion = "1.0.0",
-                DeviceName = "Phone",
-                DeviceClass = "mobile",
-                Scope = "library.read",
-                Capabilities = new ClientCapabilitiesDto { Containers = ["mp4"], VideoCodecs = ["h264"], AudioCodecs = ["aac"] },
-            }, "https://library.example");
+            var started = await BeginAsync("mobile");
             Assert.True(await authorization.DecideAsync(
                 new PairingDecisionRequest { UserCode = started.UserCode, Approved = true, Scopes = ["library.read"] },
                 owner.Account.Id, owner.Profile.Id, owner.Profile.Id));
@@ -247,7 +314,34 @@ public sealed class DeviceTokenOutsideAccessTests : IDisposable
                 DeviceCode = started.DeviceCode,
             });
             var tokens = Assert.IsType<OAuthTokenResponse>(issued.Success);
-            return new PairedApp(tokens.AccessToken, tokens.RefreshToken, owner.Profile.Id);
+            return new PairedApp(tokens.AccessToken, tokens.RefreshToken, owner.Profile.Id, owner.Account.Id);
+        }
+
+        public Task<DeviceAuthorizationResponse> BeginAsync(string deviceClass) =>
+            Services.GetRequiredService<ClientAuthorizationService>().BeginAsync(new DeviceAuthorizationRequest
+            {
+                ClientId = ClientId,
+                ClientName = "Test app",
+                ClientVersion = "1.0.0",
+                DeviceName = deviceClass,
+                DeviceClass = deviceClass,
+                Scope = "library.read",
+                Capabilities = new ClientCapabilitiesDto { Containers = ["mp4"], VideoCodecs = ["h264"], AudioCodecs = ["aac"] },
+            }, "https://library.example");
+
+        public Task<HttpResponseMessage> PollAsync(DeviceAuthorizationResponse device)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/oauth/token")
+            {
+                Content = JsonContent.Create(new OAuthTokenRequest
+                {
+                    ClientId = ClientId,
+                    DeviceCode = device.DeviceCode,
+                    GrantType = ClientAuthorizationService.DeviceGrantType,
+                }),
+            };
+            Describe(request, LanAddress, forwardedFor: null, dashboardIngress: null);
+            return _client.SendAsync(request);
         }
 
         public Task<HttpResponseMessage> ProbeAsync(string accessToken, string remote, string? forwardedFor = null, string? dashboardIngress = null)

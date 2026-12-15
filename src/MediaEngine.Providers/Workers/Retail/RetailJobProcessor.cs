@@ -66,6 +66,10 @@ public sealed class RetailJobProcessor
         _logger = logger;
     }
 
+    // Only siblings with the same local album parent wait for its first accepted track list.
+    // Remove each gate as soon as that job finishes, including cancellation and provider faults.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, TaskCompletionSource> _albums = new();
+
     internal async Task ProcessJobAsync(IdentityJob job, CancellationToken ct)
     {
         await _jobRepo.UpdateStateAsync(job.Id, IdentityJobState.RetailSearching, ct: ct);
@@ -112,7 +116,8 @@ public sealed class RetailJobProcessor
             _providers,
             providerConfigs)
             .Where(name => mediaType != MediaType.TV
-                || string.Equals(name, "tvdb", StringComparison.OrdinalIgnoreCase))
+                || string.Equals(name, "tvdb", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "tmdb", StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (enabledProviders.Count == 0)
         {
@@ -136,8 +141,39 @@ public sealed class RetailJobProcessor
         // processor evidence, especially authors, can be multi-valued and may
         // not have a scalar canonical yet.
         var hints = await _fileHints.BuildFileHintsAsync(job.EntityId, ct);
-        var attempted = await _attempts.RunAsync(
-            job, mediaType, lineage, executionConfig, pipeline, enabledProviders, hints, ct).ConfigureAwait(false);
+        TaskCompletionSource? gate = null;
+        if (mediaType == MediaType.Music && lineage?.ParentWorkId is not null
+            && enabledProviders.Contains("musicbrainz", StringComparer.OrdinalIgnoreCase))
+        {
+            gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            while (!ReferenceEquals(_albums.GetOrAdd(lineage.TargetForParentScope, gate), gate))
+            {
+                if (_albums.TryGetValue(lineage.TargetForParentScope, out var current))
+                {
+                    await current.Task.WaitAsync(ct).ConfigureAwait(false);
+                }
+            }
+        }
+
+        RetailAttemptOutcome attempted;
+        try
+        {
+            attempted = await _attempts.RunAsync(
+                job, mediaType, lineage, executionConfig, pipeline, enabledProviders, hints, ct, _manifestWriter).ConfigureAwait(false);
+            if (mediaType == MediaType.Music && lineage is not null)
+            {
+                await _manifestWriter.PersistAcceptedMusicBrainzAlbumManifestAsync(
+                    lineage, attempted.SequentialBridgeIds, ct).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            if (gate is not null)
+            {
+                _albums.TryRemove(lineage!.TargetForParentScope, out _);
+                gate.TrySetResult();
+            }
+        }
         var allCandidates = attempted.AllCandidates;
         var tvdbSeriesIdByCandidate = attempted.TvdbSeriesIdByCandidate;
         var bestCandidate = attempted.BestCandidate;
@@ -150,12 +186,6 @@ public sealed class RetailJobProcessor
 
         if (mediaType == MediaType.Music && lineage is not null)
         {
-            await _manifestWriter.PersistAcceptedMusicBrainzAlbumManifestAsync(
-                    lineage,
-                    sequentialBridgeIds,
-                    ct)
-                .ConfigureAwait(false);
-
             foreach (var entry in pipeline.Providers.Where(entry =>
                 acceptedProviders.Contains(entry.Name)
                 && entry.AcceptedActions.Contains("apple-album-manifest", StringComparer.OrdinalIgnoreCase)))
@@ -195,7 +225,7 @@ public sealed class RetailJobProcessor
         if (mediaType == MediaType.TV && bestCandidate is { Outcome: "AutoAccepted" })
         {
             rangeReviewReason = await _rangeLinker.LinkEpisodeRangeAsync(
-                    job, hints, tvdbSeriesIdByCandidate.GetValueOrDefault(bestCandidate.Id), lineage, ct)
+                    job, hints, bestCandidate.ProviderName, tvdbSeriesIdByCandidate.GetValueOrDefault(bestCandidate.Id), lineage, ct)
                 .ConfigureAwait(false);
             if (rangeReviewReason is not null)
             {
@@ -226,6 +256,6 @@ public sealed class RetailJobProcessor
             rejectedBudgetExhausted,
             executionConfig,
             enabledProviders,
-            ct).ConfigureAwait(false);
+            ct, attempted.RetryAt).ConfigureAwait(false);
     }
 }

@@ -32,6 +32,9 @@ public sealed class WorkSignal(TimeProvider? clock = null)
     private long _everything;
     private TaskCompletionSource _changed = NewSource();
 
+    /// <summary>Wait on the same clock as the idle timer, ignoring new work during an explicit backoff.</summary>
+    public Task DelayAsync(TimeSpan delay, CancellationToken ct) => Task.Delay(delay, _clock, ct);
+
     /// <summary>Work of this kind has arrived.</summary>
     public void Raise(string key)
     {

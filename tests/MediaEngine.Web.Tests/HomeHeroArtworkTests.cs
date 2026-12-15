@@ -156,6 +156,26 @@ public sealed class HomeHeroArtworkTests : AsyncBunitContext
     }
 
     [Fact]
+    public void AlbumDetailsUseResponsiveCoversAndKeepLargeCopiesOutOfTheBlurredBackground()
+    {
+        var cut = Render<HeroBackdrop>(parameters => parameters
+            .Add(component => component.EntityType, DetailEntityType.MusicAlbum)
+            .Add(component => component.Artwork, new ArtworkSet
+            {
+                CoverUrl = "/engine-image/stream/artwork/album",
+            }));
+
+        var cover = cut.Find("img.tl-detail-media-stage__cover");
+        var backdrop = cut.Find("img.tl-detail-media-stage__background");
+        Assert.Contains("min(38vw, 38svh)", cover.GetAttribute("sizes"));
+        Assert.Contains("size=s 320w", cover.GetAttribute("srcset"));
+        Assert.Contains("size=m 960w", cover.GetAttribute("srcset"));
+        Assert.Contains("size=l 2160w", cover.GetAttribute("srcset"));
+        Assert.Contains("size=m 960w", backdrop.GetAttribute("srcset"));
+        Assert.DoesNotContain("size=l", backdrop.GetAttribute("srcset"));
+    }
+
+    [Fact]
     public void AnOtherVideoDetailPageDrawsItsFrameAsTheBackdropWithNoPortraitCoverBox()
     {
         // The Engine sends a video's extracted frame as the page's backdrop (and as its only cover); the page draws it like a film's backdrop.

@@ -34,6 +34,13 @@
     else
     {
         <div class="security-settings__content">
+            <AppAlert Tone="@(_account.ActiveProfileId == _account.DefaultProfileId ? AppUiTone.Info : AppUiTone.Warning)" data-account-owner>
+                @L["Settings_AccountContext", _account.SignInName ?? AccountProfileName(_account.DefaultProfileId), AccountProfileName(_account.ActiveProfileId)]
+                @if (_account.ActiveProfileId != _account.DefaultProfileId)
+                {
+                    @L["Settings_SwitchedAccount"]
+                }
+            </AppAlert>
             @if (_failure is not null && _sheet == SecuritySheet.None)
             {
                 @FailureAlert
@@ -389,6 +396,9 @@
     private AccountSecurityCapabilitiesResponse Capabilities => _account!.SecurityCapabilities;
     private string PasswordStatus => Capabilities.HasPassword ? "Set"
         : _thisComputerOnly ? "Not set · works on your home network only" : "Not set";
+    private string AccountProfileName(Guid id) =>
+        _account?.Profiles.FirstOrDefault(p => p.ProfileId == id)?.DisplayName ?? L["Settings_Unknown"].Value;
+
     private string SignInNameStatus => _account?.SignInName ?? string.Empty;
     private string ExtraProtectionStatus
     {

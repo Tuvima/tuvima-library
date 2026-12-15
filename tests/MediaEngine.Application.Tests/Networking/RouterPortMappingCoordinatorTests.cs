@@ -8,6 +8,11 @@ namespace MediaEngine.Application.Tests;
 
 public sealed class RouterPortMappingCoordinatorTests
 {
+    private sealed class NoAdministrator : IOutsideAccessGate
+    {
+        public Task<bool> HasSecuredAdministratorAsync(CancellationToken ct) => Task.FromResult(false);
+    }
+
     [Fact]
     public async Task DockerBridgeDoesNotCallAnyRouterProtocol()
     {
@@ -21,7 +26,7 @@ public sealed class RouterPortMappingCoordinatorTests
                 new FakeTopology(false),
                 [mapper],
                 new NetworkRuntimeState(),
-                NullLogger<RouterPortMappingCoordinator>.Instance);
+                NullLogger<RouterPortMappingCoordinator>.Instance, new NoAdministrator(), new UnavailableCertificateSource());
 
             var result = await coordinator.EnsureMappingAsync(CancellationToken.None);
 
@@ -50,7 +55,7 @@ public sealed class RouterPortMappingCoordinatorTests
                 new FakeTopology(true),
                 [upnp, natPmp, pcp],
                 new NetworkRuntimeState(),
-                NullLogger<RouterPortMappingCoordinator>.Instance);
+                NullLogger<RouterPortMappingCoordinator>.Instance, new NoAdministrator(), new UnavailableCertificateSource());
 
             var result = await coordinator.EnsureMappingAsync(CancellationToken.None);
 

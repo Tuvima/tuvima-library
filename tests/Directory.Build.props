@@ -4,4 +4,7 @@
   <ItemGroup Condition="'$(IsTestProject)' == 'true'">
     <Compile Include="$(MSBuildThisFileDirectory)Shared/TestTemp.cs" Link="Shared/TestTemp.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'MediaEngine.Api.Tests' Or '$(MSBuildProjectName)' == 'MediaEngine.Application.Tests' Or '$(MSBuildProjectName)' == 'MediaEngine.Ingestion.Tests' Or '$(MSBuildProjectName)' == 'MediaEngine.Providers.Tests'">
+    <Compile Include="$(MSBuildThisFileDirectory)Shared/DiscardedResponses.cs" Link="Shared/DiscardedResponses.cs" />
+  </ItemGroup>
 </Project>

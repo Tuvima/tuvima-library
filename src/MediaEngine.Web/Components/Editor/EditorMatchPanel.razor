@@ -31,6 +31,13 @@
 
         @SourcePart()
 
+        @if (_changing && IsMatched && _current?.Record is { } saved)
+        {
+            <p class="tl-match__saved" data-testid="match-saved-record">
+                @L["EditorMatchPanel_MatchedRecord"] · @saved.Title · @saved.ProviderName <bdi>@saved.ProviderItemId</bdi>
+            </p>
+        }
+
         @if (FlowOwnsRow)
         {
             @FlowHost()
@@ -85,6 +92,7 @@
 
     // True after an Apply was refused because this video's file already moves with a series change staged on this visit or earlier.
     private bool _seriesFirst;
+    private string? _albumProblem;
     private bool _staging;
     private ProviderMatchSide? _stagedSide;
     private EditorMatchReadState? _reported;
@@ -198,6 +206,7 @@
 
         _cts?.Cancel();
         _wikidata = false;
+        _albumProblem = null;
         _changing = false;
         _searching = false;
         _current = null;
@@ -350,6 +359,7 @@
 
     private void CancelChange()
     {
+        _albumProblem = null;
         _changing = false;
         _found = null;
         _selected = null;
@@ -454,6 +464,13 @@
                 ? null
                 : await Api.GetEditorMatchPlacementAsync(id, candidate);
 
+            _albumProblem = null;
+            if (UsesMusicFlow && (placement is null || placement.AlbumUnresolved))
+            {
+                _albumProblem = placement?.BlockedReason ?? L["EditorMatchPanel_CheckAlbum"].Value;
+                return;
+            }
+
             // This video's file already moves with a series change: nothing of this match is staged (what was staged before stays as it was), so
             // nothing is dropped silently and the two never disagree about where the file ends up.
             if (EditorMatchStaging.SeriesMoveInTheWay(Session.Pending, id, placement))
@@ -481,6 +498,7 @@
         _stagedSide = new ProviderMatchSide(candidate.ProviderId, candidate.ProviderName, candidate.ProviderItemId ?? string.Empty, facts.Title, facts.Year);
         _staged = EditorMatchRules.StagedLabel(facts);
         _revealStaged = IsPhone;
+        _albumProblem = null;
         _changing = false;
         _found = null;
         _selected = null;
@@ -833,6 +851,11 @@
 
     private RenderFragment StagedNote() => __builder =>
     {
+        if (_albumProblem is not null)
+        {
+            <AppAlert Severity="AppSeverity.Warning" Dense="true" data-testid="match-album-problem">@_albumProblem</AppAlert>
+        }
+
         if (_seriesFirst)
         {
             <AppAlert Severity="AppSeverity.Warning" Dense="true" data-testid="match-series-first">@L["EditorMatchPanel_SeriesFirst"]</AppAlert>

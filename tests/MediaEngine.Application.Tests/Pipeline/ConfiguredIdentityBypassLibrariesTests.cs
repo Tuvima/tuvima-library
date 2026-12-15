@@ -48,6 +48,26 @@ public sealed class ConfiguredIdentityBypassLibrariesTests
         Assert.Equal(["audio", "reading"], ids.Order().ToArray());
     }
 
+    [Fact]
+    public void MissingAccountAllowsLocalReadingOnlyForAnInPlaceSource()
+    {
+        var movie = new LibraryFolderConfig
+        {
+            Id = "films",
+            KindKey = "movies",
+            MetadataPolicy = LibraryMetadataPolicies.Enriched,
+            Sources = [new LibrarySourceConfig { Path = "Films" }]
+        };
+        var loader = new LibrariesOnlyLoader(movie);
+        var policy = new ConfiguredIdentityBypassLibraries(loader);
+        Assert.Contains("films", policy.GetLibraryIds());
+        loader.Source = new ProviderConfiguration { Enabled = true, RequiresApiKey = false };
+        Assert.DoesNotContain("films", policy.GetLibraryIds());
+        loader.Source = null;
+        movie.Sources.Clear();
+        Assert.DoesNotContain("films", policy.GetLibraryIds());
+    }
+
     private static LibraryFolderConfig Library(string id, string policy) =>
         new() { Id = id, Name = id, MetadataPolicy = policy };
 
@@ -79,7 +99,8 @@ public sealed class ConfiguredIdentityBypassLibrariesTests
         public void SaveTranscoding(TranscodingSettings settings) { }
         public FieldPriorityConfiguration LoadFieldPriorities() => new();
         public void SaveFieldPriorities(FieldPriorityConfiguration config) { }
-        public ProviderConfiguration? LoadProvider(string name) => null;
+        public ProviderConfiguration? Source { get; set; }
+        public ProviderConfiguration? LoadProvider(string name) => Source;
         public void DeleteProvider(string name) { }
         public void SaveProvider(ProviderConfiguration config) { }
         public IReadOnlyList<ProviderConfiguration> LoadAllProviders() => [];

@@ -173,8 +173,13 @@ public partial class ListenPage
             _managedCollections.Clear();
             _managedCollections.AddRange(collectionsTask.Result);
 
-            _favoriteSongOrder = await LoadFavoriteSongIdsAsync(ct);
-            _favoriteWorkIds = _favoriteSongOrder.ToHashSet();
+            var favoriteRead = ++_favoriteRead;
+            var favorites = await LoadFavoriteSongIdsAsync(ct);
+            if (favoriteRead == _favoriteRead && IsCurrentLoad(loadVersion))
+            {
+                _favoriteSongOrder = favorites;
+                _favoriteWorkIds = favorites.ToHashSet();
+            }
             _dislikedWorkIds = (await Reactions.GetDislikedWorkIdsAsync(_activeProfileId, ct)).ToHashSet();
             if (!IsCurrentLoad(loadVersion))
             {
@@ -346,8 +351,7 @@ public partial class ListenPage
 
     private async Task RefreshReactionStateAsync()
     {
-        _favoriteSongOrder = await LoadFavoriteSongIdsAsync(CancellationToken.None);
-        _favoriteWorkIds = _favoriteSongOrder.ToHashSet();
+        await RefreshFavoriteOrderAsync();
         _dislikedWorkIds = (await Reactions.GetDislikedWorkIdsAsync(_activeProfileId)).ToHashSet();
         StateHasChanged();
     }

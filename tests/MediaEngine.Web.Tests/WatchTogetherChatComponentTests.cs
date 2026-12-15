@@ -11,7 +11,7 @@ namespace MediaEngine.Web.Tests;
 /// <summary>
 /// What a person sees of Watch Together chat inside the strip (watch-together spec v4, WT-WP9 and WT-WP12): the Chat button only when the server can
 /// offer it, the panel's states (first-use card, empty room, unavailable, full, off, paused), the quiet notes only when a limit is hit, the message
-/// menu with report, the owner's remove and Undo, and the phone sheet. The room's list itself is drawn by the browser, so it is empty here and no
+/// menu with mute and block, the owner's remove and Undo, and the phone sheet. The room's list itself is drawn by the browser, so it is empty here and no
 /// chat text is ever in the page this component renders.
 /// </summary>
 public sealed class WatchTogetherChatComponentTests : AsyncBunitContext
@@ -182,16 +182,16 @@ public sealed class WatchTogetherChatComponentTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task TheComposerAndTheReportNote_AreMadeByTheBrowser_SoTypedTextIsNeverWiredToTheServer()
+    public async Task TheComposerIsMadeByTheBrowser_SoTypedTextIsNeverWiredToTheServer()
     {
         await WireAsync();
         var cut = Render<WatchTogetherStrip>();
         _chat.OpenPanel();
         cut.WaitForElement("[data-wtc-input-mount]");
 
-        // The page holds empty mounts; the browser's chat client makes the boxes. No text box of the page's own exists to read.
+        // The browser creates the composer so typed text never crosses the circuit.
         Assert.Empty(cut.Find("[data-wtc-input-mount]").Children);
-        Assert.Empty(cut.Find("[data-wtc-note-mount]").Children);
+        Assert.Empty(cut.FindAll("[data-wtc-note-mount]"));
         Assert.Empty(cut.FindAll("textarea"));
         Assert.Empty(cut.FindAll("input[type='text']"));
         Assert.NotNull(cut.Find("[data-wtc-send]"));
@@ -368,7 +368,7 @@ public sealed class WatchTogetherChatComponentTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task AMessagesMenu_OffersMuteBlockAndReport_AndNamesThePersonNotTheWords()
+    public async Task AMessagesMenu_OffersMuteAndBlockOnly_AndNamesThePersonNotTheWords()
     {
         await WireAsync();
         var cut = Render<WatchTogetherStrip>();
@@ -381,7 +381,7 @@ public sealed class WatchTogetherChatComponentTests : AsyncBunitContext
         Assert.Contains("Maya", menu.TextContent);
         Assert.Equal("Mute", cut.Find("[data-watch-together-chat-mute]").TextContent.Trim());
         Assert.Equal("Block", cut.Find("[data-watch-together-chat-block]").TextContent.Trim());
-        Assert.Equal("Report", cut.Find("[data-watch-together-chat-report]").TextContent.Trim());
+        Assert.Empty(cut.FindAll("[data-watch-together-chat-report]"));
 
         cut.Find("[data-watch-together-chat-mute]").Click();
 
@@ -389,30 +389,6 @@ public sealed class WatchTogetherChatComponentTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-watch-together-chat-menu]")));
         _chat.OpenMenu("m2", "seat-maya", "Maya");
         Assert.Equal("Unmute", cut.WaitForElement("[data-watch-together-chat-mute]").TextContent.Trim());
-    }
-
-    [Fact]
-    public async Task Reporting_NeedsOneOfTheFourReasons_AndTheBrowserReadsTheNoteBox()
-    {
-        await WireAsync();
-        var cut = Render<WatchTogetherStrip>();
-        _chat.OpenPanel();
-        cut.WaitForAssertion(() => Assert.Contains(_module.Invocations, call => call.Identifier == "start"));
-        _chat.OpenMenu("m1", "seat-maya", "Maya");
-        cut.WaitForElement("[data-watch-together-chat-report]").Click();
-
-        var reasons = cut.WaitForElements("[data-watch-together-chat-reason]");
-        Assert.Equal(4, reasons.Count);
-        Assert.True(cut.Find("[data-watch-together-chat-report-send]").HasAttribute("disabled"));
-        Assert.Empty(cut.Find("[data-wtc-note-mount]").Children);
-        Assert.DoesNotContain("wtc__note-mount--hidden", cut.Find("[data-wtc-note-mount]").ClassName);
-
-        cut.Find("[data-watch-together-chat-reason='illegal_content']").Click();
-        cut.WaitForAssertion(() => Assert.False(cut.Find("[data-watch-together-chat-report-send]").HasAttribute("disabled")));
-        cut.Find("[data-watch-together-chat-report-send]").Click();
-
-        cut.WaitForAssertion(() => Assert.Contains(_module.Invocations, call =>
-            call.Identifier == "report" && (string?)call.Arguments[0] == "m1" && (string?)call.Arguments[1] == "illegal_content" && call.Arguments.Count == 2));
     }
 
     [Fact]

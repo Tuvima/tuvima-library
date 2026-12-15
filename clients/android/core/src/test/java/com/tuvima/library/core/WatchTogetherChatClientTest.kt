@@ -312,9 +312,14 @@ class WatchTogetherChatClientTest {
             sockets.opened.clear()
             val client = newClient()
             val job = launch(Dispatchers.Default) { client.run() }
-            joined(client).says(frame)
+            val socket = joined(client)
+            socket.says(saidFrame("jo-seat", "Jordan", "one"))
+            until("message visible") { client.state.value.rows.isNotEmpty() }
+            socket.says(frame)
             job.join()
             assertEquals(sentence, client.state.value.note)
+            assertTrue(client.state.value.rows.isEmpty())
+            assertEquals(0, client.state.value.peopleHere)
             assertEquals(WatchTogetherChatPhase.Stopped, client.state.value.phase)
             assertFalse(client.state.value.canRetry)
         }
@@ -370,28 +375,14 @@ class WatchTogetherChatClientTest {
     }
 
     @Test
-    fun reportingSendsTheMessageAndReasonAndTheRoomConfirmsWithAQuietLine() = runBlocking {
-        val client = newClient()
-        val job = launch(Dispatchers.Default) { client.run() }
-        val socket = joined(client)
-        assertTrue(client.report("m-1", "threat_of_violence", "he said so"))
-        val frame = socket.sent.last()
-        assertEquals("report", frame.getString("t"))
-        assertEquals("m-1", frame.getString("messageId"))
-        assertEquals("he said so", frame.getString("note"))
-        socket.says("""{"t":"ok","for":"report"}""")
-        until("the confirmation") { client.state.value.note == "Report sent." }
-        job.cancelAndJoin()
-    }
-
-    @Test
     fun theRoomsErrorFramesAreQuietAndMostSayNothing() = runBlocking {
         val client = newClient()
         val job = launch(Dispatchers.Default) { client.run() }
         val socket = joined(client)
         socket.says("""{"t":"error","code":"slow_down"}""")
-        socket.says("""{"t":"error","code":"report_limit"}""")
-        until("the report limit note") { client.state.value.note == "Too many reports for now. Try again later." }
+        socket.says("""{"t":"error","code":"too_long"}""")
+        until("the size note") { client.state.value.note != null }
+        assertEquals(WatchTogetherChatWording.charsNote(500), client.state.value.note)
         job.cancelAndJoin()
     }
 

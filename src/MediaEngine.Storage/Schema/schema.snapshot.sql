@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0112 watch_together_chat_card).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0114 delivery_history).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -693,6 +693,21 @@ CREATE TABLE data_store_upgrades (
     fingerprint    TEXT    NOT NULL,
     applied_at     TEXT    NOT NULL,
     engine_version TEXT    NOT NULL
+);
+
+CREATE TABLE delivery_history_policy (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    keep_days INTEGER NOT NULL CHECK (keep_days IN (0, 1, 7, 30)),
+    collecting_since INTEGER NOT NULL
+);
+
+CREATE TABLE delivery_intervals (
+    session_id BLOB NOT NULL REFERENCES personal_activity(telemetry_session_id) ON DELETE CASCADE,
+    end_ms INTEGER NOT NULL,
+    start_ms INTEGER NOT NULL,
+    is_start INTEGER NOT NULL,
+    method TEXT NOT NULL,
+    PRIMARY KEY(session_id, end_ms)
 );
 
 CREATE TABLE device_downloads (
@@ -4000,6 +4015,10 @@ CREATE INDEX idx_media_versions_state_label ON media_versions(state, label);
 CREATE INDEX idx_metadata_claims_claimed_at
     ON metadata_claims (claimed_at);
 
+CREATE INDEX idx_metadata_claims_comic_character
+    ON metadata_claims (provider_id, 'cv:' || substr(claim_value,1,instr(claim_value,'|')-1), entity_id)
+    WHERE is_current=1 AND claim_key='comicvine_character';
+
 CREATE INDEX idx_metadata_claims_current_lookup
     ON metadata_claims (entity_id, provider_id, claim_key, is_current);
 
@@ -4271,6 +4290,8 @@ CREATE INDEX ix_collection_view_sources_collection
 
 CREATE INDEX ix_collection_view_sources_owner
     ON collection_view_sources(owner_profile_id, source_kind, collection_id, id);
+
+CREATE INDEX ix_delivery_intervals_time ON delivery_intervals(end_ms);
 
 CREATE INDEX ix_doc_field_values_field
     ON doc_field_values(field_id, item_id);
@@ -4855,7 +4876,7 @@ BEGIN UPDATE works SET series_placement_locked = 0 WHERE collection_id = OLD.id 
 CREATE VIEW primary_person_media_credits AS
 WITH asset_scope AS (
     SELECT ma.id AS media_asset_id,
-           w.id AS work_id,
+           w.id AS work_id, w.media_type AS media_type,
            COALESCE(gp.id, p.id, w.id) AS root_work_id
     FROM media_assets ma
     INNER JOIN editions e ON e.id = ma.edition_id
@@ -4879,7 +4900,7 @@ array_candidates AS (
         ON cva.entity_id IN (scope.root_work_id, scope.work_id, scope.media_asset_id)
     WHERE cva.key IN (
               'author', 'narrator', 'director', 'artist', 'performer',
-              'composer', 'illustrator', 'screenwriter', 'cast_member')
+              'composer', 'illustrator', 'screenwriter', 'cast_member', 'voice_actor')
       AND NULLIF(TRIM(cva.value), '') IS NOT NULL
 ),
 selected_arrays AS (
@@ -4910,9 +4931,9 @@ claim_candidates AS (
     FROM asset_scope scope
     INNER JOIN metadata_claims mc
         ON mc.entity_id IN (scope.root_work_id, scope.work_id, scope.media_asset_id)
-    WHERE mc.claim_key IN (
+    WHERE mc.is_current = 1 AND mc.claim_key IN (
               'author', 'narrator', 'director', 'artist', 'performer',
-              'composer', 'illustrator', 'screenwriter', 'cast_member')
+              'composer', 'illustrator', 'screenwriter', 'cast_member', 'voice_actor')
       AND NULLIF(TRIM(mc.claim_value), '') IS NOT NULL
       AND NOT EXISTS (
           SELECT 1
@@ -4951,7 +4972,7 @@ scalar_candidates AS (
         ON cv.entity_id IN (scope.root_work_id, scope.work_id, scope.media_asset_id)
     WHERE cv.key IN (
               'author', 'narrator', 'director', 'artist', 'performer',
-              'composer', 'illustrator', 'screenwriter', 'cast_member')
+              'composer', 'illustrator', 'screenwriter', 'cast_member', 'voice_actor')
       AND NULLIF(TRIM(cv.value), '') IS NOT NULL
       AND NOT EXISTS (
           SELECT 1
@@ -5003,13 +5024,22 @@ SELECT DISTINCT credit.media_asset_id,
            WHEN 'illustrator' THEN 'Illustrator'
            WHEN 'screenwriter' THEN 'Screenwriter'
            WHEN 'cast_member' THEN 'Actor'
+           WHEN 'voice_actor' THEN 'Voice Actor'
        END AS role
 FROM selected_credits credit
+INNER JOIN asset_scope item ON item.media_asset_id = credit.media_asset_id
+    AND (item.media_type <> 'Music' OR credit.credit_key NOT IN ('author','narrator'))
 INNER JOIN persons person
     ON (credit.person_qid IS NOT NULL
         AND person.wikidata_qid = credit.person_qid COLLATE NOCASE)
     OR (credit.person_qid IS NULL
-        AND person.name = credit.person_name COLLATE NOCASE)
+        AND person.name = credit.person_name COLLATE NOCASE
+        AND NOT EXISTS (
+            SELECT 1 FROM persons other
+            WHERE other.name = credit.person_name COLLATE NOCASE
+              AND other.id != person.id
+              AND (credit.credit_key != 'author' OR other.is_pseudonym >= person.is_pseudonym)
+        ))
 WHERE credit.credit_key != 'author'
    OR NOT EXISTS (
     SELECT 1
@@ -5018,7 +5048,13 @@ WHERE credit.credit_key != 'author'
         ON (collective_credit.person_qid IS NOT NULL
             AND collective_person.wikidata_qid = collective_credit.person_qid COLLATE NOCASE)
         OR (collective_credit.person_qid IS NULL
-            AND collective_person.name = collective_credit.person_name COLLATE NOCASE)
+            AND collective_person.name = collective_credit.person_name COLLATE NOCASE
+        AND NOT EXISTS (
+            SELECT 1 FROM persons other
+            WHERE other.name = collective_credit.person_name COLLATE NOCASE
+              AND other.id != collective_person.id
+              AND (collective_credit.credit_key != 'author' OR other.is_pseudonym >= collective_person.is_pseudonym)
+        ))
     WHERE collective_credit.media_asset_id = credit.media_asset_id
       AND collective_credit.credit_key = credit.credit_key
       AND collective_person.is_pseudonym = 1

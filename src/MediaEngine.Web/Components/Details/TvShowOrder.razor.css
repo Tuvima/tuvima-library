@@ -1,0 +1,29 @@
+.tl-show-order {
+    grid-column: 1 / -1;
+    max-width: 56rem;
+    min-width: 0;
+}
+.tl-show-order__controls,
+.tl-show-order__items li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+.tl-show-order__items {
+    list-style: none;
+    max-height: 20rem;
+    overflow: auto;
+    padding: 0;
+}
+.tl-show-order__items li {
+    align-items: baseline;
+    border-bottom: 1px solid currentColor;
+    border-color: color-mix(in srgb, currentColor 18%, transparent);
+    padding: 0.65rem 0;
+    overflow-wrap: anywhere;
+}
+.tl-show-order__items li span:last-child {
+    font-variant-numeric: tabular-nums;
+}

@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1393 registrations
+# 1398 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -439,6 +439,7 @@ Singleton MediaEngine.Application.Playback.BookmarkClosenessProvider -> MediaEng
 Singleton MediaEngine.Application.Playback.BookmarkFrameCache -> MediaEngine.Application.Playback.BookmarkFrameCache
 Singleton MediaEngine.Application.Playback.BookmarkFrameService -> MediaEngine.Application.Playback.BookmarkFrameService
 Singleton MediaEngine.Application.Playback.BrowserPlaybackAbilityRegistryService -> MediaEngine.Application.Playback.BrowserPlaybackAbilityRegistryService
+Singleton MediaEngine.Application.Playback.DeliveryDiagnostics -> MediaEngine.Application.Playback.DeliveryDiagnostics
 Scoped    MediaEngine.Application.Playback.DeviceDownloadService -> MediaEngine.Application.Playback.DeviceDownloadService
 Singleton MediaEngine.Application.Playback.EncodeQueueService -> MediaEngine.Application.Playback.EncodeQueueService
 Singleton MediaEngine.Application.Playback.EncodeSlotGate -> factory in MediaEngine.Application.DependencyInjection.TuvimaPlaybackAreaServiceCollectionExtensions
@@ -603,6 +604,7 @@ Singleton MediaEngine.Application.Services.IPersonWorksReadService -> MediaEngin
 Singleton MediaEngine.Application.Services.IProfileOverviewReadService -> MediaEngine.Application.ReadServices.ProfileOverviewReadService
 Singleton MediaEngine.Application.Services.IReviewQueueReadService -> MediaEngine.Application.ReadServices.ReviewQueueReadService
 Singleton MediaEngine.Application.Services.ITuvimaIdAddress -> MediaEngine.Application.TuvimaId.TuvimaIdAddress
+Singleton MediaEngine.Application.Services.ITuvimaIdAvailability -> MediaEngine.Application.TuvimaId.TuvimaIdAvailability
 Singleton MediaEngine.Application.Services.ITuvimaIdHouseholdLogin -> MediaEngine.Application.TuvimaId.TuvimaIdHouseholdLogin
 Singleton MediaEngine.Application.Services.ITuvimaIdPlan -> MediaEngine.Application.TuvimaId.TuvimaIdPlanService
 Singleton MediaEngine.Application.Services.ITuvimaSocialClient -> MediaEngine.Application.TuvimaId.TuvimaSocialClient
@@ -647,7 +649,6 @@ Singleton MediaEngine.Application.Tools.IToolRequirementsService -> MediaEngine.
 Singleton MediaEngine.Application.Tools.IToolRuntimeProbe -> MediaEngine.Application.Tools.ToolRuntimeProbe
 Singleton MediaEngine.Application.Tools.ToolInstallPlatform -> instance of MediaEngine.Application.Tools.ToolInstallPlatform
 Singleton MediaEngine.Application.Tools.ToolLocationService -> MediaEngine.Application.Tools.ToolLocationService
-Singleton MediaEngine.Application.TuvimaId.ITuvimaIdAvailability -> MediaEngine.Application.TuvimaId.TuvimaIdAvailability
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdDiscovery -> MediaEngine.Application.TuvimaId.TuvimaIdDiscovery
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdEmailInvitations -> MediaEngine.Application.TuvimaId.TuvimaIdEmailInvitations
 Singleton MediaEngine.Application.TuvimaId.ITuvimaIdLinkService -> MediaEngine.Application.TuvimaId.TuvimaIdLinkService
@@ -818,6 +819,7 @@ Singleton MediaEngine.Domain.Contracts.ILibraryItemRepository -> MediaEngine.Sto
 Singleton MediaEngine.Domain.Contracts.ILibraryKindSource -> factory in MediaEngine.Api.DependencyInjection.TuvimaPluginServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.ILibraryMoveRepository -> MediaEngine.Storage.LibraryMoveRepository
 Singleton MediaEngine.Domain.Contracts.IListImportCandidateRepository -> MediaEngine.Storage.ListImportCandidateRepository
+Singleton MediaEngine.Domain.Contracts.ILocalTextTrackImporter -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.ILoreDeltaService -> MediaEngine.Providers.Services.LoreDeltaService
 Singleton MediaEngine.Domain.Contracts.IMediaAssetCoverageRepository -> MediaEngine.Storage.MediaAssetCoverageRepository
 Singleton MediaEngine.Domain.Contracts.IMediaAssetLibraryCountRepository -> MediaEngine.Storage.MediaAssetLibraryCountRepository
@@ -1101,6 +1103,7 @@ Singleton MediaEngine.Providers.Contracts.IExternalMetadataProvider [key startup
 Singleton MediaEngine.Providers.Contracts.IExternalMetadataProvider [key startup-metadata-providers] -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
 Singleton MediaEngine.Providers.Contracts.IExternalMetadataProvider [key startup-metadata-providers] -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
 Singleton MediaEngine.Providers.Contracts.IExternalMetadataProvider [key startup-metadata-providers] -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
+Singleton MediaEngine.Providers.Contracts.IExternalMetadataProvider [key startup-metadata-providers] -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
 Singleton MediaEngine.Providers.Contracts.IIdentityPipelineSignal -> MediaEngine.Providers.Services.IdentityPipelineSignal
 Singleton MediaEngine.Providers.Helpers.BridgeIdHelper -> MediaEngine.Providers.Helpers.BridgeIdHelper
 Singleton MediaEngine.Providers.Helpers.StageOutcomeFactory -> MediaEngine.Providers.Helpers.StageOutcomeFactory
@@ -1110,6 +1113,7 @@ Singleton MediaEngine.Providers.Services.CatalogUpsertService -> MediaEngine.Pro
 Singleton MediaEngine.Providers.Services.CollectionAssignmentService -> MediaEngine.Providers.Services.CollectionAssignmentService
 Singleton MediaEngine.Providers.Services.CollectionFinalizationService -> MediaEngine.Providers.Services.CollectionFinalizationService
 Singleton MediaEngine.Providers.Services.CommonsImageResolver -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions
+Singleton MediaEngine.Providers.Services.FanartArtworkProvider -> MediaEngine.Providers.Services.FanartArtworkProvider
 Singleton MediaEngine.Providers.Services.IProviderRateLimiterCoordinator -> MediaEngine.Providers.Services.ProviderRateLimiterCoordinator
 Singleton MediaEngine.Providers.Services.IRelationshipPopulationService -> MediaEngine.Providers.Services.RelationshipPopulationService
 Singleton MediaEngine.Providers.Services.ITmdbSeasonEpisodeCatalogue -> MediaEngine.Providers.Services.TmdbSeasonEpisodeCatalogue
@@ -1240,6 +1244,7 @@ Singleton MediaEngine.Storage.Playback.AudiobookListenHistoryRepository -> Media
 Singleton MediaEngine.Storage.Playback.BookmarkRecognitionRepository -> MediaEngine.Storage.Playback.BookmarkRecognitionRepository
 Singleton MediaEngine.Storage.Playback.CompanionSessionRepository -> MediaEngine.Storage.Playback.CompanionSessionRepository
 Singleton MediaEngine.Storage.Playback.ConversionSpeedMeasurementRepository -> MediaEngine.Storage.Playback.ConversionSpeedMeasurementRepository
+Singleton MediaEngine.Storage.Playback.DeliveryHistoryStore -> MediaEngine.Storage.Playback.DeliveryHistoryStore
 Singleton MediaEngine.Storage.Playback.DeviceDownloadRepository -> MediaEngine.Storage.Playback.DeviceDownloadRepository
 Singleton MediaEngine.Storage.Playback.EditorBookmarkRepository -> MediaEngine.Storage.Playback.EditorBookmarkRepository
 Singleton MediaEngine.Storage.Playback.MediaVersionRepository -> MediaEngine.Storage.Playback.MediaVersionRepository

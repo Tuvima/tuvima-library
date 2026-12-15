@@ -153,7 +153,7 @@ public sealed class ProviderRankingValidationTests
     {
         var errors = Errors(config =>
         {
-            var paged = config.FollowUps![0].Rules.First(rule => rule.Kind == ClaimRuleKinds.PagedSequence);
+            var paged = config.FollowUps!.SelectMany(lookup => lookup.Rules).Single(rule => rule.Kind == ClaimRuleKinds.PagedSequence);
             paged.DateAs = "sometimes";
             paged.Container = null;
             paged.Item!.OrdinalPath = null;

@@ -11,6 +11,7 @@ public enum LibraryStatusKind
     NeedsReview,
     Empty,
     FolderOffline,
+    WaitingForSource,
     Scanning,
 }
 
@@ -212,7 +213,8 @@ public static class LibraryListing
 
         if (!health.Healthy)
         {
-            return (LibraryStatusKind.FolderOffline, health.Text);
+            return (health.Text == LibraryFolderHealth.WaitingForSource
+                ? LibraryStatusKind.WaitingForSource : LibraryStatusKind.FolderOffline, health.Text);
         }
 
         // Files that could not be matched and items to confirm are one list now (Needs Review redesign D2), so one status.
@@ -233,6 +235,7 @@ public static class LibraryListing
     {
         LibraryStatusKind.NeedsReview => "Needs review",
         LibraryStatusKind.Empty => "Empty",
+        LibraryStatusKind.WaitingForSource => LibraryFolderHealth.WaitingForSource,
         LibraryStatusKind.FolderOffline => "Folder offline",
         LibraryStatusKind.Scanning => "Scanning",
         _ => "Healthy",

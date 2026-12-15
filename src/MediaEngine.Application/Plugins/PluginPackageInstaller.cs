@@ -116,6 +116,12 @@ public sealed class PluginPackageInstaller
             var manifestPath = Path.Combine(unpacked, "plugin.json");
             RequireStrictJsonOnlyManifest(manifestPath);
             var manifest = ReadManifest(manifestPath);
+            if (MediaEngine.Domain.Configuration.BundledProviderPlugins.IsManaged(manifest.Id)
+                || (manifest.Kind == PluginKind.Declarative &&
+                    Declarative.DeclarativePluginParser.Parse(manifest).Definition?.MetadataSources.Count > 0))
+            {
+                throw new PluginInstallException("Metadata sources are installed with the Engine.");
+            }
             if (PluginCompatibility.ValidateManifest(manifest) is { } invalid)
             {
                 throw new PluginInstallException($"The plugin package is not valid: {invalid}");
@@ -291,6 +297,12 @@ public sealed class PluginPackageInstaller
             var unpacked = PluginPackageRules.Unpack(package, Path.Combine(staging, "new"));
             var manifestPath = Path.Combine(unpacked, "plugin.json");
             var manifest = ReadManifest(manifestPath);
+            if (MediaEngine.Domain.Configuration.BundledProviderPlugins.IsManaged(manifest.Id)
+                || (manifest.Kind == PluginKind.Declarative &&
+                    Declarative.DeclarativePluginParser.Parse(manifest).Definition?.MetadataSources.Count > 0))
+            {
+                throw new PluginInstallException("Metadata sources are installed with the Engine.");
+            }
             CheckManifestMatchesList(manifest, entry);
 
             var target = Path.Combine(_catalog.PluginRoot, entry.Id.ToLowerInvariant());

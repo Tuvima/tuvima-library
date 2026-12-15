@@ -197,6 +197,21 @@ internal sealed class AuthorizedDisplayProjectionReadService(
             IsWork(id),
             ct).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<DisplayWorkRow>> LoadAlbumTrackRowsAsync(IReadOnlySet<Guid> roots, CancellationToken ct) =>
+        await FilterWorksAsync(await inner.LoadAlbumTrackRowsAsync(roots, ct).ConfigureAwait(false),
+            await ResolveScopeAsync(ct).ConfigureAwait(false), false, ct).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<DisplayWorkRow>> LoadCollectionRowsAsync(Guid id, IReadOnlyCollection<Guid> memberIds, CancellationToken ct) =>
+        await FilterWorksAsync(await inner.LoadCollectionRowsAsync(id, memberIds, ct).ConfigureAwait(false),
+            await ResolveScopeAsync(ct).ConfigureAwait(false), false, ct).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<DisplayWorkRow>> LoadPageRowsAsync(Guid id, DetailRowScope scope, CancellationToken ct) =>
+        await FilterWorksAsync(
+            await inner.LoadPageRowsAsync(id, scope, ct).ConfigureAwait(false),
+            await ResolveScopeAsync(ct).ConfigureAwait(false),
+            scope == DetailRowScope.Item && IsWork(id),
+            ct).ConfigureAwait(false);
+
     private bool IsWork(Guid id)
     {
         using var connection = database.CreateConnection();

@@ -62,6 +62,9 @@ public sealed class DetailComposerService
         string? callerRole = null)
         => _composer.BuildAsync(entityType, id, context, ct, selectedContainerId, profileId);
 
+    internal Task<CollectionPageSelection> PrepareCollectionAsync(Guid id, Guid? profileId, CancellationToken ct) =>
+        _composer.PrepareCollectionAsync(id, profileId, ct);
+
     internal Task<DetailPageViewModel?> BuildAuthorizedAsync(
         DetailEntityType entityType,
         Guid id,
@@ -74,7 +77,10 @@ public sealed class DetailComposerService
         IReadOnlyList<DisplayWorkRow>? authorizedWorks = null,
         SequenceWindowRequest? sequenceWindow = null,
         UniverseLinkResolver? universeLinks = null,
-        ViewerCatalogue? viewerCatalogue = null)
+        ViewerCatalogue? viewerCatalogue = null,
+        CharacterSpoilerService? characterSpoilers = null,
+        AlbumPageRequest? album = null,
+        CollectionPageSelection? collection = null)
         => _composer.BuildAsync(
             entityType,
             id,
@@ -87,7 +93,7 @@ public sealed class DetailComposerService
             authorizedWorks,
             sequenceWindow,
             universeLinks,
-            viewerCatalogue);
+            viewerCatalogue, characterSpoilers, album, collection);
 
     /// <summary>A Videos series folder opened under any non-show address opens the show page (see the orchestrator).</summary>
     internal Task<DetailEntityType> ResolveVideoSeriesTypeAsync(DetailEntityType entityType, Guid id, CancellationToken ct = default)

@@ -84,11 +84,11 @@ public sealed class LibraryLookupTabTests : AsyncBunitContext
     }
 
     [Fact]
-    public void WithNoKey_TheTabSaysItIsUsingTheSharedKey_AndRemoveIsNotOffered()
+    public void WithNoKey_TheTabSaysItIsShowingBasicDetails_AndRemoveIsNotOffered()
     {
         var cut = Open();
 
-        Assert.Equal("Using the shared key", Text(cut.Find("[data-testid=lookup-key-state]")));
+        Assert.Equal("Basic details without a key", Text(cut.Find("[data-testid=lookup-key-state]")));
         Assert.DoesNotContain(cut.FindAll("button"), button => Text(button) == "Remove");
     }
 
@@ -120,7 +120,7 @@ public sealed class LibraryLookupTabTests : AsyncBunitContext
     }
 
     [Fact]
-    public void ARefusedKey_ShowsThePlainReason_AndKeepsUsingTheSharedKey()
+    public void ARefusedKey_ShowsThePlainReason_AndKeepsShowingBasicDetails()
     {
         _saveResult = new ProviderCredentialOperationResultDto { Success = false, Status = "invalid_credential", Message = "YouTube did not accept this key." };
         var cut = Open();
@@ -129,7 +129,7 @@ public sealed class LibraryLookupTabTests : AsyncBunitContext
         Button(cut, "Save").Click();
 
         cut.WaitForAssertion(() => Assert.Contains("YouTube did not accept this key.", cut.Markup, StringComparison.Ordinal));
-        Assert.Equal("Using the shared key", Text(cut.Find("[data-testid=lookup-key-state]")));
+        Assert.Equal("Basic details without a key", Text(cut.Find("[data-testid=lookup-key-state]")));
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class LibraryLookupTabTests : AsyncBunitContext
 
         Button(cut, "Remove").Click();
 
-        cut.WaitForAssertion(() => Assert.Equal("Using the shared key", Text(cut.Find("[data-testid=lookup-key-state]"))));
+        cut.WaitForAssertion(() => Assert.Equal("Basic details without a key", Text(cut.Find("[data-testid=lookup-key-state]"))));
         Assert.Equal(1, _removed);
     }
 
@@ -180,6 +180,6 @@ public sealed class LibraryLookupTabTests : AsyncBunitContext
         _catalogueMissing = false;
         cut.FindAll("button").Single(button => Text(button) == "Try again").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("Using the shared key", cut.Markup, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Contains("Basic details without a key", cut.Markup, StringComparison.Ordinal));
     }
 }

@@ -120,7 +120,7 @@ public static class DashboardStateServiceCollectionExtensions
                 new InProcessListenPlaybackCommandChannel(recipientId, dispatcher));
         });
         collection.AddScoped<ShellActivityState>();
-        collection.AddScoped<MediaEngine.Web.Services.Integration.PlayingNowState>();
+        collection.AddScoped(sp => new PlayingNowState(sp.GetRequiredService<IEngineApiClient>(), sp.GetRequiredService<DashboardSessionAccessor>()));
         collection.AddScoped<ActivityNotificationQueue>();
         collection.AddScoped<ListenAudioDragService>();
         collection.AddScoped<SongDragDropService>();
@@ -137,7 +137,6 @@ public static class DashboardStateServiceCollectionExtensions
         collection.AddScoped<IDetailsOverlayHistory, DetailsOverlayJsHistory>();
         collection.AddScoped<DetailsOverlayState>();
         collection.AddScoped<DetailsOverlayOutletState>();
-        collection.AddScoped<DetailPreviewState>();
 
         // Provider Catalogue (scoped = one API client per SignalR circuit).
         // Caches provider UI metadata from GET /providers/catalogue in IMemoryCache while

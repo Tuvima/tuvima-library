@@ -127,6 +127,8 @@ public static class ClaimRuleKinds
     public const string Field = "field";
     public const string PriorityPick = "priority_pick";
     public const string Items = "items";
+    public const string IssueAppearances = "issue_appearances";
+    public const string MatchedIssueCredits = "matched_issue_credits";
     public const string Lookup = "lookup";
     public const string Sequence = "sequence";
     public const string PagedSequence = "paged_sequence";

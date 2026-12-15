@@ -70,6 +70,31 @@ public sealed class NfoHintReaderTests : IDisposable
         Assert.False(NfoHintReader.Read(film, NfoTitleKind.Film).HasAnything);
     }
 
+    [Theory]
+    [InlineData("tvdb_season_type", "DVD", "dvd")]
+    [InlineData("episode_group_id", "a12bc", "a12bc")]
+    public void Read_ShowOrderIsSeededAlongsideEpisodeNumbers(string key, string value, string expected)
+    {
+        var file = Touch("Show/Season 1/episode.mkv", "x");
+        Touch("Show/tvshow.nfo", $"<tvshow><{key}>{value}</{key}></tvshow>");
+        Touch("Show/Season 1/episode.nfo", "<episodedetails><season>1</season><episode>3</episode></episodedetails>");
+        var hints = NfoHintReader.Read(file, NfoTitleKind.Episode);
+        Assert.Empty(hints.BridgeIds);
+        var claims = NfoClaimSeeder.Apply([], hints).Claims;
+        Assert.Contains(claims, claim => claim.Key == key && claim.Value == expected);
+        Assert.Contains(claims, claim => claim.Key == MetadataFieldConstants.EpisodeNumber && claim.Value == "3");
+    }
+
+    [Fact]
+    public void Parse_OrderSelectorsCannotInjectPathsOrOverrideAtEpisodeLevel()
+    {
+        var hints = NfoHintReader.Parse("<tvshow><tvdb_season_type>unknown</tvdb_season_type><episode_group_id>../x</episode_group_id></tvshow>",
+            NfoTitleKind.Episode, showLevel: true);
+        Assert.False(hints.HasAnything);
+        Assert.False(NfoHintReader.Parse("<episodedetails><tvdb_season_type>dvd</tvdb_season_type></episodedetails>",
+            NfoTitleKind.Episode).HasAnything);
+    }
+
     [Fact]
     public void Read_EpisodeUsesShowFileIdsAndEpisodeFileNumbers()
     {

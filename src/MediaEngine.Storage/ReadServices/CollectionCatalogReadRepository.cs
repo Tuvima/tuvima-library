@@ -229,11 +229,15 @@ public static class CollectionCatalogReadRepository
                        child.id AS WorkId
                 FROM works child
                 INNER JOIN work_tree ON child.parent_work_id = work_tree.WorkId
+            ),
+            -- Constrain both branches of the ownership view before joining to the recursive tree.
+            member_files AS MATERIALIZED (
+                SELECT work_id, asset_id FROM work_owned_assets WHERE work_id IN (SELECT WorkId FROM work_tree)
             )
             SELECT DISTINCT work_tree.RootWorkId AS WorkId
             FROM work_tree
             INNER JOIN works leaf_w ON leaf_w.id = work_tree.WorkId
-            INNER JOIN work_owned_assets woa ON woa.work_id = work_tree.WorkId
+            INNER JOIN member_files woa ON woa.work_id = work_tree.WorkId
             INNER JOIN media_assets ma ON ma.id = woa.asset_id
             WHERE {visibleAssetPredicate}
               AND {VaultSql.NotVaultAsset("ma.id")}

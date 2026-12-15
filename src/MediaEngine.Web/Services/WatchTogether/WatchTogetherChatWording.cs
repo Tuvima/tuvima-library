@@ -53,17 +53,7 @@ public static class WatchTogetherChatWording
 
     public const string UnblockLabel = "Unblock";
 
-    public const string ReportLabel = "Report";
-
     public const string CancelLabel = "Cancel";
-
-    public const string ReportTitle = "Report this message";
-
-    public const string ReportNoteLabel = "Add a note (optional)";
-
-    public const string ReportSend = "Send report";
-
-    public const string ReportSent = "Report sent.";
 
     public const string Removed = "You were removed from chat.";
 
@@ -86,15 +76,6 @@ public static class WatchTogetherChatWording
         ("sad", "Sad"),
     ];
 
-    /// <summary>The four report reasons, in order: the Social code and the plain sentence.</summary>
-    public static readonly IReadOnlyList<(string Code, string Label)> ReportReasons =
-    [
-        ("threat_of_violence", "A threat of violence"),
-        ("danger_to_someone", "Someone may be in danger"),
-        ("illegal_content", "Illegal content"),
-        ("child_safety", "A child may not be safe"),
-    ];
-
     /// <summary>Said after a person's name in the room's own list: "Maya is typing", "Maya joined", "Maya left", "Maya reacted: Laugh".</summary>
     public const string TypingSuffix = "is typing";
 
@@ -113,7 +94,6 @@ public static class WatchTogetherChatWording
         reacted = ReactedPrefix,
         options = MessageOptions,
         composer = ComposerLabel,
-        note = ReportNoteLabel,
         empty = Empty,
         reactions = Reactions.ToDictionary(reaction => reaction.Code, reaction => reaction.Label),
     };
@@ -149,7 +129,6 @@ public static class WatchTogetherChatWording
     public static string? NoteForError(string? code, WatchTogetherChatCapsDto caps) => code switch
     {
         "too_long" => CharsNote(caps.Chars),
-        "report_limit" => "Too many reports for now. Try again later.",
         _ => null,
     };
 }

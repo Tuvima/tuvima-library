@@ -3,12 +3,37 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using Microsoft.Extensions.Hosting;
 
 namespace MediaEngine.Api.Tests;
 
 /// <summary>Shared pieces of the tests that pin how each background worker uses the shared task list (health pass WP17).</summary>
 internal static class WorkerPin
 {
+    /// <summary>Observe the delay the worker actually armed, then release it without depending on thread scheduling.</summary>
+    public static async Task AssertFailureWaitAsync(
+        BackgroundService worker, RecordingOperationRepository operations, SteppingClock clock,
+        int seconds, WorkSignal? signals = null, string? wakeType = null, int looks = 2)
+    {
+        operations.FailNextLeases(1);
+        await worker.StartAsync(CancellationToken.None);
+        try
+        {
+            var timer = await clock.ExpectTimerAsync(worker, TimeSpan.FromSeconds(seconds));
+            Assert.Equal(1, operations.LeaseCount);
+            clock.Fire(timer);
+            Assert.True(await UntilAsync(() => operations.LeaseCount >= looks, TimeSpan.FromSeconds(10)));
+            if (signals is not null && wakeType is not null)
+            {
+                await AssertWaitsForWorkAsync(operations, signals, wakeType, looks);
+            }
+        }
+        finally
+        {
+            await worker.StopAsync(CancellationToken.None);
+        }
+    }
+
     /// <summary>The claim owner text a worker writes, which is stored on the task row: the machine name and the worker's own suffix.</summary>
     public static string Owner(string suffix) => Environment.MachineName + ":" + suffix;
 

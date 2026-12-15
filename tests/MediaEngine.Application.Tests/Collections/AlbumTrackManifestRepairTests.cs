@@ -68,7 +68,7 @@ public sealed class AlbumTrackManifestRepairTests
         var musicBrainzClient = new MusicBrainzReleaseClient(
             httpFactory,
             new ProviderRateLimiterCoordinator(),
-            NullLogger<MusicBrainzReleaseClient>.Instance);
+            NullLogger<MusicBrainzReleaseClient>.Instance, new MediaEngine.TestSupport.DiscardedResponses());
         var service = new AlbumTrackManifestService(canonicalRepo, client, musicBrainzClient);
         var legacyManifest = """
             {
@@ -161,7 +161,7 @@ public sealed class AlbumTrackManifestRepairTests
         var musicBrainzClient = new MusicBrainzReleaseClient(
             httpFactory,
             new ProviderRateLimiterCoordinator(),
-            NullLogger<MusicBrainzReleaseClient>.Instance);
+            NullLogger<MusicBrainzReleaseClient>.Instance, new MediaEngine.TestSupport.DiscardedResponses());
         var service = new AlbumTrackManifestService(
             canonicalRepo,
             appleClient,
@@ -184,7 +184,7 @@ public sealed class AlbumTrackManifestRepairTests
         Assert.Contains(canonicalRepo.Values, value =>
             value.EntityId == rootWorkId
             && value.Key == MetadataFieldConstants.CoverUrl
-            && value.Value == $"https://coverartarchive.org/release/{releaseId}/front-500");
+            && value.Value == $"https://coverartarchive.org/release/{releaseId}/front-1200");
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public sealed class AlbumTrackManifestRepairTests
             new MusicBrainzReleaseClient(
                 httpFactory,
                 new ProviderRateLimiterCoordinator(),
-                NullLogger<MusicBrainzReleaseClient>.Instance));
+                NullLogger<MusicBrainzReleaseClient>.Instance, new MediaEngine.TestSupport.DiscardedResponses()));
 
         var result = await service.EnsureAlbumTrackManifestAsync(
             rootWorkId,
@@ -304,7 +304,7 @@ public sealed class AlbumTrackManifestRepairTests
             new MusicBrainzReleaseClient(
                 httpFactory,
                 new ProviderRateLimiterCoordinator(),
-                NullLogger<MusicBrainzReleaseClient>.Instance));
+                NullLogger<MusicBrainzReleaseClient>.Instance, new MediaEngine.TestSupport.DiscardedResponses()));
 
         var result = await service.EnsureAlbumTrackManifestAsync(
             rootWorkId,

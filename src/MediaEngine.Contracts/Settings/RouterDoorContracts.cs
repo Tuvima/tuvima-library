@@ -82,6 +82,8 @@ public sealed class RouterDoorPortRequest
 
 public static class RouterDoorSituations
 {
+    public const string AdministratorNeedsPassword = "administrator-needs-password";
+
     /// <summary>The door has not been opened.</summary>
     public const string Closed = "closed";
 

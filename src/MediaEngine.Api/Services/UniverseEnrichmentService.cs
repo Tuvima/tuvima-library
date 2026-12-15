@@ -4,6 +4,7 @@ using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Domain.Jobs;
 using MediaEngine.Domain.Models;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage.Contracts;
@@ -102,7 +103,7 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
                     ReloadMaintenanceSchedule();
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 break;
             }
@@ -115,7 +116,7 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
             {
                 await Task.Delay(LoopInterval, stoppingToken).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 break;
             }
@@ -292,14 +293,19 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
         ResolvedServices services,
         CancellationToken ct)
     {
-        // A work in a library that never looks anything up (a plain kind) is never enriched from Wikidata, by inline batch or sweep (Library setup D38).
-        if (await services.LookupGuard.RefusesAsync(request.EntityId, _logger, "Universe enrichment", ct).ConfigureAwait(false))
-        {
-            return;
-        }
-
         try
         {
+            // The library's lookup policy may have changed after this job was queued.
+            if (await services.LookupGuard.RefusesAsync(request.EntityId, _logger, "Universe enrichment", ct).ConfigureAwait(false))
+            {
+                if (source == Stage3Source.Inline)
+                {
+                    await CompleteInlineJobAsync(request, false, services.JobRepository, ct).ConfigureAwait(false);
+                }
+
+                return;
+            }
+
             var stage3Scope = await ResolveStage3ScopeAsync(
                 request.EntityId,
                 services.WorkRepository,
@@ -392,15 +398,11 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
                 await RunPluginLorePassAsync(lookup, narrativeRoot, services.PluginUniverseLore, ct).ConfigureAwait(false);
                 await MarkStage3EnhancedAsync(services.CanonicalRepository, request.EntityId, ct).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                _logger.LogError(
-                    ex,
-                    "[UNIVERSE-ENRICH] Enhancer phase failed for {Qid} ({EntityId}); leaving item retryable",
-                    request.WorkQid,
-                    request.EntityId);
-
-                return;
+                // Optional enhancement has its own timestamp. Leave that unset for the
+                // maintenance sweep, but finish the already evaluated core operation.
+                _logger.LogWarning(ex, "[UNIVERSE-ENRICH] Optional details remain pending for {Qid}", request.WorkQid);
             }
 
             if (source == Stage3Source.Inline)
@@ -412,9 +414,22 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
                     ct).ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
+        }
+        catch (Exception ex) when (BackgroundJobOutcomeClassifier.Classify(ex, ct) == BackgroundJobOutcomeCategory.TransientDependencyFailure)
+        {
+            // A provider's own timeout must not shut down the host or drop the rest of this batch.
+            _logger.LogWarning("[UNIVERSE-ENRICH] Temporary delay for {Qid} ({Reason})", request.WorkQid, ex.GetType().Name);
+            if (source == Stage3Source.Inline && request.JobId != Guid.Empty)
+            {
+                var delay = ex is RateLimitedDependencyException { RetryAfter: { } requested } && requested > TimeSpan.Zero
+                    ? requested : InlineSilenceWindow;
+                await services.JobRepository.ScheduleRetryForOutcomeAsync(request.JobId, IdentityJobState.QidResolved,
+                    DateTimeOffset.UtcNow + delay, "Waiting for universe metadata.",
+                    BackgroundJobOutcomeCategory.TransientDependencyFailure, ct).ConfigureAwait(false);
+            }
         }
         catch (Exception ex)
         {

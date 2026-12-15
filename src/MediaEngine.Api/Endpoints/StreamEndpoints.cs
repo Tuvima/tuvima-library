@@ -68,8 +68,6 @@ public static class StreamEndpoints
                 return ApiErrors.NotFound($"Asset '{assetId}' not found.");
             }
 
-            // A player reading the file counts as someone watching it (Playing now).
-            activity.NoteRead(assetId);
             if (!File.Exists(asset.FilePathRoot))
             {
                 return Results.Problem(
@@ -77,10 +75,17 @@ public static class StreamEndpoints
                     statusCode: StatusCodes.Status500InternalServerError);
             }
 
+            var reader = await ctx.RequestServices.GetRequiredService<IRequestAuthorityResolver>().ResolveAsync(ctx, ct);
+            activity.NoteRead(assetId, reader: reader);
             var ext = Path.GetExtension(asset.FilePathRoot);
             var mimeType = MimeMap.GetValueOrDefault(ext, "application/octet-stream");
 
             await ByteRangeResponder.WriteFileAsync(ctx, streamer, asset.FilePathRoot, mimeType, headOnly: false, ct);
+            if (ctx.Response.StatusCode is 200 or 206 && ctx.Response.ContentLength is { } bytes)
+            {
+                activity.NoteBytes(bytes);
+            }
+
             return Results.Empty;
         })
         .WithName("StreamAsset")
@@ -101,7 +106,8 @@ public static class StreamEndpoints
             IByteStreamer streamer,
             CancellationToken ct) =>
         {
-            var path = await filmVersions.OpenVersionFileAsync(assetId, label, ct);
+            var reader = await ctx.RequestServices.GetRequiredService<IRequestAuthorityResolver>().ResolveAsync(ctx, ct);
+            var path = await filmVersions.OpenVersionFileAsync(assetId, label, ct, reader);
             if (path is null)
             {
                 return ApiErrors.NotFound($"The '{label}' version of '{assetId}' is not ready.");

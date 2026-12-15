@@ -24,7 +24,8 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class TextTrackWorkerPinTests : IDisposable
 {
-    private readonly WorkSignal _signals = new();
+    private readonly SteppingClock _clock = new(DateTimeOffset.UnixEpoch);
+    private readonly WorkSignal _signals;
     private readonly LibraryMoveTestWorld _world = new(withFiles: true);
     private readonly RecordingOperationRepository _operations;
     private readonly TextTrackRefreshOperationWorker _worker;
@@ -33,8 +34,9 @@ public sealed class TextTrackWorkerPinTests : IDisposable
 
     public TextTrackWorkerPinTests()
     {
+        _signals = new WorkSignal(_clock);
         var files = _world.Files!;
-        _operations = new RecordingOperationRepository(new MediaOperationRepository(files.Database, _signals));
+        _operations = new RecordingOperationRepository(new MediaOperationRepository(files.Database, _signals), _clock);
         var enrichment = new TextTrackEnrichmentWorker(
             new MediaAssetRepository(files.Database),
             new WorkRepository(files.Database),
@@ -86,16 +88,15 @@ public sealed class TextTrackWorkerPinTests : IDisposable
     }
 
     [Fact]
-    public async Task ATaskQueuedWhileTheWorkerIsIdle_IsClaimedWithinASecond_WithoutAShortTimer()
+    public async Task ATaskQueuedWhileTheWorkerIsIdle_IsClaimedWithoutAdvancingTheClock()
     {
         await _worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount >= 1, TimeSpan.FromSeconds(10)));
-        await Task.Delay(300);
+        Assert.NotNull(await _clock.NextTimerAsync(_worker.ExecuteTask!));
         var idle = _operations.LeaseCount;
 
         await QueueAsync(MediaOperationType.TextTrackLyrics, _assetId);
 
-        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount > idle, TimeSpan.FromSeconds(1)));
+        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount > idle, TimeSpan.FromSeconds(10)));
         await _worker.StopAsync(CancellationToken.None);
     }
 
@@ -117,7 +118,7 @@ public sealed class TextTrackWorkerPinTests : IDisposable
             Assert.Equal(TimeSpan.FromMinutes(2), renewal.Duration);
         });
         var leases = _operations.LeaseSnapshot();
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.Zero, TimeSpan.FromSeconds(0.9));
+        Assert.Equal(leases[0].At, leases[1].At);
         Assert.Equal(MediaOperationStatus.NoResult, (await WorkerPin.ReloadAsync(_operations, first.Id)).Status);
         Assert.Equal(MediaOperationStatus.NoResult, (await WorkerPin.ReloadAsync(_operations, second.Id)).Status);
         var targetless = await WorkerPin.ReloadAsync(_operations, third.Id);
@@ -152,14 +153,7 @@ public sealed class TextTrackWorkerPinTests : IDisposable
     [Fact]
     public async Task AfterAnUnexpectedError_TheLoopLooksAgainAfterTwoSeconds()
     {
-        _operations.FailNextLeases(1);
-
-        await _worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount >= 2, TimeSpan.FromSeconds(10)));
-        await _worker.StopAsync(CancellationToken.None);
-
-        var leases = _operations.LeaseSnapshot();
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(1.9), TimeSpan.FromSeconds(4));
+        await WorkerPin.AssertFailureWaitAsync(_worker, _operations, _clock, 2);
     }
 
     private sealed class ThrowingSource : ITextTrackProvider
@@ -185,7 +179,8 @@ public sealed class TextTrackWorkerPinTests : IDisposable
 /// <summary>Pins how the folder job worker uses the shared task list (health pass WP17: written before the move to the shared base).</summary>
 public sealed class FolderJobWorkerPinTests : IDisposable
 {
-    private readonly WorkSignal _signals = new();
+    private readonly SteppingClock _clock = new(DateTimeOffset.UnixEpoch);
+    private readonly WorkSignal _signals;
     private readonly string _root = Path.Combine(Path.GetTempPath(), "tuvima-folder-pin", Guid.NewGuid().ToString("N"));
     private readonly DatabaseConnection _database;
     private readonly ConfigurationDirectoryLoader _config;
@@ -197,6 +192,7 @@ public sealed class FolderJobWorkerPinTests : IDisposable
 
     public FolderJobWorkerPinTests()
     {
+        _signals = new WorkSignal(_clock);
         DapperConfiguration.Configure();
         var allowed = Path.Combine(_root, "allowed");
         _managedPath = Path.Combine(allowed, "Managed");
@@ -232,7 +228,7 @@ public sealed class FolderJobWorkerPinTests : IDisposable
             ],
         });
         _real = new MediaOperationRepository(_database, _signals);
-        _operations = new RecordingOperationRepository(_real);
+        _operations = new RecordingOperationRepository(_real, _clock);
         var vaultLibraries = new VaultLibraryRepository(_database);
         var tracker = new MediaOperationTracker(
             _real, new MediaOperationEventRepository(_database), new NullPublisher(), NullLogger<MediaOperationTracker>.Instance, vaultLibraries);
@@ -291,7 +287,7 @@ public sealed class FolderJobWorkerPinTests : IDisposable
         Assert.Equal(MediaOperationStatus.FailedTerminal, after.Status);
         Assert.Equal("The job has no folder.", after.LastError);
         var leases = _operations.LeaseSnapshot();
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.Zero, TimeSpan.FromSeconds(0.9));
+        Assert.Equal(leases[0].At, leases[1].At);
         Assert.Empty(_operations.Renewals);
     }
 
@@ -340,14 +336,7 @@ public sealed class FolderJobWorkerPinTests : IDisposable
     [Fact]
     public async Task AfterAnUnexpectedError_TheLoopLooksAgainAfterFiveSeconds()
     {
-        _operations.FailNextLeases(1);
-
-        await _worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => _operations.LeaseCount >= 2, TimeSpan.FromSeconds(20)));
-        await _worker.StopAsync(CancellationToken.None);
-
-        var leases = _operations.LeaseSnapshot();
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(4.8), TimeSpan.FromSeconds(8));
+        await WorkerPin.AssertFailureWaitAsync(_worker, _operations, _clock, 5);
     }
 
     private sealed class NullPublisher : IEventPublisher
@@ -498,22 +487,40 @@ public sealed class PeopleEnrichmentWorkerPinTests : IDisposable
         Assert.StartsWith("Contributor lookup needs attention after repeated failures: ", blocked.LastError, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ContributorPausePreservesDeadlineAndDoesNotUseFailureBudget()
+    {
+        var queued = await QueueAsync(MediaOperationType.EnrichmentPeople, Guid.NewGuid());
+        _guard.Pause = TimeSpan.FromMinutes(7);
+        await _worker.StartAsync(CancellationToken.None);
+        Assert.True(await WorkerPin.UntilAsync(() => _real.GetByIdAsync(queued.Id).Result!.Status == MediaOperationStatus.RetryWaiting,
+            TimeSpan.FromSeconds(10)));
+        await _worker.StopAsync(CancellationToken.None);
+        var waiting = await WorkerPin.ReloadAsync(_operations, queued.Id);
+        WorkerPin.AssertRetryIn(waiting.NextRetryAt, _guard.Pause.Value);
+        Assert.Equal(0, waiting.PoisonAttemptCount);
+    }
+
     private sealed class Guard : IExternalLookupGuard
     {
         public bool Blocks { get; set; }
+        public TimeSpan? Pause { get; set; }
 
         public bool BlocksLibrary(string? libraryId) => Blocks;
 
         public IReadOnlyCollection<string> GetBlockedLibraryIds() => [];
 
-        public Task<bool> BlocksEntityAsync(Guid entityId, CancellationToken ct = default) => Task.FromResult(Blocks);
+        public Task<bool> BlocksEntityAsync(Guid entityId, CancellationToken ct = default) => Pause is { } pause
+            ? throw new MediaEngine.Domain.Jobs.RateLimitedDependencyException("Pause", pause)
+            : Task.FromResult(Blocks);
     }
 }
 
 /// <summary>The contributor lookup worker's waits. Its own class so the long waits run beside the other tests.</summary>
 public sealed class PeopleEnrichmentWorkerWaitPinTests : IDisposable
 {
-    private readonly WorkSignal _signals = new();
+    private readonly SteppingClock _clock = new(DateTimeOffset.UnixEpoch);
+    private readonly WorkSignal _signals;
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"tuvima_people_wait_{Guid.NewGuid():N}.db");
     private readonly DatabaseConnection _database;
     private readonly RecordingOperationRepository _operations;
@@ -522,6 +529,7 @@ public sealed class PeopleEnrichmentWorkerWaitPinTests : IDisposable
 
     public PeopleEnrichmentWorkerWaitPinTests()
     {
+        _signals = new WorkSignal(_clock);
         DapperConfiguration.Configure();
         _database = new DatabaseConnection(_path);
         _database.InitializeSchema();
@@ -547,13 +555,6 @@ public sealed class PeopleEnrichmentWorkerWaitPinTests : IDisposable
     [Fact]
     public async Task AfterAnError_TheLoopLooksAgainAfterTenSeconds_AndAfterAnEmptyPassItWaitsForWork()
     {
-        _operations.FailNextLeases(1);
-
-        await _worker.StartAsync(CancellationToken.None);
-        await WorkerPin.AssertWaitsForWorkAsync(_operations, _signals, MediaOperationType.EnrichmentPeopleRemainder, looks: 3);
-        await _worker.StopAsync(CancellationToken.None);
-
-        var leases = _operations.LeaseSnapshot();
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(9.8), TimeSpan.FromSeconds(15));
+        await WorkerPin.AssertFailureWaitAsync(_worker, _operations, _clock, 10, _signals, MediaOperationType.EnrichmentPeopleRemainder, looks: 3);
     }
 }

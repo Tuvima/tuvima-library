@@ -383,9 +383,9 @@ public sealed class DetailComposerServiceTests
     {
         var source = ReadDetailComposerSource();
 
-        Assert.Contains("LoadMusicAlbumSystemViewGroupAsync(collectionId, ct)", source);
-        Assert.Contains("LoadMusicAlbumSystemViewWorksAsync(musicAlbumGroup, ct)", source);
-        Assert.Contains("GetSystemViewDetailWorksAsync(", source);
+        Assert.Contains("SelectMusicAlbumAsync(collectionId,", source);
+        Assert.Contains("LoadMusicAlbumSystemViewWorksAsync(selection.TrackIds, ct)", source);
+        Assert.Contains("GetMusicAlbumTracksAsync(trackIds, ct)", source);
         Assert.Contains("MergeMusicAlbumManifestTracks(ownedWorks, values, row.CoverUrl)", source);
         Assert.Contains("AssetId = work.AssetId", source);
     }
@@ -398,14 +398,15 @@ public sealed class DetailComposerServiceTests
         Assert.Contains("BuildMusicAlbumCompanionAsync(", source);
         Assert.Contains("group.GroupType == CreditGroupType.PrimaryArtists", source);
         Assert.Contains("Guid.TryParse(primaryArtist.EntityId, out primaryArtistId)", source);
-        Assert.Contains("FROM primary_person_media_credits credit", source);
+        Assert.Contains("FROM artist_credits credit", source);
+        Assert.Contains("PersonCreditSql.ScopedCreditsCte(\"artist_credits\"", source);
         Assert.Contains("credit.person_id = @personId", source);
         Assert.Contains("credit.credit_key = 'artist'", source);
         Assert.Contains("SELECT DISTINCT COALESCE(p.id, w.id)", source);
         Assert.DoesNotContain("SELECT DISTINCT COALESCE(gp.id, p.id, w.id)", source);
         Assert.Contains("ownedAlbumRootIds.Remove(currentAlbumRootWorkId)", source);
         var companionComposer = source[
-            source.IndexOf("BuildMusicAlbumCompanionAsync(", StringComparison.Ordinal)..source.IndexOf("LoadOwnedMusicAlbumRootIdsForArtistAsync(", StringComparison.Ordinal)];
+            source.IndexOf("BuildMusicAlbumCompanionAsync(", StringComparison.Ordinal)..source.IndexOf("LoadOwnedMusicAlbumCreditsAsync(", StringComparison.Ordinal)];
         Assert.DoesNotContain(".Take(3)", companionComposer);
         Assert.Contains("MusicAlbumCompanion = musicAlbumCompanion", source);
         Assert.Contains("DetailEntityType.MusicAlbum => BuildMusicAlbumActions()", source);
@@ -640,10 +641,10 @@ public sealed class DetailComposerServiceTests
         Assert.Contains("(string?)StringValue(row.WorkDisplayOverridesJson)", source, StringComparison.Ordinal);
         Assert.DoesNotContain("collectionId = collectionId.ToString()", source, StringComparison.Ordinal);
         Assert.Contains("LEFT JOIN collection_items ci ON ci.work_id = w.id AND ci.collection_id = @collectionId", source);
-        Assert.Contains("OR ci.collection_id = @collectionId", source);
+        Assert.Contains("SELECT work_id FROM collection_items WHERE collection_id = @collectionId", source);
         Assert.Contains("_collectionCatalog.GetItemsAsync(", source);
-        Assert.Contains("OR w.id IN @resolvedWorkIds", source);
-        Assert.Contains("resolvedWorkIds.Select(GuidSql.ToBlob).ToArray()", source);
+        Assert.Contains("SELECT unhex(value) FROM json_each(@resolvedWorkIds)", source);
+        Assert.Contains("resolvedWorkIds = GuidSql.ToJsonHexArray", source);
         Assert.Contains("work with { HasAsset = true, IsCatalogOnly = false, Ownership = \"Owned\" }", source);
         Assert.DoesNotContain("entityType = InferCollectionEntityType(works)", source);
         Assert.Contains("ORDER BY COALESCE(ci.sort_order, 9999)", source);
@@ -1048,7 +1049,8 @@ public sealed class DetailComposerServiceTests
             "src/MediaEngine.Application/Details/Internals/ProviderSourceLinkResolver.cs"));
         var contracts = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/MediaEngine.Contracts/Details/DetailDtos.cs"));
 
-        Assert.Contains("SourceLinks = BuildExternalSourceLinks(detail.WikidataQid", source);
+        Assert.Contains("SourceLinks = await WithArtworkCreditAsync(", source);
+        Assert.Contains("BuildExternalSourceLinks(detail.WikidataQid", source);
         // details-page-bottom D8: no Series link is added beside the title's own Wikidata link.
         Assert.DoesNotContain("\"wikidata-series\"", source);
         Assert.DoesNotContain("\"Series on Wikidata\"", source);

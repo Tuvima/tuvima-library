@@ -2,13 +2,20 @@
 @namespace MediaEngine.Web.Components.Pages
 @using MediaEngine.Web.Components.Settings
 @using MediaEngine.Web.Services.Navigation
+@implements IDisposable
+@inject ActiveProfileSessionService Profiles
+@inject DashboardSessionAccessor Session
+@inject UIOrchestratorService Orchestrator
+@inject ILogger<RecycleBinPage> Logger
 @inject IStringLocalizer<SharedStrings> L
 
-<PageTitle>@L["RecycleBinPage_RecycleBinLibrary"]</PageTitle>
-@* Reachable from the top bar's profile menu and from a library page; the type in the address narrows it to where the person came from. *@
-<div class="recycle-bin-page">
-    <RecycleBinSection MediaType="@Type" />
-</div>
+@if (_allowed)
+{
+    <PageTitle>@L["RecycleBinPage_RecycleBinLibrary"]</PageTitle>
+    <div class="recycle-bin-page">
+        <RecycleBinSection @key="_check" MediaType="@Type" />
+    </div>
+}
 
 @code {
     // The address this page was routed with (see RoutedPageQuery).
@@ -16,4 +23,55 @@
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     private string? Type => RoutedPageQuery.From(RoutedUri ?? Navigation.Uri).String("type");
+
+    private bool _allowed;
+    private bool _disposed;
+    private int _check;
+
+    protected override Task OnInitializedAsync()
+    {
+        Session.OnAuthorityChanged += ProfileChanged;
+        Orchestrator.OnProfileChanged += ProfileChanged;
+        return CheckAccessAsync();
+    }
+
+    private void ProfileChanged() => _ = InvokeAsync(async () =>
+    {
+        if (_disposed) return;
+        _allowed = false;
+        StateHasChanged();
+        await CheckAccessAsync();
+        if (!_disposed) StateHasChanged();
+    });
+
+    private async Task CheckAccessAsync()
+    {
+        // Recheck grants even on a direct visit. A cached adult profile can outlive a switch.
+        var check = ++_check;
+        try
+        {
+            var profiles = await Profiles.RefreshProfilesAsync();
+            if (_disposed || check != _check) return;
+            _allowed = Session.CanBrowseRecycleBin
+                && profiles.Any(p => p.Id == Session.ActiveProfileId && !p.IsRestricted);
+        }
+        catch (Exception exception)
+        {
+            if (_disposed || check != _check) return;
+            Logger.LogWarning(exception, "Could not verify the active profile for the Recycle bin.");
+            _allowed = false;
+        }
+
+        if (!_allowed)
+        {
+            Navigation.NavigateTo("/", replace: true);
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Session.OnAuthorityChanged -= ProfileChanged;
+        Orchestrator.OnProfileChanged -= ProfileChanged;
+    }
 }
