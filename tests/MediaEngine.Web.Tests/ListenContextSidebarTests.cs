@@ -316,8 +316,14 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
         Assert.Equal(phone ? 1 : 0, cut.FindAll(".playback-full--phone").Count);
         // The phone owns its inline chapter list. Desktop routes the dock tool to the page.
         var chapterTools = cut.FindComponents<ListenDockTool>().Where(tool => tool.Instance.PanelKey == "chapters").ToList();
-        if (phone) Assert.Empty(chapterTools);
-        else Assert.True(Assert.Single(chapterTools).Instance.Inline);
+        if (phone)
+        {
+            Assert.Empty(chapterTools);
+        }
+        else
+        {
+            Assert.True(Assert.Single(chapterTools).Instance.Inline);
+        }
         Assert.Equal(phone ? 1 : 0, cut.FindAll("[data-playback-tool-row] [data-playback-tool='Chapters']").Count);
         Assert.Equal(requestVersion, playback.PlaybackRequestVersion);
     }
