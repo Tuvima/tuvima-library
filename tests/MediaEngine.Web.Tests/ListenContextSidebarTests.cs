@@ -314,10 +314,16 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
 
         Assert.True(device.IsMobile);
         Assert.Equal(phone ? 1 : 0, cut.FindAll(".playback-full--phone").Count);
-        // The phone's collapsed bar has no tools and its expanded player holds Chapters in its one tool row, as a sheet over the view; the desktop bar hosts
-        // Chapters, and it follows the open page inline.
+        // The phone owns its inline chapter list. Desktop routes the dock tool to the page.
         var chapterTools = cut.FindComponents<ListenDockTool>().Where(tool => tool.Instance.PanelKey == "chapters").ToList();
-        Assert.Equal(!phone, Assert.Single(chapterTools).Instance.Inline);
+        if (phone)
+        {
+            Assert.Empty(chapterTools);
+        }
+        else
+        {
+            Assert.True(Assert.Single(chapterTools).Instance.Inline);
+        }
         Assert.Equal(phone ? 1 : 0, cut.FindAll("[data-playback-tool-row] [data-playback-tool='Chapters']").Count);
         Assert.Equal(requestVersion, playback.PlaybackRequestVersion);
     }
@@ -651,8 +657,12 @@ public sealed class ListenContextSidebarTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.Empty(phoneFull.FindAll("[data-playback-speed-view]")));
         Assert.True(playback.IsPlaying);
         Assert.Equal(120, playback.CurrentTimeSeconds);
-        var chapters = phoneFull.FindComponents<ListenDockTool>().Single(tool => tool.Instance.PanelKey == "chapters");
-        await cut.InvokeAsync(() => chapters.Instance.OpenAsync());
+        await phoneFull.Find("button[aria-label='Chapters']").ClickAsync();
+        Assert.Single(phoneFull.FindComponents<ChaptersPanel>());
+        await phoneFull.Find("button[aria-label='Chapters']").ClickAsync();
+        Assert.Single(phoneFull.FindComponents<ChaptersPanel>());
+        Assert.Equal(120, playback.CurrentTimeSeconds);
+        Assert.True(playback.IsPlaying);
         cut.WaitForAssertion(() =>
         {
             Assert.Equal("chapters", workspace.For(playback).ActivePanelKey);

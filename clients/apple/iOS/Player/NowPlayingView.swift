@@ -1,4 +1,5 @@
 import SwiftUI
+import MediaPlayer
 import TuvimaCore
 
 /// The panels of the music and audiobook players and of the video player. One is open at a time.
@@ -11,11 +12,19 @@ enum PlayerPanel: String, Identifiable {
 
 /// The full-screen Now playing of a song or an audiobook (mock sheet screen 2 and the contract's phone rows): a close
 /// chevron, "Playing from ..." and the "..." menu; the cover; the title line; the timeline; the transport; and a row of
-/// bare icons with small labels, ending in AirPlay. Closing it, by the chevron or a swipe down, leaves playback going.
-/// There is no volume control: the phone's own buttons set the volume.
+/// accessible icons, ending in AirPlay. Closing it, by the chevron or a swipe down, leaves playback going.
+/// The system volume view observes the active audio route.
 struct NowPlayingView: View {
     @EnvironmentObject private var playback: PlaybackCoordinator
     @State private var panel: PlayerPanel?
+    @State private var inlinePanel: PlayerPanel?
+    @State private var showingDetails = false
+    @State private var returnToLyrics = false
+    @State private var chapterReveal = 0
+    @State private var controlsHidden = false
+    @GestureState private var touching = false
+    @State private var interaction = 0
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var drag: CGFloat = 0
 
     var body: some View {
@@ -31,43 +40,107 @@ struct NowPlayingView: View {
         .gesture(
             DragGesture(minimumDistance: 24)
                 .onChanged { value in
-                    if value.translation.height > abs(value.translation.width) { drag = value.translation.height }
+                    if inlinePanel == nil && value.translation.height > abs(value.translation.width) { drag = value.translation.height }
                 }
                 .onEnded { value in
                     if drag > 0 && value.predictedEndTranslation.height > 220 { playback.closeScreen() }
                     withAnimation(.spring(duration: 0.25)) { drag = 0 }
                 }
         )
-        .accessibilityAction(.escape) { playback.closeScreen() }
+        .simultaneousGesture(DragGesture(minimumDistance: 0)
+            .updating($touching) { _, state, _ in state = true }
+            .onEnded { _ in wake() })
+        .accessibilityAction(.escape) { closePanelOrPlayer() }
+        .task(id: interaction) {
+            guard playback.isPlaying, panel == nil, !showingDetails, !touching, !voiceOver else { return }
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            controlsHidden = true
+        }
+        .onChange(of: playback.isPlaying) { _, _ in wake() }
+        .onChange(of: touching) { _, _ in wake() }
+        .onChange(of: voiceOver) { _, _ in wake() }
+        .onChange(of: showingDetails) { _, _ in wake() }
+        .onChange(of: panel) { _, _ in wake() }
         .sheet(item: $panel) { PlayerPanelSheet(panel: $0) }
         // A panel belongs to the item it was opened for.
-        .onChange(of: playback.current?.kind) { _, _ in panel = nil }
+        .onChange(of: playback.current?.kind) { _, _ in
+            showingDetails = false
+            panel = nil
+            inlinePanel = nil
+            returnToLyrics = false
+            wake()
+        }
+    }
+
+    private func wake() {
+        controlsHidden = false
+        interaction += 1
+    }
+
+    private func closePanelOrPlayer() {
+        if inlinePanel == nil { playback.closeScreen() }
+        else { inlinePanel = inlinePanel == .queue && returnToLyrics ? .lyrics : nil }
+        wake()
+    }
+
+    private func select(_ key: String) {
+        wake()
+        switch key {
+        case "queue":
+            if inlinePanel == .queue { closePanelOrPlayer() }
+            else {
+                returnToLyrics = inlinePanel == .lyrics
+                inlinePanel = .queue
+            }
+        case "lyrics": inlinePanel = inlinePanel == .lyrics ? nil : .lyrics
+        case "chapters":
+            inlinePanel = .chapters
+            chapterReveal += 1
+        default: panel = PlayerPanel(rawValue: key)
+        }
     }
 
     private func content(_ item: PlaybackQueueEntry) -> some View {
         VStack(spacing: TuvimaTokens.space3) {
             topLine(item)
-            GeometryReader { proxy in
-                let side = max(0, min(proxy.size.width, proxy.size.height))
-                ArtworkImage(path: item.artworkPath)
-                    .frame(width: side, height: side)
-                    .clipShape(RoundedRectangle(cornerRadius: TuvimaTokens.radiusXl))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay { loading }
-                    .accessibilityHidden(true)
+            if inlinePanel != nil { titleLine(item) }
+            switch inlinePanel {
+            case .lyrics: LyricsPanel()
+            case .queue: QueuePanel()
+            case .chapters: ChaptersPanel(reveal: chapterReveal)
+            default:
+                GeometryReader { proxy in
+                    let side = max(0, min(proxy.size.width, proxy.size.height))
+                    ArtworkImage(path: item.artworkPath)
+                        .frame(width: side, height: side)
+                        .clipShape(RoundedRectangle(cornerRadius: TuvimaTokens.radiusXl))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .overlay { loading }
+                        .accessibilityHidden(true)
+                }
+                titleLine(item)
             }
-            titleLine(item)
-            PlayerTimelineView()
-            NowPlayingTransport(kind: item.kind)
-            // Each second, so a running Sleep timer counts down on its tool.
-            TimelineView(.periodic(from: .now, by: 1)) { _ in tools(item) }
+            if !controlsHidden {
+                PlayerTimelineView(touched: wake)
+                NowPlayingTransport(kind: item.kind, inQueue: inlinePanel == .queue)
+                if item.kind == .music {
+                    HStack {
+                        Image(systemName: "speaker.fill").accessibilityHidden(true)
+                        SystemVolume().frame(height: 32)
+                        Image(systemName: "speaker.wave.3.fill").accessibilityHidden(true)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(TuvimaTokens.textSecondaryColor)
+                }
+                TimelineView(.periodic(from: .now, by: 1)) { _ in tools(item) }
+            }
         }
         .padding(.bottom, TuvimaTokens.space2)
     }
 
     private func topLine(_ item: PlaybackQueueEntry) -> some View {
         HStack(spacing: 0) {
-            BareIconButton(label: "Close", systemImage: "chevron.down") { playback.closeScreen() }
+            BareIconButton(label: "Close", systemImage: "chevron.down") { closePanelOrPlayer() }
             Text(PlayerWords.playingFrom(playback.queueSource) ?? PlayerWords.nowPlaying)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(TuvimaTokens.textSecondaryColor)
@@ -110,12 +183,28 @@ struct NowPlayingView: View {
             ? Chapters.name(playback.chapters, index: playback.chapterIndex) : nil
         return HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.title3.bold()).foregroundStyle(TuvimaTokens.textPrimary).lineLimit(2)
+                Text(item.title).font(.custom("InterVariable", size: 20, relativeTo: .title3).bold()).foregroundStyle(TuvimaTokens.textPrimary).lineLimit(2)
                 if let line = LockScreen.line2(item, chapter: chapter) {
-                    Text(line).font(.subheadline).foregroundStyle(TuvimaTokens.textSecondaryColor).lineLimit(1)
+                    Text(line).font(.custom("InterVariable", size: 15, relativeTo: .subheadline)).foregroundStyle(TuvimaTokens.textSecondaryColor).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if item.kind == .audiobook {
+                BareIconButton(label: "Book details", systemImage: "info.circle") { showingDetails = true }
+                    .sheet(isPresented: $showingDetails) {
+                        NavigationStack {
+                            List {
+                                Text(item.title).font(.headline)
+                                if let author = item.author { Text(author) }
+                                if let chapter { Text(chapter) }
+                                if let duration = item.durationSeconds { Text(PlayerText.time(duration)) }
+                            }
+                            .navigationTitle("Book details")
+                            .toolbar { Button("Done") { showingDetails = false } }
+                        }
+                        .presentationDetents([.medium, .large])
+                    }
+            }
             if item.kind == .music && item.workID != nil {
                 ForEach(SongReaction.allCases, id: \.self) { choice in
                     let on = playback.reaction == choice
@@ -155,18 +244,29 @@ struct NowPlayingView: View {
         )
         return HStack(alignment: .top, spacing: 0) {
             ForEach(controls) { control in
-                Button { panel = PlayerPanel(rawValue: control.key) } label: { ToolLabel(control: control) }
+                Button { select(control.key) } label: {
+                    ToolLabel(control: control, iconOnly: true, position: control.key == "chapters"
+                        ? "\(playback.chapterIndex + 1)/\(playback.chapters.count)" : nil)
+                        .background(inlinePanel?.rawValue == control.key ? TuvimaTokens.bgSurfaceHover : Color.clear, in: Capsule())
+                }
                     .buttonStyle(.plain)
                     .accessibilityLabel(control.badge.map { "\(control.label) \($0)" } ?? control.label)
             }
-            VStack(spacing: TuvimaTokens.space1) {
-                AirPlayButton().frame(width: TuvimaTokens.tapTarget, height: 28)
-                Text(PlayerWords.airPlay).font(.caption2).foregroundStyle(TuvimaTokens.textPrimary)
-                    .accessibilityHidden(true)
-            }
-            .frame(maxWidth: .infinity, minHeight: TuvimaTokens.tapTarget + TuvimaTokens.space2)
+            AirPlayButton()
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .accessibilityLabel(PlayerWords.airPlay)
         }
     }
+}
+
+private struct SystemVolume: UIViewRepresentable {
+    func makeUIView(context: Context) -> MPVolumeView {
+        let volume = MPVolumeView()
+        volume.showsRouteButton = false
+        return volume
+    }
+
+    func updateUIView(_ view: MPVolumeView, context: Context) {}
 }
 
 /// The transport row. It follows the clock (Previous dims and chapters move with the position), so it redraws alone.
@@ -174,6 +274,7 @@ private struct NowPlayingTransport: View {
     @EnvironmentObject private var playback: PlaybackCoordinator
     @EnvironmentObject private var clock: PlayerClock
     let kind: PlaybackKind
+    let inQueue: Bool
 
     var body: some View {
         let controls = PlayerControls.transport(
@@ -182,7 +283,7 @@ private struct NowPlayingTransport: View {
             shuffle: playback.playQueue.isShuffled, repeatChoice: playback.repeatChoice
         )
         HStack(spacing: 0) {
-            ForEach(controls) { control in
+            ForEach(controls.filter { !inQueue || !["shuffle", "repeat"].contains($0.key) }) { control in
                 let isPlay = control.key == "play-pause"
                 TransportButton(
                     control: control, repeatChoice: playback.repeatChoice,

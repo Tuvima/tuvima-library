@@ -662,3 +662,5 @@ html[data-form-factor="phone"] .layout-shell__activity-slot ::deep .tl-icon-root
 .layout-shell__container {
     width: 100%;
 }
+
+.playback-app-frame__audio-dock[data-idle-dock] { display: none; }
