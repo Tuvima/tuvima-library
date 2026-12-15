@@ -45,14 +45,16 @@ internal static class RetailCandidateArtworkPreview
         try
         {
             using var client = httpFactory.CreateClient("cover_download");
-            using var response = await client.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(8));
+            using var response = await client.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
                 return null;
             }
-            var bytes = await BoundedHttpContent.ReadImageAsync(response.Content, ct);
+            var bytes = await BoundedHttpContent.ReadImageAsync(response.Content, timeout.Token);
             using var bitmap = SKBitmap.Decode(bytes);
-            if (bitmap is null || bitmap.Width < 1 || bitmap.Height < 1)
+            if (bitmap is null || bitmap.Width <= 1 || bitmap.Height <= 1)
             {
                 return null;
             }

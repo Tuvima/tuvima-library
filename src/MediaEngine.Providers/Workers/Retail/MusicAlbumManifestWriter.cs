@@ -312,15 +312,19 @@ public sealed class MusicAlbumManifestWriter
                 },
             };
 
-            var hasManagedCover = rootValues.Any(value =>
+            var hasRemoteCover = rootValues.Any(value =>
                 (value.Key is MetadataFieldConstants.Cover or MetadataFieldConstants.CoverUrl)
-                && !string.IsNullOrWhiteSpace(value.Value));
-            if (!hasManagedCover && !string.IsNullOrWhiteSpace(release.CoverUrl))
+                && Uri.TryCreate(value.Value, UriKind.Absolute, out var address)
+                && address.Scheme is "http" or "https");
+            // Keep a local display URL intact while making the release art available to the cover pass.
+            if (!hasRemoteCover && !string.IsNullOrWhiteSpace(release.CoverUrl))
             {
                 values.Add(new CanonicalValue
                 {
                     EntityId = rootWorkId,
-                    Key = MetadataFieldConstants.CoverUrl,
+                    Key = rootValues.Any(row => row.Key == MetadataFieldConstants.CoverUrl)
+                        ? MetadataFieldConstants.Cover
+                        : MetadataFieldConstants.CoverUrl,
                     Value = release.CoverUrl,
                     LastScoredAt = DateTimeOffset.UtcNow,
                     WinningProviderId = WellKnownProviders.MusicBrainz,

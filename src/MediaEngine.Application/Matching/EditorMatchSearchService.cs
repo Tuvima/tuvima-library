@@ -8,6 +8,7 @@ using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
+using MediaEngine.Providers.Services;
 
 namespace MediaEngine.Application.Matching;
 
@@ -208,6 +209,12 @@ public sealed class EditorMatchSearchService(
         {
             // Nothing found and nothing failed: try once more with the punctuation taken out ("Spider-Man: Homecoming" against "Spider Man Homecoming").
             var plain = WithoutPunctuation(fields);
+            if (kindId == EditorKinds.Album && fields.TryGetValue(EditorMatchFieldIds.Album, out var album)
+                && !string.IsNullOrWhiteSpace(album) && MusicAlbumIdentity.SearchTitle(album) is { Length: > 0 } title && title != album)
+            {
+                plain[EditorMatchFieldIds.Album] = title;
+            }
+
             if (!SameFields(plain, fields) && HasSearchWords(plain, lookup))
             {
                 var second = await search.SearchAsync(entityId, BuildRequest(kindId, kind, provider.Name, plain, read, lookup), ct).ConfigureAwait(false);

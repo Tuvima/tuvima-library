@@ -26,6 +26,27 @@ public sealed class EditorCurrentMatchServiceTests : IDisposable
     private readonly MemoryCache _previews = new(new MemoryCacheOptions());
 
     [Fact]
+    public async Task MusicPrefersTheSavedRecordingAndReleaseOverTheSharedGroup()
+    {
+        var album = _world.Work("Music", "parent", "Jagged Little Pill");
+        var song = _world.Work("Music", "child", "Track", album, 1);
+        _world.File(song, "Track.flac");
+        var release = Guid.NewGuid().ToString("D");
+        var recording = Guid.NewGuid().ToString("D");
+        var group = Guid.NewGuid().ToString("D");
+        foreach (var item in new[] { album, song })
+        {
+            _world.Canonical(item, BridgeIdKeys.MusicBrainzReleaseGroupId, group);
+            _world.Canonical(item, BridgeIdKeys.MusicBrainzReleaseId, release);
+        }
+
+        _world.Canonical(song, BridgeIdKeys.MusicBrainzRecordingId, recording);
+        var service = Service(new TvdbSpy(), connected: false);
+        Assert.Equal(release, (await service.ReadAsync(album))!.Record!.ProviderItemId);
+        Assert.Equal(recording, (await service.ReadAsync(song))!.Record!.ProviderItemId);
+    }
+
+    [Fact]
     public async Task AMatchedShow_IsReadFromTheProviderByItsTheTvdbId_WithNoTextSearch()
     {
         var handler = new TvdbSpy();

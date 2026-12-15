@@ -251,6 +251,19 @@ public sealed class EditorMusicMatchFlowTests : AsyncBunitContext
         Assert.Equal("Search", cut.Find("[data-testid=music-flow-search]").TextContent.Trim());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UnresolvedReleaseExplainsWhyTheMatchWasNotStaged(bool answered)
+    {
+        _placement = answered ? new EditorMatchPlacementDto { AlbumUnresolved = true, BlockedReason = "Check the album first." } : null;
+        var cut = Open();
+        cut.WaitForElement("[data-testid=match-verdict]");
+        cut.FindAll("button").First(button => button.TextContent.Trim() == "Apply match").Click();
+        Assert.Contains(answered ? "Check the album first." : "Could not verify", cut.WaitForElement("[data-testid=match-album-problem]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(_session.Pending.Changes);
+    }
+
     [Fact]
     public void Applying_StagesTheMatch_TheAlbumMove_AndAManagedFileMove()
     {

@@ -9194,6 +9194,9 @@
   <data name="EditorFooter_MoveDetail" xml:space="preserve">
     <value>Managed folder · {0} → {1}</value>
   </data>
+  <data name="EditorMatchPanel_CheckAlbum" xml:space="preserve">
+    <value>Could not verify the destination album. Check the album match and try again.</value>
+  </data>
   <data name="EditorMatchPanel_SeriesFirst" xml:space="preserve">
     <value>This video's file already moves with a series change you made. Save the series change first, then change the match.</value>
   </data>

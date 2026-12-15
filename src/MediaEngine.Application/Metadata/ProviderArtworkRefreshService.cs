@@ -101,19 +101,20 @@ internal sealed class ProviderArtworkRefreshService(
 
         if (!string.IsNullOrWhiteSpace(target.CoverUrl))
         {
-            await coverArtWorker.DownloadAndPersistAsync(
+            var available = await coverArtWorker.DownloadAndPersistAsync(
                 representativeAssetId,
                 target.WorkQid,
                 ct,
-                target.CoverUrl);
+                target.CoverUrl,
+                preservePreferred: true);
             var refreshedArtwork = await artworkScopeService.BuildScopedArtworkEnvelopeAsync(scope, ct);
             var coverCount = refreshedArtwork.Slots
                 .FirstOrDefault(slot => string.Equals(slot.AssetType, "CoverArt", StringComparison.OrdinalIgnoreCase))
                 ?.Variants.Count ?? 0;
             return ArtworkScopeService.CreateProviderArtworkRefreshEnvelope(
-                status: coverCount > 0 ? "Completed" : "NoImages",
-                skippedReason: coverCount > 0 ? null : "no_cover_available",
-                message: coverCount > 0
+                status: available && coverCount > 0 ? "Completed" : "NoImages",
+                skippedReason: available && coverCount > 0 ? null : "no_cover_available",
+                message: available && coverCount > 0
                     ? "The provider cover is available in managed artwork."
                     : "The provider did not supply a usable cover for this item.",
                 mediaType: scope.MediaType,
