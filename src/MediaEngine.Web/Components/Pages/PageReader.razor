@@ -29,7 +29,10 @@
 
 <link href="css/page-reader.css" rel="stylesheet" />
 
-<ReaderFrame State="FrameState" Class="pr-reader" data-background="@_background" Title="@_title" Subtitle="@_subtitle" Tools="Tools"
+<ReaderFrame State="FrameState" ProfileId="PreferencesAccessor.ActiveProfileId" RightToLeft="_rtl"
+             OnPrevious="@(() => CallScriptAsync("prev"))" OnNext="@(() => CallScriptAsync("next"))"
+             OnToggleFit="PdfFitToggle" FitWidth="@(_fit == "width")"
+             Class="pr-reader" data-background="@_background" Title="@_title" Subtitle="@_subtitle" Tools="Tools"
              SearchLabel="@L["PageReader_SearchInFile"].Value" OpenPanel="OpenTool" IsPageBookmarked="@(MyBookmarkOnPage is not null)"
              LiveText="@CountText" Announcement="@_announcement" ErrorMessage="@_errorMessage" CanRetry="_canRetry"
              OnClose="ExitReader" OnToolClick="OnToolClick" OnBookmarkToggle="ToggleBookmarkAsync" OnPanelClose="ClosePanelAsync" OnRetry="RetryAsync">
@@ -568,6 +571,10 @@
         await CallScriptAsync("setLayout", LayoutValue);
         await SaveChoiceAsync(reading => PageReaderProfileSettings.SetLayout(reading, AssetId, value));
     }
+
+    private EventCallback PdfFitToggle => _kind == "pdf"
+        ? EventCallback.Factory.Create(this, () => SetFitAsync(_fit == "width" ? "page" : "width"))
+        : default;
 
     private async Task SetFitAsync(string value)
     {

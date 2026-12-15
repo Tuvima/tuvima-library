@@ -970,6 +970,18 @@
   <data name="ReaderFrame_ReadingSettings" xml:space="preserve">
     <value>Réglages de lecture</value>
   </data>
+  <data name="ViewDocumentViewer_PreviousPage" xml:space="preserve">
+    <value>Page précédente</value>
+  </data>
+  <data name="ViewDocumentViewer_NextPage" xml:space="preserve">
+    <value>Page suivante</value>
+  </data>
+  <data name="ViewDocumentViewer_FitToWidth" xml:space="preserve">
+    <value>Ajuster à la largeur</value>
+  </data>
+  <data name="ReaderFrame_TapHint" xml:space="preserve">
+    <value>Touchez le centre pour afficher les commandes de lecture.</value>
+  </data>
   <data name="ReaderFrame_Close" xml:space="preserve">
     <value>Fermer</value>
   </data>

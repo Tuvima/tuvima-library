@@ -5,10 +5,10 @@
 // A page source gives the module pages to draw. The comic source asks the Engine for the page list and page pictures
 // through the Dashboard (/engine-book/{id}/pages); the PDF source (added in the same file) draws with PDF.js.
 
+import { bindReaderChrome } from "./reader-chrome.js";
 import { barKeyAction, buildViews, chooseWidth as pickWidth, effectiveLayout as layoutFor, findHits, isRightToLeft, keyAction, normalizeForSearch, tapAction, viewIndexOf } from "./page-reader-layout.js";
 
 const STORAGE_KEY = "tuvima.pageReader.v1";
-const CHROME_HIDE_MS = 3000;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 
@@ -60,7 +60,6 @@ export async function open(host, baseUrl, options, dotnet) {
         current: 1,
         zoom: { z: 1, x: 0, y: 0 },
         paused: false,
-        chromeTimer: 0,
         resizeTimer: 0,
         pointers: new Map(),
         gesture: null,
@@ -92,7 +91,6 @@ export async function open(host, baseUrl, options, dotnet) {
     wireInput();
     state.current = clamp(options.startPage || 1, 1, state.pages.length);
     render();
-    showChrome();
     return { ok: true, code: "ok", message: "", pageCount: state.pages.length, rightToLeft: state.rtl };
 }
 
@@ -128,7 +126,7 @@ export function dispose() {
     state.disposed = true;
     clearTimeout(state.peekTimer);
     state.grid?.observer.disconnect();
-    clearTimeout(state.chromeTimer);
+    state.chrome?.dispose();
     clearTimeout(state.resizeTimer);
     state.scrollObserver?.disconnect();
     for (const undo of state.cleanup) {
@@ -716,38 +714,7 @@ function applyBackground() {
 export function setInputPaused(paused) {
     if (state) {
         state.paused = !!paused;
-        if (paused) {
-            showChrome(true);
-        } else {
-            showChrome();
-        }
-    }
-}
-
-// ---- Bars -------------------------------------------------------------------------------------------------------
-
-export function showChrome(hold) {
-    if (!state) {
-        return;
-    }
-
-    state.shell.dataset.chrome = "shown";
-    clearTimeout(state.chromeTimer);
-    if (!hold && !state.paused) {
-        state.chromeTimer = setTimeout(() => {
-            if (state && !state.paused && !state.shell.querySelector(".rf-bar:hover")) {
-                state.shell.dataset.chrome = "hidden";
-            }
-        }, CHROME_HIDE_MS);
-    }
-}
-
-function toggleChrome() {
-    if (state.shell.dataset.chrome === "shown") {
-        clearTimeout(state.chromeTimer);
-        state.shell.dataset.chrome = "hidden";
-    } else {
-        showChrome();
+        state.chrome?.setPaused(state.paused);
     }
 }
 
@@ -766,21 +733,10 @@ function wireInput() {
     on(stage, "pointercancel", onPointerCancel);
     on(stage, "wheel", onWheel, { passive: false });
     on(document, "keydown", onKeyDown);
-    on(state.shell, "pointermove", onShellPointerMove);
+    state.chrome = bindReaderChrome(state.shell);
     on(state.shell, "pointermove", onSliderPointer);
     on(state.shell, "pointerdown", onSliderPointer);
     on(state.shell, "pointerleave", hidePeek);
-    // While focus is in the top line or slider they stay; when focus leaves, the usual fade resumes.
-    on(state.shell, "focusin", event => {
-        if (event.target?.closest?.(".rf-bar")) {
-            showChrome(true);
-        }
-    });
-    on(state.shell, "focusout", event => {
-        if (event.target?.closest?.(".rf-bar") && !event.relatedTarget?.closest?.(".rf-bar")) {
-            showChrome();
-        }
-    });
     on(document, "pointerup", hidePeek);
     on(document, "pointercancel", hidePeek);
     on(window, "resize", onResize);
@@ -934,14 +890,6 @@ export function unmountPageGrid() {
     }
 }
 
-function onShellPointerMove(event) {
-    const rect = state.shell.getBoundingClientRect();
-    const nearEdge = event.clientY - rect.top < 90 || rect.bottom - event.clientY < 90;
-    if (event.pointerType === "mouse" && nearEdge) {
-        showChrome();
-    }
-}
-
 function onResize() {
     clearTimeout(state.resizeTimer);
     state.resizeTimer = setTimeout(() => {
@@ -956,6 +904,8 @@ function onKeyDown(event) {
         return;
     }
 
+    if (event.key === "Escape" && document.fullscreenElement) return;
+
     // Esc closes the innermost thing first (a panel or the end card), even while a panel has the page keys paused.
     // (Tizen and webOS remotes send Back as a key code with no useful name.)
     if (keyAction(event.key, false, false) === "close" || event.keyCode === 461 || event.keyCode === 10009) {
@@ -969,6 +919,8 @@ function onKeyDown(event) {
     }
 
     const target = event.target;
+    if (target?.closest?.(".rf-tap-hint")) return;
+
     // Inside the top line or slider the arrow keys move between the tools instead of turning the page (TV remote).
     const bar = target?.closest ? target.closest(".rf-bar") : null;
     if (bar) {
@@ -999,11 +951,11 @@ function onKeyDown(event) {
                 return;
             }
 
-            showChrome(true);
+            state.chrome.show(true);
             focusFirstTool();
             break;
         default:
-            showChrome();
+            state.chrome.show();
             return;
     }
 
@@ -1063,6 +1015,10 @@ function onPointerDown(event) {
     state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, t: performance.now(), type: event.pointerType });
     if (state.pointers.size === 2) {
         const [a, b] = [...state.pointers.values()];
+        // Lifting the stationary finger last must not turn a pinch into a center tap.
+        a.pinched = b.pinched = true;
+        clearTimeout(state.tapTimer);
+        state.lastTap = null;
         state.gesture = { kind: "pinch", dist: Math.hypot(a.x - b.x, a.y - b.y), zoom: state.zoom.z };
     }
 }
@@ -1106,7 +1062,7 @@ function onPointerUp(event) {
         return;
     }
 
-    if (!pointer || state.paused) {
+    if (!pointer || pointer.pinched || state.paused) {
         return;
     }
 
@@ -1163,7 +1119,7 @@ function handleTap(x) {
     } else if (action === "previous") {
         prev();
     } else {
-        toggleChrome();
+        state.chrome.toggle();
     }
 }
 
