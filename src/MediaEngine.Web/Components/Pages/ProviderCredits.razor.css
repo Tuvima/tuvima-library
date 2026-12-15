@@ -53,7 +53,7 @@
 .provider-credits summary {
     cursor: pointer;
     min-height: var(--tl-touch-target-min);
-    color: color-mix(in srgb, var(--tl-accent-primary-hover) 60%, white);
+    color: color-mix(in srgb, var(--tl-accent-primary-hover) 60%, var(--tl-text-primary));
     text-underline-offset: .2em;
 }
 
