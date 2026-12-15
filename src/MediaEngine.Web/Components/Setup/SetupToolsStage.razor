@@ -5,6 +5,8 @@
 @using MediaEngine.Web.Services.Playback
 @using MediaEngine.Web.Components.Shared.Tools
 @using MediaEngine.Web.Components.Settings.MobileVersions
+@implements IDisposable
+@inject ILogger<SetupToolsStage> Logger
 @inject IStringLocalizer<SharedStrings> L
 
 @* "Here is what Library needs": every tool is listed with the same row Settings > Tools and requirements draws, ready or not. A tool that is not installed
@@ -90,8 +92,49 @@
     [Parameter] public EventCallback<MediaEngine.Contracts.Settings.ToolRequirementDto> InstallTool { get; set; }
     [Parameter] public EventCallback<MediaEngine.Contracts.Settings.ToolRequirementDto> RunInstaller { get; set; }
 
-    private bool FfmpegReady => Preflight?.Tools.Tools.Any(tool => tool.Id == MediaEngine.Contracts.Settings.ToolRequirementIds.Ffmpeg
-        && tool.State == MediaEngine.Contracts.Settings.ToolRequirementStates.Ready) == true;
+    [Parameter] public EventCallback<CancellationToken> RefreshTools { get; set; }
+    [Parameter] public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(1.5);
+
+    private CancellationTokenSource? _poll;
+    private SetupPreflightDto? _observed;
+
+    // Each fresh snapshot schedules one read. Unrelated renders must not postpone it.
+    protected override void OnParametersSet()
+    {
+        var current = Busy ? null : Preflight;
+        if (ReferenceEquals(current, _observed)) return;
+
+        CancelPoll();
+        _observed = current;
+        if (current is { Passed: true } && RefreshTools.HasDelegate && SetupToolRules.HasActiveDownload(current.Tools))
+        {
+            _poll = new CancellationTokenSource();
+            _ = ScheduleRefreshAsync(_poll.Token);
+        }
+    }
+
+    private async Task ScheduleRefreshAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(PollInterval, token);
+            await RefreshTools.InvokeAsync(token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Setup could not refresh tool progress");
+        }
+    }
+
+    private void CancelPoll()
+    {
+        _poll?.Cancel();
+        _poll?.Dispose();
+        _poll = null;
+    }
+
+    public void Dispose() => CancelPoll();
 
     private bool NeedsAttention => !string.IsNullOrWhiteSpace(Error) || Preflight is { Passed: false };
 
