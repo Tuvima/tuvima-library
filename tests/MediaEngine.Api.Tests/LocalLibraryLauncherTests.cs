@@ -76,9 +76,26 @@ public sealed class LocalLibraryLauncherTests : IDisposable
     public async Task SampleSelection_ContainsOnlyTheRequestedFolders(string media)
     {
         var root = await LocalTestLibrary.GenerateAsync(_root, media);
-        var expected = media == "all" ? BaselineSampleGenerator.Folders : [media];
+        string[] expected = media == "all" ? [.. BaselineSampleGenerator.Folders, "documents", "vault"] : [media];
         Assert.Equal(expected.Order(), Directory.GetDirectories(root).Select(Path.GetFileName).Order());
         Assert.All(expected, folder => Assert.NotEmpty(Directory.EnumerateFiles(Path.Combine(root, folder), "*", SearchOption.AllDirectories)));
+        if (media == "all")
+        {
+            var paths = Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+                .Where(path => path != BaselineSampleGenerator.ManifestFile).ToArray();
+            var manifest = JsonSerializer.Deserialize<BaselineSampleFile[]>(
+                await File.ReadAllTextAsync(Path.Combine(root, BaselineSampleGenerator.ManifestFile)));
+            Assert.Equal(BaselineSampleGenerator.Describe(root, paths), manifest);
+            Assert.Contains("documents/Travel/Receipt.txt", paths);
+            Assert.Contains("documents/Home/Receipt.txt", paths);
+            Assert.Contains("videos/Sample Course/Workbook.pdf", paths);
+            Assert.Equal(8, paths.Count(path => path.StartsWith("vault/", StringComparison.Ordinal)));
+            Assert.Contains("books/Dune.epub", paths);
+            Assert.Contains("movies/Dune Part Two (2024) {imdb-tt15239678}.mp4", paths);
+            Assert.Contains(paths, path => path.StartsWith("audiobooks/Dune", StringComparison.Ordinal));
+        }
+
         if (media == "movies")
         {
             Assert.True(File.Exists(Path.Combine(root, "movies", "8 Mile (2002).en.srt")));

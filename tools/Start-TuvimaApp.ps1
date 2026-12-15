@@ -181,7 +181,7 @@ function Wait-ForEngine {
     )
 
     # Protected corpora are hashed before any ingestion worker or HTTP listener starts.
-    $startupSeconds = if (Test-Path -LiteralPath (Join-Path $ConfigDir 'real-media-harness.json')) { 3600 } elseif ($ConfirmedReset) { 900 } else { 90 }
+    $startupSeconds = if (Test-Path -LiteralPath (Join-Path $ConfigDir 'real-media-harness.json')) { 3600 } elseif ($ConfirmedReset) { 900 } elseif ($TestMedia -eq 'all') { 300 } else { 90 }
     $startedAt = [DateTimeOffset]::Now
     $nextProgressAt = $startedAt
     if ($startupSeconds -eq 3600) {

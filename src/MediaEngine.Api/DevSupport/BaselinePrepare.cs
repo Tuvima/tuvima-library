@@ -5,6 +5,7 @@ using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.Plugins;
 using MediaEngine.Application.Plugins.AiFeatures;
 using MediaEngine.Domain.Configuration;
+using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
@@ -169,7 +170,7 @@ public static class BaselinePrepare
         string? Tag, string Fetched, string Expires);
 
     /// <summary>Offline command: <c>--prepare-baseline &lt;config-dir&gt; &lt;sample-root&gt;</c>.</summary>
-    public static async Task RunAsync(string configDirectory, string sampleRoot)
+    public static async Task RunAsync(string configDirectory, string sampleRoot, bool expanded = false)
     {
         configDirectory = Path.GetFullPath(configDirectory);
         sampleRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sampleRoot));
@@ -262,6 +263,32 @@ public static class BaselinePrepare
             kept.Add(library);
         }
 
+        var vaultId = Guid.NewGuid().ToString();
+        if (expanded)
+        {
+            kept.Add(new LibraryFolderConfig
+            {
+                Id = vaultId,
+                Name = "Vault",
+                Category = "Videos",
+                Kind = LibraryKinds.Catalogued,
+                Area = LibraryAreas.Watch,
+                Presentation = LibraryPresentations.Catalogue,
+                MetadataPolicy = LibraryMetadataPolicies.LocalOnly,
+                MediaTypes = ["Videos"],
+                YoutubeLookup = false,
+                AcceptedIntakeModes = [],
+                Sources = [new LibrarySourceConfig
+                {
+                    Id = Guid.NewGuid().ToString(),
+                    Path = Path.Combine(sampleRoot, "vault"),
+                    ManagementMode = LibrarySourceManagementModes.ExistingLibrary,
+                    AccessMode = LibrarySourceAccessModes.ReadOnly,
+                    IncludeSubdirectories = true,
+                }],
+            });
+        }
+
         libraries.Libraries = kept;
         libraries.StorageLocations.RemoveAll(s => RealMediaHarness.Contains(sampleRoot, s.Path) || RealMediaHarness.Contains(s.Path, sampleRoot)
             || string.Equals(s.Id, "media", StringComparison.OrdinalIgnoreCase));
@@ -297,7 +324,15 @@ public static class BaselinePrepare
         AcceptFirstRunSetup(database, ownerProfile);
 
         var linkedView = new List<string>();
-        var viewFolders = ViewFolders.Where(folder => Directory.Exists(Path.Combine(sampleRoot, folder))).ToArray();
+        if (expanded)
+        {
+            // Classify these synthetic clips before watchers start. No profile is granted access.
+            var now = DateTimeOffset.UtcNow;
+            await new VaultLibraryRepository(database).AddAsync(new(vaultId, VaultLookupSources.None, null, now, null, now, now));
+        }
+
+        var folders = expanded ? ViewFolders.Append("documents") : ViewFolders;
+        var viewFolders = folders.Where(folder => Directory.Exists(Path.Combine(sampleRoot, folder))).ToArray();
         if (viewFolders.Length > 0)
         {
             var storage = new ViewStorageService(
@@ -307,10 +342,17 @@ public static class BaselinePrepare
             var space = await storage.EnsurePersonalSpaceAsync(ownerProfile).ConfigureAwait(false);
             foreach (var folder in viewFolders)
             {
-                var source = await storage.AddLinkedSourceAsync(space, folder, Path.Combine(sampleRoot, folder), true).ConfigureAwait(false);
-                if (!source.IncludeInTimeline)
+                var kind = folder switch
                 {
-                    await storage.UpdateSourceAsync(space, source with { IncludeInTimeline = true }).ConfigureAwait(false);
+                    "personal_videos" => ViewContentKinds.PersonalVideos,
+                    "documents" => ViewContentKinds.Documents,
+                    _ => ViewContentKinds.Photos,
+                };
+                var source = await storage.AddLinkedSourceAsync(space, folder, Path.Combine(sampleRoot, folder), true,
+                    contentKind: kind).ConfigureAwait(false);
+                if (source.IncludeInTimeline != (kind != ViewContentKinds.Documents))
+                {
+                    await storage.UpdateSourceAsync(space, source with { IncludeInTimeline = kind != ViewContentKinds.Documents }).ConfigureAwait(false);
                 }
 
                 linkedView.Add(folder);
