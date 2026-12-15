@@ -6,8 +6,8 @@ using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
-using MediaEngine.Ingestion.Tests.Helpers;
 using MediaEngine.Ingestion.Extras;
+using MediaEngine.Ingestion.Tests.Helpers;
 using MediaEngine.Intelligence;
 using MediaEngine.Processors.Models;
 using MediaEngine.Providers;
@@ -31,7 +31,8 @@ public sealed class ProviderTitleLinkIntakeTests
         var processors = new TestProcessorLibraryItem();
         processors.SetResultForPath(path, new ProcessorResult
         {
-            FilePath = path, DetectedType = MediaType.Movies,
+            FilePath = path,
+            DetectedType = MediaType.Movies,
             Claims = [new() { Key = "title", Value = "Glass Harbor", Confidence = 1 }]
         });
         await ImportFolderPipelineTests.RunEngineAsync(h, processors, async () => await h.Assets.FindByPathRootAsync(path) is not null);
@@ -59,8 +60,16 @@ public sealed class ProviderTitleLinkIntakeTests
         var repo = new MetadataClaimRepository(h.Db.Connection);
         async Task Refresh()
         {
-            var claims = await adapter.FetchAsync(new ProviderLookupRequest { EntityId = asset.Id, EntityType = EntityType.MediaAsset,
-                MediaType = MediaType.Movies, Title = "Glass Harbor", Year = "2026", Language = "en", Country = "US" });
+            var claims = await adapter.FetchAsync(new ProviderLookupRequest
+            {
+                EntityId = asset.Id,
+                EntityType = EntityType.MediaAsset,
+                MediaType = MediaType.Movies,
+                Title = "Glass Harbor",
+                Year = "2026",
+                Language = "en",
+                Country = "US"
+            });
             await ScoringHelper.PersistClaimsAndScoreAsync(asset.Id, claims, adapter.ProviderId, repo, h.Canonicals,
                 new PriorityCascadeEngine(h.Config, NullLogger<PriorityCascadeEngine>.Instance), h.Config, [adapter], CancellationToken.None);
         }
@@ -100,7 +109,10 @@ public sealed class ProviderTitleLinkIntakeTests
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "MediaEngine.slnx")))
+        {
             directory = directory.Parent;
+        }
+
         var config = JsonSerializer.Deserialize<ProviderConfiguration>(File.ReadAllText(
             Path.Combine(directory!.FullName, "config", "providers", name + ".json")))!;
         config.HttpClient!.ApiKey = "fixture";
@@ -113,8 +125,12 @@ public sealed class ProviderTitleLinkIntakeTests
         using var h = new ImportFolderHarness();
         var path = h.WriteImportFile("Glass Harbor S01E01.mkv");
         var processors = new TestProcessorLibraryItem();
-        processors.SetResultForPath(path, new ProcessorResult { FilePath = path, DetectedType = MediaType.TV,
-            Claims = [new() { Key = "show_name", Value = "Glass Harbor", Confidence = 1 }] });
+        processors.SetResultForPath(path, new ProcessorResult
+        {
+            FilePath = path,
+            DetectedType = MediaType.TV,
+            Claims = [new() { Key = "show_name", Value = "Glass Harbor", Confidence = 1 }]
+        });
         await ImportFolderPipelineTests.RunEngineAsync(h, processors, async () => await h.Assets.FindByPathRootAsync(path) is not null);
         var asset = await h.Assets.FindByPathRootAsync(path);
         Assert.NotNull(asset);
@@ -125,9 +141,16 @@ public sealed class ProviderTitleLinkIntakeTests
         var limiter = new ProviderRateLimiterCoordinator();
         var adapter = new ConfigDrivenAdapter(config, http, NullLogger<ConfigDrivenAdapter>.Instance,
             NullProviderHealthMonitor.Instance, rateLimiter: limiter, apiClient: new ProviderApiClient(loader, http, limiter));
-        var claims = await adapter.FetchAsync(new ProviderLookupRequest { EntityId = asset.Id, EntityType = EntityType.MediaAsset,
-            MediaType = MediaType.TV, ShowName = "Glass Harbor", SeasonNumber = "1", EpisodeNumber = "1",
-            Hints = new Dictionary<string,string> { ["tvdb_id"] = "5", ["tvdb_episode_id"] = "7" } });
+        var claims = await adapter.FetchAsync(new ProviderLookupRequest
+        {
+            EntityId = asset.Id,
+            EntityType = EntityType.MediaAsset,
+            MediaType = MediaType.TV,
+            ShowName = "Glass Harbor",
+            SeasonNumber = "1",
+            EpisodeNumber = "1",
+            Hints = new Dictionary<string, string> { ["tvdb_id"] = "5", ["tvdb_episode_id"] = "7" }
+        });
         foreach (var (scope, id) in new[] { ("show", "5"), ("season", "6"), ("episode", "7") })
         {
             var value = Assert.Single(claims, row => row.Key == $"tvdb_{scope}_links_trailer").Value;

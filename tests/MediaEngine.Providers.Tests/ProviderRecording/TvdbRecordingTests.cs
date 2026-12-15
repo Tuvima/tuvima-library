@@ -83,7 +83,9 @@ public sealed class TvdbRecordingTests
         }
 
         if (path.EndsWith("/seasons/765/extended", StringComparison.Ordinal))
+        {
             return RecordingHandler.Json("""{"data":{"id":765,"trailers":[{"url":"https://video.example/season","language":"fra"}]}}""");
+        }
 
         if (path.EndsWith("/episodes/111/extended", StringComparison.Ordinal))
         {

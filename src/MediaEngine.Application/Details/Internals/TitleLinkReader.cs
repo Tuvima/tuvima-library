@@ -19,25 +19,36 @@ internal static class TitleLinkReader
             DetailEntityType.TvSeason => "season",
             _ => null
         };
-        if (scope is null) return result;
+        if (scope is null)
+        {
+            return result;
+        }
 
         foreach (var (key, json) in values.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
             if (ProviderTitleLinks.TryReadField(key, out var fieldScope, out var kind, out var identity)
                 && scope == fieldScope && values.TryGetValue(identity, out var recordId))
+            {
                 AddLinks(recordId, json, kind);
+            }
         }
         return result;
 
         void AddLinks(string id, string json, string kind)
         {
             if (string.IsNullOrWhiteSpace(id))
+            {
                 return;
+            }
+
             ProviderTitleLinks? snapshot;
             try { snapshot = JsonSerializer.Deserialize<ProviderTitleLinks>(json, MediaEngineJson.Web); }
             catch (JsonException) { return; }
             if (snapshot?.RecordId != id || snapshot.Links is null || string.IsNullOrWhiteSpace(snapshot.Source))
+            {
                 return;
+            }
+
             var source = snapshot.Source.ToLowerInvariant() switch
             {
                 "tmdb" => "TMDB",
@@ -47,16 +58,25 @@ internal static class TitleLinkReader
             foreach (var link in snapshot.Links)
             {
                 if (link is null || link.Kind != kind || OutsideLinks.WebPage(link.Url) is not { } url)
+                {
                     continue;
+                }
+
                 var uri = new Uri(url);
                 if (uri.Host.Length == 0 || uri.UserInfo.Length != 0)
+                {
                     continue;
+                }
+
                 var identity = (ProviderTitleLink.DestinationKey(kind, uri), link.Language, kind);
                 if (seen.TryGetValue(identity, out var index))
                 {
                     var existing = result[index];
                     if (!existing.Source.Split(", ").Contains(source, StringComparer.Ordinal))
+                    {
                         result[index] = existing with { Source = $"{existing.Source}, {source}" };
+                    }
+
                     continue;
                 }
                 seen.Add(identity, result.Count);
