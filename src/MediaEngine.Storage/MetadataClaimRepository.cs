@@ -1,10 +1,10 @@
-using Dapper;
 using System.Text.Json;
-using MediaEngine.Domain.Models;
-using MediaEngine.Domain.Services;
+using Dapper;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Storage;
@@ -149,7 +149,10 @@ public sealed class MetadataClaimRepository : IMetadataClaimRepository
             foreach (var claim in claims)
             {
                 if (!ProviderTitleLinks.TryReadField(claim.ClaimKey, out _, out _, out var identityKey))
+                {
                     continue;
+                }
+
                 var locked = conn.QueryFirstOrDefault<string>("""
                     SELECT claim_value FROM metadata_claims
                     WHERE entity_id = @entityId AND claim_key = @identityKey AND is_user_locked = 1 AND is_current = 1
@@ -157,7 +160,9 @@ public sealed class MetadataClaimRepository : IMetadataClaimRepository
                     """, new { entityId, identityKey }, tx);
                 if (locked is not null &&
                     JsonSerializer.Deserialize<ProviderTitleLinks>(claim.ClaimValue, MediaEngineJson.Web)?.RecordId != locked)
+                {
                     rejected.Add(claim.ClaimKey);
+                }
             }
             var refreshedKeys = keys.Where(key => !rejected.Contains(key)).ToArray();
             var accepted = claims.Where(claim => !rejected.Contains(claim.ClaimKey)).ToArray();

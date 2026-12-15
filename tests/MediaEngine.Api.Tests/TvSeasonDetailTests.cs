@@ -86,8 +86,11 @@ public sealed class TvSeasonDetailTests : IDisposable
             INSERT INTO canonical_values(entity_id,key,value,last_scored_at) VALUES
             (@asset,'tvdb_season_id','12',CURRENT_TIMESTAMP),
             (@asset,'tvdb_season_links_trailer',@links,CURRENT_TIMESTAMP)
-            """, new { asset = show.AssetOf[episode],
-                links = """{"recordId":"12","source":"tvdb","links":[{"kind":"trailer","url":"https://video.example/season-two"}]}""" });
+            """, new
+        {
+            asset = show.AssetOf[episode],
+            links = """{"recordId":"12","source":"tvdb","links":[{"kind":"trailer","url":"https://video.example/season-two"}]}"""
+        });
         var page = await ComposeAsync(DetailEntityType.TvShow, show.Id);
         Assert.Empty(page!.TitleLinks);
         Assert.Empty(page.SequencePlacement!.Groups.Single(group => group.Key == "season-1").TitleLinks);

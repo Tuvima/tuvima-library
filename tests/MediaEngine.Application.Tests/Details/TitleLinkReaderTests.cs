@@ -13,7 +13,9 @@ public sealed class TitleLinkReaderTests
     {
         var values = new Dictionary<string, string>
         {
-            ["tmdb_id"] = "12", ["tvdb_id"] = "75", ["tvdb_episode_id"] = "3",
+            ["tmdb_id"] = "12",
+            ["tvdb_id"] = "75",
+            ["tvdb_episode_id"] = "3",
             ["tmdb_show_links_trailer"] = Trailer("12", "tmdb", "https://www.youtube.com/watch?v=AbC"),
             ["tvdb_show_links_trailer"] = Trailer("75", "tvdb", "https://youtu.be/AbC"),
             ["tvdb_episode_links_trailer"] = Trailer("3", "tvdb", "https://video.example/episode"),
