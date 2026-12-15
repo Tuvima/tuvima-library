@@ -608,7 +608,9 @@ final class TVPlayerController: ObservableObject {
             kind: kind, hasEpisodes: !show.all.isEmpty, canBookmark: canBookmark, hasChapters: !chapters.isEmpty, inRoom: inRoom,
             chat: chatOffered
         )
-        focus = focus.kept(transportCount: next.transport.count, toolCount: next.tools.count, panelOpen: panelID != nil)
+        focus = focus.kept(
+            transportCount: next.transport.count, previousTools: screen.tools, tools: next.tools, panelOpen: panelID != nil
+        )
         next.focus = focus
         next.overlayVisible = overlayVisible || !kind.isVideo
         next.selectedTool = panelID?.tool

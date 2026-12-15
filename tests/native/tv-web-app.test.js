@@ -39,6 +39,10 @@ function fakeElement(tag) {
     set textContent(v) { node.children.forEach((c) => { c.parentNode = null; }); node.children = []; node._text = String(v); },
     get textContent() { return node._text + node.children.map((c) => c.textContent).join(''); },
     appendChild(child) { child.parentNode = node; node.children.push(child); return child; },
+    get firstChild() { return node.children[0]; },
+    get lastChild() { return node.children[node.children.length - 1]; },
+    replaceChild(child, old) { node.children[node.children.indexOf(old)] = child; child.parentNode = node; old.parentNode = null; },
+    removeAttribute(k) { delete node.attrs[k]; },
     removeChild(child) { node.children = node.children.filter((c) => c !== child); child.parentNode = null; return child; },
     setAttribute(k, v) { node.attrs[k] = String(v); },
     getAttribute(k) { return k in node.attrs ? node.attrs[k] : null; },
@@ -68,7 +72,10 @@ globalThis.document = {
   activeElement: null,
   body: bodyNode,
   getElementById: (id) => byId[id] || null,
-  createElement: (tag) => fakeElement(tag),
+  createElementNS: (_, tag) => fakeElement(tag),
+  createElement: (tag) => tag === 'video'
+    ? Object.assign(fakeElement(tag), { paused: true, pause() {}, load() {}, canPlayType: () => '' })
+    : fakeElement(tag),
   addEventListener(type, fn) { if (type === 'keydown') { keydown = fn; } },
   querySelectorAll() { return []; },
   querySelector(selector) {
@@ -233,6 +240,32 @@ function test(name, fn) { tests.push([name, fn]); }
     reduce.click();
     assert.strictEqual(store.get('tuvima.tv.reduceAnimation'), 'off');
     assert.ok(!bodyNode.classList.has('reduce-motion'));
+  });
+
+  test('a late empty episode list keeps focus on a surviving tool or returns it to Play', async () => {
+    const { api, player, nav } = window.TV;
+    const manifest = api.manifest;
+    api.manifest = async () => ({ recommendedDelivery: 'hls', hlsStatus: 'ready', hlsUrl: '/sample.m3u8' });
+    window.Hls = { isSupported: () => false };
+    try {
+      for (const [from, to] of [['tool-episodes', 'play-pause'], ['tool-audio-subtitles', 'tool-audio-subtitles']]) {
+        let release;
+        const episodes = new Promise((resolve) => { release = resolve; });
+        const screen = player.open({ assetId: 'one', showId: 'show', restart: true, getEpisodes: () => episodes });
+        try {
+          await tick();
+          const button = (key) => bodyNode.all().find((n) => n.getAttribute('data-key') === key);
+          assert.ok(nav.focus(button(from)));
+          release({});
+          await tick();
+          assert.strictEqual(button('tool-episodes'), undefined);
+          assert.strictEqual(document.activeElement, button(to), 'focus must be on the live button');
+        } finally { screen.close(); }
+      }
+    } finally {
+      api.manifest = manifest;
+      delete window.Hls;
+    }
   });
 
   let failed = 0;

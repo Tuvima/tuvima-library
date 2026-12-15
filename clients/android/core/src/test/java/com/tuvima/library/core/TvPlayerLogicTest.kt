@@ -288,7 +288,42 @@ class TvPlayerLogicTest {
         var focus = TvFocus(TvZone.Tools, 0, toolIndex = 3, panelOpen = true)
         focus = TvControlsFocus.move(focus, TvKeyAction.Right, 5, 4)
         assertEquals(TvZone.Panel, focus.zone)
-        assertEquals(TvZone.Tools, TvControlsFocus.leavePanel(focus).zone)
+        val tools = TvPlayerLogic.tools(TvMediaKind.Episode, hasEpisodes = true, canBookmark = true)
+        val left = TvControlsFocus.leavePanel(focus, TvPanelId.SubtitleAppearance, tools)
+        assertEquals(TvZone.Tools, left.zone)
+        assertTrue(left.panelOpen)
+        assertEquals("audio-subtitles", tools[left.toolIndex].key)
+    }
+
+    @Test
+    fun episodesArrivingDoesNotChangeSelectOrWhereBackReturns() {
+        val old = TvPlayerLogic.tools(TvMediaKind.Episode, hasEpisodes = false, canBookmark = true)
+        val loaded = TvPlayerLogic.tools(TvMediaKind.Episode, hasEpisodes = true, canBookmark = true)
+        val down = TvControlsFocus.move(TvFocus.initial(2), TvKeyAction.Down, 5, old.size)
+        val held = down.kept(5, old, loaded, panelOpen = false)
+        assertEquals(TvZone.Tools, held.zone)
+        assertEquals("audio-subtitles", loaded[held.toolIndex].key)
+
+        // The Android TV and Fire TV Menu shortcut can open the panel from another control.
+        val shortcut = TvRemoteKeys.actionFor(82)!!
+        assertEquals(TvKeyEffect.OpenAudioSubtitles, TvKeyMap.effect(TvKeyState(false), shortcut).effect)
+        val panel = down.copy(zone = TvZone.Panel).kept(5, old, loaded, panelOpen = true)
+        assertEquals(TvZone.Panel, panel.zone)
+        val back = TvControlsFocus.leavePanel(panel, TvPanelId.AudioSubtitles, loaded, closing = true)
+        assertEquals(held, back)
+        assertEquals(down, back.kept(5, loaded, old, panelOpen = false))
+    }
+
+    @Test
+    fun aMissingToolReturnsToPlayAndNeverSelectsLeave() {
+        val leave = TvTool("leave", "Leave")
+        val old = listOf(TvTool("chat", "Chat"), leave)
+        val focus = TvFocus(TvZone.Tools, 4, toolIndex = 0)
+        assertEquals(TvFocus.initial(2), focus.kept(5, old, listOf(leave), panelOpen = false))
+        val chapters = TvPlayerLogic.tools(TvMediaKind.Audiobook, false, false, hasChapters = true)
+        assertEquals(TvPanelId.Chapters, TvPlayerLogic.panelOf(chapters.single().key))
+        assertTrue(TvPlayerLogic.tools(TvMediaKind.Audiobook, false, false).isEmpty())
+        assertEquals(TvFocus.initial(2), TvControlsFocus.leavePanel(focus, TvPanelId.Chapters, emptyList(), closing = true))
     }
 
     @Test

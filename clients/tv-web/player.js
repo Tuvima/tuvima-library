@@ -395,7 +395,8 @@
       var sig = state.kind + '|' + (watch ? 'together|' : '') + (toolCaps().canChat ? 'chat|' : '') + specs.map(function (t) { return t.key + ':' + t.label; }).join(',');
       if (sig === state.toolSig) { return; }
       state.toolSig = sig;
-      var keep = TV.nav.remember();
+      var current = TV.nav.current();
+      var keep = current && toolsRow.contains(current) ? current.getAttribute('data-key') : null;
       toolsRow.textContent = '';
       state.tools = {};
       specs.forEach(function (spec) {
@@ -414,7 +415,8 @@
       }
       toolsRow.hidden = !specs.length && !watch;
       paintTools();
-      if (keep && keep.indexOf('tool-') === 0 && toolsRow.querySelector('[data-key="' + keep + '"]')) { TV.nav.restore(toolsRow, keep); }
+      // Keep the same action (including Leave). If it vanished, return to Play instead of a neighbouring action.
+      if (keep) { TV.nav.restore(root, keep, state.transport['play-pause']); }
     }
 
     // The tool that opened the panel stays highlighted.

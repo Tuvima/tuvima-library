@@ -84,11 +84,43 @@ final class TVKeyMapTests: XCTestCase {
         focus.panelOpen = true
         focus = TVControlsFocus.move(focus, .right, transportCount: 5, toolCount: 4)
         XCTAssertEqual(focus.zone, .panel)
-        XCTAssertEqual(TVControlsFocus.leavePanel(focus).zone, .tools)
+        let tools = TVPlayerLogic.tools(kind: .episode, hasEpisodes: true, canBookmark: true, hasChapters: false)
+        let left = TVControlsFocus.leavePanel(focus, panel: .subtitleAppearance, tools: tools)
+        XCTAssertEqual(left.zone, .tools)
+        XCTAssertTrue(left.panelOpen)
+        XCTAssertEqual(tools[left.toolIndex].key, "audio-subtitles")
+    }
+
+    func testEpisodesArrivingDoesNotChangeSelectOrWhereBackReturns() {
+        let old = TVPlayerLogic.tools(kind: .episode, hasEpisodes: false, canBookmark: true, hasChapters: false)
+        let loaded = TVPlayerLogic.tools(kind: .episode, hasEpisodes: true, canBookmark: true, hasChapters: false)
+        let down = TVControlsFocus.move(TVFocus(), .down, transportCount: 5, toolCount: old.count)
+        let held = down.kept(transportCount: 5, previousTools: old, tools: loaded, panelOpen: false)
+        XCTAssertEqual(held.zone, .tools)
+        XCTAssertEqual(loaded[held.toolIndex].key, "audio-subtitles")
+
+        var panel = down
+        panel.zone = .panel
+        panel = panel.kept(transportCount: 5, previousTools: old, tools: loaded, panelOpen: true)
+        XCTAssertEqual(panel.zone, .panel)
+        let back = TVControlsFocus.leavePanel(panel, panel: .audioSubtitles, tools: loaded, closing: true)
+        XCTAssertEqual(held, back)
+        XCTAssertEqual(back.kept(transportCount: 5, previousTools: loaded, tools: old, panelOpen: false), down)
+    }
+
+    func testAMissingToolReturnsToPlayAndNeverSelectsLeave() {
+        let old = TVPlayerLogic.tools(kind: .film, hasEpisodes: false, canBookmark: false, hasChapters: false, inRoom: true, chat: true)
+        let tools = TVPlayerLogic.tools(kind: .film, hasEpisodes: false, canBookmark: false, hasChapters: false, inRoom: true)
+        let focus = TVFocus(zone: .tools, transportIndex: 4, toolIndex: old.count - 2)
+        XCTAssertEqual(focus.kept(transportCount: 5, previousTools: old, tools: tools, panelOpen: false), TVFocus())
+        XCTAssertEqual(TVControlsFocus.leavePanel(focus, panel: .chat, tools: tools, closing: true), TVFocus())
+        let book = TVPlayerLogic.tools(kind: .audiobook, hasEpisodes: false, canBookmark: false, hasChapters: true)
+        XCTAssertEqual(book.map { TVPanelID.of(tool: $0.key) }, [.chapters])
+        XCTAssertTrue(TVPlayerLogic.tools(kind: .audiobook, hasEpisodes: false, canBookmark: false, hasChapters: false).isEmpty)
     }
 
     func testFocusNeverRestsOnAToolThatIsGone() {
-        let focus = TVFocus(zone: .tools, toolIndex: 3).kept(transportCount: 5, toolCount: 0, panelOpen: false)
+        let focus = TVFocus(zone: .tools, toolIndex: 3).kept(transportCount: 5, previousTools: [], tools: [], panelOpen: false)
         XCTAssertEqual(focus.zone, .transport)
         XCTAssertEqual(focus.toolIndex, 0)
     }

@@ -101,15 +101,24 @@ public struct TVFocus: Equatable, Sendable {
         self.panelOpen = panelOpen
     }
 
-    /// Focus only ever rests on something that is there: tools can disappear (a show's list not loaded yet).
-    public func kept(transportCount: Int, toolCount: Int, panelOpen: Bool) -> TVFocus {
+    /// A late episode list can insert a tool before the focused one. Keep Select on the same action.
+    public func kept(transportCount: Int, previousTools: [PlayerControl], tools: [PlayerControl], panelOpen: Bool) -> TVFocus {
         var next = self
         next.transportIndex = min(max(transportIndex, 0), max(transportCount - 1, 0))
-        next.toolIndex = min(max(toolIndex, 0), max(toolCount - 1, 0))
-        if next.zone == .tools && toolCount == 0 { next.zone = .transport }
+        next.toolIndex = min(max(toolIndex, 0), max(tools.count - 1, 0))
         if next.zone == .panel && !panelOpen { next.zone = .tools }
         next.panelOpen = panelOpen
-        return next
+        guard next.zone == .tools else { return next }
+        let key = previousTools.indices.contains(toolIndex) ? previousTools[toolIndex].key : nil
+        return next.onTool(key, in: tools)
+    }
+
+    fileprivate func onTool(_ key: String?, in tools: [PlayerControl]) -> TVFocus {
+        if zone == .tools, tools.indices.contains(toolIndex), tools[toolIndex].key == key { return self }
+        guard let index = tools.firstIndex(where: { $0.key == key }) else {
+            return TVFocus(panelOpen: panelOpen)
+        }
+        return TVFocus(zone: .tools, transportIndex: transportIndex, toolIndex: index, panelOpen: panelOpen)
     }
 }
 
@@ -144,11 +153,11 @@ public enum TVControlsFocus {
         return next
     }
 
-    /// Left from the panel returns to the tool row that opened it (the panel stays open).
-    public static func leavePanel(_ focus: TVFocus) -> TVFocus {
+    /// Left keeps the panel open. Back closes it. Both return to the tool that owns the panel.
+    public static func leavePanel(_ focus: TVFocus, panel: TVPanelID, tools: [PlayerControl], closing: Bool = false) -> TVFocus {
         var next = focus
-        next.zone = .tools
-        return next
+        next.panelOpen = !closing
+        return next.onTool(panel.tool, in: tools)
     }
 }
 

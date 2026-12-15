@@ -73,9 +73,10 @@ extension TVPlayerController {
     func closePanel() {
         if panelID == .lyrics { closeLyrics() }
         if panelID == .chat { chat?.closePanel() }
+        if let id = panelID {
+            focus = TVControlsFocus.leavePanel(focus, panel: id, tools: screen.tools, closing: true)
+        }
         panelID = nil
-        focus.zone = .tools
-        focus.panelOpen = false
         scheduleHide()
     }
 
@@ -98,7 +99,7 @@ extension TVPlayerController {
         case .activate(let key, let button): activate(key, button)
         case .choose(let segment, let option): choose(segment, option)
         case .adjust(let key, let delta): adjust(key, delta)
-        case .leave: focus = TVControlsFocus.leavePanel(focus)
+        case .leave: focus = TVControlsFocus.leavePanel(focus, panel: panelID, tools: screen.tools)
         case .none: break
         }
     }

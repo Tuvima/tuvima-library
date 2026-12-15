@@ -612,14 +612,7 @@ class PlaybackActivity : ComponentActivity() {
         } else {
             null
         }
-        // Focus only ever rests on something that is there: tools can disappear (a show's list not loaded yet).
-        val toolCount = tools.size
-        focus = focus.copy(
-            transportIndex = focus.transportIndex.coerceIn(0, (transport.size - 1).coerceAtLeast(0)),
-            toolIndex = focus.toolIndex.coerceIn(0, (toolCount - 1).coerceAtLeast(0)),
-            zone = if (focus.zone == TvZone.Tools && toolCount == 0) TvZone.Transport else focus.zone,
-            panelOpen = panel != null,
-        )
+        focus = focus.kept(transport.size, ui.tools, tools, panel != null)
         ui = ui.copy(
             status = problem,
             kind = kind,
@@ -1102,9 +1095,10 @@ class PlaybackActivity : ComponentActivity() {
 
     /** Back closes the panel (or one level of it) first; closing a panel never changes playback. */
     private fun closePanel() {
-        if (panelId == TvPanelId.Lyrics) closeLyrics()
+        val panel = panelId ?: return
+        if (panel == TvPanelId.Lyrics) closeLyrics()
+        focus = TvControlsFocus.leavePanel(focus, panel, ui.tools, closing = true)
         panelId = null
-        focus = focus.copy(zone = TvZone.Tools, panelOpen = false)
         scheduleHide()
     }
 
@@ -1128,7 +1122,7 @@ class PlaybackActivity : ComponentActivity() {
             is TvPanelEffect.Activate -> activate(effect.key, effect.action)
             is TvPanelEffect.Choose -> choose(effect.segmentKey, effect.optionKey)
             is TvPanelEffect.Adjust -> adjust(effect.key, effect.delta)
-            TvPanelEffect.Leave -> focus = TvControlsFocus.leavePanel(focus)
+            TvPanelEffect.Leave -> focus = TvControlsFocus.leavePanel(focus, panel.id, ui.tools)
             TvPanelEffect.None -> Unit
         }
     }
@@ -1471,8 +1465,7 @@ class PlaybackActivity : ComponentActivity() {
             loadLyrics(LyricsFollow.UPDATING)
             return
         }
-        panelId = null
-        focus = focus.copy(zone = TvZone.Tools, panelOpen = false)
+        closePanel()
         lifecycleScope.launch { reloadWithNewSubtitles() }
     }
 
