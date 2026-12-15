@@ -181,16 +181,11 @@ public sealed class ScrubPreviewWorkerErrorWaitPinTests : IDisposable
     public async Task AfterAnUnexpectedError_TheWorkerLooksAgainAfterThirtySeconds()
     {
         var operations = new RecordingOperationRepository(_world.Operations);
-        operations.FailNextLeases(1);
+        var clock = new SteppingClock(DateTimeOffset.UnixEpoch);
         var worker = new ScrubPreviewOperationWorker(
-            operations, new WorkSignal(), _world.Generator, new ScrubPreviewWorkerPinTests.Transcodes(), _world.Configuration, NullLogger<ScrubPreviewOperationWorker>.Instance);
+            operations, new WorkSignal(clock), _world.Generator, new ScrubPreviewWorkerPinTests.Transcodes(), _world.Configuration, NullLogger<ScrubPreviewOperationWorker>.Instance);
 
-        await worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => operations.LeaseCount >= 2, TimeSpan.FromSeconds(50)));
-        await worker.StopAsync(CancellationToken.None);
-
-        var leases = operations.LeaseSnapshot();
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(29.5), TimeSpan.FromSeconds(40));
+        await WorkerPin.AssertFailureWaitAsync(worker, operations, clock, 30);
     }
 }
 
@@ -356,16 +351,11 @@ public sealed class BookmarkFrameWorkerErrorWaitPinTests : IDisposable
     public async Task AfterAnUnexpectedError_TheWorkerLooksAgainAfterThirtySeconds()
     {
         var operations = new RecordingOperationRepository(_world.Operations);
-        operations.FailNextLeases(1);
+        var clock = new SteppingClock(DateTimeOffset.UnixEpoch);
         var worker = new BookmarkFrameOperationWorker(
-            operations, new WorkSignal(), new AudiobookBookmarkRepository(_world.Database), _world.Assets, new VideoFrameExtractor(_world.Ffmpeg),
+            operations, new WorkSignal(clock), new AudiobookBookmarkRepository(_world.Database), _world.Assets, new VideoFrameExtractor(_world.Ffmpeg),
             new BookmarkFrameCache(_world.AssetPaths), NullLogger<BookmarkFrameOperationWorker>.Instance);
 
-        await worker.StartAsync(CancellationToken.None);
-        Assert.True(await WorkerPin.UntilAsync(() => operations.LeaseCount >= 2, TimeSpan.FromSeconds(50)));
-        await worker.StopAsync(CancellationToken.None);
-
-        var leases = operations.LeaseSnapshot();
-        Assert.InRange(leases[1].At - leases[0].At, TimeSpan.FromSeconds(29.5), TimeSpan.FromSeconds(40));
+        await WorkerPin.AssertFailureWaitAsync(worker, operations, clock, 30);
     }
 }

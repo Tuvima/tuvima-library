@@ -1,6 +1,6 @@
 # Tuvima ID and Tuvima Social for self-hosted apps: contract for Tuvima Library (v1)
 
-> **Status:** v1, 2026-12-02; updated 2026-12-03 for Tuvima ID wave 2 (email invitations, item 26 of the log) and for cloud backups (section 15, items 27 and 31); updated 2026-12-05 for household linking without emails and the owner's server name (ADR-0431, item 28); updated again 2026-12-05: no kid seats, every profile under a Tuvima ID chats as itself (ADR-0432, item 29); updated 2026-12-05 for Tuvima Social wave 3 as built (section 14, item 32), and for wave 4a, away addresses and certificates (section 8, item 30). Consolidates contract v0 (2026-11-20) and reply v1.2 (2026-12-01); this file replaces both for Library. Section numbers 0 to 13 are the same as in v0, so citations such as 3.3, 7, 8, 9.2 and 9.3.3 still point to the same topic. Section 0a (how it stays safe) and section 14 (chat) are new.
+> **Status:** v1, 2026-12-02; updated 2026-12-03 for Tuvima ID wave 2 (email invitations, item 26 of the log) and for cloud backups (section 15, items 27 and 31); updated 2026-12-05 for household linking without emails and the owner's server name (ADR-0431, item 28); updated again 2026-12-05: no kid seats, every profile under a Tuvima ID chats as itself (ADR-0432, item 29); updated 2026-12-05 for Tuvima Social wave 3 as built (section 14, item 32), and for wave 4a, away addresses and certificates (section 8, item 30); updated 2026-12-09: Watch Together chat is self-policed, no reports (ADR-0438, item 33). Consolidates contract v0 (2026-11-20) and reply v1.2 (2026-12-01); this file replaces both for Library. Section numbers 0 to 13 are the same as in v0, so citations such as 3.3, 7, 8, 9.2 and 9.3.3 still point to the same topic. Section 0a (how it stays safe) and section 14 (chat) are new.
 >
 > **How to read the tags.** Each section starts with a one-line tag saying whether Tuvima ID has built it. "Built (Tuvima ID wave 1)" means it is merged and was checked against the code. "Planned" means the contract is settled but the Tuvima side does not exist yet, so build against a fake.
 >
@@ -51,7 +51,7 @@
 
 1. **No media through Tuvima, ever.** Video, audio and Library's own requests run over the direct connection between the friend's app and the server. Tuvima ID passes only a few setup messages (WebRTC offers, answers and path candidates) and runs an address-check (STUN) service. There is no relay (ADR-0353).
 2. **The video is end-to-end encrypted.** A direct WebRTC connection is encrypted between its two ends (DTLS); Tuvima never holds the keys. Tuvima ID does pass the connection fingerprints, so the in-channel check of the server's own certificate is **required** (section 9.3.3). That removes any way for a Tuvima-side attacker to sit in the middle.
-3. **Chat is not end-to-end encrypted.** This is Tuvima's standing privacy position. Tuvima's service can read chat while it is kept. Kept means: only while the Watch Together session lasts; the room and its messages are deleted when it ends. No history. The only copy that outlives a room is what someone reports to Tuvima staff. Library's first-use card must say this in plain words.
+3. **Chat is not end-to-end encrypted.** This is Tuvima's standing privacy position. Tuvima's service can read chat while it is kept. Kept means: only while the Watch Together session lasts; the room and its messages are deleted when it ends. No history, and nothing outlives a room: there are no reports and Tuvima staff never review Watch Together chat (ADR-0438). Library's first-use card must say this in plain words.
 4. **The server never sends content facts.** No titles, files, history, library size, or what is playing, to either service. A room is named by an opaque id the server makes.
 5. **The server vouches, Tuvima ID confirms, Social seats.** Social sees the person's private id for the server only while checking a seat, uses it for one yes/no question to Tuvima ID, and never stores it; it never learns their account. Tuvima ID never learns who sat in which room (ADR-0425).
 6. **Tuvima ID enforces the plan itself.** A lapsed plan, unlinked or suspended server, removed person or closed account is refused at sign-in, introductions and room access, whatever the server's clock says.
@@ -527,7 +527,7 @@ Social learns the server's current public key, name and plan from Tuvima ID, so 
 | `DELETE api/spaces/me/rooms/{roomId}` | `204`. Everyone gets `closed`; messages are deleted within 10 minutes. Rooms also close by themselves at `closesAt` |
 | `POST api/spaces/me/rooms/{roomId}/removals` `{ "seat" }` | `204`. That profile leaves the room now and can't rejoin that room (for example when it left the session) |
 | `POST api/spaces/me/removals` `{ "sub" }` | `204`. The owner removes a Tuvima ID from the whole space: **every profile under it**, in every room, now and later. `404` when no one with that `sub` has signed in to this server |
-| `POST api/spaces/me/removals/undo` `{ "sub" }` | `204`. Lets them back. A removal made by Tuvima staff can't be undone by the server |
+| `POST api/spaces/me/removals/undo` `{ "sub" }` | `204`. Lets them back |
 
 Errors (JSON `{ "error": "<code>" }`):
 
@@ -573,7 +573,6 @@ Social checks the ticket, then asks Tuvima ID whether the ticket's `sub` belongs
 | `{"t":"typing"}` | Shown to others at most every 3 seconds |
 | `{"t":"mute","who":"<seat>"}`, `{"t":"unmute",...}` | Hide one profile's messages on this connection only. Nobody is told |
 | `{"t":"block","who":"<seat>"}`, `{"t":"unblock",...}` | Hide each other both ways, for every profile under both Tuvima IDs, in every room of this server until the space is deleted |
-| `{"t":"report","messageId":"...","reason":"<code>","note":"optional, at most 1000"}` | Send to Tuvima staff. Codes: `threat_of_violence`, `danger_to_someone`, `illegal_content`, `child_safety` |
 | `{"t":"leave"}` | Leave the room |
 
 | From Social | Meaning |
@@ -584,8 +583,8 @@ Social checks the ticket, then asks Tuvima ID whether the ticket's `sub` belongs
 | `removed` | You were removed; the connection closes |
 | `closed` | The room closed; the connection closes |
 | `unavailable` `{ reason }` | `server_off` (no plan, or unlinked), `full` (25 seats), `not_allowed` (removed or the ticket or pass was refused), `try_later` (Tuvima ID or Social busy; get a new ticket and retry) |
-| `error` `{ code }` | `slow_down`, `too_long`, `empty`, `bad_frame`, `report_limit` |
-| `ok` `{ for }` | A report, block, unblock, mute or unmute was done |
+| `error` `{ code }` | `slow_down`, `too_long`, `empty`, `bad_frame` (also for any frame type not listed above) |
+| `ok` `{ for }` | A block, unblock, mute or unmute was done |
 
 Text is plain text: Social strips control and formatting characters, and links are only text. Show them as text and never open them automatically. If Social can't be reached, show "Chat is unavailable" and carry on (Library D11).
 
@@ -593,10 +592,10 @@ Text is plain text: Social strips control and formatting characters, and links a
 
 - **Fixed caps per server:** 3 open rooms, 25 seats per room, 500 characters per message, 1 message a second per seat, 5 reactions a second per seat. The same for every self-hosted app. Caps may change before beta.
 - **What Social keeps:** the hidden space (the server's id and name, and the plan end), open rooms, the seat list (seat, profile name and Social's own member code for the Tuvima ID, which is different for every server and is not the `sub`) and messages **until the room closes; they are deleted within 10 minutes after**. Blocks and removals are kept until the space is deleted. Chat is not end-to-end encrypted (0a, point 3).
-- **Reports** copy the reported message and up to five before it in that room (names, words, times) to Tuvima's staff report store, kept until a year after staff close the report. Staff can also remove the reported Tuvima ID from that server's chat.
-- **Moderation:** the owner runs their space through the server calls above (one profile from a room, or a whole Tuvima ID from the space). Everyone can mute and block. Threats and illegal content go to Tuvima staff.
+- **No reports (ADR-0438).** Watch Together chat is self-policed: there is no Report action, Tuvima staff never review it, and no message is kept after a room closes. Don't show a Report button in Watch Together chat.
+- **Moderation:** the owner runs their space through the server calls above (one profile from a room, or a whole Tuvima ID from the space). Everyone can mute and block, and tells the owner if someone misbehaves. The owner is the only moderator.
 - **Hidden space:** a server's chat space is never listed, searchable or shown in Tuvima's feeds. It exists while the server is linked and its plan is active or in grace. It is deleted, with its blocks and removals, when the plan pauses or the server is unlinked.
-- **Children:** a child's profile can chat like any other (ADR-0432). Tuvima will have a lawyer check children's privacy rules before beta (ADR-0424); keep child-related wording easy to change.
+- **Children:** a child's profile can chat like any other (ADR-0432). Tuvima will have a lawyer check children's privacy rules, and chat without staff review, before beta (ADR-0424, ADR-0438); keep child-related wording easy to change.
 
 ## 15. Cloud backups
 
@@ -717,6 +716,7 @@ Sources: v0 means contract v0 (2026-11-20); reply means reply v1.2 (2026-12-01);
 30. 2026-12-05, Tuvima ID wave 4a (built 2026-12-03) built in code (ADR-0426, ADR-0428 to ADR-0430): section 8 rewritten: Tuvima ID orders and renews the certificate from the server's signing request (`POST`/`GET api/servers/me/certificate`), the `acme-challenge` calls are removed, certificate status on `GET address`, records removed only after 3 failed checks, records stay through a Tuvima ID outage, `__Host-` cookies; 3.2 return address with a non-443 port added automatically; 3.4 `server_unlinked` description and restore wording; section 1 server-key wording (Library point 6a); 9.2 and 14.4 app chat sign-in with wave 3 (ADR-0429); section 0 build-order table; section 10 lapse, outage, suspension and unlink rows; section 11 new codes `remote_access_off`, `bad_csr`, `certificate_limit`, `addresses_off` and the wider `connect_not_in_plan`; section 12 local run; WP8.
 31. 2026-12-05, cloud backups: "Stop backups from this app" on the owner's account page, and about 30 calls an hour per account (`429 too_many_calls`) (Shy 2026-12-03); 15.3, 15.4, 15.5 and 15.6 updated.
 32. 2026-12-05, wave 3 built (Tuvima Social #182, Tuvima ID #85 and the app chat sign-in): section 14 rewritten as built. The server calls Social with its own signed **server note** (`Authorization: TuvimaServer`, same key as 3.3), not a Tuvima ID token for Social; people join with the seat ticket plus a **chat pass**, from the server sign-in (scope `rooms`, 6 hours, consent line asked once) or from the app's own device-flow sign-in with scope `rooms` (ADR-0429); the live connection's first frame is `join` with both; whole-space removal undo, `ok` and `error` frames, report codes, `slow_down` and `unavailable` errors added; no earlier messages on join. Sections 0, 1, 9.2, 11 and WP9 updated.
+33. 2026-12-09, self-policed chat (ADR-0438): the `report` frame, the `report_limit` error and staff removals are gone; the server owner is the only moderator and nothing outlives a room (0a point 3, 14.2, 14.5, 14.6).
 
 ## Plain English summary
 

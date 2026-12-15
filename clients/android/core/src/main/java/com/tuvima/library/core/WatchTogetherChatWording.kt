@@ -36,18 +36,12 @@ object WatchTogetherChatWording {
     const val UNMUTE_LABEL = "Unmute"
     const val BLOCK_LABEL = "Block"
     const val UNBLOCK_LABEL = "Unblock"
-    const val REPORT_LABEL = "Report"
     const val CANCEL_LABEL = "Cancel"
-    const val REPORT_TITLE = "Report this message"
-    const val REPORT_NOTE_LABEL = "Add a note (optional)"
-    const val REPORT_SEND = "Send report"
-    const val REPORT_SENT = "Report sent."
     const val REMOVED = "You were removed from chat."
     const val CLOSED = "The chat room has closed."
     const val REACTIONS_LABEL = "Reactions"
     const val NOT_ALLOWED = "Chat is not open to you in this room."
     const val SERVER_OFF = "Chat is not switched on for this server right now."
-    const val REPORT_LIMIT = "Too many reports for now. Try again later."
 
     /** New: where a television sends a person who wants to write (a television only reads and reacts; spec v3 D25). */
     const val CHAT_ON_PHONE = "Chat on your phone"
@@ -60,14 +54,6 @@ object WatchTogetherChatWording {
 
     /** The four reactions, in order: the Social code and the word on the button. */
     val REACTIONS: List<Pair<String, String>> = listOf("laugh" to "Laugh", "wow" to "Wow", "heart" to "Heart", "sad" to "Sad")
-
-    /** The four report reasons, in order: the Social code and the plain sentence. */
-    val REPORT_REASONS: List<Pair<String, String>> = listOf(
-        "threat_of_violence" to "A threat of violence",
-        "danger_to_someone" to "Someone may be in danger",
-        "illegal_content" to "Illegal content",
-        "child_safety" to "A child may not be safe",
-    )
 
     /** Said after a person's name in the room's own list: "Maya is typing", "Maya joined", "Maya left", "Maya reacted: Laugh". */
     const val TYPING_SUFFIX = "is typing"
@@ -106,7 +92,6 @@ object WatchTogetherChatWording {
     /** The note for an error frame the room sent back; most are the person's own pace and say nothing. */
     fun noteForError(code: String?, caps: WatchTogetherChatCaps): String? = when (code) {
         "too_long" -> charsNote(caps.chars)
-        "report_limit" -> REPORT_LIMIT
         else -> null
     }
 }

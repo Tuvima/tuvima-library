@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using MediaEngine.Application.Details;
+using MediaEngine.Application.Details.Internals;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Details;
@@ -8,6 +9,7 @@ using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Display;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Api.Tests;
@@ -302,6 +304,21 @@ public sealed class CollectionReadServicesTests : IDisposable
 
         Assert.True(result.Found);
         Assert.Equal(["Zulu", "Alpha"], result.Items.Select(item => item.Title));
+
+        // Neither match has a collection_id or collection_items row. The rule results must seed the page read.
+        await SeedMusicHierarchyAsync("Unrelated", "outside-rule");
+        var composer = new DetailComposerService(_database, new LibraryItemRepository(_database),
+            new PersonRepository(_database), new EntityAssetRepository(_database), new CanonicalValueArrayRepository(_database),
+            new SeriesManifestRepository(_database), null!, collectionBrowse: _browse, collectionCatalog: _catalog);
+        var selection = await composer.PrepareCollectionAsync(collectionId, null, default);
+        Assert.Equal(new[] { zuluId, alphaId }, selection.MemberIds);
+        var reader = new DisplayWorkProjectionReader(_database);
+        var rows = await reader.LoadPageRowsAsync(collectionId, DetailRowScope.Group, default, selection.MemberIds);
+        Assert.Equal(new HashSet<Guid> { alphaId, zuluId }, rows.Select(row => row.WorkId).ToHashSet());
+        var detail = await composer.BuildAuthorizedAsync(DetailEntityType.Collection, collectionId, default, default,
+            null, null, default, authorizedWorks: rows, collection: selection);
+        Assert.NotNull(detail);
+        Assert.Equal(["Zulu", "Alpha"], detail.MediaGroups.SelectMany(group => group.Items).Select(item => item.Title));
     }
 
     [Fact]
@@ -440,6 +457,32 @@ public sealed class CollectionReadServicesTests : IDisposable
         Assert.Equal($"/stream/artwork/{posterAssetId:D}", result.CoverUrl);
         Assert.Equal($"/details/tvshow/{showId:D}?context=watch", result.DetailRoute);
         Assert.DoesNotContain("s01e01", result.CoverUrl, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task BookSeriesUseStructuralShelfIdsEvenWhenLabelsCoincide()
+    {
+        var first = await SeedBookSeriesMemberAsync("First Book", "1", 1649, "series-a", 1997);
+        var second = await SeedBookSeriesMemberAsync("Second Book", "2", 1800, "series-b", 2024);
+        var third = await SeedBookSeriesMemberAsync("Other Book", "1", 1800, "series-c", 2025);
+        var shelfA = Guid.NewGuid();
+        var shelfB = Guid.NewGuid();
+        using var connection = _database.CreateConnection();
+        await connection.ExecuteAsync("""
+            INSERT INTO collections(id, display_name, collection_type, media_type, scope, resolution)
+            VALUES (@shelfA, 'Shared name', 'ContentGroup', 'Books', 'library', 'query'),
+                   (@shelfB, 'Shared name', 'ContentGroup', 'Books', 'library', 'query');
+            UPDATE works SET collection_id = @shelfA WHERE id IN (@a, @b);
+            UPDATE works SET collection_id = @shelfB WHERE id = @c;
+            UPDATE canonical_values SET value = 'Different spelling' WHERE entity_id IN (@b, @assetB) AND key = 'series';
+            """, new { shelfA, shelfB, a = first.WorkId, b = second.WorkId, c = third.WorkId, assetB = second.AssetId });
+        var groups = await _browse.GetSystemViewGroupsAsync("Books", "series", CancellationToken.None);
+        Assert.Equal(2, groups.Count);
+        var one = Assert.Single(groups, g => g.CollectionId == shelfA);
+        var two = Assert.Single(groups, g => g.CollectionId == shelfB);
+        Assert.Equal(2, one.WorkCount);
+        Assert.Equal(new[] { first.WorkId, second.WorkId }, one.PreviewItems.Select(p => p.WorkId));
+        Assert.Equal(third.WorkId, Assert.Single(two.PreviewItems).WorkId);
     }
 
     [Fact]
@@ -653,6 +696,41 @@ public sealed class CollectionReadServicesTests : IDisposable
     }
 
     [Fact]
+    public async Task AlbumMembershipTracksLateReleaseEvidenceWithoutCombiningDifferentPressings()
+    {
+        var first = await SeedMusicHierarchyAsync("Opening", "release-disc-1");
+        var second = await SeedMusicHierarchyAsync("Closing", "release-disc-2");
+        var other = await SeedMusicHierarchyAsync("Bonus", "release-alternate");
+        using var db = _database.CreateConnection();
+        var original = Guid.NewGuid().ToString("D");
+        var alternate = Guid.NewGuid().ToString("D");
+        void Release(Guid root, string id) => db.Execute("""
+            INSERT INTO canonical_values(entity_id,key,value,last_scored_at)
+            VALUES (@root,'musicbrainz_release_id',@id,CURRENT_TIMESTAMP)
+            ON CONFLICT(entity_id,key) DO UPDATE SET value=excluded.value
+            """, new { root, id });
+        Release(first.AlbumWorkId, original);
+        Release(second.AlbumWorkId, original);
+        Release(other.AlbumWorkId, alternate);
+        db.Execute("""
+            INSERT INTO canonical_values(entity_id,key,value,last_scored_at)
+            VALUES (@Root,'artist','The Artist',CURRENT_TIMESTAMP)
+            """, new[] { first, second, other }.Select(track => new { Root = track.AlbumWorkId }));
+        var artist = Assert.Single(await _browse.GetSystemViewGroupsAsync("Music", "artist", default));
+        Assert.Equal(2, artist.AlbumCount);
+        Assert.Equal(2, artist.PreviewItems.Count);
+        var selected = await _browse.SelectMusicAlbumAsync(first.AlbumWorkId, null, default);
+        Assert.NotNull(selected);
+        Assert.Equal(new HashSet<Guid> { first.TrackWorkId, second.TrackWorkId }, selected.TrackIds.ToHashSet());
+        Assert.Equal(2, selected.Group.WorkCount);
+        Release(second.AlbumWorkId, alternate);
+        selected = await _browse.SelectMusicAlbumAsync(first.AlbumWorkId, null, default);
+        Assert.NotNull(selected);
+        Assert.Equal(first.TrackWorkId, Assert.Single(selected.TrackIds));
+        Assert.Equal(1, selected.Group.WorkCount);
+    }
+
+    [Fact]
     public async Task MusicAlbumGroups_SameNamedAlbumsByDifferentArtists_AreSeparateGroupsThatResolveTheirOwnDetail()
     {
         var queen = await SeedMusicHierarchyAsync("Under Pressure", "hash-ga-queen", artist: "Queen");
@@ -744,6 +822,108 @@ public sealed class CollectionReadServicesTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MusicAlbumDetail_ScopesDiscsAndLoadsOnlyVisiblePrimaryArtistAlbumsAfterPlaybackIsAvailable(bool alternateEdition)
+    {
+        var first = await SeedMusicHierarchyAsync("First disc", "disc-one");
+        var second = await SeedMusicHierarchyAsync("Second disc", "disc-two");
+        var third = await SeedMusicHierarchyAsync("Third disc", "disc-three");
+        var next = await SeedMusicHierarchyAsync("Next track", "next");
+        var hidden = await SeedMusicHierarchyAsync("Hidden track", "hidden");
+        var compilation = await SeedMusicHierarchyAsync("Public track", "compilation", artist: "Other Artist");
+        var guest = await SeedMusicHierarchyAsync("Guest spot", "guest", artist: "Other Artist");
+        var artist = Guid.NewGuid();
+        using (var connection = _database.CreateConnection())
+        {
+            connection.Execute("""
+                INSERT INTO persons (id, name, created_at) VALUES (@artist, 'The Artist', CURRENT_TIMESTAMP);
+                INSERT INTO canonical_value_arrays(entity_id, key, ordinal, value) VALUES
+                    (@guest, 'performer', 0, 'The Artist');
+                INSERT INTO canonical_values(entity_id, key, value, last_scored_at) VALUES
+                    (@one, 'disc_number', '1', CURRENT_TIMESTAMP),
+                    (@two, 'disc_number', '2', CURRENT_TIMESTAMP),
+                    (@three, 'disc_number', '3', CURRENT_TIMESTAMP);
+                UPDATE canonical_values SET value = 'Another Album' WHERE entity_id IN (@nextRoot, @nextAsset) AND value = 'The Album';
+                UPDATE canonical_values SET value = 'Private Album' WHERE entity_id IN (@hiddenRoot, @hiddenAsset) AND value = 'The Album';
+                UPDATE works SET parent_work_id = @hiddenRoot WHERE id = @publicTrack;
+                UPDATE canonical_value_arrays SET value = 'Various Artists' WHERE entity_id = @hiddenRoot AND key = 'album_artist';
+                """, new
+            {
+                artist,
+                guest = guest.AssetId,
+                one = first.AssetId,
+                two = second.AssetId,
+                three = third.AssetId,
+                nextRoot = next.AlbumWorkId,
+                nextAsset = next.AssetId,
+                hiddenRoot = hidden.AlbumWorkId,
+                hiddenAsset = hidden.AssetId,
+                publicTrack = compilation.TrackWorkId
+            });
+        }
+        var reader = new DisplayWorkProjectionReader(_database);
+        var compilationRows = await reader.LoadPageRowsAsync(hidden.AlbumWorkId, DetailRowScope.Album, default);
+        Assert.Equal(2, compilationRows.Count);
+        var rows = await reader.LoadPageRowsAsync(second.AlbumWorkId, DetailRowScope.Album, default);
+        Assert.Equal(3, rows.Count);
+        Assert.DoesNotContain(rows, row => row.WorkId == guest.TrackWorkId);
+        var visible = new AlbumDisplay(reader, hidden.TrackWorkId, alternateEdition);
+        var composer = new DetailComposerService(_database, new LibraryItemRepository(_database),
+            new PersonRepository(_database), new EntityAssetRepository(_database), new CanonicalValueArrayRepository(_database),
+            new SeriesManifestRepository(_database), null!, collectionBrowse: _browse);
+        Task<DetailPageViewModel?> Open(AlbumPart part, IReadOnlyList<DisplayWorkRow> allowed) =>
+            composer.BuildAuthorizedAsync(DetailEntityType.MusicAlbum, second.AlbumWorkId, DetailPresentationContext.Listen,
+                default, null, null, default, authorizedWorks: allowed, album: new AlbumPageRequest(part, visible));
+
+        var main = await Open(AlbumPart.Main, rows);
+        Assert.NotNull(main);
+        Assert.Equal(artist.ToString(), main.MusicAlbumCompanion!.PrimaryArtistId);
+        Assert.Empty(main.MusicAlbumCompanion.MoreByAlbums);
+        Assert.Contains(main.PrimaryActions, action => action.Key == "play-album");
+        Assert.Equal(new[] { "First disc", "Second disc", "Third disc" }, main.MediaGroups.SelectMany(group => group.Items).Select(item => item.Title));
+        Assert.Equal(0, visible.Reads);
+        Assert.Null(await Open(AlbumPart.MoreBy, rows.Where(row => row.WorkId != second.TrackWorkId).ToList()));
+        var shelf = await Open(AlbumPart.MoreBy, rows);
+        Assert.NotNull(shelf);
+        Assert.Empty(shelf.MediaGroups);
+        Assert.Equal(new HashSet<Guid> { next.AlbumWorkId, hidden.AlbumWorkId }, visible.RequestedRoots);
+        Assert.Equal(next.AlbumWorkId.ToString(), Assert.Single(shelf.MusicAlbumCompanion!.MoreByAlbums).Id);
+        var full = await Open(AlbumPart.Full, rows);
+        Assert.Equal(JsonSerializer.Serialize(full!.MusicAlbumCompanion), JsonSerializer.Serialize(shelf.MusicAlbumCompanion));
+    }
+
+    private sealed class AlbumDisplay(DisplayWorkProjectionReader reader, Guid hidden, bool alternateEdition) : IDisplayProjectionReadService
+    {
+        public int Reads { get; private set; }
+        public HashSet<Guid> RequestedRoots { get; } = [];
+        public Task<IReadOnlyList<DisplayWorkRow>> LoadWorksAsync(CancellationToken ct) => throw new NotSupportedException();
+        public async Task<IReadOnlyList<DisplayWorkRow>> LoadAlbumTrackRowsAsync(IReadOnlySet<Guid> roots, CancellationToken ct)
+        {
+            Reads++;
+            RequestedRoots.UnionWith(roots);
+            var rows = await reader.LoadAlbumTrackRowsAsync(roots, ct);
+            if (!alternateEdition)
+            {
+                return rows.Where(row => row.WorkId != hidden).ToList();
+            }
+            // The viewer sees a different edition of this same work. Only the private
+            // file proves the artist credit. A check against the work ID alone would leak it.
+            foreach (var row in rows.Where(row => row.WorkId == hidden))
+            {
+                row.AssetId = _visibleEditionAsset;
+            }
+
+            return rows;
+        }
+        private readonly Guid _visibleEditionAsset = Guid.NewGuid();
+        public Task<IReadOnlyList<DisplayJourneyRow>> LoadJourneyAsync(Guid? profileId, string? lane, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<DisplayJourneyRow>> LoadStatesAsync(Guid? profileId, string? lane, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlySet<Guid>> LoadFavoriteWorkIdsAsync(Guid? profileId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<DisplayHomeCollectionRow>> LoadHomeCollectionsAsync(Guid? profileId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
     [Fact]
     public async Task MusicAlbumGrouping_StopsAtImmediateAlbumParent()
     {
@@ -787,6 +967,58 @@ public sealed class CollectionReadServicesTests : IDisposable
         Assert.Equal(seeded.AlbumWorkId, projected.RootWorkId);
     }
 
+    [Fact]
+    public async Task ArtistAlbums_SharedPreferredCoverAppearsOnceWhileBothAlbumsCount()
+    {
+        var first = await SeedMusicHierarchyAsync();
+        var second = await SeedMusicHierarchyAsync();
+        var artworkId = Guid.NewGuid();
+        using var connection = _database.CreateConnection();
+        await connection.ExecuteAsync(
+            """
+            UPDATE canonical_values SET value = 'Second Album' WHERE entity_id = @Second AND key = 'album';
+            INSERT INTO canonical_values (entity_id, key, value, last_scored_at) VALUES
+                (@First, 'artist', 'The Artist', @Now), (@Second, 'artist', 'The Artist', @Now);
+            INSERT INTO artwork_assets (id, content_hash, original_path) VALUES (@Art, 'shared', 'cover.jpg');
+            INSERT INTO entity_artwork_links (id, entity_id, entity_type, artwork_asset_id, role, is_preferred)
+            VALUES (randomblob(16), @First, 'Work', @Art, 'Primary', 1),
+                   (randomblob(16), @Second, 'Work', @Art, 'Primary', 1);
+            """, new { First = first.AlbumWorkId, Second = second.AlbumWorkId, Art = artworkId, Now = DateTimeOffset.UtcNow.ToString("O") });
+
+        var group = Assert.Single(await _browse.GetSystemViewGroupsAsync("Music", "artist", CancellationToken.None));
+        Assert.Equal(2, group.AlbumCount);
+        Assert.Equal($"/api/v1/display/artwork/assets/{artworkId:D}/content", Assert.Single(group.PreviewItems).ImageUrl);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(7)]
+    public async Task ArtistAlbums_CountAndSampleTheSameAlbumsAcrossTracks(int albumCount)
+    {
+        using var connection = _database.CreateConnection();
+        for (var album = 0; album < albumCount; album++)
+        {
+            for (var track = 0; track < 2; track++)
+            {
+                var seeded = await SeedMusicHierarchyAsync($"Track {track}", artist: $"Band {album}");
+                // One credited artist across same-titled releases by different album artists.
+                await connection.ExecuteAsync(
+                    """
+                    INSERT INTO canonical_values (entity_id, key, value, last_scored_at)
+                    VALUES (@AssetId, 'artist', 'Guest', @Now);
+                    """, new { seeded.AssetId, Now = DateTimeOffset.UtcNow.ToString("O") });
+            }
+        }
+
+        var group = Assert.Single(await _browse.GetSystemViewGroupsAsync("Music", "artist", CancellationToken.None));
+        Assert.Equal(albumCount, group.AlbumCount);
+        Assert.Equal(Math.Min(albumCount, 4), group.PreviewItems.Count);
+        Assert.Equal(group.PreviewItems.Count, group.PreviewItems.Select(item => item.ImageUrl).Distinct().Count());
+    }
+
     [Theory]
     [InlineData("Books", "author", "Author", "Author", "Ursula K. Le Guin")]
     [InlineData("Comics", "author", "Author", "Creator", "Marjane Satrapi")]
@@ -814,7 +1046,7 @@ public sealed class CollectionReadServicesTests : IDisposable
     }
 
     [Fact]
-    public async Task SystemViewGroups_PreferTheEnrichedArtistWhenDuplicateNamesExist()
+    public async Task SystemViewGroups_RequireExplicitIdentityWhenArtistsHaveTheSameName()
     {
         var seeded = await SeedCreditedWorkAsync("Music", "artist", "Author", "Hans Zimmer");
         var enrichedPersonId = Guid.NewGuid();
@@ -859,6 +1091,13 @@ public sealed class CollectionReadServicesTests : IDisposable
                     EnrichedPersonId = enrichedPersonId,
                     Now = DateTimeOffset.UtcNow.ToString("O"),
                 });
+
+            // A richer biography cannot disambiguate a credit on its own.
+            Assert.Empty(await _browse.GetSystemViewGroupsAsync("Music", "artist", CancellationToken.None));
+            await connection.ExecuteAsync("""
+                UPDATE canonical_value_arrays SET value_qid = 'Q-CANONICAL'
+                WHERE entity_id = @WorkId AND key = 'artist';
+                """, new { seeded.WorkId });
         }
 
         var group = Assert.Single(await _browse.GetSystemViewGroupsAsync(

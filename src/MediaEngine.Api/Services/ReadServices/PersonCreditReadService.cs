@@ -766,7 +766,7 @@ public sealed class PersonCreditReadService : IPersonCreditReadService
     {
         ct.ThrowIfCancellationRequested();
         using var conn = _db.CreateConnection();
-        var baseRows = await PersonCreditReadRepository.QueryLibraryCreditRowsAsync(conn, personId);
+        var baseRows = await PersonCreditReadRepository.QueryLibraryCreditRowsAsync(conn, personId, ct);
 
         baseRows.RemoveAll(row => row.IsThroughGroup && !MembershipOverlapsWork(row));
 

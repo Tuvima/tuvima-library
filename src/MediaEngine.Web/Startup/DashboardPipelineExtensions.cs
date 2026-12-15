@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using MediaEngine.Contracts.Startup;
 using MediaEngine.Web.Endpoints;
 using MediaEngine.Web.Services.Configuration;
 using MediaEngine.Web.Services.Integration;
@@ -19,6 +21,10 @@ public static class DashboardPipelineExtensions
         int? proxyPort,
         MediaEngine.Domain.Configuration.NetworkSettings networkSettings)
     {
+        app.Lifetime.ApplicationStarted.Register(() => DetailJsonWarmup.Schedule(
+            JsonSerializerOptions.Web, app.Lifetime.ApplicationStopping,
+            ex => app.Logger.LogWarning(ex, "Could not prepare detail JSON")));
+
         if (proxyPort is null
             && (networkSettings.Remote.TrustedProxies.Count > 0 || networkSettings.Remote.TrustedProxyNetworks.Count > 0))
         {

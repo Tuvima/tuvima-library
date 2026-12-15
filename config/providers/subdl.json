@@ -625,7 +625,7 @@
     "authentication_probe": { "path": "/api/v2/me", "method": "GET", "success_status_codes": [200] }
   },
   "declaration": {
-    "audience": "everyone",
+    "audience": "administrators",
     "weight_class": "light",
     "on_failure": "skip_and_retry",
     "notify": "quiet",

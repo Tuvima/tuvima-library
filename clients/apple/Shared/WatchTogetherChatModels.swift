@@ -197,7 +197,7 @@ public protocol WatchTogetherChatServing: Sendable {
 
 // MARK: Wording
 
-/// A code the room understands and the plain word on its button (a reaction, a report reason).
+/// A code the room understands and the plain word on its button (a reaction).
 public struct ChatChoice: Identifiable, Equatable, Sendable {
     public let code: String
     public let label: String
@@ -235,12 +235,7 @@ public enum WatchTogetherChatWording {
     public static let unmuteLabel = "Unmute"
     public static let blockLabel = "Block"
     public static let unblockLabel = "Unblock"
-    public static let reportLabel = "Report"
     public static let cancelLabel = "Cancel"
-    public static let reportTitle = "Report this message"
-    public static let reportNoteLabel = "Add a note (optional)"
-    public static let reportSend = "Send report"
-    public static let reportSent = "Report sent."
     public static let removed = "You were removed from chat."
     public static let closed = "The chat room has closed."
     public static let reactionsLabel = "Reactions"
@@ -260,14 +255,6 @@ public enum WatchTogetherChatWording {
     /// The four reactions, in order: the Social code and the word on the button.
     public static let reactions: [ChatChoice] = [
         ChatChoice("laugh", "Laugh"), ChatChoice("wow", "Wow"), ChatChoice("heart", "Heart"), ChatChoice("sad", "Sad"),
-    ]
-
-    /// The four report reasons, in order: the Social code and the plain sentence.
-    public static let reportReasons: [ChatChoice] = [
-        ChatChoice("threat_of_violence", "A threat of violence"),
-        ChatChoice("danger_to_someone", "Someone may be in danger"),
-        ChatChoice("illegal_content", "Illegal content"),
-        ChatChoice("child_safety", "A child may not be safe"),
     ]
 
     public static func reactionLabel(_ code: String) -> String? { reactions.first { $0.code == code }?.label }
@@ -300,7 +287,6 @@ public enum WatchTogetherChatWording {
     public static func noteForError(_ code: String?, caps: WatchTogetherChatCaps) -> String? {
         switch code {
         case "too_long": charsNote(caps.chars)
-        case "report_limit": "Too many reports for now. Try again later."
         default: nil
         }
     }

@@ -382,6 +382,16 @@ public sealed class ComicProcessor : IMediaProcessor
             AddClaimIfPresent(root, "Title", MetadataFieldConstants.IssueTitle, 0.8, claims);
         }
 
+        // Names are issue evidence only. Identity resolution must never infer a QID from a bare name.
+        if (hasIssueIdentity && ReadElement(root, "Characters") is { Length: > 0 } characters)
+        {
+            foreach (var name in characters.Split([',', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                         .Where(value => value.Length <= 200).Distinct(StringComparer.OrdinalIgnoreCase).Take(128))
+            {
+                claims.Add(Claim(MetadataFieldConstants.Characters, name, 0.8));
+            }
+        }
+
         AddClaimIfPresent(root, "Writer", "author", 0.8, claims);
         AddClaimIfPresent(root, "Penciller", "illustrator", 0.8, claims);
         AddClaimIfPresent(root, "Inker", MetadataFieldConstants.Inker, 0.8, claims);

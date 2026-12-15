@@ -310,7 +310,7 @@ public sealed class RetailMatchWorkerPinTests : IDisposable
     }
 
     [Fact]
-    public async Task ATvFileWhenOnlyTmdbIsEnabled_StaysQueued_BecauseTvIdentityIsTvdbOnly()
+    public async Task ATvFileWhenOnlyTmdbIsEnabled_UsesTheTvFallback()
     {
         var episode = await SeedAssetAsync(MediaType.TV, "Show.S01E01.mkv");
         var provider = new StubRetailProvider("tmdb", WellKnownProviders.Tmdb);
@@ -318,11 +318,8 @@ public sealed class RetailMatchWorkerPinTests : IDisposable
 
         await RunWorkerAsync([provider], new FixedRetailScoring(0.99));
 
-        Assert.Equal(nameof(IdentityJobState.Queued), (await _jobs.GetByIdAsync(job))!.State);
-        Assert.Empty(provider.Entities);
-        Assert.Contains(
-            $"[Warning] RetailMatchWorker: No enabled retail provider is configured for media type 'TV'. Entity {episode.AssetId} will stay queued instead of becoming no-match.",
-            _log.Lines);
+        Assert.Contains(episode.AssetId, provider.Entities);
+        Assert.NotEqual(nameof(IdentityJobState.Queued), (await _jobs.GetByIdAsync(job))!.State);
     }
 
     [Fact]

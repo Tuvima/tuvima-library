@@ -44,7 +44,11 @@ public sealed class StageTimeoutClock : IDisposable
     /// </summary>
     public static IDisposable PauseAmbient()
     {
-        var clock = Ambient.Value;
+        return SharedWait.Current.Value?.PauseAll() ?? PauseClock(Ambient.Value);
+    }
+
+    private static IDisposable PauseClock(StageTimeoutClock? clock)
+    {
         if (clock is null)
         {
             return NoPause.Instance;
@@ -52,6 +56,89 @@ public sealed class StageTimeoutClock : IDisposable
 
         clock.Pause();
         return new PauseScope(clock);
+    }
+
+    // AsyncLocal flows down the lookup's call chain, but it cannot see another job that
+    // joined the same in-flight lookup. Forward only limiter waits to the attached jobs.
+    internal sealed class SharedWait
+    {
+        internal static readonly AsyncLocal<SharedWait?> Current = new();
+        private readonly HashSet<Subscription> _subscriptions = [];
+        private int _pauses;
+
+        internal IDisposable Attach()
+        {
+            var parent = Current.Value;
+            var clock = Ambient.Value;
+            if (parent is null && clock is null)
+            {
+                return NoPause.Instance;
+            }
+
+            var subscription = new Subscription(this, () => parent?.PauseAll() ?? PauseClock(clock));
+            lock (_subscriptions)
+            {
+                _subscriptions.Add(subscription);
+                if (_pauses > 0)
+                {
+                    subscription.Suspend();
+                }
+            }
+            return subscription;
+        }
+
+        internal IDisposable PauseAll()
+        {
+            lock (_subscriptions)
+            {
+                if (++_pauses == 1)
+                {
+                    foreach (var item in _subscriptions)
+                    {
+                        item.Suspend();
+                    }
+                }
+            }
+            return new ResumeGroup(this);
+        }
+
+        private sealed class ResumeGroup(SharedWait group) : IDisposable
+        {
+            private int _done;
+            public void Dispose()
+            {
+                if (Interlocked.Exchange(ref _done, 1) != 0)
+                {
+                    return;
+                }
+
+                lock (group._subscriptions)
+                {
+                    if (--group._pauses == 0)
+                    {
+                        foreach (var item in group._subscriptions)
+                        {
+                            item.Resume();
+                        }
+                    }
+                }
+            }
+        }
+
+        private sealed class Subscription(SharedWait owner, Func<IDisposable> pause) : IDisposable
+        {
+            private IDisposable? _active;
+            public void Suspend() => _active = pause();
+            public void Resume() => Interlocked.Exchange(ref _active, null)?.Dispose();
+            public void Dispose()
+            {
+                lock (owner._subscriptions)
+                {
+                    owner._subscriptions.Remove(this);
+                    Resume();
+                }
+            }
+        }
     }
 
     private void Pause()

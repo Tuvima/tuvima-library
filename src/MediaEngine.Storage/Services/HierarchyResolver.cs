@@ -118,7 +118,7 @@ public sealed class HierarchyResolver
             return await CreateStandaloneAsync(MediaType.Music, ct);
         }
 
-        var parentKey = MakeKey(artist, album);
+        var parentKey = MusicReleaseIdentity.FromTags(meta) ?? MakeKey(artist, album);
         var parentId = await FindOrCreateParentAsync(MediaType.Music, parentKey, null, null, ct);
 
         return await FindOrCreateChildAsync(

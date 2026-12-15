@@ -25,6 +25,24 @@ public sealed class DurableMediaOperationRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task BaselineBacklogCountsOnlyOpenOperationsWithoutIncludingFileNames()
+    {
+        var repo = new MediaOperationRepository(_db, new WorkSignal());
+        await repo.EnsureAsync(NewOperation("first", sourcePath: "C:/watch/movie.mkv"));
+        await repo.EnsureAsync(NewOperation("second", sourcePath: "C:/watch/another.mkv"));
+        using var db = _db.CreateConnection();
+        var summary = Assert.Single(MediaOperationRepository.ReadOutstandingCounts(db));
+        Assert.Equal(2, summary.Count);
+        Assert.Null(summary.EarliestRetry);
+        db.Execute("UPDATE media_operations SET status = 'succeeded' WHERE idempotency_key = 'first'");
+        db.Execute("UPDATE media_operations SET status = 'retry_waiting', next_retry_at = '2027-01-01T00:00:00Z' WHERE idempotency_key = 'second'");
+        var waiting = Assert.Single(MediaOperationRepository.ReadOutstandingCounts(db));
+        Assert.Equal(1, waiting.Count);
+        Assert.Equal("2027-01-01T00:00:00Z", waiting.EarliestRetry);
+        Assert.DoesNotContain("watch", waiting.ToString());
+    }
+
+    [Fact]
     public async Task EnsureAsync_IsIdempotentByIdempotencyKey()
     {
         var repo = new MediaOperationRepository(_db, new WorkSignal());

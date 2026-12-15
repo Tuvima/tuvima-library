@@ -3,6 +3,7 @@ using MediaEngine.Api.Services;
 using MediaEngine.Application.Enrichment;
 using MediaEngine.Application.Pipeline;
 using MediaEngine.Application.ScheduledTasks;
+using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
@@ -77,6 +78,43 @@ public sealed class LibraryReconciliationMoveTests : IDisposable
 
         Assert.Equal(1, result.MissingCount);
         Assert.False(AssetExists(asset));
+    }
+
+    [Fact]
+    public async Task UnregisteredArrivalProtectsTheOldRecordAndReadOnlySidecar()
+    {
+        var source = Directory.CreateDirectory(Path.Combine(_root, "music")).FullName;
+        var arrival = Path.Combine(source, "renamed.flac");
+        await File.WriteAllTextAsync(arrival, "the same bytes at their new path");
+        var hash = (await new MediaEngine.Ingestion.AssetHasher().ComputeAsync(arrival, default)).Hex;
+        var original = AddAsset(Path.Combine(source, "old.flac"));
+        var sidecar = Path.Combine(source, "library.xml");
+        await File.WriteAllTextAsync(sidecar, "<library/>");
+        using (var db = _database.CreateConnection())
+        {
+            db.Execute("UPDATE media_assets SET content_hash = @hash WHERE id = @original", new { hash, original });
+        }
+
+        _configuration.SaveLibraries(new LibrariesConfiguration
+        {
+            StorageLocations = [new ServerStorageLocationConfig { Id = "media", Label = "Media", Path = _root, AllowWrite = true }],
+            ViewStorage = new ViewStorageConfig { StorageLocationId = "media", RelativeRoot = "View" },
+            Libraries = [new LibraryFolderConfig
+            {
+                Id = Guid.NewGuid().ToString("D"), Name = "Music", Kind = LibraryKinds.Catalogued,
+                Category = "Music", MediaTypes = ["Music"],
+                Sources = [new LibrarySourceConfig
+                {
+                    Id = Guid.NewGuid().ToString("D"), Path = source,
+                    ManagementMode = LibrarySourceManagementModes.ExistingLibrary,
+                }],
+            }],
+        });
+
+        var result = await CreateService().ReconcileAsync();
+        Assert.Equal(0, result.MissingCount);
+        Assert.True(AssetExists(original));
+        Assert.Equal("<library/>", await File.ReadAllTextAsync(sidecar));
     }
 
     private Guid AddAsset(string path)

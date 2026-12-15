@@ -379,18 +379,42 @@ public sealed partial class VideoSeriesFileMoveTests : IDisposable
         Assert.Null((await _series.GetMembershipAsync(bonus.Work))!.ParentWorkId);
     }
 
-    [Fact]
-    public async Task Undo_OfASavedSeriesChange_PutsTheSeriesAndTheFileBack()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Undo_OfASavedSeriesChange_PutsTheSeriesAndTheFileBack(bool transientLock)
     {
         var course = await AddVideoAsync(_world.Managed, "Course/01 Intro.mp4", "course", 1, "Course");
         await AddVideoAsync(_world.Managed, "Course/02 Basics.mp4", "course", 2, "Course");
         var bonus = await AddVideoAsync(_world.Managed, "Bonus.mp4", null, 1);
 
-        var undo = await _handler.ApplyAsync(Join("c1", bonus.Work, course.Parent), moveFile: true);
+        var handler = _handler;
+        var moves = 0;
+        if (transientLock)
+        {
+            var organizer = _world.CreateOrganizer(new FileOrganizer(NullLogger<FileOrganizer>.Instance, _world.HashCache,
+                (source, target, overwrite) =>
+                {
+                    if (++moves == 2)
+                    {
+                        throw new UnauthorizedAccessException("Short-lived lock on undo");
+                    }
+
+                    File.Move(source, target, overwrite);
+                }, TimeSpan.Zero));
+            handler = new VideoSeriesEditSessionChangeHandler(_series, _activity, _items, PlacementOver(organizer), organizer);
+        }
+
+        var undo = await handler.ApplyAsync(Join("c1", bonus.Work, course.Parent), moveFile: true);
         Assert.NotNull(undo);
         Assert.True(File.Exists(Path.Combine(_world.Managed, "Course", "Bonus.mp4")));
         await undo(CancellationToken.None);
+        if (transientLock)
+        {
+            Assert.Equal(3, moves);
+        }
 
+        Assert.False(File.Exists(Path.Combine(_world.Managed, "Course", "Bonus.mp4")));
         Assert.True(File.Exists(Path.Combine(_world.Managed, "Bonus.mp4")));
         Assert.Equal(Path.Combine(_world.Managed, "Bonus.mp4"), _world.StoredPath(bonus.Asset));
         Assert.Null((await _series.GetMembershipAsync(bonus.Work))!.ParentWorkId);

@@ -67,6 +67,7 @@ public static class BaselineExport
         public string? Ownership { get; set; }
         public string? MatchLevel { get; set; }
         public string? ExternalIdentifiers { get; set; }
+        public string? ReadyAt { get; set; }
     }
 
     private sealed class ValueRow
@@ -131,6 +132,7 @@ public static class BaselineExport
         public string Role { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string? Qid { get; set; }
+        public bool HasPortrait { get; set; }
     }
 
     private sealed class TrackRow
@@ -181,6 +183,7 @@ public static class BaselineExport
         public ILookup<Guid, ValueRow> Values { get; set; } = null!;
         public ILookup<Guid, ArrayRow> Arrays { get; set; } = null!;
         public ILookup<Guid, ClaimRow> Claims { get; set; } = null!;
+        public Dictionary<Guid, string> RecordingIds { get; } = [];
         public Dictionary<Guid, JobRow> Jobs { get; set; } = [];
         public List<ReviewRow> Reviews { get; set; } = [];
         public ILookup<Guid, ArtworkRow> Artwork { get; set; } = null!;
@@ -209,7 +212,7 @@ public static class BaselineExport
             Works = connection.Query<WorkRow>("""
                 SELECT id AS Id, collection_id AS CollectionId, parent_work_id AS ParentWorkId, media_type AS MediaType,
                        work_kind AS Kind, ordinal_sort AS OrdinalSort, wikidata_qid AS Qid, ownership AS Ownership,
-                       match_level AS MatchLevel, external_identifiers AS ExternalIdentifiers
+                       match_level AS MatchLevel, external_identifiers AS ExternalIdentifiers, ready_at AS ReadyAt
                 FROM works
                 """).ToDictionary(work => work.Id),
             Providers = connection.Query<(Guid Id, string Name)>("SELECT id AS Id, name AS Name FROM metadata_providers")
@@ -243,8 +246,9 @@ public static class BaselineExport
             FROM entity_artwork_links l JOIN artwork_assets a ON a.id = l.artwork_asset_id
             """).ToLookup(row => row.EntityId);
         data.People = connection.Query<PersonRow>("""
-            SELECT l.media_asset_id AS AssetId, l.role AS Role, p.name AS Name, p.wikidata_qid AS Qid
-            FROM person_media_links l JOIN persons p ON p.id = l.person_id
+            SELECT l.media_asset_id AS AssetId, l.role AS Role, p.name AS Name, p.wikidata_qid AS Qid,
+                   COALESCE(p.local_headshot_path, '') <> '' AS HasPortrait
+            FROM primary_person_media_credits l JOIN persons p ON p.id = l.person_id
             """).ToLookup(row => row.AssetId);
         data.Tracks = connection.Query<TrackRow>("""
             SELECT asset_id AS AssetId, kind AS Kind, language AS Language, provider AS Provider,
@@ -339,6 +343,30 @@ public static class BaselineExport
     private static BaselineRecord Assemble(ExportData data, BaselineRunInfo runInfo, BaselineNormalizer normalizer)
     {
         var record = new BaselineRecord();
+        // Secondary parts have no identity job. Carry only a unique, confirmed link from
+        // this same recording and work, without assigning any job or edition identifier.
+        foreach (var recording in data.Assets
+            .Where(a => data.Works[a.WorkId].MediaType == "Audiobooks")
+            .GroupBy(a => (a.WorkId, Key: data.Values[a.Id].FirstOrDefault(v => v.Key == "audiobook_recording_key")?.Value)))
+        {
+            if (string.IsNullOrWhiteSpace(recording.Key.Key))
+            {
+                continue;
+            }
+
+            var ids = recording.SelectMany(a => data.Values[a.Id])
+                .Where(v => v.Key == "wikidata_qid" && !v.Conflicted && !v.NeedsReview)
+                .Select(v => v.Value).Distinct().ToList();
+            if (ids.Count != 1)
+            {
+                continue;
+            }
+
+            foreach (var part in recording.Where(a => !data.Jobs.ContainsKey(a.Id)))
+            {
+                data.RecordingIds[part.Id] = ids[0];
+            }
+        }
         var pathOf = data.Assets.ToDictionary(asset => asset.Id, asset => normalizer.RelativePath(asset.Path));
         var assetsByWork = data.Assets.GroupBy(asset => asset.WorkId)
             .ToDictionary(group => group.Key, group => group.Select(asset => pathOf[asset.Id]).Order(StringComparer.Ordinal).ToList());
@@ -399,7 +427,8 @@ public static class BaselineExport
             ResolvedQid = job?.ResolvedQid,
             Outcome = job?.Outcome,
             Title = ScalarValue(data, asset.Id, "title", normalizer),
-            WikidataQid = QidOf(data, work, asset.Id),
+            WikidataQid = QidOf(data, work, asset.Id) ?? data.RecordingIds.GetValueOrDefault(asset.Id),
+            RecordingQid = data.RecordingIds.GetValueOrDefault(asset.Id),
         };
 
         foreach (var (scope, id) in scopes)
@@ -426,6 +455,24 @@ public static class BaselineExport
             }
         }
 
+        // Only the issue itself can establish a character appearance. Never include volume claims.
+        foreach (var claim in data.Claims[asset.Id].Where(c => c.Key == MediaEngine.Domain.MetadataFieldConstants.ComicCharacterId))
+        {
+            var separator = claim.Value.IndexOf('|');
+            if (separator <= 0 || !long.TryParse(claim.Value.AsSpan(0, separator), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out var character) || character <= 0)
+            {
+                continue;
+            }
+
+            if (!ids.TryGetValue("comicvine_character_id", out var characters))
+            {
+                ids["comicvine_character_id"] = characters = new(StringComparer.Ordinal);
+            }
+
+            characters.Add(character.ToString(CultureInfo.InvariantCulture));
+        }
+
         foreach (var (key, set) in ids)
         {
             item.ExternalIds[key] = set.ToList();
@@ -440,7 +487,7 @@ public static class BaselineExport
         }
 
         item.People = data.People[asset.Id]
-            .Select(person => new BaselinePerson { Role = person.Role, Name = person.Name, Qid = person.Qid })
+            .Select(person => new BaselinePerson { Role = person.Role, Name = person.Name, Qid = person.Qid, HasPortrait = person.HasPortrait })
             .OrderBy(person => person.Role, StringComparer.Ordinal).ThenBy(person => person.Name, StringComparer.Ordinal)
             .ThenBy(person => person.Qid, StringComparer.Ordinal)
             .ToList();
@@ -520,7 +567,7 @@ public static class BaselineExport
     {
         foreach (var group in data.Artwork[entityId].GroupBy(link => link.Role))
         {
-            var chosen = group.Where(link => link.Preferred != 0).OrderBy(link => link.SortOrder).FirstOrDefault();
+            var chosen = group.Where(link => link.Preferred != 0).OrderBy(link => link.SortOrder).ThenBy(link => link.ContentHash, StringComparer.Ordinal).FirstOrDefault();
             if (chosen is null)
             {
                 continue;
@@ -726,6 +773,14 @@ public static class BaselineExport
 
         foreach (var asset in data.Assets)
         {
+            // A provider job ending does not mean the title can be opened. Measure the canonical mark separately.
+            if (started != default && data.Works.TryGetValue(asset.WorkId, out var work)
+                && DateTimeOffset.TryParse(work.ReadyAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var ready)
+                && ready >= started)
+            {
+                record.Timings.StartToReady[pathOf[asset.Id]] = Math.Round((ready - started).TotalSeconds, 1);
+            }
+
             if (data.Jobs.TryGetValue(asset.Id, out var job)
                 && DateTime.TryParse(job.CreatedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var created)
                 && DateTime.TryParse(job.UpdatedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var updated))

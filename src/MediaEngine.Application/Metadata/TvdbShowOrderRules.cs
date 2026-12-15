@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using MediaEngine.Domain;
 
 namespace MediaEngine.Application.Metadata;
 
@@ -9,7 +10,7 @@ namespace MediaEngine.Application.Metadata;
 internal static class TvdbShowOrderRules
 {
     internal const string TvdbSeasonTypeKey = "tvdb_season_type";
-    internal static readonly string[] SupportedTvdbSeasonTypes = ["default", "official", "dvd", "absolute"];
+    internal static IReadOnlyList<string> SupportedTvdbSeasonTypes => TvOrderSelectors.TvdbTypes;
 
     internal static string? TvdbText(JsonNode? node, string key) =>
         string.IsNullOrWhiteSpace(node?[key]?.ToString()) ? null : node![key]!.ToString().Trim();
@@ -71,34 +72,14 @@ internal static class TvdbShowOrderRules
     }
 
     internal static JsonNode? FindDefaultTvdbSeason(JsonNode? show, int ownedSeasonNumber) =>
+        FindTvdbSeason(show, ownedSeasonNumber, "default");
+
+    internal static JsonNode? FindTvdbSeason(JsonNode? show, int ownedSeasonNumber, string seasonType) =>
         show?["seasons"]?.AsArray().FirstOrDefault(node =>
-            IsTvdbSeasonInOrder(node, show, "default")
+            IsTvdbSeasonInOrder(node, show, seasonType)
             && ParseTvdbNumber(TvdbText(node, "number")) == ownedSeasonNumber);
 
-    internal static string? GetTvdbSeasonType(JsonNode? season)
-    {
-        var type = season?["type"];
-        var value = type is JsonObject
-            ? TvdbText(type, "name") ?? TvdbText(type, "type")
-            : type?.ToString();
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            var normalized = value.Trim().ToLowerInvariant();
-            if (SupportedTvdbSeasonTypes.Contains(normalized, StringComparer.Ordinal))
-            {
-                return normalized;
-            }
-        }
-
-        var id = type is JsonObject ? TvdbText(type, "id") : null;
-        return id switch
-        {
-            "1" => "official",
-            "2" => "dvd",
-            "3" => "absolute",
-            _ => null,
-        };
-    }
+    internal static string? GetTvdbSeasonType(JsonNode? season) => TvOrderSelectors.ResolveType(season);
 
     internal static int? ParseTvdbNumber(string? value) => int.TryParse(value, out var number) ? number : null;
     internal static string SeasonLabel(int number) => number == 0 ? "Specials" : $"Season {number}";
@@ -113,12 +94,6 @@ internal static class TvdbShowOrderRules
             @"\bSeason\s+(\d+)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         return match.Success ? ParseTvdbNumber(match.Groups[1].Value) : null;
     }
-    internal static bool IsDefaultTvdbSeason(JsonNode? season, JsonNode? show)
-    {
-        var type = season?["type"];
-        var typeId = type is JsonObject ? TvdbText(type, "id") : type?.ToString();
-        var defaultType = show?["defaultSeasonType"];
-        var defaultId = defaultType is JsonObject ? TvdbText(defaultType, "id") : defaultType?.ToString();
-        return string.IsNullOrWhiteSpace(defaultId) || typeId == defaultId;
-    }
+    internal static bool IsDefaultTvdbSeason(JsonNode? season, JsonNode? show) =>
+        TvOrderSelectors.MatchesOrder(season, show, "default");
 }

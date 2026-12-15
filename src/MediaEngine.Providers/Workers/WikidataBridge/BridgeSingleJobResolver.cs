@@ -159,6 +159,23 @@ public sealed class BridgeSingleJobResolver
                 mediaType,
                 canonicals,
                 lineage?.TargetForParentScope);
+        string? publisher = null, writer = null;
+        if (mediaType is MediaType.Music or MediaType.Comics && _arrayRepo is not null)
+        {
+            var ids = new Guid?[] { job.EntityId, lineage?.TargetForSelfScope, lineage?.TargetForParentScope };
+            var credits = await _arrayRepo.GetAllByEntitiesAsync(ids.OfType<Guid>().Distinct().ToArray(), ct).ConfigureAwait(false);
+            if (mediaType == MediaType.Comics)
+            {
+                writer = credits.GetValueOrDefault(job.EntityId)?.GetValueOrDefault("author")?.FirstOrDefault()?.Value;
+            }
+
+            publisher = ComicPublisherOf(credits, mediaType, lineage?.TargetForParentScope);
+            if (mediaType == MediaType.Music)
+            {
+                artistHint = AlbumCredit(credits, job.EntityId, lineage?.TargetForSelfScope, lineage?.TargetForParentScope) ?? artistHint;
+                authorHint = artistHint;
+            }
+        }
         authorHint ??= await ReadAuthorFromArraysAsync(_arrayRepo, _logger, mediaType, job.EntityId, lineage, ct).ConfigureAwait(false);
 
         var ctx = new BridgeJobContext(
@@ -167,7 +184,7 @@ public sealed class BridgeSingleJobResolver
             BridgeIds: bridgeIds,
             BridgeDict: bridgeDict,
             WikidataProps: wikidataProps,
-            TitleHint: titleHint,
+            TitleHint: await _settings.ResolveBookTitleAsync(job, mediaType, titleHint, seriesHint, ct).ConfigureAwait(false),
             AuthorHint: authorHint,
             YearHint: yearHint,
             AlbumHint: albumHint,
@@ -176,7 +193,14 @@ public sealed class BridgeSingleJobResolver
             LanguageHint: languageHint,
             SeasonNumber: seasonNumber,
             EpisodeNumber: episodeNumber,
-            IssueNumber: issueNumber);
+            IssueNumber: issueNumber)
+        {
+            ComicVolume = ComicVolumeOf(canonicals, mediaType, lineage?.TargetForParentScope),
+            ComicWriter = writer,
+            ComicPublisher = publisher,
+            ComicStartYear = canonicals.FirstOrDefault(c => c.Key == "series_start_year" && c.EntityId == lineage?.TargetForParentScope)?.Value,
+            SeriesPosition = canonicals.FirstOrDefault(c => c.Key == MetadataFieldConstants.SeriesPosition)?.Value,
+        };
 
         // An audiobook that took its Wikidata ID from an owned, confirmed book keeps it: no lookup runs.
         // A Wikidata item a person linked is never replaced, a removed link is not brought back, and a turned-down item is never chosen.
@@ -195,10 +219,12 @@ public sealed class BridgeSingleJobResolver
         // Resolve QID for this single job via the unified facade.
         try
         {
-            var result = ctx.ResolvedQid is null && !ctx.LookupSkipped
+            await _settings.CheckBookSourcesAsync([ctx], ct);
+            var result = ctx.ResolvedQid is null && !ctx.LookupSkipped && !ctx.BookSourceConflict
                 ? await reconAdapter.ResolveAsync(_settings.BuildResolveRequest(ctx, job.Id.ToString()), ct)
                 : null;
 
+            ctx.LookupFailure = result?.LookupFailure();
             if (result is { Found: true })
             {
                 ctx.ResolvedQid = result.WorkQid ?? result.Qid;
@@ -221,7 +247,7 @@ public sealed class BridgeSingleJobResolver
                         MetadataFieldConstants.QidResolutionMethod, canonicalMethod, 1.0));
                 }
 
-                MarkComicTextResolvedQidAsSeriesScope(ctx);
+                MarkComicTextResolvedQidAsSeriesScope(ctx, result);
                 MarkContainerRollupQidScope(ctx);
 
                 // Album rollups must emit a QID claim so lineage-aware scoring can
@@ -238,10 +264,22 @@ public sealed class BridgeSingleJobResolver
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "ResolveAsync failed for entity {EntityId}", job.EntityId);
+            ctx.LookupFailure = ex;
         }
 
-        await _fallbacks.TryResolveComicSeriesRollupAsync(ctx, reconAdapter, ct).ConfigureAwait(false);
+        if (ctx.LookupFailure is null)
+        {
+            await _fallbacks.TryResolveComicSeriesRollupAsync(ctx, reconAdapter, ct).ConfigureAwait(false);
+        }
+
+        if (ctx.LookupFailure is { } failure)
+        {
+            var resume = job.State == nameof(IdentityJobState.RetailMatchedNeedsReview)
+                ? IdentityJobState.RetailMatchedNeedsReview : IdentityJobState.RetailMatched;
+            await IdentityJobRetryPolicy.ScheduleRetryOrDeadLetterAsync(
+                _jobRepo, job, resume, failure, _settings.GetExecutionSnapshot().Hydration, ct).ConfigureAwait(false);
+            return;
+        }
         await _fallbacks.TryResolveSiblingVariantQidAsync(ctx, lineage, ct).ConfigureAwait(false);
 
         var allCandidates = new List<WikidataBridgeCandidate>();

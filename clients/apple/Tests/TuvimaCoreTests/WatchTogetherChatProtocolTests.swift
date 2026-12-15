@@ -18,7 +18,8 @@ final class WatchTogetherChatProtocolTests: XCTestCase {
         XCTAssertEqual(ChatFrames.parse(#"{"t":"closed"}"#), .closed)
         XCTAssertEqual(ChatFrames.parse(#"{"t":"unavailable","reason":"full"}"#), .unavailable(reason: "full"))
         XCTAssertEqual(ChatFrames.parse(#"{"t":"error","code":"slow_down"}"#), .error(code: "slow_down"))
-        XCTAssertEqual(ChatFrames.parse(#"{"t":"ok","for":"report"}"#), .ok(for: "report"))
+        XCTAssertEqual(ChatFrames.parse(#"{"t":"ok","for":"mute"}"#), .ok(for: "mute"))
+        XCTAssertNil(ChatFrames.parse(#"{"t":"ok","for":"report"}"#))
     }
 
     func testAnythingThatIsNotAFrameThisAppUnderstandsIsIgnored() {
@@ -50,14 +51,11 @@ final class WatchTogetherChatProtocolTests: XCTestCase {
         XCTAssertNil(ChatFrames.say(String(repeating: "é", count: 3000)))
     }
 
-    func testAReportNamesTheMessageAndAKnownReasonAndTrimsAnOverlongNoteToFit() throws {
-        XCTAssertNil(ChatFrames.report(messageID: "", reason: "illegal_content", note: nil))
-        XCTAssertNil(ChatFrames.report(messageID: "m1", reason: "rude", note: nil))
-        let plain = try XCTUnwrap(ChatFrames.report(messageID: "m1", reason: "illegal_content", note: "  "))
-        XCTAssertFalse(plain.contains("note"))
-        let long = try XCTUnwrap(ChatFrames.report(messageID: String(repeating: "m", count: 3000), reason: "child_safety", note: String(repeating: "é", count: 1000)))
-        XCTAssertLessThanOrEqual(long.utf8.count, ChatLimits.frameBytes)
-        XCTAssertTrue(long.contains("note"))
+    func testOnlyPersonalModerationActionsAreSent() {
+        XCTAssertNil(ChatFrames.moderation("report", seat: "s2"))
+        for action in ["mute", "unmute", "block", "unblock"] {
+            XCTAssertNotNil(ChatFrames.moderation(action, seat: "s2"))
+        }
     }
 
     func testAMessageIsTrimmedNeverEmptyNeverOver500CharactersAndNeverFasterThanOneASecond() {

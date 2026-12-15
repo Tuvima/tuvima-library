@@ -31,27 +31,27 @@ public static class DetailCollectionReadRepository
     {
         // Which works the page lists. Written once: the main query filters on it, and so does the list of audiobooks
         // whose borrowed year is worked out (the year never depends on the other audiobooks, so a longer list is safe).
-        const string rowFilterSql = """
-            (w.collection_id = @collectionId
-               OR ci.collection_id = @collectionId
-               OR w.id IN @resolvedWorkIds
-               OR (
-                   @rootWorkId IS NOT NULL
-                   AND (
-                       p.parent_work_id = @rootWorkId
-                       OR (
-                           w.parent_work_id = @rootWorkId
-                           AND EXISTS (
-                               SELECT 1
-                               FROM canonical_values child_marker
-                               WHERE (child_marker.entity_id = w.id
-                                      OR child_marker.entity_id IN (SELECT marker_woa.asset_id FROM work_owned_assets marker_woa WHERE marker_woa.work_id = w.id))
-                                 AND child_marker.key IN ('episode_number', 'track_number')
-                                 AND NULLIF(CAST(child_marker.value AS TEXT), '') IS NOT NULL
-                           )
-                       )
-                   )
-               ))
+        // Each membership path can use its own index. Filtering after the outer joins visited every work.
+        const string members = """
+            -- readiness: candidate ids only, for an individual detail page with separately authorized files
+            page_members(id) AS MATERIALIZED (
+                SELECT id FROM works WHERE collection_id = @collectionId
+                UNION SELECT work_id FROM collection_items WHERE collection_id = @collectionId
+                UNION SELECT unhex(value) FROM json_each(@resolvedWorkIds)
+                UNION SELECT child.id FROM works parent JOIN works child ON child.parent_work_id = parent.id
+                      WHERE parent.parent_work_id = @rootWorkId
+                UNION SELECT child.id FROM works child WHERE child.parent_work_id = @rootWorkId
+                    AND EXISTS (
+                        SELECT 1 FROM canonical_values marker
+                        WHERE (marker.entity_id = child.id OR marker.entity_id IN
+                            (SELECT asset_id FROM work_owned_assets WHERE work_id = child.id))
+                          AND marker.key IN ('episode_number', 'track_number')
+                          AND NULLIF(CAST(marker.value AS TEXT), '') IS NOT NULL
+                    )
+            ),
+            page_files AS MATERIALIZED (
+                SELECT work_id, asset_id FROM work_owned_assets WHERE work_id IN (SELECT id FROM page_members)
+            )
             """;
         // The borrowed audiobook year is worked out once for the page's audiobook works and all their usable files
         // (the file a row shows, the most recently played, is always one of them), not from the whole library's credit list.
@@ -61,16 +61,13 @@ public static class DetailCollectionReadRepository
             -- readiness: candidates for the borrowed year only; the read's own rows carry the Ready filter
             SELECT w.id AS work_id, candidate_asset.id AS asset_id
             FROM works w
-            LEFT JOIN works p ON p.id = w.parent_work_id
-            LEFT JOIN works gp ON gp.id = p.parent_work_id
-            LEFT JOIN collection_items ci ON ci.work_id = w.id AND ci.collection_id = @collectionId
-            JOIN work_owned_assets candidate_woa ON candidate_woa.work_id = w.id
+            JOIN page_files candidate_woa ON candidate_woa.work_id = w.id
             JOIN media_assets candidate_asset ON candidate_asset.id = candidate_woa.asset_id
             WHERE LOWER(COALESCE(w.media_type, '')) LIKE '%audio%'
               AND candidate_asset.status = 'Normal'
               AND candidate_asset.is_orphaned = 0
               AND (@restrictAssets = 0 OR candidate_asset.id IN (SELECT unhex(value) FROM json_each(@authorizedAssetIds)))
-              AND {rowFilterSql}
+              AND w.id IN (SELECT id FROM page_members)
             """,
             "rby_");
         var displayYearSql = MediaDateSql.DisplayOriginalYear(
@@ -83,7 +80,7 @@ public static class DetailCollectionReadRepository
         return conn.Query<dynamic>(new CommandDefinition(
             $"""
             -- readiness: detail page of one item opened by id
-            WITH {relatedBookYearCte}
+            WITH {members}, {relatedBookYearCte}
             SELECT w.id AS Id,
                    ma.id AS AssetId,
                    CAST(w.media_type AS TEXT) AS MediaType,
@@ -204,8 +201,8 @@ public static class DetailCollectionReadRepository
             LEFT JOIN works gp ON gp.id = p.parent_work_id
             LEFT JOIN collection_items ci ON ci.work_id = w.id AND ci.collection_id = @collectionId
             LEFT JOIN media_assets ma ON ma.id = (
-                SELECT candidate.id FROM media_assets candidate
-                JOIN work_owned_assets woa ON woa.asset_id=candidate.id
+                SELECT candidate.id FROM page_files woa
+                JOIN media_assets candidate ON candidate.id=woa.asset_id
                 LEFT JOIN user_states progress ON progress.asset_id=candidate.id AND progress.user_id=@defaultOwnerUserId
                 WHERE woa.work_id=w.id
                   AND candidate.status='Normal'
@@ -215,7 +212,7 @@ public static class DetailCollectionReadRepository
             )
             LEFT JOIN user_states us ON us.asset_id = ma.id
                                     AND us.user_id = @defaultOwnerUserId
-            WHERE {rowFilterSql}
+            WHERE w.id IN (SELECT id FROM page_members)
             GROUP BY w.id
             ORDER BY COALESCE(ci.sort_order, 9999), CAST(NULLIF(Season, '') AS INTEGER), CAST(NULLIF(Episode, '') AS INTEGER), CAST(NULLIF(TrackNumber, '') AS INTEGER), COALESCE(w.ordinal_sort, w.ordinal, 9999), Title;
             """,
@@ -224,9 +221,7 @@ public static class DetailCollectionReadRepository
                 collectionId = GuidSql.ToBlob(collectionId),
                 rootWorkId = rootWorkId.HasValue ? GuidSql.ToBlob(rootWorkId.Value) : null,
                 defaultOwnerUserId = GuidSql.ToBlob(defaultOwnerUserId),
-                resolvedWorkIds = resolvedWorkIds is { Count: > 0 }
-                    ? resolvedWorkIds.Select(GuidSql.ToBlob).ToArray()
-                    : [GuidSql.ToBlob(Guid.Empty)],
+                resolvedWorkIds = GuidSql.ToJsonHexArray(resolvedWorkIds ?? []),
                 restrictAssets = authorizedAssetIds is null ? 0 : 1,
                 authorizedAssetIds = GuidSql.ToJsonHexArray(authorizedAssetIds ?? []),
             },
@@ -371,16 +366,20 @@ public static class DetailCollectionReadRepository
             cancellationToken: ct)));
     }
 
-    /// <summary>The albums an artist is credited on, outside the Vault.</summary>
-    public static Task<IEnumerable<Guid>> FindOwnedMusicAlbumRootIdsForArtistAsync(IDbConnection conn, Guid personId, CancellationToken ct)
+    /// <summary>Keep each artist credit with the track that proves it until the viewer's access has been checked.</summary>
+    public static Task<IEnumerable<(Guid RootId, Guid WorkId, Guid AssetId)>> FindOwnedMusicAlbumCreditsAsync(IDbConnection conn, Guid personId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult<IEnumerable<Guid>>(conn.Query<Guid>(new CommandDefinition(
+        var candidates = PersonCreditSql.CandidateAssetsCte("artist_files",
+            "SELECT id, name, wikidata_qid FROM persons WHERE id = @personId", "ma_candidate_", artistOnly: true);
+        var credits = PersonCreditSql.ScopedCreditsCte("artist_credits",
+            "SELECT asset_id FROM artist_files", "ma_credit_", artistOnly: true);
+        return Task.FromResult(conn.Query<(Guid, Guid, Guid)>(new CommandDefinition(
             $"""
-            -- readiness: detail page of one item opened by id
             -- A Vault album is never offered under "more by this artist": this read has no viewer, so the Vault predicate keeps it out.
-            SELECT DISTINCT COALESCE(p.id, w.id)
-            FROM primary_person_media_credits credit
+            WITH {candidates}, {credits}
+            SELECT DISTINCT COALESCE(p.id, w.id), w.id, ma.id
+            FROM artist_credits credit
             INNER JOIN media_assets ma ON ma.id = credit.media_asset_id
             INNER JOIN editions e ON e.id = ma.edition_id
             INNER JOIN works w ON w.id = e.work_id
@@ -388,6 +387,8 @@ public static class DetailCollectionReadRepository
             WHERE credit.person_id = @personId
               AND credit.credit_key = 'artist'
               AND LOWER(w.media_type) = 'music'
+              AND ma.status = 'Normal' AND ma.is_orphaned = 0
+              AND {WorkReadinessSql.ReadyWorkPredicate("w")}
               AND {VaultSql.NotVaultAsset("ma.id")};
             """,
             new { personId = GuidSql.ToBlob(personId) },

@@ -86,6 +86,19 @@ public sealed class TvMatchBrowserMapperTests
     }
 
     [Fact]
+    public void DvdOrderUsesTheSelectedSeasonAndItsEpisodeNumbersForPreviewAndSave()
+    {
+        var show = JsonNode.Parse("""{"id":300,"defaultSeasonType":1,"seasons":[{"id":1,"number":1,"type":{"id":1}},{"id":2,"number":1,"type":{"id":2}}]}""");
+        var season = Assert.Single(TvMatchBrowserMapper.MapSeasons(show, "300", null, "dvd"));
+        Assert.Equal("2", season.SeasonId);
+        var episode = JsonNode.Parse("""{"id":7003,"seriesId":300,"seasonNumber":2,"number":3}""");
+        var ordered = JsonNode.Parse("""{"id":7003,"seasonId":2,"seasonNumber":1,"number":7}""")!;
+        Assert.Null(RetailMatchVerification.ValidateTvdbEpisodeMoveEvidence("300", "7003", 1, 7, show, episode, [ordered], "dvd"));
+        Assert.NotNull(RetailMatchVerification.ValidateTvdbEpisodeMoveEvidence("300", "7003", 1, 7, show, episode, [ordered]));
+        Assert.NotNull(RetailMatchVerification.ValidateTvdbEpisodeMoveEvidence("300", "7003", 1, 8, show, episode, [ordered], "dvd"));
+    }
+
+    [Fact]
     public void Seasons_AreListedInDefaultOrderLowestFirst()
     {
         var seasons = TvMatchBrowserMapper.MapSeasons(ShimmerShow, "300", "9002");

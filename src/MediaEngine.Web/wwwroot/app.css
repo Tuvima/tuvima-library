@@ -2373,6 +2373,7 @@ input.app-control.tl-input-slot,
     animation: app-skeleton-shimmer 1.4s infinite linear;
 }
 
+.app-skeleton--fill { width: 100%; height: 100%; min-height: 0; }
 .app-skeleton--sized { min-height: 0; }
 .app-skeleton--sized.app-skeleton--rect { border-radius: 0; }
 .app-skeleton--text { transform: scale(1, 0.6); transform-origin: 0 60%; border-radius: 4px; }
@@ -4066,6 +4067,13 @@ dialog.tl-details-overlay {
     contain: layout;
 }
 
+/* While the first request is pending, the dialog still owns focus, Escape and Close.
+   Let the originating shelf show through until the complete hero can be drawn. */
+dialog.tl-details-overlay:has(.tl-detail-route-pending) {
+    background: transparent;
+    box-shadow: none;
+}
+
 /* The window is shown non-modal (see above), so the browser draws no ::backdrop; the host's own backdrop element dims the page. This keeps the
    dim the same if a browser ever shows the dialog modal. */
 dialog.tl-details-overlay::backdrop {
@@ -4158,7 +4166,19 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
 
 /* AppRowMenu: the trigger takes its 44px size from the shared tap-target contract; phone rows open as 48px items in a bottom sheet. */
 .app-row-menu__trigger.app-overflow-menu__trigger--icon {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px !important;
     border-radius: var(--tl-radius-md);
+}
+
+.app-row-menu__trigger.app-overflow-menu__trigger--icon:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: var(--tl-accent-primary-soft) content-box !important;
+}
+
+.app-row-menu__trigger.app-overflow-menu__trigger--icon:focus-visible {
+    outline: 2px solid var(--tl-accent-primary);
+    outline-offset: -4px;
 }
 
 /* A song row's "..." is a plain icon button: no border, only a hover highlight, at the right end of the row (issue 1163). */
@@ -4213,7 +4233,7 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
     min-height: 2.7rem;
 }
 
-.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button)) {
+.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button, .app-row-menu__trigger)) {
     border: 1px solid var(--tl-secondary-action-border) !important;
     border-radius: var(--tl-radius-md);
     background: var(--tl-secondary-action-bg) !important;
@@ -4221,8 +4241,8 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
 
 .app-overflow-menu__trigger--labeled:hover,
 .app-overflow-menu__trigger--labeled:focus-visible,
-.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button)):hover,
-.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button)):focus-visible {
+.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button, .app-row-menu__trigger)):hover,
+.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button, .app-row-menu__trigger)):focus-visible {
     border-color: var(--tl-secondary-action-border-hover) !important;
     background: var(--tl-secondary-action-bg-hover) !important;
 }

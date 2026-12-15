@@ -13,14 +13,24 @@
    count), selected or not. *@
 @if (Tabs.Count > 1)
 {
-    <AppCountTabs Tabs="@TabItems"
+    @if (Phone)
+    {
+        <AppSelect Native="true" Value="@Active?.Route" AriaLabel="@PageLabel"
+                   ValueChanged="@(route => OpenAsync(route ?? string.Empty))"
+                   Options="@(TabItems.Select(item => new AppSelectOption(item.Key, item.Label)).ToArray())" />
+    }
+    else
+    {
+        <AppCountTabs Tabs="@TabItems"
                   Selected="@Active?.Route"
                   SelectedChanged="OpenAsync"
                   AriaLabel="@($"{PageLabel} sections")"
                   Class="settings-page-tabs" />
+    }
 }
 
 @code {
+    [Parameter] public bool Phone { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<SettingsPageTab> Tabs { get; set; } = [];
 
     /// <summary>The tab the person is on, or <see langword="null"/> when the page they are on is not one of the tabs.</summary>
@@ -42,7 +52,7 @@
         tab.Section == SettingsSection.Review && ReviewCount > 0 ? ReviewCount : null;
 
     // Library activity and Playing now each carry the turning icon while they have live work (spec playing-now-and-general-tabs D16).
-    private bool IsWorking(SettingsPageTab tab) => tab.Section == SettingsSection.General && tab.Subsection switch
+    private bool IsWorking(SettingsPageTab tab) => tab.Section == SettingsSection.ServerActivity && tab.Subsection switch
     {
         SettingsNav.LibraryActivitySubsection => Activity.Current.IsWorking,
         SettingsNav.PlayingNowSubsection => Playing.HasLiveWork,
@@ -54,7 +64,7 @@
         Activity.Changed += OnActivityChanged;
         Playing.Changed += OnActivityChanged;
         // Only the General page has a Playing now tab, so only there is the list read for its dot.
-        if (Tabs.Any(tab => tab.Section == SettingsSection.General && tab.Subsection == SettingsNav.PlayingNowSubsection))
+        if (Tabs.Any(tab => tab.Section == SettingsSection.ServerActivity && tab.Subsection == SettingsNav.PlayingNowSubsection))
         {
             _retained = true;
             Playing.Retain();

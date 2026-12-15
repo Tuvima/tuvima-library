@@ -1,0 +1,206 @@
+{
+  "name": "fanart_tv",
+  "display_name": "Fanart.tv",
+  "provider_id": "c0000015-0000-4000-8000-000000000023",
+  "version": "3.2",
+  "enabled": true,
+  "domain": "Video",
+  "provider_capabilities": [
+    "artwork"
+  ],
+  "adapter_type": "coded",
+  "requires_api_key": true,
+  "weight": 1,
+  "throttle_ms": 1000,
+  "rate_limit": {
+    "requests_per_second": 1,
+    "burst": 1,
+    "max_concurrency": 1
+  },
+  "max_concurrency": 1,
+  "endpoints": {
+    "api": "https://webservice.fanart.tv/v3.2"
+  },
+  "http_client": {
+    "timeout_seconds": 12,
+    "api_key_delivery": "header",
+    "api_key_param_name": "api-key",
+    "user_agent": "TuvimaLibrary/1.0 (https://github.com/Tuvima/tuvima-library)"
+  },
+  "can_handle": {
+    "media_types": [
+      "Movies",
+      "TV",
+      "Music"
+    ]
+  },
+  "declaration": {
+    "audience": "administrators",
+    "weight_class": "light",
+    "on_failure": "skip_and_retry",
+    "notify": "tell_me",
+    "changelog": "Fills missing artwork on identified titles."
+  },
+  "ui_metadata": {
+    "provides": [
+      "Artwork"
+    ],
+    "plugin_category": "enrichment",
+    "short_description": "Adds missing backgrounds and logos from Fanart.tv.",
+    "category": "Enrichment",
+    "requires_key": true,
+    "auth_type": "api_key",
+    "material_icon": "Image"
+  },
+  "onboarding": {
+    "classification": "optional",
+    "intro": {
+      "title": "Fanart.tv",
+      "summary": "Add your personal key alongside the project key for artwork from Fanart.tv."
+    },
+    "credentials": [
+      {
+        "key": "api_key",
+        "label": "Project key",
+        "input_type": "password",
+        "required": true,
+        "ownership": "application_managed",
+        "purpose": "api_key"
+      },
+      {
+        "key": "client_key",
+        "label": "Personal key",
+        "input_type": "password",
+        "required": false,
+        "ownership": "user_supplied",
+        "purpose": "client_key",
+        "minimum_length": 32,
+        "maximum_length": 32,
+        "validation_pattern": "^[A-Fa-f0-9]{32}$"
+      }
+    ],
+    "authentication_probe": {
+      "path": "/movies/550",
+      "method": "GET",
+      "success_status_codes": [
+        200
+      ]
+    },
+    "supported_lanes": [
+      "listen",
+      "watch"
+    ],
+    "skip_consequences": []
+  },
+  "settings_schema": {
+    "properties": {
+      "language_strategy": {
+        "type": "string",
+        "control": "choice",
+        "title": "Language",
+        "description": "Which language the source's details come in.",
+        "group": "Details",
+        "order": 1000,
+        "enum": [
+          "source",
+          "localized",
+          "both"
+        ],
+        "enum_labels": {
+          "source": "Source defaults",
+          "localized": "Prefer localized metadata",
+          "both": "Source + localized"
+        },
+        "default": "source",
+        "read_only": true
+      },
+      "timeout_seconds": {
+        "type": "integer",
+        "control": "number",
+        "title": "Request timeout",
+        "description": "How long to wait for the source before giving up.",
+        "unit": "seconds",
+        "group": "Connection",
+        "order": 1001,
+        "advanced": true,
+        "minimum": 1,
+        "maximum": 120,
+        "read_only": true
+      },
+      "throttle_ms": {
+        "type": "integer",
+        "control": "number",
+        "title": "Minimum request interval",
+        "description": "The shortest wait between two requests.",
+        "unit": "ms",
+        "group": "Connection",
+        "order": 1002,
+        "advanced": true,
+        "minimum": 0,
+        "maximum": 60000,
+        "read_only": true
+      },
+      "max_concurrency": {
+        "type": "integer",
+        "control": "number",
+        "title": "Most requests at once",
+        "description": "How many requests may be waiting for the source at the same time.",
+        "group": "Connection",
+        "order": 1003,
+        "advanced": true,
+        "minimum": 1,
+        "maximum": 32,
+        "read_only": true
+      },
+      "primary_endpoint": {
+        "type": "string",
+        "control": "url",
+        "title": "Primary address",
+        "description": "Where Library asks this source.",
+        "format": "url",
+        "group": "Connection",
+        "order": 1004,
+        "advanced": true,
+        "read_only": true
+      },
+      "weight": {
+        "type": "number",
+        "control": "number",
+        "title": "Weight",
+        "description": "How much Library trusts this source when two disagree. Set by Library.",
+        "group": "Connection",
+        "order": 1005,
+        "advanced": true,
+        "minimum": 0,
+        "maximum": 1,
+        "read_only": true
+      },
+      "requests_per_second": {
+        "type": "number",
+        "control": "number",
+        "title": "Rate limit",
+        "description": "The most requests a second Library makes to this source.",
+        "unit": "per second",
+        "group": "Connection",
+        "order": 1006,
+        "advanced": true,
+        "minimum": 0,
+        "maximum": 1000,
+        "read_only": true
+      },
+      "cache_ttl_hours": {
+        "type": "integer",
+        "control": "number",
+        "title": "Cache time",
+        "description": "How long an answer is kept before the source is asked again.",
+        "unit": "hours",
+        "group": "Connection",
+        "order": 1007,
+        "advanced": true,
+        "minimum": 0,
+        "maximum": 8760,
+        "read_only": true
+      }
+    }
+  }
+}

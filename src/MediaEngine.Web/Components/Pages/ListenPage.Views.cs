@@ -26,7 +26,11 @@ namespace MediaEngine.Web.Components.Pages;
 public partial class ListenPage
 {
     private IReadOnlyList<WorkViewModel> SortedSongs => SortSongs(_musicWorks);
-    private IReadOnlyList<WorkViewModel> FilteredSongs => ApplySongFilters(SortedSongs);
+    private ListenPageState? _songsState;
+    private ListenPageState SongsState => _songsState ??= Services.GetService<ListenPageState>() ?? new();
+    private SongSortState SongsSort => SongsState.SongsSort(_activeProfileId) ?? SongTableSort.DefaultFor(SongTablePlace.Songs);
+    private IReadOnlyList<WorkViewModel> FilteredSongs =>
+        SongList.Ordered(ApplySongFilters(_musicWorks), SongTablePlace.Songs, SongsSort, _favoriteWorkIds);
     private IReadOnlyList<WorkViewModel> RecentlyAddedTracks => _musicWorks.OrderByDescending(work => work.CreatedAt).ToList();
     private IReadOnlyList<WorkViewModel> AlbumTracks => _albumDetail is null
         ? []

@@ -46,7 +46,7 @@ public sealed class PipelineConfigurationTests
             ["Audiobooks"] = ["apple_api"],
             ["Music"] = ["apple_api"],
             ["Movies"] = ["tmdb"],
-            ["TV"] = ["tvdb"],
+            ["TV"] = ["tvdb", "tmdb"],
             ["Comics"] = ["comicvine"],
         };
 
@@ -60,7 +60,7 @@ public sealed class PipelineConfigurationTests
         }
 
         Assert.Equal(
-            ["wikidata_reconciliation", "tvdb"],
+            ["wikidata_reconciliation", "tvdb", "tmdb"],
             ReadPriority(document, "TV", "episode_description"));
     }
 
@@ -103,7 +103,7 @@ public sealed class PipelineConfigurationTests
         Assert.Equal(["wikidata_reconciliation", "tmdb"], ReadPriority(document, "Movies", "series_position"));
         Assert.Equal(["tmdb", "wikidata_reconciliation"], ReadPriority(document, "Movies", "sequence_total"));
 
-        Assert.Equal(["tvdb", "wikidata_reconciliation"], ReadPriority(document, "TV", "episode_number"));
+        Assert.Equal(["tvdb", "tmdb", "wikidata_reconciliation"], ReadPriority(document, "TV", "episode_number"));
         Assert.Equal(["wikidata_reconciliation"], ReadPriority(document, "TV", "episode_count"));
         Assert.Equal(["wikidata_reconciliation"], ReadPriority(document, "TV", "sequence_total"));
 
@@ -119,7 +119,7 @@ public sealed class PipelineConfigurationTests
         Assert.Equal(["musicbrainz", "apple_api"], ReadPriority(document, "Music", "artist"));
         Assert.Equal(["apple_api"], ReadPriority(document, "Music", "track_number"));
         Assert.Equal(["apple_api"], ReadPriority(document, "Music", "disc_number"));
-        Assert.Equal(["apple_api", "musicbrainz"], ReadPriority(document, "Music", "cover"));
+        Assert.Equal(["musicbrainz", "apple_api"], ReadPriority(document, "Music", "cover"));
         Assert.Equal(["musicbrainz", "apple_api"], ReadPriority(document, "Music", "album"));
         Assert.Equal(["musicbrainz", "apple_api"], ReadPriority(document, "Music", "year"));
         Assert.Equal(["musicbrainz", "apple_api"], ReadPriority(document, "Music", "track_count"));

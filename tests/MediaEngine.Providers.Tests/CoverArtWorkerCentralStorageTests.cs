@@ -178,6 +178,7 @@ public sealed class CoverArtWorkerCentralStorageTests : IDisposable
         var assetId = await SeedAssetForExistingWorkAsync(trackWorkId, Path.Combine("Music", "Queen", "Bohemian Rhapsody.flac"));
         await SeedCanonicalsAsync(
             albumWorkId,
+            (MetadataFieldConstants.CoverSource, "embedded"),
             ("cover_url", "https://images.test/apple-album-cover.jpg"),
             ("album", "A Night at the Opera"));
 
@@ -186,7 +187,9 @@ public sealed class CoverArtWorkerCentralStorageTests : IDisposable
             _canonicalRepo,
             _workRepo,
             new NoOpImageCacheRepository(),
-            new RoutingHttpClientFactory(_ => ImageResponse(CreateTestImageBytes())),
+            new RoutingHttpClientFactory(request => request.RequestUri!.Host == "coverartarchive.org"
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+                : ImageResponse(CreateTestImageBytes())),
             _assetPaths,
             NullLogger<CoverArtWorker>.Instance,
             assetExportService: null,
@@ -196,7 +199,17 @@ public sealed class CoverArtWorkerCentralStorageTests : IDisposable
         await worker.DownloadAndPersistAsync(assetId, null, CancellationToken.None);
 
         var coverAsset = Assert.Single(await _entityAssetRepo.GetByEntityAsync(albumWorkId.ToString(), "CoverArt"));
+        Assert.Equal("provider", coverAsset.SourceProvider);
         Assert.Equal("https://images.test/apple-album-cover.jpg", coverAsset.ImageUrl);
+
+        var failed = await worker.DownloadAndPersistAsync(assetId, null, CancellationToken.None,
+            "https://coverartarchive.org/release/11111111-1111-4111-8111-111111111111/front-1200");
+        Assert.False(failed);
+        var retained = Assert.Single(await _entityAssetRepo.GetByEntityAsync(albumWorkId.ToString(), "CoverArt"));
+        Assert.Equal(coverAsset.Id, retained.Id);
+        Assert.True(retained.IsPreferred);
+        var state = await _canonicalRepo.GetByEntityAsync(albumWorkId);
+        Assert.Equal("present", state.Single(row => row.Key == MetadataFieldConstants.CoverState).Value);
         Assert.True(File.Exists(coverAsset.LocalImagePath));
         Assert.True(File.Exists(coverAsset.LocalImagePathSmall));
         Assert.True(File.Exists(coverAsset.LocalImagePathMedium));

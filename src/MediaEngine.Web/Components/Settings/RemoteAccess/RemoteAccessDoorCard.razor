@@ -14,7 +14,11 @@
 {
     <RemoteAccessCard Key="door" Title="@L["RemoteAccessDoorCard_Title"].Value" Tone="@CardTone">
         <div data-door-situation="@_status.Situation" data-door-port="@_status.Port">
-            @if (_status.Situation == RouterDoorSituations.SharedAddress)
+            @if (_status.Situation == RouterDoorSituations.AdministratorNeedsPassword)
+            {
+                <p class="ra-door__text ra-door__amber" role="alert" data-door-account>@_status.Summary</p>
+            }
+            else if (_status.Situation == RouterDoorSituations.SharedAddress)
             {
                 <p class="ra-door__text" data-door-warning>@L["RemoteAccessDoorCard_SharedAddress"]</p>
             }
@@ -164,7 +168,7 @@
         if (PollInterval <= TimeSpan.Zero
             || _status is null
             || _status.Situation is RouterDoorSituations.Closed or RouterDoorSituations.SecureReady or RouterDoorSituations.SharedAddress
-                or RouterDoorSituations.SecureUnavailable or RouterDoorSituations.PortInUse)
+                or RouterDoorSituations.SecureUnavailable or RouterDoorSituations.PortInUse or RouterDoorSituations.AdministratorNeedsPassword)
         {
             return;
         }

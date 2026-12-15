@@ -26,6 +26,9 @@ else
                 }
             </span>
             break;
+        case LibraryStatusKind.WaitingForSource:
+            <span class="lib-status lib-status--warning" data-status="waiting-for-source"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Warning" />@L["Settings_SourceRequired"]</span>
+            break;
         case LibraryStatusKind.FolderOffline:
             <AppTooltip Text="@Row.StatusDetail">
                 <span class="lib-status lib-status--warning" data-status="folder-offline" tabindex="0"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Warning" />@L["Common_FolderOffline"]</span>

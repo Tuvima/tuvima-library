@@ -70,7 +70,9 @@ public sealed class DashboardReliabilityGuardrailTests
     {
         var source = Read(@"src/MediaEngine.Web/Components/Pages/LibraryBrowsePage.razor");
 
-        Assert.Contains("LastStateChangeRequiresSnapshotRefresh", source, StringComparison.Ordinal);
+        Assert.Contains("State.LibraryChanged += OnLibraryChanged", source, StringComparison.Ordinal);
+        Assert.Contains("State.LibraryChanged -= OnLibraryChanged", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("!State.IsLoaded", source, StringComparison.Ordinal);
         Assert.Contains("ScheduleRefresh", source, StringComparison.Ordinal);
         Assert.Contains("_loadInProgress", source, StringComparison.Ordinal);
         Assert.Contains("_loading = !_hasLoadedOnce", source, StringComparison.Ordinal);
@@ -138,8 +140,8 @@ public sealed class DashboardReliabilityGuardrailTests
     {
         var source = BrowseShellSource.ReadAll();
 
-        Assert.Contains("Value=\"@_sortBy\"", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("Value=\"_sortBy\"", source, StringComparison.Ordinal);
+        Assert.Contains("Value=\"@SortMenuValue\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Value=\"SortMenuValue\"", source, StringComparison.Ordinal);
     }
 
     [Fact]

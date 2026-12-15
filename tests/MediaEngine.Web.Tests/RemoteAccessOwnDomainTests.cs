@@ -299,20 +299,18 @@ public sealed class RemoteAccessOwnDomainTests : AsyncBunitContext
     }
 
     [Fact]
-    public void TheInvitationPage_OffersTheAppFirst_WithTheAddressAndCode_AndTheStoreForThePhone_ButNeverALinkWhenTheStoreIsUnpublished()
+    public void Invitation_OffersOnlyTheConfiguredHttpsStoreForThePhone()
     {
-        var links = new AppStoreLinks(AppStore: "https://apps.apple.com/app/example", GooglePlay: string.Empty);
+        var links = new AppStoreLinks(AppStore: "https://apps.apple.com/app/example", GooglePlay: "https://play.google.com/store/apps/example");
+        var iphone = InviteAppHandoff.Render("iPhone", links);
+        var android = InviteAppHandoff.Render("Android", links);
 
-        var iphone = InviteAppHandoff.Render("https://library.example.com/", "ABCDE-FGHIJ", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)", links);
-        var android = InviteAppHandoff.Render("https://library.example.com", "ABCDE-FGHIJ", "Mozilla/5.0 (Linux; Android 14)", links);
-        var desktop = InviteAppHandoff.Render("https://library.example.com", "ABCDE-FGHIJ", "Mozilla/5.0 (Windows NT 10.0)", links);
-
-        Assert.Contains("tuvima://invite?address=https%3A%2F%2Flibrary.example.com&amp;code=ABCDE-FGHIJ", iphone, StringComparison.Ordinal);
         Assert.Contains("apps.apple.com", iphone, StringComparison.Ordinal);
-        Assert.Contains("rel=\"noreferrer\" data-invite-store", iphone, StringComparison.Ordinal); // the invitation code is in this page's address
-        Assert.DoesNotContain("data-invite-store", android, StringComparison.Ordinal);
-        Assert.DoesNotContain("data-invite-store", desktop, StringComparison.Ordinal);
-        Assert.Contains("data-invite-open-app", desktop, StringComparison.Ordinal);
+        Assert.Contains("play.google.com", android, StringComparison.Ordinal);
+        Assert.Contains("rel=\"noreferrer\" data-invite-store", iphone, StringComparison.Ordinal);
+        Assert.Empty(InviteAppHandoff.Render("Windows", links));
+        Assert.Empty(InviteAppHandoff.Render("iPad", new AppStoreLinks()));
+        Assert.Empty(InviteAppHandoff.Render("Android", new AppStoreLinks(GooglePlay: "http://example.com")));
     }
 
     [Fact]

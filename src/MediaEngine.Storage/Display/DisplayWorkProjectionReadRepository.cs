@@ -1,5 +1,6 @@
 using System.Data;
 using Dapper;
+using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Storage.Display;
 
@@ -17,7 +18,7 @@ public sealed class RecentCandidate
 /// <summary>Read blueprint for the display rows of the works a viewer may see: the full projection, the person files, the Recently Added list and the show episode skeleton.</summary>
 public static class DisplayWorkProjectionReadRepository
 {
-    internal static string BuildSql(bool hasDetail, bool lean = false, bool hasGroupFilter = false)
+    private static string ChosenRows(bool hasDetail, bool hasGroupFilter, bool page)
     {
         var visibleWorkPredicate = WorkReadinessSql.ReadyWorkPredicate("w");
         var visibleAssetPredicate = HomeVisibilitySql.VisibleAssetPathPredicate("ma.file_path_root");
@@ -33,6 +34,145 @@ public static class DisplayWorkProjectionReadRepository
             AND ((CASE WHEN w.media_type = 'Music' THEN COALESCE(p.id, w.id) ELSE COALESCE(gp.id, p.id, w.id) END) IN @rootIds
                  OR w.id IN @workIds)
             """ : "";
+        return $"""
+            asset_dates AS MATERIALIZED (
+                SELECT entity_id, MIN(claimed_at) AS claimed_at
+                FROM metadata_claims
+                {(page ? "WHERE entity_id IN (SELECT asset_id FROM page_assets)" : "")}
+                GROUP BY entity_id
+            ),
+            ranked_assets AS (
+                SELECT
+                    w.id AS WorkId,
+                    ma.library_id AS LibraryId,
+                    w.collection_id AS CollectionId,
+                    w.media_type AS MediaType,
+                    w.work_kind AS WorkKind,
+                    e.id AS EditionId,
+                    CASE
+                        WHEN w.media_type = 'Music' THEN COALESCE(p.id, w.id)
+                        ELSE COALESCE(gp.id, p.id, w.id)
+                    END AS RootWorkId,
+                    ma.id AS AssetId,
+                    MIN(mc.claimed_at) OVER (PARTITION BY w.id, ma.library_id) AS CreatedAt,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY w.id, ma.library_id
+                        ORDER BY CASE WHEN w.media_type = 'Books' AND LOWER(ma.file_path_root) LIKE '%.epub' THEN 0 ELSE 1 END,
+                                 CASE WHEN mc.claimed_at IS NULL THEN 1 ELSE 0 END, mc.claimed_at ASC, ma.id
+                    ) AS AssetRank
+                FROM works w
+                INNER JOIN {(page ? "page_assets" : "work_owned_assets")} woa ON woa.work_id = w.id
+                INNER JOIN editions e ON e.id = woa.edition_id
+                INNER JOIN media_assets ma ON ma.id = woa.asset_id
+                LEFT JOIN asset_dates mc ON mc.entity_id = ma.id
+                LEFT JOIN works p ON p.id = w.parent_work_id
+                LEFT JOIN works gp ON gp.id = p.parent_work_id
+                WHERE w.work_kind != 'parent'
+                  AND ma.status = 'Normal' AND ma.is_orphaned = 0
+                  AND {visibleWorkPredicate}
+                  AND {visibleAssetPredicate}
+                  {detailPredicate}
+                  {groupPredicate}
+            ),
+            -- The rows are chosen before any credit is worked out; ties on the added time keep a fixed order.
+            chosen AS MATERIALIZED (
+                SELECT * FROM ranked_assets
+                WHERE AssetRank = 1
+                ORDER BY COALESCE(CreatedAt, CURRENT_TIMESTAMP) DESC, WorkId, LibraryId
+                LIMIT @limit
+            )
+            """;
+    }
+
+    // Detail composition already reads titles, credits, years and progress. Its access list only supplies
+    // identity, the winning file per library, rating and the four artwork fallbacks. Use the exact same
+    // ranking and field expressions as browse, including the explicit flag and the order of artwork keys.
+    private static string BuildPageSql(string candidates)
+    {
+        var reads = new PivotReads();
+        var fields = ProjectionColumns()
+            .Where(column => column.Name is "LibraryId" or "WorkId" or "CollectionId" or "MediaType" or "RootWorkId"
+                or "AssetId" or "CreatedAt" or "ContentRating" or "CoverUrl" or "SquareUrl" or "BannerUrl"
+                or "BackgroundUrl" or "CoverState" or "SquareState" or "BannerState" or "BackgroundState")
+            .Select(column => $"{column.Build(reads)} AS {column.Name}").ToArray();
+        return $"""
+            WITH RECURSIVE {candidates},
+            {ChosenRows(hasDetail: false, hasGroupFilter: false, page: true)},
+            {reads.PivotCtes()}
+            SELECT {string.Join(", ", fields)}
+            FROM chosen
+            {reads.PivotJoins()}
+            ORDER BY CreatedAt DESC, WorkId, LibraryId;
+            """;
+    }
+
+    // Keep the file-level person match (other files of the same work need not credit this person).
+    private static readonly Lazy<string> ItemPage = new(() => BuildPageSql("""
+        -- readiness: candidate IDs only. BuildPageSql applies ChosenRows with the shared Ready rule.
+        page_work_ids(id) AS (
+            SELECT @detailId
+            UNION SELECT id FROM works WHERE parent_work_id = @detailId
+            UNION SELECT id FROM works WHERE parent_work_id IN (SELECT id FROM works WHERE parent_work_id = @detailId)
+            UNION SELECT id FROM works WHERE collection_id = (SELECT collection_id FROM works WHERE id = @detailId)
+        ),
+        page_assets AS MATERIALIZED (
+            SELECT * FROM work_owned_assets WHERE work_id IN (SELECT id FROM page_work_ids)
+            UNION
+            SELECT * FROM work_owned_assets WHERE asset_id IN (SELECT unhex(value) FROM json_each(@personAssetIds))
+        )
+        """));
+
+    // A structural page can be addressed by its root or its collection. Include explicit members and
+    // descendants, even when only one episode carries the collection id. UNION also terminates cycles.
+    private static readonly Lazy<string> GroupPage = new(() => BuildPageSql("""
+        -- readiness: candidate IDs only. BuildPageSql applies ChosenRows with the shared Ready rule.
+        page_work_ids(id) AS (
+            SELECT @detailId
+            UNION SELECT unhex(value) FROM json_each(@memberIds)
+            UNION SELECT work_id FROM collection_items WHERE collection_id = @detailId
+            UNION SELECT id FROM works WHERE collection_id = @detailId
+            UNION SELECT COALESCE(p.parent_work_id, w.parent_work_id)
+                  FROM works w LEFT JOIN works p ON p.id = w.parent_work_id
+                  WHERE w.collection_id = @detailId AND w.parent_work_id IS NOT NULL
+            UNION SELECT child.id FROM works child JOIN page_work_ids parent ON child.parent_work_id = parent.id
+        ),
+        page_assets AS MATERIALIZED (
+            SELECT * FROM work_owned_assets WHERE work_id IN (SELECT id FROM page_work_ids)
+        )
+        """));
+
+    public static IEnumerable<DisplayWorkRow> QueryPageRows(
+        IDbConnection conn, Guid detailId, bool group, bool album, string personAssetIds, CancellationToken ct,
+        IReadOnlyCollection<Guid>? memberIds = null)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (album && conn.ExecuteScalar<int>(new CommandDefinition(
+                "SELECT EXISTS (SELECT 1 FROM collections WHERE id = @detailId)", new { detailId }, cancellationToken: ct)) == 0)
+        {
+            var tracks = CollectionBrowseReadRepository.ReadAlbumMembers(conn, detailId, ct);
+            return QueryTrackRows(conn, tracks.Select(track => track.WorkId).ToList(), ct);
+        }
+        return conn.Query<DisplayWorkRow>(new CommandDefinition(
+            group ? GroupPage.Value : ItemPage.Value,
+            new { detailId, personAssetIds, memberIds = GuidSql.ToJsonHexArray(memberIds ?? []), limit = int.MaxValue }, cancellationToken: ct));
+    }
+
+    public static IEnumerable<DisplayWorkRow> QueryTrackRows(IDbConnection conn, IReadOnlyList<Guid> tracks, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return tracks.Count == 0 ? [] : conn.Query<DisplayWorkRow>(new CommandDefinition(AlbumPage.Value,
+            new { tracks = GuidSql.ToJsonHexArray(tracks), limit = int.MaxValue }, cancellationToken: ct));
+    }
+
+    private static readonly Lazy<string> AlbumPage = new(() => BuildPageSql("""
+        page_assets AS MATERIALIZED (
+            SELECT * FROM work_owned_assets WHERE work_id IN (SELECT unhex(value) FROM json_each(@tracks))
+        )
+        """));
+
+    internal static string BuildSql(bool hasDetail, bool lean = false, bool hasGroupFilter = false)
+    {
+        var chosen = ChosenRows(hasDetail, hasGroupFilter, page: false);
         // The borrowed audiobook year is worked out once for the audiobook rows that were chosen, not once per row.
         var relatedBookYearCte = MediaDateSql.RelatedBookOriginalYearCte(
             "related_book_year",
@@ -67,50 +207,8 @@ public static class DisplayWorkProjectionReadRepository
         }
 
         var sql = $"""
-            WITH asset_dates AS MATERIALIZED (
-                SELECT entity_id, MIN(claimed_at) AS claimed_at
-                FROM metadata_claims GROUP BY entity_id
-            ),
-            ranked_assets AS (
-                SELECT
-                    w.id AS WorkId,
-                    ma.library_id AS LibraryId,
-                    w.collection_id AS CollectionId,
-                    w.media_type AS MediaType,
-                    w.work_kind AS WorkKind,
-                    e.id AS EditionId,
-                    CASE
-                        WHEN w.media_type = 'Music' THEN COALESCE(p.id, w.id)
-                        ELSE COALESCE(gp.id, p.id, w.id)
-                    END AS RootWorkId,
-                    ma.id AS AssetId,
-                    MIN(mc.claimed_at) OVER (PARTITION BY w.id, ma.library_id) AS CreatedAt,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY w.id, ma.library_id
-                        ORDER BY CASE WHEN w.media_type = 'Books' AND LOWER(ma.file_path_root) LIKE '%.epub' THEN 0 ELSE 1 END,
-                                 CASE WHEN mc.claimed_at IS NULL THEN 1 ELSE 0 END, mc.claimed_at ASC, ma.id
-                    ) AS AssetRank
-                FROM works w
-                INNER JOIN work_owned_assets woa ON woa.work_id = w.id
-                INNER JOIN editions e ON e.id = woa.edition_id
-                INNER JOIN media_assets ma ON ma.id = woa.asset_id
-                LEFT JOIN asset_dates mc ON mc.entity_id = ma.id
-                LEFT JOIN works p ON p.id = w.parent_work_id
-                LEFT JOIN works gp ON gp.id = p.parent_work_id
-                WHERE w.work_kind != 'parent'
-                  AND ma.status = 'Normal' AND ma.is_orphaned = 0
-                  AND {visibleWorkPredicate}
-                  AND {visibleAssetPredicate}
-                  {detailPredicate}
-                  {groupPredicate}
-            ),
-            -- The rows are chosen before any credit is worked out; ties on the added time keep a fixed order.
-            chosen AS MATERIALIZED (
-                SELECT * FROM ranked_assets
-                WHERE AssetRank = 1
-                ORDER BY COALESCE(CreatedAt, CURRENT_TIMESTAMP) DESC, WorkId, LibraryId
-                LIMIT @limit
-            ),
+            -- readiness: ChosenRows filters the owned works with the shared Ready rule before projection.
+            WITH {chosen},
             {relatedBookYearCte},
             {projectionCreditsCte},
             canonical_artist_credits AS (
@@ -286,10 +384,9 @@ public static class DisplayWorkProjectionReadRepository
         /// <summary>The CTEs that read the values: the entities involved, then one pivot per table. Ends with a comma.</summary>
         public string PivotCtes()
         {
-            // Both pivots list their columns after the entity id, so each needs at least one (Author and Title always are).
-            if (_valueKeys.Count == 0 || _arrayGroups.Count == 0)
+            if (_valueKeys.Count == 0)
             {
-                throw new InvalidOperationException("The display projection must read at least one stored value and one stored list.");
+                throw new InvalidOperationException("The display projection must read at least one stored value.");
             }
 
             var entities = _valueSlots.Union(_arraySlots)
@@ -318,7 +415,7 @@ public static class DisplayWorkProjectionReadRepository
             // (left to itself the data store may scan the whole table instead, which grows with the library). Unary plus
             // on the key stops it probing the index once per name per entity: it reads the entity's short run of rows
             // and tests each name against the list.
-            return $"""
+            var values = $"""
                 chosen_entities AS MATERIALIZED (
                     {string.Join(Environment.NewLine + "        UNION" + Environment.NewLine + "        ", entities)}
                 ),
@@ -329,7 +426,10 @@ public static class DisplayWorkProjectionReadRepository
                     CROSS JOIN canonical_values cv ON cv.entity_id = ce.id
                     WHERE +cv.key IN ({valueNames})
                     GROUP BY cv.entity_id
-                ),
+                )
+                """;
+            return _arrayGroups.Count == 0 ? values : values + $"""
+                ,
                 array_pivot AS MATERIALIZED (
                     SELECT cva.entity_id,
                            {string.Join("," + Environment.NewLine + "           ", arrayColumns)}

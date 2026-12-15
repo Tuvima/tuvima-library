@@ -61,7 +61,7 @@ public sealed class BaselineKeysTests : IDisposable
         Assert.Equal("movies", movies.Kind);
         Assert.Equal(["movies/Dune (2021)/Dune (2021).mkv"], movies.Files);
         Assert.Contains("tmdb key", movies.Reason);
-        Assert.Contains("tvdb has no key saved", movies.Reason);
+        Assert.DoesNotContain("tvdb", movies.Reason);
         Assert.Single(BaselineKeys.Explain(held));
     }
 

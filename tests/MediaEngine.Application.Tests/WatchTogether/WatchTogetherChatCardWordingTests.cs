@@ -19,16 +19,18 @@ public sealed class WatchTogetherChatCardWordingTests
     }
 
     [Fact]
-    public void TheCard_SaysChatIsKeptOnlyWhileTheSessionLastsAndDeletedWithinTenMinutes()
+    public void TheCard_SaysChatIsDeletedWhenTheSessionEnds()
     {
         Assert.Contains("only while the session lasts", Card);
-        Assert.Contains("within 10 minutes", Card);
+        Assert.Contains("deleted when it ends", Card);
     }
 
     [Fact]
-    public void TheCard_SaysReportsGoToStaffWithAFewEarlierMessages_AndFilmAndLibraryDetailsAreNeverSent()
+    public void TheCard_NamesTheOwnerAsModeratorAndExplainsPrivacy()
     {
-        Assert.Contains("Reports go to Tuvima staff with a few earlier messages", Card);
+        Assert.Contains("Only the server owner moderates chat", Card);
+        Assert.Contains("Tuvima staff never review it", Card);
+        Assert.DoesNotContain("report", Card, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("The film and your Library's details are never sent", Card);
     }
 

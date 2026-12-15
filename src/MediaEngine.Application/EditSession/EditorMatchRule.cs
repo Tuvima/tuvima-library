@@ -107,11 +107,6 @@ internal static class EditorMatchRule
             return new ProviderSource("tmdb", "TMDB", tmdb, "Film", OutsideLinks.Tmdb(tmdb, mediaType), false);
         }
 
-        if (Value(own, BridgeIdKeys.MusicBrainzReleaseGroupId) is { } group)
-        {
-            return new ProviderSource("musicbrainz", "MusicBrainz", group, "Album", OutsideLinks.MusicBrainz("release-group", group), false);
-        }
-
         if (Value(own, BridgeIdKeys.MusicBrainzRecordingId) is { } recording)
         {
             return new ProviderSource("musicbrainz", "MusicBrainz", recording, "Song", OutsideLinks.MusicBrainz("recording", recording), false);
@@ -120,6 +115,11 @@ internal static class EditorMatchRule
         if (Value(own, BridgeIdKeys.MusicBrainzReleaseId) is { } release)
         {
             return new ProviderSource("musicbrainz", "MusicBrainz", release, "Album", OutsideLinks.MusicBrainz("release", release), false);
+        }
+
+        if (Value(own, BridgeIdKeys.MusicBrainzReleaseGroupId) is { } group)
+        {
+            return new ProviderSource("musicbrainz", "MusicBrainz", group, "Album", OutsideLinks.MusicBrainz("release-group", group), false);
         }
 
         // Apple Music is the retail source for music (v8 D10): a song by its track id, an album by its collection id. It comes after MusicBrainz so an item

@@ -90,6 +90,7 @@ tools/tesseract/*.dll
 tools/tesseract/tessdata/
 tools/reports/*.txt
 tools/reports/*.log
+tools/reports/**/*.pid
 
 # Serilog rolling log files — generated at runtime, never committed
 logs/
@@ -123,6 +124,7 @@ src/MediaEngine.Api/DevSupport/integration-test-report.html
 
 # Cloudflare Worker — Node dependencies and local dev secrets
 tools/cloudflare-api-gateway/node_modules/
+scripts/visual-qa/series/node_modules/
 tools/cloudflare-api-gateway/.dev.vars
 
 # Local scratch directory (engine/dashboard logs during ad-hoc runs)

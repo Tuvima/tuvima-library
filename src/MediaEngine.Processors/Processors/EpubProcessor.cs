@@ -1,6 +1,8 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Processors.Contracts;
@@ -113,9 +115,14 @@ public sealed class EpubProcessor : IMediaProcessor
         ct.ThrowIfCancellationRequested();
 
         var claims = BuildClaims(book);
+        if (!claims.Any(c => c.Key == MetadataFieldConstants.Series))
+        {
+            AddPackageSeries(filePath, claims);
+        }
         if (BookCompanionMetadata.Read(filePath) is { } companion)
         {
             BookCompanionMetadata.AddIdentifiers(companion, claims);
+            AddSeries(companion, claims);
         }
         AddWordCount(book, claims);
         var (coverBytes, coverMime) = ExtractCover(book);
@@ -164,6 +171,65 @@ public sealed class EpubProcessor : IMediaProcessor
     // -------------------------------------------------------------------------
     // Metadata extraction
     // -------------------------------------------------------------------------
+
+    // EPUB 3 readers can discard EPUB 2 name/content tags even when the package still
+    // contains Calibre's series. Follow the declared package inside the archive only.
+    private static void AddPackageSeries(string path, List<ExtractedClaim> claims)
+    {
+        static XDocument? Read(ZipArchiveEntry? entry)
+        {
+            if (entry is null || entry.Length > 2 * 1024 * 1024)
+            {
+                return null;
+            }
+            using var stream = entry.Open();
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null,
+                MaxCharactersInDocument = 2 * 1024 * 1024,
+            });
+            return XDocument.Load(reader);
+        }
+
+        try
+        {
+            using var archive = ZipFile.OpenRead(path);
+            var container = Read(archive.GetEntry("META-INF/container.xml"));
+            var package = container?.Descendants().FirstOrDefault(node => node.Name.LocalName == "rootfile")
+                ?.Attribute("full-path")?.Value;
+            if (!string.IsNullOrWhiteSpace(package) && Read(archive.GetEntry(package)) is { } doc)
+            {
+                AddSeries(doc, claims);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or XmlException or UnauthorizedAccessException)
+        {
+            // Optional metadata must not invalidate a book the main reader could open.
+        }
+    }
+
+    private static void AddSeries(XDocument package, List<ExtractedClaim> claims)
+    {
+        var tags = package.Descendants().Where(e => e.Name.LocalName == "metadata")
+            .SelectMany(e => e.Elements()).Where(e => e.Name.LocalName == "meta").ToList();
+        string? Tag(string name) => tags.FirstOrDefault(e => string.Equals((string?)e.Attribute("name"), name,
+            StringComparison.OrdinalIgnoreCase))?.Attribute("content")?.Value.Trim();
+        var series = Tag("calibre:series");
+        var current = claims.FirstOrDefault(c => c.Key == MetadataFieldConstants.Series)?.Value;
+        if (string.IsNullOrWhiteSpace(series) || (current is not null && !string.Equals(series, current, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+        if (current is null)
+        {
+            claims.Add(Claim(MetadataFieldConstants.Series, series));
+        }
+        if (!claims.Any(c => c.Key == MetadataFieldConstants.SeriesPosition) && Tag("calibre:series_index") is { Length: > 0 } index)
+        {
+            claims.Add(Claim(MetadataFieldConstants.SeriesPosition, index));
+        }
+    }
 
     private static List<ExtractedClaim> BuildClaims(EpubBook book)
     {

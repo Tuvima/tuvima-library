@@ -1,6 +1,7 @@
 using MediaEngine.Application.Pipeline;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Jobs;
 using MediaEngine.Providers.Helpers;
 using MediaEngine.Providers.Services;
 using MediaEngine.Providers.Workers;
@@ -86,9 +87,22 @@ public sealed class PeopleEnrichmentHostedService(
             await Operations.MarkInterruptedAsync(job.Id, "Contributor work interrupted; queued for recovery", CancellationToken.None);
             throw;
         }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is RateLimitedDependencyException or ProviderUnavailableException)
+        {
+            var delay = (ex as RateLimitedDependencyException)?.RetryAfter ?? TimeSpan.FromMinutes(1);
+            if (delay < TimeSpan.FromSeconds(5))
+            {
+                delay = TimeSpan.FromSeconds(5);
+            }
+
+            await Operations.MarkFailedRetryableForOutcomeAsync(job.Id, "Waiting for contributor provider",
+                DateTimeOffset.UtcNow.Add(delay), BackgroundJobOutcomeCategory.TransientDependencyFailure, stoppingToken);
+        }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            if (job.AttemptCount >= 3)
+            // Both leasing and scheduling a retry increment AttemptCount. Preserve
+            // the existing threshold, but a provider pause is not a prior content failure.
+            if (job.AttemptCount >= 3 && job.PoisonAttemptCount > 0)
             {
                 await Operations.MarkBlockedAsync(job.Id, "Contributor lookup needs attention after repeated failures: " + ex.Message, stoppingToken);
             }

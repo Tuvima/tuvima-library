@@ -65,6 +65,13 @@ public static class NetworkEndpoints
                 return ApiErrors.Conflict("Use the Change Port action so Library can check the new port before saving it.");
             }
 
+            // Only the door workflow checks the certificate source, shared address and port availability.
+            if (proposed.Remote.BuiltInHttps &&
+                (!current.Remote.BuiltInHttps || proposed.Remote.EffectiveHttpsPort != current.Remote.EffectiveHttpsPort))
+            {
+                return ApiErrors.Conflict("Use the Remote access guide to turn on built-in HTTPS or change its port.");
+            }
+
             // Outside access needs somebody to look after it: switching it on (or to another way in) waits until an
             // enabled server administrator has a password or passkey. Switching it off, or saving other settings, never waits.
             if (!string.Equals(proposed.Remote.ConnectionMode, NetworkConnectionModes.LocalOnly, StringComparison.OrdinalIgnoreCase)

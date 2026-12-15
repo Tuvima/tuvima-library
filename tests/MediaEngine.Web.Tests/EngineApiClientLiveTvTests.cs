@@ -39,7 +39,26 @@ public sealed class EngineApiClientLiveTvTests
 
         Assert.True(outcome.IsOk);
         Assert.Equal(2, outcome.Value!.SourceCount);
-        Assert.Equal("/api/v1/livetv/status", Assert.Single(requests).PathAndQuery);
+        Assert.Equal("/livetv/status", Assert.Single(requests).PathAndQuery);
+    }
+
+    [Fact]
+    public async Task SettingsUseTheEnginesLiveTvRoutes()
+    {
+        var (client, requests) = Client(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { }) });
+        var profile = Guid.NewGuid();
+
+        await client.GetLiveTvSourcesAsync();
+        await client.GetLiveTvTunersAsync();
+        await client.GetLiveTvRecordingSettingsAsync();
+        await client.GetLiveTvRecordingPermissionsAsync();
+        await client.SetLiveTvRecordingSettingsAsync(new SetLiveTvRecordingSettingsRequest());
+        await client.SetLiveTvRecordingPermissionAsync(profile, new SetLiveTvRecordingPermissionRequest());
+
+        Assert.Equal([
+            "GET /livetv/sources", "GET /livetv/tuners", "GET /livetv/recording-settings", "GET /livetv/recording-permissions",
+            "PUT /livetv/recording-settings", $"PUT /livetv/recording-permissions/{profile:D}",
+        ], requests.Select(r => $"{r.Method} {r.PathAndQuery}"));
     }
 
     [Fact]
@@ -87,7 +106,7 @@ public sealed class EngineApiClientLiveTvTests
 
         var request = Assert.Single(requests);
         Assert.Equal(HttpMethod.Post, request.Method);
-        Assert.Equal("/api/v1/livetv/streams", request.PathAndQuery);
+        Assert.Equal("/livetv/streams", request.PathAndQuery);
         Assert.Contains("\"client\":\"web\"", request.Body, StringComparison.Ordinal);
     }
 
@@ -113,7 +132,7 @@ public sealed class EngineApiClientLiveTvTests
         await client.GetLiveTvSourceChannelsAsync(source, "news & more", 50, 100);
 
         var path = Assert.Single(requests).PathAndQuery;
-        Assert.StartsWith($"/api/v1/livetv/sources/{source:D}/channels?", path, StringComparison.Ordinal);
+        Assert.StartsWith($"/livetv/sources/{source:D}/channels?", path, StringComparison.Ordinal);
         Assert.Contains("search=news%20%26%20more", path, StringComparison.Ordinal);
         Assert.Contains("limit=50", path, StringComparison.Ordinal);
         Assert.Contains("offset=100", path, StringComparison.Ordinal);

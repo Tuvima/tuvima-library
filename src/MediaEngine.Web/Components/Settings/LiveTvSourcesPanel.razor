@@ -18,14 +18,14 @@
                    OnClick="@(() => AddAsync(LiveTvSourceKindNames.Iptv))" data-live-tv-add-iptv />
     </Actions>
     <ChildContent>
-        @if (_problem is not null)
-        {
-            <AppAlert Tone="AppUiTone.Warning" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => { _problem = null; })" data-live-tv-sources-problem>@_problem</AppAlert>
-        }
-
         @if (_loading)
         {
             <AppSkeleton Height="56px" />
+        }
+        else if (_problem is not null)
+        {
+            <AppAlert Tone="AppUiTone.Warning" Dense="true" data-live-tv-sources-problem>@_problem</AppAlert>
+            <AppButton Label="@L["Common_Retry"].Value" OnClick="ReloadAsync" data-live-tv-retry />
         }
         else if (_sources.Count == 0)
         {
@@ -34,6 +34,11 @@
         }
         else
         {
+            @if (_tunerProblem is not null)
+            {
+                <AppAlert Tone="AppUiTone.Warning" Dense="true" data-live-tv-tuners-problem>@_tunerProblem</AppAlert>
+                <AppButton Label="@L["Common_Retry"].Value" OnClick="ReloadAsync" data-live-tv-retry />
+            }
             <div class="live-tv-sources" data-live-tv-sources>
                 @foreach (var source in _sources)
                 {
@@ -72,32 +77,29 @@
     private readonly Dictionary<Guid, int> _inUse = [];
     private bool _loading = true;
     private string? _problem;
+    private string? _tunerProblem;
     private Guid? _openId;
 
     protected override Task OnInitializedAsync() => ReloadAsync();
 
     private async Task ReloadAsync()
     {
+        _loading = true;
+        _problem = null;
         var sources = await Api.GetLiveTvSourcesAsync();
-        if (sources.IsOk)
-        {
-            _sources.Clear();
-            _sources.AddRange(sources.Value?.Items ?? []);
-            _problem = null;
-        }
-        else
+        if (!sources.IsOk)
         {
             _problem = sources.Message;
         }
-
-        var tuners = await Api.GetLiveTvTunersAsync();
-        _inUse.Clear();
-        if (tuners.IsOk)
+        else
         {
+            _sources.Clear();
+            _sources.AddRange(sources.Value?.Items ?? []);
+            _inUse.Clear();
+            var tuners = await Api.GetLiveTvTunersAsync();
+            _tunerProblem = tuners.IsOk ? null : tuners.Message;
             foreach (var item in tuners.Value?.Items ?? [])
-            {
                 _inUse[item.SourceId] = item.InUse.Count;
-            }
         }
 
         _loading = false;
@@ -106,7 +108,7 @@
 
     private string Line(LiveTvSourceDto source)
     {
-        var line = LiveTvText.SourceLine(source, _inUse.GetValueOrDefault(source.Id));
+        var line = LiveTvText.SourceLine(source, _tunerProblem is null ? _inUse.GetValueOrDefault(source.Id) : null);
         return source.LastRefreshOk == false && !string.IsNullOrWhiteSpace(source.LastRefreshNote)
             ? $"{line} · {source.LastRefreshNote}"
             : $"{line} · {string.Format(L["LiveTvSettings_ChannelCount"].Value, source.VisibleChannelCount)}";

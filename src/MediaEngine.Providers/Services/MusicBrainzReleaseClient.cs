@@ -1,8 +1,9 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Providers.Services;
@@ -22,45 +23,125 @@ public sealed partial class MusicBrainzReleaseClient(
     IHttpClientFactory httpFactory,
     IProviderRateLimiterCoordinator rateLimiter,
     ILogger<MusicBrainzReleaseClient> logger,
+    IProviderResponseCacheRepository responseCache,
     IPipelineExecutionSnapshotProvider? configurationSnapshots = null)
 {
-    public async Task<MusicBrainzAlbumRelease?> FetchReleaseAsync(
-        string releaseId,
-        CancellationToken ct)
+    // Fetch the whole release once. Concurrent sibling requests share the same operation.
+    // A caller can cancel its wait without discarding another track's response.
+    private readonly SharedWalkMemo<JsonNode?> _pending = new(TimeSpan.Zero);
+
+    internal int CacheHours => configurationSnapshots?.Current.Providers
+        .FirstOrDefault(provider => string.Equals(provider.Name, "musicbrainz", StringComparison.OrdinalIgnoreCase))?.CacheTtlHours ?? 0;
+
+    private async Task<JsonNode?> ReadReleaseAsync(string id, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var url = ReleaseDetailUrl(id);
+        var hours = CacheHours;
+        if (hours > 0 && _kept.TryGetValue(url, out var kept) && kept.Expires > DateTimeOffset.UtcNow)
+        {
+            return kept.Json;
+        }
+
+        var key = $"{url}|{hours}";
+        return await _pending.GetAsync(key, LoadAsync, static _ => false, ct).ConfigureAwait(false);
+
+        async Task<JsonNode?> LoadAsync(CancellationToken token)
+        {
+            var hash = Hashing.Sha256Hex(url);
+            var cacheKey = $"musicbrainz:exact-release:v1:{hours}:{hash}";
+            if (hours > 0)
+            {
+                try
+                {
+                    var cached = await responseCache.FindAsync(cacheKey, token).ConfigureAwait(false);
+                    if (cached?.ExpiresAt is { } expires && expires > DateTimeOffset.UtcNow
+                        && JsonNode.Parse(cached.ResponseJson) is { } saved && IsCompleteResponse(saved, id))
+                    {
+                        KeepRelease(saved, expires);
+                        return saved;
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogWarning(ex, "MusicBrainz release cache read failed for {ReleaseId}", id);
+                }
+            }
+
+            var json = await GetJsonAsync(url, token, keep: false).ConfigureAwait(false);
+            if (json is null || hours <= 0 || !IsCompleteResponse(json, id))
+            {
+                return json;
+            }
+
+            token.ThrowIfCancellationRequested();
+            KeepRelease(json, DateTimeOffset.UtcNow.AddHours(hours));
+            try
+            {
+                await responseCache.UpsertAsync(cacheKey, WellKnownProviders.MusicBrainz.ToString("D"),
+                    hash, json.ToJsonString(), null, hours, token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "MusicBrainz release cache write failed for {ReleaseId}", id);
+            }
+            return json;
+        }
+
+        void KeepRelease(JsonNode answer, DateTimeOffset expiry)
+        {
+            if (_kept.Count >= MaxKeptAnswers)
+            {
+                _kept.Clear();
+            }
+
+            _kept[url] = (expiry, answer);
+        }
+    }
+
+    private static bool IsCompleteResponse(JsonNode json, string id)
+    {
+        if (json is not JsonObject || !string.Equals(Text(json, "id"), id, StringComparison.OrdinalIgnoreCase)
+            || json["media"] is not JsonArray { Count: > 0 } media)
+        {
+            return false;
+        }
+
+        var count = 0;
+        var discs = new HashSet<int>();
+        foreach (var medium in media)
+        {
+            if (medium is not JsonObject || medium["tracks"] is not JsonArray { Count: > 0 } tracks
+                || !discs.Add(Whole(medium, "position") ?? 1)
+                || Whole(medium, "track-count") is { } expected && expected != tracks.Count)
+            {
+                return false;
+            }
+
+            var positions = new HashSet<int>();
+            foreach (var track in tracks)
+            {
+                if (track is not JsonObject || (Text(track, "title") ?? Text(track["recording"], "title")) is null
+                    || Whole(track, "position") is not { } position || position < 1 || !positions.Add(position))
+                {
+                    return false;
+                }
+            }
+            count += tracks.Count;
+        }
+        return Whole(json, "track-count") is not { } total || total == count;
+    }
+
+    public async Task<MusicBrainzAlbumRelease?> FetchReleaseAsync(string releaseId, CancellationToken ct)
     {
         if (!Guid.TryParse(releaseId, out var parsedReleaseId))
         {
             return null;
         }
 
-        var normalizedReleaseId = parsedReleaseId.ToString("D", CultureInfo.InvariantCulture);
-        var configuredEndpoint = configurationSnapshots?.Current.Providers
-            .FirstOrDefault(provider => string.Equals(provider.Name, "musicbrainz", StringComparison.OrdinalIgnoreCase))?
-            .Endpoints.GetValueOrDefault("api");
-        var baseUrl = string.IsNullOrWhiteSpace(configuredEndpoint)
-            ? "https://musicbrainz.org/ws/2"
-            : configuredEndpoint.TrimEnd('/');
-        var url = $"{baseUrl}/release/{normalizedReleaseId}?inc=recordings%2Bartist-credits&fmt=json";
-
-        try
-        {
-            using var client = httpFactory.CreateClient("musicbrainz");
-            var json = await rateLimiter.ExecuteAsync(
-                "musicbrainz",
-                ProviderRateLimitDefaults.MusicBrainz,
-                token => client.GetFromJsonAsync<JsonNode>(url, token),
-                ct).ConfigureAwait(false);
-
-            return BuildRelease(json, normalizedReleaseId);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogWarning(
-                ex,
-                "MusicBrainz exact release lookup failed for release {ReleaseId}",
-                normalizedReleaseId);
-            return null;
-        }
+        var id = parsedReleaseId.ToString("D", CultureInfo.InvariantCulture);
+        var release = await ReadReleaseAsync(id, ct).ConfigureAwait(false);
+        return release is not null && IsCompleteResponse(release, id) ? BuildRelease(release, id) : null;
     }
 
     public static MusicBrainzAlbumRelease? BuildRelease(
@@ -121,6 +202,14 @@ public sealed partial class MusicBrainzReleaseClient(
                     ["source"] = "musicbrainz",
                 };
 
+                var credits = track["artist-credit"] as JsonArray ?? track["recording"]?["artist-credit"] as JsonArray;
+                item["artist"] = ReadArtistCredit(credits);
+                if (credits is not null)
+                {
+                    item["artist_mbids"] = string.Join("; ", credits.Select(credit => Text(credit?["artist"], "id"))
+                        .Where(value => Guid.TryParse(value, out _)));
+                }
+
                 // A release Track has its own MBID, distinct from the Recording
                 // MBID. Preserve it so reviewed pairing never has to pretend a
                 // disc/position tuple is a provider-issued identifier.
@@ -157,15 +246,17 @@ public sealed partial class MusicBrainzReleaseClient(
             ["source"] = MusicBrainzAlbumManifestJson.Source,
             ["provider_collection_id"] = releaseId,
             ["album"] = albumTitle,
+            ["release_group_id"] = Text(release["release-group"], "id"),
+            ["release_date"] = Text(release, "date"),
+            ["has_front"] = release["cover-art-archive"]?["front"]?.GetValue<bool?>() == true,
             ["artist"] = artist,
             ["tracks"] = tracks,
         }.ToJsonString();
 
         var hasFrontCover =
-            release["cover-art-archive"]?["front"]?.GetValue<bool?>() == true
-            || release["cover-art-archive"]?["artwork"]?.GetValue<bool?>() == true;
+            release["cover-art-archive"]?["front"]?.GetValue<bool?>() == true;
         var coverUrl = hasFrontCover
-            ? $"https://coverartarchive.org/release/{releaseId}/front-500"
+            ? $"https://coverartarchive.org/release/{releaseId}/front-1200"
             : null;
 
         return new MusicBrainzAlbumRelease(releaseId!, manifest, tracks.Count, coverUrl);
@@ -229,7 +320,7 @@ public static class MusicBrainzAlbumManifestJson
                 && TryReadPositiveInt(track, "ordinal")
                 && TryReadPositiveInt(track, "track_number"));
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return false;
         }

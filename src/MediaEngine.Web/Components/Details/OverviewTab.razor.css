@@ -1,3 +1,15 @@
+.tl-character-appearances {
+    padding-inline-start: 1.15rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.tl-character-appearances a {
+    color: inherit;
+    text-underline-offset: 0.2em;
+    margin-inline-end: 0.65rem;
+}
+
 /* Detail presentation owned by this markup. Retained ::deep rules cross
    an existing shared/C# renderer boundary; the page context excludes other uses.
 

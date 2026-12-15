@@ -217,10 +217,11 @@ public sealed class AwayConnectionTests : IDisposable
         var environment = new FakeEnvironment();
         var topology = new FakeTopology();
         var mapper = new FakeMapper(mapperState);
-        var coordinator = new RouterPortMappingCoordinator(loader, environment, topology, [mapper], runtime, NullLogger<RouterPortMappingCoordinator>.Instance);
+        var standIn = new StandInCertificateSource(time);
+        var coordinator = new RouterPortMappingCoordinator(loader, environment, topology, [mapper], runtime,
+            NullLogger<RouterPortMappingCoordinator>.Instance, new SecuredOwner(), standIn);
         var status = new NetworkStatusService(loader, environment, topology, runtime, time);
         var store = new ServerCertificateStore(Path.Combine(_root, "keys", "server-certificate"));
-        var standIn = new StandInCertificateSource(time);
         var certificates = new ServerCertificateService(store, standIn, time);
         if (doorOn)
         {
@@ -228,7 +229,8 @@ public sealed class AwayConnectionTests : IDisposable
         }
 
         var tuvima = new FakeTuvima { DirectAfterPolls = directAfterPolls };
-        var door = new RouterDoorService(loader, coordinator, status, runtime, topology, environment, certificates, store, standIn, new FakeProbe(true, store), new FakePorts(), time);
+        var door = new RouterDoorService(loader, coordinator, status, runtime, topology, environment, certificates, store, standIn,
+            new FakeProbe(true, store), new FakePorts(), time);
         if (doorOn)
         {
             coordinator.EnsureMappingAsync(default).GetAwaiter().GetResult();
@@ -248,6 +250,11 @@ public sealed class AwayConnectionTests : IDisposable
     }
 
     private sealed record Harness(AwayConnectionService Away, FakeTuvima Tuvima, ProbeTokenRegister Tokens);
+
+    private sealed class SecuredOwner : IOutsideAccessGate
+    {
+        public Task<bool> HasSecuredAdministratorAsync(CancellationToken ct) => Task.FromResult(true);
+    }
 
     private sealed class ManualTime : TimeProvider
     {

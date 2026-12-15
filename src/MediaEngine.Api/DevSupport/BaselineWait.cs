@@ -13,8 +13,9 @@ namespace MediaEngine.Api.DevSupport;
 public static class IngestionSettleQueries
 {
     /// <summary>Identity jobs still moving through Stage 1, 2 or 3 (a universe-enriching job counts until its Stage 3 stamp exists).</summary>
-    public const string ActiveJobsThroughStage3 = """
-        SELECT COUNT(*)
+    public const string ActiveJobsThroughStage3 = "SELECT COUNT(*) " + ActiveIdentityRows + ";";
+
+    private const string ActiveIdentityRows = """
         FROM identity_jobs j
         LEFT JOIN canonical_values stage3_enhanced
                ON stage3_enhanced.entity_id = j.entity_id
@@ -30,8 +31,29 @@ public static class IngestionSettleQueries
         AND (
             j.state <> 'UniverseEnriching'
             OR stage3_enhanced.entity_id IS NULL
-        );
+        )
         """;
+
+    /// <summary>Report the same pending work used for settlement, including a retry between operations.</summary>
+    internal static List<BaselineReport.Pending> IdentityWaits(SqliteConnection db)
+    {
+        using var command = db.CreateCommand();
+        command.CommandText = $"""
+            SELECT j.state, j.last_outcome_category, COUNT(*), MIN(j.next_retry_at)
+            {ActiveIdentityRows}
+            GROUP BY j.state, j.last_outcome_category
+            ORDER BY j.state, j.last_outcome_category;
+            """;
+        using var reader = command.ExecuteReader();
+        var rows = new List<BaselineReport.Pending>();
+        while (reader.Read())
+        {
+            rows.Add(new("identity", reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1),
+                reader.GetInt64(2), reader.IsDBNull(3) ? null : reader.GetString(3)));
+        }
+
+        return rows;
+    }
 
     /// <summary>Identity jobs still moving through Stage 1 or 2.</summary>
     public const string ActiveJobsThroughStage2 = """
@@ -102,6 +124,7 @@ public static class BaselineWait
     public const int ExitSettled = 0;
     public const int ExitTimedOut = 2;
     public const int ExitEngineStopped = 3;
+    public const int ExitRestartMissed = 8;
 
     /// <summary>Ingestion went quiet but some file the run was given has no outcome (no title and no named reason).</summary>
     public const int ExitFilesUnaccounted = 4;
@@ -109,7 +132,8 @@ public static class BaselineWait
     private static readonly string[] ActiveOperationStatuses =
         ["pending", "queued", "leased", "running", "retry_waiting", "failed_retryable", "interrupted"];
 
-    public static async Task<int> RunAsync(string configDirectory, string[] options)
+    public static async Task<int> RunAsync(string configDirectory, string[] options,
+        int restartAfterSeconds = 0, Func<IngestionSnapshot, Task<int>>? restart = null)
     {
         var budget = TimeSpan.FromMinutes(ReadNumber(options, "--budget-minutes", 180));
         var poll = TimeSpan.FromSeconds(ReadNumber(options, "--poll-seconds", 15));
@@ -142,6 +166,14 @@ public static class BaselineWait
 
                 if (snapshot is not null)
                 {
+                    if (restart is not null && restartAfterSeconds > 0 && clock.Elapsed.TotalSeconds >= restartAfterSeconds
+                        && snapshot.Assets > 0 && (snapshot.ActiveJobs > 0 || snapshot.ActiveOperations > 0))
+                    {
+                        pid = await restart(snapshot).ConfigureAwait(false);
+                        restart = null;
+                        tracker = new IngestionSettleTracker(expectedFiles.Count);
+                        continue;
+                    }
                     var settled = tracker.Observe(snapshot);
                     Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
                         $"[{clock.Elapsed:hh\\:mm\\:ss}] assets={snapshot.Assets} view={snapshot.ViewFiles} works={snapshot.Works} resolved={snapshot.ResolvedWorks} pending={snapshot.PendingWorks} claims={snapshot.Claims} derived={snapshot.Derived} jobs={snapshot.ActiveJobs} ops={snapshot.ActiveOperations} review={snapshot.ReviewItems} identical={tracker.IdenticalSnapshots}/{IngestionSettleTracker.RequiredIdenticalSnapshots} states=[{snapshot.JobStates}]"));

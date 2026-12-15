@@ -51,7 +51,7 @@ public sealed class BridgeBatchResolver
         }
 
         var resolveRequests = contexts
-            .Where(ctx => ctx.ResolvedQid is null && !ctx.LookupSkipped)
+            .Where(ctx => ctx.ResolvedQid is null && !ctx.LookupSkipped && !ctx.BookSourceConflict)
             .Select(ctx => _settings.BuildResolveRequest(ctx, ctx.Job.Id.ToString()))
             .ToList();
 
@@ -62,8 +62,14 @@ public sealed class BridgeBatchResolver
         // ── Phase 5: Distribute results onto each job context ──────────────────
         foreach (var ctx in contexts)
         {
-            if (!resolveResults.TryGetValue(ctx.Job.Id.ToString(), out var result) || !result.Found)
+            if (!resolveResults.TryGetValue(ctx.Job.Id.ToString(), out var result))
             {
+                continue;
+            }
+
+            if (!result.Found)
+            {
+                ctx.LookupFailure = result.LookupFailure();
                 continue;
             }
 
@@ -98,7 +104,7 @@ public sealed class BridgeBatchResolver
                     MetadataFieldConstants.QidResolutionMethod, canonicalMethod, 1.0));
             }
 
-            MarkComicTextResolvedQidAsSeriesScope(ctx);
+            MarkComicTextResolvedQidAsSeriesScope(ctx, result);
             MarkContainerRollupQidScope(ctx);
 
             // Album rollups must emit a QID claim so lineage-aware scoring can
@@ -113,8 +119,8 @@ public sealed class BridgeBatchResolver
             }
         }
 
-        await _fallbacks.TryResolveComicSeriesRollupsAsync(contexts, reconAdapter, ct).ConfigureAwait(false);
-        await _fallbacks.TryResolveSiblingVariantQidsAsync(contexts, lineagesByEntity, ct).ConfigureAwait(false);
+        await _fallbacks.TryResolveComicSeriesRollupsAsync(contexts.Where(ctx => ctx.LookupFailure is null), reconAdapter, ct).ConfigureAwait(false);
+        await _fallbacks.TryResolveSiblingVariantQidsAsync(contexts.Where(ctx => ctx.LookupFailure is null), lineagesByEntity, ct).ConfigureAwait(false);
 
         // ── Phase 5 summary ───────────────────────────────────────────────────
         {

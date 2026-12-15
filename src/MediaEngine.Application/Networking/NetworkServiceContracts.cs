@@ -72,10 +72,9 @@ public interface IRemoteAddressProbe
 }
 
 /// <summary>
-/// Who could and could not sign in from outside the home network today. An outside sign-in needs a password or passkey, so a
-/// person without one stays home only.
+/// Password setup and eligible household Tuvima ID links. Actual sign-in also depends on the selected connection and current authorization.
 /// </summary>
-/// <param name="HomeOnlyProfileNames">Names of the people who have no password or passkey (administrators too, unless none of them has one: that is reported on its own).</param>
+/// <param name="HomeOnlyProfileNames">Profiles without a usable local credential or eligible household sign-in. Missing administrator credentials are reported separately.</param>
 /// <param name="NoAdministratorHasPassword">True when no enabled server administrator has a password or passkey.</param>
 public sealed record RemoteSignInReadiness(IReadOnlyList<string> HomeOnlyProfileNames, bool NoAdministratorHasPassword);
 

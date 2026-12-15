@@ -59,7 +59,7 @@ as a Tizen or webOS app.
   Tuvima Social over one WebSocket whose first frame is `{ t: "join", ticket, pass }`. A TV not paired with Tuvima ID gets the status
   `hidden` and draws nothing about chat. Otherwise the player gains a **Chat** tool: the first-use card (Chat or Not now), then the
   latest messages, four reactions on the remote (Laugh, Wow, Heart, Sad; at most five a second) and "Chat on your phone" (a TV does not
-  write, mute, block or report), plus a three-line strip over the picture while the panel is closed. After the 6-hour chat pass ends a
+  write, mute or block), plus a three-line strip over the picture while the panel is closed. After the 6-hour chat pass ends a
   quiet "Sign in again to keep chatting" line shows and playback is never touched. A TV holding no pass signs in for chat with the device
   flow (a large code approved at Tuvima ID, scope `rooms`). Nothing is stored: the pass and messages live in memory and go when the room
   is left. Tuvima ID's address and this app's client id come from the Engine's chat status (`tuvimaIdAddress`, `tuvimaIdClientId`; `createPass().learn`), and

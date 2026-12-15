@@ -56,15 +56,12 @@ else
                                    Class="overview-header__edit"
                                    FullWidth="@DeviceContext.IsPhone"
                                    OnClick="OpenEditor" />
+                        <AppButton Label="@L["Settings_EditPreferences"].Value" StartIcon="@AppMaterialIcons.Outlined.Tune"
+                                   Href="@SettingsNav.RouteFor(SettingsSection.Overview, SettingsNav.PreferencesSubsection)" />
+                        <AppButton Label="@L["Settings_ImportLists"].Value" StartIcon="@AppMaterialIcons.Outlined.UploadFile"
+                                   ButtonStyle="AppButtonStyle.Text" Class="overview-header__import" FullWidth="@DeviceContext.IsPhone"
+                                   Href="@SettingsNav.RouteFor(SettingsSection.Overview, SettingsNav.ImportSubsection)" data-overview-import />
                     }
-                    @* Import opens its own page (it is no longer a tab of Profile). *@
-                    <AppButton Label="@L["Common_Import"].Value"
-                               StartIcon="@AppMaterialIcons.Outlined.UploadFile"
-                               ButtonStyle="AppButtonStyle.Outlined"
-                               Class="overview-header__import"
-                               FullWidth="@DeviceContext.IsPhone"
-                               Href="@SettingsNav.RouteFor(SettingsSection.Overview, SettingsNav.ImportSubsection)"
-                               data-overview-import />
                 </div>
             </div>
         </AppCard>
@@ -79,7 +76,7 @@ else
                         <ProfilePinRow ProfileId="@_profile.Id" HasPin="@_profile.HasPin" CanChange="@CanChangePin" OnChanged="PinChangedAsync" />
                     </li>
                     <li class="overview-page__signin-item">
-                        <SettingsNavRow Key="password" Icon="@AppMaterialIcons.Outlined.Key" Title="@L["OverviewPage_Password"].Value"
+                        <SettingsNavRow Key="password" Icon="@AppMaterialIcons.Outlined.Key" Title="@(AccountIsThisProfile ? L["OverviewPage_Password"].Value : L["Settings_SignInOwner"].Value)"
                                         Status="@PasswordStatus" Href="/settings/security" />
                     </li>
                     <li class="overview-page__signin-item">

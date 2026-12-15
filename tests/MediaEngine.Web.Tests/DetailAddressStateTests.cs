@@ -85,6 +85,14 @@ public sealed class DetailAddressStateTests : AsyncBunitContext
     }
 
     [Fact]
+    public void ShowingTheBodyDoesNotRenderTheHeroAgain()
+    {
+        var cut = RenderShow();
+        Assert.Equal(2, cut.FindComponent<DetailBody>().RenderCount);
+        Assert.Equal(1, cut.FindComponent<DetailHero>().RenderCount);
+    }
+
+    [Fact]
     public void PickingCreditsWritesTheTabToTheAddressByReplacingTheEntryAndDoesNotReloadThePage()
     {
         var cut = RenderShow();

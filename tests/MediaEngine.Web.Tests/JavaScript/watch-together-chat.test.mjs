@@ -239,7 +239,10 @@ test('Removed and closed end the room and tell the screen', async () => {
 
     const closed = setup();
     const closedSocket = await join(closed);
+    closedSocket.receive({ t: 'said', id: 'm1', seat: 'maya', name: 'Maya', text: 'hi', at: 'now' });
+    assert.ok(rowsOf(closed).length > 0);
     closedSocket.receive({ t: 'closed' });
+    assert.equal(rowsOf(closed).length, 0);
     assert.equal(closed.events.at(-1).kind, 'closed');
 });
 
@@ -248,9 +251,9 @@ test('Error and ok frames are reported by their code and their name', async () =
     const socket = await join(ctx);
 
     socket.receive({ t: 'error', code: 'too_long' });
-    socket.receive({ t: 'ok', for: 'report' });
+    socket.receive({ t: 'ok', for: 'mute' });
 
-    assert.deepEqual(ctx.events.slice(-2), [{ kind: 'error', value: 'too_long', count: 0 }, { kind: 'done', value: 'report', count: 0 }]);
+    assert.deepEqual(ctx.events.slice(-2), [{ kind: 'error', value: 'too_long', count: 0 }, { kind: 'done', value: 'mute', count: 0 }]);
 });
 
 test('A frame that is not JSON, has no type or is far too large is ignored', async () => {
@@ -378,25 +381,15 @@ test('Mute and block hide that seat\'s earlier and later messages and unmute bri
     assert.deepEqual(socket.sent[1], { t: 'mute', who: 'maya' });
 });
 
-test('A report carries one of the four reasons and an optional note of at most 1000 characters', async () => {
+test('Chat has no report API and ignores retired room responses', async () => {
     const ctx = setup();
     const socket = await join(ctx);
-
-    assert.equal(ctx.client.report('m1', 'spam', ''), false);
-    assert.equal(ctx.client.report('', 'illegal_content', ''), false);
-    assert.equal(ctx.client.report('m1', 'threat_of_violence', ''), true);
-    assert.equal(ctx.client.report('m1', 'child_safety', 'n'.repeat(1500)), true);
-
-    const [first, second] = socket.sent.slice(1);
-    assert.deepEqual(first, { t: 'report', messageId: 'm1', reason: 'threat_of_violence' });
-    assert.equal(second.note.length, 1000);
-    assert.deepEqual([...chat.REPORT_REASONS], ['threat_of_violence', 'danger_to_someone', 'illegal_content', 'child_safety']);
-});
-
-test('A report note of wide characters is cut until the frame fits in 4 KB', () => {
-    const encoded = chat.buildReportFrame('m1', 'illegal_content', '\u{1F600}'.repeat(1000));
-    assert.ok(chat.byteLength(encoded) <= LIMITS.frameBytes);
-    assert.equal(JSON.parse(encoded).reason, 'illegal_content');
+    assert.equal('report' in ctx.client, false);
+    assert.equal('report' in chat, false);
+    const count = ctx.events.length;
+    socket.receive({ t: 'ok', for: 'report' });
+    socket.receive({ t: 'error', code: 'report_limit' });
+    assert.equal(ctx.events.length, count);
 });
 
 test('Leaving sends leave, closes the socket and empties the list', async () => {

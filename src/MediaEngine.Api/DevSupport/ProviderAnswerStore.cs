@@ -128,6 +128,11 @@ public sealed partial class ProviderAnswerStore
         }
 
         AddOpenedValues(configDirectory, values, rootKey);
+        if (Directory.Exists(Path.Combine(configDirectory, "providers")))
+        {
+            using var loader = new MediaEngine.Storage.ConfigurationDirectoryLoader(configDirectory);
+            values.AddRange(loader.LoadAllProviders().Select(p => p.HttpClient?.ProjectKey).OfType<string>());
+        }
         return values.Where(value => value.Length >= MinimumSecretLength).Distinct(StringComparer.Ordinal).ToList();
     }
 
@@ -340,20 +345,35 @@ public sealed partial class ProviderAnswerStore
         }
 
         var index = BatchIndex();
-        if (!index.TryGetValue(shape.Group, out var entities))
-        {
-            return null;
-        }
-
+        index.TryGetValue(shape.Group, out var entities);
+        var source = FullLabelSource(index, shape.Group);
         var answer = new JsonObject();
         foreach (var id in shape.Ids)
         {
-            if (!entities.TryGetValue(id, out var entity))
+            if (entities?.TryGetValue(id, out var entity) == true)
+            {
+                answer[id] = entity.DeepClone();
+                continue;
+            }
+
+            // In a differently timed run the reconciler may already have the entity in memory
+            // and never make a labels-only HTTP request. Reuse just the recorded language subset.
+            if (source is null || !source.Value.Records.TryGetValue(id, out var record)
+                || record["labels"] is not JsonObject labels || record["id"]?.ToString() != id)
             {
                 return null;
             }
 
-            answer[id] = entity.DeepClone();
+            var selected = new JsonObject();
+            foreach (var language in source.Value.Languages)
+            {
+                if (labels[language] is { } label)
+                {
+                    selected[language] = label.DeepClone();
+                }
+            }
+
+            answer[id] = new JsonObject { ["id"] = id, ["type"] = record["type"]?.DeepClone(), ["labels"] = selected };
         }
 
         var body = new JsonObject { ["entities"] = answer, ["success"] = 1 };
@@ -364,12 +384,48 @@ public sealed partial class ProviderAnswerStore
         };
     }
 
+    private static (Dictionary<string, JsonNode> Records, string[] Languages)? FullLabelSource(
+        Dictionary<string, Dictionary<string, JsonNode>> index, string group)
+    {
+        // Match the SDK's unrestricted full-entity request on the same host, path and options.
+        // Never project from a language-filtered response or use a label as proof of a claim.
+        const string labelProps = "props=labels";
+        const string languages = "languages=";
+        const string full = "info|labels|descriptions|aliases|claims|sitelinks";
+        var parts = group.Split(' ');
+        if (parts.Length != 3 || parts[0] != "GET" || parts[2] != "-")
+        {
+            return null;
+        }
+
+        var uri = new Uri(parts[1]);
+        var args = uri.Query.TrimStart('?').Split('&');
+        var filters = args.Where(field => field.StartsWith(languages, StringComparison.Ordinal)).ToArray();
+        if (filters.Length != 1 || !args.Contains(labelProps)
+            || args.Any(field => field.StartsWith("languagefallback", StringComparison.Ordinal)))
+        {
+            return null;
+        }
+
+        var requested = Uri.UnescapeDataString(filters[0][languages.Length..]).Split('|', StringSplitOptions.RemoveEmptyEntries);
+        if (requested.Length == 0)
+        {
+            return null;
+        }
+
+        var query = string.Join('&', args.Where(field => field != filters[0])
+            .Select(field => field == labelProps ? "props=" + Uri.EscapeDataString(full) : field));
+        var sourceKey = $"GET {uri.GetLeftPart(UriPartial.Path)}?{query} -";
+        return index.TryGetValue(sourceKey, out var records) ? (records, requested) : null;
+    }
+
     /// <summary>For a <c>wbgetentities</c> request key: the IDs asked for, and the key with the IDs removed.</summary>
     internal static (string Group, IReadOnlyList<string> Ids)? BatchShape(string key)
     {
         var parts = key.Split(' ');
         if (parts.Length != 3 || !Uri.TryCreate(parts[1], UriKind.Absolute, out var uri)
-            || !uri.Host.EndsWith("wikidata.org", StringComparison.OrdinalIgnoreCase))
+            || !(uri.Host.Equals("wikidata.org", StringComparison.OrdinalIgnoreCase)
+                || uri.Host.EndsWith(".wikidata.org", StringComparison.OrdinalIgnoreCase)))
         {
             return null;
         }
@@ -432,6 +488,30 @@ public sealed partial class ProviderAnswerStore
             }
 
             return _batchIndex = index;
+        }
+    }
+
+    internal const string ReplayCountsFile = "replay-requests.tsv";
+    internal void CountReplay(Uri uri, string key)
+    {
+        if (Mode != ProviderAnswerMode.Replay || string.IsNullOrWhiteSpace(_missLog))
+        {
+            return;
+        }
+        // Use the same redacted request identity as replay. Never log search terms or headers here.
+        var operation = uri.AbsolutePath.TrimEnd('/').Split('/').Last().ToLowerInvariant() switch
+        {
+            "lookup" => "lookup",
+            "search" => "search",
+            "api.php" => "wiki",
+            "login" => "login",
+            _ => "other"
+        };
+        var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+        var path = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_missLog))!, ReplayCountsFile);
+        lock (_missGate)
+        {
+            File.AppendAllText(path, $"{uri.IdnHost}\t{operation}\t{id}{Environment.NewLine}");
         }
     }
 
@@ -542,6 +622,7 @@ public sealed class ProviderAnswerHandler(ProviderAnswerStore store) : Delegatin
         var key = store.KeyFor(request.Method, uri, body);
         if (store.Mode == ProviderAnswerMode.Replay)
         {
+            store.CountReplay(uri, key);
             return store.Replay(key, request)
                 // Not found, not "unavailable": a 503 marks the provider down and the Engine waits for it forever,
                 // while a 404 is a definite "no such answer" that ends in the normal no-match path the same way every

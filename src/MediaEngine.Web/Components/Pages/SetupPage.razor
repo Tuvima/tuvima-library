@@ -8,6 +8,7 @@
 @using MediaEngine.Contracts.Settings
 @using MediaEngine.Contracts.System
 @using MediaEngine.Web.Components.Setup
+@using MediaEngine.Web.Components.Settings
 @using MediaEngine.Web.Services.Navigation
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
@@ -106,9 +107,9 @@
                     <SetupVaultOffer ProfileId="@vaultProfileId" AdministratorHasPin="@_vaultProfileHasPin" SetupSession="@_setupSession" AlreadyOn="@SetupVaultStepRules.IsAlreadyOn(StepState("vault"), Nsfw.IsAvailable)" Finished="VaultFinishedAsync" TurnedOn="VaultTurnedOnAsync" Back="GoBackAsync" />
                     break;
                 case "metadata":
-                    <SetupMetadataStage Catalogue="@_providerCatalogue" Loaded="@_providersLoaded" SetupSession="@_setupSession" Busy="@_busy"
+                    <SetupMetadataStage Busy="@_busy"
                                          Locale="@_locale" LocaleChanged="@((SetupLocaleDto value) => _locale = value)"
-                                         RefreshRequested="RefreshProvidersAsync" Continue="SaveProviderResultAsync" Defer="DeferProviderResultAsync"
+                                         Retry="LoadLanguageAsync" Continue="SaveLanguageAsync"
                                          Back="GoBackAsync" />
                     break;
                 default:
@@ -155,21 +156,19 @@
     private IReadOnlyList<string> _recoveryCodes = [];
     private IReadOnlyList<ProviderCatalogueDto> _providerCatalogue = [];
 
-    // Kinds that wait for a metadata source: shown on All set only when a library of that kind exists and no source was connected during setup.
     private IReadOnlyList<string> HeldKinds
     {
         get
         {
-            if (HasConfiguredSource) return [];
-            var kinds = _setupLibraries?.Libraries.Where(library => library.Sources.Count > 0).Select(library => library.KindKey).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
-            var held = new List<string>();
-            if (kinds.Contains("movies")) held.Add("films");
-            if (kinds.Contains("tv")) held.Add("TV shows");
-            if (kinds.Contains("comics")) held.Add("comics");
-            return held;
+            var held = LibraryFolderHealth.HeldKinds(_providerCatalogue);
+            return _setupLibraries?.Libraries
+                .Where(library => library.Sources.Count > 0 && held.Contains(library.KindKey))
+                .Select(library => library.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList() ?? [];
         }
     }
-    private bool HasConfiguredSource => SetupMetadataStage.HasConfiguredKey(_providerCatalogue);
+
     private bool _loading = true;
     private bool _busy;
     private bool _showRestore;
@@ -183,7 +182,6 @@
     private string? _codeMessage;
     private bool _codeBusy; // separate from _busy: the wizard loads its first step only while _busy is false
     private string? _selectedStep;
-    private bool _providersLoaded;
     private SetupLocaleDto? _locale;
     private string _serverName = string.Empty, _hostName = string.Empty;
     private bool _serverIdentityLoaded, _hostDerived = true;
@@ -245,7 +243,7 @@
         "tools" => "Check the tools Library needs on this server.",
         "profile" => "Create the first authenticated administrator and household profile.",
         "libraries" => "Connect read-only sources separately from storage Library may manage.",
-        "metadata" => "Connect the metadata services that make each media lane useful.",
+        "metadata" => "Choose a language for titles and descriptions.",
         _ => "Review what passed, what was deferred, and anything that still needs repair.",
     };
 
@@ -419,13 +417,8 @@
         }
         if (CurrentStep == "libraries" && _setupLibraries is null)
             _setupLibraries = await ApiClient.GetSetupLibrariesAsync(_setupSession);
-        if (CurrentStep == "metadata" && !_providersLoaded && !_busy)
-        {
-            _locale = await ApiClient.GetSetupLocaleAsync(_setupSession);
-            _setupLibraries = await ApiClient.GetSetupLibrariesAsync(_setupSession);
-            await LoadProvidersAsync();
-            _providersLoaded = true;
-        }
+        if (CurrentStep == "metadata" && _locale is null && !_busy)
+            await LoadLanguageAsync();
         if (CurrentStep == "done" && !_busy)
         {
             // All set names kinds that still wait for a metadata source, so it needs the libraries and the sources as they are now.
@@ -768,18 +761,14 @@
     }
     // The Libraries panel saves each folder as it is added; the person moves on with Continue.
     private async Task LibraryCreatedAsync() { _setupLibraries = await ApiClient.GetSetupLibrariesAsync(_setupSession); }
-    // An empty answer right after a fresh start usually means the Engine is still warming up, so the list is asked for once more before the step
-    // says it could not load it (it then offers Try again); the step never looks finished while empty (issue 971).
-    private async Task<IReadOnlyList<ProviderCatalogueDto>> FetchProvidersWithRetryAsync()
+    private async Task LoadLanguageAsync()
     {
-        var catalogue = await ApiClient.GetProviderCatalogueAsync();
-        if (catalogue.Count > 0) return catalogue;
-        await Task.Delay(1500);
-        return await ApiClient.GetProviderCatalogueAsync();
+        _busy = true;
+        try { _locale = await ApiClient.GetSetupLocaleAsync(_setupSession); }
+        finally { _busy = false; }
     }
-    private async Task LoadProvidersAsync() { _busy = true; try { _providerCatalogue = await FetchProvidersWithRetryAsync(); } finally { _busy = false; } }
-    private async Task RefreshProvidersAsync() { _providerCatalogue = await FetchProvidersWithRetryAsync(); }
-    private async Task SaveProviderResultAsync()
+
+    private async Task SaveLanguageAsync()
     {
         _stageNotice = null;
         if (_locale is null || await ApiClient.SaveSetupLocaleAsync(_locale, _setupSession) is null)
@@ -787,19 +776,9 @@
             ShowStageNotice(L["SetupPage_LanguageSettingsCouldNotBe"].Value, AppUiTone.Error);
             return;
         }
-        await DecideStepAsync("metadata", "passed", "Language and provider setup reviewed.");
+        await DecideStepAsync("metadata", "passed", "Library language saved.");
     }
     private Task DeferMediaAsync() => DecideStepAsync("libraries", "deferred", "Media folders can be added later in Settings · Libraries.");
-    private async Task DeferProviderResultAsync()
-    {
-        _stageNotice = null;
-        if (_locale is null || await ApiClient.SaveSetupLocaleAsync(_locale, _setupSession) is null)
-        {
-            ShowStageNotice(L["SetupPage_LanguageSettingsCouldNotBe"].Value, AppUiTone.Error);
-            return;
-        }
-        await DecideStepAsync("metadata", "deferred", "Languages saved; optional provider credentials deferred.");
-    }
     private async Task DecideStepAsync(string step, string status, string detail) { _stageNotice = null; _status = await ApiClient.DecideSetupStepAsync(step, status, detail, _setupSession); _selectedStep = null; _readiness = null; if (_status is null) ShowStageNotice(L["SetupPage_TheSetupChoiceCouldNot"].Value, AppUiTone.Error); else await EnsureCurrentStageDataAsync(); }
     private async Task LoadReadinessAsync()
     {

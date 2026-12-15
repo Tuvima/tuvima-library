@@ -32,6 +32,89 @@ public sealed class SharedWalkMemoTests
     }
 
     [Fact]
+    public async Task FailureIsSharedWithCurrentWaitersAndOnlyTheNextArrivalRetries()
+    {
+        var memo = new SharedWalkMemo<int>(TimeSpan.FromMinutes(1));
+        var signal = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        Task<int> Fetch() => memo.GetAsync("album", () =>
+        {
+            Interlocked.Increment(ref calls);
+            return signal.Task;
+        }, _ => true, default);
+
+        var tracks = Enumerable.Range(0, 6).Select(_ => Fetch()).ToArray();
+        signal.SetException(new InvalidOperationException("offline"));
+        foreach (var track in tracks)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => track);
+        }
+
+        Assert.Equal(1, calls);
+        Assert.Equal(3, await memo.GetAsync("album", () => Task.FromResult(3), _ => true, default));
+    }
+
+    [Fact]
+    public async Task OnlyTheLastWaitingCallerCanCancelTheTransportAndTheNextRequestCanStart()
+    {
+        var memo = new SharedWalkMemo<int>(TimeSpan.FromMinutes(5));
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        // Observe the transport task itself. A second cancellation registration can
+        // be disposed by the delay's continuation before its callback gets to run.
+        Task<int>? transport = null;
+        Task<int> Fetch(CancellationToken token) => transport = WaitForCancellationAsync(token);
+
+        static async Task<int> WaitForCancellationAsync(CancellationToken token)
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return -1;
+        }
+
+        var a = memo.GetAsync("show", Fetch, _ => true, first.Token);
+        var b = memo.GetAsync("show", Fetch, _ => true, second.Token);
+        await first.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a);
+        Assert.NotNull(transport);
+        Assert.False(transport.IsCompleted);
+        await second.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => b);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => transport.WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.True(transport.IsCanceled);
+        Assert.Equal(42, await memo.GetAsync("show", () => Task.FromResult(42), _ => true, default));
+    }
+
+    [Fact]
+    public async Task LateWaiterSharesOnlyTheLimiterDelayEvenForANestedRead()
+    {
+        var outer = new SharedWalkMemo<int>(TimeSpan.Zero);
+        var inner = new SharedWalkMemo<int>(TimeSpan.Zero);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var result = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<int> Read()
+        {
+            using (StageTimeoutClock.PauseAmbient())
+            {
+                await gate.Task;
+            }
+
+            released.SetResult();
+            return await result.Task;
+        }
+        var lead = outer.GetAsync("show", () => inner.GetAsync("read", Read, _ => true, default), _ => true, default);
+        using var clock = StageTimeoutClock.Start(default, TimeSpan.FromMilliseconds(250));
+        var follower = outer.GetAsync("show", () => Task.FromResult(-1), _ => true, clock.Token);
+        await Task.Delay(500, CancellationToken.None);
+        Assert.False(follower.IsCompleted);
+        gate.SetResult();
+        await released.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => follower.WaitAsync(TimeSpan.FromSeconds(3)));
+        result.SetResult(42);
+        Assert.Equal(42, await lead);
+    }
+
+    [Fact]
     public async Task FailedLookup_IsNotRemembered()
     {
         var memo = new SharedWalkMemo<int[]>(TimeSpan.FromMinutes(5));

@@ -1,7 +1,15 @@
+using MediaEngine.Web.Components.Listen;
+
 namespace MediaEngine.Web.Services.Playback;
 
 public sealed class ListenPageState
 {
+    private readonly Dictionary<Guid, SongSortState> _songSorts = [];
+
+    public SongSortState? SongsSort(Guid? profile) => _songSorts.GetValueOrDefault(profile ?? Guid.Empty);
+
+    public void SetSongsSort(Guid? profile, SongSortState sort) => _songSorts[profile ?? Guid.Empty] = sort;
+
     public string ActiveMode { get; private set; } = "music";
     public string Search { get; private set; } = string.Empty;
     public string SortColumn { get; private set; } = "dateAdded";

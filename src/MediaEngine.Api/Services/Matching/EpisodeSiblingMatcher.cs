@@ -7,6 +7,7 @@ using MediaEngine.Contracts.Matching;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 
 namespace MediaEngine.Api.Services.Matching;
@@ -15,6 +16,7 @@ namespace MediaEngine.Api.Services.Matching;
 public sealed class EpisodeSiblingMatcher(
     IItemCanonicalRepository items,
     IWorkRepository works,
+    ICanonicalValueRepository canonicals,
     IMediaEditorOwnedChildReadService ownedChildren,
     ProviderApiClient tvdb,
     IRetailMatchWriter writer,
@@ -37,7 +39,8 @@ public sealed class EpisodeSiblingMatcher(
 
         var preview = new EpisodeSiblingMatchPreviewDto { EntityId = entityId, SeriesId = seriesId, SeasonNumber = seasonNumber };
         var show = await tvdb.GetAsync("tvdb", "series_extended", ProviderApiClient.Args(("id", seriesId)), ct).ConfigureAwait(false);
-        var season = TvMatchBrowserMapper.MapSeasons(show, seriesId, null).FirstOrDefault(item => item.SeasonNumber == seasonNumber);
+        var order = await TvMatchOrderReader.ReadAsync(canonicals, lineage.RootParentWorkId, seriesId, ct);
+        var season = TvMatchBrowserMapper.MapSeasons(show, seriesId, null, order).FirstOrDefault(item => item.SeasonNumber == seasonNumber);
         if (show is null || season is null)
         {
             return preview;
@@ -48,7 +51,7 @@ public sealed class EpisodeSiblingMatcher(
         preview.ShowName = showName;
 
         var ordered = await tvdb.GetAllPagesAsync("tvdb", "series_episodes",
-            ProviderApiClient.Args(("id", seriesId), ("season_type", "default"), ("lang", "eng")), ct).ConfigureAwait(false);
+            ProviderApiClient.Args(("id", seriesId), ("season_type", order), ("lang", "eng")), ct).ConfigureAwait(false);
         var episodes = TvMatchBrowserMapper.MapEpisodes(
             TvMatchBrowserMapper.SelectSeasonEpisodes(ordered, season), seriesId, showName, season, null, new Dictionary<string, Guid>());
         var byNumber = episodes.GroupBy(episode => episode.EpisodeNumber).ToDictionary(group => group.Key, group => group.First());
@@ -98,7 +101,7 @@ public sealed class EpisodeSiblingMatcher(
         var failures = new List<string>();
         foreach (var row in preview.Rows.Where(row => row.Found && row.TargetEpisodeId is not null))
         {
-            if (!episodes.TryGetValue(row.EpisodeNumber, out var episode))
+            if (!episodes.TryGetValue(row.EpisodeNumber, out var episode) || episode.EpisodeId != row.TargetEpisodeId)
             {
                 continue;
             }
@@ -126,14 +129,15 @@ public sealed class EpisodeSiblingMatcher(
     private async Task<IReadOnlyDictionary<int, TvMatchBrowserEpisodeDto>> ReadSeasonEpisodesAsync(EpisodeSiblingMatchPreviewDto preview, CancellationToken ct)
     {
         var show = await tvdb.GetAsync("tvdb", "series_extended", ProviderApiClient.Args(("id", preview.SeriesId)), ct).ConfigureAwait(false);
-        var season = TvMatchBrowserMapper.MapSeasons(show, preview.SeriesId, null).FirstOrDefault(item => item.SeasonNumber == preview.SeasonNumber);
+        var order = await TvMatchOrderReader.ForItemAsync(items, works, canonicals, preview.EntityId, preview.SeriesId, ct);
+        var season = TvMatchBrowserMapper.MapSeasons(show, preview.SeriesId, null, order).FirstOrDefault(item => item.SeasonNumber == preview.SeasonNumber);
         if (season is null)
         {
             return new Dictionary<int, TvMatchBrowserEpisodeDto>();
         }
 
         var ordered = await tvdb.GetAllPagesAsync("tvdb", "series_episodes",
-            ProviderApiClient.Args(("id", preview.SeriesId), ("season_type", "default"), ("lang", "eng")), ct).ConfigureAwait(false);
+            ProviderApiClient.Args(("id", preview.SeriesId), ("season_type", order), ("lang", "eng")), ct).ConfigureAwait(false);
         return TvMatchBrowserMapper.MapEpisodes(
                 TvMatchBrowserMapper.SelectSeasonEpisodes(ordered, season), preview.SeriesId, preview.ShowName, season, null, new Dictionary<string, Guid>())
             .GroupBy(episode => episode.EpisodeNumber)

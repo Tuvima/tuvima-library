@@ -1,5 +1,8 @@
 namespace MediaEngine.Contracts.Details;
 
+public sealed record CharacterAppearance(string Name, IReadOnlyList<AppearanceTitle> AlsoIn);
+public sealed record AppearanceTitle(Guid WorkId, string Title);
+
 public sealed class DetailPageViewModel
 {
     public string Id { get; init; } = string.Empty;
@@ -42,6 +45,7 @@ public sealed class DetailPageViewModel
 
     public IReadOnlyList<CreditGroupViewModel> ContributorGroups { get; init; } = [];
     public IReadOnlyList<CreditGroupViewModel> FullContributorGroups { get; init; } = [];
+    public IReadOnlyList<CharacterAppearance> CharacterAppearances { get; set; } = [];
     public IReadOnlyList<EntityCreditViewModel> PreviewContributors { get; init; } = [];
 
     public IReadOnlyList<DetailTab> Tabs { get; init; } = [];

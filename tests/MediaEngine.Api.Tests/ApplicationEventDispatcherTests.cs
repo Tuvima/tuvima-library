@@ -273,6 +273,7 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
     {
         var repository = new MemoryRepository([]);
         var dispatcher = await CreateDispatcherAsync(repository);
+        await dispatcher.SubscribeAsync(Subscriber("connection", "ingestion.started"), null, default);
         var worker = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30), saveEvery: TimeSpan.FromMinutes(5));
         await worker.StartAsync(default);
         await WaitUntilAsync(() => repository.ReadCalls >= 1, TimeSpan.FromSeconds(5));
@@ -280,10 +281,9 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
 
         for (var sequence = 1; sequence <= 6; sequence++)
         {
-            var reads = repository.ReadCalls;
             await repository.AppendAsync(Event(sequence, "ingestion.started"));
             _signals.Raise(WorkSignalKeys.ApplicationEvents);
-            await WaitUntilAsync(() => repository.ReadCalls > reads, TimeSpan.FromSeconds(5));
+            await Client("connection").WaitForAsync(ApplicationEventClientMethods.Event, sequence);
         }
 
         Assert.True(repository.SaveCalls <= savesAtStart + 1, $"The place was saved {repository.SaveCalls - savesAtStart} times for 6 events.");
@@ -297,13 +297,16 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
     {
         var repository = new MemoryRepository([]);
         var dispatcher = await CreateDispatcherAsync(repository);
+        await dispatcher.SubscribeAsync(Subscriber("connection", "ingestion.started"), null, default);
         var worker = Forwarder(repository, dispatcher, _signals, TimeSpan.FromSeconds(30), saveEvery: TimeSpan.FromMinutes(5));
         await worker.StartAsync(default);
         await WaitUntilAsync(() => repository.ReadCalls >= 1, TimeSpan.FromSeconds(5));
 
         await repository.AppendAsync(Event(1, "ingestion.started"));
         _signals.Raise(WorkSignalKeys.ApplicationEvents);
-        await WaitUntilAsync(() => repository.ReadCalls >= 2, TimeSpan.FromSeconds(5));
+        // A repository read can finish before DispatchAsync starts. Only stop after delivery.
+        await Client("connection").WaitForAsync(ApplicationEventClientMethods.Event, 1);
+        Assert.Equal(0, repository.ForwardedSequence);
         await worker.StopAsync(default);
 
         Assert.Equal(1, repository.ForwardedSequence);
@@ -430,7 +433,8 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
         public List<StoredApplicationEvent> Values { get; } = values.OrderBy(value => value.Sequence).ToList();
         public int BoundsFailuresRemaining { get; set; }
         public int BoundsCalls { get; private set; }
-        public int ReadCalls { get; private set; }
+        private int _readCalls;
+        public int ReadCalls => Volatile.Read(ref _readCalls);
 
         public Task<StoredApplicationEvent> AppendAsync(StoredApplicationEvent value, CancellationToken ct = default)
         {
@@ -440,8 +444,9 @@ public sealed class ApplicationEventDispatcherTests : IDisposable
 
         public Task<IReadOnlyList<StoredApplicationEvent>> ReadAfterAsync(long sequence, int limit, CancellationToken ct = default)
         {
-            ReadCalls++;
-            return Task.FromResult<IReadOnlyList<StoredApplicationEvent>>(Values.Where(value => value.Sequence > sequence).Take(limit).ToArray());
+            var page = Values.Where(value => value.Sequence > sequence).Take(limit).ToArray();
+            Interlocked.Increment(ref _readCalls);
+            return Task.FromResult<IReadOnlyList<StoredApplicationEvent>>(page);
         }
 
         public Task<long?> FindSequenceAsync(Guid eventId, CancellationToken ct = default) =>

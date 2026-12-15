@@ -94,9 +94,50 @@ public partial class MediaBrowseShell
         StateContainer.MediaAddedReceived += OnMediaAdded;
         Orchestrator.OnLibraryItemsRemoved += OnLibraryItemsRemoved;
         StateContainer.ManualMetadataSavedReceived += OnManualMetadataSaved;
+        SavedItems.Changed += OnSavedItemsChanged;
         Playback.Changed += OnPlaybackChanged;
         Editor.Closed += OnEditorClosed;
     }
+
+    private int _favoriteRead;
+    private IReadOnlySet<Guid>? _savedSongs;
+
+    private void OnSavedItemsChanged() => _ = InvokeAsync(async () =>
+    {
+        var read = ++_favoriteRead;
+        if (!IsMusicSongsGrouping || !_activeProfileId.HasValue)
+        {
+            _savedSongs = null;
+            return;
+        }
+
+        var profile = _activeProfileId;
+        var saved = await SavedItems.TryGetListAsync();
+        if (read != _favoriteRead || profile != _activeProfileId)
+        {
+            return;
+        }
+
+        if (saved is null || !IsMusicSongsGrouping)
+        {
+            _savedSongs = null;
+            if (IsMusicSongsGrouping)
+            {
+                await ReloadAfterBulkSaveAsync();
+                StateHasChanged();
+            }
+            return;
+        }
+
+        _savedSongs = saved.Where(item => item.EntityKind == ProfileEntityKind.Song)
+            .Select(item => item.EntityId).ToHashSet();
+        StateHasChanged();
+        if (IsSecondaryQuickFilterSelected)
+        {
+            await ReloadAfterBulkSaveAsync();
+            StateHasChanged();
+        }
+    });
 
     private void OnPlaybackChanged(PlaybackChangeKind kind)
     {
@@ -198,6 +239,8 @@ public partial class MediaBrowseShell
         StateContainer.MediaAddedReceived -= OnMediaAdded;
         Orchestrator.OnLibraryItemsRemoved -= OnLibraryItemsRemoved;
         StateContainer.ManualMetadataSavedReceived -= OnManualMetadataSaved;
+        _favoriteRead++;
+        SavedItems.Changed -= OnSavedItemsChanged;
         Playback.Changed -= OnPlaybackChanged;
         Editor.Closed -= OnEditorClosed;
         _mediaAddedReloadCts?.Cancel();

@@ -277,7 +277,7 @@
         var issues = await LibraryFolderHealth.CheckAsync(_configuration, path => Orchestrator.TestPathAsync(path));
         try
         {
-            issues = LibraryFolderHealth.WithHeldKinds(issues, _configuration, LibraryFolderHealth.HeldKinds(await ApiClient.GetPluginsAsync()));
+            issues = LibraryFolderHealth.WithHeldKinds(issues, _configuration, LibraryFolderHealth.HeldKinds(await ApiClient.GetProviderCatalogueAsync()));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {

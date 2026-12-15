@@ -596,12 +596,12 @@ public sealed class PluginsListPageTests : AsyncBunitContext
 
         var cut = Render<PluginSettingsTab>();
 
-        cut.WaitForAssertion(() => Assert.Equal(7, CardCount(cut)));
+        cut.WaitForAssertion(() => Assert.Equal(6, CardCount(cut)));
+        Assert.DoesNotContain("Key one", cut.Markup);
         cut.WaitForAssertion(() => Assert.Equal("Waiting for Local AI", CardOf(cut, "ai").QuerySelector(".app-status-dot")!.GetAttribute("data-tip")));
         var expectedTone = new Dictionary<string, string>
         {
             ["working"] = "working",
-            ["key"] = "attention",
             ["tools"] = "attention",
             ["ai"] = "attention",
             ["broken"] = "broken",
@@ -623,7 +623,7 @@ public sealed class PluginsListPageTests : AsyncBunitContext
 
         Assert.Contains("Tools one", CardOf(cut, "tools").TextContent);
         Assert.Contains("Requires Ffmpeg", CardOf(cut, "tools").QuerySelector(".app-status-dot")!.GetAttribute("data-tip"));
-        Assert.Contains("/settings/plugins/key?attention=1", CardOf(cut, "key").QuerySelector("[data-testid=plugin-gear]")!.GetAttribute("href"));
+        Assert.Empty(cut.FindAll("#plugin-card-key"));
         Assert.Equal("/settings/plugins/working", CardOf(cut, "working").QuerySelector("[data-testid=plugin-gear]")!.GetAttribute("href"));
         Assert.NotNull(CardOf(cut, "ai").QuerySelector("input[role=switch][disabled]"));
     }

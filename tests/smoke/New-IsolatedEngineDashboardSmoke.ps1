@@ -3,6 +3,8 @@ param(
     [switch]$Start,
     [switch]$Keep,
     [string]$SeedExistingFixture,
+    [ValidateRange(1, 1000)]
+    [int]$EpisodeCount = 1000,
     [int]$EnginePort = 61497,
     [int]$DashboardPort = 5018,
     [ValidateSet('Debug', 'Release')]
@@ -139,6 +141,10 @@ INSERT INTO collections (id, display_name, collection_type, primary_area) VALUES
 INSERT INTO works (id, media_type, work_kind, collection_id, ownership) VALUES (@albumRootId, 'Music', 'parent', @albumId, 'Owned');
 UPDATE works SET parent_work_id=@albumRootId, collection_id=@albumId, ordinal=1 WHERE id=@musicWorkId;
 INSERT INTO canonical_values (entity_id, key, value, last_scored_at) VALUES (@albumRootId, 'title', 'Smoke Album', @now);
+INSERT INTO canonical_values (entity_id, key, value, last_scored_at) VALUES (@albumRootId, 'album', 'Smoke Album', @now);
+INSERT INTO persons (id, name, created_at) VALUES (randomblob(16), 'Smoke Artist', @now);
+INSERT INTO canonical_value_arrays (entity_id, key, ordinal, value)
+VALUES (@albumRootId, 'album_artist', 0, 'Smoke Artist'), (@albumRootId, 'artist', 0, 'Smoke Artist');
 '@ @{ albumId = $albumId; albumRootId = $albumRootId; musicWorkId = $musicWorkId; now = $now }
         for ($trackNumber = 2; $trackNumber -le 10; $trackNumber++) {
             $trackId = [Guid]::NewGuid(); $trackEditionId = [Guid]::NewGuid(); $trackAssetId = [Guid]::NewGuid()
@@ -196,7 +202,7 @@ INSERT INTO canonical_values (entity_id, key, value, last_scored_at) VALUES
     (@assetId, 'episode_title', 'Smoke Pilot', @now),
     (@assetId, 'episode_number', '1', @now);
 '@ @{ showId = $showId; seasonId = $seasonId; episodeId = $episodeId; editionId = $editionId; assetId = $assetId; libraryId = '33333333-3333-4333-8333-333333333333'; contentHash = "smoke-tv-$assetId"; now = $now }
-        for ($episodeNumber = 2; $episodeNumber -le 1000; $episodeNumber++) {
+        for ($episodeNumber = 2; $episodeNumber -le $EpisodeCount; $episodeNumber++) {
             $episodeId = [Guid]::NewGuid(); $editionId = [Guid]::NewGuid(); $assetId = [Guid]::NewGuid()
             Invoke-SmokeSql @'
 INSERT INTO works (id, media_type, work_kind, parent_work_id, ordinal, ownership)
@@ -211,6 +217,13 @@ INSERT INTO canonical_values (entity_id, key, value, last_scored_at) VALUES
      contentHash = "smoke-tv-$assetId"; filePath = "Smoke/TV/Episode$episodeNumber.mp4";
      title = "Smoke Episode $episodeNumber"; numberText = "$episodeNumber"; now = $now }
         }
+        # There is no ingestion job for these synthetic files. Mark just the fixture leaves ready for browsing.
+        Invoke-SmokeSql @'
+UPDATE works SET ready_at = @now, curator_state = 'accepted'
+WHERE id IN (SELECT e.work_id FROM editions e JOIN media_assets ma ON ma.edition_id = e.id
+             WHERE ma.content_hash LIKE 'smoke-%' AND ma.file_path_root LIKE 'Smoke/%');
+UPDATE media_assets SET presented_at = @now WHERE content_hash LIKE 'smoke-%' AND file_path_root LIKE 'Smoke/%';
+'@ @{ now = $now }
         $transaction.Commit()
     } finally {
         $transaction.Dispose()
@@ -355,11 +368,11 @@ foreach ($name in @($smokeSettings) + $inheritedSettings) {
 }
 $engine = $null; $dashboard = $null; $startedSuccessfully = $false
 try {
-    $env:TUVIMA_CONFIG_DIR = $paths.Config; $env:TUVIMA_DB_PATH = $paths.Database; $env:TUVIMA_LIBRARY_ROOT = $paths.Library
-    $env:TUVIMA_MODELS_DIR = $paths.Models; $env:TUVIMA_BACKUP_DIR = $paths.Backups; $env:TUVIMA_DATA_PROTECTION_DIR = $paths.Keys; $env:TUVIMA_LOG_DIR = $paths.Logs
     # No Library setting from this shell reaches the disposable apps: any of them can point at real data, a real
     # secrets key, recorded provider answers or the real install's proxy port.
     foreach ($name in $inheritedSettings) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+    $env:TUVIMA_CONFIG_DIR = $paths.Config; $env:TUVIMA_DB_PATH = $paths.Database; $env:TUVIMA_LIBRARY_ROOT = $paths.Library
+    $env:TUVIMA_MODELS_DIR = $paths.Models; $env:TUVIMA_BACKUP_DIR = $paths.Backups; $env:TUVIMA_DATA_PROTECTION_DIR = $paths.Keys; $env:TUVIMA_LOG_DIR = $paths.Logs
     # Without these two the apps would use this computer's shared data folder (which holds the secrets key) and
     # shared AI runtimes. The disposable apps make their own inside the fixture.
     $env:TUVIMA_DATA_DIR = $paths.Data; $env:TUVIMA_AI_RUNTIME_DIR = $paths.AiRuntime

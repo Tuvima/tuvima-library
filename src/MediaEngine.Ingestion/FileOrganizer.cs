@@ -177,7 +177,9 @@ public sealed class FileOrganizer : IFileOrganizer
     }
 
     /// <inheritdoc/>
-    public string? ValidateTemplate(string template, out string? error)
+    public string? ValidateTemplate(string template, out string? error) => ValidateTemplate(template, null, out error);
+
+    public string? ValidateTemplate(string template, string? kind, out string? error)
     {
         error = null;
 
@@ -219,6 +221,25 @@ public sealed class FileOrganizer : IFileOrganizer
             ["TvdbId"] = "67890",
             ["Hash6"] = "a1b2c3",
         };
+
+        var (title, extension) = kind?.ToLowerInvariant() switch
+        {
+            "movies" => ("Sample Film", "mkv"),
+            "tv" => ("Sample Episode", "mkv"),
+            "music" => ("Sample Track", "flac"),
+            "audiobooks" => ("Sample Audiobook", "m4b"),
+            "comics" => ("Sample Comic", "cbz"),
+            "videos" => ("Sample Video", "mp4"),
+            _ => ("Sample Book", "epub"),
+        };
+        sampleTokens["Title"] = sampleTokens["CollectionName"] = title;
+        sampleTokens["Ext"] = "." + extension;
+        sampleTokens["Extension"] = extension;
+        if (kind is not null)
+        {
+            sampleTokens["Format"] = extension;
+            sampleTokens["MediaType"] = sampleTokens["Category"] = kind;
+        }
 
         string resolved = ResolveTemplate(template, sampleTokens);
 
@@ -305,65 +326,69 @@ public sealed class FileOrganizer : IFileOrganizer
         // Resolve collision: if destination exists with different content, find a free name.
         string finalDest = allowRename ? ResolveCollision(destinationPath) : destinationPath;
 
-        // A move that may not take another name first claims the name with an empty file of its own, which fails if anyone holds it
-        // already. The claim is the only thing this operation may ever delete from the destination: a file that was there before is
-        // never touched, and a copy that stopped half way (between two drives) is cleaned up and reported as the failure it is.
-        var claimed = false;
-        if (!allowRename)
+        var delay = _initialRetryDelay;
+        for (int attempt = 1; ; attempt++)
         {
+            ct.ThrowIfCancellationRequested();
+            var claimed = false;
             try
             {
-                using (new FileStream(finalDest, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                if (!allowRename)
                 {
+                    // Claim the exact name anew on each attempt. A different file can arrive during backoff.
+                    using var claim = new FileStream(finalDest, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                    claimed = true;
                 }
 
-                claimed = true;
+                _moveFile(sourcePath, finalDest, claimed);
+                break;
             }
-            catch (IOException) when (File.Exists(finalDest))
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _logger.LogInformation("Move skipped — {Destination} was taken just before the move and may not be renamed around.", finalDest);
-                return null;
+                if (!claimed && (File.Exists(finalDest) || Directory.Exists(finalDest)))
+                {
+                    _logger.LogInformation("Move skipped — {Destination} was taken just before the move.", finalDest);
+                    return null;
+                }
+
+                // A short-lived open handle on Windows can also surface as access denied during a rapid undo.
+                // Release our empty claim or partial copy before waiting, including when the wait is cancelled.
+                ReleaseClaim(claimed, sourcePath, finalDest);
+                if (attempt >= MaxMoveAttempts || !File.Exists(sourcePath)
+                    || (ex is UnauthorizedAccessException && (allowRename || attempt >= 3)))
+                {
+                    _logger.LogError(ex, "Failed to move {Source} → {Destination}.", sourcePath, finalDest);
+                    return null;
+                }
+
+                _logger.LogWarning(ex, "Move attempt {Attempt}/{Max} failed for {Source}; retrying in {Delay}ms.",
+                    attempt, MaxMoveAttempts, sourcePath, (int)delay.TotalMilliseconds);
+                await Task.Delay(delay, ct).ConfigureAwait(false);
+                delay *= 2;
+            }
+            catch
+            {
+                ReleaseClaim(claimed, sourcePath, finalDest);
+                throw;
             }
         }
 
-        var delay = _initialRetryDelay;
-        for (int attempt = 1; attempt <= MaxMoveAttempts; attempt++)
+        // The disk move committed. A cache failure must never replay it or stop the caller from saving the new path.
+        if (_hashCache is not null)
         {
-            ct.ThrowIfCancellationRequested();
             try
             {
-                // Without a rename the claim above stands in for "never overwrite": the move replaces only that empty claim.
-                _moveFile(sourcePath, finalDest, claimed);
-                if (_hashCache is not null)
-                {
-                    await _hashCache.MoveAsync(
-                        Path.GetFullPath(sourcePath),
-                        Path.GetFullPath(finalDest),
-                        ct).ConfigureAwait(false);
-                }
-                _logger.LogInformation("Moved {Source} → {Destination}", sourcePath, finalDest);
-                return finalDest;
-            }
-            catch (IOException ex) when (attempt < MaxMoveAttempts)
-            {
-                _logger.LogWarning(
-                    ex,
-                    "Move attempt {Attempt}/{Max} failed for {Source}; retrying in {Delay}ms.",
-                    attempt, MaxMoveAttempts, sourcePath, (int)delay.TotalMilliseconds);
-
-                await Task.Delay(delay, ct).ConfigureAwait(false);
-                delay *= 2; // exponential back-off
+                await _hashCache.MoveAsync(Path.GetFullPath(sourcePath), Path.GetFullPath(finalDest), CancellationToken.None)
+                    .ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to move {Source} → {Destination}.", sourcePath, finalDest);
-                ReleaseClaim(claimed, sourcePath, finalDest);
-                return null;
+                _logger.LogWarning(ex, "Moved {Source} → {Destination}, but could not update the file hash cache.", sourcePath, finalDest);
             }
         }
 
-        ReleaseClaim(claimed, sourcePath, finalDest);
-        return null;
+        _logger.LogInformation("Moved {Source} → {Destination}", sourcePath, finalDest);
+        return finalDest;
     }
 
     // Removes the empty claim (or the part of a copy that was written into it) when the move did not complete. Only when the source is

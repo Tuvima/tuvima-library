@@ -16,7 +16,6 @@
 @inject ApprovalFlow Approvals
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
-@inject IServiceProvider Services
 @using MediaEngine.Contracts.Plugins
 @inject IStringLocalizer<SharedStrings> L
 
@@ -72,7 +71,6 @@ else
     private readonly Dictionary<string, PluginDependenciesResponse> _dependencies = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PluginLibraryLimitResponse> _libraryLimits = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PluginActivityResponse> _activity = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _usedIn = new(StringComparer.OrdinalIgnoreCase);
     private string? _editLibrariesFor;
     private HashSet<string> _pickedLibraries = [];
 
@@ -92,7 +90,6 @@ else
     [Parameter] public EventCallback<string> NameChanged { get; set; }
 
     private string? _appliedDetailId;
-    private readonly Dictionary<string, ProviderStatusDto> _providerStatus = new(StringComparer.OrdinalIgnoreCase);
 
     private string? _focusedPluginId;
     private string? _appliedFocusRequest;
@@ -102,7 +99,7 @@ else
         ? null
         : _plugins.FirstOrDefault(p => string.Equals(p.Id, DetailPluginId, StringComparison.OrdinalIgnoreCase));
 
-    private static bool IsProvider(PluginSummaryResponse plugin) => string.Equals(plugin.ListingKind, "provider", StringComparison.OrdinalIgnoreCase);
+    private static bool IsProvider(PluginSummaryResponse plugin) => plugin.Provider is not null || string.Equals(plugin.ListingKind, "provider", StringComparison.OrdinalIgnoreCase);
 
     private const int PageSize = 24;
     private static readonly AppCountTab[] NoTabs = [];
@@ -394,7 +391,7 @@ else
         return @<AppDetailPageFrame Title="@plugin.Name"
                                     Logo="@TileLogo(plugin, 52)"
                                     StatusTone="@status.Tone"
-                                    StatusSentence="@HeaderSentence(plugin, status)"
+                                    StatusSentence="@status.Sentence"
                                     Tabs="@tabs"
                                     SelectedTab="@tab"
                                     RootTestId="plugin-page"
@@ -420,18 +417,6 @@ else
                 }
             </ChildContent>
         </AppDetailPageFrame>;
-    }
-
-    // The header's one sentence, with when it was last checked where the Engine keeps that (v6 D60): "Working · last checked 4 minutes ago."
-    private string HeaderSentence(PluginSummaryResponse plugin, TileStatus status)
-    {
-        var checkedWords = IsProvider(plugin) ? ProviderLastChecked(plugin) : null;
-        if (string.IsNullOrWhiteSpace(checkedWords) || checkedWords.StartsWith("Not checked", StringComparison.Ordinal))
-        {
-            return status.Sentence;
-        }
-
-        return status.Sentence.TrimEnd('.') + " · " + char.ToLowerInvariant(checkedWords[0]) + checkedWords[1..];
     }
 
     // Set up: the cards come from the plugin's page model, in this order, each absent when the plugin has nothing to say (v4 D33):
@@ -467,8 +452,6 @@ else
                              Attention="@attentionAsked"
                              ToolMissing="@(missing is not null)"
                              LocalAiBlocked="@(plugin.RequiresLocalAi && Attention.LocalAiBlocked)"
-                             LastChecked="@(IsProvider(plugin) ? ProviderLastChecked(plugin) : null)"
-                             ProvidesExtra="@(IsProvider(plugin) ? ProviderUsedIn(plugin) : null)"
                              SettingsExtra="@PluginWhoAndLibraries(plugin)"
                              PrivacyExtra="@PluginPrivacyExtra(plugin)"
                              AboutExtra="@PluginAboutExtra(plugin)"
@@ -563,19 +546,6 @@ else
     // When the dot is amber or red the button is the fix; otherwise it is Configure.
     private TileStatus StatusOf(PluginSummaryResponse plugin)
     {
-        if (IsProvider(plugin) && plugin.Provider is { } provider)
-        {
-            if (provider.AlwaysOn)
-                return new(AppStatusDotTone.Off, "Always on", "always-on");
-            if (provider.RequiresKey && !provider.KeyPresent)
-                return new(AppStatusDotTone.Attention, "Needs a key", "needs-key", KeyMissing: true);
-            if (!plugin.Enabled)
-                return new(AppStatusDotTone.Off, "Off", "off");
-            return _providerStatus.TryGetValue(plugin.Id, out var providerStatus) && ProviderIsFailing(providerStatus)
-                ? new(AppStatusDotTone.Broken, providerStatus.LastFailureReason ?? "Not responding", "broken")
-                : new(AppStatusDotTone.Working, "Working", "working");
-        }
-
         if (plugin.RequiresLocalAi && Attention.LocalAiBlocked)
             return new(AppStatusDotTone.Attention, "Waiting for Local AI", "waiting-ai");
 
@@ -617,13 +587,6 @@ else
             return @<AppProviderLogo Icon="@AppMaterialIcons.Outlined.AutoAwesome" AccentColor="#7E57C2" FallbackText="AI" Size="@compact" AltText="" />;
         }
 
-        if (IsProvider(plugin))
-        {
-            var (colour, icon) = Services.GetService<ProviderCatalogueService>()?.GetAccent(plugin.Id) ?? (string.Empty, AppMaterialIcons.Outlined.Extension);
-            var image = string.IsNullOrWhiteSpace(plugin.IconPath) ? null : "/" + plugin.IconPath.TrimStart('/');
-            return @<AppProviderLogo ImageUrl="@image" Icon="@icon" AccentColor="@colour" FallbackText="@plugin.Name[..1]" Size="@compact" AltText="" />;
-        }
-
         return @<AppProviderLogo Icon="@PluginIcon(plugin)" FallbackText="@plugin.Name[..1]" Size="@compact" AltText="" />;
     }
 
@@ -631,19 +594,6 @@ else
     // itself. Never two amber pills; the full sentence is the pill's tooltip and the page's Overview says what to do.
     private (string? Text, AppUiTone? Tone, string? Title) StatusPill(PluginSummaryResponse plugin, StateCardHealthResult state)
     {
-        if (IsProvider(plugin) && plugin.Provider is { } provider)
-        {
-            if (provider.AlwaysOn)
-                return ("Always on", AppUiTone.Neutral, "A core source: it is always on and has no switch.");
-            if (provider.RequiresKey && !provider.KeyPresent)
-                return ("Needs a key", AppUiTone.Warning, "Add your own key on its page to switch it on.");
-            if (!plugin.Enabled)
-                return ("Off", AppUiTone.Neutral, null);
-            return _providerStatus.TryGetValue(plugin.Id, out var status) && ProviderIsFailing(status)
-                ? ("Broken", AppUiTone.Error, status.LastFailureReason)
-                : ("Working", AppUiTone.Success, null);
-        }
-
         if (WaitingFor(plugin) is { Count: > 0 } waiting)
         {
             var words = $"Waiting for {string.Join(" and ", waiting)}";
@@ -659,27 +609,7 @@ else
         return (null, null, null);
     }
 
-    private static bool ProviderIsFailing(ProviderStatusDto status) =>
-        string.Equals(status.HealthStatus, "Down", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(status.ConnectionStatus, "failed", StringComparison.OrdinalIgnoreCase);
-
-    private bool? SwitchState(PluginSummaryResponse plugin)
-    {
-        if (plugin.Provider?.AlwaysOn ?? false)
-            return null;
-        return plugin.Enabled;
-    }
-
-    // A provider shows its own mark in its own colour; a plugin keeps the extension icon.
-    private RenderFragment? ProviderLogo(PluginSummaryResponse plugin, int size)
-    {
-        if (!IsProvider(plugin))
-            return null;
-
-        var (colour, icon) = Services.GetService<ProviderCatalogueService>()?.GetAccent(plugin.Id) ?? (string.Empty, AppMaterialIcons.Outlined.Extension);
-        return @<AppProviderLogo ImageUrl="@ApiClient.GetProviderIconUrl(plugin.Id)" Icon="@icon" AccentColor="@colour"
-                                 FallbackText="@plugin.Name[..1]" Size="@(size > 32 ? AppControlSize.Normal : AppControlSize.Compact)" AltText="" />;
-    }
+    private static bool? SwitchState(PluginSummaryResponse plugin) => plugin.Enabled;
 
     // Two media pills and "+N" (the rest are on the plugin's page); a plugin for every type says so in one neutral pill.
     private static RenderFragment MediaPills(PluginSummaryResponse plugin) => @<text>
@@ -858,39 +788,6 @@ else
         }
     </text>;
 
-    // Where a metadata source is used: the one line that says so, with the way to change it.
-    private RenderFragment? ProviderUsedIn(PluginSummaryResponse plugin) => !_usedIn.TryGetValue(plugin.Id, out var words)
-        ? null
-        : @<p class="provider-about" data-testid="provider-used-in">
-            @words
-            <AppButton Label="Open matching" Href="/settings/matching" ButtonStyle="AppButtonStyle.Text" EndIcon="@AppMaterialIcons.Outlined.ArrowForward" />
-        </p>;
-
-    // "Last checked ..." for a metadata source, from the status the Engine keeps for it.
-    private string? ProviderLastChecked(PluginSummaryResponse plugin)
-    {
-        if (!_providerStatus.TryGetValue(plugin.Id, out var status))
-        {
-            return null;
-        }
-
-        var value = status.ConnectionCheckedAt ?? status.LastSuccessAt ?? status.LastFailureAt;
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return "Not checked yet.";
-        }
-
-        if (!DateTimeOffset.TryParse(value, out var when))
-        {
-            return "Last checked a while ago.";
-        }
-
-        var words = StateCardHealth.RelativeTime(when, DateTimeOffset.UtcNow);
-        return words.EndsWith("ago", StringComparison.Ordinal) || words == "Just now"
-            ? $"Last checked {words.ToLowerInvariant()}."
-            : $"Last checked on {words}.";
-    }
-
     // Activity (D59): the plugin's slice of the activity timeline, failures first. The tab is always there.
     private RenderFragment PluginActivitySection(PluginSummaryResponse plugin) => @<div class="settings-plugin-tab-body">
         <PluginActivityTimeline Activity="@(_activity.GetValueOrDefault(plugin.Id))" />
@@ -1002,7 +899,6 @@ else
                 _libraryLimits[pluginId] = loadedLibraries;
             if (await activity is { } loadedActivity)
                 _activity[pluginId] = loadedActivity;
-            await LoadUsedInAsync(pluginId);
         }
         catch (OperationCanceledException)
         {
@@ -1011,23 +907,6 @@ else
 
         if (!_disposed.IsCancellationRequested)
             await InvokeAsync(StateHasChanged);
-    }
-
-    // A metadata source says where it is used (the media kinds whose flows include it).
-    private async Task LoadUsedInAsync(string pluginId)
-    {
-        if (DetailPlugin is not { } plugin || !IsProvider(plugin) || Services.GetService<MetadataSettingsStateService>() is not { } state)
-            return;
-
-        var snapshot = await state.LoadAsync();
-        if (snapshot.ProviderFor(pluginId) is not { } provider)
-            return;
-
-        var kinds = provider.Participations
-            .Select(participation => MetadataSettingsStateService.MediaTypeLabel(participation.MediaType))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        _usedIn[pluginId] = kinds.Count == 0 ? "Not used in any flow yet." : "Used in: " + string.Join(", ", kinds) + ".";
     }
 
     // Who is waiting for whom is read for every plugin once, so a card can say "Waiting for ..." without being opened.
@@ -1138,7 +1017,7 @@ else
         _ = LoadLatestApprovalAsync(plugin.Id);
         _ = LoadDetailAsync(plugin.Id);
         _ = NameChanged.InvokeAsync(plugin.Name);
-        if (!_health.ContainsKey(plugin.Id) && !IsProvider(plugin) && plugin.Enabled && _healthLoading.Add(plugin.Id))
+        if (!_health.ContainsKey(plugin.Id) && plugin.Enabled && _healthLoading.Add(plugin.Id))
             _ = CheckHealthInBackgroundAsync(plugin);
     }
 
@@ -1201,11 +1080,10 @@ else
         _error = null;
         try
         {
-            _plugins = (await Orchestrator.GetPluginsAsync()).OrderBy(p => p.Name).ToList();
+            _plugins = (await Orchestrator.GetPluginsAsync()).Where(plugin => !IsProvider(plugin)).OrderBy(p => p.Name).ToList();
             ApplyFocusRequest();
-            Attention.ReportPlugins(_plugins.Where(plugin => !IsProvider(plugin)).ToList());
+            Attention.ReportPlugins(_plugins);
             ApplyDetailRequest();
-            await LoadProviderStatusAsync();
             if (!_tasksLoaded)
             {
                 // The run records are read once per visit; they only give each card its last activity and last failure.
@@ -1222,26 +1100,8 @@ else
             _loading = false;
         }
 
-        StartHealthChecks(_plugins.Where(plugin => !IsProvider(plugin) && plugin.Enabled && plugin.IsCompatible && string.IsNullOrWhiteSpace(plugin.LoadError)));
-        _ = LoadWaitingAsync(_plugins.Where(plugin => !IsProvider(plugin)).ToList());
-    }
-
-    // The connection state of each provider (working, failing) comes from the provider status the Engine keeps.
-    private async Task LoadProviderStatusAsync()
-    {
-        try
-        {
-            foreach (var status in await ApiClient.GetProviderStatusAsync(_disposed.Token))
-                _providerStatus[status.Name] = status;
-        }
-        catch (OperationCanceledException)
-        {
-            // The page closed while the answer was on its way.
-        }
-        catch (HttpRequestException)
-        {
-            // Without the statuses the tiles still say On, Off and Needs a key; they just cannot say Broken.
-        }
+        StartHealthChecks(_plugins.Where(plugin => plugin.Enabled && plugin.IsCompatible && string.IsNullOrWhiteSpace(plugin.LoadError)));
+        _ = LoadWaitingAsync(_plugins);
     }
 
     private async Task ReloadAsync()
@@ -1254,16 +1114,15 @@ else
     {
         try
         {
-            _plugins = (await Orchestrator.GetPluginsAsync()).OrderBy(p => p.Name).ToList();
-            Attention.ReportPlugins(_plugins.Where(plugin => !IsProvider(plugin)).ToList());
-            await LoadProviderStatusAsync();
+            _plugins = (await Orchestrator.GetPluginsAsync()).Where(plugin => !IsProvider(plugin)).OrderBy(p => p.Name).ToList();
+            Attention.ReportPlugins(_plugins);
         }
         catch (HttpRequestException)
         {
             _error = L["PluginSettingsTab_PluginSettingsCouldNotBe"].Value;
         }
 
-        if (DetailPlugin is { } plugin && !IsProvider(plugin))
+        if (DetailPlugin is { } plugin)
         {
             await CheckHealthAsync(plugin);
         }
@@ -1335,18 +1194,6 @@ else
     private async Task SetEnabledAsync(PluginSummaryResponse plugin, bool enabled)
     {
         _actionFailure = null;
-        if (IsProvider(plugin))
-        {
-            if (!await ApiClient.UpdateProviderAsync(plugin.Id, enabled, _disposed.Token))
-            {
-                Fail(L["PluginSettingsTab_TheSourceCouldNotBe"].Value);
-                return;
-            }
-
-            plugin.Enabled = enabled;
-            return;
-        }
-
         var result = await Orchestrator.SetPluginEnabledAsync(plugin.Id, enabled);
         if (enabled && result.Approval is { } approval)
         {

@@ -35,8 +35,6 @@ public sealed class ProviderFailureClassificationTests
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError)]
     [InlineData(HttpStatusCode.ServiceUnavailable)]
-    [InlineData(HttpStatusCode.TooManyRequests)]
-    [InlineData((HttpStatusCode)420)]
     public async Task FetchAsync_OnProviderSideHttpFailure_ThrowsUnavailableAndReportsFailure(HttpStatusCode status)
     {
         var health = new RecordingHealthMonitor();
@@ -45,6 +43,22 @@ public sealed class ProviderFailureClassificationTests
         await Assert.ThrowsAsync<ProviderUnavailableException>(() => adapter.FetchAsync(Request()));
 
         Assert.NotEmpty(health.Failures);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData((HttpStatusCode)420)]
+    public async Task FetchAsync_OnThrottlePreservesDelayAndCountsOnlyTheActualResponse(HttpStatusCode status)
+    {
+        var health = new RecordingHealthMonitor();
+        var handler = new SequenceHandler(_ => new HttpResponseMessage(status));
+        var adapter = CreateAdapter(handler, health);
+        var first = await Assert.ThrowsAsync<RateLimitedDependencyException>(() => adapter.FetchAsync(Request()));
+        var repeat = await Assert.ThrowsAsync<RateLimitedDependencyException>(() => adapter.FetchAsync(Request()));
+        Assert.True(first.RetryAfter > TimeSpan.Zero);
+        Assert.True(repeat.RetryAfter > TimeSpan.Zero && repeat.RetryAfter <= first.RetryAfter);
+        Assert.Equal(1, handler.RequestCount);
+        Assert.Single(health.Failures);
     }
 
     [Fact]

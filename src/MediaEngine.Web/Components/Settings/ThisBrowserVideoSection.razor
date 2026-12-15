@@ -7,16 +7,18 @@
 @inject DashboardSessionAccessor Session
 @inject IStringLocalizer<SharedStrings> L
 
-@* Settings > My profile > Preferences > Watching (and a person's Preferences tab), under "On this device": this browser's own "Video quality and devices" rows
+@* Settings > My profile > This device: this browser's own "Video quality and devices" rows
    (playback-path spec D15; settings-alignment D5). A browser is not a paired device, so it keeps its three choices in its own storage and
    the Engine serves the same list as for every other app. Check again measures this browser once more and reports it. The caller shows
-   it only on the signed-in person's own Preferences, because the choices are about the browser in front of them. *@
+   it only on the signed-in person's own page, because the choices are about the browser in front of them. *@
+<div id="on-this-device" data-playback-section="on-this-device">
 <SettingsSectionPanel Title="@L["VideoOptions_OnThisDevice"].Value" Description="@L["VideoOptions_PerDeviceDefaults"].Value">
     <VideoOptionsPanel Scope="@VideoOptionScopes.Device"
                        Load="@(() => ApiClient.GetVideoPlaybackOptionsAsync())"
                        Save="@((id, value) => Reporter.SetVideoOptionAsync(id, value))"
                        CheckAgain="@CheckAgainAsync" />
 </SettingsSectionPanel>
+</div>
 
 @code {
     private async Task CheckAgainAsync()

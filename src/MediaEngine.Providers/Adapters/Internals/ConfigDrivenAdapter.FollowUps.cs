@@ -1,10 +1,11 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using MediaEngine.Domain.Configuration;
+using MediaEngine.Domain.Jobs;
 using MediaEngine.Providers.Models;
+using MediaEngine.Providers.Services;
 using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Providers.Adapters;
@@ -55,6 +56,12 @@ public sealed partial class ConfigDrivenAdapter
         ProviderLookupRequest request,
         CancellationToken ct)
     {
+        if (lookup.Rules.Any(r => r.Kind == ClaimRuleKinds.MatchedIssueCredits)
+            && !ComicAppearances.NeedsCredits(resultNode))
+        {
+            return;
+        }
+
         var variables = ResolveLookupInputs(lookup, claims, parent, resultNode, request);
         if (variables is null)
         {
@@ -81,6 +88,21 @@ public sealed partial class ConfigDrivenAdapter
         var context = new ClaimRuleContext(Name, request.MediaType, variables);
         foreach (var rule in lookup.Rules)
         {
+            if (rule.Kind == ClaimRuleKinds.MatchedIssueCredits)
+            {
+                if (response["results"] is JsonObject detail && ComicAppearances.SameIssue(resultNode, detail))
+                {
+                    // Use only the declared credit rules, never replace the selected identity or cover.
+                    foreach (var extra in ApplyResultRules([], detail, request))
+                    {
+                        if (!claims.Any(c => c.Key == extra.Key && c.Value == extra.Value))
+                        {
+                            claims.Add(extra);
+                        }
+                    }
+                }
+                continue;
+            }
             if (rule.Kind == ClaimRuleKinds.PagedSequence)
             {
                 await ApplyPagedSequenceAsync(claims, response, rule, lookup.Add, context, request, ct).ConfigureAwait(false);
@@ -205,73 +227,103 @@ public sealed partial class ConfigDrivenAdapter
         var key = lookup.Cache.Key is null
             ? url
             : ClaimRuleEngine.ExpandVariables(lookup.Cache.Key, variables);
-        return FetchRememberedJsonAsync(key, () => FetchJsonAsync(url, useResponseCache: false, notFoundIsError: true, ct));
-    }
-
-    /// <summary>One fetch per key for the life of the provider; a failed fetch is forgotten so it can be retried.</summary>
-    private static async Task<T?> FetchRememberedAsync<T>(
-        ConcurrentDictionary<string, Lazy<Task<T?>>> cache, string key, Func<Task<T?>> fetch)
-        where T : class
-    {
-        var lazy = cache.GetOrAdd(
-            key,
-            _ => new Lazy<Task<T?>>(fetch, LazyThreadSafetyMode.ExecutionAndPublication));
-        try
-        {
-            return await lazy.Value.ConfigureAwait(false);
-        }
-        catch
-        {
-            cache.TryRemove(key, out _);
-            throw;
-        }
+        return FetchRememberedJsonAsync(key, url, ct);
     }
 
     /// <summary>A remembered JSON answer; every caller gets its own copy, so one cannot change what another reads.</summary>
-    private async Task<JsonNode?> FetchRememberedJsonAsync(string key, Func<Task<JsonNode?>> fetch) =>
-        (await FetchRememberedAsync(_jsonLookups, key, fetch).ConfigureAwait(false))?.DeepClone();
+    private async Task<JsonNode?> FetchRememberedJsonAsync(string key, string url, CancellationToken ct) =>
+        (await _jsonLookups.GetAsync(LookupMemo<int>.Key(BuildCacheKey(url), ComputeSha256(key)),
+            token => FetchJsonAsync(url, useResponseCache: false, notFoundIsError: true, token),
+            static value => value is not null && !EmptyProviderAnswer.IsEmpty(value.ToJsonString()), ct)
+            .ConfigureAwait(false))?.DeepClone();
+
+    // Coalesce only transport. Each caller navigates its own JSON and independently
+    // validates the edition, episode, issue or release against the local evidence.
+    private readonly SharedWalkMemo<JsonNode?> _pendingReads = new(TimeSpan.Zero);
 
     private async Task<JsonNode?> FetchJsonAsync(
         string url, bool useResponseCache, bool notFoundIsError, CancellationToken ct)
     {
         var cacheKey = BuildCacheKey(url);
-        var cacheTtlHours = _config.CacheTtlHours ?? 168;
+        var readKey = $"{cacheKey}:{useResponseCache}:{notFoundIsError}";
+        var answer = await _pendingReads.GetAsync(readKey,
+            token => ReadJsonAsync(url, cacheKey, useResponseCache, notFoundIsError, token),
+            static _ => false, ct).ConfigureAwait(false);
+        return answer?.DeepClone();
+    }
 
-        if (useResponseCache && _responseCache is not null)
+    private async Task<JsonNode?> ReadJsonAsync(
+        string url, string cacheKey, bool useResponseCache, bool notFoundIsError, CancellationToken ct)
+    {
+        var ttl = _config.CacheTtlHours ?? 168;
+        var cache = useResponseCache && ttl > 0 ? _responseCache : null;
+        string? etag = null;
+        if (cache is not null)
         {
-            var cached = await _responseCache.FindAsync(cacheKey, ct).ConfigureAwait(false);
+            var cached = await cache.FindAsync(cacheKey, ct).ConfigureAwait(false);
             if (cached is not null)
             {
-                return JsonNode.Parse(cached.ResponseJson);
+                try { return ParseResponse(cached.ResponseJson); }
+                catch (ProviderUnavailableException)
+                {
+                    _logger.LogDebug("{Provider} cached an invalid document, fetching it again", Name);
+                }
+            }
+            else
+            {
+                etag = await cache.FindExpiredEtagAsync(cacheKey, ct).ConfigureAwait(false);
             }
         }
 
+        _retryWindow.Check();
         using var client = _httpFactory.CreateClient(_config.Name);
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         ApplyConfiguredAuthorization(request);
+        if (!string.IsNullOrEmpty(etag))
+        {
+            request.Headers.IfNoneMatch.Add(new EntityTagHeaderValue($"\"{etag}\""));
+        }
+
         using var response = await _rateLimiter.ExecuteAsync(
-            Name, _config.RateLimit, token => client.SendAsync(request, token), ct).ConfigureAwait(false);
+            Name, _config.RateLimit, token => SendLookupAsync(client, request, token), ct).ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.NotModified && cache is not null)
+        {
+            await cache.RefreshExpiryAsync(cacheKey, ttl, ct).ConfigureAwait(false);
+            var refreshed = await cache.FindAsync(cacheKey, ct).ConfigureAwait(false);
+            return refreshed is null
+                ? throw new ProviderUnavailableException("The revalidated response is missing.")
+                : ParseResponse(refreshed.ResponseJson);
+        }
         if (response.StatusCode == HttpStatusCode.NotFound && !notFoundIsError)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
-        var responseBody = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        if (useResponseCache && _responseCache is not null && !EmptyProviderAnswer.IsEmpty(responseBody))
+        if (response.StatusCode == HttpStatusCode.NoContent)
         {
-            var etag = response.Headers.ETag?.Tag?.Trim('"');
-            await _responseCache.UpsertAsync(
-                cacheKey,
-                _providerId.ToString(),
-                ComputeSha256(url),
-                responseBody,
-                etag,
-                cacheTtlHours,
-                ct).ConfigureAwait(false);
+            return null;
         }
 
-        return string.IsNullOrWhiteSpace(responseBody) ? null : JsonNode.Parse(responseBody);
+        var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        var json = ParseResponse(body);
+        if (cache is not null && json is not null && !EmptyProviderAnswer.IsEmpty(body))
+        {
+            await cache.UpsertAsync(cacheKey, _providerId.ToString(), ComputeSha256(url),
+                body, response.Headers.ETag?.Tag?.Trim('"'), ttl, ct).ConfigureAwait(false);
+        }
+
+        return json;
+    }
+
+    private static JsonNode? ParseResponse(string body)
+    {
+        try { return JsonNode.Parse(body); }
+        catch (System.Text.Json.JsonException ex)
+        {
+            throw new ProviderUnavailableException("The provider returned an unreadable document.", ex);
+        }
     }
 
     /// <summary>Adds the bearer or basic header the provider's <c>http_client</c> asks for.</summary>

@@ -4,6 +4,8 @@ Loaded into every Claude session and every helper agent, so it holds only what e
 
 ## Project
 
+Settings separates the active profile, the sign-in account and managed household members. Server Activity is administrator-only. Its Now and Library jobs tabs keep the existing General URLs. History and Usage read local playback intervals with a 30-day default. Keep personal history independent of diagnostic retention.
+
 **Tuvima Library** (company: **Tuvima**) is a local-first media library for people who own their media. Its guiding word is **Presentation**: it doesn't create a library, it presents one — stories already on disk, fragmented across formats and folders, are found, identified, enriched with a Priority Cascade, connected across formats, and surfaced as something coherent and beautiful. The Engine, Dashboard, catalog and optional AI run on the user's machine with no Tuvima-hosted account; configured providers, downloads and the Places map can make external requests (`docs/explanation/privacy-local-first.md`). Library types: Books (EPUB/PDF + audiobooks), TV, Movies, Music, Comics, Personal/Custom, and Photos (a separate View index that never enters the Work/Edition graph). Code namespaces use `MediaEngine.*` deliberately.
 
 | User-facing | Internal | Example |
@@ -39,7 +41,9 @@ dotnet test MediaEngine.slnx --no-build
 | Filtered tests | `dotnet test tests/<Project>.Tests --filter "FullyQualifiedName~Name"` |
 | Cloud quick check | while building, test only the affected project (`dotnet test tests/<Project>.Tests --no-build`); at the end run the CI-strength build and the test projects your change touches. The proposed change's CI runs every test in parallel and is the required check, so do not repeat the whole suite locally |
 | CI test filter | `dotnet test MediaEngine.slnx --no-build --filter "Category!=LiveProvider"` |
+| Series title and cover layout | Follow [Series browser checks](scripts/visual-qa/series/README.md) to repeat the Web job's Chrome checks against fresh Razor fixtures. |
 | Format check | `dotnet format MediaEngine.slnx --verify-no-changes --no-restore` |
+| Docker smoke test | `bash tests/container/smoke.sh IMAGE PLATFORM` (see [platforms and startup limits](tests/container/README.md)) |
 | Node tests | `node --test tests/build/*.test.mjs tests/MediaEngine.Web.Tests/JavaScript/*.test.mjs` |
 | Run Engine, then Dashboard | `dotnet run --project src/MediaEngine.Api` (http://localhost:61495), `dotnet run --project src/MediaEngine.Web` (http://localhost:5016) |
 | Docs site | built from the `tuvima-docs` repository (`npm ci`, `npm run build` in its `site/`, Node 24) |
@@ -75,6 +79,12 @@ Only one Engine may run on the machine at a time, across all sessions: claim the
 10. Rewrite the body of a Locked spec, or go beyond a spec's scope without asking.
 11. `git add -A`, merge work Shy hasn't approved (see Agent workflow step 9), or commit `*.db`, `bin/`, `obj/`, `.vs/`, `.idea/`, `tuvima_master.json`, `appsettings.*.json` with real keys, `.codex/`, `site/`, or QA screenshots (those stay in ignored `.tmp/`).
 12. Present guesses as facts — name the options and ask Shy.
+
+Watch Together chat follows [the self-hosted contract, sections 0a and 14](engineering/contracts/self-hosted-apps-contract.md). The server owner moderates. Keep personal mute and block, owner removal and undo, and playback position updates. Never offer chat reporting or retain messages after a session. All clients use the Engine's first-use notice.
+
+Keep the Recycle bin page unavailable until a current, non-restricted profile is confirmed. Invitation acceptance stays in the browser. Never put an invitation code in an app URI or store link. Opening, moving or retrying the built-in HTTPS router mapping requires a secured administrator, a certificate source and no known shared public address. Use simulated networking for automated checks.
+
+Keep the Remote access password check separate from authorization. Household Tuvima ID links can satisfy member readiness only while sign-in is available. Administrators still need their own local credential. Preserve HTTP 429 and Retry-After on throttled device polls and return the OAuth slow_down interval without changing the rate limits.
 
 ## Where things live
 

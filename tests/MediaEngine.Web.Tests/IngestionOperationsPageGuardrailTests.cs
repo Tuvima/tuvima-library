@@ -45,6 +45,27 @@ public sealed class IngestionOperationsPageGuardrailTests
     }
 
     [Fact]
+    public void HomeReceivesCatalogueChangesButIgnoresActivityEvenWithoutCachedCollections()
+    {
+        var state = new UniverseStateContainer();
+        var changes = 0;
+        state.LibraryChanged += () => changes++;
+        Assert.False(state.IsLoaded);
+        state.PushIngestionItemProgress(new IngestionItemProgressEvent(
+            Guid.NewGuid(), MediaAssetId: null, FilePath: "sample.epub", FileName: "sample.epub",
+            Stage: "hashing", StageOrder: 1, ProgressPercent: 10, IsTerminal: false));
+        state.SelectCollection(null);
+        Assert.Equal(0, changes);
+
+        state.PushMetadataHarvested(new MetadataHarvestedEvent(Guid.NewGuid(), "Local", ["title"]));
+        Assert.Equal(1, changes);
+        state.PushServerStarted();
+        Assert.Equal(2, changes);
+        state.Invalidate();
+        Assert.Equal(3, changes);
+    }
+
+    [Fact]
     public void UniverseStateContainer_ItemProgressDoesNotRequestSnapshotRefresh()
     {
         var state = new UniverseStateContainer();

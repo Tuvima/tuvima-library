@@ -4,7 +4,9 @@ param(
 
     [switch]$NoBuild,
     [switch]$NoStop,
-    [switch]$NoBrowser
+    [switch]$NoBrowser,
+    [string]$TestMedia,
+    [ValidateSet('Reingest', 'Fresh')][string]$ConfirmedReset
 )
 
 Set-StrictMode -Version Latest
@@ -18,6 +20,9 @@ $DashboardProject = Join-Path $RepoRoot "src/MediaEngine.Web/MediaEngine.Web.csp
 $EngineDll = Join-Path $RepoRoot "src/MediaEngine.Api/bin/Debug/net10.0/MediaEngine.Api.dll"
 $DashboardDll = Join-Path $RepoRoot "src/MediaEngine.Web/bin/Debug/net10.0/MediaEngine.Web.dll"
 $LauncherMutex = $null
+if (($TestMedia -and $ConfirmedReset) -or (($TestMedia -or $ConfirmedReset) -and ($Role -ne 'Both' -or $NoBuild))) {
+    throw 'Choose one launch mode with a fresh Engine and Dashboard build.'
+}
 
 function Enter-TuvimaLauncher {
     $script:LauncherMutex = [System.Threading.Mutex]::new($false, "Local\TuvimaLibrary.DevLauncher")
@@ -155,7 +160,7 @@ function Wait-ForEngine {
     )
 
     # Protected corpora are hashed before any ingestion worker or HTTP listener starts.
-    $startupSeconds = if (Test-Path -LiteralPath (Join-Path $ConfigDir 'real-media-harness.json')) { 3600 } else { 90 }
+    $startupSeconds = if (Test-Path -LiteralPath (Join-Path $ConfigDir 'real-media-harness.json')) { 3600 } elseif ($ConfirmedReset) { 900 } else { 90 }
     $startedAt = [DateTimeOffset]::Now
     $nextProgressAt = $startedAt
     if ($startupSeconds -eq 3600) {
@@ -265,17 +270,41 @@ if ($Role -eq "Both") {
     Enter-TuvimaLauncher
 
     try {
-        if (-not $NoStop) {
+        if ($NoStop -or $TestMedia -or $ConfirmedReset) {
+            Wait-ForTuvimaPortRelease
+        } else {
             Stop-TuvimaProcesses
         }
 
+        $engineArguments = @("`"$EngineDll`"")
+        if ($TestMedia) {
+            if ($TestMedia -cnotmatch '^[a-z_]+$') { throw 'Invalid test media.' }
+            $run = Join-Path $RepoRoot ('.tmp\launch\' + [Guid]::NewGuid().ToString('N'))
+            $LogDir = Join-Path $run 'logs'
+            $ConfigDir = Join-Path $run 'config'
+            # The Engine locates the install key before it redirects data to the new test folder.
+            foreach ($item in Get-ChildItem Env:TUVIMA_*) {
+                if ($item.Name -notin 'TUVIMA_DATA_DIR','TUVIMA_SECRETS_KEY','TUVIMA_SECRETS_KEY_FILE') {
+                    Remove-Item -LiteralPath "Env:$($item.Name)"
+                }
+            }
+            $env:TUVIMA_LOG_DIR = $LogDir
+            $env:TUVIMA_MODELS_DIR = Join-Path $run 'models'
+            $env:TUVIMA_AI_RUNTIME_DIR = Join-Path $run 'ai-runtime'
+            $env:TUVIMA_BACKUP_DIR = Join-Path $run 'backups'
+            $env:TUVIMA_DATA_PROTECTION_DIR = Join-Path $run 'keys'
+            $engineArguments += "--launch-samples=$TestMedia"
+            Write-Host "Isolated test library ($TestMedia): $run"
+        } elseif ($ConfirmedReset -eq 'Reingest') {
+            $engineArguments += '--reingest-confirmed'
+        } elseif ($ConfirmedReset -eq 'Fresh') {
+            $engineArguments += '--fresh-database-confirmed'
+        }
         Set-TuvimaEnvironment
         New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
-
-        Write-Host "Starting Tuvima Library from repo config."
         Write-Host "Config dir: $ConfigDir"
         Write-Host "Engine:     http://localhost:61495 (this computer only)"
-        Write-Host "Dashboard:  http://localhost:5016 (also your home network unless Settings > Network turns it off)"
+        Write-Host "Dashboard: http://localhost:5016"
 
         Build-Project $EngineProject
         Build-Project $DashboardProject
@@ -286,10 +315,10 @@ if ($Role -eq "Both") {
         $dashboardErr = Join-Path $LogDir "codex-run-dashboard.err.log"
         Remove-Item -LiteralPath $engineOut, $engineErr, $dashboardOut, $dashboardErr -Force -ErrorAction SilentlyContinue
 
-        $env:ASPNETCORE_URLS = "https://localhost:61494;http://localhost:61495"
+        $env:ASPNETCORE_URLS = if ($TestMedia) { 'http://localhost:61495' } else { 'https://localhost:61494;http://localhost:61495' }
         # The path is quoted so a repo folder with spaces (for example "E:\Source Code") still launches.
         $engineProcess = Start-Process -FilePath "dotnet" `
-            -ArgumentList @("`"$EngineDll`"") `
+            -ArgumentList $engineArguments `
             -PassThru `
             -WindowStyle Hidden `
             -RedirectStandardOutput $engineOut `
@@ -299,11 +328,21 @@ if ($Role -eq "Both") {
 
         try {
             Wait-ForEngine -Process $engineProcess -OutputLog $engineOut -ErrorLog $engineErr
+            if ($ConfirmedReset -or $TestMedia) {
+                Get-Content -LiteralPath $engineOut | Where-Object {
+                    $_ -match '^(Database backup|Previous database|Some test files may wait for provider setup):'
+                } | ForEach-Object { Write-Host $_ }
+            }
 
             $env:TUVIMA_ENGINE_URL = "http://localhost:61495"
-            # The Dashboard decides where it listens from config/network.json (Settings > Network, "Reach from other
-            # devices": on the home network by default). Leave the address unset so that switch is honoured.
-            Remove-Item Env:ASPNETCORE_URLS -ErrorAction SilentlyContinue
+            if ($TestMedia) {
+                $env:TUVIMA_DATA_DIR = Join-Path $run 'data'
+                Remove-Item Env:TUVIMA_SECRETS_KEY, Env:TUVIMA_SECRETS_KEY_FILE -ErrorAction SilentlyContinue
+                $env:ASPNETCORE_URLS = 'http://localhost:5016'
+            } else {
+                # The normal Dashboard honours Settings > Network.
+                Remove-Item Env:ASPNETCORE_URLS -ErrorAction SilentlyContinue
+            }
             $dashboardProcess = Start-Process -FilePath "dotnet" `
                 -ArgumentList @("`"$DashboardDll`"") `
                 -PassThru `
@@ -317,7 +356,7 @@ if ($Role -eq "Both") {
             Write-Host ""
             Write-Host $(if ($dashboardReady) { "Tuvima Library is ready." } else { "Tuvima Library is running (the Dashboard is still starting)." })
             Write-Host "Engine:    http://localhost:61495 (this computer only)"
-            Write-Host "Dashboard: http://localhost:5016 (phones and TVs on your home network can open it too)"
+            Write-Host "Dashboard: http://localhost:5016"
             Write-Host "Logs:      $LogDir"
             Write-Host "Stop this command to stop both services."
             Write-Host ""

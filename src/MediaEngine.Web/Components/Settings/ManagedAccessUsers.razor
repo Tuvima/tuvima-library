@@ -107,7 +107,7 @@
             }
             @if (_mode == UserDrawerMode.Invite)
             {
-                <ManagedAccessUserInvite Created="CreatedAsync" Cancelled="Close" />
+                <ManagedAccessUserInvite InitialProfileId="@_inviteProfile" Created="CreatedAsync" Cancelled="Close" />
             }
             else if (_mode == UserDrawerMode.Created)
             {
@@ -238,16 +238,25 @@
         _ => "Users and Sign-in",
     };
 
+    [SupplyParameterFromQuery(Name = "invite")] private string? Invite { get; set; }
+    private Guid? _inviteProfile;
+
     protected override async Task OnInitializedAsync()
     {
         if (CanManage)
             await ReloadAll();
         _loading = false;
+        if (Guid.TryParse(Invite, out var id) && CanAct)
+        {
+            OpenInvite();
+            _inviteProfile = id;
+        }
     }
 
     private void OpenInvite()
     {
         if (!CanAct) return;
+        _inviteProfile = null;
         ResetDrawer(UserDrawerMode.Invite);
         _open = true;
     }

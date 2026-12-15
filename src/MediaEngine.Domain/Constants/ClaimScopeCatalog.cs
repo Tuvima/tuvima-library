@@ -138,6 +138,9 @@ public static class ClaimScopeCatalog
                 // tmdb_episode_id remains attached to the owned episode.
                 [BridgeIdKeys.TmdbId] = ClaimScope.Parent,
                 [BridgeIdKeys.TmdbEpisodeId] = ClaimScope.Self,
+                [MetadataFieldConstants.EpisodeStillPath] = ClaimScope.Self,
+                [MetadataFieldConstants.EpisodeGroupId] = ClaimScope.Parent,
+                [MetadataFieldConstants.TvdbSeasonType] = ClaimScope.Parent,
                 [BridgeIdKeys.TvdbEpisodeId] = ClaimScope.Self,
                 [MetadataFieldConstants.Author] = ClaimScope.Parent,  // showrunner
                 [MetadataFieldConstants.Genre] = ClaimScope.Parent,
@@ -159,8 +162,9 @@ public static class ClaimScopeCatalog
                 [MetadataFieldConstants.Subtitle] = ClaimScope.Work,
                 [BridgeIdKeys.ComicVineId] = ClaimScope.Self,
                 [BridgeIdKeys.ComicVineVolumeId] = ClaimScope.Parent,
-                [MetadataFieldConstants.Author] = ClaimScope.Parent,
-                [MetadataFieldConstants.Illustrator] = ClaimScope.Parent,
+                // Writers and artists can change between consecutive issues of the same run.
+                [MetadataFieldConstants.Author] = ClaimScope.Self,
+                [MetadataFieldConstants.Illustrator] = ClaimScope.Self,
                 [MetadataFieldConstants.Inker] = ClaimScope.Self,
                 [MetadataFieldConstants.Colorist] = ClaimScope.Self,
                 [MetadataFieldConstants.Letterer] = ClaimScope.Self,
@@ -175,7 +179,7 @@ public static class ClaimScopeCatalog
                 [MetadataFieldConstants.Cover] = ClaimScope.Self,
                 [MetadataFieldConstants.CoverUrl] = ClaimScope.Self,
                 [MetadataFieldConstants.FictionalUniverse] = ClaimScope.Parent,
-                [MetadataFieldConstants.Characters] = ClaimScope.Parent,
+                [MetadataFieldConstants.Characters] = ClaimScope.Self,
                 [MetadataFieldConstants.NarrativeLocation] = ClaimScope.Parent,
                 [MetadataFieldConstants.NarrativeEvent] = ClaimScope.Parent,
                 [MetadataFieldConstants.NarrativeObject] = ClaimScope.Parent,

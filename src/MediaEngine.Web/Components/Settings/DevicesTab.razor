@@ -12,7 +12,16 @@
    household administrator also their household's; a server administrator everyone's. The Engine decides what comes
    back. The Dashboard only chooses what to show, and lets administrators narrow it by household and profile. *@
 <div class="devices-tab" data-devices-tab>
-    @if (ManagesOthers && (ShowHouseholdFilter || _people.Count > 0))
+    @if (ManagesOthers)
+    {
+        <AppSelect Native="true" Label="@L["Settings_DevicesScope"].Value" Options="DeviceScopes"
+                   Value="@(_managed ? "managed" : "account")" ValueChanged="ChangeScope" data-devices-scope />
+        @if (_missing)
+        {
+            <AppAlert Tone="AppUiTone.Warning">@L["Settings_DevicesMissing"]</AppAlert>
+        }
+    }
+    @if (_managed && ManagesOthers && (ShowHouseholdFilter || _people.Count > 0))
     {
         <div class="devices-tab__filters" role="group" aria-label="@L["DevicesTab_FilterDevices"].Value" data-devices-filters>
             @if (ShowHouseholdFilter)
@@ -50,8 +59,8 @@
         </div>
     }
 
-    <SignedInSessionsSection Filter="@_filter" ManagesOthers="@ManagesOthers" OnUnlocked="OnUnlockedAsync" />
-    <PairedDevicesSection @key="_reloads" Filter="@_filter" People="@_people" ManagesOthers="@ManagesOthers" />
+    <SignedInSessionsSection @key="_managed" Filter="@_filter" ManagesOthers="@(_managed && ManagesOthers)" OnUnlocked="OnUnlockedAsync" />
+    <PairedDevicesSection @key="_reloads" Filter="@_filter" People="@_people" ManagesOthers="@(_managed && ManagesOthers)" />
 </div>
 
 @code {
@@ -59,6 +68,18 @@
     private List<HouseholdResponse> _households = [];
     private DevicesFilter _filter = DevicesFilter.All;
     private int _reloads;
+    private bool _managed;
+    private bool _missing;
+    private IReadOnlyList<AppSelectOption> DeviceScopes =>
+        [new("account", L["Settings_MyAccount"].Value), new("managed", L["Settings_ManagedDevices"].Value)];
+
+    private void ChangeScope(string? value)
+    {
+        _managed = ManagesOthers && value == "managed";
+        _missing = false;
+        _filter = _managed ? DevicesFilter.All : new DevicesFilter(AccountId: Session.AccountId ?? Guid.Empty);
+        _reloads++;
+    }
 
     // A server administrator, or a household administrator looking after their own household.
     private bool ManagesOthers => IsServerAdministrator || Session.HasAction("household.manage");
@@ -73,14 +94,24 @@
 
     protected override async Task OnInitializedAsync()
     {
+        var query = System.Web.HttpUtility.ParseQueryString(Nav.ToAbsoluteUri(Nav.Uri).Query);
+        ChangeScope(query["scope"]);
         await LoadFilterChoicesAsync();
 
         // A person's page links here with ?profile=<id>: open with that Profile filter already chosen, when the
         // administrator may see that person.
-        var requested = System.Web.HttpUtility.ParseQueryString(Nav.ToAbsoluteUri(Nav.Uri).Query)["profile"];
-        if (ManagesOthers && Guid.TryParse(requested, out var profileId) && _people.Any(person => person.Id == profileId))
+        if (ManagesOthers && query["profile"] is { } requested)
         {
-            _filter = _filter with { ProfileId = profileId };
+            if (Guid.TryParse(requested, out var profileId) && _people.Any(person => person.Id == profileId))
+            {
+                ChangeScope("managed");
+                _filter = _filter with { ProfileId = profileId };
+            }
+            else
+            {
+                ChangeScope("account");
+                _missing = true;
+            }
         }
     }
 

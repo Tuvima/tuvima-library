@@ -237,6 +237,7 @@ jobs:
         env:
           SHARD_ONLY: ${{ matrix.only }}
           SHARD_EXCEPT: ${{ matrix.except }}
+          TUVIMA_SERIES_FIXTURES: ${{ github.workspace }}/.tmp/series-browser
         run: |
           coverage=()
           if [ "${{ github.event_name }}" != "pull_request" ]; then coverage=(--collect:"XPlat Code Coverage"); fi
@@ -269,6 +270,18 @@ jobs:
             echo "=== ${entry##*:} ==="; tail -n 60 "test-${entry##*:}.log"
           done
           exit $failed
+
+      - name: Set up Node for Series layout checks
+        if: steps.scope.outputs.code == 'true' && matrix.name == 'Web'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Check Series titles and covers in Chrome
+        if: steps.scope.outputs.code == 'true' && matrix.name == 'Web'
+        run: |
+          npm ci --prefix scripts/visual-qa/series --ignore-scripts --no-audit --no-fund
+          node scripts/visual-qa/series/check.mjs
 
       - name: Explain snapshot and native-library failures
         if: failure()
@@ -318,7 +331,7 @@ jobs:
 
       - name: Download test results
         if: github.event_name != 'pull_request' && needs.build.outputs.code == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: test-results-*
           path: ./TestResults

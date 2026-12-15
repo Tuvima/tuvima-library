@@ -351,7 +351,7 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
             new SetupCapabilityDto("metadata", "Metadata", "blocked", false, "Missing.", "/setup?step=metadata"),
         ])));
 
-        Assert.Equal(["Welcome", "Tools", "Libraries", "Metadata"], cut.FindAll("[data-testid=setup-summary] strong").Select(item => item.TextContent.Trim()));
+        Assert.Equal(["Welcome", "Tools", "Libraries", "Language"], cut.FindAll("[data-testid=setup-summary] strong").Select(item => item.TextContent.Trim()));
         Assert.Equal("Ready", cut.Find("[data-step=welcome] .app-status-badge").TextContent.Trim());
         Assert.NotNull(cut.Find("[data-step=welcome] .app-status-badge").QuerySelector("svg, .tl-icon-root"));
         Assert.Equal("Later", cut.Find("[data-step=libraries] .app-status-badge").TextContent.Trim());

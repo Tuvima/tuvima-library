@@ -81,7 +81,7 @@ internal static class PipelineWorkerFactory
         var manifestWriter = new MusicAlbumManifestWriter(
             appleClient,
             canonicalRepo,
-            new MusicBrainzReleaseClient(new UnavailableHttpClientFactory(), rateLimiter, NullLogger<MusicBrainzReleaseClient>.Instance),
+            new MusicBrainzReleaseClient(new UnavailableHttpClientFactory(), rateLimiter, NullLogger<MusicBrainzReleaseClient>.Instance, new MediaEngine.TestSupport.DiscardedResponses()),
             providers,
             logger);
         var attempts = new RetailProviderAttempts(providers, retailScoring, candidateScorer, claimWriter, settings, logger);
@@ -155,7 +155,7 @@ internal static class PipelineWorkerFactory
         var capability = capabilityStates ?? EmptyRepositories.CapabilityStates();
 
         // The parts are built the way the Engine's ingredient list builds them (health pass WP20).
-        var settings = new BridgeResolutionSettings(configurationSnapshots ?? new LoaderBackedSnapshotProvider(configLoader), configLoader);
+        var settings = new BridgeResolutionSettings(configurationSnapshots ?? new LoaderBackedSnapshotProvider(configLoader), configLoader, new RetailCandidateRepository(db), claimRepo);
         var operations = new BridgeOperationRecorder(operationTracker ?? new NotRecordingOperationTracker(), capability, logger);
         var structured = new BridgeStructuredDiscovery(capability);
         var claimWriter = new BridgeClaimWriter(claimRepo, canonicalRepo, scoringEngine, configLoader, providers, arrays, logger);

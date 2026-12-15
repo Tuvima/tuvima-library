@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
+using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Configuration;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -33,18 +34,30 @@ public static class EngineRateLimitingServiceCollectionExtensions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.OnRejected = (rejectedContext, _) =>
+            options.OnRejected = async (rejectedContext, ct) =>
             {
+                var context = rejectedContext.HttpContext;
+                var seconds = 5;
                 if (rejectedContext.Lease.TryGetMetadata(
                         MetadataName.RetryAfter,
                         out var retryAfter))
                 {
-                    rejectedContext.HttpContext.Response.Headers.RetryAfter =
-                        Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
-                            .ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+                    context.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
 
-                return ValueTask.CompletedTask;
+                // The apps already handle slow_down while waiting for approval. An empty 429 ends pairing.
+                // Do not inspect a token or change the limit to tell the device when it can try again.
+                if (context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName == "oauth-token")
+                {
+                    context.Response.Headers.CacheControl = "no-store";
+                    await context.Response.WriteAsJsonAsync(new OAuthErrorResponse
+                    {
+                        Error = "slow_down",
+                        ErrorDescription = "Wait before asking again.",
+                        Interval = seconds,
+                    }, ct);
+                }
             };
             options.AddPolicy("key_generation", context =>
                 RateLimitPartition.GetFixedWindowLimiter(

@@ -179,10 +179,76 @@ public sealed partial class ReconciliationAdapter
                 RetailTextSimilarity.ComputeWordOverlap(file, candidate) >= TitleAgreementThreshold)));
     }
 
-    /// <summary>
-    /// False only when the file names an author and Wikidata names authors and none of them is that person
-    /// (Andy Weir is not H. G. Wells). Missing facts on either side never reject.
-    /// </summary>
+    // Drop a catalogue's series prefix before comparing subtitles. Otherwise two different books
+    // named "Series: Volume A" and "Series: Volume B" both reduce to the same series label.
+    internal static string? IndividualBookTitle(string? title, string? series)
+    {
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(series))
+        {
+            return title;
+        }
+
+        var colon = title.IndexOf(':');
+        if (colon <= 0 || colon == title.Length - 1)
+        {
+            return title;
+        }
+
+        var prefix = title[..colon].Trim();
+        var book = prefix.LastIndexOf(", Book ", StringComparison.OrdinalIgnoreCase);
+        if (book > 0)
+        {
+            prefix = prefix[..book];
+        }
+
+        return SameSeriesLabel(prefix, series) ? title[(colon + 1)..].Trim() : title;
+    }
+
+    internal static bool SameSeriesLabel(string? value, string? series) =>
+        !string.IsNullOrWhiteSpace(series) && !string.IsNullOrWhiteSpace(value)
+        && value.Trim().Replace("&", "and", StringComparison.Ordinal)
+            .Equals(series.Trim().Replace("&", "and", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+
+    private static bool BookTitleMatches(string? title, string? series, IEnumerable<string?> names)
+    {
+        var workTitle = IndividualBookTitle(title, series);
+        var candidates = names.Where(n => !string.IsNullOrWhiteSpace(n))
+            .Select(n => IndividualBookTitle(n, series))
+            .ToList();
+        if (SameSeriesLabel(workTitle, series))
+        {
+            return candidates.Any(n => SameSeriesLabel(n, series));
+        }
+
+        return TitleIsSameBook(workTitle, candidates);
+    }
+
+    private static bool BookPositionAgrees(WikidataResolveRequest input, IReadOnlyList<ProviderClaim> claims,
+        IReadOnlyList<BridgeSeriesInfo> series)
+    {
+        static decimal? Number(string? value) =>
+            decimal.TryParse(value, System.Globalization.NumberStyles.AllowDecimalPoint,
+                System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : null;
+        if (Number(input.SeriesPosition) is not { } expected || string.IsNullOrWhiteSpace(input.SeriesTitle))
+        {
+            return true;
+        }
+
+        var seriesIds = claims.Where(c => c.Key == "series_qid")
+            .Select(c => c.Value.Split("::", 2))
+            .Where(pair => pair.Length == 2 && SameSeriesLabel(pair[1], input.SeriesTitle))
+            .Select(pair => pair[0])
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var positions = claims.Where(c => c.Key == MetadataFieldConstants.SeriesPlacement + MetadataFieldConstants.CompanionQidSuffix)
+            .Select(c => c.Value.Split("::", 2))
+            .Where(pair => pair.Length == 2 && seriesIds.Contains(pair[0]))
+            .Select(pair => Number(pair[1]))
+            .Concat(series.Where(s => s.IsImmediateSeries && SameSeriesLabel(s.SeriesLabel, input.SeriesTitle))
+                .Select(s => Number(s.Position)))
+            .Where(number => number.HasValue).ToList();
+        return positions.Count == 0 || positions.Contains(expected);
+    }
+
     private bool AuthorAgreesWithFile(string? fileAuthor, IReadOnlyList<ProviderClaim> claims)
     {
         if (string.IsNullOrWhiteSpace(fileAuthor))
@@ -265,7 +331,7 @@ public sealed partial class ReconciliationAdapter
         // Convert to provider claims using existing helper.
         var claims = ExtensionToClaimsCore(
             qid,
-            entityProps,
+            entityProps.Where(p => p.Key != "P5905").ToDictionary(p => p.Key, p => p.Value),
             _config.DataExtension.PropertyLabels,
             isWork: false,
             castMemberLimit: 0,
@@ -359,6 +425,14 @@ public sealed partial class ReconciliationAdapter
 
                 if (string.IsNullOrWhiteSpace(target.EntityId))
                 {
+                    if (propertyId == "P5905" && target.RawValue is { } externalId
+                        && Regex.IsMatch(externalId, @"^4005-[1-9][0-9]{0,18}\z"))
+                    {
+                        scalarStatements.Add(new FictionalEntityScalarStatement(
+                            ClaimKey: MetadataFieldConstants.CharacterAlias,
+                            Value: "cv:" + externalId[5..],
+                            ValueKind: GetGraphValueKind(target), Confidence: 1.0, Qualifiers: qualifiers));
+                    }
                     if (propertyId is "P585" or "P580" or "P582" or "P4895")
                     {
                         scalarStatements.Add(new FictionalEntityScalarStatement(
@@ -785,6 +859,8 @@ public sealed partial class ReconciliationAdapter
         "P5813", // MusicBrainz release ID
         "P4404", // MusicBrainz recording ID
         "P5905", // Comic Vine ID
+        "P11308", // GCD issue
+        "P3589", // GCD series
         "P2969", // Goodreads ID
         "P648",  // Open Library ID
         "P1085", // LibraryThing ID
@@ -804,13 +880,31 @@ public sealed partial class ReconciliationAdapter
             .ToDictionary(kvp => kvp.Key, kvp => kvp.Value, StringComparer.OrdinalIgnoreCase)
             ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        var properties = r.WikidataProperties;
+        if (r.MediaType == MediaType.Comics)
+        {
+            realBridgeIds = ComicIssueEvidence.IssueIds(realBridgeIds);
+            if (r.ComicVolume is { } volume && r.IssueNumber is null && realBridgeIds.Count == 0
+                && r.IsComicRunLookup)
+            {
+                realBridgeIds[BridgeIdKeys.ComicVineVolumeId] = volume;
+            }
+
+            properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                [BridgeIdKeys.ComicVineId] = "P5905",
+                [BridgeIdKeys.ComicVineVolumeId] = "P5905",
+                [ComicIssueEvidence.GcdIssue] = "P11308",
+            };
+        }
+
         // ── Music branch — album-aware grouping ─────────────────────────────
         var title = r.MediaType switch
         {
             MediaType.Music when string.Equals(r.ResolutionScope, "MusicAlbum", StringComparison.OrdinalIgnoreCase)
                 && !string.IsNullOrWhiteSpace(r.AlbumTitle) => r.AlbumTitle,
             MediaType.Comics when !string.IsNullOrWhiteSpace(r.SeriesTitle) => r.SeriesTitle,
-            MediaType.Books or MediaType.Audiobooks when !string.IsNullOrWhiteSpace(r.Title) => CleanAudiobookTitle(r.Title),
+            MediaType.Books or MediaType.Audiobooks when !string.IsNullOrWhiteSpace(r.Title) => CleanAudiobookTitle(IndividualBookTitle(r.Title, r.SeriesTitle) ?? r.Title),
             _ => r.Title,
         };
 
@@ -828,13 +922,14 @@ public sealed partial class ReconciliationAdapter
             CorrelationKey = r.CorrelationKey,
             MediaKind = ToBridgeMediaKind(r.MediaType, r, realBridgeIds.Count),
             BridgeIds = realBridgeIds,
-            CustomWikidataProperties = r.WikidataProperties,
+            CustomWikidataProperties = properties,
             // Version 3.9.1 uses any supplied title to initiate its own fallback.
             // Keep title hints locally for acceptance, but do not authorize a
             // dependency search that this scope explicitly prohibits.
             Title = r.AllowConstrainedTextFallback ? title : null,
             Creator = r.Artist ?? r.Author,
-            Year = int.TryParse(r.Year, out var parsedYear) ? parsedYear : null,
+            Year = int.TryParse(r.MediaType == MediaType.Comics && r.IssueNumber is null
+                ? r.ComicStartYear ?? r.Year : r.Year, out var parsedYear) ? parsedYear : null,
             SeriesTitle = GetSeriesHint(r),
             SeasonNumber = r.SeasonNumber,
             EpisodeNumber = r.EpisodeNumber,
@@ -882,6 +977,7 @@ public sealed partial class ReconciliationAdapter
             Year = request.Year,
             FileLanguage = request.FileLanguage,
             SeriesTitle = request.SeriesTitle,
+            SeriesPosition = request.SeriesPosition,
             SeasonNumber = request.SeasonNumber,
             EpisodeNumber = request.EpisodeNumber,
             IssueNumber = request.IssueNumber,
@@ -930,6 +1026,9 @@ public sealed partial class ReconciliationAdapter
         // Wikidata identity is deliberately resolved at the root show. Episode
         // coordinates remain provider-local facts used by TMDB and subtitles.
         MediaType.TV => BridgeMediaKind.TvSeries,
+        MediaType.Comics when request.ComicVolume is not null && request.IssueNumber is null
+            && request.IsComicRunLookup => BridgeMediaKind.ComicSeries,
+        MediaType.Comics when realBridgeIdCount > 0 => BridgeMediaKind.ComicIssue,
         MediaType.Comics => !string.IsNullOrWhiteSpace(request.SeriesTitle)
             ? BridgeMediaKind.ComicSeries
             : string.IsNullOrWhiteSpace(request.IssueNumber)

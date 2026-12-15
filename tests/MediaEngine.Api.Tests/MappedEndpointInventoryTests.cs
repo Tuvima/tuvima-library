@@ -546,6 +546,7 @@ public sealed class MappedEndpointInventoryTests
         builder.Services.AddApplicationWebhooks();
         builder.Services.AddTuvimaApprovals();
         builder.Services.AddSingleton<AppleRetailClient>();
+        builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IProviderResponseCacheRepository>(new MediaEngine.TestSupport.DiscardedResponses());
         builder.Services.AddSingleton<MusicBrainzReleaseClient>();
         builder.Services.AddSingleton<EnrichmentRefreshScheduleService>();
         builder.Services.AddSingleton<IHydrationPipelineService, SynchronousIdentityPipelineService>();

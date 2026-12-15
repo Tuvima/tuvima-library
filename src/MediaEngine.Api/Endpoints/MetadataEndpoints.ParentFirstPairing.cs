@@ -7,6 +7,8 @@ using MediaEngine.Application.Matching;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Metadata;
 using MediaEngine.Domain.Authorization;
+using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
@@ -27,6 +29,7 @@ public static partial class MetadataEndpoints
             CatalogueResourceAuthorizationService resources,
             IMediaEditorOwnedChildReadService ownedChildren,
             PairingAssetReadService pairingAssets,
+            ICanonicalValueRepository canonicals,
             TvPairingLocalTargetReadService localTargetReader,
             ProviderApiClient tvdb,
             MusicBrainzReleaseClient musicBrainz,
@@ -140,7 +143,18 @@ public static partial class MetadataEndpoints
                     {
                         return ApiErrors.BadRequest("The selected TheTVDB show is unavailable.");
                     }
-                    var episodes = await tvdb.GetAllPagesAsync("tvdb", "series_episodes", ProviderApiClient.Args(("id", targetId), ("season_type", "default"), ("lang", "eng")), ct);
+                    var orders = new HashSet<string>();
+                    foreach (var root in selected.Select(item => item.RootWorkId).Distinct())
+                    {
+                        orders.Add(await TvMatchOrderReader.ReadAsync(canonicals, root, targetId, ct));
+                    }
+
+                    if (orders.Count != 1)
+                    {
+                        return ApiErrors.Conflict("Select episodes using the same TheTVDB order.");
+                    }
+
+                    var episodes = await tvdb.GetAllPagesAsync("tvdb", "series_episodes", ProviderApiClient.Args(("id", targetId), ("season_type", orders.Single()), ("lang", "eng")), ct);
                     catalogue = ParentFirstCatalogueAdapters.FromTvdbDefaultEpisodes(targetId, episodes);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

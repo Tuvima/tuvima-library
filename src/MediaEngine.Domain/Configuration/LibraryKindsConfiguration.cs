@@ -27,7 +27,7 @@ public sealed class LibraryKindsConfiguration
     [
         Kind("movies", LibraryAreas.Watch, "Movies", "Movie", MediaType.Movies, ["tmdb", "subdl"], LibraryKindGroupings.Movie, "Movies",
             LibraryKindMisfits.Unmatched, "Feature films, one file or folder per film.", 1),
-        Kind("tv", LibraryAreas.Watch, "TV Shows", "Tv", MediaType.TV, ["tvdb", "subdl"], LibraryKindGroupings.TvShowSeason, "TV",
+        Kind("tv", LibraryAreas.Watch, "TV Shows", "Tv", MediaType.TV, ["tvdb", "tmdb", "subdl"], LibraryKindGroupings.TvShowSeason, "TV",
             LibraryKindMisfits.Unmatched, "Series with seasons and episodes, one folder per show.", 2),
         Kind("youtube", LibraryAreas.Watch, "YouTube", "PlayCircle", MediaType.Videos, ["youtube"], LibraryKindGroupings.VideoSeriesFolder, "Videos",
             LibraryKindMisfits.Unmatched, "Videos saved from YouTube, found by the video ID in the file name.", 3),
@@ -37,7 +37,7 @@ public sealed class LibraryKindsConfiguration
             LibraryKindMisfits.Keep, "Adult videos and pictures. Nothing is looked up by default.", 5),
         Kind("music", LibraryAreas.Listen, "Music", "MusicNote", MediaType.Music, ["musicbrainz", "apple_api", "lrclib"], LibraryKindGroupings.MusicAlbum, "Music",
             LibraryKindMisfits.Unmatched, "Albums and songs, tagged or in artist and album folders.", 1),
-        Kind("audiobooks", LibraryAreas.Listen, "Audiobooks", "Headphones", MediaType.Audiobooks, ["apple_api"], LibraryKindGroupings.Audiobook, "Audiobooks",
+        Kind("audiobooks", LibraryAreas.Listen, "Audiobooks", "Headphones", MediaType.Audiobooks, ["audnexus", "apple_api"], LibraryKindGroupings.Audiobook, "Audiobooks",
             LibraryKindMisfits.Unmatched, "Spoken books, one file or folder per book.", 2),
         Kind("other_audio", LibraryAreas.Listen, "Other audio", "AudioFile", MediaType.Music, null, LibraryKindGroupings.FolderAndTags, "default",
             LibraryKindMisfits.Keep, "Random audio files, recordings and lectures, shown by folder and the tags inside the files.", 3),

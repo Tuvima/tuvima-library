@@ -119,8 +119,14 @@ public partial class ListenPage
         }
 
         // Favorite is saved-item membership; it never sets or clears Like or Dislike.
-        await SavedItems.ToggleAsync(ProfileEntityKind.Song, work.Id);
-        await RefreshReactionStateAsync();
+        if (await SavedItems.ToggleAsync(ProfileEntityKind.Song, work.Id) is null)
+        {
+            ShowNotice(L["MediaBrowseShell_TheFavoriteCouldNotBe"].Value, AppUiTone.Warning);
+        }
+        else if (!IsSongsView && !IsFavoritesPlaylist)
+        {
+            await RefreshFavoriteOrderAsync();
+        }
     }
 
     private async Task ToggleDislikeAsync(WorkViewModel work)

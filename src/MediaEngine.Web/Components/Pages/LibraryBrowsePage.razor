@@ -176,14 +176,16 @@
 
     protected override async Task OnInitializedAsync()
     {
-        State.OnStateChanged += OnStateChanged;
+        // The first read already covers connection and queue initialization. Listen for later reconnects.
+        await Orchestrator.StartSignalRAsync();
+        if (_disposed) return;
+        State.LibraryChanged += OnLibraryChanged;
         State.MediaAddedReceived += OnMediaAdded;
         Orchestrator.OnProfileChanged += OnProfileChanged;
         Orchestrator.OnLibraryItemsRemoved += OnLibraryItemsRemoved;
         ProgressChanges.Changed += OnProgressChanged;
         Playback.Changed += OnPlaybackChanged;
         _observedPlayback = (Playback.CurrentItem?.AssetId, Playback.IsPlaying, Playback.IsDismissed);
-        await Orchestrator.StartSignalRAsync();
         await LoadAsync();
     }
 
@@ -237,7 +239,7 @@
             {
                 _queuedRefreshReasons = 0;
                 _loading = !_hasLoadedOnce;
-                await InvokeAsync(StateHasChanged);
+                if (_loading) await InvokeAsync(StateHasChanged);
                 try
                 {
                     var requestedProfile = (await Orchestrator.GetActiveProfileAsync())?.Id;
@@ -348,11 +350,7 @@
         }
     }
 
-    private void OnStateChanged()
-    {
-        if (!_disposed && (!State.IsLoaded || State.LastStateChangeRequiresSnapshotRefresh))
-            QueueRefresh(HomeRefreshReason.LibraryState);
-    }
+    private void OnLibraryChanged() => QueueRefresh(HomeRefreshReason.LibraryState);
     private void OnProgressChanged(Guid profileId, Guid assetId)
     {
         if (Orchestrator.ActivePlaybackProfileId == profileId) QueueRefresh(HomeRefreshReason.Progress);
@@ -363,6 +361,7 @@
         var state = (Playback.CurrentItem?.AssetId, Playback.IsPlaying, Playback.IsDismissed);
         if (state == _observedPlayback) return;
         var previous = _observedPlayback; _observedPlayback = state;
+        if (previous.Asset is null && state.Item1 is null) return;
         QueueRefresh(HomeRefreshReason.PlaybackTransition,
             state.Item1 is null || state.IsDismissed ? TimeSpan.Zero : previous.Item2 && !state.IsPlaying ? TimeSpan.FromSeconds(5) : StateReloadDebounce);
     }
@@ -413,7 +412,7 @@
     public void Dispose()
     {
         _disposed = true;
-        State.OnStateChanged -= OnStateChanged;
+        State.LibraryChanged -= OnLibraryChanged;
         State.MediaAddedReceived -= OnMediaAdded;
         Orchestrator.OnProfileChanged -= OnProfileChanged;
         Orchestrator.OnLibraryItemsRemoved -= OnLibraryItemsRemoved;

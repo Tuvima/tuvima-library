@@ -70,7 +70,7 @@ public sealed class VideoLibraryReader : IVideoLibraryReader
         }
 
         Add(MetadataFieldConstants.Title, title, titleConfidence);
-        Add(MetadataFieldConstants.Description, info?.Description ?? nfo?.Description, 0.9);
+        Add(MetadataFieldConstants.Description, info?.Description ?? nfo?.Description ?? VideoSidecarReader.ReadDescription(result.FilePath), 0.9);
         var date = info?.ReleaseDate ?? nfo?.ReleaseDate;
         if (date is { } released)
         {
@@ -78,6 +78,7 @@ public sealed class VideoLibraryReader : IVideoLibraryReader
             Add(MetadataFieldConstants.Year, released.Year.ToString(CultureInfo.InvariantCulture), 0.9);
         }
 
+        Add(MetadataFieldConstants.VideoChannel, info?.Channel ?? nfo?.Channel, 0.95);
         Add(MetadataFieldConstants.Network, info?.Channel ?? nfo?.Channel, 0.85);
         Add(MetadataFieldConstants.VideoIdentifiedBy, method, 1.0);
         Add(MetadataFieldConstants.YoutubeVideoId, youtubeId, 1.0);
@@ -125,6 +126,7 @@ public sealed class VideoLibraryReader : IVideoLibraryReader
         Put(MetadataFieldConstants.VideoLookupSource, "youtube", 1.0);
         Put(MetadataFieldConstants.Title, info.Title, 0.96);
         Put(MetadataFieldConstants.Network, info.Channel, 0.9);
+        Put(MetadataFieldConstants.VideoChannel, info.Channel, 0.95);
         Put(MetadataFieldConstants.Description, info.Description, 0.92);
         if (info.Published is { } published)
         {

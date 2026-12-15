@@ -76,7 +76,7 @@ public sealed class WatchTogetherChatState : IDisposable
 
     public int PeopleHere { get; private set; }
 
-    /// <summary>One quiet sentence (a limit reached, "Chat is unavailable", a report sent), or null.</summary>
+    /// <summary>One quiet sentence (a limit reached, "Chat is unavailable"), or null.</summary>
     public string? Note { get; private set; }
 
     /// <summary>A message came while the panel was closed.</summary>
@@ -91,8 +91,6 @@ public sealed class WatchTogetherChatState : IDisposable
     public bool PassEnded { get; private set; }
 
     public WatchTogetherChatMenuTarget? Menu { get; private set; }
-
-    public bool ReportingOpen { get; private set; }
 
     public WatchTogetherChatCapsDto Caps => Status?.Caps ?? new WatchTogetherChatCapsDto();
 
@@ -154,7 +152,6 @@ public sealed class WatchTogetherChatState : IDisposable
         PassEnded = false;
         _hadPass = false;
         Menu = null;
-        ReportingOpen = false;
         _removed.Clear();
         _muted.Clear();
         _blocked.Clear();
@@ -220,7 +217,6 @@ public sealed class WatchTogetherChatState : IDisposable
     {
         PanelOpen = false;
         Menu = null;
-        ReportingOpen = false;
         RaiseChanged();
     }
 
@@ -367,11 +363,17 @@ public sealed class WatchTogetherChatState : IDisposable
                 CanRetry = value == WatchTogetherChatErrors.Unavailable;
                 break;
             case "removed":
+                Menu = null;
+                PeopleHere = 0;
+                Unread = false;
                 Phase = WatchTogetherChatPhase.Stopped;
                 Note = WatchTogetherChatWording.Removed;
                 CanRetry = false;
                 break;
             case "closed":
+                Menu = null;
+                PeopleHere = 0;
+                Unread = false;
                 Phase = WatchTogetherChatPhase.Stopped;
                 Note = WatchTogetherChatWording.Closed;
                 CanRetry = false;
@@ -386,15 +388,6 @@ public sealed class WatchTogetherChatState : IDisposable
                 }
 
                 break;
-            case "done":
-                if (value == "report")
-                {
-                    Note = WatchTogetherChatWording.ReportSent;
-                    ReportingOpen = false;
-                    Menu = null;
-                }
-
-                break;
             default:
                 return;
         }
@@ -406,25 +399,12 @@ public sealed class WatchTogetherChatState : IDisposable
     public void OpenMenu(string messageId, string seat, string name)
     {
         Menu = new WatchTogetherChatMenuTarget(messageId, seat, name);
-        ReportingOpen = false;
         RaiseChanged();
     }
 
     public void CloseMenu()
     {
         Menu = null;
-        ReportingOpen = false;
-        RaiseChanged();
-    }
-
-    public void BeginReport()
-    {
-        if (Menu is null)
-        {
-            return;
-        }
-
-        ReportingOpen = true;
         RaiseChanged();
     }
 
@@ -442,7 +422,6 @@ public sealed class WatchTogetherChatState : IDisposable
         }
 
         Menu = null;
-        ReportingOpen = false;
         RaiseChanged();
     }
 
