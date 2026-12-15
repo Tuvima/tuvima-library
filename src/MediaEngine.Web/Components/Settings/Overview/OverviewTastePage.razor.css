@@ -133,12 +133,12 @@
     max-width: 100%;
 }
 
-/* A chip never grows past its card: a long genre is cut with an ellipsis (the full text shows in the tooltip). */
+/* Keep a long label readable on touch screens. */
 .taste-chip__text {
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 

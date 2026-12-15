@@ -113,14 +113,15 @@ public sealed class OverviewTastePageTests : AsyncBunitContext
         var cut = Render<OverviewTastePage>();
 
         cut.WaitForElement("[data-taste-person]");
-        Assert.Equal(["Genres", "Moods", "Eras"], cut.FindAll(".taste-group__title").Select(title => title.TextContent.Trim()));
+        Assert.Equal(["Genres", "Moods", "Eras"], cut.FindAll("[data-taste-key-tastes] option").Select(title => title.TextContent.Trim()));
         Assert.Equal("true", cut.Find("[data-taste-person]").GetAttribute("data-taste-editable"));
-        Assert.Equal("You love sci-fi and drama.", cut.Find("[data-taste-sentence]").TextContent);
+        Assert.Equal("Your activity includes sci-fi and drama.", cut.Find("[data-taste-sentence]").TextContent);
         var chip = cut.Find("[data-taste-item='sci-fi']");
         Assert.NotNull(chip.QuerySelector(".app-chip__remove"));
-        Assert.Equal(3, cut.FindAll("[data-taste-add]").Count);
-        Assert.Equal(3, cut.FindAll("[data-taste-add-button]").Count);
-        Assert.Equal(5, cut.FindAll(".app-chip__remove").Count);
+        Assert.Single(cut.FindAll("[data-taste-add]"));
+        Assert.Single(cut.FindAll("[data-taste-add-button]"));
+        Assert.Equal(2, cut.FindAll(".app-chip__remove").Count);
+        Assert.Contains("You haven’t rated anything yet.", cut.Find("[aria-label='Explicit ratings']").TextContent);
     }
 
     [Fact]
@@ -132,9 +133,11 @@ public sealed class OverviewTastePageTests : AsyncBunitContext
         var cut = Render<OverviewTastePage>();
 
         cut.WaitForElement("[data-taste-person]");
+        cut.Find("[data-taste-key-tastes] select").Change("moods");
         var added = cut.Find("[data-taste-item='western']");
         Assert.Equal("added", added.GetAttribute("data-taste-source"));
         Assert.Contains("Added by you", added.TextContent, StringComparison.Ordinal);
+        cut.Find("[data-taste-key-tastes] select").Change("genres");
         var learned = cut.Find("[data-taste-item='sci-fi']");
         Assert.Equal("learned", learned.GetAttribute("data-taste-source"));
         Assert.DoesNotContain("Added by you", learned.TextContent, StringComparison.Ordinal);
@@ -166,6 +169,7 @@ public sealed class OverviewTastePageTests : AsyncBunitContext
         var cut = Render<OverviewTastePage>();
         cut.WaitForElement("[data-taste-person]");
 
+        cut.Find("[data-taste-key-tastes] select").Change("moods");
         cut.Find("[data-taste-add='moods'] input").Input("gritty");
         await cut.InvokeAsync(() => cut.Find("[data-taste-add-button='moods']").Click());
 
@@ -229,10 +233,12 @@ public sealed class OverviewTastePageTests : AsyncBunitContext
         cut.WaitForElement("[data-taste-person]");
         _writesSucceed = false;
 
+        cut.Find("[data-taste-key-tastes] select").Change("eras");
         cut.Find("[data-taste-add='eras'] input").Input("1980");
         await cut.InvokeAsync(() => cut.Find("[data-taste-add-button='eras']").Click());
 
         cut.WaitForAssertion(() => Assert.Contains("An era is a decade", cut.Find("[data-taste-message]").TextContent, StringComparison.Ordinal));
+        cut.Find("[data-taste-key-tastes] select").Change("genres");
         Assert.NotNull(cut.Find("[data-taste-item='sci-fi']"));
     }
 
@@ -245,7 +251,7 @@ public sealed class OverviewTastePageTests : AsyncBunitContext
         var cut = Render<OverviewTastePage>();
 
         cut.WaitForElement("[data-taste-person]");
-        Assert.Equal(3, cut.FindAll("[data-taste-empty]").Count);
+        Assert.Single(cut.FindAll("[data-taste-empty]"));
         Assert.Contains("Add a genre", cut.Find("[data-taste-group='genres'] [data-taste-empty]").TextContent, StringComparison.Ordinal);
     }
 
@@ -449,7 +455,7 @@ public sealed class OverviewTastePageTests : AsyncBunitContext
         var cut = Render<OverviewTastePage>();
 
         cut.WaitForElement("[data-taste-person]");
-        Assert.Equal("You love sci-fi, drama and mystery.", cut.Find("[data-taste-sentence]").TextContent);
+        Assert.Equal("Your activity includes sci-fi, drama and mystery.", cut.Find("[data-taste-sentence]").TextContent);
         var slices = cut.FindAll("[data-taste-slice]").Select(slice => slice.GetAttribute("data-taste-slice")!).ToArray();
         Assert.Equal(["Sci-fi", "Drama", "Mystery", "Western"], slices);
         Assert.Equal("40%", cut.Find("[data-taste-slice='Sci-fi'] .taste-donut__percent").TextContent);
@@ -530,7 +536,7 @@ public sealed class OverviewTastePageTests : AsyncBunitContext
         var cut = Render<OverviewTastePage>();
 
         cut.WaitForElement("[data-taste-person]");
-        foreach (var word in new[] { "More like this", "Less like this", "mood lately", "Discovery", "streak", "Rating" })
+        foreach (var word in new[] { "More like this", "Less like this", "mood lately", "Discovery", "streak", "star rating" })
         {
             Assert.DoesNotContain(word, cut.Markup, StringComparison.OrdinalIgnoreCase);
         }
@@ -545,6 +551,8 @@ public sealed class OverviewTastePageTests : AsyncBunitContext
             {
                 ProfileId = _handler.OwnerProfile.ToString("D"),
                 IsYou = true,
+                LikeCount = 0,
+                DislikeCount = 0,
                 Summary = "You like stories.",
                 Genres = withoutSciFi
                     ? [new("drama", 0.4, TasteValues.SourceLearned)]

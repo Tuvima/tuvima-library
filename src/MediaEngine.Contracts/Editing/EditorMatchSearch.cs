@@ -410,6 +410,10 @@ public sealed class EditorMatchVerdictRequestDto
 /// </summary>
 public sealed class EditorMatchPlacementDto
 {
+    [JsonPropertyName("album_unresolved")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AlbumUnresolved { get; init; }
+
     /// <summary>The album, season or series the match names, when it is not where the item already is; null when the parent stays.</summary>
     [JsonPropertyName("destination_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

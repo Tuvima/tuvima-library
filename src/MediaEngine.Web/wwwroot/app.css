@@ -4166,7 +4166,19 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
 
 /* AppRowMenu: the trigger takes its 44px size from the shared tap-target contract; phone rows open as 48px items in a bottom sheet. */
 .app-row-menu__trigger.app-overflow-menu__trigger--icon {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px !important;
     border-radius: var(--tl-radius-md);
+}
+
+.app-row-menu__trigger.app-overflow-menu__trigger--icon:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: var(--tl-accent-primary-soft) content-box !important;
+}
+
+.app-row-menu__trigger.app-overflow-menu__trigger--icon:focus-visible {
+    outline: 2px solid var(--tl-accent-primary);
+    outline-offset: -4px;
 }
 
 /* A song row's "..." is a plain icon button: no border, only a hover highlight, at the right end of the row (issue 1163). */
@@ -4221,7 +4233,7 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
     min-height: 2.7rem;
 }
 
-.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button)) {
+.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button, .app-row-menu__trigger)) {
     border: 1px solid var(--tl-secondary-action-border) !important;
     border-radius: var(--tl-radius-md);
     background: var(--tl-secondary-action-bg) !important;
@@ -4229,8 +4241,8 @@ dialog.tl-details-overlay.tl-details-overlay--sheet {
 
 .app-overflow-menu__trigger--labeled:hover,
 .app-overflow-menu__trigger--labeled:focus-visible,
-.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button)):hover,
-.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button)):focus-visible {
+.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button, .app-row-menu__trigger)):hover,
+.app-overflow-menu__trigger--icon:where(:not(.hero-icon-circle, .app-icon-button, .app-row-menu__trigger)):focus-visible {
     border-color: var(--tl-secondary-action-border-hover) !important;
     background: var(--tl-secondary-action-bg-hover) !important;
 }
