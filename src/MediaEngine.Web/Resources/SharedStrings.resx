@@ -5915,6 +5915,12 @@
   <data name="OverviewStatStrip_YourNumbers" xml:space="preserve">
     <value>Your numbers</value>
   </data>
+  <data name="OverviewTastePage_ExplicitRatings" xml:space="preserve">
+    <value>Explicit ratings</value>
+  </data>
+  <data name="OverviewTastePage_TasteCategory" xml:space="preserve">
+    <value>Taste category</value>
+  </data>
   <data name="OverviewTastePage_KeyTastes" xml:space="preserve">
     <value>Key tastes</value>
   </data>
