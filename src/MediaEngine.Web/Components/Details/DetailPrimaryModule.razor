@@ -19,6 +19,7 @@
                          && Model.SequencePlacement is not null)
                     {
                         <SequencePlacementPanel Placement="Model.SequencePlacement"
+                                                SeriesSource="@(Model.EntityType == DetailEntityType.TvShow ? Model.DescriptionAttribution : null)"
                                                 DetailSurface="true"
                                                 MemberGrid="@GroupPageRules.IsSeries(Model.EntityType)"
                                                 Extras="Model.Extras"

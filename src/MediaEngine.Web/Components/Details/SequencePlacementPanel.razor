@@ -142,12 +142,12 @@
                 var route = SequenceItemRoute(item);
                 if (route is not null)
                 {
-                    <SequenceItemFiles Chips="@ChipsFor(item)">
+                    <SequenceItemFiles Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
                         <a class="@SequenceItemClass(item)"
                            href="@route"
                            aria-current="@(item.IsCurrent ? "page" : null)"
                            aria-label="Open @SequenceItemTitle(item)">
-                            <SequenceEntryContent Item="item" IsSeasonContainer="@(IsSeasonContainer || IsVideoFolder)"
+                            <SequenceEntryContent Item="item" ShowDescription="@(!IsSeasonContainer)" IsSeasonContainer="@(IsSeasonContainer || IsVideoFolder)"
                                                   ShowConnector="@(previousItem is not null && AreAdjacentInEngineOrder(previousItem, item))"
                                                   PositionLabel="@SequenceNodeLabel(item)" Title="@SequenceItemTitle(item)"
                                                   DisplayTitle="@SequenceItemDisplayTitle(item)" TitleClass="@SequenceItemTitleClass(item)"
@@ -159,11 +159,11 @@
                 else
                 {
                     @* No tick box on a card (spec details-page-bottom D9): the thin progress line under the picture is the only watched marker. *@
-                    <SequenceItemFiles Chips="@ChipsFor(item)">
+                    <SequenceItemFiles Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
                         <article class="@SequenceItemClass(item)"
                                  aria-current="@(item.IsCurrent ? "page" : null)"
                                  aria-label="@SequenceItemAccessibilityLabel(item)">
-                            <SequenceEntryContent Item="item" IsSeasonContainer="@(IsSeasonContainer || IsVideoFolder)"
+                            <SequenceEntryContent Item="item" ShowDescription="@(!IsSeasonContainer)" IsSeasonContainer="@(IsSeasonContainer || IsVideoFolder)"
                                                   ShowConnector="@(previousItem is not null && AreAdjacentInEngineOrder(previousItem, item))"
                                                   PositionLabel="@SequenceNodeLabel(item)" Title="@SequenceItemTitle(item)"
                                                   DisplayTitle="@SequenceItemDisplayTitle(item)" TitleClass="@SequenceItemTitleClass(item)"
@@ -354,6 +354,7 @@ else
             <section class="tl-series-information" aria-labelledby="series-description-heading">
                 <h2 id="series-description-heading"><span>@L["SequencePlacementPanel_SeriesDescription"]</span></h2>
                 <p id="series-description-copy" class="@SeriesDescriptionClass" @ref="_seriesDescriptionElement">@Placement.ContainerDescription</p>
+                <DescriptionAttribution Attribution="SeriesSource" Compact="true" />
                 @if (HasExpandableSeriesDescription)
                 {
                     <AppButton ButtonStyle="AppButtonStyle.Text"
@@ -444,6 +445,7 @@ else
                 {
                     <div class="sequence-episode-tile @(item.IsCurrent ? "is-current" : null) @(_sameFileHighlight.Contains(item.Id) ? "is-same-file-highlight" : null)" aria-current="@(item.IsCurrent ? "page" : null)">
                         <MediaTile Item="@SequenceEpisodeTileAdapter.FromItem(item, Placement.StandInBackdropUrl)" ShowEpisodeText="true" />
+                        <EpisodeSynopsis Text="@(item.Description ?? string.Empty)" />
                         <SameFileChip Links="ChipLinks(item)"
                                       CanHighlight="@HasVisibleSibling(item)"
                                       IsHighlighting="@IsHighlightingSiblings(item)"
@@ -452,12 +454,12 @@ else
                 }
                 else if (route is not null)
                 {
-                    <SequenceItemFiles Chips="@ChipsFor(item)">
+                    <SequenceItemFiles Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
                         <a class="@SequenceItemClass(item)"
                            href="@route"
                            aria-current="@(item.IsCurrent ? "page" : null)"
                            aria-label="Open @SequenceItemTitle(item)">
-                            <SequenceEntryContent Item="item" IsSeasonContainer="@(IsSeasonContainer || IsVideoFolder)"
+                            <SequenceEntryContent Item="item" ShowDescription="@(!IsSeasonContainer)" IsSeasonContainer="@(IsSeasonContainer || IsVideoFolder)"
                                                   ShowConnector="@(previousItem is not null && AreAdjacentInEngineOrder(previousItem, item))"
                                                   PositionLabel="@SequenceNodeLabel(item)" Title="@SequenceItemTitle(item)"
                                                   DisplayTitle="@SequenceItemDisplayTitle(item)" TitleClass="@SequenceItemTitleClass(item)"
@@ -468,11 +470,11 @@ else
                 }
                 else
                 {
-                    <SequenceItemFiles Chips="@ChipsFor(item)">
+                    <SequenceItemFiles Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
                         <article class="@SequenceItemClass(item)"
                                  aria-current="@(item.IsCurrent ? "page" : null)"
                                  aria-label="@SequenceItemAccessibilityLabel(item)">
-                            <SequenceEntryContent Item="item" IsSeasonContainer="@(IsSeasonContainer || IsVideoFolder)"
+                            <SequenceEntryContent Item="item" ShowDescription="@(!IsSeasonContainer)" IsSeasonContainer="@(IsSeasonContainer || IsVideoFolder)"
                                                   ShowConnector="@(previousItem is not null && AreAdjacentInEngineOrder(previousItem, item))"
                                                   PositionLabel="@SequenceNodeLabel(item)" Title="@SequenceItemTitle(item)"
                                                   DisplayTitle="@SequenceItemDisplayTitle(item)" TitleClass="@SequenceItemTitleClass(item)"
@@ -519,6 +521,7 @@ else
 }
 
 @code {
+    [Parameter] public DescriptionAttributionViewModel? SeriesSource { get; set; }
     [Parameter, EditorRequired] public SequencePlacementViewModel Placement { get; set; } = default!;
     [Parameter] public EventCallback<SequenceContainerOptionViewModel> OnContainerSelected { get; set; }
 

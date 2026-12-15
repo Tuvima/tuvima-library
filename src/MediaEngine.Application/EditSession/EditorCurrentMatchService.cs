@@ -80,7 +80,7 @@ public sealed class EditorCurrentMatchService(
             Value(own, MetadataFieldConstants.SeasonNumber),
             Value(own, MetadataFieldConstants.EpisodeNumber),
             StoredPicture(own) ?? (IsMusic(launch.MediaType) ? StoredPicture(root) : null),
-            Value(own, "description"));
+            Value(own, "description") ?? (source.Kind == "Show" ? Value(root, MetadataFieldConstants.ShowDescription) : null));
 
         RecordFacts facts = stored;
         var origin = EditorCurrentMatchSources.Stored;
@@ -169,7 +169,7 @@ public sealed class EditorCurrentMatchService(
                 LengthText = lengthText,
                 Cast = cast,
                 ImageUrl = imageUrl,
-                Description = facts.Description,
+                Description = facts.Description ?? stored.Description,
                 SourceUrl = source.Url,
                 Source = origin,
             },
