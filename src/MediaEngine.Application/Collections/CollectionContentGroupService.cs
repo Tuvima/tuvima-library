@@ -4,9 +4,9 @@ using MediaEngine.Application.Display;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Aggregates;
-using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Enums;
 using static MediaEngine.Application.Collections.CollectionResponseFormatting;
 using static MediaEngine.Application.Collections.CollectionStreamUrls;
 
@@ -45,7 +45,9 @@ internal sealed class CollectionContentGroupService(
             var visible = h.Works.Where(work => visibleWorkIds.Contains(work.Id)).ToList();
             var formats = visible.GroupBy(work => work.MediaType.ToString()).ToList();
             if (formats.Count <= 1)
+            {
                 return new[] { Project(h, visible, formats.FirstOrDefault()?.Key ?? "Unknown") };
+            }
 
             // Retain the aggregate for cross-media consumers. A structural series can also
             // supply independently counted shelves, all under the same access boundary.
@@ -56,7 +58,9 @@ internal sealed class CollectionContentGroupService(
                 {
                     var shelf = Project(h, format.ToList(), format.Key);
                     if (shelf.DistinctTitleCount >= 2)
+                    {
                         result.Add(shelf);
+                    }
                 }
             }
 

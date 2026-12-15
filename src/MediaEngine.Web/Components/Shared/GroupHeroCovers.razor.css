@@ -73,6 +73,7 @@
     .group-hero-covers {
         --h: 8.25rem;
         --room: calc(100vw - 2.5rem);
+        width: 100%;
         justify-content: center;
     }
 }
