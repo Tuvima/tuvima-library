@@ -76,8 +76,8 @@ public sealed class EditorMusicMatchService(
 
     // A small cover for the row, made here (bounded, allow-listed) so the Dashboard never contacts the Cover Art Archive itself.
     private Task<string?> CoverAsync(MusicBrainzReleaseSummary release, CancellationToken ct) =>
-        release.HasFrontCover
-            ? RetailCandidateArtworkPreview.LoadAsync(ProviderKey, $"https://coverartarchive.org/release/{release.ReleaseId}/front-250", httpFactory, previews, ct)
+        Guid.TryParse(release.ReleaseId, out var releaseId)
+            ? RetailCandidateArtworkPreview.LoadAsync(ProviderKey, $"https://coverartarchive.org/release/{releaseId:D}/front-250", httpFactory, previews, ct)
             : Task.FromResult<string?>(null);
 
     /// <summary>A release opened with the track that fits the file marked; null when no such music item is in the Library or the release cannot be read.</summary>
@@ -102,7 +102,7 @@ public sealed class EditorMusicMatchService(
         return new EditorMusicReleaseTracksDto
         {
             EntityId = entityId,
-            Release = ToDto(detail.Summary, item, false),
+            Release = ToDto(detail.Summary, item, false, await CoverAsync(detail.Summary, ct).ConfigureAwait(false)),
             Discs = [.. detail.Discs.Select(disc => new EditorMusicDiscDto
             {
                 Number = disc.Number,
@@ -154,7 +154,7 @@ public sealed class EditorMusicMatchService(
         Format = release.Format,
         Country = release.Country,
         TrackCount = release.TrackCount,
-        HasCover = release.HasFrontCover,
+        HasCover = release.HasFrontCover || image is not null,
         SourceUrl = OutsideLinks.MusicBrainz("release", release.ReleaseId),
         IsCurrent = string.Equals(release.ReleaseId, item.CurrentReleaseId, StringComparison.OrdinalIgnoreCase),
         IsSuggested = suggested,

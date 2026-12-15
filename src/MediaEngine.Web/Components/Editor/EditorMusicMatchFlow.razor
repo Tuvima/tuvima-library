@@ -360,7 +360,7 @@
 
         _pickedTrack = track;
         var candidate = EditorMatchCandidates.ForMusicTrack(
-            release.ReleaseId, release.ReleaseGroupId, release.Title, release.Artist, release.Year, release.HasCover,
+            release.ReleaseId, release.ReleaseGroupId, release.Title, release.Artist, release.Year, release.HasCover || _tracks?.Release.HasCover == true,
             track.RecordingId, track.Title, track.Artist, track.Disc, track.Track, track.LengthSeconds, track.Disambiguation);
         _candidate = candidate;
         _judged = null;
