@@ -2,28 +2,31 @@
 @using MediaEngine.Contracts.Persons
 @using MediaEngine.Web.Services.Integration
 @inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
 
-<section class="tl-editor-details" aria-label="Match person">
+<section class="tl-editor-details person-match" aria-label="@L["PersonMatch_Heading"].Value">
     @if (_result?.Saved != true)
     {
-        <AppTextField Label="Wikidata QID or Wikipedia article URL" MaxLength="1024"
+        <AppTextField Label="@L["PersonMatch_Input"].Value" MaxLength="1024"
                       Value="@_input" ValueChanged="ChangeInput" Disabled="_busy" />
-        <AppButton OnClick="@(() => LookupAsync(null))" Disabled="@(_busy || string.IsNullOrWhiteSpace(_input))">Preview match</AppButton>
+        <AppButton OnClick="@(() => LookupAsync(null))" Disabled="@(_busy || string.IsNullOrWhiteSpace(_input))">@L["PersonMatch_Preview"]</AppButton>
     }
-    <div role="status">@(_busy ? "Checking identity…" : _result?.Message)</div>
+    <div role="status">@(_busy ? L["PersonMatch_Checking"].Value : _result?.Message)</div>
     @if (_result?.Preview is { } candidate)
     {
-        <section class="tl-editor-details__group">
+        <section class="person-match__preview">
             <h3>@candidate.Name (@candidate.Qid)</h3>
             <p>@candidate.Occupation</p>
-            <p>Credited as @candidate.CreditedName · @candidate.Roles</p>
-            <a href="@candidate.Source" target="_blank" rel="noopener noreferrer">@(new Uri(candidate.Source).Host) · @candidate.Language</a>
+            <p>@L["PersonMatch_Credit", candidate.CreditedName, candidate.Roles]</p>
+            <AppLink Href="@candidate.Source" Target="_blank">@(new Uri(candidate.Source).Host) · @candidate.Language</AppLink>
             @if (candidate.Warning is not null)
             {
                 <AppAlert Severity="AppSeverity.Warning">@candidate.Warning</AppAlert>
             }
-            <AppButton OnClick="@(() => LookupAsync(candidate))" Disabled="_busy">Save person match</AppButton>
-            <AppButton OnClick="@(() => ChangeInput(string.Empty))" Disabled="_busy" ButtonStyle="AppButtonStyle.Text">Cancel</AppButton>
+            <div class="person-match__actions">
+                <AppButton OnClick="@(() => LookupAsync(candidate))" Disabled="_busy">@L["PersonMatch_Save"]</AppButton>
+                <AppButton OnClick="@(() => ChangeInput(string.Empty))" Disabled="_busy" ButtonStyle="AppButtonStyle.Text">@L["Search_Cancel"]</AppButton>
+            </div>
         </section>
     }
 </section>
@@ -50,7 +53,7 @@
         try
         {
             _result = await Api.MatchPersonAsync(PersonId, new PersonMatchRequest(_input, confirmation))
-                ?? new PersonMatchResult("Could not check the match. Reopen the person and try again.");
+                ?? new PersonMatchResult(L["PersonMatch_Error"].Value);
         }
         finally
         {

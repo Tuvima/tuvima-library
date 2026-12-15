@@ -113,6 +113,8 @@ Some features, such as maps in View, can load data from the internet. [Privacy a
 
 [Wikidata](https://www.wikidata.org/wiki/Wikidata:Introduction) gives Tuvima Library structured identities and relationships: which works form a series, which film adapts which book, who wrote, directed or performed. [Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:About) adds the readable history and context. Tuvima attributes both and keeps outside knowledge clearly separate from the files you own.
 
+To link an unmatched person, an administrator can open **Edit → Match** on the person’s page and enter a Wikidata QID or Wikipedia article URL. Check the name, occupation and source before choosing **Save person match**. This links the identity immediately and preserves the existing biography.
+
 Both are built by volunteers. You can [contribute to Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Contributing_to_Wikipedia), [help with Wikidata](https://www.wikidata.org/wiki/Wikidata:Contribute) or [support Wikimedia](https://donate.wikimedia.org/).
 
 ## Built on open-source software
