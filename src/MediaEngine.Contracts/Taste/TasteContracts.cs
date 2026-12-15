@@ -36,6 +36,12 @@ public sealed class TastePersonDto
     [JsonPropertyName("is_you")]
     public bool IsYou { get; set; }
 
+    [JsonPropertyName("like_count")]
+    public int? LikeCount { get; set; }
+
+    [JsonPropertyName("dislike_count")]
+    public int? DislikeCount { get; set; }
+
     [JsonPropertyName("genres")]
     public List<TasteItemDto> Genres { get; set; } = [];
 

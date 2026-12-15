@@ -11,11 +11,13 @@ namespace MediaEngine.Storage;
 /// <summary>SQLite implementation of <see cref="IPersonalActivityRepository"/>, backed by <c>personal_activity</c> and <c>personal_activity_artwork</c>.</summary>
 public sealed class PersonalActivityRepository(IDatabaseConnection database) : IPersonalActivityRepository
 {
-    private const string EntrySelect = """
+    private const string DeviceLabel = "CASE WHEN a.device_kind = 'web' AND a.device_name = 'Library Setup' THEN 'Web browser' ELSE a.device_name END";
+
+    private const string EntrySelect = $"""
         a.id AS Id, a.profile_id AS ProfileId, p.display_name AS PersonName, a.kind AS Kind,
         a.telemetry_session_id AS TelemetrySessionId, a.music_session_id AS MusicSessionId,
         a.started_at AS StartedAt, a.ended_at AS EndedAt, a.played_seconds AS PlayedSeconds,
-        a.progress_pct AS ProgressPct, a.finished AS Finished, a.device_name AS DeviceName, a.device_kind AS DeviceKind,
+        a.progress_pct AS ProgressPct, a.finished AS Finished, {DeviceLabel} AS DeviceName, a.device_kind AS DeviceKind,
         a.work_id AS WorkId, a.asset_id AS AssetId, a.media_type AS MediaType, a.title AS Title,
         a.subtitle AS Subtitle, a.parent_title AS ParentTitle, a.year AS Year, a.artwork_key AS ArtworkKey
         """;
@@ -589,13 +591,13 @@ public sealed class PersonalActivityRepository(IDatabaseConnection database) : I
         if (!string.IsNullOrWhiteSpace(filter.Device))
         {
             parameters.Add("device", filter.Device.Trim());
-            clauses.Add("a.device_name = @device COLLATE NOCASE");
+            clauses.Add($"{DeviceLabel} = @device COLLATE NOCASE");
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Query))
         {
             parameters.Add("query", "%" + EscapeLike(filter.Query.Trim()) + "%");
-            var columns = new List<string> { "a.title", "a.subtitle", "a.parent_title", "a.device_name" };
+            var columns = new List<string> { "a.title", "a.subtitle", "a.parent_title", DeviceLabel };
             if (filter.SearchPeople)
             {
                 columns.Add("p.display_name");
