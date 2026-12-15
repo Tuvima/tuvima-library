@@ -381,7 +381,9 @@ internal sealed partial class DetailCompositionOrchestrator
         {
             ownedWorks = ownedWorks.Where(work => work.MediaType == shelfFormat).ToList();
             if (ownedWorks.Count == 0)
+            {
                 return null;
+            }
         }
 
         if (authorizedWorks is not null && ownedWorks.Count == 0)
