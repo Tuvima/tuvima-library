@@ -24,6 +24,9 @@ public enum CatalogueTarget
 
     /// <summary>A catalogue row whose kind depends on another column (for example an entity kind and id pair).</summary>
     Other,
+
+    /// <summary>A supporting document identified relative to the original media alongside it.</summary>
+    DocumentExtra,
 }
 
 /// <summary>A column of a kept table that holds the id of a catalogue row.</summary>

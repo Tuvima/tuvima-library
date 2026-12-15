@@ -200,7 +200,7 @@
 }
 
 /* The slim rail keeps its width; a phone swaps it for the Jump to period picker the component already draws. */
-@media (max-width: 1200px) {
+@media (max-width: 1180px) {
     .activity-page {
         grid-template-columns: minmax(0, 1fr);
     }
