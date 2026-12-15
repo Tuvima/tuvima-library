@@ -4,6 +4,7 @@ using MediaEngine.Contracts.Metadata;
 using MediaEngine.Web.Components.Details;
 using MediaEngine.Web.Services.Integration;
 using MediaEngine.Web.Services.Theming;
+using MediaEngine.Web.Services.Ui;
 using MediaEngine.Web.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,6 +30,20 @@ public sealed class DetailsTabFileFactsTests : AsyncBunitContext
         _device = new DeviceContextService(api);
         Services.AddSingleton(api);
         Services.AddSingleton(_device);
+    }
+
+    [Fact]
+    public void MoreOpensTheUnabridgedEpisodeTextInTheSharedWindow()
+    {
+        using var context = new LocalizedBunitContext();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Services.AddNativeUiServices();
+        var text = string.Concat(Enumerable.Repeat("The crew returns to the harbour. ", 12));
+        var cut = context.Render<EpisodeSynopsis>(parameters => parameters.Add(p => p.Text, text));
+        Assert.Empty(cut.FindAll("dialog"));
+        Assert.Equal(text, cut.Find("tl-episode-synopsis").GetAttribute("data-synopsis"));
+        cut.Find("button.episode-more").Click();
+        Assert.Contains(text, cut.Find("dialog .app-dialog-shell").TextContent);
     }
 
     private Task UseAsync(string formFactor) =>

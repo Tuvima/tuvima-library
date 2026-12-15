@@ -149,7 +149,11 @@ public sealed class ShowChildRematcher(
         var inventory = await ShowChildRematchPlan.ReadInventoryAsync(
             page => ownedChildren.SearchAsync(showEntityId, null, page, 100, null, null, null, null, null, ct),
             canEdit, ct).ConfigureAwait(false);
-        if (inventory is null) return null;
+        if (inventory is null)
+        {
+            return null;
+        }
+
         var (children, blocked) = inventory;
 
         var show = await tvdb.GetAsync("tvdb", "series_extended", ProviderApiClient.Args(("id", seriesId)), ct).ConfigureAwait(false);
@@ -159,7 +163,11 @@ public sealed class ShowChildRematcher(
         var ordered = await tvdb.GetAllPagesAsync("tvdb", "series_episodes",
             ProviderApiClient.Args(("id", seriesId), ("season_type", order), ("lang", "eng")), ct).ConfigureAwait(false);
 
-        if (show is null || ordered.Count == 0) return null;
+        if (show is null || ordered.Count == 0)
+        {
+            return null;
+        }
+
         var ambiguous = new HashSet<(int Season, int Episode)>();
         var slots = new Dictionary<(int Season, int Episode), TvMatchBrowserEpisodeDto>();
         foreach (var season in TvMatchBrowserMapper.MapSeasons(show, seriesId, null, order))
@@ -194,25 +202,43 @@ public sealed class ShowChildRematcher(
                 var currentSeries = identity?.FirstOrDefault(value => value.Key == BridgeIdKeys.TvdbId)?.Value;
                 var currentEpisode = identity?.FirstOrDefault(value => value.Key == BridgeIdKeys.TvdbEpisodeId)?.Value;
                 string? problem = null;
-                if (row is null) problem = "Missing or invalid numbering";
+                if (row is null)
+                {
+                    problem = "Missing or invalid numbering";
+                }
                 else if (currentSeries == seriesId && !string.IsNullOrEmpty(currentEpisode) && row.Target?.EpisodeId != currentEpisode)
+                {
                     problem = "Saved episode ID differs";
+                }
                 else if (positions > 1 || ambiguous.Contains((row.Season, row.Episode)) || duplicates.Contains((row.Season, row.Episode)))
+                {
                     problem = "Ambiguous episode";
+                }
                 else if (range is not null && (range.IsUnresolvedRange || range.LastEpisode != range.FirstEpisode))
+                {
                     problem = "Multiple episodes in this file";
+                }
                 else if (range is not null && (range.Season != row.Season || range.FirstEpisode != row.Episode))
+                {
                     problem = "File numbering differs";
+                }
+
                 blocked |= problem is not null;
                 files.Add(new(child.SourceFileName, child.Season, child.Number, row?.Target?.Title,
                     problem ?? (row?.Target is null ? "Needs Review" : null)));
             }
-            if (byChild.TryGetValue(work.First(), out var first)) rows.Add(first);
+            if (byChild.TryGetValue(work.First(), out var first))
+            {
+                rows.Add(first);
+            }
         }
 
         var snapshot = System.Text.Json.JsonSerializer.Serialize(new
         {
-            seriesId, order, children, targets = pairs.Select(row => row.Target?.EpisodeId),
+            seriesId,
+            order,
+            children,
+            targets = pairs.Select(row => row.Target?.EpisodeId),
             identities = saved.OrderBy(pair => pair.Key).Select(pair => new
             {
                 pair.Key,

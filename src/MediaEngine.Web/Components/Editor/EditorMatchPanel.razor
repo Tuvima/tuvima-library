@@ -46,7 +46,8 @@
         {
             <section data-testid="show-child-preview">
                 <strong>@preview.ShowName</strong>
-                <p>@L["EditorMatchPanel_ShowSummary", preview.Files.Select(file => file.Season).OfType<int>().Distinct().Count(), preview.EpisodeCount, preview.Files.Count]</p>
+                @{ var seasonCount = preview.Files.Select(file => file.Season).OfType<int>().Distinct().Count(); }
+                <p>@L["EditorMatchPanel_ShowSummary", seasonCount, preview.EpisodeCount, preview.Files.Count]</p>
                 @foreach (var season in preview.Files.GroupBy(file => file.Season).OrderBy(group => group.Key))
                 {
                     <details open="@season.Any(file => file.Problem is not null)">

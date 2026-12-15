@@ -855,7 +855,11 @@ internal sealed partial class DetailCompositionOrchestrator
         Guid collectionId, Guid? rootId, Guid? episodeId, IReadOnlyDictionary<string, string> values,
         IReadOnlyDictionary<string, string> episodeValues, string? description, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(description)) return null;
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            return null;
+        }
+
         var source = new[]
         {
             (Key: MetadataFieldConstants.Description, Episode: false),
@@ -864,20 +868,40 @@ internal sealed partial class DetailCompositionOrchestrator
             (Key: "overview", Episode: false),
             (Key: MetadataFieldConstants.ShortDescription, Episode: false),
         }.FirstOrDefault(field => GetValue(field.Episode ? episodeValues : values, field.Key)?.Trim() == description.Trim());
-        if (source.Key is null) return null;
+        if (source.Key is null)
+        {
+            return null;
+        }
+
         Guid[] owners = source.Episode ? [episodeId ?? Guid.Empty] : [rootId ?? collectionId, collectionId];
         var rows = await new CanonicalValueRepository(_db).GetByEntitiesAsync(owners.Distinct().ToArray(), ct);
         var providers = rows.Values.SelectMany(entries => entries)
             .Where(entry => entry.Key == source.Key && entry.Value.Trim() == description.Trim())
             .Select(entry => entry.WinningProviderId).Distinct().ToList();
-        if (providers.Count != 1) return null;
+        if (providers.Count != 1)
+        {
+            return null;
+        }
+
         var tvdb = providers[0] == WellKnownProviders.Tvdb;
-        if (!tvdb && providers[0] != WellKnownProviders.Tmdb) return null;
+        if (!tvdb && providers[0] != WellKnownProviders.Tmdb)
+        {
+            return null;
+        }
+
         var idKey = tvdb ? BridgeIdKeys.TvdbId : "tmdb_id";
         var id = GetValue(values, idKey);
-        if (source.Episode && GetValue(episodeValues, idKey) != id) return null;
+        if (source.Episode && GetValue(episodeValues, idKey) != id)
+        {
+            return null;
+        }
+
         var url = tvdb ? OutsideLinks.TvdbSeries(id) : OutsideLinks.Tmdb(id, "TV");
-        if (url is null) return null;
+        if (url is null)
+        {
+            return null;
+        }
+
         return new DescriptionAttributionViewModel
         {
             SourceName = tvdb ? "TheTVDB" : "TMDB",
