@@ -177,12 +177,19 @@ public sealed class ActivityRunRepository(IDatabaseConnection db) : IActivityRun
 
         using var connection = db.CreateConnection();
         var rows = connection.Query<RunRow>($"""
+            WITH page AS (
+                SELECT DISTINCT COALESCE(r.scan_id, r.id) AS entry_id
+                FROM activity_runs r
+                WHERE {where}
+                ORDER BY r.started_at {order}, r.id {order}
+                LIMIT @limit OFFSET @offset
+            )
             SELECT r.id AS Id, r.library_id AS LibraryId, r.kind AS Kind, r.status AS Status, r.is_first_run AS IsFirstRun,
                    r.started_at AS StartedAt, r.last_activity_at AS LastActivityAt, r.ended_at AS EndedAt, r.item_count AS ItemCount, r.scan_id AS ScanId
-            FROM activity_runs r
-            WHERE {where}
-            ORDER BY r.started_at {order}, r.id {order}
-            LIMIT @limit OFFSET @offset;
+            FROM page CROSS JOIN activity_runs r
+            WHERE (r.scan_id = page.entry_id OR (r.scan_id IS NULL AND r.id = page.entry_id))
+              AND {where}
+            ORDER BY r.started_at {order}, r.id {order};
             """, parameters).ToList();
 
         // With an area chosen (D31) a mixed batch counts only that area's items.
@@ -230,27 +237,44 @@ public sealed class ActivityRunRepository(IDatabaseConnection db) : IActivityRun
     public Task<IReadOnlyList<ActivityRunGroup>> ListGroupsAsync(Guid entryId, ActivityRunScope? scope, int offset, int limit, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        var groups = ReadGroups([entryId], scope, offset, limit);
+        return Task.FromResult<IReadOnlyList<ActivityRunGroup>>(groups[entryId].ToList());
+    }
+
+    public Task<ILookup<Guid, ActivityRunGroup>> ListCoversAsync(IReadOnlyList<Guid> entryIds, ActivityRunScope scope, int limit, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(ReadGroups(entryIds, scope, 0, limit));
+    }
+
+    private ILookup<Guid, ActivityRunGroup> ReadGroups(IReadOnlyList<Guid> entryIds, ActivityRunScope? scope, int offset, int limit)
+    {
         var libraries = scope?.LibraryIds is { Count: > 0 } chosenLibraries ? chosenLibraries.Select(id => id.ToLowerInvariant()).ToArray() : null;
         var mediaTypes = scope?.MediaTypes is { Count: > 0 } chosenTypes ? chosenTypes.ToArray() : null;
         using var connection = db.CreateConnection();
+        // Rank within each scan so the first page needs one cover read, even for mixed-library scans.
         var rows = connection.Query<GroupRow>("""
-            SELECT group_key AS GroupKey,
-                   MIN(group_title) AS GroupTitle,
-                   MIN(media_type) AS MediaType,
-                   MAX(group_work_id) AS GroupWorkId,
-                   MIN(work_id) AS FirstWorkId,
-                   MIN(asset_id) AS FirstAssetId,
-                   COUNT(*) AS ItemCount,
-                   COALESCE(SUM(size_bytes), 0) AS SizeBytes
-            FROM activity_run_items
-            WHERE run_id IN (SELECT id FROM activity_runs WHERE COALESCE(scan_id, id) = @entryId AND (@filterLibraries = 0 OR library_id IN @libraries))
-              AND (@filterTypes = 0 OR media_type IN @mediaTypes)
-            GROUP BY group_key
-            ORDER BY MIN(created_at), group_key
-            LIMIT @limit OFFSET @offset;
+            WITH ranked AS (
+                SELECT COALESCE(r.scan_id, r.id) AS EntryId, i.group_key AS GroupKey,
+                       MIN(i.group_title) AS GroupTitle, MIN(i.media_type) AS MediaType,
+                       MAX(i.group_work_id) AS GroupWorkId, MIN(i.work_id) AS FirstWorkId,
+                       MIN(i.asset_id) AS FirstAssetId, COUNT(*) AS ItemCount,
+                       COALESCE(SUM(i.size_bytes), 0) AS SizeBytes,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY COALESCE(r.scan_id, r.id)
+                           ORDER BY MIN(i.created_at), i.group_key
+                       ) AS Position
+                FROM activity_runs r JOIN activity_run_items i ON i.run_id = r.id
+                WHERE (r.scan_id IN @ids OR (r.scan_id IS NULL AND r.id IN @ids))
+                  AND (@filterLibraries = 0 OR r.library_id IN @libraries)
+                  AND (@filterTypes = 0 OR i.media_type IN @mediaTypes)
+                GROUP BY COALESCE(r.scan_id, r.id), i.group_key
+            )
+            SELECT * FROM ranked WHERE Position > @offset AND Position <= @offset + @limit
+            ORDER BY EntryId, Position;
             """, new
         {
-            entryId,
+            ids = entryIds.Select(GuidSql.ToBlob).ToArray(),
             filterLibraries = libraries is null ? 0 : 1,
             libraries = libraries ?? [string.Empty],
             filterTypes = mediaTypes is null ? 0 : 1,
@@ -258,10 +282,8 @@ public sealed class ActivityRunRepository(IDatabaseConnection db) : IActivityRun
             limit = Math.Clamp(limit, 1, MaxLimit),
             offset = Math.Max(0, offset),
         });
-        IReadOnlyList<ActivityRunGroup> groups = rows
-            .Select(row => new ActivityRunGroup(row.GroupKey, row.GroupTitle, row.MediaType, row.GroupWorkId, row.FirstWorkId, row.FirstAssetId, row.ItemCount, row.SizeBytes))
-            .ToList();
-        return Task.FromResult(groups);
+        return rows.ToLookup(row => row.EntryId,
+            row => new ActivityRunGroup(row.GroupKey, row.GroupTitle, row.MediaType, row.GroupWorkId, row.FirstWorkId, row.FirstAssetId, row.ItemCount, row.SizeBytes));
     }
 
     public Task<IReadOnlyList<ActivityRunFile>> ListGroupFilesAsync(Guid entryId, string groupKey, ActivityRunScope? scope, int limit, CancellationToken ct = default)
@@ -464,6 +486,7 @@ public sealed class ActivityRunRepository(IDatabaseConnection db) : IActivityRun
 
     private sealed class GroupRow
     {
+        public Guid EntryId { get; set; }
         public string GroupKey { get; set; } = string.Empty;
         public string GroupTitle { get; set; } = string.Empty;
         public string MediaType { get; set; } = string.Empty;

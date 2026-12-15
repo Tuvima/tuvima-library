@@ -47,6 +47,25 @@ public sealed class LibraryActivityHistoryTests : AsyncBunitContext
     }
 
     [Fact]
+    public void FullPage_ProgressUpdatesKeepTheCurrentHistoryUntilARefresh()
+    {
+        var runs = Enumerable.Range(1, 50).Select(index => Run("Books", index) with
+        {
+            StartedAt = DateTimeOffset.Now,
+            Covers = Enumerable.Range(1, 5).Select(i => new ActivityCoverDto(null, "Books", $"Title {i}")).ToList(),
+        }).ToList();
+        _runs = _ => Task.FromResult<ActivityRunsDto?>(new ActivityRunsDto(runs, true, null));
+
+        var cut = RenderHistory();
+        Assert.Equal(50, cut.FindAll("[data-testid='lact-entry']").Count);
+        cut.Render(parameters => parameters.Add(history => history.WorkingIds, new HashSet<Guid> { Guid.NewGuid() }));
+        Assert.Equal(1, _runCalls);
+        cut.Render(parameters => parameters.Add(history => history.RefreshToken, 1));
+        Assert.Equal(2, _runCalls);
+        Assert.Equal(50, cut.FindAll("[data-testid='lact-entry']").Count);
+    }
+
+    [Fact]
     public void WhileTheRunsAreLoading_TheListShowsAProgressBarAndNoEmptyState()
     {
         var gate = new TaskCompletionSource<ActivityRunsDto?>();

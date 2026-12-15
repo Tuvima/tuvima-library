@@ -167,6 +167,32 @@ public sealed class ActivityRunAreaFilterTests : IDisposable
         Assert.Equal("Dune", Assert.Single(tiles!.Groups).Title);
     }
 
+    [Fact]
+    public async Task History_PagesWholeScansAndLimitsCoversPerEntry()
+    {
+        var scan = Guid.NewGuid();
+        var films = await OpenRunAsync(Library, Start, scan);
+        var books = await OpenRunAsync(OtherLibrary, Start, scan);
+        var older = await OpenRunAsync(Library, Start.AddDays(-1));
+        for (var index = 0; index < 6; index++)
+        {
+            await AddAsync(films, "Movies", $"Film {index}");
+            await AddAsync(older, "Movies", $"Older {index}");
+        }
+        await AddAsync(books, "Books", "Emma");
+
+        var first = await _service.ListRunsAsync(new ActivityRunQuery(Limit: 1));
+        Assert.True(first.HasMore);
+        Assert.Equal(7, Assert.Single(first.Runs).ItemCount);
+        var next = await _service.ListRunsAsync(new ActivityRunQuery(Offset: 1, Limit: 1));
+        Assert.False(next.HasMore);
+        Assert.Equal(older.Id, Assert.Single(next.Runs).Id);
+
+        var both = await _service.ListRunsAsync(new ActivityRunQuery(Limit: 2));
+        Assert.Equal([scan, older.Id], both.Runs.Select(run => run.Id));
+        Assert.All(both.Runs, run => Assert.Equal(5, run.Covers.Count));
+    }
+
     private async Task<ActivityRunRecord> OpenRunAsync(string library, DateTimeOffset at, Guid? scanId = null)
     {
         var run = new ActivityRunRecord(Guid.NewGuid(), library, ActivityRunKinds.Added, ActivityRunStatuses.Active, false, at, at, null, 0, scanId);

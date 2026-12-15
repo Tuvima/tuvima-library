@@ -25,7 +25,7 @@ public sealed class LibraryActivityComponentTests : LiveLibraryTestContext
         Assert.Empty(cut.FindAll("[data-testid='activity-up-to-date']"));
         Assert.NotNull(cut.Find(".lact-progress__icon .app-sync-icon .is-spinning"));
         Assert.Contains("Updating your library", cut.Find(".lact-progress__title").TextContent, StringComparison.Ordinal);
-        Assert.Equal("In progress", Normalize(cut.Find("[data-testid='activity-in-progress']").TextContent));
+        Assert.Equal("Working", Normalize(cut.Find("[data-testid='activity-in-progress']").TextContent));
         Assert.Equal("427 of 538 files processed · 16 min elapsed", Normalize(cut.Find("[data-testid='activity-progress-counts']").TextContent));
         var pill = cut.Find("a.lact-progress__pill");
         Assert.Equal("/settings/review", pill.GetAttribute("href"));
