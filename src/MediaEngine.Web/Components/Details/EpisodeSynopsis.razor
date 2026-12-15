@@ -1,0 +1,14 @@
+@namespace MediaEngine.Web.Components.Details
+@inject IStringLocalizer<SharedStrings> L
+
+<tl-episode-synopsis @key="Text">
+    <p><span></span><AppRowButton Class="episode-more" aria-haspopup="dialog" hidden>@L["Common_More"].Value.ToLowerInvariant()</AppRowButton></p>
+    <dialog aria-label="@L["Common_ShowMore"].Value">
+        <div>@Text</div>
+        <AppRowButton Class="episode-close">@L["Common_Close"]</AppRowButton>
+    </dialog>
+</tl-episode-synopsis>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+}

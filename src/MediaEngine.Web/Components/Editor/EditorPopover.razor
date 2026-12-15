@@ -117,7 +117,7 @@
                         <EditorPanelBusy Label="@L["DetailPage_LoadingThisItemSMatch"].Value" />
                     }
 
-                    <EditorMatchPanel Subject="@(mode.Fields.Loading ? null : mode.Fields.MatchSubject())"
+                    <EditorMatchPanel ShowCover="@mode.Fields.Header?.Root.CoverUrl" Subject="@(mode.Fields.Loading ? null : mode.Fields.MatchSubject())"
                                       Session="flow.Session"
                                       CanEdit="@mode.CanEdit"
                                       IsUnmatched="@IsActiveUnmatched"

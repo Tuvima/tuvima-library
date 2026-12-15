@@ -27,6 +27,15 @@ public sealed class EditorMatchCardRuntimeAndCastTests
     }
 
     [Fact]
+    public void CurrentTvRecordUsesTheAuthenticatedPreviewRoute()
+    {
+        var path = $"/metadata/{Guid.NewGuid():D}/tvdb-match/previews/{Guid.NewGuid():N}";
+        var match = new EditorCurrentMatchDto { Record = new EditorMatchedRecordDto { Title = "North Sound", ImageUrl = path } };
+        var card = WithEnglish(l => EditorMatchCardModels.ForCurrent(match, EditorKinds.TvShow, l));
+        Assert.Equal("/engine-image" + path, card.ImageUrl);
+    }
+
+    [Fact]
     public void CurrentMatchCard_ShowsCreatorYearAndRuntimeOnOneLine_AndTheLeadCastOnTheNext()
     {
         var current = new EditorCurrentMatchDto

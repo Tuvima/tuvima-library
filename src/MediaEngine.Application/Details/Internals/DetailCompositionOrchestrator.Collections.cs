@@ -449,6 +449,7 @@ internal sealed partial class DetailCompositionOrchestrator
         {
             var episodeCredits = await BuildTvCreditsAsync(rootWorkId ?? collectionId, ct);
             fullContributorGroups = episodeCredits.Count > 0 ? episodeCredits : contributorGroups;
+            fullContributorGroups = await ApplyShowPeopleAsync(fullContributorGroups, displayOverrides, ct);
             var inProgressCredits = tvInProgressEpisode is not null
                 ? await BuildTvCreditsAsync(Guid.Parse(tvInProgressEpisode.Id), ct) : fullContributorGroups;
             contributorGroups = inProgressCredits.Count > 0 ? inProgressCredits : fullContributorGroups;
@@ -594,9 +595,7 @@ internal sealed partial class DetailCompositionOrchestrator
             UsesEpisodeArtwork = tvInProgressEpisode is not null,
             Description = longDescription,
             DescriptionAttribution = displayDescription is not null ? BuildLocalDescriptionAttribution() : entityType == DetailEntityType.TvShow
-                ? string.Equals(GetValue(values, MetadataFieldConstants.IdentityProvider), "tvdb", StringComparison.OrdinalIgnoreCase)
-                    ? new DescriptionAttributionViewModel { SourceName = "TheTVDB", SourceTitle = "Series synopsis", SourceUrl = OutsideLinks.TvdbSeries(GetValue(values, BridgeIdKeys.TvdbId)) ?? "https://thetvdb.com", LicenseName = "TheTVDB terms", LicenseUrl = "https://thetvdb.com/tos" }
-                    : new DescriptionAttributionViewModel { SourceName = "TMDB", SourceTitle = "Series synopsis", SourceUrl = OutsideLinks.Tmdb(GetValue(values, "tmdb_id"), "TV") }
+                ? await SeriesSynopsisSourceAsync(collectionId, rootWorkId, tvPlaybackEpisodeId, values, tvPlaybackValues, longDescription, ct)
                 : BuildWikipediaDescriptionAttribution(longDescription, GetValue(values, "wikipedia_url")),
             SourceLinks = await WithArtworkCreditAsync(
                 entityType is DetailEntityType.TvShow or DetailEntityType.MusicAlbum ? rootWorkId : null,
@@ -850,6 +849,43 @@ internal sealed partial class DetailCompositionOrchestrator
         .OrderBy(work => work.SequenceSort ?? double.MaxValue)
         .ThenBy(work => work.Title, StringComparer.OrdinalIgnoreCase)
         .ToList();
+    }
+
+    private async Task<DescriptionAttributionViewModel?> SeriesSynopsisSourceAsync(
+        Guid collectionId, Guid? rootId, Guid? episodeId, IReadOnlyDictionary<string, string> values,
+        IReadOnlyDictionary<string, string> episodeValues, string? description, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(description)) return null;
+        var source = new[]
+        {
+            (Key: MetadataFieldConstants.Description, Episode: false),
+            (Key: MetadataFieldConstants.ShowDescription, Episode: false),
+            (Key: MetadataFieldConstants.ShowDescription, Episode: true),
+            (Key: "overview", Episode: false),
+            (Key: MetadataFieldConstants.ShortDescription, Episode: false),
+        }.FirstOrDefault(field => GetValue(field.Episode ? episodeValues : values, field.Key)?.Trim() == description.Trim());
+        if (source.Key is null) return null;
+        Guid[] owners = source.Episode ? [episodeId ?? Guid.Empty] : [rootId ?? collectionId, collectionId];
+        var rows = await new CanonicalValueRepository(_db).GetByEntitiesAsync(owners.Distinct().ToArray(), ct);
+        var providers = rows.Values.SelectMany(entries => entries)
+            .Where(entry => entry.Key == source.Key && entry.Value.Trim() == description.Trim())
+            .Select(entry => entry.WinningProviderId).Distinct().ToList();
+        if (providers.Count != 1) return null;
+        var tvdb = providers[0] == WellKnownProviders.Tvdb;
+        if (!tvdb && providers[0] != WellKnownProviders.Tmdb) return null;
+        var idKey = tvdb ? BridgeIdKeys.TvdbId : "tmdb_id";
+        var id = GetValue(values, idKey);
+        if (source.Episode && GetValue(episodeValues, idKey) != id) return null;
+        var url = tvdb ? OutsideLinks.TvdbSeries(id) : OutsideLinks.Tmdb(id, "TV");
+        if (url is null) return null;
+        return new DescriptionAttributionViewModel
+        {
+            SourceName = tvdb ? "TheTVDB" : "TMDB",
+            SourceTitle = "Series synopsis",
+            SourceUrl = url,
+            LicenseName = tvdb ? "TheTVDB terms" : string.Empty,
+            LicenseUrl = tvdb ? "https://thetvdb.com/tos" : null,
+        };
     }
 
     private static Dictionary<string, string> BuildSystemViewCanonicalMap(ContentGroupDto? group)

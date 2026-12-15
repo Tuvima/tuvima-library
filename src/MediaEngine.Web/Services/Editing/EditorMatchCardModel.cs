@@ -99,7 +99,9 @@ public static class EditorMatchCardModels
             record.Title,
             record.Album,
             Join(record.Creator, record.Year, record.LengthText),
-            record.ImageUrl,
+            record.ImageUrl is { } image && Integration.EngineImageProxyPath.IsAllowedEnginePath(image)
+                ? Integration.EngineImageProxyPath.ToBrowserUrl(image, null)
+                : record.ImageUrl,
             ArtFor(record.Kind, kind),
             hasPage ? record.ProviderName : string.Empty,
             hasPage ? record.SourceUrl : null,

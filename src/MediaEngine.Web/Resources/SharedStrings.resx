@@ -18582,4 +18582,13 @@
   <data name="Credits_CCBYSA40" xml:space="preserve">
     <value>CC BY-SA 4.0</value>
   </data>
+  <data name="EditorNav_EntireShow" xml:space="preserve">
+    <value>Entire show</value>
+  </data>
+  <data name="EditorMatchPanel_IncompleteShow" xml:space="preserve">
+    <value>Some episodes could not be verified. Check their numbers and files before changing the show.</value>
+  </data>
+  <data name="EditorMatchPanel_ShowSummary" xml:space="preserve">
+    <value>{0} seasons · {1} episodes · {2} files</value>
+  </data>
 </root>

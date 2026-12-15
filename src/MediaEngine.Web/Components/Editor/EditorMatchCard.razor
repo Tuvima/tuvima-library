@@ -11,9 +11,9 @@
 <section class="@RootClass" aria-label="@Model.Title" data-art="@ArtName" @attributes="AdditionalAttributes">
     <div class="tl-mcard__top">
         <div class="tl-mcard__cover" data-testid="match-card-cover">
-            @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+            @if (Picture is { } picture)
             {
-                <AppImage Src="@Model.ImageUrl" Alt="" Width="@CoverWidth" Height="@CoverHeight" DrawnPx="@CoverDrawnPx" ObjectFit="AppObjectFit.Contain" />
+                <AppImage @key="picture" Src="@picture" @onerror="() => _failedImages.Add(picture)" Alt="" Width="@CoverWidth" Height="@CoverHeight" DrawnPx="@CoverDrawnPx" ObjectFit="AppObjectFit.Contain" />
             }
             else
             {
@@ -90,6 +90,11 @@
 </section>
 
 @code {
+    [Parameter] public bool ShowScope { get; set; }
+    [Parameter] public string? FallbackCover { get; set; }
+    private readonly HashSet<string> _failedImages = new(StringComparer.Ordinal);
+    private string? Picture => new[] { Model.ImageUrl, FallbackCover }
+        .FirstOrDefault(url => !string.IsNullOrWhiteSpace(url) && !_failedImages.Contains(url));
     // Read more shows for anything that could run past two lines at the narrowest the text column gets (about 16 characters a line beside a wide
     // episode picture), so nothing is ever folded away without a way to open it.
     private const int ReadMoreAfter = 30;
@@ -192,7 +197,7 @@
             <thead>
                 <tr>
                     <th scope="col">@L["EditorMatchPanel_Field"]</th>
-                    <th scope="col">@L["EditorMatchPanel_YourFile"]</th>
+                    <th scope="col">@L[ShowScope ? "EditorNav_EntireShow" : "EditorMatchPanel_YourFile"]</th>
                     <th scope="col">@ResultLabel</th>
                     <th scope="col"><span class="sr-only">@L["EditorMatchPanel_Result"]</span></th>
                 </tr>

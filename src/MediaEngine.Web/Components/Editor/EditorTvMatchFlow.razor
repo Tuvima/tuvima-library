@@ -300,7 +300,8 @@
             return;
         }
 
-        var text = _showText.Trim();
+        // An empty query opens the saved series by ID. Explicit searches use the editable title.
+        var text = chooseStart && !Unmatched ? string.Empty : _showText.Trim();
         var ct = NewToken();
         _showsLoading = true;
         _showsProblem = null;
@@ -636,7 +637,7 @@
         else
         {
             var model = CardModel(_judged, _candidate);
-            <EditorMatchCard Model="@model" ResultLabel="@L["EditorMatchResults_SelectedResult"].Value" data-testid="match-preview">
+            <EditorMatchCard Model="@model" ShowScope="@(!NeedsEpisode)" ResultLabel="@L["EditorMatchResults_SelectedResult"].Value" data-testid="match-preview">
                 <Foot>
                     <EditorMatchApply ShowCancel="ShowCancel" CanApply="@(CanApply && !_judging)" OnApply="ApplyAsync" OnCancel="OnCancel" />
                 </Foot>
