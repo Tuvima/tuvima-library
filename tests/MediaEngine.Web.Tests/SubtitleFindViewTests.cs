@@ -127,6 +127,18 @@ public sealed class SubtitleFindViewTests : AsyncBunitContext
         Assert.Equal(["Cancel", "Use this"], cut.FindAll("[data-pick-action]").Select(button => button.TextContent.Trim()));
     }
 
+    [Theory]
+    [InlineData(0.89, "warn")]
+    [InlineData(0.82 + 0.10 + 0.01 - 0.03, "ok")]
+    [InlineData(0.90, "ok")]
+    [InlineData(0.91, "ok")]
+    public async Task ReleaseConfidenceBoundary(double confidence, string tone)
+    {
+        var cut = await OpenFindAsync(Presenter(Api(() => Found(Item("a", confidence: confidence)))));
+        cut.WaitForElement(Row("a") + $" [data-pick-check='{tone}']");
+        Assert.Equal(["a"], _previewed);
+    }
+
     [Fact]
     public async Task TheBestMatchIsFirst_WearsTheBestMatchPill_AndStartsSelected()
     {
@@ -143,7 +155,7 @@ public sealed class SubtitleFindViewTests : AsyncBunitContext
         Assert.Single(cut.FindAll("[data-pick-best]"));
         Assert.Equal("Best match", rows[0].QuerySelector("[data-pick-best]")!.TextContent);
         Assert.Equal("WEB-DL.720p", rows[2].QuerySelector(".app-pick-result__title")!.TextContent);
-        Assert.Equal("A different release, may be out of step", rows[2].QuerySelector("[data-pick-check='warn']")!.TextContent);
+        Assert.Equal("Timing may differ. Words could appear early or late.", rows[2].QuerySelector("[data-pick-check='warn']")!.TextContent);
         Assert.Equal("Made for your file", rows[0].QuerySelector("[data-pick-check='ok']")!.TextContent);
         // A subtitle result does not say which poster it belongs to, so a row has no picture.
         Assert.Empty(rows[0].QuerySelectorAll("img"));

@@ -18,7 +18,10 @@ public sealed partial class SupportingFileSearchService
     {
         var visible = visibleWorks.Where(row => row.AssetId != Guid.Empty && row.WorkId != Guid.Empty)
             .DistinctBy(row => row.AssetId).ToDictionary(row => row.AssetId);
-        if (visible.Count == 0) return [];
+        if (visible.Count == 0)
+        {
+            return [];
+        }
 
         var documents = await extras.ListDocumentsAsync(profileId, ct);
         var folders = documents.Select(item => FolderKey(item.ItemFolder)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -31,7 +34,11 @@ public sealed partial class SupportingFileSearchService
             var path = file.FilePath.Replace('\\', '/');
             for (var ancestor = Path.GetDirectoryName(path); ancestor is not null; ancestor = Path.GetDirectoryName(ancestor))
             {
-                if (!owners.TryGetValue(FolderKey(ancestor), out var group)) continue;
+                if (!owners.TryGetValue(FolderKey(ancestor), out var group))
+                {
+                    continue;
+                }
+
                 if (visible.TryGetValue(file.AssetId, out var row))
                 {
                     group.Add((Path.GetRelativePath(ancestor, path).Replace('\\', '/'), row));
@@ -49,18 +56,28 @@ public sealed partial class SupportingFileSearchService
         {
             ct.ThrowIfCancellationRequested();
             var key = FolderKey(document.ItemFolder);
-            if (hidden.Contains(key)) continue;
+            if (hidden.Contains(key))
+            {
+                continue;
+            }
+
             var scope = document.EffectiveScope;
             var parents = owners[key].Where(file => MatchesScope(scope, file.Path, file.Row))
                 .Select(file => ParentOf(scope, file.Row)).Distinct().Take(2).ToList();
-            if (parents.Count != 1) continue;
+            if (parents.Count != 1)
+            {
+                continue;
+            }
 
             var parent = parents[0];
             var role = Configuration.LabelFor(document.Kind, document.EffectiveRole);
             var automatic = new[] { "Media", parent.Kind, role, parent.Title }.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var format = Path.GetExtension(document.FilePath).TrimStart('.').ToUpperInvariant();
             var text = $"{document.DisplayTitle} {document.Description} {Path.GetFileName(document.FilePath)} {string.Join(' ', automatic)} {string.Join(' ', document.TagList)}";
-            if (!words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase))) continue;
+            if (!words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
 
             result.Add(new(document.Id, document.DisplayTitle, format, document.PageCount, document.FoundAt,
                 parent.Title, parent.Route, parent.Kind, role, automatic, document.TagList, !File.Exists(document.FilePath)));
@@ -72,7 +89,9 @@ public sealed partial class SupportingFileSearchService
     private static bool MatchesScope(ExtraScope scope, string relative, DisplayWorkRow row)
     {
         if (scope.Season.HasValue && (!int.TryParse(row.SeasonNumber, out var season) || season != scope.Season))
+        {
             return false;
+        }
 
         return scope.Level switch
         {
@@ -93,7 +112,9 @@ public sealed partial class SupportingFileSearchService
         if (!string.IsNullOrWhiteSpace(row.ShowName) || type == MediaType.TV)
         {
             if (!individual && root.HasValue)
+            {
                 return new($"{row.ShowName ?? row.CollectionTitle ?? row.Title}{label}", $"/details/tvshow/{root:D}?context=watch", "TV show");
+            }
 
             return new($"{row.ShowName}{label} · {row.Title}", $"/details/work/{row.WorkId:D}?context=watch", "Episode");
         }

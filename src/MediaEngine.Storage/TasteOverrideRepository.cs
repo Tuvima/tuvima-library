@@ -9,8 +9,9 @@ namespace MediaEngine.Storage;
 /// <summary>SQLite implementation of <see cref="ITasteOverrideRepository"/>, backed by <c>profile_taste_overrides</c>.</summary>
 public sealed class TasteOverrideRepository(IDatabaseConnection database) : ITasteOverrideRepository
 {
-    public async Task<(int Likes, int Dislikes)> GetRatingCountsAsync(Guid profileId, CancellationToken ct = default)
+    public Task<(int Likes, int Dislikes)> GetRatingCountsAsync(Guid profileId, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
         var command = new CommandDefinition($"""
             SELECT COUNT(CASE WHEN reaction = 'Like' THEN 1 END),
@@ -18,7 +19,7 @@ public sealed class TasteOverrideRepository(IDatabaseConnection database) : ITas
             FROM profile_reactions r
             WHERE r.profile_id = @profileId AND {VaultSql.NotVaultAnyEntity("r.entity_id")};
             """, new { profileId }, cancellationToken: ct);
-        return await connection.QuerySingleAsync<(int, int)>(command).ConfigureAwait(false);
+        return Task.FromResult(connection.QuerySingle<(int, int)>(command));
     }
 
     public Task<IReadOnlyList<TasteOverride>> ListAsync(IReadOnlyCollection<Guid>? profileIds, CancellationToken ct = default)

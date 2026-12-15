@@ -53,6 +53,8 @@ public sealed class SubtitleFindPresenter(IEngineApiClient api, TimeSpan? stillS
     /// <summary>The result a download was asked for and is running (its source id), or null.</summary>
     public string? ChoosingSourceId { get; private set; }
 
+    public bool Downloading { get; private set; }
+
     /// <summary>The result whose download or removal just failed, so its row says so; the list stays.</summary>
     public string? FailedSourceId { get; private set; }
 
@@ -178,9 +180,9 @@ public sealed class SubtitleFindPresenter(IEngineApiClient api, TimeSpan? stillS
         {
             answer = await api.GetTextTrackAlternativesAsync(assetId, SubtitlesKind, token, Language, _query);
         }
-        catch (OperationCanceledException)
+        catch (Exception error) when (error is OperationCanceledException or HttpRequestException)
         {
-            return;
+            answer = null;
         }
         if (_disposed || generation != _generation)
         {
@@ -194,10 +196,14 @@ public sealed class SubtitleFindPresenter(IEngineApiClient api, TimeSpan? stillS
             SourceName = answer.source_name;
         }
         Raise();
+        if (answer?.items.FirstOrDefault() is { } best && generation == _generation)
+        {
+            await PreviewAsync(best);
+        }
     }
 
     /// <summary>
-    /// Reads one result's first lines and where its file ends (Find another results v2 D10). The best match was read with the list, so a row
+    /// Reads one result's first lines and where its file ends (Find another results v2 D10). A row
     /// that already carries its lines is not read again; one tap reads exactly one file.
     /// </summary>
     public async Task PreviewAsync(TextTrackAlternativeDto item)
@@ -215,7 +221,7 @@ public sealed class SubtitleFindPresenter(IEngineApiClient api, TimeSpan? stillS
         {
             read = await api.GetTextTrackAlternativePreviewAsync(assetId, SubtitlesKind, item.provider, item.source_id, _search.Token, Language, _query);
         }
-        catch (OperationCanceledException)
+        catch (Exception error) when (error is OperationCanceledException or HttpRequestException)
         {
             // A new search started while the file was being read; its answer replaces this list.
         }
@@ -250,6 +256,7 @@ public sealed class SubtitleFindPresenter(IEngineApiClient api, TimeSpan? stillS
             return;
         }
         var generation = _generation;
+        Downloading = true;
         ChoosingSourceId = item.source_id; FailedSourceId = null; FailedAction = null;
         Raise();
         TextTrackChoiceResponse? choice = null;
@@ -258,7 +265,7 @@ public sealed class SubtitleFindPresenter(IEngineApiClient api, TimeSpan? stillS
             choice = await api.ChooseTextTrackAlternativeAsync(
                 assetId, new ChooseTextTrackAlternativeRequest { kind = SubtitlesKind, provider = item.provider, source_id = item.source_id, language = Language, query = _query });
         }
-        catch (OperationCanceledException)
+        catch (Exception error) when (error is OperationCanceledException or HttpRequestException)
         {
             // The view was left while the download ran; nothing to show.
         }
@@ -266,6 +273,7 @@ public sealed class SubtitleFindPresenter(IEngineApiClient api, TimeSpan? stillS
         {
             return;
         }
+        Downloading = false;
         ChoosingSourceId = null;
         if (choice is not { status: "Updated" })
         {
@@ -302,6 +310,7 @@ public sealed class SubtitleFindPresenter(IEngineApiClient api, TimeSpan? stillS
             return;
         }
         var generation = _generation;
+        Downloading = false;
         var trackId = CurrentTrackFor?.Invoke(item.provider);
         ChoosingSourceId = item.source_id; FailedSourceId = null; FailedAction = null;
         Raise();

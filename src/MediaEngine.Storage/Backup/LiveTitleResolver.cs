@@ -94,6 +94,9 @@ internal sealed class LiveTitleResolver
         CatalogueTarget.Person => ResolvePerson(title),
         CatalogueTarget.FictionalEntity => ResolveByQid("fictional_entities", title),
         CatalogueTarget.LocalItem => ResolveLocalItem(title),
+        CatalogueTarget.DocumentExtra => _reader.ResolveDocumentExtra(title) is { } extra
+            ? new LiveTitleMatch(LiveMatchKind.Exact, extra)
+            : LiveTitleMatch.None,
         CatalogueTarget.ArtworkAsset => ResolveArtwork(title),
 
         // Nothing identifies the row, so it waits until it is cleared.

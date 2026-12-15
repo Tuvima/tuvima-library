@@ -5116,6 +5116,26 @@ button.app-toggle-chip.lact-chip.is-on { border-color: var(--lib-area-colour, va
 .view-documents-sheet__body { display: grid; gap: var(--tl-space-4); padding: var(--tl-space-4); }
 .view-documents-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--tl-space-3); margin: 0; padding: 0; list-style: none; }
 .view-documents-grid--list { grid-template-columns: 1fr; gap: var(--tl-space-2); }
+.document-sources .app-segmented-control { flex-wrap: wrap; max-width: 100%; }
+.document-sources button { min-height: var(--tl-touch-target-min); min-width: var(--tl-touch-target-min); }
+.document-facets select {
+    min-width: 0;
+    max-width: 100%;
+    width: auto;
+    appearance: auto;
+    min-height: var(--tl-touch-target-min);
+    color: var(--tl-text-primary);
+    background: var(--tl-bg-surface-raised);
+    border-radius: var(--tl-control-radius);
+    padding-inline: var(--tl-space-3);
+}
+.document-add input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+@media (max-width: 600px) {
+    .document-sources .app-segmented-control__item { padding-inline: var(--tl-space-2); justify-content: center; flex: auto; }
+    .document-sources .app-segmented-control { width: 100%; }
+    .document-facets .app-field { flex: 1 1 8rem; min-width: 0; }
+    .document-facets select { flex: none; width: 100%; }
+}
 .view-document-card { position: relative; min-width: 0; border: 1px solid var(--tl-border-subtle); border-radius: var(--tl-radius-lg); background: var(--tl-bg-surface-raised); overflow: hidden; }
 .view-document-card.is-selected { border-color: var(--tl-accent-primary); box-shadow: 0 0 0 1px var(--tl-accent-primary); }
 .view-document-card:hover { border-color: var(--tl-accent-primary-border); }

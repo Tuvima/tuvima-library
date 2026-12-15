@@ -86,11 +86,6 @@
     gap: 4px;
 }
 
-.activity-row__actions ::deep [data-activity-toggle="songs"] {
-    min-width: 44px;
-    min-height: 44px;
-}
-
 .activity-row__cover {
     display: block;
     min-width: 0;
@@ -221,7 +216,7 @@
 }
 
 /* A phone: rows stack. The picture and title lead, then the time, then the details wrap; the buttons are full width (D19). */
-@media (max-width: 1200px) {
+@media (max-width: 1180px) {
     .activity-row__line,
     .activity-row--person > .activity-row__line {
         grid-template-columns: 3.5rem minmax(0, 1fr);
