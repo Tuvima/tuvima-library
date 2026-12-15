@@ -34,6 +34,8 @@
     else
     {
         var snapshot = Playback.CreateSnapshot();
+        <now-playing-view hidden playing="@(snapshot.IsPlaying ? "yes" : "no")" subject="@item.QueueEntryId"
+                          reveal="@(ActiveTab == ChaptersTab ? _lastInteraction.ToString() : null)"></now-playing-view>
         <div class="np__body">
             <div class="np__facts">
                 <div class="np__cover" data-now-playing-cover>

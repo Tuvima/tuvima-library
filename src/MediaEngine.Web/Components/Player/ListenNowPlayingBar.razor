@@ -116,7 +116,7 @@
         {
             <PlaybackFullPlayer @ref="_phoneFullPlayer" Snapshot="@dockSnapshot" Commands="@PanelCommands"
                                 State="@BarState" Identity="@BarIdentity" PlayButtonAttributes="@PlayButtonAttributes"
-                                OnCollapse="CloseNowPlaying" IsFavorite="@BarIsFavorite" FavoriteChanged="@BarFavoriteChanged"
+                                OnCollapse="CloseNowPlaying" ChapterEnd="@ChapterScope?.End" IsFavorite="@BarIsFavorite" FavoriteChanged="@BarFavoriteChanged"
                                 IsCurrent="@(() => IsCurrentDockSnapshot(dockSnapshot))"
                                 OnTransport="HandleBarTransportAsync" OnTool="HandleBarToolAsync" HostedTools="@HostedBarTools"
                                 TimelineContent="@DockTimeline" ToolContent="@DockTool">

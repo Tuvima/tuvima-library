@@ -226,13 +226,18 @@ public sealed class PlaybackFullPlayerTests : AsyncBunitContext
     }
 
     [Fact]
-    public void ThePanelsOfTheHostedToolsAreDrawnInsideTheToolRowSoTheyOpenAsSheetsOverThisView()
+    public void LyricsAndQueueUseInlineButtonsWhileSpeedAndTimerKeepTheirHostedSheets()
     {
         var cut = RenderPlayer(Snapshot());
 
         foreach (var key in new[] { "Lyrics", "Queue" })
         {
-            Assert.NotNull(cut.Find($"[data-playback-tool='{key}'] [data-hosted-tool='{key}']"));
+            Assert.NotNull(cut.Find($"[data-playback-tool='{key}'] button[aria-expanded='false']"));
+        }
+        var book = RenderPlayer(BookSnapshot());
+        foreach (var key in new[] { "Speed", "SleepTimer" })
+        {
+            Assert.NotNull(book.Find($"[data-playback-tool='{key}'] [data-hosted-tool='{key}']"));
         }
     }
 

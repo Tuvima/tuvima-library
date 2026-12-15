@@ -89,6 +89,21 @@ public sealed class PlaybackListPanelTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task Queue_ModeButtonsUseTheDisplayedSnapshotWithoutStartingATrack()
+    {
+        var snapshot = Queue(3);
+        var sink = new RecordingPlaybackSink();
+        var cut = RenderQueue(snapshot, sink);
+
+        await cut.Find(".qp__modes button.playback-icon-button--shuffle").ClickAsync();
+        await cut.Find(".qp__modes button.playback-icon-button--repeat").ClickAsync();
+
+        Assert.Equal(new[] { ListenPlaybackCommandActions.ToggleShuffle, ListenPlaybackCommandActions.CycleRepeat },
+            sink.Commands.Select(sent => sent.Command.Action));
+        Assert.All(sink.Commands, sent => Assert.Same(snapshot, sent.Snapshot));
+    }
+
+    [Fact]
     public async Task Queue_ClearSendsOnlyTheClearUpcomingCommandSoTheCurrentSongKeepsPlaying()
     {
         var snapshot = Queue(3);
