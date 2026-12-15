@@ -31,6 +31,10 @@
         </section>
     }
 
+    <ProviderLinks Links="@(TitleLinks ?? Model.TitleLinks)" Kind="website" />
+
+    <ProviderLinks Links="@(TitleLinks ?? Model.TitleLinks)" Kind="related" />
+
     <DetailAiResults Results="@Model.Facts?.AiResults" />
 
     @if (Model.SourceLinks.Count > 0)
@@ -54,6 +58,7 @@
 
 @code {
     [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public IReadOnlyList<TitleLinkDto>? TitleLinks { get; set; }
     [Parameter, EditorRequired] public DetailPageViewModel Model { get; set; } = default!;
 
     private IReadOnlyList<DetailFileFactRow> SeriesFacts => DetailFileFacts.IsSeriesContainer(Model.EntityType)

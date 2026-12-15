@@ -174,6 +174,11 @@ public partial class DetailPage
     // A show's (and a season's) Extras sit under its episodes; every other title's sit above the tabs. Neither is drawn on a TV (details-page-bottom D11).
     private bool ExtrasBelongUnderEpisodes => Model?.EntityType is DetailEntityType.TvShow or DetailEntityType.TvSeason;
 
+    private IReadOnlyList<TitleLinkDto> VisibleTitleLinks =>
+        Model?.EntityType == DetailEntityType.TvShow && SelectedSeasonId is { } seasonId
+            ? Model.SequencePlacement?.Groups.FirstOrDefault(group => group.EntityId == seasonId.ToString("D"))?.TitleLinks ?? []
+            : Model?.TitleLinks ?? [];
+
     private bool ShowExtrasAboveTabs => !DeviceContext.IsTv && !ExtrasBelongUnderEpisodes;
 
     private bool ShowExtrasUnderEpisodes => !DeviceContext.IsTv && ExtrasBelongUnderEpisodes && CurrentActiveTab == "overview";

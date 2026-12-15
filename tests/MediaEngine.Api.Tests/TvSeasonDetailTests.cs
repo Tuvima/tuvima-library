@@ -77,6 +77,73 @@ public sealed class TvSeasonDetailTests : IDisposable
     }
 
     [Fact]
+    public async Task SeasonLinksAreScopedToVisibleOwnedEpisodes()
+    {
+        var show = SeedShow("Northwatch");
+        var episode = show.SeasonTwoEpisodes[0];
+        using var connection = _database.CreateConnection();
+        connection.Execute("""
+            INSERT INTO canonical_values(entity_id,key,value,last_scored_at) VALUES
+            (@asset,'tvdb_season_id','12',CURRENT_TIMESTAMP),
+            (@asset,'tvdb_season_links_trailer',@links,CURRENT_TIMESTAMP)
+            """, new
+        {
+            asset = show.AssetOf[episode],
+            links = """{"recordId":"12","source":"tvdb","links":[{"kind":"trailer","url":"https://video.example/season-two"}]}"""
+        });
+        var page = await ComposeAsync(DetailEntityType.TvShow, show.Id);
+        Assert.Empty(page!.TitleLinks);
+        Assert.Empty(page.SequencePlacement!.Groups.Single(group => group.Key == "season-1").TitleLinks);
+        Assert.Equal("https://video.example/season-two", Assert.Single(page.SequencePlacement.Groups.Single(group => group.Key == "season-2").TitleLinks).Url);
+        var permitted = show.SeasonOneEpisodes.Select(id => new DisplayWorkRow { WorkId = id, AssetId = show.AssetOf[id], MediaType = "TV" }).ToList();
+        var restricted = await ComposeAsync(DetailEntityType.TvShow, show.Id, authorizedWorks: permitted);
+        Assert.Empty(restricted!.SequencePlacement!.Groups.SelectMany(group => group.TitleLinks));
+    }
+
+    [Fact]
+    public async Task ShowSeasonAndEpisodeLinksFollowTheirOwnMatchedRecords()
+    {
+        var show = SeedShow("Northwatch");
+        var episode = show.SeasonTwoEpisodes[0];
+        using var connection = _database.CreateConnection();
+        var ids = new { show = show.Id, asset = show.AssetOf[episode] };
+        connection.Execute("""
+            INSERT INTO canonical_values(entity_id,key,value,last_scored_at) VALUES
+            (@show,'tvdb_id','1',CURRENT_TIMESTAMP),
+            (@show,'tvdb_show_links_website','{"recordId":"1","source":"tvdb","links":[{"kind":"website","url":"https://show.example/"}]}',CURRENT_TIMESTAMP),
+            (@asset,'tvdb_season_id','2',CURRENT_TIMESTAMP),
+            (@asset,'tvdb_season_links_trailer','{"recordId":"2","source":"tvdb","links":[{"kind":"trailer","url":"https://video.example/season"}]}',CURRENT_TIMESTAMP),
+            (@asset,'tvdb_episode_id','3',CURRENT_TIMESTAMP),
+            (@asset,'tvdb_episode_links_trailer','{"recordId":"3","source":"tvdb","links":[{"kind":"trailer","url":"https://video.example/episode"}]}',CURRENT_TIMESTAMP);
+            """, ids);
+
+        var series = await ComposeAsync(DetailEntityType.TvShow, show.Id);
+        var season = await ComposeAsync(DetailEntityType.TvSeason, show.SeasonTwo);
+        var item = await ComposeAsync(DetailEntityType.TvEpisode, episode);
+        Assert.Equal("https://show.example/", Assert.Single(series!.TitleLinks).Url);
+        var selected = season!.SequencePlacement!.Groups.Single(group => group.Key == "season-2");
+        Assert.Equal("https://video.example/season", Assert.Single(selected.TitleLinks).Url);
+        Assert.Equal("https://video.example/episode", Assert.Single(item!.TitleLinks).Url);
+        Assert.Equal("TheTVDB", item.TitleLinks[0].Source);
+
+        connection.Execute("""
+            UPDATE canonical_values SET value = '4' WHERE entity_id = @asset AND key = 'tvdb_episode_id';
+            """, ids);
+        Assert.Empty((await ComposeAsync(DetailEntityType.TvEpisode, episode))!.TitleLinks);
+        var afterEpisodeRematch = await ComposeAsync(DetailEntityType.TvShow, show.Id);
+        Assert.Single(afterEpisodeRematch!.TitleLinks);
+        Assert.Single(afterEpisodeRematch.SequencePlacement!.Groups.SelectMany(group => group.TitleLinks));
+
+        connection.Execute("""
+            UPDATE canonical_values SET value = '5' WHERE entity_id = @show AND key = 'tvdb_id';
+            UPDATE canonical_values SET value = '6' WHERE entity_id = @asset AND key = 'tvdb_season_id';
+            """, ids);
+        var rematched = await ComposeAsync(DetailEntityType.TvSeason, show.SeasonTwo);
+        Assert.Empty(rematched!.TitleLinks);
+        Assert.Empty(rematched.SequencePlacement!.Groups.SelectMany(group => group.TitleLinks));
+    }
+
+    [Fact]
     public async Task EachSeasonOpensWithItsOwnEpisodesSelected()
     {
         var show = SeedShow("Northwatch");
