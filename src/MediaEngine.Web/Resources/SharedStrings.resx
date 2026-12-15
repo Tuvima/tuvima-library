@@ -10656,8 +10656,20 @@
     <value>Preparing the subtitle…</value>
   </data>
   <data name="AudioSubtitles_PreparingSubtitles" xml:space="preserve">
-    <value>Preparing subtitles…</value>
+    <value>Extracting embedded subtitles…</value>
   </data>
+  <data name="Video_InspectionPending" xml:space="preserve"><value>File inspection is incomplete.</value></data>
+  <data name="Video_ExtractionFailed" xml:space="preserve"><value>Some embedded subtitles could not be extracted.</value></data>
+  <data name="Video_RefreshFailed" xml:space="preserve"><value>Could not check subtitle availability.</value></data>
+  <data name="Video_NoSubtitles" xml:space="preserve"><value>No subtitles found.</value></data>
+  <data name="Video_TrackDetails" xml:space="preserve"><value>Track details</value></data>
+  <data name="Video_Preview" xml:space="preserve"><value>Subtitle preview</value></data>
+  <data name="Video_Loading" xml:space="preserve"><value>Loading subtitles…</value></data>
+  <data name="Video_PreviewFailed" xml:space="preserve"><value>Could not load the subtitle preview.</value></data>
+  <data name="Video_Next" xml:space="preserve"><value>Next line at</value></data>
+  <data name="Video_End" xml:space="preserve"><value>No more lines</value></data>
+  <data name="Video_Downloading" xml:space="preserve"><value>Downloading subtitles…</value></data>
+  <data name="Video_NetworkFailed" xml:space="preserve"><value>The connection was interrupted. Retry playback.</value></data>
   <data name="VideoPlaybackHost_SubtitleCanTBePrepared" xml:space="preserve">
     <value>This subtitle can't be shown right now. The video is playing as it was.</value>
   </data>
@@ -16365,7 +16377,7 @@
     <value>Made for your file</value>
   </data>
   <data name="PickResult_DifferentReleaseMayBeOutOfStep" xml:space="preserve">
-    <value>A different release, may be out of step</value>
+    <value>Timing may differ. Words could appear early or late.</value>
   </data>
   <data name="PickResult_FitsTheFilm" xml:space="preserve">
     <value>Fits the film</value>

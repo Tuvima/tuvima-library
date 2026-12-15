@@ -77,7 +77,8 @@ public static class FindAnotherResultMapper
 
         var checks = new List<AppPickCheck>
         {
-            offer.confidence >= sameReleaseConfidence
+            // SubDL's exact-name SDH score can land one ULP below 0.90 after adding format bonuses.
+            offer.confidence >= Math.BitDecrement(sameReleaseConfidence)
                 ? new(l["PickResult_MadeForYourFile"].Value, AppPickTone.Ok)
                 : new(l["PickResult_DifferentReleaseMayBeOutOfStep"].Value, AppPickTone.Warn),
         };
