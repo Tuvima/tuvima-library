@@ -46,6 +46,10 @@
     <AfterResults>
         @if (Results.Count > 0)
         {
+            @if (Presenter.Downloading && Presenter.ChoosingSourceId is not null)
+            {
+                <p role="status">@L["Video_Downloading"]</p>
+            }
             @if (Presenter.Response?.items.FirstOrDefault(item => item.is_current) is { } current)
             {
                 <AppButton Class="sfv__wrong" ButtonStyle="AppButtonStyle.Text" Disabled="@(Presenter.ChoosingSourceId is not null)" data-sfv-action="wrong"
@@ -126,7 +130,7 @@
         return FindAnotherResultMapper.ForSubtitle(item, L, mixedLanguages, LanguageName(item), SameReleaseConfidence, preview);
     }
 
-    // A row that has not been read is read when it is selected (the best match was read with the list).
+    // A row that has not been read is read when it is selected.
     private Task SelectAsync(AppPickResult row) =>
         Presenter.Response?.items.FirstOrDefault(item => KeyOf(item) == row.Key) is { } item ? Presenter.PreviewAsync(item) : Task.CompletedTask;
 

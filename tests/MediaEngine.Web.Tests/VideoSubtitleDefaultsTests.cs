@@ -347,7 +347,7 @@ public sealed class VideoSubtitleDefaultsHostTests : AsyncBunitContext
         public void Invalidate() { }
     }
 
-    private void Arrange(Action<SubtitleLanguageSettingsDto> configure, bool preferredManagedTrack, PlaybackManifestDto? manifest = null)
+    private void Arrange(Action<SubtitleLanguageSettingsDto> configure, bool preferredManagedTrack, PlaybackManifestDto? manifest = null, bool includeManaged = true)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddLogging();
@@ -356,7 +356,7 @@ public sealed class VideoSubtitleDefaultsHostTests : AsyncBunitContext
         configure(settings.Subtitles);
         var preferences = new Preferences(settings);
         var api = EngineApiClientStub.Create(stub => stub.SetHandler(nameof(IEngineApiClient.GetTextTracksAsync), _ =>
-            Task.FromResult<IReadOnlyList<TextTrackDto>>([new() { Id = _managedId, Kind = "Subtitle", Language = "fr", IsPreferred = preferredManagedTrack }])));
+            Task.FromResult<IReadOnlyList<TextTrackDto>>(includeManaged ? [new() { Id = _managedId, Kind = "Subtitle", Language = "fr", IsPreferred = preferredManagedTrack }] : [])));
         var playback = new PlaybackSessionController(null!, api, preferences: preferences);
         playback.RestoreState(new()
         {
@@ -485,6 +485,19 @@ public sealed class VideoSubtitleDefaultsHostTests : AsyncBunitContext
         subtitles.ForcedSubtitlesMode = PlaybackPreferenceValues.Always;
     }
 
+    [Theory]
+    [InlineData(null, "No subtitles found.")]
+    [InlineData("InspectionPending", "File inspection is incomplete.")]
+    [InlineData("ExtractionFailed", "Some embedded subtitles could not be extracted.")]
+    [InlineData("RefreshFailed", "Could not check subtitle availability.")]
+    public async Task TrackAvailabilityExplainsEmptyAndFailureStates(string? issue, string expected)
+    {
+        Arrange(_ => { }, false, Preparing(false) with { SubtitleIssue = issue }, includeManaged: false);
+        var cut = await OpenAudioAndSubtitlesAsync();
+        cut.WaitForAssertion(() => Assert.Equal(expected, cut.Find("[data-asv-subtitles-none]").TextContent.Trim()));
+        Assert.Empty(cut.FindAll("[data-asv-subtitles-preparing]"));
+    }
+
     [Fact]
     public async Task WhileTheEngineIsStillReadingSubtitles_TheSubtitlesColumnSaysSoInsteadOfNoSubtitles()
     {
@@ -492,7 +505,7 @@ public sealed class VideoSubtitleDefaultsHostTests : AsyncBunitContext
 
         var cut = await OpenAudioAndSubtitlesAsync();
 
-        cut.WaitForAssertion(() => Assert.Equal("Preparing subtitles…", cut.Find("[data-asv-column='subtitles'] [data-asv-subtitles-preparing]").TextContent.Trim()));
+        cut.WaitForAssertion(() => Assert.Equal("Extracting embedded subtitles…", cut.Find("[data-asv-column='subtitles'] [data-asv-subtitles-preparing]").TextContent.Trim()));
         Assert.Empty(cut.FindAll("[data-asv-subtitles-none]"));
         Assert.DoesNotContain("No subtitles in", cut.Markup);
     }

@@ -115,6 +115,7 @@ public sealed class PlaybackCapabilitiesService
 
         // Ingestion owns inspection. Request-time playback consumes durable facts only.
         MediaProbeResult? probe = null;
+        var preparationTimer = System.Diagnostics.Stopwatch.StartNew();
         var stored = await _playbackState.GetInspectionMetadataAsync(assetId, sourceHash, ct);
         if (!string.IsNullOrWhiteSpace(stored))
         {
@@ -357,6 +358,8 @@ public sealed class PlaybackCapabilitiesService
         }
 
         var (subtitleTracks, subtitlesPreparing) = await BuildSubtitleTracksAsync(assetId, probe, ct);
+        _logger.LogDebug("Manifest for {AssetId} in {ElapsedMs} ms, delivery {Delivery}, HLS {HlsStatus}, describe only {DescribeOnly}, embedded streams {StreamCount}, extracting {Extracting}",
+            assetId, preparationTimer.ElapsedMilliseconds, recommendedDelivery, hlsStatus, describeOnly, probe?.SubtitleStreams.Count, subtitlesPreparing);
         return new PlaybackManifestDto
         {
             DurationSeconds = durationSeconds,
@@ -378,6 +381,8 @@ public sealed class PlaybackCapabilitiesService
             AudioTracks = audioTracks,
             SubtitleTracks = subtitleTracks,
             SubtitlesPreparing = subtitlesPreparing,
+            SubtitleIssue = probe is null ? "InspectionPending"
+                : !subtitlesPreparing && probe.SubtitleStreams.Count > subtitleTracks.Count ? "ExtractionFailed" : null,
             Chapters = chapters,
             OfflineVariants = variants,
             Resume = resume,
