@@ -77,3 +77,17 @@ test('catalogue timeline restores a period, tracks scrolling, scopes jumps and d
   assert.equal(disposed, 1);
   assert.doesNotThrow(() => disconnect(root));
 });
+
+test('large timelines measure only logarithmically many section headings', () => {
+  let reads = 0;
+  const sections = Array.from({length: 10000}, (_, index) => ({
+    getBoundingClientRect() {
+      reads++;
+      return {top: (index - 9876) * 800, height: 800};
+    }
+  }));
+  const scroller = {scrollTop: 9876 * 800, scrollHeight: 8000000, clientHeight: 800,
+    getBoundingClientRect: () => ({top: 0, bottom: 800})};
+  assert.equal(activeTimelineSection(sections, scroller, 800), sections[9876]);
+  assert.ok(reads <= 16);
+});

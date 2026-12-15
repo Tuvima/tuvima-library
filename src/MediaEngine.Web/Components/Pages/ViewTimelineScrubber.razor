@@ -7,12 +7,33 @@
     [Parameter] public int? ActiveYear { get; set; }
     [Parameter] public int? ActiveMonth { get; set; }
     [Parameter] public EventCallback<ViewTimelineBucketDto> OnJump { get; set; }
-    private IReadOnlyList<TimelinePeriod> Periods => Buckets.Where(b => b.AssetCount > 0).GroupBy(b => b.Year).OrderByDescending(g => g.Key)
-        .Select(g => new TimelinePeriod(g.Key, g.Key.ToString(), g.Sum(b => b.AssetCount),
-            g.OrderByDescending(b => b.Month).Select(b => new TimelinePeriod(b.Month, CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedMonthName(b.Month), b.AssetCount)).ToList())).ToList();
-    private Task JumpAsync(TimelinePeriod period) {
-        var bucket = period.Key <= 12 ? Buckets.FirstOrDefault(b => b.Year == ActiveYear && b.Month == period.Key)
-            : Buckets.Where(b => b.Year == period.Key && b.AssetCount > 0).OrderByDescending(b => b.Month).FirstOrDefault();
+
+    private IReadOnlyList<ViewTimelineBucketDto>? _indexedBuckets;
+    private IReadOnlyList<TimelinePeriod> Periods = [];
+
+    protected override void OnParametersSet()
+    {
+        // View replaces the index on filter changes. Scroll updates only change the active keys.
+        if (ReferenceEquals(_indexedBuckets, Buckets))
+            return;
+
+        _indexedBuckets = Buckets;
+        Periods = Buckets.Where(bucket => bucket.AssetCount > 0)
+            .GroupBy(bucket => bucket.Year)
+            .OrderByDescending(year => year.Key)
+            .Select(year => new TimelinePeriod(year.Key, year.Key.ToString(), year.Sum(bucket => bucket.AssetCount),
+                year.OrderByDescending(bucket => bucket.Month)
+                    .Select(bucket => new TimelinePeriod(bucket.Month,
+                        CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedMonthName(bucket.Month), bucket.AssetCount))
+                    .ToList()))
+            .ToList();
+    }
+
+    private Task JumpAsync(TimelinePeriod period)
+    {
+        var year = period.ParentKey ?? period.Key;
+        var month = period.Children?.FirstOrDefault()?.Key ?? period.Key;
+        var bucket = Buckets.FirstOrDefault(item => item.Year == year && item.Month == month && item.AssetCount > 0);
         return bucket is null ? Task.CompletedTask : OnJump.InvokeAsync(bucket);
     }
 }

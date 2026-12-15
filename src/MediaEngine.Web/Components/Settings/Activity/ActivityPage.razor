@@ -1102,14 +1102,15 @@
     // The list starts again at the end of the chosen year or month, so the entries below it are that period and everything older.
     private Task JumpAsync(TimelinePeriod period)
     {
-        if (period.Key > 12)
+        if (period.ParentKey is null)
         {
             _jump = (period.Key, null);
             _activeYear = period.Key;
             _activeMonth = period.Children?.FirstOrDefault()?.Key;
         }
-        else if (_activeYear is { } year)
+        else if (period.ParentKey is { } year)
         {
+            _activeYear = year;
             _jump = (year, period.Key);
             _activeMonth = period.Key;
         }

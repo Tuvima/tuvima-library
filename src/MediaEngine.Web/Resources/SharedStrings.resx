@@ -1241,8 +1241,23 @@
   <data name="EditorExtrasMovePanel_MoveToEpisode" xml:space="preserve">
     <value>Move to episode</value>
   </data>
-  <data name="EditorHistoryTool_WhatHasHappenedToThis" xml:space="preserve">
-    <value>What has happened to this item.</value>
+  <data name="EditorHistoryTool_Milestones" xml:space="preserve">
+    <value>Milestones</value>
+  </data>
+  <data name="EditorHistoryTool_DetailedLog" xml:space="preserve">
+    <value>Detailed log</value>
+  </data>
+  <data name="EditorHistoryTool_Newer" xml:space="preserve">
+    <value>Newer events</value>
+  </data>
+  <data name="EditorHistoryTool_Older" xml:space="preserve">
+    <value>Older events</value>
+  </data>
+  <data name="EditorHistoryTool_Partial" xml:space="preserve">
+    <value>Showing part of the history</value>
+  </data>
+  <data name="EditorHistoryTool_Unavailable" xml:space="preserve">
+    <value>The history could not be read just now. Try again in a moment.</value>
   </data>
   <data name="EditorHistoryTool_LoadingThisItemSHistory" xml:space="preserve">
     <value>Loading this item's history</value>

@@ -87,7 +87,7 @@ public partial interface IEngineApiClient
     Task<LibraryItemDetailViewModel?> GetLibraryItemDetailAsync(Guid entityId, CancellationToken ct = default);
 
     /// <summary>GET /library/items/{entityId}/history - processing history timeline.</summary>
-    Task<(List<LibraryItemHistoryDto> Items, string? Error)> GetItemHistoryWithStatusAsync(Guid entityId, CancellationToken ct = default);
+    Task<(List<LibraryItemHistoryDto> Items, string? Error)> GetItemHistoryWithStatusAsync(Guid entityId, CancellationToken ct = default, bool detailed = false, long? beforeId = null);
 
     /// <summary>
     /// POST /library/items/deletion-preview - what deleting these titles would do (files, hand-picked collections, progress, space freed)
