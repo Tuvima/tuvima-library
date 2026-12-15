@@ -36,6 +36,50 @@ public sealed class ViewDocumentsPageTests : AsyncBunitContext
         Services.AddSingleton(new ViewMediaGrantService(new byte[32], TimeSpan.FromMinutes(1)));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MediaDocumentsMixByDateAndKeepTheirOwnActions(bool phone)
+    {
+        if (phone)
+        {
+            await Services.GetRequiredService<DeviceContextService>().InitialiseAsync(new DeviceContextSnapshot("mobile", "phone", true));
+        }
+        _handler.Assets = "{\"items\":[" + Item("receipt.txt", "text/plain", "Rail tickets") + "],\"has_more\":false}";
+        _handler.Attachments = """
+            [
+              {"extra_id":"11111111-1111-1111-1111-111111111111","title":"Shooting notes","format":"PDF","page_count":12,
+               "added":"2026-10-03T12:00:00Z","parent":"Harbour Light · S1 E3","parent_route":"/details/work/episode",
+               "media_type":"Episode","role":"Notes","automatic_tags":["Media","Episode","Notes","Harbour Light"],"personal_tags":["Research"],"missing":false},
+              {"extra_id":"22222222-2222-2222-2222-222222222222","title":"Tour booklet","format":"EPUB",
+               "added":"2026-09-02T12:00:00Z","parent":"Tide Lines","parent_route":"/details/musicalbum/album",
+               "media_type":"Album","role":"Booklet","automatic_tags":["Media","Album","Booklet","Tide Lines"],"personal_tags":[],"missing":true}
+            ]
+            """;
+        var cut = Render<ViewDocumentsPage>();
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll(".view-document-card").Count));
+        Assert.Equal(["Shooting notes", "Rail tickets", "Tour booklet"], cut.FindAll(".view-document-card__title").Select(element => element.TextContent));
+        Assert.Contains("12 pages", cut.Markup);
+        Assert.Contains("Unavailable", cut.Markup);
+        Assert.Equal("/details/work/episode", cut.Find(".document-parent").GetAttribute("href"));
+        cut.Find("select[aria-label='Format']").Change("PDF");
+        Assert.Equal("Shooting notes", cut.Find(".view-document-card__title").TextContent);
+        cut.Find("select[aria-label='Format']").Change("");
+        cut.Find("select[aria-label='Availability']").Change("missing");
+        Assert.Equal("Tour booklet", cut.Find(".view-document-card__title").TextContent);
+        cut.Find("select[aria-label='Availability']").Change("");
+        cut.FindAll("[aria-label='Document source'] button")[2].Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".view-document-card").Count));
+        Assert.Empty(cut.FindAll(".view-document-card__edit"));
+        cut.Find("select[aria-label='Attachment tag']").Change("Research");
+        Assert.Single(cut.FindAll(".view-document-card"));
+        cut.Find(".media-document button").Click();
+        Assert.Contains("Automatic tags", cut.Markup);
+        Assert.Contains("Personal tags", cut.Markup);
+        Assert.Contains("/engine-extra/11111111-1111-1111-1111-111111111111/file", cut.Markup);
+        Assert.Contains("/extras/11111111-1111-1111-1111-111111111111", cut.Markup);
+    }
+
     [Fact]
     public void ShowsALoadingStateBeforeTheDocumentsArrive()
     {
@@ -197,6 +241,7 @@ public sealed class ViewDocumentsPageTests : AsyncBunitContext
         private TaskCompletionSource<bool>? _gate;
         public List<string> Requests { get; } = [];
         public bool CanViewDocuments { get; set; } = true;
+        public string Attachments { get; set; } = "[]";
         public string Assets { get; set; } = "{\"items\":[],\"next_cursor\":null,\"has_more\":false}";
         public string Catalogue { get; set; } = "{\"tags\":[],\"correspondents\":[],\"document_types\":[],\"fields\":[]}";
 
@@ -217,6 +262,7 @@ public sealed class ViewDocumentsPageTests : AsyncBunitContext
                 "/view/preferences" => "{\"profile_id\":\"00000000-0000-0000-0000-000000000001\",\"scope\":1,\"scope_profile_id\":null,\"timeline_density\":1,\"viewer_info_open\":true,\"updated_at\":null}",
                 "/view/scopes" => "{\"scope\":{\"kind\":1,\"profile_id\":\"00000000-0000-0000-0000-000000000001\",\"was_fallback\":false},\"available_scopes\":[{\"kind\":1,\"profile_id\":\"00000000-0000-0000-0000-000000000001\",\"label\":\"Mine\",\"avatar_color\":null,\"avatar_url\":null}],\"can_browse_other_people\":false,\"can_view_documents\":"
                     + CanViewDocuments.ToString().ToLowerInvariant() + "}",
+                "/view/documents/attachments" => Attachments,
                 "/view/assets" => Assets,
                 "/view/catalogue" => Catalogue,
                 _ => "{\"owned\":[],\"shared_with_you\":[]}",

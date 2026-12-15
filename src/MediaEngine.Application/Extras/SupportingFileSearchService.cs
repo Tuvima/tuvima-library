@@ -20,7 +20,7 @@ public sealed record SupportingFileSearchMatch(ItemExtra Extra, DisplayWorkRow O
 /// found, so many matches in titles the profile cannot see never push the visible ones out; owners are looked up one page at a time in a
 /// single query.
 /// </summary>
-public sealed class SupportingFileSearchService(
+public sealed partial class SupportingFileSearchService(
     IItemExtraRepository extras,
     IMediaAssetRepository assets,
     IExtrasConfigurationSource? rules = null)

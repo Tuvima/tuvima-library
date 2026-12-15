@@ -1124,6 +1124,8 @@ PUT	/view/document-rules/{id:guid}	dashboard
 POST	/view/document-types	dashboard
 DELETE	/view/document-types/{id:guid}	dashboard
 PUT	/view/document-types/{id:guid}	dashboard
+GET	/view/documents/attachments	dashboard
+PUT	/view/documents/attachments/{id:guid}/tag	dashboard
 POST	/view/documents/bulk	dashboard
 GET	/view/documents/export	dashboard
 GET	/view/documents/inbox-summary	dashboard
