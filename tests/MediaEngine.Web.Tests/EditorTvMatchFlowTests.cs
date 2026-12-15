@@ -286,7 +286,7 @@ public sealed class EditorTvMatchFlowTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".tl-show-order")));
         cut.Find("[data-testid=match-change]").Click();
         cut.WaitForAssertion(() => Assert.Contains("shows:", _calls));
-        Assert.Contains("Saved show", cut.Find("[data-testid=match-saved-tv]").TextContent);
+        Assert.Contains("Saved show", cut.Find("[data-testid=match-saved-record]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=match-your-file]"));
     }
 

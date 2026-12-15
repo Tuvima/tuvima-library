@@ -38,6 +38,28 @@
             </p>
         }
 
+        @if (IsEntireShow && _previewFailed)
+        {
+            <AppAlert Severity="AppSeverity.Warning">@L["EditorMatchPanel_IncompleteShow"]</AppAlert>
+        }
+        @if (IsEntireShow && _showPreview is { } preview)
+        {
+            <section data-testid="show-child-preview">
+                <strong>@preview.ShowName</strong>
+                <p>@L["EditorMatchPanel_ShowSummary", preview.Files.Select(file => file.Season).OfType<int>().Distinct().Count(), preview.EpisodeCount, preview.Files.Count]</p>
+                @foreach (var season in preview.Files.GroupBy(file => file.Season).OrderBy(group => group.Key))
+                {
+                    <details open="@season.Any(file => file.Problem is not null)">
+                        <summary>@L["Common_Season"] @(season.Key?.ToString() ?? "—") · @season.Count()</summary>
+                        @foreach (var file in season)
+                        {
+                            <p>@file.FileName · E@(file.Number ?? "—") → @(file.Problem ?? file.Target)</p>
+                        }
+                    </details>
+                }
+            </section>
+        }
+
         @if (FlowOwnsRow)
         {
             @FlowHost()
@@ -646,28 +668,6 @@
             }
         }
 
-        @if (IsEntireShow && _previewFailed)
-        {
-            <AppAlert Severity="AppSeverity.Warning">@L["EditorMatchPanel_IncompleteShow"]</AppAlert>
-        }
-        @if (IsEntireShow && _showPreview is { } preview)
-        {
-            <section data-testid="show-child-preview">
-                <strong>@preview.ShowName</strong>
-                <p>@L["EditorMatchPanel_ShowSummary", preview.Files.Select(file => file.Season).OfType<int>().Distinct().Count(), preview.EpisodeCount, preview.Files.Count]</p>
-                @foreach (var season in preview.Files.GroupBy(file => file.Season).OrderBy(group => group.Key))
-                {
-                    <details open="@season.Any(file => file.Problem is not null)">
-                        <summary>@L["Common_Season"] @(season.Key?.ToString() ?? "—") · @season.Count()</summary>
-                        @foreach (var file in season)
-                        {
-                            <p>@file.FileName · E@(file.Number ?? "—") → @(file.Problem ?? file.Target)</p>
-                        }
-                    </details>
-                }
-            </section>
-        }
-
         // A matched item that is not being changed shows its staged note here; while searching, the note sits inside the search section.
         if (!_changing && IsMatched)
         {
@@ -686,13 +686,6 @@
                 <p class="tl-match__notmatched" data-testid="match-not-matched">@L["EditorHeader_NotMatched"]</p>
             }
 
-            @if (UsesTvBrowser && IsMatched && _current?.Record is { } saved)
-            {
-                <EditorMatchCard FallbackCover="@(IsEntireShow ? ShowCover : null)" Model="@EditorMatchCardModels.ForCurrent(_current, _kind, L)" Plain="true"
-                                 ResultLabel="@L["EditorMatchPanel_MatchedRecord"].Value" data-testid="match-saved-tv">
-                    <Extra>@saved.ProviderName · @saved.ProviderItemId</Extra>
-                </EditorMatchCard>
-            }
             @SearchSection()
         }
     };
