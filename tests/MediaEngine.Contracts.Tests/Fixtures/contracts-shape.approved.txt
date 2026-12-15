@@ -8011,6 +8011,25 @@ MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonListItemRespon
   biography: System.String | nullability=nullable | accessors=get,init
   occupation: System.String | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonMatchPreview
+  CreditedName: System.String | nullability=not-null | accessors=get,init
+  Roles: System.String | nullability=not-null | accessors=get,init
+  Qid: System.String | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Occupation: System.String | nullability=not-null | accessors=get,init
+  Language: System.String | nullability=not-null | accessors=get,init
+  Source: System.String | nullability=not-null | accessors=get,init
+  Warning: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonMatchRequest
+  Input: System.String | nullability=not-null | accessors=get,init
+  Confirmation: MediaEngine.Contracts.Persons.PersonMatchPreview | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonMatchResult
+  Message: System.String | nullability=not-null | accessors=get,init
+  Preview: MediaEngine.Contracts.Persons.PersonMatchPreview | nullability=nullable | accessors=get,init
+  Saved: System.Boolean | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonSummaryResponse
   Id: System.Guid | nullability=not-null | accessors=get,init
   Name: System.String | nullability=not-null | accessors=get,init

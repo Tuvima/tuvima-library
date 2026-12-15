@@ -5769,6 +5769,8 @@ body:has(.tl-editor-window) .tl-details-overlay__scroller,body:has(.tl-editor-wi
 .tl-editor-panel__body{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 .tl-editor-panel__body{padding:var(--tl-space-2) var(--tl-space-4)}
 
+.person-match button,.person-match a{min-height:var(--tl-tap-target-min)}
+.person-match a{display:inline-flex;align-items:center;align-self:flex-start}
 .tl-editor-details{display:flex;flex-direction:column;gap:var(--tl-space-5);padding:var(--tl-space-4)}
 .tl-editor-details__toolbar{display:flex;justify-content:flex-end}
 .tl-editor-details__group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--tl-space-3) var(--tl-space-5)}

@@ -18816,4 +18816,25 @@
   <data name="ViewDocumentsPage_Remove0" xml:space="preserve">
     <value>Remove {0}</value>
   </data>
+  <data name="PersonMatch_Heading" xml:space="preserve">
+    <value>Match person</value>
+  </data>
+  <data name="PersonMatch_Input" xml:space="preserve">
+    <value>Wikidata QID or Wikipedia article URL</value>
+  </data>
+  <data name="PersonMatch_Preview" xml:space="preserve">
+    <value>Preview match</value>
+  </data>
+  <data name="PersonMatch_Checking" xml:space="preserve">
+    <value>Checking identity…</value>
+  </data>
+  <data name="PersonMatch_Credit" xml:space="preserve">
+    <value>Credited as {0} · {1}</value>
+  </data>
+  <data name="PersonMatch_Save" xml:space="preserve">
+    <value>Save person match</value>
+  </data>
+  <data name="PersonMatch_Error" xml:space="preserve">
+    <value>Could not check the match. Reopen the person and try again.</value>
+  </data>
 </root>

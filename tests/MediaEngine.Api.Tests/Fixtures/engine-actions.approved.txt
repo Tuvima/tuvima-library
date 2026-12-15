@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1207 actions
+# 1208 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -898,6 +898,7 @@ POST	/notifications/mail-server/test	policy administrator	-
 POST	/notifications/read	policy administrator	-
 POST	/operations/{id:guid}/cancel	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.cancel)	-
 POST	/operations/{id:guid}/retry	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ingestion.retry)	-
+POST	/persons/{id:guid}/match	policy administrator	-
 POST	/playback/playing-now/retention	policy administrator	-
 POST	/playback/playing-now/stop-unwatched	policy administrator	-
 POST	/playback/playing-now/{id:guid}/stop	policy administrator	-
