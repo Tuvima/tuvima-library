@@ -9125,6 +9125,15 @@
   <data name="EditorNav_Label" xml:space="preserve">
     <value>Move around this title</value>
   </data>
+  <data name="EditorNav_EntireShow" xml:space="preserve">
+    <value>Entire show</value>
+  </data>
+  <data name="EditorMatchPanel_IncompleteShow" xml:space="preserve">
+    <value>Some episodes could not be verified. Check their numbers and files before changing the show.</value>
+  </data>
+  <data name="EditorMatchPanel_ShowSummary" xml:space="preserve">
+    <value>{0} seasons · {1} episodes · {2} files</value>
+  </data>
   <data name="EditorNav_Home" xml:space="preserve">
     <value>Go to {0}</value>
   </data>

@@ -159,22 +159,22 @@
 
 /* The rows are AppRowButtons, whose root does not carry this component's scope marker, so the row box itself (size, padding, hover, selected, plain)
    is styled in app.css under .tl-hnav__surface; what sits inside the row is this component's own markup and is styled here. A row's title is a 16/500 control (Look v3 D22). */
-.tl-hnav__option .tl-hnav__text > b {
+.tl-hnav__options .tl-hnav__text > b {
     font-size: var(--tl-font-size-sm);
     font-weight: var(--tl-font-weight-medium);
 }
 
-.tl-hnav__option .tl-hnav__still {
+.tl-hnav__options .tl-hnav__still {
     width: 5.5rem;
     height: 3.125rem;
     border-radius: var(--tl-radius-sm);
 }
 
-.tl-hnav__option .tl-hnav__still--square {
+.tl-hnav__options .tl-hnav__still--square {
     width: 3.125rem;
 }
 
-.tl-hnav__option.is-selected .tl-hnav__text > b {
+.tl-hnav__options .is-selected .tl-hnav__text > b {
     color: var(--tl-accent-primary-hover);
 }
 

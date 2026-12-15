@@ -10,6 +10,10 @@ namespace MediaEngine.Contracts.Editing;
 /// </summary>
 public sealed class ShowChildRematchTarget
 {
+    [JsonPropertyName("revision")]
+    public string? Revision { get; set; }
+
+
     [JsonPropertyName("series_id")]
     public string SeriesId { get; set; } = string.Empty;
 }
@@ -17,6 +21,16 @@ public sealed class ShowChildRematchTarget
 /// <summary>What "Re-match seasons and episodes" would cover for a show and a chosen TheTVDB show (a read, so the switch can say how many).</summary>
 public sealed class ShowChildRematchPreviewDto
 {
+    [JsonPropertyName("revision")]
+    public string? Revision { get; set; }
+
+    [JsonPropertyName("blocked")]
+    public bool Blocked { get; set; }
+
+    [JsonPropertyName("files")]
+    public IReadOnlyList<ShowChildFileDto> Files { get; set; } = [];
+
+
     [JsonPropertyName("entity_id")]
     public Guid EntityId { get; set; }
 
@@ -38,6 +52,13 @@ public sealed class ShowChildRematchPreviewDto
     [JsonPropertyName("not_found_count")]
     public int NotFoundCount { get; set; }
 }
+
+public sealed record ShowChildFileDto(
+    [property: JsonPropertyName("file_name")] string FileName,
+    [property: JsonPropertyName("season")] int? Season,
+    [property: JsonPropertyName("number")] string? Number,
+    [property: JsonPropertyName("target")] string? Target,
+    [property: JsonPropertyName("problem")] string? Problem);
 
 public static class EditSessionChildRematchTarget
 {

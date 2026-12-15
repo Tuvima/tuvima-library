@@ -571,6 +571,7 @@ internal sealed partial class DetailCompositionOrchestrator
         {
             var episodeCredits = await BuildTvCreditsAsync(rootWorkId ?? collectionId, ct);
             fullContributorGroups = episodeCredits.Count > 0 ? episodeCredits : contributorGroups;
+            fullContributorGroups = await ApplyShowPeopleAsync(fullContributorGroups, displayOverrides, ct);
             var inProgressCredits = tvInProgressEpisode is not null
                 ? await BuildTvCreditsAsync(Guid.Parse(tvInProgressEpisode.Id), ct) : fullContributorGroups;
             contributorGroups = inProgressCredits.Count > 0 ? inProgressCredits : fullContributorGroups;
