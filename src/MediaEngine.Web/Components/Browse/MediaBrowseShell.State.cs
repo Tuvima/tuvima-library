@@ -233,7 +233,7 @@ public partial class MediaBrowseShell
     private IReadOnlyList<WorkViewModel> SongTracks =>
         ActiveTableItems.Select(ToSongWork).ToList();
     private IReadOnlySet<Guid> SongFavoriteIds =>
-        ActiveTableItems.Where(item => item.IsFavorite).Select(item => item.EntityId).ToHashSet();
+        _savedSongs ?? ActiveTableItems.Where(item => item.IsFavorite).Select(item => item.EntityId).ToHashSet();
 
 
     private static string ResolveGrouping(string? requestedGrouping, BrowseTabPreset tab) =>

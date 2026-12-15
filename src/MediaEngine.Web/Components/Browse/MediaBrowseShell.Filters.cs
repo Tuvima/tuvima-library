@@ -139,9 +139,17 @@ public partial class MediaBrowseShell
 
     private async Task OnSortChanged(string value)
     {
+        if (value == TableSortOption)
+        {
+            return;
+        }
+
         _openFacetMenuKey = null;
         _sortBy = value;
-        _phoneSongSort = null;
+        if (IsMusicSongsGrouping)
+        {
+            SongsState.SetSongsSort(_activeProfileId, BrowseQueryBuilder.SongListSort(value));
+        }
         await NavigateAndReloadAsync();
     }
 
@@ -278,6 +286,12 @@ public partial class MediaBrowseShell
     private void ClearActiveGroupState()
     {
     }
+
+    private const string TableSortOption = "table";
+
+    private string SortMenuValue => IsMusicSongsGrouping
+        ? GetSortOptions().FirstOrDefault(option => BrowseQueryBuilder.SongListSort(option.Value) == SongListSort).Value ?? TableSortOption
+        : _sortBy;
 
     private IEnumerable<(string Value, string Label)> GetSortOptions() =>
         BrowseQueryBuilder.GetSortOptions(BehaviourTabId, _grouping);

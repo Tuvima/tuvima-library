@@ -265,9 +265,14 @@
                         <span class="browse-shell__display-label">@L["Common_Display"]</span>
                         <AppSelect
                                    AriaLabel="@L["Common_Sort"].Value"
-                                   Value="@_sortBy"
+                                   Value="@SortMenuValue"
                                    ValueChanged="OnSortChanged"
                                    Class="browse-shell__sort">
+                            @if (SortMenuValue == TableSortOption && SongListSort.Column is { } column)
+                            {
+                                var direction = SongListSort.Descending ? L["SongsHeader_Descending"] : L["SongsHeader_Ascending"];
+                                <AppSelectItem T="string" Value="@TableSortOption">@SongTable.ColumnLabel(column, L) · @direction</AppSelectItem>
+                            }
                             @foreach (var option in GetSortOptions())
                             {
                                 <AppSelectItem T="string" @key="option.Value" Value="@option.Value">@option.Label</AppSelectItem>
@@ -379,7 +384,8 @@
                                   SearchText="@_searchText"
                                   SearchTextChanged="OnPhoneSongsSearchAsync"
                                   Sort="@SongListSort"
-                                  SortChanged="OnPhoneSongsSortAsync"
+                                  SortChanged="OnSongsSortAsync"
+                                  RestoreSort="@(SongsState.SongsSort(_activeProfileId) is null)"
                                   FavoritesOnly="@IsSecondaryQuickFilterSelected"
                                   FavoritesOnlyChanged="OnSecondaryQuickFilterChanged"
                                   Genres="@GenreFacets"
@@ -396,6 +402,7 @@
                       AriaLabel="@L["Common_Songs"].Value"
                       ProfileId="@_activeProfileId"
                       Sort="@SongListSort"
+                      OnSortChanged="OnSongsSortAsync"
                       PhoneLetterIndex="@UsePhoneSongsHeader"
                       CurrentWorkId="@Playback.CurrentItem?.WorkId"
                       IsPlaying="@Playback.IsPlaying"
