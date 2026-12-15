@@ -519,18 +519,20 @@ public partial class SongTable
 
     private bool IsColumnVisible(SongColumn column) => _layout.Any(layout => layout.Column == column);
 
-    private string ColumnLabel(SongColumn column) => column switch
+    private string ColumnLabel(SongColumn column) => ColumnLabel(column, L);
+
+    internal static string ColumnLabel(SongColumn column, Microsoft.Extensions.Localization.IStringLocalizer localizer) => column switch
     {
         SongColumn.Number => "#",
-        SongColumn.Song => L["Common_Song"].Value,
-        SongColumn.Artist => L["ListenPage_Artist"].Value,
-        SongColumn.Album => L["ListenPage_Album"].Value,
-        SongColumn.DateAdded => L["SongTable_DateAdded"].Value,
-        SongColumn.Plays => L["SongTable_Plays"].Value,
-        SongColumn.Genre => L["SongTable_Genre"].Value,
-        SongColumn.Status => L["SongTable_Status"].Value,
-        SongColumn.Favorite => L["Glossary_Favorite"].Value,
-        SongColumn.Time => L["Common_Time"].Value,
+        SongColumn.Song => localizer["Common_Song"].Value,
+        SongColumn.Artist => localizer["ListenPage_Artist"].Value,
+        SongColumn.Album => localizer["ListenPage_Album"].Value,
+        SongColumn.DateAdded => localizer["SongTable_DateAdded"].Value,
+        SongColumn.Plays => localizer["SongTable_Plays"].Value,
+        SongColumn.Genre => localizer["SongTable_Genre"].Value,
+        SongColumn.Status => localizer["SongTable_Status"].Value,
+        SongColumn.Favorite => localizer["Glossary_Favorite"].Value,
+        SongColumn.Time => localizer["Common_Time"].Value,
         _ => string.Empty,
     };
 

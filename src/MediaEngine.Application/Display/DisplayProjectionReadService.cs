@@ -90,18 +90,9 @@ public sealed class DisplayProjectionReadService : IRawDisplayProjectionReadServ
     public Task<IReadOnlyList<DisplayJourneyRow>> LoadStatesAsync(Guid? profileId, string? lane, CancellationToken ct) =>
         _journey.LoadAsync(profileId, lane, ct, includeCompleted: true);
 
-    public async Task<IReadOnlySet<Guid>> LoadFavoriteWorkIdsAsync(Guid? profileId, CancellationToken ct)
-    {
-        var cacheKey = $"display:favorites:{profileId?.ToString("N") ?? "shared"}";
-        if (_cache.TryGetValue(cacheKey, out IReadOnlySet<Guid>? cached) && cached is not null)
-        {
-            return cached;
-        }
-
-        var rows = await _favorites.LoadAsync(profileId, ct);
-        _cache.Set(cacheKey, rows, ProjectionCacheDuration);
-        return rows;
-    }
+    // Read the profile's current song IDs even when the catalogue itself comes from the shared cache.
+    public Task<IReadOnlySet<Guid>> LoadFavoriteWorkIdsAsync(Guid? profileId, CancellationToken ct) =>
+        _favorites.LoadAsync(profileId, ct);
 
     public async Task<IReadOnlyList<DisplayHomeCollectionRow>> LoadHomeCollectionsAsync(Guid? profileId, CancellationToken ct)
     {

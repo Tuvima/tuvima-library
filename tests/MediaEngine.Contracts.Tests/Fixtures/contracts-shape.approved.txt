@@ -3804,6 +3804,7 @@ MediaEngine.Contracts.Editing.MediaEngine.Contracts.Editing.EditorMatchLocalEvid
 MediaEngine.Contracts.Editing.MediaEngine.Contracts.Editing.EditorMatchMessageCodes
 
 MediaEngine.Contracts.Editing.MediaEngine.Contracts.Editing.EditorMatchPlacementDto
+  AlbumUnresolved: System.Boolean | nullability=not-null | accessors=get,init
   DestinationId: System.Guid? | nullability=nullable | accessors=get,init
   ParentLabel: System.String | nullability=nullable | accessors=get,init
   CurrentParentLabel: System.String | nullability=nullable | accessors=get,init
@@ -12720,6 +12721,8 @@ MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.TastePersonDto
   ProfileId: System.String | nullability=not-null | accessors=get,set
   Person: System.String | nullability=nullable | accessors=get,set
   IsYou: System.Boolean | nullability=not-null | accessors=get,set
+  LikeCount: System.Int32? | nullability=nullable | accessors=get,set
+  DislikeCount: System.Int32? | nullability=nullable | accessors=get,set
   Genres: System.Collections.Generic.List<MediaEngine.Contracts.Taste.TasteItemDto> | nullability=not-null | accessors=get,set
   Moods: System.Collections.Generic.List<MediaEngine.Contracts.Taste.TasteItemDto> | nullability=not-null | accessors=get,set
   Eras: System.Collections.Generic.List<MediaEngine.Contracts.Taste.TasteItemDto> | nullability=not-null | accessors=get,set

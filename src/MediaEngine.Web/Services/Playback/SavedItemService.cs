@@ -135,13 +135,39 @@ public sealed class SavedItemService(IEngineApiClient apiClient, DashboardSessio
         return true;
     }
 
+    private readonly SemaphoreSlim _toggleGate = new(1, 1);
+
     public async Task<SavedItemMembership?> ToggleAsync(
         ProfileEntityKind entityKind,
         Guid entityId,
         CancellationToken ct = default)
     {
+        var profile = session?.ActiveProfileId;
+        await _toggleGate.WaitAsync(ct);
+        try
+        {
+            return profile == session?.ActiveProfileId
+                ? await ToggleCoreAsync(entityKind, entityId, ct)
+                : null;
+        }
+        finally
+        {
+            _toggleGate.Release();
+        }
+    }
+
+    private async Task<SavedItemMembership?> ToggleCoreAsync(
+        ProfileEntityKind entityKind,
+        Guid entityId,
+        CancellationToken ct = default)
+    {
         // Toggle checks the Engine directly so a stale cache can never flip the wrong way.
+        var profile = session?.ActiveProfileId;
         var existing = await apiClient.GetSavedItemAsync(entityKind, entityId, ct);
+        if (profile != session?.ActiveProfileId)
+        {
+            return null;
+        }
         var current = new SavedItemMembership(entityKind, entityId, existing is not null);
         var succeeded = current.IsSaved
             ? await apiClient.RemoveSavedItemAsync(entityKind, entityId, ct)

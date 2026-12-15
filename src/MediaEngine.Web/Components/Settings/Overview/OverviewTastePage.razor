@@ -13,7 +13,7 @@
 @* Personal > Overview > Taste (D34): what the Library has learned about a person's taste, in plain groups. A person removes or adds
    values on their own taste; everyone else's is read-only. Administrators get a Scope filter (Me, a household, a person or Everyone);
    the Engine decides what each person may see, so the filter only offers choices and never grants anything. A Kids profile sees
-   its own taste but cannot change it. Everything is worked out on this machine from finished titles; the genre donut, the "You love"
+   its own taste but cannot change it. Everything is worked out on this machine from personal activity; the genre donut, the activity
    sentence, the format mix and the monthly shifts need no AI. *@
 <div class="taste-page" data-settings-taste>
     @if (ShowScopeFilter)
@@ -72,8 +72,25 @@
                     }
                     else
                     {
-                        <p class="taste-page__sentence taste-page__sentence--waiting" data-taste-waiting>@(person.IsYou ? "Your taste appears here after you finish a few titles." : "Their taste appears here after they finish a few titles.")</p>
+                        <p class="taste-page__sentence taste-page__sentence--waiting" data-taste-waiting>@(person.IsYou ? "Your activity summary will appear here as you watch, read or listen." : "Their activity summary will appear here as they watch, read or listen.")</p>
                     }
+
+                    <section aria-label="Explicit ratings">
+                        <h3>@L["OverviewTastePage_Ratings"]</h3>
+                        @if (person.LikeCount is null || person.DislikeCount is null)
+                        {
+                            <p>@L["OverviewTastePage_RatingsUnavailable"]</p>
+                        }
+                        else if (person.LikeCount + person.DislikeCount == 0)
+                        {
+                            <p>@(person.IsYou ? L["OverviewTastePage_Unrated"].Value : L["OverviewTastePage_UnratedOther"].Value)</p>
+                        }
+                        else
+                        {
+                            <p>@L["OverviewTastePage_Likes"] · @person.LikeCount</p>
+                            <p>@L["OverviewTastePage_Dislikes"] · @person.DislikeCount</p>
+                        }
+                    </section>
 
                     @if (slices.Count > 0 || formats.Count > 0)
                     {
@@ -97,12 +114,27 @@
 
                     <section class="taste-block taste-block--tastes" aria-label="@L["OverviewTastePage_KeyTastes"].Value" data-taste-key-tastes>
                         <h3 class="taste-block__title">@L["OverviewTastePage_KeyTastes"]</h3>
-                        @foreach (var group in Groups)
+                        <label>@L["OverviewTastePage_Category"]
+                            <AppSelect Native="true" Value="@CategoryFor(person)" ValueChanged="@(value => _categories[person.ProfileId] = value ?? TasteValues.Genres)" aria-label="Taste category">
+                                @foreach (var option in Groups)
+                                {
+                                    <option value="@option.Key">@option.Label</option>
+                                }
+                            </AppSelect>
+                        </label>
+                        @foreach (var group in Groups.Where(group => group.Key == CategoryFor(person)))
                         {
-                            var items = ItemsFor(person, group.Key);
+                            var query = _search.GetValueOrDefault((person.ProfileId, group.Key), string.Empty);
+                            var items = ItemsFor(person, group.Key).Where(item => item.Value.Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToList();
                             <section class="taste-group" data-taste-group="@group.Key" aria-label="@group.Label">
                                 <h4 class="taste-group__title">@group.Label</h4>
-                                @if (items.Count == 0)
+                                <AppTextField Label="@L["OverviewTastePage_SearchGroup", group.Label.ToLowerInvariant()].Value" Value="@query"
+                                              ValueChanged="@(value => _search[(person.ProfileId, group.Key)] = value ?? string.Empty)" />
+                                @if (items.Count == 0 && query.Length > 0)
+                                {
+                                    <p>@L["OverviewTastePage_NoMatches"]</p>
+                                }
+                                else if (items.Count == 0)
                                 {
                                     <p class="taste-group__empty" data-taste-empty>@(editable ? $"Nothing here yet. Add {group.Article} below." : "Nothing here yet.")</p>
                                 }
@@ -202,6 +234,10 @@
 @code {
     private const string MeScope = "me";
     private const int SuggestionLimit = 6;
+
+    private readonly Dictionary<(string Profile, string Group), string> _search = [];
+    private readonly Dictionary<string, string> _categories = [];
+    private string CategoryFor(TastePersonDto person) => _categories.GetValueOrDefault(person.ProfileId, TasteValues.Genres);
 
     private sealed record TasteGroupDef(string Key, string Label, string Article, string? Help);
 

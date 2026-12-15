@@ -88,6 +88,42 @@ public sealed class ProfileAndSavedItemServiceTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task RapidSongToggles_ReadTheLastCompletedWrite()
+    {
+        var song = Guid.NewGuid();
+        var firstWrite = new TaskCompletionSource<ProfileStateMutationDto?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var saved = false;
+        var reads = 0;
+        var api = EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.GetSavedItemAsync), _ =>
+            {
+                reads++;
+                return Task.FromResult<ProfileSavedItemDto?>(saved
+                    ? new(ProfileEntityKind.Song, song, DateTimeOffset.UtcNow, null)
+                    : null);
+            });
+            stub.SetHandler(nameof(IEngineApiClient.SaveItemAsync), _ => firstWrite.Task);
+            stub.SetHandler(nameof(IEngineApiClient.RemoveSavedItemAsync), _ =>
+            {
+                saved = false;
+                return Task.FromResult(true);
+            });
+        });
+        var service = new SavedItemService(api);
+        var first = service.ToggleAsync(ProfileEntityKind.Song, song);
+        var second = service.ToggleAsync(ProfileEntityKind.Song, song);
+        var third = service.ToggleAsync(ProfileEntityKind.Song, song);
+        Assert.Equal(1, reads);
+        saved = true;
+        firstWrite.SetResult(new(ProfileEntityKind.Song, song, true, null, DateTimeOffset.UtcNow));
+        Assert.True((await first)!.IsSaved);
+        Assert.False((await second)!.IsSaved);
+        Assert.True((await third)!.IsSaved);
+        Assert.Equal(3, reads);
+    }
+
+    [Fact]
     public async Task SavedItemToggle_UsesProfileStateAndNeverCreatesACollection()
     {
         var saved = false;

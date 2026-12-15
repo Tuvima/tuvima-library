@@ -5,6 +5,17 @@ namespace MediaEngine.Web.Tests;
 /// <summary>The song table's sort rules (spec music-table-and-reader-frame D5).</summary>
 public sealed class SongTableSortTests
 {
+    [Fact]
+    public void ReturningToSongs_RestoresDirectionOnlyForTheSameProfile()
+    {
+        var state = new MediaEngine.Web.Services.Playback.ListenPageState();
+        var profile = Guid.NewGuid();
+        var choice = new SongSortState(SongColumn.Artist, true);
+        state.SetSongsSort(profile, choice);
+        Assert.Null(state.SongsSort(Guid.NewGuid()));
+        Assert.Equal(choice, state.SongsSort(profile));
+    }
+
     private static SongRow Row(
         string id,
         string title,

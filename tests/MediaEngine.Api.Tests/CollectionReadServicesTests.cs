@@ -712,6 +712,13 @@ public sealed class CollectionReadServicesTests : IDisposable
         Release(first.AlbumWorkId, original);
         Release(second.AlbumWorkId, original);
         Release(other.AlbumWorkId, alternate);
+        db.Execute("""
+            INSERT INTO canonical_values(entity_id,key,value,last_scored_at)
+            VALUES (@Root,'artist','The Artist',CURRENT_TIMESTAMP)
+            """, new[] { first, second, other }.Select(track => new { Root = track.AlbumWorkId }));
+        var artist = Assert.Single(await _browse.GetSystemViewGroupsAsync("Music", "artist", default));
+        Assert.Equal(2, artist.AlbumCount);
+        Assert.Equal(2, artist.PreviewItems.Count);
         var selected = await _browse.SelectMusicAlbumAsync(first.AlbumWorkId, null, default);
         Assert.NotNull(selected);
         Assert.Equal(new HashSet<Guid> { first.TrackWorkId, second.TrackWorkId }, selected.TrackIds.ToHashSet());
@@ -958,6 +965,58 @@ public sealed class CollectionReadServicesTests : IDisposable
         Assert.Equal(seeded.AlbumWorkId, group.RootWorkId);
         Assert.Equal(seeded.AlbumWorkId, Assert.Single(detailRows).RootWorkId);
         Assert.Equal(seeded.AlbumWorkId, projected.RootWorkId);
+    }
+
+    [Fact]
+    public async Task ArtistAlbums_SharedPreferredCoverAppearsOnceWhileBothAlbumsCount()
+    {
+        var first = await SeedMusicHierarchyAsync();
+        var second = await SeedMusicHierarchyAsync();
+        var artworkId = Guid.NewGuid();
+        using var connection = _database.CreateConnection();
+        await connection.ExecuteAsync(
+            """
+            UPDATE canonical_values SET value = 'Second Album' WHERE entity_id = @Second AND key = 'album';
+            INSERT INTO canonical_values (entity_id, key, value, last_scored_at) VALUES
+                (@First, 'artist', 'The Artist', @Now), (@Second, 'artist', 'The Artist', @Now);
+            INSERT INTO artwork_assets (id, content_hash, original_path) VALUES (@Art, 'shared', 'cover.jpg');
+            INSERT INTO entity_artwork_links (id, entity_id, entity_type, artwork_asset_id, role, is_preferred)
+            VALUES (randomblob(16), @First, 'Work', @Art, 'Primary', 1),
+                   (randomblob(16), @Second, 'Work', @Art, 'Primary', 1);
+            """, new { First = first.AlbumWorkId, Second = second.AlbumWorkId, Art = artworkId, Now = DateTimeOffset.UtcNow.ToString("O") });
+
+        var group = Assert.Single(await _browse.GetSystemViewGroupsAsync("Music", "artist", CancellationToken.None));
+        Assert.Equal(2, group.AlbumCount);
+        Assert.Equal($"/api/v1/display/artwork/assets/{artworkId:D}/content", Assert.Single(group.PreviewItems).ImageUrl);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(7)]
+    public async Task ArtistAlbums_CountAndSampleTheSameAlbumsAcrossTracks(int albumCount)
+    {
+        using var connection = _database.CreateConnection();
+        for (var album = 0; album < albumCount; album++)
+        {
+            for (var track = 0; track < 2; track++)
+            {
+                var seeded = await SeedMusicHierarchyAsync($"Track {track}", artist: $"Band {album}");
+                // One credited artist across same-titled releases by different album artists.
+                await connection.ExecuteAsync(
+                    """
+                    INSERT INTO canonical_values (entity_id, key, value, last_scored_at)
+                    VALUES (@AssetId, 'artist', 'Guest', @Now);
+                    """, new { seeded.AssetId, Now = DateTimeOffset.UtcNow.ToString("O") });
+            }
+        }
+
+        var group = Assert.Single(await _browse.GetSystemViewGroupsAsync("Music", "artist", CancellationToken.None));
+        Assert.Equal(albumCount, group.AlbumCount);
+        Assert.Equal(Math.Min(albumCount, 4), group.PreviewItems.Count);
+        Assert.Equal(group.PreviewItems.Count, group.PreviewItems.Select(item => item.ImageUrl).Distinct().Count());
     }
 
     [Theory]
