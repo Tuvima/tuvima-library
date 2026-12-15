@@ -9,6 +9,15 @@ public sealed class TasteOverridesTests
 {
     private static readonly Guid Person = Guid.NewGuid();
 
+    [Fact]
+    public void NumericProviderIdsAreNotGenres()
+    {
+        Assert.Null(TasteOverrides.Normalize(TasteGroups.Genre, " 878 "));
+        var items = TasteOverrides.Items(new Dictionary<string, double> { ["18"] = 1, ["2 tone"] = 0.5 },
+            [new TasteOverride(Person, TasteGroups.Genre, "878", TasteOverrideActions.Added)], TasteGroups.Genre);
+        Assert.Equal("2 tone", Assert.Single(items).Value);
+    }
+
     [Theory]
     [InlineData("  Sci-Fi  ", "sci-fi")]
     [InlineData("Slow   Burn", "slow burn")]

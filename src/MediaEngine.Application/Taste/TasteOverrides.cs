@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using MediaEngine.Contracts.Taste;
 using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Text;
 
 namespace MediaEngine.Application.Taste;
 
@@ -29,7 +30,8 @@ public static partial class TasteOverrides
     public static string? Normalize(string storedGroup, string? value)
     {
         var text = value is null ? string.Empty : WhitespaceRun().Replace(value.Trim(), " ").ToLowerInvariant();
-        if (text.Length == 0 || text.Length > MaxValueLength || text.Any(char.IsControl))
+        if (text.Length == 0 || text.Length > MaxValueLength || text.Any(char.IsControl)
+            || (storedGroup == TasteGroups.Genre && GenreLabels.IsProviderId(text)))
         {
             return null;
         }
@@ -63,6 +65,11 @@ public static partial class TasteOverrides
                      .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
         {
             var key = pair.Key.Trim();
+            if (storedGroup == TasteGroups.Genre && GenreLabels.IsProviderId(key))
+            {
+                continue;
+            }
+
             if (!removed.Contains(key) && seen.Add(key))
             {
                 items.Add(new TasteItemDto(key, Math.Round(pair.Value, 4), TasteValues.SourceLearned));
@@ -71,7 +78,7 @@ public static partial class TasteOverrides
 
         foreach (var value in added.Order(StringComparer.OrdinalIgnoreCase))
         {
-            if (seen.Add(value))
+            if ((storedGroup != TasteGroups.Genre || !GenreLabels.IsProviderId(value)) && seen.Add(value))
             {
                 items.Add(new TasteItemDto(value, null, TasteValues.SourceAdded));
             }
