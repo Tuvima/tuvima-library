@@ -96,6 +96,10 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
 
         var language = _configLoader.LoadCore().Language?.Metadata ?? "en";
 
+        var role = MapRole(expectedRole);
+        _logger.LogDebug("Resolving person for {Role} with work hint {HasWorkHint} and external ID {HasExternalId}",
+            role, !string.IsNullOrWhiteSpace(workTitle), !string.IsNullOrWhiteSpace(externalId?.Value));
+
         if (externalId is not null && !string.IsNullOrWhiteSpace(externalId.Value)
             && await FindByExternalIdAsync(externalId, name, language, ct).ConfigureAwait(false) is { } byId)
         {
@@ -122,7 +126,7 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
                 new TwPersonSearchRequest
                 {
                     Name = name,
-                    Role = MapRole(expectedRole),
+                    Role = role,
                     TitleHint = workTitle,
                     Language = language,
                     AcceptThreshold = AutoAcceptThreshold,
@@ -235,11 +239,11 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
 
                 var found = new PersonSearchResult(items[0].Id, items[0].Label ?? name, 1.0);
                 _matchedByExternalId.Set(key, found);
-                _logger.LogInformation(
-                    "Person reconciliation found '{Name}' by {Property} ID -> {QID}", name, externalId.WikidataPropertyId, found.WikidataQid);
+                _logger.LogInformation("Person reconciliation matched by external ID");
                 return found;
             }
 
+            _logger.LogDebug("External ID lookup returned {Count} candidates without a match, trying name search", items.Count);
             _notFoundByExternalId.Set(key, true);
             return null;
         }
@@ -248,7 +252,7 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
         catch (Exception ex)
         {
             // Best effort: when the ID look-up cannot run, the name search still gets its turn.
-            _logger.LogDebug(ex, "MusicBrainz artist ID look-up failed for '{Name}'; falling back to the name search", name);
+            _logger.LogDebug("External ID lookup failed with {ErrorType}, trying name search", ex.GetType().Name);
             return null;
         }
     }
@@ -505,6 +509,11 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
             return true;
         }
 
+        return OccupationMatchesRole(expectedRole, ResolveLabels(result.Occupations, evidenceLabels));
+    }
+
+    public static bool OccupationMatchesRole(string expectedRole, IEnumerable<string> occupations)
+    {
         var acceptedTerms = expectedRole.Trim().ToLowerInvariant() switch
         {
             "author" => new[] { "author", "writer", "novelist", "poet", "journalist", "playwright" },
@@ -518,7 +527,7 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
             _ => Array.Empty<string>(),
         };
 
-        return acceptedTerms.Length > 0 && ResolveLabels(result.Occupations, evidenceLabels).Any(occupation =>
+        return acceptedTerms.Length > 0 && occupations.Any(occupation =>
             acceptedTerms.Any(term => occupation.Equals(term, StringComparison.OrdinalIgnoreCase)
                 || occupation.EndsWith(" " + term, StringComparison.OrdinalIgnoreCase)
                 || occupation.StartsWith(term + "-", StringComparison.OrdinalIgnoreCase)

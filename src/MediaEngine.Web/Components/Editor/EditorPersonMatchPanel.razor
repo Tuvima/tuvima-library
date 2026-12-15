@@ -1,0 +1,63 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Persons
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="tl-editor-details person-match" aria-label="@L["PersonMatch_Heading"].Value">
+    @if (_result?.Saved != true)
+    {
+        <AppTextField Label="@L["PersonMatch_Input"].Value" MaxLength="1024"
+                      Value="@_input" ValueChanged="ChangeInput" Disabled="_busy" />
+        <AppButton OnClick="@(() => LookupAsync(null))" Disabled="@(_busy || string.IsNullOrWhiteSpace(_input))">@L["PersonMatch_Preview"]</AppButton>
+    }
+    <div role="status">@(_busy ? L["PersonMatch_Checking"].Value : _result?.Message)</div>
+    @if (_result?.Preview is { } candidate)
+    {
+        <section class="person-match__preview">
+            <h3>@candidate.Name (@candidate.Qid)</h3>
+            <p>@candidate.Occupation</p>
+            <p>@L["PersonMatch_Credit", candidate.CreditedName, candidate.Roles]</p>
+            <AppLink Href="@candidate.Source" Target="_blank">@(new Uri(candidate.Source).Host) · @candidate.Language</AppLink>
+            @if (candidate.Warning is not null)
+            {
+                <AppAlert Severity="AppSeverity.Warning">@candidate.Warning</AppAlert>
+            }
+            <div class="person-match__actions">
+                <AppButton OnClick="@(() => LookupAsync(candidate))" Disabled="_busy">@L["PersonMatch_Save"]</AppButton>
+                <AppButton OnClick="@(() => ChangeInput(string.Empty))" Disabled="_busy" ButtonStyle="AppButtonStyle.Text">@L["Search_Cancel"]</AppButton>
+            </div>
+        </section>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid PersonId { get; set; }
+
+    private string _input = string.Empty;
+    private PersonMatchResult? _result;
+    private bool _busy;
+
+    private void ChangeInput(string? value)
+    {
+        _input = value ?? string.Empty;
+        _result = null;
+    }
+
+    private async Task LookupAsync(PersonMatchPreview? confirmation)
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        try
+        {
+            _result = await Api.MatchPersonAsync(PersonId, new PersonMatchRequest(_input, confirmation))
+                ?? new PersonMatchResult(L["PersonMatch_Error"].Value);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

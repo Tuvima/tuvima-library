@@ -192,6 +192,11 @@ public sealed partial class ReconciliationAdapter
 
         // Inject language-specific label (Len) and description (Den) magic suffixes.
         var language = _configLoader?.LoadCore().Language.Metadata ?? "en";
+        if (!allProps.Contains("P31"))
+        {
+            allProps.Add("P31");
+        }
+
         allProps.Add($"L{language}");
         allProps.Add($"D{language}");
 
@@ -233,13 +238,18 @@ public sealed partial class ReconciliationAdapter
         // Failures never block — an empty list is returned and execution continues.
         // Use "biography" as the claim key so MetadataHarvestingService.HandlePersonEnrichmentAsync
         // can locate the value — it looks for key "biography", not "description".
-        var wikiPersonClaims = await FetchWikipediaDescriptionAsync(qid, language, ct,
-            claimKey: MetadataFieldConstants.Biography)
-            .ConfigureAwait(false);
-        claims.AddRange(wikiPersonClaims);
+        if (extPersonProps?.TryGetValue("P31", out var types) == true &&
+            types.Any(type => (type.Value?.EntityId ?? type.Value?.RawValue) == "Q5"))
+        {
+            claims.AddRange(await FetchWikipediaDescriptionAsync(qid, language, ct,
+                claimKey: MetadataFieldConstants.Biography).ConfigureAwait(false));
+        }
+        else
+        {
+            _logger.LogDebug("Skipped Wikipedia biography because human identity was unverified");
+        }
 
-        _logger.LogInformation("{Provider}: fetched {Count} person claims for QID {QID}",
-            Name, claims.Count, qid);
+        _logger.LogInformation("Fetched {Count} Wikidata person claims", claims.Count);
 
         return claims;
     }
@@ -302,9 +312,16 @@ public sealed partial class ReconciliationAdapter
 
             var resultClaims = new List<ProviderClaim>
             {
-                new(claimKey, StripLeadingMediaWikiHeadings(summary.Extract), ClaimConfidence.Description),
-                new("wikipedia_url", summary.ArticleUrl ?? "", 1.0),
+                new(claimKey, StripLeadingMediaWikiHeadings(summary.Extract), ClaimConfidence.Description, resolvedLang)
+                    { SourceProviderId = WellKnownProviders.Wikipedia },
+                new("wikipedia_url", summary.ArticleUrl ?? "", 1.0, resolvedLang)
+                    { SourceProviderId = WellKnownProviders.Wikipedia },
             };
+
+            if (claimKey == MetadataFieldConstants.Biography)
+            {
+                return resultClaims;
+            }
 
             // Fetch Wikipedia Plot/Synopsis section for richer LLM analysis.
             try
