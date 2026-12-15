@@ -96,8 +96,9 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
 
         var language = _configLoader.LoadCore().Language?.Metadata ?? "en";
 
-        _logger.LogDebug("Resolving {Name} as {Role} for {Work} in {Language} using {Property}",
-            name, expectedRole, workTitle, language, externalId?.WikidataPropertyId ?? "name search");
+        var role = MapRole(expectedRole);
+        _logger.LogDebug("Resolving person for {Role} with work hint {HasWorkHint} and external ID {HasExternalId}",
+            role, !string.IsNullOrWhiteSpace(workTitle), !string.IsNullOrWhiteSpace(externalId?.Value));
 
         if (externalId is not null && !string.IsNullOrWhiteSpace(externalId.Value)
             && await FindByExternalIdAsync(externalId, name, language, ct).ConfigureAwait(false) is { } byId)
@@ -125,7 +126,7 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
                 new TwPersonSearchRequest
                 {
                     Name = name,
-                    Role = MapRole(expectedRole),
+                    Role = role,
                     TitleHint = workTitle,
                     Language = language,
                     AcceptThreshold = AutoAcceptThreshold,
@@ -238,13 +239,11 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
 
                 var found = new PersonSearchResult(items[0].Id, items[0].Label ?? name, 1.0);
                 _matchedByExternalId.Set(key, found);
-                _logger.LogInformation(
-                    "Person reconciliation found '{Name}' by {Property} ID -> {QID}", name, externalId.WikidataPropertyId, found.WikidataQid);
+                _logger.LogInformation("Person reconciliation matched by external ID");
                 return found;
             }
 
-            _logger.LogDebug("{Property} returned {Count} candidates for {Name} in {Language}, trying name search",
-                externalId.WikidataPropertyId, items.Count, name, language);
+            _logger.LogDebug("External ID lookup returned {Count} candidates without a match, trying name search", items.Count);
             _notFoundByExternalId.Set(key, true);
             return null;
         }
@@ -253,7 +252,7 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
         catch (Exception ex)
         {
             // Best effort: when the ID look-up cannot run, the name search still gets its turn.
-            _logger.LogDebug(ex, "{Property} lookup failed for {Name}, trying name search", externalId.WikidataPropertyId, name);
+            _logger.LogDebug("External ID lookup failed with {ErrorType}, trying name search", ex.GetType().Name);
             return null;
         }
     }
