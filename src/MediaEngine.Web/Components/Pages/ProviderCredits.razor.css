@@ -91,7 +91,7 @@
     padding-block: .75rem;
 }
 
-@media (max-width: 839px) {
+@media (max-width: 840px) {
     .credits-layout {
         grid-template-columns: minmax(0, 1fr);
         gap: 1rem;
