@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -103,12 +104,9 @@ internal fun PlayerSheet(
     footer: @Composable ColumnScope.() -> Unit = {},
     body: @Composable ColumnScope.() -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = TuvimaTokens.bgSurface,
-    ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.82f)) {
+    val inline = LocalInlinePlayer.current
+    val content: @Composable () -> Unit = {
+        Column(if (inline) Modifier.fillMaxSize() else Modifier.fillMaxWidth().fillMaxHeight(0.82f)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (onBack != null) {
                     BareIconButton("Back", onBack) { Text("‹", color = TuvimaTokens.textPrimary, fontSize = 24.sp) }
@@ -121,6 +119,17 @@ internal fun PlayerSheet(
             val middle = Modifier.weight(1f).fillMaxWidth()
             Column(if (scroll) middle.verticalScroll(rememberScrollState()) else middle) { body() }
             Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) { footer() }
+        }
+    }
+    if (inline) {
+        content()
+    } else {
+        ModalBottomSheet(
+            onDismissRequest = onClose,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = TuvimaTokens.bgSurface,
+        ) {
+            content()
         }
     }
 }
@@ -147,7 +156,18 @@ internal fun PanelSheet(
         onBack = if (panel.back) onBack else null,
         footer = { panel.footer.forEach { Item(client, it, onRow, onChoose, onSwitch) } },
     ) {
-        panel.body.forEach { Item(client, it, onRow, onChoose, onSwitch) }
+        val reveal = LocalChapterReveal.current
+        panel.body.forEach { item ->
+            if (item is TvRow && item.current && item.key.startsWith("ch:") && reveal > 0) {
+                val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                Box(Modifier.bringIntoViewRequester(requester)) {
+                    Item(client, item, onRow, onChoose, onSwitch)
+                }
+                LaunchedEffect(reveal) { requester.bringIntoView() }
+            } else {
+                Item(client, item, onRow, onChoose, onSwitch)
+            }
+        }
     }
 }
 

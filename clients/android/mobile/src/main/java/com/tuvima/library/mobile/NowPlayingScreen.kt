@@ -1,6 +1,16 @@
 package com.tuvima.library.mobile
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import com.tuvima.library.core.SleepTimerLogic
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,7 +53,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +68,7 @@ import com.tuvima.library.core.SavedKey
 import com.tuvima.library.core.SavedKind
 import com.tuvima.library.core.SongReaction
 import com.tuvima.library.core.TuvimaClient
+import com.tuvima.library.core.TvChapters
 import com.tuvima.library.core.TvControl
 import com.tuvima.library.core.TvMediaKind
 import com.tuvima.library.core.TvPanels
@@ -80,7 +89,10 @@ import kotlinx.coroutines.launch
 private val MutedText = TuvimaTokens.textMuted
 private val Accent = TuvimaTokens.accentPrimaryHover
 
-private enum class AudioSheet { None, Queue, Lyrics, Chapters, Speed, SleepTimer, Bookmarks, Settings, SkipBack, SkipForward }
+internal val LocalInlinePlayer = compositionLocalOf { false }
+internal val LocalChapterReveal = compositionLocalOf { 0 }
+
+private enum class AudioSheet { None, Details, Queue, Lyrics, Chapters, Speed, SleepTimer, Bookmarks, Settings, SkipBack, SkipForward }
 
 // ---- the collapsed bar ----
 
@@ -135,7 +147,7 @@ internal fun MiniPlayer(host: AudioPlayerHost, client: TuvimaClient, onOpen: () 
                         }
                     }
                     buttons.forEach { control ->
-                        TransportGlyphButton(control, skip.back, skip.forward, size = 44) {
+                        TransportGlyphButton(control, skip.back, skip.forward, size = 48) {
                             when (control.key) {
                                 "play-pause" -> host.togglePlay()
                                 "next" -> host.next(now)
@@ -187,7 +199,7 @@ private fun TransportGlyphButton(control: TvControl, skipBack: Int, skipForward:
  */
 @Composable
 internal fun NowPlayingScreen(host: AudioPlayerHost, client: TuvimaClient, onCollapse: () -> Unit) {
-    BackHandler(onBack = onCollapse)
+
     val now by AudioBridge.now.collectAsState()
     val timer by AudioBridge.sleepTimer.collectAsState()
     val shuffle by AudioBridge.shuffle.collectAsState()
@@ -272,140 +284,246 @@ internal fun NowPlayingScreen(host: AudioPlayerHost, client: TuvimaClient, onCol
     val ticks = if (wholeTimeline) PhonePlayerLogic.timelineTicks(host.bookmarks.items, durationSeconds, device.showBookmarksOnTimeline) else emptyList()
     val saved = LocalSavedItems.current
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(TuvimaTokens.bgRoot)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        // The top line: collapse, "Playing from ...", and the "..." menu (only where it has a row: Playback settings for an audiobook).
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            BareIconButton("Collapse", onCollapse) { Text("⌄", color = TuvimaTokens.textPrimary, fontSize = 26.sp) }
-            Text(
-                NowPlayingLogic.playingFrom(now.sourceName) ?: "Now playing",
-                color = MutedText,
-                style = MaterialTheme.typography.labelLarge,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (menu.isNotEmpty()) {
-                Box {
-                    BareIconButton("More actions", { menuOpen = true }) { Text("⋯", color = TuvimaTokens.textPrimary, style = MaterialTheme.typography.titleLarge) }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        menu.forEach { row ->
-                            DropdownMenuItem(
-                                text = { Text(row.label) },
-                                onClick = {
-                                    menuOpen = false
-                                    if (row.key == "playback-settings") sheet = AudioSheet.Settings
-                                },
-                            )
+    var inlinePanel by remember(now.kind) { mutableStateOf(AudioSheet.None) }
+    var returnToLyrics by remember { mutableStateOf(false) }
+    var reveal by remember { mutableStateOf(0) }
+    var hidden by remember { mutableStateOf(false) }
+    var touched by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val accessibility = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+    fun closeInline() {
+        inlinePanel = if (inlinePanel == AudioSheet.Queue && returnToLyrics) AudioSheet.Lyrics else AudioSheet.None
+        hidden = false
+    }
+    BackHandler {
+        if (inlinePanel != AudioSheet.None) closeInline() else onCollapse()
+    }
+    LaunchedEffect(touched, host.isPlaying, sheet, inlinePanel, menuOpen, dragging) {
+        hidden = false
+        if (!touched && host.isPlaying && sheet == AudioSheet.None && !menuOpen && dragging == null) {
+            delay(5000)
+            if (accessibility?.isEnabled != true) hidden = true
+        }
+    }
+    val queueModes = tools.filter { it.key == "shuffle" || it.key == "repeat" }
+    val inter = remember { FontFamily(Font(R.font.inter_player)) }
+    val type = MaterialTheme.typography
+    MaterialTheme(typography = type.copy(
+        titleLarge = type.titleLarge.copy(fontFamily = inter),
+        titleMedium = type.titleMedium.copy(fontFamily = inter),
+        bodyLarge = type.bodyLarge.copy(fontFamily = inter),
+        bodyMedium = type.bodyMedium.copy(fontFamily = inter),
+        bodySmall = type.bodySmall.copy(fontFamily = inter),
+        labelLarge = type.labelLarge.copy(fontFamily = inter),
+        labelMedium = type.labelMedium.copy(fontFamily = inter),
+    )) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(TuvimaTokens.bgRoot)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            touched = event.changes.any { it.pressed }
+                            if (touched) hidden = false
                         }
+                    }
+                },
+        ) {
+            // The top line: collapse, "Playing from ...", and the "..." menu (only where it has a row: Playback settings for an audiobook).
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                BareIconButton("Collapse", onCollapse) { Text("⌄", color = TuvimaTokens.textPrimary, fontSize = 26.sp) }
+                Text(
+                    NowPlayingLogic.playingFrom(now.sourceName) ?: "Now playing",
+                    color = MutedText,
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (menu.isNotEmpty()) {
+                    Box {
+                        BareIconButton("More actions", { menuOpen = true }) { Text("⋯", color = TuvimaTokens.textPrimary, style = MaterialTheme.typography.titleLarge) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            menu.forEach { row ->
+                                DropdownMenuItem(
+                                    text = { Text(row.label) },
+                                    onClick = {
+                                        menuOpen = false
+                                        if (row.key == "playback-settings") sheet = AudioSheet.Settings
+                                    },
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.width(TuvimaTokens.tapTarget))
+                }
+            }
+
+            if (inlinePanel != AudioSheet.None) {
+                Column(Modifier.weight(1f).fillMaxWidth()) {
+                    if (inlinePanel == AudioSheet.Queue) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            queueModes.forEach { mode ->
+                                ToolButton(mode, host.repeat, Modifier.weight(1f)) {
+                                    if (mode.key == "repeat") host.cycleRepeat() else host.setShuffle(!shuffle)
+                                }
+                            }
+                        }
+                    }
+                    CompositionLocalProvider(LocalInlinePlayer provides true, LocalChapterReveal provides reveal) {
+                        AudioSheets(host, client, now, inlinePanel, timer, skip.back, skip.forward) { closeInline() }
                     }
                 }
             } else {
-                Spacer(Modifier.width(TuvimaTokens.tapTarget))
-            }
-        }
-
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight)
-            RemoteImage(client, now.artworkUrl, Modifier.size(side).clip(RoundedCornerShape(12.dp)))
-        }
-
-        // The title line: the song or book and its second line, with the Favorite heart for a song.
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(now.title, color = TuvimaTokens.textPrimary, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                NowPlayingLogic.secondLine(now, positionSeconds)?.let {
-                    Text(it, color = MutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    val side = minOf(maxWidth, maxHeight)
+                    RemoteImage(client, now.artworkUrl, Modifier.size(side).clip(RoundedCornerShape(12.dp)))
                 }
             }
-            if (now.kind == TvMediaKind.Music && !now.workId.isNullOrBlank()) {
-                for (choice in SongReaction.entries) {
-                    val on = reaction == choice
-                    val glyph = if (choice == SongReaction.Like) (if (on) "▲" else "△") else (if (on) "▼" else "▽")
-                    BareIconButton(if (on) "${choice.label}d" else choice.label, { pressReaction(choice) }) {
-                        Text(glyph, color = if (on) Accent else TuvimaTokens.textPrimary, fontSize = 20.sp)
+
+            // The title line: the song or book and its second line, with the Favorite heart for a song.
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(now.title, color = TuvimaTokens.textPrimary, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    NowPlayingLogic.secondLine(now, positionSeconds)?.let {
+                        Text(it, color = MutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (now.isAudiobook) {
+                    IconButton(onClick = { sheet = AudioSheet.Details }) {
+                        Icon(painterResource(R.drawable.player_details), "Book details", tint = TuvimaTokens.textPrimary)
+                    }
+                }
+                if (now.kind == TvMediaKind.Music && !now.workId.isNullOrBlank()) {
+                    for (choice in SongReaction.entries) {
+                        val on = reaction == choice
+                        val glyph = if (choice == SongReaction.Like) (if (on) "▲" else "△") else (if (on) "▼" else "▽")
+                        BareIconButton(if (on) "${choice.label}d" else choice.label, { pressReaction(choice) }) {
+                            Text(glyph, color = if (on) Accent else TuvimaTokens.textPrimary, fontSize = 20.sp)
+                        }
+                    }
+                }
+                val heartKey = if (now.kind == TvMediaKind.Music) now.workId?.takeIf(String::isNotBlank)?.let { SavedKey.of(SavedKind.Song, it) } else null
+                val titles = saved?.titles
+                if (heartKey != null && saved != null && titles != null) {
+                    val hearted = heartKey in titles
+                    BareIconButton(if (hearted) "Remove from Favorites" else "Add to Favorites", { saved.toggle(heartKey) }) {
+                        Text("♥".takeIf { hearted } ?: "♡", color = if (hearted) Accent else TuvimaTokens.textPrimary, fontSize = 24.sp)
                     }
                 }
             }
-            val heartKey = if (now.kind == TvMediaKind.Music) now.workId?.takeIf(String::isNotBlank)?.let { SavedKey.of(SavedKind.Song, it) } else null
-            val titles = saved?.titles
-            if (heartKey != null && saved != null && titles != null) {
-                val hearted = heartKey in titles
-                BareIconButton(if (hearted) "Remove from Favorites" else "Add to Favorites", { saved.toggle(heartKey) }) {
-                    Text("♥".takeIf { hearted } ?: "♡", color = if (hearted) Accent else TuvimaTokens.textPrimary, fontSize = 24.sp)
-                }
-            }
-        }
 
-        // The timeline, with a tick for each bookmark when the person wants them shown, then the time played and the time left.
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            val shown = dragging ?: timeline.fraction.toFloat()
-            Slider(
-                value = shown.coerceIn(0f, 1f),
-                onValueChange = { dragging = it },
-                onValueChangeFinished = {
-                    dragging?.let { value ->
-                        host.seekToSeconds(NowPlayingLogic.seekFromTimeline(now, value.toDouble(), positionSeconds, durationSeconds, device.timelineWholeBook))
-                    }
-                    dragging = null
-                },
-                enabled = durationSeconds != null,
-                colors = SliderDefaults.colors(thumbColor = TuvimaTokens.textPrimary, activeTrackColor = TuvimaTokens.textPrimary),
-                modifier = Modifier.fillMaxWidth().semantics {
-                    contentDescription = "Seek bar"
-                    stateDescription = "${timeline.elapsed} played"
-                },
-            )
-            TickRow(ticks)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(timeline.elapsed, color = MutedText, style = MaterialTheme.typography.bodySmall)
-                Text(timeline.left, color = MutedText, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-
-        // The transport with a large Play: three buttons for a song, five for an audiobook.
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            transport.forEach { control ->
-                TransportGlyphButton(control, skip.back, skip.forward, size = if (control.key == "play-pause") 64 else 48) {
-                    when (control.key) {
-                        "play-pause" -> host.togglePlay()
-                        "previous" -> host.previous(now)
-                        "next" -> host.next(now)
-                        "skip-back" -> host.skipBy(-skip.back)
-                        "skip-forward" -> host.skipBy(skip.forward)
+            if (!hidden) {
+                // The timeline, with a tick for each bookmark when the person wants them shown, then the time played and the time left.
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    val shown = dragging ?: timeline.fraction.toFloat()
+                    Slider(
+                        value = shown.coerceIn(0f, 1f),
+                        onValueChange = { dragging = it },
+                        onValueChangeFinished = {
+                            dragging?.let { value ->
+                                host.seekToSeconds(NowPlayingLogic.seekFromTimeline(now, value.toDouble(), positionSeconds, durationSeconds, device.timelineWholeBook))
+                            }
+                            dragging = null
+                        },
+                        enabled = durationSeconds != null,
+                        colors = SliderDefaults.colors(thumbColor = TuvimaTokens.textPrimary, activeTrackColor = TuvimaTokens.textPrimary),
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = "Seek bar"
+                            stateDescription = "${timeline.elapsed} played"
+                        },
+                    )
+                    TickRow(ticks)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(timeline.elapsed, color = MutedText, style = MaterialTheme.typography.bodySmall)
+                        if (now.isAudiobook && durationSeconds != null && host.speed > 0) {
+                            val end = NowPlayingLogic.seekFromTimeline(now, 1.0, positionSeconds, durationSeconds, device.timelineWholeBook)
+                            val minutes = kotlin.math.ceil((end - positionSeconds).coerceAtLeast(0.0) / host.speed / 60).toInt()
+                            val left = "${minutes / 60}h ${minutes % 60}m left"
+                            val scopeName = if (wholeTimeline) "Book" else "Chapter"
+                            Text(
+                                if (now.chapters.isEmpty()) left else "$scopeName · $left",
+                                color = MutedText, style = MaterialTheme.typography.bodySmall,
+                                modifier = if (now.chapters.isEmpty()) Modifier else Modifier
+                                    .clickable(onClickLabel = "Switch timeline scope") {
+                                        host.updateDevice { it.copy(timelineWholeBook = !it.timelineWholeBook) }
+                                    }.padding(vertical = 16.dp),
+                            )
+                        }
+                        Text(timeline.left, color = MutedText, style = MaterialTheme.typography.bodySmall)
                     }
                 }
-            }
-        }
 
-        // One row of at most four tools. Shuffle and Repeat are lit while on; Playback speed shows the speed ("1.25×").
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            tools.forEach { tool ->
-                ToolButton(tool, host.repeat, Modifier.weight(1f)) {
-                    when (tool.key) {
-                        "shuffle" -> host.setShuffle(!shuffle)
-                        "repeat" -> host.cycleRepeat()
-                        "lyrics" -> sheet = AudioSheet.Lyrics
-                        "queue" -> sheet = AudioSheet.Queue
-                        "chapters" -> sheet = AudioSheet.Chapters
-                        "speed" -> sheet = AudioSheet.Speed
-                        "sleep-timer" -> sheet = AudioSheet.SleepTimer
-                        "bookmarks" -> sheet = AudioSheet.Bookmarks
+                // The transport with a large Play: three buttons for a song, five for an audiobook.
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    transport.forEach { control ->
+                        TransportGlyphButton(control, skip.back, skip.forward, size = if (control.key == "play-pause") 64 else 48) {
+                            when (control.key) {
+                                "play-pause" -> host.togglePlay()
+                                "previous" -> host.previous(now)
+                                "next" -> host.next(now)
+                                "skip-back" -> host.skipBy(-skip.back)
+                                "skip-forward" -> host.skipBy(skip.forward)
+                            }
+                        }
                     }
                 }
+
+                // One row of at most four tools. Shuffle and Repeat are lit while on; Playback speed shows the speed ("1.25×").
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    tools.filterNot { inlinePanel == AudioSheet.Queue && it in queueModes }.forEach { definition ->
+                        val tool = when (definition.key) {
+                            "lyrics" -> definition.copy(selected = inlinePanel == AudioSheet.Lyrics)
+                            "queue" -> definition.copy(selected = inlinePanel == AudioSheet.Queue)
+                            "chapters" -> definition.copy(
+                                selected = inlinePanel == AudioSheet.Chapters,
+                                badge = "${TvChapters.indexAt(now.chapters, positionSeconds) + 1}/${now.chapters.size}",
+                            )
+                            "sleep-timer" -> definition.copy(badge = SleepTimerLogic.chipLabel(timer, System.currentTimeMillis()))
+                            else -> definition
+                        }
+                        ToolButton(tool, host.repeat, Modifier.weight(1f)) {
+                            when (tool.key) {
+                                "shuffle" -> host.setShuffle(!shuffle)
+                                "repeat" -> host.cycleRepeat()
+                                "lyrics" -> inlinePanel = if (inlinePanel == AudioSheet.Lyrics) AudioSheet.None else AudioSheet.Lyrics
+                                "queue" -> if (inlinePanel == AudioSheet.Queue) closeInline() else {
+                                    returnToLyrics = inlinePanel == AudioSheet.Lyrics
+                                    inlinePanel = AudioSheet.Queue
+                                }
+                                "chapters" -> {
+                                    inlinePanel = AudioSheet.Chapters
+                                    reveal++
+                                }
+                                "speed" -> sheet = AudioSheet.Speed
+                                "sleep-timer" -> sheet = AudioSheet.SleepTimer
+                                "bookmarks" -> sheet = AudioSheet.Bookmarks
+                            }
+                        }
+                    }
+                    if (android.os.Build.VERSION.SDK_INT >= 34) {
+                        IconButton(onClick = {
+                            if (!android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher()) {
+                                context.startActivity(android.content.Intent(android.provider.Settings.Panel.ACTION_VOLUME))
+                            }
+                        }) {
+                            Icon(painterResource(R.drawable.player_output), "Media output", tint = TuvimaTokens.textPrimary)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
             }
         }
-        Spacer(Modifier.height(8.dp))
     }
 
     AudioSheets(host, client, now, sheet, timer, skip.back, skip.forward) { sheet = it }
@@ -419,21 +537,32 @@ private fun ToolButton(tool: PhoneTool, repeat: TvRepeatMode, modifier: Modifier
         else -> tool.label
     }
     val description = if (tool.key == "repeat") RepeatCycle.label(repeat) else label
-    TextButton(
+    val icon = when (tool.key) {
+        "lyrics" -> R.drawable.player_lyrics
+        "queue" -> R.drawable.player_queue
+        "shuffle" -> R.drawable.player_shuffle
+        "repeat" -> if (repeat == TvRepeatMode.One) R.drawable.player_repeat_one else R.drawable.player_repeat
+        "sleep-timer" -> R.drawable.player_sleep_timer
+        "bookmarks" -> R.drawable.player_bookmarks
+        "chapters" -> R.drawable.player_chapters
+        else -> null
+    }
+    val tint = if (tool.selected) Accent else TuvimaTokens.textPrimary
+    IconButton(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = 44.dp).semantics {
+        modifier = modifier.defaultMinSize(minHeight = 48.dp).semantics {
             contentDescription = description
-            if (tool.key == "shuffle" || tool.key == "repeat") stateDescription = if (tool.selected) "On" else "Off"
+            if (tool.key in listOf("shuffle", "repeat", "lyrics", "queue", "chapters")) {
+                stateDescription = if (tool.selected) "On" else "Off"
+            }
         },
     ) {
-        Text(
-            label,
-            color = if (tool.selected) Accent else TuvimaTokens.textPrimary,
-            fontWeight = if (tool.selected) FontWeight.Bold else FontWeight.Normal,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (icon != null) Icon(painterResource(icon), null, tint = tint)
+            if (icon == null || tool.badge != null) {
+                Text(tool.badge ?: label, color = tint, fontSize = 12.sp, maxLines = 1)
+            }
+        }
     }
 }
 
@@ -468,6 +597,13 @@ private fun AudioSheets(
     val skip = com.tuvima.library.core.TvSkip(skipBack, skipForward)
     when (sheet) {
         AudioSheet.None -> Unit
+        AudioSheet.Details -> PlayerSheet(title = "Book details", onClose = { setSheet(AudioSheet.None) }) {
+            Column(Modifier.padding(16.dp)) {
+                Text(now.title, style = MaterialTheme.typography.titleLarge)
+                now.author?.let { Text(it) }
+                NowPlayingLogic.chapterName(now.chapters, host.positionSeconds())?.let { Text(it) }
+            }
+        }
         AudioSheet.Queue -> QueueSheet(
             client = client,
             tracks = host.queue,
