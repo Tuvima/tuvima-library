@@ -121,7 +121,7 @@ public static class GroupCollageLayout
     public static GroupCollagePlan PlanForTier(IReadOnlyList<ArtworkStackItem> members, int totalCount, int tierCovers)
     {
         ArgumentNullException.ThrowIfNull(members);
-        var withPictures = members.Where(member => !string.IsNullOrWhiteSpace(member.ImageUrl)).ToList();
+        var withPictures = members.Where(member => !string.IsNullOrWhiteSpace(member.ImageUrl)).DistinctBy(member => member.ImageUrl).ToList();
         if (withPictures.Count == 0)
         {
             return new GroupCollagePlan(tierCovers, GroupCollageArrangement.Empty, [], 0, 0);

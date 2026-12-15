@@ -189,6 +189,12 @@ public sealed class SeriesEditSubject(
     // so the editor can list them and open any one.
     protected override async Task<List<EditorSubjectMemberDto>> LoadMembersAsync(Guid id, CancellationToken ct)
     {
+        if (series is not null)
+        {
+            var owned = await series.OwnedWorksAsync(id, ct).ConfigureAwait(false);
+            return EditorSeriesOrder.Place(owned.Select(EditorSeriesOrder.EntryOf));
+        }
+
         var full = await Collections.GetCollectionWithWorksAsync(id, ct).ConfigureAwait(false);
         return EditorSeriesOrder.Place((full?.Works ?? []).Select(EditorSeriesOrder.EntryOf));
     }

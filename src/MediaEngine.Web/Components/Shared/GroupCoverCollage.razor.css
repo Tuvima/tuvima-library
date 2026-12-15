@@ -37,6 +37,21 @@
     box-shadow: 0 2px 8px var(--tl-scrim-dark-4);
 }
 
+.group-collage[data-arrangement="row"] .group-collage__cover {
+    position: absolute;
+    z-index: calc(4 - abs(var(--offset)));
+    transform: translateX(calc(var(--offset) * 29% / var(--a)))
+        rotate(calc(var(--offset) * 7deg)) scale(calc(1 - abs(var(--offset)) * .09));
+    height: min(88cqh, calc(92cqw / (var(--a) + (var(--n) - 1) * .32)));
+}
+
+.group-collage__cover:nth-child(1) { --offset: 0; }
+.group-collage__cover:nth-child(2) { --offset: -1; }
+.group-collage__cover:nth-child(3) { --offset: 1; }
+.group-collage__cover:nth-child(4) { --offset: -2; }
+.group-collage__cover:nth-child(5) { --offset: 2; }
+.group-collage__cover:nth-child(6) { --offset: -3; }
+
 .group-collage__cover img,
 .group-collage__custom {
     display: block;
@@ -73,10 +88,10 @@
 
 /* "+N": the titles not drawn, above the band at the right. Only the chip for the tile's width tier shows. */
 .group-collage__more {
+    z-index: 5;
     position: absolute;
     right: 8px;
     bottom: 54px;
-    z-index: 3;
     display: none;
     padding: 2px 8px;
     border: 1px solid var(--tl-border-default);
@@ -127,6 +142,9 @@
 }
 
 .group-collage__count {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-space-1);
     color: var(--tl-text-secondary);
 }
 

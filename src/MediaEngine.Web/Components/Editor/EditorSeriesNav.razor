@@ -67,7 +67,7 @@
             </AppRowButton>
             @if (_open == Title)
             {
-                <AppPopover Open="true" OpenChanged="@(open => PopoverChanged(open, Title))" Class="tl-hnav__surface tl-hnav__surface--second">
+                <AppPopover Open="true" OpenChanged="@(open => PopoverChanged(open, Title))" Class="tl-hnav__surface tl-snav__titles">
                     <div class="tl-snav__panel" role="listbox" aria-label="@L["EditorSeriesNav_Title"].Value" @onkeydown="OnKeyDown">
                         <div class="tl-snav__search">
                             <AppSearchField Value="@_query"
@@ -97,7 +97,8 @@
                                     {
                                         <span class="tl-snav__missing" role="option" aria-disabled="true" data-missing="true">
                                             @TitleText(title)
-                                            <small class="tl-snav__note">@L["EditorSeriesNav_NotOwned"]</small>
+                                            <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.RemoveCircleOutline" Size="AppIconSize.Control20" />
+                                            <span class="sr-only">@L["EditorSeriesNav_NotOwned"]</span>
                                         </span>
                                     }
                                 </li>

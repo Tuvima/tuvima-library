@@ -5312,6 +5312,15 @@ dialog.app-native-dialog.tl-editor-dialog{width:100vw;max-width:none;height:100d
     font-family: var(--font-ui);
 }
 
+.tl-popover.tl-snav__titles {
+    width: min(32rem, calc(100vw - 2rem));
+}
+
+.tl-popover.tl-snav__titles .tl-snav__text > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .tl-popover.tl-hnav__surface--second {
     width: 19rem;
 }

@@ -18,6 +18,13 @@
 
 }
 
+.collection-format-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-space-2);
+    margin-block: var(--tl-space-4);
+}
+
 .tl-detail-primary-module {
     position: relative;
     z-index: 4;
