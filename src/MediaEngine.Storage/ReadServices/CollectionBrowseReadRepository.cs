@@ -58,6 +58,7 @@ public sealed class CollectionSystemViewPreviewReadModel
     public string GroupName { get; init; } = string.Empty;
     public Guid? SeriesShelfId { get; init; }
     public string AlbumArtistKey { get; init; } = string.Empty;
+    public Guid? ArtworkId { get; init; }
     public Guid WorkId { get; init; }
     public Guid RootWorkId { get; init; }
     public Guid? AssetId { get; init; }
@@ -716,7 +717,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
             )
             SELECT DISTINCT WorkId, RootWorkId FROM keyed
             WHERE AlbumArtistKey IN (SELECT AlbumArtistKey FROM keyed WHERE RootWorkId = @rootWorkId);
-            """, new { rootWorkId, name, IsMusicAlbumGroup = 1 }, cancellationToken: ct)).AsList();
+            """, new { rootWorkId, name, IsMusicAlbumGroup = 1, IsMusicArtist = 0 }, cancellationToken: ct)).AsList();
     }
 
     /// <summary>
@@ -725,7 +726,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// its file. Requires a <c>wa</c> row with RootWorkId, WorkId and AssetId, and the @IsMusicAlbumGroup flag.
     /// </summary>
     private const string MusicAlbumArtistSql = """
-        CASE WHEN @IsMusicAlbumGroup = 1 THEN COALESCE(
+        CASE WHEN @IsMusicAlbumGroup = 1 OR @IsMusicArtist = 1 THEN COALESCE(
             (SELECT value FROM canonical_value_arrays WHERE entity_id = wa.RootWorkId AND key = 'album_artist' AND TRIM(value) <> '' ORDER BY ordinal LIMIT 1),
             (SELECT value FROM canonical_value_arrays WHERE entity_id = wa.WorkId AND key = 'album_artist' AND TRIM(value) <> '' ORDER BY ordinal LIMIT 1),
             (SELECT value FROM canonical_value_arrays WHERE entity_id = wa.AssetId AND key = 'album_artist' AND TRIM(value) <> '' ORDER BY ordinal LIMIT 1),
@@ -739,8 +740,8 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
     /// Normalised album-artist key that is identical for every track of one album root, so a root is never
     /// split across groups when only some of its tracks carry an artist.
     /// </summary>
-    private const string MusicAlbumArtistKeySql = """
-        CASE WHEN @IsMusicAlbumGroup = 1 THEN COALESCE(
+    private const string AlbumIdentitySql = """
+        COALESCE(
             -- Match a pressing across discs when a release ID exists. A release group spans
             -- different editions and cannot distinguish them. Use the same key for cards and members.
             (SELECT 'release:' || lower(trim(cv.value)) FROM canonical_values cv
@@ -757,7 +758,51 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
              WHERE cva.entity_id = r.RootWorkId AND cva.key = 'album_artist'
                AND cva.ordinal = 0 AND cva.value_qid GLOB 'Q[1-9]*' AND substr(cva.value_qid, 2) NOT GLOB '*[^0-9]*'),
             'name:' || COALESCE(MIN(lower(trim(r.AlbumArtistRaw))) OVER (PARTITION BY r.RootWorkId), ''))
-            ELSE '' END
+        """;
+
+    private const string MusicAlbumArtistKeySql = $"CASE WHEN @IsMusicAlbumGroup = 1 THEN {AlbumIdentitySql} ELSE '' END";
+
+    // Albums can span several roots. Use the album browser's name and normalized album artist
+    // for both the artist count and its sample, keeping untagged roots separate.
+    private const string ArtistAlbumKeySql = $"""
+        CASE WHEN @IsMusicArtist = 1 THEN json_array(
+            COALESCE(
+                (SELECT lower(trim(value)) FROM canonical_values WHERE entity_id = r.RootWorkId AND key = 'album' AND trim(value) <> ''),
+                (SELECT lower(trim(value)) FROM canonical_values WHERE entity_id = r.AssetId AND key = 'album' AND trim(value) <> ''),
+                (SELECT lower(trim(value)) FROM canonical_values WHERE entity_id = r.RootWorkId AND key = 'title' AND r.RootWorkId <> r.WorkId),
+                hex(r.RootWorkId)),
+            {AlbumIdentitySql})
+        END
+        """;
+
+    private const string ArtistPreviewsSql = """
+        , albums AS (
+            SELECT *, ROW_NUMBER() OVER (
+                PARTITION BY lower(GroupName), AlbumKey
+                ORDER BY ArtworkId IS NULL, Title COLLATE NOCASE, WorkId, AssetId) AS AlbumRank
+            FROM previews
+        ), covers AS (
+            SELECT *, ROW_NUMBER() OVER (
+                PARTITION BY lower(GroupName), COALESCE(ArtworkId, AlbumKey)
+                ORDER BY AlbumKey) AS CoverRank
+            FROM albums WHERE AlbumRank = 1
+        ), samples AS (
+            SELECT *, ROW_NUMBER() OVER (
+                PARTITION BY lower(GroupName)
+                ORDER BY ArtworkId IS NULL, AlbumKey) AS SampleRank
+            FROM covers WHERE CoverRank = 1
+        )
+        SELECT * FROM samples WHERE SampleRank <= 4
+        """;
+
+    private const string PersonPreviewsSql = """
+        , samples AS (
+            SELECT *, ROW_NUMBER() OVER (
+                PARTITION BY lower(GroupName)
+                ORDER BY Position IS NULL, CAST(Position AS REAL), Title COLLATE NOCASE, WorkId) AS SampleRank
+            FROM previews
+        )
+        SELECT * FROM samples WHERE SampleRank <= 6
         """;
 
     // The chosen picture of a Series (universal editor v8 D5): linked to the Series collection that the group's works belong to, never to a work.
@@ -778,6 +823,15 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
          ORDER BY l.updated_at DESC, l.created_at DESC
          LIMIT 1)
         """;
+
+    // Resolve credits only for files in the Ready set. The full credits view evaluates the entire
+    // catalogue even for a small filtered list. Other groupings need no person lookup.
+    private static string GroupCreditsSql(bool isPersonGroup) => isPersonGroup
+        ? PersonCreditSql.ScopedCreditsCte(
+            "group_credits",
+            "SELECT ma.id FROM editions e JOIN media_assets ma ON ma.edition_id = e.id WHERE e.work_id IN @WorkIds",
+            "browse")
+        : "group_credits(media_asset_id, credit_key, person_name) AS (SELECT NULL, NULL, NULL WHERE 0)";
 
     public Task<IReadOnlyList<CollectionSystemViewGroupReadModel>> QuerySystemViewGroupsAsync(
         IReadOnlyList<Guid> workIds,
@@ -800,14 +854,17 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
             && string.Equals(groupField, "network", StringComparison.OrdinalIgnoreCase);
         var isTvAggregateGroup = isTvShowGroup || isTvNetworkGroup;
         var isPersonGroup = ResolvePersonRole(groupField) is not null;
-        var hierarchyRootSql = isMusicAlbumGroup
+        var isMusicArtist = string.Equals(primaryMediaType, "Music", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(groupField, "artist", StringComparison.OrdinalIgnoreCase);
+        var hierarchyRootSql = isMusicAlbumGroup || isMusicArtist
             ? "COALESCE(p.id, w.id)"
             : "COALESCE(gp.id, p.id, w.id)";
         using var conn = db.CreateConnection();
         var rows = conn.Query<CollectionSystemViewGroupReadModel>(new CommandDefinition(
             $"""
             -- readiness: work ids come from the Ready-gated rule evaluation
-            WITH work_assets AS (
+            WITH {GroupCreditsSql(isPersonGroup)},
+            work_assets AS (
                 SELECT w.id AS WorkId,
                        ma.id AS AssetId,
                        {hierarchyRootSql} AS RootWorkId,
@@ -822,10 +879,9 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                      AND shelf.id = w.collection_id AND shelf.collection_type = 'ContentGroup'
                 LEFT JOIN works p ON p.id = w.parent_work_id
                 LEFT JOIN works gp ON gp.id = p.parent_work_id
-                LEFT JOIN primary_person_media_credits primary_credit
+                LEFT JOIN group_credits primary_credit
                     ON primary_credit.media_asset_id = ma.id
                    AND primary_credit.credit_key = lower(@GroupField)
-                   AND @IsPersonGroup = 1
                 WHERE w.id IN @WorkIds
                   AND {visibleAssetPredicate}
             ),
@@ -875,7 +931,8 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
             ),
             keyed AS (
                 SELECT r.*,
-                       {MusicAlbumArtistKeySql} AS AlbumArtistKey
+                       {MusicAlbumArtistKeySql} AS AlbumArtistKey,
+                       {(isMusicArtist ? ArtistAlbumKeySql : "NULL")} AS AlbumKey
                 FROM resolved r
             ),
             grouped AS (
@@ -886,7 +943,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                            WHEN @IsTvAggregateGroup = 1 THEN COALESCE(NULLIF(WorkTitle, ''), hex(RootWorkId))
                            ELSE COALESCE(NULLIF(WorkTitle, ''), hex(WorkId))
                        END) AS DistinctTitleCount,
-                       COUNT(DISTINCT COALESCE(NULLIF(AlbumName, ''), hex(WorkId))) AS AlbumCount,
+                       COUNT(DISTINCT COALESCE(AlbumKey, NULLIF(AlbumName, ''), hex(WorkId))) AS AlbumCount,
                        MIN(CASE
                            WHEN CAST(SUBSTR(WorkYear, 1, 4) AS INTEGER) BETWEEN 1000 AND 9999
                            THEN CAST(SUBSTR(WorkYear, 1, 4) AS INTEGER)
@@ -897,7 +954,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                        END) AS LatestYear,
                        MIN(AssetId) AS FirstAssetId,
                        MIN(RootWorkId) AS RootWorkId,
-                       COALESCE(MAX(NULLIF(TRIM(AlbumArtistRaw), '')), MAX(NULLIF(TRIM(WorkCreator), ''))) AS WorkCreator
+                       COALESCE(MAX(CASE WHEN @IsMusicAlbumGroup = 1 THEN NULLIF(TRIM(AlbumArtistRaw), '') END), MAX(NULLIF(TRIM(WorkCreator), ''))) AS WorkCreator
                 FROM keyed
                 WHERE GroupName IS NOT NULL AND TRIM(GroupName) != ''
                 GROUP BY SeriesShelfId, lower(GroupName), AlbumArtistKey
@@ -1000,7 +1057,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                 IsMusicAlbumGroup = isMusicAlbumGroup ? 1 : 0,
                 IsTvShowGroup = isTvShowGroup ? 1 : 0,
                 IsTvAggregateGroup = isTvAggregateGroup ? 1 : 0,
-                IsPersonGroup = isPersonGroup ? 1 : 0,
+                IsMusicArtist = isMusicArtist ? 1 : 0,
             },
             cancellationToken: ct));
         return Task.FromResult<IReadOnlyList<CollectionSystemViewGroupReadModel>>(rows.AsList());
@@ -1027,14 +1084,17 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
             && string.Equals(groupField, "network", StringComparison.OrdinalIgnoreCase);
         var isTvAggregateGroup = isTvShowGroup || isTvNetworkGroup;
         var isPersonGroup = ResolvePersonRole(groupField) is not null;
-        var hierarchyRootSql = isMusicAlbumGroup
+        var isMusicArtist = string.Equals(primaryMediaType, "Music", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(groupField, "artist", StringComparison.OrdinalIgnoreCase);
+        var hierarchyRootSql = isMusicAlbumGroup || isMusicArtist
             ? "COALESCE(p.id, w.id)"
             : "COALESCE(gp.id, p.id, w.id)";
         using var conn = db.CreateConnection();
         var rows = conn.Query<CollectionSystemViewPreviewReadModel>(new CommandDefinition(
             $"""
             -- readiness: work ids come from the Ready-gated rule evaluation
-            WITH work_assets AS (
+            WITH {GroupCreditsSql(isPersonGroup)},
+            work_assets AS (
                 SELECT w.id AS WorkId,
                        MIN(ma.id) AS AssetId,
                        {hierarchyRootSql} AS RootWorkId,
@@ -1049,10 +1109,9 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                      AND shelf.id = w.collection_id AND shelf.collection_type = 'ContentGroup'
                 LEFT JOIN works p ON p.id = w.parent_work_id
                 LEFT JOIN works gp ON gp.id = p.parent_work_id
-                LEFT JOIN primary_person_media_credits primary_credit
+                LEFT JOIN group_credits primary_credit
                     ON primary_credit.media_asset_id = ma.id
                    AND primary_credit.credit_key = lower(@GroupField)
-                   AND @IsPersonGroup = 1
                 WHERE w.id IN @WorkIds
                   AND {visibleAssetPredicate}
                 GROUP BY w.id, {hierarchyRootSql}, primary_credit.person_name
@@ -1064,9 +1123,10 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
             ),
             keyed AS (
                 SELECT r.*,
-                       {MusicAlbumArtistKeySql} AS AlbumArtistKey
+                       {MusicAlbumArtistKeySql} AS AlbumArtistKey,
+                       {(isMusicArtist ? ArtistAlbumKeySql : "NULL")} AS AlbumKey
                 FROM artists r
-            )
+            ), previews AS (
             SELECT CASE WHEN @IsMusicAlbumGroup = 1 THEN COALESCE(
                        (SELECT value FROM canonical_values WHERE entity_id = wa.RootWorkId AND key = 'album' LIMIT 1),
                        (SELECT value FROM canonical_values WHERE entity_id = wa.RootWorkId AND key = 'title' LIMIT 1),
@@ -1085,6 +1145,13 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                    END AS GroupName,
                    wa.AlbumArtistKey,
                    wa.SeriesShelfId,
+                   wa.AlbumKey,
+                   CASE WHEN @IsMusicArtist = 1 THEN COALESCE(
+                       (SELECT artwork_asset_id FROM entity_artwork_links
+                        WHERE entity_type = 'Work' AND entity_id = wa.RootWorkId AND role = 'Primary' AND is_preferred = 1 LIMIT 1),
+                       (SELECT artwork_asset_id FROM entity_artwork_links
+                        WHERE entity_type = 'Work' AND entity_id = wa.WorkId AND role = 'Primary' AND is_preferred = 1 LIMIT 1))
+                   END AS ArtworkId,
                    wa.WorkId,
                    wa.RootWorkId,
                    wa.AssetId,
@@ -1102,6 +1169,8 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                        (SELECT value FROM canonical_values WHERE entity_id = wa.AssetId AND key IN ('series_index', 'episode_number', 'track_number') ORDER BY CASE key WHEN 'series_index' THEN 1 WHEN 'episode_number' THEN 2 ELSE 3 END LIMIT 1),
                        (SELECT value FROM canonical_values WHERE entity_id = wa.WorkId AND key = 'series_index' LIMIT 1)) AS Position
             FROM keyed wa
+            )
+            {(isMusicArtist ? ArtistPreviewsSql : isPersonGroup ? PersonPreviewsSql : "SELECT * FROM previews")}
             """,
             new
             {
@@ -1110,14 +1179,14 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                 IsMusicAlbumGroup = isMusicAlbumGroup ? 1 : 0,
                 IsTvShowGroup = isTvShowGroup ? 1 : 0,
                 IsTvAggregateGroup = isTvAggregateGroup ? 1 : 0,
-                IsPersonGroup = isPersonGroup ? 1 : 0,
+                IsMusicArtist = isMusicArtist ? 1 : 0,
             },
             cancellationToken: ct));
         return Task.FromResult<IReadOnlyList<CollectionSystemViewPreviewReadModel>>(rows.AsList());
     }
 
-    public Task<PreferredPersonRouteReadModel?> ResolvePreferredPersonAsync(
-        string personName,
+    public Task<Dictionary<string, PreferredPersonRouteReadModel>> ResolvePreferredPeopleAsync(
+        IEnumerable<string> personNames,
         string groupByField,
         CancellationToken ct)
     {
@@ -1132,16 +1201,17 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
         };
 
         using var conn = db.CreateConnection();
-        return Task.FromResult<PreferredPersonRouteReadModel?>(conn.QuerySingleOrDefault<PreferredPersonRouteReadModel>(new CommandDefinition(
+        var people = conn.Query<PreferredPersonRouteReadModel>(new CommandDefinition(
             """
             SELECT
+                person.name AS Name,
                 person.id AS Id,
                 person.local_headshot_path AS LocalHeadshotPath,
                 person.headshot_url AS HeadshotUrl,
                 GROUP_CONCAT(role.role, '|') AS RolesCsv
             FROM persons person
             LEFT JOIN person_roles role ON role.person_id = person.id
-            WHERE person.name = @PersonName COLLATE NOCASE
+            WHERE person.name COLLATE NOCASE IN (SELECT value FROM json_each(@Names))
             GROUP BY
                 person.id,
                 person.local_headshot_path,
@@ -1164,14 +1234,15 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
                 CASE WHEN NULLIF(TRIM(person.wikidata_qid), '') IS NOT NULL THEN 0 ELSE 1 END,
                 person.created_at,
                 person.id
-            LIMIT 1
             """,
             new
             {
-                PersonName = personName,
+                Names = System.Text.Json.JsonSerializer.Serialize(personNames),
                 PreferredRoles = preferredRoles,
             },
-            cancellationToken: ct)));
+            cancellationToken: ct));
+        return Task.FromResult(people.GroupBy(person => person.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase));
     }
 
     public static string? ResolvePersonRole(string groupField) => groupField.Trim().ToLowerInvariant() switch
@@ -1187,6 +1258,7 @@ public sealed class CollectionBrowseReadRepository(IDatabaseConnection db)
 
     public sealed record PreferredPersonRouteReadModel
     {
+        public string Name { get; init; } = string.Empty;
         public Guid Id { get; init; }
         public string? LocalHeadshotPath { get; init; }
         public string? HeadshotUrl { get; init; }

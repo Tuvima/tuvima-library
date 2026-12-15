@@ -333,7 +333,7 @@ public sealed class CollectionBrowseReadService(
                     .Select(row => new ContentGroupPreviewItemDto(
                         isTvAggregateGroup ? row.RootWorkId : row.WorkId,
                         row.Title ?? "Untitled",
-                        $"/stream/{row.AssetId!.Value:D}/cover",
+                        row.ArtworkId is { } artworkId ? ArtworkUrl(artworkId) : $"/stream/{row.AssetId!.Value:D}/cover",
                         previewShape,
                         row.Position))
                     .ToList(),
@@ -349,40 +349,30 @@ public sealed class CollectionBrowseReadService(
         string groupByField,
         CancellationToken ct)
     {
-        var personRole = CollectionBrowseReadRepository.ResolvePersonRole(groupByField);
+        Dictionary<string, CollectionBrowseReadRepository.PreferredPersonRouteReadModel> people = [];
+        if (rows.Count > 0 && CollectionBrowseReadRepository.ResolvePersonRole(groupByField) is not null)
+        {
+            try
+            {
+                people = await _reads.ResolvePreferredPeopleAsync(rows.Select(row => row.GroupName), groupByField, ct)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogDebug(ex, "Person lookup failed for {GroupField} system-view groups", groupByField);
+            }
+        }
+
         foreach (var row in rows)
         {
             string? personPhotoUrl = null;
             Guid? personId = null;
             IReadOnlyList<string> personRoles = [];
-            if (personRole is not null)
+            if (people.TryGetValue(row.GroupName, out var person))
             {
-                try
-                {
-                    var person = await ResolvePreferredPersonAsync(
-                        row.GroupName,
-                        groupByField,
-                        ct).ConfigureAwait(false);
-                    if (person is not null)
-                    {
-                        personId = person.Id;
-                        personRoles = BuildPersonRoles(
-                            ResolvePersonDisplayRole(primaryMediaType, groupByField),
-                            person.StoredRoles);
-                        personPhotoUrl = ApiImageUrls.BuildPersonHeadshotUrl(
-                            person.Id,
-                            person.LocalHeadshotPath,
-                            person.HeadshotUrl);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    logger.LogDebug(
-                        ex,
-                        "Person lookup failed for {GroupField} system-view group {PersonName}",
-                        groupByField,
-                        row.GroupName);
-                }
+                personId = person.Id;
+                personRoles = BuildPersonRoles(ResolvePersonDisplayRole(primaryMediaType, groupByField), person.StoredRoles);
+                personPhotoUrl = ApiImageUrls.BuildPersonHeadshotUrl(person.Id, person.LocalHeadshotPath, person.HeadshotUrl);
             }
 
             var assetRoute = row.FirstAssetId?.ToString("D");
@@ -401,18 +391,18 @@ public sealed class CollectionBrowseReadService(
                 // Without a chosen cover a Series' tile is the automatic stack of its members' covers (universal editor v5 D24, amended by v8 D5).
                 PreviewItems = ownCover ? [] : previews.GetValueOrDefault(SystemViewPreviewKey(row.GroupName, row.AlbumArtistKey, row.SeriesShelfId)) ?? [],
                 CoverUrl = ownCover
-                    ? SeriesPictureUrl(row.SeriesCoverArtworkId!.Value)
+                    ? ArtworkUrl(row.SeriesCoverArtworkId!.Value)
                     : usesRootTvArtwork
                     ? row.RootCoverAssetId is { } rootCoverId ? $"/stream/artwork/{rootCoverId:D}" : null
                     : assetRoute is null ? null : $"/stream/{assetRoute}/cover",
                 BackgroundUrl = groupByField == "series" && row.SeriesBackgroundArtworkId is { } ownBackgroundId
-                    ? SeriesPictureUrl(ownBackgroundId)
+                    ? ArtworkUrl(ownBackgroundId)
                     : usesRootTvArtwork
                     ? row.RootBackgroundAssetId is { } rootBackgroundId ? $"/stream/artwork/{rootBackgroundId:D}" : null
                     : assetRoute is null ? null : $"/stream/{assetRoute}/background",
                 BannerUrl = null,
                 LogoUrl = groupByField == "series" && row.SeriesLogoArtworkId is { } ownLogoId
-                    ? SeriesPictureUrl(ownLogoId)
+                    ? ArtworkUrl(ownLogoId)
                     : usesRootTvArtwork
                     ? row.RootLogoAssetId is { } rootLogoId ? $"/stream/artwork/{rootLogoId:D}" : null
                     : assetRoute is null ? null : $"/stream/{assetRoute}/logo",
@@ -448,12 +438,7 @@ public sealed class CollectionBrowseReadService(
         }
     }
 
-    private static string SeriesPictureUrl(Guid artworkAssetId) => $"/api/v1/display/artwork/assets/{artworkAssetId:D}/content";
-
-    private Task<CollectionBrowseReadRepository.PreferredPersonRouteReadModel?> ResolvePreferredPersonAsync(
-        string personName,
-        string groupByField,
-        CancellationToken ct) => _reads.ResolvePreferredPersonAsync(personName, groupByField, ct);
+    private static string ArtworkUrl(Guid artworkAssetId) => $"/api/v1/display/artwork/assets/{artworkAssetId:D}/content";
 
     private static int? ToInt32(long? value) =>
         value is >= int.MinValue and <= int.MaxValue ? (int)value.Value : null;

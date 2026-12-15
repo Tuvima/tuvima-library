@@ -29,6 +29,8 @@ public partial class SongsPhoneHeader
     [Parameter] public EventCallback<string> SearchTextChanged { get; set; }
 
     /// <summary>The sort the list is in. A remembered sort is raised through <see cref="SortChanged"/> when the profile's choice loads.</summary>
+    [Parameter] public bool RestoreSort { get; set; } = true;
+
     [Parameter] public SongSortState? Sort { get; set; }
 
     [Parameter] public EventCallback<SongSortState> SortChanged { get; set; }
@@ -70,13 +72,13 @@ public partial class SongsPhoneHeader
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (ProfileId is not { } profile || _loadedFor == profile || Services.GetService(typeof(ISongSortPreferenceStore)) is not ISongSortPreferenceStore store)
+        if (!RestoreSort || ProfileId is not { } profile || _loadedFor == profile || Services.GetService(typeof(ISongSortPreferenceStore)) is not ISongSortPreferenceStore store)
         {
             return;
         }
 
         _loadedFor = profile;
-        if (await store.LoadAsync(profile) is { } remembered && remembered != Sort)
+        if (await store.LoadAsync(profile) is { } remembered && RestoreSort && ProfileId == profile && remembered != Sort)
         {
             await SortChanged.InvokeAsync(remembered);
         }

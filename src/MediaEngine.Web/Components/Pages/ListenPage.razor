@@ -384,6 +384,7 @@ else
             }
             else if (IsSongsView)
             {
+                var songs = ApplySongFilters(_musicWorks);
                 <section class="listen-section">
                     <div class="listen-section__header">
                         <div>
@@ -391,8 +392,8 @@ else
                             <h2>@L["Common_Songs"]</h2>
                         </div>
                         <div class="listen-actions">
-                            <AppButton ButtonStyle="AppButtonStyle.Filled" StartIcon="@AppMaterialIcons.Filled.PlayArrow" Label="@L["Common_Play"].Value" OnClick='@(() => PlayTracksAsync(FilteredSongs, null, "All Music"))' Disabled="@(FilteredSongs.Count == 0)" />
-                            <AppButton ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Filled.Shuffle" Label="@L["Common_Shuffle"].Value" OnClick='@(() => PlayTracksAsync(FilteredSongs, null, "All Music", true))' Disabled="@(FilteredSongs.Count == 0)" />
+                            <AppButton ButtonStyle="AppButtonStyle.Filled" StartIcon="@AppMaterialIcons.Filled.PlayArrow" Label="@L["Common_Play"].Value" OnClick='@(() => PlayTracksAsync(FilteredSongs, null, "All Music"))' Disabled="@(songs.Count == 0)" />
+                            <AppButton ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Filled.Shuffle" Label="@L["Common_Shuffle"].Value" OnClick='@(() => PlayTracksAsync(FilteredSongs, null, "All Music", true))' Disabled="@(songs.Count == 0)" />
                         </div>
                     </div>
 
@@ -400,7 +401,7 @@ else
                         <AppNativeInput Class="listen-filter-input" @bind="_songSearch" @bind:event="oninput" Placeholder="@L["ListenPage_SearchSongsArtistsOrAlbums"].Value" />
                     </div>
 
-                    @if (FilteredSongs.Count == 0)
+                    @if (songs.Count == 0)
                     {
                         <div class="listen-empty">
                             <div>
@@ -412,7 +413,9 @@ else
                     else
                     {
                         <SongList Place="SongTablePlace.Songs"
-                                  Tracks="@FilteredSongs"
+                                  Tracks="@songs"
+                                  Sort="@SongsSort"
+                                  OnSortChanged="@(sort => SongsState.SetSongsSort(_activeProfileId, sort))"
                                   FavoriteIds="@_favoriteWorkIds"
                                   SourceLabel="All Music"
                                   AriaLabel="@L["Common_Songs"].Value"

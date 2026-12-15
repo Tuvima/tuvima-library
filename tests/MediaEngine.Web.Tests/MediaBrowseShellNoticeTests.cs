@@ -4,6 +4,7 @@ using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.ProfileState;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Web.Components.Browse;
+using MediaEngine.Web.Components.Listen;
 using MediaEngine.Web.Models.ViewDTOs;
 using MediaEngine.Web.Services.Editing;
 using MediaEngine.Web.Services.Integration;
@@ -76,6 +77,7 @@ public sealed class MediaBrowseShellNoticeTests : AsyncBunitContext
         Services.AddScoped<UniverseStateContainer>();
         Services.AddScoped<UIOrchestratorService>();
         Services.AddScoped<CollectionEditorLauncherService>();
+        Services.AddScoped<ListenPageState>();
         Services.AddSingleton(new SavedItemService(api));
         Services.AddSingleton(new MediaReactionService(api));
         Services.AddSingleton<ListenAudioDragService>();
@@ -86,6 +88,31 @@ public sealed class MediaBrowseShellNoticeTests : AsyncBunitContext
         overlay.RememberPage("/watch/movies", new RouteData(typeof(Blank), new Dictionary<string, object?>()));
         overlay.Attach();
         return (nav, overlay);
+    }
+
+    [Fact]
+    public async Task SongsHeaderSort_SurvivesCreatingAnotherBrowseHost()
+    {
+        var music = new LibraryBrowsePreset
+        {
+            RouteBase = "/listen",
+            Title = "Listen",
+            HeroVariant = BrowseHeroVariant.Listen,
+            Tabs = [new BrowseTabPreset { Id = "music", Label = "Music", MediaType = "Music", DefaultGrouping = "songs" }],
+        };
+        IRenderedComponent<SongTable> OpenSongs()
+        {
+            var lane = Render<MediaBrowseShell>(parameters => parameters
+                .Add(shell => shell.Preset, music)
+                .Add(shell => shell.Tab, "music")
+                .AddCascadingValue(_overlay));
+            return lane.FindComponent<SongTable>();
+        }
+
+        var table = OpenSongs();
+        var sort = new SongSortState(SongColumn.Artist, true);
+        await table.InvokeAsync(() => table.Instance.OnSortChanged.InvokeAsync(sort));
+        Assert.Equal(sort, OpenSongs().Instance.Sort);
     }
 
     [Fact]
