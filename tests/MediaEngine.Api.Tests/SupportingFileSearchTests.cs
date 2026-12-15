@@ -95,7 +95,8 @@ public sealed class SupportingFileSearchTests : IDisposable
         }
         var profile = Guid.NewGuid();
         var extra = _world.Row(Path.Combine(directory, "Guide.txt"), ItemExtraKinds.Document, "Guide", ExtraScope.Root)
-            with { ItemFolder = directory, InferredRole = "guide" };
+            with
+        { ItemFolder = directory, InferredRole = "guide" };
         await _world.Extras.SyncItemFolderAsync(directory, [extra], []);
         var service = new SupportingFileSearchService(_world.Extras, new MediaAssetRepository(_world.Database));
         var result = Assert.Single(await service.DocumentsAsync(profile, [owner], "north", default));
