@@ -4,10 +4,10 @@ using Dapper;
 using MediaEngine.Application.Details.Internals;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Domain;
-using MediaEngine.Storage.Details;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Details;
 using Microsoft.Data.Sqlite;
 using SQLitePCL;
 
@@ -41,7 +41,9 @@ public sealed class EpisodeBatchLoadingTests : IDisposable
         var show = new Dictionary<string, string> { ["tvdb_id"] = "300", ["overview"] = "Fallback" };
         var episode = new Dictionary<string, string>
         {
-            ["tvdb_id"] = "300", ["episode_number"] = "2", ["show_description"] = "Two genies."
+            ["tvdb_id"] = "300",
+            ["episode_number"] = "2",
+            ["show_description"] = "Two genies."
         };
         var selected = DetailCompositionOrchestrator.SelectShowSynopsis(show, episode, "1", "2");
         Assert.Equal(("Two genies.", "show_description", true), selected);

@@ -55,11 +55,15 @@ internal sealed partial class DetailCompositionOrchestrator
             (MetadataFieldConstants.Description, GetValue(values, MetadataFieldConstants.Description)),
             (MetadataFieldConstants.ShowDescription, GetValue(values, MetadataFieldConstants.ShowDescription)));
         if (selected.Text is not null)
+        {
             return (selected.Text, selected.SourceKey, false);
+        }
 
         if (GetValue(episode, MetadataFieldConstants.ShowDescription) is { } showText
             && MatchesShowEpisode(values, episode, seasonNumber, episodeNumber))
+        {
             return (showText, MetadataFieldConstants.ShowDescription, true);
+        }
 
         selected = FirstSelectedText(("overview", GetValue(values, "overview")),
             (MetadataFieldConstants.ShortDescription, GetValue(values, MetadataFieldConstants.ShortDescription)));
@@ -74,9 +78,14 @@ internal sealed partial class DetailCompositionOrchestrator
         foreach (var key in new[] { BridgeIdKeys.TvdbId, BridgeIdKeys.TmdbId })
         {
             if (GetValue(show, key) is not { } left || GetValue(episode, key) is not { } right)
+            {
                 continue;
+            }
+
             if (left != right || !long.TryParse(left, out var id) || id <= 0)
+            {
                 return false;
+            }
         }
 
         static bool Agrees(string? expected, string? actual) => expected is null || actual is null ||
@@ -90,18 +99,42 @@ internal sealed partial class DetailCompositionOrchestrator
         Guid? provider, string text, IReadOnlyDictionary<string, string> values)
     {
         if (provider == WellKnownProviders.UserManual)
+        {
             return BuildLocalDescriptionAttribution();
+        }
+
         if (provider == WellKnownProviders.Wikipedia)
+        {
             return BuildWikipediaDescriptionAttribution(text, GetValue(values, "wikipedia_url"));
+        }
+
         if (provider == WellKnownProviders.Wikidata)
+        {
             return new() { SourceName = "Wikidata", SourceUrl = OutsideLinks.Wikidata(GetValue(values, BridgeIdKeys.WikidataQid)) };
+        }
+
         if (provider == WellKnownProviders.Tmdb)
-            return new() { SourceName = "TMDB", SourceTitle = "Series synopsis",
-                SourceUrl = OutsideLinks.Tmdb(GetValue(values, BridgeIdKeys.TmdbId), "TV") };
+        {
+            return new()
+            {
+                SourceName = "TMDB",
+                SourceTitle = "Series synopsis",
+                SourceUrl = OutsideLinks.Tmdb(GetValue(values, BridgeIdKeys.TmdbId), "TV")
+            };
+        }
+
         if (provider == WellKnownProviders.Tvdb)
-            return new() { SourceName = "TheTVDB", SourceTitle = "Series synopsis",
+        {
+            return new()
+            {
+                SourceName = "TheTVDB",
+                SourceTitle = "Series synopsis",
                 SourceUrl = OutsideLinks.TvdbSeries(GetValue(values, BridgeIdKeys.TvdbId)) ?? "https://thetvdb.com/",
-                LicenseName = "TheTVDB terms", LicenseUrl = "https://thetvdb.com/tos" };
+                LicenseName = "TheTVDB terms",
+                LicenseUrl = "https://thetvdb.com/tos"
+            };
+        }
+
         return null;
     }
 
@@ -429,10 +462,15 @@ internal sealed partial class DetailCompositionOrchestrator
         if (synopsis.FromEpisode && synopsis.Text is { } episodeText)
         {
             if (rootWorkId.HasValue && tvPlaybackEpisodeId.HasValue)
+            {
                 episodeProvider = DetailWorkReadRepository.FindEpisodeSynopsisProvider(
                     conn, rootWorkId.Value, tvPlaybackEpisodeId.Value, episodeText, ct);
+            }
+
             if (!episodeProvider.HasValue)
+            {
                 synopsis = SelectShowSynopsis(values, new Dictionary<string, string>(), null, null);
+            }
         }
         var longDescription = displayDescription ?? (entityType == DetailEntityType.TvShow
             ? synopsis.Text
@@ -452,7 +490,10 @@ internal sealed partial class DetailCompositionOrchestrator
             var owner = collectionValues.ContainsKey(sourceKey) ? collectionId : rootWorkId;
             var provider = episodeProvider;
             if (!synopsis.FromEpisode && owner.HasValue)
+            {
                 provider = DetailWorkReadRepository.FindDescriptionProvider(conn, owner.Value, sourceKey, synopsisText, ct);
+            }
+
             attribution = ShowAttribution(provider, synopsisText, synopsis.FromEpisode ? rootValues : values);
         }
         var heroSummary = entityType == DetailEntityType.TvShow ? longDescription : BuildHeroSummary(values);

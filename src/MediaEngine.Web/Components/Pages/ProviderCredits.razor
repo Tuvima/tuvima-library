@@ -13,7 +13,7 @@
         <nav aria-label="@L["Credits_Title"]">
             @foreach (var group in Groups)
             {
-                <a href="#@group">@L["Credits_" + group]</a>
+                <a href="#@group">@L[$"Credits_{group}"]</a>
             }
         </nav>
         <div class="credits-groups">
@@ -87,10 +87,10 @@
             </section>
             <section id="Fonts">
                 <h2>@L["Credits_Fonts"]</h2>
-                <p><a href="/fonts/Inter-OFL.txt" target="_blank" rel="noopener">Inter · SIL OFL 1.1</a></p>
-                <p><a href="/fonts/TuvimaSans-OFL.txt" target="_blank" rel="noopener">Tuvima Sans · Montserrat · SIL OFL 1.1</a></p>
-                <p><a href="https://github.com/SorkinType/Merriweather" target="_blank" rel="noopener noreferrer">Merriweather · SIL OFL 1.1</a></p>
-                <p><a href="https://www.jetbrains.com/lp/mono/" target="_blank" rel="noopener noreferrer">JetBrains Mono · SIL OFL 1.1</a></p>
+                <p><a href="/fonts/Inter-OFL.txt" target="_blank" rel="noopener">@L["Credits_FontInter"]</a></p>
+                <p><a href="/fonts/TuvimaSans-OFL.txt" target="_blank" rel="noopener">@L["Credits_FontBrand"]</a></p>
+                <p><a href="https://github.com/SorkinType/Merriweather" target="_blank" rel="noopener noreferrer">@L["Credits_FontMerriweather"]</a></p>
+                <p><a href="https://www.jetbrains.com/lp/mono/" target="_blank" rel="noopener noreferrer">@L["Credits_FontMono"]</a></p>
                 <p>@L["Credits_Icons"]</p>
             </section>
         </div>
@@ -105,6 +105,12 @@
     private static Package[] LoadPackages()
     {
         using var stream = typeof(ProviderCredits).Assembly.GetManifestResourceStream("MediaEngine.Web.Resources.SoftwareCredits.json");
-        return System.Text.Json.JsonSerializer.Deserialize<Package[]>(stream!)!;
+        using var inventory = System.Text.Json.JsonDocument.Parse(stream!);
+        return inventory.RootElement.EnumerateArray().Select(entry => new Package(
+            entry.GetProperty("Name").GetString()!,
+            entry.GetProperty("Version").GetString()!,
+            entry.GetProperty("Authors").GetString()!,
+            entry.GetProperty("License").GetString()!,
+            entry.GetProperty("Description").GetString()!)).ToArray();
     }
 }
