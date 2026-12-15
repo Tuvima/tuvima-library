@@ -15,7 +15,7 @@ internal static class PersonMatchEndpoint
     public static async Task<IResult> MatchAsync(
         Guid id, PersonMatchRequest request, IPersonRepository people, PersonEditorReadService editor,
         [FromServices] WikidataReconciler wikidata, [FromServices] IConfigurationLoader config,
-        EditSessionAccessService access,
+        [FromServices] EditSessionAccessService access,
         HttpContext http, ILoggerFactory logs, CancellationToken ct)
     {
         var refusals = await access.FindRefusalsAsync(http, [id], ct);
