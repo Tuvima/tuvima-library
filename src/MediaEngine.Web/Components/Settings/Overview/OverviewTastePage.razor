@@ -75,7 +75,7 @@
                         <p class="taste-page__sentence taste-page__sentence--waiting" data-taste-waiting>@(person.IsYou ? "Your activity summary will appear here as you watch, read or listen." : "Their activity summary will appear here as they watch, read or listen.")</p>
                     }
 
-                    <section aria-label="Explicit ratings">
+                    <section aria-label="@L["OverviewTastePage_ExplicitRatings"].Value">
                         <h3>@L["OverviewTastePage_Ratings"]</h3>
                         @if (person.LikeCount is null || person.DislikeCount is null)
                         {
@@ -115,7 +115,7 @@
                     <section class="taste-block taste-block--tastes" aria-label="@L["OverviewTastePage_KeyTastes"].Value" data-taste-key-tastes>
                         <h3 class="taste-block__title">@L["OverviewTastePage_KeyTastes"]</h3>
                         <label>@L["OverviewTastePage_Category"]
-                            <AppSelect Native="true" Value="@CategoryFor(person)" ValueChanged="@(value => _categories[person.ProfileId] = value ?? TasteValues.Genres)" aria-label="Taste category">
+                            <AppSelect Native="true" Value="@CategoryFor(person)" ValueChanged="@(value => _categories[person.ProfileId] = value ?? TasteValues.Genres)" aria-label="@L["OverviewTastePage_TasteCategory"].Value">
                                 @foreach (var option in Groups)
                                 {
                                     <option value="@option.Key">@option.Label</option>
