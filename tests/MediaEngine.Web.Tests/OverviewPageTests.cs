@@ -537,7 +537,7 @@ public sealed class OverviewPageTests : AsyncBunitContext
 
         var cut = RenderPage();
 
-        Assert.Equal("You love sci-fi, thriller and drama.", cut.Find("[data-overview-taste-summary]").TextContent);
+        Assert.Equal("Your activity includes sci-fi, thriller and drama.", cut.Find("[data-overview-taste-summary]").TextContent);
         Assert.Equal(4, cut.FindAll("[data-overview-taste-genres] li").Count);
     }
 

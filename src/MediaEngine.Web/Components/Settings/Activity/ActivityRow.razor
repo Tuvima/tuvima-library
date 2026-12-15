@@ -18,7 +18,7 @@
         <span class="activity-row__art" aria-hidden="true">
             @if (ActivityListPresentation.IsMusicSession(Item) && Covers.Count > 0)
             {
-                <span class="@("activity-row__collage activity-row__collage--" + CollageColumns)" data-activity-collage>
+                <span class="activity-row__collage" data-activity-collage>
                     @foreach (var cover in Covers)
                     {
                         <img class="activity-row__cover" src="@MediaTileArtworkUrl.ForDrawnSize(cover, 52)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(cover, 52)" alt="" loading="lazy" decoding="async" />
@@ -83,11 +83,11 @@
             }
             else if (ActivityListPresentation.IsMusicSession(Item))
             {
-                <AppButton Label="@(Expanded ? "Hide songs" : "Show songs")"
+                <AppButton Label="@(Expanded ? "−" : "+")"
+                           aria-label="@(Expanded ? L["ActivityRow_HideSongs"].Value : L["ActivityRow_ShowSongs"].Value)"
                            Size="AppControlSize.Compact"
                            Class="activity-row__toggle"
                            Loading="@LoadingSongs"
-                           EndIcon="@(Expanded ? AppMaterialIcons.Outlined.ExpandLess : AppMaterialIcons.Outlined.ExpandMore)"
                            OnClick="OnToggle"
                            aria-expanded="@(Expanded ? "true" : "false")"
                            data-activity-toggle="songs" />
@@ -192,10 +192,7 @@
 
     private IReadOnlyList<string> Covers => Item.CoverUrls is null
         ? []
-        : [.. Item.CoverUrls.Where(url => !string.IsNullOrWhiteSpace(url)).Take(9)];
-
-    // A collage is as many columns as it needs to stay square: one cover, two by two, then three by three.
-    private int CollageColumns => Covers.Count switch { <= 1 => 1, <= 4 => 2, _ => 3 };
+        : [.. Item.CoverUrls.Where(url => !string.IsNullOrWhiteSpace(url)).Take(3)];
 
     private string PlaceholderIcon => Item.Kind switch
     {

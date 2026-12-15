@@ -615,7 +615,7 @@ public sealed class ActivityPageTests : AsyncBunitContext
 
         var row = cut.Find("[data-activity-row='S1']");
         Assert.Equal("Played", row.QuerySelector("[data-activity-what]")!.TextContent);
-        Assert.Equal(9, row.QuerySelectorAll("[data-activity-collage] img").Length);
+        Assert.Equal(3, row.QuerySelectorAll("[data-activity-collage] img").Length);
         Assert.Contains("50 songs from 12 albums", row.TextContent, StringComparison.Ordinal);
         Assert.Equal("1 h 05 m", row.QuerySelector("[data-activity-how-long]")!.TextContent);
         Assert.Empty(cut.FindAll("[data-activity-songs]"));

@@ -18405,6 +18405,42 @@
   <data name="SetupMetadata_LibraryLanguageHelp" xml:space="preserve">
     <value>Choose the language you prefer for titles and descriptions. You can change this later in Settings.</value>
   </data>
+  <data name="Credits_Software" xml:space="preserve">
+    <value>Software libraries</value>
+  </data>
+  <data name="Credits_SoftwareIntro" xml:space="preserve">
+    <value>The Engine and Dashboard use these libraries and their dependencies. The complete notices include copyright and license information for bundled resources and build tools.</value>
+  </data>
+  <data name="Credits_Notices" xml:space="preserve">
+    <value>Read third-party notices and licenses</value>
+  </data>
+  <data name="Credits_Tools" xml:space="preserve">
+    <value>PDF.js and foliate-js display documents and books. hls.js and FFmpeg support video playback. Cytoscape.js draws relationship graphs. MapLibre, Natural Earth and OpenStreetMap contributors supply maps and geographic data.</value>
+  </data>
+  <data name="Credits_Packages" xml:space="preserve">
+    <value>Browse packages and versions</value>
+  </data>
+  <data name="Credits_Fonts" xml:space="preserve">
+    <value>Fonts and icons</value>
+  </data>
+  <data name="Credits_Icons" xml:space="preserve">
+    <value>Interface icons by Google Material Icons and Font Awesome Free (Fonticons, Inc.).</value>
+  </data>
+  <data name="Credits_Platform" xml:space="preserve">
+    <value>.NET, ASP.NET Core and Blazor run the Engine and Dashboard. SQLite and Dapper store and retrieve library records. SkiaSharp processes images.</value>
+  </data>
+  <data name="Credits_Development" xml:space="preserve">
+    <value>Development and documentation tools include NUglify, xUnit, bUnit, coverlet, Astro and Starlight.</value>
+  </data>
+  <data name="Credits_Projects" xml:space="preserve">
+    <value>Project roles and license details</value>
+  </data>
+  <data name="Credits_Editions" xml:space="preserve">
+    <value>Book, audiobook and comic catalogs help identify editions, issues and cover art.</value>
+  </data>
+  <data name="Credits_ListNotice" xml:space="preserve">
+    <value>MDBList and Trakt provide lists and ratings.</value>
+  </data>
   <data name="Credits_Page" xml:space="preserve">
     <value>Credits · Library</value>
   </data>
@@ -18582,40 +18618,37 @@
   <data name="Credits_CCBYSA40" xml:space="preserve">
     <value>CC BY-SA 4.0</value>
   </data>
-  <data name="Credits_Software" xml:space="preserve">
-    <value>Software libraries</value>
+  <data name="ActivityRow_HideSongs" xml:space="preserve">
+    <value>Hide songs</value>
   </data>
-  <data name="Credits_SoftwareIntro" xml:space="preserve">
-    <value>The Engine and Dashboard use these libraries and their dependencies. The complete notices include copyright and license information for bundled resources and build tools.</value>
+  <data name="ActivityRow_ShowSongs" xml:space="preserve">
+    <value>Show songs</value>
   </data>
-  <data name="Credits_Notices" xml:space="preserve">
-    <value>Read third-party notices and licenses</value>
+  <data name="OverviewTastePage_Ratings" xml:space="preserve">
+    <value>Ratings</value>
   </data>
-  <data name="Credits_Tools" xml:space="preserve">
-    <value>PDF.js and foliate-js display documents and books. hls.js and FFmpeg support video playback. Cytoscape.js draws relationship graphs. MapLibre, Natural Earth and OpenStreetMap contributors supply maps and geographic data.</value>
+  <data name="OverviewTastePage_RatingsUnavailable" xml:space="preserve">
+    <value>Ratings are unavailable.</value>
   </data>
-  <data name="Credits_Packages" xml:space="preserve">
-    <value>Browse packages and versions</value>
+  <data name="OverviewTastePage_Unrated" xml:space="preserve">
+    <value>You haven’t rated anything yet.</value>
   </data>
-  <data name="Credits_Fonts" xml:space="preserve">
-    <value>Fonts and icons</value>
+  <data name="OverviewTastePage_UnratedOther" xml:space="preserve">
+    <value>No ratings yet.</value>
   </data>
-  <data name="Credits_Icons" xml:space="preserve">
-    <value>Interface icons by Google Material Icons and Font Awesome Free (Fonticons, Inc.).</value>
+  <data name="OverviewTastePage_Likes" xml:space="preserve">
+    <value>Likes</value>
   </data>
-  <data name="Credits_Platform" xml:space="preserve">
-    <value>.NET, ASP.NET Core and Blazor run the Engine and Dashboard. SQLite and Dapper store and retrieve library records. SkiaSharp processes images.</value>
+  <data name="OverviewTastePage_Dislikes" xml:space="preserve">
+    <value>Dislikes</value>
   </data>
-  <data name="Credits_Development" xml:space="preserve">
-    <value>Development and documentation tools include NUglify, xUnit, bUnit, coverlet, Astro and Starlight.</value>
+  <data name="OverviewTastePage_Category" xml:space="preserve">
+    <value>Category</value>
   </data>
-  <data name="Credits_Projects" xml:space="preserve">
-    <value>Project roles and license details</value>
+  <data name="OverviewTastePage_NoMatches" xml:space="preserve">
+    <value>No matching entries.</value>
   </data>
-  <data name="Credits_Editions" xml:space="preserve">
-    <value>Book, audiobook and comic catalogs help identify editions, issues and cover art.</value>
-  </data>
-  <data name="Credits_ListNotice" xml:space="preserve">
-    <value>MDBList and Trakt provide lists and ratings.</value>
+  <data name="OverviewTastePage_SearchGroup" xml:space="preserve">
+    <value>Search {0}</value>
   </data>
 </root>
