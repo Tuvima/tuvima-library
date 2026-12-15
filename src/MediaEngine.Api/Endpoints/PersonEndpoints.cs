@@ -29,6 +29,10 @@ public static class PersonEndpoints
         var group = app.MapGroup("/persons")
                        .WithTags("Persons");
 
+        group.MapPost("/{id:guid}/match", PersonMatchEndpoint.MatchAsync)
+            .WithName("MatchPerson")
+            .RequireEffectiveAdministrator();
+
         // GET /persons/{id} — person detail including local headshot availability.
         group.MapGet("/{id:guid}", async (
             Guid id,

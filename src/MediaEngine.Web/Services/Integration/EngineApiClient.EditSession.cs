@@ -1,4 +1,5 @@
 using MediaEngine.Contracts.Editing;
+using MediaEngine.Contracts.Persons;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Web.Models.ViewDTOs;
 
@@ -6,6 +7,9 @@ namespace MediaEngine.Web.Services.Integration;
 
 public sealed partial class EngineApiClient
 {
+    public Task<PersonMatchResult?> MatchPersonAsync(Guid id, PersonMatchRequest request, CancellationToken ct = default) =>
+        PostAsync<PersonMatchRequest, PersonMatchResult>("POST /persons/{id}/match", $"/persons/{id:D}/match", request, ct: ct);
+
     public Task<LibraryBatchEditOutcome<EditSessionResult>> RunEditSessionAsync(
         EditSessionRequest request, CancellationToken ct = default) =>
         PostBatchEditAsync<EditSessionRequest, EditSessionResult>("/library/edit-session", request, "POST /library/edit-session", ct);

@@ -106,6 +106,10 @@
                 {
                     <EditorDetailsPanel Mode="mode" Session="flow.Session" Flow="flow" Phone="Phone">@binding?.DetailsExtra</EditorDetailsPanel>
                 }
+                else if (tool == EditTool.Match && mode.Fields.SubjectKind == MediaEngine.Contracts.Editing.EditorSubjectKinds.Person)
+                {
+                    <EditorPersonMatchPanel @key="mode.Fields.EntityId" PersonId="mode.Fields.EntityId" />
+                }
                 else if (tool == EditTool.Match && EditorUniverseRules.IsUniverseSubject(mode.Fields.SubjectKind))
                 {
                     <EditorUniverseMatchPanel Fields="mode.Fields" UniverseQid="@binding?.UniverseQid" />

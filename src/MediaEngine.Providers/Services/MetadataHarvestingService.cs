@@ -298,7 +298,8 @@ public sealed class MetadataHarvestingService : BackgroundService, IMetadataHarv
                 {
                     Id = Guid.NewGuid(),
                     EntityId = request.EntityId,
-                    ProviderId = provider.ProviderId,
+                    ProviderId = pc.SourceProviderId ?? provider.ProviderId,
+                    DecisionSourceProviderId = pc.SourceProviderId.HasValue ? provider.ProviderId : null,
                     ClaimKey = pc.Key,
                     ClaimValue = pc.Value,
                     Confidence = pc.Confidence,

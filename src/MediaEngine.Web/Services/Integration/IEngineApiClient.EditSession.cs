@@ -1,4 +1,5 @@
 using MediaEngine.Contracts.Editing;
+using MediaEngine.Contracts.Persons;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Web.Models.ViewDTOs;
 
@@ -6,6 +7,8 @@ namespace MediaEngine.Web.Services.Integration;
 
 public partial interface IEngineApiClient
 {
+    Task<PersonMatchResult?> MatchPersonAsync(Guid id, PersonMatchRequest request, CancellationToken ct = default);
+
     /// <summary>
     /// POST /library/edit-session - checks everything staged in the universal editor (<see cref="EditSessionRequest.PreviewOnly"/>), or
     /// checks and saves it: all data changes together or none, file moves last. The answer lists one result per change with the plain
