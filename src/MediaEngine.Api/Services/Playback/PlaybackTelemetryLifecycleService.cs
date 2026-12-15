@@ -202,7 +202,7 @@ public sealed class PlaybackTelemetryLifecycleService(
             var session = await identities.GetSessionByIdAsync(sessionId, ct).ConfigureAwait(false);
             if (session is not null && session.AccountId == authority.AccountId && session.ActiveProfileId == authority.ActiveProfileId)
             {
-                return (new(session.Client, null), null, new PersonalActivityDevice(session.Client, "web"));
+                return (new(session.Client, null), null, new PersonalActivityDevice("Web browser", "web"));
             }
         }
         var fallback = string.IsNullOrWhiteSpace(fallbackClient) ? null : fallbackClient;
