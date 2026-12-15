@@ -24,6 +24,7 @@ public sealed partial class TextTrackProviderAdapter
                 availability.Status, availability.Message ?? Message(TextTrackMessages.Unreachable, "{display_name} is unavailable."));
         }
 
+        var timer = System.Diagnostics.Stopwatch.StartNew();
         var download = _text.Download;
         try
         {
@@ -65,6 +66,8 @@ public sealed partial class TextTrackProviderAdapter
                 buffer.Write(bytes, 0, read);
             }
 
+            _logger.LogDebug("{Provider} subtitle transfer took {ElapsedMs} ms", Name, timer.ElapsedMilliseconds);
+            timer.Restart();
             var payload = buffer.ToArray();
             if (payload.Length == 0)
             {
@@ -81,6 +84,7 @@ public sealed partial class TextTrackProviderAdapter
                 }
 
                 (payload, fileName) = extracted.Value;
+                _logger.LogDebug("{Provider} subtitle extraction took {ElapsedMs} ms", Name, timer.ElapsedMilliseconds);
             }
 
             var format = Path.GetExtension(fileName).TrimStart('.').ToLowerInvariant();
@@ -89,6 +93,7 @@ public sealed partial class TextTrackProviderAdapter
                 return null;
             }
 
+            timer.Restart();
             var content = DecodeText(payload);
             if (string.IsNullOrWhiteSpace(content))
             {
@@ -96,6 +101,7 @@ public sealed partial class TextTrackProviderAdapter
             }
 
             var normalized = SubtitleNormalizer.NormalizeToWebVtt(content, format);
+            _logger.LogDebug("{Provider} subtitle conversion took {ElapsedMs} ms", Name, timer.ElapsedMilliseconds);
             if (!normalized.Contains(" --> ", StringComparison.Ordinal))
             {
                 return null;

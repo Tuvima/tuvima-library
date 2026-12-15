@@ -2808,44 +2808,50 @@ public sealed partial class PlaybackSessionController
 
     private async Task WatchSubtitlePreparationAsync(Guid assetId, CancellationToken ct)
     {
-        try
+        var request = PlaybackRequestVersion;
+        for (var attempt = 0; attempt < 240; attempt++)
         {
-            for (var attempt = 0; attempt < 240; attempt++)
+            PlaybackManifestDto? refreshed = null;
+            try
             {
                 await Task.Delay(TimeSpan.FromSeconds(5), ct);
-                var index = _queue.FindIndex(candidate => candidate.AssetId == assetId);
-                if (index < 0 || CurrentItem?.AssetId != assetId || _queue[index].Manifest is null)
+                if (request != PlaybackRequestVersion || CurrentItem?.AssetId != assetId)
                 {
                     return;
                 }
-
-                // Subtitles only: this read never starts, replaces or stops a conversion.
-                var refreshed = await _apiClient.GetPlaybackManifestAsync(assetId, _clientContext.Client, null, ct, subtitlesOnly: true);
-                index = _queue.FindIndex(candidate => candidate.AssetId == assetId);
-                if (refreshed is null || index < 0 || CurrentItem?.AssetId != assetId || _queue[index].Manifest is not { } latest)
-                {
-                    continue;
-                }
-
-                if (refreshed.SubtitleTracks.Count != latest.SubtitleTracks.Count || refreshed.SubtitlesPreparing != latest.SubtitlesPreparing)
-                {
-                    _queue[index] = _queue[index] with { Manifest = latest with { SubtitleTracks = refreshed.SubtitleTracks, SubtitlesPreparing = refreshed.SubtitlesPreparing } };
-                    NotifyChanged();
-                }
-
-                if (!refreshed.SubtitlesPreparing)
-                {
-                    return;
-                }
+                refreshed = await _apiClient.GetPlaybackManifestAsync(assetId, _clientContext.Client, null, ct, subtitlesOnly: true);
             }
-        }
-        catch (HttpRequestException)
-        {
-            // The Engine could not be reached: the subtitles that were already offered stay, and nothing is retried until the next start.
-        }
-        catch (OperationCanceledException)
-        {
-            // A newer watch, or a request that timed out, ends this one quietly.
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+            {
+                // A transient timeout must not strand the panel in the extracting state.
+            }
+
+            if (ct.IsCancellationRequested || request != PlaybackRequestVersion || CurrentItem?.AssetId != assetId
+                || CurrentItem.Manifest is not { } latest)
+            {
+                return;
+            }
+            var pending = refreshed?.SubtitlesPreparing ?? true;
+            var issue = refreshed is null ? "RefreshFailed" : refreshed.SubtitleIssue;
+            if (pending && attempt == 239)
+            {
+                pending = false;
+                issue = "RefreshFailed";
+            }
+            var tracks = refreshed?.SubtitleTracks ?? latest.SubtitleTracks;
+            if (!tracks.SequenceEqual(latest.SubtitleTracks) || pending != latest.SubtitlesPreparing || issue != latest.SubtitleIssue)
+            {
+                _queue[CurrentIndex] = CurrentItem with
+                {
+                    Manifest = latest with { SubtitleTracks = tracks, SubtitlesPreparing = pending, SubtitleIssue = issue }
+                };
+                NotifyChanged();
+            }
+            if (!pending)
+            {
+                return;
+            }
         }
     }
 

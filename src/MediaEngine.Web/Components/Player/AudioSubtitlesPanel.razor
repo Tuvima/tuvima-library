@@ -13,6 +13,14 @@
     <ChildContent>
         <AudioSubtitlesChoicesView Audio="@Audio" Subtitles="@Subtitles" Position="@Position" OnSwitch="OnSwitch" Notice="@Notice"
                                    SubtitlesPreparing="@SubtitlesPreparing" NoSubtitlesLine="@NoSubtitlesLine" />
+        @if (PreviewKey is not null)
+        {
+            <section class="subtitle-preview" aria-label="@L["Video_Preview"]">
+                <strong>@L["Video_Preview"]</strong>
+                <p data-subtitle-preview="@PreviewKey" data-loading="@L["Video_Loading"]" data-failed="@L["Video_PreviewFailed"]"
+                   data-next="@L["Video_Next"]" data-end="@L["Video_End"]"></p>
+            </section>
+        }
         @if (Conveniences is not null)
         {
             <AudioSubtitlesConveniences CanUseForShow="@Conveniences.CanUseForShow" ShowChoiceSaved="@Conveniences.ShowChoiceSaved" UseForShowChanged="Conveniences.UseForShowChanged"
@@ -30,6 +38,7 @@
 }
 
 @code {
+    [Parameter] public string? PreviewKey { get; set; }
     [Parameter] public string ToolId { get; set; } = "video-captions";
     [Parameter] public string Surface { get; set; } = "video";
     [Parameter] public string? ItemKey { get; set; }

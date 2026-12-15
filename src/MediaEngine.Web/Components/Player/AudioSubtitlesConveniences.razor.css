@@ -42,3 +42,10 @@
     display: flex;
     gap: 8px;
 }
+
+.asc__rename summary {
+    cursor: pointer;
+    min-height: 44px;
+    line-height: 44px;
+    color: var(--playback-text);
+}

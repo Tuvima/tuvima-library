@@ -21,7 +21,7 @@ function harness() {
         static isSupported() { return true; }
         static Events = { ERROR: "error" };
         constructor() { this.destroyed = false; }
-        on() {}
+        on(event, handler) { this.reportError = handler; }
         loadSource(url) { this.url = url; }
         attachMedia(media) { this.media = media; attached.push(this); }
         destroy() { this.destroyed = true; }
@@ -184,4 +184,31 @@ test("A new source switches off the old video's subtitle tracks, drops their cue
     assert.equal(track.mode, "disabled");
     assert.deepEqual(removed, ["old-1", "old-2"]);
     assert.equal(h.audio._tuvimaCaptionSelection, null);
+});
+
+test("Retry reloads a failed native URL exactly once and leaves healthy playback alone", async () => {
+    const { api, audio } = harness();
+    const source = { streamUrl: "/same.mp4" };
+    await api.startAudio(audio, source);
+    audio.error = { code: 4 };
+    await api.startAudio(audio, source);
+    audio.error = null;
+    await api.startAudio(audio, source);
+    assert.equal(audio.loadCalls, 2);
+});
+
+test("A fatal HLS session is replaced on retry and its late errors are ignored", async () => {
+    const h = harness();
+    const first = h.api.startAudio(h.audio, { streamUrl: STREAM });
+    h.loads[0].resolve();
+    await first;
+    const old = h.attached[0];
+    old.reportError(null, { fatal: true, details: "manifestLoadError" });
+    const retry = h.api.startAudio(h.audio, { streamUrl: STREAM });
+    h.loads[1].resolve();
+    assert.equal(await retry, true);
+    assert.equal(old.destroyed, true);
+    old.reportError(null, { fatal: true, details: "obsolete" });
+    assert.deepEqual(h.audio.events, ["error"]);
+    assert.equal(h.audio.dataset.playbackError, undefined);
 });

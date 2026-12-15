@@ -95,6 +95,23 @@ public sealed class TextTrackSubtitleAlternativesTests : IDisposable
     }
 
     [Fact]
+    public async Task TheSubtitleList_RanksWithoutWaitingForAnyDownload()
+    {
+        _source.Results = [Result("a", 0.89), Result("b", 0.91), Result("c", 0.90)];
+
+        var list = await Worker().FindAlternativesAsync(_movieAsset, TextTrackKind.Subtitles, null, deferSubtitlePreview: true);
+
+        Assert.Equal("Found", list.Status);
+        Assert.Equal(["b", "c", "a"], list.Items.Select(item => item.SourceId));
+        Assert.All(list.Items, item => Assert.True(item.IsTimed));
+        Assert.Equal("Spy Source", list.SourceName);
+        Assert.Equal("de", list.Language);
+        Assert.Equal(0, _source.Downloads);
+        Assert.All(list.Items, item => Assert.Null(item.PreviewLines));
+        Assert.Empty(await _tracks.GetByAssetAsync(_movieAsset, TextTrackKind.Subtitles));
+    }
+
+    [Fact]
     public async Task APreviewRequest_ReadsExactlyOneFile_InTheListsLanguage_AndSavesNothing()
     {
         _source.Results = [Result("a"), Result("b")];

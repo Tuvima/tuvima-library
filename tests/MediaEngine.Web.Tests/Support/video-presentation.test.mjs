@@ -221,7 +221,7 @@ test('controls do not auto-hide while a panel is open or a control has focus, an
 
 test('shared chrome positions every new cue and restores authored settings on hide and detach', () => {
     const r = runtime('playback-chrome.js'), host = new Surface(), video = media();
-    const rail = new Surface(); rail.getBoundingClientRect = () => ({ top: 580 });
+    const rail = new Surface(); rail.getBoundingClientRect = () => ({ top: 580, width: 280, height: 10 });
     host.querySelector = selector => selector === '[data-playback-seek-rail]' ? rail : null;
     const track = new Surface(), first = { line: 'auto', snapToLines: true, lineAlign: 'start' };
     track.mode = 'showing'; track.activeCues = [first]; video.textTracks = [track];
@@ -239,13 +239,15 @@ test('letterboxed cues use the native video viewport and update while chrome is 
     const r = runtime('playback-chrome.js'), host = new Surface(), video = media();
     video.videoWidth = 1920; video.videoHeight = 1080;
     video.getBoundingClientRect = () => ({ top: 0, left: 0, width: 1000, height: 1000 });
-    const rail = new Surface(); rail.getBoundingClientRect = () => ({ top: 700 });
+    const rail = new Surface(); rail.getBoundingClientRect = () => ({ top: 700, width: 280, height: 10 });
     host.querySelector = selector => selector === '[data-playback-seek-rail]' ? rail : null;
     const track = new Surface(), cue = { line: 'auto', snapToLines: true, lineAlign: 'start' };
     track.mode = 'showing'; track.activeCues = []; video.textTracks = [track];
     r.api.attach(host, video);
     track.activeCues = [cue]; track.emit('cuechange');
     assert.ok(Math.abs(cue.line - (700 - 12) / 1000 * 100) < .01);
+    r.idle();
+    assert.ok(Math.abs(cue.line - (781.25 - 12) / 1000 * 100) < .01);
     r.api.detach(host); assert.equal(cue.line, 'auto'); assert.equal(cue.snapToLines, true);
 });
 
@@ -263,7 +265,7 @@ test('native PiP callbacks follow the current binding and detach all listeners',
 
 test('browsers without native lineAlign reserve the native cue line box and preserve the authored cue', () => {
     const r = runtime('playback-chrome.js'), host = new Surface(), video = media();
-    const rail = new Surface(); rail.getBoundingClientRect = () => ({ top: 550 });
+    const rail = new Surface(); rail.getBoundingClientRect = () => ({ top: 550, width: 280, height: 10 });
     host.querySelector = selector => selector === '[data-playback-seek-rail]' ? rail : null;
     const track = new Surface(), cue = { line: 'auto', snapToLines: true };
     track.mode = 'showing'; track.activeCues = [cue]; video.textTracks = [track];
@@ -278,7 +280,7 @@ test('late multiline phone cues reserve each native line and the measured viewer
     const values = new Map(); host.style.setProperty = (key, value) => values.set(key, value);
     let headerHeight = 111;
     const header = new Surface(); header.getBoundingClientRect = () => ({ height: headerHeight });
-    const rail = new Surface(); rail.getBoundingClientRect = () => ({ top: 654 });
+    const rail = new Surface(); rail.getBoundingClientRect = () => ({ top: 654, width: 280, height: 10 });
     host.querySelector = selector => selector === '[data-playback-seek-rail]' ? rail
         : selector === '[data-playback-chrome-header]' ? header : null;
     video.videoWidth = 1920; video.videoHeight = 1080;
@@ -288,7 +290,7 @@ test('late multiline phone cues reserve each native line and the measured viewer
     r.api.attach(host, video);
     assert.equal(values.get('--playback-chrome-header-height'), '111px');
     track.activeCues = [cue]; video.emit('timeupdate');
-    assert.ok(Math.abs(cue.line - (654 - 12 - 2 * 844 * .05 * 1.3) / 844 * 100) < .01);
+    assert.ok(Math.abs(cue.line - ((844 + 390 * 9 / 16) / 2 - 12 - 2 * 844 * .05 * 1.3) / 844 * 100) < .01);
     headerHeight = 126; r.observers.forEach(callback => callback());
     assert.equal(values.get('--playback-chrome-header-height'), '126px');
     r.api.detach(host); assert.equal(cue.line, 'auto'); assert.equal(cue.snapToLines, true);

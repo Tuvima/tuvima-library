@@ -43,7 +43,8 @@
     }
     @if (RenameTargets.Count > 0)
     {
-        <div class="asc__rename" data-asc-rename>
+        <details class="asc__rename" data-asc-rename>
+            <summary>@L["Video_TrackDetails"]</summary>
             <AppSelect Native="true" Label="@L["AudioSubtitles_RenameATrack"].Value" Value="@_target" Options="@TargetOptions" ValueChanged="@(value => ChooseTarget(value))" />
             @if (SelectedTarget is { } selected)
             {
@@ -58,7 +59,7 @@
                     }
                 </div>
             }
-        </div>
+        </details>
     }
 </div>
 
