@@ -1,8 +1,8 @@
 /* The Activity page: the list beside a slim date rail, the same shape as the View timeline (D33). */
 .activity-page {
     /* The columns of a row, shared by the header line and every row: time, picture, title, what, how long, how far, outcome, device (and person), actions. */
-    --activity-columns: 5.5rem 3.25rem minmax(11rem, 2.4fr) 6.5rem 5.5rem 4rem 5.5rem minmax(5rem, 1fr) 11.5rem;
-    --activity-columns-person: 5.5rem 3.25rem minmax(11rem, 2.4fr) 6.5rem 5.5rem 4rem 5.5rem minmax(5rem, 1fr) minmax(5rem, 0.8fr) 11.5rem;
+    --activity-columns: 5.5rem 9rem minmax(11rem, 2.4fr) 6.5rem 5.5rem 4rem 5.5rem minmax(5rem, 1fr) 11.5rem;
+    --activity-columns-person: 5.5rem 9rem minmax(11rem, 2.4fr) 6.5rem 5.5rem 4rem 5.5rem minmax(5rem, 1fr) minmax(5rem, 0.8fr) 11.5rem;
     display: grid;
     min-width: 0;
     align-items: start;
@@ -200,7 +200,7 @@
 }
 
 /* The slim rail keeps its width; a phone swaps it for the Jump to period picker the component already draws. */
-@media (max-width: 840px) {
+@media (max-width: 1200px) {
     .activity-page {
         grid-template-columns: minmax(0, 1fr);
     }

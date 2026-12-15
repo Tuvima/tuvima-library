@@ -83,7 +83,7 @@ public sealed class ProfileOverviewPresentationTests
     }
 
     [Fact]
-    public void AGenreAddedByHandWithoutAWeight_IsInTheSentenceButNotTheDonut()
+    public void AGenreAddedByHandWithoutAWeight_IsAbsentFromTheActivitySentenceAndDonut()
     {
         var person = new TastePersonDto
         {
@@ -92,7 +92,7 @@ public sealed class ProfileOverviewPresentationTests
         };
 
         Assert.Equal(["Drama"], ProfileOverviewPresentation.GenreSlices(person).Select(slice => slice.Label).ToArray());
-        Assert.Equal("You love drama and western.", ProfileOverviewPresentation.Sentence(person, learned: true));
+        Assert.Equal("Your activity includes drama.", ProfileOverviewPresentation.Sentence(person, learned: true));
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class ProfileOverviewPresentationTests
     {
         var other = new TastePersonDto { Person = "Anna", Genres = [new("jazz", 1, TasteValues.SourceLearned)] };
 
-        Assert.Equal("Anna loves jazz.", ProfileOverviewPresentation.Sentence(other, learned: true));
+        Assert.Equal("Anna’s activity includes jazz.", ProfileOverviewPresentation.Sentence(other, learned: true));
         Assert.Null(ProfileOverviewPresentation.Sentence(other, learned: false));
         Assert.Null(ProfileOverviewPresentation.Sentence(new TastePersonDto { IsYou = true }, learned: true));
     }
