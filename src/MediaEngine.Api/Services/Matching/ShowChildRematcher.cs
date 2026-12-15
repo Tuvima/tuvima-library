@@ -145,37 +145,11 @@ public sealed class ShowChildRematcher(
 
     private async Task<Plan?> PlanAsync(Guid showEntityId, string seriesId, LibraryMoveAccess canEdit, CancellationToken ct)
     {
-        var children = new List<ShowChildRematchPlan.Child>();
-        var seen = new HashSet<(Guid Work, Guid Asset)>();
-        int? expected = null;
-        var blocked = false;
-        for (var page = 1; ; page++)
-        {
-            var found = await ownedChildren.SearchAsync(showEntityId, null, page, 100, null, null, null, null, null, ct).ConfigureAwait(false);
-            if (found is null)
-            {
-                return null;
-            }
-
-            expected ??= found.TotalCount;
-            if (found.TotalCount != expected || found.Items.Count == 0 && seen.Count < expected)
-            {
-                return null;
-            }
-
-            foreach (var item in found.Items)
-            {
-                if (!seen.Add((item.WorkId, item.AssetId))) return null;
-                if (!await canEdit(item.WorkId, LibraryMoveRight.Match, ct).ConfigureAwait(false))
-                {
-                    blocked = true;
-                    continue;
-                }
-
-                children.Add(new(item.WorkId, item.AssetId, item.SourceFileName, item.SeasonNumber, item.MatchedNumber));
-            }
-            if (seen.Count >= expected) break;
-        }
+        var inventory = await ShowChildRematchPlan.ReadInventoryAsync(
+            page => ownedChildren.SearchAsync(showEntityId, null, page, 100, null, null, null, null, null, ct),
+            canEdit, ct).ConfigureAwait(false);
+        if (inventory is null) return null;
+        var (children, blocked) = inventory;
 
         var show = await tvdb.GetAsync("tvdb", "series_extended", ProviderApiClient.Args(("id", seriesId)), ct).ConfigureAwait(false);
         var english = await tvdb.GetAsync("tvdb", "series_translation", ProviderApiClient.Args(("id", seriesId)), ct).ConfigureAwait(false);
