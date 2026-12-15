@@ -10259,9 +10259,6 @@
   <data name="LibraryActivity_WorkingNowMany" xml:space="preserve">
     <value>Working now · {0:N0} titles</value>
   </data>
-  <data name="LibraryActivity_InProgress" xml:space="preserve">
-    <value>In progress</value>
-  </data>
   <data name="LibraryActivity_FilesProcessed" xml:space="preserve">
     <value>{0} of {1} files processed</value>
   </data>
@@ -13468,6 +13465,9 @@
   </data>
   <data name="PersonalStatusMenuItems_ListeningStatusUpdated" xml:space="preserve">
     <value>Listening status updated.</value>
+  </data>
+  <data name="SystemActivityIndicator_PreparingVideo" xml:space="preserve">
+    <value>Preparing video for playback</value>
   </data>
   <data name="SystemActivityIndicator_NeedsAttentionState" xml:space="preserve">
     <value>Needs attention</value>

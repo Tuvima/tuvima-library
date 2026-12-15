@@ -17,7 +17,7 @@
     {
         <AppSelect Native="true" Value="@Active?.Route" AriaLabel="@PageLabel"
                    ValueChanged="@(route => OpenAsync(route ?? string.Empty))"
-                   Options="@(TabItems.Select(item => new AppSelectOption(item.Key, item.Label)).ToArray())" />
+                   Options="@(TabItems.Select(item => new AppSelectOption(item.Key, PhoneLabel(item))).ToArray())" />
     }
     else
     {
@@ -46,6 +46,9 @@
         .Select(tab => new AppCountTab(tab.Route, tab.LabelKey is { } key ? L[key].Value : tab.Label, CountFor(tab), tab.Icon, tab.Route, tab.IsAdvanced, IsWorking(tab)))
         .OrderBy(tab => tab.Advanced ? 1 : 0)
         .ToList();
+
+    private string PhoneLabel(AppCountTab item) =>
+        item.Working ? $"{item.Label}, {L["AppCountTabs_Working"]}" : item.Label;
 
     // Needs Review carries how many items wait for the person; no other tab has a count.
     private int? CountFor(SettingsPageTab tab) =>
