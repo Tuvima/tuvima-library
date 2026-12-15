@@ -2456,6 +2456,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.DetailPageViewModel
   Id: System.String | nullability=not-null | accessors=get,init
   EntityType: MediaEngine.Contracts.Details.DetailEntityType | nullability=not-null | accessors=get,init
   PresentationContext: MediaEngine.Contracts.Details.DetailPresentationContext | nullability=not-null | accessors=get,init
+  IsAudiobookShelf: System.Boolean | nullability=not-null | accessors=get,init
   EditorTarget: MediaEngine.Contracts.Details.DetailEditorTarget | nullability=nullable | accessors=get,init
   Title: System.String | nullability=not-null | accessors=get,init
   Subtitle: System.String | nullability=nullable | accessors=get,init
@@ -2602,6 +2603,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LibraryStatus
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.MediaFormatType
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.MediaGroupingItemViewModel
+  SeriesNumber: System.String | nullability=nullable | accessors=get,init
   Id: System.String | nullability=not-null | accessors=get,init
   EntityType: MediaEngine.Contracts.Details.DetailEntityType | nullability=not-null | accessors=get,init
   Title: System.String | nullability=not-null | accessors=get,init
@@ -4019,6 +4021,7 @@ MediaEngine.Contracts.Editing.MediaEngine.Contracts.Editing.EditorSubjectMatchBa
 MediaEngine.Contracts.Editing.MediaEngine.Contracts.Editing.EditorSubjectMemberDto
   Id: System.Guid | nullability=not-null | accessors=get,init
   Title: System.String | nullability=not-null | accessors=get,init
+  PositionLabel: System.String | nullability=nullable | accessors=get,init
   Number: System.Int32? | nullability=nullable | accessors=get,init
   MediaType: System.String | nullability=nullable | accessors=get,init
   Year: System.String | nullability=nullable | accessors=get,init

@@ -91,7 +91,7 @@
     white-space: nowrap;
 }
 
-.group-formats ::deep button, .group-feature ::deep button {
+:is(.group-formats, .group-feature) ::deep button {
     min-height: 48px;
     min-width: 48px;
     padding: var(--tl-space-2);
