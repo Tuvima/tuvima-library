@@ -88,7 +88,8 @@ public sealed partial class TextTrackEnrichmentWorker
         PluginAudience? requester,
         CancellationToken ct = default,
         string? language = null,
-        string? query = null)
+        string? query = null,
+        bool deferSubtitlePreview = false)
     {
         query = NormalizeSearchText(query);
         // One fixed line per search, with no typed text in it, so the log shows whether the words reached the Engine.
@@ -156,7 +157,9 @@ public sealed partial class TextTrackEnrichmentWorker
             IReadOnlyList<TextTrackCandidate> candidates;
             try
             {
+                var search = System.Diagnostics.Stopwatch.StartNew();
                 candidates = await provider.SearchAsync(session.Lookup!, ct).ConfigureAwait(false);
+                _logger.LogDebug("{Provider} returned {Count} {Kind} candidates in {ElapsedMs} ms", provider.Name, candidates.Count, kind, search.ElapsedMilliseconds);
             }
             catch (TextTrackLookupException ex)
             {
@@ -173,9 +176,8 @@ public sealed partial class TextTrackEnrichmentWorker
                          .ThenByDescending(candidate => candidate.Confidence)
                          .Take(MaxAlternatives))
             {
-                // A lyrics list reads each result's words (D3). A subtitle list reads only the best match, at once (D10); every other
-                // row is read when it is selected, so one search never spends the source's daily allowance on files nobody opens.
-                var download = kind == TextTrackKind.Lyrics || items.Count == 0
+                // The player requests the selected subtitle preview independently so a slow file cannot block the list.
+                var download = kind == TextTrackKind.Lyrics || (!deferSubtitlePreview && items.Count == 0)
                     ? await TryDownloadAsync(provider, candidate, ct).ConfigureAwait(false)
                     : null;
                 items.Add(BuildAlternative(kind, provider, candidate, download, current, session.Lookup!.DurationSeconds));
@@ -267,7 +269,9 @@ public sealed partial class TextTrackEnrichmentWorker
             }
 
             var download = await TryDownloadAsync(source, chosen, ct).ConfigureAwait(false);
+            var save = System.Diagnostics.Stopwatch.StartNew();
             var saved = download is null ? null : await SaveDownloadAsync(session.Asset!, download, ct).ConfigureAwait(false);
+            _logger.LogDebug("Saving {Kind} from {Provider} took {ElapsedMs} ms, saved {Saved}", kind, source.Name, save.ElapsedMilliseconds, saved is not null);
             if (saved is null)
             {
                 return new("Unavailable", kind, before.Count, before.Count, null, "The result could not be downloaded.");

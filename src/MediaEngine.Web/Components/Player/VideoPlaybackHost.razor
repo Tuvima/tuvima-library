@@ -155,6 +155,7 @@
                         case PlaybackControlKey.AudioSubtitles:
                     <AudioSubtitlesPanel ToolId="video-captions" Surface="video" ItemKey="@VideoInstanceKey" OpenChanged="HandleSettingsOpenChangedAsync"
                                          TriggerClass="@(_captionTracks.Any(track => track.Selected) ? "is-on" : null)"
+                                         PreviewKey="@(_selectedCaptionKey?.StartsWith("managed:", StringComparison.Ordinal) == true ? _selectedCaptionKey : null)"
                                          Audio="@AudioChoices" Subtitles="@SubtitleChoices" Position="@Playback.CurrentTimeSeconds" OnSwitch="HandleTrackSwitchAsync" Notice="@_trackNotice"
                                          SubtitlesPreparing="@SubtitlesPreparing" NoSubtitlesLine="@NoSubtitlesLine"
                                          Look="@_profileSubtitles" StyleChanged="ChangeSubtitleStyleAsync"
@@ -404,7 +405,7 @@
     // The key of a stand-in row for the remembered subtitle that is still being prepared. It is only ever shown chosen, so choosing it does nothing.
     private const string PendingSubtitleKey = "pending";
 
-    private bool SubtitlesPreparing => Playback.CurrentManifest?.SubtitlesPreparing == true;
+    private bool SubtitlesPreparing => Playback.CurrentManifest is { SubtitlesPreparing: true, SubtitleIssue: null };
 
     // The subtitle the profile's remembered choice shows once the browser has it: set only when the person has not picked anything themselves in this playback.
     private string? ExpectedSubtitleKey => !_subtitleChosen && _burnedSubtitleStream is null && TrackDefaults is { Captions: VideoCaptionDecision.Show } defaults
@@ -430,7 +431,16 @@
     }
 
     // With subtitles remembered as on, a video that has none in that language says so, in the Subtitles column, once the Engine is done reading them.
-    private string? NoSubtitlesLine => Playback.CurrentManifest is not null && !SubtitlesPreparing && _profileSubtitles is { } look
+    private string? NoSubtitlesLine => Playback.CurrentManifest?.SubtitleIssue switch
+    {
+        "InspectionPending" => L["Video_InspectionPending"].Value,
+        "ExtractionFailed" => L["Video_ExtractionFailed"].Value,
+        "RefreshFailed" => L["Video_RefreshFailed"].Value,
+        _ => MissingLanguageLine ?? (Playback.CurrentManifest is not null && !SubtitlesPreparing && SubtitleChoices.All(row => row.Key is null)
+            ? L["Video_NoSubtitles"].Value : null)
+    };
+
+    private string? MissingLanguageLine => Playback.CurrentManifest is not null && !SubtitlesPreparing && _profileSubtitles is { } look
         && !string.IsNullOrWhiteSpace(look.DefaultSubtitleLanguage)
         && string.Equals(look.ForcedSubtitlesMode, PlaybackPreferenceValues.Always, StringComparison.OrdinalIgnoreCase)
         && TrackDefaults.Captions == VideoCaptionDecision.Unchanged
@@ -1070,10 +1080,23 @@
 
     private async Task HandleStartFailureAsync()
     {
+        var version = Playback.PlaybackStartVersion;
         var failure = await JS.InvokeAsync<string>("listenPlayback.startFailure", _videoRef);
+        if (_disposed || version != Playback.PlaybackStartVersion || _failedStreamVersion == version) return;
         if (failure == "AbortError") return; // A superseding source/start owns the result.
-        if (failure == "NotAllowedError") Playback.MarkNeedsUserGestureToStart();
-        else Playback.MarkCurrentFailed("The media source could not start playback. Retry playback or check the source.");
+        if (failure == "NotAllowedError")
+        {
+            Playback.MarkNeedsUserGestureToStart();
+            return;
+        }
+        // A rejected play and a media error can describe the same failed request.
+        if (await JS.InvokeAsync<int>("listenPlayback.videoErrorCode", _videoRef) != 0)
+        {
+            if (version == Playback.PlaybackStartVersion) await HandleErrorAsync();
+            return;
+        }
+        if (!_disposed && version == Playback.PlaybackStartVersion && _failedStreamVersion != version)
+            Playback.MarkCurrentFailed("The media source could not start playback. Retry playback or check the source.");
     }
 
     private async Task SyncVideoAsync()
@@ -1121,7 +1144,9 @@
 
         if (Playback.IsPlaying)
         {
+            var version = Playback.PlaybackStartVersion;
             var started = await JS.InvokeAsync<bool>("listenPlayback.playAudio", _videoRef);
+            if (_disposed || version != Playback.PlaybackStartVersion) return;
             if (!started)
             {
                 await HandleStartFailureAsync();
@@ -1397,7 +1422,19 @@
         if (Playback.IsVideoMode)
         {
             // The stream is being replaced (a jump, a track change, a smaller picture): the old one ending is not a failure.
-            if (Playback.IsVideoStreamStarting) return;
+            var version = Playback.PlaybackStartVersion;
+            var request = Playback.PlaybackRequestVersion;
+            if (Playback.IsVideoStreamStarting || _failedStreamVersion == version) return;
+            bool Current() => !_disposed && Playback.IsVideoMode && request == Playback.PlaybackRequestVersion
+                && version == Playback.PlaybackStartVersion;
+            var error = await JS.InvokeAsync<int>("listenPlayback.videoErrorCode", _videoRef);
+            if (!Current() || _failedStreamVersion == version || error is 0 or 1) return;
+            if (error == 2)
+            {
+                _failedStreamVersion = version;
+                Playback.MarkCurrentFailed(L["Video_NetworkFailed"].Value);
+                return;
+            }
             // Pieces arriving too slowly is the connection, not the file (issue 1496): step down to a smaller picture instead of showing
             // the failed state, and do not tell the Engine this kind of file cannot be played here.
             if (_presentationModule is not null && Playback.CurrentItem?.AssetId is Guid erroredAsset && Playback.CurrentManifest is { } erroredManifest
@@ -1408,12 +1445,14 @@
             {
                 return;
             }
+            if (!Current() || _failedStreamVersion == version) return;
+            _failedStreamVersion = version;
             // Tell the Engine so the next start of this kind of file uses a lighter-to-heavier rung (playback-path D13).
             if (Services.GetService(typeof(BrowserPlaybackCapabilityReporter)) is BrowserPlaybackCapabilityReporter abilityReporter)
             {
                 await abilityReporter.ReportFailureAsync(Playback.CurrentManifest, "This video source failed to load or play.");
             }
-            _failedStreamVersion = Playback.PlaybackStartVersion;
+            if (!Current()) return;
             Playback.MarkCurrentFailed("This video source failed to load or play.");
         }
     }
@@ -1485,6 +1524,7 @@
     private async Task StartVideoAsync(PlaybackTransportCommand command)
     {
         var requestVersion = Playback.PlaybackRequestVersion;
+        var startVersion = Playback.PlaybackStartVersion;
         var streamUrl = command.StreamUrl ?? Playback.CurrentBrowserStreamUrl;
         var position = Math.Max(0, command.PositionSeconds ?? command.Value ?? Playback.CurrentTimeSeconds);
         var started = await JS.InvokeAsync<bool>(
@@ -1500,10 +1540,10 @@
                 muted = Playback.IsMuted,
             });
 
+        if (requestVersion != Playback.PlaybackRequestVersion || startVersion != Playback.PlaybackStartVersion || _disposed) return;
         _lastAppliedStreamUrl = streamUrl;
         _lastAppliedStartVersion = Playback.PlaybackStartVersion;
         _lastAppliedPlayingState = started;
-        if (requestVersion != Playback.PlaybackRequestVersion) return;
         if (_presentationModule is not null && VideoPlaybackIdentity.Capture(Playback) is { } loadedIdentity)
             await _presentationModule.InvokeVoidAsync("bindSource", _hostRef, loadedIdentity.ProfileId, loadedIdentity.WorkId, loadedIdentity.AssetId, loadedIdentity.RequestVersion);
         if (started)
@@ -1635,11 +1675,12 @@
     {
         var identity = VideoPlaybackIdentity.Capture(Playback);
         if (identity is null) return;
+        _pendingCaptionKey = null;
         if (await JS.InvokeAsync<bool>("listenPlayback.selectCaptionTrack", _videoRef, key, identity.AssetId, identity.RequestVersion, identity.ProfileId))
         {
             if (identity.IsCurrent(Playback)) await HandleMetricsChangedAsync();
         }
-        else if (key is not null)
+        else if (key is not null && identity.IsCurrent(Playback))
         {
             // The browser does not know this track yet: keep the choice and apply it as soon as the track is reported.
             _pendingCaptionKey = key;
@@ -1649,33 +1690,15 @@
     // "Use this" or "This one is wrong" changed the title's subtitles: reload them and show the new one at once, without restarting the picture.
     private async Task SubtitleTracksChangedAsync(Guid? trackId)
     {
-        if (Playback.CurrentItem?.AssetId is not Guid assetId) return;
-        await LoadSubtitleTracksAsync(assetId);
-        if (trackId is Guid id) await ShowManagedSubtitleAsync(id);
-    }
-
-    private async Task ShowManagedSubtitleAsync(Guid trackId)
-    {
         var identity = VideoPlaybackIdentity.Capture(Playback);
         if (identity is null) return;
-        var key = $"managed:{trackId:D}";
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        await LoadSubtitleTracksAsync(identity.AssetId);
+        if (_disposed || !identity.IsCurrent(Playback) || trackId is not Guid id) return;
+        Logger.LogDebug("Subtitle inventory refreshed in {ElapsedMs} ms", timer.ElapsedMilliseconds);
         _subtitleChosen = true;
-        try
-        {
-            // The new <track> element is drawn by the reload above; give the browser a moment to know it.
-            for (var attempt = 0; attempt < 5 && !_disposed; attempt++)
-            {
-                if (await JS.InvokeAsync<bool>("listenPlayback.selectCaptionTrack", _videoRef, key, identity.AssetId, identity.RequestVersion, identity.ProfileId))
-                {
-                    if (identity.IsCurrent(Playback)) await HandleMetricsChangedAsync();
-                    return;
-                }
-                await Task.Delay(60, _lifetimeCancellation.Token);
-            }
-        }
-        catch (OperationCanceledException) { /* The player was closed while waiting; nothing to show. */ }
-        catch (JSException ex) { Logger.LogWarning(ex, "The chosen subtitle could not be shown; it stays in the list to pick."); }
-        catch (JSDisconnectedException) { /* The browser went away while the subtitle was being shown; nothing to show. */ }
+        // The shared selection path waits for the browser's track inventory, including slow renders.
+        await SelectCaptionAsync($"managed:{id:D}");
     }
 
     private static string ManagedSubtitleLabel(TextTrackDto track) =>
