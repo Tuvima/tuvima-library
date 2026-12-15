@@ -28,6 +28,8 @@ public sealed record PlaybackManifestDto
     public IReadOnlyList<PlaybackSubtitleTrackDto> SubtitleTracks { get; init; } = [];
     /// <summary>True while the Engine is still reading text subtitles out of the video file. They are listed in <see cref="SubtitleTracks"/> only once they can be shown, so a player asks for the manifest again until this is false.</summary>
     public bool SubtitlesPreparing { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SubtitleIssue { get; init; }
     public IReadOnlyList<PlaybackChapterDto> Chapters { get; init; } = [];
     public IReadOnlyList<OfflineVariantDto> OfflineVariants { get; init; } = [];
     public PlaybackResumeDto? Resume { get; init; }

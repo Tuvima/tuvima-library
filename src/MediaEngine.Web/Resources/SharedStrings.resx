@@ -5915,6 +5915,12 @@
   <data name="OverviewStatStrip_YourNumbers" xml:space="preserve">
     <value>Your numbers</value>
   </data>
+  <data name="OverviewTastePage_ExplicitRatings" xml:space="preserve">
+    <value>Explicit ratings</value>
+  </data>
+  <data name="OverviewTastePage_TasteCategory" xml:space="preserve">
+    <value>Taste category</value>
+  </data>
   <data name="OverviewTastePage_KeyTastes" xml:space="preserve">
     <value>Key tastes</value>
   </data>
@@ -10650,8 +10656,20 @@
     <value>Preparing the subtitle…</value>
   </data>
   <data name="AudioSubtitles_PreparingSubtitles" xml:space="preserve">
-    <value>Preparing subtitles…</value>
+    <value>Extracting embedded subtitles…</value>
   </data>
+  <data name="Video_InspectionPending" xml:space="preserve"><value>File inspection is incomplete.</value></data>
+  <data name="Video_ExtractionFailed" xml:space="preserve"><value>Some embedded subtitles could not be extracted.</value></data>
+  <data name="Video_RefreshFailed" xml:space="preserve"><value>Could not check subtitle availability.</value></data>
+  <data name="Video_NoSubtitles" xml:space="preserve"><value>No subtitles found.</value></data>
+  <data name="Video_TrackDetails" xml:space="preserve"><value>Track details</value></data>
+  <data name="Video_Preview" xml:space="preserve"><value>Subtitle preview</value></data>
+  <data name="Video_Loading" xml:space="preserve"><value>Loading subtitles…</value></data>
+  <data name="Video_PreviewFailed" xml:space="preserve"><value>Could not load the subtitle preview.</value></data>
+  <data name="Video_Next" xml:space="preserve"><value>Next line at</value></data>
+  <data name="Video_End" xml:space="preserve"><value>No more lines</value></data>
+  <data name="Video_Downloading" xml:space="preserve"><value>Downloading subtitles…</value></data>
+  <data name="Video_NetworkFailed" xml:space="preserve"><value>The connection was interrupted. Retry playback.</value></data>
   <data name="VideoPlaybackHost_SubtitleCanTBePrepared" xml:space="preserve">
     <value>This subtitle can't be shown right now. The video is playing as it was.</value>
   </data>
@@ -16359,7 +16377,7 @@
     <value>Made for your file</value>
   </data>
   <data name="PickResult_DifferentReleaseMayBeOutOfStep" xml:space="preserve">
-    <value>A different release, may be out of step</value>
+    <value>Timing may differ. Words could appear early or late.</value>
   </data>
   <data name="PickResult_FitsTheFilm" xml:space="preserve">
     <value>Fits the film</value>
@@ -18695,5 +18713,107 @@
   </data>
   <data name="OverviewTastePage_SearchGroup" xml:space="preserve">
     <value>Search {0}</value>
+  </data>
+  <data name="ViewDocumentsPage_SearchTitlesTextTagsOrMedia" xml:space="preserve">
+    <value>Search titles, text, tags or media</value>
+  </data>
+  <data name="ViewDocumentsPage_SearchDocuments" xml:space="preserve">
+    <value>Search documents</value>
+  </data>
+  <data name="ViewDocumentsPage_AddDocuments" xml:space="preserve">
+    <value>Add documents</value>
+  </data>
+  <data name="ViewDocumentsPage_DocumentSource" xml:space="preserve">
+    <value>Document source</value>
+  </data>
+  <data name="ViewDocumentsPage_Format" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="ViewDocumentsPage_Availability" xml:space="preserve">
+    <value>Availability</value>
+  </data>
+  <data name="ViewDocumentsPage_MediaType" xml:space="preserve">
+    <value>Media type</value>
+  </data>
+  <data name="ViewDocumentsPage_DocumentRole" xml:space="preserve">
+    <value>Document role</value>
+  </data>
+  <data name="ViewDocumentsPage_AttachmentTag" xml:space="preserve">
+    <value>Attachment tag</value>
+  </data>
+  <data name="ViewDocumentsPage_Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="ViewDocumentsPage_NoMatchingDocuments" xml:space="preserve">
+    <value>No matching documents</value>
+  </data>
+  <data name="ViewDocumentsPage_ClearFilters" xml:space="preserve">
+    <value>Clear filters</value>
+  </data>
+  <data name="ViewDocumentsPage_SearchMoreDocuments" xml:space="preserve">
+    <value>Search more documents</value>
+  </data>
+  <data name="ViewDocumentsPage_PersonalTag" xml:space="preserve">
+    <value>Personal tag</value>
+  </data>
+  <data name="ViewDocumentsPage_NewPersonalTag" xml:space="preserve">
+    <value>New personal tag</value>
+  </data>
+  <data name="ViewDocumentsPage_AddTag" xml:space="preserve">
+    <value>Add tag</value>
+  </data>
+  <data name="ViewDocumentsPage_Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="ViewDocumentsPage_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="ViewDocumentsPage_DocumentsLayout" xml:space="preserve">
+    <value>Documents layout</value>
+  </data>
+  <data name="ViewDocumentsPage_AllFormats" xml:space="preserve">
+    <value>All formats</value>
+  </data>
+  <data name="ViewDocumentsPage_AnyAvailability" xml:space="preserve">
+    <value>Any availability</value>
+  </data>
+  <data name="ViewDocumentsPage_Available" xml:space="preserve">
+    <value>Available</value>
+  </data>
+  <data name="ViewDocumentsPage_Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="ViewDocumentsPage_AllMediaTypes" xml:space="preserve">
+    <value>All media types</value>
+  </data>
+  <data name="ViewDocumentsPage_AllRoles" xml:space="preserve">
+    <value>All roles</value>
+  </data>
+  <data name="ViewDocumentsPage_AllAttachmentTags" xml:space="preserve">
+    <value>All attachment tags</value>
+  </data>
+  <data name="ViewDocumentsPage_MediaAttachmentsCouldNotBeLoaded" xml:space="preserve">
+    <value>Media attachments could not be loaded.</value>
+  </data>
+  <data name="ViewDocumentsPage_AutomaticTags" xml:space="preserve">
+    <value>Automatic tags</value>
+  </data>
+  <data name="ViewDocumentsPage_PersonalTags" xml:space="preserve">
+    <value>Personal tags</value>
+  </data>
+  <data name="ViewDocumentsPage_CouldNotSaveYourTagTryAgain" xml:space="preserve">
+    <value>Could not save your tag. Try again.</value>
+  </data>
+  <data name="ViewDocumentsPage_TheOriginalFileIsUnavailable" xml:space="preserve">
+    <value>The original file is unavailable.</value>
+  </data>
+  <data name="ViewDocumentsPage_Download0" xml:space="preserve">
+    <value>Download {0}</value>
+  </data>
+  <data name="ViewDocumentsPage_DetailsOf0" xml:space="preserve">
+    <value>Details of {0}</value>
+  </data>
+  <data name="ViewDocumentsPage_Remove0" xml:space="preserve">
+    <value>Remove {0}</value>
   </data>
 </root>

@@ -22,6 +22,26 @@ public sealed class ProfileStateRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task RatingCounts_UseCurrentExplicitReactionsForOneProfileOnly()
+    {
+        var taste = new TasteOverrideRepository(_database);
+        var first = SeedProfile("First");
+        var second = SeedProfile("Second");
+        var movie = SeedWork("Movies");
+
+        await _repository.SaveItemAsync(first, ProfileEntityKind.Movie, movie);
+        await _repository.SetReactionAsync(second, ProfileEntityKind.Movie, movie, ProfileReactionKind.Like);
+        Assert.Equal((0, 0), await taste.GetRatingCountsAsync(first));
+
+        await _repository.SetReactionAsync(first, ProfileEntityKind.Movie, movie, ProfileReactionKind.Like);
+        Assert.Equal((1, 0), await taste.GetRatingCountsAsync(first));
+
+        await _repository.SetReactionAsync(first, ProfileEntityKind.Movie, movie, ProfileReactionKind.Dislike);
+        Assert.Equal((0, 1), await taste.GetRatingCountsAsync(first));
+        Assert.Equal((1, 0), await taste.GetRatingCountsAsync(second));
+    }
+
+    [Fact]
     public async Task SavedAndReactionStates_AreIndependentAndProfileScoped()
     {
         var firstProfile = SeedProfile("First");

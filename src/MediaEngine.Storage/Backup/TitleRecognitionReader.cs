@@ -7,8 +7,8 @@ namespace MediaEngine.Storage.Backup;
 /// <summary>
 /// Reads, for one catalogue row, what is needed to recognise the same title after a rescan: external ids, running
 /// time, edition, file fingerprints, name and year. This is the only place that knows how to do that, so a backup, a
-/// restore and bookmark packs agree. It reads only the recognition data; descriptions, artwork and file paths are
-/// never read.
+/// restore and bookmark packs agree. It reads only the recognition data; descriptions, artwork and absolute file paths are
+/// never exported.
 /// </summary>
 internal sealed class TitleRecognitionReader
 {
@@ -48,6 +48,7 @@ internal sealed class TitleRecognitionReader
             CatalogueTarget.Collection => ReadCollection(id),
             CatalogueTarget.Person => ReadPerson(id),
             CatalogueTarget.LocalItem => ReadLocalItem(id),
+            CatalogueTarget.DocumentExtra => ReadDocumentExtra(id),
             CatalogueTarget.FictionalEntity => ReadFictionalEntity(id),
             CatalogueTarget.ArtworkAsset => ReadArtworkAsset(id),
             CatalogueTarget.Other => BackupTitle.Empty(string.Empty, nameof(CatalogueTarget.Other)),
@@ -451,6 +452,54 @@ internal sealed class TitleRecognitionReader
             Ids = ids,
             Name = NullIfBlank(Text(rows[0][0])),
         };
+    }
+
+    // A scanner-issued Extra id changes after a rescan. Anchor it to one original media file in
+    // the owning folder. Only a digest of the document's relative path and size leaves the store.
+    private const string DocumentCandidates = """
+        SELECT e.id, a.content_hash, substr(d.path, length(d.folder) + 1), e.size_bytes
+        FROM item_extras e
+        JOIN (
+            SELECT id, replace(file_path, char(92), '/') AS path,
+                   rtrim(replace(item_folder, char(92), '/'), '/') || '/' AS folder
+            FROM item_extras
+        ) d ON d.id = e.id
+        JOIN media_assets a ON substr(replace(a.file_path_root, char(92), '/'), 1, length(d.folder)) = d.folder COLLATE NOCASE
+        WHERE e.kind = 'document' AND e.origin <> 'user_episode'
+          AND length(d.folder) > 1 AND substr(d.path, 1, length(d.folder)) = d.folder COLLATE NOCASE
+          AND a.rendition_purpose = 'Original' AND a.derived_from_asset_id IS NULL AND a.is_orphaned = 0
+          AND a.content_hash <> '' AND (a.library_id IS NULL OR a.library_id = e.library_id COLLATE NOCASE)
+          AND NOT EXISTS (SELECT 1 FROM vault_libraries v WHERE v.library_id = e.library_id COLLATE NOCASE)
+        """;
+
+    private static string DocumentKey(object?[] row) =>
+        Hashing.Sha256Hex(FormattableString.Invariant($"{row[3]}:{row[2]}"));
+
+    private BackupTitle? ReadDocumentExtra(byte[] id)
+    {
+        var row = Query(DocumentCandidates + " AND e.id = $id ORDER BY a.content_hash LIMIT 1", ("$id", id)).FirstOrDefault();
+        if (row is null)
+        {
+            return null;
+        }
+
+        return BackupTitle.Empty(string.Empty, nameof(CatalogueTarget.DocumentExtra)) with
+        {
+            FileHashes = [(string)row[1]!],
+            Ids = new Dictionary<string, string> { ["document_key"] = DocumentKey(row) },
+        };
+    }
+
+    internal byte[]? ResolveDocumentExtra(BackupTitle title)
+    {
+        if (title.FileHashes.Count != 1 || !title.Ids.TryGetValue("document_key", out var key))
+        {
+            return null;
+        }
+
+        var matches = Query(DocumentCandidates + " AND a.content_hash = $hash AND e.missing_since IS NULL", ("$hash", title.FileHashes[0]))
+            .Where(row => DocumentKey(row) == key).Take(2).ToList();
+        return matches.Count == 1 ? (byte[])matches[0][0]! : null;
     }
 
     private BackupTitle? ReadLocalItem(byte[] id)

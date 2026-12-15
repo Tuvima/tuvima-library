@@ -170,7 +170,10 @@ public static class ExtrasEndpoints
             foreach (var file in files)
             {
                 var access = await authorization.EvaluateAssetAsync(context, file.AssetId, permission, ct);
-                if (access != CatalogueResourceAccess.Allowed) return access;
+                if (access != CatalogueResourceAccess.Allowed)
+                {
+                    return access;
+                }
             }
 
             return files.Count > 0 ? CatalogueResourceAccess.Allowed : CatalogueResourceAccess.NotFound;

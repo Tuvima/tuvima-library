@@ -660,6 +660,8 @@ public sealed class DatabaseStartupSafetyTests
             ("profile_notice_dismissals", "profile_id"),
             ("profile_credentials", "id"),
             ("profile_credentials", "profile_id"),
+            ("profile_document_tags", "extra_id"),
+            ("profile_document_tags", "profile_id"),
             ("profile_grid_preferences", "profile_id"),
             ("profile_hero_plugin_switches", "profile_id"),
             ("profile_hero_settings", "profile_id"),

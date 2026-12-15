@@ -45,7 +45,11 @@ public partial class ViewDocumentsPage
     private async Task CloseDetailsAsync()
     {
         _details = null;
-        if (_tagsChanged && !string.IsNullOrWhiteSpace(_search)) await LoadAsync();
+        if (_tagsChanged && !string.IsNullOrWhiteSpace(_search))
+        {
+            await LoadAsync();
+        }
+
         _tagsChanged = false;
     }
 
@@ -68,17 +72,36 @@ public partial class ViewDocumentsPage
 
     private IEnumerable<MediaDocumentDto> MatchingAttachments()
     {
-        if (!CanShowMedia || _source == "standalone") yield break;
+        if (!CanShowMedia || _source == "standalone")
+        {
+            yield break;
+        }
+
         var dates = _filter.ToDto();
         var required = _filter.TagIds.Select(id => _catalogue?.Tags.FirstOrDefault(tag => tag.Id == id)?.Name).ToArray();
         foreach (var file in _attachments)
         {
             var day = DateOnly.FromDateTime(file.Added.UtcDateTime);
-            if (day < dates?.DateFrom || day > dates?.DateTo) continue;
-            if (_mediaType.Length > 0 && file.MediaType != _mediaType || _role.Length > 0 && file.Role != _role) continue;
+            if (day < dates?.DateFrom || day > dates?.DateTo)
+            {
+                continue;
+            }
+
+            if (_mediaType.Length > 0 && file.MediaType != _mediaType || _role.Length > 0 && file.Role != _role)
+            {
+                continue;
+            }
+
             var tags = file.AutomaticTags.Concat(file.PersonalTags);
-            if (_mediaTag.Length > 0 && !tags.Contains(_mediaTag, StringComparer.OrdinalIgnoreCase)) continue;
-            if (required.All(name => name is not null && tags.Contains(name, StringComparer.OrdinalIgnoreCase))) yield return file;
+            if (_mediaTag.Length > 0 && !tags.Contains(_mediaTag, StringComparer.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (required.All(name => name is not null && tags.Contains(name, StringComparer.OrdinalIgnoreCase)))
+            {
+                yield return file;
+            }
         }
     }
 
@@ -87,7 +110,11 @@ public partial class ViewDocumentsPage
         var local = _items.Select(item => new DocumentRow(item, null));
         if (!CanShowMedia)
         {
-            foreach (var row in local) yield return row;
+            foreach (var row in local)
+            {
+                yield return row;
+            }
+
             yield break;
         }
         var documents = local.Concat(MatchingAttachments().Select(file => new DocumentRow(null, file)));
@@ -106,9 +133,14 @@ public partial class ViewDocumentsPage
         foreach (var row in sorted)
         {
             if (MatchesFacets(row))
+            {
                 yield return row;
+            }
+
             if (!MediaOnly && _page?.HasMore == true && row.Local is not null && row.Local.Id == _items[^1].Id)
+            {
                 yield break;
+            }
         }
     }
 
@@ -145,7 +177,10 @@ public partial class ViewDocumentsPage
 
     private async Task MoreDocumentsAsync()
     {
-        if (DocumentsIterator().Skip(_shown).Any()) _shown += PageSize;
+        if (DocumentsIterator().Skip(_shown).Any())
+        {
+            _shown += PageSize;
+        }
         else
         {
             await LoadMoreAsync();
@@ -162,23 +197,49 @@ public partial class ViewDocumentsPage
 
     private async Task ChangeTagAsync(string name, bool present)
     {
-        if (_details is not { } document || _savingTag || string.IsNullOrWhiteSpace(name)) return;
+        if (_details is not { } document || _savingTag || string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
         _savingTag = true;
         var version = _loadVersion;
         try
         {
             var updated = await ApiClient.SetMediaDocumentTagAsync(Workspace.ScopeKind, document.ExtraId, new(name.Trim(), present));
-            if (version != _loadVersion) return;
+            if (version != _loadVersion)
+            {
+                return;
+            }
+
             _tagError = !updated;
-            if (!updated) return;
+            if (!updated)
+            {
+                return;
+            }
+
             _tagsChanged = true;
             var tags = document.PersonalTags.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (present) tags.Add(name.Trim());
-            else tags.Remove(name);
+            if (present)
+            {
+                tags.Add(name.Trim());
+            }
+            else
+            {
+                tags.Remove(name);
+            }
+
             var changed = document with { PersonalTags = tags.Order(StringComparer.OrdinalIgnoreCase).ToArray() };
             _attachments = _attachments.Select(item => item.ExtraId == document.ExtraId ? changed : item).ToArray();
-            if (!present && !MediaTags.Contains(_mediaTag, StringComparer.OrdinalIgnoreCase)) _mediaTag = "";
-            if (_details?.ExtraId == document.ExtraId) ShowDetails(changed);
+            if (!present && !MediaTags.Contains(_mediaTag, StringComparer.OrdinalIgnoreCase))
+            {
+                _mediaTag = "";
+            }
+
+            if (_details?.ExtraId == document.ExtraId)
+            {
+                ShowDetails(changed);
+            }
         }
         finally
         {

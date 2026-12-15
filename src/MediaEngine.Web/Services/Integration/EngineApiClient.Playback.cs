@@ -588,6 +588,10 @@ public sealed partial class EngineApiClient
             var queryString = $"kind={Uri.EscapeDataString(kind)}"
                 + (string.IsNullOrWhiteSpace(language) ? string.Empty : $"&language={Uri.EscapeDataString(language)}")
                 + (string.IsNullOrWhiteSpace(query) ? string.Empty : $"&query={Uri.EscapeDataString(query.Trim())}");
+            if (kind == "subtitles")
+            {
+                queryString += "&deferSubtitlePreview=true";
+            }
             return await _http.GetFromJsonAsync<TextTrackAlternativesResponse>(
                 $"/stream/{assetId:D}/text-tracks/alternatives?{queryString}", ct);
         }

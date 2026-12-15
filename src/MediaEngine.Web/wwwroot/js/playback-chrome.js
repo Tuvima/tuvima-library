@@ -28,6 +28,51 @@ export function railPositionsCues(rail, videoRect) {
 
 export function cueLine(railTop, videoRect) { return Math.max(0, Math.min(95, (railTop - videoRect.top - 12) / Math.max(1, videoRect.height) * 100)); }
 
+// Native WebVTT coordinates span the whole element, including the bars around a contained picture.
+export function pictureBounds(frame, width, height) {
+    const scale = width && height ? Math.min(frame.width / width, frame.height / height) : 0;
+    const inset = scale ? (frame.height - height * scale) / 2 : 0;
+    return { top: frame.top + inset, bottom: frame.top + frame.height - inset };
+}
+
+// StreamEndpoints already applied the viewer's delay to this exact VTT. Use the native track clock once.
+export function previewAt(track, time, labels, streamStart = 0) {
+    // A restarted HLS stream counts from zero. The managed file still uses film timestamps.
+    const filmTime = time + streamStart;
+    const cues = track.cues;
+    let low = 0, high = cues?.length || 0;
+    while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (cues[middle].startTime <= filmTime) low = middle + 1;
+        else high = middle;
+    }
+    if (!cues?.length) return labels.failed;
+    const active = streamStart ? [] : Array.from(track.activeCues || []);
+    if (streamStart) {
+        for (let i = low - 1; i >= 0 && cues[i].endTime > filmTime; i--) active.unshift(cues[i]);
+    }
+    if (active.length) return active.map(cue => cue.getCueAsHTML().textContent).join('\n');
+    if (low === cues.length) return labels.end;
+    const seconds = Math.floor(cues[low].startTime);
+    const stamp = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+        .map(value => String(value).padStart(2, '0')).join(':');
+    return labels.next + ' ' + stamp;
+}
+
+function updatePreview(video) {
+    // PlaybackPanel moves its contents to the document body or fullscreen element.
+    const preview = document.querySelector('[data-subtitle-preview]');
+    if (!preview) return;
+    const node = Array.from(video.querySelectorAll('track')).find(item => item.dataset.playbackTrackKey === preview.dataset.subtitlePreview);
+    if (!node) return;
+    let text = preview.dataset.loading;
+    if (node.readyState === 3) text = preview.dataset.failed;
+    if (node.readyState === 2 && node.track.mode === 'showing') {
+        text = previewAt(node.track, video.currentTime, preview.dataset, video._tuvimaStreamOffset);
+    }
+    if (preview.textContent !== text) preview.textContent = text;
+}
+
 export function attach(host, video) {
     if (!host || !video || states.has(host)) return;
     const state = { host, video, timer: null, holds: new Set(), controls: new Map(), hidden: false, touch: false, pressing: false, listeners: [], disposed: false };
@@ -44,18 +89,65 @@ export function attach(host, video) {
         }
         return state.controls.keys();
     };
+    // Browser diagnostics use only the request number and elapsed times. Never log stream URLs or cue text.
+    let startedAt = null;
+    let firstFrame = null;
+    let firstCue = new WeakSet();
+    const report = stage => {
+        if (startedAt === null) return;
+        console.debug('Video playback', {
+            request: video.dataset.playbackRequestVersion, stage,
+            elapsedMs: Math.round(performance.now() - startedAt),
+            readyState: video.readyState, mediaError: video.error?.code, rejection: video.dataset.playbackStartFailure
+        });
+    };
+    const cancelFrame = () => {
+        if (firstFrame != null) video.cancelVideoFrameCallback?.(firstFrame);
+        firstFrame = null;
+    };
+    state.listeners.push(cancelFrame);
+    listen(video, 'loadstart', () => {
+        cancelFrame();
+        startedAt = performance.now();
+        firstCue = new WeakSet();
+        report('loadstart');
+        firstFrame = video.requestVideoFrameCallback?.(() => {
+            firstFrame = null;
+            report('first frame');
+        });
+    });
+    for (const event of ['loadedmetadata', 'canplay', 'playing', 'error']) {
+        listen(video, event, () => report(event));
+    }
+    listen(video, 'load', event => {
+        if (event.target?.tagName === 'TRACK') {
+            firstCue.delete(event.target.track);
+            report('track loaded');
+        }
+    }, true);
     const originals = new Map();
     const positionCues = () => {
         const rail = host.querySelector('[data-playback-seek-rail]');
-        const picture = video.getBoundingClientRect();
-        const railSteers = railPositionsCues(rail, picture);
+        updatePreview(video);
+        const frame = video.getBoundingClientRect();
+        const picture = pictureBounds(frame, video.videoWidth, video.videoHeight);
+        const railSteers = !state.hidden && railPositionsCues(rail, frame);
+        const railTop = railSteers ? Math.min(picture.bottom, rail.getBoundingClientRect().top) : picture.bottom;
+        const active = new Set();
         for (const track of Array.from(video.textTracks || [])) {
             if (track.mode !== 'showing') continue;
             for (const cue of Array.from(track.activeCues || [])) {
+                if (!firstCue.has(track)) {
+                    firstCue.add(track);
+                    report('first active cue');
+                }
+                active.add(cue);
                 if (!originals.has(cue)) originals.set(cue, { line:cue.line, snapToLines:cue.snapToLines, lineAlign:cue.lineAlign, position:cue.position, positionAlign:cue.positionAlign, size:cue.size, align:cue.align });
-                if (!state.hidden && railSteers) {
-                    // Native text tracks use the video viewport, including object-fit letterboxing.
-                    const frame = video.getBoundingClientRect(), railTop = rail.getBoundingClientRect().top;
+                const original = originals.get(cue);
+                const authoredY = frame.top + frame.height * original.line / 100;
+                const inside = !original.snapToLines && Number.isFinite(authoredY)
+                    && authoredY >= picture.top + 12 && authoredY <= railTop - 12;
+                if (!inside && (railSteers || picture.top > frame.top + 1)) {
                     // A cue that names no horizontal place of its own sits centered under the picture, whatever the cue box the browser built for it.
                     centerCue(cue, originals.get(cue));
                     if (originals.get(cue).lineAlign !== undefined) {
@@ -75,7 +167,11 @@ export function attach(host, video) {
                 else Object.assign(cue, originals.get(cue));
             }
         }
-        if (state.hidden) { for (const [cue, original] of originals) Object.assign(cue, original); originals.clear(); }
+        for (const [cue, original] of originals) {
+            if (active.has(cue)) continue;
+            Object.assign(cue, original);
+            originals.delete(cue);
+        }
     };
     const tracked = new Set();
     const bindTracks = () => { for (const track of Array.from(video.textTracks || [])) { if (!tracked.has(track)) { tracked.add(track); listen(track, 'cuechange', positionCues); } } positionCues(); };
@@ -138,6 +234,10 @@ export function attach(host, video) {
     listen(video, 'stalled', () => { state.holds.add('native-loading'); reveal(); });
     listen(video, 'playing', () => { state.holds.delete('native-loading'); reveal(); });
     listen(video, 'canplay', () => { state.holds.delete('native-loading'); reveal(); });
+    listen(video, 'seeked', bindTracks);
+    listen(video, 'load', bindTracks, true);
+    listen(video, 'error', bindTracks, true);
+    listen(document, 'fullscreenchange', bindTracks);
     state.lastMediaTime = video.currentTime;
     listen(video, 'timeupdate', () => {
         // Managed tracks can finish loading after chrome and track inventory bind.

@@ -56,7 +56,7 @@
             }
             else
             {
-                <AppDiscoveryFilterBar SearchValue="@_search" SearchChanged="SearchChanged" SearchPlaceholder="Search titles, text, tags or media" SearchAriaLabel="Search documents">
+                <AppDiscoveryFilterBar SearchValue="@_search" SearchChanged="SearchChanged" SearchPlaceholder="@L["ViewDocumentsPage_SearchTitlesTextTagsOrMedia"].Value" SearchAriaLabel="@L["ViewDocumentsPage_SearchDocuments"].Value">
                     <QuickFilters>
                         @if (Device.IsPhone)
                         {
@@ -65,8 +65,8 @@
                         @if (CanDropFiles && !_uploadsOff)
                         {
                             <label class="document-add">
-                                <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Add" /> Add documents
-                                <InputFile multiple OnChange="PickDocumentsAsync" aria-label="Add documents" />
+                                <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Add" /> @L["ViewDocumentsPage_AddDocuments"].Value
+                                <InputFile multiple OnChange="PickDocumentsAsync" aria-label="@L["ViewDocumentsPage_AddDocuments"].Value" />
                             </label>
                         }
                     </QuickFilters>
@@ -75,43 +75,43 @@
                 @if (CanShowMedia)
                 {
                     <div class="document-sources">
-                        <AppSegmentedControl Options="Sources" Value="@_source" ValueChanged="ChangeSourceAsync" AriaLabel="Document source" />
+                        <AppSegmentedControl Options="Sources" Value="@_source" ValueChanged="ChangeSourceAsync" AriaLabel="@L["ViewDocumentsPage_DocumentSource"].Value" />
                         @if (Device.IsPhone)
                         {
                             @LayoutPicker
                         }
                     </div>
                     <div class="document-facets">
-                        <AppSelect Native="true" aria-label="Format" Value="@_format" ValueChanged="@(value => SetFacet(ref _format, value))">
-                            <option value="">All formats</option>
+                        <AppSelect Native="true" aria-label="@L["ViewDocumentsPage_Format"].Value" Value="@_format" ValueChanged="@(value => SetFacet(ref _format, value))">
+                            <option value="">@L["ViewDocumentsPage_AllFormats"].Value</option>
                             @foreach (var format in Formats)
                             {
                                 <option value="@format">@(format == "MD" ? "Markdown" : format)</option>
                             }
                         </AppSelect>
-                        <AppSelect Native="true" aria-label="Availability" Value="@_availability" ValueChanged="@(value => SetFacet(ref _availability, value))">
-                            <option value="">Any availability</option>
-                            <option value="available">Available</option>
-                            <option value="missing">Unavailable</option>
+                        <AppSelect Native="true" aria-label="@L["ViewDocumentsPage_Availability"].Value" Value="@_availability" ValueChanged="@(value => SetFacet(ref _availability, value))">
+                            <option value="">@L["ViewDocumentsPage_AnyAvailability"].Value</option>
+                            <option value="available">@L["ViewDocumentsPage_Available"].Value</option>
+                            <option value="missing">@L["ViewDocumentsPage_Unavailable"].Value</option>
                         </AppSelect>
                         @if (MediaOnly)
                         {
-                            <AppSelect Native="true" aria-label="Media type" Value="@_mediaType" ValueChanged="@(value => _mediaType = value ?? string.Empty)">
-                                <option value="">All media types</option>
+                            <AppSelect Native="true" aria-label="@L["ViewDocumentsPage_MediaType"].Value" Value="@_mediaType" ValueChanged="@(value => _mediaType = value ?? string.Empty)">
+                                <option value="">@L["ViewDocumentsPage_AllMediaTypes"].Value</option>
                                 @foreach (var kind in _attachments.Select(file => file.MediaType).Distinct().Order())
                                 {
                                     <option value="@kind">@kind</option>
                                 }
                             </AppSelect>
-                            <AppSelect Native="true" aria-label="Document role" Value="@_role" ValueChanged="@(value => _role = value ?? string.Empty)">
-                                <option value="">All roles</option>
+                            <AppSelect Native="true" aria-label="@L["ViewDocumentsPage_DocumentRole"].Value" Value="@_role" ValueChanged="@(value => _role = value ?? string.Empty)">
+                                <option value="">@L["ViewDocumentsPage_AllRoles"].Value</option>
                                 @foreach (var role in _attachments.Select(file => file.Role).Distinct().Order())
                                 {
                                     <option value="@role">@role</option>
                                 }
                             </AppSelect>
-                            <AppSelect Native="true" aria-label="Attachment tag" Value="@_mediaTag" ValueChanged="@(value => _mediaTag = value ?? string.Empty)">
-                                <option value="">All attachment tags</option>
+                            <AppSelect Native="true" aria-label="@L["ViewDocumentsPage_AttachmentTag"].Value" Value="@_mediaTag" ValueChanged="@(value => _mediaTag = value ?? string.Empty)">
+                                <option value="">@L["ViewDocumentsPage_AllAttachmentTags"].Value</option>
                                 @foreach (var tag in MediaTags)
                                 {
                                     <option value="@tag">@tag</option>
@@ -122,8 +122,8 @@
                 }
                 @if (_attachmentError)
                 {
-                    <AppAlert Tone="AppUiTone.Warning">Media attachments could not be loaded.
-                        <AppButton Label="Retry" ButtonStyle="AppButtonStyle.Text" OnClick="LoadAsync" />
+                    <AppAlert Tone="AppUiTone.Warning">@L["ViewDocumentsPage_MediaAttachmentsCouldNotBeLoaded"].Value
+                        <AppButton Label="@L["ViewDocumentsPage_Retry"].Value" ButtonStyle="AppButtonStyle.Text" OnClick="LoadAsync" />
                     </AppAlert>
                 }
 
@@ -178,12 +178,12 @@
                 }
                 else if (results.Count == 0 && HasExtraFilters && CanShowMedia)
                 {
-                    <AppPageState Kind="AppPageStateKind.Empty" Title="No matching documents">
+                    <AppPageState Kind="AppPageStateKind.Empty" Title="@L["ViewDocumentsPage_NoMatchingDocuments"].Value">
                         <Actions>
-                            <AppButton Label="Clear filters" OnClick="ClearFiltersAsync" />
+                            <AppButton Label="@L["ViewDocumentsPage_ClearFilters"].Value" OnClick="ClearFiltersAsync" />
                             @if (!MediaOnly && _page.HasMore)
                             {
-                                <AppButton Label="Search more documents" OnClick="MoreDocumentsAsync" Disabled="@_loadingMore" />
+                                <AppButton Label="@L["ViewDocumentsPage_SearchMoreDocuments"].Value" OnClick="MoreDocumentsAsync" Disabled="@_loadingMore" />
                             }
                         </Actions>
                     </AppPageState>
@@ -267,7 +267,7 @@
                             @if (row.Attachment is { } attachment)
                             {
                                 <li class="view-document-card media-document" @key="attachment">
-                                    <AppRowButton Bare Type="button" Class="view-document-card__open" AriaLabel="@($"Details of {attachment.Title}")" OnClick="@(_ => ShowDetails(attachment))">
+                                    <AppRowButton Class="view-document-card__open" AriaLabel="@L["ViewDocumentsPage_DetailsOf0", attachment.Title].Value" OnClick="@(_ => ShowDetails(attachment))">
                                         <span class="view-document-card__thumb">
                                             @if (attachment.Format == "PDF" && !attachment.Missing && !_brokenPreviews.Contains(attachment.ExtraId))
                                             {
@@ -281,7 +281,7 @@
                                         <span class="view-document-card__body">
                                             <strong class="view-document-card__title">@attachment.Title</strong>
                                             <small class="view-document-card__date">@attachment.Format @PageLabel(attachment.PageCount) · @attachment.Added.LocalDateTime.ToString("d MMM yyyy")</small>
-                                            @if (attachment.Missing) { <strong class="document-missing">Unavailable</strong> }
+                                            @if (attachment.Missing) { <strong class="document-missing">@L["ViewDocumentsPage_Unavailable"].Value</strong> }
                                             <span class="view-document-card__chips">
                                                 <AppChip Text="@attachment.MediaType" Tone="AppUiTone.Primary" />
                                                 <AppChip Text="@attachment.Role" Tone="AppUiTone.Primary" />
@@ -311,7 +311,7 @@
                                     <span class="view-document-card__body">
                                         <strong class="view-document-card__title">@ViewDocumentPresentation.DisplayTitle(item)</strong>
                                         <small class="view-document-card__date">@(ViewDocumentPresentation.UsesAddedDate(item) ? "Added " : string.Empty)<time datetime="@ViewDocumentPresentation.DateValue(item)">@ViewDocumentPresentation.DateLabel(item)</time>@PageLabel(item.PageCount)</small>
-                                        @if (item.FileMissing) { <strong class="document-missing">Unavailable</strong> }
+                                        @if (item.FileMissing) { <strong class="document-missing">@L["ViewDocumentsPage_Unavailable"].Value</strong> }
                                         @if (!string.IsNullOrEmpty(item.Snippet))
                                         {
                                             <span class="view-document-card__snippet">@foreach (var part in ViewDocumentPresentation.SnippetParts(item.Snippet)) { if (part.Highlight) { <mark>@part.Text</mark> } else { <text>@part.Text</text> } }</span>
@@ -368,40 +368,40 @@
     <AppDialogFrame Open="true" Title="@file.Title" DialogOptions="SheetOptions" OnCancel="CloseDetailsAsync">
         <div class="document-details">
             <a class="document-parent" href="@file.ParentRoute">@file.Parent</a>
-            <strong>Automatic tags</strong>
+            <strong>@L["ViewDocumentsPage_AutomaticTags"].Value</strong>
             <div class="view-document-card__chips">
                 @foreach (var tag in file.AutomaticTags) { <AppChip Text="@tag" Tone="AppUiTone.Primary" /> }
             </div>
-            <strong>Personal tags</strong>
+            <strong>@L["ViewDocumentsPage_PersonalTags"].Value</strong>
             <div class="view-document-card__chips">
                 @foreach (var tag in file.PersonalTags)
                 {
-                    <AppButton Label="@($"{tag} ×")" aria-label="@($"Remove {tag}")" Disabled="@_savingTag" OnClick="@(() => ChangeTagAsync(tag, false))" />
+                    <AppButton Label="@($"{tag} ×")" aria-label="@L["ViewDocumentsPage_Remove0", tag].Value" Disabled="@_savingTag" OnClick="@(() => ChangeTagAsync(tag, false))" />
                 }
             </div>
             @if (!Device.IsTv)
             {
                 <form @onsubmit="@(() => ChangeTagAsync(_newTag, true))" @onsubmit:preventDefault>
-                    <AppNativeInput Type="text" AriaLabel="Personal tag" Placeholder="New personal tag" maxlength="64" Value="@_newTag" OnInput="@(args => _newTag = args.Value?.ToString() ?? string.Empty)" />
-                    <AppButton Label="Add tag" Disabled="@(_savingTag || string.IsNullOrWhiteSpace(_newTag))" OnClick="@(() => ChangeTagAsync(_newTag, true))" />
+                    <AppTextField Label="@L["ViewDocumentsPage_PersonalTag"].Value" HideLabel="true" Placeholder="@L["ViewDocumentsPage_NewPersonalTag"].Value" MaxLength="64" @bind-Value="_newTag" />
+                    <AppButton Label="@L["ViewDocumentsPage_AddTag"].Value" Disabled="@(_savingTag || string.IsNullOrWhiteSpace(_newTag))" OnClick="@(() => ChangeTagAsync(_newTag, true))" />
                 </form>
             }
-            @if (_tagError) { <AppAlert Tone="AppUiTone.Warning">Could not save your tag. Try again.</AppAlert> }
+            @if (_tagError) { <AppAlert Tone="AppUiTone.Warning">@L["ViewDocumentsPage_CouldNotSaveYourTagTryAgain"].Value</AppAlert> }
             @if (file.Missing)
             {
-                <p role="status">The original file is unavailable.</p>
+                <p role="status">@L["ViewDocumentsPage_TheOriginalFileIsUnavailable"].Value</p>
             }
             else
             {
                 <div class="document-actions">
                     @if (file.Format != "EPUB")
                     {
-                        <AppButton Label="Preview" Href="@($"/extras/{file.ExtraId:D}")" ButtonStyle="AppButtonStyle.Filled" />
+                        <AppButton Label="@L["ViewDocumentsPage_Preview"].Value" Href="@($"/extras/{file.ExtraId:D}")" ButtonStyle="AppButtonStyle.Filled" />
                     }
-                    <a class="document-parent" href="@($"/engine-extra/{file.ExtraId:D}/file")" download="@($"{file.Title}.{file.Format.ToLowerInvariant()}")">Download @file.Format</a>
+                    <a class="document-parent" href="@($"/engine-extra/{file.ExtraId:D}/file")" download="@($"{file.Title}.{file.Format.ToLowerInvariant()}")">@L["ViewDocumentsPage_Download0", file.Format].Value</a>
                 </div>
             }
-            <AppButton Label="Close" ButtonStyle="AppButtonStyle.Text" OnClick="CloseDetailsAsync" />
+            <AppButton Label="@L["ViewDocumentsPage_Close"].Value" ButtonStyle="AppButtonStyle.Text" OnClick="CloseDetailsAsync" />
         </div>
     </AppDialogFrame>
 }
@@ -555,7 +555,7 @@
     private string ListClass => $"view-documents-grid{(_list ? " view-documents-grid--list" : string.Empty)}";
     private int ActiveIndex => _active is null ? -1 : FilteredItems.FindIndex(item => item.Id == _active.Id);
 
-    private RenderFragment LayoutPicker => @<AppSegmentedControl Options="LayoutOptions" Value="@(_list ? "list" : "grid")" ValueChanged="LayoutChanged" AriaLabel="Documents layout" Class="view-documents-layout-picker" />;
+    private RenderFragment LayoutPicker => @<AppSegmentedControl Options="LayoutOptions" Value="@(_list ? "list" : "grid")" ValueChanged="LayoutChanged" AriaLabel="@L["ViewDocumentsPage_DocumentsLayout"].Value" Class="view-documents-layout-picker" />;
 
     protected override async Task OnInitializedAsync()
     {
