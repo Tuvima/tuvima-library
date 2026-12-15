@@ -36,6 +36,7 @@ public static class DetailWorkReadRepository
         ct.ThrowIfCancellationRequested();
         return connection.QuerySingleOrDefault<Guid?>(new CommandDefinition(
             """
+            -- readiness: validate the selected owned episode and its show by id for detail attribution
             WITH candidate AS (
                 SELECT cv.entity_id, cv.value, cv.winning_provider_id
                 FROM canonical_values cv

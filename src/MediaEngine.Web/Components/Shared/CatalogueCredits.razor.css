@@ -8,7 +8,7 @@
     font-size: var(--tl-type-body-size);
 }
 
-.catalogue-credits ::deep a {
+.catalogue-credits a {
     display: inline-flex;
     align-items: center;
     min-height: var(--tl-touch-target-min);
@@ -17,7 +17,7 @@
     text-underline-offset: 0.2em;
 }
 
-.catalogue-credits ::deep a:hover,
-.catalogue-credits ::deep a:focus-visible {
+.catalogue-credits a:hover,
+.catalogue-credits a:focus-visible {
     color: var(--tl-text-primary);
 }
