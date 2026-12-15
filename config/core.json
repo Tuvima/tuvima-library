@@ -2,7 +2,7 @@
   "schema_version": "2.0",
   "database_path": "library.db",
   "data_root": "",
-  "library_root": "C:\\Users\\shaya\\AppData\\Local\\Tuvima\\data\\library",
+  "library_root": "{TuvimaData}/library",
   "organization_template": "{Title} ({Year})/{Title}{Ext}",
   "organization_templates": {
     "default": "{Title} ({Year})/{Title}{Ext}",
@@ -16,7 +16,7 @@
   },
   "server_name": "Library",
   "language": {
-    "display": "en-US",
+    "display": "en",
     "metadata": "en",
     "additional": [],
     "accept_any": true
@@ -86,6 +86,5 @@
   "plugin_catalog": {
     "enabled": true,
     "approved_plugins_url": "https://raw.githubusercontent.com/Tuvima/tuvima-library/main/docs/reference/approved-plugins.json"
-  },
-  "plugin_activity_limits": {}
+  }
 }
