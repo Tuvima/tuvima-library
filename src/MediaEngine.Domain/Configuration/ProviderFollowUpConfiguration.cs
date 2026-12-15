@@ -125,6 +125,7 @@ public static class ClaimAddModes
 public static class ClaimRuleKinds
 {
     public const string Field = "field";
+    public const string TitleLinks = "title_links";
     public const string PriorityPick = "priority_pick";
     public const string Items = "items";
     public const string IssueAppearances = "issue_appearances";

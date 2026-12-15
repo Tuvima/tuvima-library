@@ -1,6 +1,6 @@
 == requests ==
 GET https://api.themoviedb.org/3/search/movie?query=Blade%20Runner&year=1982&include_adult=false&language=en-US&page=1
-GET https://api.themoviedb.org/3/movie/78?language=en-US&append_to_response=credits,release_dates,external_ids,images
+GET https://api.themoviedb.org/3/movie/78?language=en-US&append_to_response=credits,release_dates,external_ids,images,videos
 == claims ==
 title=Blade Runner@0.85
 description=A future noir.@0.85

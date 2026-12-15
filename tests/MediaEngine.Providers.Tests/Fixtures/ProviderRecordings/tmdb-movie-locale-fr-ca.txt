@@ -1,6 +1,6 @@
 == requests ==
 GET https://api.themoviedb.org/3/search/movie?query=Blade%20Runner&year=1982&include_adult=false&language=fr-CA&page=1
-GET https://api.themoviedb.org/3/movie/78?language=en-US&append_to_response=credits,release_dates,external_ids,images
+GET https://api.themoviedb.org/3/movie/78?language=en-US&append_to_response=credits,release_dates,external_ids,images,videos
 GET https://api.themoviedb.org/3/collection/422837?language=fr-CA
 == claims ==
 title=Blade Runner@0.85
@@ -11,6 +11,8 @@ cover=https://image.tmdb.org/t/p/w500/poster.jpg@0.9
 tmdb_id=78@1
 rating=8.1@0.8
 original_language=en@0.85
+tmdb_movie_links_website={"recordId":"78","source":"tmdb","links":[{"kind":"website","url":"https://film.example/","label":null,"language":null}]}@1
+tmdb_movie_links_trailer={"recordId":"78","source":"tmdb","links":[{"kind":"trailer","url":"https://www.youtube.com/watch?v=sample","label":"Official trailer","language":"en"}]}@1
 description=A detail overview.@0.85
 short_description=A detail overview.@0.84
 tagline=Man has made his match.@0.95

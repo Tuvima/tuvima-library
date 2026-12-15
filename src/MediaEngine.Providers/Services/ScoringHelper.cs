@@ -5,6 +5,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
+using MediaEngine.Domain.Models;
 using MediaEngine.Intelligence.Contracts;
 using MediaEngine.Intelligence.Models;
 using MediaEngine.Providers.Contracts;
@@ -76,6 +77,13 @@ public static class ScoringHelper
                 IsUserLocked = false,
             })
             .ToList();
+
+        // A completed link list replaces its own source and kind. A missing or failed
+        // lookup emits no claim, leaving the last complete list available.
+        var linkKeys = claims.Select(claim => claim.Key)
+            .Where(key => ProviderTitleLinks.TryReadField(key, out _, out _, out _)).Distinct().ToArray();
+        if (linkKeys.Length > 0)
+            snapshotFieldKeys = (snapshotFieldKeys ?? []).Union(linkKeys).ToArray();
 
         // Provider snapshots replace only the declared field set. Historical
         // observations remain stored but are excluded from current scoring.

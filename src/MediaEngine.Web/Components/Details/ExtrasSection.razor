@@ -8,14 +8,14 @@
    one plain row with no group headings. A picture folder is one card however many pictures it holds. A document has a paper icon and opens in the
    Documents reader. Every card is a link, so it works with a remote, a keyboard and a finger. No extras means no row. On an episode or lesson page the
    same row lists the files shown alongside it. *@
-@if (Cards.Count > 0)
+@if (Cards.Count > 0 || TitleLinks.Any(link => link.Kind == "trailer"))
 {
     var groups = ExtrasRowRules.Groups(Cards, CardsPerGroup);
     var fileCount = ExtrasRowRules.FileCount(Cards);
     <section class="tl-extras" aria-labelledby="tl-extras-heading" data-testid="extras-section">
         <div class="tl-section-heading tl-extras__heading">
             <h2 id="tl-extras-heading">@L["Common_Extras"]</h2>
-            @if (OnSeeAll.HasDelegate)
+            @if (Cards.Count > 0 && OnSeeAll.HasDelegate)
             {
                 <span class="tl-extras__see-all">
                     <AppButton ButtonStyle="AppButtonStyle.Text" Tone="AppUiTone.Primary" Size="AppControlSize.Compact" data-testid="extras-see-all"
@@ -23,6 +23,7 @@
                 </span>
             }
         </div>
+        <ProviderLinks Links="TitleLinks" Kind="trailer" />
         <div class="tl-extras__groups">
         @foreach (var group in groups)
         {
@@ -96,6 +97,7 @@
 }
 
 @code {
+    [Parameter] public IReadOnlyList<TitleLinkDto> TitleLinks { get; set; } = [];
     [Parameter] public IReadOnlyList<DetailExtraCardViewModel>? Extras { get; set; }
 
     /// <summary>How many cards one group shows before "See all" (<c>cards_per_group</c>, sent by the Engine); 0 shows every card.</summary>
