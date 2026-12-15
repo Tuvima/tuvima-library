@@ -3,10 +3,10 @@ using System.Text;
 
 namespace MediaEngine.Processors.Processors;
 
-/// <summary>Read a premiere hint only from the named show's pilot. Skip media bytes and unknown boxes.</summary>
+/// <summary>Read a release hint for the named show. Skip media bytes and unknown boxes.</summary>
 internal static class Mp4EpisodeTags
 {
-    public static string? FirstEpisodeYear(string path, string series)
+    public static string? ReleaseYear(string path, string series)
     {
         try
         {

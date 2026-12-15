@@ -196,7 +196,17 @@ public sealed class RetailMatchScoringService : IRetailMatchScoringService
         var rawKind = Remote("kind", "media_type", "media_kind", "media_format");
         var signalKind = CandidateKind(rawKind);
         var knownKind = ext.Kind ?? signalKind.Type;
-        var failedGate = structuralContradiction;
+        // S01E03 occurs in many shows. A contradictory episode name cannot be rescued
+        // by its position alone. Preserve explicit identities and untitled files.
+        var conflictingEpisode = candidate.MediaType == MediaType.TV && candidate.Scope == "episode"
+            && !exactId && !placeholderTitle && titleScore is < .35
+            && !RetailTextSimilarity.AreEquivalentNames(fileTitle, Local("show_name", "series"))
+            && !RetailTextSimilarity.AreEquivalentNames(fileTitle, Remote("original_title"));
+        if (conflictingEpisode)
+        {
+            blocks.Add("episode_title_contradiction");
+        }
+        var failedGate = structuralContradiction || conflictingEpisode;
         foreach (var gate in matrix.Gates)
         {
             var passed = gate switch
