@@ -8,3 +8,31 @@
     font-size: var(--tl-type-caption-size);
     font-variant-numeric: tabular-nums;
 }
+
+/* Preserve the full sentence for assistive technology. */
+@container (width < 310px) {
+    .tl-detail-owned-line[data-compact] {
+        position: relative;
+        display: block;
+        white-space: nowrap;
+    }
+
+    .tl-detail-owned-line[data-compact] span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .tl-detail-owned-line[data-compact]::after {
+        content: attr(data-compact) / "";
+    }
+}
+
+@container (width < 200px) {
+    .tl-detail-owned-line[data-count]::after {
+        content: attr(data-count) / "";
+    }
+}
+.owned-icon { display: inline-flex; }

@@ -77,28 +77,7 @@
             @JumpPicker
         }
 
-        @* Show missing sits at the right end, level with the dropdowns (spec details-page-bottom D12). *@
-        @if (ShowUtilities)
-        {
-        <div class="tl-series-detail__utilities">
-            @if (CanShowMissingToggle)
-            {
-                @* One plain check mark; a Series always starts unticked and the tick is kept per profile and Series. *@
-                <div class="tl-series-detail__missing">
-                    <AppCheckbox Value="@_showMissing"
-                                 ValueChanged="ShowMissingChangedAsync"
-                                 Color="AppColor.Primary"
-                                 Disabled="@_savingMissingPreference"
-                                 Label="@L["SequencePlacementPanel_ShowMissing"].Value" />
-                </div>
-            }
         </div>
-        }
-        </div>
-        @if (_preferenceNotice is not null)
-        {
-            <AppAlert Severity="@_preferenceNoticeSeverity" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => _preferenceNotice = null)" data-missing-preference-notice="true">@_preferenceNotice</AppAlert>
-        }
     </header>
     }
 
@@ -108,7 +87,7 @@
         <GroupMemberGrid AriaLabel="@($"{Placement.ContainerTitle} order")">
             @foreach (var item in ActiveItems)
             {
-                <GroupMemberCell @key="item.Id"
+                <GroupMemberCell @key="item.Id" IsCurrent="item.IsCurrent"
                                  Title="@SequenceItemTitle(item)"
                                  Number="@SequenceNumberOrNull(item)"
                                  ArtworkUrl="@item.ArtworkUrl"
@@ -187,7 +166,27 @@
     {
         @* No heading line on any page: "N episodes owned" sits on its own line under the tiles, with the collection tile icon (spec details-and-tile-fixes D9, issue 1172).
            A Series' own page says "You own 10 of 11 books." instead (spec group-pages-and-tiles D4). *@
-        <DetailOwnedLine Text="@(MemberGrid ? GroupPageRules.OwnedLine(Placement) : OwnedLineText)" />
+        @if (CanShowMissingToggle)
+        {
+            <div class="tl-series-detail__missing">
+                <DetailOwnedLine Text="@(MemberGrid ? GroupPageRules.OwnedLine(Placement) : OwnedLineText)"
+                                 CompactText="@($"{CompactCount} {Placement.ItemPluralLabel.ToLowerInvariant()}")"
+                                 CountText="@CompactCount" />
+                <AppSegmentedControl Options="OwnershipOptions" Size="AppControlSize.Compact"
+                                     AriaLabel="@L["SequencePlacementPanel_Visibility"].Value"
+                                     Value="@(_showMissing ? "all" : "owned")"
+                                     ValueChanged="@(value => ShowMissingChangedAsync(value == "all"))"
+                                     Disabled="@_savingMissingPreference" />
+            </div>
+        }
+        else
+        {
+            <DetailOwnedLine Text="@(MemberGrid ? GroupPageRules.OwnedLine(Placement) : OwnedLineText)" />
+        }
+    }
+    @if (_preferenceNotice is not null)
+    {
+        <AppAlert Severity="@_preferenceNoticeSeverity" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => _preferenceNotice = null)" data-missing-preference-notice="true">@_preferenceNotice</AppAlert>
     }
 
     @if (AlsoItems.Count > 0)
@@ -816,8 +815,13 @@ else
     private IReadOnlyList<AppSelectOption> ContainerSelectOptions => DistinctAvailableContainers
         .Select(option => new AppSelectOption(option.ContainerId, option.ContainerTitle))
         .ToList();
-    private bool ShowUtilities => CanShowMissingToggle;
-    private bool HasTopControls => CanChooseDistinctContainer || ShowGroupSelector || CanShowMissingToggle || ShowJumpSelector;
+    private string CompactCount => IsComicSequence ? SeriesOwnedCount.Of(Placement).ToString(CultureInfo.CurrentCulture)
+        : MemberGrid ? $"{SeriesOwnedCount.Of(Placement)} / {SeriesOwnedCount.KnownTotal(Placement)}"
+        : OwnedCount.ToString(CultureInfo.CurrentCulture);
+
+    private IReadOnlyList<AppSelectOption> OwnershipOptions =>
+        [new("owned", L["SequencePlacementPanel_Owned"].Value), new("all", L["SequencePlacementPanel_All"].Value)];
+    private bool HasTopControls => CanChooseDistinctContainer || ShowGroupSelector || ShowJumpSelector;
 
     // Jump to is the last item in the controls row, at its right edge, level with the dropdowns on the left.
     private string JumpClass => (IsSeasonContainer ? "tl-series-detail__jump" : "tl-series-detail__jump tl-series-detail__jump--fit")
@@ -1123,7 +1127,7 @@ else
 
     private async Task ShowMissingChangedAsync(bool value)
     {
-        if (_savingMissingPreference)
+        if (_savingMissingPreference || value == _showMissing)
             return;
 
         _preferenceNotice = null;

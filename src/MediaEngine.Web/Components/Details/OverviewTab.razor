@@ -3,7 +3,6 @@
 @inject IStringLocalizer<SharedStrings> L
 
 <div class="@OverviewSurfaceClass">
-    <MediaEngine.Web.Components.Shared.MetadataNotices Television="@HasTvdb" Comics="@HasComicVine" />
     @if (Model.EntityType == DetailEntityType.Person && Model.PersonDetails is not null)
     {
         <section class="tl-overview-section tl-overview-section--copy">
@@ -90,6 +89,10 @@
                                OnClick="@(() => _overviewExpanded = !_overviewExpanded)" />
                 }
             }
+            @if (IsTv)
+            {
+                <ProviderLinks Links="@(TitleLinks ?? Model.TitleLinks)" Kind="website" />
+            }
             @* Released, Language and one or two facts of this kind of title, then where the description came from (details-page-bottom D2). *@
             @if (OverviewFacts.Count > 0)
             {
@@ -171,16 +174,11 @@
 </div>
 
 @code {
-    private bool HasTvdb => Model.SourceLinks.Any(link => Uri.TryCreate(link.Url, UriKind.Absolute, out var url)
-        && (url.Host == "thetvdb.com" || url.Host.EndsWith(".thetvdb.com", StringComparison.OrdinalIgnoreCase)));
-
-    private bool HasComicVine => Model.SourceLinks.Any(link => Uri.TryCreate(link.Url, UriKind.Absolute, out var url)
-        && url.Host.Equals("comicvine.gamespot.com", StringComparison.OrdinalIgnoreCase));
-
     [Parameter, EditorRequired] public DetailPageViewModel Model { get; set; } = default!;
     [Parameter] public EventCallback<string> OnTabRequested { get; set; }
     [Parameter] public EventCallback<SequenceContainerOptionViewModel> OnContainerSelected { get; set; }
 
+    [Parameter] public IReadOnlyList<TitleLinkDto>? TitleLinks { get; set; }
     private bool _creditsExpanded;
     private bool _overviewExpanded;
 

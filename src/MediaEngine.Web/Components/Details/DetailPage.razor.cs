@@ -171,14 +171,30 @@ public partial class DetailPage
         HasPrimaryModuleAfterNavigation
         && CurrentActiveTab == "overview";
 
-    // A show's (and a season's) Extras sit under its episodes; every other title's sit above the tabs. Neither is drawn on a TV (details-page-bottom D11).
-    private bool ExtrasBelongUnderEpisodes => Model?.EntityType is DetailEntityType.TvShow or DetailEntityType.TvSeason;
+    private bool ExtrasBelongUnderEpisodes => Model?.EntityType is DetailEntityType.TvShow or DetailEntityType.TvSeason or DetailEntityType.TvEpisode;
 
-    private IReadOnlyList<TitleLinkDto> VisibleTitleLinks =>
-        Model?.EntityType == DetailEntityType.TvShow && SelectedSeasonId is { } seasonId
-            ? Model.SequencePlacement?.Groups.FirstOrDefault(group => group.EntityId == seasonId.ToString("D"))?.TitleLinks ?? []
-            : Model?.TitleLinks ?? [];
+    private IReadOnlyList<TitleLinkDto> VisibleTitleLinks
+    {
+        get
+        {
+            if (Model?.EntityType != DetailEntityType.TvShow || Model.SequencePlacement is not { } placement)
+            {
+                return Model?.TitleLinks ?? [];
+            }
 
+            var season = SelectedSeasonId is { } id
+                ? placement.Groups.FirstOrDefault(group => group.EntityId == id.ToString("D"))
+                : placement.Groups.FirstOrDefault(group => group.Key == placement.CurrentGroupKey)
+                    ?? placement.Groups.FirstOrDefault(group => group.OwnedCount > 0);
+            if (season is null)
+            {
+                return Model.TitleLinks;
+            }
+
+            // A season can supply its own trailer without losing the show's website.
+            return [.. season.TitleLinks, .. Model.TitleLinks.Where(link => !season.TitleLinks.Any(item => item.Kind == link.Kind))];
+        }
+    }
     private bool ShowExtrasAboveTabs => !DeviceContext.IsTv && !ExtrasBelongUnderEpisodes;
 
     private bool ShowExtrasUnderEpisodes => !DeviceContext.IsTv && ExtrasBelongUnderEpisodes && CurrentActiveTab == "overview";

@@ -52,6 +52,27 @@ public sealed class CharacterCreditSpoilerTests : IDisposable
     }
 
     [Fact]
+    public async Task AProviderRoleReplacesAnUnresolvedLabelAndKeepsTheCharacterIdentity()
+    {
+        using var connection = _database.CreateConnection();
+        connection.Execute(
+            """
+            DELETE FROM character_performer_links WHERE fictional_entity_id = @hidden;
+            UPDATE fictional_entities SET label = 'Q12345' WHERE id = @shown;
+            INSERT INTO metadata_claims (id, entity_id, provider_id, claim_key, claim_value, confidence, claimed_at)
+            VALUES (@actor, @work, @provider, 'cast_member', 'Test Actor', 1, CURRENT_TIMESTAMP),
+                   (@role, @work, @provider, 'cast_member_character', 'Visible Role', 1, CURRENT_TIMESTAMP);
+            """,
+            new { hidden = _hiddenCharacter, shown = _shownCharacter, work = _work,
+                actor = Guid.NewGuid(), role = Guid.NewGuid(), provider = MediaEngine.Domain.WellKnownProviders.Tmdb });
+
+        var credits = await CreateCredits(withRequest: false).BuildForWorkAsync(_work, CancellationToken.None);
+        var character = Assert.Single(Assert.Single(credits, credit => credit.PersonId == _person).Characters);
+        Assert.Equal(_shownCharacter, character.FictionalEntityId);
+        Assert.Equal("Visible Role", character.CharacterName);
+    }
+
+    [Fact]
     public async Task ATitleCastList_KeepsTheActor_AndLeavesOffACharacterTheViewerHasNotReached()
     {
         await SetLevelAsync(SpoilerLevels.UpToProgress);

@@ -1,5 +1,7 @@
 .catalogue-credits {
     display: flex;
+    border-top: 1px solid var(--tl-wash-light-3);
+    font-family: var(--font-ui);
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem 1.25rem;
@@ -10,10 +12,11 @@
 
 .catalogue-credits a {
     display: inline-flex;
+    gap: .35rem;
     align-items: center;
     min-height: var(--tl-touch-target-min);
     color: inherit;
-    text-decoration: underline;
+    text-decoration: none;
     text-underline-offset: 0.2em;
 }
 
@@ -21,3 +24,5 @@
 .catalogue-credits a:focus-visible {
     color: var(--tl-text-primary);
 }
+
+.catalogue-credits > span { margin-inline-end: auto; }

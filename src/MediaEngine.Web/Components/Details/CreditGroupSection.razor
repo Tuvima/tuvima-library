@@ -1,4 +1,4 @@
-﻿@namespace MediaEngine.Web.Components.Details
+@namespace MediaEngine.Web.Components.Details
 @using MediaEngine.Contracts.Details
 
 <section class="@SectionClass">
@@ -9,7 +9,7 @@
             <span class="tl-credit-group__count">@Group.Credits.Count</span>
         }
     </div>
-    <div class="tl-credit-grid">
+    <div class="tl-credit-grid @(Group.GroupType == CreditGroupType.Cast && !Embedded ? "tl-credit-grid--cast" : null)">
         @foreach (var credit in VisibleCredits)
         {
             @if (!string.IsNullOrWhiteSpace(credit.CharacterName))

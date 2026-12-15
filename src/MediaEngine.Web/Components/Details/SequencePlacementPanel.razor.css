@@ -816,12 +816,17 @@
     width: 100%;
 }
 
-/* Show missing: one plain check mark with its label, level with the dropdowns (spec details-page-bottom D12). */
-.tl-detail-page .tl-series-detail__missing {
+/* Keep the count and its view switch on one line. Only long count text may wrap. */
+.tl-series-detail__missing {
     display: flex;
     align-items: center;
-    min-height: 2.75rem;
-    white-space: nowrap;
+    justify-content: space-between;
+    gap: var(--tl-space-2);
+    min-width: 0;
+    container-type: inline-size;
+    --tl-control-font-size-md: var(--tl-type-caption-size);
+    --tl-control-font-weight: 400;
+    --tl-control-padding-x: 0.625rem;
 }
 
 /* The cards start at the row's left edge; the arrows float over their ends (spec details-page-bottom D10). */
@@ -937,7 +942,6 @@
 }
 
 .tl-detail-page .tl-series-detail__selectors,
-.tl-detail-page .tl-series-detail__utilities,
 .tl-detail-page .tl-series-detail__select-with-action {
     display: flex;
     align-items: center;
@@ -947,11 +951,6 @@
 
 .tl-detail-page .tl-series-detail__selectors {
     flex: 1 1 auto;
-}
-
-.tl-detail-page .tl-series-detail__utilities {
-    flex: 0 0 auto;
-    margin-left: auto;
 }
 
 .tl-detail-page :where(.tl-series-detail,.tl-series-placement) ::deep .tl-series-detail__control--container,
@@ -1083,11 +1082,7 @@
         flex-direction: column;
     }
 
-.tl-detail-page .tl-series-detail__utilities {
-        width: 100%;
-        flex-wrap: wrap;
-        justify-content: space-between;
-    }
+
 
 .tl-detail-page :where(.tl-series-detail,.tl-series-placement) ::deep .tl-series-detail__control--container,
 .tl-detail-page :where(.tl-series-detail,.tl-series-placement) ::deep .tl-series-detail__control--group,
@@ -1158,7 +1153,7 @@
     }
 
 .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape ::deep .tl-series-detail__strip {
-        grid-auto-columns: clamp(19.2rem, 21.6vw, 25.2rem);
+        grid-auto-columns: var(--tl-episode-width, 16rem);
     }
 
 }
@@ -1170,7 +1165,7 @@
     }
 
 .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape ::deep .tl-series-detail__strip {
-        grid-auto-columns: clamp(16.8rem, 20.4vw, 21.6rem);
+        grid-auto-columns: var(--tl-episode-width, 16rem);
     }
 
 }

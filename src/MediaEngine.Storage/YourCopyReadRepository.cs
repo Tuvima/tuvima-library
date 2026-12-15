@@ -20,7 +20,8 @@ public sealed record YourCopyAsset(
     string? Container,
     double? DurationSeconds,
     long? RenditionBitrateBps,
-    MediaProbeResult? Probe);
+    MediaProbeResult? Probe,
+    string? RecordingKey = null);
 
 /// <summary>
 /// Reads the stored file facts behind a details page's "Your copy" row (details-page-bottom spec D4, D5): for a list of media assets, each file's
@@ -52,6 +53,8 @@ public sealed class YourCopyReadRepository(IDatabaseConnection db)
                            ma.rendition_bitrate_bps AS RenditionBitrateBps,
                            pic.file_size AS InspectedFileSize, pic.duration_secs AS InspectedDurationSeconds,
                            pic.metadata_json AS InspectionJson,
+                           (SELECT NULLIF(TRIM(cv.value), '') FROM canonical_values cv
+                            WHERE cv.entity_id = ma.id AND cv.key = 'audiobook_recording_key') AS RecordingKey,
                            (SELECT fhc.size_bytes FROM file_hash_cache fhc WHERE fhc.sha256 = ma.content_hash LIMIT 1) AS HashedFileSize,
                            (SELECT MIN(il.created_at) FROM ingestion_log il WHERE il.media_asset_id = ma.id) AS FirstLoggedAt,
                            (SELECT cv.value FROM canonical_values cv WHERE cv.entity_id = ma.id AND cv.key = 'container' LIMIT 1) AS Container
@@ -79,7 +82,8 @@ public sealed class YourCopyReadRepository(IDatabaseConnection db)
         string.IsNullOrWhiteSpace(row.Container) ? null : row.Container.Trim(),
         row.InspectedDurationSeconds is > 0 ? row.InspectedDurationSeconds : null,
         row.RenditionBitrateBps is > 0 ? row.RenditionBitrateBps : null,
-        ReadCachedProbe(row.InspectionJson));
+        ReadCachedProbe(row.InspectionJson),
+        row.RecordingKey);
 
     private static MediaProbeResult? ReadCachedProbe(string? inspectionJson)
     {
@@ -109,6 +113,7 @@ public sealed class YourCopyReadRepository(IDatabaseConnection db)
     {
         public Guid AssetId { get; init; }
         public Guid EditionId { get; init; }
+        public string? RecordingKey { get; init; }
         public string? EditionLabel { get; init; }
         public string FilePath { get; init; } = string.Empty;
         public string? PresentedAt { get; init; }

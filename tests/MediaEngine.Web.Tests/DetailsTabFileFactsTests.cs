@@ -33,7 +33,7 @@ public sealed class DetailsTabFileFactsTests : AsyncBunitContext
     }
 
     [Fact]
-    public void MoreOpensTheUnabridgedEpisodeTextInTheSharedWindow()
+    public void MoreExpandsEpisodeTextInPlace()
     {
         using var context = new LocalizedBunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -41,9 +41,12 @@ public sealed class DetailsTabFileFactsTests : AsyncBunitContext
         var text = string.Concat(Enumerable.Repeat("The crew returns to the harbour. ", 12));
         var cut = context.Render<EpisodeSynopsis>(parameters => parameters.Add(p => p.Text, text));
         Assert.Empty(cut.FindAll("dialog"));
-        Assert.Equal(text, cut.Find("tl-episode-synopsis").GetAttribute("data-synopsis"));
+        Assert.Equal(text, cut.Find("tl-episode-synopsis p").TextContent);
         cut.Find("button.episode-more").Click();
-        Assert.Contains(text, cut.Find("dialog .app-dialog-shell").TextContent);
+        Assert.Empty(cut.FindAll("dialog"));
+        Assert.Equal("true", cut.Find("button.episode-more").GetAttribute("aria-expanded"));
+        cut.Find("button.episode-more").Click();
+        Assert.Equal("false", cut.Find("button.episode-more").GetAttribute("aria-expanded"));
     }
 
     private Task UseAsync(string formFactor) =>

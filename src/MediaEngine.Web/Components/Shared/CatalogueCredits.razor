@@ -1,22 +1,21 @@
 @namespace MediaEngine.Web.Components.Shared
 @inject IStringLocalizer<SharedStrings> L
 
-@if (IsCatalogue)
+@if (IsMainPage)
 {
     <footer class="catalogue-credits" aria-label="@L["Credits_Title"]">
-        <MetadataNotices Television="@ShowsTelevision" Comics="@ShowsComics" />
+        <span>@L["CatalogueCredits_Copyright", DateTime.UtcNow.Year]</span>
         <a href="/about/credits">@L["Credits_Title"]</a>
+        <a href="https://tuvima.com/" target="_blank" rel="noopener noreferrer">
+            @L["CatalogueCredits_Site"] <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.OpenInNew" Size="AppIconSize.Inline16" />
+        </a>
     </footer>
 }
 
 @code {
-    // This is a general acknowledgement, so it needs no private connection data or extra catalogue read.
     [Parameter] public string Path { get; set; } = string.Empty;
 
-    private string Route => Path.Trim('/').Split('?', '#')[0].ToLowerInvariant();
-    private bool Mixed => Route is "" or "search" or "recently-added" or "for-me" or "collections"
-        || Route.StartsWith("collections/", StringComparison.Ordinal);
-    private bool IsCatalogue => Mixed || Route.Split('/')[0] is "listen" or "watch" or "read" || ShowsTelevision;
-    private bool ShowsTelevision => Mixed || Route is "watch" or "watch/tv" || Route.StartsWith("details/tv", StringComparison.Ordinal);
-    private bool ShowsComics => Mixed || Route is "read" or "read/comics";
+    private string Route => Path.Split('?', '#')[0].Trim('/').ToLowerInvariant();
+    private bool IsMainPage => Route.Split('/')[0] is "" or "search" or "recently-added" or "for-me"
+        or "read" or "watch" or "listen" or "collections" or "view" or "all" or "details";
 }

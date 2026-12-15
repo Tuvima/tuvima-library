@@ -121,6 +121,7 @@ internal sealed partial class DetailCompositionOrchestrator
         SequencePlacementViewModel? sequencePlacement = null;
         IReadOnlyList<CreditGroupViewModel> fullContributorGroups = contributorGroups;
         string? episodeSeriesLogoUrl = null;
+        var titleLinks = TitleLinkReader.Read(values, entityType, MetadataLanguage);
         Guid? episodeShowId = null;
         if (entityType == DetailEntityType.TvEpisode)
         {
@@ -169,6 +170,13 @@ internal sealed partial class DetailCompositionOrchestrator
 
             fullContributorGroups = showModel!.FullContributorGroups;
             episodeSeriesLogoUrl = showModel.Artwork.LogoUrl;
+            // Only inherit links from the verified parent and the owned episode's own season.
+            var season = sequencePlacement.Groups.FirstOrDefault(group => group.Key == sequencePlacement.CurrentGroupKey);
+            foreach (var fallback in new[] { season?.TitleLinks, showModel.TitleLinks })
+            {
+                if (fallback is not null)
+                    titleLinks = [.. titleLinks, .. fallback.Where(link => !titleLinks.Any(item => item.Kind == link.Kind))];
+            }
         }
 
         if (entityType == DetailEntityType.TvEpisode
@@ -254,7 +262,7 @@ internal sealed partial class DetailCompositionOrchestrator
             SecondaryTitleTextHasMore = secondaryTitle.HasMore,
             Description = displayDescription ?? longDescription,
             DescriptionAttribution = descriptionAttribution,
-            TitleLinks = TitleLinkReader.Read(values, entityType),
+            TitleLinks = titleLinks,
             SourceLinks = await WithArtworkCreditAsync(
                 entityType == DetailEntityType.Movie ? workId : null,
                 BuildExternalSourceLinks(detail.WikidataQid, GetValue(values, "wikipedia_url"), values, entityType), ct),
@@ -452,7 +460,7 @@ internal sealed partial class DetailCompositionOrchestrator
                     Kind = "count",
                 },
             ],
-            PrimaryActions = BuildCollectionActions(seriesId, DetailEntityType.BookSeries, context, null, []),
+            PrimaryActions = [],
             OverflowActions = BuildOverflowActions(seriesId, DetailEntityType.BookSeries, actionAuthorization),
             ContributorGroups = seedDetail.ContributorGroups,
             PreviewContributors = seedDetail.PreviewContributors,

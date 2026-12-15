@@ -133,7 +133,22 @@ public sealed class GroupPageTests : AsyncBunitContext
             cut.FindAll(".tl-detail-group-pill").Select(pill => pill.TextContent.Trim()));
         Assert.Single(cut.FindAll(".tl-detail-group-pill--type"));
         Assert.Single(cut.FindAll(".tl-detail-primary-actions"));
-        Assert.Contains("Read next", cut.Find(".tl-detail-action--primary").TextContent);
+        Assert.NotNull(cut.Find(".tl-detail-action--read"));
+    }
+
+    [Fact]
+    public void TheHeroActionFollowsTheSelectedOwnedMember()
+    {
+        var model = GroupModel(null, 2, [DetailEntityType.ComicIssue, DetailEntityType.Movie]);
+        MediaGroupingItemViewModel? selected = null;
+        var cut = Render<DetailHero>(p => p.Add(c => c.Model, model)
+            .Add(c => c.OnFeaturedSelected, item => { selected = item; }));
+        cut.Find(".tl-detail-action--read").Click();
+        Assert.Equal("Book 1", selected?.Title);
+        cut.FindAll(".group-feature button").Last().Click();
+        cut.Find(".tl-detail-action--watch").Click();
+        Assert.Equal("Book 2", selected?.Title);
+        Assert.DoesNotContain("Shuffle", cut.Markup);
     }
 
     [Fact]
@@ -201,10 +216,10 @@ public sealed class GroupPageTests : AsyncBunitContext
         var copy = ReadSource("src/MediaEngine.Web/Components/Details/DetailHeroContent.razor.css");
 
         // Covers centered across the top, under the top bar; the copy starts under them.
-        Assert.Contains("--h: 8.25rem", covers);
+        Assert.Contains("--h: var(--tl-group-cover-height, 8.25rem)", covers);
         Assert.Contains("justify-content: center", covers[covers.IndexOf("@media (width < 840px)", StringComparison.Ordinal)..]);
         Assert.Contains("top: calc(var(--app-topbar-height, 65px) + 1.25rem)", slot);
-        Assert.Contains("padding-top: calc(var(--app-topbar-height, 65px) + 1.25rem + 8.25rem + 1.5rem)", copy);
+        Assert.Contains("padding-top: calc(var(--app-topbar-height, 65px) + 1.25rem + var(--tl-group-cover-height, 8.25rem) + 1.5rem)", copy);
     }
 
     // The members ------------------------------------------------------------------------------------------------------------------
@@ -259,14 +274,18 @@ public sealed class GroupPageTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.Equal("You own none of the 11 books.", cut.Find(".tl-detail-owned-line").TextContent.Trim()));
     }
 
-    [Fact]
-    public void ABookPageInsideASeries_UsesTheSameNumberedGridAsTheSeries()
+    [Theory]
+    [InlineData(DetailEntityType.Book)]
+    [InlineData(DetailEntityType.ComicIssue)]
+    [InlineData(DetailEntityType.Movie)]
+    [InlineData(DetailEntityType.Audiobook)]
+    public void MembersUseTheSameNumberedGridAsTheSeries(DetailEntityType type)
     {
         var model = SeriesModel(owned: 10, total: 11);
         model = new DetailPageViewModel
         {
             Id = model.Id,
-            EntityType = DetailEntityType.Book,
+            EntityType = type,
             Title = "Leviathan Wakes",
             Tabs = model.Tabs,
             PrimaryModule = model.PrimaryModule,
@@ -385,7 +404,7 @@ public sealed class GroupPageTests : AsyncBunitContext
             Tabs = [new DetailTab { Key = "overview", Label = "In order" }, new DetailTab { Key = "details", Label = "Details" }],
             Artwork = new ArtworkSet { CoverUrl = chosenCover },
             SequencePlacement = placement,
-            PrimaryActions = [new DetailAction { Key = "read", Label = "Read next: Book 4" }],
+            PrimaryModule = new DetailPrimaryModuleViewModel { Kind = DetailPrimaryModuleKind.Sequence, Title = "Books" },
             MediaGroups =
             [
                 new MediaGroupingViewModel

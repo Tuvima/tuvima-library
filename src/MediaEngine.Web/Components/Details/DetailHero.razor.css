@@ -3,7 +3,7 @@
 .tl-detail-collection-artwork {
     position: absolute;
     top: 50%;
-    right: clamp(1rem, 4.25vw, 5.5rem);
+    right: clamp(1rem, 2vw, 3rem);
     z-index: 3;
     max-width: 44vw;
     transform: translateY(-50%);

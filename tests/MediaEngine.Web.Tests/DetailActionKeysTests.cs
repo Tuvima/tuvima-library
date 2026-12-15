@@ -9,7 +9,7 @@ public sealed class DetailActionKeysTests
     // every action the Engine composes has a route or one of these keys, so adding a key on one side only fails a test.
     private static readonly string[] EngineExpectedKeys =
     [
-        "play-from-beginning", "read", "listen", "play-album", "shuffle", "shuffle-collection",
+        "play-from-beginning", "read", "listen", "play-album", "shuffle",
         "play-next", "add-queue", "add-playlist",
         "status-complete", "status-reset", "status-hide", "status-show", "status-history",
         "edit", "edit-media", "my-list",

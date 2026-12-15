@@ -776,7 +776,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("SequenceItemAirDate", sequence);
         Assert.Contains("AppMaterialIcons.Outlined.CalendarMonth", sequence);
         Assert.Contains("AppMaterialIcons.Outlined.Schedule", sequence);
-        Assert.Contains("Label=\"Show missing\"", sequence);
+        Assert.Contains("Options=\"OwnershipOptions\"", sequence);
         Assert.Contains("CanShowMissingToggle", sequence);
         Assert.DoesNotContain("ActiveGroup?.HasAuthoritativeTotal == true", sequence);
         // No Library-wide missing-items setting and no inherit state (spec details-page-bottom D12): only the profile's own tick.
@@ -1091,7 +1091,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("tl-detail-watch-metadata-item--lane-count", heroMetadata);
         Assert.Contains(".tl-detail-watch-metadata-item--lane-count", detailStyles);
         Assert.Contains("max-width: 44vw", detailHeroStyles);
-        Assert.Contains("right: clamp(1rem, 4.25vw, 5.5rem)", detailHeroStyles);
+        Assert.Contains("right: clamp(1rem, 2vw, 3rem)", detailHeroStyles);
         Assert.Contains("Model?.EntityType != DetailEntityType.Person", detailPage);
         Assert.DoesNotContain("<EditionsTab", detailPage);
         Assert.Contains("<DetailHero Model=\"Model\"", detailPage);

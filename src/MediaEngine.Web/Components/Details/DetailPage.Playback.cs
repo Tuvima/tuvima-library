@@ -28,7 +28,27 @@ namespace MediaEngine.Web.Components.Details;
 
 public partial class DetailPage
 {
-    // Opening the reader and playing an album or a shuffled pick from the page, and turning tracks into queue items.
+    private async Task OpenFeaturedAsync(MediaGroupingItemViewModel item)
+    {
+        if (!item.IsOwned || !Guid.TryParse(item.Id, out var workId)) return;
+        if (item.EntityType is DetailEntityType.Movie or DetailEntityType.TvEpisode)
+        {
+            Nav.NavigateTo($"/watch/player/{workId:D}");
+            return;
+        }
+
+        if (item.EntityType is DetailEntityType.Book or DetailEntityType.ComicIssue)
+        {
+            var assetId = Guid.TryParse(item.AssetId, out var asset) ? asset : await ApiClient.ResolveWorkToAssetAsync(workId);
+            if (assetId.HasValue)
+            {
+                Nav.NavigateTo($"/read/{assetId.Value:D}");
+                return;
+            }
+        }
+
+        Nav.NavigateTo(DetailPrimaryModule.ResolveRoute(item));
+    }
 
     private async Task OpenReaderAsync(DetailAction action, bool restart = false)
     {
@@ -80,60 +100,6 @@ public partial class DetailPage
         }
 
         await Playback.ReplaceQueueItemsAsync(tracks, 0, Model.Title, shuffle);
-    }
-
-    private async Task ShuffleStructuralContainerAsync()
-    {
-        if (Model is null)
-        {
-            return;
-        }
-
-        var candidates = GroupPageRules.OwnedMembers(Model)
-            .Where(item => _collectionFormat is null || item.EntityType == _collectionFormat)
-            .Where(item => item.IsOwned && Guid.TryParse(item.Id, out _))
-            .DistinctBy(item => $"{item.EntityType}:{item.Id}", StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        if (candidates.Count == 0)
-        {
-            ShowNotice(L["DetailPage_ThisCollectionHasNoOwned"].Value, AppUiTone.Info);
-            return;
-        }
-
-        var item = candidates[Random.Shared.Next(candidates.Count)];
-        var workId = Guid.Parse(item.Id);
-        if (item.EntityType is DetailEntityType.Movie or DetailEntityType.TvEpisode)
-        {
-            Nav.NavigateTo($"/watch/player/{workId:D}");
-            return;
-        }
-
-        if (item.EntityType is DetailEntityType.Book or DetailEntityType.ComicIssue)
-        {
-            var assetId = Guid.TryParse(item.AssetId, out var parsedAssetId)
-                ? parsedAssetId
-                : await ApiClient.ResolveWorkToAssetAsync(workId);
-            if (assetId.HasValue)
-            {
-                Nav.NavigateTo($"/read/{assetId.Value:D}");
-                return;
-            }
-        }
-
-        if (item.EntityType == DetailEntityType.Work)
-        {
-            await Playback.ReplaceQueueItemsAsync([ToQueueItem(item)], 0, Model.Title, shuffle: false);
-            return;
-        }
-
-        var route = item.Actions.FirstOrDefault(action => !string.IsNullOrWhiteSpace(action.Route))?.Route;
-        if (!string.IsNullOrWhiteSpace(route))
-        {
-            Nav.NavigateTo(route);
-            return;
-        }
-
-        ShowNotice(L["DetailPage_TheSelectedItemCannotBe"].Value);
     }
 
     private ListenQueueItem ToQueueItem(MediaGroupingItemViewModel item)

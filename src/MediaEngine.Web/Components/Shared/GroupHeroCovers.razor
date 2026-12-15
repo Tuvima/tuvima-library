@@ -9,7 +9,6 @@
     <div class="group-hero-covers" role="img" aria-label="@AriaLabel" style="@_style">
         @if (!string.IsNullOrWhiteSpace(ChosenCoverUrl))
         {
-            @* Drawn up to about 17rem tall: the medium copy. *@
             <img class="group-hero-covers__chosen"
                  src="@MediaTileArtworkUrl.ForDrawnSize(ChosenCoverUrl, DrawnPx)"
                  srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(ChosenCoverUrl, DrawnPx)"

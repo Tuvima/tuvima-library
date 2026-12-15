@@ -21,7 +21,7 @@
                         <SequencePlacementPanel Placement="Model.SequencePlacement"
                                                 SeriesSource="@(Model.EntityType == DetailEntityType.TvShow ? Model.DescriptionAttribution : null)"
                                                 DetailSurface="true"
-                                                MemberGrid="@(GroupPageRules.IsSeries(Model.EntityType) || Model.EntityType == DetailEntityType.Book)"
+                                                MemberGrid="@(Model.PrimaryModule.Kind == DetailPrimaryModuleKind.Sequence && !VideoFolderWording.IsVideoFolderList(Model.SequencePlacement.ContainerLabel, Model.SequencePlacement.ItemLabel))"
                                                 Extras="Model.Extras"
                                                 RequestedSeasonId="SelectedSeasonId"
                                                 OnSeasonSelected="OnSeasonSelected"

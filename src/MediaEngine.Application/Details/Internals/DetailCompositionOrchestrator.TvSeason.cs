@@ -65,10 +65,11 @@ internal sealed partial class DetailCompositionOrchestrator
         using var conn = _db.CreateConnection();
         var rows = await DetailWorkReadRepository.QuerySeasonLinkValuesAsync(conn, assets.SelectMany(group => group).Distinct(), ct);
         var byAsset = rows.ToLookup(row => row.AssetId);
+        var language = MetadataLanguage;
         foreach (var group in placement.Groups)
         {
             group.TitleLinks = assets[group.Key]
-                .SelectMany(id => TitleLinkReader.Read(byAsset[id].ToDictionary(row => row.Key, row => row.Value), DetailEntityType.TvSeason))
+                .SelectMany(id => TitleLinkReader.Read(byAsset[id].ToDictionary(row => row.Key, row => row.Value), DetailEntityType.TvSeason, language))
                 .Distinct().ToArray();
         }
     }

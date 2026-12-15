@@ -1,4 +1,6 @@
 .tl-detail-page {
+    --tl-episode-width: clamp(14rem, 16vw, 16rem);
+    --tl-group-cover-height: min(60svh, 640px);
     min-height: 100vh;
     min-height: 100dvh;
     min-height: var(--tl-details-page-height, 100dvh);
@@ -10,6 +12,16 @@
     background-size: 100% 100%;
     color: var(--tl-text-primary);
     font-family: var(--font-ui);
+}
+
+@media (width < 840px) {
+    .tl-detail-page {
+        --tl-group-cover-height: min(30svh, 60vw, 17rem);
+    }
+}
+
+:where(html[data-form-factor="phone"]) .tl-detail-page {
+    --tl-episode-width: min(86vw, 320px);
 }
 
 .tl-detail-page a,

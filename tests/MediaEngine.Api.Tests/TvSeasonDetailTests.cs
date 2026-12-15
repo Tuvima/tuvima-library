@@ -89,7 +89,7 @@ public sealed class TvSeasonDetailTests : IDisposable
             """, new
         {
             asset = show.AssetOf[episode],
-            links = """{"recordId":"12","source":"tvdb","links":[{"kind":"trailer","url":"https://video.example/season-two"}]}"""
+            links = """{"recordId":"12","source":"tvdb","links":[{"kind":"trailer","language":"eng","url":"https://video.example/season-two"}]}"""
         });
         var page = await ComposeAsync(DetailEntityType.TvShow, show.Id);
         Assert.Empty(page!.TitleLinks);
@@ -112,9 +112,9 @@ public sealed class TvSeasonDetailTests : IDisposable
             (@show,'tvdb_id','1',CURRENT_TIMESTAMP),
             (@show,'tvdb_show_links_website','{"recordId":"1","source":"tvdb","links":[{"kind":"website","url":"https://show.example/"}]}',CURRENT_TIMESTAMP),
             (@asset,'tvdb_season_id','2',CURRENT_TIMESTAMP),
-            (@asset,'tvdb_season_links_trailer','{"recordId":"2","source":"tvdb","links":[{"kind":"trailer","url":"https://video.example/season"}]}',CURRENT_TIMESTAMP),
+            (@asset,'tvdb_season_links_trailer','{"recordId":"2","source":"tvdb","links":[{"kind":"trailer","language":"eng","url":"https://video.example/season"}]}',CURRENT_TIMESTAMP),
             (@asset,'tvdb_episode_id','3',CURRENT_TIMESTAMP),
-            (@asset,'tvdb_episode_links_trailer','{"recordId":"3","source":"tvdb","links":[{"kind":"trailer","url":"https://video.example/episode"}]}',CURRENT_TIMESTAMP);
+            (@asset,'tvdb_episode_links_trailer','{"recordId":"3","source":"tvdb","links":[{"kind":"trailer","language":"eng","url":"https://video.example/episode"}]}',CURRENT_TIMESTAMP);
             """, ids);
 
         var series = await ComposeAsync(DetailEntityType.TvShow, show.Id);
@@ -123,13 +123,15 @@ public sealed class TvSeasonDetailTests : IDisposable
         Assert.Equal("https://show.example/", Assert.Single(series!.TitleLinks).Url);
         var selected = season!.SequencePlacement!.Groups.Single(group => group.Key == "season-2");
         Assert.Equal("https://video.example/season", Assert.Single(selected.TitleLinks).Url);
-        Assert.Equal("https://video.example/episode", Assert.Single(item!.TitleLinks).Url);
+        Assert.Equal("https://video.example/episode", Assert.Single(item!.TitleLinks, link => link.Kind == "trailer").Url);
         Assert.Equal("TheTVDB", item.TitleLinks[0].Source);
 
         connection.Execute("""
             UPDATE canonical_values SET value = '4' WHERE entity_id = @asset AND key = 'tvdb_episode_id';
             """, ids);
-        Assert.Empty((await ComposeAsync(DetailEntityType.TvEpisode, episode))!.TitleLinks);
+        var inherited = (await ComposeAsync(DetailEntityType.TvEpisode, episode))!.TitleLinks;
+        Assert.Equal("https://video.example/season", Assert.Single(inherited, link => link.Kind == "trailer").Url);
+        Assert.Equal("https://show.example/", Assert.Single(inherited, link => link.Kind == "website").Url);
         var afterEpisodeRematch = await ComposeAsync(DetailEntityType.TvShow, show.Id);
         Assert.Single(afterEpisodeRematch!.TitleLinks);
         Assert.Single(afterEpisodeRematch.SequencePlacement!.Groups.SelectMany(group => group.TitleLinks));

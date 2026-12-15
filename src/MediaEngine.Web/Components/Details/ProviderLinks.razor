@@ -4,6 +4,15 @@
 
 @foreach (var link in Links.Where(item => item.Kind == Kind))
 {
+    @if (Kind == "website")
+    {
+        <a class="tl-official-site" href="@link.Url" target="_blank" rel="noopener noreferrer">
+            <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Language" Size="AppIconSize.Control20" />
+            @L["ProviderLinks_Website"]
+            <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.OpenInNew" Size="AppIconSize.Inline16" />
+        </a>
+        continue;
+    }
     <a class="tl-source-link" href="@link.Url" target="_blank" rel="noopener noreferrer">
         <span>@(link.Label.Length > 0 ? link.Label : L[Kind == "trailer" ? "ProviderLinks_Trailer" : "ProviderLinks_Website"].Value) · @(new Uri(link.Url).Host) · @link.Source@if (!string.IsNullOrWhiteSpace(link.Language)){<text> · @link.Language</text>}</span>
         <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.OpenInNew" Size="AppIconSize.Control20" />

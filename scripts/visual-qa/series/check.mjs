@@ -50,6 +50,10 @@ async function measure() {
     const text = range.getBoundingClientRect();
     const path = dialog.querySelector('.tl-detail-hero__path').getBoundingClientRect();
     const covers = [...images, artwork.querySelector('.group-hero-covers__more')].map(el => el.getBoundingClientRect());
+    const count = dialog.querySelector('.tl-series-detail__missing .tl-detail-owned-line');
+    const toggle = dialog.querySelector('.tl-series-detail__missing button');
+    const row = count.getBoundingClientRect();
+    const button = toggle.getBoundingClientRect();
     const stacked = innerWidth < 840;
     const gap = stacked
         ? Math.min(path.top, text.top) - Math.max(...covers.map(box => box.bottom))
@@ -57,6 +61,12 @@ async function measure() {
     const hero = title.closest('.tl-detail-hero').getBoundingClientRect();
     return {
         gap, count: images.length,
+        aligned: row.height <= 26 && row.right <= button.left && Math.abs((row.top + row.bottom - button.top - button.bottom) / 2) < 2
+            && getComputedStyle(count).fontSize === getComputedStyle(toggle).fontSize
+            && getComputedStyle(count).fontFamily === getComputedStyle(toggle).fontFamily,
+        focalHeight: covers[0].height,
+        minimumHeight: stacked ? Math.min(innerWidth * .52, innerHeight * .26, 210)
+            : Math.min(innerWidth * .27, innerHeight * .55, 620),
         visible: title.innerText.trim().length > 0 && [text, path, ...covers].every(box =>
             box.width > 0 && box.height > 0 && box.left >= panel.left - 1 && box.right <= panel.right + 1 &&
             box.top >= hero.top - 1 && box.bottom <= hero.bottom + 1),
@@ -86,7 +96,7 @@ try {
                 await page.setViewportSize({ width, height });
                 const result = await page.evaluate(measure);
                 const label = `${key}-${form}-${width}x${height}`;
-                const pass = result.visible && result.count === 7 && result.gap > 0 && result.overflow <= 1;
+                const pass = result.visible && result.aligned && result.focalHeight >= result.minimumHeight && result.count === 7 && result.gap > 0 && result.overflow <= 1;
                 if (!pass || process.env.SERIES_SCREENSHOTS === '1') {
                     await page.screenshot({ path: path.join(fixtures, label + '.png'), scale: 'css' });
                 }

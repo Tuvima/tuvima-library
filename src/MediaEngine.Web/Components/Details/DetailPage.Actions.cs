@@ -208,12 +208,6 @@ public partial class DetailPage
             return;
         }
 
-        if (action.Key == DetailActionKeys.ShuffleCollection)
-        {
-            await ShuffleStructuralContainerAsync();
-            return;
-        }
-
         var isAudiobookListenAction = string.Equals(action.Key, DetailActionKeys.Listen, StringComparison.OrdinalIgnoreCase)
             || string.Equals(action.Label, "Listen", StringComparison.OrdinalIgnoreCase);
         if (Model is not null && IsAudiobook && !action.IsDisabled

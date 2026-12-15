@@ -1,7 +1,7 @@
 /* Keep the focal cover centred, independent of the shapes behind it. */
 .group-hero-covers {
-    --h: clamp(13.75rem, 20vw, 17.5rem);
-    --room: min(44vw, 46rem);
+    --h: var(--tl-group-cover-height, 17.5rem);
+    --room: 44vw;
     position: relative;
     display: flex;
     align-items: center;
@@ -15,9 +15,9 @@
 .group-hero-covers__cover {
     position: absolute;
     z-index: calc(4 - abs(var(--offset)));
-    transform: translateX(calc(var(--offset) * 29% / var(--a)))
-        rotate(calc(var(--offset) * 7deg)) scale(calc(1 - abs(var(--offset)) * .09));
-    height: min(var(--h), calc(var(--room) / (var(--widest) + var(--depth) * .62)));
+    transform: translateX(calc(var(--offset) * 13% / var(--a)))
+        rotate(calc(var(--offset) * 4deg)) scale(calc(1 - abs(var(--offset)) * .06));
+    height: min(var(--h), calc(var(--room) / (var(--widest) + var(--depth) * .30)));
     aspect-ratio: var(--a);
     border-radius: var(--tl-radius-xs);
     overflow: hidden;
@@ -44,7 +44,7 @@
 .group-hero-covers__chosen {
     display: block;
     width: auto;
-    height: auto;
+    height: var(--h);
     max-width: var(--room);
     max-height: var(--h);
     object-fit: contain;
@@ -71,7 +71,7 @@
 /* A phone: the covers sit on top, centered, a little smaller, and take the width of the screen. */
 @media (width < 840px) {
     .group-hero-covers {
-        --h: 8.25rem;
+        --h: var(--tl-group-cover-height, 8.25rem);
         --room: calc(100vw - 2.5rem);
         width: 100%;
         justify-content: center;

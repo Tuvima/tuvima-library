@@ -45,6 +45,8 @@ internal sealed partial class DetailCompositionOrchestrator
     private readonly ProviderSourceLinkResolver _providerSourceLinks;
     private readonly IBridgeIdRepository? _bridgeIds;
     private readonly ICollectionListRepository? _collectionLists;
+    private readonly IConfigurationLoader? _configurationLoader;
+    private string MetadataLanguage => _configurationLoader?.LoadCore()?.Language.Metadata ?? "en";
 
     public DetailCompositionOrchestrator(
         IDatabaseConnection db,
@@ -78,6 +80,7 @@ internal sealed partial class DetailCompositionOrchestrator
             configurationLoader?.LoadAllProviders() ?? []);
         _bridgeIds = bridgeIds;
         _collectionLists = collectionLists;
+        _configurationLoader = configurationLoader;
     }
 
     /// <summary>
