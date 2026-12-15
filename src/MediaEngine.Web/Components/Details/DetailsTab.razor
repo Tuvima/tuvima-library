@@ -31,13 +31,6 @@
         </section>
     }
 
-    @if (CanEdit && Model.EntityType == DetailEntityType.TvShow && Guid.TryParse(Model.Id, out var showId)
-        && (Model.DescriptionAttribution?.SourceName == "TheTVDB"
-            || Model.SourceLinks.Any(link => link.Key is "tvdb" or "tvdb_id" || link.SourceName == "TheTVDB")))
-    {
-        <TvShowOrder @key="showId" ShowId="showId" />
-    }
-
     <DetailAiResults Results="@Model.Facts?.AiResults" />
 
     @if (Model.SourceLinks.Count > 0)

@@ -219,10 +219,10 @@ public sealed class EditorHeaderNavTests : AsyncBunitContext
         cut.Find("#tl-hnav-second").Click();
 
         var rows = cut.FindAll(".tl-hnav__option");
-        Assert.Equal(["Season 1", "Season 2"], rows.Select(OptionTitle));
-        Assert.Contains("10 episodes · 4 supporting files", rows[0].TextContent, StringComparison.Ordinal);
-        Assert.Contains("8 episodes · 12 supporting files", rows[1].TextContent, StringComparison.Ordinal);
-        Assert.Equal("true", rows[1].GetAttribute("aria-selected"));
+        Assert.Equal(["Entire show", "Season 1", "Season 2"], rows.Select(OptionTitle));
+        Assert.Contains("10 episodes · 4 supporting files", rows[1].TextContent, StringComparison.Ordinal);
+        Assert.Contains("8 episodes · 12 supporting files", rows[2].TextContent, StringComparison.Ordinal);
+        Assert.Equal("true", rows[2].GetAttribute("aria-selected"));
     }
 
     [Fact]

@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1707; api=0; web-client=56
+# scopes: contracts=1708; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -4988,20 +4988,32 @@
   CountsByKind: System.Collections.Generic.List<MediaEngine.Contracts.Editing.ItemQuickFactCountDto> | json=counts_by_kind | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"id":"11111111-2222-3333-4444-555555555555","kind":"sample","file_count":7,"size_bytes":7,"runtime_seconds":7,"best_quality":"sample","direct_owned":7,"direct_total":7,"leaf_owned":7,"leaf_total":7,"read_only_library":true,"item_count":7,"owner":"sample","roles":[],"counts_by_kind":[]}
 
+[contracts] MediaEngine.Contracts.Editing.ShowChildFileDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  FileName: System.String | json=file_name | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Season: System.Int32? | json=season | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Number: System.String | json=number | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Target: System.String | json=target | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Problem: System.String | json=problem | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
 [contracts] MediaEngine.Contracts.Editing.ShowChildRematchPreviewDto
   kind=class | converter=default | number-handling=default | unmapped=default
+  Revision: System.String | json=revision | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Blocked: System.Boolean | json=blocked | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Files: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Editing.ShowChildFileDto> | json=files | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EntityId: System.Guid | json=entity_id | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   SeriesId: System.String | json=series_id | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   ShowName: System.String | json=show_name | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EpisodeCount: System.Int32 | json=episode_count | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   MatchableCount: System.Int32 | json=matchable_count | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   NotFoundCount: System.Int32 | json=not_found_count | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"entity_id":"11111111-2222-3333-4444-555555555555","series_id":"sample","show_name":"sample","episode_count":7,"matchable_count":7,"not_found_count":7}
+  sample={"revision":"sample","blocked":true,"files":[],"entity_id":"11111111-2222-3333-4444-555555555555","series_id":"sample","show_name":"sample","episode_count":7,"matchable_count":7,"not_found_count":7}
 
 [contracts] MediaEngine.Contracts.Editing.ShowChildRematchTarget
   kind=class | converter=default | number-handling=default | unmapped=default
+  Revision: System.String | json=revision | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   SeriesId: System.String | json=series_id | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"series_id":"sample"}
+  sample={"revision":"sample","series_id":"sample"}
 
 [contracts] MediaEngine.Contracts.Import.ImportApplyRequest
   kind=class | converter=default | number-handling=default | unmapped=default

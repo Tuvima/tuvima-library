@@ -89,7 +89,9 @@ public sealed class DetailsTabFileFactsTests : AsyncBunitContext
         });
 
         Assert.Empty(RenderTab(model).FindComponents<TvShowOrder>());
-        var cut = Render<DetailsTab>(args => args.Add(t => t.Model, model).Add(t => t.CanEdit, true));
+        var details = Render<DetailsTab>(args => args.Add(t => t.Model, model).Add(t => t.CanEdit, true));
+        Assert.Empty(details.FindComponents<TvShowOrder>());
+        var cut = Render<TvShowOrder>(args => args.Add(t => t.ShowId, ItemId));
         Assert.Equal(0, calls);
         cut.Find(".tl-show-order button").Click();
         Assert.Equal(1, calls);

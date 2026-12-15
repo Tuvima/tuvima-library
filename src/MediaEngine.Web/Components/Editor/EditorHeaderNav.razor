@@ -218,6 +218,8 @@
 
     private static string Capitalise(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
 
+    private static bool IsTvFamily(EditorHeaderDto header) => header.Kind is "tv_show" or "tv_episode" or "tv_season";
+
     private string HomeName(EditorHeaderDto header) => string.Format(L["EditorNav_Home"].Value, header.Root.Title);
 
     private string Waiting(int count) => count == 1 ? L["EditorRail_OneChange"].Value : string.Format(L["EditorRail_ManyChanges"].Value, count);
@@ -627,6 +629,18 @@
                             else
                             {
                             <ul class="tl-hnav__options" role="listbox" aria-label="@second.Label">
+                                @if (IsTvFamily(header) && header.HomeId is { } rootId)
+                                {
+                                    <li role="none">
+                                        <AppRowButton id="@OptionId(rootId)" role="option"
+                                                      Class="tl-hnav__option"
+                                                      aria-selected="@(header.HomeIsCurrent ? "true" : "false")"
+                                                      @onfocusin="@(() => _cursor = OptionId(rootId))"
+                                                      OnClick="() => GoAsync(rootId, header.Root.Title, matched: true)">
+                                            <span class="tl-hnav__text"><b>@L["EditorNav_EntireShow"]</b></span>
+                                        </AppRowButton>
+                                    </li>
+                                }
                                 @foreach (var entry in OrderedSections(second))
                                 {
                                     var selected = entry.Id == second.CurrentId;
@@ -858,6 +872,10 @@
         }
         else if (_open == Open.Second)
         {
+            if (IsTvFamily(header) && header.HomeId is { } rootId)
+            {
+                ids.Add(OptionId(rootId));
+            }
             ids.AddRange(OrderedSections(header.SecondLevel).Select(entry => OptionId(entry.Id)));
             if (SelectOffer(header) is not null)
             {

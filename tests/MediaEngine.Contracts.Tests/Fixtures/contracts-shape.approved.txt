@@ -4224,7 +4224,17 @@ MediaEngine.Contracts.Editing.MediaEngine.Contracts.Editing.ItemQuickFactsDto
 
 MediaEngine.Contracts.Editing.MediaEngine.Contracts.Editing.ItemQuickFactsKinds
 
+MediaEngine.Contracts.Editing.MediaEngine.Contracts.Editing.ShowChildFileDto
+  FileName: System.String | nullability=not-null | accessors=get,init
+  Season: System.Int32? | nullability=nullable | accessors=get,init
+  Number: System.String | nullability=nullable | accessors=get,init
+  Target: System.String | nullability=nullable | accessors=get,init
+  Problem: System.String | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Editing.MediaEngine.Contracts.Editing.ShowChildRematchPreviewDto
+  Revision: System.String | nullability=nullable | accessors=get,set
+  Blocked: System.Boolean | nullability=not-null | accessors=get,set
+  Files: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Editing.ShowChildFileDto> | nullability=not-null | accessors=get,set
   EntityId: System.Guid | nullability=not-null | accessors=get,set
   SeriesId: System.String | nullability=not-null | accessors=get,set
   ShowName: System.String | nullability=not-null | accessors=get,set
@@ -4233,6 +4243,7 @@ MediaEngine.Contracts.Editing.MediaEngine.Contracts.Editing.ShowChildRematchPrev
   NotFoundCount: System.Int32 | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Editing.MediaEngine.Contracts.Editing.ShowChildRematchTarget
+  Revision: System.String | nullability=nullable | accessors=get,set
   SeriesId: System.String | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Import.MediaEngine.Contracts.Import.ImportApplyRequest

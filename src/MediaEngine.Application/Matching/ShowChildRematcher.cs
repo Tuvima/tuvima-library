@@ -31,9 +31,6 @@ public interface IShowChildRematcher
 /// <summary>The rules of the show re-match that need no provider, kept apart so they can be tested directly.</summary>
 public static class ShowChildRematchPlan
 {
-    /// <summary>The most episodes one show is re-matched in a single save (a longer show is matched in its first part and the rest left).</summary>
-    public const int MaxEpisodes = 500;
-
     /// <summary>One episode the library holds under the show, as the owned-children read says it.</summary>
     public sealed record Child(Guid WorkId, Guid AssetId, string SourceFileName, int? Season, string? Number);
 

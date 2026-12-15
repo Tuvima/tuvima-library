@@ -1637,3 +1637,72 @@ window.tuvimaMenu = { hasFocus: function (element) { return Promise.resolve().th
     window.tuvimaDismissLaunchSplash = remove;
     setTimeout(remove, 12000);
 })();
+
+// Measure actual line breaks as the season rail resizes.
+customElements.define("tl-episode-synopsis", class extends HTMLElement {
+    connectedCallback() {
+        this.frame = requestAnimationFrame(() => {
+            const paragraph = this.querySelector("p");
+            const more = paragraph.querySelector("button");
+            const dialog = this.querySelector("dialog");
+            const text = dialog.querySelector("div").textContent;
+            const summary = paragraph.querySelector("span");
+            const fit = () => {
+                if (!this.isConnected || !paragraph.clientWidth) return;
+                more.hidden = true;
+                summary.textContent = text;
+                if (paragraph.scrollHeight <= paragraph.clientHeight) return;
+                more.hidden = false;
+                const words = text.trim().split(/\s+/u);
+                let low = 0;
+                let high = words.length;
+                while (low < high) {
+                    const mid = Math.ceil((low + high) / 2);
+                    summary.textContent = words.slice(0, mid).join(" ") + "… ";
+                    if (paragraph.scrollHeight > paragraph.clientHeight) high = mid - 1;
+                    else low = mid;
+                }
+                summary.textContent = words.slice(0, low).join(" ") + "… ";
+            };
+            const tip = document.createElement("div");
+            tip.popover = "manual";
+            tip.className = "tl-episode-tip";
+            tip.textContent = text;
+            tip.setAttribute("aria-hidden", "true");
+            this.append(tip);
+            this.tip = tip;
+            dialog.querySelector("button").onclick = () => dialog.close();
+            more.setAttribute("aria-description", text);
+            const preview = () => {
+                if (dialog.open || this.suppressPreview) return;
+                tip.showPopover();
+                const rect = more.getBoundingClientRect();
+                tip.style.left = Math.max(0, Math.min(rect.left, innerWidth - tip.offsetWidth)) + "px";
+                tip.style.top = Math.max(0, rect.top - tip.offsetHeight) + "px";
+            };
+            const dismiss = () => {
+                tip.hidePopover();
+            };
+            more.onmouseenter = more.onfocus = preview;
+            more.onmouseleave = more.onblur = dismiss;
+            more.onkeydown = event => {
+                if (event.key === "Escape") dismiss();
+            };
+            dialog.onclose = () => this.suppressPreview = false;
+            more.onclick = () => {
+                this.suppressPreview = true;
+                dismiss();
+                dialog.showModal();
+            };
+            this.observer = new ResizeObserver(fit);
+            this.observer.observe(paragraph);
+            document.fonts.ready.then(fit);
+        });
+    }
+
+    disconnectedCallback() {
+        cancelAnimationFrame(this.frame);
+        this.observer?.disconnect();
+        this.tip?.remove();
+    }
+});

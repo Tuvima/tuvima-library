@@ -29,6 +29,9 @@ public sealed class EditorTvMatchFlowTests : AsyncBunitContext
     private EditorMatchPlacementDto? _placement;
     private TvMatchBrowserEpisodeDto? _absolute;
 
+    private EditorCurrentMatchDto _current = new() { EntityId = ItemId };
+    private bool _blocked;
+
     public EditorTvMatchFlowTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -38,7 +41,7 @@ public sealed class EditorTvMatchFlowTests : AsyncBunitContext
         Services.AddSingleton(EngineApiClientStub.Create(stub =>
         {
             stub.SetHandler(nameof(IEngineApiClient.GetEditorMatchContextAsync), _ => Task.FromResult<EditorMatchContextDto?>(_context));
-            stub.SetHandler(nameof(IEngineApiClient.GetEditorCurrentMatchAsync), _ => Task.FromResult<EditorCurrentMatchDto?>(new EditorCurrentMatchDto { EntityId = ItemId }));
+            stub.SetHandler(nameof(IEngineApiClient.GetEditorCurrentMatchAsync), _ => Task.FromResult<EditorCurrentMatchDto?>(_current));
             stub.SetHandler(nameof(IEngineApiClient.GetEditorMatchSetupAsync), _ => Task.FromResult<EditorMatchSetupDto?>(_setup));
             stub.SetHandler(nameof(IEngineApiClient.GetEditorMatchPlacementAsync), _ => Task.FromResult(_placement));
             stub.SetHandler(nameof(IEngineApiClient.GetEditorMatchVerdictAsync), args =>
@@ -66,6 +69,7 @@ public sealed class EditorTvMatchFlowTests : AsyncBunitContext
                     EntityId = ItemId,
                     SeriesId = (string)args![1]!,
                     ShowName = "The Last Signal",
+                    Blocked = _blocked,
                     EpisodeCount = 26,
                     MatchableCount = 24,
                     NotFoundCount = 2,
@@ -266,6 +270,37 @@ public sealed class EditorTvMatchFlowTests : AsyncBunitContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=match-staged]")));
         Assert.DoesNotContain(_session.Pending.Changes, change => change.Kind == EditSessionChangeKinds.FileMove);
         Assert.Contains(_session.Pending.Changes, change => change.Kind == EditSessionChangeKinds.Relationship);
+    }
+
+    [Fact]
+    public void ShowScopeOpensTheStoredRecordByIdAndDoesNotShowARepresentativeFile()
+    {
+        _setup = SetupOf("tv_show", null);
+        _current = new EditorCurrentMatchDto
+        {
+            EntityId = ItemId,
+            State = EditorCurrentMatchStates.Matched,
+            Record = new EditorMatchedRecordDto { Title = "Saved show", ProviderId = "tvdb", ProviderItemId = "100" },
+        };
+        var cut = RenderPanel(ShowSubject());
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".tl-show-order")));
+        cut.Find("[data-testid=match-change]").Click();
+        cut.WaitForAssertion(() => Assert.Contains("shows:", _calls));
+        Assert.Contains("Saved show", cut.Find("[data-testid=match-saved-tv]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=match-your-file]"));
+    }
+
+    [Fact]
+    public void AmbiguousShowPreviewStagesNothing()
+    {
+        _setup = SetupOf("tv_show", null);
+        _blocked = true;
+        var cut = RenderPanel(ShowSubject());
+        SearchAndChooseTheFirstShow(cut);
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=match-verdict]")));
+        Apply(cut);
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=show-child-preview]")));
+        Assert.Empty(_session.Pending.Changes);
     }
 
     [Fact]
