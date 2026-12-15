@@ -55,6 +55,23 @@ public sealed class ItemExtrasScannerTests : IDisposable
     }
 
     [Fact]
+    public async Task DocumentIndex_RescansFourFormatsInPlaceWithoutDuplicates()
+    {
+        Touch("Show/Season 1/Show S01E01.mkv");
+        var paths = new[] { "pdf", "txt", "md", "epub" }.Select(extension => Touch($"Show/Extras/Guide.{extension}")).ToList();
+        var folder = Path.Combine(_root, "Show");
+        await _scanner.SyncItemFolderAsync(folder);
+        var profile = Guid.NewGuid();
+        var first = await _extras.ListDocumentsAsync(profile);
+        await _scanner.SyncItemFolderAsync(folder);
+        var second = await _extras.ListDocumentsAsync(profile);
+
+        Assert.Equal(paths.Order(), first.Select(item => item.FilePath).Order());
+        Assert.Equal(first.Select(item => item.Id), second.Select(item => item.Id));
+        Assert.All(paths, path => Assert.True(File.Exists(path)));
+    }
+
+    [Fact]
     public async Task AGuidebookPictureFolderAndClip_AreStoredAsThreeKindsOfExtra_AndNoEpisodeIsClaimed()
     {
         var episode = Touch("Show/Season 1/Show S01E01.mkv");

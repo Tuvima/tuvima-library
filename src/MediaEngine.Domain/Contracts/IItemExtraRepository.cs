@@ -8,6 +8,11 @@ namespace MediaEngine.Domain.Contracts;
 /// </summary>
 public interface IItemExtraRepository
 {
+    /// <summary>Only documents and the requesting profile's own labels, before parent authorization.</summary>
+    Task<IReadOnlyList<ItemExtra>> ListDocumentsAsync(Guid profileId, CancellationToken ct = default);
+
+    Task SetDocumentTagAsync(Guid profileId, Guid extraId, string name, bool present, CancellationToken ct = default);
+
     /// <summary>Every Extra a person has not moved to an episode, in the given item folders, in display order.</summary>
     Task<IReadOnlyList<ItemExtra>> ListByItemFoldersAsync(IReadOnlyCollection<string> itemFolders, CancellationToken ct = default);
 

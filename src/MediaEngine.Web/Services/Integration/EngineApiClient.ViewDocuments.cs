@@ -6,6 +6,13 @@ namespace MediaEngine.Web.Services.Integration;
 
 public sealed partial class EngineApiClient
 {
+    public Task<IReadOnlyList<MediaDocumentDto>?> GetMediaDocumentsAsync(ViewScopeKind scope, string? search, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<MediaDocumentDto>>("GET /view/documents/attachments", "/view/documents/attachments",
+            new Dictionary<string, string?> { ["scope"] = ScopeValue(scope), ["q"] = search?.Trim() }, ct: ct);
+
+    public Task<bool> SetMediaDocumentTagAsync(ViewScopeKind scope, Guid extraId, MediaDocumentTagRequest request, CancellationToken ct = default) =>
+        PutAsync("PUT /view/documents/attachments/{id}/tag", $"/view/documents/attachments/{extraId:D}/tag?scope={ScopeValue(scope)}", request, ct: ct);
+
     public Task<ViewDocumentCatalogueDto?> GetViewCatalogueAsync(
         ViewScopeKind? scope = null, Guid? scopeProfileId = null, IReadOnlyList<string>? kinds = null, CancellationToken ct = default)
     {
