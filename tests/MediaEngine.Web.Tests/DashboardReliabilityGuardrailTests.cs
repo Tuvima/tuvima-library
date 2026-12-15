@@ -140,8 +140,8 @@ public sealed class DashboardReliabilityGuardrailTests
     {
         var source = BrowseShellSource.ReadAll();
 
-        Assert.Contains("Value=\"@_sortBy\"", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("Value=\"_sortBy\"", source, StringComparison.Ordinal);
+        Assert.Contains("Value=\"@SortMenuValue\"", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Value=\"SortMenuValue\"", source, StringComparison.Ordinal);
     }
 
     [Fact]
