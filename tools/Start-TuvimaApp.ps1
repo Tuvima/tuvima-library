@@ -60,8 +60,29 @@ function Test-TcpPortOpen([int]$Port) {
     }
 }
 
+function Set-TuvimaEngineUrls {
+    # The Dashboard always uses the Engine's loopback HTTP port. Kestrel cannot
+    # start either listener if the optional HTTPS listener has no certificate.
+    $env:ASPNETCORE_URLS = "http://localhost:61495"
+    if ($TestMedia) { return }
+
+    $hasCertificate = $false
+    try {
+        & dotnet dev-certs https --check *> $null
+        $hasCertificate = $LASTEXITCODE -eq 0
+    }
+    catch {
+        Write-Verbose "Could not check the ASP.NET Core development certificate."
+    }
+    if ($hasCertificate) {
+        $env:ASPNETCORE_URLS = "https://localhost:61494;http://localhost:61495"
+    } else {
+        Write-Host 'No usable development certificate. The Engine will use http://localhost:61495 only.'
+    }
+}
+
 function Wait-ForTuvimaPortRelease {
-    $ports = @(61494, 61495, 5016)
+    $ports = if ($env:ASPNETCORE_URLS -like '*https://localhost:61494*') { @(61494, 61495, 5016) } else { @(61495, 5016) }
     $deadline = [DateTimeOffset]::Now.AddSeconds(15)
     while ([DateTimeOffset]::Now -lt $deadline) {
         $occupied = @($ports | Where-Object { Test-TcpPortOpen $_ })
@@ -248,7 +269,8 @@ function Wait-ForDashboard {
         }
 
         try {
-            $status = Invoke-RestMethod -Uri "http://localhost:5016/health/ready" -TimeoutSec 2
+            # DashboardBinding uses IPv4. Trying ::1 first can consume the whole two-second timeout on Windows.
+            $status = Invoke-RestMethod -Uri "http://127.0.0.1:5016/health/ready" -TimeoutSec 2
             if ([string]$status -in @("healthy", "degraded")) {
                 return $true
             }
@@ -270,6 +292,7 @@ if ($Role -eq "Both") {
     Enter-TuvimaLauncher
 
     try {
+        Set-TuvimaEngineUrls
         if ($NoStop -or $TestMedia -or $ConfirmedReset) {
             Wait-ForTuvimaPortRelease
         } else {
@@ -315,7 +338,6 @@ if ($Role -eq "Both") {
         $dashboardErr = Join-Path $LogDir "codex-run-dashboard.err.log"
         Remove-Item -LiteralPath $engineOut, $engineErr, $dashboardOut, $dashboardErr -Force -ErrorAction SilentlyContinue
 
-        $env:ASPNETCORE_URLS = if ($TestMedia) { 'http://localhost:61495' } else { 'https://localhost:61494;http://localhost:61495' }
         # The path is quoted so a repo folder with spaces (for example "E:\Source Code") still launches.
         $engineProcess = Start-Process -FilePath "dotnet" `
             -ArgumentList $engineArguments `
@@ -396,7 +418,7 @@ if ($Role -eq "Both") {
 Set-TuvimaEnvironment
 
 if ($Role -eq "Engine") {
-    $env:ASPNETCORE_URLS = "https://localhost:61494;http://localhost:61495"
+    Set-TuvimaEngineUrls
     Build-Project $EngineProject
     & dotnet $EngineDll
     exit $LASTEXITCODE

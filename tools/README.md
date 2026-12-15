@@ -2,6 +2,10 @@
 
 From a source checkout, double-click [Launch-Library.bat](Launch-Library.bat). Press Enter for a normal launch. Use **Q** to leave the menu. The launcher restores dependencies, builds both apps, waits for them to start and opens [the Dashboard](http://localhost:5016). Keep the window open while testing. Press Ctrl+C to stop both apps before switching modes.
 
+The Dashboard connects to the Engine on `http://localhost:61495`. Normal launches also enable `https://localhost:61494` when the .NET development certificate check passes. A missing or expired development certificate leaves the Engine on loopback HTTP. The launcher leaves Windows certificate trust and Dashboard network settings unchanged.
+
+If a reset finishes but startup fails, choose **1. Launch** to retry. The previous database location appears in the Engine output log for the reset run.
+
 | Choice | What happens | Direct command from the repository root |
 | --- | --- | --- |
 | 1. Launch | Uses the current database and configuration. Normal scanning and scheduled work continue. | `tools\Launch-Library.bat Normal` |
