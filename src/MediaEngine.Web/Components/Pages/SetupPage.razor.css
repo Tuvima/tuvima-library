@@ -1,6 +1,7 @@
 .setup-page { background: radial-gradient(ellipse 70% 45% at 50% 0%, color-mix(in srgb, var(--tl-accent-primary) 20%, transparent), transparent 70%) no-repeat; display: grid; width: min(1180px, calc(100% - 40px - var(--tl-safe-area-left) - var(--tl-safe-area-right))); margin: 0 auto; gap: 24px; padding: calc(clamp(24px, 5vh, 56px) + var(--tl-safe-area-top)) 0 calc(48px + var(--tl-safe-area-bottom)); }
 .setup-shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: start; gap: 32px; }
 .setup-sidebar { position: sticky; top: 32px; display: grid; gap: 28px; }
+.setup-brand span { font-family: var(--font-brand); }
 .setup-brand { display: flex; align-items: center; gap: 10px; font-size: var(--tl-type-subheading-size); font-weight: 700; }
 .setup-stage { display: grid; min-height: 440px; padding: clamp(22px, 3vw, 34px); border: 1px solid var(--tl-border-subtle); border-radius: 14px; background: color-mix(in srgb, var(--tl-bg-surface-raised) 95%, transparent); box-shadow: 0 18px 52px var(--tl-scrim-dark-1); }
 ::deep .setup-stage__footer { display: flex; align-items: center; justify-content: space-between; align-self: end; gap: 16px; margin-top: auto; padding-top: 24px; border-top: 1px solid var(--tl-border-subtle); }
