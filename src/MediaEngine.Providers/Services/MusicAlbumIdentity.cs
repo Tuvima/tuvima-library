@@ -7,7 +7,7 @@ namespace MediaEngine.Providers.Services;
 /// mastering and mix labels that do not change the underlying sequence, while
 /// deluxe/expanded/collector editions usually add tracks and must remain distinct.
 /// </summary>
-internal static partial class MusicAlbumIdentity
+public static partial class MusicAlbumIdentity
 {
     private static readonly string[] TrackSetQualifiers =
     [
@@ -166,6 +166,9 @@ internal static partial class MusicAlbumIdentity
         => RetailTextSimilarity
             .NormalizeComparableText(text.Replace("'", string.Empty).Replace("’", string.Empty))
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    public static string SearchTitle(string album) =>
+        string.IsNullOrEmpty(EditionLabel(album)) ? album : SplitEditionLabels(album).BaseName;
 
     private static (string BaseName, string Label) SplitEditionLabels(string album)
     {

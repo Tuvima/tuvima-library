@@ -194,6 +194,22 @@ public sealed class EditorMatchSearchServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AlbumSearchRetriesAnEditionTagWithTheBaseAlbum()
+    {
+        _catalog.Providers = [new("musicbrainz", "MusicBrainz", true, false, [EditorKinds.Album], 1)];
+        var album = _world.Work("Music", "parent", "Jagged Little Pill");
+        var song = _world.Work("Music", "child", "Track", album, 1);
+        _world.File(song, "Track.flac");
+        await Service().SearchForKindAsync(album, EditorKinds.Album, new EditorMatchSearchRequestDto
+        {
+            Fields = new() { ["album"] = "Jagged Little Pill (Collector's Edition)", ["artist"] = "Alanis Morissette" },
+        });
+
+        Assert.Equal(2, _search.Requests.Count);
+        Assert.Equal("Alanis Morissette jagged little pill", _search.Requests[1].QueryOverride, ignoreCase: true);
+    }
+
+    [Fact]
     public async Task ANothingFoundSearch_IsTriedOnceMoreWithThePunctuationTakenOut()
     {
         var movie = Movie("Spider-Man.Homecoming.2017.mkv");

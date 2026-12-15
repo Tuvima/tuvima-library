@@ -67,7 +67,30 @@ public sealed partial class MusicBrainzReleaseClient
             return null;
         }
 
-        return byRelease ? ParseReleaseSearch(json) : ParseRecordingSearch(json);
+        if (!byRelease)
+        {
+            return ParseRecordingSearch(json).Take(limit).ToList();
+        }
+
+        var releases = ParseReleaseSearch(json);
+        if (releases.Count > 0)
+        {
+            return releases;
+        }
+
+        var title = MusicAlbumIdentity.SearchTitle(album!);
+        if (!string.IsNullOrWhiteSpace(title) && title != album)
+        {
+            return await SearchReleasesAsync(artist, title, song, limit, ct).ConfigureAwait(false);
+        }
+
+        if (string.IsNullOrWhiteSpace(song))
+        {
+            return [];
+        }
+
+        var recordings = await SearchReleasesAsync(artist, null, song, limit, ct).ConfigureAwait(false);
+        return recordings?.OrderByDescending(row => MusicAlbumIdentity.IsSameBaseAlbum(album, row.Title)).ToList();
     }
 
     /// <summary>One release with its discs and tracks; null when the provider did not answer or has no such release.</summary>
@@ -273,7 +296,7 @@ public sealed partial class MusicBrainzReleaseClient
 
             return json;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "MusicBrainz did not answer for {Url}", url);
             return null;
