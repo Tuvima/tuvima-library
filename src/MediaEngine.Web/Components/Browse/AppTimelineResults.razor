@@ -17,9 +17,10 @@
         </header>
 
         <AppCssElement Tag="div" Class="app-timeline__groups" Css="@($"--timeline-artwork-size:{TimelineArtworkSizePx}px")">
-            @foreach (var group in Groups)
+            @for (var index = 0; index < Groups.Count; index++)
             {
-                @if (Grouping == TimelineGrouping.Decade && (group == Groups.First() || (Groups.TakeWhile(value => value != group).Last().Key / 10 != group.Key / 10)))
+                var group = Groups[index];
+                @if (Grouping == TimelineGrouping.Decade && (index == 0 || Groups[index - 1].Key / 10 != group.Key / 10))
                 {
                     <h2 class="app-timeline__decade-heading">@(group.Key == 0 ? "Unknown year" : $"{group.Key / 10 * 10}s")</h2>
                 }
@@ -33,7 +34,7 @@
                     </header>
 
                     <div class="app-timeline__items">
-                        @foreach (var item in ItemsInYear(group))
+                        @foreach (var item in _orderedItems[group.Key])
                         {
                             <a class="app-timeline__item"
                                href="@ItemNavigationUrl(item)"
@@ -85,7 +86,9 @@
     private const int TimelineArtworkSizePx = 92;
     private string RootClass => $"app-timeline app-timeline--art-{TimelineArtworkSizePx}";
     private IReadOnlyList<IGrouping<int, MediaTileViewModel>> Groups = [];
-    private IReadOnlyList<TimelinePeriod> Years => (Index?.Select(p => new TimelinePeriod(p.Year, DisplayYear(p.Year), p.Count))
+    private Dictionary<int, IReadOnlyList<MediaTileViewModel>> _orderedItems = [];
+    private IReadOnlyList<TimelinePeriod> Years = [];
+    private IReadOnlyList<TimelinePeriod> BuildYears() => (Index?.Select(p => new TimelinePeriod(p.Year, DisplayYear(p.Year), p.Count))
         ?? Groups.Select(g => new TimelinePeriod(g.Key, DisplayYear(g.Key), g.Count())))
         .OrderBy(p => p.Key == 0).ThenBy(p => Descending ? -p.Key : p.Key).ToList();
     private IReadOnlyList<TimelinePeriod> Periods => Grouping == TimelineGrouping.Year ? Years
@@ -97,6 +100,8 @@
     {
         Groups = Items.GroupBy(item => Math.Max(0, item.SortYear))
             .OrderBy(group => group.Key == 0).ThenBy(group => Descending ? -group.Key : group.Key).ToList();
+        _orderedItems = Groups.ToDictionary(group => group.Key, group => ItemsInYear(group));
+        Years = BuildYears();
         if (ShowGroupingControl) Grouping = System.Web.HttpUtility.ParseQueryString(new Uri(RoutedPageAddress.AbsoluteFor(Nav, Overlay)).Query)["period"] == "decade" ? TimelineGrouping.Decade : TimelineGrouping.Year;
         if (!_selectedYear.HasValue || !Years.Any(p => p.Key == _selectedYear)) _selectedYear = Groups.FirstOrDefault()?.Key;
     }
