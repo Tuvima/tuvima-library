@@ -48,7 +48,11 @@ internal sealed partial class DetailCompositionOrchestrator
         var result = groups.ToList();
         foreach (var (key, role, type) in new[] { ("show_cast", "Actor", CreditGroupType.Cast), ("show_creators", "Creator", CreditGroupType.CreativeTeam) })
         {
-            if (!overrides.TryGetValue(key, out var value)) continue;
+            if (!overrides.TryGetValue(key, out var value))
+            {
+                continue;
+            }
+
             var names = value.Split([',', ';', '|'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             var people = (await _persons.FindByNamesAsync(names, ct)).GroupBy(person => person.Name, StringComparer.OrdinalIgnoreCase)
                 .Where(group => group.Count() == 1).ToDictionary(group => group.Key, group => group.Single(), StringComparer.OrdinalIgnoreCase);
@@ -79,7 +83,9 @@ internal sealed partial class DetailCompositionOrchestrator
             {
                 result.Remove(prior);
                 if (type == CreditGroupType.CreativeTeam)
+                {
                     credits.AddRange(prior.Credits.Where(credit => credit.PrimaryRole != role));
+                }
             }
             result.Add(new CreditGroupViewModel { GroupType = type, Title = prior?.Title ?? (type == CreditGroupType.Cast ? "Cast" : "Creators"), Credits = credits });
         }

@@ -903,6 +903,11 @@
                 ids.Add("tl-hnav-second");
                 if (_phoneSecondOpen)
                 {
+                    if (IsTvFamily(header) && header.HomeId is { } rootId)
+                    {
+                        ids.Add(OptionId(rootId));
+                    }
+
                     ids.AddRange(OrderedSections(second).Select(entry => OptionId(entry.Id)));
                     if (SelectOffer(header) is not null)
                     {

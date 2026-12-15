@@ -10,7 +10,8 @@ p {
     height: 4.35em;
     color: var(--tl-text-secondary);
 }
-tl-episode-synopsis ::deep .episode-more {
+.episode-action { display: inline-block; }
+.episode-link {
     display: inline-block;
     position: relative;
     min-width: 44px;
@@ -19,37 +20,22 @@ tl-episode-synopsis ::deep .episode-more {
     text-decoration: underline;
     text-underline-offset: .18em;
 }
-tl-episode-synopsis ::deep .episode-more::after {
+.episode-link::after {
     content: "";
     position: absolute;
     inset: 50% 0 auto;
     height: 44px;
     transform: translateY(-50%);
 }
-tl-episode-synopsis ::deep [hidden] { display: none; }
-dialog {
-    width: min(30rem, 90vw);
-    max-height: 80dvh;
-    color: var(--tl-text-primary);
-    background: var(--tl-surface, #0c1020);
-    padding: 1.25rem;
-    border: 0;
-    border-radius: 1rem;
-}
-dialog::backdrop { background: rgb(0 0 0 / 65%); }
-tl-episode-synopsis ::deep .episode-close {
-    margin-top: .5rem;
-    min-height: 44px;
-    min-width: 44px;
-}
-tl-episode-synopsis ::deep .tl-episode-tip {
+.episode-action[hidden] { display: none; }
+.tl-episode-tip {
     position: fixed;
     inset: auto;
     margin: 0;
     padding: .875rem;
     width: min(24rem, 94vw);
     max-height: 45dvh;
-    background: var(--tl-surface, #0c1020);
+    background: var(--tl-bg-surface);
     color: var(--tl-text-primary);
     border: 0;
     border-radius: .75rem;

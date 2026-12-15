@@ -60,7 +60,11 @@ public static class ShowChildRematchPlan
 
             foreach (var item in found.Items)
             {
-                if (!seen.Add((item.WorkId, item.AssetId))) return null;
+                if (!seen.Add((item.WorkId, item.AssetId)))
+                {
+                    return null;
+                }
+
                 if (!await canEdit(item.WorkId, LibraryMoveRight.Match, ct).ConfigureAwait(false))
                 {
                     blocked = true;
@@ -69,8 +73,15 @@ public static class ShowChildRematchPlan
 
                 children.Add(new(item.WorkId, item.AssetId, item.SourceFileName, item.SeasonNumber, item.MatchedNumber));
             }
-            if (seen.Count > expected) return null;
-            if (seen.Count == expected) return new Inventory(children, blocked);
+            if (seen.Count > expected)
+            {
+                return null;
+            }
+
+            if (seen.Count == expected)
+            {
+                return new Inventory(children, blocked);
+            }
         }
     }
 
