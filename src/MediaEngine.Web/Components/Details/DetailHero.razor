@@ -172,12 +172,12 @@
                     </ul>
                     @if (_formats.Count > 1)
                     {
-                        <div class="group-formats" role="group" aria-label="Filter collection by format">
-                            <AppRowButton Bare Class="group-format" aria-pressed="@(Format is null ? "true" : "false")"
-                                          OnClick="@(() => FormatChanged.InvokeAsync(null))">All @_members.Count</AppRowButton>
+                        <div class="group-formats" role="group" aria-label="@L["Common_Formats"].Value">
+                            <AppRowButton Class="group-format" aria-pressed="@(Format is null ? "true" : "false")"
+                                          OnClick="@(() => FormatChanged.InvokeAsync(null))">@L["ViewPage_FilterAll"] @_members.Count</AppRowButton>
                             @foreach (var option in _formats)
                             {
-                                <AppRowButton Bare Class="group-format" aria-pressed="@(Format == option.Key ? "true" : "false")"
+                                <AppRowButton Class="group-format" aria-pressed="@(Format == option.Key ? "true" : "false")"
                                               OnClick="@(() => FormatChanged.InvokeAsync(option.Key))">
                                     @GroupPageRules.FormatName(option.Key) @option.Count()
                                 </AppRowButton>
@@ -190,7 +190,7 @@
                         <div class="group-feature">
                             @if (_featured.Count > 1)
                             {
-                                <AppRowButton Bare AriaLabel="@L["CinematicHeroCarousel_PreviousFeaturedItem"].Value" OnClick="@(() => Step(-1))">
+                                <AppRowButton AriaLabel="@L["CinematicHeroCarousel_PreviousFeaturedItem"].Value" OnClick="@(() => Step(-1))">
                                     <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronLeft" Size="AppIconSize.Control20" />
                                 </AppRowButton>
                             }
@@ -200,7 +200,7 @@
                             </a>
                             @if (_featured.Count > 1)
                             {
-                                <AppRowButton Bare AriaLabel="@L["CinematicHeroCarousel_NextFeaturedItem"].Value" OnClick="@(() => Step(1))">
+                                <AppRowButton AriaLabel="@L["CinematicHeroCarousel_NextFeaturedItem"].Value" OnClick="@(() => Step(1))">
                                     <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" Size="AppIconSize.Control20" />
                                 </AppRowButton>
                             }

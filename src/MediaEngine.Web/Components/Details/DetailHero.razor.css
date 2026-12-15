@@ -92,6 +92,8 @@
 }
 
 :is(.group-formats, .group-feature) ::deep button {
+    justify-content: center;
+    gap: var(--tl-space-1);
     min-height: 48px;
     min-width: 48px;
     padding: var(--tl-space-2);
