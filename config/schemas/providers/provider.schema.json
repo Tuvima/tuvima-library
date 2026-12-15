@@ -578,7 +578,7 @@
     "claimRule": {
       "type": "object",
       "properties": {
-        "kind": { "enum": ["field", "priority_pick", "items", "lookup", "sequence", "paged_sequence", "issue_appearances", "matched_issue_credits"] },
+        "kind": { "enum": ["field", "title_links", "priority_pick", "items", "lookup", "sequence", "paged_sequence", "issue_appearances", "matched_issue_credits"] },
         "claim_key": { "type": "string", "minLength": 1 },
         "json_path": { "type": "string", "minLength": 1 },
         "json_paths": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },

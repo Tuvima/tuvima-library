@@ -2467,6 +2467,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.DetailPageViewModel
   Description: System.String | nullability=nullable | accessors=get,init
   DescriptionAttribution: MediaEngine.Contracts.Details.DescriptionAttributionViewModel | nullability=nullable | accessors=get,init
   SourceLinks: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.ExternalSourceLinkViewModel> | nullability=not-null | accessors=get,init
+  TitleLinks: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.TitleLinkDto> | nullability=not-null | accessors=get,init
   PersonDetails: MediaEngine.Contracts.Details.PersonDetailFacts | nullability=nullable | accessors=get,init
   Facts: MediaEngine.Contracts.Details.DetailFactsViewModel | nullability=nullable | accessors=get,init
   UsesEpisodeArtwork: System.Boolean | nullability=not-null | accessors=get,init
@@ -2753,6 +2754,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.SequenceCoverageLink
   Route: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.SequenceGroupViewModel
+  TitleLinks: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Details.TitleLinkDto> | nullability=not-null | accessors=get,set
   OwnedCount: System.Int32 | nullability=not-null | accessors=get,set
   CompletedCount: System.Int32 | nullability=not-null | accessors=get,init
   Key: System.String | nullability=not-null | accessors=get,init
@@ -2988,6 +2990,13 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.SupportingFileWhereO
   Level: System.String | nullability=not-null | accessors=get,init
   FileCount: System.Int32 | nullability=not-null | accessors=get,init
   ParentKey: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.TitleLinkDto
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Url: System.String | nullability=not-null | accessors=get,init
+  Label: System.String | nullability=not-null | accessors=get,init
+  Language: System.String | nullability=nullable | accessors=get,init
+  Source: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.TvEpisodeDetailRoute
 

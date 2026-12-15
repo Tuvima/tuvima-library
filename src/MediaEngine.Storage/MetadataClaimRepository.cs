@@ -1,7 +1,10 @@
+using System.Text.Json;
 using Dapper;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Storage;
@@ -140,7 +143,30 @@ public sealed class MetadataClaimRepository : IMetadataClaimRepository
         var observedAt = DateTimeOffset.UtcNow;
         await _db.ExecuteWriteAsync((conn, tx, innerCt) =>
         {
-            EnsureBuiltInProvidersExist(conn, tx, claims);
+            // A lookup may finish after the user chose another record. Check the locked
+            // identity inside this write transaction before superseding an accepted link list.
+            var rejected = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var claim in claims)
+            {
+                if (!ProviderTitleLinks.TryReadField(claim.ClaimKey, out _, out _, out var identityKey))
+                {
+                    continue;
+                }
+
+                var locked = conn.QueryFirstOrDefault<string>("""
+                    SELECT claim_value FROM metadata_claims
+                    WHERE entity_id = @entityId AND claim_key = @identityKey AND is_user_locked = 1 AND is_current = 1
+                    ORDER BY claimed_at DESC, rowid DESC LIMIT 1
+                    """, new { entityId, identityKey }, tx);
+                if (locked is not null &&
+                    JsonSerializer.Deserialize<ProviderTitleLinks>(claim.ClaimValue, MediaEngineJson.Web)?.RecordId != locked)
+                {
+                    rejected.Add(claim.ClaimKey);
+                }
+            }
+            var refreshedKeys = keys.Where(key => !rejected.Contains(key)).ToArray();
+            var accepted = claims.Where(claim => !rejected.Contains(claim.ClaimKey)).ToArray();
+            EnsureBuiltInProvidersExist(conn, tx, accepted);
             conn.Execute("""
                 UPDATE metadata_claims
                 SET is_current = 0,
@@ -154,11 +180,11 @@ public sealed class MetadataClaimRepository : IMetadataClaimRepository
             {
                 entityId,
                 providerId,
-                keys,
+                keys = refreshedKeys,
                 supersededAt = observedAt.ToString("O"),
             }, tx);
 
-            if (claims.Count == 0)
+            if (accepted.Length == 0)
             {
                 return;
             }
@@ -170,7 +196,7 @@ public sealed class MetadataClaimRepository : IMetadataClaimRepository
                 VALUES
                     (@Id, @EntityId, @ProviderId, @DecisionSourceProviderId, @ObservationSetId,
                      @ClaimKey, @ClaimValue, @Confidence, @ClaimedAt, @IsUserLocked, 1, NULL);
-                """, claims.Select(claim => new
+                """, accepted.Select(claim => new
             {
                 Id = claim.Id == Guid.Empty ? Guid.NewGuid() : claim.Id,
                 EntityId = entityId,

@@ -7,7 +7,7 @@
   "icon": "images/providers/tvdb.png",
   "capability_tags": ["tv_series", "seasons", "episodes"],
   "provider_capabilities": ["identity", "metadata", "artwork", "people"],
-  "available_fields": ["show_name", "author", "year", "season_number", "episode_number", "episode_title", "episode_description", "show_description", "title", "air_date", "cast_member", "cast_member_character", "cast_member_tvdb_id", "cast_member_tvdb_identity", "cast_member_profile_url", "tvdb_id", "tvdb_season_id", "tvdb_episode_id"],
+  "available_fields": ["tvdb_show_links_related", "tvdb_show_links_website", "tvdb_show_links_trailer", "tvdb_episode_links_related", "tvdb_episode_links_website", "tvdb_episode_links_trailer", "tvdb_season_links_related", "tvdb_season_links_website", "tvdb_season_links_trailer", "show_name", "author", "year", "season_number", "episode_number", "episode_title", "episode_description", "show_description", "title", "air_date", "cast_member", "cast_member_character", "cast_member_tvdb_id", "cast_member_tvdb_identity", "cast_member_profile_url", "tvdb_id", "tvdb_season_id", "tvdb_episode_id"],
   "field_weights": {},
   "endpoints": { "api": "https://api4.thetvdb.com/v4" },
   "rate_limit": { "requests_per_second": 2, "burst": 2, "max_concurrency": 2 },
@@ -599,6 +599,30 @@
           ],
           "then": [
             {
+              "set": "episode_detail", "from": "$match"
+            },
+            {
+              "if": [{ "blank": "@hint.tvdb_episode_id" }],
+              "then": [{
+                "call": "episode_extended", "args": { "id": "$episode_id" }, "into": "episode_detail"
+              }]
+            },
+            {
+              "find": "matched_season", "in": "$show.seasons",
+              "where": [
+                { "path": "number", "number_equals": "$season" },
+                { "path": "type.id", "number_equals": "$show.defaultSeasonType" }
+              ]
+            },
+            {
+              "if": [{ "present": "$matched_season.id" }],
+              "then": [{
+                "call": "season_extended",
+                "args": { "id": "$matched_season.id" },
+                "into": "season_detail"
+              }]
+            },
+            {
               "call": "episode_translation",
               "args": {
                 "id": "$episode_id",
@@ -612,6 +636,8 @@
           "claims": {
             "add": "always",
             "root": {
+              "episode_detail": "$episode_detail",
+              "season_detail": "$season_detail",
               "request": {
                 "object": {
                   "show_name": "$show_name",
@@ -627,6 +653,10 @@
               "episode_id": "$episode_id"
             },
             "rules": [
+              {"kind": "title_links", "claim_key": "tvdb_show_links", "confidence": 1.0, "json_path": "show"},
+              {"kind": "title_links", "claim_key": "tvdb_episode_links", "confidence": 1.0, "json_path": "episode_detail"},
+              {"claim_key": "tvdb_season_id", "json_path": "season_detail.id", "confidence": 1.0},
+              {"kind": "title_links", "claim_key": "tvdb_season_links", "confidence": 1.0, "json_path": "season_detail"},
               {
                 "claim_key": "show_name",
                 "confidence": 0.9,

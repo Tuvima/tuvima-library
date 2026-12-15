@@ -1,6 +1,6 @@
 == requests ==
 GET https://api.themoviedb.org/3/search/tv?query=Severance&first_air_date_year=2022&include_adult=false&language=en-US&page=1
-GET https://api.themoviedb.org/3/tv/95396?language=en-US&append_to_response=aggregate_credits,content_ratings,external_ids,images
+GET https://api.themoviedb.org/3/tv/95396?language=en-US&append_to_response=aggregate_credits,content_ratings,external_ids,images,videos
 == claims ==
 title=Severance@0.85
 description=Work-life separation.@0.85
