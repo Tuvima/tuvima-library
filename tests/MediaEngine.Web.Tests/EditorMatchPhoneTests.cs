@@ -31,6 +31,7 @@ public sealed class EditorMatchPhoneTests : AsyncBunitContext
     private EditorMatchContextDto _context = new() { EntityId = ItemId, ParsedShow = "The Last Signal", ParsedSeason = 2, ParsedEpisode = 3 };
     private EditorWikidataSearchResultDto _wikidata = new() { EntityId = ItemId };
     private bool _matched;
+    private EditorMatchPlacementDto? _placement;
     private readonly BunitJSModuleInterop _focusModule;
 
     public EditorMatchPhoneTests()
@@ -47,7 +48,7 @@ public sealed class EditorMatchPhoneTests : AsyncBunitContext
             stub.SetHandler(nameof(IEngineApiClient.GetEditorCurrentMatchAsync), _ => Task.FromResult<EditorCurrentMatchDto?>(_matched ? CurrentMatch() : new EditorCurrentMatchDto { EntityId = ItemId }));
             stub.SetHandler(nameof(IEngineApiClient.GetEditorMatchSetupAsync), _ => Task.FromResult<EditorMatchSetupDto?>(_setup));
             stub.SetHandler(nameof(IEngineApiClient.GetEditorMatchContextAsync), _ => Task.FromResult<EditorMatchContextDto?>(_context));
-            stub.SetHandler(nameof(IEngineApiClient.GetEditorMatchPlacementAsync), _ => Task.FromResult<EditorMatchPlacementDto?>(null));
+            stub.SetHandler(nameof(IEngineApiClient.GetEditorMatchPlacementAsync), _ => Task.FromResult(_placement));
             stub.SetHandler(nameof(IEngineApiClient.SearchEditorMatchAsync), args =>
             {
                 _searches.Add((EditorMatchSearchRequestDto)args![1]!);
@@ -507,6 +508,7 @@ public sealed class EditorMatchPhoneTests : AsyncBunitContext
     public void ASong_CanBeMatchedByTouchAlone_ReleaseThenTrackThenTheCardSheet()
     {
         _setup = SongSetup();
+        _placement = new EditorMatchPlacementDto { CurrentParentId = Guid.NewGuid() };
         var cut = RenderPanel(Subject("track"));
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=music-flow-search]")));
 

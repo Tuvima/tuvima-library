@@ -288,15 +288,16 @@ public sealed class CoverArtWorker
     /// Downloads cover art from the provider URL stored in canonicals
     /// and persists measured artwork metadata plus renditions.
     /// </summary>
-    public async Task DownloadAndPersistAsync(
+    public async Task<bool> DownloadAndPersistAsync(
         Guid entityId,
         string? wikidataQid,
         CancellationToken ct,
-        string? explicitCoverUrl = null)
+        string? explicitCoverUrl = null,
+        bool preservePreferred = false)
     {
         if (await IsInNoLookupLibraryAsync(entityId, ct).ConfigureAwait(false))
         {
-            return;
+            return false;
         }
 
         var canonicals = await _canonicalRepo.GetByEntityAsync(entityId, ct);
@@ -355,12 +356,12 @@ public sealed class CoverArtWorker
             if (await TryRestoreStoredCoverStateAsync(ownerEntityId, ct).ConfigureAwait(false))
             {
                 await PublishCoverHarvestedAsync(ownerEntityId, ct).ConfigureAwait(false);
-                return;
+                return false;
             }
 
             await MarkCoverMissingAsync(ownerEntityId, "none", ct);
             _logger.LogDebug("No cover URL found for entity {EntityId}", entityId);
-            return;
+            return false;
         }
 
         // Manual rematch and background enrichment can target the same URL at
@@ -397,7 +398,7 @@ public sealed class CoverArtWorker
                 coverUrl,
                 coverPath,
                 InferCoverSource(coverSourceCanonicals, coverUrl),
-                keepRankedPreferred: normalizedExplicitCoverUrl is null,
+                keepRankedPreferred: preservePreferred || normalizedExplicitCoverUrl is null,
                 canonicals,
                 ct);
             await _canonicalRepo.UpsertBatchAsync(
@@ -419,7 +420,7 @@ public sealed class CoverArtWorker
             _logger.LogInformation(
                 "Cover art: skipped '{Title}' — already cached on disk ({Path})",
                 titleForSkip, coverPath);
-            return;
+            return true;
         }
 
         {
@@ -462,18 +463,25 @@ public sealed class CoverArtWorker
                 response.EnsureSuccessStatusCode();
                 bytes = await BoundedHttpContent.ReadImageAsync(response.Content, ct).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 _logger.LogWarning(ex, "Failed to download cover from {Url} for entity {EntityId}", coverUrl, entityId);
-                await MarkCoverMissingAsync(ownerEntityId, "provider_unavailable", ct);
-                return;
+                if (!await TryRestoreStoredCoverStateAsync(ownerEntityId, ct).ConfigureAwait(false))
+                {
+                    await MarkCoverMissingAsync(ownerEntityId, "provider_unavailable", ct);
+                }
+                return false;
             }
         }
 
-        if (bytes.Length == 0)
+        if (bytes.Length == 0 || (Uri.TryCreate(coverUrl, UriKind.Absolute, out var source)
+            && source.Host == "coverartarchive.org" && !IsUsableCover(bytes)))
         {
-            await MarkCoverMissingAsync(ownerEntityId, "provider_empty", ct);
-            return;
+            if (!await TryRestoreStoredCoverStateAsync(ownerEntityId, ct).ConfigureAwait(false))
+            {
+                await MarkCoverMissingAsync(ownerEntityId, "provider_empty", ct);
+            }
+            return false;
         }
 
         // Content-hash dedup
@@ -518,7 +526,7 @@ public sealed class CoverArtWorker
             coverUrl,
             coverPath,
             coverSource,
-            keepRankedPreferred: normalizedExplicitCoverUrl is null,
+            keepRankedPreferred: preservePreferred || normalizedExplicitCoverUrl is null,
             canonicals,
             ct);
         await _canonicalRepo.UpsertBatchAsync(
@@ -547,6 +555,13 @@ public sealed class CoverArtWorker
                 "Cover art: downloaded poster for '{Title}' ({SizeKB:F1} KB) → {LocalPath}",
                 titleForDone, bytes.Length / 1024.0, coverPath);
         }
+        return true;
+    }
+
+    private static bool IsUsableCover(byte[] bytes)
+    {
+        using var image = SkiaSharp.SKBitmap.Decode(bytes);
+        return image is { Width: > 1, Height: > 1 };
     }
 
     private Task PublishCoverHarvestedAsync(Guid entityId, CancellationToken ct)
@@ -702,16 +717,16 @@ public sealed class CoverArtWorker
 
     internal static string InferCoverSource(IReadOnlyList<CanonicalValue> canonicals, string? coverUrl)
     {
+        if (NormalizeRemoteArtworkUrl(coverUrl) is not null)
+        {
+            return "provider";
+        }
+
         var existing = canonicals.FirstOrDefault(c =>
             string.Equals(c.Key, MetadataFieldConstants.CoverSource, StringComparison.OrdinalIgnoreCase))?.Value;
         if (!string.IsNullOrWhiteSpace(existing) && !MissingCoverSources.Contains(existing))
         {
             return existing;
-        }
-
-        if (!string.IsNullOrWhiteSpace(coverUrl) && coverUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-        {
-            return "provider";
         }
 
         return "existing";
@@ -967,7 +982,13 @@ public sealed class CoverArtWorker
         values.AddRange(ArtworkCanonicalHelper.CreateFlags(
             entityId,
             coverState: "present",
-            coverSource: coverSource,
+            coverSource: preferredVariant?.SourceProvider switch
+            {
+                "user_upload" => "manual",
+                "embedded" => "embedded",
+                "folder" => "folder",
+                _ => coverSource,
+            },
             heroState: "missing",
             lastScoredAt: DateTimeOffset.UtcNow,
             settled: true));

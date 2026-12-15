@@ -19,7 +19,8 @@ public sealed class EditorMatchPlacementService(
     ILibraryMoveService moves,
     ILibraryMoveRepository moveItems,
     IItemCanonicalRepository items,
-    IAutoOrganizeService organizer) : IEditorMatchPlacement
+    IAutoOrganizeService organizer,
+    ICanonicalValueRepository canonicals) : IEditorMatchPlacement
 {
     /// <summary>Null when no such item is in the Library.</summary>
     public async Task<EditorMatchPlacementDto?> PlanAsync(
@@ -36,6 +37,7 @@ public sealed class EditorMatchPlacementService(
         LibraryMoveDestination? current = null;
         LibraryMoveDestination? target = null;
         string? blocked = null;
+        var music = string.Equals(context.MediaType, "Music", StringComparison.OrdinalIgnoreCase);
         if (proposed is not null)
         {
             var places = await moves.GetDestinationsAsync(entityId, PlaceQuery(proposed), canEdit, ct).ConfigureAwait(false);
@@ -46,8 +48,21 @@ public sealed class EditorMatchPlacementService(
             else
             {
                 current = places.Value!.CurrentDestination;
-                target = places.Value.Destinations.FirstOrDefault(place => IsSamePlace(proposed, place.Label, place.ParentLabel));
-                if (target is null && (current is null || !IsSamePlace(proposed, current.Label, current.ParentLabel)))
+                if (music && candidate.BridgeIds.TryGetValue(BridgeIdKeys.MusicBrainzReleaseId, out var release))
+                {
+                    target = await ResolveReleaseAsync(release, canEdit, ct).ConfigureAwait(false);
+                    if (target is null)
+                    {
+                        blocked = $"Could not identify one editable album for this release of {proposed.Label}. Check the album match first.";
+                    }
+                }
+                else
+                {
+                    var matches = places.Value.Destinations.Where(place => IsSamePlace(proposed, place.Label, place.ParentLabel));
+                    target = music ? matches.Take(2).ToList() switch { [var only] => only, _ => null } : matches.FirstOrDefault();
+                }
+
+                if (blocked is null && target is null && (current is null || !IsSamePlace(proposed, current.Label, current.ParentLabel)))
                 {
                     blocked = $"There is no {proposed.Label} in your library yet, so it stays where it is.";
                 }
@@ -70,6 +85,7 @@ public sealed class EditorMatchPlacementService(
 
         return new EditorMatchPlacementDto
         {
+            AlbumUnresolved = music && blocked is not null,
             DestinationId = target?.Id,
             ParentLabel = target is null ? null : Describe(target),
             CurrentParentLabel = current is null ? null : Describe(current),
@@ -81,6 +97,36 @@ public sealed class EditorMatchPlacementService(
             ToPath = file.To,
             BlockedReason = blocked ?? file.Blocked,
         };
+    }
+
+    // A track can carry the same bridge as its parent. Only editable album works qualify,
+    // including albums whose local title differs from the release or falls outside the first page.
+    private async Task<LibraryMoveDestination?> ResolveReleaseAsync(string release, LibraryMoveAccess canEdit, CancellationToken ct)
+    {
+        if (!Guid.TryParse(release, out var id))
+        {
+            return null;
+        }
+
+        var ids = await canonicals.FindByValueAsync(BridgeIdKeys.MusicBrainzReleaseId, id.ToString("D"), ct).ConfigureAwait(false);
+        LibraryMoveDestination? found = null;
+        foreach (var workId in ids.Distinct())
+        {
+            var info = await moveItems.GetDestinationAsync(workId, ct).ConfigureAwait(false);
+            if (info is not { Kind: LibraryMoveKinds.Album } || !await canEdit(workId, LibraryMoveRight.Write, ct).ConfigureAwait(false))
+            {
+                continue;
+            }
+
+            if (found is not null)
+            {
+                return null;
+            }
+
+            found = new LibraryMoveDestination { Id = workId, Kind = info.Kind, Label = info.Label, ParentLabel = info.ParentLabel };
+        }
+
+        return found;
     }
 
     private sealed record FilePlan(bool Managed, string? From, string? To, string? Blocked);

@@ -65,6 +65,25 @@ public sealed class RetailCandidateArtworkPreviewTests
         Assert.Equal(1, handler.RequestCount);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Found)]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    public async Task MissingRedirectedPlaceholderOrTimedOutCoverDoesNotProduceAPreview(HttpStatusCode status)
+    {
+        using var pixel = new SKBitmap(1, 1);
+        using var image = SKImage.FromBitmap(pixel);
+        using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+        using var handler = new PosterHandler(encoded.ToArray(), status);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var preview = await RetailCandidateArtworkPreview.LoadAsync(
+            "musicbrainz", "https://coverartarchive.org/release/11111111-1111-4111-8111-111111111111/front-250",
+            new PosterClientFactory(handler), cache, CancellationToken.None);
+        Assert.Null(preview);
+        Assert.Equal(1, handler.RequestCount);
+    }
+
     [Fact]
     public async Task UnapprovedProviderArtworkIsNotFetched()
     {
@@ -94,14 +113,19 @@ public sealed class RetailCandidateArtworkPreviewTests
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
     }
 
-    private sealed class PosterHandler(byte[] bytes) : HttpMessageHandler
+    private sealed class PosterHandler(byte[] bytes, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
         public int RequestCount { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             RequestCount++;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            if (status == HttpStatusCode.RequestTimeout)
+            {
+                throw new TaskCanceledException();
+            }
+
+            return Task.FromResult(new HttpResponseMessage(status)
             {
                 Content = new ByteArrayContent(bytes),
             });

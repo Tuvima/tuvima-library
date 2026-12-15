@@ -258,6 +258,12 @@ internal sealed class ArtworkScopeService(
                 string.Empty,
                 EditorScopeRules.GetCanonicalValue(canonicalLookup, MetadataFieldConstants.CoverUrl),
                 EditorScopeRules.GetCanonicalValue(canonicalLookup, MetadataFieldConstants.Cover));
+            if (normalizedMediaType == "Music"
+                && Guid.TryParse(EditorScopeRules.GetCanonicalValue(canonicalLookup, BridgeIdKeys.MusicBrainzReleaseId), out var releaseId))
+            {
+                coverUrl = $"https://coverartarchive.org/release/{releaseId:D}/front-1200";
+            }
+
             if (string.IsNullOrWhiteSpace(coverUrl))
             {
                 return ProviderArtworkRefreshTarget.Skip(CreateProviderArtworkRefreshEnvelope(

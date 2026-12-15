@@ -79,6 +79,25 @@ public sealed class EditorMatchPlacementTests : IDisposable
     }
 
     [Fact]
+    public async Task ReleaseIdentityOverridesLabelsAndRejectsAmbiguousOrMissingAlbums()
+    {
+        var other = OkComputer();
+        _world.Put(other, "artist", "Another artist");
+        var song = BestOfSong(Files.ReadOnly, out _);
+        var candidate = Candidate("OK Computer");
+        var release = Guid.NewGuid().ToString("D");
+        candidate.BridgeIds[BridgeIdKeys.MusicBrainzReleaseId] = release;
+        Assert.True((await PlanAsync(song, candidate))!.AlbumUnresolved);
+
+        var destination = _world.AddParent("Music", "Local edition title");
+        _world.Put(destination, BridgeIdKeys.MusicBrainzReleaseId, release);
+        Assert.Equal(destination, (await PlanAsync(song, candidate))!.DestinationId);
+
+        _world.Put(other, BridgeIdKeys.MusicBrainzReleaseId, release);
+        Assert.True((await PlanAsync(song, candidate))!.AlbumUnresolved);
+    }
+
+    [Fact]
     public async Task AResultThatNamesNoPlace_LeavesTheItemWhereItIs()
     {
         OkComputer();
@@ -122,7 +141,7 @@ public sealed class EditorMatchPlacementTests : IDisposable
             _world.Service,
             _world.Repository,
             new ItemCanonicalRepository(_world.Database, NullLogger<ItemCanonicalRepository>.Instance),
-            Files.Organizer).PlanAsync(item, candidate, LibraryMoveTestWorld.Actor, LibraryMoveTestWorld.Everything);
+            Files.Organizer, new CanonicalValueRepository(_world.Database)).PlanAsync(item, candidate, LibraryMoveTestWorld.Actor, LibraryMoveTestWorld.Everything);
 
     private static ItemCanonicalRetailCandidateDto Candidate(string? album)
     {

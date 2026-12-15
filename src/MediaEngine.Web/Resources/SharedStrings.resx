@@ -9194,6 +9194,9 @@
   <data name="EditorFooter_MoveDetail" xml:space="preserve">
     <value>Managed folder · {0} → {1}</value>
   </data>
+  <data name="EditorMatchPanel_CheckAlbum" xml:space="preserve">
+    <value>Could not verify the destination album. Check the album match and try again.</value>
+  </data>
   <data name="EditorMatchPanel_SeriesFirst" xml:space="preserve">
     <value>This video's file already moves with a series change you made. Save the series change first, then change the match.</value>
   </data>
@@ -18581,4 +18584,37 @@
   </data>
   <data name="ProviderLinks_Trailer" xml:space="preserve"><value>External trailer</value></data>
   <data name="ProviderLinks_Website" xml:space="preserve"><value>Official website</value></data>
+  <data name="ActivityRow_HideSongs" xml:space="preserve">
+    <value>Hide songs</value>
+  </data>
+  <data name="ActivityRow_ShowSongs" xml:space="preserve">
+    <value>Show songs</value>
+  </data>
+  <data name="OverviewTastePage_Ratings" xml:space="preserve">
+    <value>Ratings</value>
+  </data>
+  <data name="OverviewTastePage_RatingsUnavailable" xml:space="preserve">
+    <value>Ratings are unavailable.</value>
+  </data>
+  <data name="OverviewTastePage_Unrated" xml:space="preserve">
+    <value>You haven’t rated anything yet.</value>
+  </data>
+  <data name="OverviewTastePage_UnratedOther" xml:space="preserve">
+    <value>No ratings yet.</value>
+  </data>
+  <data name="OverviewTastePage_Likes" xml:space="preserve">
+    <value>Likes</value>
+  </data>
+  <data name="OverviewTastePage_Dislikes" xml:space="preserve">
+    <value>Dislikes</value>
+  </data>
+  <data name="OverviewTastePage_Category" xml:space="preserve">
+    <value>Category</value>
+  </data>
+  <data name="OverviewTastePage_NoMatches" xml:space="preserve">
+    <value>No matching entries.</value>
+  </data>
+  <data name="OverviewTastePage_SearchGroup" xml:space="preserve">
+    <value>Search {0}</value>
+  </data>
 </root>
