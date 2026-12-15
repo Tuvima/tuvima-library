@@ -4,6 +4,7 @@ using MediaEngine.Application.Artwork;
 using MediaEngine.Application.EditSession;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Editing;
+using MediaEngine.Contracts.Persons;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
@@ -68,6 +69,23 @@ public sealed class EditSubjectEditSessionTests : IDisposable
     }
 
     // -- Person ------------------------------------------------------------------
+
+    [Fact]
+    public async Task PersonMatch_RejectsChangedCreditsAndDuplicateLinks_PreservesBiography()
+    {
+        var id = await SeedPersonAsync();
+        var editor = new PersonEditorReadService(_db, _persons);
+        var preview = new PersonMatchPreview("Frank Herbert", "", "Q44413", "Frank Herbert",
+            "Writer", "en", "https://www.wikidata.org/wiki/Q44413", null);
+        Assert.False(await editor.LinkPersonAsync(id, preview with { CreditedName = "Other" }, default));
+        Assert.True(await editor.LinkPersonAsync(id, preview, default));
+        Assert.False(await editor.LinkPersonAsync(id, preview with { Qid = "Q42" }, default));
+        var second = await _persons.CreateAsync(new Person { Id = Guid.NewGuid(), Name = "Other" });
+        Assert.False(await editor.LinkPersonAsync(second.Id, preview with { CreditedName = "Other" }, default));
+        var saved = await _persons.FindByIdAsync(id);
+        Assert.Equal("Q44413", saved!.WikidataQid);
+        Assert.Equal("Author of Dune.", saved.Biography);
+    }
 
     [Fact]
     public async Task Person_Opens_WithItsFieldsFactsAndPhotoSlot()

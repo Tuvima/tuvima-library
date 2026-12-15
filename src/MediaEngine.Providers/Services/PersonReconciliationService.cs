@@ -96,6 +96,9 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
 
         var language = _configLoader.LoadCore().Language?.Metadata ?? "en";
 
+        _logger.LogDebug("Resolving {Name} as {Role} for {Work} in {Language} using {Property}",
+            name, expectedRole, workTitle, language, externalId?.WikidataPropertyId ?? "name search");
+
         if (externalId is not null && !string.IsNullOrWhiteSpace(externalId.Value)
             && await FindByExternalIdAsync(externalId, name, language, ct).ConfigureAwait(false) is { } byId)
         {
@@ -240,6 +243,8 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
                 return found;
             }
 
+            _logger.LogDebug("{Property} returned {Count} candidates for {Name} in {Language}, trying name search",
+                externalId.WikidataPropertyId, items.Count, name, language);
             _notFoundByExternalId.Set(key, true);
             return null;
         }
@@ -248,7 +253,7 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
         catch (Exception ex)
         {
             // Best effort: when the ID look-up cannot run, the name search still gets its turn.
-            _logger.LogDebug(ex, "MusicBrainz artist ID look-up failed for '{Name}'; falling back to the name search", name);
+            _logger.LogDebug(ex, "{Property} lookup failed for {Name}, trying name search", externalId.WikidataPropertyId, name);
             return null;
         }
     }
@@ -505,6 +510,11 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
             return true;
         }
 
+        return OccupationMatchesRole(expectedRole, ResolveLabels(result.Occupations, evidenceLabels));
+    }
+
+    public static bool OccupationMatchesRole(string expectedRole, IEnumerable<string> occupations)
+    {
         var acceptedTerms = expectedRole.Trim().ToLowerInvariant() switch
         {
             "author" => new[] { "author", "writer", "novelist", "poet", "journalist", "playwright" },
@@ -518,7 +528,7 @@ public sealed class PersonReconciliationService : IPersonReconciliationService
             _ => Array.Empty<string>(),
         };
 
-        return acceptedTerms.Length > 0 && ResolveLabels(result.Occupations, evidenceLabels).Any(occupation =>
+        return acceptedTerms.Length > 0 && occupations.Any(occupation =>
             acceptedTerms.Any(term => occupation.Equals(term, StringComparison.OrdinalIgnoreCase)
                 || occupation.EndsWith(" " + term, StringComparison.OrdinalIgnoreCase)
                 || occupation.StartsWith(term + "-", StringComparison.OrdinalIgnoreCase)

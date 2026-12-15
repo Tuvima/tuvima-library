@@ -754,6 +754,7 @@ GET	/persons/{id:guid}/headshot	dashboard
 GET	/persons/{id:guid}/library-credits	dashboard,tool
 GET	/persons/{id:guid}/works	dashboard
 GET	/playback/playing-now/	dashboard
+POST	/persons/{id:guid}/match	dashboard
 GET	/playback/playing-now/history	dashboard
 GET	/playback/playing-now/performance	dashboard
 POST	/playback/playing-now/retention	dashboard

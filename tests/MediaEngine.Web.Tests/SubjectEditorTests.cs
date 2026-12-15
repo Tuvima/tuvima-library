@@ -1,5 +1,6 @@
 using Bunit;
 using MediaEngine.Contracts.Editing;
+using MediaEngine.Contracts.Persons;
 using MediaEngine.Web.Components.Details;
 using MediaEngine.Web.Components.Editor;
 using MediaEngine.Web.Components.Shared;
@@ -14,7 +15,7 @@ namespace MediaEngine.Web.Tests;
 
 /// <summary>
 /// The universal editor on a person, a Series, a curated collection and a Universe (spec D17, D17a): which tools the window offers for each
-/// (Artwork only where there are pictures; never Match here), the Details fields and read-only facts, staging instead of saving, the
+/// (Artwork only where there are pictures; people can be matched by identifier), the Details fields and read-only facts, staging instead of saving, the
 /// wording of the way back to the canonical value, and the rows Review changes shows for each. The Engine is a hand-written stub.
 /// </summary>
 public sealed class SubjectEditorTests : AsyncBunitContext
@@ -108,14 +109,46 @@ public sealed class SubjectEditorTests : AsyncBunitContext
     // -- Which tools each kind offers -----------------------------------------------------------
 
     [Fact]
-    public async Task APerson_OffersDetailsAndArtwork_ButNoMatch()
+    public void PersonMatch_RequiresPreviewAgainAfterCancelOrInputChange()
+    {
+        var candidate = new PersonMatchPreview("Sample", "Actor", "Q1", "Sample", "Actor",
+            "en", "https://www.wikidata.org/wiki/Q1", null);
+        var requests = new List<PersonMatchRequest>();
+        var api = (EngineApiClientStub)Services.GetRequiredService<IEngineApiClient>();
+        api.SetHandler(nameof(IEngineApiClient.MatchPersonAsync), args =>
+        {
+            var request = (PersonMatchRequest)args![1]!;
+            requests.Add(request);
+            return Task.FromResult<PersonMatchResult?>(request.Confirmation is null
+                ? new PersonMatchResult("Preview", candidate)
+                : new PersonMatchResult("Saved", Saved: true));
+        });
+        var panel = Render<EditorPersonMatchPanel>(parameters => parameters.Add(p => p.PersonId, SubjectId));
+        panel.Find("input").Input("Q1");
+        panel.Find("button").Click();
+        Assert.Contains("Sample (Q1)", panel.Markup);
+        panel.FindAll("button").Single(b => b.TextContent.Trim() == "Cancel").Click();
+        Assert.Null(Assert.Single(requests).Confirmation);
+        panel.Find("input").Input("Q1");
+        panel.Find("button").Click();
+        panel.Find("input").Input("Q2");
+        Assert.DoesNotContain("Save person match", panel.Markup);
+        panel.Find("input").Input("Q1");
+        panel.Find("button").Click();
+        panel.FindAll("button").Single(b => b.TextContent.Trim() == "Save person match").Click();
+        Assert.Equal(candidate, requests.Last().Confirmation);
+        Assert.Contains("Saved", panel.Markup);
+    }
+
+    [Fact]
+    public async Task APerson_OffersDetailsArtworkAndMatch()
     {
         var editor = await StartAsync(Person());
 
         var bar = RenderBar(editor);
 
-        Assert.Equal(["Details", "Artwork"], bar.FindAll(".tl-editor-window__tabs [role='tab']").Select(button => button.TextContent.Trim()));
-        Assert.False(editor.Mode.Fields.CanMatch);
+        Assert.Equal(["Details", "Artwork", "Match"], bar.FindAll(".tl-editor-window__tabs [role='tab']").Select(button => button.TextContent.Trim()));
+        Assert.True(editor.Mode.Fields.CanMatch);
         Assert.False(editor.Mode.Fields.ProvidersAvailable);
         Assert.Equal(EditorSubjectKinds.Person, editor.Mode.Fields.SubjectKind);
 

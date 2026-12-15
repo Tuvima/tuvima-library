@@ -16,6 +16,13 @@ public sealed record PersonHistoryRow(long Id, string OccurredAt, string ActionT
 /// </summary>
 public sealed class PersonEditorDataRepository(IDatabaseConnection db)
 {
+    public static bool LinkUnmatchedPerson(SqliteConnection conn, SqliteTransaction tx, Guid id, string name, string qid) =>
+        conn.Execute("""
+            UPDATE persons SET wikidata_qid = @qid
+            WHERE id = @id AND name = @name AND is_group = 0 AND COALESCE(wikidata_qid, '') = ''
+              AND NOT EXISTS (SELECT 1 FROM persons WHERE wikidata_qid = @qid COLLATE NOCASE)
+            """, new { id, name, qid }, tx) == 1;
+
     /// <summary>The saved overrides and last change time of a person, or null for an unknown person.</summary>
     public PersonEditorStateRow? ReadState(Guid personId)
     {

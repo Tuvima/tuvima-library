@@ -28,4 +28,8 @@ namespace MediaEngine.Providers.Models;
 /// <c>null</c> when the language is unknown or matches the user's metadata language.
 /// Set to <c>"en"</c> when a provider fell back to English after a localized query returned no results.
 /// </param>
-public sealed record ProviderClaim(string Key, string Value, double Confidence, string? SourceLanguage = null);
+public sealed record ProviderClaim(string Key, string Value, double Confidence, string? SourceLanguage = null)
+{
+    /// <summary>The source when an adapter obtains a field from a second provider.</summary>
+    public Guid? SourceProviderId { get; init; }
+}

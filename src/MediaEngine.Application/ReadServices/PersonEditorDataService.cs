@@ -77,6 +77,21 @@ public sealed class PersonEditorReadService
         return DeserializeStringMap(_reads.ReadDisplayOverridesJson(personId));
     }
 
+    public Task<bool> LinkPersonAsync(Guid id, PersonMatchPreview preview, CancellationToken ct) =>
+        _db.ExecuteWriteAsync((conn, tx, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            if (!PersonEditorDataRepository.LinkUnmatchedPerson(conn, tx, id, preview.CreditedName, preview.Qid))
+            {
+                return false;
+            }
+
+            PersonEditorDataRepository.InsertManualOverrideActivity(conn, tx, SystemActionType.MetadataManualOverride,
+                id, null, JsonSerializer.Serialize(new { wikidata_qid = preview.Qid, source = preview.Source }),
+                $"Matched {preview.CreditedName} to {preview.Name} ({preview.Qid}).");
+            return true;
+        }, ct);
+
     public Task<PersonEditorWriteResult> SaveAsync(Guid personId, PersonEditorSaveRequest request, CancellationToken ct) =>
         _db.ExecuteWriteAsync((conn, tx, innerCt) =>
         {
