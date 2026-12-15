@@ -23,11 +23,14 @@ public static class DetailWorkReadRepository
 
     public static Task<IEnumerable<SeasonLinkValue>> QuerySeasonLinkValuesAsync(
         IDbConnection conn, IEnumerable<Guid> visibleAssetIds, CancellationToken ct)
-        => conn.QueryAsync<SeasonLinkValue>(new CommandDefinition("""
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(conn.Query<SeasonLinkValue>(new CommandDefinition("""
             SELECT entity_id AS AssetId, key AS Key, value AS Value FROM canonical_values
             WHERE entity_id IN (SELECT unhex(value) FROM json_each(@ids))
               AND (key GLOB '*_season_id' OR key GLOB '*_season_links_*')
-            """, new { ids = GuidSql.ToJsonHexArray(visibleAssetIds.ToArray()) }, cancellationToken: ct));
+            """, new { ids = GuidSql.ToJsonHexArray(visibleAssetIds.ToArray()) }, cancellationToken: ct)));
+    }
 
     /// <summary>Every single-valued canonical value of one record.</summary>
     public static Task<IEnumerable<CanonicalPair>> QueryCanonicalPairsAsync(IDbConnection conn, byte[] entityIdBlob, CancellationToken ct)
