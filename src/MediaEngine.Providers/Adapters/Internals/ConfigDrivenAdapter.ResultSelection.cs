@@ -133,6 +133,10 @@ public sealed partial class ConfigDrivenAdapter
                     }
 
                     var score = ComputeWordOverlap(cleanedQueryTitle, appleAudio ? ReconciliationAdapter.CleanAudiobookTitle(s) : s);
+                    if (appleAudio && s.EndsWith(')') && s.LastIndexOf(" (", StringComparison.Ordinal) is var suffix && suffix > 0
+                        && BookEvidence.ExactTitle(cleanedQueryTitle, s[..suffix])
+                        && AppleAudiobookEdition.Preference((JsonObject)node, request) >= 8)
+                        score = 1;
                     if (score > bestTitleScore)
                     {
                         bestTitleScore = score;
@@ -163,6 +167,8 @@ public sealed partial class ConfigDrivenAdapter
                 // Two editions may have the same title but different translators or coauthors.
                 // Prefer the file's full byline even when initials have different spacing.
                 var exactByline = applyDerivativeGuard && BookEvidence.ExactTitle(request.Author, nodeAuthor);
+                if (appleAudio && AppleAudiobookEdition.MatchesAuthor(request.Author, nodeAuthor))
+                    authorScore = 1.0;
                 scored.Add((node, titleScore, authorScore, exactByline, derivative));
             }
 

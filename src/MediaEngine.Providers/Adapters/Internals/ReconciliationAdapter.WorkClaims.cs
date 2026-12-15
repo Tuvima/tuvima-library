@@ -240,27 +240,28 @@ public sealed partial class ReconciliationAdapter
                         "falling back to master work for Data Extension",
                         Name, qid);
                 }
-                else if (!string.IsNullOrWhiteSpace(narratorHint) && editions.Count > 1)
-                {
-                    // Rank by narrator fuzzy match on P175 (performer) of each edition.
-                    var ranked = editions
-                        .Select(e => (Edition: e, Score: _fuzzy.ComputeTokenSetRatio(narratorHint, GetEditionNarrator(e) ?? "")))
-                        .OrderByDescending(x => x.Score)
-                        .First();
-
-                    audiobookEditionQid = ranked.Edition.EntityId;
-                    _logger.LogInformation(
-                        "{Provider}: audiobook 3-step pivot — master work {MasterQID} → edition {EditionQID} " +
-                        "(narrator hint: '{Narrator}', {Count} candidates ranked)",
-                        Name, qid, audiobookEditionQid, narratorHint, editions.Count);
-                }
                 else
                 {
-                    audiobookEditionQid = editions[0].EntityId;
-                    _logger.LogInformation(
-                        "{Provider}: audiobook 3-step pivot — master work {MasterQID} → edition {EditionQID}; " +
-                        "Data Extension will target the edition for audiobook-specific bridge IDs",
-                        Name, qid, audiobookEditionQid);
+                    // An edition list includes translations and other recordings. Never use
+                    // its ordering as evidence, even if only one recording is listed.
+                    var isbn = IsbnValidation.EditionNumbers(request.Isbn);
+                    var narratorIds = editions.Select(e => GetEditionClaimEntityId(e, "P175"))
+                        .OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    var labels = !string.IsNullOrWhiteSpace(narratorHint) && narratorIds.Count > 0
+                        ? await _reconciler.Labels.GetBatchAsync(narratorIds, pivotLanguage, withFallbackLanguage: true, ct)
+                            .ConfigureAwait(false)
+                        : null;
+                    var matches = editions.Where(e =>
+                    {
+                        var narrator = GetEditionNarrator(e, labels);
+                        var offered = IsbnValidation.EditionNumbers(GetEditionClaimValue(e, "P212"))
+                            ?? IsbnValidation.EditionNumbers(GetEditionClaimValue(e, "P957"));
+                        var hasCredit = !string.IsNullOrWhiteSpace(narratorHint) && !string.IsNullOrWhiteSpace(narrator);
+                        if (hasCredit && !string.Equals(narratorHint!.Trim(), narrator!.Trim(), StringComparison.OrdinalIgnoreCase))
+                            return false;
+                        return isbn.HasValue ? isbn == offered : hasCredit;
+                    }).Take(2).ToArray();
+                    if (matches.Length == 1) audiobookEditionQid = matches[0].EntityId;
                 }
             }
             catch (OperationCanceledException) { throw; }
@@ -554,7 +555,9 @@ public sealed partial class ReconciliationAdapter
         // already have returned its bridge IDs (P212, P5749 etc.). In that case,
         // most or all of these properties will already be in `claims` and this block
         // will find nothing missing. It still runs as a safety net for any gaps.
-        if (extProps is not null)
+        var fileNumbers = IsbnValidation.EditionNumbers(request.Isbn);
+        var bookLike = request.MediaType is MediaType.Books or MediaType.Audiobooks;
+        if (extProps is not null && (!bookLike || fileNumbers.HasValue))
         {
             var editionBridgeProps = new[] { "P212", "P957", "P5749", "P6395", "P2969", "P648" }
                 .Where(p => _config.DataExtension.PropertyLabels.ContainsKey(p))
@@ -612,12 +615,23 @@ public sealed partial class ReconciliationAdapter
                                 ? missingProps
                                 : [.. missingProps, "P31"];
 
+                            if (bookLike)
+                                propsWithP31 = [.. propsWithP31.Union(["P212", "P957"])];
+
                             var editionDataMap = await ExtendAsync(editionQids, propsWithP31, ct)
                                 .ConfigureAwait(false);
 
                             // Filter editions by media type: audiobooks get audiobook-class
                             // editions only, books get non-audiobook editions.
                             var filteredEditions = FilterEditionsByMediaType(editionDataMap, request.MediaType);
+
+                            if (bookLike)
+                            {
+                                var matching = filteredEditions.Where(pair => pair.Value
+                                    .Where(p => p.Key is "P212" or "P957").SelectMany(p => p.Value)
+                                    .Any(c => IsbnValidation.EditionNumbers(c.Value?.RawValue) == fileNumbers)).ToArray();
+                                filteredEditions = matching.Where(_ => matching.Length == 1).ToDictionary();
+                            }
 
                             foreach (var propCode in missingProps)
                             {
@@ -811,6 +825,10 @@ public sealed partial class ReconciliationAdapter
                     Name, masterWorkQid, request.MediaType);
             }
         }
+
+        if (bookLike)
+            claims.RemoveAll(c => c.Key is BridgeIdKeys.Isbn or BridgeIdKeys.Isbn10 or BridgeIdKeys.Isbn13
+                && (fileNumbers is null || IsbnValidation.EditionNumbers(c.Value) != fileNumbers));
 
         return claims;
     }

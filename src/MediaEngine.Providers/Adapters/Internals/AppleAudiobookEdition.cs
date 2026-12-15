@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Models;
 using MediaEngine.Providers.Workers.WikidataBridge;
@@ -15,7 +16,8 @@ internal static class AppleAudiobookEdition
             ?? LanguageCodeNormalizer.ToIso6391(request.Language);
         var spoken = LanguageCodeNormalizer.ToIso6391(
             (item["language"] ?? item["languageCode"] ?? item["language_code"])?.ToString());
-        var prose = DescriptionLanguage(item["description"]?.ToString());
+        var description = item["description"]?.ToString() ?? string.Empty;
+        var prose = DescriptionLanguage(description);
         if (expected is not null && ((spoken is not null && spoken != expected)
             || (prose is not null && prose != expected)))
             return null;
@@ -29,6 +31,13 @@ internal static class AppleAudiobookEdition
             score += 2;
         }
 
+        var blurb = ResultTextRules.NormalizeEquivalentText(description[..Math.Min(description.Length, 4096)]);
+        // A full-cast production or radio adaptation is a distinct recording, even when
+        // its title and author are identical to the single-narrator edition.
+        if ((IsAdaptation(title ?? "") || (!string.IsNullOrWhiteSpace(request.Narrator)
+            && IsAdaptation(blurb[..Math.Min(200, blurb.Length)]))) && !IsAdaptation($"{request.Title} {request.Narrator}"))
+            return null;
+
         if (!string.IsNullOrWhiteSpace(request.Narrator))
         {
             var names = Narrators(item["narrators"] ?? item["narrator"] ?? item["narratorName"]).ToList();
@@ -38,12 +47,42 @@ internal static class AppleAudiobookEdition
                     return null;
                 score += 8;
             }
+            else
+            {
+                var narrator = ResultTextRules.NormalizeEquivalentText(request.Narrator);
+                var credit = Regex.Match(blurb, @"\b(?:narrated by|read by (?!millions|thousands)|performed by|narrator )", RegexOptions.CultureInvariant);
+                if (credit.Success)
+                {
+                    var start = credit.Index + credit.Length;
+                    var context = blurb.Substring(start, Math.Min(140, blurb.Length - start));
+                    // Later credits can be for a foreword, epigraphs or appendixes.
+                    var primary = context.Split(" with ", 2)[0];
+                    if (!ContainsName(primary, narrator)) return null;
+                    score += 8;
+                }
+                else if (ContainsName(blurb, narrator))
+                    score += 4;
+            }
         }
 
         if (ResultTextRules.ExtractYear(request.Year) is { } year
             && ResultTextRules.ExtractYear(item["releaseDate"]?.ToString()) == year)
             score++;
         return score;
+    }
+
+    private static bool ContainsName(string text, string name) =>
+        name.Length > 0 && $" {text} ".Contains($" {name} ", StringComparison.Ordinal);
+
+    private static bool IsAdaptation(string text) =>
+        Regex.IsMatch(text, @"\b(full[ -]cast|dramati[sz](?:ation|ed)|radio drama|radio play|audio drama)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal static bool MatchesAuthor(string? requested, string? offered)
+    {
+        if (string.IsNullOrWhiteSpace(requested) || string.IsNullOrWhiteSpace(offered)) return false;
+        // Apple sometimes includes translators in the author field.
+        return offered.Split([',', '&', ';']).Any(name => BookEvidence.ExactTitle(requested, name));
     }
 
     private static bool? Abridged(string? value) => value?.Trim().ToLowerInvariant() switch
@@ -72,6 +111,7 @@ internal static class AppleAudiobookEdition
         ("es", ["que", "los", "las", "una", "del", "para", "por", "con", "como", "pero", "sus", "su", "cuando", "el", "en", "es"]),
         ("fr", ["les", "des", "une", "dans", "est", "pour", "avec", "sur", "mais", "son", "qui", "elle", "aux", "du", "le", "et"]),
         ("de", ["der", "die", "das", "und", "eine", "einem", "einen", "von", "mit", "nicht", "fur", "uber", "ist", "sich", "den", "auf"]),
+        ("tr", ["bir", "bu", "ve", "ile", "icin", "olan", "gibi", "ama", "ise", "daha", "kadar", "olarak", "ne", "her", "ya", "o"]),
         ("pt", ["que", "uma", "nao", "dos", "das", "por", "para", "com", "seu", "sua", "quando", "ele", "ela", "um", "os", "em"]),
     ];
 

@@ -2,6 +2,7 @@ using MediaEngine.Domain;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Domain.Services;
 using MediaEngine.Intelligence.Contracts;
 using MediaEngine.Intelligence.Models;
 using Microsoft.Extensions.Logging;
@@ -98,6 +99,13 @@ public sealed class PriorityCascadeEngine : IScoringEngine
 
         var fieldScores = new List<FieldScore>();
 
+        // ISBN aliases can be scored independently, but they must still describe one edition.
+        // Keep the original observations for provenance and replace conflicting winners on rescore.
+        var fileIsbn = context.Claims
+            .Where(c => c.EntityId == context.EntityId && c.IsCurrent && WellKnownProviders.IsFileSource(c.ProviderId)
+                && c.ClaimKey == BridgeIdKeys.Isbn && IsbnValidation.NormalizeValid(c.ClaimValue) is not null)
+            .OrderByDescending(c => c.Confidence).ThenByDescending(c => c.ClaimedAt).FirstOrDefault();
+        var numbers = IsbnValidation.EditionNumbers(fileIsbn?.ClaimValue);
         var groups = context.Claims
             .GroupBy(c => c.ClaimKey, StringComparer.OrdinalIgnoreCase);
 
@@ -137,6 +145,25 @@ public sealed class PriorityCascadeEngine : IScoringEngine
                     });
                     continue;
                 }
+            }
+
+            if (numbers is { } edition && group.Key is BridgeIdKeys.Isbn or BridgeIdKeys.Isbn13 or BridgeIdKeys.Isbn10)
+            {
+                var value = group.Key switch
+                {
+                    BridgeIdKeys.Isbn13 => edition.Isbn13,
+                    BridgeIdKeys.Isbn10 => edition.Isbn10,
+                    _ => fileIsbn!.ClaimValue,
+                };
+                if (value is not null)
+                {
+                    fieldScores.Add(new FieldScore
+                    {
+                        Key = group.Key, WinningValue = value,
+                        WinningProviderId = fileIsbn!.ProviderId, Confidence = fileIsbn.Confidence,
+                    });
+                }
+                continue;
             }
 
             // ── Tier B: Per-field provider priority override ─────────────

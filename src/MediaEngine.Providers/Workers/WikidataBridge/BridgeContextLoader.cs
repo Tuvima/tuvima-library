@@ -78,7 +78,7 @@ public sealed class BridgeContextLoader
         var entityIds = contextEntityIds.ToList();
         var allBridgeIds = await _bridgeIdRepo.GetByEntitiesAsync(entityIds, ct);
         var allCanonicals = await _canonicalRepo.GetByEntitiesAsync(entityIds, ct);
-        var credits = jobs.Any(job => job.MediaType is nameof(MediaType.Music) or nameof(MediaType.Comics))
+        var credits = jobs.Any(job => job.MediaType is nameof(MediaType.Music) or nameof(MediaType.Comics) or nameof(MediaType.Audiobooks))
             ? await _arrayRepo.GetAllByEntitiesAsync(entityIds, ct).ConfigureAwait(false) : null;
 
         // ── Phase 3: Build job contexts ───────────────────────────────────────
@@ -166,6 +166,9 @@ public sealed class BridgeContextLoader
                 EpisodeNumber: episodeNumber,
                 IssueNumber: issueNumber)
             {
+                FileIsbn = BridgeResolutionRules.LocalIsbn(canonicals, job.EntityId),
+                NarratorHint = mediaType == MediaType.Audiobooks
+                    ? credits?.GetValueOrDefault(job.EntityId)?.GetValueOrDefault("narrator")?.FirstOrDefault()?.Value : null,
                 ComicVolume = ComicVolumeOf(canonicals, mediaType, lineage?.TargetForParentScope),
                 ComicWriter = mediaType == MediaType.Comics
                     ? credits?.GetValueOrDefault(job.EntityId)?.GetValueOrDefault("author")?.FirstOrDefault()?.Value : null,

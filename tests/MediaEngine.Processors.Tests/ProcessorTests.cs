@@ -956,13 +956,35 @@ public class MediaProcessorRouterTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("fra", "fr")]
+    [InlineData("eng", "en")]
+    [InlineData("und", null)]
+    public async Task AudioLanguageComesFromTheId3LanguageFrame(string tag, string? expected)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "book.mp3");
+            await File.WriteAllBytesAsync(path, MinimalTaggedMp3("Book", "Writer", "Reader", "", "", language: tag));
+            var processor = new AudioProcessor();
+            var result = await processor.ProcessAsync(path);
+            Assert.Equal(expected, result.Claims.SingleOrDefault(c => c.Key == "language")?.Value);
+
+            await File.WriteAllTextAsync(Path.Combine(folder.FullName, "metadata.json"), """{"title":"Book","language":"es"}""");
+            var overridden = await processor.ProcessAsync(path);
+            Assert.Equal("es", Assert.Single(overridden.Claims, c => c.Key == "language").Value);
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
     private static byte[] MinimalTaggedMp3(
         string title,
         string author,
         string narrator,
         string series,
         string seriesIndex,
-        bool music = false)
+        bool music = false, string? language = null)
     {
         using var stream = new MemoryStream();
         using var frames = new MemoryStream();
@@ -971,6 +993,7 @@ public class MediaProcessorRouterTests : IDisposable
         WriteTextFrame(frames, "TPE1", author);
         WriteTextFrame(frames, "TPE2", narrator);
         WriteTextFrame(frames, "TALB", title);
+        if (language is not null) WriteTextFrame(frames, "TLAN", language);
         if (music)
         {
             WriteTextFrame(frames, "TCON", "Rock");

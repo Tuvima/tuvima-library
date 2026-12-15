@@ -26,6 +26,20 @@ public sealed class ProviderCoverageTests
         Assert.Equal(number, entry.IdValue);
     }
 
+    [Fact]
+    public void FileIsbnDisplacesStaleBridgeAndConflictingAlias()
+    {
+        var id = Guid.NewGuid();
+        var entries = BridgeResolutionRules.MergeCanonicalBridgeIdsForResolution(id, MediaType.Books, null,
+            [new BridgeIdEntry { EntityId = id, IdType = "isbn_13", IdValue = "9780441172719" }],
+            [
+                new CanonicalValue { EntityId = id, Key = "isbn", Value = "9780441013593", WinningProviderId = WellKnownProviders.LocalProcessor },
+                new CanonicalValue { EntityId = id, Key = "isbn_10", Value = "1423101480" }
+            ]);
+        Assert.Equal("9780441013593", Assert.Single(entries, e => e.IdType == "isbn_13").IdValue);
+        Assert.DoesNotContain(entries, e => e.IdType == "isbn_10");
+    }
+
     [Theory]
     [InlineData("9780441013592")]
     [InlineData("1423101489")]

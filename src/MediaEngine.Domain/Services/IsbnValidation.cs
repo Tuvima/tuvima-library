@@ -2,6 +2,20 @@ namespace MediaEngine.Domain.Services;
 
 public static class IsbnValidation
 {
+    /// <summary>Equivalent identifiers for one edition. A 979 prefix has no ISBN-10 equivalent.</summary>
+    public static (string Isbn13, string? Isbn10)? EditionNumbers(string? raw)
+    {
+        var value = NormalizeValid(raw);
+        if (value is null) return null;
+        if (value.StartsWith("979", StringComparison.Ordinal) && value.Length == 13) return (value, null);
+
+        var core = value.Length == 10 ? value[..9] : value[3..12];
+        var prefix = "978" + core;
+        var sum = prefix.Select((c, index) => (c - '0') * (index % 2 == 0 ? 1 : 3)).Sum();
+        var check = (11 - core.Select((c, index) => (c - '0') * (10 - index)).Sum() % 11) % 11;
+        return (prefix + (char)('0' + (10 - sum % 10) % 10), core + (check == 10 ? 'X' : (char)('0' + check)));
+    }
+
     public static string? NormalizeValid(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))

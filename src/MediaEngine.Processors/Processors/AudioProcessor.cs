@@ -2,6 +2,7 @@ using System.Text.Json;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Services;
 using MediaEngine.Processors.Contracts;
 using MediaEngine.Processors.Models;
 
@@ -85,6 +86,18 @@ public sealed partial class AudioProcessor : IMediaProcessor
         {
             var claims = BuildClaims(filePath, container, tagFile).ToList();
             AddAudiobookCompanionClaims(filePath, container, tagFile, claims);
+            // Prefer a recording's explicit sidecar. ID3 TLAN describes the audio, unlike
+            // the three-letter language on comment and lyrics frames.
+            if (container == AudioContainer.Mp3 && !claims.Any(c => c.Key == MetadataFieldConstants.Language)
+                && tagFile?.GetTag(TagLib.TagTypes.Id3v2) is TagLib.Id3v2.Tag id3)
+            {
+                var language = id3.GetFrames<TagLib.Id3v2.TextInformationFrame>("TLAN")
+                    .SelectMany(frame => frame.Text)
+                    .Select(LanguageCodeNormalizer.ToIso6391)
+                    .FirstOrDefault(code => code is not null);
+                if (language is not null)
+                    claims.Add(Claim(MetadataFieldConstants.Language, language, 0.92));
+            }
             var candidates = BuildMediaTypeCandidates(container, tagFile);
             var topType = candidates.Count > 0 ? candidates[0].Type : MediaType.Unknown;
 

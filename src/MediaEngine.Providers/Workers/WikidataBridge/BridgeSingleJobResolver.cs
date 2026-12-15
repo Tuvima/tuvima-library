@@ -159,8 +159,8 @@ public sealed class BridgeSingleJobResolver
                 mediaType,
                 canonicals,
                 lineage?.TargetForParentScope);
-        string? publisher = null, writer = null;
-        if (mediaType is MediaType.Music or MediaType.Comics && _arrayRepo is not null)
+        string? publisher = null, writer = null, narrator = null;
+        if (mediaType is MediaType.Music or MediaType.Comics or MediaType.Audiobooks && _arrayRepo is not null)
         {
             var ids = new Guid?[] { job.EntityId, lineage?.TargetForSelfScope, lineage?.TargetForParentScope };
             var credits = await _arrayRepo.GetAllByEntitiesAsync(ids.OfType<Guid>().Distinct().ToArray(), ct).ConfigureAwait(false);
@@ -168,6 +168,9 @@ public sealed class BridgeSingleJobResolver
             {
                 writer = credits.GetValueOrDefault(job.EntityId)?.GetValueOrDefault("author")?.FirstOrDefault()?.Value;
             }
+
+            if (mediaType == MediaType.Audiobooks)
+                narrator = credits.GetValueOrDefault(job.EntityId)?.GetValueOrDefault("narrator")?.FirstOrDefault()?.Value;
 
             publisher = ComicPublisherOf(credits, mediaType, lineage?.TargetForParentScope);
             if (mediaType == MediaType.Music)
@@ -196,6 +199,8 @@ public sealed class BridgeSingleJobResolver
             IssueNumber: issueNumber)
         {
             ComicVolume = ComicVolumeOf(canonicals, mediaType, lineage?.TargetForParentScope),
+            FileIsbn = BridgeResolutionRules.LocalIsbn(canonicals, job.EntityId),
+            NarratorHint = narrator,
             ComicWriter = writer,
             ComicPublisher = publisher,
             ComicStartYear = canonicals.FirstOrDefault(c => c.Key == "series_start_year" && c.EntityId == lineage?.TargetForParentScope)?.Value,

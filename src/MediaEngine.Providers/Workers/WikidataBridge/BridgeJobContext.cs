@@ -38,6 +38,8 @@ internal sealed class BridgeJobContext
     public string? ComicPublisher { get; init; }
     public string? ComicStartYear { get; init; }
     public string? SeriesPosition { get; init; }
+    public string? FileIsbn { get; init; }
+    public string? NarratorHint { get; init; }
     public string? LanguageHint { get; }
     public int? SeasonNumber { get; }
     public int? EpisodeNumber { get; }
