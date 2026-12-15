@@ -1,0 +1,898 @@
+[
+  {
+    "Name": "AngleSharp",
+    "Version": "1.7.0",
+    "Authors": "AngleSharp",
+    "Copyright": "Copyright 2013-2026, AngleSharp.",
+    "License": "MIT",
+    "Description": "AngleSharp is the ultimate angle brackets parser library. It parses HTML5, CSS3, and XML to construct a DOM based on the official W3C specification."
+  },
+  {
+    "Name": "bblanchon.PDFium.Linux",
+    "Version": "152.0.7961",
+    "Authors": "Benoît Blanchon",
+    "Copyright": "Copyright © Benoît Blanchon 2017-2025",
+    "License": "Apache-2.0",
+    "Description": "This package contains pre-compiled binaries of the PDFium library, an open-source library for PDF manipulation and rendering."
+  },
+  {
+    "Name": "bblanchon.PDFium.macOS",
+    "Version": "152.0.7961",
+    "Authors": "Benoît Blanchon",
+    "Copyright": "Copyright © Benoît Blanchon 2017-2025",
+    "License": "Apache-2.0",
+    "Description": "This package contains pre-compiled binaries of the PDFium library, an open-source library for PDF manipulation and rendering."
+  },
+  {
+    "Name": "bblanchon.PDFium.Win32",
+    "Version": "152.0.7961",
+    "Authors": "Benoît Blanchon",
+    "Copyright": "Copyright © Benoît Blanchon 2017-2025",
+    "License": "Apache-2.0",
+    "Description": "This package contains pre-compiled binaries of the PDFium library, an open-source library for PDF manipulation and rendering."
+  },
+  {
+    "Name": "CommunityToolkit.HighPerformance",
+    "Version": "8.4.2",
+    "Authors": "Microsoft",
+    "Copyright": "(c) .NET Foundation and Contributors. All rights reserved.",
+    "License": "MIT",
+    "Description": "This package includes high performance .NET helpers such as: - Memory2D<T> and Span2D<T>: two types providing fast and allocation-free abstraction over 2D memory areas. - ArrayPoolBufferWriter<T>: an IBufferWriter<T> implementation using pooled arrays, which also supports IMemoryOwner<T>. - MemoryBufferWriter<T>: an IBufferWriter<T>: implementation that can wrap external Memory<T>: instances. - MemoryOwner<T>: an IMemoryOwner<T> implementation with an embedded length and a fast Span<T> accessor. - SpanOwner<T>: a stack-only type with the ability to rent a buffer of a specified length and getting a Span<T> from it. - StringPool: a configurable pool for string instances that be used to minimize allocations when creating multiple strings from char buffers. - String, array, Memory<T>, Span<T> extensions and more, all focused on high performance. - HashCode<T>: a SIMD-enabled extension of HashCode to quickly process sequences of values. - BitHelper: a class with helper methods to perform bit operations on numeric types. - ParallelHelper: helpers to work with parallel code in a highly optimized manner. - Box<T>: a type mapping boxed value types and exposing some utility and high performance methods. - Ref<T>: a stack-only struct that can store a reference to a value of a specified type. - NullableRef<T>: a stack-only struct similar to Ref<T>, which also supports nullable references."
+  },
+  {
+    "Name": "Cronos",
+    "Version": "0.8.4",
+    "Authors": "Andrey Dorokhov, Sergey Odinokov",
+    "Copyright": "Copyright © 2016-2024 Hangfire OÜ.",
+    "License": "MIT",
+    "Description": "A fully-featured .NET library for parsing cron expressions and calculating next occurrences that was designed with time zones in mind and correctly handles daylight saving time transitions."
+  },
+  {
+    "Name": "Dapper",
+    "Version": "2.1.66",
+    "Authors": "Sam Saffron,Marc Gravell,Nick Craver",
+    "Copyright": "2019 Stack Exchange, Inc.",
+    "License": "Apache-2.0",
+    "Description": "A high performance Micro-ORM supporting SQL Server, MySQL, Sqlite, SqlCE, Firebird etc. Major Sponsor: Dapper Plus from ZZZ Projects."
+  },
+  {
+    "Name": "DocumentFormat.OpenXml.Framework",
+    "Version": "3.5.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "The Open XML SDK provides tools for working with Office Word, Excel, and PowerPoint documents. It supports scenarios such as: - High-performance generation of word-processing documents, spreadsheets, and presentations. - Populating content in Word files from an XML data source. - Splitting up (shredding) a Word or PowerPoint file into multiple files, and combining multiple Word/PowerPoint files into a single file. - Extraction of data from Excel documents. - Searching and replacing content in Word/PowerPoint using regular expressions. - Updating cached data and embedded spreadsheets for charts in Word/PowerPoint. - Document modification, such as removing tracked revisions or removing unacceptable content from documents."
+  },
+  {
+    "Name": "DocumentFormat.OpenXml",
+    "Version": "3.5.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "The Open XML SDK provides tools for working with Office Word, Excel, and PowerPoint documents. It supports scenarios such as: - High-performance generation of word-processing documents, spreadsheets, and presentations. - Populating content in Word files from an XML data source. - Splitting up (shredding) a Word or PowerPoint file into multiple files, and combining multiple Word/PowerPoint files into a single file. - Extraction of data from Excel documents. - Searching and replacing content in Word/PowerPoint using regular expressions. - Updating cached data and embedded spreadsheets for charts in Word/PowerPoint. - Document modification, such as removing tracked revisions or removing unacceptable content from documents."
+  },
+  {
+    "Name": "LLamaSharp",
+    "Version": "0.27.0",
+    "Authors": "Rinne, Martin Evans, jlsantiago and all the other contributors in https://github.com/SciSharp/LLamaSharp/graphs/contributors.",
+    "Copyright": "MIT, SciSharp STACK 2026",
+    "License": "MIT",
+    "Description": "LLamaSharp is a cross-platform library to run 🦙LLaMA/Mtmd model (and others) in your local device. Based on [llama.cpp](https://github.com/ggerganov/llama.cpp), inference with LLamaSharp is efficient on both CPU and GPU. With the higher-level APIs and RAG support, it's convenient to deploy LLM (Large Language Model) in your application with LLamaSharp."
+  },
+  {
+    "Name": "Microsoft.AspNetCore.App.Internal.Assets",
+    "Version": "10.0.16",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "ASP.NET Core static framework assets This package was built from the source code at https://github.com/dotnet/dotnet/tree/70751fcf866e05a69b085a8d9e233b5da81aef80"
+  },
+  {
+    "Name": "Microsoft.AspNetCore.Authentication.OpenIdConnect",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "ASP.NET Core middleware that enables an application to support the OpenID Connect authentication workflow. This package was built from the source code at https://github.com/dotnet/dotnet/tree/c2435c3e0f46de784341ac3ed62863ce77e117b4"
+  },
+  {
+    "Name": "Microsoft.AspNetCore.Http.Connections.Client",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Client for ASP.NET Core Connection Handlers This package was built from the source code at https://github.com/dotnet/dotnet/tree/c2435c3e0f46de784341ac3ed62863ce77e117b4"
+  },
+  {
+    "Name": "Microsoft.AspNetCore.SignalR.Client.Core",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Client for ASP.NET Core SignalR This package was built from the source code at https://github.com/dotnet/dotnet/tree/c2435c3e0f46de784341ac3ed62863ce77e117b4"
+  },
+  {
+    "Name": "Microsoft.AspNetCore.SignalR.Client",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Client for ASP.NET Core SignalR This package was built from the source code at https://github.com/dotnet/dotnet/tree/c2435c3e0f46de784341ac3ed62863ce77e117b4"
+  },
+  {
+    "Name": "Microsoft.Bcl.AsyncInterfaces",
+    "Version": "10.0.5",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides the IAsyncEnumerable<T> and IAsyncDisposable interfaces and helper types for .NET Standard 2.0. This package is not required starting with .NET Standard 2.1 and .NET Core 3.0."
+  },
+  {
+    "Name": "Microsoft.Bcl.Memory",
+    "Version": "10.0.5",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides Base64Url, Utf8, Index, and Range types support for .NET Framework and .NET Standard."
+  },
+  {
+    "Name": "Microsoft.Data.Sqlite.Core",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Microsoft.Data.Sqlite is a lightweight ADO.NET provider for SQLite. This package does not include a copy of the native SQLite library. Commonly Used Types: Microsoft.Data.Sqlite.SqliteCommand Microsoft.Data.Sqlite.SqliteConnection Microsoft.Data.Sqlite.SqliteConnectionStringBuilder Microsoft.Data.Sqlite.SqliteDataReader Microsoft.Data.Sqlite.SqliteException Microsoft.Data.Sqlite.SqliteFactory Microsoft.Data.Sqlite.SqliteParameter Microsoft.Data.Sqlite.SqliteTransaction"
+  },
+  {
+    "Name": "Microsoft.Data.Sqlite",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Microsoft.Data.Sqlite is a lightweight ADO.NET provider for SQLite. Commonly Used Types: Microsoft.Data.Sqlite.SqliteCommand Microsoft.Data.Sqlite.SqliteConnection Microsoft.Data.Sqlite.SqliteConnectionStringBuilder Microsoft.Data.Sqlite.SqliteDataReader Microsoft.Data.Sqlite.SqliteException Microsoft.Data.Sqlite.SqliteFactory Microsoft.Data.Sqlite.SqliteParameter Microsoft.Data.Sqlite.SqliteTransaction"
+  },
+  {
+    "Name": "Microsoft.Extensions.AI.Abstractions",
+    "Version": "10.4.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Abstractions representing generative AI components."
+  },
+  {
+    "Name": "Microsoft.Extensions.AmbientMetadata.Application",
+    "Version": "10.1.0",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Runtime information provider for application-level ambient metadata."
+  },
+  {
+    "Name": "Microsoft.Extensions.ApiDescription.Server",
+    "Version": "6.0.5",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "MSBuild tasks and targets for build-time Swagger and OpenApi document generation This package was built from the source code at https://github.com/dotnet/aspnetcore/tree/e5f183b656a0e8bc087108130a5a9b54ae94494e"
+  },
+  {
+    "Name": "Microsoft.Extensions.Compliance.Abstractions",
+    "Version": "10.1.0",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Abstractions to help ensure compliant data management."
+  },
+  {
+    "Name": "Microsoft.Extensions.Configuration.Abstractions",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides abstractions of key-value pair based configuration. Interfaces defined in this package are implemented by classes in Microsoft.Extensions.Configuration and other configuration packages."
+  },
+  {
+    "Name": "Microsoft.Extensions.Configuration.Binder",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides the functionality to bind an object to data in configuration providers for Microsoft.Extensions.Configuration. This package enables you to represent the configuration data as strongly-typed classes defined in the application code. To bind a configuration, use the Microsoft.Extensions.Configuration.ConfigurationBinder.Get extension method on the IConfiguration object. To use this package, you also need to install a package for the configuration provider, for example, Microsoft.Extensions.Configuration.Json for the JSON provider."
+  },
+  {
+    "Name": "Microsoft.Extensions.Configuration.CommandLine",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Command line configuration provider implementation for Microsoft.Extensions.Configuration. This package enables you to read configuration parameters from the command line arguments of your application. You can use CommandLineConfigurationExtensions.AddCommandLine extension method on IConfigurationBuilder to add the command line configuration provider to the configuration builder."
+  },
+  {
+    "Name": "Microsoft.Extensions.Configuration.EnvironmentVariables",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Environment variables configuration provider implementation for Microsoft.Extensions.Configuration. This package enables you to read configuration parameters from environment variables. You can use EnvironmentVariablesExtensions.AddEnvironmentVariables extension method on IConfigurationBuilder to add the environment variables configuration provider to the configuration builder."
+  },
+  {
+    "Name": "Microsoft.Extensions.Configuration.FileExtensions",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides a base class for file-based configuration providers used with Microsoft.Extensions.Configuration and extension methods for configuring them."
+  },
+  {
+    "Name": "Microsoft.Extensions.Configuration.Json",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "JSON configuration provider implementation for Microsoft.Extensions.Configuration. This package enables you to read your application's settings from a JSON file. You can use JsonConfigurationExtensions.AddJsonFile extension method on IConfigurationBuilder to add the JSON configuration provider to the configuration builder."
+  },
+  {
+    "Name": "Microsoft.Extensions.Configuration.UserSecrets",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "User secrets configuration provider implementation for Microsoft.Extensions.Configuration. User secrets mechanism enables you to override application configuration settings with values stored in the local secrets file. You can use UserSecretsConfigurationExtensions.AddUserSecrets extension method on IConfigurationBuilder to add user secrets provider to the configuration builder."
+  },
+  {
+    "Name": "Microsoft.Extensions.Configuration",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Implementation of key-value pair based configuration for Microsoft.Extensions.Configuration. Includes the memory configuration provider."
+  },
+  {
+    "Name": "Microsoft.Extensions.DependencyInjection.Abstractions",
+    "Version": "10.0.5",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Abstractions for dependency injection. Commonly Used Types: Microsoft.Extensions.DependencyInjection.IServiceCollection"
+  },
+  {
+    "Name": "Microsoft.Extensions.DependencyInjection.AutoActivation",
+    "Version": "10.1.0",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Extensions to auto-activate registered singletons in the dependency injection system."
+  },
+  {
+    "Name": "Microsoft.Extensions.DependencyInjection",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Default implementation of dependency injection for Microsoft.Extensions.DependencyInjection."
+  },
+  {
+    "Name": "Microsoft.Extensions.DependencyModel",
+    "Version": "9.0.0",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides abstractions for reading `.deps` files. When a .NET application is compiled, the SDK generates a JSON manifest file (`<ApplicationName>.deps.json`) that contains information about application dependencies. You can use `Microsoft.Extensions.DependencyModel` to read information from this manifest at run time. This is useful when you want to dynamically compile code (for example, using Roslyn Emit API) referencing the same dependencies as your main application. By default, the dependency manifest contains information about the application's target framework and runtime dependencies. Set the PreserveCompilationContext project property to `true` to additionally include information about reference assemblies used during compilation."
+  },
+  {
+    "Name": "Microsoft.Extensions.Diagnostics.Abstractions",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Diagnostic abstractions for Microsoft.Extensions.Diagnostics. Commonly Used Types: Microsoft.Extensions.Diagnostics.Metrics.IMetricsBuilder Microsoft.Extensions.Diagnostics.Metrics.IMetricsListener Microsoft.Extensions.Diagnostics.Metrics.InstrumentRule Microsoft.Extensions.Diagnostics.Metrics.MeterScope Microsoft.Extensions.Diagnostics.Metrics.MetricsBuilderExtensions Microsoft.Extensions.Diagnostics.Metrics.MetricsOptions"
+  },
+  {
+    "Name": "Microsoft.Extensions.Diagnostics.ExceptionSummarization",
+    "Version": "10.1.0",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Lets you retrieve exception summary information."
+  },
+  {
+    "Name": "Microsoft.Extensions.Diagnostics",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "This package includes the default implementation of IMeterFactory and additional extension methods to easily register it with the Dependency Injection framework."
+  },
+  {
+    "Name": "Microsoft.Extensions.FileProviders.Abstractions",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Abstractions of files and directories. Commonly Used Types: Microsoft.Extensions.FileProviders.IDirectoryContents Microsoft.Extensions.FileProviders.IFileInfo Microsoft.Extensions.FileProviders.IFileProvider"
+  },
+  {
+    "Name": "Microsoft.Extensions.FileProviders.Physical",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "File provider for physical files for Microsoft.Extensions.FileProviders."
+  },
+  {
+    "Name": "Microsoft.Extensions.FileSystemGlobbing",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "File system globbing to find files matching a specified pattern."
+  },
+  {
+    "Name": "Microsoft.Extensions.Hosting.Abstractions",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Hosting and startup abstractions for applications."
+  },
+  {
+    "Name": "Microsoft.Extensions.Hosting.WindowsServices",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": ".NET hosting infrastructure for Windows Services."
+  },
+  {
+    "Name": "Microsoft.Extensions.Hosting",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Hosting and startup infrastructures for applications."
+  },
+  {
+    "Name": "Microsoft.Extensions.Http.Diagnostics",
+    "Version": "10.1.0",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Telemetry support for HTTP Client."
+  },
+  {
+    "Name": "Microsoft.Extensions.Http.Resilience",
+    "Version": "10.1.0",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Resilience mechanisms for HttpClient."
+  },
+  {
+    "Name": "Microsoft.Extensions.Http",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "The HttpClient factory is a pattern for configuring and retrieving named HttpClients in a composable way. The HttpClient factory provides extensibility to plug in DelegatingHandlers that address cross-cutting concerns such as service location, load balancing, and reliability. The default HttpClient factory provides built-in diagnostics and logging and manages the lifetimes of connections in a performant way. Commonly Used Types: System.Net.Http.IHttpClientFactory"
+  },
+  {
+    "Name": "Microsoft.Extensions.Logging.Abstractions",
+    "Version": "10.0.5",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Logging abstractions for Microsoft.Extensions.Logging. Commonly Used Types: Microsoft.Extensions.Logging.ILogger Microsoft.Extensions.Logging.ILoggerFactory Microsoft.Extensions.Logging.ILogger<TCategoryName> Microsoft.Extensions.Logging.LogLevel Microsoft.Extensions.Logging.Logger<T> Microsoft.Extensions.Logging.LoggerMessage Microsoft.Extensions.Logging.Abstractions.NullLogger"
+  },
+  {
+    "Name": "Microsoft.Extensions.Logging.Configuration",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Configuration support for Microsoft.Extensions.Logging."
+  },
+  {
+    "Name": "Microsoft.Extensions.Logging.Console",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Console logger provider implementation for Microsoft.Extensions.Logging."
+  },
+  {
+    "Name": "Microsoft.Extensions.Logging.Debug",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Debug output logger provider implementation for Microsoft.Extensions.Logging. This logger logs messages to a debugger monitor by writing messages with System.Diagnostics.Debug.WriteLine()."
+  },
+  {
+    "Name": "Microsoft.Extensions.Logging.EventLog",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Windows Event Log logger provider implementation for Microsoft.Extensions.Logging."
+  },
+  {
+    "Name": "Microsoft.Extensions.Logging.EventSource",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "EventSource/EventListener logger provider implementation for Microsoft.Extensions.Logging."
+  },
+  {
+    "Name": "Microsoft.Extensions.Logging",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Logging infrastructure default implementation for Microsoft.Extensions.Logging."
+  },
+  {
+    "Name": "Microsoft.Extensions.Options.ConfigurationExtensions",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides additional configuration specific functionality related to Options."
+  },
+  {
+    "Name": "Microsoft.Extensions.Options",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides a strongly typed way of specifying and accessing settings using dependency injection."
+  },
+  {
+    "Name": "Microsoft.Extensions.Primitives",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Primitives shared by framework extensions. Commonly used types include: Commonly Used Types: Microsoft.Extensions.Primitives.IChangeToken Microsoft.Extensions.Primitives.StringValues Microsoft.Extensions.Primitives.StringSegment"
+  },
+  {
+    "Name": "Microsoft.Extensions.Resilience",
+    "Version": "10.1.0",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Extensions to the Polly libraries to enrich telemetry with metadata and exception summaries."
+  },
+  {
+    "Name": "Microsoft.Extensions.Telemetry.Abstractions",
+    "Version": "10.1.0",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Common abstractions for high-level telemetry primitives."
+  },
+  {
+    "Name": "Microsoft.Extensions.Telemetry",
+    "Version": "10.1.0",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides canonical implementations of telemetry abstractions."
+  },
+  {
+    "Name": "Microsoft.IdentityModel.Abstractions",
+    "Version": "8.0.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "A package containing thin abstractions for Microsoft.IdentityModel."
+  },
+  {
+    "Name": "Microsoft.IdentityModel.JsonWebTokens",
+    "Version": "8.0.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Includes types that provide support for creating, serializing and validating JSON Web Tokens. This is a newer, faster version of System.IdentityModel.Tokens.Jwt that has additional functionality."
+  },
+  {
+    "Name": "Microsoft.IdentityModel.Logging",
+    "Version": "8.0.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Includes Event Source based logging support."
+  },
+  {
+    "Name": "Microsoft.IdentityModel.Protocols.OpenIdConnect",
+    "Version": "8.0.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Includes types that provide support for OpenIdConnect protocol."
+  },
+  {
+    "Name": "Microsoft.IdentityModel.Protocols",
+    "Version": "8.0.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides base protocol support for OpenIdConnect and WsFederation."
+  },
+  {
+    "Name": "Microsoft.IdentityModel.Tokens",
+    "Version": "8.0.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Includes types that provide support for SecurityTokens, Cryptographic operations: Signing, Verifying Signatures, Encryption."
+  },
+  {
+    "Name": "Microsoft.ML.OnnxRuntime.Managed",
+    "Version": "1.24.4",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "License file",
+    "Description": "This package contains ONNX Runtime for .Net platforms"
+  },
+  {
+    "Name": "Microsoft.OpenApi",
+    "Version": "1.6.22",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": ".NET models with JSON and YAML writers for OpenAPI specification"
+  },
+  {
+    "Name": "NUglify",
+    "Version": "1.23.3",
+    "Authors": "Ron Logan,Alexandre Mutel,Andrew Bullock,Jason Best",
+    "Copyright": "Alexandre Mutel;Andrew Bullock;Jason Best",
+    "License": "License file",
+    "Description": "NUglify provides minification and compression methods for CSS, JavaScript and HTML files for .NET"
+  },
+  {
+    "Name": "PdfPig",
+    "Version": "0.1.16",
+    "Authors": "UglyToad",
+    "Copyright": "",
+    "License": "Apache-2.0",
+    "Description": "Reads text content from PDF documents and supports document creation. Apache 2.0 licensed."
+  },
+  {
+    "Name": "PDFtoImage",
+    "Version": "5.4.0",
+    "Authors": "David Sungaila",
+    "Copyright": "",
+    "License": "MIT",
+    "Description": "A .NET library to render PDF files into images."
+  },
+  {
+    "Name": "Polly.Core",
+    "Version": "8.4.2",
+    "Authors": "Michael Wolfenden, App vNext",
+    "Copyright": "Copyright (c) 2024, App vNext",
+    "License": "BSD-3-Clause",
+    "Description": "Polly.Core is a .NET resilience and transient-fault-handling library that allows developers to express resilience strategies such as Retry, Circuit Breaker, Hedging, Timeout, Chaos and Fallback in a fluent and thread-safe manner."
+  },
+  {
+    "Name": "Polly.Extensions",
+    "Version": "8.4.2",
+    "Authors": "Michael Wolfenden, App vNext",
+    "Copyright": "Copyright (c) 2024, App vNext",
+    "License": "BSD-3-Clause",
+    "Description": "Polly.Extensions adds support for dependency injection and telemetry for the Polly.Core library."
+  },
+  {
+    "Name": "Polly.RateLimiting",
+    "Version": "8.4.2",
+    "Authors": "Michael Wolfenden, App vNext",
+    "Copyright": "Copyright (c) 2024, App vNext",
+    "License": "BSD-3-Clause",
+    "Description": "Polly.RateLimiting is a .NET resilience and transient-fault-handling library that allows developers to express resilience strategies using a Rate Limiter in a fluent and thread-safe manner."
+  },
+  {
+    "Name": "QRCoder",
+    "Version": "1.6.0",
+    "Authors": "Raffael Herrmann",
+    "Copyright": "",
+    "License": "MIT",
+    "Description": "QRCoder is a simple library, written in C#.NET, which enables you to create QR codes."
+  },
+  {
+    "Name": "Serilog.AspNetCore",
+    "Version": "9.0.0",
+    "Authors": "Microsoft,Serilog Contributors",
+    "Copyright": "",
+    "License": "Apache-2.0",
+    "Description": "Serilog support for ASP.NET Core logging"
+  },
+  {
+    "Name": "Serilog.Extensions.Hosting",
+    "Version": "9.0.0",
+    "Authors": "Microsoft,Serilog Contributors",
+    "Copyright": "",
+    "License": "Apache-2.0",
+    "Description": "Serilog support for .NET Core logging in hosted services"
+  },
+  {
+    "Name": "Serilog.Extensions.Logging",
+    "Version": "9.0.0",
+    "Authors": "Microsoft,Serilog Contributors",
+    "Copyright": "",
+    "License": "Apache-2.0",
+    "Description": "Low-level Serilog provider for Microsoft.Extensions.Logging"
+  },
+  {
+    "Name": "Serilog.Formatting.Compact",
+    "Version": "3.0.0",
+    "Authors": "Serilog Contributors",
+    "Copyright": "",
+    "License": "Apache-2.0",
+    "Description": "A simple, compact JSON-based event format for Serilog."
+  },
+  {
+    "Name": "Serilog.Settings.Configuration",
+    "Version": "9.0.0",
+    "Authors": "Serilog Contributors",
+    "Copyright": "",
+    "License": "Apache-2.0",
+    "Description": "Microsoft.Extensions.Configuration (appsettings.json) support for Serilog."
+  },
+  {
+    "Name": "Serilog.Sinks.Console",
+    "Version": "6.0.0",
+    "Authors": "Serilog Contributors",
+    "Copyright": "",
+    "License": "Apache-2.0",
+    "Description": "A Serilog sink that writes log events to the console/terminal."
+  },
+  {
+    "Name": "Serilog.Sinks.Debug",
+    "Version": "3.0.0",
+    "Authors": "Serilog Contributors",
+    "Copyright": "",
+    "License": "Apache-2.0",
+    "Description": "A Serilog sink that writes log events to the debug output window."
+  },
+  {
+    "Name": "Serilog.Sinks.File",
+    "Version": "6.0.0",
+    "Authors": "Serilog Contributors",
+    "Copyright": "",
+    "License": "Apache-2.0",
+    "Description": "Write Serilog events to text files in plain or JSON format."
+  },
+  {
+    "Name": "Serilog",
+    "Version": "4.2.0",
+    "Authors": "Serilog Contributors",
+    "Copyright": "Copyright © Serilog Contributors",
+    "License": "Apache-2.0",
+    "Description": "Simple .NET logging with fully-structured events"
+  },
+  {
+    "Name": "SharpCompress",
+    "Version": "0.48.0",
+    "Authors": "Adam Hathcock",
+    "Copyright": "Copyright (c) 2025  Adam Hathcock",
+    "License": "MIT",
+    "Description": "SharpCompress is a compression library for NET 4.8/NET Standard 2.0/NET Standard 2.1/NET 5.0/NET 6.0/NET 7.0/NET 8.0/NET 9.0/NET 10.0 that can unrar, decompress 7zip, decompress xz, zip/unzip, tar/untar lzip/unlzip, bzip2/unbzip2 and gzip/ungzip with forward-only reading and file random access APIs. Write support for zip/tar/bzip2/gzip/7zip is implemented."
+  },
+  {
+    "Name": "SkiaSharp.NativeAssets.Linux.NoDependencies",
+    "Version": "4.150.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "SkiaSharp is a cross-platform 2D graphics API for .NET platforms based on Google's Skia Graphics Library. It provides a comprehensive 2D API that can be used across mobile, server and desktop models to render images. This variation of the Linux native assets includes the build of libSkiaSharp.so that does not have any dependencies on third-party libraries. The complete dependency list is: - libpthread.so.0 - libdl.so.2 - libm.so.6 - libc.so.6 - ld-linux-x86-64.so.2 The excluded dependencies are: - Fontconfig"
+  },
+  {
+    "Name": "SkiaSharp.NativeAssets.Linux",
+    "Version": "4.150.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "SkiaSharp is a cross-platform 2D graphics API for .NET platforms based on Google's Skia Graphics Library. It provides a comprehensive 2D API that can be used across mobile, server and desktop models to render images."
+  },
+  {
+    "Name": "SkiaSharp.NativeAssets.macOS",
+    "Version": "4.150.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "SkiaSharp is a cross-platform 2D graphics API for .NET platforms based on Google's Skia Graphics Library. It provides a comprehensive 2D API that can be used across mobile, server and desktop models to render images."
+  },
+  {
+    "Name": "SkiaSharp.NativeAssets.Win32",
+    "Version": "4.150.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "SkiaSharp is a cross-platform 2D graphics API for .NET platforms based on Google's Skia Graphics Library. It provides a comprehensive 2D API that can be used across mobile, server and desktop models to render images."
+  },
+  {
+    "Name": "SkiaSharp",
+    "Version": "4.150.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "SkiaSharp is a cross-platform 2D graphics API for .NET platforms based on Google's Skia Graphics Library. It provides a comprehensive 2D API that can be used across mobile, server and desktop models to render images."
+  },
+  {
+    "Name": "SourceGear.sqlite3",
+    "Version": "3.50.4.5",
+    "Authors": "Eric Sink",
+    "Copyright": "Copyright 2014-2025 SourceGear, LLC",
+    "License": "License file",
+    "Description": "This package contains builds of the native SQLite code for various platforms. These builds have \"e_sqlite3\" as the base name. The first three numbers in the version number of this package indicate the version of SQLite that was used to build it. The fourth number, if there is one, is incremented as needed for packaging-specific changes."
+  },
+  {
+    "Name": "SQLitePCLRaw.bundle_e_sqlite3",
+    "Version": "3.0.3",
+    "Authors": "Eric Sink",
+    "Copyright": "Copyright 2014-2026 SourceGear, LLC",
+    "License": "Apache-2.0",
+    "Description": "This 'batteries-included' bundle brings in SQLitePCLRaw.core and the necessary stuff for certain common use cases. Call SQLitePCL.Batteries.Init()."
+  },
+  {
+    "Name": "SQLitePCLRaw.config.e_sqlite3",
+    "Version": "3.0.3",
+    "Authors": "Eric Sink",
+    "Copyright": "Copyright 2014-2026 SourceGear, LLC",
+    "License": "Apache-2.0",
+    "Description": "This package sets the configuration for using e_sqlite3 but does not bring in that native library itself. It's like bundle_e_sqlite3, except it's hollow."
+  },
+  {
+    "Name": "SQLitePCLRaw.core",
+    "Version": "3.0.3",
+    "Authors": "Eric Sink",
+    "Copyright": "Copyright 2014-2025 SourceGear, LLC",
+    "License": "Apache-2.0",
+    "Description": "SQLitePCLRaw is a Portable Class Library (PCL) for low-level (raw) access to SQLite. This package does not provide an API which is friendly to app developers. Rather, it provides an API which handles platform and configuration issues, upon which a friendlier API can be built. In order to use this package, you will need to also add one of the SQLitePCLRaw.provider.* packages and call raw.SetProvider()."
+  },
+  {
+    "Name": "SQLitePCLRaw.provider.e_sqlite3",
+    "Version": "3.0.3",
+    "Authors": "Eric Sink",
+    "Copyright": "Copyright 2014-2025 SourceGear, LLC",
+    "License": "Apache-2.0",
+    "Description": "SQLitePCLRaw is a Portable Class Library (PCL) for low-level (raw) access to SQLite. Packages named 'SQLitePCLRaw.provider.*' (like this one) are 'plugins' that allow SQLitePCLRaw.core to access the native SQLite library. This provider does DllImport of 'e_sqlite3', the SQLite builds provided with SQLitePCLRaw."
+  },
+  {
+    "Name": "Swashbuckle.AspNetCore.Swagger",
+    "Version": "7.3.1",
+    "Authors": "domaindrivendev",
+    "Copyright": "Copyright (c) 2016-2025 Richard Morris",
+    "License": "MIT",
+    "Description": "Middleware to expose Swagger JSON endpoints from APIs built on ASP.NET Core"
+  },
+  {
+    "Name": "Swashbuckle.AspNetCore.SwaggerGen",
+    "Version": "7.3.1",
+    "Authors": "domaindrivendev",
+    "Copyright": "Copyright (c) 2016-2025 Richard Morris",
+    "License": "MIT",
+    "Description": "Swagger Generator for APIs built on ASP.NET Core"
+  },
+  {
+    "Name": "Swashbuckle.AspNetCore.SwaggerUI",
+    "Version": "7.3.1",
+    "Authors": "domaindrivendev",
+    "Copyright": "Copyright (c) 2016-2025 Richard Morris",
+    "License": "MIT",
+    "Description": "Middleware to expose an embedded version of the swagger-ui from an ASP.NET Core application"
+  },
+  {
+    "Name": "Swashbuckle.AspNetCore",
+    "Version": "7.3.1",
+    "Authors": "domaindrivendev",
+    "Copyright": "",
+    "License": "MIT",
+    "Description": "Swagger tools for documenting APIs built on ASP.NET Core"
+  },
+  {
+    "Name": "System.Diagnostics.EventLog",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides the System.Diagnostics.EventLog class, which allows the applications to use the Windows event log service. Commonly Used Types: System.Diagnostics.EventLog"
+  },
+  {
+    "Name": "System.IdentityModel.Tokens.Jwt",
+    "Version": "8.0.1",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Includes types that provide support for creating, serializing and validating JSON Web Tokens. As of IdentityModel 7x, this is a legacy tool that should be replaced with Microsoft.IdentityModel.JsonWebTokens."
+  },
+  {
+    "Name": "System.Interactive.Async",
+    "Version": "7.0.0",
+    "Authors": ".NET Foundation and Contributors",
+    "Copyright": "Copyright (c) .NET Foundation and Contributors.",
+    "License": "MIT",
+    "Description": "Interactive Extensions Async Library used to express queries over asynchronous enumerable sequences."
+  },
+  {
+    "Name": "System.IO.Packaging",
+    "Version": "10.0.2",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides classes that support storage of multiple data objects in a single container."
+  },
+  {
+    "Name": "System.Linq.Async",
+    "Version": "7.0.0",
+    "Authors": ".NET Foundation and Contributors",
+    "Copyright": "Copyright (c) .NET Foundation and Contributors.",
+    "License": "MIT",
+    "Description": "Provides support for Language-Integrated Query (LINQ) over IAsyncEnumerable<T> sequences."
+  },
+  {
+    "Name": "System.Numerics.Tensors",
+    "Version": "10.0.5",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides support for operating over tensors."
+  },
+  {
+    "Name": "System.ServiceProcess.ServiceController",
+    "Version": "10.0.3",
+    "Authors": "Microsoft",
+    "Copyright": "© Microsoft Corporation. All rights reserved.",
+    "License": "MIT",
+    "Description": "Provides the System.ServiceProcess.ServiceController class, which allows you to connect to a Windows service, manipulate it, or get information about it. Commonly Used Types: System.ServiceProcess.ServiceController System.ServiceProcess.ServiceControllerStatus System.ServiceProcess.ServiceType"
+  },
+  {
+    "Name": "TagLibSharp",
+    "Version": "2.3.0",
+    "Authors": "Brian Nickel, Gabriel Burt, Stephen Shaw, etc",
+    "Copyright": "Copyright (c) 2006-2007 Brian Nickel.  Copyright (c) 2009-2020 Other contributors",
+    "License": "LGPL-2.1-only",
+    "Description": "A library for for reading and writing metadata in media files, including video, audio, and photo formats."
+  },
+  {
+    "Name": "Tuvima.Wikidata.AspNetCore",
+    "Version": "3.14.0",
+    "Authors": "Tuvima",
+    "Copyright": "",
+    "License": "MIT",
+    "Description": "ASP.NET Core middleware for hosting a W3C Reconciliation Service API backed by Wikidata. Exposes the Tuvima.Wikidata library as an OpenRefine-compatible HTTP endpoint."
+  },
+  {
+    "Name": "Tuvima.Wikidata",
+    "Version": "3.14.0",
+    "Authors": "Tuvima",
+    "Copyright": "",
+    "License": "MIT",
+    "Description": "A .NET library for working with Wikidata and Wikipedia. Entity reconciliation with dual-search and fuzzy matching, structured data fetching, Wikipedia content retrieval, and lightweight in-memory entity graph traversal. Zero external dependencies, AOT compatible. Reconciliation algorithms based on openrefine-wikibase by Antonin Delpeuch."
+  },
+  {
+    "Name": "VersOne.Epub",
+    "Version": "3.1.0",
+    "Authors": "vers",
+    "Copyright": "Unlicense <http://unlicense.org>",
+    "License": "Unlicense",
+    "Description": ".NET library for reading EPUB files"
+  },
+  {
+    "Name": "Wasmtime",
+    "Version": "48.0.2",
+    "Authors": "Peter Huene",
+    "Copyright": "",
+    "License": "Apache-2.0 WITH LLVM-exception",
+    "Description": "A .NET embedding of Wasmtime. Wasmtime is a standalone runtime for WebAssembly, using the Cranelift JIT compiler. The .NET embedding of Wasmtime enables .NET code to instantiate WebAssembly modules and to interact with them in-process."
+  },
+  {
+    "Name": "Whisper.net",
+    "Version": "1.9.1",
+    "Authors": "Sandro Hanea",
+    "Copyright": "",
+    "License": "License file",
+    "Description": "Cross-platform dotnet bindings for Whisper."
+  }
+]

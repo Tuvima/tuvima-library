@@ -140,7 +140,7 @@ Tuvima Library stands on the work of many open-source projects. Thank you to eve
 | [Serilog](https://serilog.net/), [Polly](https://github.com/App-vNext/Polly), [Cronos](https://github.com/HangfireIO/Cronos) and [QRCoder](https://github.com/codebude/QRCoder) | Logging, reliable connections, schedules and invitation QR codes |
 | [Astro](https://astro.build/) and [Starlight](https://starlight.astro.build/) | The documentation site |
 
-Every project keeps its own licence. The full list, with versions and licences, is on the [Attributions](https://docs.tuvima.com/products/library/policies/attributions/) page, and the notices each licence requires are in [third-party notices](THIRD-PARTY-NOTICES.md).
+Open **About & credits** in the Dashboard to browse providers, software libraries, fonts and icons, or read bundled notices offline. Every project keeps its own licence. The full list, with versions and licences, is on the [Attributions](https://docs.tuvima.com/products/library/policies/attributions/) page, and the notices each licence requires are in [third-party notices](THIRD-PARTY-NOTICES.md).
 
 ## Why I built Tuvima Library
 
