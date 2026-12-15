@@ -1,0 +1,22 @@
+.person-match {
+    max-width: 44rem;
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+}
+
+.person-match__preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tl-space-3);
+}
+
+.person-match__preview h3,
+.person-match__preview p {
+    margin: 0;
+}
+
+.person-match__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tl-space-2);
+}

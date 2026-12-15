@@ -1,4 +1,5 @@
 using Bunit;
+using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Persons;
 using MediaEngine.Web.Components.Details;
@@ -22,6 +23,7 @@ public sealed class SubjectEditorTests : AsyncBunitContext
 {
     private static readonly Guid SubjectId = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
 
+    private readonly DashboardSessionAccessor _dashboard = new();
     private readonly DeviceContextService _device = new(EngineApiClientStub.CreateDefault());
     private readonly List<EditSessionRequest> _requests = [];
     private EditorSubjectDto _subject = Person();
@@ -31,6 +33,7 @@ public sealed class SubjectEditorTests : AsyncBunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddLogging();
         Services.AddSingleton(_device);
+        Services.AddSingleton(_dashboard);
         Services.AddSingleton(EngineApiClientStub.Create(stub =>
         {
             stub.SetHandler(nameof(IEngineApiClient.GetEditorSubjectAsync), _ => Task.FromResult<EditorSubjectDto?>(_subject));
@@ -141,8 +144,18 @@ public sealed class SubjectEditorTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task APerson_OffersDetailsArtworkAndMatch()
+    public async Task APerson_HidesMatchWithoutAdministratorAuthority()
     {
+        var bar = RenderBar(await StartAsync(Person()));
+        Assert.Equal(["Details", "Artwork"], bar.FindAll(".tl-editor-window__tabs [role='tab']").Select(button => button.TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task APerson_OffersDetailsArtworkAndMatchToAnAdministrator()
+    {
+        var profile = Guid.NewGuid();
+        _dashboard.Set("token", Guid.NewGuid(), profile, Guid.NewGuid(),
+            new DashboardAuthorityResponse(profile, profile, true, true, 1, 1, true, true, null, 1, [], [], ["metadata.manage"]));
         var editor = await StartAsync(Person());
 
         var bar = RenderBar(editor);

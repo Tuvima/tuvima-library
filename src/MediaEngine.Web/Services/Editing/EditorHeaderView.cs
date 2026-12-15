@@ -101,8 +101,8 @@ public static class EditorTabRules
         return string.Equals(config?.Kind, "movie", StringComparison.OrdinalIgnoreCase) && fields.SupportingFile is null && fields.SubjectKind is null;
     }
 
-    /// <param name="showBookmarks">True for an administrator: the Bookmarks tab is theirs alone (the Engine checks again), so it is left out for everyone else.</param>
-    public static IReadOnlyList<EditorTab> For(EditorHeaderConfigDto? config, ItemFieldEditSession fields, bool showHistory, bool showBookmarks = false)
+    /// <param name="isAdministrator">Only administrators can see Bookmarks or match a person. The Engine checks again.</param>
+    public static IReadOnlyList<EditorTab> For(EditorHeaderConfigDto? config, ItemFieldEditSession fields, bool showHistory, bool isAdministrator = false)
     {
         ArgumentNullException.ThrowIfNull(fields);
         // The config chooses which tabs a kind has; the order is the product's and fixed here (D34 leaves it out of configuration).
@@ -123,13 +123,15 @@ public static class EditorTabRules
                 case "artwork" or "pictures" when fields.CanEditArtwork:
                     tabs.Add(new EditorTab(EditTool.Artwork, id.Equals("pictures", StringComparison.OrdinalIgnoreCase) ? "Pictures" : EditorUniverseRules.ArtworkTabLabel(fields.SubjectKind)));
                     break;
+                case "match" when fields.SubjectKind == EditorSubjectKinds.Person && !isAdministrator:
+                    break;
                 case "match" when fields.CanMatch || EditorUniverseRules.IsUniverseSubject(fields.SubjectKind):
                     tabs.Add(new EditorTab(EditTool.Match, EditorUniverseRules.MatchTabLabel(fields.SubjectKind)));
                     break;
                 case "preview" when fields.SupportingFile is not null:
                     tabs.Add(new EditorTab(EditTool.Preview, "Preview"));
                     break;
-                case "bookmarks" when showBookmarks:
+                case "bookmarks" when isAdministrator:
                     tabs.Add(new EditorTab(EditTool.Bookmarks, "Bookmarks"));
                     break;
                 case "history" when showHistory:
