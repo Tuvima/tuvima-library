@@ -40,13 +40,26 @@ public sealed partial class ConfigDrivenAdapter
             return null;
         }
 
+        var appleAudio = request.MediaType == MediaType.Audiobooks && Name.Equals("apple_api", StringComparison.OrdinalIgnoreCase);
+        if (appleAudio)
+        {
+            // Stable ordering keeps title and byline as the primary criteria below.
+            var editions = arr.OfType<JsonObject>()
+                .Select(item => (Item: item, Preference: AppleAudiobookEdition.Preference(item, request)))
+                .Where(candidate => candidate.Preference.HasValue)
+                .OrderByDescending(candidate => candidate.Preference)
+                .Select(candidate => candidate.Item.DeepClone()).ToArray();
+            if (editions.Length == 0) return null;
+            arr = new JsonArray(editions);
+        }
+
         // Apple omits ebook language and ISBN in its payloads, so candidates are
         // accepted when: the candidate's explicit language matches the file's; the
         // strategy was an exact ISBN lookup for a valid request ISBN; or there is no
         // language evidence and the file language is unknown or equals the storefront
         // language. Only a known file language that differs from the storefront still
         // requires an exact ISBN match, leaving that edition for manual selection.
-        if (request.MediaType is MediaType.Books or MediaType.Audiobooks)
+        else if (request.MediaType is MediaType.Books or MediaType.Audiobooks)
         {
             var language = request.FileLanguage ?? request.Language;
             var eligible = arr.Where(node => node is not null && IsEditionCompatible(node, strategy, request, language)).ToList();
@@ -81,6 +94,8 @@ public sealed partial class ConfigDrivenAdapter
             // Clean the query title for matching — strip "(YYYY)" and "SxxExx" so
             // word-overlap scoring isn't penalised by filename-derived suffixes.
             var cleanedQueryTitle = CleanTitleForSearch(request.Title) ?? request.Title;
+
+            if (appleAudio) cleanedQueryTitle = ReconciliationAdapter.CleanAudiobookTitle(cleanedQueryTitle);
 
             var titlePaths = new[] { "trackName", "collectionName", "title", "name", "issue", "series.name", "series", "volumeName" };
             var authorPaths = new[] { "artistName", "author", "authors", "creator" };
@@ -117,7 +132,7 @@ public sealed partial class ConfigDrivenAdapter
                         continue;
                     }
 
-                    var score = ComputeWordOverlap(cleanedQueryTitle, s);
+                    var score = ComputeWordOverlap(cleanedQueryTitle, appleAudio ? ReconciliationAdapter.CleanAudiobookTitle(s) : s);
                     if (score > bestTitleScore)
                     {
                         bestTitleScore = score;

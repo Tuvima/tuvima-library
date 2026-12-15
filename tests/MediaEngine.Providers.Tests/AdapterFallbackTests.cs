@@ -238,6 +238,82 @@ public sealed class AdapterFallbackTests
         Assert.Equal(2, results.Count);
     }
 
+    private static async Task<IReadOnlyList<ProviderClaim>> AppleAudiobookClaims(
+        string payload, string? language = "eng", string? year = "2021", string? narrator = "Ray Porter", string? format = null)
+    {
+        var config = LoadExampleConfig("apple_api");
+        config.MarketFallbacks.Clear(); // The stub returns the same payload in every market.
+        var adapter = new ConfigDrivenAdapter(config,
+            BuildFactory(config.Name, new RoutingStubHttpMessageHandler(_ => JsonResponse(payload))),
+            NullLogger<ConfigDrivenAdapter>.Instance, NullProviderHealthMonitor.Instance);
+        return await adapter.FetchAsync(new ProviderLookupRequest
+        {
+            EntityId = Guid.NewGuid(), EntityType = EntityType.MediaAsset, MediaType = MediaType.Audiobooks,
+            Title = "Project Hail Mary", Author = "Andy Weir", Narrator = narrator, Year = year,
+            Hints = format is null ? null : new Dictionary<string, string> { ["abridgement"] = format },
+            FileLanguage = language, Language = "en-US", Country = "us", BaseUrl = "https://itunes.apple.com",
+        });
+    }
+
+    [Fact]
+    public async Task AppleAudiobook_RespectsExplicitAbridgementAndKeepsProviderTitle()
+    {
+        const string payload = """
+            {"results":[
+              {"collectionId":1,"collectionName":"Project Hail Mary (Abridged)","artistName":"Andy Weir"},
+              {"collectionId":2,"collectionName":"Project Hail Mary (Unabridged)","artistName":"Andy Weir"}
+            ]}
+            """;
+        var claims = await AppleAudiobookClaims(payload, format: "unabridged");
+        Assert.Equal("2", Assert.Single(claims, c => c.Key == "apple_books_id").Value);
+        Assert.Contains(claims, c => c.Key == "title" && c.Value == "Project Hail Mary (Unabridged)");
+    }
+
+    [Theory]
+    [InlineData("eng", "1565808256")]
+    [InlineData(null, "1565808256")]
+    [InlineData("it-IT", "1729184154")]
+    public async Task AppleAudiobook_SameTitleDifferentLanguages_UsesRecordingLanguage(string? language, string expected)
+    {
+        const string payload = """
+            {"results":[
+              {"collectionId":1729184154,"collectionName":"Project Hail Mary","artistName":"Andy Weir",
+               "releaseDate":"2026-05-02","description":"Quando si risveglia, non ha idea di dove si trovi né di chi sia. Il suo viaggio è appena iniziato."},
+              {"collectionId":1565808256,"collectionName":"Project Hail Mary (Unabridged)","artistName":"Andy Weir",
+               "releaseDate":"2021-05-04","description":"<b>When he wakes up</b> the astronaut is far from home and must work out what happened to his ship."}
+            ]}
+            """;
+        var claims = await AppleAudiobookClaims(payload, language, year: null);
+        Assert.Equal(expected, Assert.Single(claims, c => c.Key == "apple_books_id").Value);
+    }
+
+    [Theory]
+    [InlineData("languageCode", "ita")]
+    [InlineData("narrator", "Someone Else")]
+    [InlineData("description", "Cuando se despierta en la nave, el hombre descubre que sus recuerdos se han perdido y no sabe como volver a su casa.")]
+    public async Task AppleAudiobook_DoesNotAdoptConflictingEditionEvenIfOnlyResult(string field, string value)
+    {
+        var payload = JsonSerializer.Serialize(new { results = new[] { new Dictionary<string, object>
+        {
+            ["collectionId"] = 12, ["collectionName"] = "Project Hail Mary", ["artistName"] = "Andy Weir", [field] = value,
+        } } });
+        Assert.Empty(await AppleAudiobookClaims(payload));
+    }
+
+    [Fact]
+    public async Task AppleAudiobook_NarratorOutweighsYear_AndYearBreaksRemainingTie()
+    {
+        const string payload = """
+            {"results":[
+              {"collectionId":1,"collectionName":"Project Hail Mary","artistName":"Andy Weir","releaseDate":"2021-01-01"},
+              {"collectionId":2,"collectionName":"Project Hail Mary","artistName":"Andy Weir","releaseDate":"2022-01-01","narrators":[{"name":"Ray Porter"}]},
+              {"collectionId":3,"collectionName":"Project Hail Mary (Unabridged)","artistName":"Andy Weir","releaseDate":"2023-01-01","narrator":"Ray Porter"}
+            ]}
+            """;
+        Assert.Equal("2", Assert.Single(await AppleAudiobookClaims(payload), c => c.Key == "apple_books_id").Value);
+        Assert.Equal("3", Assert.Single(await AppleAudiobookClaims(payload, year: "2023"), c => c.Key == "apple_books_id").Value);
+    }
+
     [Fact]
     public async Task AppleBooks_Audiobook_MapsDurationFromTrackTimeMillis()
     {
