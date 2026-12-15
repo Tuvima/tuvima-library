@@ -14,34 +14,11 @@
     gap: var(--tl-space-2);
 }
 .document-sources { justify-content: space-between; }
-.document-sources ::deep .app-segmented-control { flex-wrap: wrap; max-width: 100%; }
-.document-sources ::deep button { min-height: var(--tl-touch-target-min); min-width: var(--tl-touch-target-min); }
-.document-facets ::deep select {
-    min-width: 0;
-    max-width: 100%;
-    width: auto;
-    appearance: auto;
-    min-height: var(--tl-touch-target-min);
-    color: var(--tl-text-primary);
-    background: var(--tl-bg-surface-raised);
-    border-radius: var(--tl-control-radius);
-    padding-inline: var(--tl-space-3);
-}
 .document-details {
     display: grid;
     gap: var(--tl-space-3);
     padding: var(--tl-space-4);
     overflow-wrap: anywhere;
-}
-.document-details ::deep input {
-    flex: 1;
-    min-width: 0;
-    padding-inline: var(--tl-space-3);
-    min-height: var(--tl-touch-target-min);
-    background: var(--tl-bg-surface);
-    color: var(--tl-text-primary);
-    border: 1px solid var(--tl-border-subtle);
-    border-radius: var(--tl-control-radius);
 }
 .document-parent, .document-add {
     display: inline-flex;
@@ -61,7 +38,6 @@
     font-weight: 600;
     overflow: hidden;
 }
-.document-add ::deep input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .document-add:focus-within, .document-parent:focus-visible { outline: 2px solid var(--tl-accent-secondary); outline-offset: -3px; }
 .documents-count { color: var(--tl-text-secondary); margin: 0 0 var(--tl-space-3); }
 .document-missing { color: var(--tl-text-danger); }
@@ -69,11 +45,7 @@
 @media (min-width: 840px) {
     .view-documents-grid--list .media-document { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: center; }
 }
-@media (max-width: 599px) {
-    .document-sources ::deep .app-segmented-control__item { padding-inline: var(--tl-space-2); justify-content: center; flex: auto; }
-    .document-sources ::deep .app-segmented-control { width: 100%; }
-    .document-facets ::deep .app-field { flex: 1 1 8rem; min-width: 0; }
-    .document-facets ::deep select { flex: none; width: 100%; }
+@media (max-width: 600px) {
     .view-documents-grid:not(.view-documents-grid--list) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .view-document-card__title { white-space: normal; overflow-wrap: anywhere; }
 }
