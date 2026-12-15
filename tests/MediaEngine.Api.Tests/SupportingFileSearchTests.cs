@@ -34,6 +34,80 @@ public sealed class SupportingFileSearchTests : IDisposable
     public void Dispose() => _world.Dispose();
 
     [Fact]
+    public async Task Documents_ResolveEpisodeAndShowAndExcludeInvisibleParents()
+    {
+        _show.SeasonNumber = "1";
+        _show.EpisodeNumber = "3";
+        var guide = await _world.SeedDiskFileAsync("guide.pdf", "Guide");
+        var notes = await _world.SeedDiskFileAsync("notes.pdf", "Notes", ExtraScope.ForEpisode(1, 3));
+        var service = new SupportingFileSearchService(_world.Extras, new MediaAssetRepository(_world.Database));
+        var profile = Guid.NewGuid();
+        File.Delete(notes.FilePath);
+        var files = await service.DocumentsAsync(profile, [_show], "signal", default);
+        Assert.Equal(2, files.Count);
+        var root = files.Single(item => item.ExtraId == guide.Id);
+        Assert.Contains(_show.RootWorkId.ToString(), root.ParentRoute);
+        Assert.Contains("TV show", root.AutomaticTags);
+        var item = files.Single(item => item.ExtraId == notes.Id);
+        Assert.True(item.Missing);
+        Assert.Contains("Episode", item.AutomaticTags);
+        Assert.Contains(_show.WorkId.ToString(), item.ParentRoute);
+        Assert.Empty(await service.DocumentsAsync(profile, [_vaultTitle], null, default));
+    }
+
+    [Fact]
+    public async Task AutomaticLabelsFollowRenamesAndPersonalTagsBelongOnlyToTheirProfile()
+    {
+        var guide = await _world.SeedDiskFileAsync("guide.pdf", "Field guide");
+        var profile = Guid.NewGuid();
+        using (var connection = _world.Database.CreateConnection())
+        {
+            connection.Execute("INSERT INTO profiles (id,display_name,created_at) VALUES (@profile, 'Reader', '2026-12-15')",
+                new { profile = GuidSql.ToBlob(profile) });
+        }
+
+        var service = new SupportingFileSearchService(_world.Extras, new MediaAssetRepository(_world.Database));
+        await _world.Extras.SetDocumentTagAsync(profile, guide.Id, "Research", true);
+        await _world.Extras.SetDocumentTagAsync(profile, guide.Id, "research", true);
+        _show.ShowName = "Northern Sky";
+        var current = Assert.Single(await service.DocumentsAsync(profile, [_show], "research sky", default));
+        Assert.Contains("Northern Sky", current.AutomaticTags);
+        Assert.DoesNotContain("The Last Signal", current.AutomaticTags);
+        Assert.Equal("Research", Assert.Single(current.PersonalTags));
+        Assert.Empty(await service.DocumentsAsync(Guid.NewGuid(), [_show], "research", default));
+        Assert.Empty((await _world.Extras.GetAsync(guide.Id))!.TagList);
+        await _world.Extras.SetDocumentTagAsync(profile, guide.Id, "research", false);
+        Assert.Empty(await service.DocumentsAsync(profile, [_show], "research", default));
+    }
+
+    [Theory]
+    [InlineData("Movies", "work", "watch")]
+    [InlineData("Books", "work", "read")]
+    [InlineData("Music", "musicalbum", "listen")]
+    public async Task Documents_LinkToSingleOwnerAndRejectUnrelatedSiblings(string type, string route, string context)
+    {
+        var directory = Path.Combine(_world.Root, "Another title");
+        var owner = Seed("North", Path.Combine(directory, "Main.file"), type);
+        if (type == "Music")
+        {
+            owner.Album = "North";
+            owner.RootWorkId = Guid.NewGuid();
+        }
+        var profile = Guid.NewGuid();
+        var extra = _world.Row(Path.Combine(directory, "Guide.txt"), ItemExtraKinds.Document, "Guide", ExtraScope.Root)
+            with { ItemFolder = directory, InferredRole = "guide" };
+        await _world.Extras.SyncItemFolderAsync(directory, [extra], []);
+        var service = new SupportingFileSearchService(_world.Extras, new MediaAssetRepository(_world.Database));
+        var result = Assert.Single(await service.DocumentsAsync(profile, [owner], "north", default));
+        var expected = type == "Music" ? owner.RootWorkId : owner.WorkId;
+        Assert.Equal($"/details/{route}/{expected:D}?context={context}", result.ParentRoute);
+        Assert.Contains("Guide", result.AutomaticTags);
+        var sibling = Seed("South", Path.Combine(directory, "Sibling.file"), type);
+        Assert.Empty(await service.DocumentsAsync(profile, [owner], null, default));
+        Assert.Empty(await service.DocumentsAsync(profile, [owner, sibling], null, default));
+    }
+
+    [Fact]
     public async Task Search_FindsAFileByTitle_Description_AndFileName_WithItsOwnerAndPlace()
     {
         var guide = await _world.SeedDiskFileAsync("character-guide.pdf", "Lighthouse guide");
