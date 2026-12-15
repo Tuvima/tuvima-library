@@ -57,6 +57,22 @@ internal sealed partial class DetailCompositionOrchestrator
         return season is { OwnedCount: > 0 } ? page : null;
     }
 
+    private async Task LoadSeasonLinksAsync(SequencePlacementViewModel placement,
+        IReadOnlyList<CollectionWorkSummary> visibleWorks, CancellationToken ct)
+    {
+        var assets = visibleWorks.Where(work => work.IsOwned && Guid.TryParse(work.AssetId, out _))
+            .ToLookup(work => $"season-{work.Season ?? "1"}", work => Guid.Parse(work.AssetId!));
+        using var conn = _db.CreateConnection();
+        var rows = await DetailWorkReadRepository.QuerySeasonLinkValuesAsync(conn, assets.SelectMany(group => group).Distinct(), ct);
+        var byAsset = rows.ToLookup(row => row.AssetId);
+        foreach (var group in placement.Groups)
+        {
+            group.TitleLinks = assets[group.Key]
+                .SelectMany(id => TitleLinkReader.Read(byAsset[id].ToDictionary(row => row.Key, row => row.Value), DetailEntityType.TvSeason))
+                .Distinct().ToArray();
+        }
+    }
+
     private async Task<Guid?> ResolveTvSeasonShowIdAsync(Guid seasonId, CancellationToken ct)
     {
         using var conn = _db.CreateConnection();

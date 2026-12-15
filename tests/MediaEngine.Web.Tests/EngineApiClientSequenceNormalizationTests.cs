@@ -37,11 +37,14 @@ public sealed class EngineApiClientSequenceNormalizationTests
                 CoveredWith = index == 0 ? [new SequenceCoverageLinkViewModel { Id = "sibling", PositionLabel = "2", Title = "Episode 2" }] : []
             };
         }).ToList();
+        var website = new TitleLinkDto("website", "https://show.example/", "Official site", null, "TheTVDB");
+        var trailer = new TitleLinkDto("trailer", "https://video.example/season", "Trailer", "en", "TheTVDB");
         var detail = new DetailPageViewModel
         {
             Id = show.ToString("D"),
             EntityType = DetailEntityType.TvShow,
             Title = "Show",
+            TitleLinks = [website],
             SequencePlacement = new()
             {
                 ContainerId = show.ToString("D"),
@@ -49,13 +52,15 @@ public sealed class EngineApiClientSequenceNormalizationTests
                 PreviousItem = items[0],
                 NextItem = items[2],
                 OrderedItems = items,
-                Groups = [new() { Key = "season-1", Title = "Season 1", Items = items, OwnedCount = 3, CompletedCount = 1 }]
+                Groups = [new() { Key = "season-1", Title = "Season 1", Items = items, TitleLinks = [trailer], OwnedCount = 3, CompletedCount = 1 }]
             }
         };
         using var http = new HttpClient(new Handler(detail)) { BaseAddress = new Uri("http://localhost:61495") };
         using var client = new EngineApiClient(http, NullLogger<EngineApiClient>.Instance);
         var result = await client.GetDetailPageAsync(DetailEntityType.TvShow, show); Assert.NotNull(result);
         var placement = Assert.IsType<SequencePlacementViewModel>(result.SequencePlacement);
+        Assert.Equal(website, Assert.Single(result.TitleLinks));
+        Assert.Equal(trailer, Assert.Single(placement.Groups[0].TitleLinks));
         var copies = placement.OrderedItems.Concat(Assert.Single(placement.Groups).Items).Concat(new[] { placement.PreviousItem!, placement.CurrentItem, placement.NextItem! });
         foreach (var copy in copies)
         {

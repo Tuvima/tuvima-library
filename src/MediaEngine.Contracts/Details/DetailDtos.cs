@@ -20,6 +20,7 @@ public sealed class DetailPageViewModel
     public string? Description { get; init; }
     public DescriptionAttributionViewModel? DescriptionAttribution { get; init; }
     public IReadOnlyList<ExternalSourceLinkViewModel> SourceLinks { get; init; } = [];
+    public IReadOnlyList<TitleLinkDto> TitleLinks { get; init; } = [];
     public PersonDetailFacts? PersonDetails { get; init; }
     public DetailFactsViewModel? Facts { get; init; }
 
@@ -191,6 +192,8 @@ public sealed class DescriptionAttributionViewModel
     public bool IsModifiedOrSummarized { get; init; }
     public string Notice { get; init; } = string.Empty;
 }
+
+public sealed record TitleLinkDto(string Kind, string Url, string Label, string? Language, string Source);
 
 public sealed class ExternalSourceLinkViewModel
 {
@@ -535,6 +538,7 @@ public enum SequenceOrderingType
 
 public sealed class SequenceGroupViewModel
 {
+    public IReadOnlyList<TitleLinkDto> TitleLinks { get; set; } = [];
     public int OwnedCount { get; set; }
     public int CompletedCount { get; init; }
     public string Key { get; init; } = string.Empty;

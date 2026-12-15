@@ -243,6 +243,11 @@ public static class ClaimScopeCatalog
             return ClaimScope.Self;
         }
 
+        if (MediaEngine.Domain.Models.ProviderTitleLinks.TryReadField(claimKey, out var linkScope, out _, out _))
+        {
+            return linkScope == "show" ? ClaimScope.Parent : ClaimScope.Self;
+        }
+
         var lookupKey = BridgeIdKeys.All.Contains(claimKey)
             ? claimKey
             : StripCompanionQidSuffix(claimKey);

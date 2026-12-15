@@ -1,0 +1,16 @@
+@namespace MediaEngine.Web.Components.Details
+@using MediaEngine.Contracts.Details
+@inject IStringLocalizer<SharedStrings> L
+
+@foreach (var link in Links.Where(item => item.Kind == Kind))
+{
+    <a class="tl-source-link" href="@link.Url" target="_blank" rel="noopener noreferrer">
+        <span>@(link.Label.Length > 0 ? link.Label : L[Kind == "trailer" ? "ProviderLinks_Trailer" : "ProviderLinks_Website"].Value) · @(new Uri(link.Url).Host) · @link.Source@if (!string.IsNullOrWhiteSpace(link.Language)){<text> · @link.Language</text>}</span>
+        <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.OpenInNew" Size="AppIconSize.Control20" />
+    </a>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TitleLinkDto> Links { get; set; } = [];
+    [Parameter, EditorRequired] public string Kind { get; set; } = string.Empty;
+}

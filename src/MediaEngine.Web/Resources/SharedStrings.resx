@@ -18675,6 +18675,12 @@
   <data name="Credits_CCBYSA40" xml:space="preserve">
     <value>CC BY-SA 4.0</value>
   </data>
+  <data name="ProviderLinks_Trailer" xml:space="preserve">
+    <value>External trailer</value>
+  </data>
+  <data name="ProviderLinks_Website" xml:space="preserve">
+    <value>Official website</value>
+  </data>
   <data name="ActivityRow_HideSongs" xml:space="preserve">
     <value>Hide songs</value>
   </data>
