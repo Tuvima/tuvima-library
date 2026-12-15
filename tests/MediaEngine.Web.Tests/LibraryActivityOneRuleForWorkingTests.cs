@@ -54,6 +54,21 @@ public sealed class LibraryActivityOneRuleForWorkingTests : AsyncBunitContext
     }
 
     [Fact]
+    public void ShellCompletionClearsStaleIngestionProgressWhileAnotherJobContinues()
+    {
+        var operation = new ShellActivityItem("folder", ShellActivityKind.Maintenance, "Organising a folder", null, null, DateTimeOffset.UtcNow);
+        var cut = Render<LibraryActivityProgressCard>(parameters => parameters
+            .Add(card => card.Activity, new ShellActivitySnapshot([operation]))
+            .Add(card => card.Presentation, new IngestionPresentationSnapshotDto { IsRunning = true })
+            .Add(card => card.Queue, new IngestionQueueProgressDto { State = "idle" }));
+        Assert.Contains("Organising a folder", cut.Find("[role='status']").TextContent);
+        Assert.Empty(cut.FindAll(".app-progress-bar"));
+
+        cut.Render(parameters => parameters.Add(card => card.Activity, new ShellActivitySnapshot([])));
+        Assert.Single(cut.FindAll("[data-testid='activity-up-to-date']"));
+    }
+
+    [Fact]
     public void ABackgroundLine_NamesOneVideoInTheSingular_AndEveryKindOfFollowUpWork()
     {
         var names = LibraryActivityBackground.Names(

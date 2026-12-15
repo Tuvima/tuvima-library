@@ -444,6 +444,8 @@ public sealed class ActivityRunRecorderTests : IDisposable
         public Task<int> ClearInterruptedAsync(CancellationToken ct = default) => inner.ClearInterruptedAsync(ct);
         public Task<IReadOnlyList<ActivityRunSummary>> ListRunsAsync(ActivityRunQuery query, CancellationToken ct = default) => inner.ListRunsAsync(query, ct);
         public Task<ActivityRunRecord?> GetRunAsync(Guid runId, CancellationToken ct = default) => inner.GetRunAsync(runId, ct);
+        public Task<ILookup<Guid, ActivityRunGroup>> ListCoversAsync(IReadOnlyList<Guid> entryIds, ActivityRunScope scope, int limit, CancellationToken ct = default)
+            => inner.ListCoversAsync(entryIds, scope, limit, ct);
         public Task<IReadOnlyList<ActivityRunGroup>> ListGroupsAsync(Guid runId, ActivityRunScope? scope, int offset, int limit, CancellationToken ct = default) => inner.ListGroupsAsync(runId, scope, offset, limit, ct);
         public Task<IReadOnlyList<ActivityRunFile>> ListGroupFilesAsync(Guid runId, string groupKey, ActivityRunScope? scope, int limit, CancellationToken ct = default) => inner.ListGroupFilesAsync(runId, groupKey, scope, limit, ct);
         public Task<IReadOnlyList<ActivityTitleHit>> SearchTitlesAsync(ActivityRunQuery query, CancellationToken ct = default) => inner.SearchTitlesAsync(query, ct);
