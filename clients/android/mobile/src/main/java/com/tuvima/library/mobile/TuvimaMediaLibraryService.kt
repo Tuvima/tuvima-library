@@ -78,7 +78,6 @@ import com.tuvima.library.core.VideoErrors
 import com.tuvima.library.core.VideoFailure
 import com.tuvima.library.core.VideoMessages
 import com.tuvima.library.core.OfflineLogic
-import com.tuvima.library.core.OfflineProgressEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -206,6 +205,11 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             }
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                // A paused skip may be the last action before the process is killed. A queue jump is not a seek within the title.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
+                    oldPosition.mediaItem == newPosition.mediaItem && newPosition.mediaItem == player.currentMediaItem) {
+                    saveLocalProgress(ended = false, sync = true, explicitSeek = true)
+                }
                 // A song that ran to its end and moved on to the next one in the queue is reported as finished (the end of the whole queue is
                 // reported by STATE_ENDED below).
                 if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) oldPosition.mediaItem?.let { reportFinished(it, oldPosition.positionMs) }
@@ -1266,8 +1270,8 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
      */
     private fun closeVideo() {
         if (!::player.isInitialized || !isVideoItem(player.currentMediaItem)) return
+        // The pause listener saves the file. Closing an already paused video must not restamp it after a sync.
         player.pause()
-        saveLocalProgress(ended = false, sync = true)
         sendHeartbeat(ended = false)
         clearVideo()
     }
@@ -1289,10 +1293,8 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
 
     /** The downloaded copy of an asset when this phone holds a finished, unexpired one for the person using it. */
     private fun localItem(assetId: String): MediaItem? {
-        val record = offline.store().record(assetId) ?: return null
-        val path = record.filePath ?: return null
-        val file = File(path)
-        if (!record.isComplete || !file.isFile || OfflineLogic.isExpired(record, System.currentTimeMillis())) return null
+        val record = offline.store().localMedia(assetId, System.currentTimeMillis()) ?: return null
+        val file = File(record.filePath ?: return null)
         return MediaItem.Builder()
             .setMediaId(assetId)
             .setUri(Uri.fromFile(file))
@@ -1319,27 +1321,20 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
      * Keeps where a downloaded file is up to, on the phone only. The sync worker replays it to the Engine with
      * offline set and this time; nothing is written to History from here.
      */
-    private fun saveLocalProgress(ended: Boolean, sync: Boolean) {
+    private fun saveLocalProgress(ended: Boolean, sync: Boolean, explicitSeek: Boolean = false) {
         if (!::player.isInitialized) return
         val item = player.currentMediaItem ?: return
         if (!isLocalItem(item)) return
-        val store = offline.store()
-        val duration = player.duration.takeIf { it > 0 && it != C.TIME_UNSET }?.let { it / 1000.0 }
-        val position = if (ended && duration != null) duration else player.currentPosition / 1000.0
-        // Too little to be worth recording (the player just opened or just stopped at the start).
-        if (position < MIN_RECORDED_SECONDS && !ended) return
-        store.saveProgress(
-            OfflineProgressEntry(
-                assetId = item.mediaId,
-                positionSeconds = position,
-                durationSeconds = duration,
-                progressPct = OfflineLogic.progressPercent(position, duration),
-                recordedAtMs = System.currentTimeMillis(),
-                pending = true,
-                revision = 0L,
-            ),
+        val pending = offline.store().recordPlayback(
+            assetId = item.mediaId,
+            filePath = item.localConfiguration?.uri?.path ?: return,
+            positionMs = player.currentPosition,
+            durationMs = player.duration,
+            ended = ended,
+            explicitSeek = explicitSeek,
+            nowMs = System.currentTimeMillis(),
         )
-        if (sync) offline.scheduleSync()
+        if (sync && pending) offline.scheduleSync()
     }
 
     /**
@@ -1394,7 +1389,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         if (!::player.isInitialized) return
         val item = player.currentMediaItem ?: return
         if (!isVideoItem(item) || item.mediaId == newAssetId) return
-        saveLocalProgress(ended = ended, sync = true)
+        if (player.isPlaying || ended) saveLocalProgress(ended = ended, sync = true)
         sendHeartbeat(ended = ended)
     }
 
@@ -1576,7 +1571,8 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         queueJob?.cancel()
         audioTickJob?.cancel()
         AudioBridge.now.value = AudioNow.None
-        saveLocalProgress(ended = false, sync = true)
+        // An interrupted or paused player may now be behind a newer resume point adopted from the Engine.
+        if (player.isPlaying) saveLocalProgress(ended = false, sync = true)
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
         session.release()
         player.release()
@@ -1627,7 +1623,6 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         private const val CAR_QUEUE_WAIT_MS = 100L
         private const val CAR_QUEUE_WAIT_STEPS = 50
         private const val PROGRESS_SAVE_MS = 10_000L
-        private const val MIN_RECORDED_SECONDS = 5.0
         private const val PREFS_WAIT_MS = 2_000L
         private const val MANIFEST_WAIT_MS = 2_500L
     }

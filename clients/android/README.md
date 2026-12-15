@@ -127,6 +127,10 @@ run with `gradle :core:testDebugUnitTest`. They use plain JUnit and cover logic 
 framework; wire-shape parsing uses the Android JSON classes (the `android-json` test dependency) and the Find another
 readers are covered by JVM unit tests against sample answers.
 
+Run `gradle :mobile:testDebugUnitTest` for the phone's offline store. These tests reopen temporary profile folders after
+a pause, seek or sync, including a rewind to zero and a competing update from another device. They check the stored bytes,
+bookmark queue and resume position. Playback, interruptions and Bluetooth routing still need a device.
+
 ## Player
 
 Android TV, the phone app and Android Auto follow the shared contract in

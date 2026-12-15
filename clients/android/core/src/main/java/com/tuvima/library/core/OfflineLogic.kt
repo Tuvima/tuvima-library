@@ -196,8 +196,6 @@ object OfflineLogic {
 
     const val DEVICE_LIMIT_MESSAGE = "This device has reached its offline limit."
 
-    /** Times this close are treated as the same moment, to allow for the Engine rounding a stored time. */
-    private const val TIME_TOLERANCE_MS = 1_000L
     private const val POSITION_TOLERANCE_SECONDS = 0.5
     private const val PERCENT_TOLERANCE = 0.5
     private const val DAY_MS = 24L * 60L * 60L * 1000L
@@ -403,7 +401,7 @@ object OfflineLogic {
      */
     fun isServerWon(sent: OfflineProgressEntry, expectedRevision: Long, server: ServerProgress): Boolean {
         val last = server.lastAccessedMs
-        if (last != null && last - sent.recordedAtMs > TIME_TOLERANCE_MS) return true
+        if (last != null && last > sent.recordedAtMs) return true
         if (server.revision <= expectedRevision) return true
         val position = server.positionSeconds
         if (position != null) return abs(position - sent.positionSeconds) > POSITION_TOLERANCE_SECONDS
