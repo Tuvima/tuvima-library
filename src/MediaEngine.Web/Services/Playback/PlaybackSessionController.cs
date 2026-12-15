@@ -2815,7 +2815,10 @@ public sealed partial class PlaybackSessionController
             try
             {
                 await Task.Delay(TimeSpan.FromSeconds(5), ct);
-                if (request != PlaybackRequestVersion || CurrentItem?.AssetId != assetId) return;
+                if (request != PlaybackRequestVersion || CurrentItem?.AssetId != assetId)
+                {
+                    return;
+                }
                 refreshed = await _apiClient.GetPlaybackManifestAsync(assetId, _clientContext.Client, null, ct, subtitlesOnly: true);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
@@ -2825,7 +2828,10 @@ public sealed partial class PlaybackSessionController
             }
 
             if (ct.IsCancellationRequested || request != PlaybackRequestVersion || CurrentItem?.AssetId != assetId
-                || CurrentItem.Manifest is not { } latest) return;
+                || CurrentItem.Manifest is not { } latest)
+            {
+                return;
+            }
             var pending = refreshed?.SubtitlesPreparing ?? true;
             var issue = refreshed is null ? "RefreshFailed" : refreshed.SubtitleIssue;
             if (pending && attempt == 239)
@@ -2842,7 +2848,10 @@ public sealed partial class PlaybackSessionController
                 };
                 NotifyChanged();
             }
-            if (!pending) return;
+            if (!pending)
+            {
+                return;
+            }
         }
     }
 
