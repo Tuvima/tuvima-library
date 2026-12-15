@@ -106,6 +106,8 @@ public sealed class TasteOverrideRepositoryTests : IDisposable
             connection.Execute("""
                 INSERT INTO canonical_value_arrays (entity_id, key, ordinal, value) VALUES
                   (@work, 'genre', 0, 'Drama'), (@work, 'genre', 1, 'Comedy'),
+                  (@work, 'genre', 2, '878'), (@other, 'genre', 1, ' 878 '),
+                  (@work, 'genre', 3, '18'),
                   (@other, 'genre', 0, 'drama'), (@other, 'author', 0, 'Someone');
                 """, new { work, other });
         }

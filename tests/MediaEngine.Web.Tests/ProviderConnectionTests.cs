@@ -93,9 +93,13 @@ public sealed class ProviderConnectionTests : AsyncBunitContext
         Assert.NotNull(cut.Find("#Software a[href='/third-party-notices.txt']"));
         Assert.Contains("Dapper", cut.Find("#Software").TextContent);
         Assert.Contains("Inter", cut.Find("#Fonts").TextContent);
-        foreach (var link in cut.FindAll("nav a"))
+        var links = cut.FindAll("nav a");
+        Assert.Equal(7, links.Count);
+        foreach (var link in links)
         {
-            Assert.NotNull(cut.Find(link.GetAttribute("href")!));
+            var href = link.GetAttribute("href")!;
+            Assert.StartsWith("/about/credits#", href);
+            Assert.NotNull(cut.Find("section" + href["/about/credits".Length..]));
         }
 
         Assert.Contains("This product uses the TMDB API but is not endorsed or certified by TMDB.", cut.Markup);

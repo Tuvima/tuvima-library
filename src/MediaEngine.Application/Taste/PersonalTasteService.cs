@@ -170,7 +170,10 @@ public sealed class PersonalTasteService(
             .ToList();
         return new TasteSuggestionsDto
         {
-            Genres = [.. await overrides.ListKnownGenresAsync(GenreSuggestionLimit, ct).ConfigureAwait(false)],
+            Genres = [.. (await overrides.ListKnownGenresAsync(GenreSuggestionLimit, ct).ConfigureAwait(false))
+                .SelectMany(MediaEngine.Domain.Text.GenreLabels.Split)
+                .Distinct(StringComparer.Ordinal)
+                .Take(GenreSuggestionLimit)],
             Moods = moods,
             Eras = TasteOverrides.DecadeSuggestions(clock.GetUtcNow().Year),
         };

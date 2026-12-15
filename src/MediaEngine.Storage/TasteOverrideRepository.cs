@@ -95,6 +95,8 @@ public sealed class TasteOverrideRepository(IDatabaseConnection database) : ITas
             SELECT LOWER(TRIM(value)) AS genre
             FROM canonical_value_arrays
             WHERE key = 'genre' AND TRIM(value) <> ''
+              -- Exclude provider IDs before ranking so they cannot crowd out named genres.
+              AND TRIM(value) GLOB '*[^0-9]*'
             GROUP BY LOWER(TRIM(value))
             ORDER BY COUNT(*) DESC, genre
             LIMIT @limit;

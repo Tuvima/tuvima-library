@@ -9,6 +9,8 @@ public static class GenreLabels
 {
     private static readonly char[] Separators = [',', ';', '|', '\n'];
 
+    public static bool IsProviderId(string label) => label.Trim().All(char.IsDigit);
+
     /// <summary>The distinct, trimmed, lower-cased labels in <paramref name="value"/>; empty when it has none.</summary>
     public static IReadOnlyList<string> Split(string? value)
     {
@@ -19,6 +21,7 @@ public static class GenreLabels
 
         return value
             .Split(Separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(part => !IsProviderId(part))
             .Select(part => part.ToLowerInvariant())
             .Distinct(StringComparer.Ordinal)
             .ToList();

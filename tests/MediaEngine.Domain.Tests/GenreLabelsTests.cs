@@ -13,6 +13,7 @@ public sealed class GenreLabelsTests
     [Fact]
     public void RepeatedOrBlankParts_AreDroppedAndCaseIsIgnored()
     {
+        Assert.Equal(["drama", "2 tone"], GenreLabels.Split("18, Drama; 878 | 2 tone"));
         Assert.Equal(["drama"], GenreLabels.Split("Drama, , drama; DRAMA"));
         Assert.Empty(GenreLabels.Split("  "));
         Assert.Empty(GenreLabels.Split(null));
