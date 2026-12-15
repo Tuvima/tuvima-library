@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using Dapper;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
@@ -7,6 +9,7 @@ using MediaEngine.Ingestion.Models;
 using MediaEngine.Ingestion.Services;
 using MediaEngine.Ingestion.Tests.Helpers;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Backup;
 using MediaEngine.Storage.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -267,6 +270,95 @@ public sealed class ItemExtrasScannerTests : IDisposable
     private ItemExtra Decision(string path, string origin) => new(
         Guid.NewGuid(), _library.Id, Path.GetDirectoryName(Path.GetDirectoryName(path)) is { } parent && parent.EndsWith("Show") ? parent : Path.Combine(_root, "Show"),
         path, ItemExtraKinds.Clip, origin, Path.GetFileNameWithoutExtension(path), null, 0, 4, null, null, DateTimeOffset.UtcNow);
+
+    [Fact]
+    public async Task PrivateDocumentTags_RoundTripThroughPortableBackupAndRescan()
+    {
+        var maya = Guid.NewGuid();
+        var alex = Guid.NewGuid();
+        using (var connection = _db.CreateConnection())
+        {
+            foreach (var profile in new[] { maya, alex })
+            {
+                connection.Execute("INSERT INTO profiles (id, display_name, created_at) VALUES (@id, @name, @stamp)",
+                    new { id = GuidSql.ToBlob(profile), name = profile.ToString(), stamp = "2026-12-01T00:00:00Z" });
+            }
+        }
+
+        var original = await ScanDocumentAsync("Signal", "original");
+        await _extras.SetDocumentTagAsync(maya, original.Id, "Research", true);
+        await _extras.SetDocumentTagAsync(alex, original.Id, "Lessons", true);
+        var repository = new PersonalStateBackupRepository(_db);
+        var export = RoundTrip(repository.Export(BackupScope.WholeLibrary));
+        using var target = new ItemExtrasScannerTests();
+        var now = DateTimeOffset.UtcNow;
+        var restored = new BackupRestoreRepository(target._db).Import(export, "test.zip", now, null, now);
+        var waiting = new WaitingPersonalStateRepository(target._db);
+        var other = await target.ScanDocumentAsync("Signal Returns", "unrelated");
+        // Even a collision with the archived row id cannot send a private tag to the wrong show.
+        using (var connection = target._db.CreateConnection())
+        {
+            connection.Execute("UPDATE item_extras SET id = @stale WHERE id = @scanned",
+                new { stale = GuidSql.ToBlob(original.Id), scanned = GuidSql.ToBlob(other.Id) });
+        }
+
+        Assert.Equal(0, waiting.RunPass(now.AddMinutes(1), 100, 90).Attached);
+        Assert.Equal(2, waiting.CountWaiting(includeWithheld: false));
+        var correct = await target.ScanDocumentAsync("Signal", "original");
+        Assert.NotEqual(original.Id, correct.Id);
+        var attached = waiting.RunPass(now.AddMinutes(2), 100, 90).Attached;
+        Assert.Equal(0, export.Contents.DroppedRows);
+        Assert.Equal(2, restored.WaitingRows);
+        Assert.Equal(2, attached);
+        Assert.Equal(0, waiting.RunPass(now.AddMinutes(3), 100, 90).Attached);
+        foreach (var (profile, tag) in new[] { (maya, "Research"), (alex, "Lessons") })
+        {
+            var documents = await target._extras.ListDocumentsAsync(profile);
+            Assert.Empty(documents.Single(item => item.Id == original.Id).TagList);
+            Assert.Equal(tag, Assert.Single(documents.Single(item => item.Id == correct.Id).TagList));
+        }
+
+        var personal = RoundTrip(repository.Export(BackupScope.ForProfile(maya)));
+        var table = personal.Tables.Single(item => item.Table == "profile_document_tags");
+        var row = Assert.Single(table.Rows);
+        Assert.Contains(row, value => value is BackupValue.Text { Value: "Research" });
+        Assert.DoesNotContain(row, value => value is BackupValue.Text { Value: "Lessons" });
+        Assert.Contains(row, value => value is BackupValue.TitleRef);
+    }
+
+    private static BackupExport RoundTrip(BackupExport export)
+    {
+        using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            BackupArchiveFormat.Write(archive, export);
+        }
+
+        stream.Position = 0;
+        using var reader = new ZipArchive(stream, ZipArchiveMode.Read);
+        return BackupArchiveFormat.Read(reader);
+    }
+
+    private async Task<ItemExtra> ScanDocumentAsync(string show, string identity)
+    {
+        var video = Touch($"{show}/Season 1/{show} S01E01.mkv");
+        File.WriteAllText(video, identity);
+        var guide = Touch($"{show}/Extras/Guide.pdf");
+        var work = GuidSql.ToBlob(Guid.NewGuid());
+        var edition = GuidSql.ToBlob(Guid.NewGuid());
+        var asset = GuidSql.ToBlob(Guid.NewGuid());
+        using (var connection = _db.CreateConnection())
+        {
+            connection.Execute("INSERT INTO works (id, media_type) VALUES (@work, 'TV')", new { work });
+            connection.Execute("INSERT INTO editions (id, work_id) VALUES (@edition, @work)", new { edition, work });
+            connection.Execute(
+                "INSERT INTO media_assets (id, edition_id, content_hash, file_path_root, library_id) VALUES (@asset, @edition, @hash, @video, 'tv')",
+                new { asset, edition, hash = MediaEngine.Domain.Services.Hashing.Sha256Hex(identity), video });
+        }
+
+        await _scanner.SyncItemFolderAsync(Path.Combine(_root, show));
+        return (await _extras.ListDocumentsAsync(Guid.NewGuid())).Single(item => item.FilePath == guide);
+    }
 
     private string Touch(string relative)
     {

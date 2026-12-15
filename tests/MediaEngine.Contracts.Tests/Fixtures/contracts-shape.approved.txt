@@ -5664,6 +5664,24 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.LocalAssetSc
   DuplicatesFound: System.Int32 | nullability=not-null | accessors=get,init
   Errors: System.Int32 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.MediaDocumentDto
+  ExtraId: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Format: System.String | nullability=not-null | accessors=get,init
+  PageCount: System.Int32? | nullability=nullable | accessors=get,init
+  Added: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  Parent: System.String | nullability=not-null | accessors=get,init
+  ParentRoute: System.String | nullability=not-null | accessors=get,init
+  MediaType: System.String | nullability=not-null | accessors=get,init
+  Role: System.String | nullability=not-null | accessors=get,init
+  AutomaticTags: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  PersonalTags: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+  Missing: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.MediaDocumentTagRequest
+  Name: System.String | nullability=not-null | accessors=get,init
+  Present: System.Boolean | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ReorderViewDocumentRulesRequest
   RuleIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
 
