@@ -23,6 +23,32 @@ namespace MediaEngine.Ingestion.Tests;
 
 public sealed class PersonArticleIngestionTests
 {
+    [Fact]
+    public async Task UnverifiedPerson_ReportsTheReasonWithoutLoggingTheSuppliedIdentifier()
+    {
+        var handler = new ArticleHandler("Example group", "Group article", "Q1", human: false);
+        using var client = new HttpClient(handler);
+        using var reconciler = new WikidataReconciler(client, new WikidataReconcilerOptions
+        {
+            UserAgent = "Tuvima.Tests/1 (https://github.com/Tuvima/tuvima-library)",
+            EnableResponseCaching = false
+        });
+        var logger = new CapturingLogger<ReconciliationAdapter>();
+        var adapter = new ReconciliationAdapter(new ReconciliationProviderConfig(), handler,
+            logger, new FuzzyMatchingService(), reconciler: reconciler);
+
+        var claims = await adapter.FetchAsync(new ProviderLookupRequest
+        {
+            EntityType = EntityType.Person,
+            PreResolvedQid = "Q1"
+        });
+
+        Assert.False(handler.ArticleRequested);
+        Assert.DoesNotContain(claims, claim => claim.Key is "biography" or "wikipedia_url");
+        Assert.Contains(logger.Messages, message => message.Contains("human identity was unverified", StringComparison.Ordinal));
+        Assert.DoesNotContain(logger.Messages, message => message.Contains("Q1", StringComparison.Ordinal));
+    }
+
     // Synthetic identifiers isolate the article check from changes in the public catalogue.
     [Theory]
     [InlineData("Alex Pettyfer", "Alex Pettyfer (actor)", "Q1", true)]
@@ -114,7 +140,7 @@ public sealed class PersonArticleIngestionTests
             int currentDepth = 0, int maxDepth = 1, CancellationToken ct = default) => Task.CompletedTask;
     }
 
-    private sealed class ArticleHandler(string name, string target, string item) : HttpMessageHandler, IHttpClientFactory
+    private sealed class ArticleHandler(string name, string target, string item, bool human = true) : HttpMessageHandler, IHttpClientFactory
     {
         public bool ArticleRequested { get; private set; }
         public HttpClient CreateClient(string clientName) => new(this, false);
@@ -144,6 +170,10 @@ public sealed class PersonArticleIngestionTests
                 "claims":{"P31":[{"rank":"normal","type":"statement","mainsnak":{"property":"P31","snaktype":"value",
                 "datatype":"wikibase-item","datavalue":{"type":"wikibase-entityid","value":{"id":"Q5","numeric-id":5,"entity-type":"item"}}}}]}}}}
                 """.Replace("NAME", name);
+            if (!human && !article)
+            {
+                json = json.Replace("Q5", "Q215380").Replace("\"numeric-id\":5", "\"numeric-id\":215380");
+            }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) });
         }
     }

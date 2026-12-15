@@ -246,11 +246,10 @@ public sealed partial class ReconciliationAdapter
         }
         else
         {
-            _logger.LogDebug("Skipped Wikipedia biography for {Qid} because human identity was unverified", qid);
+            _logger.LogDebug("Skipped Wikipedia biography because human identity was unverified");
         }
 
-        _logger.LogInformation("{Provider}: fetched {Count} person claims for QID {QID}",
-            Name, claims.Count, qid);
+        _logger.LogInformation("Fetched {Count} Wikidata person claims", claims.Count);
 
         return claims;
     }
