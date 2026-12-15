@@ -1,7 +1,10 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Services.View;
+using MediaEngine.Application.Display;
+using MediaEngine.Application.Extras;
 using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
+using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage.Contracts;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +23,7 @@ public static partial class ViewEndpoints
 
     private static void MapDocumentFiling(RouteGroupBuilder group)
     {
+        MapMediaDocuments(group);
         group.MapGet("/documents/inbox-summary", async (string? scope, Guid? scopeProfileId,
             IViewRequestProfileContext identity, IViewProfileRepository preferences, IViewScopeResolver resolver,
             IViewResourceAuthorizationService authorization, IDocumentFilingRepository filing, CancellationToken ct) =>
@@ -149,5 +153,65 @@ public static partial class ViewEndpoints
         {
             return CatalogueFailure(exception);
         }
+    }
+
+    private static void MapMediaDocuments(RouteGroupBuilder group)
+    {
+        group.MapGet("/documents/attachments", async (string scope, string? q,
+            IViewRequestProfileContext identity, IViewProfileRepository preferences, IViewScopeResolver resolver,
+            IViewResourceAuthorizationService authorization, [FromServices] IDisplayProjectionReadService display,
+            [FromServices] SupportingFileSearchService documents, CancellationToken ct) =>
+        {
+            if (scope is not ("mine" or "shared"))
+            {
+                return ApiErrors.BadRequest("Choose Mine or Shared.");
+            }
+
+            var (access, refusal) = await ResolveCatalogueAccessAsync(scope, null, true, identity, preferences, resolver, authorization, ct);
+            if (access is null)
+            {
+                return refusal!;
+            }
+
+            if (access.Authority.PrincipalKind != PrincipalKind.Human)
+            {
+                return ApiErrors.Forbidden("Sign in as a person to use media documents.");
+            }
+
+            var rows = await display.LoadWorksAsync(ct);
+            return Results.Ok(await documents.DocumentsAsync(access.Authority.ActiveProfileId!.Value, rows, q, ct));
+        }).WithName("GetMediaDocuments").Produces<IReadOnlyList<MediaDocumentDto>>();
+
+        group.MapPut("/documents/attachments/{id:guid}/tag", async (Guid id, string scope, MediaDocumentTagRequest request,
+            IViewRequestProfileContext identity, IViewProfileRepository preferences, IViewScopeResolver resolver,
+            IViewResourceAuthorizationService authorization, [FromServices] IDisplayProjectionReadService display,
+            [FromServices] SupportingFileSearchService documents, [FromServices] IItemExtraRepository extras, CancellationToken ct) =>
+        {
+            if (scope is not ("mine" or "shared") || string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 64)
+            {
+                return ApiErrors.BadRequest("Choose Mine or Shared and enter a tag of up to 64 characters.");
+            }
+
+            var (access, refusal) = await ResolveCatalogueAccessAsync(scope, null, true, identity, preferences, resolver, authorization, ct);
+            if (access is null)
+            {
+                return refusal!;
+            }
+
+            if (access.Authority.PrincipalKind != PrincipalKind.Human)
+            {
+                return ApiErrors.Forbidden("Sign in as a person to use media documents.");
+            }
+
+            var profileId = access.Authority.ActiveProfileId!.Value;
+            var rows = await documents.DocumentsAsync(profileId, await display.LoadWorksAsync(ct), null, ct);
+            if (!rows.Any(row => row.ExtraId == id))
+            {
+                return ApiErrors.NotFound("The document is unavailable.");
+            }
+
+            await extras.SetDocumentTagAsync(profileId, id, request.Name, request.Present, ct);
+            return Results.NoContent();
+        }).WithName("SetMediaDocumentTag").Produces(StatusCodes.Status204NoContent);
     }
 }
