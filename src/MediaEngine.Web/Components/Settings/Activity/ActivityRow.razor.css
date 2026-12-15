@@ -14,12 +14,12 @@
     min-width: 0;
     align-items: center;
     column-gap: var(--tl-space-3, 12px);
-    grid-template-columns: var(--activity-columns, 5.5rem 3.25rem minmax(11rem, 2.4fr) 6.5rem 5.5rem 4rem 5.5rem minmax(5rem, 1fr) 11.5rem);
+    grid-template-columns: var(--activity-columns, 5.5rem 9rem minmax(11rem, 2.4fr) 6.5rem 5.5rem 4rem 5.5rem minmax(5rem, 1fr) 11.5rem);
     padding: var(--tl-space-2, 8px);
 }
 
 .activity-row--person > .activity-row__line {
-    grid-template-columns: var(--activity-columns-person, 5.5rem 3.25rem minmax(11rem, 2.4fr) 6.5rem 5.5rem 4rem 5.5rem minmax(5rem, 1fr) minmax(5rem, 0.8fr) 11.5rem);
+    grid-template-columns: var(--activity-columns-person, 5.5rem 9rem minmax(11rem, 2.4fr) 6.5rem 5.5rem 4rem 5.5rem minmax(5rem, 1fr) minmax(5rem, 0.8fr) 11.5rem);
 }
 
 .activity-row__time,
@@ -72,29 +72,32 @@
 }
 
 .activity-row__image {
-    object-fit: cover;
+    object-fit: contain;
+}
+
+.activity-row__art:has(.activity-row__collage) {
+    width: 9rem;
+    background: transparent;
 }
 
 .activity-row__collage {
-    display: grid;
-    gap: 1px;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: minmax(0, 1fr);
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }
 
-.activity-row__collage--1 {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-.activity-row__collage--2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.activity-row__actions ::deep [data-activity-toggle="songs"] {
+    min-width: 44px;
+    min-height: 44px;
 }
 
 .activity-row__cover {
     display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+    min-width: 0;
+    max-width: 100%;
+    width: auto;
+    height: 2.5rem;
+    object-fit: contain;
 }
 
 .activity-row__placeholder {
@@ -218,7 +221,7 @@
 }
 
 /* A phone: rows stack. The picture and title lead, then the time, then the details wrap; the buttons are full width (D19). */
-@media (max-width: 840px) {
+@media (max-width: 1200px) {
     .activity-row__line,
     .activity-row--person > .activity-row__line {
         grid-template-columns: 3.5rem minmax(0, 1fr);
@@ -235,6 +238,12 @@
         align-self: start;
         width: 3.5rem;
         height: 3.5rem;
+    }
+
+    .activity-row__line:has(.activity-row__collage),
+    .activity-row--person > .activity-row__line:has(.activity-row__collage) {
+        grid-template-areas: "art art" "title actions" "time actions" "details details";
+        grid-template-columns: minmax(0,1fr) auto;
     }
 
     .activity-row__title {

@@ -84,6 +84,20 @@ public sealed class MusicBrainzReleaseSearchTests
     }
 
     [Fact]
+    public async Task EmptyEditionSearchRetriesBaseAlbumThenRecording()
+    {
+        var http = new FakeHttp(request => request.RequestUri!.AbsolutePath.EndsWith("/recording", StringComparison.Ordinal)
+            ? Json(RecordingSearch) : Json("""{"releases":[]}"""));
+        var releases = await Client(http).SearchReleasesAsync("The Tides", "Low Water (Deluxe)", "Harbor Lights", 10, CancellationToken.None);
+
+        Assert.Equal([ReleaseA, ReleaseB], releases!.Select(row => row.ReleaseId));
+        Assert.Equal(3, http.Requests.Count);
+        Assert.Contains("Deluxe", http.Requests[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("Deluxe", http.Requests[1], StringComparison.Ordinal);
+        Assert.Contains("/recording?", http.Requests[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ASongSearchWithNoAlbum_ListsTheReleasesItsRecordingsAppearOn_EachOnce()
     {
         var http = new FakeHttp(_ => Json(RecordingSearch));

@@ -1,5 +1,10 @@
 /* The Match tab (universal editor v6): the source selector on its own line, the search row on the shared form row, the "Your file" bar, the current match
    and the compact search. */
+.tl-match__saved {
+    overflow-wrap: anywhere;
+    margin: 0;
+}
+
 .tl-match__source {
     display: flex;
     align-items: center;

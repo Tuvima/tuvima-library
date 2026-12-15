@@ -6,6 +6,7 @@ using MediaEngine.Application.Libraries.Moves;
 using MediaEngine.Application.Matching;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Matching;
+using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
@@ -374,6 +375,7 @@ public sealed class EditSessionMatchHandlerTests : IDisposable
         var song = BestOfSong("Paranoid Android", 4, Files.Managed, out var oldPath, out var asset);
         var bestOf = _world.Work(song).Parent!.Value;
         var (karmaPolice, _, _) = _world.AddChild(bestOf, "Music", "Karma Police", 5);
+        _world.Put(okComputer, BridgeIdKeys.MusicBrainzReleaseId, "0b1c2d3e-0000-4000-8000-000000000001");
         var candidate = EditorMatchCandidates.ForMusicTrack(
             "0b1c2d3e-0000-4000-8000-000000000001", "0b1c2d3e-0000-4000-8000-000000000002", "OK Computer", "Radiohead", "1997", true,
             "0b1c2d3e-0000-4000-8000-000000000003", "Paranoid Android", "Radiohead", disc: 2, track: 3, lengthSeconds: 387, disambiguation: "2017 remaster");
@@ -469,7 +471,7 @@ public sealed class EditSessionMatchHandlerTests : IDisposable
             _world.Service,
             _world.Repository,
             new ItemCanonicalRepository(_world.Database, NullLogger<ItemCanonicalRepository>.Instance),
-            Files.Organizer).PlanAsync(item, candidate, LibraryMoveTestWorld.Actor, LibraryMoveTestWorld.Everything);
+            Files.Organizer, new CanonicalValueRepository(_world.Database)).PlanAsync(item, candidate, LibraryMoveTestWorld.Actor, LibraryMoveTestWorld.Everything);
 
     // ----- helpers ---------------------------------------------------------------------------------------------------------------
 

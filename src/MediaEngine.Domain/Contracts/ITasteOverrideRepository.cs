@@ -7,6 +7,9 @@ namespace MediaEngine.Domain.Contracts;
 /// </summary>
 public interface ITasteOverrideRepository
 {
+    /// <summary>Counts explicit reactions to visible items for this profile.</summary>
+    Task<(int Likes, int Dislikes)> GetRatingCountsAsync(Guid profileId, CancellationToken ct = default);
+
     /// <summary>Every override for the given profiles. <see langword="null"/> means every profile.</summary>
     Task<IReadOnlyList<TasteOverride>> ListAsync(IReadOnlyCollection<Guid>? profileIds, CancellationToken ct = default);
 

@@ -105,6 +105,10 @@
     else
     {
         var misfits = _result.Lines.Where(line => !line.Fits).ToList();
+        @if (!string.IsNullOrWhiteSpace(_message))
+        {
+            <AppAlert Severity="AppSeverity.Warning" Dense="true" data-testid="group-match-message">@_message</AppAlert>
+        }
         <p data-testid="group-match-summary">@L["EditorGroupMatchPanel_Summary", _result.Lines.Count - misfits.Count, _result.Lines.Count, _result.TargetLabel]</p>
         @if (misfits.Count > 0)
         {
@@ -380,6 +384,13 @@
         var mediaType = _result.SubjectMediaType ?? string.Empty;
         var scope = _result.SubjectScopeId ?? string.Empty;
         var group = _result.SubjectTargetGroup ?? string.Empty;
+        if (!IsEpisodes && _result.Lines.FirstOrDefault(line => _ticked.Contains(line.EntityId)
+            && line.Candidate is not null && (line.Placement is null || line.Placement.AlbumUnresolved)) is { } blocked)
+        {
+            _message = blocked.Placement?.BlockedReason ?? L["EditorMatchPanel_CheckAlbum"].Value;
+            return;
+        }
+
         var seriesFirst = new List<string>();
         foreach (var line in _result.Lines.Where(line => _ticked.Contains(line.EntityId) && line.Candidate is not null).ToList())
         {
