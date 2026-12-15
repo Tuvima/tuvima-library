@@ -31,6 +31,7 @@ public static class PersonEndpoints
 
         group.MapPost("/{id:guid}/match", PersonMatchEndpoint.MatchAsync)
             .WithName("MatchPerson")
+            .Produces<PersonMatchResult>(StatusCodes.Status200OK)
             .RequireEffectiveAdministrator();
 
         // GET /persons/{id} — person detail including local headshot availability.
