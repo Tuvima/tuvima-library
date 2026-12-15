@@ -19,7 +19,7 @@
 
 .provider-credits h1 {
     margin-block: .25rem .75rem;
-    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-size: var(--tl-type-hero-size);
 }
 
 .provider-credits h2 {

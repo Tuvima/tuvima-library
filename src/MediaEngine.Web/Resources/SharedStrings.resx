@@ -18420,6 +18420,18 @@
   <data name="Credits_Packages" xml:space="preserve">
     <value>Browse packages and versions</value>
   </data>
+  <data name="Credits_FontInter" xml:space="preserve">
+    <value>Inter · SIL OFL 1.1</value>
+  </data>
+  <data name="Credits_FontBrand" xml:space="preserve">
+    <value>Tuvima Sans · SIL OFL 1.1</value>
+  </data>
+  <data name="Credits_FontMerriweather" xml:space="preserve">
+    <value>Merriweather · SIL OFL 1.1</value>
+  </data>
+  <data name="Credits_FontMono" xml:space="preserve">
+    <value>JetBrains Mono · SIL OFL 1.1</value>
+  </data>
   <data name="Credits_Fonts" xml:space="preserve">
     <value>Fonts and icons</value>
   </data>
@@ -18436,7 +18448,7 @@
     <value>Project roles and license details</value>
   </data>
   <data name="Credits_Editions" xml:space="preserve">
-    <value>Book, audiobook and comic catalogs help identify editions, issues and cover art.</value>
+    <value>These services identify book and audiobook editions, comic issues and cover art.</value>
   </data>
   <data name="Credits_ListNotice" xml:space="preserve">
     <value>MDBList and Trakt provide lists and ratings.</value>

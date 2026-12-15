@@ -20,16 +20,21 @@ public static class DetailWorkReadRepository
     }
 
     public static Guid? FindDescriptionProvider(
-        IDbConnection connection, Guid owner, string key, string text, CancellationToken ct) =>
-        connection.QuerySingleOrDefault<Guid?>(new CommandDefinition(
+        IDbConnection connection, Guid owner, string key, string text, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return connection.QuerySingleOrDefault<Guid?>(new CommandDefinition(
             "SELECT winning_provider_id FROM canonical_values WHERE entity_id = @owner AND key = @key AND value = @text;",
             new { owner = GuidSql.ToBlob(owner), key, text }, cancellationToken: ct));
+    }
 
     // TV series IDs live on the parent. The episode ID and the borrowed show text
     // must belong to the same provider and file, even for multi-edition episodes.
     public static Guid? FindEpisodeSynopsisProvider(
-        IDbConnection connection, Guid show, Guid episode, string text, CancellationToken ct) =>
-        connection.QuerySingleOrDefault<Guid?>(new CommandDefinition(
+        IDbConnection connection, Guid show, Guid episode, string text, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return connection.QuerySingleOrDefault<Guid?>(new CommandDefinition(
             """
             WITH candidate AS (
                 SELECT cv.entity_id, cv.value, cv.winning_provider_id
@@ -53,11 +58,18 @@ public static class DetailWorkReadRepository
             """,
             new
             {
-                show = GuidSql.ToBlob(show), episode = GuidSql.ToBlob(episode), text,
+                show = GuidSql.ToBlob(show),
+                episode = GuidSql.ToBlob(episode),
+                text,
                 key = MetadataFieldConstants.ShowDescription,
-                tvdb = WellKnownProviders.Tvdb, tvSeries = BridgeIdKeys.TvdbId, tvEpisode = BridgeIdKeys.TvdbEpisodeId,
-                tmdb = WellKnownProviders.Tmdb, tmSeries = BridgeIdKeys.TmdbId, tmEpisode = BridgeIdKeys.TmdbEpisodeId,
+                tvdb = WellKnownProviders.Tvdb,
+                tvSeries = BridgeIdKeys.TvdbId,
+                tvEpisode = BridgeIdKeys.TvdbEpisodeId,
+                tmdb = WellKnownProviders.Tmdb,
+                tmSeries = BridgeIdKeys.TmdbId,
+                tmEpisode = BridgeIdKeys.TmdbEpisodeId,
             }, cancellationToken: ct));
+    }
 
     /// <summary>Every single-valued canonical value of one record.</summary>
     public static Task<IEnumerable<CanonicalPair>> QueryCanonicalPairsAsync(IDbConnection conn, byte[] entityIdBlob, CancellationToken ct)
