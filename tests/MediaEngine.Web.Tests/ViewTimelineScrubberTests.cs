@@ -7,6 +7,19 @@ namespace MediaEngine.Web.Tests;
 public sealed class ViewTimelineScrubberTests : AsyncBunitContext
 {
     [Fact]
+    public void PhoneCanJumpToTheSameMonthInAnotherYear()
+    {
+        ViewTimelineBucketDto? jumped = null;
+        ViewTimelineBucketDto[] buckets = [Bucket(2026, 3), Bucket(2025, 9), Bucket(2025, 3)];
+        var cut = Render<ViewTimelineScrubber>(p => p.Add(c => c.Buckets, buckets)
+            .Add(c => c.ActiveYear, 2026).Add(c => c.ActiveMonth, 3)
+            .Add(c => c.OnJump, value => jumped = value));
+
+        cut.Find("select").Change("2025/3");
+        Assert.Equal(Bucket(2025, 3), jumped);
+    }
+
+    [Fact]
     public void OnlyActiveYearsPopulatedMonthsAppearAndMonthClickJumps()
     {
         ViewTimelineBucketDto? jumped = null;

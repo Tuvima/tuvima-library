@@ -1089,12 +1089,13 @@ public sealed partial class EngineApiClient : IEngineApiClient, IDisposable
     }
 
     public async Task<(List<LibraryItemHistoryDto> Items, string? Error)> GetItemHistoryWithStatusAsync(
-        Guid entityId, CancellationToken ct = default)
+        Guid entityId, CancellationToken ct = default, bool detailed = false, long? beforeId = null)
     {
         try
         {
             var result = await _http.GetFromJsonAsync<List<MediaEngine.Contracts.Items.LibraryItemHistoryDto>>(
-                $"/library/items/{entityId}/history", ct);
+                $"/library/items/{entityId}/history?detailed={detailed}" +
+                (beforeId is { } cursor ? $"&beforeId={cursor}" : ""), ct);
             return (result?.Select(item => new LibraryItemHistoryDto
             {
                 Id = item.Id,

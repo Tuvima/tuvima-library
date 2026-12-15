@@ -25,6 +25,34 @@ public sealed class LibraryItemCurationRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task ProcessingNoisePreservesMilestonesAndRawPagesWithTiedTimes()
+    {
+        var album = await SeedWorkAsync("Album", "C:/library/album.flac", "Music");
+        using var connection = _database.CreateConnection();
+        await connection.ExecuteAsync("""
+            INSERT INTO system_activity (occurred_at, action_type, entity_id)
+            VALUES ('2026-01-01T12:00:00Z', 'ArtworkWritebackFailed', @WorkId),
+                   ('2026-01-01T12:00:00Z', 'MetadataManualOverride', @WorkId),
+                   ('2026-01-01T12:00:00Z', 'MatchUpdated', randomblob(16));
+            WITH RECURSIVE steps(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM steps WHERE n < 250)
+            INSERT INTO system_activity (occurred_at, action_type, entity_id)
+            SELECT '2026-01-02T12:00:00Z', 'FileHashed', @AssetId FROM steps;
+            """, new { album.WorkId, album.AssetId });
+
+        var milestones = await _repository.GetHistoryAsync(album.WorkId);
+        Assert.Equal(3, milestones.Count);
+        Assert.Equal("250 processing steps", milestones[0].Label);
+        Assert.Equal("MetadataManualOverride", milestones[1].EventType);
+        Assert.Equal("ArtworkWritebackFailed", milestones[2].EventType);
+
+        var first = await _repository.GetHistoryAsync(album.WorkId, detailed: true);
+        Assert.Equal(201, first.Count);
+        var second = await _repository.GetHistoryAsync(album.WorkId, detailed: true, beforeId: long.Parse(first[199].Id));
+        Assert.Equal(first[200].Id, second[0].Id);
+        Assert.Equal(252, first.Take(200).Concat(second).Select(row => row.Id).Distinct().Count());
+    }
+
+    [Fact]
     public async Task History_IsTypedForAWorkWithAssetActivity()
     {
         var seeded = await SeedWorkAsync("History", "C:/library/history.epub", "Books");
