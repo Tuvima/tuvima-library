@@ -556,9 +556,26 @@ await check('tap zones, keys and swipe turn pages; the centre toggles the bars',
     const afterSwipe = await lastRelocation(page);
     assert(afterSwipe[2] > afterLeft[2], `swipe did not advance (${afterLeft[2]} -> ${afterSwipe[2]})`);
 
-    count = await page.evaluate(() => window.events.filter(e => e[0] === 'OnToggleChrome').length);
+    const chrome = () => page.evaluate(() => document.getElementById('shell').dataset.chrome);
+    await waitFor(async () => await chrome() === 'hidden', { label: 'bars auto-hide' });
     await page.mouse.click(width * 0.5, height * 0.5);
-    await waitFor(async () => (await page.evaluate(() => window.events.filter(e => e[0] === 'OnToggleChrome').length)) > count, { label: 'centre tap' });
+    await waitFor(async () => await chrome() === 'shown', { label: 'centre tap' });
+    await page.mouse.click(width * 0.5, height * 0.5);
+    await waitFor(async () => await chrome() === 'hidden', { label: 'second centre tap' });
+    await page.mouse.move(width * 0.5, 1);
+    await waitFor(async () => await chrome() === 'shown', { label: 'top edge' });
+}));
+
+await check('one tap on Close works while the other controls are hidden', () => withBook(phone, {}, async ({ page }) => {
+    const close = page.locator('.rf-close');
+    const initial = await close.boundingBox();
+    await page.locator('.rf-title').waitFor({ state: 'hidden', timeout: 8000 });
+    const hidden = await close.boundingBox();
+    assert(hidden && hidden.width >= 44 && hidden.height >= 44, 'Close lost its touch target');
+    assert(initial.x === hidden.x && initial.y === hidden.y, 'Close moved');
+    await close.evaluate(button => button.addEventListener('click', () => window.events.push(['Close'])));
+    await close.tap();
+    await waitFor(() => page.evaluate(() => window.events.some(event => event[0] === 'Close')), { label: 'Close tap' });
 }));
 
 await check('Escape asks the page to close', () => withBook(desktop, {}, async ({ page }) => {
@@ -867,13 +884,14 @@ await check('a highlight is drawn on its words, taps on it report it (and do not
     await page.evaluate(cfi => { window.br.addHighlight({ id: 'h1', cfi, color: '#EAB308' }); window.br.clearSelection(); }, cfi);
     await sleep(400);
     const [cx, cy] = centreOf(selection);
+    await waitFor(() => page.evaluate(() => document.getElementById('shell').dataset.chrome === 'hidden'), { label: 'hide before highlight tap' });
     let relocations = await relocationCount(page);
     await page.mouse.click(cx, cy);
     const tapped = await waitFor(async () => (await events(page, 'OnHighlightTapped')).at(-1), { label: 'a highlight tap' });
     assert(tapped[1] === 'h1', `tap reported ${tapped[1]}`);
     await sleep(500);
     assert((await relocationCount(page)) === relocations, 'tapping a highlight turned the page');
-    assert((await events(page, 'OnToggleChrome')).length === 0, 'tapping a highlight toggled the bars');
+    assert(await page.evaluate(() => document.getElementById('shell').dataset.chrome === 'hidden'), 'tapping a highlight toggled the bars');
 
     // Bigger text moves everything; the highlight must still sit on the same words.
     await page.evaluate(() => window.br.setAppearance({ theme: 'light', fontSize: 28, lineHeight: 1.6 }));

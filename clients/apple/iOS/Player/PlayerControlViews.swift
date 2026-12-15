@@ -59,16 +59,20 @@ struct TransportButton: View {
 /// A bare icon with a small label under it (the bottom row of the players).
 struct ToolLabel: View {
     let control: PlayerControl
+    var iconOnly = false
+    var position: String? = nil
 
     var body: some View {
         VStack(spacing: TuvimaTokens.space1) {
             Image(systemName: playerSymbol(control))
                 .font(.system(size: 20))
                 .frame(height: 28)
-            Text(control.badge ?? shortLabel)
-                .font(.caption2)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            if !iconOnly || control.badge != nil || position != nil {
+                Text(position ?? control.badge ?? shortLabel)
+                    .font(.caption2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
         }
         .foregroundStyle(control.selected ? TuvimaTokens.accentPrimaryHover : TuvimaTokens.textPrimary)
         .frame(maxWidth: .infinity, minHeight: TuvimaTokens.tapTarget + TuvimaTokens.space2)
@@ -125,6 +129,24 @@ struct PlayerTimelineView: View {
             HStack {
                 Text(dragging.map { PlayerText.time(timeline.seconds(at: $0) - timeline.start) } ?? timeline.elapsed)
                 Spacer()
+                if playback.current?.kind == .audiobook, let end = timeline.end, playback.speed > 0 {
+                    let position = dragging.map { timeline.seconds(at: $0) } ?? clock.position
+                    let minutes = Int(ceil(max(0, end - position) / playback.speed / 60))
+                    let left = "\(minutes / 60)h \(minutes % 60)m left"
+                    if chapters.isEmpty {
+                        Text(left)
+                    } else {
+                        Button {
+                            playback.updateDevice { $0.timelineWholeBook = !wholeBook }
+                            touched?()
+                        } label: {
+                            Text("\(wholeBook ? ChapterPanel.wholeBook : ChapterPanel.chapter) · \(left)")
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityHint("Switch between chapter and whole book")
+                    }
+                    Spacer()
+                }
                 Text(timeline.left)
             }
             .font(.caption.monospacedDigit())

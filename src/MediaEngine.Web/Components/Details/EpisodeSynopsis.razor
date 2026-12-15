@@ -1,0 +1,18 @@
+@namespace MediaEngine.Web.Components.Details
+@inject IStringLocalizer<SharedStrings> L
+
+<tl-episode-synopsis @key="Text" data-synopsis="@Text">
+    <p><span></span><span class="episode-action" hidden><AppRowButton Class="episode-more" OnClick="@(() => _open = true)" aria-haspopup="dialog"><span class="episode-link">@L["Common_More"].Value.ToLowerInvariant()</span></AppRowButton></span></p>
+    <div class="tl-episode-tip" popover="manual" aria-hidden="true">@Text</div>
+</tl-episode-synopsis>
+@if (_open)
+{
+    <AppDialogShell Framed="true" Visible="true" Size="Small" Title="@L["Common_ShowMore"].Value" OnClose="@(() => _open = false)">
+        <div>@Text</div>
+    </AppDialogShell>
+}
+
+@code {
+    private bool _open;
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+}

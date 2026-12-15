@@ -20,6 +20,12 @@ public sealed class ActivityRunReadService(IActivityRunStore store, IConfigurati
     {
         var limit = Math.Clamp(query.Limit <= 0 ? DefaultLimit : query.Limit, 1, MaximumLimit);
         var page = await store.ListRunsAsync(query with { Limit = limit + 1 }, ct).ConfigureAwait(false);
+        var last = await store.GetLastCompletedAsync(query.LibraryIds, ct).ConfigureAwait(false);
+        if (page.Count == 0)
+        {
+            return new ActivityRunsDto([], false, last);
+        }
+
         var names = LibraryNames();
 
         // One entry per scan: the runs of different libraries that opened in the same scan are shown together (Shy 10 Nov). With a chip picked or
@@ -27,16 +33,19 @@ public sealed class ActivityRunReadService(IActivityRunStore store, IConfigurati
         var scope = new ActivityRunScope(query.LibraryIds, query.MediaTypes);
         var narrowed = query.MediaTypes is { Count: > 0 };
         var runs = new List<ActivityRunDto>();
-        foreach (var scan in page.Take(limit).GroupBy(summary => summary.Run.EntryId))
+        var scans = page.GroupBy(summary => summary.Run.EntryId).ToList();
+        var visible = scans.Take(limit).ToList();
+        var groups = await store.ListCoversAsync(
+            visible.Select(scan => scan.Key).ToList(), scope, CoversPerRun, ct).ConfigureAwait(false);
+        foreach (var scan in visible)
         {
-            var covers = (await store.ListGroupsAsync(scan.Key, scope, 0, CoversPerRun, ct).ConfigureAwait(false))
+            var covers = groups[scan.Key]
                 .Select(group => new ActivityCoverDto(CoverUrl(group), group.MediaType, group.GroupTitle))
                 .ToList();
             runs.Add(ToDto(scan.ToList(), names, covers, narrowed));
         }
 
-        var last = await store.GetLastCompletedAsync(query.LibraryIds, ct).ConfigureAwait(false);
-        return new ActivityRunsDto(runs, page.Count > limit, last);
+        return new ActivityRunsDto(runs, scans.Count > limit, last);
     }
 
     public async Task<ActivityRunGroupsDto?> ListGroupsAsync(Guid entryId, ActivityRunScope? scope, int offset, int limit, CancellationToken ct = default)

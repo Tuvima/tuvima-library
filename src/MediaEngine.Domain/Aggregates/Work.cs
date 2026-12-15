@@ -88,6 +88,9 @@ public sealed class Work
     /// </summary>
     public int? Ordinal { get; set; }
 
+    /// <summary>The numeric series position, including fractional volumes, when loaded with a collection.</summary>
+    public double? OrdinalSort { get; set; }
+
     /// <summary>
     /// True when this Work is known to exist externally (Wikidata or a
     /// retail provider) but no file is in the library yet. Catalog Works

@@ -106,7 +106,7 @@ public sealed class PageReaderChromeTests : AsyncBunitContext
     {
         var cut = Open("pdf", withOutline: true);
 
-        Assert.Equal(["Search in this file", "Contents", "Pages", "Bookmark this page", "Bookmarks", "Reading settings", "Close"], ToolLabels(cut));
+        Assert.Equal(["Search in this file", "Contents", "Pages", "Bookmark this page", "Bookmarks", "Reading settings", "Fit to width", "Close"], ToolLabels(cut));
     }
 
     [Fact]
@@ -177,7 +177,27 @@ public sealed class PageReaderChromeTests : AsyncBunitContext
 
         Assert.Equal("Page 1 of 28", cut.Find(".pr-count").TextContent.Trim());
         var footer = cut.Find(".rf-bar--bottom");
-        Assert.Equal(["pr-track", "pr-count"], footer.Children.Select(child => child.ClassList.First()).ToArray());
+        Assert.Equal(["pr-track", "pr-count"], footer.QuerySelectorAll(".pr-track, .pr-count").Select(child => child.ClassList.First()).ToArray());
+        Assert.Equal(["Previous page", "Next page"], footer.QuerySelectorAll("button.rf-ib").Select(b => b.GetAttribute("aria-label") ?? string.Empty).ToArray());
+    }
+
+    [Fact]
+    public void RightToLeftComicsAdvanceWithTheLeftChevron()
+    {
+        var cut = Open("comic", rightToLeft: true);
+        var left = cut.Find(".rf-bar--bottom button.rf-ib");
+        Assert.Equal("Next page", left.GetAttribute("aria-label"));
+        left.Click();
+        Assert.Single(_module.Invocations["next"]);
+    }
+
+    [Fact]
+    public void PdfFitShortcutUsesTheExistingFitSetting()
+    {
+        var cut = Open("pdf");
+        cut.Find("button[aria-label='Fit to width']").Click();
+        Assert.Equal("width", Assert.Single(_module.Invocations["setFit"]).Arguments[0]);
+        Assert.Equal("true", cut.Find("button[aria-label='Fit to width']").GetAttribute("aria-pressed"));
     }
 
     [Fact]

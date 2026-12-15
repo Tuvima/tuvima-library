@@ -12,7 +12,6 @@ namespace MediaEngine.Web.Components.Navigation;
 public static class SystemActivityText
 {
     public const string IdleLabel = "Library is up to date";
-    public const string WorkingState = "Working";
     public const string IdleState = "Idle";
 
     private const int MaxTooltipItems = 3;

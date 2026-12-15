@@ -239,4 +239,7 @@
   <data name="LibraryFileHandlingTab_AFilmOrEpisodeNfoHelp" xml:space="preserve">
     <value>A small text file beside each film or episode, so Kodi, Jellyfin and Emby recognise it, in folders Library may change.</value>
   </data>
+  <data name="ReaderFrame_TapHint" xml:space="preserve">
+    <value>Tap the centre to show reading controls.</value>
+  </data>
 </root>

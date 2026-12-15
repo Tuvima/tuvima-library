@@ -31,9 +31,11 @@
 
 <link href="css/book-reader.css" rel="stylesheet" />
 
-<ReaderFrame State="FrameState" Class="@($"br-reader br-theme-{ThemeClass}")" Title="@_title" Subtitle="@_author" Tools="ReaderTools.Book"
+<ReaderFrame State="FrameState" ProfileId="PreferencesAccessor.ActiveProfileId" RightToLeft="_rtl"
+             OnPrevious="@(() => CallScriptAsync("prev"))" OnNext="@(() => CallScriptAsync("next"))"
+             Class="@($"br-reader br-theme-{ThemeClass}")" Title="@_title" Subtitle="@_author" Tools="ReaderTools.Book"
              SearchLabel="@L["BookReader_SearchInThisBook"].Value" OpenPanel="OpenTool" IsPageBookmarked="@(MyBookmarkOnPage is not null)"
-             ChromeHidden="@(!_chromeVisible)" OnClose="ExitReader" OnToolClick="OnToolClick" OnBookmarkToggle="ToggleBookmarkAsync" OnPanelClose="ClosePanelAsync">
+             OnClose="ExitReader" OnToolClick="OnToolClick" OnBookmarkToggle="ToggleBookmarkAsync" OnPanelClose="ClosePanelAsync">
 
     <Stage>
         @* The script mounts the book view in here; Blazor never puts children in it. *@
@@ -290,7 +292,7 @@
     private string? _errorCode;
     private string? _errorMessage;
     private bool _canRetry;
-    private bool _chromeVisible = true;
+    private bool _rtl;
     private bool _opened;
     private bool _exited;
     private bool _removed; // the title was deleted from the library: nothing more is saved for it
@@ -512,6 +514,7 @@
 
             _title = result.Title ?? string.Empty;
             _author = result.Author;
+            _rtl = result.Dir == "rtl";
             _fraction = result.Fraction;
             // Bookmarks from the retired reader are character offsets, highlights have no range: only positions this reader can use are shown.
             _bookmarks = (await bookmarksTask)
@@ -604,14 +607,6 @@
             ShowError(code, message);
         }
 
-        return Task.CompletedTask;
-    }
-
-    [JSInvokable]
-    public Task OnToggleChrome()
-    {
-        _chromeVisible = !_chromeVisible;
-        StateHasChanged();
         return Task.CompletedTask;
     }
 

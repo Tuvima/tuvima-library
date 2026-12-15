@@ -217,3 +217,12 @@
         padding: 8px 16px 24px;
     }
 }
+
+@media (min-width: 840px) {
+    .np__body {
+        grid-template-columns: minmax(0, 43%) minmax(0, 1fr);
+        padding-inline: max(4%, (100% - 1520px) / 2);
+    }
+    .np__cover { width: min(100%, 52dvh); }
+    .np[data-idle-player] .np__cover { width: min(100%, 62dvh); }
+}

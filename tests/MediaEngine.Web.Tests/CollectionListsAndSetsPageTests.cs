@@ -229,7 +229,7 @@ public sealed class CollectionListsAndSetsPageTests : AsyncBunitContext
     [InlineData("desktop")]
     [InlineData("tablet")]
     [InlineData("phone")]
-    public async Task SeriesOverlay_ShowsTheFullTitleAndThreeCovers(string formFactor)
+    public async Task SeriesOverlay_ShowsTheFullTitleAndSevenCovers(string formFactor)
     {
         JSInterop.SetupModule("./js/app-dialog.js").Mode = JSRuntimeMode.Loose;
         Services.AddSingleton<IDetailsOverlayHistory>(new NoHistory());
@@ -244,11 +244,11 @@ public sealed class CollectionListsAndSetsPageTests : AsyncBunitContext
             ("long", "The Chronicles of Narnia and the Adventures of the Pevensie Children"),
         })
         {
-            var model = GroupPageTests.GroupModel(null, ownedWithCovers: 5, title: title);
+            var model = GroupPageTests.GroupModel(null, ownedWithCovers: 9, title: title);
             var cut = Render<DetailsOverlayHost>(host => host
                 .AddChildContent<DetailPage>(page => page.Add(p => p.Model, model)));
             Assert.Equal(title, cut.Find(".tl-detail-hero h1").TextContent);
-            Assert.Equal(3, cut.FindAll(".group-hero-covers__cover").Count);
+            Assert.Equal(7, cut.FindAll(".group-hero-covers__cover").Count);
             Assert.Equal("+2", cut.Find(".group-hero-covers__more").TextContent);
             Assert.Equal(formFactor == "phone", cut.Find("dialog").ClassList.Contains("tl-details-overlay--sheet"));
             if (!string.IsNullOrWhiteSpace(output))

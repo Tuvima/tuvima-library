@@ -86,7 +86,7 @@ struct LyricsPanel: View {
                             }
                         } label: {
                             Text(line.text.isEmpty ? "♪" : line.text)
-                                .font(.title3.weight(index == current ? .bold : .regular))
+                                .font(.custom("InterVariable", size: 22, relativeTo: .title3).weight(index == current ? .bold : .regular))
                                 .foregroundStyle(!lyrics.synced || index == current
                                     ? TuvimaTokens.textPrimary : TuvimaTokens.textMuted)
                                 .multilineTextAlignment(.leading)

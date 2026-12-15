@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0114 delivery_history).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0115 personal_document_tags).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -2451,6 +2451,14 @@ CREATE TABLE profile_credentials (
     UNIQUE(profile_id, credential_kind)
 );
 
+CREATE TABLE profile_document_tags (
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    extra_id BLOB NOT NULL REFERENCES item_extras(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 64),
+    name_key TEXT NOT NULL,
+    PRIMARY KEY (profile_id, extra_id, name_key)
+) WITHOUT ROWID;
+
 CREATE TABLE profile_extras_settings (
     profile_id                 BLOB    NOT NULL PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
     theme_music_enabled        INTEGER NOT NULL DEFAULT 0 CHECK (theme_music_enabled IN (0, 1)),
@@ -4105,6 +4113,8 @@ CREATE INDEX idx_plugin_outbox_due ON plugin_outbox (plugin_id, next_attempt_at)
 CREATE INDEX idx_prc_expires ON provider_response_cache (expires_at);
 
 CREATE INDEX idx_prc_provider ON provider_response_cache (provider_id);
+
+CREATE INDEX idx_profile_document_tags_extra ON profile_document_tags(extra_id);
 
 CREATE INDEX idx_profile_person_preferences_person
     ON profile_person_preferences(person_id, profile_id);

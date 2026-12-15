@@ -1,6 +1,5 @@
 @page "/setup"
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
-@implements IDisposable
 @layout MediaEngine.Web.Shared.SetupWizardLayout
 @using MediaEngine.Contracts.Authentication
 @using MediaEngine.Contracts.Playback
@@ -84,6 +83,7 @@
                     break;
                 case "tools":
                     <SetupToolsStage Preflight="@_preflight" Graphics="@_graphics" Capacity="@_capacity" Benchmarking="@_capacityRunning" Error="@_preflightError" Busy="@_busy" Retry="RunPreflightManualAsync" Continue="ContinuePastToolsAsync"
+                                     RefreshTools="RefreshToolsAsync"
                                      InstallTool="InstallToolAsync" RunInstaller="RunToolInstallerAsync"
                                      Back="GoBackAsync" />
                     break;
@@ -474,12 +474,6 @@
             _preflightError = L["SetupPage_LibraryCouldNotFinishGetting"].Value;
         }
         finally { _busy = false; }
-        // A missing Required tool the Library can fetch (FFmpeg) is already downloading; show its progress until it ends.
-        if (_preflight is { Passed: true } && SetupToolRules.IsDownloadingRequiredTool(_preflight.Tools))
-        {
-            StateHasChanged();
-            await FollowToolDownloadsAsync();
-        }
         await CheckGraphicsHardwareAsync();
     }
 
@@ -561,46 +555,22 @@
         await InvokeAsync(StateHasChanged);
     }
 
-    private static readonly TimeSpan ToolPollInterval = TimeSpan.FromSeconds(1.5);
-    private readonly CancellationTokenSource _closed = new();
-
-    // Reads the tools list every moment or so while a download runs. It stops when the download ends, the Engine cannot be
-    // reached (Check again tries once more) or the person leaves the page.
-    private async Task FollowToolDownloadsAsync()
+    private async Task RefreshToolsAsync(CancellationToken token)
     {
-        var token = _closed.Token;
-        try
-        {
-            while (true)
-            {
-                var current = _preflight;
-                if (current is null || !SetupToolRules.IsDownloadingRequiredTool(current.Tools))
-                {
-                    return;
-                }
+        var current = _preflight;
+        var session = _setupSession;
+        var tools = await ApiClient.GetSetupToolRequirementsAsync(session, token);
+        if (token.IsCancellationRequested || tools is null || CurrentStep != "tools" || session != _setupSession
+            || current is null || !ReferenceEquals(current, _preflight)) return;
 
-                await Task.Delay(ToolPollInterval, token);
-                var fresh = await ApiClient.GetSetupToolRequirementsAsync(_setupSession, token);
-                if (fresh is null)
-                {
-                    return;
-                }
-
-                _preflight = current with { Tools = fresh };
-                await InvokeAsync(StateHasChanged);
-            }
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        var wasReady = SetupToolRules.IsFfmpegReady(current.Tools);
+        _preflight = current with { Tools = tools };
+        if (!wasReady && SetupToolRules.IsFfmpegReady(tools))
         {
-            // The person left the page; nothing is waiting on the result.
+            await EnsureCurrentStageDataAsync();
         }
     }
 
-    public void Dispose()
-    {
-        _closed.Cancel();
-        _closed.Dispose();
-    }
     private async Task RunPreflightManualAsync()
     {
         _preflightError = null;

@@ -9,17 +9,16 @@
 @implements IAsyncDisposable
 @inject IStringLocalizer<SharedStrings> L
 
-@* The phone's Now playing (unified player v2 D26; mockup screen 15): the expanded player itself. A top line with a collapse chevron, "Playing from ..." and
-   the "..." menu; large artwork; the title and artist on one line with Favorite, Like and Dislike at its right end (Favorite alone for an audiobook); the
-   timeline; the transport of this media with a 64 px Play; and one row of at most four tools. Everything else (Playback settings, the item actions and,
-   for music, Bookmarks) is in the "..." menu. Volume is the phone's own buttons, so there is no volume control. The tools open the same panels as the desktop
-   bar, as bottom sheets over this view; the host (ListenNowPlayingBar) owns them and every playback command, and passes them in. *@
+@* Lyrics, Queue and Chapters replace the cover without replacing the phone transport.
+   ListenNowPlayingBar supplies playback commands and hosts the remaining tool sheets. *@
 @if (Current is { } item)
 {
     <div class="playback-full-owner">
     <AppCssElement Tag="section" Class="@($"playback-full playback-full--{MediaName} playback-full--phone")"
                    aria-label="@(IsBook ? L["PlaybackFullPlayer_AudiobookPlayer"].Value : L["PlaybackFullPlayer_MusicPlayer"].Value)" tabindex="-1"
                    data-playback-full data-playback-media="@MediaName" @onkeydown="HandleKeyDown" @ref="_section">
+        <now-playing-view hidden playing="@(State.IsPlaying ? "yes" : "no")" subject="@Subject"
+                          reveal="@(_inline == PlaybackControlKey.Chapters ? _reveal.ToString() : null)"></now-playing-view>
         <header class="playback-full__top">
             <AppTooltip Text="@L["PlaybackFullPlayer_CollapsePlayer"].Value">
                 <AppRowButton Bare Type="button" Class="playback-full__collapse" AriaLabel="@L["PlaybackFullPlayer_CollapsePlayer"].Value" OnClick="CollapseAsync" data-playback-full-collapse>
@@ -35,16 +34,19 @@
         {
             <AppUndoNote Offer="StatusUndo" OnCleared="ClearStatusUndo" />
         }
-        <div class="playback-full__art" data-playback-full-art>
-            @if (!string.IsNullOrEmpty(PlaybackArtworkUrl.ForDrawnSize(item, 260)))
-            {
-                <img src="@PlaybackArtworkUrl.ForDrawnSize(item, 260)" srcset="@PlaybackArtworkUrl.SrcSetForDrawnSize(item, 260)" data-image-display="full-audio-artwork" alt="" decoding="async" />
-            }
-            else
-            {
-                <span class="playback-full__art-placeholder" aria-hidden="true"></span>
-            }
-        </div>
+        @if (_inline is null)
+        {
+            <div class="playback-full__art" data-playback-full-art>
+                @if (!string.IsNullOrEmpty(PlaybackArtworkUrl.ForDrawnSize(item, 260)))
+                {
+                    <img src="@PlaybackArtworkUrl.ForDrawnSize(item, 260)" srcset="@PlaybackArtworkUrl.SrcSetForDrawnSize(item, 260)" data-image-display="full-audio-artwork" alt="" decoding="async" />
+                }
+                else
+                {
+                    <span class="playback-full__art-placeholder" aria-hidden="true"></span>
+                }
+            </div>
+        }
         <div class="playback-full__identity" data-playback-full-identity>
             <div class="playback-full__text">
                 <div class="playback-full__title" data-overflow-tooltip="@IdentityLine.Title">@RenderLink(IdentityLine.Title, IdentityLine.TitleLinkKind, IdentityLine.TitleLinkId)</div>
@@ -69,7 +71,33 @@
                                          IsFavorite="@IsFavorite" FavoriteChanged="@FavoriteChanged" NavigationCompleted="@NavigationCompleted" />
             </div>
         </div>
+        @if (_inline is not null)
+        {
+            <div class="playback-full__content">
+                @if (_inline == PlaybackControlKey.Chapters)
+                {
+                    <PlaybackIconButton Control="@ChapterCloseControl" Surface="phone" Appearance="bare"
+                                        OnClick="@(() => _inline = null)" />
+                }
+                @switch (_inline)
+                {
+                    case PlaybackControlKey.Lyrics:
+                        <PlaybackLyrics Snapshot="@Snapshot" Commands="@Commands" LargeLines="true" ShowFollowingNote="true" />
+                        break;
+                    case PlaybackControlKey.Queue:
+                        <QueuePanel Snapshot="@Snapshot" Commands="@Commands" />
+                        break;
+                    case PlaybackControlKey.Chapters:
+                        <ChaptersPanel Snapshot="@Snapshot" Commands="@Commands" ShowIdentity="false" />
+                        break;
+                }
+            </div>
+        }
         <div class="playback-full__timeline" data-playback-full-timeline aria-label="@L["PlaybackFullPlayer_PlaybackProgress"].Value">@TimelineContent</div>
+        @if (IsBook && Snapshot.DurationSeconds > 0 && State.PlaybackRate > 0)
+        {
+            <small class="playback-full__remaining">@PlaybackTimelineLabels.TimeLeft(L, ((ChapterEnd ?? Snapshot.DurationSeconds) - Snapshot.CurrentTimeSeconds) / State.PlaybackRate)</small>
+        }
         <div class="playback-full__transport" role="group" aria-label="@(IsBook ? L["Common_AudiobookControls"].Value : L["PlaybackFullPlayer_MusicPlayer"].Value)" data-playback-full-transport>
             @foreach (var control in TransportControls)
             {
@@ -92,7 +120,7 @@
                 }
             }
         </div>
-        <PlaybackToolRow Tools="@ToolControls" AriaLabel="@L["PlaybackFullPlayer_PhoneTools"].Value" HostedTools="@HostedTools" ToolContent="@ToolContent"
+        <PlaybackToolRow Tools="@ToolControls" AriaLabel="@L["PlaybackFullPlayer_PhoneTools"].Value" HostedTools="@HostedTools" ToolContent="@FullTool"
                          OnTransport="@OnTransport" OnTool="@OnTool" />
     </AppCssElement>
     </div>
@@ -135,6 +163,7 @@
     [Parameter] public Func<bool>? IsCurrent { get; set; }
 
     /// <summary>The timeline (the host passes its PlaybackSeekRail so the bar and this view show the same chapter or book scope).</summary>
+    [Parameter] public double? ChapterEnd { get; set; }
     [Parameter] public RenderFragment? TimelineContent { get; set; }
 
     /// <summary>Extra attributes for the Play button (the audio bar's start-on-gesture data).</summary>
@@ -147,6 +176,46 @@
 
     /// <summary>The Playback settings panel the "..." menu opens (unified player v2 D14).</summary>
     [Parameter] public RenderFragment<PlaybackAnchoredPanel>? SettingsPanel { get; set; }
+
+    private PlaybackControlKey? _inline;
+    private PlaybackControlKey? _beforeQueue;
+    private long _reveal;
+    private PlaybackControlDefinition ChapterCloseControl => PlaybackControlCatalog.BuildBarTools(Media, State)
+        .Single(control => control.Key == PlaybackControlKey.Close) with { AriaLabel = L["Common_Close"].Value };
+
+    private RenderFragment<PlaybackControlDefinition> FullTool => control => @<text>
+        @if (control.Key is PlaybackControlKey.Lyrics or PlaybackControlKey.Queue or PlaybackControlKey.Chapters)
+        {
+            <PlaybackIconButton Control="@(control with { IsSelected = _inline == control.Key })"
+                                Surface="phone" Appearance="bare" OnClick="@(() => SelectInline(control.Key))" />
+        }
+        else if (ToolContent is not null)
+        {
+            @ToolContent(control)
+        }
+    </text>;
+
+    private void SelectInline(PlaybackControlKey key)
+    {
+        Services.GetService<PlaybackTransientToolCoordinator>()?.Close();
+        if (key == PlaybackControlKey.Chapters)
+        {
+            _inline = key;
+            _reveal++;
+            return;
+        }
+        if (key == PlaybackControlKey.Queue)
+        {
+            if (_inline == key) _inline = _beforeQueue;
+            else
+            {
+                _beforeQueue = _inline;
+                _inline = key;
+            }
+            return;
+        }
+        _inline = _inline == key ? null : key;
+    }
 
     private AppCssElement? _section;
     private IJSObjectReference? _focusModule;
@@ -175,7 +244,16 @@
     }
 
     private IReadOnlyList<PlaybackControlDefinition> TransportControls => PlaybackControlCatalog.BuildPhoneTransport(Media, State);
-    private IReadOnlyList<PlaybackControlDefinition> ToolControls => PlaybackControlCatalog.BuildPhoneTools(Media, State);
+    private IReadOnlyList<PlaybackControlDefinition> ToolControls
+    {
+        get
+        {
+            var tools = PlaybackControlCatalog.BuildPhoneTools(Media, State);
+            return _inline == PlaybackControlKey.Queue
+                ? tools.Where(tool => tool.Key is not (PlaybackControlKey.Shuffle or PlaybackControlKey.Repeat)).ToArray()
+                : tools;
+        }
+    }
 
     // Music Bookmarks live in the "..." menu on a phone (the audiobook row has its own Bookmarks tool).
     private RenderFragment MenuRows => builder =>
@@ -238,7 +316,12 @@
     {
         if (_subject == Subject) return;
         _subject = Subject;
-        // A different song or book closes whatever panel was open for the last one.
+        if (IsBook || _inline == PlaybackControlKey.Chapters)
+        {
+            _inline = null;
+            _beforeQueue = null;
+        }
+        // Keep music views across tracks, but dismiss transient tools for the old item.
         Services.GetService<PlaybackTransientToolCoordinator>()?.Close();
     }
 

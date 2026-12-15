@@ -95,7 +95,7 @@ public static class MediaEditorDetailsPresenter
     {
         "title", "show_name", "episode_title", "season_title", "issue_title", "album", "series", "original_title", "sort_title", "release_date", "year", "original_release_date", "original_release_year", "original_publication_date", "original_publication_year",
         "publication_date", "publication_year", "air_date", "last_air_date", "first_air_date", "runtime", "duration", "rating", "content_rating", "language",
-        "description", "episode_description", "issue_description", "tagline", "genre", "custom_tags", "series_position", "issue_number", "track_number", "disc_number", "season_number", "episode_number", "page_count"
+        "show_cast", "show_creators", "description", "episode_description", "issue_description", "tagline", "genre", "custom_tags", "series_position", "issue_number", "track_number", "disc_number", "season_number", "episode_number", "page_count"
     };
 
     private static readonly HashSet<string> MultiValueKeys = new(StringComparer.OrdinalIgnoreCase)
@@ -142,7 +142,12 @@ public static class MediaEditorDetailsPresenter
         foreach (var spec in specs)
         {
             var fieldKey = spec.Key;
-            var overrideKey = ResolveOverrideKey(fieldKey);
+            var overrideKey = (type, scopeId, fieldKey) switch
+            {
+                ("TV", "series", "cast_member") => "show_cast",
+                ("TV", "series", "creator") => "show_creators",
+                _ => ResolveOverrideKey(fieldKey),
+            };
             var resolved = Resolve(fieldKey, overrideKey, snapshot, parent, scopesById, type, inheritable, draft, profileOverrides, preferredFieldOwnerEntityId);
             if (resolved is null)
             {
@@ -159,8 +164,8 @@ public static class MediaEditorDetailsPresenter
             }
             // The sort title is the person's own, so it is offered even when nothing is set yet (it sorts by the title until then),
             // but only where it can be edited.
-            var offerBlank = string.Equals(spec.Key, "sort_title", StringComparison.OrdinalIgnoreCase)
-                             && activeScope.CanEditFields && allowed.Contains("sort_title");
+            var offerBlank = (overrideKey is "sort_title" or "show_cast" or "show_creators")
+                             && activeScope.CanEditFields && allowed.Contains(overrideKey);
             if (resolved is null && offerBlank)
             {
                 resolved = new FieldValue(string.Empty, "Canonical", null, null, false, false);
@@ -502,7 +507,7 @@ public static class MediaEditorDetailsPresenter
     private static string ResolveOverrideKey(string sourceKey) => sourceKey.ToLowerInvariant() switch
     {
         "show_name" or "episode_title" or "season_title" or "issue_title" or "album" => "title",
-        "episode_description" or "issue_description" => "description",
+        "show_description" or "episode_description" or "issue_description" => "description",
         _ => sourceKey,
     };
 
@@ -524,6 +529,7 @@ public static class MediaEditorDetailsPresenter
         (mediaType, scopeId, key) switch
         {
             ("Music", "album", "album_artist") => ["artist"],
+            ("TV", "series", "description") => ["show_description", "overview"],
             ("TV", "series", "show_name") => ["title"],
             ("TV", "season", "season_title") => ["title"],
             ("TV", "episode", "episode_title") => ["title"],

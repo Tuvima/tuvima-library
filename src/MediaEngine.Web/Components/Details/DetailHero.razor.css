@@ -71,6 +71,41 @@
 }
 
 /* A group's facts as pills in words (square corners, as every pill). */
+.group-formats, .group-feature {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--tl-space-2);
+    margin-top: var(--tl-space-2);
+}
+
+.group-feature a {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--tl-text-primary);
+}
+
+.group-feature small {
+    color: var(--tl-text-secondary);
+    white-space: nowrap;
+}
+
+:is(.group-formats, .group-feature) ::deep button {
+    justify-content: center;
+    gap: var(--tl-space-1);
+    min-height: 48px;
+    min-width: 48px;
+    padding: var(--tl-space-2);
+    border-radius: var(--tl-radius-md);
+    background: var(--tl-bg-surface);
+}
+
+.group-formats ::deep button[aria-pressed="true"] {
+    background: var(--tl-accent-primary-active);
+    color: var(--tl-text-on-accent);
+}
+
 .tl-detail-group-pills {
     display: flex;
     flex-wrap: wrap;

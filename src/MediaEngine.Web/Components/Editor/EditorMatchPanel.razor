@@ -38,6 +38,29 @@
             </p>
         }
 
+        @if (IsEntireShow && _previewFailed)
+        {
+            <AppAlert Severity="AppSeverity.Warning">@L["EditorMatchPanel_IncompleteShow"]</AppAlert>
+        }
+        @if (IsEntireShow && _showPreview is { } preview)
+        {
+            <section data-testid="show-child-preview">
+                <strong>@preview.ShowName</strong>
+                @{ var seasonCount = preview.Files.Select(file => file.Season).OfType<int>().Distinct().Count(); }
+                <p>@L["EditorMatchPanel_ShowSummary", seasonCount, preview.EpisodeCount, preview.Files.Count]</p>
+                @foreach (var season in preview.Files.GroupBy(file => file.Season).OrderBy(group => group.Key))
+                {
+                    <details open="@season.Any(file => file.Problem is not null)">
+                        <summary>@L["Common_Season"] @(season.Key?.ToString() ?? "—") · @season.Count()</summary>
+                        @foreach (var file in season)
+                        {
+                            <p>@file.FileName · E@(file.Number ?? "—") → @(file.Problem ?? file.Target)</p>
+                        }
+                    </details>
+                }
+            </section>
+        }
+
         @if (FlowOwnsRow)
         {
             @FlowHost()
@@ -70,7 +93,11 @@
     private Guid _startedFor;
     private bool _loading;
     private bool _wikidata;
+    [Parameter] public string? ShowCover { get; set; }
+
     private bool _changing;
+    private ShowChildRematchPreviewDto? _showPreview;
+    private bool _previewFailed;
     private bool _searching;
     private string? _kind;
     private string _provider = string.Empty;
@@ -140,6 +167,8 @@
         && Session.Pending.Changes.Any(change => change.Kind == EditSessionChangeKinds.MatchRemoval && change.EntityId == Subject.EntityId);
 
     // A show page and an episode page use the TV flow, a song uses the music flow; every other kind uses the search below.
+    private bool IsEntireShow => UsesTvBrowser && Subject?.ScopeId == "series";
+
     private bool UsesTvBrowser => Subject is not null && EditorTvMatchCandidates.UsesBrowser(Subject.MediaType, Subject.ScopeId);
 
     // An item with no provider of its own can still offer a box (a local video: paste a YouTube link or ID), so the row follows what the Engine sent.
@@ -210,6 +239,8 @@
         _changing = false;
         _searching = false;
         _current = null;
+        _showPreview = null;
+        _previewFailed = false;
         _setup = null;
         _tvContext = null;
         _found = null;
@@ -359,6 +390,8 @@
 
     private void CancelChange()
     {
+        _previewFailed = false;
+        _showPreview = null;
         _albumProblem = null;
         _changing = false;
         _found = null;
@@ -479,6 +512,15 @@
                 return;
             }
 
+            if (IsEntireShow)
+            {
+                var preview = await Api.PreviewShowChildRematchAsync(id, candidate.ProviderItemId ?? string.Empty);
+                if (Subject?.EntityId != id || Session is not { IsActive: true }) return;
+                _showPreview = preview;
+                _previewFailed = preview is null || preview.Blocked;
+                if (_previewFailed) return;
+            }
+
             _seriesFirst = false;
             Unstage(EditSessionChangeKinds.MatchRemoval);
             Session.Pending.SetTarget(
@@ -488,7 +530,7 @@
                 label: EditorMatchRules.StagedLabel(facts),
                 before: MatchBefore());
             StagePlacement(id, placement);
-            await StageShowRematchAsync(id, candidate);
+            StageShowRematch(id, candidate);
         }
         finally
         {
@@ -518,21 +560,10 @@
         }
     }
 
-    // A show whose match changes takes its seasons and episodes with it: one Review row says how many follow by number and how many go to
-    // Needs Review. No switch and no table; the person sees the count and Save changes does the rest.
-    private async Task StageShowRematchAsync(Guid id, ItemCanonicalRetailCandidateDto candidate)
+    private void StageShowRematch(Guid id, ItemCanonicalRetailCandidateDto candidate)
     {
         Unstage(EditSessionChangeKinds.ChildRematch);
-        if (Subject is not { ScopeId: var scope } || !string.Equals(scope, "series", StringComparison.OrdinalIgnoreCase)
-            || _setup is null
-            || !_setup.Providers.Any(provider => string.Equals(provider.Name, candidate.ProviderName, StringComparison.OrdinalIgnoreCase))
-            || string.IsNullOrWhiteSpace(candidate.ProviderItemId))
-        {
-            return;
-        }
-
-        var preview = await Api.PreviewShowChildRematchAsync(id, candidate.ProviderItemId);
-        if (preview is null || preview.EpisodeCount == 0)
+        if (!IsEntireShow || _showPreview is not { } preview)
         {
             return;
         }
@@ -540,7 +571,7 @@
         Session!.Pending.SetTarget(
             EditSessionChangeKinds.ChildRematch,
             id,
-            EditSessionChildRematchTarget.Serialize(new ShowChildRematchTarget { SeriesId = candidate.ProviderItemId }),
+            EditSessionChildRematchTarget.Serialize(new ShowChildRematchTarget { SeriesId = preview.SeriesId, Revision = preview.Revision }),
             label: L["EditorMatchPanel_EpisodesFollow", preview.MatchableCount, candidate.Title, preview.NotFoundCount].Value,
             before: L["EditorMatchPanel_EpisodesAsTheyAre"].Value);
     }
@@ -632,7 +663,7 @@
         if (_setup is { NoProvider: true })
         {
             <AppAlert Severity="AppSeverity.Info" Dense="true" data-testid="match-no-provider">@(_setup.NoProviderMessage ?? L["EditorMatchPanel_NoProvider"].Value)</AppAlert>
-            if (!HasProviders)
+            if (!HasProviders && !IsMatched)
             {
                 return;
             }
@@ -643,6 +674,10 @@
         {
             @StagedNote()
             @CurrentCard(_current!)
+            @if (IsEntireShow && CanEdit && Session is { IsActive: true, Pending.IsEmpty: true } && _current?.Record is { ProviderId: "tvdb" })
+            {
+                <MediaEngine.Web.Components.Details.TvShowOrder @key="Subject!.EntityId" ShowId="Subject!.EntityId" />
+            }
         }
         else
         {
@@ -661,7 +696,7 @@
     private RenderFragment CurrentCard(EditorCurrentMatchDto current) => __builder =>
     {
         var canChange = CanEdit && Session is { IsActive: true };
-        <EditorMatchCard Model="@EditorMatchCardModels.ForCurrent(current, _kind, L)" ResultLabel="@L["EditorMatchPanel_MatchedRecord"].Value" Plain="true" data-testid="match-current">
+        <EditorMatchCard FallbackCover="@(IsEntireShow ? ShowCover : null)" Model="@EditorMatchCardModels.ForCurrent(current, _kind, L)" ResultLabel="@L["EditorMatchPanel_MatchedRecord"].Value" Plain="true" data-testid="match-current">
             <Extra>
                 @if (IsPhone)
                 {
@@ -801,6 +836,12 @@
     // length) and its format. Everything comes from the match-setup read; nothing is searched.
     private RenderFragment FileBar() => __builder =>
     {
+        if (IsEntireShow)
+        {
+            <div class="tl-matchfile" data-testid="match-show">@L["EditorNav_EntireShow"] · @Subject!.Title</div>
+            return;
+        }
+
         var facts = FileFacts();
         if (string.IsNullOrWhiteSpace(_fileName) && facts.Length == 0)
         {

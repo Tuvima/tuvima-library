@@ -1,29 +1,37 @@
-/* The covers on the right of a Series' or collection's page (spec group-pages-and-tiles D2). One row, every cover at the same height and in
-   its own shape (portrait 2/3, square, wide), never cropped or stretched: the height is the page's cover height, or smaller when that is
-   what lets every cover, the gaps and the "+N" chip fit in the room the page keeps for them. No hover and no click: it is a picture. */
+/* Keep the focal cover centred, independent of the shapes behind it. */
 .group-hero-covers {
-    --gap: 0.75rem;
     --h: clamp(13.75rem, 20vw, 17.5rem);
     --room: min(44vw, 46rem);
+    position: relative;
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    gap: var(--gap);
-    max-width: 100%;
+    justify-content: center;
+    width: var(--room);
+    height: var(--h);
     pointer-events: none;
     color: var(--tl-text-primary);
 }
 
 .group-hero-covers__cover {
-    flex: none;
-    display: block;
-    height: min(var(--h), calc((var(--room) - var(--chip) - (var(--n) - 1) * var(--gap)) / var(--sa)));
+    position: absolute;
+    z-index: calc(4 - abs(var(--offset)));
+    transform: translateX(calc(var(--offset) * 29% / var(--a)))
+        rotate(calc(var(--offset) * 7deg)) scale(calc(1 - abs(var(--offset)) * .09));
+    height: min(var(--h), calc(var(--room) / (var(--widest) + var(--depth) * .62)));
     aspect-ratio: var(--a);
-    overflow: hidden;
     border-radius: var(--tl-radius-xs);
+    overflow: hidden;
     background: var(--tl-bg-surface-raised);
-    box-shadow: 0 1.1rem 2.2rem var(--tl-scrim-dark-5);
+    box-shadow: 0 .5rem 1rem var(--tl-scrim-dark-5);
 }
+
+.group-hero-covers__cover:nth-child(1) { --offset: 0; }
+.group-hero-covers__cover:nth-child(2) { --offset: -1; }
+.group-hero-covers__cover:nth-child(3) { --offset: 1; }
+.group-hero-covers__cover:nth-child(4) { --offset: -2; }
+.group-hero-covers__cover:nth-child(5) { --offset: 2; }
+.group-hero-covers__cover:nth-child(6) { --offset: -3; }
+.group-hero-covers__cover:nth-child(7) { --offset: 3; }
 
 .group-hero-covers__cover img {
     display: block;
@@ -46,8 +54,10 @@
 
 /* "+N": the titles not drawn, the same chip as the group tile's, at the foot of the row. */
 .group-hero-covers__more {
-    flex: none;
-    align-self: flex-end;
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    z-index: 5;
     padding: 2px 8px;
     border: 1px solid var(--tl-border-default);
     border-radius: var(--tl-radius-pill);
@@ -61,9 +71,9 @@
 /* A phone: the covers sit on top, centered, a little smaller, and take the width of the screen. */
 @media (width < 840px) {
     .group-hero-covers {
-        --gap: 0.5rem;
         --h: 8.25rem;
         --room: calc(100vw - 2.5rem);
+        width: 100%;
         justify-content: center;
     }
 }

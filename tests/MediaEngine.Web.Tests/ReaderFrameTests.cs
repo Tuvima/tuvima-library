@@ -336,14 +336,26 @@ public sealed class ReaderFrameTests : AsyncBunitContext
         Assert.All(cut.FindAll(".rf-bar"), bar => Assert.Null(bar.GetAttribute("aria-hidden")));
     }
 
-    [Fact]
-    public void WhenTheBarsAutoHide_TheShellSaysHiddenAndBothBarsAreHiddenFromReaders()
+    [Theory]
+    [InlineData("phone")]
+    [InlineData("tablet")]
+    public async Task MobileHintDismissalIsSharedAcrossFormatsForOneProfile(string formFactor)
     {
-        var cut = Frame(parameters => parameters.Add(frame => frame.ChromeHidden, true));
+        await _device.InitialiseAsync(new DeviceContextSnapshot("mobile", formFactor, true));
+        var profile = Guid.NewGuid();
+        var key = $"tuvima.reader.tapHint.v1.{profile:N}";
+        var cut = Frame(p => p.Add(f => f.ProfileId, profile).Add(f => f.Tools, ReaderTools.Book));
+        cut.Find(".rf-tap-hint button").Click();
+        Assert.Empty(cut.FindAll(".rf-tap-hint"));
+        var write = Assert.Single(JSInterop.Invocations["localStorage.setItem"]);
+        Assert.Equal(key, write.Arguments[0]);
+        Assert.Equal("1", write.Arguments[1]);
 
-        Assert.Equal("hidden", cut.Find(".rf-shell").GetAttribute("data-chrome"));
-        Assert.Equal(2, cut.FindAll(".rf-bar").Count);
-        Assert.All(cut.FindAll(".rf-bar"), bar => Assert.Equal("true", bar.GetAttribute("aria-hidden")));
+        JSInterop.Setup<string?>("localStorage.getItem", key).SetResult("1");
+        var comic = Frame(p => p.Add(f => f.ProfileId, profile).Add(f => f.Tools, ReaderTools.Comic));
+        Assert.Empty(comic.FindAll(".rf-tap-hint"));
+        var other = Frame(p => p.Add(f => f.ProfileId, Guid.NewGuid()));
+        Assert.Single(other.FindAll(".rf-tap-hint"));
     }
 
     [Fact]

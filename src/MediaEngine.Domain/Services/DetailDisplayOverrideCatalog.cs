@@ -14,7 +14,7 @@ public static class DetailDisplayOverrideCatalog
         "year", "release_date", "air_date", "first_air_date", "publication_date",
         "original_publication_date", "edition_release_date", "runtime", "duration",
         "rating", "content_rating", "language", "sort_title", "custom_tags",
-        "album_artist", "disc_number", "series", "author",
+        "album_artist", "disc_number", "series", "author", "show_cast", "show_creators",
     ];
 
     private static readonly HashSet<string> KeySet = new(Keys, StringComparer.OrdinalIgnoreCase);
@@ -50,7 +50,7 @@ public static class DetailDisplayOverrideCatalog
             return true;
         }
 
-        var maxLength = normalizedKey == "description" ? 10000 : 500;
+        var maxLength = normalizedKey is "description" or "show_cast" or "show_creators" ? 10000 : 500;
         if (normalized.Length > maxLength)
         {
             error = $"Display override '{key}' must be {maxLength} characters or fewer.";

@@ -1418,13 +1418,14 @@ window.detailOrigin = (() => {
     const restore = () => {
         if (freshRoute === routeKey()) { resetFresh(); freshRoute = null; return; }
         const epoch = navigationEpoch;
+        const route = routeKey();
         try {
             const raw = sessionStorage.getItem(prefix + routeKey());
             if (!raw) return;
             const state = JSON.parse(raw);
             window.requestAnimationFrame(() => {
                 window.setTimeout(() => {
-                    if (epoch !== navigationEpoch) return;
+                    if (epoch !== navigationEpoch || route !== routeKey()) return;
                     if (freshRoute === routeKey()) { resetFresh(); return; }
                     window.scrollTo({ top: Number(state.scrollY) || 0, behavior: 'instant' });
                     const scrollContainers = scrollTargets();
@@ -1463,6 +1464,10 @@ window.detailOrigin = (() => {
                 : null;
             if (!(link instanceof HTMLAnchorElement)) return;
             const destination = new URL(link.href, window.location.href);
+            if (destination.origin === window.location.origin && destination.pathname === '/about/credits'
+                && window.location.pathname !== destination.pathname && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                capture();
+            }
             const destinationRoute = `${destination.pathname}${destination.search}`;
             if (destination.origin === window.location.origin
                 && destination.pathname.startsWith('/details/')
@@ -1637,3 +1642,67 @@ window.tuvimaMenu = { hasFocus: function (element) { return Promise.resolve().th
     window.tuvimaDismissLaunchSplash = remove;
     setTimeout(remove, 12000);
 })();
+
+// Measure actual line breaks as the season rail resizes.
+customElements.define("tl-episode-synopsis", class extends HTMLElement {
+    connectedCallback() {
+        this.frame = requestAnimationFrame(() => {
+            const paragraph = this.querySelector("p");
+            const more = paragraph.querySelector("button");
+            const action = paragraph.querySelector(".episode-action");
+            const text = this.dataset.synopsis;
+            const summary = paragraph.querySelector("span");
+            const fit = () => {
+                if (!this.isConnected || !paragraph.clientWidth) return;
+                action.hidden = true;
+                summary.textContent = text;
+                if (paragraph.scrollHeight <= paragraph.clientHeight) return;
+                action.hidden = false;
+                const words = text.trim().split(/\s+/u);
+                let low = 0;
+                let high = words.length;
+                while (low < high) {
+                    const mid = Math.ceil((low + high) / 2);
+                    summary.textContent = words.slice(0, mid).join(" ") + "… ";
+                    if (paragraph.scrollHeight > paragraph.clientHeight) high = mid - 1;
+                    else low = mid;
+                }
+                summary.textContent = words.slice(0, low).join(" ") + "… ";
+            };
+            const tip = this.querySelector(".tl-episode-tip");
+            more.setAttribute("aria-description", text);
+            const preview = () => {
+                if (this.suppressPreview) return;
+                tip.showPopover();
+                const rect = more.getBoundingClientRect();
+                tip.style.left = Math.max(0, Math.min(rect.left, innerWidth - tip.offsetWidth)) + "px";
+                tip.style.top = Math.max(0, rect.top - tip.offsetHeight) + "px";
+            };
+            const dismiss = () => {
+                tip.hidePopover();
+            };
+            more.onmouseenter = more.onfocus = preview;
+            more.onmouseleave = dismiss;
+            more.onkeydown = event => {
+                if (event.key === "Escape") dismiss();
+            };
+            more.onclick = () => {
+                this.suppressPreview = true;
+                dismiss();
+            };
+            more.onpointerleave = () => this.suppressPreview = false;
+            more.onblur = () => {
+                this.suppressPreview = false;
+                dismiss();
+            };
+            this.observer = new ResizeObserver(fit);
+            this.observer.observe(paragraph);
+            document.fonts.ready.then(fit);
+        });
+    }
+
+    disconnectedCallback() {
+        cancelAnimationFrame(this.frame);
+        this.observer?.disconnect();
+    }
+});

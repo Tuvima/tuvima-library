@@ -8,54 +8,59 @@
    are tried, each a square pill with how many titles it placed. Step 2 is the result: number, small cover, title and a detail line, with at the
    right the rule that placed each title; an amber chip marks one placed by a later rule. When the Engine does not name rules, only step 2 shows. *@
 @{
-    var view = EditorSeriesRules.OrderView(Members);
+    var groups = Members.GroupBy(member => member.MediaType, StringComparer.OrdinalIgnoreCase).ToList();
 }
-<section class="tl-order" aria-label="@Heading" data-series-members="true" data-phone="@(Phone ? "true" : null)">
-    @if (view.Rules.Count > 0 || view.OrderUnknown)
-    {
-        <h3 class="tl-order__step">@L["EditorSeriesOrder_HowOrdered"]</h3>
-        @if (view.OrderUnknown)
+@foreach (var group in groups)
+{
+    var view = EditorSeriesRules.OrderView(group.ToList());
+    var heading = groups.Count > 1 ? group.Key ?? Heading : Heading;
+    <section class="tl-order" aria-label="@heading" data-series-members="true" data-phone="@(Phone ? "true" : null)">
+        @if (view.Rules.Count > 0 || view.OrderUnknown)
         {
-            <p class="tl-order__unknown" data-order-unknown="true">@L["EditorSeriesOrder_Unknown"]</p>
+            <h3 class="tl-order__step">@L["EditorSeriesOrder_HowOrdered"]</h3>
+            @if (view.OrderUnknown)
+            {
+                <p class="tl-order__unknown" data-order-unknown="true">@L["EditorSeriesOrder_Unknown"]</p>
+            }
+            else
+            {
+                <ol class="tl-order__rules" data-order-rules="true">
+                    @for (var i = 0; i < view.Rules.Count; i++)
+                    {
+                        var rule = view.Rules[i];
+                        <li class="tl-order__rule" data-rule="@rule.Key">
+                            <span class="tl-order__rule-step" aria-hidden="true">@(i + 1)</span>
+                            <span class="tl-order__rule-name">@EditorSeriesRules.RuleWord(rule.Key, L)</span>
+                            <span class="tl-order__rule-count">@L["EditorSeriesOrder_Placed", rule.Placed, view.Total]</span>
+                        </li>
+                    }
+                </ol>
+            }
         }
-        else
-        {
-            <ol class="tl-order__rules" data-order-rules="true">
-                @for (var i = 0; i < view.Rules.Count; i++)
-                {
-                    var rule = view.Rules[i];
-                    <li class="tl-order__rule" data-rule="@rule.Key">
-                        <span class="tl-order__rule-step" aria-hidden="true">@(i + 1)</span>
-                        <span class="tl-order__rule-name">@EditorSeriesRules.RuleWord(rule.Key, L)</span>
-                        <span class="tl-order__rule-count">@L["EditorSeriesOrder_Placed", rule.Placed, view.Total]</span>
-                    </li>
-                }
-            </ol>
-        }
-    }
-    <h3 class="tl-order__step">@Heading</h3>
-    <ol class="tl-order__list" data-order-list="true">
-        @foreach (var member in Members)
-        {
-            var chip = view.ChipRuleOf(member);
-            var detail = EditorSeriesRules.DetailLine(member, L);
-            var later = view.IsLaterRule(member);
-            <li class="@(Flow is null ? "tl-order__row" : "tl-order__row tl-order__row--open")">
-                @if (Flow is null)
-                {
-                    @RowLine(member, chip, detail, later)
-                }
-                else
-                {
-                    @* The button is the shared row button, which stretches across the row; the row's own grid sits inside it. *@
-                    <AppRowButton Disabled="@(Flow.Saving || Flow.Switching)" OnClick="@(() => Flow.SwitchToAsync(member.Id, member.Title))">
+        <h3 class="tl-order__step">@heading</h3>
+        <ol class="tl-order__list" data-order-list="true">
+            @foreach (var member in group)
+            {
+                var chip = view.ChipRuleOf(member);
+                var detail = EditorSeriesRules.DetailLine(member, L);
+                var later = view.IsLaterRule(member);
+                <li class="@(Flow is null ? "tl-order__row" : "tl-order__row tl-order__row--open")">
+                    @if (Flow is null)
+                    {
                         @RowLine(member, chip, detail, later)
-                    </AppRowButton>
-                }
-            </li>
-        }
-    </ol>
-</section>
+                    }
+                    else
+                    {
+                        @* The button is the shared row button, which stretches across the row; the row's own grid sits inside it. *@
+                        <AppRowButton Disabled="@(Flow.Saving || Flow.Switching)" OnClick="@(() => Flow.SwitchToAsync(member.Id, member.Title))">
+                            @RowLine(member, chip, detail, later)
+                        </AppRowButton>
+                    }
+                </li>
+            }
+        </ol>
+    </section>
+}
 
 @code {
     /// <summary>The members in the Series' order.</summary>

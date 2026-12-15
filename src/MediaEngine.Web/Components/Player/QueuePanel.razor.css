@@ -111,3 +111,10 @@
 .qp__failure {
     margin: 6px 8px;
 }
+
+.qp__modes {
+    display: flex;
+    justify-content: space-around;
+    --playback-control-target: 48px;
+    --playback-control-glyph: 24px;
+}

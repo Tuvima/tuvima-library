@@ -4,6 +4,7 @@ using MediaEngine.Application.Matching;
 using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Metadata;
+using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
@@ -34,9 +35,12 @@ public sealed class ShowChildRematcher(
             EntityId = showEntityId,
             SeriesId = seriesId,
             ShowName = plan.ShowName,
-            EpisodeCount = plan.Rows.Count,
+            Revision = plan.Revision,
+            Blocked = plan.Blocked,
+            Files = plan.Files,
+            EpisodeCount = plan.EpisodeCount,
             MatchableCount = plan.Rows.Count(row => row.Found),
-            NotFoundCount = plan.Rows.Count(row => !row.Found),
+            NotFoundCount = plan.EpisodeCount - plan.Rows.Count(row => row.Found),
         };
     }
 
@@ -47,13 +51,29 @@ public sealed class ShowChildRematcher(
             return "Connect TheTVDB in Settings before re-matching the seasons and episodes.";
         }
 
-        return await PlanAsync(showEntityId, target.SeriesId, canEdit, ct).ConfigureAwait(false) is null ? "This item is not a TV show." : null;
+        var plan = await PlanAsync(showEntityId, target.SeriesId, canEdit, ct).ConfigureAwait(false);
+        return Validate(plan, target);
+    }
+
+    private static string? Validate(Plan? plan, ShowChildRematchTarget target)
+    {
+        if (plan is null || plan.Blocked)
+        {
+            return "Review the unresolved episode mappings before changing the show.";
+        }
+
+        return plan.Revision == target.Revision ? null : "Episode mappings changed. Preview the show again.";
     }
 
     public async Task ApplyAsync(Guid showEntityId, ShowChildRematchTarget target, LibraryMoveAccess canEdit, CancellationToken ct)
     {
         var plan = await PlanAsync(showEntityId, target.SeriesId, canEdit, ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException("This item is not a TV show.");
+
+        if (Validate(plan, target) is { } problem)
+        {
+            throw new InvalidOperationException(problem);
+        }
 
         var matched = 0;
         var sentToReview = 0;
@@ -121,25 +141,20 @@ public sealed class ShowChildRematcher(
         }
     }
 
-    private sealed record Plan(string ShowName, IReadOnlyList<ShowChildRematchPlan.Row> Rows);
+    private sealed record Plan(string ShowName, IReadOnlyList<ShowChildRematchPlan.Row> Rows,
+        IReadOnlyList<ShowChildFileDto> Files, int EpisodeCount, bool Blocked, string Revision);
 
     private async Task<Plan?> PlanAsync(Guid showEntityId, string seriesId, LibraryMoveAccess canEdit, CancellationToken ct)
     {
-        var children = new List<ShowChildRematchPlan.Child>();
-        for (var page = 1; children.Count < ShowChildRematchPlan.MaxEpisodes; page++)
+        var inventory = await ShowChildRematchPlan.ReadInventoryAsync(
+            page => ownedChildren.SearchAsync(showEntityId, null, page, 100, null, null, null, null, null, ct),
+            canEdit, ct).ConfigureAwait(false);
+        if (inventory is null)
         {
-            var found = await ownedChildren.SearchAsync(showEntityId, null, page, 100, null, null, null, null, null, ct).ConfigureAwait(false);
-            if (found is null)
-            {
-                return null;
-            }
-
-            children.AddRange(found.Items.Select(item => new ShowChildRematchPlan.Child(item.WorkId, item.AssetId, item.SourceFileName, item.SeasonNumber, item.MatchedNumber)));
-            if (found.Items.Count == 0 || page * 100 >= found.TotalCount)
-            {
-                break;
-            }
+            return null;
         }
+
+        var (children, blocked) = inventory;
 
         var show = await tvdb.GetAsync("tvdb", "series_extended", ProviderApiClient.Args(("id", seriesId)), ct).ConfigureAwait(false);
         var english = await tvdb.GetAsync("tvdb", "series_translation", ProviderApiClient.Args(("id", seriesId)), ct).ConfigureAwait(false);
@@ -148,29 +163,90 @@ public sealed class ShowChildRematcher(
         var ordered = await tvdb.GetAllPagesAsync("tvdb", "series_episodes",
             ProviderApiClient.Args(("id", seriesId), ("season_type", order), ("lang", "eng")), ct).ConfigureAwait(false);
 
+        if (show is null || ordered.Count == 0)
+        {
+            return null;
+        }
+
+        var ambiguous = new HashSet<(int Season, int Episode)>();
         var slots = new Dictionary<(int Season, int Episode), TvMatchBrowserEpisodeDto>();
         foreach (var season in TvMatchBrowserMapper.MapSeasons(show, seriesId, null, order))
         {
             foreach (var episode in TvMatchBrowserMapper.MapEpisodes(
                          TvMatchBrowserMapper.SelectSeasonEpisodes(ordered, season), seriesId, showName, season, null, new Dictionary<string, Guid>()))
             {
-                slots.TryAdd((episode.SeasonNumber, episode.EpisodeNumber), episode);
+                var key = (episode.SeasonNumber, episode.EpisodeNumber);
+                if (!slots.TryAdd(key, episode) && slots[key].EpisodeId != episode.EpisodeId)
+                {
+                    ambiguous.Add(key);
+                }
             }
         }
 
+        var saved = await canonicals.GetByEntitiesAsync(children.Select(child => child.WorkId).Distinct().ToArray(), ct);
+        var pairs = ShowChildRematchPlan.Pair(children, slots);
+        var byChild = pairs.ToDictionary(row => row.Child);
+        var duplicates = pairs.GroupBy(row => (row.Season, row.Episode))
+            .Where(group => group.Select(row => row.Child.WorkId).Distinct().Count() > 1)
+            .Select(group => group.Key).ToHashSet();
+        var files = new List<ShowChildFileDto>();
         var rows = new List<ShowChildRematchPlan.Row>();
-        foreach (var row in ShowChildRematchPlan.Pair(children.Take(ShowChildRematchPlan.MaxEpisodes), slots))
+        foreach (var work in children.GroupBy(child => child.WorkId))
         {
-            // A file the person may not change is left out, as the save would leave it out.
-            if (!await canEdit(row.Child.WorkId, LibraryMoveRight.Match, ct).ConfigureAwait(false))
+            var positions = work.Select(child => (child.Season, child.Number)).Distinct().Count();
+            foreach (var child in work)
             {
-                continue;
-            }
+                byChild.TryGetValue(child, out var row);
+                var range = EpisodeRangeParser.Parse(child.SourceFileName);
+                var identity = saved.GetValueOrDefault(child.WorkId);
+                var currentSeries = identity?.FirstOrDefault(value => value.Key == BridgeIdKeys.TvdbId)?.Value;
+                var currentEpisode = identity?.FirstOrDefault(value => value.Key == BridgeIdKeys.TvdbEpisodeId)?.Value;
+                string? problem = null;
+                if (row is null)
+                {
+                    problem = "Missing or invalid numbering";
+                }
+                else if (currentSeries == seriesId && !string.IsNullOrEmpty(currentEpisode) && row.Target?.EpisodeId != currentEpisode)
+                {
+                    problem = "Saved episode ID differs";
+                }
+                else if (positions > 1 || ambiguous.Contains((row.Season, row.Episode)) || duplicates.Contains((row.Season, row.Episode)))
+                {
+                    problem = "Ambiguous episode";
+                }
+                else if (range is not null && (range.IsUnresolvedRange || range.LastEpisode != range.FirstEpisode))
+                {
+                    problem = "Multiple episodes in this file";
+                }
+                else if (range is not null && (range.Season != row.Season || range.FirstEpisode != row.Episode))
+                {
+                    problem = "File numbering differs";
+                }
 
-            rows.Add(row);
+                blocked |= problem is not null;
+                files.Add(new(child.SourceFileName, child.Season, child.Number, row?.Target?.Title,
+                    problem ?? (row?.Target is null ? "Needs Review" : null)));
+            }
+            if (byChild.TryGetValue(work.First(), out var first))
+            {
+                rows.Add(first);
+            }
         }
 
-        return new Plan(showName, rows);
+        var snapshot = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            seriesId,
+            order,
+            children,
+            targets = pairs.Select(row => row.Target?.EpisodeId),
+            identities = saved.OrderBy(pair => pair.Key).Select(pair => new
+            {
+                pair.Key,
+                ids = pair.Value.Where(value => value.Key == BridgeIdKeys.TvdbEpisodeId).Select(value => value.Value)
+            })
+        });
+        var revision = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(snapshot)));
+        return new Plan(showName, rows, files, children.Select(child => child.WorkId).Distinct().Count(), blocked, revision);
     }
 
     private static string? Text(System.Text.Json.Nodes.JsonNode? node, string key) =>

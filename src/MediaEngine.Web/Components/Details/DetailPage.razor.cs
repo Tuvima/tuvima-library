@@ -127,8 +127,17 @@ public partial class DetailPage
     private Guid? _setSummaryFor;
     private CollectionManagementCatalogViewModel? _setSummary;
 
+    private DetailEntityType? _collectionFormat;
+    private DetailPageViewModel? _formatModel;
+
     protected override void OnParametersSet()
     {
+        if (!ReferenceEquals(_formatModel, Model))
+        {
+            _formatModel = Model;
+            _collectionFormat = null;
+        }
+
         if (_undoOffer is not null && Model?.Id != _undoModelId)
         {
             _undoOffer = null;

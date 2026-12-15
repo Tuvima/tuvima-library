@@ -69,3 +69,5 @@
     stroke-width: 1.8;
     width: var(--playback-control-glyph);
 }
+
+[data-idle-player] .playback-tool-row { display: none; }

@@ -90,6 +90,14 @@ public sealed class ProviderConnectionTests : AsyncBunitContext
     public void CreditsAreReadableWithoutAdminCatalogueData()
     {
         var cut = Render<ProviderCredits>();
+        Assert.NotNull(cut.Find("#Software a[href='/third-party-notices.txt']"));
+        Assert.Contains("Dapper", cut.Find("#Software").TextContent);
+        Assert.Contains("Inter", cut.Find("#Fonts").TextContent);
+        foreach (var link in cut.FindAll("nav a"))
+        {
+            Assert.NotNull(cut.Find(link.GetAttribute("href")!));
+        }
+
         Assert.Contains("This product uses the TMDB API but is not endorsed or certified by TMDB.", cut.Markup);
         Assert.NotNull(cut.Find("a[href='https://thetvdb.com/']"));
         Assert.NotNull(cut.Find("a[href='https://fanart.tv/']"));
@@ -101,6 +109,9 @@ public sealed class ProviderConnectionTests : AsyncBunitContext
     [InlineData("/watch/tv?browse=shows", true, false)]
     [InlineData("/read/comics", false, true)]
     [InlineData("/read/books", false, false)]
+    [InlineData("/listen/music", false, false)]
+    [InlineData("/watch/movies", false, false)]
+    [InlineData("/details/tvshow/123", true, false)]
     [InlineData("/view", false, false)]
     [InlineData("/vault", false, false)]
     public void CatalogueAcknowledgementsFollowTheSurfaceAndDoNotRequireAdminAccess(string path, bool tv, bool comics)
@@ -108,7 +119,7 @@ public sealed class ProviderConnectionTests : AsyncBunitContext
         var cut = Render<MediaEngine.Web.Components.Shared.CatalogueCredits>(p => p.Add(c => c.Path, path));
         Assert.Equal(tv, cut.FindAll("a[href='https://thetvdb.com/']").Count > 0);
         Assert.Equal(comics, cut.FindAll("a[href='https://comicvine.gamespot.com/']").Count > 0);
-        Assert.Equal(tv || comics, cut.FindAll("a[href='/about/credits']").Count > 0);
+        Assert.Equal(path is not ("/view" or "/vault"), cut.FindAll("a[href='/about/credits']").Count > 0);
         Assert.Empty(cut.FindAll("input, button"));
     }
 

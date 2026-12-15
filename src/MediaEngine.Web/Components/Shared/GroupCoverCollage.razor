@@ -4,7 +4,7 @@
 @using MediaEngine.Web.Services.MediaTiles
 
 @* The cover collage of a group tile (a collection, Series or Universe; issue 1175). One shared look for every place a group tile is drawn:
-   the covers of the group's titles in one row, each in its own shape and all at one height, then a solid band with the group's name and
+   the group's covers in a fan, each in its own shape, then a solid band with the group's name and
    count. How many covers show depends on the tile's own width (3, then 4, then at most 6, the rest counted in a "+N" chip); the plan for
    every width is drawn here and a container query in the stylesheet picks one. The rule itself is GroupCollageLayout. *@
 @if (HasPictures)
@@ -47,7 +47,13 @@
             <span class="group-collage__name" data-overflow-tooltip="@Title">@Title</span>
             @if (!string.IsNullOrWhiteSpace(CountText))
             {
-                <span class="group-collage__count">@CountText</span>
+                <span class="group-collage__count">
+                    @if (!string.IsNullOrWhiteSpace(FormatIcon))
+                    {
+                        <AppMaterialIcon Icon="@FormatIcon" Size="AppIconSize.Control20" />
+                    }
+                    @CountText
+                </span>
             }
         </div>
     </div>
@@ -65,6 +71,7 @@
 
     /// <summary>The count line under the name ("10 titles", "6 books"); none when null.</summary>
     [Parameter] public string? CountText { get; set; }
+    [Parameter] public string? FormatIcon { get; set; }
 
     /// <summary>A cover a person chose for the group; it replaces the member covers.</summary>
     [Parameter] public string? CustomCoverUrl { get; set; }

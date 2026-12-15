@@ -86,7 +86,7 @@ try {
                 await page.setViewportSize({ width, height });
                 const result = await page.evaluate(measure);
                 const label = `${key}-${form}-${width}x${height}`;
-                const pass = result.visible && result.count === 3 && result.gap > 0 && result.overflow <= 1;
+                const pass = result.visible && result.count === 7 && result.gap > 0 && result.overflow <= 1;
                 if (!pass || process.env.SERIES_SCREENSHOTS === '1') {
                     await page.screenshot({ path: path.join(fixtures, label + '.png'), scale: 'css' });
                 }

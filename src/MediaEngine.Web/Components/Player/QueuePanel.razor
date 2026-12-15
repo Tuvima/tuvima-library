@@ -227,6 +227,11 @@
 
     // ---- Up next ----
 
+    private static IEnumerable<PlaybackControlDefinition> QueueModes(ListenPlaybackSnapshot snapshot) =>
+        PlaybackControlCatalog.BuildBarTransport(PlaybackBarMedia.Music,
+            new PlaybackBarState(ShuffleEnabled: snapshot.ShuffleEnabled, RepeatMode: snapshot.RepeatMode))
+            .Where(control => control.Key is PlaybackControlKey.Shuffle or PlaybackControlKey.Repeat);
+
     private RenderFragment UpNextList =>
         @<text>
             @if (CurrentItem is null)
@@ -243,6 +248,14 @@
                                  Length="@CurrentItem.Duration" IsCurrent="true" AriaLabel="@($"{L["Common_NowPlaying"].Value}: {CurrentItem.Title}")">
                     <Trailing><PlaybackActivityMark IsPlaying="@IsPlaybackActive" Size="compact" /></Trailing>
                 </PlaybackListRow>
+                <div class="qp__modes">
+                    @foreach (var mode in QueueModes(snapshot))
+                    {
+                        <PlaybackIconButton Control="@mode" Appearance="bare"
+                            OnClick="@(() => SendAsync(snapshot, new() { Action = mode.Key == PlaybackControlKey.Shuffle
+                                ? ListenPlaybackCommandActions.ToggleShuffle : ListenPlaybackCommandActions.CycleRepeat }))" />
+                    }
+                </div>
                 <div class="qp__heading">
                     <span data-queue-heading>@L["QueuePanel_UpNextHeading", upcoming.Count]</span>
                     <AppRowButton Bare Type="button" Class="qp__clear" Disabled="@(upcoming.Count == 0)" AriaLabel="@L["QueuePanel_ClearLabel"].Value" data-queue-clear
