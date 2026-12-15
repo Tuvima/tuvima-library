@@ -48,8 +48,7 @@ public sealed partial class ReconciliationAdapter
             }
         }
 
-        // Fall back to unfiltered if no editions match the filter (avoid losing all data).
-        return filtered.Count > 0 ? filtered : editions;
+        return filtered;
     }
 
 

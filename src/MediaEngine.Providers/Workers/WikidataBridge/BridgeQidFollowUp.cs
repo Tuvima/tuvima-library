@@ -164,6 +164,8 @@ public sealed class BridgeQidFollowUp
                         Year = ctx.YearHint,
                         PreResolvedQid = ctx.ResolvedQid,
                         FileLanguage = ctx.LanguageHint,
+                        Isbn = ctx.FileIsbn,
+                        Narrator = ctx.NarratorHint,
                     }, ct);
                 structuredFetchCompleted = true;
             }
@@ -281,6 +283,8 @@ public sealed class BridgeQidFollowUp
             Year = ctx.YearHint,
             PreResolvedQid = qid,
             FileLanguage = ctx.LanguageHint,
+            Isbn = ctx.FileIsbn,
+            Narrator = ctx.NarratorHint,
         }, ct).ConfigureAwait(false);
         await _seriesManifestHydration.PrepareBookSeriesAsync(ctx.MediaType, qid, ctx.SeriesHint,
             ctx.PreFetchedClaims, ct).ConfigureAwait(false);

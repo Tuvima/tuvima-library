@@ -256,6 +256,19 @@ public sealed class AdapterFallbackTests
     }
 
     [Fact]
+    public async Task AppleAudiobook_PrefersPrimaryNarratorEvenWithTranslatorAndSeriesSuffix()
+    {
+        const string payload = """
+            {"results":[
+              {"collectionId":1,"collectionName":"Project Hail Mary","artistName":"Andy Weir","description":"A full-cast BBC radio dramatisation."},
+              {"collectionId":2,"collectionName":"Project Hail Mary","artistName":"Andy Weir","description":"Read by Someone Else, with Ray Porter reading the appendix."},
+              {"collectionId":3,"collectionName":"Project Hail Mary (Series)","artistName":"Andy Weir, Another Person (translator)","description":"Narrated by the actor Ray Porter."}
+            ]}
+            """;
+        Assert.Equal("3", Assert.Single(await AppleAudiobookClaims(payload), c => c.Key == "apple_books_id").Value);
+    }
+
+    [Fact]
     public async Task AppleAudiobook_RespectsExplicitAbridgementAndKeepsProviderTitle()
     {
         const string payload = """

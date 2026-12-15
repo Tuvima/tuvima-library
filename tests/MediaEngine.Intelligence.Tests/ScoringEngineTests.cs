@@ -26,6 +26,27 @@ public sealed class ScoringEngineTests
 
     // ── Single claim wins by default ─────────────────────────────────────────
 
+    [Theory]
+    [InlineData("0-441-01359-7", "9780441013593", "0441013597")]
+    [InlineData("9780593135204", "9780593135204", "0593135202")]
+    [InlineData("9791090636071", "9791090636071", null)]
+    public async Task FileIsbnDefinesTheEditionAcrossAllAliases(string file, string expected13, string? expected10)
+    {
+        var result = await CreateEngine().ScoreEntityAsync(new ScoringContext
+        {
+            EntityId = EntityId,
+            Claims = [
+                MakeClaim("isbn", file, WellKnownProviders.LocalProcessor, 0.9),
+                MakeClaim("isbn_13", "9781473233959", WikidataProviderId, 1),
+                MakeClaim("isbn_10", "147323395X", WikidataProviderId, 1)],
+            ProviderWeights = new Dictionary<Guid, double>(),
+            Configuration = DefaultConfig,
+        });
+        Assert.Equal(expected13, result.FieldScores.Single(s => s.Key == "isbn_13").WinningValue);
+        Assert.Equal(expected10, result.FieldScores.SingleOrDefault(s => s.Key == "isbn_10")?.WinningValue);
+        Assert.Equal(file, result.FieldScores.Single(s => s.Key == "isbn").WinningValue);
+    }
+
     [Fact]
     public async Task SingleClaim_WinsByDefault()
     {

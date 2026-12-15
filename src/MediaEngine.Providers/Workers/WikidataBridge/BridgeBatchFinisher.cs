@@ -51,7 +51,7 @@ public sealed class BridgeBatchFinisher
             .ToList();
 
         var qidGroups = resolvedContextsNeedingFetch
-            .GroupBy(ctx => (ctx.ResolvedQid!, ctx.MediaType, ctx.LanguageHint))
+            .GroupBy(ctx => (ctx.ResolvedQid!, ctx.MediaType, ctx.LanguageHint, ctx.FileIsbn, ctx.NarratorHint))
             .ToList();
 
         var dedupSavings = 0;
@@ -73,6 +73,8 @@ public sealed class BridgeBatchFinisher
                         Year = representative.YearHint,
                         PreResolvedQid = representative.ResolvedQid,
                         FileLanguage = representative.LanguageHint,
+                        Isbn = representative.FileIsbn,
+                        Narrator = representative.NarratorHint,
                     }, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

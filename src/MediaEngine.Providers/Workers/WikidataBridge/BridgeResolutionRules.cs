@@ -3,6 +3,7 @@ using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Helpers;
 
 namespace MediaEngine.Providers.Workers.WikidataBridge;
@@ -76,13 +77,18 @@ internal static class BridgeResolutionRules
         var entries = bridgeIds.ToList();
         // Local processors store one generic ISBN. Give it its property-specific name
         // before the configured scope discards keys that aren't valid search targets.
-        if (mediaType is MediaType.Books or MediaType.Audiobooks)
+        var localEdition = mediaType is MediaType.Books or MediaType.Audiobooks
+            ? IsbnValidation.EditionNumbers(LocalIsbn(canonicals, jobEntityId)) : null;
+        if (localEdition.HasValue)
         {
             foreach (var file in canonicals.Where(c => c.Key == BridgeIdKeys.Isbn && c.EntityId == jobEntityId
                 && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted))
             {
                 var id = BookEvidence.TypedIsbn(file.Value);
-                if (id is null || entries.Any(e => e.IdType == id.Value.Type))
+                if (id is null) continue;
+                entries.RemoveAll(e => e.IdType is BridgeIdKeys.Isbn10 or BridgeIdKeys.Isbn13
+                    && IsbnValidation.EditionNumbers(e.IdValue) != localEdition);
+                if (entries.Any(e => e.IdType == id.Value.Type))
                 {
                     continue;
                 }
@@ -103,6 +109,10 @@ internal static class BridgeResolutionRules
 
         foreach (var canonical in canonicals)
         {
+            if (localEdition.HasValue && canonical.Key is BridgeIdKeys.Isbn10 or BridgeIdKeys.Isbn13
+                && IsbnValidation.EditionNumbers(canonical.Value) != localEdition)
+                continue;
+
             if (canonical.WinningProviderId == WellKnownProviders.Wikidata
                 || string.IsNullOrWhiteSpace(canonical.Key)
                 || string.IsNullOrWhiteSpace(canonical.Value)
@@ -130,6 +140,10 @@ internal static class BridgeResolutionRules
 
         return entries;
     }
+
+    internal static string? LocalIsbn(IReadOnlyList<CanonicalValue> canonicals, Guid entityId) =>
+        canonicals.FirstOrDefault(c => c.EntityId == entityId && c.Key == BridgeIdKeys.Isbn
+            && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted)?.Value;
 
     // A previous reconciliation output cannot independently corroborate a new one.
     private static bool IsWikidataEvidence(string? provider) =>
