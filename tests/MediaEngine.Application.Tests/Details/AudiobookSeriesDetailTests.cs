@@ -96,6 +96,7 @@ public sealed class AudiobookSeriesDetailTests : IDisposable
         Assert.Equal(routeId.ToString("D"), detail.Id);
         Assert.Equal(DetailEntityType.Collection, detail.EntityType);
         Assert.Equal("The Expanse", detail.Title);
+        Assert.True(detail.IsAudiobookShelf);
         Assert.Empty(detail.Facts?.Authors ?? []);
         Assert.Empty(detail.ContributorGroups);
         Assert.NotNull(detail.EditorTarget);
@@ -107,6 +108,43 @@ public sealed class AudiobookSeriesDetailTests : IDisposable
         Assert.All(items, item => Assert.Equal(DetailEntityType.Audiobook, item.EntityType));
         Assert.All(items, item => Assert.Contains("/details/work/", item.Actions.Single().Route));
         Assert.Equal(("series", "The Expanse", "Audiobooks", "James S. A. Corey"), browse.DetailRequest);
+    }
+
+    [Fact]
+    public async Task Listen_UsesOnlyAudiobooksForAMixedStructuralSeries()
+    {
+        var collectionId = Guid.NewGuid();
+        using (var connection = _db.CreateConnection())
+        {
+            connection.Execute("INSERT INTO collections (id, display_name, collection_type) VALUES (@collectionId, 'Mixed', 'Series')", new { collectionId });
+            foreach (var mediaType in new[] { "Books", "Audiobooks" })
+            {
+                var workId = Guid.NewGuid();
+                var edition = Guid.NewGuid();
+                var asset = Guid.NewGuid();
+                connection.Execute("""
+                    INSERT INTO works (id, collection_id, media_type, work_kind, curator_state, ordinal_sort)
+                    VALUES (@workId, @collectionId, @mediaType, 'standalone', 'accepted', 1.5);
+                    INSERT INTO editions (id, work_id) VALUES (@edition, @workId);
+                    INSERT INTO media_assets (id, edition_id, content_hash, file_path_root, status)
+                    VALUES (@asset, @edition, @mediaType, @mediaType, 'Normal');
+                    INSERT INTO canonical_values (entity_id, key, value, last_scored_at)
+                    VALUES (@workId, 'title', @mediaType, datetime('now'));
+                    """, new { workId, collectionId, mediaType, edition, asset });
+            }
+        }
+
+        var composer = new DetailComposerService(_db, new LibraryItemRepository(_db),
+            new PersonRepository(_db), new EntityAssetRepository(_db), new CanonicalValueArrayRepository(_db),
+            new SeriesManifestRepository(_db), null!);
+        var all = await composer.BuildAsync(DetailEntityType.Collection, collectionId, DetailPresentationContext.Default);
+        var audio = await composer.BuildAsync(DetailEntityType.Collection, collectionId, DetailPresentationContext.Listen);
+        Assert.False(all!.IsAudiobookShelf);
+        Assert.True(audio!.IsAudiobookShelf);
+        Assert.Equal(2, Assert.Single(all.MediaGroups).Items.Count);
+        var member = Assert.Single(Assert.Single(audio!.MediaGroups).Items);
+        Assert.Equal(DetailEntityType.Audiobook, member.EntityType);
+        Assert.Equal("1.5", member.SeriesNumber);
     }
 
     [Theory]

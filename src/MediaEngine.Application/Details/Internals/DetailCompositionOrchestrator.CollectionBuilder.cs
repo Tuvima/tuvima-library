@@ -920,6 +920,9 @@ internal sealed partial class DetailCompositionOrchestrator
                 DetailEntityType.TvShow => work.ArtworkUrl,
                 _ => StringHelpers.FirstNonBlankOr(string.Empty, work.ArtworkUrl, work.BackgroundUrl),
             },
+            SeriesNumber = entityType is DetailEntityType.Book or DetailEntityType.Audiobook or DetailEntityType.Movie or DetailEntityType.ComicIssue
+                ? StringHelpers.FirstNonBlank(work.SequenceLabel, SeriesOrdering.DisplayNumber(work.MembershipScope, null, work.RetailSeriesPosition, work.OrdinalSort))
+                : null,
             TrackNumber = work.TrackNumber,
             Duration = FormatTrackDuration(work.Duration),
             Artist = work.Artist,

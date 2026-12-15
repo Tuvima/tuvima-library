@@ -27,14 +27,15 @@ public sealed class DetailCountLineTests : AsyncBunitContext
     }
 
     [Fact]
-    public void ABookSeriesPage_HasNoGroupNameAndCountAtTheTop_AndOneOwnedLineUnderTheList()
+    public void BookDetails_UseTheSeriesGridWithOneOwnedLineAndNoDuplicateHeading()
     {
         var cut = Render<DetailPrimaryModule>(p => p.Add(c => c.Model, SeriesModel(owned: 11)));
 
         Assert.Empty(cut.FindAll(".app-section-row__title"));
         Assert.Empty(cut.FindAll(".app-section-row__summary"));
         Assert.DoesNotContain("The Expanse 11 books owned", cut.Markup.Replace("\n", " "));
-        Assert.Equal("11 books owned", cut.Find(".tl-detail-owned-line").TextContent.Trim());
+        Assert.Equal(11, cut.FindAll(".group-member-grid .group-member").Count);
+        Assert.Equal("You own 11 of 11 books.", cut.Find(".tl-detail-owned-line").TextContent.Trim());
         Assert.Single(cut.FindAll(".tl-detail-owned-line"));
     }
 

@@ -367,6 +367,25 @@ internal sealed partial class DetailCompositionOrchestrator
             ownedWorks,
             authorizedWorks,
             authorizedDisplayWorkIds);
+        // Listen links to a structural audiobook shelf. The unscoped collection
+        // and curated lists still resolve all of their authorized members.
+        var shelfFormat = entityType switch
+        {
+            DetailEntityType.Collection when context == DetailPresentationContext.Listen
+                && row.CollectionType is "Series" or "ContentGroup" => "Audiobooks",
+            DetailEntityType.BookSeries when ownedWorks.Any(work => work.MediaType == "Books") => "Books",
+            DetailEntityType.MovieSeries when ownedWorks.Any(work => work.MediaType == "Movies") => "Movies",
+            _ => null,
+        };
+        if (shelfFormat is not null)
+        {
+            ownedWorks = ownedWorks.Where(work => work.MediaType == shelfFormat).ToList();
+            if (ownedWorks.Count == 0)
+            {
+                return null;
+            }
+        }
+
         if (authorizedWorks is not null && ownedWorks.Count == 0)
         {
             return null;
@@ -598,6 +617,14 @@ internal sealed partial class DetailCompositionOrchestrator
         var displayWorks = usesSequence && manifest?.Items.Count > 0
             ? MergeCollectionManifestPlaceholders(entityType, works, manifest)
             : works;
+        if (entityType == DetailEntityType.Collection && row.CollectionType is "Series" or "ContentGroup")
+        {
+            // Keep the formats independent, including when book and audio share an ordinal.
+            // Curated collections retain the order saved by the editor.
+            displayWorks = displayWorks.GroupBy(work => work.MediaType, StringComparer.OrdinalIgnoreCase)
+                .SelectMany(group => SeriesOrdering.Order(group.OrderBy(work => work.Id, StringComparer.Ordinal), WorkSeriesOrderOf))
+                .ToList();
+        }
         var expectedTotal = AuthoritativeManifestTotal(manifest);
         var artwork = BuildArtwork(
             entityType,
@@ -729,6 +756,7 @@ internal sealed partial class DetailCompositionOrchestrator
             Progress = heroProgress,
             Metadata = WithListOwnedPill(BuildCollectionMetadata(entityType, displayWorks, values, tvPlaybackEpisode, tvPlaybackValues), collectionInfo),
             CollectionInfo = collectionInfo,
+            IsAudiobookShelf = audiobookSeriesGroup is not null || shelfFormat == "Audiobooks",
             PrimaryActions = BuildCollectionActions(collectionId, entityType, context, heroProgress, displayWorks),
             SecondaryActions = BuildSecondaryActions(rootWorkId ?? collectionId, entityType, favoriteWorkIds.Contains(rootWorkId ?? collectionId)),
             OverflowActions = BuildOverflowActions(collectionId, entityType, actionAuthorization,

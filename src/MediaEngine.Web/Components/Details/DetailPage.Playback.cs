@@ -89,8 +89,8 @@ public partial class DetailPage
             return;
         }
 
-        var candidates = Model.MediaGroups
-            .SelectMany(group => group.Items)
+        var candidates = GroupPageRules.OwnedMembers(Model)
+            .Where(item => _collectionFormat is null || item.EntityType == _collectionFormat)
             .Where(item => item.IsOwned && Guid.TryParse(item.Id, out _))
             .DistinctBy(item => $"{item.EntityType}:{item.Id}", StringComparer.OrdinalIgnoreCase)
             .ToList();

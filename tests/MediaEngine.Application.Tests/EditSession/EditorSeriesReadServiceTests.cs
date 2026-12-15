@@ -45,6 +45,22 @@ public sealed class EditorSeriesReadServiceTests : IDisposable
     }
 
     [Fact]
+    public void Order_PreservesDuplicatePositionsAndUnnumberedTailWithinEachFormat()
+    {
+        var result = EditorSeriesOrder.Place([
+            new(Guid.NewGuid(), "Extra", null, "Books", "1995"),
+            new(Guid.NewGuid(), "Audio", 1, "Audiobooks", null),
+            new(Guid.NewGuid(), "Second edition", 1, "Books", "2010"),
+            new(Guid.NewGuid(), "Interlude", 1, "Books", "2005", "1.5"),
+            new(Guid.NewGuid(), "First edition", 1, "Books", "2001"),
+        ]);
+        Assert.Equal(["First edition", "Second edition", "Interlude", "Extra", "Audio"], result.Select(item => item.Title));
+        Assert.Null(result[3].Number);
+        Assert.Equal("1.5", result[2].PositionLabel);
+        Assert.Equal(1, result[4].Number);
+    }
+
+    [Fact]
     public async Task MediaTypes_ListsOnlyTheKindsTheSeriesHas_InTheLibrarysOrder()
     {
         SeedWork(_series, "Movies", "Dune: Part Two", 2);
@@ -84,6 +100,20 @@ public sealed class EditorSeriesReadServiceTests : IDisposable
         Assert.Equal(["1", "2"], titles.Items.Select(item => item.Number));
         Assert.All(titles.Items, item => Assert.True(item.Owned));
         Assert.False(titles.ShowingMissing);
+    }
+
+    [Fact]
+    public async Task Titles_UsesTheFractionalPositionFromTheCollectionRead()
+    {
+        var middle = SeedWork(_series, "Books", "Interlude", 1);
+        SeedWork(_series, "Books", "Prelude", 1);
+        using var connection = _db.CreateConnection();
+        connection.Execute("UPDATE works SET ordinal_sort = 1.5 WHERE id = @id", new { id = GuidSql.ToBlob(middle) });
+
+        var titles = (await _service.GetTitlesAsync(_series, "Books", null, 0, _profile))!;
+
+        Assert.Equal(["1", "1.5"], titles.Items.Select(item => item.Number));
+        Assert.Equal(middle, titles.Items.Last().Id);
     }
 
     [Fact]
