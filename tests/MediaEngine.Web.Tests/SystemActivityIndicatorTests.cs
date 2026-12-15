@@ -1,6 +1,7 @@
 using Bunit;
 using MediaEngine.Contracts.Ingestion;
 using MediaEngine.Contracts.Realtime;
+using MediaEngine.Contracts.Playback;
 using MediaEngine.Web.Components.Navigation;
 using MediaEngine.Web.Services.Integration;
 using MediaEngine.Web.Services.Playback;
@@ -269,6 +270,19 @@ public sealed class SystemActivityIndicatorTests : AsyncBunitContext
 
         Assert.Equal("2 things running: Found 5 files · 1 of 5 done · Less than a minute left • Enriching Dune (25%)", Tooltip(cut));
         Assert.Empty(cut.FindAll(".system-activity-indicator__count"));
+    }
+
+    [Fact]
+    public void EncodeAlone_AnnouncesVideoPreparationAndOpensPlayingNow()
+    {
+        var playing = new PlayingNowDto { PreparingCount = 1, Rows = [new PlayingNowRowDto { Kind = PlayingNowKinds.PlaybackEncode }] };
+        Services.AddSingleton(new PlayingNowState(EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.GetPlayingNowAsync), _ => Task.FromResult<PlayingNowDto?>(playing)))));
+        var cut = Render<SystemActivityIndicator>(parameters => parameters.Add(c => c.CanOpenSystemActivity, true));
+        cut.WaitForAssertion(() => Assert.Equal("Working. Preparing video for playback",
+            cut.Find("button.system-activity-indicator").GetAttribute("aria-label")));
+        cut.Find("button.system-activity-indicator").Click();
+        Assert.EndsWith("/settings/general/playing-now", Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri);
     }
 
     [Fact]

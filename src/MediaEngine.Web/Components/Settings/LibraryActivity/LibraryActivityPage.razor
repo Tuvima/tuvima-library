@@ -38,12 +38,14 @@
         </div>
     }
 
-    <LibraryActivityProgressCard Queue="Dashboard.QueueProgress"
+    @{ var activity = Shell.Current; }
+    <LibraryActivityProgressCard Activity="activity"
+                                 Queue="activity.Queue"
                                  Presentation="Dashboard.Presentation"
                                  MediaTypes="MediaTypes"
                                  LastCompleted="_lastCompleted" />
 
-    <LibraryActivityWorkingNow Items="WorkingItems" Total="WorkingTotal" Background="BackgroundNames" />
+    <LibraryActivityWorkingNow Items="WorkingItems" Total="WorkingTotal" Background="BackgroundNames(activity)" />
 
     <LibraryActivityHistory LibraryIds="LibraryIds"
                             MediaTypes="AreaMediaTypes"
@@ -76,7 +78,7 @@
     private bool _disposed;
     private DateTimeOffset? _lastCompleted;
 
-    private bool Working => Dashboard.QueueProgress is { State: "working" } || Dashboard.Presentation is { IsRunning: true };
+    private bool Working => Shell.Current.Primary?.Kind == ShellActivityKind.Ingestion;
 
     // History's empty state offers Add library when there is nothing to show because there are no libraries at all.
     private bool NoLibraries => LibraryId is null && _configuration is not null && _libraries.Count == 0;
@@ -142,10 +144,11 @@
     private int WorkingTotal
         => MediaTypes is null ? Math.Max(Dashboard.Presentation?.CurrentMediaTotal ?? 0, WorkingItems.Count) : WorkingItems.Count;
 
-    // Follow-up work (preview pictures and similar) is named by the Engine with its count; AI, enrichment and maintenance have no bar of
-    // their own and are named here as well (D7, D29). None of it is "working": it never shows in Working now or the card.
-    private IReadOnlyList<string> BackgroundNames
-        => LibraryActivityBackground.Names(Dashboard.Presentation?.BackgroundWork, Shell.Current.Items, L["LibraryActivity_BackgroundFor"].Value);
+    // When ingestion is idle the card already names the other active jobs.
+    private IReadOnlyList<string> BackgroundNames(ShellActivitySnapshot activity)
+        => LibraryActivityBackground.Names(Dashboard.Presentation?.BackgroundWork,
+            activity.Primary?.Kind == ShellActivityKind.Ingestion ? activity.Items : activity.BackgroundItems,
+            L["LibraryActivity_BackgroundFor"].Value);
 
     protected override async Task OnInitializedAsync()
     {
@@ -153,9 +156,11 @@
         Shell.Changed += OnShellChanged;
         // Opening Activity is seeing how the last library update ended: the indicator's needs-attention mark clears.
         Shell.AcknowledgeAttention();
-        await Dashboard.InitializeAsync();
         _wasRunning = Working;
-        _configuration = await Api.GetLibrariesAsync();
+        var dashboard = Dashboard.InitializeAsync();
+        var configuration = Api.GetLibrariesAsync();
+        await Task.WhenAll(dashboard, configuration);
+        _configuration = await configuration;
         _libraries = _configuration?.Libraries ?? [];
     }
 
@@ -172,32 +177,8 @@
     }
 
     // When a run starts or finishes, History is read again so the newest entry turns Active, then Completed, without a reload.
-    private void OnDashboardChanged()
-    {
-        if (_disposed)
-        {
-            return;
-        }
+    private void OnDashboardChanged() => _ = InvokeAsync(RefreshActivity);
 
-        _ = InvokeAsync(() =>
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            var running = Working;
-            if (running != _wasRunning)
-            {
-                _wasRunning = running;
-                _refresh++;
-            }
-
-            StateHasChanged();
-        });
-    }
-
-    // While Activity is open, an update that ends with failures is seen at once: the indicator must not turn amber for someone already looking.
     private void OnShellChanged() => _ = InvokeAsync(() =>
     {
         if (_disposed)
@@ -206,8 +187,25 @@
         }
 
         Shell.AcknowledgeAttention();
-        StateHasChanged();
+        RefreshActivity();
     });
+
+    private void RefreshActivity()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var running = Working;
+        if (running != _wasRunning)
+        {
+            _wasRunning = running;
+            _refresh++;
+        }
+
+        StateHasChanged();
+    }
 
     public async ValueTask DisposeAsync()
     {

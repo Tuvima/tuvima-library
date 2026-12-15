@@ -13466,6 +13466,9 @@
   <data name="PersonalStatusMenuItems_ListeningStatusUpdated" xml:space="preserve">
     <value>Listening status updated.</value>
   </data>
+  <data name="SystemActivityIndicator_PreparingVideo" xml:space="preserve">
+    <value>Preparing video for playback</value>
+  </data>
   <data name="SystemActivityIndicator_NeedsAttentionState" xml:space="preserve">
     <value>Needs attention</value>
   </data>
