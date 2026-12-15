@@ -215,7 +215,7 @@ else
 
     private IReadOnlyList<string> TasteGenres => _taste is null || _taste.LastUpdatedAt is null
         ? []
-        : [.. _taste.Genres.OrderByDescending(item => item.Weight ?? 0).Take(5).Select(item => ProfileOverviewPresentation.Capitalise(item.Value))];
+        : [.. _taste.Genres.Where(item => item.Source == TasteValues.SourceLearned).OrderByDescending(item => item.Weight ?? 0).Take(5).Select(item => ProfileOverviewPresentation.Capitalise(item.Value))];
 
     private string MonthLine
     {

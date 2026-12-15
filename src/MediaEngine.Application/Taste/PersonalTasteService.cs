@@ -76,6 +76,7 @@ public sealed class PersonalTasteService(
             var taste = learned.Status == TasteProfileBuildStatus.Generated ? learned.Profile : null;
             var own = changes.Where(change => change.ProfileId == profile.Id).ToList();
             var summary = await activity.GetSummaryAsync(profile.Id, ct).ConfigureAwait(false);
+            var ratings = await overrides.GetRatingCountsAsync(profile.Id, ct).ConfigureAwait(false);
             var shifts = await activity.GetFinishedByMonthAsync(profile.Id, ShiftsSince(), ct).ConfigureAwait(false);
             view.People.Add(new TastePersonDto
             {
@@ -89,6 +90,8 @@ public sealed class PersonalTasteService(
                 Summary = taste?.Summary,
                 LastUpdatedAt = taste?.LastUpdatedAt.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
                 FinishedTitleCount = summary.FinishedCount,
+                LikeCount = ratings.Likes,
+                DislikeCount = ratings.Dislikes,
                 Shifts = MonthsOf(shifts),
             });
         }
