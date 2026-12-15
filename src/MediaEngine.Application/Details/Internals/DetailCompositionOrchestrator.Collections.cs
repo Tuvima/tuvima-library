@@ -47,6 +47,97 @@ internal sealed record CollectionPageSelection(
 
 internal sealed partial class DetailCompositionOrchestrator
 {
+    internal static (string? Text, string? Key, bool FromEpisode) SelectShowSynopsis(
+        IReadOnlyDictionary<string, string> values, IReadOnlyDictionary<string, string> episode,
+        string? seasonNumber, string? episodeNumber)
+    {
+        var selected = FirstSelectedText(
+            (MetadataFieldConstants.Description, GetValue(values, MetadataFieldConstants.Description)),
+            (MetadataFieldConstants.ShowDescription, GetValue(values, MetadataFieldConstants.ShowDescription)));
+        if (selected.Text is not null)
+        {
+            return (selected.Text, selected.SourceKey, false);
+        }
+
+        if (GetValue(episode, MetadataFieldConstants.ShowDescription) is { } showText
+            && MatchesShowEpisode(values, episode, seasonNumber, episodeNumber))
+        {
+            return (showText, MetadataFieldConstants.ShowDescription, true);
+        }
+
+        selected = FirstSelectedText(("overview", GetValue(values, "overview")),
+            (MetadataFieldConstants.ShortDescription, GetValue(values, MetadataFieldConstants.ShortDescription)));
+        return (selected.Text, selected.SourceKey, false);
+    }
+
+    // The candidate is already an owned member. Reject contradictory series links
+    // and playback coordinates before borrowing its series-level text.
+    private static bool MatchesShowEpisode(IReadOnlyDictionary<string, string> show,
+        IReadOnlyDictionary<string, string> episode, string? seasonNumber, string? episodeNumber)
+    {
+        foreach (var key in new[] { BridgeIdKeys.TvdbId, BridgeIdKeys.TmdbId })
+        {
+            if (GetValue(show, key) is not { } left || GetValue(episode, key) is not { } right)
+            {
+                continue;
+            }
+
+            if (left != right || !long.TryParse(left, out var id) || id <= 0)
+            {
+                return false;
+            }
+        }
+
+        static bool Agrees(string? expected, string? actual) => expected is null || actual is null ||
+            (int.TryParse(expected, out var number) && int.TryParse(actual, out var other) && number == other);
+
+        return Agrees(seasonNumber, GetValue(episode, MetadataFieldConstants.SeasonNumber))
+            && Agrees(episodeNumber, GetValue(episode, MetadataFieldConstants.EpisodeNumber));
+    }
+
+    internal static DescriptionAttributionViewModel? ShowAttribution(
+        Guid? provider, string text, IReadOnlyDictionary<string, string> values)
+    {
+        if (provider == WellKnownProviders.UserManual)
+        {
+            return BuildLocalDescriptionAttribution();
+        }
+
+        if (provider == WellKnownProviders.Wikipedia)
+        {
+            return BuildWikipediaDescriptionAttribution(text, GetValue(values, "wikipedia_url"));
+        }
+
+        if (provider == WellKnownProviders.Wikidata)
+        {
+            return new() { SourceName = "Wikidata", SourceUrl = OutsideLinks.Wikidata(GetValue(values, BridgeIdKeys.WikidataQid)) };
+        }
+
+        if (provider == WellKnownProviders.Tmdb)
+        {
+            return new()
+            {
+                SourceName = "TMDB",
+                SourceTitle = "Series synopsis",
+                SourceUrl = OutsideLinks.Tmdb(GetValue(values, BridgeIdKeys.TmdbId), "TV")
+            };
+        }
+
+        if (provider == WellKnownProviders.Tvdb)
+        {
+            return new()
+            {
+                SourceName = "TheTVDB",
+                SourceTitle = "Series synopsis",
+                SourceUrl = OutsideLinks.TvdbSeries(GetValue(values, BridgeIdKeys.TvdbId)) ?? "https://thetvdb.com/",
+                LicenseName = "TheTVDB terms",
+                LicenseUrl = "https://thetvdb.com/tos"
+            };
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Adds each owned TV episode's description, still and air date. One batched read covers the whole show
     /// (not about nine statements per episode); the value maps are returned so the playback episode can reuse its own.
@@ -364,16 +455,47 @@ internal sealed partial class DetailCompositionOrchestrator
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(8)
             .ToList();
-        // A TV show's description: the show's own provider text first (stored on the show, or on its episodes' hydration),
-        // then the longer Wikipedia-style text, and only last the one-line Wikidata description.
+        var synopsis = entityType == DetailEntityType.TvShow && displayDescription is null
+            ? SelectShowSynopsis(values, tvPlaybackValues, tvPlaybackEpisode?.Season, tvPlaybackEpisode?.Episode)
+            : default;
+        Guid? episodeProvider = null;
+        if (synopsis.FromEpisode && synopsis.Text is { } episodeText)
+        {
+            if (rootWorkId.HasValue && tvPlaybackEpisodeId.HasValue)
+            {
+                episodeProvider = DetailWorkReadRepository.FindEpisodeSynopsisProvider(
+                    conn, rootWorkId.Value, tvPlaybackEpisodeId.Value, episodeText, ct);
+            }
+
+            if (!episodeProvider.HasValue)
+            {
+                synopsis = SelectShowSynopsis(values, new Dictionary<string, string>(), null, null);
+            }
+        }
         var longDescription = displayDescription ?? (entityType == DetailEntityType.TvShow
-            ? FirstText(GetValue(values, MetadataFieldConstants.Description),
-                GetValue(values, MetadataFieldConstants.ShowDescription),
-                GetValue(tvPlaybackValues, MetadataFieldConstants.ShowDescription),
-                GetValue(values, "overview"),
-                GetValue(values, MetadataFieldConstants.ShortDescription))
+            ? synopsis.Text
             : FirstText(GetValue(values, MetadataFieldConstants.Description),
                 GetValue(values, "overview"), GetValue(values, "plot_summary"), row.Description));
+        DescriptionAttributionViewModel? attribution = null;
+        if (displayDescription is not null)
+        {
+            attribution = BuildLocalDescriptionAttribution();
+        }
+        else if (entityType != DetailEntityType.TvShow)
+        {
+            attribution = BuildWikipediaDescriptionAttribution(longDescription, GetValue(values, "wikipedia_url"));
+        }
+        else if (synopsis is { Text: { } synopsisText, Key: { } sourceKey })
+        {
+            var owner = collectionValues.ContainsKey(sourceKey) ? collectionId : rootWorkId;
+            var provider = episodeProvider;
+            if (!synopsis.FromEpisode && owner.HasValue)
+            {
+                provider = DetailWorkReadRepository.FindDescriptionProvider(conn, owner.Value, sourceKey, synopsisText, ct);
+            }
+
+            attribution = ShowAttribution(provider, synopsisText, synopsis.FromEpisode ? rootValues : values);
+        }
         var heroSummary = entityType == DetailEntityType.TvShow ? longDescription : BuildHeroSummary(values);
         // Episode artwork must never stand in for show artwork. An unenriched TV show
         // deliberately falls back to its own cover (or the generated placeholder).
@@ -594,9 +716,7 @@ internal sealed partial class DetailCompositionOrchestrator
             SecondaryTitleTextHasMore = secondaryTitle?.HasMore ?? false,
             UsesEpisodeArtwork = tvInProgressEpisode is not null,
             Description = longDescription,
-            DescriptionAttribution = displayDescription is not null ? BuildLocalDescriptionAttribution() : entityType == DetailEntityType.TvShow
-                ? await SeriesSynopsisSourceAsync(collectionId, rootWorkId, tvPlaybackEpisodeId, values, tvPlaybackValues, longDescription, ct)
-                : BuildWikipediaDescriptionAttribution(longDescription, GetValue(values, "wikipedia_url")),
+            DescriptionAttribution = attribution,
             SourceLinks = await WithArtworkCreditAsync(
                 entityType is DetailEntityType.TvShow or DetailEntityType.MusicAlbum ? rootWorkId : null,
                 BuildExternalSourceLinks(row.WikidataQid, GetValue(values, "wikipedia_url"), values), ct),
@@ -849,67 +969,6 @@ internal sealed partial class DetailCompositionOrchestrator
         .OrderBy(work => work.SequenceSort ?? double.MaxValue)
         .ThenBy(work => work.Title, StringComparer.OrdinalIgnoreCase)
         .ToList();
-    }
-
-    private async Task<DescriptionAttributionViewModel?> SeriesSynopsisSourceAsync(
-        Guid collectionId, Guid? rootId, Guid? episodeId, IReadOnlyDictionary<string, string> values,
-        IReadOnlyDictionary<string, string> episodeValues, string? description, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(description))
-        {
-            return null;
-        }
-
-        var source = new[]
-        {
-            (Key: MetadataFieldConstants.Description, Episode: false),
-            (Key: MetadataFieldConstants.ShowDescription, Episode: false),
-            (Key: MetadataFieldConstants.ShowDescription, Episode: true),
-            (Key: "overview", Episode: false),
-            (Key: MetadataFieldConstants.ShortDescription, Episode: false),
-        }.FirstOrDefault(field => GetValue(field.Episode ? episodeValues : values, field.Key)?.Trim() == description.Trim());
-        if (source.Key is null)
-        {
-            return null;
-        }
-
-        Guid[] owners = source.Episode ? [episodeId ?? Guid.Empty] : [rootId ?? collectionId, collectionId];
-        var rows = await new CanonicalValueRepository(_db).GetByEntitiesAsync(owners.Distinct().ToArray(), ct);
-        var providers = rows.Values.SelectMany(entries => entries)
-            .Where(entry => entry.Key == source.Key && entry.Value.Trim() == description.Trim())
-            .Select(entry => entry.WinningProviderId).Distinct().ToList();
-        if (providers.Count != 1)
-        {
-            return null;
-        }
-
-        var tvdb = providers[0] == WellKnownProviders.Tvdb;
-        if (!tvdb && providers[0] != WellKnownProviders.Tmdb)
-        {
-            return null;
-        }
-
-        var idKey = tvdb ? BridgeIdKeys.TvdbId : "tmdb_id";
-        var id = GetValue(values, idKey);
-        if (source.Episode && GetValue(episodeValues, idKey) != id)
-        {
-            return null;
-        }
-
-        var url = tvdb ? OutsideLinks.TvdbSeries(id) : OutsideLinks.Tmdb(id, "TV");
-        if (url is null)
-        {
-            return null;
-        }
-
-        return new DescriptionAttributionViewModel
-        {
-            SourceName = tvdb ? "TheTVDB" : "TMDB",
-            SourceTitle = "Series synopsis",
-            SourceUrl = url,
-            LicenseName = tvdb ? "TheTVDB terms" : string.Empty,
-            LicenseUrl = tvdb ? "https://thetvdb.com/tos" : null,
-        };
     }
 
     private static Dictionary<string, string> BuildSystemViewCanonicalMap(ContentGroupDto? group)

@@ -114,13 +114,58 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
     }
 
     [Fact]
-    public void SetupToolRules_FollowOnlyADownloadOfARequiredTool()
+    public void SetupToolRules_FollowEveryListedDownload()
     {
-        Assert.True(SetupToolRules.IsDownloadingRequiredTool(Tools(Tool("ffmpeg", "FFmpeg", state: ToolRequirementStates.Downloading))));
-        Assert.False(SetupToolRules.IsDownloadingRequiredTool(Tools(Tool("ffmpeg", "FFmpeg"))));
-        Assert.False(SetupToolRules.IsDownloadingRequiredTool(Tools(
-            Tool("tesseract", "Tesseract", requirement: ToolRequirementLevels.Optional, state: ToolRequirementStates.Downloading))));
-        Assert.False(SetupToolRules.IsDownloadingRequiredTool(null));
+        var optional = Tool("tesseract", "Tesseract", requirement: ToolRequirementLevels.Optional,
+            state: ToolRequirementStates.Downloading);
+        Assert.True(SetupToolRules.HasActiveDownload(Tools(Tool("ffmpeg", "FFmpeg", state: ToolRequirementStates.Downloading))));
+        Assert.True(SetupToolRules.HasActiveDownload(Tools(optional)));
+        Assert.True(SetupToolRules.HasActiveDownload(Tools(Tool("ffmpeg", "FFmpeg", state: ToolRequirementStates.Ready), optional)));
+        Assert.False(SetupToolRules.HasActiveDownload(Tools(Tool("ffmpeg", "FFmpeg"))));
+        Assert.False(SetupToolRules.HasActiveDownload(Tools(optional with { Kind = "ai_model" })));
+        Assert.False(SetupToolRules.HasActiveDownload(null));
+    }
+
+    [Fact]
+    public async Task SetupStep_FollowsOptionalSnapshotsUntilCompletionAndCancelsOnExit()
+    {
+        var downloading = Tool("tesseract", "Tesseract", requirement: ToolRequirementLevels.Optional,
+            state: ToolRequirementStates.Downloading, percent: 22);
+        var requests = System.Threading.Channels.Channel.CreateUnbounded<CancellationToken>();
+        var cut = Render<SetupToolsStage>(parameters => parameters
+            .Add(p => p.Preflight, Passed(Tools(downloading)))
+            .Add(p => p.PollInterval, TimeSpan.FromMilliseconds(20))
+            .Add(p => p.RefreshTools, (CancellationToken token) => { requests.Writer.TryWrite(token); }));
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var first = await requests.Reader.ReadAsync(timeout.Token);
+        cut.Render(parameters => parameters.Add(p => p.Preflight, Passed(Tools(downloading))));
+        await requests.Reader.ReadAsync(timeout.Token);
+        Assert.Contains("Downloading 22%", cut.Markup);
+        Assert.Contains("Continue", cut.Markup);
+        cut.Render(parameters => parameters.Add(p => p.Preflight, Passed(Tools(downloading with { DownloadPercent = 61 }))));
+        Assert.True(first.IsCancellationRequested);
+        await requests.Reader.ReadAsync(timeout.Token);
+        Assert.Contains("Downloading 61%", cut.Markup);
+
+        cut.Render(parameters => parameters.Add(p => p.Preflight, Passed(Tools(downloading with { State = ToolRequirementStates.Ready }))));
+        await Task.Delay(100);
+        Assert.False(requests.Reader.TryRead(out _));
+        cut.Render(parameters => parameters.Add(p => p.Preflight, Passed(Tools(downloading with { DownloadPercent = null }))));
+        var pending = await requests.Reader.ReadAsync(timeout.Token);
+        Assert.False(cut.Find("[role=progressbar]").HasAttribute("aria-valuenow"));
+        Assert.DoesNotContain("0%", cut.Find("[data-tool-id=tesseract]").TextContent);
+        cut.Render(parameters => parameters.Add(p => p.Preflight, Passed(Tools(downloading with
+        {
+            State = ToolRequirementStates.Problem,
+            StateReason = "Download interrupted."
+        }))));
+        Assert.True(pending.IsCancellationRequested);
+        Assert.Contains("Download interrupted.", cut.Markup);
+        cut.Render(parameters => parameters.Add(p => p.Preflight, Passed(Tools(downloading))));
+        var retry = await requests.Reader.ReadAsync(timeout.Token);
+        await DisposeComponentsAsync();
+        Assert.True(retry.IsCancellationRequested);
     }
 
     [Fact]

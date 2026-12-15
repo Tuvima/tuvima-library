@@ -5,11 +5,8 @@ namespace MediaEngine.Web.Components.Setup;
 /// <summary>The rules setup uses to watch tool downloads and to choose which tools it lists.</summary>
 public static class SetupToolRules
 {
-    /// <summary>True while a Required tool (FFmpeg) is being downloaded by the Library.</summary>
-    public static bool IsDownloadingRequiredTool(ToolRequirementsDto? tools) =>
-        tools is not null
-        && tools.Tools.Any(tool => tool.Requirement == ToolRequirementLevels.Required
-            && tool.State == ToolRequirementStates.Downloading);
+    public static bool HasActiveDownload(ToolRequirementsDto? tools) =>
+        ListedTools(tools).Any(tool => tool.State == ToolRequirementStates.Downloading);
 
     /// <summary>True once FFmpeg is installed and working, which is when the Graphics hardware row can be filled in.</summary>
     public static bool IsFfmpegReady(ToolRequirementsDto? tools) =>

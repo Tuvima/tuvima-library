@@ -404,18 +404,20 @@
 
     private async Task LoadMoreAsync()
     {
+        var ct = _cts?.Token ?? CancellationToken.None;
         _loading = true;
         try
         {
             var (from, to) = Dates();
-            var page = await Api.GetActivityRunsAsync(LibraryIds, Kinds, from, to, null, _sort == "newest", _runs.Count, PageSize, MediaTypes);
-            if (page is not null)
+            var page = await Api.GetActivityRunsAsync(LibraryIds, Kinds, from, to, null, _sort == "newest", _runs.Count, PageSize, MediaTypes, ct);
+            if (!ct.IsCancellationRequested && page is not null)
             {
                 _runs.AddRange(page.Runs.Where(run => _runs.All(existing => existing.Id != run.Id)));
                 _hasMore = page.HasMore;
             }
         }
-        finally { _loading = false; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        finally { if (!ct.IsCancellationRequested) { _loading = false; } }
     }
 
     public void Dispose()

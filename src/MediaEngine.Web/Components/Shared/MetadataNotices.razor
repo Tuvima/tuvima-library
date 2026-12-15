@@ -1,0 +1,16 @@
+@namespace MediaEngine.Web.Components.Shared
+@inject IStringLocalizer<SharedStrings> L
+
+@if (Television)
+{
+    <a class="tl-source-link" href="https://thetvdb.com/" target="_blank" rel="noopener noreferrer">@L["Credits_MetadataprovidedbyTheTVDB"]</a>
+}
+@if (Comics)
+{
+    <a class="tl-source-link" href="https://comicvine.gamespot.com/" target="_blank" rel="noopener noreferrer">@L["Credits_ComicVine"]</a>
+}
+
+@code {
+    [Parameter] public bool Television { get; set; }
+    [Parameter] public bool Comics { get; set; }
+}

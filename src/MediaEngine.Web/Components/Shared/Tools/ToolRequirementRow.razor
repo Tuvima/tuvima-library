@@ -37,7 +37,8 @@
 
         @if (Tool.State == ToolRequirementStates.Downloading)
         {
-            <AppProgressBar Value="@(Tool.DownloadPercent ?? 0)" ShowValue="true" Class="tool-row__progress" />
+            <AppProgressBar Title="@Tool.Name" Value="@Tool.DownloadPercent" Indeterminate="@(Tool.DownloadPercent is null)"
+                            ShowValue="@Tool.DownloadPercent.HasValue" Class="tool-row__progress" />
         }
     </div>
 

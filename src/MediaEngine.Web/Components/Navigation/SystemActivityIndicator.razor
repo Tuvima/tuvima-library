@@ -33,7 +33,7 @@
 
     // The last library update ended with failures and nobody has opened Activity since: a quiet warning state (never a pop-up), shown only
     // to someone who can open Activity, and never over the working look.
-    private bool NeedsAttention => !Snapshot.IsWorking && Snapshot.NeedsAttention && CanOpenSystemActivity;
+    private bool NeedsAttention => !Working && Snapshot.NeedsAttention && CanOpenSystemActivity;
 
     private string ButtonClass => Working
         ? "system-activity-indicator is-working"
@@ -42,17 +42,10 @@
     private bool RingSpins => Snapshot.Primary is { ProgressPercent: not null } primary
         && primary.Kind is ShellActivityKind.Ingestion or ShellActivityKind.Enrichment;
 
-    private string PrimaryIcon => NeedsAttention ? AppMaterialIcons.Outlined.ErrorOutline
-        : !Snapshot.IsWorking ? AppMaterialIcons.Outlined.Sync : Snapshot.Primary?.Kind switch
-    {
-        ShellActivityKind.Ingestion => AppMaterialIcons.Outlined.Sync,
-        ShellActivityKind.Ai => AppMaterialIcons.Outlined.AutoAwesome,
-        ShellActivityKind.Enrichment => AppMaterialIcons.Outlined.Hub,
-        _ => AppMaterialIcons.Outlined.Build,
-    };
+    private string PrimaryIcon => NeedsAttention ? AppMaterialIcons.Outlined.ErrorOutline : AppMaterialIcons.Outlined.Sync;
 
     // The state is spoken and written as text, never conveyed by colour alone.
-    private string StateLabel => Snapshot.IsWorking ? SystemActivityText.WorkingState
+    private string StateLabel => Working ? L["AppCountTabs_Working"].Value
         : NeedsAttention ? L["SystemActivityIndicator_NeedsAttentionState"].Value : SystemActivityText.IdleState;
 
     private string AriaLabel => $"{StateLabel}. {TooltipText}";
@@ -60,6 +53,7 @@
     // The icon carries no number badge (review mock-ups D10, #1111); the tooltip says how many pieces of work run right now.
     private string TooltipText => NeedsAttention
         ? L["SystemActivityIndicator_NeedsAttentionTooltip"].Value
+        : !Snapshot.IsWorking && EncodeBusy ? L["SystemActivityIndicator_PreparingVideo"].Value
         : Snapshot.IsWorking && Snapshot.ActiveCount > 1
             ? $"{Snapshot.ActiveCount} things running: {SystemActivityText.Tooltip(Snapshot, DateTimeOffset.UtcNow)}"
             : SystemActivityText.Tooltip(Snapshot, DateTimeOffset.UtcNow);
@@ -95,8 +89,15 @@
         if (!CanOpenSystemActivity)
             return Task.CompletedTask;
 
-        Activity.AcknowledgeAttention();
-        Nav.NavigateTo(Snapshot.IsWorking || !Playing.HasLiveWork ? LibraryActivityRoute : PlayingNowRoute);
+        if (Snapshot.IsWorking || NeedsAttention || !Playing.HasLiveWork)
+        {
+            Activity.AcknowledgeAttention();
+            Nav.NavigateTo(LibraryActivityRoute);
+        }
+        else
+        {
+            Nav.NavigateTo(PlayingNowRoute);
+        }
         return Task.CompletedTask;
     }
 
