@@ -30,7 +30,11 @@ public partial class DetailPage
 {
     private async Task OpenFeaturedAsync(MediaGroupingItemViewModel item)
     {
-        if (!item.IsOwned || !Guid.TryParse(item.Id, out var workId)) return;
+        if (!item.IsOwned || !Guid.TryParse(item.Id, out var workId))
+        {
+            return;
+        }
+
         if (item.EntityType is DetailEntityType.Movie or DetailEntityType.TvEpisode)
         {
             Nav.NavigateTo($"/watch/player/{workId:D}");
@@ -44,8 +48,13 @@ public partial class DetailPage
             {
                 await Playback.PlayAudiobookAsync(new ListenQueueItem
                 {
-                    WorkId = workId, AssetId = assetId, Title = item.Title, MediaType = "Audiobook",
-                    Subtitle = item.Artist, CoverUrl = item.ArtworkUrl, InitialPositionSeconds = item.ResumePositionSeconds,
+                    WorkId = workId,
+                    AssetId = assetId,
+                    Title = item.Title,
+                    MediaType = "Audiobook",
+                    Subtitle = item.Artist,
+                    CoverUrl = item.ArtworkUrl,
+                    InitialPositionSeconds = item.ResumePositionSeconds,
                 }, item.Title);
                 return;
             }

@@ -258,10 +258,16 @@ public sealed partial class ReconciliationAdapter
                             ?? IsbnValidation.EditionNumbers(GetEditionClaimValue(e, "P957"));
                         var hasCredit = !string.IsNullOrWhiteSpace(narratorHint) && !string.IsNullOrWhiteSpace(narrator);
                         if (hasCredit && !string.Equals(narratorHint!.Trim(), narrator!.Trim(), StringComparison.OrdinalIgnoreCase))
+                        {
                             return false;
+                        }
+
                         return isbn.HasValue ? isbn == offered : hasCredit;
                     }).Take(2).ToArray();
-                    if (matches.Length == 1) audiobookEditionQid = matches[0].EntityId;
+                    if (matches.Length == 1)
+                    {
+                        audiobookEditionQid = matches[0].EntityId;
+                    }
                 }
             }
             catch (OperationCanceledException) { throw; }
@@ -616,7 +622,9 @@ public sealed partial class ReconciliationAdapter
                                 : [.. missingProps, "P31"];
 
                             if (bookLike)
+                            {
                                 propsWithP31 = [.. propsWithP31.Union(["P212", "P957"])];
+                            }
 
                             var editionDataMap = await ExtendAsync(editionQids, propsWithP31, ct)
                                 .ConfigureAwait(false);
@@ -827,8 +835,10 @@ public sealed partial class ReconciliationAdapter
         }
 
         if (bookLike)
+        {
             claims.RemoveAll(c => c.Key is BridgeIdKeys.Isbn or BridgeIdKeys.Isbn10 or BridgeIdKeys.Isbn13
                 && (fileNumbers is null || IsbnValidation.EditionNumbers(c.Value) != fileNumbers));
+        }
 
         return claims;
     }

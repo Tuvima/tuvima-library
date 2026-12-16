@@ -159,8 +159,10 @@ public sealed class PriorityCascadeEngine : IScoringEngine
                 {
                     fieldScores.Add(new FieldScore
                     {
-                        Key = group.Key, WinningValue = value,
-                        WinningProviderId = fileIsbn!.ProviderId, Confidence = fileIsbn.Confidence,
+                        Key = group.Key,
+                        WinningValue = value,
+                        WinningProviderId = fileIsbn!.ProviderId,
+                        Confidence = fileIsbn.Confidence,
                     });
                 }
                 continue;

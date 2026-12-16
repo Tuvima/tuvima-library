@@ -49,7 +49,11 @@ public sealed partial class ConfigDrivenAdapter
                 .Where(candidate => candidate.Preference.HasValue)
                 .OrderByDescending(candidate => candidate.Preference)
                 .Select(candidate => candidate.Item.DeepClone()).ToArray();
-            if (editions.Length == 0) return null;
+            if (editions.Length == 0)
+            {
+                return null;
+            }
+
             arr = new JsonArray(editions);
         }
 
@@ -95,7 +99,10 @@ public sealed partial class ConfigDrivenAdapter
             // word-overlap scoring isn't penalised by filename-derived suffixes.
             var cleanedQueryTitle = CleanTitleForSearch(request.Title) ?? request.Title;
 
-            if (appleAudio) cleanedQueryTitle = ReconciliationAdapter.CleanAudiobookTitle(cleanedQueryTitle);
+            if (appleAudio)
+            {
+                cleanedQueryTitle = ReconciliationAdapter.CleanAudiobookTitle(cleanedQueryTitle);
+            }
 
             var titlePaths = new[] { "trackName", "collectionName", "title", "name", "issue", "series.name", "series", "volumeName" };
             var authorPaths = new[] { "artistName", "author", "authors", "creator" };
@@ -136,7 +143,10 @@ public sealed partial class ConfigDrivenAdapter
                     if (appleAudio && s.EndsWith(')') && s.LastIndexOf(" (", StringComparison.Ordinal) is var suffix && suffix > 0
                         && BookEvidence.ExactTitle(cleanedQueryTitle, s[..suffix])
                         && AppleAudiobookEdition.Preference((JsonObject)node, request) >= 8)
+                    {
                         score = 1;
+                    }
+
                     if (score > bestTitleScore)
                     {
                         bestTitleScore = score;
@@ -168,7 +178,10 @@ public sealed partial class ConfigDrivenAdapter
                 // Prefer the file's full byline even when initials have different spacing.
                 var exactByline = applyDerivativeGuard && BookEvidence.ExactTitle(request.Author, nodeAuthor);
                 if (appleAudio && AppleAudiobookEdition.MatchesAuthor(request.Author, nodeAuthor))
+                {
                     authorScore = 1.0;
+                }
+
                 scored.Add((node, titleScore, authorScore, exactByline, derivative));
             }
 

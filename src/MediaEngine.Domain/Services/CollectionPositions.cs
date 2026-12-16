@@ -17,20 +17,35 @@ public static class CollectionPositions
     public static List<Guid[]> Arrange(IEnumerable<Guid> members, Guid[][]? saved)
     {
         var ordered = members.Distinct().ToList();
-        if (saved is not { Length: > 0 }) return ordered.Select(id => new[] { id }).ToList();
+        if (saved is not { Length: > 0 })
+        {
+            return ordered.Select(id => new[] { id }).ToList();
+        }
+
         var eligible = ordered.ToHashSet();
         var rows = saved.Select(row => row.Where(eligible.Contains).ToArray()).Where(row => row.Length > 0).ToList();
         var owner = new Dictionary<Guid, Guid>();
         foreach (var row in rows)
-            foreach (var id in row) owner[id] = row[0];
+        {
+            foreach (var id in row)
+            {
+                owner[id] = row[0];
+            }
+        }
 
         var visited = new HashSet<Guid>();
         var result = new List<Guid[]>();
         var next = 0;
         foreach (var id in ordered)
         {
-            if (!owner.TryGetValue(id, out var group)) result.Add([id]);
-            else if (visited.Add(group)) result.Add(rows[next++]);
+            if (!owner.TryGetValue(id, out var group))
+            {
+                result.Add([id]);
+            }
+            else if (visited.Add(group))
+            {
+                result.Add(rows[next++]);
+            }
         }
         return result;
     }

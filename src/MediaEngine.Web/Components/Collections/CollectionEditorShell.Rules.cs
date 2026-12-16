@@ -1,6 +1,6 @@
+using MediaEngine.Domain.Services;
 using MediaEngine.Web.Components.Rules;
 using MediaEngine.Web.Models.ViewDTOs;
-using MediaEngine.Domain.Services;
 
 namespace MediaEngine.Web.Components.Collections;
 
@@ -12,19 +12,28 @@ public partial class CollectionEditorShell
     {
         _showAllPreview = !_showAllPreview;
         if (!IsPlaylistDialog && _showAllPreview && _previewResult is { } preview && preview.Count > preview.Items.Count)
+        {
             await RunPreview();
+        }
     }
 
     private IEnumerable<CollectionResolvedItemViewModel> OrderedPreviewItems(CollectionPreviewResult preview)
     {
-        if (_positions is not { Length: > 0 }) return preview.Items;
+        if (_positions is not { Length: > 0 })
+        {
+            return preview.Items;
+        }
+
         var items = preview.Items.DistinctBy(item => item.EntityId).ToDictionary(item => item.EntityId);
         return CollectionPositions.Arrange(items.Keys, _positions).SelectMany(row => row).Select(id => items[id]);
     }
 
     private IEnumerable<CollectionResolvedItemViewModel> VisiblePreviewItems(CollectionPreviewResult preview)
     {
-        if (_showAllPreview) return preview.Items;
+        if (_showAllPreview)
+        {
+            return preview.Items;
+        }
         // Collapse by position, never splitting a group at the preview boundary.
         var visible = CollectionPositions.Arrange(preview.Items.Select(item => item.EntityId), _positions)
             .Take(PreviewCoverCount).SelectMany(row => row).ToHashSet();

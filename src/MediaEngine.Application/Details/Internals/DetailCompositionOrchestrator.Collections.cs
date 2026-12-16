@@ -594,7 +594,8 @@ internal sealed partial class DetailCompositionOrchestrator
             fullContributorGroups = contributorGroups.Concat(episodeCredits).GroupBy(g => g.GroupType)
                 .Select(group => new CreditGroupViewModel
                 {
-                    GroupType = group.Key, Title = group.First().Title,
+                    GroupType = group.Key,
+                    Title = group.First().Title,
                     Credits = group.SelectMany(g => g.Credits)
                         .GroupBy(p => (p.EntityId, p.DisplayName, p.PrimaryRole, p.CharacterName))
                         .Select(p => p.OrderByDescending(x => x.Seasons.Count).First()).ToList()

@@ -170,7 +170,9 @@ public sealed class BridgeSingleJobResolver
             }
 
             if (mediaType == MediaType.Audiobooks)
+            {
                 narrator = credits.GetValueOrDefault(job.EntityId)?.GetValueOrDefault("narrator")?.FirstOrDefault()?.Value;
+            }
 
             publisher = ComicPublisherOf(credits, mediaType, lineage?.TargetForParentScope);
             if (mediaType == MediaType.Music)

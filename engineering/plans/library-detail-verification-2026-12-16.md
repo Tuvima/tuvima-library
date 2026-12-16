@@ -45,6 +45,10 @@ After the final episode sheet and return navigation adjustment, the Web build ha
 
 The two editor branch changes were already represented in main. The editor navigation patch was equivalent and the two collection-position patches had matching zero-context patch IDs. A trial merge would only add conflict markers around the existing Tuvima footer strings. The integration merge retained main's source tree. Concurrent matching, artwork and other changes in the checkout were excluded from the reviewed patch.
 
+The live browser also passed a synthetic touch sequence on The Expanse. Vertical movement kept Leviathan Wakes selected, a swipe left advanced to Caliban’s War, and a swipe right returned to Leviathan Wakes. Filtering to Audiobooks changed the primary button to Listen. These checks used the browser touch event path. They do not establish native gesture behavior.
+
+In [GitHub Actions for the implementation commit](https://github.com/Tuvima/tuvima-library/actions/runs/49733075174), the iOS simulator build and test step passed. Android application and unsigned release builds, API v1 conformance and the TV web contract checks passed. The formatting job flagged brace, import and whitespace issues in the combined local commits. The follow-up applies the repository formatter to those files. Hardware gestures and receiver compatibility remain unverified.
+
 ## Local evidence
 
 The ignored `.tmp/detail-qa` directory holds the manifest reports, browser captures and test logs. Key evidence includes `prior-fixture.json`, `playback-manifest.json`, `qa-clip-playing.jpg`, `qa-experience-book.jpg`, `qa-experience-audio.jpg`, `qa-verify-filtered.jpg`, `qa-more-credits.jpg`, `v3.json` and `iso-tests.log`. The local Dashboard uses the isolated export under that directory to avoid incorporating simultaneous editor and matching changes.

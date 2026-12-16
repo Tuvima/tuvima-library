@@ -199,7 +199,10 @@ internal sealed class CollectionAuthoringService(
         if (body.Positions is { } positions)
         {
             if (collection.CollectionType != CollectionType.Custom || !CollectionPositions.IsValid(positions))
+            {
                 return CollectionOutcome.BadRequest("Invalid collection positions.");
+            }
+
             collection.PositionsJson = positions.Length == 0 ? null : System.Text.Json.JsonSerializer.Serialize(positions);
         }
 
@@ -318,7 +321,10 @@ internal sealed class CollectionAuthoringService(
         if (body.Positions is { } positions)
         {
             if (collection.CollectionType != CollectionType.Custom || !CollectionPositions.IsValid(positions))
+            {
                 return CollectionOutcome.BadRequest("Invalid collection positions.");
+            }
+
             collection.PositionsJson = positions.Length == 0 ? null : System.Text.Json.JsonSerializer.Serialize(positions);
         }
 

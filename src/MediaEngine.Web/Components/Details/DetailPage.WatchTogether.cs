@@ -23,7 +23,10 @@ public partial class DetailPage
         {
             var extras = new List<DetailAction>(SetMenuActions ?? []);
             if (CanEditContents)
+            {
                 extras.Add(new DetailAction { Key = DetailActionKeys.EditContents, Label = L["CollectionPositions_Edit"].Value, Icon = "edit" });
+            }
+
             if (MobileVersionMenuAction is { } mobileVersion)
             {
                 extras.Add(mobileVersion);

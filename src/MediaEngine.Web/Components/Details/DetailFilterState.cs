@@ -39,9 +39,16 @@ public sealed class DetailFilterState(IStringLocalizer<SharedStrings> labels)
     private bool MatchesText(string title, string? number, string? creator = null)
     {
         var find = Query.Trim().TrimStart('#');
-        if (find.Length == 0) return true;
+        if (find.Length == 0)
+        {
+            return true;
+        }
+
         if (number is not null && find.All(c => char.IsDigit(c) || c == '.'))
+        {
             return string.Equals(find, number.TrimStart('#'), StringComparison.OrdinalIgnoreCase);
+        }
+
         return title.Contains(find, StringComparison.CurrentCultureIgnoreCase)
             || creator?.Contains(find, StringComparison.CurrentCultureIgnoreCase) == true;
     }
@@ -63,7 +70,10 @@ public sealed class DetailFilterState(IStringLocalizer<SharedStrings> labels)
     {
         var matches = items.Where(Matches);
         if (Order == "default" && matches.Any(item => item.CollectionPosition.HasValue))
+        {
             return matches.OrderBy(item => item.CollectionPosition ?? int.MaxValue).ToList();
+        }
+
         return (Order switch
         {
             "title" => matches.OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase),
