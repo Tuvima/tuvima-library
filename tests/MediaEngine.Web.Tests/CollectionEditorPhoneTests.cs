@@ -110,7 +110,9 @@ public sealed class CollectionEditorPhoneTests : AsyncBunitContext
         Assert.Equal(["Details", "Artwork", "Contents", "Companions", "History"], tabs.Select(tab => tab.TextContent.Trim()).ToArray());
         Assert.Equal("true", tabs[0].GetAttribute("aria-selected"));
 
-        tabs[2].Click();
+        var picker = editor.Find(".collection-editor-tabs .tl-tabs-selector select");
+        Assert.Equal(tabs.Select(tab => tab.TextContent.Trim()), picker.QuerySelectorAll("option").Select(o => o.TextContent));
+        picker.Change("2");
 
         editor.WaitForAssertion(() => Assert.Equal("true", editor.FindAll(".collection-editor-tabs [role=tab]")[2].GetAttribute("aria-selected")));
         Assert.Contains("How it fills up", editor.Find(".collection-editor-body").TextContent, StringComparison.Ordinal);
