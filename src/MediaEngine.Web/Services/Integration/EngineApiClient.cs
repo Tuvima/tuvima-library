@@ -1971,6 +1971,7 @@ public sealed partial class EngineApiClient : IEngineApiClient, IDisposable
 
     private EntityCreditViewModel NormalizeCredit(EntityCreditViewModel credit) => new()
     {
+        EpisodeCoverage = credit.EpisodeCoverage,
         Seasons = credit.Seasons,
         IsUpdatingDetails = credit.IsUpdatingDetails,
         EntityId = credit.EntityId,

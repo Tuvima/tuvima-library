@@ -20,7 +20,7 @@ public sealed class EngineApiClientSequenceNormalizationTests
             DisplayPriority = 3,
             InitialVisibleCount = 12,
             IsInitiallyExpanded = false,
-            Credits = [new() { ImageUrl = path, CharacterImageUrl = path, Seasons = [1, 3], IsUpdatingDetails = true }]
+            Credits = [new() { ImageUrl = path, CharacterImageUrl = path, Seasons = [1, 3], EpisodeCoverage = ["S1 E2", "S3 E4"], IsUpdatingDetails = true }]
         };
         var detail = new DetailPageViewModel
         {
@@ -38,6 +38,7 @@ public sealed class EngineApiClientSequenceNormalizationTests
         Assert.Equal(12, full.InitialVisibleCount);
         Assert.False(full.IsInitiallyExpanded);
         var person = Assert.Single(full.Credits);
+        Assert.Equal(["S1 E2", "S3 E4"], person.EpisodeCoverage);
         Assert.Equal("/engine-image" + path, person.ImageUrl);
         Assert.Equal(Assert.Single(Assert.Single(result.ContributorGroups).Credits).ImageUrl, person.ImageUrl);
         Assert.Equal(person.ImageUrl, person.CharacterImageUrl);

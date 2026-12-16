@@ -364,9 +364,9 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
         var asset = await SeedAssetForExistingWorkAsync(first, Path.Combine("TV", "Proof", "Proof - s01e01.mkv"));
         await SeedCanonicalsAsync(show, ("media_type", "TV"), (MetadataFieldConstants.IdentityProvider, "tvdb"),
             (BridgeIdKeys.TvdbId, "56"), ("tmdb_tv_id", "321"));
-        await SeedCanonicalsAsync(season, (MetadataFieldConstants.SeasonNumber, "1"));
         await SeedCanonicalsAsync(first, (BridgeIdKeys.TvdbEpisodeId, "9101"));
-        await SeedCanonicalsAsync(asset.AssetId, (MetadataFieldConstants.IdentityProvider, "tvdb"), (BridgeIdKeys.TvdbEpisodeId, "9101"));
+        await SeedCanonicalsAsync(asset.AssetId, (MetadataFieldConstants.IdentityProvider, "tvdb"), (BridgeIdKeys.TvdbEpisodeId, "9101"),
+            (MetadataFieldConstants.SeasonNumber, "1"), (MetadataFieldConstants.EpisodeNumber, "1"));
         var image = CreateLogoPng(hasVisibleContent: true);
         var factory = new RoutingHttpClientFactory(request => request.RequestUri!.AbsolutePath switch
         {
@@ -379,11 +379,15 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             "/3/find/9101" => JsonResponse("""{"tv_episode_results":[{"id":94,"show_id":321,"season_number":2,"episode_number":4,"still_path":"/shot.jpg"}]}"""),
             "/3/tv/321/season/2/episode/4/external_ids" => JsonResponse(verified
                 ? """{"id":94,"tvdb_id":9101}""" : """{"id":94,"tvdb_id":9102}"""),
+            "/3/tv/321/season/2/episode/4/credits" => JsonResponse(
+                """{"id":94,"cast":[],"guest_stars":[],"crew":[{"id":7,"credit_id":"abc","name":"Jane Example","job":"Director"}]}"""),
             _ => ImageResponse(image),
         });
         var limits = new ProviderRateLimiterCoordinator();
         var config = new StubProviderConfigurationRepository();
-        var service = new ImageEnrichmentService(CreditClient(), new TvEpisodeCreditRepository(_db), [], _entityAssets, _mediaAssets,
+        var credits = new TvEpisodeCreditRepository(_db);
+        var client = new TmdbRetailClient(factory, new RetailRequestBuilder(), limits, NullLogger<TmdbRetailClient>.Instance);
+        var service = new ImageEnrichmentService(client, credits, [], _entityAssets, _mediaAssets,
             new StubCharacterPortraitRepository(), _canonicals, _works, config, _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
             NullLogger<ImageEnrichmentService>.Instance,
@@ -391,6 +395,17 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             episodeCrosswalk: new TvEpisodeCrosswalk(_configLoader, config, factory, limits, NullLogger<TvEpisodeCrosswalk>.Instance));
 
         await service.EnrichWorkImagesAsync(asset.AssetId, null);
+        var rows = await credits.ReadAsync(show);
+        if (verified)
+        {
+            var row = Assert.Single(rows);
+            Assert.Equal((1, 1, "94"), (row.Season, row.Episode, row.ProviderEpisodeId));
+            Assert.Equal("Director", Assert.Single(row.Credits).Job);
+        }
+        else
+        {
+            Assert.Empty(rows);
+        }
         foreach (var (owner, type) in new[] { (first, "EpisodeStill"), (show, "CoverArt"), (show, "Background") })
         {
             var pictures = await _entityAssets.GetByEntityAsync(owner.ToString(), type);

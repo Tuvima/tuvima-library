@@ -34,10 +34,14 @@ else
             }
             else if (!string.IsNullOrWhiteSpace(Credit.PrimaryRole))
             {
-                <div class="tl-credit-card__role">@Credit.PrimaryRole</div>
+                <div class="tl-credit-card__role">@RoleLabel</div>
             }
         </div>
     </text>;
+
+    private string RoleLabel => Credit.PrimaryRole == "Director" && Credit.Seasons.Count > 0
+        ? $"{Credit.PrimaryRole} · {string.Join(", ", Credit.Seasons.Select(s => $"S{s}"))}"
+        : Credit.PrimaryRole;
 
     private string CardClass
     {
