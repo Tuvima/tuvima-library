@@ -79,6 +79,26 @@ public sealed class CuratedCollectionEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task PositionsRoundTripWithoutChangingMembershipAndDuplicateIdsAreRejected()
+    {
+        var a = SeedWork("First");
+        var b = SeedWork("Second");
+        var id = SeedCollection("Pair", "Custom", a, b);
+        await using var app = await StartAsync();
+        var url = $"/collections/{id:D}";
+        using var update = await app.Client.PutAsJsonAsync(url, new CollectionUpdateRequest { Positions = [[b, a]] });
+        await AssertStatusAsync(HttpStatusCode.OK, update);
+        using var duplicate = await app.Client.PutAsJsonAsync(url, new CollectionUpdateRequest { Positions = [[a], [a]] });
+        await AssertStatusAsync(HttpStatusCode.BadRequest, duplicate);
+        var saved = await new CollectionRepository(_database).GetByIdAsync(id);
+        Assert.Equal([b, a], Assert.Single(System.Text.Json.JsonSerializer.Deserialize<Guid[][]>(saved!.PositionsJson!)!));
+        Assert.Equal(2, ItemIds(id).Count());
+        using var reset = await app.Client.PutAsJsonAsync(url, new CollectionUpdateRequest { Positions = [] });
+        await AssertStatusAsync(HttpStatusCode.OK, reset);
+        Assert.Null((await new CollectionRepository(_database).GetByIdAsync(id))!.PositionsJson);
+    }
+
+    [Fact]
     public async Task CreatingAPlaylistWithoutItems_IsStillAllowed()
     {
         await using var app = await StartAsync();

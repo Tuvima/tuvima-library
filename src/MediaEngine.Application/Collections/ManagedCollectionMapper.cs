@@ -45,10 +45,15 @@ internal static class ManagedCollectionMapper
             MaxItems = collection.MaxItems,
             SeasonFrom = collection.SeasonFrom,
             SeasonTo = collection.SeasonTo,
+            Positions = collection.PositionsJson is { } json && CollectionAccessPolicy.CanEdit(collection, activeProfile, isAdministrator)
+                ? System.Text.Json.JsonSerializer.Deserialize<Guid[][]>(json) : null,
             HiddenUntil = today is { } day && CollectionOptionsPolicy.HiddenUntil(collection, day) is { } until
                 ? until.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
                 : null,
-            RuleJson = collection.RuleJson,
+            // The stored domain names (MatchMode, JoinWithPrevious) differ from the editor's wire names.
+            RuleJson = string.IsNullOrWhiteSpace(collection.RuleJson) ? null :
+                System.Text.Json.JsonSerializer.Serialize(Packs.CollectionPackFile.ToDto(
+                    MediaEngine.Storage.CollectionRuleEvaluator.ParseDefinition(collection.RuleJson))),
             Resolution = collection.Resolution.ToStorageValue(),
             RuleHash = collection.RuleHash,
             MatchMode = collection.MatchMode.ToStorageValue(),
@@ -113,6 +118,7 @@ internal static class ManagedCollectionMapper
             MaxItems = baseDto.MaxItems,
             SeasonFrom = baseDto.SeasonFrom,
             SeasonTo = baseDto.SeasonTo,
+            Positions = baseDto.Positions,
             HiddenUntil = baseDto.HiddenUntil,
             RuleJson = baseDto.RuleJson,
             Resolution = baseDto.Resolution,

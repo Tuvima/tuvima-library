@@ -675,7 +675,8 @@ public sealed partial class EngineApiClient
         int maxItems = 0,
         string? seasonFrom = null,
         string? seasonTo = null,
-        IReadOnlyList<string>? showOn = null)
+        IReadOnlyList<string>? showOn = null,
+        Guid[][]? positions = null)
     {
         try
         {
@@ -701,6 +702,7 @@ public sealed partial class EngineApiClient
                 SeasonFrom = seasonFrom,
                 SeasonTo = seasonTo,
                 ShowOn = showOn?.ToList(),
+                Positions = positions,
                 WorkIds = workIds?.Where(id => id != Guid.Empty).Distinct().ToList() ?? [],
             };
             var response = await _http.PostAsJsonAsync(AppendCollectionProfileQuery("/collections", profileId), body, ct);
@@ -837,7 +839,8 @@ public sealed partial class EngineApiClient
         int? maxItems = null,
         string? seasonFrom = null,
         string? seasonTo = null,
-        IReadOnlyList<string>? showOn = null)
+        IReadOnlyList<string>? showOn = null,
+        Guid[][]? positions = null)
     {
         try
         {
@@ -864,6 +867,7 @@ public sealed partial class EngineApiClient
                 SeasonFrom = seasonFrom,
                 SeasonTo = seasonTo,
                 ShowOn = showOn?.ToList(),
+                Positions = positions,
                 WorkIds = workIds?.Where(id => id != Guid.Empty).Distinct().ToList(),
             };
             var url = AppendCollectionProfileQuery($"/collections/{collectionId}", profileId);

@@ -292,7 +292,7 @@ public static partial class CollectionPackFile
     /// <summary>The text a person saves as the pack file.</summary>
     public static string Serialize(CollectionPackFileDto file) => JsonSerializer.Serialize(file, WriteOptions);
 
-    private static CollectionRuleDefinitionDto ToDto(CollectionRuleDefinition source) => new()
+    internal static CollectionRuleDefinitionDto ToDto(CollectionRuleDefinition source) => new()
     {
         Version = source.Version,
         Groups = source.Groups.Select(group => new CollectionRuleGroupDto

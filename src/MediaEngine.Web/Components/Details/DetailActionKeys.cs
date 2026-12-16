@@ -54,6 +54,7 @@ public static class DetailActionKeys
     public const string RemoveSet = "remove-set";
 
     /// <summary>Added by the Dashboard itself to a set's "..." menu ("Export as a pack file"); never sent by the Engine.</summary>
+    public const string EditContents = "edit-collection-contents";
     public const string ExportSetPack = "export-set-pack";
 
     /// <summary>Every key <c>DetailPage</c> handles itself (in handler order); see the class summary.</summary>

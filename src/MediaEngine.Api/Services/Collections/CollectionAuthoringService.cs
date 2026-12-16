@@ -196,6 +196,13 @@ internal sealed class CollectionAuthoringService(
             })
             .ToList();
 
+        if (body.Positions is { } positions)
+        {
+            if (collection.CollectionType != CollectionType.Custom || !CollectionPositions.IsValid(positions))
+                return CollectionOutcome.BadRequest("Invalid collection positions.");
+            collection.PositionsJson = positions.Length == 0 ? null : System.Text.Json.JsonSerializer.Serialize(positions);
+        }
+
         await collectionRepo.CreateManagedCollectionAsync(collection, initialItems, ct);
         await collectionRepo.ReplaceAudienceProfileIdsAsync(collection.Id, selectedAudienceProfileIds, ct);
 
@@ -306,6 +313,13 @@ internal sealed class CollectionAuthoringService(
         if (collection.OwnerKind == ContainerOwnerKind.Profile && activeProfile is null)
         {
             return CollectionOutcome.BadRequest("An active profile is required to own this collection.");
+        }
+
+        if (body.Positions is { } positions)
+        {
+            if (collection.CollectionType != CollectionType.Custom || !CollectionPositions.IsValid(positions))
+                return CollectionOutcome.BadRequest("Invalid collection positions.");
+            collection.PositionsJson = positions.Length == 0 ? null : System.Text.Json.JsonSerializer.Serialize(positions);
         }
 
         if (body.SortField is not null)

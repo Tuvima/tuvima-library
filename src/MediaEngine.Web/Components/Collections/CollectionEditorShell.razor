@@ -350,6 +350,7 @@
                                    SecondarySortDirection="@_secondarySortDirection"
                                    SecondarySortDirectionChanged="@(value => { _secondarySortDirection = value; MarkDirty(); })"
                                    Preview="@_previewResult"
+                                   PreviewLimit="@PositionPreviewLimit"
                                    PreviewChanged="OnRuleBuilderPreviewChanged"
                                    Changed="OnRuleBuilderChanged"
                                    Advanced="@_advanced"
@@ -363,6 +364,17 @@
                                    Density="editor" />
         </div>
         @RenderPreviewPanel()
+        @if (!IsPlaylistDialog && _previewResult is { Items.Count: > 0 } preview)
+        {
+            <div class="collection-position-preview">
+                <CollectionPositionEditor Dynamic="true" Positions="@_positions" PositionsChanged="StagePositions"
+                    Members="@(VisiblePreviewItems(preview).Select(item => new CollectionPositionEditor.Member(item.EntityId, item.Title, FormatPreviewMeta(item), item.CoverUrl)).ToList())" />
+                @if (preview.Count > preview.Items.Count && _showAllPreview)
+                {
+                    <small>@L["CollectionFlow_ShowingFirst", preview.Items.Count, preview.Count]</small>
+                }
+            </div>
+        }
     </div>;
 
     // The preview shows one row of covers (as the mock); "Show all N" lists the rest whenever there are more results than covers.
@@ -401,7 +413,7 @@
                 }
             </div>
             <div class="collection-flow__covers">
-                @foreach (var item in _previewResult.Items.Take(PreviewCoverCount))
+                @foreach (var item in OrderedPreviewItems(_previewResult).Take(PreviewCoverCount))
                 {
                     <div class="collection-flow__cover">
                         @if (!string.IsNullOrWhiteSpace(item.CoverUrl))
@@ -421,10 +433,10 @@
             {
                 <div class="collection-flow__show-all">
                     <AppButton ButtonStyle="AppButtonStyle.Text" Tone="AppUiTone.Primary"
-                               OnClick="@(() => _showAllPreview = !_showAllPreview)">@(_showAllPreview ? L["CollectionFlow_ShowFewer"].Value : L["CollectionFlow_ShowAll", _previewResult.Count].Value)</AppButton>
+                               OnClick="TogglePreviewAsync">@(_showAllPreview ? L["CollectionFlow_ShowFewer"].Value : L["CollectionFlow_ShowAll", _previewResult.Count].Value)</AppButton>
                 </div>
             }
-            @if (_showAllPreview)
+            @if (_showAllPreview && IsPlaylistDialog)
             {
                 <div class="collection-flow__all" role="list">
                     @foreach (var item in _previewResult.Items)
@@ -963,6 +975,12 @@
                             <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Inventory2" />
                             <span>This collection does not contain any items yet.</span>
                         </div>
+                    }
+                    else if (!IsPlaylistDialog)
+                    {
+                        <CollectionPositionEditor Positions="@_positions" PositionsChanged="StagePositions"
+                            Members="@(_manualItems.Select(item => new CollectionPositionEditor.Member(item.WorkId, item.Title, FormatManualItemMeta(item), item.CoverUrl)).ToList())"
+                            Remove="@(id => RemoveManualItemAsync(_manualItems.First(item => item.WorkId == id)))" />
                     }
                     else
                     {
