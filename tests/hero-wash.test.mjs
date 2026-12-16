@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { embeddedTitle, sampleWash, titleLettering } from '../src/MediaEngine.Web/wwwroot/js/hero-wash.js';
+import { embeddedTitle, sampleWash, titleLettering, titleVisible } from '../src/MediaEngine.Web/wwwroot/js/hero-wash.js';
+
+test('only suppress a duplicate when the whole server region survives top-center cover cropping', () => {
+    const hero = { naturalWidth: 1920, naturalHeight: 1080, clientWidth: 1280, clientHeight: 720 };
+    const box = { x: .08, y: .7, width: .2, height: .18 };
+    assert.ok(titleVisible(box, hero));
+    assert.ok(!titleVisible(box, {...hero, clientHeight: 480}));
+    const phone = {...hero, clientWidth: 390, clientHeight: 700};
+    assert.ok(!titleVisible(box, phone));
+    assert.ok(titleVisible({...box, x: .4}, phone));
+    assert.ok(!titleVisible(box, {...hero, clientWidth: 0}));
+});
 
 const area = (n, ...rgb) => Array(n).fill([...rgb, 255]).flat();
 

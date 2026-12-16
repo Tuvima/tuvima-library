@@ -204,8 +204,9 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 function frameTitle(root) {
     const image = root.querySelector('.tl-detail-media-stage--landscape img.tl-detail-media-stage__background');
     const logo = root.querySelector('img.tl-detail-hero__logo');
+    const region = logo?.dataset.titleRegion;
     const key = image?.naturalWidth && logo?.naturalWidth && image.complete && logo.complete
-        ? JSON.stringify([image.currentSrc, logo.currentSrc]) : null;
+        ? JSON.stringify([image.currentSrc, logo.currentSrc, region]) : null;
     const task = pending.get(root);
     if (task && task.key !== key) {
         clearTimeout(task.timer);
@@ -215,6 +216,14 @@ function frameTitle(root) {
     logo?.classList.remove('embedded-title');
     if (!key || task?.key === key) return;
     try {
+        if (region) {
+            const [x, y, width, height] = region.split(',').map(Number);
+            if ([x,y,width,height].every(Number.isFinite)) {
+                if (width > 0 && height > 0 && titleVisible({x,y,width,height}, image))
+                    logo.classList.add('embedded-title');
+                return;
+            }
+        }
         if (!frames.has(key)) {
             const canvas = document.createElement('canvas');
             const read = (source,width) => {
@@ -249,12 +258,18 @@ function frameTitle(root) {
         }
         const match = frames.get(key);
         if (!match) return;
-        const ratio = image.clientWidth / image.clientHeight;
-        const native = image.naturalWidth / image.naturalHeight;
-        const left = Math.max(0,(1-ratio/native)/2);
-        if (match.x >= left && match.x+match.width <= 1-left &&
-            match.y+match.height <= Math.min(1,native/ratio)) logo.classList.add('embedded-title');
+        if (titleVisible(match, image)) logo.classList.add('embedded-title');
     } catch { /* A remote image can be displayed even when canvas sampling is blocked. */ }
+}
+
+// Account for layout rounding by at most one rendered pixel on each side.
+export function titleVisible(box, image) {
+    if (!image.clientWidth || !image.clientHeight) return false;
+    const scale = Math.max(image.clientWidth / image.naturalWidth, image.clientHeight / image.naturalHeight);
+    const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+    const left = (w - image.clientWidth) / 2;
+    return box.x*w >= left-1 && (box.x+box.width)*w <= w-left+1 &&
+        (box.y+box.height)*h <= image.clientHeight+1;
 }
 
 const selector = 'img.tl-detail-media-stage__background, img.tl-detail-media-stage__cover';
@@ -295,6 +310,12 @@ function applyWash(image) {
 }
 
 if (typeof document !== 'undefined') {
+    // Blazor may supply a cached decision without changing either image URL.
+    if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(records => {
+            for (const record of records) applyWash(record.target);
+        }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-title-region'] });
+    }
     document.addEventListener('load', event => applyWash(event.target), true);
     document.addEventListener('error', event => applyWash(event.target), true);
     window.addEventListener('resize', () => document.querySelectorAll('.tl-detail-stage').forEach(frameTitle));

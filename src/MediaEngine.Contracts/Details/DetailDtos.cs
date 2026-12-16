@@ -304,8 +304,13 @@ public enum DetailPresentationContext
     Universe
 }
 
+/// <summary>Fractions of the uncropped backdrop. Zero dimensions indicate a completed negative check.</summary>
+public sealed record HeroTitleRegion(double X, double Y, double Width, double Height);
+
 public sealed class ArtworkSet
 {
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HeroTitleRegion? EmbeddedTitle { get; set; }
     public string? BackdropUrl { get; init; }
     public string? BannerUrl { get; init; }
     public string? PosterUrl { get; init; }

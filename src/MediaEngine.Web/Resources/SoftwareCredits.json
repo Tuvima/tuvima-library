@@ -857,7 +857,7 @@
   },
   {
     "Name": "Tuvima.Wikidata.AspNetCore",
-    "Version": "3.14.0",
+    "Version": "3.15.0",
     "Authors": "Tuvima",
     "Copyright": "",
     "License": "MIT",
@@ -865,7 +865,7 @@
   },
   {
     "Name": "Tuvima.Wikidata",
-    "Version": "3.14.0",
+    "Version": "3.15.0",
     "Authors": "Tuvima",
     "Copyright": "",
     "License": "MIT",

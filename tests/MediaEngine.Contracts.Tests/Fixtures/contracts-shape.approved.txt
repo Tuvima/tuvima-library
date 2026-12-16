@@ -2297,6 +2297,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.AppearanceTitle
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkPresentationMode
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkSet
+  EmbeddedTitle: MediaEngine.Contracts.Details.HeroTitleRegion | nullability=nullable | accessors=get,set
   BackdropUrl: System.String | nullability=nullable | accessors=get,init
   BannerUrl: System.String | nullability=nullable | accessors=get,init
   PosterUrl: System.String | nullability=nullable | accessors=get,init
@@ -2614,6 +2615,12 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.HeroArtworkViewModel
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.HeroBrandViewModel
   Label: System.String | nullability=nullable | accessors=get,init
   ImageUrl: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.HeroTitleRegion
+  X: System.Double | nullability=not-null | accessors=get,init
+  Y: System.Double | nullability=not-null | accessors=get,init
+  Width: System.Double | nullability=not-null | accessors=get,init
+  Height: System.Double | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LibraryProgressState
 
