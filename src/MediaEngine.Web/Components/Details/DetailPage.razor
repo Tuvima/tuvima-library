@@ -209,7 +209,7 @@ else if (Model is not null)
         @if (HasFilters)
         {
             <AppRowButton Class="detail-tools-toggle" OnClick="@(() => Filters.Expanded = !Filters.Expanded)"
-                          aria-expanded="@Filters.Expanded" AriaLabel="@L["Detail_Filters"].Value">
+                          aria-expanded="@(Filters.Expanded ? "true" : "false")" AriaLabel="@L["Detail_Filters"].Value">
                 <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.FilterList" Size="AppIconSize.Control20" />
                 <span class="detail-filter-caption">@L["Detail_Filters"]</span>
                 @if (Filters.Count > 0) { <span>@Filters.Count</span> }

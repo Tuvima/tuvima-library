@@ -109,7 +109,7 @@
                 <DescriptionAttribution Attribution="Model.DescriptionAttribution" Compact="true" />
                 @if (FullBio?.Length > 360)
                 {
-                    <AppRowButton aria-expanded="@_expanded" OnClick="@(() => _expanded = !_expanded)">@L[_expanded ? "OverviewHeatmap_Less" : "Common_More"]</AppRowButton>
+                    <AppRowButton aria-expanded="@(_expanded ? "true" : "false")" OnClick="@(() => _expanded = !_expanded)">@L[_expanded ? "OverviewHeatmap_Less" : "Common_More"]</AppRowButton>
                 }
             </SynopsisTrailingContent>
         </DetailHeroContent>
@@ -152,7 +152,7 @@
             <SecondaryTitleTrailingContent>
                 @if (Presentation.SecondaryTitleTextHasMore)
                 {
-                    <span class="tl-detail-hero__overview-link"><AppRowButton aria-expanded="@_expanded" OnClick="@(() => _expanded = !_expanded)">@L[_expanded ? "OverviewHeatmap_Less" : "Common_More"]</AppRowButton></span>
+                    <span class="tl-detail-hero__overview-link"><AppRowButton aria-expanded="@(_expanded ? "true" : "false")" OnClick="@(() => _expanded = !_expanded)">@L[_expanded ? "OverviewHeatmap_Less" : "Common_More"]</AppRowButton></span>
                 }
             </SecondaryTitleTrailingContent>
             <IdentityAfterTitle>
@@ -230,7 +230,7 @@
             <SynopsisTrailingContent>
                 @if (Presentation.HeroCopyHasMore && FullHeroCopy != Presentation.HeroCopy)
                 {
-                    <span class="tl-detail-hero__overview-link"><AppRowButton aria-expanded="@_expanded" OnClick="@(() => _expanded = !_expanded)">@L[_expanded ? "OverviewHeatmap_Less" : "Common_More"]</AppRowButton></span>
+                    <span class="tl-detail-hero__overview-link"><AppRowButton aria-expanded="@(_expanded ? "true" : "false")" OnClick="@(() => _expanded = !_expanded)">@L[_expanded ? "OverviewHeatmap_Less" : "Common_More"]</AppRowButton></span>
                 }
             </SynopsisTrailingContent>
         </DetailHeroContent>

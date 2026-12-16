@@ -6298,16 +6298,17 @@ body [data-song-drop].is-song-drop-over{outline:2px solid var(--tl-accent-primar
 .tl-detail-page .detail-tools-toggle { min-height: 48px; min-width: 48px; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; color: inherit; }
 .tl-detail-page .detail-surface-navigation .surface-tab-bar { flex-direction: row; align-items: center; gap: .25rem; }
 .tl-detail-page .detail-surface-navigation .surface-tab-bar__trailing { width: auto; }
-.tl-detail-page .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape .tl-series-detail__strip {
+.tl-detail-page .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape .tl-series-detail__carousel .tl-series-detail__strip {
     --columns: 4;
+    gap: 1.25rem;
     grid-auto-columns: calc((100% + 1.25rem) / var(--columns) - 1.25rem);
     align-items: start;
 }
 @media (width < 1180px) {
-    .tl-detail-page .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape .tl-series-detail__strip { --columns: 3; }
+    .tl-detail-page .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape .tl-series-detail__carousel .tl-series-detail__strip { --columns: 3; }
 }
 @media (width < 960px) {
-    .tl-detail-page .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape .tl-series-detail__strip { --columns: 2; }
+    .tl-detail-page .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape .tl-series-detail__carousel .tl-series-detail__strip { --columns: 2; }
 }
 @media (width < 840px) {
     html[data-form-factor="phone"] .tl-detail-page .tl-detail-primary-module--works .tl-detail-primary-module__rail .tl-detail-primary-module__item { width: 100%; }
@@ -6320,7 +6321,13 @@ body [data-song-drop].is-song-drop-over{outline:2px solid var(--tl-accent-primar
     .tl-detail-page .tl-series-detail.tl-series-panel--landscape .tl-series-cell .tl-series-item {
         display: grid; grid-template-columns: 43% minmax(0, 1fr); column-gap: .85rem; text-align: start;
     }
-    .tl-detail-page .tl-series-detail.tl-series-panel--landscape .tl-series-cell .tl-series-item__frame { grid-row: 1 / span 3; }
+    .tl-detail-page .tl-series-detail.tl-series-panel--landscape .tl-series-cell .tl-series-item__art { grid-area: 1 / 1 / span 2 / 2; }
+    .tl-detail-page .tl-series-detail.tl-series-panel--landscape .tl-series-cell .tl-series-item__title-row { grid-area: 1 / 2; align-self: end; }
+    .tl-detail-page .tl-series-detail.tl-series-panel--landscape .tl-series-cell .tl-series-item__title { text-align: start; }
+    .tl-detail-page .tl-series-detail.tl-series-panel--landscape .tl-series-cell .tl-series-item__meta { grid-area: 2 / 2; align-self: start; justify-content: start; }
+    .tl-detail-page .tl-detail-stage .tl-detail-hero--watch .tl-detail-hero__inner .tl-detail-hero__synopsis:has(.tl-detail-hero__overview-link [aria-expanded="false"]) p {
+        display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+    }
 }
 
 /* Details page, phone pass. Everything here is scoped to the phone form factor; tablet and desktop keep the
