@@ -1,6 +1,6 @@
 # Tuvima documentation index
 
-> **Status:** Current · **Last updated:** 2026-12-12 · Maintained by Claude Code: update this file whenever a doc is added, moved, or changes status.
+> **Status:** Current · **Last updated:** 2026-12-15 · Maintained by Claude Code: update this file whenever a doc is added, moved, or changes status.
 
 Every documentation file in the repository, one line each, with its status. Two homes:
 
@@ -274,6 +274,8 @@ Kept as a record of what was planned, decided and verified. Not maintained; newe
 
 | Doc | Status |
 |---|---|
+| [Library detail experience across Dashboard, mobile web, iOS and Android](plans/library-detail-experience-2026-12-15.md) | Proposed · Product walkthrough, delivery sequence and verification |
+| [TV episode credits and shared detail behaviors](plans/tv-episode-credits-2026-12-15.md) | Proposed · Technical companion to the library detail plan |
 | [Access runtime verification](plans/access-architecture-2026-09-08/execution/access-runtime-verification.md) | Historical |
 | [Crash verification before Access refactoring](plans/access-architecture-2026-09-08/execution/crash-verification.md) | Historical |
 | [Access cutover and verification](plans/access-architecture-2026-09-08/execution/cutover.md) | Historical |

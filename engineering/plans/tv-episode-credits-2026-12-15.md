@@ -1,6 +1,6 @@
 # TV episode credits and director coverage
 
-Proposed implementation · 15 December 2026 · [Interactive TV preview](http://127.0.0.1:5120/#overview/desktop)
+Technical companion · 15 December 2026 · [Full implementation plan](library-detail-experience-2026-12-15.md) · [Interactive TV preview](http://127.0.0.1:5120/#overview/desktop)
 
 ## Product walkthrough
 
@@ -21,7 +21,7 @@ The preview uses illustrative episode assignments. The release must use verified
 ### A. Collect and refresh credits for matched episodes (2)
 
 - Connect the existing `TmdbRetailClient.FetchEpisodeCreditsAsync` and `ITvEpisodeCreditRepository.ReplaceAsync` to background enrichment after resolving the show, episode work and provider episode identity. Use provider numbering, including season zero, and verify the returned episode ID against the matched ID. Skip ambiguous numbering or mismatches. Never match by title alone.
-- Respect enabled providers, configured locale, credentials, cancellation and existing rate limits. Prefer complete episode credits already returned by enrichment. Fetch missing credits once per provider episode and locale, including a bounded repair pass for previously matched titles. Do no provider work on page navigation.
+- Respect enabled providers, configured locale, credentials, cancellation and existing rate limits. Prefer complete episode credits already returned by enrichment. Fetch missing credits once per provider episode and locale during normal enrichment. Validate on a fresh disposable ingest. Do no provider work on page navigation.
 - Persist each returned cast and crew credit, provider person and credit IDs, job, character and billing order in the existing `TvEpisodeCredits` record. Keep guest credits episode-scoped. Deduplicate repeat ingestion and shared files by episode identity. Store multiple directors separately.
 - Preserve valid same-identity data on timeouts, rate limits, unavailable responses and malformed payloads. Distinguish a successful empty response from an unsuccessful lookup. On rematch, invalidate stale assignments and reject late writes for the previous match. Record refresh status and retry transient failures through the existing provider queue.
 
@@ -71,7 +71,7 @@ The preview uses illustrative episode assignments. The release must use verified
 
 ## Acceptance checks
 
-- **A** — Test existing and newly ingested episodes, duplicate files, partial responses, a failed refresh, a rematch during an outstanding request and a provider-disabled library. Confirm a second unchanged run creates no duplicate records.
+- **A** — Test a fresh ingest, duplicate files, partial responses, a failed refresh, a rematch during an outstanding request and a provider-disabled library. Confirm a second unchanged run creates no duplicate records.
 - **B** — Use two seasons, repeated episode numbers, a gap, co-directors, a guest actor, an inaccessible work and an episode without director data. Check exact links, identities, ordering and absence of restricted episode data in the API response.
 - **C** — Open the show, select two episodes with different directors, then an unknown one. Compare principal names and order at every step. Verify a filter leaves the hero unchanged, a coverage link selects the right season and episode, and the mobile sheet and desktop panel agree.
 - **D** — Verify the order and aspect ratios with a trailer and PDF together. Switch seasons and lessons, check both specific and shared attachments, and confirm an empty result leaves no heading. Repeat on phone using the resource sheet.
