@@ -59,7 +59,7 @@
     {
             if (UseLogo && !string.IsNullOrWhiteSpace(LogoUrl) && _failedLogo != LogoUrl)
             {
-                <img class="tl-detail-hero__logo" src="@MediaTileArtworkUrl.ForDrawnSize(LogoUrl, 544)" alt="@Title" @onerror="() => _failedLogo = LogoUrl" />
+                <img class="tl-detail-hero__logo" src="@MediaTileArtworkUrl.ForDrawnSize(LogoUrl, 544)" alt="@Title" data-title-region="@Region" @onerror="() => _failedLogo = LogoUrl" />
             }
             else
             {
@@ -67,6 +67,9 @@
             }
     };
     private string? _failedLogo;
+    [Parameter] public MediaEngine.Contracts.Details.HeroTitleRegion? EmbeddedTitle { get; set; }
+    private string? Region => EmbeddedTitle is { } box
+        ? FormattableString.Invariant($"{box.X},{box.Y},{box.Width},{box.Height}") : null;
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter] public bool UseLogo { get; set; }
     [Parameter] public string? LogoUrl { get; set; }

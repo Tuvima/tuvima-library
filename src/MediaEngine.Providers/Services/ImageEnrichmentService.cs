@@ -342,7 +342,8 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
         ITvEpisodeCrosswalk episodeCrosswalk,
         ImageDownloadCoordinator? imageDownloadCoordinator = null,
         ProviderApiClient? tvdb = null,
-        IEpisodeFrameSource? episodeFrames = null)
+        IEpisodeFrameSource? episodeFrames = null,
+        IHeroTitleQueue? titleQueue = null)
     {
         _assetRepo = assetRepo;
         _mediaAssetRepo = mediaAssetRepo;
@@ -362,7 +363,10 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
         _episodeCredits = episodeCredits;
         _episodeCrosswalk = episodeCrosswalk ?? throw new ArgumentNullException(nameof(episodeCrosswalk));
         _fanart = fanart.SingleOrDefault();
+        _titleQueue = titleQueue;
     }
+
+    private readonly IHeroTitleQueue? _titleQueue;
 
     public Task<ImageEnrichmentResult> EnrichWorkImagesAsync(Guid assetId, string? workQid, CancellationToken ct = default) =>
         EnrichWorkImagesCoreAsync(assetId, workQid, forceRefresh: false, ct);
@@ -1364,6 +1368,10 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
 
         await _assetRepo.SetPreferredAsync(existing!.Id, ct).ConfigureAwait(false);
         await PersistPreferredAssetCanonicalsAsync(ownerEntityId, existing, ct).ConfigureAwait(false);
+        if (assetType is AssetType.Background or AssetType.Logo)
+        {
+            _titleQueue?.Schedule(ownerEntityId);
+        }
         return new ImageAssetProcessingResult(existing.LocalImagePath, stored, 1, currentPreferred?.Id == existing.Id ? 0 : 1);
     }
 
