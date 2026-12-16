@@ -64,14 +64,6 @@
     margin: 0;
 }
 
-:where(.tl-detail-page) .tl-overview-section__prose--collapsed p {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 5;
-    line-clamp: 5;
-}
-
 :where(.tl-detail-page) :where(.tl-overview-surface) ::deep .tl-overview-section__more {
     margin-top: 0.5rem;
 }
@@ -92,6 +84,26 @@
 :where(.tl-detail-page) .tl-overview-pair > div:first-child {
     padding-left: 0;
     border-left: 0;
+}
+
+:where(.tl-detail-page) .tl-overview-pair > .tl-overview-site {
+    display: flex;
+    align-items: center;
+    padding-right: 0;
+}
+
+.tl-overview-site ::deep .tl-official-site {
+    margin: 0;
+    padding: .25rem .65rem;
+    gap: .35rem;
+    font-size: var(--tl-type-control-size);
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    :where(.tl-detail-page) .tl-overview-pair > div {
+        padding-inline: .5rem;
+    }
 }
 
 :where(.tl-detail-page) .tl-overview-pair dt {

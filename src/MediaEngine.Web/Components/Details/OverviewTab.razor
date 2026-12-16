@@ -72,7 +72,7 @@
             }
             else
             {
-                <div class="@(CanCollapseOverview && !_overviewExpanded ? "tl-overview-section__prose tl-overview-section__prose--collapsed" : "tl-overview-section__prose")">
+                <div class="tl-overview-section__prose">
                     @foreach (var paragraph in VisibleOverviewParagraphs)
                     {
                         <p>@paragraph</p>
@@ -89,12 +89,7 @@
                                OnClick="@(() => _overviewExpanded = !_overviewExpanded)" />
                 }
             }
-            @if (IsTv)
-            {
-                <ProviderLinks Links="@(TitleLinks ?? Model.TitleLinks)" Kind="website" />
-            }
-            @* Released, Language and one or two facts of this kind of title, then where the description came from (details-page-bottom D2). *@
-            @if (OverviewFacts.Count > 0)
+            @if (OverviewFacts.Count > 0 || HasWebsite)
             {
                 <dl class="tl-overview-pair" data-testid="overview-facts">
                     @foreach (var fact in OverviewFacts)
@@ -102,6 +97,13 @@
                         <div>
                             <dt>@fact.Label</dt>
                             <dd>@fact.Value</dd>
+                        </div>
+                    }
+                    @if (HasWebsite)
+                    {
+                        <div class="tl-overview-site">
+                            <dt class="sr-only">@L["ProviderLinks_Website"]</dt>
+                            <dd><ProviderLinks Links="@(TitleLinks ?? Model.TitleLinks)" Kind="website" /></dd>
                         </div>
                     }
                 </dl>
@@ -182,15 +184,35 @@
     private bool _creditsExpanded;
     private bool _overviewExpanded;
 
-    // A long overview opens on its first two paragraphs, each clamped to a few lines, so the cast beside it
-    // is not pushed far down the page; Show more opens all of it.
-    private const int CollapsedParagraphs = 2;
-    private const int LongParagraphLength = 520;
-    private bool CanCollapseOverview => OverviewDescriptionParagraphs.Count > CollapsedParagraphs
-        || OverviewDescriptionParagraphs.Any(paragraph => paragraph.Length > LongParagraphLength);
-    private IReadOnlyList<string> VisibleOverviewParagraphs => CanCollapseOverview && !_overviewExpanded
-        ? OverviewDescriptionParagraphs.Take(CollapsedParagraphs).ToList()
-        : OverviewDescriptionParagraphs;
+    private bool HasWebsite => IsTv && (TitleLinks ?? Model.TitleLinks).Any(link => link.Kind == "website");
+    private const int PreviewLength = 520;
+    private bool CanCollapseOverview => OverviewDescriptionParagraphs.Sum(p => p.Length + 1) > PreviewLength + 1;
+
+    // Trim the prose once so the preview cannot jump ahead to a later paragraph.
+    private IReadOnlyList<string> VisibleOverviewParagraphs
+    {
+        get
+        {
+            var paragraphs = OverviewDescriptionParagraphs;
+            if (_overviewExpanded)
+                return paragraphs;
+
+            var text = string.Join("\n", paragraphs);
+            if (text.Length <= PreviewLength)
+                return paragraphs;
+
+            var end = PreviewLength;
+            while (end > PreviewLength / 2 && !char.IsWhiteSpace(text[end]))
+                end--;
+            if (end == PreviewLength / 2)
+            {
+                // Text without spaces still needs a bounded preview at a grapheme boundary.
+                end = System.Globalization.StringInfo.ParseCombiningCharacters(text)
+                    .Last(index => index <= PreviewLength);
+            }
+            return (text[..end].TrimEnd() + "…").Split('\n');
+        }
+    }
 
     private bool ShowOverviewCredits => Model.EntityType is not (
         DetailEntityType.Collection
@@ -233,8 +255,6 @@
             paragraphs.AddRange(OverviewParagraphs(Model.Description));
             return paragraphs
                 .Where(paragraph => !string.IsNullOrWhiteSpace(paragraph))
-                .Distinct(StringComparer.Ordinal)
-                .Take(4)
                 .ToList();
         }
     }

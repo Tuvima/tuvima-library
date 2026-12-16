@@ -10,6 +10,37 @@ namespace MediaEngine.Web.Tests;
 public sealed class EngineApiClientSequenceNormalizationTests
 {
     [Fact]
+    public async Task FullCreditsUseTheSameHeadshotProxyAsOverviewAndKeepSeasonInformation()
+    {
+        var id = Guid.NewGuid();
+        var path = $"/persons/{Guid.NewGuid():D}/headshot?v=abc&size=s";
+        var group = new CreditGroupViewModel
+        {
+            GroupType = CreditGroupType.Cast, DisplayPriority = 3, InitialVisibleCount = 12, IsInitiallyExpanded = false,
+            Credits = [new() { ImageUrl = path, CharacterImageUrl = path, Seasons = [1, 3], IsUpdatingDetails = true }]
+        };
+        var detail = new DetailPageViewModel
+        {
+            Id = id.ToString("D"), EntityType = DetailEntityType.TvShow,
+            ContributorGroups = [group], FullContributorGroups = [group]
+        };
+        using var http = new HttpClient(new Handler(detail)) { BaseAddress = new Uri("http://localhost:61495") };
+        using var client = new EngineApiClient(http, NullLogger<EngineApiClient>.Instance);
+        var result = await client.GetDetailPageAsync(DetailEntityType.TvShow, id);
+        Assert.NotNull(result);
+        var full = Assert.Single(result.FullContributorGroups);
+        Assert.Equal(3, full.DisplayPriority);
+        Assert.Equal(12, full.InitialVisibleCount);
+        Assert.False(full.IsInitiallyExpanded);
+        var person = Assert.Single(full.Credits);
+        Assert.Equal("/engine-image" + path, person.ImageUrl);
+        Assert.Equal(Assert.Single(Assert.Single(result.ContributorGroups).Credits).ImageUrl, person.ImageUrl);
+        Assert.Equal(person.ImageUrl, person.CharacterImageUrl);
+        Assert.Equal([1, 3], person.Seasons);
+        Assert.True(person.IsUpdatingDetails);
+    }
+
+    [Fact]
     public async Task DetailResponsePreservesEverySequencePositionStateAndOwnedCountThroughNormalization()
     {
         var show = Guid.NewGuid();

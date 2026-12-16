@@ -52,6 +52,56 @@ public sealed class OverviewTabCreditsTests : AsyncBunitContext
         Render<OverviewTab>(parameters => parameters.Add(component => component.Model, model));
 
     [Fact]
+    public void OverviewPreviewIsContinuousAndExpansionIncludesAllParagraphs()
+    {
+        var first = string.Concat(Enumerable.Repeat("Opening words. ", 40)).TrimEnd();
+        var paragraphs = new[] { first, "Second section.", "Third section.", "Fourth section.", "Final section." };
+        var cut = RenderOverview(new DetailPageViewModel
+        {
+            EntityType = DetailEntityType.Movie, Description = string.Join("\n\n", paragraphs)
+        });
+        var preview = cut.Find(".tl-overview-section__prose").TextContent;
+        Assert.EndsWith("…", preview);
+        Assert.StartsWith(preview[..^1], first);
+        cut.Find(".tl-overview-section__more").Click();
+        Assert.Equal(paragraphs, cut.FindAll(".tl-overview-section__prose p").Select(p => p.TextContent));
+        cut.Find(".tl-overview-section__more").Click();
+        Assert.Equal(preview, cut.Find(".tl-overview-section__prose").TextContent);
+    }
+
+    [Fact]
+    public void FullCreditsRenderTheOverviewPortraitWithProxiedRenditions()
+    {
+        var id = Guid.NewGuid().ToString("D");
+        var path = $"/engine-image/persons/{id}/headshot?v=abc";
+        CreditGroupViewModel cast = new()
+        {
+            Title = "Cast", GroupType = CreditGroupType.Cast,
+            Credits = [new() { EntityId = id, DisplayName = "An actor", PrimaryRole = "Actor", ImageUrl = path }]
+        };
+        var overview = RenderOverview(Movie([cast]));
+        var credits = Render<PeopleTab>(p => p.Add(c => c.ContributorGroups, new[] { cast }));
+        var portrait = credits.Find(".tl-person-avatar img");
+        Assert.StartsWith(path, portrait.GetAttribute("src"));
+        foreach (var attribute in new[] { "src", "srcset" })
+            Assert.Equal(overview.Find(".tl-person-avatar img").GetAttribute(attribute), portrait.GetAttribute(attribute));
+    }
+
+    [Fact]
+    public void OfficialWebsiteIsPartOfTheTvFacts()
+    {
+        var cut = RenderOverview(new DetailPageViewModel
+        {
+            EntityType = DetailEntityType.TvShow,
+            Facts = new() { Network = "Test Network", Language = "English", Year = "2015" },
+            TitleLinks = [new("website", "https://show.example/", "Official site", null, "TheTVDB")]
+        });
+        var link = cut.Find("[data-testid=overview-facts] .tl-overview-site a");
+        Assert.Equal("https://show.example/", link.GetAttribute("href"));
+        Assert.Single(cut.FindAll(".tl-official-site"));
+    }
+
+    [Fact]
     public void TheRightColumn_IsCastAndCrew_WithTheDirectorFirstThenAGridOfPeople_AndViewFullCredits()
     {
         var requested = new List<string>();
