@@ -41,9 +41,11 @@
             }
             @if (ShowTabs)
             {
-                @* The shared tab strip (the same underline, spacing and arrow keys as the profile and browse pages). The open tool's panel holds the body. *@
+                @* Keep the open tool mounted as the rail changes to a tablet row or a phone selector. *@
                 var activeIndex = Math.Max(0, Tabs.ToList().FindIndex(entry => entry.Key == ActiveKey));
                 <AppTabs Class="tl-editor-window__tabs"
+                         Position="@(IsPhone ? AppPosition.Top : AppPosition.Left)"
+                         CompactSelector="IsPhone"
                          Label="@L["Common_EditingTools"].Value"
                          Rounded="false"
                          Border="false"

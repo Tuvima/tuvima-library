@@ -25,7 +25,15 @@
     private readonly string _generatedId = $"tab-{Guid.NewGuid():N}";
     internal string HeaderId => string.IsNullOrWhiteSpace(Id) ? _generatedId : Id;
     internal string PanelId => $"{HeaderId}-panel";
-    protected override void OnInitialized() => Parent?.Register(this);
-    protected override void OnParametersSet() { if (Parent is not null) Parent.Register(this); }
+    private (string Text, bool Disabled)? _header;
+    protected override void OnParametersSet()
+    {
+        // The toolbar renders before its child panels receive new parameters.
+        // Refresh it when a reused panel changes its label or availability.
+        var next = (Text, Disabled);
+        if (_header == next) return;
+        _header = next;
+        Parent?.Register(this);
+    }
     public void Dispose() => Parent?.Unregister(this);
 }
