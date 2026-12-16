@@ -7,6 +7,20 @@ namespace MediaEngine.Web.Tests;
 public sealed class PersonCreditCardTests : AsyncBunitContext
 {
     [Fact]
+    public void DirectorShowsSeasonCoverageWithoutListingEveryEpisode()
+    {
+        var credit = new EntityCreditViewModel
+        {
+            DisplayName = "Jane Example",
+            PrimaryRole = "Director",
+            Seasons = [1, 3],
+            EpisodeCoverage = ["S1 E1", "S1 E2", "S3 E4"],
+        };
+        var cut = Render<PersonCreditCard>(parameters => parameters.Add(component => component.Credit, credit));
+        Assert.Equal("Director · S1, S3", cut.Find(".tl-credit-card__role").TextContent);
+    }
+
+    [Fact]
     public void CastCredit_ShowsTheActorWithTheirRoleNameAndLinksToThePerson()
     {
         var personId = Guid.NewGuid();

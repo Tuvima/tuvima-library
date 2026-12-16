@@ -2,7 +2,44 @@
 
 16 December 2026 • [Product plan](library-detail-experience-2026-12-15.md) • [Episode credit design](tv-episode-credits-2026-12-15.md)
 
-## Product result
+## Follow-up acceptance on the fresh library
+
+The December 16 follow-up supersedes the initial results below. The standard sample launcher resolved the installation key before redirecting storage to a new test folder. The earlier restart used a different key location. The fresh run matched all 14 real films and all 16 real episode files, including the yearless Foundation episode as Foundation (2021). The fictional movie and Department of Clockwork Rain remained unmatched. The original manifest still passes all 244 hashes. The playable clip, SRT and generated FLAC remain separate.
+
+Project Hail Mary now uses Apple edition 1565808256. The earlier database retained 1729184154. Verified the English cover, description, narrator and three short tracks, including actual advancement to part two. The generated FLAC is in Songs under Needs review. It has no retail match. Selecting its row started playback and reached 2.46 seconds. No production records were overwritten.
+
+The first episode enrichment pass produced zero credit records. The season was stored on the file alone. The writer now checks this value when the linked works lack a season and retains the provider identity checks. A one-time test harness called the normal enrichment service again for the 16 owned files. It produced 15 distinct rosters because the Pilot has two copies. The final build excludes the harness. Existing databases need enrichment to populate old records.
+
+Verified the transition from no episode director on Breaking Bad to Vince Gilligan on the Pilot and Adam Bernstein on the next episode. The Dashboard now preserves episode coverage during image URL normalization. Credits displays season labels, and selecting S1 E2 left only Adam Bernstein in Directors. People lacking a managed photo still display initials.
+
+The completed Edge worker replay detected 15 of 33 marked backgrounds and suppressed zero unmarked logos across 225 backgrounds. Only 208 had comparable logos. The earlier result was 12 detections. The worker checks more sizes, discounts small accidental matches, terminates stale searches and keeps the logo when analysis times out. The sample was used for calibration. Eighteen marked cases remain undetected. This is still a partial remedy.
+
+### Status of the 18 regression areas
+
+| Area | Evidence and remaining work |
+| --- | --- |
+| 01 Setup | Fresh disposable launcher succeeded. Full interactive setup error recovery remains open. |
+| 02 Library jobs | History showed the completed 133-item batch after 19 minutes. Background people enrichment continued separately. Both progress indicators were not compared throughout. |
+| 03 History | Opened Activity history. Long paging, role restrictions and edit return need a populated history fixture. |
+| 04 TV review | Needs review opened the correct unmatched episode. Save, rematch and stale provider results still need live testing. |
+| 05 Credits | Seven attribution navigation targets verified. |
+| 06 People | Cast roles, episode selection and filtering verified. Portrait coverage is partial. |
+| 07 Subtitles | H.264/AAC playback advanced with the subtitle visible. Same-source retry remains open. |
+| 08 Shelves | Earlier series and comic checks passed. Multiple permission levels remain open. |
+| 09 Music match | Release reassignment with artwork and recording checks remains open. |
+| 10 Songs | Favorite and undo verified previously. Located and played the FLAC through the Needs review filter. |
+| 11 Player | Verified automatic audiobook track advancement and FLAC playback. Queue restoration, lyrics and receiver routing remain open. |
+| 12 Reader | Single-page readers checked previously. Multi-page resume remains open. |
+| 13 Documents | Opened both receipts, statement, scan and shared workbook. Global searches for receipt text and private titles returned no results. Workbook appeared as supporting material. The scan had no searchable words. |
+| 14 Taste | Named genres verified previously. Voting persistence remains open. |
+| 15 Provider links | Reviewed Watch detail and attribution. Failure handling and language fallbacks need further live cases. |
+| 16 Portable | No second host available for portable defaults. |
+| 17 Launcher | Local sample launch verified. Both certificate branches remain open. |
+| 18 Baseline | All 244 hashes passed, including 94 personal files and eight Vault assets. |
+
+The broad filtered run had 10,392 passes, 33 skips and two failures. All six path checks passed in the Git checkout and all eight queue timing checks passed in isolation. That broad run included temporary replay tests. The clean final build succeeded without warnings or errors. All 11,533 Dashboard tests, 84 focused provider tests and four JavaScript tests passed. Mobile web checks used Edge. The Windows host had no attached test phone or native mobile SDK. Native touch, accessibility, AirPlay and Cast acceptance remain open.
+
+## Initial product result
 
 The Dashboard now gives shows, people and groups a more consistent way to browse their contents. A show keeps its episode list when an episode opens. A collection keeps its name while the covers, selected title and primary action change together. A person's biography appears above Works. The browser checks below cover real local items. Native device acceptance, provider-backed episode coverage and the complete regression ledger remain open. This is a development build.
 

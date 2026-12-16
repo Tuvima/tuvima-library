@@ -1060,11 +1060,15 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
 
             var values = await LoadCanonicalsAsync(current, ct);
             var tvdb = provider == "tvdb";
+            // A fresh ingest can keep the local season on the file alone. The
+            // verified provider may use a different ordering for the same episode.
+            var season = current.SeasonNumber ?? (int.TryParse(GetValue(values, MetadataFieldConstants.SeasonNumber),
+                out var fileSeason) ? fileSeason : -1);
             if (!string.Equals(GetValue(values, MetadataFieldConstants.IdentityProvider), provider, StringComparison.OrdinalIgnoreCase)
                 || GetValue(values, tvdb ? BridgeIdKeys.TvdbId : BridgeIdKeys.TmdbId) != show
                 || GetValue(values, tvdb ? BridgeIdKeys.TvdbEpisodeId : BridgeIdKeys.TmdbEpisodeId) != episode
-                || current.SeasonNumber is not { } season
-                || !int.TryParse(GetValue(values, MetadataFieldConstants.EpisodeNumber), out var number))
+                || season < 0
+                || !int.TryParse(GetValue(values, MetadataFieldConstants.EpisodeNumber), out var number) || number < 1)
             {
                 return;
             }

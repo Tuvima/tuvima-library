@@ -30,10 +30,10 @@ export function embeddedTitle(pixels, w, h, alpha, lw, lh) {
     const edges = Float32Array.from(pixels, (v,i) =>
         i%w < 2 || i%w >= w-2 ? 0 : v - (pixels[i-2]+pixels[i+2])/2);
     let best = null;
-    for (let width = Math.round(.22*w); width < .97*w; width += 2) {
+    for (let width = Math.round(.14*w); width < .97*w; width++) {
         const height = Math.round(width*(bottom-top+1)/(right-left+1));
         if (height > h) break;
-        if (height < 7) continue;
+        if (height < 6) continue;
         const mask = new Float32Array(width*height);
         const shape = new Float32Array(mask.length);
         const sx = (right-left+1)/width, sy = (bottom-top+1)/height;
@@ -80,7 +80,11 @@ export function embeddedTitle(pixels, w, h, alpha, lw, lh) {
                 const v = edges[start+row*w+col];
                 cross += shape[row*width+col]*v; energy += v*v;
             }
-            const score = Math.abs(cross) / Math.sqrt(norm*energy || 1);
+            // Tiny silhouettes can line up with incidental edges. Require stronger
+            // correlation there, and allow more background noise across large marks.
+            const area = width * height;
+            const weight = width >= .22*w && area >= 720 ? Math.max(1, Math.sqrt(area/1100)) : Math.sqrt(area/1100);
+            const score = Math.abs(cross) / Math.sqrt(norm*energy || 1) * Math.min(1.2, weight);
             if (!best || score > best.score) best = { score, x:x/w, y:y/h, width:width/w, height:height/h };
         }
     }
@@ -88,13 +92,24 @@ export function embeddedTitle(pixels, w, h, alpha, lw, lh) {
 }
 
 const frames = new Map();
+const pending = new WeakMap();
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope && self.location.hash === '#title') {
+    self.onmessage = ({data}) => self.postMessage(embeddedTitle(...data));
+}
+
 function frameTitle(root) {
     const image = root.querySelector('.tl-detail-media-stage--landscape img.tl-detail-media-stage__background');
     const logo = root.querySelector('img.tl-detail-hero__logo');
-    if (!logo) return;
-    logo.classList.remove('embedded-title');
-    if (!image?.naturalWidth || !logo.naturalWidth || !image.complete || !logo.complete) return;
-    const key = JSON.stringify([image.currentSrc, logo.currentSrc]);
+    const key = image?.naturalWidth && logo?.naturalWidth && image.complete && logo.complete
+        ? JSON.stringify([image.currentSrc, logo.currentSrc]) : null;
+    const task = pending.get(root);
+    if (task && task.key !== key) {
+        clearTimeout(task.timer);
+        task.worker.terminate();
+        pending.delete(root);
+    }
+    logo?.classList.remove('embedded-title');
+    if (!key || task?.key === key) return;
     try {
         if (!frames.has(key)) {
             const canvas = document.createElement('canvas');
@@ -109,12 +124,26 @@ function frameTitle(root) {
             const gray = Uint8Array.from({length:240*h}, (_,i) => (scene[i*4]+2*scene[i*4+1]+scene[i*4+2])/4);
             const mark = read(logo,320);
             const alpha = Uint8Array.from({length:320*canvas.height}, (_,i) => mark[4*i+3]);
-            const match = embeddedTitle(gray,240,h,alpha,320,canvas.height);
-            if (frames.size >= 48) frames.delete(frames.keys().next().value);
-            frames.set(key, match);
+            // A full multiscale search can take several frames. Never block scrolling
+            // or input, and discard stale results after selection changes.
+            const worker = new Worker(new URL('#title', import.meta.url), {type:'module'});
+            const finish = match => {
+                worker.terminate();
+                if (pending.get(root)?.worker !== worker) return;
+                clearTimeout(pending.get(root).timer);
+                pending.delete(root);
+                if (frames.size >= 48) frames.delete(frames.keys().next().value);
+                frames.set(key, match);
+                if (root.isConnected) frameTitle(root);
+            };
+            pending.set(root, {key, worker, timer: setTimeout(() => finish(null), 8000)});
+            worker.onmessage = event => finish(event.data);
+            worker.onerror = () => finish(null);
+            worker.postMessage([gray,240,h,alpha,320,canvas.height], [gray.buffer,alpha.buffer]);
+            return;
         }
         const match = frames.get(key);
-        if (!match || match.score < .46) return;
+        if (!match || match.score < .475) return;
         const ratio = image.clientWidth / image.clientHeight;
         const native = image.naturalWidth / image.naturalHeight;
         const left = Math.max(0,(1-ratio/native)/2);
