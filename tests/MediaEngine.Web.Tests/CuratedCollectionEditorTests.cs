@@ -23,6 +23,7 @@ public sealed class CuratedCollectionEditorTests : AsyncBunitContext
     private static readonly Guid SecondWork = Guid.Parse("00000000-0000-0000-0000-0000000000a2");
 
     private readonly List<IReadOnlyList<Guid>?> _createdWorkIds = [];
+    private Guid[][]? _createdPositions;
     private readonly List<string> _createdTypes = [];
     private readonly List<IReadOnlyList<Guid>?> _updatedWorkIds = [];
     private IReadOnlyList<CollectionPersonalMediaSourceDto> _attachedSources = [];
@@ -74,12 +75,16 @@ public sealed class CuratedCollectionEditorTests : AsyncBunitContext
         await NextAsync(editor);
         await AddItemAsync(editor, FirstWork);
         await AddItemAsync(editor, SecondWork);
+        editor.FindAll(".positions input")[0].Change(true);
+        editor.FindAll(".positions input")[1].Change(true);
+        editor.Find("[aria-label='Group selected items']").Click();
         await NextAsync(editor);
 
         await editor.InvokeAsync(() => SaveButton(editor).Click());
 
         editor.WaitForAssertion(() => Assert.Single(_createdWorkIds));
         Assert.Equal([FirstWork, SecondWork], _createdWorkIds[0]);
+        Assert.Equal([FirstWork, SecondWork], Assert.Single(_createdPositions!));
         Assert.Equal("Custom", Assert.Single(_createdTypes));
         // Nothing is attached after the collection exists, so there is never a moment when it is empty.
         Assert.DoesNotContain(nameof(IEngineApiClient.AddCollectionItemAsync), _stub.Calls);
@@ -242,7 +247,7 @@ public sealed class CuratedCollectionEditorTests : AsyncBunitContext
             stub.SetHandler(nameof(IEngineApiClient.GetCollectionItemsAsync), _ => Task.FromResult(new List<CollectionItemDto>()));
             stub.SetHandler(nameof(IEngineApiClient.UpdateCollectionAsync), args =>
             {
-                _updatedWorkIds.Add((IReadOnlyList<Guid>?)args![^6]);
+                _updatedWorkIds.Add((IReadOnlyList<Guid>?)args![^7]);
                 return Task.FromResult(true);
             });
         });
@@ -280,7 +285,8 @@ public sealed class CuratedCollectionEditorTests : AsyncBunitContext
             stub.SetHandler(nameof(IEngineApiClient.CreateCollectionAndReturnIdAsync), args =>
             {
                 _createdTypes.Add((string)args![3]!);
-                _createdWorkIds.Add((IReadOnlyList<Guid>?)args[^6]);
+                _createdPositions = (Guid[][]?)args[^1];
+                _createdWorkIds.Add((IReadOnlyList<Guid>?)args[^7]);
                 return Task.FromResult<Guid?>(Guid.NewGuid());
             }));
         _stub = (EngineApiClientStub)(object)client;

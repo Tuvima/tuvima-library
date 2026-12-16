@@ -23,6 +23,9 @@ public sealed class CollectionItemDto
     public string? CoverUrl { get; set; }
 
     /// <summary>Where the item sits in the list, counted from zero. The list is already in Series order.</summary>
+    [JsonPropertyName("collection_position"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CollectionPosition { get; set; }
+
     [JsonPropertyName("sort_order")]
     public int SortOrder { get; set; }
 

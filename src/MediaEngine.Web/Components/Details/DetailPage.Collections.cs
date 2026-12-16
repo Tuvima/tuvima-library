@@ -70,10 +70,29 @@ public partial class DetailPage
     private IReadOnlyList<DetailAction>? SetMenuActions =>
         Model?.CollectionInfo is { IsSet: true }
         && !_removed
-        && _setSummary is { CanEdit: true }
+        && _collectionSummary is { CanEdit: true }
         && EditorDeviceRule.CanEditItems(DeviceContext)
             ? [DetailMenuGrouping.ExportSetPackAction, DetailMenuGrouping.RemoveSetAction]
             : null;
+
+    private bool IsCuratedCollection => Model is { EntityType: DetailEntityType.Collection, EditorTarget.ContainerMode: "Curated" }
+        && Model.CollectionInfo is not { IsSet: true } and not { FillKind: "list" };
+
+    private bool CanEditContents => !_removed && EditorDeviceRule.CanEditItems(DeviceContext)
+        && IsCuratedCollection && Model is not null
+        && _collectionSummary is { CanEdit: true, CollectionType: "Custom" } summary
+        && Guid.TryParse(Model.Id, out var id) && summary.Id == id;
+
+    private async Task EditContentsAsync()
+    {
+        if (!CanEditContents || _collectionSummary is not ManagedCollectionViewModel summary) return;
+        var profile = await Orchestrator.GetActiveProfileAsync();
+        if (await CollectionMembershipFlow.EditContentsAsync(Services, profile?.Id, summary))
+        {
+            _collectionSummaryFor = null;
+            await RefreshCurrentDetailAsync();
+        }
+    }
 
     private async Task ExportSetAsync()
     {

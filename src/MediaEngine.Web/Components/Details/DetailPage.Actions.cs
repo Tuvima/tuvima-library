@@ -109,6 +109,11 @@ public partial class DetailPage
             await AddToCollectionAsync();
             return;
         }
+        if (action.Key == DetailActionKeys.EditContents)
+        {
+            await EditContentsAsync();
+            return;
+        }
         if (action.Key == DetailActionKeys.ExportSetPack)
         {
             await ExportSetAsync();

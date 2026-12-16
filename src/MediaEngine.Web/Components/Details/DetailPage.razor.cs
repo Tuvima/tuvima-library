@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using MediaEngine.Contracts.Collections;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Contracts.Profiles;
@@ -113,19 +114,25 @@ public partial class DetailPage
 
     protected override async Task OnParametersSetAsync()
     {
-        // A set page needs the set's own catalog entry to know whether this person may export or remove it.
-        if (Model?.CollectionInfo is { IsSet: true } && Guid.TryParse(Model.Id, out var setId) && _setSummaryFor != setId)
+        if (Model is { EntityType: DetailEntityType.Collection }
+            && (Model.CollectionInfo?.IsSet == true || IsCuratedCollection)
+            && Guid.TryParse(Model.Id, out var id) && _collectionSummaryFor != id)
         {
-            _setSummaryFor = setId;
+            _collectionSummaryFor = id;
+            _collectionSummary = null;
             var profile = await Orchestrator.GetActiveProfileAsync();
-            _setSummary = await ApiClient.GetCollectionSummaryAsync(setId, profile?.Id);
+            // The managed list evaluates administrator permissions as well as profile ownership.
+            ManagedCollectionDto? summary = Model.CollectionInfo?.IsSet == true
+                ? await ApiClient.GetCollectionSummaryAsync(id, profile?.Id)
+                : (await ApiClient.GetManagedCollectionsAsync(profile?.Id)).FirstOrDefault(c => c.Id == id);
+            if (_collectionSummaryFor == id) _collectionSummary = summary;
         }
 
         await LoadFilmVersionsAsync();
     }
 
-    private Guid? _setSummaryFor;
-    private CollectionManagementCatalogViewModel? _setSummary;
+    private Guid? _collectionSummaryFor;
+    private ManagedCollectionDto? _collectionSummary;
 
     private DetailEntityType? _collectionFormat;
     private DetailPageViewModel? _formatModel;

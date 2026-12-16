@@ -18846,4 +18846,67 @@
   <data name="CatalogueCredits_Site" xml:space="preserve">
     <value>Tuvima.com</value>
   </data>
+  <data name="CollectionPositions_Count" xml:space="preserve">
+    <value>{0} positions · {1} items</value>
+  </data>
+  <data name="CollectionPositions_Group" xml:space="preserve">
+    <value>Group selected items</value>
+  </data>
+  <data name="CollectionPositions_Reset" xml:space="preserve">
+    <value>Use rule order</value>
+  </data>
+  <data name="CollectionPositions_Drag" xml:space="preserve">
+    <value>Drag to reorder</value>
+  </data>
+  <data name="CollectionPositions_Move" xml:space="preserve">
+    <value>Move position {0} with up and down arrow keys</value>
+  </data>
+  <data name="CollectionPositions_Select" xml:space="preserve">
+    <value>Select position {0}, {1}</value>
+  </data>
+  <data name="CollectionPositions_Separate" xml:space="preserve">
+    <value>Separate from group</value>
+  </data>
+  <data name="CollectionPositions_SeparateItem" xml:space="preserve">
+    <value>Separate {0} ({1}) from group</value>
+  </data>
+  <data name="CollectionPositions_Remove" xml:space="preserve">
+    <value>Remove item</value>
+  </data>
+  <data name="CollectionPositions_RemoveItem" xml:space="preserve">
+    <value>Remove {0} ({1}) from collection</value>
+  </data>
+  <data name="CollectionPositions_Split" xml:space="preserve">
+    <value>Split group</value>
+  </data>
+  <data name="CollectionPositions_SplitAt" xml:space="preserve">
+    <value>Split group {0}</value>
+  </data>
+  <data name="CollectionPositions_More" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="CollectionPositions_MoreAt" xml:space="preserve">
+    <value>More actions for position {0}</value>
+  </data>
+  <data name="CollectionPositions_Destination" xml:space="preserve">
+    <value>Move to position</value>
+  </data>
+  <data name="CollectionPositions_Grouped" xml:space="preserve">
+    <value>Grouped at position {0}</value>
+  </data>
+  <data name="CollectionPositions_Separated" xml:space="preserve">
+    <value>Separated {0}</value>
+  </data>
+  <data name="CollectionPositions_Divided" xml:space="preserve">
+    <value>Split position {0}</value>
+  </data>
+  <data name="CollectionPositions_Edit" xml:space="preserve">
+    <value>Edit contents…</value>
+  </data>
+  <data name="CollectionPositions_Position" xml:space="preserve">
+    <value>Position {0}</value>
+  </data>
+  <data name="CollectionPositions_Open" xml:space="preserve">
+    <value>Open {0}, {1}, position {2}</value>
+  </data>
 </root>

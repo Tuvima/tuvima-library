@@ -35,29 +35,54 @@
                     {
                         @if (IsCollectionGrid)
                         {
-                            @foreach (var group in FilteredItems.GroupBy(item => item.EntityType))
+                            @if (FilteredItems.Any(item => item.CollectionPosition.HasValue))
                             {
-                                var formatName = GroupPageRules.FormatName(group.Key);
-                                <h3 class="collection-format-heading">
-                                    <AppMaterialIcon Icon="@MediaTypeIcon(group.Key)" Size="AppIconSize.Control20" />
-                                    @formatName
-                                </h3>
-                                <GroupMemberGrid AriaLabel="@formatName">
-                                    @{ var position = 0; }
-                                    @foreach (var item in group)
+                                <ol class="collection-positions" aria-label="@RowTitle">
+                                    @foreach (var position in FilteredItems.OrderBy(item => item.CollectionPosition).GroupBy(item => item.CollectionPosition))
                                     {
-                                        position++;
-                                        <GroupMemberCell @key="item.Id"
-                                                         Title="@item.Title"
-                                                         Number="@MemberNumber(item, position)"
-                                                         ArtworkUrl="@item.ArtworkUrl"
-                                                         Detail="@item.Year"
-                                                         IsOwned="item.IsOwned"
-                                                         Route="@ResolveRoute(item)"
-                                                         Shape="@GroupPageRules.MemberShape(item.EntityType)"
-                                                         Icon="@MediaTypeIcon(item.EntityType)" />
+                                        <li class="collection-position">
+                                            <span class="collection-position-number">@position.Key</span>
+                                            <ol aria-label="@(L["CollectionPositions_Position", position.Key ?? 0].Value)">
+                                                @foreach (var member in position)
+                                                {
+                                                    <GroupMemberCell @key="member.Id" Title="@member.Title"
+                                                                     ArtworkUrl="@member.ArtworkUrl" Member="@member"
+                                                                     Detail="@MediaTypeLabel(member.EntityType)"
+                                                                     IsOwned="member.IsOwned" Route="@ResolveRoute(member)"
+                                                                     Shape="@GroupPageRules.MemberShape(member.EntityType)"
+                                                                     Icon="@MediaTypeIcon(member.EntityType)" />
+                                                }
+                                            </ol>
+                                        </li>
                                     }
-                                </GroupMemberGrid>
+                                </ol>
+                            }
+                            else
+                            {
+                                @foreach (var group in FilteredItems.GroupBy(item => item.EntityType))
+                                {
+                                    var formatName = GroupPageRules.FormatName(group.Key);
+                                    <h3 class="collection-format-heading">
+                                        <AppMaterialIcon Icon="@MediaTypeIcon(group.Key)" Size="AppIconSize.Control20" />
+                                        @formatName
+                                    </h3>
+                                    <GroupMemberGrid AriaLabel="@formatName">
+                                        @{ var position = 0; }
+                                        @foreach (var item in group)
+                                        {
+                                            position++;
+                                            <GroupMemberCell @key="item.Id"
+                                                             Title="@item.Title"
+                                                             Number="@MemberNumber(item, position)"
+                                                             ArtworkUrl="@item.ArtworkUrl"
+                                                             Detail="@item.Year"
+                                                             IsOwned="item.IsOwned"
+                                                             Route="@ResolveRoute(item)"
+                                                             Shape="@GroupPageRules.MemberShape(item.EntityType)"
+                                                             Icon="@MediaTypeIcon(item.EntityType)" />
+                                        }
+                                    </GroupMemberGrid>
+                                }
                             }
                         }
                         else if (Model.PrimaryModule.Kind == DetailPrimaryModuleKind.CollectionItems)

@@ -1,0 +1,215 @@
+@namespace MediaEngine.Web.Components.Collections
+@using MediaEngine.Domain.Services
+@using MediaEngine.Web.Components.MediaTiles
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject IStringLocalizer<SharedStrings> L
+
+<div class="positions collection-order" @ref="_root">
+    <div class="position-summary">
+        <strong>@L["CollectionPositions_Count", _rows.Count, _items.Count]</strong>
+        @if (_selected.Count > 1)
+        {
+            <AppIconButton Icon="@AppMaterialIcons.Outlined.Link" Tooltip="@L["CollectionPositions_Group"].Value"
+                           ButtonStyle="AppButtonStyle.Text" OnClick="GroupAsync" />
+        }
+        @if (Dynamic && Positions is { Length: > 0 })
+        {
+            <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="ResetAsync">@L["CollectionPositions_Reset"]</AppButton>
+        }
+    </div>
+    <div class="sr-only" role="status">@_announcement</div>
+    @for (var index = 0; index < _rows.Count; index++)
+    {
+        var at = index;
+        var row = _rows[at];
+        var first = row[0];
+        var title = _items[first].Title;
+        <div class="position" @key="first" data-vo-list="0" data-vo-row="@at" data-vo-title="@title">
+            <div class="position-start">
+                <AppIconButton Icon="@AppMaterialIcons.Outlined.DragIndicator" Tooltip="@L["CollectionPositions_Drag"].Value"
+                               AriaLabel="@(L["CollectionPositions_Move", at + 1].Value)"
+                               ButtonStyle="AppButtonStyle.Text" draggable="true" data-vo-handle="true"
+                               @onkeydown="@(e => HandleKeyAsync(at, e.Key))" />
+                <AppCheckbox Value="_selected.Contains(first)" ValueChanged="@(on => Select(first, on))"
+                             Label="@(L["CollectionPositions_Select", at + 1, title].Value)" HideLabel="true" />
+                <span>@(at + 1)</span>
+            </div>
+            <div class="position-members">
+                @foreach (var id in row)
+                {
+                    var item = _items[id];
+                    <div class="position-member" @key="id">
+                        @if (!string.IsNullOrWhiteSpace(item.Cover))
+                        {
+                            <img src="@MediaTileArtworkUrl.ForDrawnSize(item.Cover, 62)"
+                                 srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(item.Cover, 62)"
+                                 sizes="44px" alt="" width="44" height="62" loading="lazy" decoding="async" />
+                        }
+                        <div class="position-copy"><strong>@item.Title</strong><small>@item.Meta</small></div>
+                        @if (row.Length > 1)
+                        {
+                            <AppIconButton Icon="@SeparateIcon" Tooltip="@L["CollectionPositions_Separate"].Value"
+                                           AriaLabel="@(L["CollectionPositions_SeparateItem", item.Title, item.Meta].Value)"
+                                           ButtonStyle="AppButtonStyle.Text" OnClick="@(() => SeparateAsync(at, id))" />
+                        }
+                        @if (Remove.HasDelegate)
+                        {
+                            <AppIconButton Icon="@AppMaterialIcons.Outlined.RemoveCircle" Tooltip="@L["CollectionPositions_Remove"].Value"
+                                           AriaLabel="@(L["CollectionPositions_RemoveItem", item.Title, item.Meta].Value)"
+                                           ButtonStyle="AppButtonStyle.Text" OnClick="@(() => Remove.InvokeAsync(id))" />
+                        }
+                    </div>
+                }
+            </div>
+            <div class="position-actions">
+                @if (row.Length > 1)
+                {
+                    <AppIconButton Icon="@SplitIcon" Tooltip="@L["CollectionPositions_Split"].Value" AriaLabel="@(L["CollectionPositions_SplitAt", at + 1].Value)"
+                                   ButtonStyle="AppButtonStyle.Text" OnClick="@(() => SplitAsync(at))" />
+                }
+                <AppIconButton Icon="@AppMaterialIcons.Outlined.MoreVert" Tooltip="@L["CollectionPositions_More"].Value"
+                               AriaLabel="@(L["CollectionPositions_MoreAt", at + 1].Value)" aria-expanded="@(_open == first ? "true" : "false")"
+                               ButtonStyle="AppButtonStyle.Text" OnClick="@(() => _open = _open == first ? null : first)" />
+            </div>
+            @if (_open == first)
+            {
+                <div class="position-menu">
+                    <AppButton ButtonStyle="AppButtonStyle.Text" Disabled="@(at == 0)" OnClick="@(() => MoveAsync(at, at - 1))">@L["EditorReorder_MenuUp"]</AppButton>
+                    <AppButton ButtonStyle="AppButtonStyle.Text" Disabled="@(at + 1 == _rows.Count)" OnClick="@(() => MoveAsync(at, at + 1))">@L["EditorReorder_MenuDown"]</AppButton>
+                    <AppSelect Native="true" Label="@L["CollectionPositions_Destination"].Value" Value="@at.ToString()"
+                               ValueChanged="@(value => int.TryParse(value, out var target) ? MoveAsync(at, target) : Task.CompletedTask)">
+                        @for (var n = 0; n < _rows.Count; n++)
+                        {
+                            <option value="@n">@(n + 1)</option>
+                        }
+                    </AppSelect>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    public sealed record Member(Guid Id, string Title, string Meta, string? Cover);
+    [Parameter, EditorRequired] public IReadOnlyList<Member> Members { get; set; } = [];
+    [Parameter] public Guid[][]? Positions { get; set; }
+    [Parameter] public EventCallback<Guid[][]> PositionsChanged { get; set; }
+    [Parameter] public EventCallback<Guid> Remove { get; set; }
+    [Parameter] public bool Dynamic { get; set; }
+
+    private const string SeparateIcon = "M11 21v-6L5 8v4H3V4h8v2H6l7 8v7zM13 10l4-4h-4V4h8v8h-2V7l-5 5z";
+    private const string SplitIcon = "M2 3.4 3.4 2 22 20.6 20.6 22 12.6 14H9v-2h1.6l-3-3H7a3 3 0 0 0 0 6h4v2H7A5 5 0 0 1 5.8 7.1zM13 7h4a5 5 0 0 1 2 9.6L17.4 15A3 3 0 0 0 17 9h-4z";
+    private readonly HashSet<Guid> _selected = [];
+    private Dictionary<Guid, Member> _items = [];
+    private List<Guid[]> _rows = [];
+    private Guid? _open;
+    private string? _announcement;
+    private ElementReference _root;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<CollectionPositionEditor>? _self;
+
+    protected override void OnParametersSet()
+    {
+        _items = Members.Where(m => m.Id != Guid.Empty).DistinctBy(m => m.Id).ToDictionary(m => m.Id);
+        _rows = CollectionPositions.Arrange(_items.Keys, Positions);
+        _selected.IntersectWith(_rows.Select(row => row[0]));
+    }
+
+    private void Select(Guid id, bool on)
+    {
+        if (on) _selected.Add(id);
+        else _selected.Remove(id);
+    }
+
+    private Task GroupAsync()
+    {
+        var chosen = _rows.Where(row => _selected.Contains(row[0])).ToList();
+        if (chosen.Count < 2) return Task.CompletedTask;
+        var at = _rows.IndexOf(chosen[0]);
+        _rows.RemoveAll(row => _selected.Contains(row[0]));
+        _rows.Insert(at, chosen.SelectMany(row => row).ToArray());
+        return PublishAsync(L["CollectionPositions_Grouped", at + 1].Value);
+    }
+
+    private Task SplitAsync(int at)
+    {
+        var ids = _rows[at];
+        _rows.RemoveAt(at);
+        _rows.InsertRange(at, ids.Select(id => new[] { id }));
+        return PublishAsync(L["CollectionPositions_Divided", at + 1].Value);
+    }
+
+    private Task SeparateAsync(int at, Guid id)
+    {
+        _rows[at] = _rows[at].Where(member => member != id).ToArray();
+        _rows.Insert(at + 1, [id]);
+        return PublishAsync(L["CollectionPositions_Separated", _items[id].Title].Value);
+    }
+
+    private Task HandleKeyAsync(int at, string key) => key switch
+    {
+        "ArrowUp" => MoveAsync(at, at - 1),
+        "ArrowDown" => MoveAsync(at, at + 1),
+        _ => Task.CompletedTask,
+    };
+
+    private Task MoveAsync(int from, int to)
+    {
+        if (from == to || from < 0 || to < 0 || from >= _rows.Count || to >= _rows.Count) return Task.CompletedTask;
+        var group = _rows[from];
+        _rows.RemoveAt(from);
+        _rows.Insert(to, group);
+        return PublishAsync(string.Format(L["EditorReorder_Moved"].Value, _items[group[0]].Title, to + 1));
+    }
+
+    private Task ResetAsync()
+    {
+        _selected.Clear();
+        _open = null;
+        return PositionsChanged.InvokeAsync([]);
+    }
+
+    private Task PublishAsync(string message)
+    {
+        _announcement = message;
+        _selected.Clear();
+        _open = null;
+        return PositionsChanged.InvokeAsync(_rows.ToArray());
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _root.Context is null) return;
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/video-order-drag.js");
+            if (_module is null) return;
+            _self = DotNetObjectReference.Create(this);
+            await _module.InvokeVoidAsync("attach", _root, _self);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+        {
+            // The keyboard and row menu remain available without pointer interop.
+        }
+    }
+
+    [JSInvokable]
+    public Task OnDropAsync(int fromList, int from, int toList, int gap) =>
+        InvokeAsync(() => MoveAsync(from, gap > from ? gap - 1 : gap));
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("detach", _root);
+                await _module.DisposeAsync();
+            }
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
+        finally { _self?.Dispose(); }
+    }
+}

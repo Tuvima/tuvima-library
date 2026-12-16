@@ -578,3 +578,8 @@
 
 /* The last step (mock): the option boxes sit side by side under Name and Description; Artwork is the column on the right. */
 .collection-flow__options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start; }
+
+.collection-position-preview {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
