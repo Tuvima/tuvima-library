@@ -22,6 +22,9 @@
 }
 
 ::deep .tl-detail-media-stage {
+    --hero-bg-rgb: var(--artwork-wash-rgb, 8, 12, 18);
+    --hero-accent-rgb: var(--hero-bg-rgb);
+    --hero-wash-accent: rgb(var(--hero-bg-rgb));
     position: absolute;
     inset: 0;
     z-index: 0;

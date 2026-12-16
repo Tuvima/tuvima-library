@@ -1853,7 +1853,7 @@ public sealed partial class EngineApiClient : IEngineApiClient, IDisposable
             // The parts the Engine adds after composing the page. This copy is built field by field, so each of these has to be named here or the
             // page never receives it (the Extras row, the Your copy row and the Unmatched actions were lost this way: issue 1242).
             UsesEpisodeArtwork = detail.UsesEpisodeArtwork,
-            FullContributorGroups = detail.FullContributorGroups,
+            FullContributorGroups = detail.FullContributorGroups.Select(NormalizeCreditGroup).ToList(),
             PersonalStatus = detail.PersonalStatus,
             IsUnmatched = detail.IsUnmatched,
             UnmatchedAssets = detail.UnmatchedAssets,
@@ -1961,6 +1961,9 @@ public sealed partial class EngineApiClient : IEngineApiClient, IDisposable
 
     private CreditGroupViewModel NormalizeCreditGroup(CreditGroupViewModel group) => new()
     {
+        DisplayPriority = group.DisplayPriority,
+        InitialVisibleCount = group.InitialVisibleCount,
+        IsInitiallyExpanded = group.IsInitiallyExpanded,
         Title = group.Title,
         GroupType = group.GroupType,
         Credits = group.Credits.Select(NormalizeCredit).ToList(),
@@ -1968,6 +1971,8 @@ public sealed partial class EngineApiClient : IEngineApiClient, IDisposable
 
     private EntityCreditViewModel NormalizeCredit(EntityCreditViewModel credit) => new()
     {
+        Seasons = credit.Seasons,
+        IsUpdatingDetails = credit.IsUpdatingDetails,
         EntityId = credit.EntityId,
         EntityType = credit.EntityType,
         DisplayName = credit.DisplayName,
