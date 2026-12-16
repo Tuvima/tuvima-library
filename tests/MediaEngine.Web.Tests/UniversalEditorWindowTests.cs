@@ -251,6 +251,32 @@ public sealed class UniversalEditorWindowTests : AsyncBunitContext
         var cut = RenderBar(editor);
 
         Assert.Equal(["Details", "Artwork", "Match", "History"], cut.FindAll(".tl-editor-window__tabs [role='tab']").Select(tool => tool.TextContent.Trim()));
+        Assert.Equal("vertical", cut.Find(".tl-editor-window__tabs [role=tablist]").GetAttribute("aria-orientation"));
+        Assert.Empty(cut.FindAll(".tl-tabs-selector"));
+        cut.FindAll(".tl-editor-window__tabs [role=tab]")[0].KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowDown" });
+        cut.WaitForAssertion(() => Assert.Equal(EditTool.Artwork, editor.Session.ActiveTool));
+    }
+
+    [Fact]
+    public void CompactSelectorAndTabletRowShareTheSameToolsAndDisabledState()
+    {
+        string? picked = null;
+        var cut = Render<EditorWindowChrome>(p => p
+            .Add(c => c.Phone, true)
+            .Add(c => c.ActiveKey, "History")
+            .Add(c => c.Tabs, new EditorWindowChrome.Tab[]
+            {
+                new("Details", "Details", AppMaterialIcons.Outlined.Edit),
+                new("History", "History", AppMaterialIcons.Outlined.History),
+            })
+            .Add(c => c.OnTab, key => { picked = key; }));
+
+        Assert.Equal("horizontal", cut.Find("[role=tablist]").GetAttribute("aria-orientation"));
+        Assert.Equal(["Details", "History"], cut.FindAll(".tl-tabs-selector option").Select(o => o.TextContent));
+        cut.Find(".tl-tabs-selector select").Change("0");
+        Assert.Equal("Details", picked);
+        cut.Render(p => p.Add(c => c.TabsDisabled, true));
+        Assert.True(cut.Find(".tl-tabs-selector select").HasAttribute("disabled"));
     }
 
     [Fact]

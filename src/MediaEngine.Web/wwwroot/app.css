@@ -216,6 +216,18 @@ body {
     display: none;
 }
 
+.tl-tabs > .tl-tabs-selector { display: none; }
+@media (width < 600px) {
+    .tl-tabs > .tl-tabs-selector {
+        display: block;
+        flex: 0 0 auto;
+        padding: var(--tl-space-2) var(--tl-space-4);
+        border-bottom: 1px solid var(--tl-divider);
+    }
+    .tl-tabs > .tl-tabs-selector + .tl-tabs-toolbar { display: none; }
+    .tl-tabs-selector .app-native-select { width: 100%; min-height: 44px; font-size: var(--tl-type-menu-size); }
+}
+
 .tl-tab {
     position: relative;
     display: inline-flex;
@@ -5548,6 +5560,33 @@ html[data-form-factor="tv"] .tl-detail-hero__synopsis {
 .review-changes{display:grid;gap:var(--tl-space-4);padding:var(--tl-space-4) 22px}.review-changes h3,.review-changes p{margin:0}.review-changes__rows{display:grid;margin:0;padding:0;list-style:none}.review-changes__row{display:grid;grid-template-columns:minmax(7rem,10rem) minmax(0,1fr) auto;gap:var(--tl-space-1) var(--tl-space-4);align-items:baseline;padding:var(--tl-space-2) 0;border-bottom:1px solid var(--tl-divider)}.review-changes__field,.review-changes__note,.review-changes__files,.review-changes__state,.review-changes__detail,.review-changes__arrow,.review-changes__before{color:var(--tl-text-secondary)}.review-changes__item{display:block;font-size:var(--tl-font-size-sm)}.review-changes__change{min-width:0;overflow-wrap:anywhere}.review-changes__arrow{padding:0 var(--tl-space-2)}.review-changes__detail{grid-column:1/-1;font-size:var(--tl-font-size-sm)}.review-changes__row[data-state=invalid] .review-changes__status,.review-changes__row[data-state=failed] .review-changes__status{color:var(--tl-status-danger)}.review-changes__actions{display:flex;gap:var(--tl-space-2);align-items:center;justify-content:flex-end}.review-changes__move{margin-top:var(--tl-space-2)}.review-changes__rows--files{margin-top:var(--tl-space-1)}.review-changes__row--file{grid-template-columns:minmax(0,1fr) auto;border-bottom:0;padding:var(--tl-space-1) 0}.review-changes__files-block{display:flex;flex-wrap:wrap;gap:var(--tl-space-1) var(--tl-space-3);align-items:center}.review-changes__files-override{flex-basis:100%}
 .tl-editor-scrim{position:fixed;inset:0;z-index:30;background:color-mix(in srgb,var(--tl-bg-shell) 62%,transparent)}.tl-editor-panel{position:fixed;top:50%;left:50%;z-index:31;display:flex;flex-direction:column;box-sizing:border-box;width:min(1280px,calc(100vw - 3rem));height:min(860px,calc(100dvh - 3rem));container:tl-editor/inline-size;transform:translate(-50%,-50%);border:1px solid var(--tl-border-default);border-radius:var(--tl-radius-lg,.75rem);background:var(--tl-bg-surface);color:var(--tl-text-primary);box-shadow:var(--tl-shadow-lg);overflow:hidden}
 @media (max-width:1180px){.tl-editor-window__main{flex-direction:column}}
+.tl-editor-window__tabs.tl-tabs-left { flex-direction: row; }
+.tl-editor-window__tabs.tl-tabs-left > .tl-tabs-toolbar {
+    flex: 0 0 11rem;
+    flex-direction: column;
+    gap: var(--tl-space-1);
+    min-height: 0;
+    padding: var(--tl-space-3) var(--tl-space-2);
+    border-bottom: 0;
+    border-inline-end: 1px solid var(--tl-divider);
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+}
+.tl-editor-window__tabs.tl-tabs-left > .tl-tabs-toolbar > .tl-tab {
+    justify-content: flex-start;
+    padding: var(--tl-space-2) var(--tl-space-3);
+    border-bottom: 0;
+    border-inline-start: var(--tl-tab-underline) solid transparent;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.tl-editor-window__tabs.tl-tabs-left > .tl-tabs-toolbar > .tl-tab-active {
+    border-inline-start-color: var(--tl-accent-primary);
+    background: var(--tl-wash-light-2);
+}
+.tl-editor-window__tabs.tl-tabs-left > .tl-tabs-panels { min-width: 0; }
+
 /* The editor on a phone (universal editor v6 section 4a, D19 to D22). The pop-over sets .tl-editor-window--phone for a phone, a portrait tablet and a window no wider
    than a tablet. The window is a full-screen sheet (Close at the top right, no swipe that discards), its height takes off the on-screen keyboard (--tl-editor-keyboard,
    set by editor-focus.js) so the footer stays above it, the footer is the write-back line and then Discard and Save changes side by side, and every control is 44 px. */
