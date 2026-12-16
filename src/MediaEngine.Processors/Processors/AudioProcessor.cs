@@ -96,7 +96,9 @@ public sealed partial class AudioProcessor : IMediaProcessor
                     .Select(LanguageCodeNormalizer.ToIso6391)
                     .FirstOrDefault(code => code is not null);
                 if (language is not null)
+                {
                     claims.Add(Claim(MetadataFieldConstants.Language, language, 0.92));
+                }
             }
             var candidates = BuildMediaTypeCandidates(container, tagFile);
             var topType = candidates.Count > 0 ? candidates[0].Type : MediaType.Unknown;

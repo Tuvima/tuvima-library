@@ -58,7 +58,8 @@ public sealed class OverviewTabCreditsTests : AsyncBunitContext
         var paragraphs = new[] { first, "Second section.", "Third section.", "Fourth section.", "Final section." };
         var cut = RenderOverview(new DetailPageViewModel
         {
-            EntityType = DetailEntityType.Movie, Description = string.Join("\n\n", paragraphs)
+            EntityType = DetailEntityType.Movie,
+            Description = string.Join("\n\n", paragraphs)
         });
         var preview = cut.Find(".tl-overview-section__prose").TextContent;
         Assert.EndsWith("…", preview);
@@ -76,7 +77,8 @@ public sealed class OverviewTabCreditsTests : AsyncBunitContext
         var path = $"/engine-image/persons/{id}/headshot?v=abc";
         CreditGroupViewModel cast = new()
         {
-            Title = "Cast", GroupType = CreditGroupType.Cast,
+            Title = "Cast",
+            GroupType = CreditGroupType.Cast,
             Credits = [new() { EntityId = id, DisplayName = "An actor", PrimaryRole = "Actor", ImageUrl = path }]
         };
         var overview = RenderOverview(Movie([cast]));
@@ -84,7 +86,9 @@ public sealed class OverviewTabCreditsTests : AsyncBunitContext
         var portrait = credits.Find(".tl-person-avatar img");
         Assert.StartsWith(path, portrait.GetAttribute("src"));
         foreach (var attribute in new[] { "src", "srcset" })
+        {
             Assert.Equal(overview.Find(".tl-person-avatar img").GetAttribute(attribute), portrait.GetAttribute(attribute));
+        }
     }
 
     [Fact]

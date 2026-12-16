@@ -233,9 +233,13 @@ public sealed class PersonCreditReadService : IPersonCreditReadService
             {
                 var unnamed = target.Characters.FindIndex(item => item.CharacterName is null);
                 if (unnamed >= 0 && character.CharacterName is not null)
+                {
                     target.Characters.Insert(unnamed, character);
+                }
                 else
+                {
                     target.Characters.Add(character);
+                }
             }
         }
     }

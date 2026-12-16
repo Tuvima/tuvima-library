@@ -129,7 +129,10 @@ public partial class DetailPage
             ManagedCollectionDto? summary = Model.CollectionInfo?.IsSet == true
                 ? await ApiClient.GetCollectionSummaryAsync(id, profile?.Id)
                 : (await ApiClient.GetManagedCollectionsAsync(profile?.Id)).FirstOrDefault(c => c.Id == id);
-            if (_collectionSummaryFor == id) _collectionSummary = summary;
+            if (_collectionSummaryFor == id)
+            {
+                _collectionSummary = summary;
+            }
         }
 
         await LoadFilmVersionsAsync();
@@ -146,12 +149,20 @@ public partial class DetailPage
     private string? _sortFor;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!Sortable || Model?.EntityType != DetailEntityType.Collection || _sortFor == Model.Id) return;
+        if (!Sortable || Model?.EntityType != DetailEntityType.Collection || _sortFor == Model.Id)
+        {
+            return;
+        }
+
         var id = _sortFor = Model.Id;
         try
         {
             var profile = await Orchestrator.GetActiveProfileAsync();
-            if (profile is null || Model?.Id != id) return;
+            if (profile is null || Model?.Id != id)
+            {
+                return;
+            }
+
             var key = _orderKey = $"detail-order:{profile.Id}:{id}";
             var order = await JS.InvokeAsync<string?>("localStorage.getItem", key);
             if (_orderKey == key && MemberFilters.Order == "default" && order is "title" or "reverse" or "newest" or "oldest")
@@ -186,7 +197,10 @@ public partial class DetailPage
             {
                 var list = source.OfType<string>().Where(x => !string.IsNullOrWhiteSpace(x))
                     .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
-                if (list.Count > 1 || Filters.Values(key).Count > 0) options[key] = list;
+                if (list.Count > 1 || Filters.Values(key).Count > 0)
+                {
+                    options[key] = list;
+                }
             }
             if (OnCredits)
             {
@@ -222,8 +236,14 @@ public partial class DetailPage
         {
             try
             {
-                if (Filters.Order == "default") await JS.InvokeVoidAsync("localStorage.removeItem", key);
-                else await JS.InvokeVoidAsync("localStorage.setItem", key, Filters.Order);
+                if (Filters.Order == "default")
+                {
+                    await JS.InvokeVoidAsync("localStorage.removeItem", key);
+                }
+                else
+                {
+                    await JS.InvokeVoidAsync("localStorage.setItem", key, Filters.Order);
+                }
             }
             catch (JSException) { /* Keep the chosen order in this view. */ }
         }

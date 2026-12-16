@@ -85,7 +85,11 @@ public partial class DetailPage
 
     private async Task EditContentsAsync()
     {
-        if (!CanEditContents || _collectionSummary is not ManagedCollectionViewModel summary) return;
+        if (!CanEditContents || _collectionSummary is not ManagedCollectionViewModel summary)
+        {
+            return;
+        }
+
         var profile = await Orchestrator.GetActiveProfileAsync();
         if (await CollectionMembershipFlow.EditContentsAsync(Services, profile?.Id, summary))
         {

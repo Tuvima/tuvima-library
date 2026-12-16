@@ -6,8 +6,15 @@ public static class IsbnValidation
     public static (string Isbn13, string? Isbn10)? EditionNumbers(string? raw)
     {
         var value = NormalizeValid(raw);
-        if (value is null) return null;
-        if (value.StartsWith("979", StringComparison.Ordinal) && value.Length == 13) return (value, null);
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (value.StartsWith("979", StringComparison.Ordinal) && value.Length == 13)
+        {
+            return (value, null);
+        }
 
         var core = value.Length == 10 ? value[..9] : value[3..12];
         var prefix = "978" + core;

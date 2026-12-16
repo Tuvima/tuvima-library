@@ -178,7 +178,9 @@ internal sealed partial class DetailCompositionOrchestrator
             foreach (var fallback in new[] { season?.TitleLinks, showModel.TitleLinks })
             {
                 if (fallback is not null)
+                {
                     titleLinks = [.. titleLinks, .. fallback.Where(link => !titleLinks.Any(item => item.Kind == link.Kind))];
+                }
             }
         }
 

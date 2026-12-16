@@ -173,7 +173,9 @@ public sealed partial class ReconciliationAdapter
             // Master works can list ISBNs for unrelated translations and formats.
             claims.RemoveAll(c => c.Key is BridgeIdKeys.Isbn or BridgeIdKeys.Isbn10 or BridgeIdKeys.Isbn13);
             foreach (var key in new[] { BridgeIdKeys.Isbn, BridgeIdKeys.Isbn10, BridgeIdKeys.Isbn13 })
+            {
                 collectedBridgeIds.Remove(key);
+            }
         }
 
         return (claims, collectedBridgeIds, instanceOfQids);

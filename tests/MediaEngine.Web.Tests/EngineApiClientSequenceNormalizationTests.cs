@@ -16,13 +16,18 @@ public sealed class EngineApiClientSequenceNormalizationTests
         var path = $"/persons/{Guid.NewGuid():D}/headshot?v=abc&size=s";
         var group = new CreditGroupViewModel
         {
-            GroupType = CreditGroupType.Cast, DisplayPriority = 3, InitialVisibleCount = 12, IsInitiallyExpanded = false,
+            GroupType = CreditGroupType.Cast,
+            DisplayPriority = 3,
+            InitialVisibleCount = 12,
+            IsInitiallyExpanded = false,
             Credits = [new() { ImageUrl = path, CharacterImageUrl = path, Seasons = [1, 3], IsUpdatingDetails = true }]
         };
         var detail = new DetailPageViewModel
         {
-            Id = id.ToString("D"), EntityType = DetailEntityType.TvShow,
-            ContributorGroups = [group], FullContributorGroups = [group]
+            Id = id.ToString("D"),
+            EntityType = DetailEntityType.TvShow,
+            ContributorGroups = [group],
+            FullContributorGroups = [group]
         };
         using var http = new HttpClient(new Handler(detail)) { BaseAddress = new Uri("http://localhost:61495") };
         using var client = new EngineApiClient(http, NullLogger<EngineApiClient>.Instance);

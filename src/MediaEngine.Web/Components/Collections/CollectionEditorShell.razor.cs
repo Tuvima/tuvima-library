@@ -244,7 +244,11 @@ public partial class CollectionEditorShell
         }
 
         _positions = EditingCollection.Positions;
-        if (Request.OpenContents) _activeTab = "membership";
+        if (Request.OpenContents)
+        {
+            _activeTab = "membership";
+        }
+
         _name = EditingCollection.Name;
         _description = EditingCollection.Description;
         _iconName = EditingCollection.IconName;

@@ -63,8 +63,15 @@ public sealed class CharacterCreditSpoilerTests : IDisposable
             VALUES (@actor, @work, @provider, 'cast_member', 'Test Actor', 1, CURRENT_TIMESTAMP),
                    (@role, @work, @provider, 'cast_member_character', 'Visible Role', 1, CURRENT_TIMESTAMP);
             """,
-            new { hidden = _hiddenCharacter, shown = _shownCharacter, work = _work,
-                actor = Guid.NewGuid(), role = Guid.NewGuid(), provider = MediaEngine.Domain.WellKnownProviders.Tmdb });
+            new
+            {
+                hidden = _hiddenCharacter,
+                shown = _shownCharacter,
+                work = _work,
+                actor = Guid.NewGuid(),
+                role = Guid.NewGuid(),
+                provider = MediaEngine.Domain.WellKnownProviders.Tmdb
+            });
 
         var credits = await CreateCredits(withRequest: false).BuildForWorkAsync(_work, CancellationToken.None);
         var character = Assert.Single(Assert.Single(credits, credit => credit.PersonId == _person).Characters);

@@ -248,10 +248,18 @@ public sealed class AdapterFallbackTests
             NullLogger<ConfigDrivenAdapter>.Instance, NullProviderHealthMonitor.Instance);
         return await adapter.FetchAsync(new ProviderLookupRequest
         {
-            EntityId = Guid.NewGuid(), EntityType = EntityType.MediaAsset, MediaType = MediaType.Audiobooks,
-            Title = "Project Hail Mary", Author = "Andy Weir", Narrator = narrator, Year = year,
+            EntityId = Guid.NewGuid(),
+            EntityType = EntityType.MediaAsset,
+            MediaType = MediaType.Audiobooks,
+            Title = "Project Hail Mary",
+            Author = "Andy Weir",
+            Narrator = narrator,
+            Year = year,
             Hints = format is null ? null : new Dictionary<string, string> { ["abridgement"] = format },
-            FileLanguage = language, Language = "en-US", Country = "us", BaseUrl = "https://itunes.apple.com",
+            FileLanguage = language,
+            Language = "en-US",
+            Country = "us",
+            BaseUrl = "https://itunes.apple.com",
         });
     }
 
@@ -306,10 +314,13 @@ public sealed class AdapterFallbackTests
     [InlineData("description", "Cuando se despierta en la nave, el hombre descubre que sus recuerdos se han perdido y no sabe como volver a su casa.")]
     public async Task AppleAudiobook_DoesNotAdoptConflictingEditionEvenIfOnlyResult(string field, string value)
     {
-        var payload = JsonSerializer.Serialize(new { results = new[] { new Dictionary<string, object>
+        var payload = JsonSerializer.Serialize(new
+        {
+            results = new[] { new Dictionary<string, object>
         {
             ["collectionId"] = 12, ["collectionName"] = "Project Hail Mary", ["artistName"] = "Andy Weir", [field] = value,
-        } } });
+        } }
+        });
         Assert.Empty(await AppleAudiobookClaims(payload));
     }
 

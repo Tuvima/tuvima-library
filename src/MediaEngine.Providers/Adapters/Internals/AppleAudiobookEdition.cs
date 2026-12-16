@@ -20,14 +20,20 @@ internal static class AppleAudiobookEdition
         var prose = DescriptionLanguage(description);
         if (expected is not null && ((spoken is not null && spoken != expected)
             || (prose is not null && prose != expected)))
+        {
             return null;
+        }
 
         var score = spoken is not null ? 4 : prose is not null ? 2 : 0;
         var format = request.Hints?.GetValueOrDefault("abridgement") ?? request.Title;
         var title = (item["collectionName"] ?? item["trackName"])?.ToString();
         if (Abridged(title) is { } offered && Abridged(format) is { } wanted)
         {
-            if (wanted != offered) return null;
+            if (wanted != offered)
+            {
+                return null;
+            }
+
             score += 2;
         }
 
@@ -36,7 +42,9 @@ internal static class AppleAudiobookEdition
         // its title and author are identical to the single-narrator edition.
         if ((IsAdaptation(title ?? "") || (!string.IsNullOrWhiteSpace(request.Narrator)
             && IsAdaptation(blurb[..Math.Min(200, blurb.Length)]))) && !IsAdaptation($"{request.Title} {request.Narrator}"))
+        {
             return null;
+        }
 
         if (!string.IsNullOrWhiteSpace(request.Narrator))
         {
@@ -44,7 +52,10 @@ internal static class AppleAudiobookEdition
             if (names.Count > 0)
             {
                 if (!names.Any(name => BookEvidence.ExactTitle(request.Narrator, name)))
+                {
                     return null;
+                }
+
                 score += 8;
             }
             else
@@ -57,17 +68,26 @@ internal static class AppleAudiobookEdition
                     var context = blurb.Substring(start, Math.Min(140, blurb.Length - start));
                     // Later credits can be for a foreword, epigraphs or appendixes.
                     var primary = context.Split(" with ", 2)[0];
-                    if (!ContainsName(primary, narrator)) return null;
+                    if (!ContainsName(primary, narrator))
+                    {
+                        return null;
+                    }
+
                     score += 8;
                 }
                 else if (ContainsName(blurb, narrator))
+                {
                     score += 4;
+                }
             }
         }
 
         if (ResultTextRules.ExtractYear(request.Year) is { } year
             && ResultTextRules.ExtractYear(item["releaseDate"]?.ToString()) == year)
+        {
             score++;
+        }
+
         return score;
     }
 
@@ -80,7 +100,10 @@ internal static class AppleAudiobookEdition
 
     internal static bool MatchesAuthor(string? requested, string? offered)
     {
-        if (string.IsNullOrWhiteSpace(requested) || string.IsNullOrWhiteSpace(offered)) return false;
+        if (string.IsNullOrWhiteSpace(requested) || string.IsNullOrWhiteSpace(offered))
+        {
+            return false;
+        }
         // Apple sometimes includes translators in the author field.
         return offered.Split([',', '&', ';']).Any(name => BookEvidence.ExactTitle(requested, name));
     }
@@ -97,7 +120,10 @@ internal static class AppleAudiobookEdition
     private static IEnumerable<string> Narrators(JsonNode? node)
     {
         if (node is JsonArray array)
+        {
             return array.SelectMany(Narrators);
+        }
+
         var name = node is JsonObject person ? person["name"]?.ToString() : node?.ToString();
         return string.IsNullOrWhiteSpace(name) ? [] : [name];
     }
@@ -117,7 +143,11 @@ internal static class AppleAudiobookEdition
 
     private static string? DescriptionLanguage(string? description)
     {
-        if (string.IsNullOrWhiteSpace(description)) return null;
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            return null;
+        }
+
         var sample = description[..Math.Min(description.Length, 4096)];
         var words = ResultTextRules.NormalizeEquivalentText(sample).Split(' ').ToHashSet(StringComparer.Ordinal);
         var scores = Markers.Select(m => (m.Code, Hits: m.Words.Count(words.Contains)))

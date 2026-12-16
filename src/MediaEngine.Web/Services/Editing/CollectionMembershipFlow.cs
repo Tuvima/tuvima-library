@@ -17,7 +17,11 @@ public static class CollectionMembershipFlow
 
     public static Task<bool> EditContentsAsync(IServiceProvider services, Guid? profileId, Models.ViewDTOs.ManagedCollectionViewModel collection)
     {
-        if (!collection.CanEdit || collection.CollectionType != "Custom") return Task.FromResult(false);
+        if (!collection.CanEdit || collection.CollectionType != "Custom")
+        {
+            return Task.FromResult(false);
+        }
+
         return services.GetRequiredService<CollectionEditorLauncherService>().OpenAsync(new CollectionEditorLaunchRequest
         {
             ActiveProfileId = profileId,

@@ -8,7 +8,11 @@ internal sealed partial class DetailCompositionOrchestrator
     private async Task<IReadOnlyList<CreditGroupViewModel>> BuildTvCreditsAsync(Guid id, CancellationToken ct, IReadOnlySet<string>? owned = null)
     {
         var episodes = await new TvEpisodeCreditRepository(_db).ReadAsync(id, ct);
-        if (owned is not null) episodes = episodes.Where(e => owned.Contains(e.WorkId.ToString("D"))).ToList();
+        if (owned is not null)
+        {
+            episodes = episodes.Where(e => owned.Contains(e.WorkId.ToString("D"))).ToList();
+        }
+
         var people = (await _persons.FindByNamesAsync(episodes.SelectMany(e => e.Credits).Select(c => c.Name).Distinct(), ct))
             .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() == 1)
             .ToDictionary(g => g.Key, g => g.Single(), StringComparer.OrdinalIgnoreCase);

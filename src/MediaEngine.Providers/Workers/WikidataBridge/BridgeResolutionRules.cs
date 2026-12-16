@@ -85,7 +85,11 @@ internal static class BridgeResolutionRules
                 && c.WinningProviderId != WellKnownProviders.Wikidata && !c.IsConflicted))
             {
                 var id = BookEvidence.TypedIsbn(file.Value);
-                if (id is null) continue;
+                if (id is null)
+                {
+                    continue;
+                }
+
                 entries.RemoveAll(e => e.IdType is BridgeIdKeys.Isbn10 or BridgeIdKeys.Isbn13
                     && IsbnValidation.EditionNumbers(e.IdValue) != localEdition);
                 if (entries.Any(e => e.IdType == id.Value.Type))
@@ -111,7 +115,9 @@ internal static class BridgeResolutionRules
         {
             if (localEdition.HasValue && canonical.Key is BridgeIdKeys.Isbn10 or BridgeIdKeys.Isbn13
                 && IsbnValidation.EditionNumbers(canonical.Value) != localEdition)
+            {
                 continue;
+            }
 
             if (canonical.WinningProviderId == WellKnownProviders.Wikidata
                 || string.IsNullOrWhiteSpace(canonical.Key)

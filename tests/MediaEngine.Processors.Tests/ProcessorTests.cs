@@ -993,7 +993,11 @@ public class MediaProcessorRouterTests : IDisposable
         WriteTextFrame(frames, "TPE1", author);
         WriteTextFrame(frames, "TPE2", narrator);
         WriteTextFrame(frames, "TALB", title);
-        if (language is not null) WriteTextFrame(frames, "TLAN", language);
+        if (language is not null)
+        {
+            WriteTextFrame(frames, "TLAN", language);
+        }
+
         if (music)
         {
             WriteTextFrame(frames, "TCON", "Rock");

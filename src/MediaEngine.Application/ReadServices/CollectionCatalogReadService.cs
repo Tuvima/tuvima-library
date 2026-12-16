@@ -512,7 +512,11 @@ public sealed class CollectionCatalogReadService(
         CancellationToken ct)
     {
         // Apply positions before taking the preview so a title moved from the end can lead the first page.
-        if (collection.PositionsJson is not null) take = Math.Max(take, MaxPagedItems);
+        if (collection.PositionsJson is not null)
+        {
+            take = Math.Max(take, MaxPagedItems);
+        }
+
         var rootMembers = await GetRootMembersAsync(collection, activeProfile, allowedMemberIds, take, ct).ConfigureAwait(false);
         var resolved = rootMembers.RootIds is { } rootIds
             ? await ResolveCollectionWorkIdsToItemsAsync(
@@ -525,7 +529,11 @@ public sealed class CollectionCatalogReadService(
             : await mediaLookupReadService.ResolveItemsAsync(
                 collection.Id, rootMembers.Items.Take(take).ToList(), ct, allowedMemberIds, IsPlaylistCatalogCollection(collection)).ConfigureAwait(false);
 
-        if (collection.PositionsJson is not { } json) return resolved;
+        if (collection.PositionsJson is not { } json)
+        {
+            return resolved;
+        }
+
         var saved = System.Text.Json.JsonSerializer.Deserialize<Guid[][]>(json);
         var byId = resolved.DistinctBy(item => item.WorkId).ToDictionary(item => item.WorkId);
         var positions = CollectionPositions.Arrange(resolved.OrderBy(item => item.SortOrder).Select(item => item.WorkId), saved);
