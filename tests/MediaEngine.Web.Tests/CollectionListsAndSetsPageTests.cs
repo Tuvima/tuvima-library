@@ -224,6 +224,26 @@ public sealed class CollectionListsAndSetsPageTests : AsyncBunitContext
     private IRenderedComponent<DetailPage> RenderPage(DetailPageViewModel model) =>
         Render<DetailPage>(parameters => parameters.Add(page => page.Model, model));
 
+    [Theory]
+    [InlineData(DetailEntityType.ComicIssue)]
+    [InlineData(DetailEntityType.Book)]
+    public async Task FeaturedReadOpensTheSelectedAsset(DetailEntityType type)
+    {
+        var page = RenderPage(SetPage());
+        var hero = page.FindComponent<DetailHero>();
+        var assetId = Guid.NewGuid();
+        await page.InvokeAsync(() => hero.Instance.OnFeaturedSelected.InvokeAsync(new MediaGroupingItemViewModel
+        {
+            Id = ChildId.ToString("D"),
+            EntityType = type,
+            IsOwned = true,
+            AssetId = assetId.ToString("D"),
+        }));
+
+        var navigation = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
+        Assert.EndsWith($"/read/{assetId:D}", navigation.Uri, StringComparison.Ordinal);
+    }
+
     // The browser gate measures these actual Razor components, including the phone sheet and scoped CSS.
     [Theory]
     [InlineData("desktop")]

@@ -71,6 +71,7 @@ else if (Model is not null)
                         DeleteActions="GroupDeleteMenuActions"
                         ExtraActions="MenuExtraActions"
                         OnActionSelected="HandleDetailActionAsync"
+                        OnFeaturedSelected="OpenFeaturedAsync"
                         OnTabRequested="SetActiveTabAsync"
                         ActionAttributes="@(IsAudiobook ? AudiobookActionAttributes : null)" />
 
