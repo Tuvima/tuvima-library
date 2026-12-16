@@ -4,6 +4,11 @@
     min-width: 0;
 }
 
+.group-member-positioned { width: clamp(7rem, 12vw, 11rem); }
+@media (width < 600px) {
+    .group-member-positioned { width: min(38vw, 10rem); }
+}
+
 .group-member__link {
     display: block;
     color: inherit;

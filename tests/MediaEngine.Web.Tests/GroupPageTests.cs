@@ -302,6 +302,18 @@ public sealed class GroupPageTests : AsyncBunitContext
     }
 
     [Fact]
+    public void GroupedFormatsKeepOneNumberIndependentProgressAndOriginalNumbersWhenFiltered()
+    {
+        var model = CollectionModel(3, grouped: true);
+        var cut = RenderPrimaryModule(model);
+        Assert.Equal(["1", "2"], cut.FindAll(".collection-position-number").Select(n => n.TextContent));
+        Assert.Equal(["25", "50", "75"], cut.FindAll("[role=progressbar]").Select(n => n.GetAttribute("aria-valuenow")));
+        cut.Render(p => p.Add(c => c.Format, DetailEntityType.Audiobook));
+        Assert.Equal("2", Assert.Single(cut.FindAll(".collection-position-number")).TextContent);
+        Assert.Single(cut.FindAll(".group-member"));
+    }
+
+    [Fact]
     public void AMixedCollection_KeepsEachCoverInItsOwnShape()
     {
         var cut = RenderPrimaryModule(CollectionModel(titles: 3, mixed: true));
@@ -457,7 +469,7 @@ public sealed class GroupPageTests : AsyncBunitContext
         };
     }
 
-    private static DetailPageViewModel CollectionModel(int titles, int listMissing = 0, bool mixed = false) => new()
+    private static DetailPageViewModel CollectionModel(int titles, int listMissing = 0, bool mixed = false, bool grouped = false) => new()
     {
         Id = "70000000-0000-0000-0000-000000000051",
         EntityType = DetailEntityType.Collection,
@@ -484,7 +496,10 @@ public sealed class GroupPageTests : AsyncBunitContext
                 Items = Enumerable.Range(1, titles).Select(number => new MediaGroupingItemViewModel
                 {
                     Id = $"6{number:D7}-0000-0000-0000-000000000000",
-                    EntityType = mixed && number == 2 ? DetailEntityType.MusicAlbum : DetailEntityType.Book,
+                    CollectionPosition = grouped ? Math.Min(2, number) : null,
+                    ProgressPercent = grouped ? number * 25 : null,
+                    ProgressState = grouped ? LibraryProgressState.InProgress : LibraryProgressState.Unknown,
+                    EntityType = grouped && number == 3 ? DetailEntityType.Audiobook : mixed && number == 2 ? DetailEntityType.MusicAlbum : DetailEntityType.Book,
                     Title = $"Title {number}",
                     ArtworkUrl = $"/engine-image/stream/artwork/6f6b4d6e-0000-4000-8000-{number:D12}",
                     IsOwned = true,

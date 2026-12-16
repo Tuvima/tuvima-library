@@ -896,6 +896,7 @@ internal sealed partial class DetailCompositionOrchestrator
                         IsCatalogOnly = false,
                         ArtworkUrl = StringHelpers.FirstNonBlankOr(string.Empty, item.CoverUrl, loaded.ArtworkUrl),
                         BackgroundUrl = null,
+                        CollectionPosition = item.CollectionPosition,
                         DetailRoute = item.DetailRoute,
                     };
                 }
@@ -923,6 +924,7 @@ internal sealed partial class DetailCompositionOrchestrator
                     null,
                     null)
                 {
+                    CollectionPosition = item.CollectionPosition,
                     DetailRoute = item.DetailRoute,
                 };
             })

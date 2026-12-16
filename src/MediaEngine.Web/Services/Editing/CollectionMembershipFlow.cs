@@ -15,6 +15,17 @@ public static class CollectionMembershipFlow
     /// <summary>What the list dialog closes with when the person chose "New collection with this title".</summary>
     public const string NewCollectionChoice = "new-collection";
 
+    public static Task<bool> EditContentsAsync(IServiceProvider services, Guid? profileId, Models.ViewDTOs.ManagedCollectionViewModel collection)
+    {
+        if (!collection.CanEdit || collection.CollectionType != "Custom") return Task.FromResult(false);
+        return services.GetRequiredService<CollectionEditorLauncherService>().OpenAsync(new CollectionEditorLaunchRequest
+        {
+            ActiveProfileId = profileId,
+            EditingCollection = Models.ViewDTOs.CollectionListItemViewModel.FromManaged(collection),
+            OpenContents = true,
+        });
+    }
+
     /// <summary>
     /// Runs the flow. Returns the line the caller shows in place when the device cannot edit (<see cref="EditorDeviceRule.ItemMessage"/>), else null.
     /// </summary>

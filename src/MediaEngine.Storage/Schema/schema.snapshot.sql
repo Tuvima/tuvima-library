@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0115 personal_document_tags).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0116 collection_positions).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -650,7 +650,7 @@ CREATE TABLE collections (
     wikidata_qid      TEXT,
     universe_status   TEXT NOT NULL DEFAULT 'Unknown',
     created_at        TEXT NOT NULL DEFAULT (datetime('now'))
-, resolution TEXT NOT NULL DEFAULT 'query', rule_hash TEXT, group_by_field TEXT, match_mode TEXT NOT NULL DEFAULT 'all', sort_field TEXT, sort_direction TEXT NOT NULL DEFAULT 'desc', secondary_sort_field TEXT, secondary_sort_direction TEXT, cover_artwork_path TEXT, cover_artwork_mime_type TEXT, background_artwork_path TEXT, background_artwork_mime_type TEXT, banner_artwork_path TEXT, banner_artwork_mime_type TEXT, logo_artwork_path TEXT, logo_artwork_mime_type TEXT, media_type TEXT, universe_qid TEXT REFERENCES narrative_roots(qid) ON DELETE SET NULL, max_items INTEGER CHECK (max_items IS NULL OR max_items >= 1), season_from TEXT CHECK (season_from IS NULL OR season_from GLOB '[0-1][0-9]-[0-3][0-9]'), season_to TEXT CHECK (season_to IS NULL OR season_to GLOB '[0-1][0-9]-[0-3][0-9]'));
+, resolution TEXT NOT NULL DEFAULT 'query', rule_hash TEXT, group_by_field TEXT, match_mode TEXT NOT NULL DEFAULT 'all', sort_field TEXT, sort_direction TEXT NOT NULL DEFAULT 'desc', secondary_sort_field TEXT, secondary_sort_direction TEXT, cover_artwork_path TEXT, cover_artwork_mime_type TEXT, background_artwork_path TEXT, background_artwork_mime_type TEXT, banner_artwork_path TEXT, banner_artwork_mime_type TEXT, logo_artwork_path TEXT, logo_artwork_mime_type TEXT, media_type TEXT, universe_qid TEXT REFERENCES narrative_roots(qid) ON DELETE SET NULL, max_items INTEGER CHECK (max_items IS NULL OR max_items >= 1), season_from TEXT CHECK (season_from IS NULL OR season_from GLOB '[0-1][0-9]-[0-3][0-9]'), season_to TEXT CHECK (season_to IS NULL OR season_to GLOB '[0-1][0-9]-[0-3][0-9]'), positions_json TEXT);
 
 CREATE TABLE companion_sessions (
     profile_id              BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,

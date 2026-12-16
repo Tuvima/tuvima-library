@@ -216,6 +216,9 @@ body {
     display: none;
 }
 
+.collection-order .app-icon-button, .collection-order .app-checkbox { min-width: 44px; min-height: 44px; }
+.collection-order [data-vo-handle] { touch-action: none; cursor: grab; }
+
 .tl-tabs > .tl-tabs-selector { display: none; }
 @media (width < 600px) {
     .tl-tabs > .tl-tabs-selector {

@@ -3,6 +3,47 @@ namespace MediaEngine.Web.Models.ViewDTOs;
 /// <summary>View model for a collection displayed on the /collections page.</summary>
 public sealed class CollectionListItemViewModel
 {
+    public static CollectionListItemViewModel FromManaged(MediaEngine.Contracts.Collections.ManagedCollectionDto source) => new()
+    {
+        Id = source.Id,
+        Name = source.Name,
+        Description = source.Description,
+        IconName = source.IconName,
+        CollectionType = source.CollectionType,
+        Resolution = source.Resolution,
+        Scope = source.Scope,
+        ProfileId = source.ProfileId,
+        Visibility = source.Visibility,
+        MembershipMode = source.MembershipMode,
+        PrimaryArea = source.PrimaryArea,
+        OwnerKind = source.OwnerKind,
+        Audience = source.Audience,
+        SelectedProfileIds = source.SelectedProfileIds,
+        IsEnabled = source.IsEnabled,
+        IsFeatured = source.IsFeatured,
+        MinItems = source.MinItems,
+        MaxItems = source.MaxItems,
+        SeasonFrom = source.SeasonFrom,
+        Positions = source.Positions,
+        SeasonTo = source.SeasonTo,
+        HiddenUntil = source.HiddenUntil,
+        ItemCount = source.ItemCount,
+        RuleJson = source.RuleJson,
+        RuleHash = source.RuleHash,
+        MatchMode = source.MatchMode,
+        SortField = source.SortField,
+        SortDirection = source.SortDirection,
+        SecondarySortField = source.SecondarySortField,
+        SecondarySortDirection = source.SecondarySortDirection,
+        CoverUrl = source.CoverArtworkUrl,
+        BackgroundUrl = source.BackgroundArtworkUrl,
+        BannerUrl = source.BannerArtworkUrl,
+        LogoUrl = source.LogoArtworkUrl,
+        CreatedAt = source.CreatedAt,
+        CanEdit = source.CanEdit,
+        CanShare = source.CanShare,
+    };
+
     public Guid Id { get; init; }
     public string Name { get; init; } = "";
     public string? Description { get; init; }
@@ -25,6 +66,7 @@ public sealed class CollectionListItemViewModel
     public int? MaxItems { get; init; }
     /// <summary>Seasonal window as MM-dd; null when the collection is not seasonal.</summary>
     public string? SeasonFrom { get; init; }
+    public Guid[][]? Positions { get; init; }
     public string? SeasonTo { get; init; }
     /// <summary>ISO date the collection is next shown while it is outside its window.</summary>
     public string? HiddenUntil { get; init; }

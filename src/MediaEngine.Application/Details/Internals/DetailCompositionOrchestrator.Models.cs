@@ -78,6 +78,7 @@ internal sealed partial class DetailCompositionOrchestrator
 
         /// <summary>The retail Series position as the source wrote it ("1.5").</summary>
         public string? RetailSeriesPosition { get; init; }
+        public int? CollectionPosition { get; init; }
         public string? DetailRoute { get; init; }
 
         /// <summary>The folder a video sits in inside its Videos series (the section work), as a stable key; null for a video straight under the series or for any other media.</summary>

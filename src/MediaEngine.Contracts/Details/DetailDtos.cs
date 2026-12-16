@@ -755,6 +755,8 @@ public sealed class MediaGroupingViewModel
 public sealed class MediaGroupingItemViewModel
 {
     [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? CollectionPosition { get; init; }
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? SeriesNumber { get; init; }
     public string Id { get; init; } = string.Empty;
     public DetailEntityType EntityType { get; init; }

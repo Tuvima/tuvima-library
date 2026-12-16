@@ -88,6 +88,53 @@ public sealed class CollectionOptionsTests : IDisposable
     }
 
     [Fact]
+    public async Task PositionsAreAppliedBeforePagingAndOnlyToPermittedMembers()
+    {
+        var collection = await CreateCollectionAsync("Reading order", workCount: 4);
+        var ids = (await _catalog.GetItemsAsync(collection.Id, null, 10)).Items.Select(i => i.WorkId).ToArray();
+        Guid[][] positions = [[ids[3], ids[1]], [ids[0]], [ids[2]]];
+        collection.PositionsJson = System.Text.Json.JsonSerializer.Serialize(positions);
+        Assert.True(await _repository.UpdateManagedCollectionAsync(collection, [], true));
+
+        var preview = await _catalog.GetItemsAsync(collection.Id, null, 2);
+        Assert.Equal([ids[3], ids[1]], preview.Items.Select(i => i.WorkId));
+        Assert.All(preview.Items, i => Assert.Equal(1, i.CollectionPosition));
+        var limited = await _catalog.GetItemsAsync(collection.Id, null, 10, allowedWorkIds: ids.Take(3).ToHashSet());
+        Assert.Equal([ids[1], ids[0], ids[2]], limited.Items.Select(i => i.WorkId));
+        Assert.Equal(new int?[] { 1, 2, 3 }, limited.Items.Select(i => i.CollectionPosition));
+    }
+
+    [Fact]
+    public async Task RuleMembershipRemainsLiveWhenPositionsAreSaved()
+    {
+        var first = await SeedOwnedBookAsync("A");
+        var second = await SeedOwnedBookAsync("B");
+        var collection = new Collection
+        {
+            Id = Guid.NewGuid(),
+            DisplayName = "Grouped books",
+            CreatedAt = DateTimeOffset.UtcNow,
+            MembershipMode = ContainerMembershipMode.Smart,
+            IsEnabled = true,
+            RuleJson = System.Text.Json.JsonSerializer.Serialize(CollectionRuleDefinition.SingleGroup(
+                [new CollectionRulePredicate { Field = "media_type", Op = "eq", Value = "Books" }])),
+            PositionsJson = System.Text.Json.JsonSerializer.Serialize(new Guid[][] { new[] { second, first } }),
+        };
+        collection.RestoreDefinition(CollectionType.Custom, CollectionScope.Library, CollectionResolution.Query,
+            CollectionMatchMode.All, CollectionSortDirection.Asc, CollectionUniverseStatus.Unknown);
+        await _repository.CreateManagedCollectionAsync(collection, []);
+        var before = await _catalog.GetItemsAsync(collection.Id, null, 10);
+        Assert.Equal([second, first], before.Items.Select(item => item.WorkId));
+        var newId = await SeedOwnedBookAsync("C");
+        var after = await _catalog.GetItemsAsync(collection.Id, null, 10);
+        Assert.Equal(3, after.Items.Count);
+        Assert.Contains(after.Items, item => item.WorkId == newId);
+        Assert.Equal([second, first], after.Items.Where(i => i.WorkId != newId).Select(i => i.WorkId));
+        Assert.Equal(2, after.Items.Select(i => i.CollectionPosition).Distinct().Count());
+        Assert.Empty(await _repository.GetCollectionItemsAsync(collection.Id));
+    }
+
+    [Fact]
     public async Task AtMostN_LimitsTheCollectionPageTheCountAndTheManagedList()
     {
         var collection = await CreateCollectionAsync("Top five", workCount: 12, maxItems: 5);
