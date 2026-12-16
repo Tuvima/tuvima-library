@@ -903,7 +903,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("? firstParagraph", presentation);
         Assert.DoesNotContain("(firstParagraph?.Length ?? 0) > copyLimit", presentation);
         Assert.Contains("HeroCopyHasMore", presentation);
-        Assert.Contains("aria-expanded=\"@_expanded\"", hero);
+        Assert.Contains("aria-expanded=\"@(_expanded ? \"true\" : \"false\")\"", hero);
         Assert.DoesNotContain("HeroGenreChips", hero);
         Assert.Contains("BuildSeriesContextLabel", hero);
         Assert.Contains("{containerTitle} · {positionedItem}", hero);

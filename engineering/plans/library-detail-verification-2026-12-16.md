@@ -49,6 +49,8 @@ The live browser also passed a synthetic touch sequence on The Expanse. Vertical
 
 In [GitHub Actions for the implementation commit](https://github.com/Tuvima/tuvima-library/actions/runs/49733075174), the iOS simulator build and test step passed. Android application and unsigned release builds, API v1 conformance and the TV web contract checks passed. The formatting job flagged brace, import and whitespace issues in the combined local commits. The follow-up applies the repository formatter to those files. Hardware gestures and receiver compatibility remain unverified.
 
+The final browser pass found a scoped rule limiting desktop episode stills to 224 pixels. After correcting it, the stills measured 378 pixels at 1920 wide, 277 at 1100 and 339 at 910, fitting four, three and two columns respectively. At 390 wide the list was vertical with the date and title beside a 148-pixel still. More expanded the show synopsis from 81 to 954 pixels and Less returned it to 81. The final solution build had no warnings or errors, 197 UI tests and 59 provider tests passed, and the local formatter passed on the 31 flagged files.
+
 ## Local evidence
 
 The ignored `.tmp/detail-qa` directory holds the manifest reports, browser captures and test logs. Key evidence includes `prior-fixture.json`, `playback-manifest.json`, `qa-clip-playing.jpg`, `qa-experience-book.jpg`, `qa-experience-audio.jpg`, `qa-verify-filtered.jpg`, `qa-more-credits.jpg`, `v3.json` and `iso-tests.log`. The local Dashboard uses the isolated export under that directory to avoid incorporating simultaneous editor and matching changes.
