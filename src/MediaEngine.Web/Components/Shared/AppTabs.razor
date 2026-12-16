@@ -3,6 +3,19 @@
 @inject NavigationManager Navigation
 <CascadingValue Value="this" IsFixed="true">
     <div class="app-tabs tl-tabs tl-tabs-@Position.ToString().ToLowerInvariant() @(Rounded ? "tl-tabs-rounded" : "") @(Border ? "tl-tabs-border" : "") @Class" @attributes="AdditionalAttributes">
+        @if (CompactSelector)
+        {
+            <div class="tl-tabs-selector">
+                <AppSelect Native="true" AriaLabel="@(Label ?? "Sections")"
+                           Value="@ActivePanelIndex.ToString()" ValueChanged="SelectPanelAsync"
+                           Disabled="@_panels.All(panel => panel.Disabled)">
+                    @for (var i = 0; i < _panels.Count; i++)
+                    {
+                        <option value="@i" disabled="@_panels[i].Disabled">@_panels[i].Text</option>
+                    }
+                </AppSelect>
+            </div>
+        }
         <div class="tl-tabs-toolbar" role="tablist" aria-label="@(Label ?? "Sections")" aria-orientation="@(Vertical ? "vertical" : "horizontal")">
             @foreach (var panel in _panels)
             {
@@ -37,6 +50,8 @@
     [Parameter] public int ActivePanelIndex { get; set; }
     [Parameter] public EventCallback<int> ActivePanelIndexChanged { get; set; }
     [Parameter] public bool KeepPanelsAlive { get; set; }
+    /// <summary>Offer a native section picker for compact editors, keeping the same panel mounted on resize.</summary>
+    [Parameter] public bool CompactSelector { get; set; }
     /// <summary>The id of the one element that is the panel of every tab, when the caller draws the content itself and the tabs' own panels are not drawn.</summary>
     [Parameter] public string? ControlsId { get; set; }
     [Parameter] public bool Rounded { get; set; }
@@ -46,9 +61,16 @@
     private readonly List<AppTabPanel> _panels = [];
     private bool _disposed;
     private bool Vertical => Position is AppPosition.Left or AppPosition.Right or AppPosition.Start or AppPosition.End;
-    internal void Register(AppTabPanel panel) { if (!_panels.Contains(panel)) { _panels.Add(panel); _ = InvokeAsync(StateHasChanged); } }
+    internal void Register(AppTabPanel panel)
+    {
+        if (!_panels.Contains(panel)) _panels.Add(panel);
+        if (!_disposed) _ = InvokeAsync(StateHasChanged);
+    }
     internal void Unregister(AppTabPanel panel) { _panels.Remove(panel); if (!_disposed) _ = InvokeAsync(StateHasChanged); }
     internal bool IsActive(AppTabPanel panel) => _panels.IndexOf(panel) == ActivePanelIndex;
+    private Task SelectPanelAsync(string? value) =>
+        int.TryParse(value, out var index) ? ActivateAsync(index) : Task.CompletedTask;
+
     public async Task ActivateAsync(int index)
     {
         if (index < 0 || index >= _panels.Count || _panels[index].Disabled) return;
