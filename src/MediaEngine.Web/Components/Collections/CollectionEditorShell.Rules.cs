@@ -19,14 +19,17 @@ public partial class CollectionEditorShell
 
     private IEnumerable<CollectionResolvedItemViewModel> OrderedPreviewItems(CollectionPreviewResult preview)
     {
-        if (_positions is not { Length: > 0 })
+        if (IsPlaylistDialog)
         {
             return preview.Items;
         }
 
         var items = preview.Items.DistinctBy(item => item.EntityId).ToDictionary(item => item.EntityId);
-        return CollectionPositions.Arrange(items.Keys, _positions).SelectMany(row => row).Select(id => items[id]);
+        return PreviewPositions(preview).SelectMany(row => row).Select(id => items[id]);
     }
+
+    private List<Guid[]> PreviewPositions(CollectionPreviewResult preview) =>
+        CollectionPositions.ArrangeFormats(preview.Items.Select(i => (i.EntityId, i.FormatIdentity, i.MediaType)), _positions);
 
     private IEnumerable<CollectionResolvedItemViewModel> VisiblePreviewItems(CollectionPreviewResult preview)
     {
@@ -35,7 +38,7 @@ public partial class CollectionEditorShell
             return preview.Items;
         }
         // Collapse by position, never splitting a group at the preview boundary.
-        var visible = CollectionPositions.Arrange(preview.Items.Select(item => item.EntityId), _positions)
+        var visible = PreviewPositions(preview)
             .Take(PreviewCoverCount).SelectMany(row => row).ToHashSet();
         return preview.Items.Where(item => visible.Contains(item.EntityId));
     }

@@ -39,6 +39,7 @@ public sealed class ResolvedCollectionItemRow
 
 public sealed class ResolvedMetadataRow
 {
+    public string? FormatIdentity { get; init; }
     public Guid WorkId { get; init; }
     public string MediaType { get; init; } = string.Empty;
     public Guid? AssetId { get; init; }
@@ -102,6 +103,7 @@ public sealed class CollectionMediaLookupReadRepository(IDatabaseConnection db)
             ),
             {resolvedRelatedBookYearCte}
             SELECT w.id AS WorkId,
+                   {CollectionCatalogReadRepository.FormatIdentity} AS FormatIdentity,
                    w.media_type AS MediaType,
                    ra.AssetId,
                    (SELECT ea.id

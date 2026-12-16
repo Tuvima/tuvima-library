@@ -28,6 +28,7 @@ public sealed class CollectionMediaLookupReadService(IDatabaseConnection db) : I
             return new CollectionResolvedItemDto
             {
                 EntityId = row.WorkId,
+                FormatIdentity = row.FormatIdentity,
                 Title = row.Title,
                 Creator = row.Creator,
                 MediaType = row.MediaType,

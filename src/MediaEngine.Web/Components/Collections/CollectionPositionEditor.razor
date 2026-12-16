@@ -19,6 +19,10 @@
             <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="ResetAsync">@L["CollectionPositions_Reset"]</AppButton>
         }
     </div>
+    @if (Dynamic)
+    {
+        <small>@L["CollectionPositions_Pairing"]</small>
+    }
     <div class="sr-only" role="status">@_announcement</div>
     @for (var index = 0; index < _rows.Count; index++)
     {
@@ -78,6 +82,10 @@
                 <div class="position-menu">
                     <AppButton ButtonStyle="AppButtonStyle.Text" Disabled="@(at == 0)" OnClick="@(() => MoveAsync(at, at - 1))">@L["EditorReorder_MenuUp"]</AppButton>
                     <AppButton ButtonStyle="AppButtonStyle.Text" Disabled="@(at + 1 == _rows.Count)" OnClick="@(() => MoveAsync(at, at + 1))">@L["EditorReorder_MenuDown"]</AppButton>
+                    @if (Dynamic && RestorePosition.HasDelegate && Positions?.Any(saved => saved.Intersect(row).Any()) == true)
+                    {
+                        <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="@(() => RestoreAsync(row))">@L["CollectionPositions_RestoreOne"]</AppButton>
+                    }
                     <AppSelect Native="true" Label="@L["CollectionPositions_Destination"].Value" Value="@at.ToString()"
                                ValueChanged="@(value => int.TryParse(value, out var target) ? MoveAsync(at, target) : Task.CompletedTask)">
                         @for (var n = 0; n < _rows.Count; n++)
@@ -92,11 +100,12 @@
 </div>
 
 @code {
-    public sealed record Member(Guid Id, string Title, string Meta, string? Cover);
+    public sealed record Member(Guid Id, string Title, string Meta, string? Cover, string? Identity = null, string Media = "");
     [Parameter, EditorRequired] public IReadOnlyList<Member> Members { get; set; } = [];
     [Parameter] public Guid[][]? Positions { get; set; }
     [Parameter] public EventCallback<Guid[][]> PositionsChanged { get; set; }
     [Parameter] public EventCallback<Guid> Remove { get; set; }
+    [Parameter] public EventCallback<Guid[]> RestorePosition { get; set; }
     [Parameter] public bool Dynamic { get; set; }
 
     private const string SeparateIcon = "M11 21v-6L5 8v4H3V4h8v2H6l7 8v7zM13 10l4-4h-4V4h8v8h-2V7l-5 5z";
@@ -113,7 +122,9 @@
     protected override void OnParametersSet()
     {
         _items = Members.Where(m => m.Id != Guid.Empty).DistinctBy(m => m.Id).ToDictionary(m => m.Id);
-        _rows = CollectionPositions.Arrange(_items.Keys, Positions);
+        _rows = Dynamic
+            ? CollectionPositions.ArrangeFormats(_items.Values.Select(m => (m.Id, m.Identity, m.Media)), Positions)
+            : CollectionPositions.Arrange(_items.Keys, Positions);
         _selected.IntersectWith(_rows.Select(row => row[0]));
     }
 
@@ -162,6 +173,13 @@
         _rows.RemoveAt(from);
         _rows.Insert(to, group);
         return PublishAsync(string.Format(L["EditorReorder_Moved"].Value, _items[group[0]].Title, to + 1));
+    }
+
+    private Task RestoreAsync(Guid[] row)
+    {
+        _selected.Clear();
+        _open = null;
+        return RestorePosition.InvokeAsync(row);
     }
 
     private Task ResetAsync()

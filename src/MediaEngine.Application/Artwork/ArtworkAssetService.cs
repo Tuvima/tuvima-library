@@ -116,9 +116,18 @@ public sealed class ArtworkAssetService(
 
         return new ArtworkEntityWorkspaceDto(entityId, entityType, rows.Select(ToVariantDto).ToList())
         {
+            LogoVisible = !ArtworkAssetRepository.LogoHidden(connection, entityId),
             SupportedRoles = ArtworkRoleCatalog.Resolve(entityType, mediaType, groupKind, advertisedAssetTypes),
         };
     }
+
+    public Task SetLogoVisibleAsync(Guid id, bool visible, CancellationToken ct) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            ArtworkAssetRepository.SetLogoVisible(connection, transaction, id, visible);
+            return true;
+        }, ct);
 
     public Task<ArtworkEntityWorkspaceDto> GetEntityAsync(string entityType, Guid entityId, CancellationToken ct) =>
         GetEntityAsync(entityType, entityId, null, null, null, ct);

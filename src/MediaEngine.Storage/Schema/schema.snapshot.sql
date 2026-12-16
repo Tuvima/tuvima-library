@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0116 collection_positions).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0117 artwork_hidden_logos).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -303,6 +303,10 @@ CREATE TABLE artwork_assets (
     perceptual_hash     INTEGER,
     created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     updated_at          TEXT
+);
+
+CREATE TABLE artwork_hidden_logos (
+    entity_id BLOB NOT NULL PRIMARY KEY
 );
 
 CREATE TABLE audiobook_bookmarks (

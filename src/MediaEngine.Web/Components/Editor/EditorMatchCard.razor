@@ -21,7 +21,23 @@
             }
         </div>
         <div class="tl-mcard__head">
-            <h4 class="tl-mcard__title" data-testid="match-card-title">@Model.Title</h4>
+            <div class="tl-mcard__heading">
+                <h4 class="tl-mcard__title" data-testid="match-card-title">@Model.Title</h4>
+                @if (!string.IsNullOrWhiteSpace(Model.ProviderName))
+                {
+                    <div class="tl-mcard__provider" data-testid="match-card-provider">
+                        @if (!string.IsNullOrWhiteSpace(Model.SourceUrl))
+                        {
+                            <AppButton Label="@(Model.SourceLinkLabel ?? Model.ProviderName)" Href="@Model.SourceUrl" Target="_blank" data-testid="match-card-source-link" EndIcon="@AppMaterialIcons.Outlined.OpenInNew" ButtonStyle="AppButtonStyle.Text"
+                                       Tone="AppUiTone.Primary" Size="@ControlSize" />
+                        }
+                        else
+                        {
+                            <span class="tl-mcard__meta">@Model.ProviderName</span>
+                        }
+                    </div>
+                }
+            </div>
             @if (!string.IsNullOrWhiteSpace(Model.SeriesLine))
             {
                 <div class="tl-mcard__meta" data-testid="match-card-series">@Model.SeriesLine</div>
@@ -37,20 +53,6 @@
             @foreach (var note in Model.Notes)
             {
                 <div class="tl-mcard__meta" data-testid="match-card-note">@note</div>
-            }
-            @if (!string.IsNullOrWhiteSpace(Model.ProviderName))
-            {
-                <div class="tl-mcard__provider" data-testid="match-card-provider">
-                    @if (!string.IsNullOrWhiteSpace(Model.SourceUrl))
-                    {
-                        <AppButton Label="@(Model.SourceLinkLabel ?? Model.ProviderName)" Href="@Model.SourceUrl" Target="_blank" data-testid="match-card-source-link" EndIcon="@AppMaterialIcons.Outlined.OpenInNew" ButtonStyle="AppButtonStyle.Text"
-                                   Tone="AppUiTone.Primary" Size="@ControlSize" />
-                    }
-                    else
-                    {
-                        <span class="tl-mcard__meta">@Model.ProviderName</span>
-                    }
-                </div>
             }
             @if (!string.IsNullOrWhiteSpace(Model.Description))
             {
@@ -139,9 +141,9 @@
 
     private string ArtName => Model.Art.ToString().ToLowerInvariant();
 
-    private int CoverWidth => Model.Art switch { EditorMatchCardArt.Wide => 240, EditorMatchCardArt.Square => 160, _ => 140 };
+    private int CoverWidth => Model.Art switch { EditorMatchCardArt.Wide => 240, EditorMatchCardArt.Square => 160, _ => 104 };
 
-    private int CoverHeight => Model.Art switch { EditorMatchCardArt.Wide => 135, EditorMatchCardArt.Square => 160, _ => 210 };
+    private int CoverHeight => Model.Art switch { EditorMatchCardArt.Wide => 135, EditorMatchCardArt.Square => 160, _ => 156 };
 
     private int CoverDrawnPx => Math.Max(CoverWidth, CoverHeight);
 

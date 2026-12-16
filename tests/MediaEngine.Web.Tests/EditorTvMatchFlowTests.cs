@@ -110,7 +110,10 @@ public sealed class EditorTvMatchFlowTests : AsyncBunitContext
     {
         EntityId = ItemId,
         Kind = kind,
-        Providers = [new EditorMatchProviderDto { Name = "tvdb", DisplayName = "TheTVDB", State = EditorMatchProviderStates.Ready, IsDefault = true }],
+        Providers = kind == "tv_show"
+            ? [new() { Name = "tvdb", DisplayName = "TheTVDB", State = EditorMatchProviderStates.Ready, IsDefault = true },
+               new() { Name = "tmdb", DisplayName = "TMDB", State = EditorMatchProviderStates.Ready }]
+            : [new() { Name = "tvdb", DisplayName = "TheTVDB", State = EditorMatchProviderStates.Ready, IsDefault = true }],
         Fields = [new EditorMatchFieldDto { Key = "show", Label = "Show", Value = "The Last Signal" }],
         Evidence = new EditorMatchLocalEvidenceDto { MeasuredSeconds = measuredSeconds, MeasuredText = "45:52" },
     };
@@ -161,6 +164,22 @@ public sealed class EditorTvMatchFlowTests : AsyncBunitContext
 
     private static void Apply(IRenderedComponent<EditorMatchPanel> cut) =>
         cut.FindAll("button").First(button => button.TextContent.Trim() == "Apply match").Click();
+
+    [Fact]
+    public async Task ChoosingTmdbForAShowOpensTitleSearchAndReturningRestoresTheTvdbBrowser()
+    {
+        _setup = SetupOf("tv_show", null);
+        var cut = RenderPanel(ShowSubject());
+        cut.WaitForElement("[data-testid=tv-flow-search]");
+        var provider = cut.FindComponents<AppSelect>().Single(select => select.Instance.Value == "tvdb");
+        await cut.InvokeAsync(() => provider.Instance.ValueChanged.InvokeAsync("tmdb"));
+        cut.WaitForElement("[data-testid=match-field-show]");
+        Assert.Empty(cut.FindAll("[data-testid=tv-flow-search]"));
+        provider = cut.FindComponents<AppSelect>().Single(select => select.Instance.Value == "tmdb");
+        await cut.InvokeAsync(() => provider.Instance.ValueChanged.InvokeAsync("tvdb"));
+        cut.WaitForElement("[data-testid=tv-flow-search]");
+        Assert.Empty(_session.Pending.Changes);
+    }
 
     [Fact]
     public void TheEpisodeTheFileNameNames_IsPreSelected_WithTheReasonAndTheCardsCompareTable()

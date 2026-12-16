@@ -148,6 +148,16 @@ public sealed record ArtworkLinkWrite(
 /// </summary>
 public static class ArtworkAssetRepository
 {
+    public static HashSet<Guid> HiddenLogos(IDbConnection connection) =>
+        connection.Query<Guid>("SELECT entity_id FROM artwork_hidden_logos").ToHashSet();
+
+    public static bool LogoHidden(IDbConnection connection, Guid id) =>
+        connection.ExecuteScalar<bool>("SELECT EXISTS(SELECT 1 FROM artwork_hidden_logos WHERE entity_id = @id)", new { id });
+
+    public static void SetLogoVisible(IDbConnection connection, IDbTransaction transaction, Guid id, bool visible) =>
+        connection.Execute(visible ? "DELETE FROM artwork_hidden_logos WHERE entity_id = @id"
+            : "INSERT OR IGNORE INTO artwork_hidden_logos(entity_id) VALUES (@id)", new { id }, transaction);
+
     /// <summary>The images of the artwork library that match the query, one page, with their contexts and the number that match.</summary>
     public static ArtworkBrowsePage QueryBrowse(IDbConnection connection, ArtworkAssetQuery query, ArtworkBrowseFilter filter)
     {

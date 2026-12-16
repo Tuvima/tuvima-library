@@ -110,6 +110,19 @@ public sealed class CollectionDisplayWorkRow
 /// </summary>
 public static class CollectionCatalogReadRepository
 {
+    internal const string FormatIdentity = """
+        CASE WHEN w.match_level = 'work' AND w.wikidata_status IN ('confirmed','auto_aligned','user_confirmed','user_replaced','manual')
+            THEN w.wikidata_qid END
+        """;
+
+    public static Dictionary<Guid, string?> FormatIdentities(IDbConnection connection, IEnumerable<Guid> ids, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return ids.Distinct().Chunk(500).SelectMany(chunk => connection.Query<ResolvedMetadataRow>(new CommandDefinition(
+            $"SELECT w.id AS WorkId, {FormatIdentity} AS FormatIdentity FROM works w WHERE w.id IN @chunk -- readiness: id lookup after owned and authorized collection resolution",
+            new { chunk = chunk.Select(GuidSql.ToBlob).ToArray() }, cancellationToken: ct))).ToDictionary(row => row.WorkId, row => row.FormatIdentity);
+    }
+
     public static Task<int> CountSongsAsync(IDbConnection conn, Guid sourceWorkId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

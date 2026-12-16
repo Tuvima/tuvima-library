@@ -367,8 +367,8 @@
         @if (!IsPlaylistDialog && _previewResult is { Items.Count: > 0 } preview)
         {
             <div class="collection-position-preview">
-                <CollectionPositionEditor Dynamic="true" Positions="@_positions" PositionsChanged="StagePositions"
-                    Members="@(VisiblePreviewItems(preview).Select(item => new CollectionPositionEditor.Member(item.EntityId, item.Title, FormatPreviewMeta(item), item.CoverUrl)).ToList())" />
+                <CollectionPositionEditor Dynamic="true" Positions="@_positions" PositionsChanged="StagePositions" RestorePosition="RestorePosition"
+                    Members="@(VisiblePreviewItems(preview).Select(item => new CollectionPositionEditor.Member(item.EntityId, item.Title, FormatPreviewMeta(item), item.CoverUrl, item.FormatIdentity, item.MediaType)).ToList())" />
                 @if (preview.Count > preview.Items.Count && _showAllPreview)
                 {
                     <small>@L["CollectionFlow_ShowingFirst", preview.Items.Count, preview.Count]</small>
@@ -540,6 +540,15 @@
                            OnClick="upload.OpenFilePickerAsync">@L["CollectionFlow_UploadYourOwn"]</AppButton>
             </CustomContent>
         </AppFileUpload>
+        @if (!IsPlaylistDialog && DraftSearchOwner is { } owner)
+        {
+            <AppButton ButtonStyle="AppButtonStyle.Text" StartIcon="@AppMaterialIcons.Outlined.Search"
+                       OnClick="@(() => _searchDraftArt = !_searchDraftArt)">@L[_searchDraftArt ? "Common_Back" : "Art_Search"]</AppButton>
+            @if (_searchDraftArt)
+            {
+                <ProviderImageSearch @key="owner" EntityId="@owner" Title="@_name" Role="Primary" Staged="StageDraftPoster" />
+            }
+        }
         <p class="collection-editor-note">@L["CollectionFlow_ArtworkLimits"]</p>
     </MediaEditorPanel>;
 

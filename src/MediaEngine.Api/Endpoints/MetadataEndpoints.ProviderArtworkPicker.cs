@@ -41,6 +41,12 @@ public static partial class MetadataEndpoints
 
     private static void MapProviderArtworkPickerEndpoints(RouteGroupBuilder group)
     {
+        group.MapGet("/{entityId:guid}/artwork/search", SearchArtworkAsync)
+            .WithName("SearchProviderArtwork")
+            .Produces<ArtworkSearchDto>()
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataEnrichmentRun)
+            .RequireAnyCatalogueEntityAccess(ApplicationPermissionIds.MetadataEnrichmentRun);
+
         group.MapGet("/{entityId:guid}/artwork/{scopeId}/provider-candidates/{role}", async (
             Guid entityId, string scopeId, string role, int? page, int? pageSize,
             string? sourceAssetType, string? provider, string? providerItemId, string? releaseId, string? orderContext,
@@ -85,7 +91,7 @@ public static partial class MetadataEndpoints
                 {
                     return Results.Ok(new ProviderArtworkDiscoveryDto([], "Connect TheTVDB in Settings to browse its artwork."));
                 }
-                var found = await DiscoverTvdbArtworkAsync(scope, requestContext.ProviderItemId, tvdb, ct);
+                var found = await DiscoverTvdbArtworkAsync(scope.ScopeId, requestContext.ProviderItemId, tvdb, ct);
                 discovery = new(found.Where(item => item.Role == role).Select(item => item.Candidate with
                 {
                     ThumbnailUrl = CreateTvdbPreviewUrl(cache, entityId, scope.FieldEntityId,

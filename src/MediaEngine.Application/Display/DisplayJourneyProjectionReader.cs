@@ -26,13 +26,15 @@ public sealed class DisplayJourneyProjectionReader
             (row.PositionSeconds, row.DurationSeconds) = SavedPlaybackTiming.Read(savedTiming);
             return row;
         });
+        var hiddenLogos = MediaEngine.Storage.Artwork.ArtworkAssetRepository.HiddenLogos(conn);
         foreach (var row in rows)
         {
             row.CoverUrl = DisplayArtworkUrlResolver.Resolve(row.CoverUrl, row.AssetId, "cover", row.CoverState);
             row.SquareUrl = DisplayArtworkUrlResolver.Resolve(row.SquareUrl, row.AssetId, "square", row.SquareState);
             row.BannerUrl = DisplayArtworkUrlResolver.Resolve(row.BannerUrl, row.AssetId, "banner", row.BannerState);
             row.BackgroundUrl = DisplayArtworkUrlResolver.Resolve(row.BackgroundUrl, row.AssetId, "background", row.BackgroundState);
-            row.LogoUrl = DisplayArtworkUrlResolver.Resolve(row.LogoUrl, row.AssetId, "logo", row.LogoState);
+            row.LogoUrl = hiddenLogos.Contains(row.AssetId) || hiddenLogos.Contains(row.WorkId) || hiddenLogos.Contains(row.RootWorkId)
+                ? null : DisplayArtworkUrlResolver.Resolve(row.LogoUrl, row.AssetId, "logo", row.LogoState);
         }
 
         return Task.FromResult<IReadOnlyList<DisplayJourneyRow>>((DisplayMediaRules.NormalizeLane(lane) switch

@@ -33,8 +33,8 @@ public partial class CollectionEditorShell
     ];
     private static readonly (string Slot, string Label, string Icon)[] DraftArtworkRoles =
     [
-        ("poster", "Poster / Cover", AppMaterialIcons.Outlined.Image),
         ("background", "Background", AppMaterialIcons.Outlined.Panorama),
+        ("poster", "Poster / Cover", AppMaterialIcons.Outlined.Image),
         ("logo", "Logo", AppMaterialIcons.Outlined.BrandingWatermark),
     ];
     private (string Label, string Icon)[] IconChoices =>
@@ -59,7 +59,7 @@ public partial class CollectionEditorShell
             .ToArray();
 
     private string _activeTab = "details";
-    private string _activeArtworkSlot = "poster";
+    private string _activeArtworkSlot = "background";
     private string _name = string.Empty;
     private string? _description;
     private string? _iconName;
@@ -340,7 +340,7 @@ public partial class CollectionEditorShell
         _activeTab = VisibleTabs[index].Id;
         if (_activeTab == "artwork" && string.IsNullOrWhiteSpace(_activeArtworkSlot))
         {
-            _activeArtworkSlot = "poster";
+            _activeArtworkSlot = "background";
         }
 
         return Task.CompletedTask;

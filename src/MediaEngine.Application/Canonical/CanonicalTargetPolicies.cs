@@ -94,7 +94,7 @@ internal static class CanonicalTargetPolicies
             ("TV", "show") => new CanonicalTargetPolicy(mediaType, "container", "show",
                 [MetadataFieldConstants.ShowName],
                 [MetadataFieldConstants.Year, MetadataFieldConstants.Network],
-                [BridgeIdKeys.TvdbId, BridgeIdKeys.ImdbId],
+                [BridgeIdKeys.TvdbId, BridgeIdKeys.TmdbId, BridgeIdKeys.ImdbId],
                 [BridgeIdKeys.WikidataQid],
                 [MetadataFieldConstants.ShowName, MetadataFieldConstants.Year],
                 true, true, true),

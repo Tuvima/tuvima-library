@@ -1,5 +1,8 @@
 namespace MediaEngine.Contracts.Artwork;
 
+public sealed record ArtworkSearchDto(IReadOnlyList<ArtworkSearchImageDto> Images, IReadOnlyList<string> FailedProviders);
+public sealed record ArtworkSearchImageDto(string Provider, string Title, string Url, string Preview);
+
 public sealed record ProviderArtworkCandidateDto(string Id, string Provider, string ThumbnailUrl,
     int? Width, int? Height, bool AlreadyAdded, string? Language = null);
 public sealed record ProviderArtworkDiscoveryDto(IReadOnlyList<ProviderArtworkCandidateDto> Items, string? Message,

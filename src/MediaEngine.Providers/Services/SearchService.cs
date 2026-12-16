@@ -673,7 +673,7 @@ public sealed class SearchService : ISearchService
                 // Only the two sources with show and child identity support can replace a television match.
                 if (mediaType == MediaType.TV
                     && !string.Equals(p.Name, "tvdb", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(p.Name, "tmdb", StringComparison.OrdinalIgnoreCase))
+                    && (useAutomaticMatching || !string.Equals(p.Name, "tmdb", StringComparison.OrdinalIgnoreCase)))
                 {
                     return false;
                 }

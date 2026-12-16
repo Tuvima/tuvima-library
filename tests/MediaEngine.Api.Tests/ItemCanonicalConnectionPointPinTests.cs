@@ -851,7 +851,7 @@ public sealed class ItemCanonicalConnectionPointPinTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, badProviderId);
         Assert.Equal("Provider name, provider item ID, and a valid provider ID are required for a retail preview.", Detail(badProviderIdBody));
         Assert.Equal(HttpStatusCode.BadRequest, notTvdb);
-        Assert.Equal("Television retail matches must use TheTVDB. Match the show to TheTVDB before selecting a season or episode.", Detail(notTvdbBody));
+        Assert.Equal("Choose TheTVDB or TMDB for a show. Seasons and episodes require TheTVDB.", Detail(notTvdbBody));
         Assert.Equal(HttpStatusCode.BadRequest, unsupported);
         Assert.Equal("Unsupported target field group 'mystery' for media type 'Books'.", Detail(unsupportedBody));
         Assert.Equal(HttpStatusCode.Conflict, stale);
@@ -870,7 +870,7 @@ public sealed class ItemCanonicalConnectionPointPinTests : IDisposable
                 bridgeIds: new Dictionary<string, string> { ["tvdb_id"] = "10", ["tvdb_episode_id"] = "55" }));
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
-        Assert.Equal("Select a TheTVDB series result to match the show; an episode or season result cannot be applied to the series.", Detail(body));
+        Assert.Equal("Select a TheTVDB or TMDB series result to match the show; an episode or season result cannot be applied to the series.", Detail(body));
     }
 
     [Fact]
@@ -917,7 +917,7 @@ public sealed class ItemCanonicalConnectionPointPinTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, badProviderId);
         Assert.Equal("A valid provider ID is required for a retail replacement.", Detail(badProviderIdBody));
         Assert.Equal(HttpStatusCode.BadRequest, notTvdb);
-        Assert.Equal("Television retail matches must use TheTVDB. Match the show to TheTVDB before selecting a season or episode.", Detail(notTvdbBody));
+        Assert.Equal("Choose TheTVDB or TMDB for a show. Seasons and episodes require TheTVDB.", Detail(notTvdbBody));
         Assert.Equal(HttpStatusCode.BadRequest, unsupported);
         Assert.Equal("Unsupported target field group 'mystery' for media type 'Books'.", Detail(unsupportedBody));
         Assert.Equal(HttpStatusCode.Conflict, stale);
@@ -1223,6 +1223,7 @@ public sealed class ItemCanonicalConnectionPointPinTests : IDisposable
         builder.Services.AddSingleton<IHydrationPipelineService>(_hydration);
         builder.Services.RemoveAll<IExternalLookupGuard>();
         builder.Services.AddSingleton<IExternalLookupGuard>(_lookupGuard);
+        Shell<MediaEngine.Providers.Services.TmdbRetailClient>(builder.Services);
         builder.Services.RemoveAll<ILibraryFolderResolver>();
         builder.Services.AddSingleton<ILibraryFolderResolver>(new NoLibraryFolders());
         builder.Services.RemoveAll<IEnumerable<IExternalMetadataProvider>>();

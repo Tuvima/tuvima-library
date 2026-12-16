@@ -13,6 +13,16 @@ public sealed class EditorMatchVerdictCalculatorTests
 {
     private readonly EditorMatchVerdictCalculator _calculator = new(new MatchVerdictSettings());
 
+    [Theory]
+    [InlineData("Shōgun")]
+    [InlineData("Sho\u0304gun")]
+    public void AccentDoesNotLowerTitleAgreementOrEraseYearConflict(string title)
+    {
+        var name = _calculator.Title("Shogun", title);
+        Assert.Equal(EditorMatchVerdicts.Strong, _calculator.Verdict([name, _calculator.Year("2024", "2024")]));
+        Assert.NotEqual(EditorMatchVerdicts.Strong, _calculator.Verdict([name, _calculator.Year("1980", "2024")]));
+    }
+
     [Fact]
     public void WhenTheTitleAndYearAgreeAndNothingDiffers_TheVerdictIsStrong() =>
         Assert.Equal(EditorMatchVerdicts.Strong, _calculator.Verdict([

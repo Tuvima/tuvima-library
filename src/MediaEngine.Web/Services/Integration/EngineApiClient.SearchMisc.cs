@@ -591,6 +591,7 @@ public sealed partial class EngineApiClient
                 Items = result.Items.Select(item => new CollectionResolvedItemViewModel
                 {
                     EntityId = item.EntityId,
+                    FormatIdentity = item.FormatIdentity,
                     Title = item.Title,
                     Creator = item.Creator,
                     MediaType = item.MediaType,

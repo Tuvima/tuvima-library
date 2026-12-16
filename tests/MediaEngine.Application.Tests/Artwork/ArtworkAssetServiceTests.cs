@@ -24,6 +24,23 @@ public sealed class ArtworkAssetServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task LogoVisibilitySurvivesReopeningWithoutChangingTheSelectedImage()
+    {
+        var owner = Guid.NewGuid();
+        var asset = Guid.NewGuid();
+        SeedAsset(asset, "logo", "Logo", owner, preferred: false);
+        await _service.LinkAsync("Work", owner, new ArtworkLinkRequest(asset, "Logo"), CancellationToken.None);
+        foreach (var visible in new[] { false, false, true })
+        {
+            await _service.SetLogoVisibleAsync(owner, visible, CancellationToken.None);
+            var workspace = await _service.GetEntityAsync("Work", owner, CancellationToken.None);
+            Assert.Equal(visible, workspace.LogoVisible);
+            Assert.Equal(asset, Assert.Single(workspace.Variants, v => v.Role == "Logo" && v.IsPreferred).ArtworkAssetId);
+            Assert.True((await _service.GetEntityAsync("Work", Guid.NewGuid(), CancellationToken.None)).LogoVisible);
+        }
+    }
+
+    [Fact]
     public async Task ImportProviderCandidates_DownloadsOnlySelectionsAndRetriesWithoutDuplicates()
     {
         var owner = Guid.NewGuid();

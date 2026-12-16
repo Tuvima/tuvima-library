@@ -156,6 +156,7 @@ public static partial class BackupTableClassification
         Catalogue("enrichment_refresh_schedule", "When each title is next refreshed."),
         Catalogue("ai_feature_artifacts", "Results of optional AI features."),
         Catalogue("review_queue", "Needs Review items; a rescan raises them again."),
+        Catalogue("artwork_hidden_logos", "Titles whose logo overlay has been switched off.", correctionWhere: "1 = 1", refs: [Other("entity_id")]),
         Catalogue("artwork_assets", "Artwork files known to the Library."),
         Catalogue("artwork_asset_context", "Where each artwork file is used."),
         Catalogue("artwork_asset_search", "Search index over artwork."),

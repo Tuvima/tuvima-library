@@ -44,6 +44,11 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddLogging();
         Services.AddSingleton(_device);
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.SearchArtworkAsync), args =>
+                Task.FromResult<ArtworkSearchDto?>(new ArtworkSearchDto(
+                    [new("TMDB", "Other film", "https://image.tmdb.org/t/p/original/test.jpg", "/test.jpg"),
+                     new("TheTVDB", "Other show", "https://artworks.thetvdb.com/test.jpg", "/test2.jpg")], [])))));
         Render<AppPopoverHost>();
         _workspace = Workspace(("CoverArt", FirstPicture, true), ("CoverArt", SecondPicture, false));
     }
@@ -246,6 +251,7 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
     {
         var harness = await StartAsync(context);
         await harness.Flow.SelectToolAsync(EditTool.Artwork);
+        if (context is null) await harness.Mode.ShowSectionAsync(EditingSection.Artwork, "CoverArt");
         var cut = Render<EditorArtworkTool>(parameters => parameters
             .Add(picker => picker.Mode, harness.Mode)
             .Add(picker => picker.Picker, harness.Picker));
@@ -266,7 +272,7 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
             .ToList();
 
     // Refresh asks the providers for pictures and opens them in place of the preview (the old "Add artwork" door).
-    private static void OpenAddPanel(IRenderedComponent<EditorArtworkTool> cut) => cut.Find("button.tl-art-picker__refresh").Click();
+    private static void OpenAddPanel(IRenderedComponent<EditorArtworkTool> cut) => PickSource(cut, "Browse matched artwork");
 
     // -- Role cards ----------------------------------------------------------------------------------
 
@@ -283,6 +289,38 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
         Assert.False(string.IsNullOrWhiteSpace(carousel.GetAttribute("aria-label")));
         Assert.All(cut.FindAll(".tl-art-picker__version"), version => Assert.False(string.IsNullOrWhiteSpace(version.GetAttribute("aria-label"))));
         Assert.All(cut.FindAll(".tl-art-picker__role"), card => Assert.False(string.IsNullOrWhiteSpace(card.GetAttribute("aria-label"))));
+    }
+
+    [Fact]
+    public async Task DefaultArtworkOpensFirstRoleAndExplicitPosterStillWorks()
+    {
+        var harness = await StartAsync();
+        await harness.Flow.SelectToolAsync(EditTool.Artwork);
+        await harness.Picker.OpenAsync(null);
+        Assert.Equal("Background", harness.Picker.ActiveSlot);
+        await harness.Picker.OpenAsync("CoverArt");
+        Assert.Equal("CoverArt", harness.Picker.ActiveSlot);
+    }
+
+    [Fact]
+    public async Task AProviderSearchFiltersBeforeApplyingOnlyTheChosenArtwork()
+    {
+        var (_, cut) = await OpenPickerAsync();
+        PickSource(cut, "Search providers");
+        cut.WaitForElement(".art-search__controls button.app-button").Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".art-search__tile").Count));
+        var filter = cut.FindComponents<AppSelect>().Single(c => c.Instance.Value == "*");
+        await cut.InvokeAsync(() => filter.Instance.ValueChanged.InvokeAsync("TheTVDB"));
+        var tile = Assert.Single(cut.FindAll(".art-search__tile"));
+        Assert.Contains("Other show", tile.TextContent);
+        tile.ParentElement!.Click();
+        Assert.Empty(_writes);
+        cut.FindAll(".art-search button.app-button").Single(b => b.TextContent.Trim() == "Use artwork").Click();
+        cut.WaitForAssertion(() => Assert.Single(Saves));
+        var request = Assert.IsType<ArtworkFromUrlRequest>(Assert.Single(_writes, w => w.Name == nameof(IEngineApiClient.AddArtworkFromUrlAsync)).Args![2]);
+        Assert.Equal("https://artworks.thetvdb.com/test.jpg", request.Url);
+        Assert.Equal("CoverArt", request.SourceAssetType);
+        Assert.Equal("CoverArt", Assert.Single(Assert.Single(Saves).Changes).Slot);
     }
 
     [Fact]
@@ -402,7 +440,10 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("No artwork yet", cut.Find(".tl-art-picker__none").TextContent));
         Assert.Empty(cut.FindAll(".tl-art-picker__preview, .tl-art-picker__carousel"));
-        cut.Find(".tl-art-picker__none button.tl-art-picker__add-empty").Click();
+        PickSource(cut, "Search providers");
+        cut.WaitForElement(".art-search__controls button.app-button").Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".art-search__tile").Count));
+        Assert.Empty(_writes);
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".tl-art-picker__add-panel")));
     }
 
@@ -537,7 +578,7 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
     // -- Add artwork: Provider, Upload, Link --------------------------------------------------------------------
 
     [Fact]
-    public async Task TheAddPanel_OpensProviderUploadFromUrlAndLibrary_InPlaceOfThePreview()
+    public async Task MatchedArtwork_OpensInlineAndCanGoBack()
     {
         var (_, cut) = await OpenPickerAsync();
 
@@ -545,7 +586,7 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".tl-art-picker__add-panel")));
         Assert.Empty(cut.FindAll(".tl-art-picker__preview"));
-        Assert.Equal(["Provider", "Upload", "From URL", "Library"], cut.FindAll(".tl-art-picker__sources .app-segmented-control__item").Select(item => item.TextContent.Trim()));
+        Assert.Empty(cut.FindAll(".tl-art-picker__sources"));
         cut.Find("button.tl-art-picker__back").Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".tl-art-picker__preview")));
     }
@@ -707,19 +748,15 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
     // -- Add artwork opens its sources in place; Provider first, then Upload, From URL and Library ----------------
 
     [Fact]
-    public async Task AddArtwork_OpensTheProviderPictures_AndUploadAndFromUrlAreOneChoiceAway()
+    public async Task AddArtwork_OffersSourcesWithoutContactingProviders()
     {
         var (_, cut) = await OpenPickerAsync();
-
         cut.Find("button.tl-art-picker__add").Click();
-
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".tl-art-picker__tile")));
-        Assert.Equal(1, _providerAsked);
-        PickSource(cut, "Upload");
+        Assert.Equal(0, _providerAsked);
+        Assert.Contains("Upload from device", cut.Markup);
         Assert.NotEmpty(cut.FindAll("input[type='file']"));
-        Assert.Empty(cut.FindAll(".tl-art-picker__tile"));
         Assert.Empty(_writes);
-        PickSource(cut, "From URL");
+        cut.FindAll("[role=menuitem]").Single(i => i.TextContent.Trim() == "From URL").Click();
         cut.WaitForAssertion(() => Assert.Contains("Picture web address", cut.Find(".tl-art-picker__add-panel").TextContent));
     }
 
@@ -733,30 +770,31 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
         ];
         var (_, cut) = await OpenPickerAsync();
 
-        cut.Find("button.tl-art-picker__add").Click();
+        OpenAddPanel(cut);
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".tl-art-picker__filters")));
         Assert.Contains("Language", cut.Find(".tl-art-picker__filters").TextContent);
         Assert.Contains("Size", cut.Find(".tl-art-picker__filters").TextContent);
     }
 
-    private static void PickSource(IRenderedComponent<EditorArtworkTool> cut, string name) =>
-        cut.FindAll(".tl-art-picker__sources .app-segmented-control__item").Single(item => item.TextContent.Trim() == name).Click();
+    private static void PickSource(IRenderedComponent<EditorArtworkTool> cut, string name)
+    {
+        cut.Find("button.tl-art-picker__add").Click();
+        cut.FindAll("[role=menuitem]").Single(i => i.TextContent.Trim() == name).Click();
+    }
 
-    // -- The top row: pills with counts on the left, Add artwork and Refresh on the right ---------------------------
+    // -- The top row: tabs with counts and the source menu ---------------------------
 
     [Fact]
-    public async Task TheTopRow_HoldsThePillsThenAddArtworkAndARefreshIconButton_AboveThePreview()
+    public async Task TheTopRow_HoldsTheTabsAndAddMenuWithoutRefresh()
     {
         var (_, cut) = await OpenPickerAsync();
 
         var top = cut.Find(".tl-art-picker__top");
         Assert.Equal(["tl-art-picker__tabs", "tl-art-picker__actions"], top.Children.Select(child => child.ClassList.First()));
         var actions = cut.Find(".tl-art-picker__actions");
-        Assert.Equal("Add artwork", actions.QuerySelector("button.tl-art-picker__add")!.TextContent.Trim());
-        var refresh = actions.QuerySelector("button.tl-art-picker__refresh")!;
-        Assert.False(string.IsNullOrWhiteSpace(refresh.GetAttribute("aria-label")));
-        Assert.NotNull(actions.QuerySelector("[data-playback-tooltip='Refresh']"));
+        Assert.NotNull(actions.QuerySelector("button.tl-art-picker__add"));
+        Assert.Null(actions.QuerySelector("button.tl-art-picker__refresh"));
         var html = cut.Markup;
         Assert.True(html.IndexOf("tl-art-picker__top", StringComparison.Ordinal) < html.IndexOf("tl-art-picker__preview", StringComparison.Ordinal));
         Assert.True(html.IndexOf("tl-art-picker__preview", StringComparison.Ordinal) < html.IndexOf("tl-art-picker__source-line", StringComparison.Ordinal));
@@ -775,17 +813,17 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task Refresh_AsksTheProvidersAgain_EvenWhenTheirPicturesAreAlreadyListed()
+    public async Task ReopeningTheGallery_ReusesItsLoadedPictures()
     {
         var (_, cut) = await OpenPickerAsync();
 
-        cut.Find("button.tl-art-picker__refresh").Click();
+        OpenAddPanel(cut);
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".tl-art-picker__tile")));
         Assert.Equal(1, _providerAsked);
         cut.Find("button.tl-art-picker__back").Click();
-        cut.Find("button.tl-art-picker__refresh").Click();
+        OpenAddPanel(cut);
 
-        cut.WaitForAssertion(() => Assert.Equal(2, _providerAsked));
+        cut.WaitForAssertion(() => Assert.Equal(1, _providerAsked));
     }
 
     // -- The "..." menu of a picture: Magnify and Delete only; Delete asks once; Hide for a picture in the person's own folder ------------

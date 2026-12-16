@@ -24,7 +24,7 @@ internal static class TvMatchBrowserMapper
                 continue;
             }
 
-            var name = Text(node?["translations"]?["eng"]) ?? Text(node, "name");
+            var name = Text(node?["translations"]?["eng"]) ?? Text(node?["translations"]?["en"]) ?? Text(node, "name");
             if (name is null)
             {
                 continue;
@@ -32,7 +32,8 @@ internal static class TvMatchBrowserMapper
 
             shows.Add(new TvMatchBrowserShowDto(
                 id, name, Text(node, "year"),
-                Text(node?["overviews"]?["eng"]) ?? Text(node, "overview"),
+                Text(node?["overviews"]?["eng"]) ?? Text(node?["overviews"]?["en"])
+                    ?? (Text(node, "primary_language") is null or "eng" or "en" ? Text(node, "overview") : null),
                 Text(node, "image_url") ?? Text(node, "thumbnail"),
                 OutsideLinks.TvdbSeries(id) ?? "https://thetvdb.com",
                 string.Equals(id, currentSeriesId, StringComparison.Ordinal)));

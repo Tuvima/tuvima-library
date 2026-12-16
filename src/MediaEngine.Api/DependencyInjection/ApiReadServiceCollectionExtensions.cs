@@ -10,6 +10,7 @@ using MediaEngine.Application.Collections;
 using MediaEngine.Application.Collections.Packs;
 using MediaEngine.Application.DependencyInjection;
 using MediaEngine.Application.EditSession;
+using MediaEngine.Application.ItemCanonical;
 using MediaEngine.Application.Matching;
 using MediaEngine.Application.Metadata;
 using MediaEngine.Application.ReadServices;
@@ -33,6 +34,7 @@ public static class ApiReadServiceCollectionExtensions
         services.AddTuvimaEditSessionArea();
         services.AddSingleton<IEditSessionChangeHandler, DetailsEditSessionChangeHandler>();
         services.AddSingleton<IEditSessionChangeHandler, ThingAddEditSessionChangeHandler>();
+        services.AddScoped<RetailShowVerification>();
         services.AddScoped<RetailMatchWriter>();
         services.AddScoped<IRetailMatchWriter>(sp => sp.GetRequiredService<RetailMatchWriter>());
         services.AddSingleton<IEditSessionChangeHandler, IdentityEditSessionChangeHandler>();

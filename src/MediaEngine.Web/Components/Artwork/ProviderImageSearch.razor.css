@@ -1,0 +1,27 @@
+.art-search, .art-search__controls, .art-search__grid {
+    display: grid;
+    gap: var(--tl-space-3);
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+}
+.art-search__controls {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    align-items: end;
+}
+.art-search__grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    max-height: 42svh;
+    overflow: auto;
+    padding: var(--tl-space-1);
+}
+.art-search__tile {
+    display: grid;
+    gap: var(--tl-space-1);
+    border: 2px solid transparent;
+    padding: var(--tl-space-2);
+    overflow-wrap: anywhere;
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-font-size-sm);
+}
+.art-search__tile.is-selected { border-color: var(--tl-accent-primary); }
+.art-search p { margin: 0; color: var(--tl-text-secondary); }

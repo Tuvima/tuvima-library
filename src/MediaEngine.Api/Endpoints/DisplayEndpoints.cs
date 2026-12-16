@@ -363,6 +363,18 @@ public static class DisplayEndpoints
             .Produces<byte[]>(StatusCodes.Status200OK, "image/jpeg")
             .RequireAdministratorOrApplication(ApplicationPermissionIds.ArtworkRead);
 
+        group.MapPut("/artwork/entities/{entityId:guid}/logo", async (
+            Guid entityId, bool visible, ArtworkAssetService assets, CancellationToken ct) =>
+        {
+            await assets.SetLogoVisibleAsync(entityId, visible, ct);
+            return Results.NoContent();
+        })
+            .WithName("SetArtworkLogoVisibility")
+            .Produces(StatusCodes.Status204NoContent)
+            .WithSummary("Shows or hides the logo overlay without changing artwork choices.")
+            .RequireAdministratorOrApplication(ApplicationPermissionIds.MetadataWrite)
+            .RequireAnyCatalogueEntityAccess(ApplicationPermissionIds.MetadataWrite);
+
         group.MapPost("/artwork/entities/{entityType}/{entityId:guid}/links", async (
             string entityType,
             Guid entityId,

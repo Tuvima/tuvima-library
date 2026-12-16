@@ -125,6 +125,7 @@ public sealed class ArtworkVideoFramesTests : AsyncBunitContext
         Assert.True(await mode.EnterAsync());
         var picker = new ArtworkPickerSession(_api, session, fields, new ArtworkEditPreview(), ArtworkChangeSavers.For(_api));
         await flow.SelectToolAsync(EditTool.Artwork);
+        await mode.ShowSectionAsync(EditingSection.Artwork, openSlot);
         var cut = Render<EditorArtworkTool>(parameters => parameters
             .Add(tool => tool.Mode, mode)
             .Add(tool => tool.Picker, picker));

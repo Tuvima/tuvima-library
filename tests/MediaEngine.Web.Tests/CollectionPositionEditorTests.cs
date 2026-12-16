@@ -49,6 +49,21 @@ public sealed class CollectionPositionEditorTests : AsyncBunitContext
     }
 
     [Fact]
+    public void ANewFormatJoinsAnArrangedBookUntilSplitButAmbiguousFormatsStaySeparate()
+    {
+        var book = Guid.NewGuid();
+        var audio = Guid.NewGuid();
+        var film = Guid.NewGuid();
+        (Guid, string?, string)[] members = [(book, "Q123", "Books"), (film, "Q123", "Movies"), (audio, "Q123", "Audiobooks")];
+        var rows = CollectionPositions.ArrangeFormats(members, [[film], [book]]);
+        Assert.Equal([film], rows[0]);
+        Assert.Equal([book, audio], rows[1]);
+        Assert.Equal(3, CollectionPositions.ArrangeFormats(members, [[film], [audio], [book]]).Count);
+        Assert.Equal(4, CollectionPositions.ArrangeFormats([.. members, (Guid.NewGuid(), "Q123", "Books")], null).Count);
+        Assert.Equal(2, CollectionPositions.ArrangeFormats([(book, null, "Books"), (audio, null, "Audiobooks")], null).Count);
+    }
+
+    [Fact]
     public void NewAndReturningMatchesKeepTheirRuleSlotsWithoutResurrectingAbsentTitles()
     {
         var a = Guid.NewGuid();

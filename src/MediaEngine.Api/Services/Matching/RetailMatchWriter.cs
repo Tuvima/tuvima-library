@@ -41,7 +41,7 @@ public sealed partial class RetailMatchWriter(
     TimelineRecorder timeline,
     IItemCanonicalRepository itemCanonicalData,
     IHierarchyAlignmentService hierarchyAlignment,
-    ProviderApiClient tvdb,
+    RetailShowVerification shows,
     MusicBrainzReleaseClient musicBrainz,
     AppleRetailClient apple,
     IEnumerable<IExternalMetadataProvider> externalProviders,

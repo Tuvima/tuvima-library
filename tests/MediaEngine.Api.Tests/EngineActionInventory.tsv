@@ -128,6 +128,7 @@ GET	/api/v1/display/artwork/assets	dashboard
 GET	/api/v1/display/artwork/assets/{assetId:guid}/content	engine-issued
 GET	/api/v1/display/artwork/entities/{entityType}/{entityId:guid}	dashboard
 POST	/api/v1/display/artwork/entities/{entityType}/{entityId:guid}/from-url	dashboard
+PUT	/api/v1/display/artwork/entities/{entityId:guid}/logo	dashboard
 POST	/api/v1/display/artwork/entities/{entityType}/{entityId:guid}/links	dashboard
 POST	/api/v1/display/artwork/entities/{entityType}/{entityId:guid}/upload	dashboard
 DELETE	/api/v1/display/artwork/links/{linkId:guid}	dashboard
@@ -640,6 +641,7 @@ POST	/metadata/search-all	dashboard
 GET	/metadata/{entityId:guid}/artwork	dashboard
 POST	/metadata/{entityId:guid}/artwork/{assetType}	dashboard
 GET	/metadata/{entityId:guid}/artwork/{scopeId}	dashboard
+GET	/metadata/{entityId:guid}/artwork/search	dashboard
 GET	/metadata/{entityId:guid}/artwork/{scopeId}/provider-candidates/{role}	dashboard
 POST	/metadata/{entityId:guid}/artwork/{scopeId}/provider-candidates/{role}	dashboard
 POST	/metadata/{entityId:guid}/artwork/{scopeId}/refresh-provider	dashboard

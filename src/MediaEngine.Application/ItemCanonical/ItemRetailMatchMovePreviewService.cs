@@ -50,9 +50,9 @@ internal sealed class ItemRetailMatchMovePreviewService(
         {
             return ItemCanonicalOutcome.BadRequest("Provider name, provider item ID, and a valid provider ID are required for a retail preview.");
         }
-        if (!IsRetailProviderAllowed(context.MediaType, request.ProviderName, providerId))
+        if (!IsRetailProviderAllowed(context.MediaType, request.ProviderName, providerId, request.TargetFieldGroup))
         {
-            return ItemCanonicalOutcome.BadRequest("Television retail matches must use TheTVDB. Match the show to TheTVDB before selecting a season or episode.");
+            return ItemCanonicalOutcome.BadRequest("Choose TheTVDB or TMDB for a show. Seasons and episodes require TheTVDB.");
         }
 
         var policy = ResolveTargetPolicy(context.MediaType, request.TargetKind, request.TargetFieldGroup);

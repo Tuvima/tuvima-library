@@ -393,6 +393,7 @@ MediaEngine.Contracts.Artwork.MediaEngine.Contracts.Artwork.ArtworkEntityWorkspa
   EntityId: System.Guid | nullability=not-null | accessors=get,init
   EntityType: System.String | nullability=not-null | accessors=get,init
   Variants: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Artwork.ArtworkEntityVariantDto> | nullability=not-null | accessors=get,init
+  LogoVisible: System.Boolean | nullability=not-null | accessors=get,init
   SupportedRoles: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Artwork.ArtworkRoleDescriptorDto> | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Artwork.MediaEngine.Contracts.Artwork.ArtworkFromUrlRequest
@@ -457,6 +458,16 @@ MediaEngine.Contracts.Artwork.MediaEngine.Contracts.Artwork.ArtworkRoleDescripto
   PresentationKey: System.String | nullability=not-null | accessors=get,init
   IsDefault: System.Boolean | nullability=not-null | accessors=get,init
   SupportsAutomatic: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Artwork.MediaEngine.Contracts.Artwork.ArtworkSearchDto
+  Images: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Artwork.ArtworkSearchImageDto> | nullability=not-null | accessors=get,init
+  FailedProviders: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Artwork.MediaEngine.Contracts.Artwork.ArtworkSearchImageDto
+  Provider: System.String | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Url: System.String | nullability=not-null | accessors=get,init
+  Preview: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Artwork.MediaEngine.Contracts.Artwork.ArtworkUsageFilter
 
@@ -1931,6 +1942,7 @@ MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.CollectionPr
   EvaluatedForProfileName: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.CollectionResolvedItemDto
+  FormatIdentity: System.String | nullability=nullable | accessors=get,init
   EntityId: System.Guid | nullability=not-null | accessors=get,init
   Title: System.String | nullability=not-null | accessors=get,init
   Creator: System.String | nullability=nullable | accessors=get,init

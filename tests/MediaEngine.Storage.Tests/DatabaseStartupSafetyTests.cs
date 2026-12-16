@@ -307,6 +307,7 @@ public sealed class DatabaseStartupSafetyTests
             ("entity_assets", "id"),
             ("entity_assets", "entity_id"),
             ("artwork_assets", "id"),
+            ("artwork_hidden_logos", "entity_id"),
             ("entity_artwork_links", "id"),
             ("entity_artwork_links", "entity_id"),
             ("entity_artwork_links", "artwork_asset_id"),

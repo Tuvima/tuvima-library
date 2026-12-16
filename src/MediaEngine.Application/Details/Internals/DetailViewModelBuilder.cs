@@ -21,7 +21,7 @@ internal static class DetailViewModelBuilder
         IReadOnlyList<string> relatedArtwork,
         int ownedFormatCount,
         string? artworkSource,
-        string? logoUrl = null)
+        string? logoUrl = null, bool hideLogo = false)
     {
         var primary = StringHelpers.FirstNonBlankOr(
             string.Empty,
@@ -56,7 +56,7 @@ internal static class DetailViewModelBuilder
             portraitUrl,
             relatedArtwork.Count,
             ownedFormatCount);
-        var resolvedLogoUrl = StringHelpers.FirstNonBlankOr(
+        var resolvedLogoUrl = hideLogo ? string.Empty : StringHelpers.FirstNonBlankOr(
             string.Empty,
             logoUrl,
             GetValue(values, "clear_logo_url"),
