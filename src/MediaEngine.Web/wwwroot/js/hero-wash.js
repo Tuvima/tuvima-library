@@ -91,10 +91,114 @@ export function embeddedTitle(pixels, w, h, alpha, lw, lh) {
     return best;
 }
 
+// Alternate artwork often translates the title or stacks its words. Look for a
+// prominent line of glyphs independently of the downloaded logo. Coordinates
+// are measured on a 480px-wide sample; the result is in source fractions.
+export function titleLettering(rgba, width = 480) {
+    const size = rgba.length / 4;
+    const height = size / width;
+    if (!Number.isInteger(height) || height < 24 || height > width * 2) return null;
+    const gray = new Uint8Array(size);
+    const labels = new Uint8Array(size);
+    const queue = new Int32Array(size);
+    for (let i = 0; i < size; i++) {
+        gray[i] = (rgba[4*i] + 2*rgba[4*i+1] + rgba[4*i+2]) >> 2;
+    }
+
+    let best = null;
+    for (const cut of [65, 80, 105, 145, 185, 220]) {
+        // Label connected regions of either polarity. Zero marks visited pixels.
+        const parts = [];
+        for (let i = 0; i < size; i++) labels[i] = gray[i] >= cut ? 1 : 2;
+        for (let i = 0; i < size; i++) {
+            const ink = labels[i];
+            if (!ink) continue;
+            let left = i % width, right = left, top = Math.floor(i / width), bottom = top;
+            let count = 1;
+            queue[0] = i;
+            labels[i] = 0;
+            for (let j = 0; j < count; j++) {
+                const k = queue[j], x = k % width, y = Math.floor(k / width);
+                left = Math.min(left, x);
+                right = Math.max(right, x);
+                bottom = Math.max(bottom, y);
+                if (x && labels[k-1] === ink) visit(k-1);
+                if (x < width-1 && labels[k+1] === ink) visit(k+1);
+                if (labels[k-width] === ink) visit(k-width);
+                if (labels[k+width] === ink) visit(k+width);
+            }
+            function visit(index) {
+                labels[index] = 0;
+                queue[count++] = index;
+            }
+            const w = right-left+1, h = bottom-top+1;
+            if (h < 10 || h > height*.39 || w < 2 || w > h*2.4 || w < h*.07 ||
+                count < 12 || count < .09*w*h || !top || !left || right === width-1 || bottom === height-1) continue;
+
+            // Measure boundary contrast once per component, even if several
+            // candidate baselines cross it. Include narrow counters in the letters.
+            let delta = 0, edges = 0;
+            for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
+                const k = y*width+x;
+                if ((gray[k] >= cut) !== (ink === 1)) continue;
+                for (const v of [k-1, k+1, k-width, k+width]) {
+                    if ((gray[v] >= cut) === (ink === 1)) continue;
+                    delta += Math.abs(gray[k]-gray[v]);
+                    edges++;
+                }
+            }
+            parts.push({left, right, top, bottom, h, ink, delta, edges, solid: count > .88*w*h});
+        }
+
+        // Score runs with a common cap height and baseline, including a slight
+        // tilt. Tiny captions, solid rectangles and irregular textures lose weight.
+        if (parts.length > 500) continue;
+        parts.sort((a,b) => a.left-b.left);
+        for (const first of parts) for (const slope of [0, .15, -.15]) {
+            let last = first, top = first.top, bottom = first.bottom;
+            let count = 1, boxes = Number(first.solid), deviation = 0;
+            let edges = first.edges, delta = first.delta;
+            for (const part of parts) {
+                if (part.left <= last.left || part.left <= last.right-first.h*.12 || part.ink !== first.ink) continue;
+                if (part.left-last.right > first.h*.9) break;
+                const shift = (part.left-first.left)*slope;
+                const cap = Math.abs(part.top-first.top-shift);
+                const base = Math.abs(part.bottom-first.bottom-shift);
+                if (Math.max(cap, base) > first.h*.33+1) continue;
+                top = Math.min(top, part.top);
+                bottom = Math.max(bottom, part.bottom);
+                deviation += cap+base;
+                boxes += Number(part.solid);
+                edges += part.edges;
+                delta += part.delta;
+                count++;
+                last = part;
+            }
+            const span = last.right-first.left+1;
+            if (count < 4 || boxes * 2 >= count || span < width*.13 || span < first.h*.95 || !edges) continue;
+            const contrast = Math.min(1.3, delta / edges / 82);
+            const prominence = Math.min(1, span/105) * Math.min(1.2, (first.h-6)/13);
+            // Short words need near-parallel edges. Cap the evidence from long
+            // runs so fences and branches cannot win on repetition alone.
+            const irregularity = deviation/count/first.h;
+            if (count <= 5 && irregularity > .125) continue;
+            const penalty = 1 + (count <= 5 ? 3 : 4)*irregularity;
+            const strength = Math.min(8, count-boxes*.5)*contrast*prominence / penalty;
+            if (strength < 4.25 || (best && strength <= best.strength)) continue;
+            best = {strength, x:first.left/width, y:top/height, width:span/width, height:(bottom-top+1)/height};
+        }
+    }
+    return best;
+}
+
 const frames = new Map();
 const pending = new WeakMap();
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope && self.location.hash === '#title') {
-    self.onmessage = ({data}) => self.postMessage(embeddedTitle(...data));
+    self.onmessage = ({data}) => {
+        const [gray, w, h, alpha, lw, lh, scene] = data;
+        const match = embeddedTitle(gray, w, h, alpha, lw, lh);
+        self.postMessage(match && match.score >= .475 ? match : titleLettering(scene));
+    };
 }
 
 function frameTitle(root) {
@@ -122,6 +226,7 @@ function frameTitle(root) {
             };
             const scene = read(image,240), h = canvas.height;
             const gray = Uint8Array.from({length:240*h}, (_,i) => (scene[i*4]+2*scene[i*4+1]+scene[i*4+2])/4);
+            const lettering = read(image,480);
             const mark = read(logo,320);
             const alpha = Uint8Array.from({length:320*canvas.height}, (_,i) => mark[4*i+3]);
             // A full multiscale search can take several frames. Never block scrolling
@@ -139,11 +244,11 @@ function frameTitle(root) {
             pending.set(root, {key, worker, timer: setTimeout(() => finish(null), 8000)});
             worker.onmessage = event => finish(event.data);
             worker.onerror = () => finish(null);
-            worker.postMessage([gray,240,h,alpha,320,canvas.height], [gray.buffer,alpha.buffer]);
+            worker.postMessage([gray,240,h,alpha,320,canvas.height,lettering], [gray.buffer,alpha.buffer,lettering.buffer]);
             return;
         }
         const match = frames.get(key);
-        if (!match || match.score < .475) return;
+        if (!match) return;
         const ratio = image.clientWidth / image.clientHeight;
         const native = image.naturalWidth / image.naturalHeight;
         const left = Math.max(0,(1-ratio/native)/2);
