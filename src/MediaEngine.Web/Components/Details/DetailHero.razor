@@ -190,7 +190,7 @@
                         <div class="group-feature">
                             @if (_featured.Count > 1)
                             {
-                                <AppRowButton AriaLabel="@L["CinematicHeroCarousel_PreviousFeaturedItem"].Value" OnClick="@(() => Step(-1))">
+                                <AppRowButton Class="app-carousel-arrow" AriaLabel="@L["CinematicHeroCarousel_PreviousFeaturedItem"].Value" OnClick="@(() => Step(-1))">
                                     <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronLeft" Size="AppIconSize.Control20" />
                                 </AppRowButton>
                             }
@@ -200,7 +200,7 @@
                             </a>
                             @if (_featured.Count > 1)
                             {
-                                <AppRowButton AriaLabel="@L["CinematicHeroCarousel_NextFeaturedItem"].Value" OnClick="@(() => Step(1))">
+                                <AppRowButton Class="app-carousel-arrow" AriaLabel="@L["CinematicHeroCarousel_NextFeaturedItem"].Value" OnClick="@(() => Step(1))">
                                     <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" Size="AppIconSize.Control20" />
                                 </AppRowButton>
                             }

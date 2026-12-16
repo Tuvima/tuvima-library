@@ -806,8 +806,9 @@ else
     private IReadOnlyList<SequenceItemViewModel> VisibleItems => UsesScrollingRail ? ActiveItems : ActiveItems.Skip(WindowStart).Take(VisibleCount).ToList();
     private bool CanPageLeft => UsesScrollingRail ? !_episodeAtStart : WindowStart > 0;
     private bool CanPageRight => UsesScrollingRail ? !_episodeAtEnd : WindowStart + VisibleCount < ActiveItems.Count;
-    private string LeftArrowClass => $"tl-series-carousel__arrow tl-series-carousel__arrow--left{(CanPageLeft ? string.Empty : " is-hidden")}";
-    private string RightArrowClass => $"tl-series-carousel__arrow tl-series-carousel__arrow--right{(CanPageRight ? string.Empty : " is-hidden")}";
+    private string ArrowClass => $"app-carousel-arrow tl-series-carousel__arrow{(CanPageLeft || CanPageRight ? string.Empty : " is-hidden")}";
+    private string LeftArrowClass => $"{ArrowClass} tl-series-carousel__arrow--left";
+    private string RightArrowClass => $"{ArrowClass} tl-series-carousel__arrow--right";
     private IReadOnlyList<SequenceContainerOptionViewModel> DistinctAvailableContainers => BuildDistinctContainerOptions(Placement.AvailableContainers);
     private bool CanChooseDistinctContainer => Placement.CanChooseContainer && DistinctAvailableContainers.Count > 1;
     private string? SelectedContainerValue => DistinctAvailableContainers.FirstOrDefault(option => option.IsSelected)?.ContainerId

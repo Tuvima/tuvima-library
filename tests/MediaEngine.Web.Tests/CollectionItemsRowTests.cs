@@ -50,11 +50,22 @@ public sealed class CollectionItemsRowTests : AsyncBunitContext
 
         // The browser reports the row is at its start with more to the right.
         await cut.InvokeAsync(() => shelf.Instance.OnScrollBoundaryChanged(true, false));
-        Assert.Single(cut.FindAll(".media-tile-shelf-arrow"));
+        var arrows = cut.FindAll(".media-tile-shelf-arrow.app-carousel-arrow");
+        Assert.Equal(2, arrows.Count);
+        Assert.True(arrows[0].HasAttribute("disabled"));
+        Assert.False(arrows[1].HasAttribute("disabled"));
 
         // Part-way along, both directions are offered.
         await cut.InvokeAsync(() => shelf.Instance.OnScrollBoundaryChanged(false, false));
-        Assert.Equal(2, cut.FindAll(".media-tile-shelf-arrow").Count);
+        Assert.Equal(2, cut.FindAll(".media-tile-shelf-arrow:enabled").Count);
+
+        await cut.InvokeAsync(() => shelf.Instance.OnScrollBoundaryChanged(false, true));
+        arrows = cut.FindAll(".media-tile-shelf-arrow");
+        Assert.False(arrows[0].HasAttribute("disabled"));
+        Assert.True(arrows[1].HasAttribute("disabled"));
+
+        await cut.InvokeAsync(() => shelf.Instance.OnScrollBoundaryChanged(true, true));
+        Assert.Empty(cut.FindAll(".media-tile-shelf-arrow"));
     }
 
     [Fact]
