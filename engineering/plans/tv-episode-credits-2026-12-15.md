@@ -9,6 +9,7 @@ Proposed implementation · 15 December 2026 · [Interactive TV preview](http://1
 3. **Explore Credits.** The tab opens with all known show credits. Each director has a row with the seasons and individual episodes they directed. Select an episode link to return to it in Episodes. Filter Credits to an episode without changing the current watch target. Clearing the filter returns to the full show. A director with no verified assignments has no episode links. See B and C.
 4. **Browse on a phone.** Episodes stays focused on the list. The three-dot sheet holds the synopsis, facts, genres, website and any verified episode director. Credits has the same season coverage and episode links as desktop. See C.
 5. **Find supporting materials.** On desktop, Extras immediately follows the episode rail, before the overview and credits. A season guide follows the season selection while a series guide stays available. In a video collection, homework follows the lesson and the course workbook stays put. Only watchable videos get landscape thumbnails. Other files use square icons. See D.
+6. **Narrow a list.** Open Filters on any detail page to see choices that apply to its contents. Picking Book and Audiobook shows either format. Adding In progress narrows both formats to unfinished works already started. Close the panel to keep browsing with a summary of the choices, or use Clear to reset them. See E.
 
 The preview uses illustrative episode assignments. The release must use verified credits for accessible library episodes. This work leaves playback history, editorial overrides, series order and other media types unchanged. It does not import missing episodes or infer who directed them.
 
@@ -40,12 +41,21 @@ The preview uses illustrative episode assignments. The release must use verified
 - Use larger 16:9 episode stills with compact captions. Show four full tiles on wide desktops, three or two at narrower widths. Keep inline expansion for longer text. Only watchable extras such as trailers use smaller 16:9 thumbnails. Documents, images, audio and other supporting files use square type icons of the same visual height with readable names beneath. Choose by playback capability, independent of URL or file location.
 - Keep the mobile list uncluttered. Open the same scoped resources from Extras or More. Reuse existing authorized viewers and playback actions.
 
+### E. Shared detail filters (6)
+
+- Use a single collapsible Filters panel on desktop and mobile. Put the section tab first. On the next row put the applicable navigation or sort selector, then Filters, with overflow arrows at the right. Omit an empty controls row. Keep mobile controls within the viewport, avoid nested dropdowns, and retain visible keyboard focus.
+- Base choices on authorized items in the current scope. Hide categories with no meaningful alternatives and controls with no effect. Keep selected values available to remove, even with zero results. Build season, disc and issue-range options from eligible data, preserving actual ordinals. Hide navigation selectors with fewer than two available groups.
+- Allow several media types, progress states, roles, release years, genres, creators and verified directors. Match any selected value within a category and require every active category to match. Use stable IDs for people and normalize years consistently. Keep season, disc, issue range and sort order single-select. Ownership has three mutually exclusive choices of Owned only, Missing only and All items. Missing only clears and hides progress. Music uses Favorites only.
+- The preview uses a threshold of more than 12 entries for text search. Measure before search and paging so the field remains available as matches narrow. Support titles and applicable creator names or original numbers. Keep short lists free of search fields. A show with one matching episode needs no redundant Filters button.
+- Show an active count, a readable summary and Clear. Preserve sort and profile preferences when clearing temporary filters. Recalculate paging and arrow visibility after filtering. Empty states must offer a way back. No filter changes ownership, membership, playback or the saved collection rules.
+
 ## Acceptance checks
 
 - **A** — Test existing and newly ingested episodes, duplicate files, partial responses, a failed refresh, a rematch during an outstanding request and a provider-disabled library. Confirm a second unchanged run creates no duplicate records.
 - **B** — Use two seasons, repeated episode numbers, a gap, co-directors, a guest actor, an inaccessible work and an episode without director data. Check exact links, identities, ordering and absence of restricted episode data in the API response.
 - **C** — Open the show, select two episodes with different directors, then an unknown one. Compare principal names and order at every step. Verify a filter leaves the hero unchanged, a coverage link selects the right season and episode, and the mobile sheet and desktop panel agree.
 - **D** — Verify the order and aspect ratios with a trailer and PDF together. Switch seasons and lessons, check both specific and shared attachments, and confirm an empty result leaves no heading. Repeat on phone using the resource sheet.
+- **E** — Check 12 and 13 entries, a single eligible group, two media types with a year and role, an exact issue number, missing-only books, favorite tracks, progress and director combinations, no matches and Clear. Verify desktop, phone and keyboard navigation.
 
 ## Completion summary
 
