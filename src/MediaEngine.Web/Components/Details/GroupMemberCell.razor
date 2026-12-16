@@ -1,4 +1,6 @@
 @namespace MediaEngine.Web.Components.Details
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Contracts.Display
 @using MediaEngine.Web.Models.ViewDTOs
 @inject IStringLocalizer<SharedStrings> L
 
@@ -8,7 +10,7 @@
 <li class="@CellClass">
     @if (!string.IsNullOrWhiteSpace(Route))
     {
-        <a class="group-member__link" href="@Route" aria-label="@(Number is null ? $"Open {Title}" : $"Open {Title}, number {Number}")">
+        <a class="group-member__link" href="@Route" aria-label="@(Member is not null ? L["CollectionPositions_Open", Title, Detail ?? string.Empty, Member.CollectionPosition ?? 0].Value : Number is null ? $"Open {Title}" : $"Open {Title}, number {Number}")">
             @Body
         </a>
     }
@@ -25,6 +27,7 @@
 
     /// <summary>The place in the order ("3", "3a"); null for a member without one.</summary>
     [Parameter] public string? Number { get; set; }
+    [Parameter] public MediaGroupingItemViewModel? Member { get; set; }
 
     [Parameter] public string? ArtworkUrl { get; set; }
 
@@ -41,7 +44,7 @@
     /// <summary>The icon on a cover that has no picture.</summary>
     [Parameter] public string Icon { get; set; } = AppMaterialIcons.Outlined.MenuBook;
 
-    private string CellClass => $"group-member group-member--{ShapeName}{(IsOwned ? string.Empty : " is-missing")}";
+    private string CellClass => $"group-member group-member--{ShapeName}{(Member is null ? string.Empty : " group-member-positioned")}{(IsOwned ? string.Empty : " is-missing")}";
 
     private string ShapeName => Shape switch
     {
@@ -67,6 +70,12 @@
                 <span class="group-member__placeholder" aria-hidden="true">
                     <AppMaterialIcon Icon="@Icon" Size="AppIconSize.Tile32" />
                 </span>
+            }
+            @if (Member is { EntityType: DetailEntityType.Movie or DetailEntityType.Book or DetailEntityType.ComicIssue or DetailEntityType.Audiobook or DetailEntityType.TvEpisode } item
+                && item.ProgressState is LibraryProgressState.Completed or LibraryProgressState.InProgress)
+            {
+                <AppArtworkProgress State="@(item.ProgressState == LibraryProgressState.Completed ? DisplayContinuationState.Completed : DisplayContinuationState.InProgress)"
+                                    Percent="item.ProgressPercent" MediaKind="@DetailPrimaryModule.MediaTypeLabel(item.EntityType)" />
             }
             @if (!string.IsNullOrWhiteSpace(Number))
             {

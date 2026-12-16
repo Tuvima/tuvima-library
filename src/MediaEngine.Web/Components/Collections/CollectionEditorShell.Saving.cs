@@ -114,7 +114,8 @@ public partial class CollectionEditorShell
                     maxItems: _maxItems,
                     seasonFrom: seasonFrom,
                     seasonTo: seasonTo,
-                    showOn: _showOnLoaded ? _showOn.ToList() : null);
+                    showOn: _showOnLoaded ? _showOn.ToList() : null,
+                    positions: _positionsChanged ? _positions : null);
             }
             else
             {
@@ -141,7 +142,8 @@ public partial class CollectionEditorShell
                     maxItems: _maxItems,
                     seasonFrom: _seasonal ? seasonFrom : null,
                     seasonTo: _seasonal ? seasonTo : null,
-                    showOn: _showOn.ToList());
+                    showOn: _showOn.ToList(),
+                    positions: _positionsChanged ? _positions : null);
                 _createdCollectionId = savedCollectionId;
                 ok = savedCollectionId.HasValue;
             }

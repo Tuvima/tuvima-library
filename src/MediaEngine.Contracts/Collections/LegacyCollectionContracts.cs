@@ -162,6 +162,8 @@ public sealed class CollectionCreateRequest
     /// <summary>Seasonal window start as MM-dd; send both edges or neither.</summary>
     [JsonPropertyName("season_from")] public string? SeasonFrom { get; init; }
     /// <summary>Seasonal window end as MM-dd, edge included.</summary>
+    [JsonPropertyName("positions"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[][]? Positions { get; init; }
     [JsonPropertyName("season_to")] public string? SeasonTo { get; init; }
     [JsonPropertyName("display_limit")] public int DisplayLimit { get; init; }
     /// <summary>Where the collection is shown as a lane: any of <c>home</c>, <c>watch</c>, <c>read</c>, <c>listen</c>. Absent or empty shows it on none.</summary>
@@ -202,6 +204,8 @@ public sealed class CollectionUpdateRequest
     [JsonPropertyName("max_items")] public int? MaxItems { get; init; }
     /// <summary>Absent leaves the seasonal window unchanged; an empty string on both edges removes it.</summary>
     [JsonPropertyName("season_from")] public string? SeasonFrom { get; init; }
+    [JsonPropertyName("positions"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[][]? Positions { get; init; }
     [JsonPropertyName("season_to")] public string? SeasonTo { get; init; }
     /// <summary>Absent leaves the lanes as they are; a list (possibly empty) replaces where the collection is shown as a lane: <c>home</c>, <c>watch</c>, <c>read</c>, <c>listen</c>.</summary>
     [JsonPropertyName("show_on")] public List<string>? ShowOn { get; init; }

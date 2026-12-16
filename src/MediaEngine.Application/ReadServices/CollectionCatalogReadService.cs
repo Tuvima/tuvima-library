@@ -358,6 +358,12 @@ public sealed class CollectionCatalogReadService(
 
         var take = limit + 1;
         var allowedMemberIds = await ExpandAllowedMembersAsync(allowedWorkIds, ct).ConfigureAwait(false);
+        if (collection.PositionsJson is not null)
+        {
+            var arranged = await ResolveRootItemsAsync(collection, activeProfile, allowedMemberIds, MaxPagedItems, ct).ConfigureAwait(false);
+            return new CollectionItemPageResult(true, false, arranged.Count, arranged.Skip(offset).Take(take).ToList(), isPlaylist);
+        }
+
         var rootMembers = await GetRootMembersAsync(collection, activeProfile, allowedMemberIds, MaxPagedItems, ct).ConfigureAwait(false);
         if (rootMembers.RootIds is not { } rootIds)
         {
@@ -505,8 +511,10 @@ public sealed class CollectionCatalogReadService(
         int take,
         CancellationToken ct)
     {
+        // Apply positions before taking the preview so a title moved from the end can lead the first page.
+        if (collection.PositionsJson is not null) take = Math.Max(take, MaxPagedItems);
         var rootMembers = await GetRootMembersAsync(collection, activeProfile, allowedMemberIds, take, ct).ConfigureAwait(false);
-        return rootMembers.RootIds is { } rootIds
+        var resolved = rootMembers.RootIds is { } rootIds
             ? await ResolveCollectionWorkIdsToItemsAsync(
                 collection.Id,
                 rootMembers.PreserveOrder ? rootIds.Take(take).ToList() : rootIds,
@@ -516,6 +524,23 @@ public sealed class CollectionCatalogReadService(
                 ct).ConfigureAwait(false)
             : await mediaLookupReadService.ResolveItemsAsync(
                 collection.Id, rootMembers.Items.Take(take).ToList(), ct, allowedMemberIds, IsPlaylistCatalogCollection(collection)).ConfigureAwait(false);
+
+        if (collection.PositionsJson is not { } json) return resolved;
+        var saved = System.Text.Json.JsonSerializer.Deserialize<Guid[][]>(json);
+        var byId = resolved.DistinctBy(item => item.WorkId).ToDictionary(item => item.WorkId);
+        var positions = CollectionPositions.Arrange(resolved.OrderBy(item => item.SortOrder).Select(item => item.WorkId), saved);
+        var ordered = new List<CollectionItemDto>();
+        for (var index = 0; index < positions.Count; index++)
+        {
+            foreach (var workId in positions[index])
+            {
+                var item = byId[workId];
+                item.CollectionPosition = index + 1;
+                item.SortOrder = ordered.Count;
+                ordered.Add(item);
+            }
+        }
+        return ordered;
     }
 
     private sealed record CollectionRootMembers(

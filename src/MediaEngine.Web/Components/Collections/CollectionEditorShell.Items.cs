@@ -2,6 +2,20 @@ namespace MediaEngine.Web.Components.Collections;
 
 public partial class CollectionEditorShell
 {
+    private Guid[][]? _positions;
+    private bool _positionsChanged;
+
+    private void StagePositions(Guid[][] positions)
+    {
+        // Keep arrangements outside a partial preview, including temporarily ineligible matches.
+        var visible = positions.SelectMany(row => row).ToHashSet();
+        _positions = positions.Length == 0 ? [] : positions.Concat((_positions ?? [])
+            .Select(row => row.Where(id => !visible.Contains(id)).ToArray())
+            .Where(row => row.Length > 0)).ToArray();
+        _positionsChanged = true;
+        MarkDirty();
+    }
+
     private async Task OpenItemPickerAsync()
     {
         _showItemPicker = true;
@@ -87,7 +101,7 @@ public partial class CollectionEditorShell
                 return;
             }
 
-            var items = await ApiClient.GetCollectionItemsAsync(EditingCollection.Id, 200, Request.ActiveProfileId);
+            var items = await ApiClient.GetCollectionItemsAsync(EditingCollection.Id, IsPlaylistDialog ? 200 : MediaEngine.Domain.Services.CollectionPositions.Limit, Request.ActiveProfileId);
             _manualItems = items
                 .OrderBy(item => item.SortOrder)
                 .Select(item => new ManualCollectionItem

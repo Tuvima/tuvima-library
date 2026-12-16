@@ -5,6 +5,7 @@ namespace MediaEngine.Web.Services.Editing;
 
 public sealed class CollectionEditorLaunchRequest
 {
+    public bool OpenContents { get; init; }
     public CollectionListItemViewModel? EditingCollection { get; init; }
     public Guid? ActiveProfileId { get; init; }
     public ContainerEditorKind Kind { get; init; } = ContainerEditorKind.Collection;

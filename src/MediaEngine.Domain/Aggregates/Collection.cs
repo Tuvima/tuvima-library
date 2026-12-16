@@ -188,6 +188,7 @@ public sealed class Collection
 
     /// <summary>JSON rule definition for smart collections (e.g. genre filter, vibe filter).</summary>
     public string? RuleJson { get; set; }
+    public string? PositionsJson { get; set; }
 
     /// <summary>How items are resolved: "query" (evaluate rules at display time) or "materialized" (pre-assigned).</summary>
     public CollectionResolution Resolution { get; private set; } = CollectionResolution.Query;

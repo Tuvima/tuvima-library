@@ -78,6 +78,9 @@ public class ManagedCollectionDto
     public string? SeasonFrom { get; init; }
 
     /// <summary>End of the optional seasonal window as MM-dd, edge included.</summary>
+    [JsonPropertyName("positions"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid[][]? Positions { get; init; }
+
     [JsonPropertyName("season_to")]
     public string? SeasonTo { get; init; }
 
