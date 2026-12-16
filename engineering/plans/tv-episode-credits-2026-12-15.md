@@ -11,6 +11,8 @@ Proposed implementation · 15 December 2026 · [Interactive TV preview](http://1
 5. **Find supporting materials.** On desktop, Extras immediately follows the episode rail, before the overview and credits. A season guide follows the season selection while a series guide stays available. In a video collection, homework follows the lesson and the course workbook stays put. Only watchable videos get landscape thumbnails. Other files use square icons. See D.
 6. **Narrow a list.** The tabs stay on the left. The active tab's selector and Filters stay on the right of the same line. Episodes offers a season, Credits offers an episode, and books may offer Main series or Supplementary. Changing tabs restores each tab's own choices. Open Filters to reveal more controls. Picking Book and Audiobook shows either format. Adding In progress narrows both formats to unfinished works already started. Clear resets temporary filters. See E.
 7. **Choose from a long list.** Open Creator, find a name, select it, then search for a second name. Both selections stay checked. Selected shows just those names for review. Done closes the picker and leaves the count on Creator. The same choices open in a bottom sheet on phones. See E.
+8. **Open a movie or show on a phone.** Landscape artwork fills the upper area behind the navigation. The logo sits near the bottom of the image above the facts and playback button. The title appears in the navigation as the logo scrolls away. Choosing an episode keeps the show identity and displays the episode number, title and still. See F.
+9. **Resume or restart.** The main button resumes the selected item. Restart appears in the utility row for an in-progress item. More opens the item's actions. View details opens its description and facts. The three-dot button on an episode row still opens that episode's details directly. See F.
 
 The preview uses illustrative episode assignments. The release must use verified credits for accessible library episodes. This work leaves playback history, editorial overrides, series order and other media types unchanged. It does not import missing episodes or infer who directed them.
 
@@ -52,6 +54,13 @@ The preview uses illustrative episode assignments. The release must use verified
 - The preview uses a threshold of more than 12 entries for text search. Measure before search and paging so the field remains available as matches narrow. Support titles and applicable creator names or original numbers. Keep short lists free of search fields. A show with one matching episode needs no redundant Filters button.
 - Show an active count, a readable summary and Clear. Preserve sort and profile preferences when clearing temporary filters. Recalculate paging and arrow visibility after filtering. Empty states must offer a way back. No filter changes ownership, membership, playback or the saved collection rules.
 
+### F. Mobile artwork and actions (8–9)
+
+- Use the shared HeroBackdrop and DetailHeroContent surfaces. Prefer a text-free landscape rendition and the managed title logo in the server language. Use a top-aligned crop preserving source aspect ratio. Honor the artwork's focal region when framing a narrow screen. Keep faces and important content clear of the safe area and controls. Use a lower contrast gradient behind the logo and controls. Keep the logo contained and preserve its transparency. Fall back to the accessible text title if it fails. When the only available art contains lettering, choose a clean alternative crop if possible. Avoid doubling the logo or exposing cropped letters. If neither crop nor alternative works, use the established poster treatment.
+- Use bounded responsive renditions and vary framing by source dimensions, content and viewport. The [movie](http://127.0.0.1:5120/#movie/ios) and [show](http://127.0.0.1:5120/#overview/ios) previews demonstrate individually adjusted focal positions. Do not hardcode those examples in production.
+- Keep playback, restart and episode identity on the same authorized target. Use the existing restart action and route when available. Never erase progress on opening or dismissing a menu. Untouched items expose their start action. Completed items can play again. Keep short labels and accessible touch targets. Move lower-priority actions such as download into More on narrow screens if needed.
+- Use OverflowActionMenu for hero More across media, with a bottom sheet on phones and an anchored menu on desktop. Respect device and permission checks for editing, deleting and downloads. Preserve episode-row detail sheets and the separate Extras action.
+
 ## Acceptance checks
 
 - **A** — Test existing and newly ingested episodes, duplicate files, partial responses, a failed refresh, a rematch during an outstanding request and a provider-disabled library. Confirm a second unchanged run creates no duplicate records.
@@ -60,6 +69,7 @@ The preview uses illustrative episode assignments. The release must use verified
 - **D** — Verify the order and aspect ratios with a trailer and PDF together. Switch seasons and lessons, check both specific and shared attachments, and confirm an empty result leaves no heading. Repeat on phone using the resource sheet.
 - **E** — Check 12 and 13 entries, a single eligible group, two media types with a year and role, an exact issue number, missing-only books, favorite tracks, progress and director combinations, no matches and Clear. Verify desktop, phone and keyboard navigation.
 - **E** — Check three and four short choices, seven and eight choices, long labels and separate searches for two creators. Confirm Selected shows both names, clearing one category keeps other filters active and the summary does not overlap results.
+- **F** — Check mobile web, iOS and Android with a centered subject, an off-center group, lettering in the backdrop, missing logos and missing episode stills. Verify title handoff on scroll, Restart for partially played items, no Restart before playback, menu dismissal and the correct episode target.
 
 ## Completion summary
 
