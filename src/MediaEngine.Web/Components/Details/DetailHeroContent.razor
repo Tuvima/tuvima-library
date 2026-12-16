@@ -5,13 +5,13 @@
         <div class="tl-detail-hero__identity">
             @IdentityBeforeTitle
 
-            @if (UseLogo && !string.IsNullOrWhiteSpace(LogoUrl))
+            @if (ParentRoute is not null)
             {
-                <img class="tl-detail-hero__logo" src="@MediaTileArtworkUrl.ForDrawnSize(LogoUrl, 544)" alt="@Title" />
+                <a class="show-identity" href="@ParentRoute">@TitleContent</a>
             }
             else
             {
-                <h1>@Title</h1>
+                @TitleContent
             }
 
             @if (!string.IsNullOrWhiteSpace(SecondaryTitleText))
@@ -54,6 +54,19 @@
 </div>
 
 @code {
+    [Parameter] public string? ParentRoute { get; set; }
+    private RenderFragment TitleContent => __builder =>
+    {
+            if (UseLogo && !string.IsNullOrWhiteSpace(LogoUrl) && _failedLogo != LogoUrl)
+            {
+                <img class="tl-detail-hero__logo" src="@MediaTileArtworkUrl.ForDrawnSize(LogoUrl, 544)" alt="@Title" @onerror="() => _failedLogo = LogoUrl" />
+            }
+            else
+            {
+                <h1>@Title</h1>
+            }
+    };
+    private string? _failedLogo;
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter] public bool UseLogo { get; set; }
     [Parameter] public string? LogoUrl { get; set; }

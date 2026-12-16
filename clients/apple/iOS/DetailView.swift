@@ -21,6 +21,7 @@ private struct DetailPageView: View {
     let route: DetailRoute
     @ObservedObject var store: SavedStore
     @ObservedObject var downloads: OfflineDownloadManager
+    @State private var selectedChild: DetailChild?
     @State private var state: LoadState<DetailAnswer> = .loading
     /// What the last "Download all" did, said in a line of words.
     @State private var note: String?
@@ -49,6 +50,23 @@ private struct DetailPageView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     SavedToggle(store: store, key: savedKey)
                     menu
+                }
+            }
+            .sheet(isPresented: Binding(get: { selectedChild != nil }, set: { if !$0 { selectedChild = nil } })) {
+                if let child = selectedChild {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(child.groupTitle).font(.caption)
+                        Text(child.title).font(.headline)
+                        if let subtitle = child.subtitle { Text(subtitle) }
+                        Button("Play") {
+                            selectedChild = nil
+                            let entry = PlaybackQueueEntry(assetID: child.assetID, title: child.title,
+                                subtitle: child.subtitle, artworkPath: child.artworkPath,
+                                kind: child.entityType == "tvEpisode" ? .episode : child.entityType == "musicTrack" ? .music : .audiobook,
+                                showID: child.showID)
+                            playback.play(queue: [entry], source: child.groupTitle)
+                        }.buttonStyle(.borderedProminent)
+                    }.padding().presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
                 }
             }
             .sheet(isPresented: $choosingBatch) {
@@ -179,6 +197,26 @@ private struct DetailPageView: View {
                     }
                     if let description = detail.description, !description.isEmpty {
                         Text(description)
+                    }
+                    ForEach(answer.listing.groups, id: \.key) { group in
+                        let rows = group.children.filter { ["tvEpisode", "audiobook", "musicTrack"].contains($0.entityType) }
+                        if !rows.isEmpty {
+                            Text(group.title).font(.headline)
+                            ForEach(rows, id: \.self) { child in
+                                Button { selectedChild = child } label: {
+                                    HStack {
+                                        ArtworkImage(path: child.artworkPath)
+                                            .frame(width: 110, height: 68).clipped()
+                                        VStack(alignment: .leading) {
+                                            Text(child.title).font(.body.bold())
+                                            if let subtitle = child.subtitle { Text(subtitle).font(.caption) }
+                                        }
+                                        Spacer()
+                                        Image(systemName: "ellipsis")
+                                    }
+                                }.buttonStyle(.plain)
+                            }
+                        }
                     }
                     cast(detail)
                     editions(detail)

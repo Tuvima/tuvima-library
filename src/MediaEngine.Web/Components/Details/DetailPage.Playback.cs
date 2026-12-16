@@ -37,6 +37,19 @@ public partial class DetailPage
             return;
         }
 
+        if (item.EntityType == DetailEntityType.Audiobook)
+        {
+            var assetId = Guid.TryParse(item.AssetId, out var id) ? id : await ApiClient.ResolveWorkToAssetAsync(workId);
+            if (assetId.HasValue)
+            {
+                await Playback.PlayAudiobookAsync(new ListenQueueItem
+                {
+                    WorkId = workId, AssetId = assetId, Title = item.Title, MediaType = "Audiobook",
+                    Subtitle = item.Artist, CoverUrl = item.ArtworkUrl, InitialPositionSeconds = item.ResumePositionSeconds,
+                }, item.Title);
+                return;
+            }
+        }
         if (item.EntityType is DetailEntityType.Book or DetailEntityType.ComicIssue)
         {
             var assetId = Guid.TryParse(item.AssetId, out var asset) ? asset : await ApiClient.ResolveWorkToAssetAsync(workId);

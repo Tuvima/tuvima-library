@@ -169,6 +169,9 @@ internal sealed partial class DetailCompositionOrchestrator
             }
 
             fullContributorGroups = showModel!.FullContributorGroups;
+            var directors = contributorGroups.Where(g => g.GroupType == CreditGroupType.Directors);
+            contributorGroups = showModel.ContributorGroups.Where(g => g.GroupType != CreditGroupType.Directors)
+                .Concat(directors).ToList();
             episodeSeriesLogoUrl = showModel.Artwork.LogoUrl;
             // Only inherit links from the verified parent and the owned episode's own season.
             var season = sequencePlacement.Groups.FirstOrDefault(group => group.Key == sequencePlacement.CurrentGroupKey);

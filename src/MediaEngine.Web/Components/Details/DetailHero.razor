@@ -15,12 +15,21 @@
     @if (HasCollectionArtwork)
     {
         @* The artwork slot of a Series or collection page: its covers in their own shape at one height (GroupHeroCovers), not a tile. *@
-        <div class="tl-detail-collection-artwork">
+        <div class="tl-detail-collection-artwork" @ontouchstart="TouchStart" @ontouchend="TouchEnd" @ontouchcancel="@(() => _touch = null)">
             <GroupHeroCovers Members="CollectionHeroArtwork"
                              TotalCount="CollectionHeroArtworkTotal"
                              ChosenCoverUrl="@ChosenGroupCoverUrl"
                              DrawnPx="640"
                              AriaLabel="@($"{Model.Title} covers")" />
+            @if (_featured.Count > 1 && ChosenGroupCoverUrl is null)
+            {
+                <div class="cover-controls">
+                    <AppIconButton Disabled="@(_index == 0)" Icon="@AppMaterialIcons.Outlined.ChevronLeft"
+                                   AriaLabel="@L["CinematicHeroCarousel_PreviousFeaturedItem"].Value" OnClick="@(() => Step(-1))" />
+                    <AppIconButton Disabled="@(_index == _featured.Count - 1)" Icon="@AppMaterialIcons.Outlined.ChevronRight"
+                                   AriaLabel="@L["CinematicHeroCarousel_NextFeaturedItem"].Value" OnClick="@(() => Step(1))" />
+                </div>
+            }
         </div>
     }
 
@@ -42,7 +51,7 @@
         </div>
 
         <DetailHeroContent AllowAiSummary="@(Model.EntityType is not (DetailEntityType.TvEpisode or DetailEntityType.TvShow or DetailEntityType.TvSeason))" Title="@Presentation.Title"
-                           Synopsis="@Model.Description"
+                           Synopsis="@PersonBio"
                            SynopsisClass="tl-detail-hero__tagline tl-detail-person-hero__summary"
                            Class="tl-detail-person-hero__content"
                            CopyClass="tl-detail-person-hero__copy">
@@ -51,7 +60,6 @@
                 {
                     <div class="tl-detail-hero-credit-stack tl-detail-person-role" aria-label="@L["DetailHero_PrimaryRole"].Value">
                         <div class="tl-detail-hero-credit-stack__line">
-                            <span class="tl-detail-hero-credit-stack__label">@L["Profile_Role"]</span>
                             <span class="tl-detail-hero-credit-stack__value">@PersonRoleLabel</span>
                         </div>
                     </div>
@@ -97,19 +105,27 @@
                     </div>
                 }
             </ActionContent>
+            <SynopsisTrailingContent>
+                <DescriptionAttribution Attribution="Model.DescriptionAttribution" Compact="true" />
+                @if (FullBio?.Length > 360)
+                {
+                    <AppRowButton aria-expanded="@_expanded" OnClick="@(() => _expanded = !_expanded)">@L[_expanded ? "OverviewHeatmap_Less" : "Common_More"]</AppRowButton>
+                }
+            </SynopsisTrailingContent>
         </DetailHeroContent>
     }
     else
     {
         <DetailHeroContent AllowAiSummary="@(Model.EntityType is not (DetailEntityType.TvEpisode or DetailEntityType.TvShow or DetailEntityType.TvSeason))" Title="@Presentation.Title"
+                           ParentRoute="@ParentShowRoute"
                            UseLogo="@Presentation.UseLogo"
                            LogoUrl="@Presentation.LogoUrl"
                            Subtitle="@Presentation.Subtitle"
                            SecondaryTitleText="@Presentation.SecondaryTitleText"
-                           Synopsis="@Presentation.HeroCopy"
+                           Synopsis="@(_expanded ? FullHeroCopy : Presentation.HeroCopy)"
                            SynopsisHeading="@WatchEpisodeHeading"
                            SynopsisClass="@HeroSummaryClass"
-                           Class="@(HasCollectionArtwork ? "tl-detail-hero--collection-art" : string.Empty)">
+                           Class="@(HasCollectionArtwork ? "tl-detail-hero--collection-art" : Model.EntityType == DetailEntityType.TvEpisode ? "is-episode" : string.Empty)">
             <IdentityBeforeTitle>
                 @if (IsGroupPage)
                 {
@@ -136,10 +152,7 @@
             <SecondaryTitleTrailingContent>
                 @if (Presentation.SecondaryTitleTextHasMore)
                 {
-                    <a class="tl-detail-hero__overview-link"
-                       href="#overview"
-                       @onclick="OpenOverviewAsync"
-                       @onclick:preventDefault="true">@L["DetailHero_MoreInOverview"]</a>
+                    <span class="tl-detail-hero__overview-link"><AppRowButton aria-expanded="@_expanded" OnClick="@(() => _expanded = !_expanded)">@L[_expanded ? "OverviewHeatmap_Less" : "Common_More"]</AppRowButton></span>
                 }
             </SecondaryTitleTrailingContent>
             <IdentityAfterTitle>
@@ -163,48 +176,18 @@
             <MetadataContent>
                 @if (IsGroupPage)
                 {
-                    @* A group's facts are pills in words: Series, Books, years, count. *@
-                    <ul class="tl-detail-group-pills" aria-label="@L["HeroMetadataPills_MediaDetails"].Value">
-                        @foreach (var pill in GroupPills)
-                        {
-                            <li class="@(pill.IsType ? "tl-detail-group-pill tl-detail-group-pill--type" : "tl-detail-group-pill")">@pill.Text</li>
-                        }
-                    </ul>
-                    @if (_formats.Count > 1)
+                    @if (FeaturedItem is { } current)
                     {
-                        <div class="group-formats" role="group" aria-label="@L["Common_Formats"].Value">
-                            <AppRowButton Class="group-format" aria-pressed="@(Format is null ? "true" : "false")"
-                                          OnClick="@(() => FormatChanged.InvokeAsync(null))">@L["ViewPage_FilterAll"] @_members.Count</AppRowButton>
-                            @foreach (var option in _formats)
-                            {
-                                <AppRowButton Class="group-format" aria-pressed="@(Format == option.Key ? "true" : "false")"
-                                              OnClick="@(() => FormatChanged.InvokeAsync(option.Key))">
-                                    @GroupPageRules.FormatName(option.Key) @option.Count()
-                                </AppRowButton>
-                            }
+                        <div class="group-feature" aria-live="polite">
+                            <a href="@DetailPrimaryModule.ResolveRoute(current)">
+                                <small>@DetailPrimaryModule.MediaTypeLabel(current.EntityType) @(current.SeriesNumber ?? current.CollectionPosition?.ToString())</small>
+                                @current.Title
+                            </a>
                         </div>
                     }
-                    @if (_featured.Count > 0 && ChosenGroupCoverUrl is null)
+                    else if (Filters is { Count: > 0 } && _featured.Count == 0)
                     {
-                        var current = _featured[_index];
-                        <div class="group-feature">
-                            @if (_featured.Count > 1)
-                            {
-                                <AppRowButton Class="app-carousel-arrow" AriaLabel="@L["CinematicHeroCarousel_PreviousFeaturedItem"].Value" OnClick="@(() => Step(-1))">
-                                    <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronLeft" Size="AppIconSize.Control20" />
-                                </AppRowButton>
-                            }
-                            <a href="@DetailPrimaryModule.ResolveRoute(current)" aria-live="polite">
-                                @DetailPrimaryModule.MediaTypeLabel(current.EntityType) · @current.Title
-                                <small>@(_index + 1) / @_featured.Count</small>
-                            </a>
-                            @if (_featured.Count > 1)
-                            {
-                                <AppRowButton Class="app-carousel-arrow" AriaLabel="@L["CinematicHeroCarousel_NextFeaturedItem"].Value" OnClick="@(() => Step(1))">
-                                    <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ChevronRight" Size="AppIconSize.Control20" />
-                                </AppRowButton>
-                            }
-                        </div>
+                        <p role="status">@L["Detail_NoMatches"]</p>
                     }
                 }
                 else
@@ -233,7 +216,8 @@
                 <HeroActionRow PrimaryActions="HeroPrimaryActions"
                                SecondaryActions="Model.SecondaryActions"
                                OverflowActions="Model.OverflowActions"
-                               Progress="Presentation.Progress"
+                               Progress="@SelectedProgress"
+                               VideoDetail="@(Model.EntityType is DetailEntityType.Movie or DetailEntityType.TvShow or DetailEntityType.TvSeason or DetailEntityType.TvEpisode)"
                                UsePrimaryHeroChrome="Presentation.UsePrimaryHeroChrome"
                                IsMusicAlbum="@(Model.EntityType == DetailEntityType.MusicAlbum)"
                                CanDelete="CanDelete"
@@ -244,12 +228,9 @@
                                OnActionSelected="HandleHeroActionAsync" />
             </ActionContent>
             <SynopsisTrailingContent>
-                @if (Presentation.HeroCopyHasMore)
+                @if (Presentation.HeroCopyHasMore && FullHeroCopy != Presentation.HeroCopy)
                 {
-                    <a class="tl-detail-hero__overview-link"
-                       href="#overview"
-                       @onclick="OpenOverviewAsync"
-                       @onclick:preventDefault="true">@L["DetailHero_MoreInOverview"]</a>
+                    <span class="tl-detail-hero__overview-link"><AppRowButton aria-expanded="@_expanded" OnClick="@(() => _expanded = !_expanded)">@L[_expanded ? "OverviewHeatmap_Less" : "Common_More"]</AppRowButton></span>
                 }
             </SynopsisTrailingContent>
         </DetailHeroContent>
@@ -291,32 +272,41 @@
     private bool IsStructuralContainer => GroupPageRules.IsGroupPage(Model.EntityType);
     private bool IsGroupPage => IsStructuralContainer;
     private (string Label, string Href) GroupPathRoot => Model.IsAudiobookShelf ? ("Listen", "/listen") : GroupPageRules.PathRoot(Model.EntityType);
-    private IReadOnlyList<GroupPagePill> GroupPills => GroupPageRules.Pills(Model);
 
     // A cover somebody chose for the group shows whole in place of its members' covers, as it does on the group's tile.
     private string? ChosenGroupCoverUrl => IsStructuralContainer && !string.IsNullOrWhiteSpace(Model.Artwork.CoverUrl) ? Model.Artwork.CoverUrl : null;
     private IReadOnlyList<ArtworkStackItem> CollectionHeroArtwork => BuildCollectionHeroArtwork();
     private bool HasCollectionArtwork => IsStructuralContainer && (ChosenGroupCoverUrl is not null || CollectionHeroArtwork.Count > 0);
     private int CollectionHeroArtworkTotal => _featured.Count;
-    [Parameter] public DetailEntityType? Format { get; set; }
-    [Parameter] public EventCallback<DetailEntityType?> FormatChanged { get; set; }
+    [Parameter] public DetailFilterState? Filters { get; set; }
 
     private IReadOnlyList<MediaGroupingItemViewModel> _members = [];
     private IReadOnlyList<MediaGroupingItemViewModel> _featured = [];
-    private IReadOnlyList<IGrouping<DetailEntityType, MediaGroupingItemViewModel>> _formats = [];
     private int _index;
-    private (string Id, DetailEntityType? Format) _selection;
+    private string? _selection;
+    private TouchPoint? _touch;
+    private bool _expanded;
+
+    private void TouchStart(TouchEventArgs e) => _touch = e.Touches.Length == 1 ? e.Touches[0] : null;
+    private void TouchEnd(TouchEventArgs e)
+    {
+        var start = _touch;
+        _touch = null;
+        if (start is null || e.ChangedTouches.Length != 1 || ChosenGroupCoverUrl is not null) return;
+        var end = e.ChangedTouches[0];
+        var dx = end.ClientX - start.ClientX;
+        if (Math.Abs(dx) > 48 && Math.Abs(dx) > 1.5 * Math.Abs(end.ClientY - start.ClientY)) Step(dx < 0 ? 1 : -1);
+    }
 
     protected override void OnParametersSet()
     {
+        var selected = _selection == Model.Id ? FeaturedItem : null;
+        if (_selection != Model.Id) _expanded = false;
         _members = IsStructuralContainer ? GroupPageRules.OwnedMembers(Model) : [];
-        _formats = Model.EntityType == DetailEntityType.Collection && Model.PrimaryModule.Kind == DetailPrimaryModuleKind.CollectionItems
-            ? _members.GroupBy(item => item.EntityType).ToList()
-            : [];
-        _featured = Format is null ? _members : _members.Where(item => item.EntityType == Format).ToList();
-        if (_selection != (Model.Id, Format) || _index >= _featured.Count)
-            _index = 0;
-        _selection = (Model.Id, Format);
+        _featured = Filters?.Members(_members) ?? _members;
+        _index = selected is null ? 0 : Math.Max(0, _featured.ToList().FindIndex(item =>
+            item.Id == selected.Id && item.EntityType == selected.EntityType));
+        _selection = Model.Id;
     }
 
     [Parameter] public EventCallback<MediaGroupingItemViewModel> OnFeaturedSelected { get; set; }
@@ -324,31 +314,47 @@
     private MediaGroupingItemViewModel? FeaturedItem =>
         IsGroupPage && ChosenGroupCoverUrl is null && _featured.Count > 0 ? _featured[_index] : null;
 
+    private ProgressViewModel? SelectedProgress => IsGroupPage
+        ? FeaturedItem is { ProgressState: LibraryProgressState.InProgress, ProgressPercent: > 0 } member
+            ? new ProgressViewModel
+            {
+                Percent = member.ProgressPercent.Value,
+                Kind = member.EntityType switch
+                {
+                    DetailEntityType.Book or DetailEntityType.ComicIssue => DetailProgressKind.Reading,
+                    DetailEntityType.Audiobook => DetailProgressKind.Listening,
+                    _ => DetailProgressKind.Watching
+                }
+            } : null
+        : Presentation.Progress;
+
     private IReadOnlyList<DetailAction> HeroPrimaryActions
     {
         get
         {
             if (!IsGroupPage) return Model.PrimaryActions;
+            var resume = FeaturedItem?.ProgressState == LibraryProgressState.InProgress;
             return FeaturedItem?.EntityType switch
             {
                 DetailEntityType.Book or DetailEntityType.ComicIssue =>
-                    [new DetailAction { Key = "read", Label = L["Nav_Read"], Icon = "menu_book", IsPrimary = true }],
+                    [new DetailAction { Key = "read", Label = resume ? L["Common_Resume"] : L["Nav_Read"], Icon = "menu_book", IsPrimary = true }],
                 DetailEntityType.Movie or DetailEntityType.TvEpisode =>
-                    [new DetailAction { Key = "watch", Label = L["Nav_Watch"], Icon = "play_arrow", IsPrimary = true }],
+                    [new DetailAction { Key = "watch", Label = resume ? L["Common_Resume"] : L["Nav_Watch"], Icon = "play_arrow", IsPrimary = true }],
+                DetailEntityType.Audiobook => [new DetailAction { Key = "listen", Label = resume ? L["Common_Resume"] : L["Nav_Listen"], Icon = "play_arrow", IsPrimary = true }],
                 _ => [],
             };
         }
     }
 
     private Task HandleHeroActionAsync(DetailAction action)
-        => action.IsPrimary && action.Key is "read" or "watch" && FeaturedItem is { } item
+        => action.IsPrimary && action.Key is "read" or "watch" or "listen" && FeaturedItem is { } item
             ? OnFeaturedSelected.InvokeAsync(item)
             : OnActionSelected.InvokeAsync(action);
 
     private void Step(int direction)
     {
         if (_featured.Count > 0)
-            _index = (_index + direction + _featured.Count) % _featured.Count;
+            _index = Math.Clamp(_index + direction, 0, _featured.Count - 1);
     }
     private string HeroCreditStackClass => Model.EntityType == DetailEntityType.Audiobook
         ? "tl-detail-hero-credit-stack tl-detail-hero-credit-stack--audiobook"
@@ -398,8 +404,16 @@
 
     private Task OpenOverviewAsync() => OnTabRequested.InvokeAsync("overview");
 
+    private string? ParentShowRoute => Model.EntityType == DetailEntityType.TvEpisode &&
+        Guid.TryParse(Model.SequencePlacement?.ContainerId, out var showId)
+            ? $"/details/tvshow/{showId:D}?context=watch" : null;
+    private string? FullHeroCopy => !string.IsNullOrWhiteSpace(Model.Tagline) ? Model.Tagline : Model.Description ?? Presentation.HeroCopy;
+    private string? FullBio => Model.PersonDetails?.Biography ?? Model.Description;
+    private string? PersonBio => !_expanded && FullBio is { Length: > 360 } text
+        ? text[..(text.LastIndexOf(' ', 359) is > 220 and var boundary ? boundary : 360)].TrimEnd() + "…" : FullBio;
+
     private string? PersonRoleLabel => Model.PersonDetails?.Roles.Count > 0
-        ? string.Join("; ", Model.PersonDetails.Roles.Take(3))
+        ? string.Join(", ", Model.PersonDetails.Roles.Distinct())
         : Model.PersonDetails?.Occupation;
 
     private IReadOnlyList<(string Icon, string Label)> PersonHeroFacts

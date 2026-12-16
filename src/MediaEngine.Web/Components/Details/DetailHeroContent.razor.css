@@ -44,7 +44,7 @@
     width: min(47.5rem, 100%);
     max-width: 15ch;
     margin: 0;
-    font-family: var(--font-reader);
+    font-family: var(--font-ui);
     font-size: clamp(3.25rem, 6vw, 6.35rem);
     font-weight: 500;
     line-height: 0.94;
@@ -70,7 +70,7 @@
     width: min(47.5rem, 100%);
     margin: 0;
     color: var(--tl-text-primary);
-    font-family: var(--media-identity-font-family, var(--font-ui));
+    font-family: var(--font-ui);
     font-size: var(--tl-type-subheading-size);
     font-weight: var(--media-identity-subtitle-weight, 600);
     line-height: 1.35;
@@ -80,7 +80,7 @@
     width: min(47.5rem, 100%);
     margin: 0;
     color: var(--tl-text-primary);
-    font-family: var(--media-identity-font-family, var(--font-ui));
+    font-family: var(--font-ui);
     font-size: var(--tl-type-body-size);
     font-weight: var(--tl-type-body-weight);
     line-height: 1.4;
@@ -116,7 +116,7 @@
     max-width: none;
     margin: 0;
     color: var(--tl-text-secondary);
-    font-family: var(--media-identity-font-family, var(--font-ui));
+    font-family: var(--font-ui);
     font-size: var(--tl-type-body-size);
     font-weight: var(--tl-type-body-weight);
     line-height: 1.45;
@@ -279,7 +279,7 @@
 :where(.tl-detail-page) .tl-detail-hero--read:not(.tl-detail-hero--watch) .tl-detail-hero__copy h1,
 :where(.tl-detail-page) .tl-detail-hero--listen:not(.tl-detail-hero--watch) .tl-detail-hero__copy h1 {
     max-width: 16ch;
-    font-family: var(--font-reader);
+    font-family: var(--font-ui);
     font-size: clamp(4rem, 7.1vw, 7.8rem);
     font-weight: 500;
     line-height: 0.92;
@@ -535,7 +535,7 @@
 :where(.tl-detail-page) .tl-detail-hero:not(.tl-detail-hero--person) .tl-detail-hero__copy h1 {
     max-width: 15ch;
     margin: 0;
-    font-family: var(--font-reader);
+    font-family: var(--font-ui);
     font-size: clamp(3.25rem, 6vw, 6.35rem);
     font-weight: 500;
     line-height: .94;
@@ -564,7 +564,7 @@
 
 :where(.tl-detail-page) .tl-detail-hero:not(.tl-detail-hero--person) .tl-detail-hero__subtitle,
 :where(.tl-detail-page) .tl-detail-hero:not(.tl-detail-hero--person) .tl-detail-hero__tagline {
-    font-family: var(--media-identity-font-family);
+    font-family: var(--font-ui);
     font-weight: var(--media-identity-subtitle-weight, 600);
     letter-spacing: 0;
     text-transform: none;
@@ -761,7 +761,7 @@
 :where(.tl-detail-page) .tl-detail-hero--person .tl-detail-person-hero__copy h1 {
     max-width: 15ch;
     margin: 0;
-    font-family: var(--font-reader);
+    font-family: var(--font-ui);
     font-size: clamp(3.6rem, 4vw, 4.75rem);
     font-weight: 500;
     line-height: 0.94;
@@ -893,7 +893,7 @@
 @media (width < 840px) {
 :where(.tl-detail-page) .tl-detail-hero--person .tl-detail-person-hero__content {
         align-items: flex-end !important;
-        padding: clamp(17rem, 48svh, 25rem) 1.25rem 1.5rem !important;
+        padding: calc(4.5rem + min(33svh, 17rem)) 1.25rem 1.5rem !important;
     }
 }
 
@@ -907,7 +907,7 @@
 :where(.tl-detail-page) .tl-detail-stage .tl-detail-hero--person .tl-detail-person-hero__copy h1 {
     max-width: 15ch;
     margin: 0;
-    font-family: var(--font-reader);
+    font-family: var(--font-ui);
     font-size: clamp(3.6rem, 4vw, 4.75rem);
     font-weight: 500;
     line-height: .94;
@@ -1004,3 +1004,37 @@
         padding-top: calc(var(--app-topbar-height, 65px) + 1.25rem + var(--tl-group-cover-height, 8.25rem) + 1.5rem);
     }
 }
+
+@media (width < 840px) {
+    :where(.tl-detail-page) .tl-detail-hero:not(.tl-detail-hero--person) .tl-detail-hero__identity .tl-detail-hero__logo {
+        display: block; margin-inline: auto; width: min(58vw, 285px); max-height: 13svh; object-fit: contain;
+    }
+    :where(.tl-detail-page) .tl-detail-hero:not(.tl-detail-hero--person) .is-episode .tl-detail-hero__identity .tl-detail-hero__logo {
+        width: min(41vw, 200px); max-height: 9svh;
+    }
+}
+
+/* Keep the accessible name when the full logo is already present in the image. */
+.tl-detail-hero__identity img.tl-detail-hero__logo.embedded-title {
+    position: absolute; clip-path: inset(50%); pointer-events: none;
+}
+
+@media (width < 840px) {
+    .tl-detail-stage .tl-detail-hero--watch .tl-detail-hero__inner .tl-detail-hero__synopsis {
+        display: block; margin-block: .65rem; line-height: 1.5;
+    }
+    .tl-detail-stage .tl-detail-hero--watch .tl-detail-hero__inner .tl-detail-hero__synopsis h2 { font-size: var(--tl-type-subheading-size); }
+    .tl-detail-stage .tl-detail-hero--watch .tl-detail-hero__inner .tl-detail-hero__synopsis p {
+        font-size: var(--tl-type-body-size); max-height: none; display: block; white-space: normal;
+    }
+}
+
+.tl-detail-stage .tl-detail-hero--person .tl-detail-person-hero__content .tl-detail-hero__synopsis { display: block; }
+.tl-detail-stage .tl-detail-hero--person .tl-detail-person-hero__content .tl-detail-person-hero__summary { display: block; white-space: pre-line; max-height: 34svh; overflow: auto; }
+
+.tl-detail-hero__inner .tl-detail-hero__synopsis:has([aria-expanded="true"]) p {
+    display: block; overflow: auto; max-height: 34svh; white-space: pre-line;
+}
+
+.show-identity { display: block; color: inherit; text-decoration: none; }
+.show-identity:focus-visible { outline: 2px solid var(--tl-accent-primary); }

@@ -275,6 +275,7 @@ Kept as a record of what was planned, decided and verified. Not maintained; newe
 | Doc | Status |
 |---|---|
 | [Library detail experience across Dashboard, mobile web, iOS and Android](plans/library-detail-experience-2026-12-15.md) | Proposed · Product walkthrough, delivery sequence and verification |
+| [Library detail implementation and verification](plans/library-detail-verification-2026-12-16.md) | Development build · Visual evidence, test results and open checks |
 | [TV episode credits and shared detail behaviors](plans/tv-episode-credits-2026-12-15.md) | Proposed · Technical companion to the library detail plan |
 | [Access runtime verification](plans/access-architecture-2026-09-08/execution/access-runtime-verification.md) | Historical |
 | [Crash verification before Access refactoring](plans/access-architecture-2026-09-08/execution/crash-verification.md) | Historical |

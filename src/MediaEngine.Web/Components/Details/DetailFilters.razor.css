@@ -1,0 +1,2 @@
+.detail-filters { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; padding-block: .75rem; }
+.detail-filters > span { max-width:100%; overflow-wrap:anywhere; color:var(--tl-text-secondary); }

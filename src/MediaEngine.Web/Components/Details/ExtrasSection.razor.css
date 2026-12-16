@@ -245,3 +245,7 @@ a.tl-extras-card:focus-visible .tl-extras-card__art {
         transition: none;
     }
 }
+
+.tl-extras__shelf .tl-extras__item { max-width: min(13rem, 52vw); }
+.tl-extras__item:has([data-kind]:not([data-kind="clip"], [data-kind="trailer"])) { max-width: 7.3125rem; }
+.tl-extras-card:not([data-kind="clip"], [data-kind="trailer"]) .tl-extras-card__art { aspect-ratio: 1; }

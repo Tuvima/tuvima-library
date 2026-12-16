@@ -2547,6 +2547,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.DetailYourCopyViewMo
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.EntityCreditViewModel
   IsUpdatingDetails: System.Boolean | nullability=not-null | accessors=get,set
+  EpisodeCoverage: System.Collections.Generic.IReadOnlyList<System.String> | nullability=nullable | accessors=get,init
   Seasons: System.Collections.Generic.IReadOnlyList<System.Int32> | nullability=not-null | accessors=get,init
   EntityId: System.String | nullability=not-null | accessors=get,init
   EntityType: MediaEngine.Contracts.Details.RelatedEntityType | nullability=not-null | accessors=get,init

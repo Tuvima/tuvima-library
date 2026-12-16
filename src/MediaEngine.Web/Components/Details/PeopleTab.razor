@@ -4,16 +4,6 @@
 
 <div class="tl-detail-tab-panel tl-credits-detail-tab-panel">
     <section class="tl-detail-panel tl-credits-detail-card">
-        @if (SeasonOptions.Count > 2 || EpisodeContributorGroups is not null)
-        {
-            <AppSelect Value="@_season" ValueChanged="@((string? value) => _season = value ?? "all")"
-                       Options="@SeasonOptions" aria-label="@L["PeopleTab_CreditSeason"].Value" />
-        }
-        @if (RoleOptions.Count > 2)
-        {
-            <AppSegmentedControl Options="@RoleOptions" Value="@(_role ?? "all")"
-                ValueChanged="@((string value) => _role = value == "all" ? null : value)" AriaLabel="@L["PeopleTab_CreditRole"].Value" />
-        }
         @if (FilteredGroups.Count > 0)
         {
             <ContributorsSection Groups="FilteredGroups" Embedded="true" />
@@ -27,24 +17,18 @@
     [Parameter] public IReadOnlyList<CreditGroupViewModel> ContributorGroups { get; set; } = [];
     [Parameter] public IReadOnlyList<CreditGroupViewModel>? EpisodeContributorGroups { get; set; }
     [Parameter] public string? EpisodeId { get; set; }
-    private string? _loadedEpisode;
-    protected override void OnParametersSet() {
-        if (_loadedEpisode == EpisodeId) return;
-        _loadedEpisode = EpisodeId;
-        _season = EpisodeContributorGroups is null ? "all" : "episode";
-        _role = null;
-    }
-    private string _season = "all";
-    private string? _role;
-    private IReadOnlyList<AppSelectOption> RoleOptions => new[] { new AppSelectOption("all", "All roles") }
-        .Concat(ContributorGroups.Select(g => new AppSelectOption(g.GroupType.ToString(), g.Title))).ToList();
-    private IReadOnlyList<AppSelectOption> SeasonOptions => new[] { new AppSelectOption("all", "All seasons") }
-        .Concat(EpisodeContributorGroups is null ? Array.Empty<AppSelectOption>() : new[] { new AppSelectOption("episode", "This episode") })
-        .Concat(ContributorGroups.SelectMany(g => g.Credits).SelectMany(c => c.Seasons).Distinct().Order()
-            .Select(s => new AppSelectOption(s.ToString(), s == 0 ? "Specials" : $"Season {s}"))).ToList();
-    private IReadOnlyList<CreditGroupViewModel> FilteredGroups => (_season == "episode" ? EpisodeContributorGroups ?? [] : ContributorGroups).Select(g => new CreditGroupViewModel {
+    [Parameter] public DetailFilterState? Filters { get; set; }
+
+    private bool Matches(EntityCreditViewModel credit) => Filters is null ||
+        (Filters.Includes("Role", credit.PrimaryRole) &&
+        (Filters.Values("Season").Count == 0 || credit.Seasons.Any(s => Filters.Includes("Season", s.ToString()))) &&
+        (Filters.Values("Episodes").Count == 0 || credit.EpisodeCoverage?.Any(e => Filters.Includes("Episodes", e)
+            && Filters.Includes("Season", e.Split(' ')[0].TrimStart('S'))) == true) &&
+        $"{credit.DisplayName} {credit.CharacterName}".Contains(Filters.Query.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
+    private IReadOnlyList<CreditGroupViewModel> FilteredGroups => ContributorGroups.Select(g => new CreditGroupViewModel
+    {
         Title = g.Title, GroupType = g.GroupType, IsInitiallyExpanded = true,
-        Credits = g.Credits.Where(c => (_role is null || g.GroupType.ToString() == _role)
-            && (_season is "all" or "episode" || c.Seasons.Any(s => s.ToString() == _season))).ToList(),
+        Credits = g.Credits.Where(Matches).ToList()
     }).Where(g => g.Credits.Count > 0).ToList();
 }

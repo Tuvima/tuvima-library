@@ -1007,9 +1007,6 @@
   <data name="DetailAiResults_AI" xml:space="preserve">
     <value>AI</value>
   </data>
-  <data name="DetailHero_MoreInOverview" xml:space="preserve">
-    <value>(more in overview)</value>
-  </data>
   <data name="DetailHero_PrimaryRole" xml:space="preserve">
     <value>Primary role</value>
   </data>
@@ -1378,12 +1375,6 @@
   </data>
   <data name="PeopleTab_SeasonCoverageReflectsCreditsOn" xml:space="preserve">
     <value>Season coverage reflects credits on episodes in your library.</value>
-  </data>
-  <data name="PeopleTab_CreditSeason" xml:space="preserve">
-    <value>Credit season</value>
-  </data>
-  <data name="PeopleTab_CreditRole" xml:space="preserve">
-    <value>Credit role</value>
   </data>
   <data name="PersonalHistoryDialog_PlaybackReadingAndManualStatus" xml:space="preserve">
     <value>Playback, reading, and manual status changes for this profile.</value>
@@ -18909,4 +18900,33 @@
   <data name="CollectionPositions_Open" xml:space="preserve">
     <value>Open {0}, {1}, position {2}</value>
   </data>
+  <data name="Detail_Restart" xml:space="preserve"><value>Restart</value></data>
+  <data name="Detail_Filters" xml:space="preserve"><value>Filters</value></data>
+  <data name="Detail_Find" xml:space="preserve"><value>Search titles, creators or numbers</value></data>
+  <data name="Detail_Format" xml:space="preserve"><value>Format</value></data>
+  <data name="Detail_Role" xml:space="preserve"><value>Role</value></data>
+  <data name="Detail_Year" xml:space="preserve"><value>Year</value></data>
+  <data name="Detail_Progress" xml:space="preserve"><value>Progress</value></data>
+  <data name="Detail_ResetFilters" xml:space="preserve"><value>Clear filters</value></data>
+  <data name="Detail_Unstarted" xml:space="preserve"><value>Unstarted</value></data>
+  <data name="Detail_Started" xml:space="preserve"><value>In progress</value></data>
+  <data name="Detail_Finished" xml:space="preserve"><value>Finished</value></data>
+  <data name="Detail_NoMatches" xml:space="preserve"><value>No matching items</value></data>
+  <data name="Detail_Works" xml:space="preserve"><value>Works</value></data>
+  <data name="Detail_Episodes" xml:space="preserve"><value>Episodes</value></data>
+  <data name="Detail_Lessons" xml:space="preserve"><value>Lessons</value></data>
+  <data name="Detail_Sort" xml:space="preserve"><value>Sort</value></data>
+  <data name="Detail_DefaultSort" xml:space="preserve"><value>Collection default</value></data>
+  <data name="Detail_SortAZ" xml:space="preserve"><value>Title A–Z</value></data>
+  <data name="Detail_SortZA" xml:space="preserve"><value>Title Z–A</value></data>
+  <data name="Detail_Newest" xml:space="preserve"><value>Newest release</value></data>
+  <data name="Detail_Oldest" xml:space="preserve"><value>Oldest release</value></data>
+  <data name="Detail_Items" xml:space="preserve"><value>Items</value></data>
+  <data name="Detail_Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Detail_Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Detail_Owned" xml:space="preserve"><value>Owned only</value></data>
+  <data name="Detail_Missing" xml:space="preserve"><value>Missing only</value></data>
+  <data name="Detail_Ownership" xml:space="preserve"><value>Ownership</value></data>
+  <data name="Detail_Season" xml:space="preserve"><value>Season</value></data>
+  <data name="Detail_OpenEpisode" xml:space="preserve"><value>Open episode</value></data>
 </root>

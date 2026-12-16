@@ -179,6 +179,21 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
                 field = role == "Primary" ? "stills" : "";
             }
         }
+        return await TmdbGalleryAsync(path, key, field, ct);
+    }
+
+    public async Task<ProviderArtworkDiscovery> SearchGalleryAsync(MediaType type, int id, string role, CancellationToken ct)
+    {
+        if (type is not (MediaType.TV or MediaType.Movies) || id <= 0 || _configLoader.LoadProvider(TmdbProviderName)?.Enabled != true)
+            return new([], null);
+        var key = await ResolveTmdbApiKeyAsync(ct);
+        if (string.IsNullOrWhiteSpace(key)) return new([], null);
+        var field = role switch { "Primary" => "posters", "Background" => "backdrops", "Logo" => "logos", _ => "" };
+        return await TmdbGalleryAsync(type == MediaType.TV ? $"tv/{id}" : $"movie/{id}", key, field, ct);
+    }
+
+    private async Task<ProviderArtworkDiscovery> TmdbGalleryAsync(string path, string key, string field, CancellationToken ct)
+    {
         if (field.Length == 0)
         {
             return new([], "The provider has no gallery for this artwork type.");
@@ -305,11 +320,15 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
     private readonly ILogger<ImageEnrichmentService> _logger;
     private readonly ProviderApiClient? _tvdb;
 
+    private readonly TmdbRetailClient _creditClient;
+    private readonly ITvEpisodeCreditRepository _episodeCredits;
+
     public ImageEnrichmentService(
+        TmdbRetailClient creditClient, ITvEpisodeCreditRepository episodeCredits,
         IEnumerable<FanartArtworkProvider> fanart,
         IEntityAssetRepository assetRepo, IMediaAssetRepository mediaAssetRepo,
         ICharacterPortraitRepository portraitRepo, ICanonicalValueRepository canonicalRepo,
-        IWorkRepository workRepo, IFictionalEntityRepository entityRepo, IPersonRepository personRepo,
+        IWorkRepository workRepo,
         IProviderConfigurationRepository providerConfigRepo, IConfigurationLoader configLoader,
         IImageCacheRepository imageCache, AssetPathService assetPaths, IAssetExportService? assetExportService,
         IHttpClientFactory httpFactory, IFuzzyMatchingService fuzzy, ILogger<ImageEnrichmentService> logger,
@@ -332,6 +351,8 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
         _logger = logger;
         _tvdb = tvdb;
         _episodeFrames = episodeFrames;
+        _creditClient = creditClient;
+        _episodeCredits = episodeCredits;
         _episodeCrosswalk = episodeCrosswalk ?? throw new ArgumentNullException(nameof(episodeCrosswalk));
         _fanart = fanart.SingleOrDefault();
     }
@@ -583,6 +604,13 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
         }
 
         var metadataLanguage = ResolveMetadataLanguage();
+
+        if (matchedTv && context.SeasonNumber is { } season &&
+            int.TryParse(GetValue(canonicals, MetadataFieldConstants.EpisodeNumber), out var number))
+        {
+            var id = GetValue(canonicals, BridgeIdKeys.TmdbEpisodeId)!;
+            await StoreEpisodeCreditsAsync(context, new(tmdbId, id, season, number), TmdbProviderName, tmdbId, id, ct);
+        }
 
         var resource = matchedTv ? "tv" : "movie";
         var endpoint = $"{TmdbApiBaseUrl}/{resource}/{Uri.EscapeDataString(tmdbId)}/images";
@@ -991,6 +1019,38 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
 
     // Only use the pictures returned alongside a verified, bidirectional show AND episode match.
     // Leave diagnostics for the primary provider intact and preserve the provenance of each image.
+    private async Task StoreEpisodeCreditsAsync(ArtworkContext context, TmdbEpisodeIdentity target,
+        string provider, string show, string episode, CancellationToken ct)
+    {
+        if (context.RootWorkId == context.SelfWorkId ||
+            target.SeasonNumber < 0 || target.EpisodeNumber < 1 ||
+            !long.TryParse(target.ShowId, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id < 1 ||
+            _configLoader.LoadProvider(TmdbProviderName)?.Enabled != true) return;
+        try
+        {
+            var key = await ResolveTmdbApiKeyAsync(ct);
+            if (string.IsNullOrWhiteSpace(key)) return;
+            var payload = await _creditClient.FetchEpisodeCreditsAsync(target.ShowId, target.SeasonNumber,
+                target.EpisodeNumber, key, ResolveMetadataLanguage(), _configLoader.LoadCore().Country, ct);
+            if (EpisodeCreditReader.Read(payload, target.EpisodeId) is not { } people) return;
+            var current = await ResolveContextAsync(context.AssetId, ct);
+            if (current != context) return;
+            var values = await LoadCanonicalsAsync(current, ct);
+            var tvdb = provider == "tvdb";
+            if (!string.Equals(GetValue(values, MetadataFieldConstants.IdentityProvider), provider, StringComparison.OrdinalIgnoreCase)
+                || GetValue(values, tvdb ? BridgeIdKeys.TvdbId : BridgeIdKeys.TmdbId) != show
+                || GetValue(values, tvdb ? BridgeIdKeys.TvdbEpisodeId : BridgeIdKeys.TmdbEpisodeId) != episode
+                || current.SeasonNumber is not { } season
+                || !int.TryParse(GetValue(values, MetadataFieldConstants.EpisodeNumber), out var number)) return;
+            await _episodeCredits.ReplaceAsync(new(context.SelfWorkId, context.RootWorkId, target.EpisodeId,
+                season, number, people), ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            _logger.LogWarning("Episode credits unavailable for {WorkId}, retaining previous evidence", context.SelfWorkId);
+        }
+    }
+
     private async Task FillMissingTvArtworkAsync(TvEpisodeCrosswalk crosswalk, ArtworkContext context,
         TvdbEpisodeIdentity identity, string? expectedShow, CancellationToken ct)
     {
@@ -1007,7 +1067,7 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
             var poster = await Missing(root, AssetType.CoverArt).ConfigureAwait(false);
             var background = await Missing(root, AssetType.Background).ConfigureAwait(false);
             var still = await Missing(episode, AssetType.EpisodeStill).ConfigureAwait(false);
-            if (!poster && !background && !still)
+            if (!poster && !background && !still && _configLoader.LoadProvider(TmdbProviderName)?.Enabled != true)
             {
                 return;
             }
@@ -1030,6 +1090,7 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
                 return;
             }
 
+            await StoreEpisodeCreditsAsync(context, verified.Identity, "tvdb", identity.ShowId, identity.EpisodeId, ct);
             if (still && verified.Still is { } frame)
             {
                 var stored = await ProcessRemoteImageAsync(BuildImageUrl(frame), AssetType.EpisodeStill, episode, ct).ConfigureAwait(false);

@@ -6,9 +6,10 @@
                       ActiveKey="@ActiveTab"
                       ActiveKeyChanged="@ActiveTabChanged"
                       AriaLabel="@L["DetailTabs_DetailSections"].Value"
-                      Class="detail-surface-navigation" />
+                      Class="detail-surface-navigation" TrailingContent="Tools" />
 
 @code {
+    [Parameter] public RenderFragment? Tools { get; set; }
     [Parameter] public IReadOnlyList<DetailTab> Tabs { get; set; } = [];
     [Parameter] public string ActiveTab { get; set; } = "overview";
     [Parameter] public EventCallback<string> ActiveTabChanged { get; set; }

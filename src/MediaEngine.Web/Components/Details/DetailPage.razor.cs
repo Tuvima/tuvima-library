@@ -41,7 +41,11 @@ public partial class DetailPage
     [Parameter] public EventCallback<DetailPageViewModel> ModelRefreshed { get; set; }
     [Parameter] public EventCallback<DetailAction> OnActionSelected { get; set; }
     private IReadOnlyList<DetailTab> VisibleTabs =>
-        Model is null ? [] : DetailTabNavigation.GetVisibleTabs(Model);
+        Model is null ? [] : DetailTabNavigation.GetVisibleTabs(Model).Select(tab =>
+            tab.Key == "overview" && Model.PrimaryModule.Kind == DetailPrimaryModuleKind.Episodes
+                ? new DetailTab { Key = tab.Key, Label = Model.SequencePlacement is { } placement && VideoFolderWording.IsVideoFolderList(placement.ContainerLabel, placement.ItemLabel) ? L["Detail_Lessons"] : L["Detail_Episodes"] } :
+            tab.Key == "overview" && Model.PrimaryModule.Kind == DetailPrimaryModuleKind.CollectionItems
+                ? new DetailTab { Key = tab.Key, Label = L["Detail_Items"] } : tab).ToList();
 
     private string CurrentActiveTab =>
         VisibleTabs.Any(tab => string.Equals(tab.Key, ActiveTab, StringComparison.OrdinalIgnoreCase))
@@ -134,15 +138,108 @@ public partial class DetailPage
     private Guid? _collectionSummaryFor;
     private ManagedCollectionDto? _collectionSummary;
 
-    private DetailEntityType? _collectionFormat;
+    private DetailFilterState MemberFilters => _filters ??= new(L);
+    private bool Sortable => !OnCredits && Members.Count > 1 &&
+        (Model?.PrimaryModule.Kind == DetailPrimaryModuleKind.Works ||
+         Model?.PrimaryModule.Kind == DetailPrimaryModuleKind.CollectionItems && Members.All(i => i.CollectionPosition is null));
+    private string? _orderKey;
+    private string? _sortFor;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!Sortable || Model?.EntityType != DetailEntityType.Collection || _sortFor == Model.Id) return;
+        var id = _sortFor = Model.Id;
+        try
+        {
+            var profile = await Orchestrator.GetActiveProfileAsync();
+            if (profile is null || Model?.Id != id) return;
+            var key = _orderKey = $"detail-order:{profile.Id}:{id}";
+            var order = await JS.InvokeAsync<string?>("localStorage.getItem", key);
+            if (_orderKey == key && MemberFilters.Order == "default" && order is "title" or "reverse" or "newest" or "oldest")
+            {
+                MemberFilters.Order = order;
+                StateHasChanged();
+            }
+        }
+        catch (JSException) { /* Storage can be unavailable in a private browser. */ }
+    }
+    private DetailFilterState Filters => OnCredits ? (_creditFilters ??= new(L)) : (_filters ??= new(L));
+    private DetailFilterState? _creditFilters;
+    private bool OnCredits => CurrentActiveTab is "credits" or "people";
+    private IEnumerable<EntityCreditViewModel> Credits => Model is null ? [] :
+        (Model.FullContributorGroups.Count > 0 ? Model.FullContributorGroups : Model.ContributorGroups).SelectMany(g => g.Credits);
+    private DetailFilterState? _filters;
+    private bool Filterable => OnCredits || CurrentActiveTab == "overview" && Model?.PrimaryModule.Kind is
+        DetailPrimaryModuleKind.Sequence or DetailPrimaryModuleKind.Episodes or
+        DetailPrimaryModuleKind.CollectionItems or DetailPrimaryModuleKind.Works;
+    private IReadOnlyList<MediaGroupingItemViewModel> Members =>
+        Model is null ? [] : GroupPageRules.OwnedMembers(Model);
+    private IReadOnlyList<SequenceItemViewModel> Sequence =>
+        Model?.SequencePlacement is not { } p ? [] :
+        p.OrderedItems.Count > 0 ? p.OrderedItems : p.Groups.SelectMany(g => g.Items).DistinctBy(i => i.Id).ToList();
+
+    private Dictionary<string, IReadOnlyList<string>> Facets
+    {
+        get
+        {
+            var options = new Dictionary<string, IReadOnlyList<string>>();
+            void Add(string key, IEnumerable<string?> source)
+            {
+                var list = source.OfType<string>().Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+                if (list.Count > 1 || Filters.Values(key).Count > 0) options[key] = list;
+            }
+            if (OnCredits)
+            {
+                Add("Role", Credits.Select(c => c.PrimaryRole));
+                Add("Season", Credits.SelectMany(c => c.Seasons).Select(s => s.ToString()));
+                Add("Episodes", Credits.SelectMany(c => c.EpisodeCoverage ?? []));
+            }
+            else if (Model?.PrimaryModule.Kind is DetailPrimaryModuleKind.Episodes or DetailPrimaryModuleKind.Sequence)
+            {
+                Add("Progress", Sequence.Where(x => x.IsOwned).Select(x => Filters.Progress(x.ProgressState, x.ProgressPercent)));
+                Add("Ownership", Sequence.Select(x => Filters.Ownership(x.IsOwned)));
+            }
+            else
+            {
+                var members = Members;
+                Add("Format", members.Select(x => GroupPageRules.FormatName(x.EntityType)));
+                Add("Role", members.SelectMany(x => x.Roles));
+                Add("Year", members.Select(x => x.Year));
+                Add("Progress", members.Select(x => Filters.Progress(x.ProgressState, x.ProgressPercent)));
+            }
+            return options;
+        }
+    }
+    private int FilterTotal => OnCredits ? Credits.Count() : Model?.PrimaryModule.Kind is DetailPrimaryModuleKind.Episodes or DetailPrimaryModuleKind.Sequence
+        ? Sequence.Count : Members.Count;
+    private bool HasSequenceTools => !OnCredits && Model?.SequencePlacement is { } placement &&
+        (placement.CanChooseContainer || placement.Groups.Count > 1 || Sequence.Count > 10);
+    private bool HasFilters => Filterable && (HasSequenceTools || FilterTotal > 12 || Sortable || Facets.Count > 0 || Filters.Count > 0);
+    private async Task ChangedFilters()
+    {
+        Filters.Page = 0;
+        if (Sortable && _orderKey is { } key)
+        {
+            try
+            {
+                if (Filters.Order == "default") await JS.InvokeVoidAsync("localStorage.removeItem", key);
+                else await JS.InvokeVoidAsync("localStorage.setItem", key, Filters.Order);
+            }
+            catch (JSException) { /* Keep the chosen order in this view. */ }
+        }
+    }
     private DetailPageViewModel? _formatModel;
 
     protected override void OnParametersSet()
     {
         if (!ReferenceEquals(_formatModel, Model))
         {
+            if (_formatModel?.Id != Model?.Id)
+            {
+                _filters = _creditFilters = null;
+                _orderKey = _sortFor = null;
+            }
             _formatModel = Model;
-            _collectionFormat = null;
         }
 
         if (_undoOffer is not null && Model?.Id != _undoModelId)

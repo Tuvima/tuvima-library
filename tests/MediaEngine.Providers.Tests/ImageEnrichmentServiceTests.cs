@@ -36,6 +36,10 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
     private readonly ConfigurationDirectoryLoader _configLoader;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _imageSizes = new(StringComparer.Ordinal);
 
+    private static TmdbRetailClient CreditClient() => new(
+        new RoutingHttpClientFactory(_ => new HttpResponseMessage(HttpStatusCode.NotFound)),
+        new RetailRequestBuilder(), new ProviderRateLimiterCoordinator(), NullLogger<TmdbRetailClient>.Instance);
+
     public ImageEnrichmentServiceTests()
     {
         DapperConfiguration.Configure();
@@ -96,9 +100,8 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             };
         });
         var client = new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator());
-        var service = new ImageEnrichmentService([],
+        var service = new ImageEnrichmentService(CreditClient(), new TvEpisodeCreditRepository(_db), [],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
-            new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
             NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), tvdb: client);
@@ -145,9 +148,8 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             _ => ImageResponse(image),
         });
         var client = new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator());
-        var service = new ImageEnrichmentService([],
+        var service = new ImageEnrichmentService(CreditClient(), new TvEpisodeCreditRepository(_db), [],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
-            new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
             NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), tvdb: client);
@@ -327,9 +329,8 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             };
         });
         var client = new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator());
-        var service = new ImageEnrichmentService([],
+        var service = new ImageEnrichmentService(CreditClient(), new TvEpisodeCreditRepository(_db), [],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
-            new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
             NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), tvdb: client);
@@ -382,9 +383,8 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
         });
         var limits = new ProviderRateLimiterCoordinator();
         var config = new StubProviderConfigurationRepository();
-        var service = new ImageEnrichmentService([], _entityAssets, _mediaAssets,
-            new StubCharacterPortraitRepository(), _canonicals, _works, new StubFictionalEntityRepository(),
-            new StubPersonRepository(), config, _configLoader, _imageCache, _assetPaths,
+        var service = new ImageEnrichmentService(CreditClient(), new TvEpisodeCreditRepository(_db), [], _entityAssets, _mediaAssets,
+            new StubCharacterPortraitRepository(), _canonicals, _works, config, _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
             NullLogger<ImageEnrichmentService>.Instance,
             tvdb: new ProviderApiClient(_configLoader, factory, limits),
@@ -444,9 +444,8 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
                 _ => ImageResponse(image),
             };
         });
-        ImageEnrichmentService NewService() => new([],
+        ImageEnrichmentService NewService() => new(CreditClient(), new TvEpisodeCreditRepository(_db), [],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
-            new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
             NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(),
@@ -498,9 +497,8 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
                 _ => ImageResponse(image),
             };
         });
-        ImageEnrichmentService NewService() => new([],
+        ImageEnrichmentService NewService() => new(CreditClient(), new TvEpisodeCreditRepository(_db), [],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
-            new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
             NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(),
@@ -533,9 +531,8 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
         await SeedCanonicalsAsync(show, ("media_type", "TV"));
         var image = CreateLogoPng(hasVisibleContent: true);
         var factory = new RoutingHttpClientFactory(_ => ImageResponse(image));
-        var service = new ImageEnrichmentService([],
+        var service = new ImageEnrichmentService(CreditClient(), new TvEpisodeCreditRepository(_db), [],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
-            new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
             NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), episodeFrames: new FixedFrameSource(image));
@@ -1069,9 +1066,8 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             };
         });
         var client = new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator());
-        var service = new ImageEnrichmentService([],
+        var service = new ImageEnrichmentService(CreditClient(), new TvEpisodeCreditRepository(_db), [],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
-            new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
             NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), tvdb: client);
@@ -1172,9 +1168,8 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
             _ => ImageResponse(image),
         });
         var client = new ProviderApiClient(_configLoader, factory, new ProviderRateLimiterCoordinator());
-        var service = new ImageEnrichmentService([],
+        var service = new ImageEnrichmentService(CreditClient(), new TvEpisodeCreditRepository(_db), [],
             _entityAssets, _mediaAssets, new StubCharacterPortraitRepository(), _canonicals, _works,
-            new StubFictionalEntityRepository(), new StubPersonRepository(),
             new StubProviderConfigurationRepository(), _configLoader, _imageCache, _assetPaths,
             new StubAssetExportService(), factory, new StubFuzzyMatchingService(),
             NullLogger<ImageEnrichmentService>.Instance, new NoCrosswalk(), tvdb: client,
@@ -1738,14 +1733,12 @@ public sealed class ImageEnrichmentServiceTests : IDisposable
 
     private ImageEnrichmentService CreateService(Func<HttpRequestMessage, HttpResponseMessage> responder)
     {
-        return new ImageEnrichmentService([],
+        return new ImageEnrichmentService(CreditClient(), new TvEpisodeCreditRepository(_db), [],
             _entityAssets,
             _mediaAssets,
             new StubCharacterPortraitRepository(),
             _canonicals,
             _works,
-            new StubFictionalEntityRepository(),
-            new StubPersonRepository(),
             new StubProviderConfigurationRepository(),
             _configLoader,
             _imageCache,

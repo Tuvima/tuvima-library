@@ -208,7 +208,7 @@ public sealed class DetailAddressStateTests : AsyncBunitContext
 
         // Back on Overview the refreshed page is still on the chosen season, and the page did not fall back to the
         // payload it was first loaded with.
-        cut.FindAll("[role='tab']").Single(tab => tab.TextContent.Trim() == "Overview").Click();
+        cut.FindAll("[role='tab']").Single(tab => tab.TextContent.Trim() == "Episodes").Click();
         Assert.StartsWith("Season 2", SelectedSeasonLabel(cut), StringComparison.Ordinal);
         Assert.Single(_loads);
     }

@@ -447,14 +447,14 @@ public sealed class CollectionListsAndSetsPageTests : AsyncBunitContext
     };
 
     [Fact]
-    public async Task AListsHero_SaysYouOwnXOfY()
+    public async Task AListReportsOwnershipUnderTheItems()
     {
         await UseDeviceAsync("desktop");
         SignIn();
 
         var cut = RenderPage(ListPage(TwoOfFour()));
 
-        Assert.Contains("You own 2 of 4", cut.Find(".tl-detail-group-pills").TextContent);
+        Assert.Contains("You own 2 of 4", cut.Find(".tl-detail-owned-line").TextContent);
     }
 
     [Fact]

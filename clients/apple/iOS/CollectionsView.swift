@@ -138,6 +138,8 @@ struct CollectionDetailView: View {
     let route: CollectionRoute
     @StateObject private var model: PagedModel<CollectionItem>
     @State private var playable: [UUID: UUID] = [:]
+    @State private var selection = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @MainActor
     init(route: CollectionRoute) {
@@ -166,8 +168,16 @@ struct CollectionDetailView: View {
                         .padding(.horizontal)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    coverPager
                     LazyVGrid(columns: posterColumns, spacing: 16) {
-                        ForEach(model.items) { item in itemTile(item) }
+                        ForEach(model.items) { item in
+                            itemTile(item)
+                                .overlay(alignment: .top) {
+                                    if model.items.indices.contains(selection), item.id == model.items[selection].id {
+                                        Capsule().fill(TuvimaTokens.accentPrimaryHover).frame(height: 4)
+                                    }
+                                }
+                        }
                     }
                     .padding(.horizontal)
                     Color.clear
@@ -183,6 +193,58 @@ struct CollectionDetailView: View {
         .task {
             model.loadIfNeeded(api: environment.api)
             await loadPlayableAssets()
+        }
+    }
+
+    // The platform pager owns horizontal movement. Let the containing ScrollView
+    // and navigation stack retain vertical movement and interactive Back.
+    @ViewBuilder
+    private var coverPager: some View {
+        if model.items.indices.contains(selection) {
+            let item = model.items[selection]
+            let target = item.detailTarget
+            VStack(spacing: 12) {
+                HStack(spacing: 0) {
+                    stepButton(-1)
+                    TabView(selection: $selection) {
+                        ForEach(Array(model.items.enumerated()), id: \.element.id) { index, member in
+                            ArtworkImage(path: member.coverUrl)
+                                .aspectRatio(2.0 / 3.0, contentMode: .fit)
+                                .accessibilityLabel(member.title)
+                                .tag(index)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    .frame(height: 300)
+                    stepButton(1)
+                }
+                Text(item.title).font(.title2.bold()).multilineTextAlignment(.center)
+                NavigationLink(value: DetailRoute(entityType: target.entityType, id: target.id,
+                                                  assetID: item.workId.flatMap { playable[$0] })) {
+                    Text("View details").frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .padding()
+            .onChange(of: selection) { _, page in
+                if page >= model.items.count - 4 { model.loadMore(api: environment.api) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func stepButton(_ direction: Int) -> some View {
+        if model.items.count > 1 {
+            Button {
+                withAnimation(reduceMotion ? nil : .default) {
+                    selection = min(max(0, selection + direction), model.items.count - 1)
+                }
+            } label: {
+                Image(systemName: direction < 0 ? "chevron.backward" : "chevron.forward")
+                    .frame(width: 48, height: 48)
+            }
+            .accessibilityLabel(direction < 0 ? "Previous title" : "Next title")
+            .disabled(!model.items.indices.contains(selection + direction))
         }
     }
 

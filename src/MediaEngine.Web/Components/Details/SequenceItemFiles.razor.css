@@ -45,3 +45,9 @@
 .tl-series-detail.tl-series-panel--landscape .tl-series-item__files {
     justify-content: flex-start;
 }
+
+.episode-summary { display: flex; align-items: start; justify-content: space-between; gap: .35rem; }
+
+
+.episode-sheet { padding: .25rem 1rem max(1rem, env(safe-area-inset-bottom)); line-height: 1.5; }
+.episode-sheet a { display: block; padding-block: .8rem; font-weight: 600; }

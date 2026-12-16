@@ -98,7 +98,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("var(--tl-viewer-black) 32%", styles);
         Assert.Contains("<SurfaceNavigationBar", ReadSource("src/MediaEngine.Web/Components/Details/DetailTabs.razor"));
         Assert.Contains("background: var(--tl-bg-root)", styles);
-        Assert.Contains("font-family: var(--font-reader)", styles);
+        Assert.Contains("font-family: var(--font-ui)", styles);
         Assert.Contains("font-weight: 500", styles);
         Assert.Contains("max-width: 22ch", styles);
         Assert.DoesNotContain("min-height: calc(100dvh - 5.75rem)", styles);
@@ -133,7 +133,9 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("ResolveSubtitle(model, isWatchHero)", presentation);
         Assert.Contains("isWatchHero || UsesPrimaryHeroChrome(model.EntityType)", presentation);
         Assert.Contains("Title=\"@Model.Title\"", hero);
-        Assert.Contains("Progress=\"Presentation.Progress\"", hero);
+        Assert.Contains("Progress=\"@SelectedProgress\"", hero);
+        Assert.Contains("Percent = member.ProgressPercent.Value", hero);
+        Assert.Contains(": Presentation.Progress", hero);
         Assert.DoesNotContain("<HeroProgressBlock", hero, StringComparison.Ordinal);
         Assert.Contains("HeroCreditLines", hero);
         Assert.Contains("tl-detail-hero-credit-stack--audiobook", hero);
@@ -901,7 +903,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("? firstParagraph", presentation);
         Assert.DoesNotContain("(firstParagraph?.Length ?? 0) > copyLimit", presentation);
         Assert.Contains("HeroCopyHasMore", presentation);
-        Assert.Contains("(more in overview)", hero);
+        Assert.Contains("aria-expanded=\"@_expanded\"", hero);
         Assert.DoesNotContain("HeroGenreChips", hero);
         Assert.Contains("BuildSeriesContextLabel", hero);
         Assert.Contains("{containerTitle} · {positionedItem}", hero);
