@@ -51,6 +51,12 @@ In [GitHub Actions for the implementation commit](https://github.com/Tuvima/tuvi
 
 The final browser pass found a scoped rule limiting desktop episode stills to 224 pixels. After correcting it, the stills measured 378 pixels at 1920 wide, 277 at 1100 and 339 at 910, fitting four, three and two columns respectively. At 390 wide the list was vertical with the date and title beside a 148-pixel still. More expanded the show synopsis from 81 to 954 pixels and Less returned it to 81. The final solution build had no warnings or errors, 197 UI tests and 59 provider tests passed, and the local formatter passed on the 31 flagged files.
 
+## Final interaction checks
+
+Clicking Read on the Batman series initially left the overlay open. The hero emitted the selected member, but the detail page had no listener. Connected the callback and added two reader navigation tests. The isolated Web build succeeded and all 70 collection and group tests passed. In Edge, the Batman hero then opened issue 404, The Expanse opened the Leviathan Wakes ebook, and switching to Audiobooks and pressing Listen opened the corresponding recording with playback advancing past two seconds. The one-page Dune sample and the workbook PDF reopened. These samples cannot prove multi-page resume.
+
+The new offline replay extracted 85 baseline files, including 17 English MP3s and one French MP3. All 22 comparable ebooks passed the ISBN consistency check after scoring. Five of 15 cached audiobook results differed from the stored matches. No provider refresh was applied to the running fixture. All 244 original hashes still matched. A separate generated FLAC streamed successfully but remained absent from Songs. The existing song's Favorite action toggled on and off. Taste showed names and the seven checked Credits navigation targets existed.
+
 ## Local evidence
 
 The ignored `.tmp/detail-qa` directory holds the manifest reports, browser captures and test logs. Key evidence includes `prior-fixture.json`, `playback-manifest.json`, `qa-clip-playing.jpg`, `qa-experience-book.jpg`, `qa-experience-audio.jpg`, `qa-verify-filtered.jpg`, `qa-more-credits.jpg`, `v3.json` and `iso-tests.log`. The local Dashboard uses the isolated export under that directory to avoid incorporating simultaneous editor and matching changes.
