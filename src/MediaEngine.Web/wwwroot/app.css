@@ -6293,6 +6293,36 @@ body [data-song-drop].is-song-drop-over{outline:2px solid var(--tl-accent-primar
     height: 44px;
 }
 
+/* Cross-component geometry for the tab toolbar, episode strip and mobile rows. */
+.tl-detail-page .detail-filters > * { max-width: 100%; }
+.tl-detail-page .detail-tools-toggle { min-height: 48px; min-width: 48px; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; color: inherit; }
+.tl-detail-page .detail-surface-navigation .surface-tab-bar { flex-direction: row; align-items: center; gap: .25rem; }
+.tl-detail-page .detail-surface-navigation .surface-tab-bar__trailing { width: auto; }
+.tl-detail-page .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape .tl-series-detail__strip {
+    --columns: 4;
+    grid-auto-columns: calc((100% + 1.25rem) / var(--columns) - 1.25rem);
+    align-items: start;
+}
+@media (width < 1180px) {
+    .tl-detail-page .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape .tl-series-detail__strip { --columns: 3; }
+}
+@media (width < 960px) {
+    .tl-detail-page .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape .tl-series-detail__strip { --columns: 2; }
+}
+@media (width < 840px) {
+    html[data-form-factor="phone"] .tl-detail-page .tl-detail-primary-module--works .tl-detail-primary-module__rail .tl-detail-primary-module__item { width: 100%; }
+    html[data-form-factor="phone"] .tl-detail-page .tl-detail-hero--watch .tl-detail-hero__inner .tl-detail-hero-genres,
+    html[data-form-factor="phone"] .tl-detail-page .tl-detail-hero--watch .is-episode .tl-detail-metadata-stack { display: none; }
+    .tl-detail-page .tl-detail-page__primary-content .tl-series-detail.tl-series-panel--landscape .tl-series-detail__strip {
+        grid-auto-flow: row; grid-template-columns: minmax(0,1fr); overflow: visible; padding: 0;
+    }
+    .tl-detail-page .tl-series-detail.tl-series-panel--landscape .tl-series-detail__carousel .tl-series-carousel__arrow { display: none; }
+    .tl-detail-page .tl-series-detail.tl-series-panel--landscape .tl-series-cell .tl-series-item {
+        display: grid; grid-template-columns: 43% minmax(0, 1fr); column-gap: .85rem; text-align: start;
+    }
+    .tl-detail-page .tl-series-detail.tl-series-panel--landscape .tl-series-cell .tl-series-item__frame { grid-row: 1 / span 3; }
+}
+
 /* Details page, phone pass. Everything here is scoped to the phone form factor; tablet and desktop keep the
    existing hero, tab and list rules. Phones never carry an editor entry point, and nothing relies on hover. */
 
@@ -6416,14 +6446,12 @@ html[data-form-factor="phone"] .tl-detail-page .tl-detail-hero-genre::before {
     background: var(--tl-scrim-dark-3);
 }
 
-/* Actions (approved mock): one line. A wide Resume button takes the room that is left, with the round companions beside it, without their names
-   (each keeps its spoken name and long-press tooltip). Nothing is wider than the screen. */
+/* Leave the whole first line to the selected item's action. */
 html[data-form-factor="phone"] .tl-detail-page .tl-detail-actions {
-    /* Only the hero's round buttons shrink to 40 px; other large controls on the page keep the shared tap-target size. */
-    --tl-control-height-lg: 40px;
-    --media-rate-trigger-size: 40px;
-    flex-direction: row;
-    align-items: flex-start;
+    --tl-control-height-lg: 48px;
+    --media-rate-trigger-size: 48px;
+    flex-direction: column;
+    align-items: center;
     flex-wrap: nowrap;
     gap: 8px;
     width: 100%;
@@ -6431,20 +6459,26 @@ html[data-form-factor="phone"] .tl-detail-page .tl-detail-actions {
 }
 
 html[data-form-factor="phone"] .tl-detail-page .tl-detail-actions .tl-detail-primary-actions {
-    flex: 1 1 0;
-    width: auto;
+    flex: 0 0 auto;
+    width: 100%;
     min-width: 0;
+}
+
+html[data-form-factor="phone"] .tl-detail-page .tl-detail-primary-actions .tl-detail-primary-tooltip {
+    width: 100%;
 }
 
 html[data-form-factor="phone"] .tl-detail-page .tl-detail-actions .tl-detail-secondary-actions {
     flex: 0 0 auto;
-    flex-wrap: nowrap;
-    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
     gap: 8px;
 }
 
 html[data-form-factor="phone"] .tl-detail-page .tl-detail-actions .tl-detail-secondary-actions .app-icon-button__label {
-    display: none;
+    display: block;
+    font-family: var(--font-ui);
 }
 
 html[data-form-factor="phone"] .tl-detail-page .tl-detail-hero__copy,

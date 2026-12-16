@@ -65,10 +65,7 @@ else if (Model is not null)
             <MediaEngine.Web.Components.SmallExtras.ThemeMusicSpeaker TitleId="@Model.Id" />
         }
         <section class="@DetailStageClass">
-            <DetailHero Model="Model"
-                        Format="_collectionFormat"
-                        OnFeaturedSelected="OpenFeaturedAsync"
-                        FormatChanged="@(format => _collectionFormat = format)"
+            <DetailHero Model="Model" Filters="MemberFilters"
                         CanDelete="@CanDeleteFromLibrary"
                         CanAddToCollection="@CanAddToCollection"
                         DeleteActions="GroupDeleteMenuActions"
@@ -91,7 +88,7 @@ else if (Model is not null)
                 <div class="tl-detail-stage__navigation">
                     <DetailTabs Tabs="VisibleTabs"
                                 ActiveTab="@CurrentActiveTab"
-                                ActiveTabChanged="SetActiveTabAsync" />
+                                ActiveTabChanged="SetActiveTabAsync" Tools="FilterTools" />
                 </div>
             }
         </section>
@@ -99,18 +96,23 @@ else if (Model is not null)
         @* Hero first: the top of the page (cover, title, facts, Play and the tabs) is drawn on its own, then the episodes, cast and the rest follow
            in the very next pass, so the first thing a phone receives and paints is small (issue 1262). *@
         <DetailBody>
-            @if (CurrentActiveTab == "overview" && Model.EntityType == DetailEntityType.TvEpisode)
+            @if (Model.EntityType == DetailEntityType.Person)
             {
-                <MediaEngine.Web.Components.Details.OverviewTab Model="Model" TitleLinks="VisibleTitleLinks"
-                    OnTabRequested="SetActiveTabAsync" OnContainerSelected="HandleContainerSelectedAsync" />
+                <div class="detail-works-heading"><h2>@L["Detail_Works"]</h2>@FilterTools</div>
+            }
+            @if (HasFilters && (Filters.Expanded || Filters.Count > 0))
+            {
+                <DetailFilters State="Filters" Sortable="Sortable" Options="Facets" Searchable="@(FilterTotal > 12)" Changed="ChangedFilters" />
             }
             @if (ShowPrimaryModuleAfterNavigation)
             {
                 <section class="tl-detail-page__primary-content">
-                <DetailPrimaryModule Model="Model" Format="_collectionFormat"
+                <CascadingValue Name="EpisodePage" Value="Model">
+                <DetailPrimaryModule Model="Model" Filters="Filters"
                                      SelectedSeasonId="SelectedSeasonId"
                                      OnSeasonSelected="SelectedSeasonChanged"
                                      OnContainerSelected="HandleContainerSelectedAsync" />
+                </CascadingValue>
                 </section>
             }
 
@@ -145,13 +147,16 @@ else if (Model is not null)
                             <DetailsTab Model="Model" TitleLinks="VisibleTitleLinks" CanEdit="@CanEditMedia" />
                         </section>
                     }
+                    else if (Model.EntityType == DetailEntityType.Person)
+                    {
+                        <MediaEngine.Web.Components.Details.OverviewTab Model="Model" BioInHero="true" />
+                    }
                     else
                     {
-                        @if (Model.EntityType != DetailEntityType.TvEpisode)
-                        {
+                        <div class="@(ExtrasBelongUnderEpisodes ? "tv-support" : null)">
                             <MediaEngine.Web.Components.Details.OverviewTab Model="Model" TitleLinks="VisibleTitleLinks"
                                 OnTabRequested="SetActiveTabAsync" OnContainerSelected="HandleContainerSelectedAsync" />
-                        }
+                        </div>
                         <section class="tl-detail-about" aria-label="@L["DetailPage_AboutThis"].Value">
                             <DetailsTab Model="Model" TitleLinks="VisibleTitleLinks" CanEdit="@CanEditMedia" />
                         </section>
@@ -165,6 +170,10 @@ else if (Model is not null)
                         }
                         @if (collectionInfo.List is { Missing.Count: > 0 } list)
                         {
+                            @if (Model.PrimaryModule.Kind == DetailPrimaryModuleKind.None)
+                            {
+                                <DetailOwnedLine Text="@(GroupPageRules.OwnedLine(list.OwnedCount, list.EntryCount, "title"))" />
+                            }
                             <CollectionNotInLibrary Missing="list.Missing" />
                         }
                     }
@@ -176,8 +185,7 @@ else if (Model is not null)
                 else if (CurrentActiveTab is "people" or "credits")
                 {
                     <PeopleTab ContributorGroups="@(Model.FullContributorGroups.Count > 0 ? Model.FullContributorGroups : Model.ContributorGroups)"
-                                            EpisodeId="@(Model.EntityType == DetailEntityType.TvEpisode ? Model.Id : null)"
-                                            EpisodeContributorGroups="@(Model.EntityType == DetailEntityType.TvEpisode ? Model.ContributorGroups : null)" />
+                               Filters="Filters" />
                 }
                 else
                 {
@@ -188,4 +196,24 @@ else if (Model is not null)
     </article>
     </CascadingValue>
     </CascadingValue>
+}
+
+@code {
+    private RenderFragment FilterTools => @<div class="detail-tools">
+        @if (!OnCredits && Model?.SequencePlacement is not null)
+        {
+            <div class="sequence-tools" hidden="@(!Filters.Expanded)">
+                <Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionId="Filters.SequenceTools" />
+            </div>
+        }
+        @if (HasFilters)
+        {
+            <AppRowButton Class="detail-tools-toggle" OnClick="@(() => Filters.Expanded = !Filters.Expanded)"
+                          aria-expanded="@Filters.Expanded" AriaLabel="@L["Detail_Filters"].Value">
+                <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.FilterList" Size="AppIconSize.Control20" />
+                <span class="detail-filter-caption">@L["Detail_Filters"]</span>
+                @if (Filters.Count > 0) { <span>@Filters.Count</span> }
+            </AppRowButton>
+        }
+    </div>;
 }

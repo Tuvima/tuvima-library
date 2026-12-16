@@ -1,5 +1,5 @@
 tl-episode-synopsis { display: block; min-width: 0; text-align: start; overflow-wrap: anywhere; }
-p { margin: .5rem 0; line-height: 1.5; color: var(--tl-text-secondary); }
+p { margin: .5rem 0; font-size: var(--tl-type-secondary-size); line-height: 1.42; color: var(--tl-text-secondary); }
 tl-episode-synopsis:not(.expanded) p {
     display: -webkit-box;
     -webkit-line-clamp: 5;

@@ -15,7 +15,36 @@ else
         @ChildContent
         @if (Synopsis is not null)
         {
-            <EpisodeSynopsis Text="@Synopsis" />
+            <div class="episode-summary">
+                <EpisodeSynopsis Text="@Synopsis" />
+                @if (Episode is not null)
+                {
+                    <AppIconButton Icon="@AppMaterialIcons.Outlined.MoreHoriz" AriaLabel="@($"{L["Common_More"]} · {Episode.Title}")"
+                                   OnClick="@(() => _open = true)" />
+                    @if (_open)
+                    {
+                        <AppDialogShell Framed="true" Title="@Episode.Title" FrameOptions="SheetOptions" OnClose="@(() => _open = false)">
+                            <div class="episode-sheet">
+                            <p>@string.Join(" · ", new[] { Episode.GroupTitle, Episode.PositionLabel, Episode.Duration, Episode.PublicationDate }.Where(v => !string.IsNullOrWhiteSpace(v)))</p>
+                            <p>@Episode.Description</p>
+                            @if (Page is { EntityType: DetailEntityType.TvEpisode } current && current.Id == Episode.Id)
+                            {
+                                <p>@string.Join(" · ", current.Metadata.Where(m => m.Kind is "language" or "year" or "rating" or "network").Select(m => m.Label))</p>
+                                <ProviderLinks Links="current.TitleLinks" Kind="website" />
+                                @foreach (var group in current.ContributorGroups.Where(g => g.GroupType == CreditGroupType.Directors))
+                                {
+                                    <p>@group.Title · @string.Join(", ", group.Credits.Select(c => c.DisplayName))</p>
+                                }
+                            }
+                            else if (Destination is not null)
+                            {
+                                <a href="@Destination">@L["Detail_OpenEpisode"]</a>
+                            }
+                            </div>
+                        </AppDialogShell>
+                    }
+                }
+            </div>
         }
         @if (Chips.Count > 0)
         {
@@ -37,6 +66,11 @@ else
 }
 
 @code {
+    [CascadingParameter(Name = "EpisodePage")] private DetailPageViewModel? Page { get; set; }
+    [Parameter] public SequenceItemViewModel? Episode { get; set; }
+    [Parameter] public string? Destination { get; set; }
+    private bool _open;
+    private static readonly AppDialogOptions SheetOptions = new() { Sheet = AppDialogSheetMode.Phone, NoHeader = true, BackdropClick = true, CloseOnEscapeKey = true };
     [Parameter] public string? Synopsis { get; set; }
     /// <summary>The row itself: its link or card.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }

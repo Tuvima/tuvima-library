@@ -584,17 +584,21 @@ internal sealed partial class DetailCompositionOrchestrator
         IReadOnlyList<CreditGroupViewModel> contributorGroups = IsStructuralContainer(entityType) || placementOnly
             ? []
             : await BuildCollectionCreditsAsync(collectionId, rootWorkId, works, entityType, values, ct);
-        // The show's own credits are the stored per-episode credits when there are any; a show matched without that table
-        // (TheTVDB only) still shows the cast found for the show itself, each person once.
+        // Episode evidence augments the Credits tab without replacing the show's principal roster.
         var fullContributorGroups = contributorGroups;
         if (entityType == DetailEntityType.TvShow && !placementOnly)
         {
-            var episodeCredits = await BuildTvCreditsAsync(rootWorkId ?? collectionId, ct);
-            fullContributorGroups = episodeCredits.Count > 0 ? episodeCredits : contributorGroups;
-            fullContributorGroups = await ApplyShowPeopleAsync(fullContributorGroups, displayOverrides, ct);
-            var inProgressCredits = tvInProgressEpisode is not null
-                ? await BuildTvCreditsAsync(Guid.Parse(tvInProgressEpisode.Id), ct) : fullContributorGroups;
-            contributorGroups = inProgressCredits.Count > 0 ? inProgressCredits : fullContributorGroups;
+            contributorGroups = await ApplyShowPeopleAsync(contributorGroups, displayOverrides, ct);
+            var owned = works.Where(x => x.IsOwned).Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var episodeCredits = await BuildTvCreditsAsync(rootWorkId ?? collectionId, ct, owned);
+            fullContributorGroups = contributorGroups.Concat(episodeCredits).GroupBy(g => g.GroupType)
+                .Select(group => new CreditGroupViewModel
+                {
+                    GroupType = group.Key, Title = group.First().Title,
+                    Credits = group.SelectMany(g => g.Credits)
+                        .GroupBy(p => (p.EntityId, p.DisplayName, p.PrimaryRole, p.CharacterName))
+                        .Select(p => p.OrderByDescending(x => x.Seasons.Count).First()).ToList()
+                }).ToList();
         }
 
         var musicAlbumCompanion = entityType == DetailEntityType.MusicAlbum

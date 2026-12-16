@@ -38,7 +38,7 @@ public static class DetailTabNavigation
         return key switch
         {
             "people" or "credits" =>
-                model.ContributorGroups.Count > 0,
+                model.ContributorGroups.Count > 0 || model.FullContributorGroups.Count > 0,
             "tracks" => model.MediaGroups.Any(group =>
                 string.Equals(group.Key, "tracks", StringComparison.OrdinalIgnoreCase)
                 && group.Items.Count > 0),

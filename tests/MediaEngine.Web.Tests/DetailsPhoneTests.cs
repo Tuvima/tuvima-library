@@ -282,12 +282,13 @@ public sealed class DetailsPhoneTests : AsyncBunitContext
     }
 
     [Fact]
-    public void PhoneActionRowIsOneLineWithAWideMainButtonAndNoSidewaysOverflow()
+    public void PhoneActionsReserveFirstRowForPlaybackAndLabelUtilitiesBelow()
     {
         var appCss = Read("src/MediaEngine.Web/wwwroot/app.css");
 
         var row = RuleFor(appCss, "html[data-form-factor=\"phone\"] .tl-detail-page .tl-detail-actions {");
-        Assert.Contains("flex-direction: row", row);
+        Assert.Contains("flex-direction: column", row);
+        Assert.Contains("--tl-control-height-lg: 48px", row);
         Assert.Contains("flex-wrap: nowrap", row);
         Assert.Contains("max-width: 100%", row);
 
@@ -296,7 +297,7 @@ public sealed class DetailsPhoneTests : AsyncBunitContext
         Assert.Contains("html[data-form-factor=\"phone\"] .tl-detail-actions ::deep .tl-detail-action--primary { flex:1 1 auto; width:100%; min-width:0; max-width:100%;", rowCss);
 
         var names = RuleFor(appCss, "html[data-form-factor=\"phone\"] .tl-detail-page .tl-detail-actions .tl-detail-secondary-actions .app-icon-button__label");
-        Assert.Contains("display: none", names);
+        Assert.Contains("display: block", names);
     }
 
     [Fact]

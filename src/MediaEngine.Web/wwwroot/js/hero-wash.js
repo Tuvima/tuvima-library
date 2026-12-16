@@ -17,12 +17,126 @@ export function sampleWash(pixels) {
     return rgb.map(v => Math.round((gray + (v - gray) * .55) * scale));
 }
 
+// Match the transparent title silhouette to contrast in the local rendition.
+// Comparing the mark with its immediate surround tolerates different ink colours.
+export function embeddedTitle(pixels, w, h, alpha, lw, lh) {
+    let left = lw, right = -1, top = lh, bottom = -1;
+    for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
+        if (alpha[y*lw+x] <= 28) continue;
+        left = Math.min(left,x); right = Math.max(right,x);
+        top = Math.min(top,y); bottom = Math.max(bottom,y);
+    }
+    if (right <= left || bottom <= top) return null;
+    const edges = Float32Array.from(pixels, (v,i) =>
+        i%w < 2 || i%w >= w-2 ? 0 : v - (pixels[i-2]+pixels[i+2])/2);
+    let best = null;
+    for (let width = Math.round(.22*w); width < .97*w; width += 2) {
+        const height = Math.round(width*(bottom-top+1)/(right-left+1));
+        if (height > h) break;
+        if (height < 7) continue;
+        const mask = new Float32Array(width*height);
+        const shape = new Float32Array(mask.length);
+        const sx = (right-left+1)/width, sy = (bottom-top+1)/height;
+        for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+            const a = (top+Math.floor((y+.25)*sy))*lw+left;
+            const b = (top+Math.floor((y+.75)*sy))*lw+left;
+            const l = Math.floor((x+.25)*sx), r = Math.floor((x+.75)*sx);
+            mask[y*width+x] = (alpha[a+l]+alpha[a+r]+alpha[b+l]+alpha[b+r])/4;
+        }
+        let norm = 0;
+        const pairs = [];
+        for (let k = 0; k < mask.length; k++) {
+            if (k%width < 2 || k%width >= width-2) continue;
+            shape[k] = mask[k]-(mask[k-2]+mask[k+2])/2;
+            norm += shape[k]**2;
+        }
+        // A cheap edge vote rejects unrelated patches before full correlation.
+        for (let y = 2; y < height-2; y++) for (let x = 4; x < width-4; x++) {
+            for (const step of [2,width*2]) {
+                const k = y*width+x, delta = shape[k+step]-shape[k-step];
+                if (Math.abs(delta) < 100) continue;
+                const offset = Math.sign(delta)*(step === 2 ? 2 : w*2);
+                pairs.push(y*w+x+offset,y*w+x-offset);
+            }
+        }
+        if (pairs.length < 50) continue;
+        const sample = new Int32Array(96);
+        for (let k = 0; k < 48; k++) {
+            const j = Math.floor(k*pairs.length/96)*2;
+            sample[2*k] = pairs[j]; sample[2*k+1] = pairs[j+1];
+        }
+        for (let y = 0; y <= h-height; y++) for (let x = 0; x <= w-width; x++) {
+            let vote = 0;
+            const start = y*w+x;
+            for (let k = 0; k < 96; k+=2) {
+                const diff = edges[start+sample[k]] - edges[start+sample[k+1]];
+                if (diff > 6) vote++;
+                if (diff < -6) vote--;
+                if (k === 30 && Math.abs(vote) < 6) break;
+            }
+            if (Math.abs(vote) < 19) continue;
+            let cross = 0, energy = 0;
+            for (let row = 0; row < height; row++) for (let col = 2; col < width-2; col++) {
+                const v = edges[start+row*w+col];
+                cross += shape[row*width+col]*v; energy += v*v;
+            }
+            const score = Math.abs(cross) / Math.sqrt(norm*energy || 1);
+            if (!best || score > best.score) best = { score, x:x/w, y:y/h, width:width/w, height:height/h };
+        }
+    }
+    return best;
+}
+
+const frames = new Map();
+function frameTitle(root) {
+    const image = root.querySelector('.tl-detail-media-stage--landscape img.tl-detail-media-stage__background');
+    const logo = root.querySelector('img.tl-detail-hero__logo');
+    if (!logo) return;
+    logo.classList.remove('embedded-title');
+    if (!image?.naturalWidth || !logo.naturalWidth || !image.complete || !logo.complete) return;
+    const key = JSON.stringify([image.currentSrc, logo.currentSrc]);
+    try {
+        if (!frames.has(key)) {
+            const canvas = document.createElement('canvas');
+            const read = (source,width) => {
+                canvas.width = width;
+                canvas.height = Math.max(1, Math.min(width*2, Math.round(width*source.naturalHeight/source.naturalWidth)));
+                const ctx = canvas.getContext('2d', {willReadFrequently:true});
+                ctx.drawImage(source,0,0,width,canvas.height);
+                return ctx.getImageData(0,0,width,canvas.height).data;
+            };
+            const scene = read(image,240), h = canvas.height;
+            const gray = Uint8Array.from({length:240*h}, (_,i) => (scene[i*4]+2*scene[i*4+1]+scene[i*4+2])/4);
+            const mark = read(logo,320);
+            const alpha = Uint8Array.from({length:320*canvas.height}, (_,i) => mark[4*i+3]);
+            const match = embeddedTitle(gray,240,h,alpha,320,canvas.height);
+            if (frames.size >= 48) frames.delete(frames.keys().next().value);
+            frames.set(key, match);
+        }
+        const match = frames.get(key);
+        if (!match || match.score < .46) return;
+        const ratio = image.clientWidth / image.clientHeight;
+        const native = image.naturalWidth / image.naturalHeight;
+        const left = Math.max(0,(1-ratio/native)/2);
+        if (match.x >= left && match.x+match.width <= 1-left &&
+            match.y+match.height <= Math.min(1,native/ratio)) logo.classList.add('embedded-title');
+    } catch { /* A remote image can be displayed even when canvas sampling is blocked. */ }
+}
+
 const selector = 'img.tl-detail-media-stage__background, img.tl-detail-media-stage__cover';
 function applyWash(image) {
+    const root = image.closest?.('.tl-detail-stage');
+    if (root && image.matches?.(selector + ', img.tl-detail-hero__logo')) {
+        const schedule = window.requestIdleCallback || window.requestAnimationFrame;
+        schedule(() => { if (root.isConnected) frameTitle(root); });
+    }
     if (!image.matches?.(selector)) return;
     const stage = image.closest('.tl-detail-media-stage');
     if (!stage || (image.matches('.tl-detail-media-stage__cover') &&
         !stage.matches('.tl-detail-media-stage--artwork-fallback'))) return;
+    const surface = stage.closest('.cinematic-hero-surface') ?? root ?? stage;
+    surface.style.removeProperty('--hero-wash-accent');
+    surface.style.removeProperty('--hero-bg-rgb');
     stage.style.removeProperty('--artwork-wash-rgb');
     if (!image.naturalWidth) return;
     const canvas = document.createElement('canvas');
@@ -33,7 +147,14 @@ function applyWash(image) {
         if (!context) return;
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
         const wash = sampleWash(context.getImageData(0, 0, canvas.width, canvas.height).data);
-        if (wash) stage.style.setProperty('--artwork-wash-rgb', wash.join(', '));
+        if (wash) {
+            stage.style.setProperty('--artwork-wash-rgb', wash.join(', '));
+            for (const variable of ['bg','backdrop-top','backdrop-middle','backdrop-bottom','surface','shadow']) {
+                const factor = variable === 'shadow' ? .42 : variable === 'backdrop-bottom' ? .6 : 1;
+                surface.style.setProperty('--hero-' + variable + '-rgb', wash.map(v => Math.round(v*factor)).join(', '));
+            }
+            surface.style.setProperty('--hero-wash-accent', 'rgb(' + wash.join(', ') + ')');
+        }
     } catch {
         // Cross-origin images may render without permitting canvas reads.
     }
@@ -42,5 +163,6 @@ function applyWash(image) {
 if (typeof document !== 'undefined') {
     document.addEventListener('load', event => applyWash(event.target), true);
     document.addEventListener('error', event => applyWash(event.target), true);
+    window.addEventListener('resize', () => document.querySelectorAll('.tl-detail-stage').forEach(frameTitle));
     document.querySelectorAll(selector).forEach(applyWash);
 }

@@ -5,6 +5,8 @@
 <div class="@OverviewSurfaceClass">
     @if (Model.EntityType == DetailEntityType.Person && Model.PersonDetails is not null)
     {
+        @if (!BioInHero)
+        {
         <section class="tl-overview-section tl-overview-section--copy">
             <header class="tl-overview-section__heading">
                 <span>@L["OverviewTab_Biography"]</span>
@@ -28,7 +30,9 @@
                 <p class="tl-overview-section__empty">@L["OverviewTab_NoItemsInYourLibrary"]</p>
             }
         </section>
-
+        }
+        @if (!BioInHero || RelatedPeople.Count > 0)
+        {
         <aside class="tl-overview-section tl-overview-section--secondary tl-overview-section--facts">
             <header class="tl-overview-section__heading">
                 <span>@L["Common_Details"]</span>
@@ -59,6 +63,7 @@
                 </div>
             }
         </aside>
+        }
     }
     else
     {
@@ -176,6 +181,7 @@
 </div>
 
 @code {
+    [Parameter] public bool BioInHero { get; set; }
     [Parameter, EditorRequired] public DetailPageViewModel Model { get; set; } = default!;
     [Parameter] public EventCallback<string> OnTabRequested { get; set; }
     [Parameter] public EventCallback<SequenceContainerOptionViewModel> OnContainerSelected { get; set; }

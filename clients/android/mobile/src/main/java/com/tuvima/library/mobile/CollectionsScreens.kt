@@ -1,6 +1,12 @@
 package com.tuvima.library.mobile
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -187,6 +193,7 @@ internal fun CollectionDetailScreen(
         playable = client.playableAssetsByWork(entry.id)
     }
     val failure = list.error
+    val pager = rememberPagerState(pageCount = { list.items.size })
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("Back") }
@@ -216,6 +223,49 @@ internal fun CollectionDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    val index = pager.settledPage.coerceIn(list.items.indices)
+                    val selected = list.items[index]
+                    LaunchedEffect(index, list.items.size) {
+                        if (index >= list.items.size - 4) list.loadMore()
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            @Composable
+                            fun step(delta: Int) {
+                                if (list.items.size > 1) {
+                                    TextButton(
+                                        enabled = !pager.isScrollInProgress && index + delta in list.items.indices,
+                                        modifier = Modifier.size(48.dp).semantics {
+                                            contentDescription = if (delta < 0) "Previous title" else "Next title"
+                                        },
+                                        onClick = { scope.launch { pager.animateScrollToPage(index + delta) } },
+                                    ) { Text(if (delta < 0) "‹" else "›") }
+                                }
+                            }
+                            step(-1)
+                            HorizontalPager(
+                                state = pager, key = { list.items[it].id },
+                                modifier = Modifier.weight(1f).height(300.dp),
+                            ) { page ->
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    RemoteImage(client, list.items[page].coverUrl,
+                                        Modifier.height(300.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)))
+                                }
+                            }
+                            step(1)
+                        }
+                        Text(selected.title, style = MaterialTheme.typography.titleLarge)
+                        Button(
+                            enabled = !pager.isScrollInProgress,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val target = selected.detailTarget()
+                                openDetail(target.first, target.second, selected.workId?.let { playable[it] })
+                            },
+                        ) { Text("View details") }
+                    }
+                }
                 itemsIndexed(list.items) { index, item ->
                     if (index >= list.items.size - 6) {
                         LaunchedEffect(list.items.size) { list.loadMore() }
@@ -229,7 +279,7 @@ internal fun CollectionDetailScreen(
                         RemoteImage(
                             client,
                             item.coverUrl,
-                            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)),
+                            Modifier.then(if (index == pager.settledPage) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier).fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)),
                         )
                         Text(
                             item.title,

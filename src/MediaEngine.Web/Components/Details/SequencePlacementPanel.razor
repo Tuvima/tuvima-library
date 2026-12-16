@@ -24,64 +24,23 @@
     }
     @if (HasTopControls)
     {
-    <header class="tl-series-detail__header">
-        <div class="tl-series-detail__controls">
-            <div class="tl-series-detail__selectors">
-                @if (CanChooseDistinctContainer)
-                {
-                    <AppCssElement Tag="div"
-                                   Class="tl-series-detail__control tl-series-detail__control--container"
-                                   >
-                        <span class="sr-only">@L["SequencePlacementPanel_ChooseSeries"]</span>
-                        <div class="tl-series-detail__select-with-action">
-                            <AppSelect Value="@SelectedContainerValue"
-                                       ValueChanged="SelectContainerValueAsync"
-                                       Options="@ContainerSelectOptions"
-                                       LeadingIcon="@ContainerIcon"
-                                       Class="tl-series-detail__select" Sizing="intrinsic" FullWidth="false"
-                                       PopoverClass="app-select__popover tl-series-select-popover"
-                                       aria-label="@L["SequencePlacementPanel_ChooseSeries"].Value" />
-                            @if (ShowSetDefault)
-                            {
-                                <AppIconButton Icon="@AppMaterialIcons.Outlined.Check"
-                                               Size="AppControlSize.Compact"
-                                               AriaLabel="@L["SequencePlacementPanel_MakeThisTheDefaultSeries"].Value"
-                                               Tooltip="@L["SequencePlacementPanel_MakeDefault"].Value"
-                                               Disabled="@_settingDefault"
-                                               OnClick="SetDefaultSequenceAsync" />
-                            }
-                        </div>
-                    </AppCssElement>
-                }
-
-                @if (ShowGroupSelector)
-                {
-                    <AppCssElement Tag="div"
-                                   Class="tl-series-detail__control tl-series-detail__control--group"
-                                   >
-                        <span class="sr-only">@(IsSeasonContainer ? "Season" : IsVideoFolder ? VideoFolderWording.SectionLabel : "Arc / sub-series")</span>
-                        <AppSelect Value="@SelectedGroupKey"
-                                   ValueChanged="SelectGroup"
-                                   Options="@GroupSelectOptions"
-                                   LeadingIcon="@(IsSeasonContainer ? null : AppMaterialIcons.Outlined.AccountTree)"
-                                   Class="tl-series-detail__select" Sizing="intrinsic" FullWidth="false"
-                                   PopoverClass="app-select__popover tl-series-select-popover"
-                                   aria-label="@(IsSeasonContainer ? L["SequencePlacementPanel_ChooseSeason"].Value : GroupSelectorAriaLabel)" />
-                    </AppCssElement>
-                    }
-            </div>
-
-        @* Jump to sits in this controls row for every page with a dropdown (issue 1165, 1172); the owned count is under the list, never here. *@
-        @if (ShowJumpSelector)
+        @if (Filters is null)
         {
-            @JumpPicker
+            @Header
         }
-
-        </div>
-    </header>
+        else
+        {
+            <Microsoft.AspNetCore.Components.Sections.SectionContent SectionId="Filters.SequenceTools">
+                @Header
+            </Microsoft.AspNetCore.Components.Sections.SectionContent>
+        }
     }
 
-    @if (MemberGrid)
+    @if (Filters is { Count: > 0 } && ActiveItems.Count == 0)
+    {
+        <p role="status">@L["Detail_NoMatches"]</p>
+    }
+    else if (MemberGrid)
     {
         @* A Series' own page: every member as a cover with its number, in order; a title not in the library is dimmed (spec group-pages-and-tiles D4). *@
         <GroupMemberGrid AriaLabel="@($"{Placement.ContainerTitle} order")">
@@ -121,7 +80,7 @@
                 var route = SequenceItemRoute(item);
                 if (route is not null)
                 {
-                    <SequenceItemFiles Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
+                    <SequenceItemFiles Episode="@(IsSeasonContainer && item.IsOwned ? item : null)" Destination="@SequenceItemRoute(item)" Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
                         <a class="@SequenceItemClass(item)"
                            href="@route"
                            aria-current="@(item.IsCurrent ? "page" : null)"
@@ -138,7 +97,7 @@
                 else
                 {
                     @* No tick box on a card (spec details-page-bottom D9): the thin progress line under the picture is the only watched marker. *@
-                    <SequenceItemFiles Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
+                    <SequenceItemFiles Episode="@(IsSeasonContainer && item.IsOwned ? item : null)" Destination="@SequenceItemRoute(item)" Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
                         <article class="@SequenceItemClass(item)"
                                  aria-current="@(item.IsCurrent ? "page" : null)"
                                  aria-label="@SequenceItemAccessibilityLabel(item)">
@@ -453,7 +412,7 @@ else
                 }
                 else if (route is not null)
                 {
-                    <SequenceItemFiles Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
+                    <SequenceItemFiles Episode="@(IsSeasonContainer && item.IsOwned ? item : null)" Destination="@SequenceItemRoute(item)" Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
                         <a class="@SequenceItemClass(item)"
                            href="@route"
                            aria-current="@(item.IsCurrent ? "page" : null)"
@@ -469,7 +428,7 @@ else
                 }
                 else
                 {
-                    <SequenceItemFiles Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
+                    <SequenceItemFiles Episode="@(IsSeasonContainer && item.IsOwned ? item : null)" Destination="@SequenceItemRoute(item)" Chips="@ChipsFor(item)" Synopsis="@(IsSeasonContainer && item.IsOwned ? item.Description ?? string.Empty : null)">
                         <article class="@SequenceItemClass(item)"
                                  aria-current="@(item.IsCurrent ? "page" : null)"
                                  aria-label="@SequenceItemAccessibilityLabel(item)">
@@ -521,6 +480,7 @@ else
 
 @code {
     [Parameter] public DescriptionAttributionViewModel? SeriesSource { get; set; }
+    [Parameter] public DetailFilterState? Filters { get; set; }
     [Parameter, EditorRequired] public SequencePlacementViewModel Placement { get; set; } = default!;
     [Parameter] public EventCallback<SequenceContainerOptionViewModel> OnContainerSelected { get; set; }
 
@@ -605,7 +565,9 @@ else
             }
 
             // A long show sends each season's count but only one season's episodes; the others still belong in the list.
-            var nonEmptyGroups = Placement.Groups.Where(group => GroupItemCount(group) > 0).ToList();
+            var nonEmptyGroups = Placement.Groups.Where(group => GroupItemCount(group) > 0 &&
+                (Filters is not { Count: > 0 } || group.Items.Count < GroupItemCount(group)
+                 || group.Items.Any(Filters.Matches))).ToList();
             var scopedGroups = nonEmptyGroups
                 .Where(group => !string.Equals(group.Key, "all", StringComparison.OrdinalIgnoreCase))
                 .ToList();
@@ -615,8 +577,7 @@ else
 
     private bool IsSeasonContainer => string.Equals(Placement.GroupLabel, "Season", StringComparison.OrdinalIgnoreCase)
         && Placement.CurrentItem.EntityType is DetailEntityType.TvShow or DetailEntityType.TvSeason or DetailEntityType.TvEpisode;
-    private bool ShowGroupSelector => IsSeasonContainer
-        || (VisibleGroups.Count > 1 && !string.IsNullOrWhiteSpace(Placement.GroupLabel));
+    private bool ShowGroupSelector => VisibleGroups.Count > 1 && !string.IsNullOrWhiteSpace(Placement.GroupLabel);
     // A folder of Other videos is a plain list of videos whose sub-folders are named sections (item 17): never Season, Series or Show.
     private bool IsVideoFolder => VideoFolderWording.IsVideoFolderList(Placement.ContainerLabel, Placement.ItemLabel);
     // A video folder's entries are drawn like TV episodes (picture, title, length) with no E1, E2 numbering; the Engine's inferred order is the order shown (issue 1329).
@@ -686,7 +647,7 @@ else
         : $"--tl-season-atmosphere:url('{MediaTileArtworkUrl.ForDrawnSize(ActiveGroup.BackgroundArtworkUrl, ArtworkSize.MediumPx)!.Replace("'", "%27", StringComparison.Ordinal)}');";
 
     private IReadOnlyList<SequenceItemViewModel> GroupItems
-        => ShowGroupSelector
+        => Placement.Groups.Count > 0
             ? ActiveGroup is { } group ? LoadedWindow(group).Items : []
             : Placement.OrderedItems;
 
@@ -736,7 +697,14 @@ else
                 : $"{Placement.ItemPluralLabel} {first}-{last} of {GroupItemCount(group)}";
         }
     }
-    private IReadOnlyList<SequenceItemViewModel> ActiveItems => ApplyMissingItemPolicy(GroupItems);
+    private IReadOnlyList<SequenceItemViewModel> ActiveItems
+    {
+        get
+        {
+            var items = Filters?.Values("Ownership").Count > 0 ? GroupItems : ApplyMissingItemPolicy(GroupItems);
+            return Filters is { Count: > 0 } filters ? items.Where(filters.Matches).ToList() : items;
+        }
+    }
     // A Series that is missing some entries offers the Show missing check mark; there is no Library-wide setting behind it.
     private bool CanShowMissingToggle => MissingCount > 0;
     private bool IsLongSequence => TotalItems >= LongSequenceThreshold;
@@ -759,7 +727,7 @@ else
     private int MissingCount => Math.Max(0, TotalItems - OwnedCount);
     private bool IsComicSequence => Placement.CurrentItem.EntityType is DetailEntityType.ComicIssue or DetailEntityType.ComicSeries;
     private bool ShowCoverageDonut => !IsComicSequence && Placement.HasAuthoritativeTotal && TotalItems > 0;
-    private int TotalItems => ShowGroupSelector
+    private int TotalItems => Placement.Groups.Count > 0
         ? Math.Max(GroupEpisodeCount, ActiveGroup?.TotalKnownItems ?? GroupEpisodeCount)
         : Math.Max(GroupEpisodeCount, Placement.TotalKnownItems ?? GroupEpisodeCount);
     private bool HasCurrentPosition => StringHelpers.FirstNonBlank(
@@ -829,6 +797,65 @@ else
         + " tl-series-detail__jump--end";
 
     // A season's Jump to sizes to the chosen episode; a Series' sizes to its longest entry, so entries never wrap.
+    private RenderFragment Header => __builder =>
+    {
+    <header class="tl-series-detail__header">
+        <div class="tl-series-detail__controls">
+            <div class="tl-series-detail__selectors">
+                @if (CanChooseDistinctContainer)
+                {
+                    <AppCssElement Tag="div"
+                                   Class="tl-series-detail__control tl-series-detail__control--container"
+                                   >
+                        <span class="sr-only">@L["SequencePlacementPanel_ChooseSeries"]</span>
+                        <div class="tl-series-detail__select-with-action">
+                            <AppSelect Value="@SelectedContainerValue"
+                                       ValueChanged="SelectContainerValueAsync"
+                                       Options="@ContainerSelectOptions"
+                                       LeadingIcon="@ContainerIcon"
+                                       Class="tl-series-detail__select" Sizing="intrinsic" FullWidth="false"
+                                       PopoverClass="app-select__popover tl-series-select-popover"
+                                       aria-label="@L["SequencePlacementPanel_ChooseSeries"].Value" />
+                            @if (ShowSetDefault)
+                            {
+                                <AppIconButton Icon="@AppMaterialIcons.Outlined.Check"
+                                               Size="AppControlSize.Compact"
+                                               AriaLabel="@L["SequencePlacementPanel_MakeThisTheDefaultSeries"].Value"
+                                               Tooltip="@L["SequencePlacementPanel_MakeDefault"].Value"
+                                               Disabled="@_settingDefault"
+                                               OnClick="SetDefaultSequenceAsync" />
+                            }
+                        </div>
+                    </AppCssElement>
+                }
+
+                @if (ShowGroupSelector)
+                {
+                    <AppCssElement Tag="div"
+                                   Class="tl-series-detail__control tl-series-detail__control--group"
+                                   >
+                        <span class="sr-only">@(IsSeasonContainer ? "Season" : IsVideoFolder ? VideoFolderWording.SectionLabel : "Arc / sub-series")</span>
+                        <AppSelect Value="@SelectedGroupKey"
+                                   ValueChanged="SelectGroup"
+                                   Options="@GroupSelectOptions"
+                                   LeadingIcon="@(IsSeasonContainer ? null : AppMaterialIcons.Outlined.AccountTree)"
+                                   Class="tl-series-detail__select" Sizing="intrinsic" FullWidth="false"
+                                   PopoverClass="app-select__popover tl-series-select-popover"
+                                   aria-label="@(IsSeasonContainer ? L["SequencePlacementPanel_ChooseSeason"].Value : GroupSelectorAriaLabel)" />
+                    </AppCssElement>
+                    }
+            </div>
+
+        @* Jump to sits in this controls row for every page with a dropdown (issue 1165, 1172); the owned count is under the list, never here. *@
+        @if (ShowJumpSelector)
+        {
+            @JumpPicker
+        }
+
+        </div>
+    </header>
+    };
+
     private RenderFragment JumpPicker => __builder =>
     {
         <div class="@JumpClass">
@@ -1374,7 +1401,7 @@ else
         }
         @if (alsoRoute is not null)
         {
-            <SequenceItemFiles Chips="@ChipsFor(item)">
+            <SequenceItemFiles Episode="@(IsSeasonContainer && item.IsOwned ? item : null)" Destination="@SequenceItemRoute(item)" Chips="@ChipsFor(item)">
                 <a class="@SequenceItemClass(item)"
                    href="@alsoRoute"
                    aria-current="@(item.IsCurrent ? "page" : null)"
@@ -1389,7 +1416,7 @@ else
         }
         else
         {
-            <SequenceItemFiles Chips="@ChipsFor(item)">
+            <SequenceItemFiles Episode="@(IsSeasonContainer && item.IsOwned ? item : null)" Destination="@SequenceItemRoute(item)" Chips="@ChipsFor(item)">
                 <article class="@SequenceItemClass(item)"
                          aria-current="@(item.IsCurrent ? "page" : null)"
                          aria-label="@SequenceItemAccessibilityLabel(item)">

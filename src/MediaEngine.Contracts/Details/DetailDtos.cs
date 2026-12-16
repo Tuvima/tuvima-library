@@ -677,6 +677,8 @@ public enum DetailProgressKind
 public sealed class EntityCreditViewModel
 {
     public bool IsUpdatingDetails { get; set; }
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? EpisodeCoverage { get; init; }
     public IReadOnlyList<int> Seasons { get; init; } = [];
     public string EntityId { get; init; } = string.Empty;
     public RelatedEntityType EntityType { get; init; }

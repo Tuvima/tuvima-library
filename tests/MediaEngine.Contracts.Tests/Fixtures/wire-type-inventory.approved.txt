@@ -3040,6 +3040,7 @@
 [contracts] MediaEngine.Contracts.Details.EntityCreditViewModel
   kind=class | converter=default | number-handling=default | unmapped=default
   IsUpdatingDetails: System.Boolean | json=isUpdatingDetails | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  EpisodeCoverage: System.Collections.Generic.IReadOnlyList<System.String> | json=episodeCoverage | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=WhenWritingNull | converter=default | number-handling=default | extension-data=no
   Seasons: System.Collections.Generic.IReadOnlyList<System.Int32> | json=seasons | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EntityId: System.String | json=entityId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EntityType: MediaEngine.Contracts.Details.RelatedEntityType | json=entityType | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -3056,7 +3057,7 @@
   IsCanonical: System.Boolean | json=isCanonical | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   SourceName: System.String | json=sourceName | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   SourceId: System.String | json=sourceId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"isUpdatingDetails":true,"seasons":[],"entityId":"sample","entityType":0,"displayName":"sample","imageUrl":"sample","fallbackInitials":"sample","primaryRole":"sample","secondaryRole":"sample","characterName":"sample","characterEntityId":"sample","characterImageUrl":"sample","sortOrder":7,"isPrimary":true,"isCanonical":true,"sourceName":"sample","sourceId":"sample"}
+  sample={"isUpdatingDetails":true,"episodeCoverage":[],"seasons":[],"entityId":"sample","entityType":0,"displayName":"sample","imageUrl":"sample","fallbackInitials":"sample","primaryRole":"sample","secondaryRole":"sample","characterName":"sample","characterEntityId":"sample","characterImageUrl":"sample","sortOrder":7,"isPrimary":true,"isCanonical":true,"sourceName":"sample","sourceId":"sample"}
 
 [contracts] MediaEngine.Contracts.Details.ExternalSourceLinkViewModel
   kind=class | converter=default | number-handling=default | unmapped=default

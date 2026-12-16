@@ -120,7 +120,7 @@ public sealed class GroupPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public void TheHero_ShowsThePathAndPillsInWords_AndOnePrimaryAction()
+    public void TheHero_ShowsThePathAndSelectionWithoutRepeatedPills()
     {
         var cut = RenderHero(GroupModel(chosenCover: null));
 
@@ -128,10 +128,8 @@ public sealed class GroupPageTests : AsyncBunitContext
         Assert.Equal("/read", path.QuerySelector("a")!.GetAttribute("href"));
         Assert.Contains("Read", path.TextContent);
         Assert.Contains("Series", path.TextContent);
-        Assert.Equal(
-            ["Series", "Books", "2011 – 2021", "3 books"],
-            cut.FindAll(".tl-detail-group-pill").Select(pill => pill.TextContent.Trim()));
-        Assert.Single(cut.FindAll(".tl-detail-group-pill--type"));
+        Assert.Empty(cut.FindAll(".tl-detail-group-pill"));
+        Assert.Contains("Book 1", cut.Find(".group-feature a").TextContent);
         Assert.Single(cut.FindAll(".tl-detail-primary-actions"));
         Assert.NotNull(cut.Find(".tl-detail-action--read"));
     }
@@ -145,7 +143,7 @@ public sealed class GroupPageTests : AsyncBunitContext
             .Add(c => c.OnFeaturedSelected, item => { selected = item; }));
         cut.Find(".tl-detail-action--read").Click();
         Assert.Equal("Book 1", selected?.Title);
-        cut.FindAll(".group-feature button").Last().Click();
+        cut.FindAll(".cover-controls button").Last().Click();
         cut.Find(".tl-detail-action--watch").Click();
         Assert.Equal("Book 2", selected?.Title);
         Assert.DoesNotContain("Shuffle", cut.Markup);
@@ -337,7 +335,7 @@ public sealed class GroupPageTests : AsyncBunitContext
     {
         var cut = RenderPrimaryModule(CollectionModel(titles: 3, mixed: true));
 
-        Assert.Equal(["portrait", "portrait", "square"], cut.FindAll(".group-member").Select(cell =>
+        Assert.Equal(["portrait", "square", "portrait"], cut.FindAll(".group-member").Select(cell =>
             cell.ClassList.First(name => name.StartsWith("group-member--", StringComparison.Ordinal))["group-member--".Length..]));
     }
 
@@ -345,15 +343,14 @@ public sealed class GroupPageTests : AsyncBunitContext
     public void FormatFilter_UsesEntityTypeEvenWhenTheLaneMatches()
     {
         var model = CollectionModel(titles: 3, mixed: true);
-        DetailEntityType? selected = null;
-        var hero = Render<DetailHero>(p => p.Add(c => c.Model, model)
-            .Add(c => c.FormatChanged, (DetailEntityType? format) => selected = format));
-        hero.FindAll(".group-feature button").Last().Click();
+        var hero = Render<DetailHero>(p => p.Add(c => c.Model, model));
+        hero.FindAll(".cover-controls button").Last().Click();
         Assert.Contains("Title 2", hero.Find(".group-feature a").TextContent);
         Assert.Contains("60000002", hero.Find(".group-feature a").GetAttribute("href"));
-        hero.FindAll(".group-formats button").Single(b => b.TextContent.Contains("Albums")).Click();
-        Assert.Equal(DetailEntityType.MusicAlbum, selected);
-        var module = Render<DetailPrimaryModule>(p => p.Add(c => c.Model, model).Add(c => c.Format, selected));
+        Assert.Empty(hero.FindAll(".group-formats"));
+        var filters = new DetailFilterState(Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        filters.Choices["Format"] = ["Albums"];
+        var module = Render<DetailPrimaryModule>(p => p.Add(c => c.Model, model).Add(c => c.Filters, filters));
         Assert.Equal("Title 2", module.Find(".group-member__title").TextContent);
         Assert.Single(module.FindAll(".group-member"));
     }
@@ -396,6 +393,42 @@ public sealed class GroupPageTests : AsyncBunitContext
     }
 
     // Helpers ----------------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void ChoicesWithinOneFacetAreAlternativesAndOtherFacetsNarrowTheResult()
+    {
+        var state = new DetailFilterState(Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        var items = new[]
+        {
+            new MediaGroupingItemViewModel { Title = "Second", EntityType = DetailEntityType.Audiobook, Roles = ["Narrator"], Year = "2020" },
+            new MediaGroupingItemViewModel { Title = "First", EntityType = DetailEntityType.Book, Roles = ["Author"], Year = "2020" },
+            new MediaGroupingItemViewModel { Title = "Third", EntityType = DetailEntityType.Book, Roles = ["Editor"], Year = "2020" },
+            new MediaGroupingItemViewModel { Title = "Fourth", EntityType = DetailEntityType.Book, Roles = ["Author"], Year = "2021" },
+        };
+        state.Choices["Role"] = ["Author", "Narrator"];
+        state.Choices["Format"] = ["Books", "Audiobooks"];
+        state.Choices["Year"] = ["2020"];
+        state.Order = "title";
+        Assert.Equal(["First", "Second"], state.Members(items).Select(item => item.Title));
+        state.Clear();
+        Assert.Equal(items, state.Members(items));
+    }
+
+    [Fact]
+    public void IssueSearchKeepsSourceNumbersAndCanSelectMissingIssues()
+    {
+        var state = new DetailFilterState(Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        var issue = new SequenceItemViewModel { PositionSort = 404.5, Title = "Who I am", IsOwned = false };
+        state.Query = "#404.5";
+        Assert.True(state.Matches(issue));
+        state.Query = "404";
+        Assert.False(state.Matches(issue));
+        state.Query = "who i";
+        state.Choices["Ownership"] = [state.Ownership(true)];
+        Assert.False(state.Matches(issue));
+        state.Choices["Ownership"] = [state.Ownership(false)];
+        Assert.True(state.Matches(issue));
+    }
 
     private IRenderedComponent<DetailHero> RenderHero(DetailPageViewModel model) =>
         Render<DetailHero>(parameters => parameters.Add(p => p.Model, model));

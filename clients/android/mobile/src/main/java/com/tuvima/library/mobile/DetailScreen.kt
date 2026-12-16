@@ -69,6 +69,7 @@ import kotlinx.coroutines.withContext
  * size and what the copy holds), every other title downloads at once (books, comics and photos are not offered), and a show also
  * offers the next episodes. A title already on the phone shows its state.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun DetailScreen(
     application: TuvimaMobileApplication,
@@ -96,6 +97,21 @@ internal fun DetailScreen(
     // What the last Download press did, shown in words under the top line (no toast).
     var downloadNote by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    var selectedChild by remember(id) { mutableStateOf<com.tuvima.library.core.DetailChild?>(null) }
+    selectedChild?.let { child ->
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { selectedChild = null }) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(child.groupTitle, style = MaterialTheme.typography.labelMedium)
+                Text(child.title, style = MaterialTheme.typography.titleLarge)
+                child.subtitle?.let { Text(it) }
+                Button(onClick = {
+                    selectedChild = null
+                    play(PlayRequest(child.assetId, child.entityType, child.title, child.subtitle,
+                        showId = child.showId, workId = child.workId, artworkUrl = child.artworkUrl))
+                }) { Text("Play") }
+            }
+        }
+    }
     var state by remember { mutableStateOf<Load<DetailModel>>(Load.Loading) }
 
     fun startDownload(target: String, quality: String) {
@@ -377,6 +393,23 @@ internal fun DetailScreen(
                 }
                 detail.tagline?.let { tagline -> item { Text(tagline, style = MaterialTheme.typography.titleSmall) } }
                 detail.description?.let { text -> item { Text(text, style = MaterialTheme.typography.bodyMedium) } }
+                detail.children.forEach { group ->
+                    val rows = group.children.filter { it.entityType in setOf("tvEpisode", "musicTrack", "audiobook") }
+                    if (rows.isNotEmpty()) {
+                        item { Text(group.title, style = MaterialTheme.typography.titleMedium) }
+                        items(rows.size) { index ->
+                            val child = rows[index]
+                            TextButton(onClick = { selectedChild = child }, modifier = Modifier.fillMaxWidth()) {
+                                RemoteImage(client, child.artworkUrl, Modifier.width(110.dp).aspectRatio(16f / 9f))
+                                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                    Text(child.title)
+                                    child.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                }
+                                Text("…")
+                            }
+                        }
+                    }
+                }
                 if (detail.cast.isNotEmpty()) {
                     item { Text("Cast", style = MaterialTheme.typography.titleMedium) }
                     item {

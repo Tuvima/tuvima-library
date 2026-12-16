@@ -1,0 +1,62 @@
+@namespace MediaEngine.Web.Components.Details
+@using MediaEngine.Web.Components.Browse
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="detail-filters" aria-label="@L["Detail_Filters"]">
+    @if (State.Expanded)
+    {
+        @if (Searchable || State.Query.Length > 0)
+        {
+            <AppSearchField Label="@L["Detail_Find"].Value" HideLabel="true" Placeholder="@L["Detail_Find"].Value"
+                            Value="@State.Query" ValueChanged="Search" DebounceInterval="150" FullWidth="false" />
+        }
+        @if (Sortable)
+        {
+            <AppSelect Value="@State.Order" ValueChanged="Sort" Options="@Orders" FullWidth="false"
+                       Sizing="intrinsic" aria-label="@L["Detail_Sort"].Value" />
+        }
+        @foreach (var (key, options) in Options)
+        {
+            var values = State.Values(key);
+            var label = key switch
+            {
+                "Role" => L["Detail_Role"].Value,
+                "Format" => L["Detail_Format"].Value,
+                "Year" => L["Detail_Year"].Value,
+                "Progress" => L["Detail_Progress"].Value,
+                "Season" => L["Detail_Season"].Value,
+                "Episodes" => L["Detail_Episodes"].Value,
+                "Ownership" => L["Detail_Ownership"].Value,
+                _ => key
+            };
+            <BrowseMultiSelect @key="key" MenuKey="@key" @bind-OpenMenuKey="_open"
+                               Label="@label" ShowLabel="false" Icon="@AppMaterialIcons.Outlined.FilterList"
+                               ButtonLabel="@(values.Count == 0 ? label : $"{label} ({values.Count})")"
+                               Options="options" SelectedValues="values" SelectedValuesChanged="@(items => Select(key, items))"
+                               Searchable="@(options.Count >= 8)" />
+        }
+    }
+    @if (State.Count > 0)
+    {
+        <span role="status">@string.Join(", ", State.Choices.Values.SelectMany(x => x).Prepend(State.Query).Where(x => !string.IsNullOrWhiteSpace(x)))</span>
+        <AppRowButton OnClick="Clear">@L["Detail_ResetFilters"]</AppRowButton>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public DetailFilterState State { get; set; } = default!;
+    [Parameter, EditorRequired] public Dictionary<string, IReadOnlyList<string>> Options { get; set; } = [];
+    [Parameter] public bool Sortable { get; set; }
+    private IReadOnlyList<AppSelectOption> Orders =>
+    [
+        new("default", L["Detail_DefaultSort"]), new("title", L["Detail_SortAZ"]),
+        new("reverse", L["Detail_SortZA"]), new("newest", L["Detail_Newest"]), new("oldest", L["Detail_Oldest"])
+    ];
+    private Task Sort(string? order) { State.Order = order ?? "default"; return Changed.InvokeAsync(); }
+    [Parameter] public bool Searchable { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+    private string? _open;
+    private Task Search(string? value) { State.Query = value ?? ""; return Changed.InvokeAsync(); }
+    private Task Select(string key, IReadOnlyList<string> items) { State.Choices[key] = items; return Changed.InvokeAsync(); }
+    private Task Clear() { State.Clear(); _open = null; return Changed.InvokeAsync(); }
+}

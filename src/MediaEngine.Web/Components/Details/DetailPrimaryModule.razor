@@ -18,7 +18,7 @@
                     @if (Model.PrimaryModule.Kind is DetailPrimaryModuleKind.Sequence or DetailPrimaryModuleKind.Episodes
                          && Model.SequencePlacement is not null)
                     {
-                        <SequencePlacementPanel Placement="Model.SequencePlacement"
+                        <SequencePlacementPanel Placement="Model.SequencePlacement" Filters="Filters"
                                                 SeriesSource="@(Model.EntityType == DetailEntityType.TvShow ? Model.DescriptionAttribution : null)"
                                                 DetailSurface="true"
                                                 MemberGrid="@(Model.PrimaryModule.Kind == DetailPrimaryModuleKind.Sequence && !VideoFolderWording.IsVideoFolderList(Model.SequencePlacement.ContainerLabel, Model.SequencePlacement.ItemLabel))"
@@ -38,7 +38,7 @@
                             @if (FilteredItems.Any(item => item.CollectionPosition.HasValue))
                             {
                                 <ol class="collection-positions" aria-label="@RowTitle">
-                                    @foreach (var position in FilteredItems.OrderBy(item => item.CollectionPosition).GroupBy(item => item.CollectionPosition))
+                                    @foreach (var position in PageItems.OrderBy(item => item.CollectionPosition).GroupBy(item => item.CollectionPosition))
                                     {
                                         <li class="collection-position">
                                             <span class="collection-position-number">@position.Key</span>
@@ -59,36 +59,21 @@
                             }
                             else
                             {
-                                @foreach (var group in FilteredItems.GroupBy(item => item.EntityType))
-                                {
-                                    var formatName = GroupPageRules.FormatName(group.Key);
-                                    <h3 class="collection-format-heading">
-                                        <AppMaterialIcon Icon="@MediaTypeIcon(group.Key)" Size="AppIconSize.Control20" />
-                                        @formatName
-                                    </h3>
-                                    <GroupMemberGrid AriaLabel="@formatName">
-                                        @{ var position = 0; }
-                                        @foreach (var item in group)
-                                        {
-                                            position++;
-                                            <GroupMemberCell @key="item.Id"
-                                                             Title="@item.Title"
-                                                             Number="@MemberNumber(item, position)"
-                                                             ArtworkUrl="@item.ArtworkUrl"
-                                                             Detail="@item.Year"
-                                                             IsOwned="item.IsOwned"
-                                                             Route="@ResolveRoute(item)"
-                                                             Shape="@GroupPageRules.MemberShape(item.EntityType)"
-                                                             Icon="@MediaTypeIcon(item.EntityType)" />
-                                        }
-                                    </GroupMemberGrid>
-                                }
+                                <GroupMemberGrid AriaLabel="@RowTitle">
+                                    @foreach (var item in PageItems)
+                                    {
+                                        <GroupMemberCell @key="(item.EntityType, item.Id)" Member="@item" Title="@item.Title"
+                                                         Number="@item.SeriesNumber" ArtworkUrl="@item.ArtworkUrl"
+                                                         Detail="@item.Year" IsOwned="item.IsOwned" Route="@ResolveRoute(item)"
+                                                         Shape="@GroupPageRules.MemberShape(item.EntityType)" Icon="@MediaTypeIcon(item.EntityType)" />
+                                    }
+                                </GroupMemberGrid>
                             }
                         }
                         else if (Model.PrimaryModule.Kind == DetailPrimaryModuleKind.CollectionItems)
                         {
                             @* A collection's or Universe's Items scroll in the shared shelf row (wheel, touch swipe, arrows), the one the Home and episode rows use. *@
-                            <MediaShelfScroller ItemCount="@FilteredItems.Count" AriaLabel="@RowTitle">
+                            <MediaShelfScroller ItemCount="@PageItems.Count()" AriaLabel="@RowTitle">
                                 @RailItems
                             </MediaShelfScroller>
                         }
@@ -100,6 +85,14 @@
                         }
                     }
                 </div>
+                @if (Filters is not null && Model.PrimaryModule.Kind is DetailPrimaryModuleKind.Works or DetailPrimaryModuleKind.CollectionItems && PageCount > 1)
+                {
+                    <div class="detail-pagination">
+                        <AppRowButton Disabled="@(PageIndex == 0)" OnClick="@(() => Filters.Page = PageIndex - 1)">@L["Detail_Previous"]</AppRowButton>
+                        <span role="status">@(PageIndex + 1) / @PageCount</span>
+                        <AppRowButton Disabled="@(PageIndex + 1 >= PageCount)" OnClick="@(() => Filters.Page = PageIndex + 1)">@L["Detail_Next"]</AppRowButton>
+                    </div>
+                }
                 @if (ShowOwnedLine)
                 {
                     <DetailOwnedLine Text="@OwnedLineText" />
@@ -111,6 +104,7 @@
 
 @code {
     [Parameter, EditorRequired] public DetailPageViewModel Model { get; set; } = default!;
+    [Parameter] public DetailFilterState? Filters { get; set; }
     [Parameter] public DetailEntityType? Format { get; set; }
     [Parameter] public Guid? SelectedSeasonId { get; set; }
     [Parameter] public EventCallback<Guid> OnSeasonSelected { get; set; }
@@ -137,21 +131,25 @@
 
     private IReadOnlyList<MediaGroupingItemViewModel> AllItems => GroupPageRules.OwnedMembers(Model);
 
+    private int PageCount => (FilteredItems.Count + DetailFilterState.PageSize - 1) / DetailFilterState.PageSize;
+    private int PageIndex => Math.Clamp(Filters?.Page ?? 0, 0, Math.Max(0, PageCount - 1));
+    private IEnumerable<MediaGroupingItemViewModel> PageItems => Filters is null ? FilteredItems :
+        FilteredItems.Skip(PageIndex * DetailFilterState.PageSize).Take(DetailFilterState.PageSize);
     private IReadOnlyList<MediaGroupingItemViewModel> FilteredItems
     {
         get
         {
-            var filtered = AllItems
+            var filtered = (Filters?.Members(AllItems) ?? AllItems)
                 .Where(item => Format is null || item.EntityType == Format)
                 .Where(item => _selectedLane == "all" || string.Equals(ResolveLane(item), _selectedLane, StringComparison.OrdinalIgnoreCase))
                 .Where(item => _selectedRole == "all" || item.Roles.Contains(_selectedRole, StringComparer.OrdinalIgnoreCase));
 
-            if (ShowWorksTools)
+            if (ShowWorksTools && Filters is null)
             {
                 return PersonWorksOrdering.Apply(filtered, _worksSort, _worksFind);
             }
 
-            return Model.PrimaryModule.Kind == DetailPrimaryModuleKind.CollectionItems
+            return Filters is not null || Model.PrimaryModule.Kind == DetailPrimaryModuleKind.CollectionItems
                 ? filtered.ToList()
                 : filtered.OrderBy(item => item.Title, StringComparer.OrdinalIgnoreCase).ToList();
         }
@@ -217,7 +215,7 @@
     private bool ShowWorksTools => IsPersonSurface
         && Model.PrimaryModule.Kind == DetailPrimaryModuleKind.Works
         && AllItems.Count > 1;
-    private bool ShowModuleControls => ShowRoleFilter || ShowLaneFilters || ShowWorksTools;
+    private bool ShowModuleControls => Filters is null && (ShowRoleFilter || ShowLaneFilters || ShowWorksTools);
 
     private RenderFragment? ModuleControls => !ShowHeader || !ShowModuleControls ? null : __builder =>
     {
@@ -283,7 +281,7 @@
 
     private RenderFragment RailItems => __builder =>
     {
-        foreach (var item in FilteredItems)
+        foreach (var item in PageItems)
         {
             <a class="@ItemClass(item)" href="@ResolveRoute(item)">
                 <span class="tl-detail-primary-module__art">

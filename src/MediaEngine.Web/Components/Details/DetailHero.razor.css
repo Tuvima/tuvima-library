@@ -71,7 +71,7 @@
 }
 
 /* A group's facts as pills in words (square corners, as every pill). */
-.group-formats, .group-feature {
+.group-feature {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -91,43 +91,7 @@
     white-space: nowrap;
 }
 
-:is(.group-formats, .group-feature) ::deep button {
-    justify-content: center;
-    gap: var(--tl-space-1);
-    min-height: 48px;
-    min-width: 48px;
-    padding: var(--tl-space-2);
-    border-radius: var(--tl-radius-md);
-    background: var(--tl-bg-surface);
-}
 
-.group-formats ::deep button[aria-pressed="true"] {
-    background: var(--tl-accent-primary-active);
-    color: var(--tl-text-on-accent);
-}
-
-.tl-detail-group-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.tl-detail-group-pill {
-    padding: 2px 9px;
-    border-radius: var(--tl-radius-pill);
-    background: color-mix(in srgb, var(--tl-text-primary) 14%, transparent);
-    color: var(--tl-text-secondary);
-    font-size: var(--tl-type-caption-size);
-    line-height: 1.5;
-}
-
-.tl-detail-group-pill--type {
-    background: var(--tl-accent-primary-soft);
-    color: var(--tl-accent-primary-hover);
-}
 
 /* Detail-only presentation. Native markup is scoped here; retained ::deep
    crosses an existing C# renderer or shared/third-party control boundary. */
@@ -322,7 +286,7 @@
 :where(.tl-detail-page) .tl-detail-hero__overview-link {
     display: inline-block;
     margin-top: 0.45rem;
-    color: color-mix(in srgb, var(--tl-detail-primary, var(--tl-accent-primary)) 82%, var(--tl-text-on-accent));
+    color: var(--tl-text-primary);
     font-size: var(--tl-type-control-size);
     font-weight: var(--tl-type-control-weight);
     text-decoration: none;
@@ -390,12 +354,12 @@
 
 @media (width < 840px) {
 :where(.tl-detail-page) .tl-detail-hero--person .tl-detail-person-portrait {
-        top: calc(var(--app-topbar-height, 65px) + 1rem);
-        right: 1.25rem;
-        width: min(42vw, 12rem);
-        height: auto;
-        max-height: 36svh;
-        transform: none;
+        top: 3rem;
+        right: 50%;
+        width: min(50vw, 18rem);
+        height: min(33svh, 17rem);
+        max-height: none;
+        transform: translateX(50%);
     }
 }
 
@@ -465,3 +429,9 @@
     color: var(--tl-text-on-accent) !important;
     box-shadow: var(--tl-shadow-focus) !important;
 }
+
+.tl-detail-collection-artwork:has(.cover-controls) { pointer-events: auto; touch-action: pan-y pinch-zoom; }
+.cover-controls { position: absolute; inset: 50% 0 auto; transform: translateY(-50%); display: flex; justify-content: space-between; pointer-events: none; }
+.cover-controls ::deep button { pointer-events: auto; min-width: 48px; min-height: 48px; border-radius: 50%; color: var(--tl-text-on-accent); background: var(--tl-scrim-dark-5); }
+.group-feature a { display: grid; gap: .2rem; font-size: var(--tl-type-subheading-size); }
+.group-feature a small { font-size: var(--tl-type-secondary-size); color: var(--tl-text-secondary); }
