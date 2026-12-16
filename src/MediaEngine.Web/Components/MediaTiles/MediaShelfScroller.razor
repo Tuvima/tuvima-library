@@ -5,11 +5,19 @@
 @inject IStringLocalizer<SharedStrings> L
 <div class="media-tile-shelf-track @Class" role="group" aria-label="@AriaLabel">
     <div class="media-tile-shelf-arrow-slot media-tile-shelf-arrow-slot-left">
-        @if (ItemCount > 1 && !_atStart) { <AppIconButton Icon="@AppMaterialIcons.Filled.ChevronLeft" Class="media-tile-shelf-arrow" aria-label="@L["MediaShelfScroller_ScrollLeft"].Value" OnClick="@(() => ScrollAsync("left"))" /> }
+        @if (ShowArrows)
+        {
+            <AppIconButton Icon="@AppMaterialIcons.Outlined.ChevronLeft" Class="media-tile-shelf-arrow app-carousel-arrow"
+                           Disabled="@_atStart" AriaLabel="@L["MediaShelfScroller_ScrollLeft"].Value" OnClick="@(() => ScrollAsync("left"))" />
+        }
     </div>
     <div class="media-tile-shelf-window"><div class="media-tile-shelf-scroll" @ref="_scrollRef">@ChildContent</div></div>
     <div class="media-tile-shelf-arrow-slot media-tile-shelf-arrow-slot-right">
-        @if (ItemCount > 1 && !_atEnd) { <AppIconButton Icon="@AppMaterialIcons.Filled.ChevronRight" Class="media-tile-shelf-arrow" aria-label="@L["MediaShelfScroller_ScrollRight"].Value" OnClick="@(() => ScrollAsync("right"))" /> }
+        @if (ShowArrows)
+        {
+            <AppIconButton Icon="@AppMaterialIcons.Outlined.ChevronRight" Class="media-tile-shelf-arrow app-carousel-arrow"
+                           Disabled="@_atEnd" AriaLabel="@L["MediaShelfScroller_ScrollRight"].Value" OnClick="@(() => ScrollAsync("right"))" />
+        }
     </div>
 </div>
 @code {
@@ -23,6 +31,7 @@
     private DotNetObjectReference<MediaShelfScroller>? _reference;
     private int _measuredCount = -1;
     private bool _atStart = true, _atEnd = true, _disposed;
+    private bool ShowArrows => ItemCount > 1 && !(_atStart && _atEnd);
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_disposed || (!firstRender && _measuredCount == ItemCount)) return;

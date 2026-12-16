@@ -70,20 +70,7 @@
         align-items: center;
         justify-content: center;
         color: var(--tl-text-primary);
-        opacity: 0.88;
-        transition: opacity 0.18s ease, transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
-        background: color-mix(in srgb, var(--tl-bg-root) 82%, transparent);
-        border: 1px solid var(--tl-wash-light-5);
-        border-radius: var(--tl-radius-md);
-        box-shadow: 0 14px 32px var(--tl-scrim-dark-3);
         backdrop-filter: blur(14px);
-    }
-
-    .media-tile-shelf-track:hover ::deep .media-tile-shelf-arrow {
-        opacity: 1;
-        background: color-mix(in srgb, var(--tl-bg-shell) 94%, transparent);
-        border-color: color-mix(in srgb, var(--tl-accent-primary) 58%, transparent);
-        transform: scale(1.04);
     }
 
     ::deep .media-tile-shelf-arrow .tl-icon-root {

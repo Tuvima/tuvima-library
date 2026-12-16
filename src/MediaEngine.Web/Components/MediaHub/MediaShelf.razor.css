@@ -49,17 +49,7 @@
 }
 
 ::deep .media-tile-shelf-arrow {
-    width: 44px !important;
-    min-width: 44px !important;
-    height: 48px !important;
-    border-radius: 8px !important;
-    opacity: 0 !important;
     pointer-events: auto;
-}
-
-::deep .media-tile-shelf-track:hover .media-tile-shelf-arrow,
-::deep .media-tile-shelf-track:focus-within .media-tile-shelf-arrow {
-    opacity: 1 !important;
 }
 
 ::deep .media-tile.is-landscape {
