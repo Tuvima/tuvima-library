@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1398 registrations
+# 1399 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -261,6 +261,7 @@ Scoped    MediaEngine.Application.ItemCanonical.ItemRetailMatchMovePreviewServic
 Scoped    MediaEngine.Application.ItemCanonical.ItemVideoOrderService -> MediaEngine.Application.ItemCanonical.ItemVideoOrderService
 Scoped    MediaEngine.Application.ItemCanonical.ItemVideoSeriesService -> MediaEngine.Application.ItemCanonical.ItemVideoSeriesService
 Scoped    MediaEngine.Application.ItemCanonical.ItemWikidataMatchService -> MediaEngine.Application.ItemCanonical.ItemWikidataMatchService
+Scoped    MediaEngine.Application.ItemCanonical.RetailShowVerification -> MediaEngine.Application.ItemCanonical.RetailShowVerification
 Singleton MediaEngine.Application.Libraries.ExcludedFileService -> MediaEngine.Application.Libraries.ExcludedFileService
 Singleton MediaEngine.Application.Libraries.FolderFirstCheckService -> MediaEngine.Application.Libraries.FolderFirstCheckService
 Singleton MediaEngine.Application.Libraries.FolderJobService -> MediaEngine.Application.Libraries.FolderJobService

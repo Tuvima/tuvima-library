@@ -209,7 +209,7 @@ internal sealed partial class DetailCompositionOrchestrator
             entityType == DetailEntityType.TvEpisode ? [] : ownedCoverUrls,
             ownedFormats.Count,
             detail.ArtworkSource,
-            episodeSeriesLogoUrl);
+            episodeSeriesLogoUrl, HideLogo(workId, preferredAssetId, episodeShowId));
         var mediaGroups = await BuildWorkMediaGroupsAsync(workId, entityType, profileId, ct);
         var heroProgress = BuildHeroProgress(entityType, detail.Runtime, ownedFormats)
             ?? BuildAudiobookHeroProgress(entityType, detail.Runtime, mediaGroups);

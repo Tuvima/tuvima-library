@@ -179,7 +179,7 @@ internal sealed partial class DetailCompositionOrchestrator
             SourceLinks = personSourceLinks,
             PersonDetails = BuildPersonDetails(person, displayRoles, wikipediaUrl, aliases, aliasHeadshots, groupMembers, memberOfGroups),
             Facts = BuildPersonFacts(person, displayRoles),
-            Artwork = BuildArtwork(entityType, background, banner, null, null, portrait, new Dictionary<string, string>(), relatedArt, 0, null, logo),
+            Artwork = BuildArtwork(entityType, background, banner, null, null, portrait, new Dictionary<string, string>(), relatedArt, 0, null, logo, HideLogo(personId)),
             Metadata = BuildPersonMetadata(displayRoles, ownedWorkCount)
                 .Concat(personTags.Select(tag => new MetadataPill { Label = tag, Kind = "custom_tag" }))
                 .ToList(),

@@ -58,14 +58,14 @@ public static partial class MetadataEndpoints
                     {
                         return Results.Ok(new TvMatchBrowserShowsDto(string.Empty, []));
                     }
-                    var ownName = await ReadTvdbShowNameAsync(tvdb, currentShowId, own, ct);
+                    var (ownName, overview) = await ReadTvdbShowTextAsync(tvdb, currentShowId, own, ct);
                     var row = new System.Text.Json.Nodes.JsonObject
                     {
                         ["tvdb_id"] = currentShowId,
                         ["name"] = ownName,
                         ["year"] = own["year"]?.ToString(),
                         ["image_url"] = own["image"]?.ToString(),
-                        ["overview"] = own["overview"]?.ToString(),
+                        ["overview"] = overview,
                     };
                     return Results.Ok(new TvMatchBrowserShowsDto(string.Empty,
                         TvMatchBrowserMapper.MapShows(new System.Text.Json.Nodes.JsonArray(row), currentShowId)));
@@ -100,10 +100,10 @@ public static partial class MetadataEndpoints
                 {
                     return ApiErrors.NotFound("That show is no longer on TheTVDB.");
                 }
-                var name = await ReadTvdbShowNameAsync(tvdb, seriesId, show, ct);
+                var (name, overview) = await ReadTvdbShowTextAsync(tvdb, seriesId, show, ct);
                 return Results.Ok(new TvMatchBrowserSeasonsDto(seriesId, name,
                     TvMatchBrowserMapper.MapSeasons(show, seriesId, context.CurrentSeasonId, context.Order),
-                    TvMatchBrowserMapper.GenreText(show), TvdbText(show, "overview"), TvdbText(show, "year"), TvdbText(show, "image")));
+                    TvMatchBrowserMapper.GenreText(show), overview, TvdbText(show, "year"), TvdbText(show, "image")));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -138,7 +138,7 @@ public static partial class MetadataEndpoints
                 {
                     return ApiErrors.NotFound($"Season {seasonNumber} is not in this show's default TheTVDB order.");
                 }
-                var name = await ReadTvdbShowNameAsync(tvdb, seriesId, show, ct);
+                var (name, _) = await ReadTvdbShowTextAsync(tvdb, seriesId, show, ct);
                 var ordered = await tvdb.GetAllPagesAsync("tvdb", "series_episodes",
                     ProviderApiClient.Args(("id", seriesId), ("season_type", context.Order), ("lang", "eng")), ct);
                 var inSeason = TvMatchBrowserMapper.SelectSeasonEpisodes(ordered, season);
@@ -188,7 +188,7 @@ public static partial class MetadataEndpoints
                 {
                     return ApiErrors.NotFound("That show is no longer on TheTVDB.");
                 }
-                var name = await ReadTvdbShowNameAsync(tvdb, seriesId, show, ct);
+                var (name, _) = await ReadTvdbShowTextAsync(tvdb, seriesId, show, ct);
                 var ordered = await tvdb.GetAllPagesAsync("tvdb", "series_episodes",
                     ProviderApiClient.Args(("id", seriesId), ("season_type", context.Order), ("lang", "eng")), ct);
                 var found = TvMatchBrowserMapper.FindByAbsoluteNumber(
@@ -242,10 +242,12 @@ public static partial class MetadataEndpoints
             await ValueAsync("episode", BridgeIdKeys.TvdbEpisodeId), order);
     }
 
-    private static async Task<string> ReadTvdbShowNameAsync(
+    private static async Task<(string Name, string? Overview)> ReadTvdbShowTextAsync(
         ProviderApiClient tvdb, string seriesId, System.Text.Json.Nodes.JsonNode show, CancellationToken ct)
     {
         var english = await tvdb.GetAsync("tvdb", "series_translation", ProviderApiClient.Args(("id", seriesId)), ct);
-        return TvdbText(english, "name") ?? TvdbText(show, "name") ?? $"TheTVDB series {seriesId}";
+        var overview = TvdbText(english, "overview")
+            ?? (TvdbText(show, "originalLanguage") is null or "eng" or "en" ? TvdbText(show, "overview") : null);
+        return (TvdbText(english, "name") ?? TvdbText(show, "name") ?? $"TheTVDB series {seriesId}", overview);
     }
 }

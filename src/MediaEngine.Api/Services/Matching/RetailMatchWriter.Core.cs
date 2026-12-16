@@ -98,9 +98,9 @@ public sealed partial class RetailMatchWriter
             return ItemCanonicalOutcome.BadRequest("A valid provider ID is required for a retail replacement.");
         }
 
-        if (!IsRetailProviderAllowed(context.MediaType, request.ProviderName, providerId))
+        if (!IsRetailProviderAllowed(context.MediaType, request.ProviderName, providerId, request.TargetFieldGroup))
         {
-            return ItemCanonicalOutcome.BadRequest("Television retail matches must use TheTVDB. Match the show to TheTVDB before selecting a season or episode.");
+            return ItemCanonicalOutcome.BadRequest("Choose TheTVDB or TMDB for a show. Seasons and episodes require TheTVDB.");
         }
 
         var policy = ResolveTargetPolicy(context.MediaType, request.TargetKind, request.TargetFieldGroup);
@@ -117,9 +117,18 @@ public sealed partial class RetailMatchWriter
 
         // A TV show match also swaps the show's poster before the save returns (universal editor v2, D6), taking it from the
         // verified TheTVDB record so a rematch is visible at once instead of after the background job.
+        var tvdb = shows.Tvdb;
         string? verifiedShowPosterUrl = null;
         var isTvShowMatch = policy.MediaType == MediaType.TV.ToString() && policy.TargetFieldGroup == "show";
-        if (isTvShowMatch)
+        if (isTvShowMatch && providerId == WellKnownProviders.Tmdb)
+        {
+            var (configured, series) = await shows.ReadTmdbAsync(request.ProviderItemId, ct);
+            if (!configured) return ItemCanonicalOutcome.BadRequest("Connect TMDB in Settings before matching a show.");
+            if (series?["id"]?.ToString() != request.ProviderItemId || string.IsNullOrWhiteSpace(series["name"]?.ToString()))
+                return ItemCanonicalOutcome.BadRequest("TMDB could not verify this show. Search again before applying it.");
+            verifiedShowPosterUrl = TmdbRetailClient.PosterUrl(series["poster_path"]?.ToString());
+        }
+        else if (isTvShowMatch)
         {
             if (!tvdb.IsConfigured("tvdb"))
             {
@@ -162,6 +171,10 @@ public sealed partial class RetailMatchWriter
             .Where(kv => policy.BridgeIdKeys.Contains(kv.Key, StringComparer.OrdinalIgnoreCase)
                          && !string.IsNullOrWhiteSpace(kv.Value))
             .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+
+        // A cross-reference is not a second chosen show identity.
+        if (isTvShowMatch)
+            selectedBridgeIds.Remove(providerId == WellKnownProviders.Tmdb ? BridgeIdKeys.TvdbId : BridgeIdKeys.TmdbId);
 
         if (IsGenericTvChildPolicy(policy))
         {

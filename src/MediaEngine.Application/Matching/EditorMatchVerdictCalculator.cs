@@ -378,8 +378,9 @@ public sealed class EditorMatchVerdictCalculator(MatchVerdictSettings settings)
     {
         var words = new List<string>();
         var current = new System.Text.StringBuilder();
-        foreach (var ch in text.Replace("&", " and ", StringComparison.Ordinal))
+        foreach (var ch in text.Normalize(System.Text.NormalizationForm.FormD).Replace("&", " and ", StringComparison.Ordinal))
         {
+            if (char.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
             if (char.IsLetterOrDigit(ch))
             {
                 current.Append(char.ToLowerInvariant(ch));

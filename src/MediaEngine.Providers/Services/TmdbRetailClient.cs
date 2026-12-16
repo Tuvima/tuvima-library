@@ -9,6 +9,10 @@ public sealed record TmdbShowSearchResult(string? TvId, string? PosterPath, stri
 
 public sealed class TmdbRetailClient
 {
+    public static string? PosterUrl(string? path) =>
+        path is { Length: > 1 } && path[0] == '/' && !path.AsSpan(1).Contains('/')
+            ? "https://image.tmdb.org/t/p/original" + path : null;
+
     public async Task<JsonNode?> FetchPersonDetailsAsync(int personId, string apiKey, CancellationToken ct)
     {
         if (personId <= 0 || string.IsNullOrWhiteSpace(apiKey))

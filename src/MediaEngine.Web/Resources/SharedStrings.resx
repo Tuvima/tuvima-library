@@ -1271,6 +1271,54 @@
   <data name="ExtrasSection_FileNotFound" xml:space="preserve">
     <value>File not found</value>
   </data>
+  <data name="Art_Search" xml:space="preserve">
+    <value>Search providers</value>
+  </data>
+  <data name="Art_Source" xml:space="preserve">
+    <value>Search in</value>
+  </data>
+  <data name="Art_Title" xml:space="preserve">
+    <value>Title or artist</value>
+  </data>
+  <data name="Art_Logo" xml:space="preserve">
+    <value>Show logo over background</value>
+  </data>
+  <data name="Art_LogoHelp" xml:space="preserve">
+    <value>Turn this off if the background already includes the logo.</value>
+  </data>
+  <data name="Art_Provider" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="Art_All" xml:space="preserve">
+    <value>All providers</value>
+  </data>
+  <data name="Art_NoResults" xml:space="preserve">
+    <value>No pictures found. Try another title or source.</value>
+  </data>
+  <data name="Art_TV" xml:space="preserve">
+    <value>TV shows</value>
+  </data>
+  <data name="Art_SearchHelp" xml:space="preserve">
+    <value>Search for any title. Choosing artwork leaves your match unchanged.</value>
+  </data>
+  <data name="Art_Matched" xml:space="preserve">
+    <value>Browse matched artwork</value>
+  </data>
+  <data name="Art_Use" xml:space="preserve">
+    <value>Use artwork</value>
+  </data>
+  <data name="Art_Error" xml:space="preserve">
+    <value>Artwork could not be saved. Try again.</value>
+  </data>
+  <data name="Art_Failed" xml:space="preserve">
+    <value>Unavailable providers — {0}</value>
+  </data>
+  <data name="CollectionPositions_RestoreOne" xml:space="preserve">
+    <value>Return to rule order</value>
+  </data>
+  <data name="CollectionPositions_Pairing" xml:space="preserve">
+    <value>Matching books and audiobooks share a number. Split a pair to keep it separate. New titles follow your rules.</value>
+  </data>
   <data name="EditorArtworkTool_Artwork" xml:space="preserve">
     <value>Artwork</value>
   </data>
@@ -18640,7 +18688,7 @@
     <value>Trakt</value>
   </data>
   <data name="ShowOrder_Title" xml:space="preserve">
-    <value>Episode order</value>
+    <value>Check episode numbering</value>
   </data>
   <data name="ShowOrder_Help" xml:space="preserve">
     <value>Compare your files with TheTVDB. Applying this order changes how this show is matched. Your files and playback progress stay in place.</value>

@@ -643,7 +643,7 @@ internal sealed partial class DetailCompositionOrchestrator
             allowChildArtworkFallback ? relatedArt : [],
             0,
             null,
-            collectionLogo);
+            collectionLogo, HideLogo(collectionId, rootWorkId));
         var collectionTitle = ResolveDisplayOverride(displayOverrides, "title") ?? ResolveCollectionTitle(entityType, row.DisplayName, rootValues, values);
         var sequenceCollectionId = manifest?.CollectionId ?? collectionId;
         var seasonArtwork = entityType == DetailEntityType.TvShow

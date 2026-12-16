@@ -7,9 +7,23 @@ namespace MediaEngine.Application.Tests;
 public sealed class ItemCanonicalTvProviderTests
 {
     [Fact]
-    public void TelevisionRetailApply_RequiresTvdbNameAndProviderId()
+    public void TmdbShowRequiresItsOwnPositiveShowIdAndRejectsEpisodes()
+    {
+        var policy = new CanonicalTargetPolicy("TV", "container", "show",
+            [MetadataFieldConstants.ShowName], [], [BridgeIdKeys.TmdbId], [], [], true, true, true);
+        var ids = new Dictionary<string, string> { [BridgeIdKeys.TmdbId] = "123" };
+        Assert.True(RetailCandidateRules.IsRetailCandidateCompatible(policy, "tmdb", "123", ids, out _));
+        Assert.False(RetailCandidateRules.IsRetailCandidateCompatible(policy, "tmdb", "456", ids, out _));
+        ids[BridgeIdKeys.TmdbEpisodeId] = "789";
+        Assert.False(RetailCandidateRules.IsRetailCandidateCompatible(policy, "tmdb", "123", ids, out _));
+    }
+
+    [Fact]
+    public void TelevisionRetailApply_RestrictsTmdbToManualShowScope()
     {
         Assert.True(RetailCandidateRules.IsRetailProviderAllowed("TV", "tvdb", WellKnownProviders.Tvdb));
+        Assert.True(RetailCandidateRules.IsRetailProviderAllowed("TV", "tmdb", WellKnownProviders.Tmdb, "show"));
+        Assert.False(RetailCandidateRules.IsRetailProviderAllowed("TV", "tmdb", WellKnownProviders.Tmdb, "show_episode"));
         Assert.False(RetailCandidateRules.IsRetailProviderAllowed("TV", "tmdb", WellKnownProviders.Tmdb));
         Assert.False(RetailCandidateRules.IsRetailProviderAllowed("TV", "tvdb", WellKnownProviders.Tmdb));
         Assert.False(RetailCandidateRules.IsRetailProviderAllowed("TV", "tmdb", WellKnownProviders.Tvdb));

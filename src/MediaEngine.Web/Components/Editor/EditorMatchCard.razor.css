@@ -2,9 +2,9 @@
 .tl-mcard {
     display: flex;
     flex-direction: column;
-    gap: var(--tl-space-4);
+    gap: var(--tl-space-3);
     min-width: 0;
-    padding: var(--tl-space-5);
+    padding: var(--tl-space-3);
     border: 1px solid var(--tl-divider);
     border-radius: var(--tl-radius-md);
     background: var(--tl-bg-surface);
@@ -12,7 +12,7 @@
 
 .tl-mcard__top {
     display: flex;
-    gap: var(--tl-space-5);
+    gap: var(--tl-space-3);
     min-width: 0;
 }
 
@@ -22,8 +22,8 @@
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    width: 140px;
-    height: 210px;
+    width: 104px;
+    height: 156px;
     overflow: hidden;
     border-radius: var(--tl-radius-sm);
     background: var(--tl-bg-surface-raised);
@@ -52,7 +52,17 @@
     min-width: 0;
 }
 
+.tl-mcard__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tl-space-1) var(--tl-space-2);
+}
+
 .tl-mcard__title {
+    flex: 1 1 8rem;
+    min-width: 0;
     margin: 0;
     font-size: var(--tl-type-subheading-size);
     font-weight: var(--tl-type-subheading-weight);

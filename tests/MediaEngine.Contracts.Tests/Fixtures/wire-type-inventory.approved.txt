@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1714; api=0; web-client=56
+# scopes: contracts=1716; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -459,6 +459,7 @@
   EntityId: System.Guid | json=entityId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EntityType: System.String | json=entityType | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Variants: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Artwork.ArtworkEntityVariantDto> | json=variants | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  LogoVisible: System.Boolean | json=logoVisible | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   SupportedRoles: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Artwork.ArtworkRoleDescriptorDto> | json=supportedRoles | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Artwork.ArtworkFromUrlRequest
@@ -534,6 +535,18 @@
   PresentationKey: System.String | json=presentationKey | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   IsDefault: System.Boolean | json=isDefault | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   SupportsAutomatic: System.Boolean | json=supportsAutomatic | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
+[contracts] MediaEngine.Contracts.Artwork.ArtworkSearchDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Images: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Artwork.ArtworkSearchImageDto> | json=images | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FailedProviders: System.Collections.Generic.IReadOnlyList<System.String> | json=failedProviders | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
+[contracts] MediaEngine.Contracts.Artwork.ArtworkSearchImageDto
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Provider: System.String | json=provider | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Title: System.String | json=title | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Url: System.String | json=url | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Preview: System.String | json=preview | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Artwork.ArtworkUsageFilter
   kind=enum | converter=default | number-handling=default | unmapped=default
@@ -2262,13 +2275,14 @@
 
 [contracts] MediaEngine.Contracts.Collections.CollectionResolvedItemDto
   kind=class | converter=default | number-handling=default | unmapped=default
+  FormatIdentity: System.String | json=format_identity | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EntityId: System.Guid | json=entity_id | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Title: System.String | json=title | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Creator: System.String | json=creator | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   MediaType: System.String | json=media_type | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   CoverUrl: System.String | json=cover_url | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Year: System.String | json=year | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"entity_id":"11111111-2222-3333-4444-555555555555","title":"sample","creator":"sample","media_type":"sample","cover_url":"sample","year":"sample"}
+  sample={"format_identity":"sample","entity_id":"11111111-2222-3333-4444-555555555555","title":"sample","creator":"sample","media_type":"sample","cover_url":"sample","year":"sample"}
 
 [contracts] MediaEngine.Contracts.Collections.CollectionRuleDefinitionDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -16626,13 +16640,14 @@
 
 [web-client] MediaEngine.Web.Models.ViewDTOs.CollectionResolvedItemViewModel
   kind=class | converter=default | number-handling=default | unmapped=default
+  FormatIdentity: System.String | json=formatIdentity | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EntityId: System.Guid | json=entityId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Title: System.String | json=title | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Creator: System.String | json=creator | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   MediaType: System.String | json=mediaType | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   CoverUrl: System.String | json=coverUrl | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Year: System.String | json=year | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
-  sample={"entityId":"11111111-2222-3333-4444-555555555555","title":"sample","creator":"sample","mediaType":"sample","coverUrl":"sample","year":"sample"}
+  sample={"formatIdentity":"sample","entityId":"11111111-2222-3333-4444-555555555555","title":"sample","creator":"sample","mediaType":"sample","coverUrl":"sample","year":"sample"}
 
 [web-client] MediaEngine.Web.Models.ViewDTOs.CollectionRuleDefinitionViewModel
   kind=class | converter=default | number-handling=default | unmapped=default

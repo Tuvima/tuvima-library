@@ -357,6 +357,7 @@ public sealed class EditorPhoneTabsTests : AsyncBunitContext
         var preview = new ArtworkEditPreview();
         var picker = new ArtworkPickerSession(api, editor.Session, editor.Fields, preview, ArtworkChangeSavers.For(api));
         await editor.Flow.SelectToolAsync(EditTool.Artwork);
+        await editor.Mode.ShowSectionAsync(EditingSection.Artwork, "CoverArt");
         return Render<EditorArtworkTool>(parameters => parameters
             .Add(tool => tool.Mode, editor.Mode)
             .Add(tool => tool.Picker, picker)
@@ -364,7 +365,7 @@ public sealed class EditorPhoneTabsTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task OnAPhone_ArtworkIsMarkedForTouch_AndAddArtworkOpensAFullScreenStepWithAWayBack()
+    public async Task OnAPhone_ArtworkIsMarkedForTouch_AndAddArtworkOpensAMenu()
     {
         var cut = await RenderArtworkAsync(phone: true);
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".tl-art-picker__version")));
@@ -374,9 +375,10 @@ public sealed class EditorPhoneTabsTests : AsyncBunitContext
 
         cut.Find("button.tl-art-picker__add").Click();
 
-        var step = cut.WaitForElement(".tl-art-picker__add-panel--step");
-        Assert.Equal("true", step.GetAttribute("data-artwork-step"));
-        cut.Find(".tl-art-picker__step-bar .tl-art-picker__back").Click();
+        Assert.Empty(cut.FindAll(".tl-art-picker__add-panel"));
+        cut.FindAll("[role=menuitem]").Single(i => i.TextContent.Trim() == "Search providers").Click();
+        cut.WaitForElement(".art-search");
+        cut.Find(".tl-art-picker__back").Click();
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".tl-art-picker__add-panel")));
     }
 
@@ -391,7 +393,7 @@ public sealed class EditorPhoneTabsTests : AsyncBunitContext
         Assert.NotNull(cut.Find(".tl-art-picker__preview .tl-art-picker__current"));
         Assert.NotNull(cut.Find(".tl-art-picker__source-line"));
         Assert.NotNull(cut.Find("button.tl-art-picker__add"));
-        Assert.NotNull(cut.Find("button.tl-art-picker__refresh"));
+        Assert.Empty(cut.FindAll("button.tl-art-picker__refresh"));
         var html = cut.Markup;
         Assert.True(html.IndexOf("tl-art-picker__tabs", StringComparison.Ordinal) < html.IndexOf("tl-art-picker__preview", StringComparison.Ordinal));
         Assert.True(html.IndexOf("tl-art-picker__preview", StringComparison.Ordinal) < html.IndexOf("tl-art-picker__carousel", StringComparison.Ordinal));
@@ -416,12 +418,8 @@ public sealed class EditorPhoneTabsTests : AsyncBunitContext
         var cut = await RenderArtworkAsync(phone: true);
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".tl-art-picker__version")));
         cut.Find("button.tl-art-picker__add").Click();
-        cut.WaitForElement(".tl-art-picker__sources");
-
-        cut.FindAll(".tl-art-picker__sources .app-segmented-control__item").Single(item => item.TextContent.Trim() == "Upload").Click();
-
-        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-artwork-photos]")));
-        var inputs = cut.FindAll(".tl-art-picker__phone-sources input[type='file']");
+        Assert.Contains("Choose a photo", cut.Markup);
+        var inputs = cut.FindAll(".tl-art-picker__actions input[type='file']");
         Assert.Equal(2, inputs.Count);
         Assert.All(inputs, input => Assert.Equal("image/jpeg,image/png", input.GetAttribute("accept")));
         Assert.Single(inputs, input => input.GetAttribute("capture") == "environment");
@@ -436,7 +434,7 @@ public sealed class EditorPhoneTabsTests : AsyncBunitContext
 
         cut.Find("button.tl-art-picker__add").Click();
 
-        cut.WaitForElement(".tl-art-picker__add-panel");
+        cut.WaitForElement(".tl-art-picker__actions [role=menu]");
         Assert.Empty(cut.FindAll(".tl-art-picker__add-panel--step"));
         Assert.Empty(cut.FindAll("[data-artwork-camera]"));
     }
@@ -462,7 +460,8 @@ public sealed class EditorPhoneTabsTests : AsyncBunitContext
         cut.WaitForElement("[data-artwork-retry]");
 
         // The provider cannot be reached either: its sentence replaces the one about the saved pictures, so Try again for them would be misleading.
-        cut.Find("button.tl-art-picker__refresh").Click();
+        cut.Find("button.tl-art-picker__add").Click();
+        cut.FindAll("[role=menuitem]").Single(i => i.TextContent.Trim() == "Browse matched artwork").Click();
 
         cut.WaitForAssertion(() => Assert.Contains("Provider artwork could not be loaded", cut.Find(".tl-art-picker__message").TextContent, StringComparison.Ordinal));
         Assert.Empty(cut.FindAll("[data-artwork-retry]"));

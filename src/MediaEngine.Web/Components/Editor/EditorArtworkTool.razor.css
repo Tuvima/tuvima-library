@@ -23,18 +23,23 @@
 }
 
 
-/* ---- Top row: one pill per kind of picture with its count (they scroll sideways when there are too many), Add artwork and Refresh on the right ---- */
+/* Scrollable role tabs and source menu. */
 
 .tl-art-picker__top {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--tl-space-3);
     min-width: 0;
 }
 
 .tl-art-picker__tabs {
-    display: flex;
-    flex: 1 1 auto;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    justify-content: start;
+    flex: 1 1 20rem;
+    max-width: 100%;
     align-items: center;
     gap: 6px;
     min-width: 0;
@@ -49,9 +54,10 @@
     gap: var(--tl-space-2);
     box-sizing: border-box;
     min-height: 2.25rem;
-    padding: 0 14px;
-    border: 1px solid var(--tl-border-default);
-    border-radius: var(--tl-radius-round);
+    padding: 0 var(--tl-space-2);
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
     color: var(--tl-text-secondary);
     font-size: var(--tl-font-size-md);
     font-weight: var(--tl-font-weight-medium, 500);
@@ -69,7 +75,7 @@
 
 .tl-art-picker__face--role.is-active {
     border-color: var(--tl-accent-primary);
-    background: var(--tl-accent-primary-soft);
+    background: transparent;
     color: var(--tl-text-primary);
 }
 
@@ -85,10 +91,7 @@
     gap: var(--tl-space-2);
 }
 
-.tl-art-picker__action {
-    flex: 0 0 auto;
-    white-space: nowrap;
-}
+
 
 /* One plain line under the top row: what failed, with Try again. */
 .tl-art-picker__failure {
@@ -455,8 +458,13 @@
 /* The tabs scroll sideways on their own line; Add artwork and Refresh sit under them, each a 44 px target. */
 .tl-art-picker--phone .tl-art-picker__top {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     gap: var(--tl-space-2);
+}
+
+.tl-art-picker--phone .tl-art-picker__tabs {
+    flex: none;
 }
 
 .tl-art-picker--phone .tl-art-picker__face--role {
@@ -470,41 +478,3 @@
 .tl-art-picker--phone .tl-art-picker__preview {
     height: 15.625rem;
 }
-
-/* Add artwork is a full-screen step over the window, with a bar that has the way back; the pictures and sources scroll under it. */
-.tl-art-picker__add-panel--step {
-    position: fixed;
-    inset: 0;
-    z-index: 5;
-    gap: 0;
-    background: var(--tl-bg-surface);
-}
-
-.tl-art-picker__step-bar {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: var(--tl-space-2);
-    box-sizing: border-box;
-    min-height: var(--tl-editor-phone-header, 4rem);
-    padding: 0 var(--tl-space-4) 0 var(--tl-space-2);
-    border-bottom: 1px solid var(--tl-divider);
-}
-
-.tl-art-picker__step-body {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    gap: var(--tl-space-3);
-    min-height: 0;
-    padding: var(--tl-space-3) var(--tl-space-4) max(var(--tl-space-4), env(safe-area-inset-bottom, 0px));
-    overflow-x: hidden;
-    overflow-y: auto;
-}
-
-.tl-art-picker__phone-sources {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--tl-space-2);
-}
-

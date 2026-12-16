@@ -84,6 +84,7 @@ internal static class RetailCandidateArtworkPreview
     private static Func<Uri, bool> IsAllowedProviderArtworkHost(string? providerName) =>
         (providerName ?? string.Empty).Trim().ToLowerInvariant().Replace('-', '_') switch
         {
+            "fanart_tv" => uri => HostMatches(uri, "fanart.tv"),
             "tvdb" => IsTvdbHost,
             "tmdb" => uri => HostMatches(uri, "image.tmdb.org"),
             "musicbrainz" => uri => HostMatches(uri, "coverartarchive.org"),

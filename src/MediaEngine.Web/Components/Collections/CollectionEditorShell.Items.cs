@@ -5,13 +5,43 @@ public partial class CollectionEditorShell
     private Guid[][]? _positions;
     private bool _positionsChanged;
 
+    private void RestorePosition(Guid[] row)
+    {
+        var restored = row.ToHashSet();
+        _positions = (_positions ?? []).Select(group => group.Where(id => !restored.Contains(id)).ToArray())
+            .Where(group => group.Length > 0).ToArray();
+        _positionsChanged = true;
+        MarkDirty();
+    }
+
     private void StagePositions(Guid[][] positions)
     {
         // Keep arrangements outside a partial preview, including temporarily ineligible matches.
         var visible = positions.SelectMany(row => row).ToHashSet();
-        _positions = positions.Length == 0 ? [] : positions.Concat((_positions ?? [])
-            .Select(row => row.Where(id => !visible.Contains(id)).ToArray())
-            .Where(row => row.Length > 0)).ToArray();
+        if (positions.Length == 0 || _positions is not { Length: > 0 })
+        {
+            _positions = positions;
+        }
+        else
+        {
+            // Carry absent members with their original sibling, even when its group moves.
+            var hidden = new Dictionary<Guid, Guid[]>();
+            foreach (var row in _positions)
+            {
+                var anchor = row.FirstOrDefault(visible.Contains);
+                if (anchor != Guid.Empty) hidden[anchor] = row.Where(id => !visible.Contains(id)).ToArray();
+            }
+            var edited = new Queue<Guid[]>(positions.Select(row => row.SelectMany(id =>
+                new[] { id }.Concat(hidden.GetValueOrDefault(id) ?? [])).ToArray()));
+            var merged = new List<Guid[]>();
+            foreach (var row in _positions)
+            {
+                if (!row.Any(visible.Contains)) merged.Add(row);
+                else if (edited.TryDequeue(out var replacement)) merged.Add(replacement);
+            }
+            merged.AddRange(edited);
+            _positions = merged.ToArray();
+        }
         _positionsChanged = true;
         MarkDirty();
     }

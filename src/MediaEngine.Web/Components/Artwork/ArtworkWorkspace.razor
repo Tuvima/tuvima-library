@@ -83,12 +83,27 @@
                 <AppMenuItem Label="@L["ArtworkWorkspace_UploadFromDevice"].Value" Icon="@AppMaterialIcons.Outlined.FileUpload" OnClick="ChooseUploadAsync" />
                 <AppMenuItem Label="@L["ArtworkWorkspace_FromURL"].Value" Icon="@AppMaterialIcons.Outlined.Link" OnClick="OpenUrlDialogAsync" />
                 <AppMenuItem Label="@L["ArtworkWorkspace_ChooseFromLibrary"].Value" Icon="@AppMaterialIcons.Outlined.PhotoLibrary" OnClick="OpenPickerAsync" />
-                <AppMenuItem Label="@ProviderArtworkLabel" Icon="@AppMaterialIcons.Outlined.CloudDownload" OnClick="OpenProviderPickerAsync" />
+                <AppMenuItem Label="@L["Art_Search"].Value" Icon="@AppMaterialIcons.Outlined.Search" OnClick="@(() => _searchOpen = !_searchOpen)" />
+                @if (CanRefreshProvider)
+                {
+                    <AppMenuItem Label="@ProviderArtworkLabel" Icon="@AppMaterialIcons.Outlined.CloudDownload" OnClick="OpenProviderPickerAsync" />
+                }
             </AppOverflowMenu>
             <InputFile @ref="_uploadInput" OnChange="UploadAsync" accept="image/jpeg,image/png" disabled="@_busy" hidden aria-label="@L["ArtworkWorkspace_UploadArtwork"].Value" />
         }
     </div>
 
+    @if (AllowEdit && _workspace is not null && _role is "Background" or "Logo" && AvailableRoles.Any(r => r.Role == "Logo"))
+    {
+        <AppSwitchRow Label="@L["Art_Logo"].Value" Description="@L["Art_LogoHelp"].Value" Value="@_workspace.LogoVisible"
+                      Disabled="@_busy" ValueChanged="ToggleLogoAsync" />
+    }
+    @if (AllowEdit && _searchOpen)
+    {
+        <ProviderImageSearch @key="(ActiveItem.EntityId, _role)" EntityId="@ActiveItem.EntityId" Title="@ActiveItem.DisplayTitle" MediaType="@ActiveItem.MediaType"
+                             Role="@_role" Disabled="@_busy" Selected="UseSearchImageAsync" />
+        <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="@(() => _searchOpen = false)">@L["Common_Back"]</AppButton>
+    }
     <div class="artwork-workspace-core__layout">
         <div class="artwork-workspace-core__gallery">
             <section @ref="_preview" class="artwork-workspace-core__preview artwork-workspace-core__preview--@_role.ToLowerInvariant()" aria-busy="@_busy">
@@ -203,7 +218,7 @@
     public int PendingChangeCount => _pendingMutations.Count;
     private ArtworkLibraryItemDto ActiveItem => _activeHierarchyItem ?? Item;
     private IReadOnlyList<ArtworkLibraryItemDto> FilteredHierarchyItems => _hierarchyItems.Where(item => string.Equals(item.GroupKind, _hierarchySection, StringComparison.OrdinalIgnoreCase)).ToList();
-    private IReadOnlyList<ArtworkRolePresentation> AvailableRoles => ArtworkRolePresentationResolver.Resolve(_workspace, ActiveItem);
+    private IReadOnlyList<ArtworkRolePresentation> AvailableRoles => ArtworkRolePresentationResolver.Resolve(_workspace, ActiveItem).OrderBy(r => r.Role == "Background" ? 0 : r.Role == "Logo" ? 2 : 1).ToList();
     private ArtworkRolePresentation ActiveRole => AvailableRoles.FirstOrDefault(role => MatchesRole(role, _role, _sourceAssetType)) ?? AvailableRoles.First();
     private IReadOnlyList<ArtworkEntityVariantDto> RoleVariants => VariantsFor(ActiveRole);
     private ArtworkEntityVariantDto? SelectedVariant => RoleVariants.FirstOrDefault(variant => variant.ArtworkAssetId == _selectedAssetId) ?? RoleVariants.FirstOrDefault(variant => variant.IsPreferred) ?? RoleVariants.FirstOrDefault();
@@ -243,7 +258,6 @@
         }
         if (AvailableRoles.Count == 0) return;
         var role = AvailableRoles.FirstOrDefault(candidate => MatchesRole(candidate, previousRole.Item1, previousRole.Item2))
-            ?? AvailableRoles.FirstOrDefault(candidate => candidate.IsDefault)
             ?? AvailableRoles.First();
         _role = role.Role;
         _sourceAssetType = role.SourceAssetType;
@@ -311,6 +325,33 @@
     private void ClearNotice() => _notice = null;
 
     private Task OpenPickerAsync() => OpenArtworkPickerAsync(false);
+    private bool _searchOpen;
+    private async Task UseSearchImageAsync(string url)
+    {
+        _url = url;
+        await AddUrlAsync();
+        if (string.IsNullOrEmpty(_url)) _searchOpen = false;
+    }
+
+    private async Task ToggleLogoAsync(bool visible)
+    {
+        if (_busy || _workspace is null) return;
+        _busy = true;
+        var owner = ActiveItem.EntityId;
+        try
+        {
+            if (!await ApiClient.SetLogoVisibleAsync(owner, visible))
+            {
+                ShowNotice(L["Art_Error"].Value, AppUiTone.Error);
+                return;
+            }
+            if (_workspace?.EntityId == owner) _workspace = _workspace with { LogoVisible = visible };
+            _changed = true;
+            await OnChanged.InvokeAsync();
+        }
+        finally { _busy = false; }
+    }
+
     private Task OpenProviderPickerAsync() => OpenArtworkPickerAsync(true);
     private async Task OpenArtworkPickerAsync(bool fromProviders)
     {

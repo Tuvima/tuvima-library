@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1208 actions
+# 1210 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -369,6 +369,7 @@ GET	/metadata/claims/{entityId:guid}	DenyAnonymousAuthorization + AdministratorO
 GET	/metadata/conflicts	policy administrator	-
 GET	/metadata/editor-config	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
 GET	/metadata/{entityId:guid}/artwork	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/{entityId:guid}/artwork/search	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
 GET	/metadata/{entityId:guid}/artwork/{scopeId}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
 GET	/metadata/{entityId:guid}/artwork/{scopeId}/provider-candidates/{role}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
 GET	/metadata/{entityId:guid}/artwork/{scopeId}/video-frames	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
@@ -1064,6 +1065,7 @@ PUT	/api/v1/companion/session/follow	policy authenticated_user	-
 PUT	/api/v1/companion/session/manual	policy authenticated_user	-
 PUT	/api/v1/details/{entityType}/{id:guid}/sequence-default	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 PUT	/api/v1/devices/current/capabilities	policy authenticated_user + policy authenticated_user	-
+PUT	/api/v1/display/artwork/entities/{entityId:guid}/logo	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 PUT	/api/v1/display/grid-preferences/{gridKey}	policy authenticated_user	-
 PUT	/api/v1/display/hero-settings/	policy authenticated_user	-
 PUT	/api/v1/display/hero-settings/plugins/{pluginId}	policy authenticated_user	-

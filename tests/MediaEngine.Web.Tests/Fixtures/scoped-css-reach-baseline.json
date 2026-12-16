@@ -43,9 +43,6 @@
       "tl-bulk__cover",
       "tl-bulk__face"
     ],
-    "src/MediaEngine.Web/Components/Editor/EditorArtworkTool.razor": [
-      "tl-art-picker__action"
-    ],
     "src/MediaEngine.Web/Components/Editor/EditorUniverseRail.razor": [
       "is-current",
       "is-selected",

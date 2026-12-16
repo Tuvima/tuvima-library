@@ -1,0 +1,100 @@
+@namespace MediaEngine.Web.Components.Artwork
+@using MediaEngine.Contracts.Artwork
+@implements IDisposable
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="art-search" aria-label="@L["Art_Search"].Value">
+    <p>@L["Art_SearchHelp"]</p>
+    <div class="art-search__controls">
+        <AppSelect Label="@L["Art_Source"].Value" Options="@Sources" Value="@_type" ValueChanged="ChangeSource" Disabled="@_busy" />
+        <AppTextField Label="@L["Art_Title"].Value" Value="@_query" ValueChanged="@(value => _query = value ?? string.Empty)" Disabled="@_busy" />
+        <AppButton StartIcon="@AppMaterialIcons.Outlined.Search" Disabled="@(_busy || string.IsNullOrWhiteSpace(_query))" OnClick="SearchAsync">@L["Art_Search"]</AppButton>
+    </div>
+    @if (_busy)
+    {
+        <div role="status">@L["Common_Searching"]</div>
+    }
+    else if (_failed)
+    {
+        <div role="alert">@L["Common_SearchCouldNotBeCompleted"]</div>
+    }
+    else if (_result is { } result)
+    {
+        @if (result.FailedProviders.Count > 0)
+        {
+            <p role="status">@L["Art_Failed", string.Join(", ", result.FailedProviders)]</p>
+        }
+        @if (result.Images.Count == 0)
+        {
+            <p role="status">@L["Art_NoResults"]</p>
+        }
+        else
+        {
+            @if (Providers.Count > 2)
+            {
+                <AppSelect Label="@L["Art_Provider"].Value" Options="@Providers" Value="@_filter" ValueChanged="ChangeFilter" />
+            }
+            <div class="art-search__grid">
+                @foreach (var item in result.Images.Where(i => _filter == "*" || i.Provider == _filter))
+                {
+                    <AppRowButton Type="button" aria-pressed="@(_selected == item ? "true" : "false")" OnClick="@(() => _selected = item)">
+                        <span class="art-search__tile @(_selected == item ? "is-selected" : "")">
+                            <AppImage Src="@item.Preview" Alt="" DrawnPx="128" Width="112" Height="128" ObjectFit="AppObjectFit.Contain" />
+                            <strong>@item.Title</strong><span>@item.Provider</span>
+                        </span>
+                    </AppRowButton>
+                }
+            </div>
+            <AppButton Disabled="@(_selected is null || Disabled)" OnClick="ChooseAsync">@L["Art_Use"]</AppButton>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public Guid EntityId { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? MediaType { get; set; }
+    [Parameter] public string Role { get; set; } = "Primary";
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<ArtworkSearchImageDto> Staged { get; set; }
+    [Parameter] public EventCallback<string> Selected { get; set; }
+
+    private string[] Kinds => Role is "Background" or "Logo" ? ["Movies", "TV"] : ["Movies", "TV", "Books", "Audiobooks", "Comics", "Music"];
+    private IReadOnlyList<AppSelectOption> Sources => Kinds.Select(k => new AppSelectOption(k,
+        L[k == "TV" ? "Art_TV" : "EditorSeriesOrder_Kind_" + k].Value)).ToList();
+    private IReadOnlyList<AppSelectOption> Providers => [new("*", L["Art_All"].Value),
+        .. _result!.Images.Select(i => i.Provider).Distinct().Select(p => new AppSelectOption(p, p))];
+    private readonly CancellationTokenSource _stop = new();
+    private ArtworkSearchDto? _result;
+    private ArtworkSearchImageDto? _selected;
+    private string _type = "Movies", _query = "", _filter = "*";
+    private bool _busy, _failed;
+
+    protected override void OnInitialized()
+    {
+        _type = Kinds.FirstOrDefault(k => k.Equals(MediaType, StringComparison.OrdinalIgnoreCase)) ?? Kinds[0];
+        _query = Title ?? "";
+    }
+
+    private void ChangeSource(string source) { _type = source; _result = null; _failed = false; ChangeFilter("*"); }
+    private void ChangeFilter(string filter) { _filter = filter; _selected = null; }
+    private Task ChooseAsync() => _selected is null ? Task.CompletedTask
+        : Staged.HasDelegate ? Staged.InvokeAsync(_selected) : Selected.InvokeAsync(_selected.Url);
+
+    private async Task SearchAsync()
+    {
+        ChangeSource(_type);
+        _busy = true;
+        try
+        {
+            _result = await Api.SearchArtworkAsync(EntityId, _query.Trim(), _type, Role, _stop.Token);
+            _failed = _result is null;
+        }
+        catch (OperationCanceledException) { _failed = true; }
+        catch (HttpRequestException) { _failed = true; }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() { _stop.Cancel(); _stop.Dispose(); }
+}

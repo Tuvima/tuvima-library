@@ -142,10 +142,10 @@ public static partial class MetadataEndpoints
             .Select(episode => TvdbText(episode, "id")).FirstOrDefault(id => !string.IsNullOrWhiteSpace(id));
 
     private static async Task<IReadOnlyList<(string Role, string AssetType, ProviderArtworkCandidate Candidate)>>
-        DiscoverTvdbArtworkAsync(EditorScopeResolution scope, string tvdbId, ProviderApiClient tvdb,
+        DiscoverTvdbArtworkAsync(string scopeId, string tvdbId, ProviderApiClient tvdb,
             CancellationToken ct)
     {
-        JsonNode? detail = scope.ScopeId switch
+        JsonNode? detail = scopeId switch
         {
             "series" => await tvdb.GetAsync("tvdb", "series_extended", ProviderApiClient.Args(("id", tvdbId)), ct),
             "season" => await tvdb.GetAsync("tvdb", "season_extended", ProviderApiClient.Args(("id", tvdbId)), ct),
@@ -157,7 +157,7 @@ public static partial class MetadataEndpoints
             return [];
         }
         var output = new List<(string, string, ProviderArtworkCandidate)>();
-        if (scope.ScopeId == "episode")
+        if (scopeId == "episode")
         {
             if (SafeTvdbArtworkUrl(TvdbText(detail, "image")) is { } still)
             {
@@ -194,7 +194,7 @@ public static partial class MetadataEndpoints
                 var typeName = typeNames.GetValueOrDefault(type)
                     ?? (artwork?["type"] is JsonObject typeObject ? TvdbText(typeObject, "name") : null)
                     ?? type;
-                var category = ClassifyTvdbArtwork(scope.ScopeId, typeName);
+                var category = ClassifyTvdbArtwork(scopeId, typeName);
                 if (category is null)
                 {
                     continue;
@@ -208,7 +208,7 @@ public static partial class MetadataEndpoints
         }
         if (output.Count == 0 && SafeTvdbArtworkUrl(TvdbText(detail, "image")) is { } primary)
         {
-            output.Add(("Primary", scope.ScopeId == "season" ? "SeasonPoster" : "CoverArt",
+            output.Add(("Primary", scopeId == "season" ? "SeasonPoster" : "CoverArt",
                     new ProviderArtworkCandidate("tvdb:primary:" + tvdbId, "TheTVDB", primary,
                         string.Empty, null, null)));
         }

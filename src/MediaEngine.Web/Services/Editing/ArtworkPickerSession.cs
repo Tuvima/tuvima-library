@@ -353,6 +353,24 @@ public sealed class ArtworkPickerSession
     /// <summary>The picture a role card shows: the item's Preferred one.</summary>
     public string? RolePictureUrl(string slot) => _preview.ShownUrl(slot);
 
+    public bool LogoVisible { get; private set; } = true;
+    public Guid SearchOwner => _fields.EditorEntityId;
+    public string SearchTitle => _session.ActiveItem?.Title ?? string.Empty;
+
+    public Task<bool> SetLogoVisibleAsync(bool visible)
+    {
+        var owner = _fields.ArtworkEntityId;
+        return RunChangeAsync(async () =>
+        {
+            if (!await _api.SetLogoVisibleAsync(owner, visible))
+                return FailChange(_api.LastError ?? "Logo visibility could not be saved.");
+            if (owner == _fields.ArtworkEntityId) LogoVisible = visible;
+            _changedOwners.Add(owner);
+            Applied?.Invoke();
+            return true;
+        });
+    }
+
     public bool ProviderLoading { get; private set; }
 
     public ProviderArtworkDiscoveryDto? Provider { get; private set; }
@@ -384,7 +402,6 @@ public sealed class ArtworkPickerSession
     {
         var tabs = Tabs;
         var target = tabs.FirstOrDefault(tab => string.Equals(tab.Slot, slot, StringComparison.OrdinalIgnoreCase))?.Slot
-                     ?? tabs.FirstOrDefault(tab => ArtworkPickerRules.RoleFor(tab.Slot) == "Primary")?.Slot
                      ?? tabs.FirstOrDefault()?.Slot;
         await SelectSlotAsync(target);
     }
@@ -509,6 +526,7 @@ public sealed class ArtworkPickerSession
                 return;
             }
 
+            LogoVisible = workspace?.LogoVisible ?? true;
             foreach (var tab in Tabs)
             {
                 var versions = VersionsOf(workspace, tab.Slot);

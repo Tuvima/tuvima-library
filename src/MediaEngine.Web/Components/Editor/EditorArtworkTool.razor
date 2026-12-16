@@ -9,17 +9,7 @@
 @inject IAppDialogService Dialogs
 @inject IStringLocalizer<SharedStrings> L
 
-@* The Artwork tool of the pop-over editor (universal editor v8 D4, replacing the v7 small preview and versions strip), drawn inside its window.
-   Top row: one pill per kind of picture the item supports (Background, Cover or Poster, Logo, ... each with its number of pictures), then
-   "+ Add artwork" and Refresh on the right. Under it one large preview of the picture in use at its real shape, a "Current" badge when it is
-   the one in use, and one line "Source - width x height - N of M". At the bottom a carousel of every picture (it scrolls sideways; its
-   thumbnails load lazily through the sized picture route); the one in use has a check. Clicking a picture applies it at once through the Engine's
-   edit session (v7 D9: no Undo, no Review line, Save changes never lists a picture). Each picture has a "..." menu with only Magnify (the
-   full-size view) and Delete; Delete asks once and is offered only for a picture Library downloaded or the person uploaded, while a picture
-   from the person's own folder offers Hide instead (the same take-off-this-item action; no file is ever deleted). Add artwork opens its source
-   in place of the preview (Provider with Language and Size filters, Upload, From URL, Library); on a phone that is a full-screen step and the
-   "..." menu is a bottom sheet. A change that fails says so on one line under the top row with Try again. Each item the editor opens (an
-   episode included) has its own picker for the slots the Engine declares for it. *@
+@* Choosing a source opens just that action. *@
 @if (Picker is { ActiveSlot: { } slot } picker)
 {
     var tabs = picker.Tabs;
@@ -33,6 +23,12 @@
                 @RoleTabs(picker, tabs, slot)
                 @TopActions(picker)
             </div>
+
+            @if (slot is "Logo" or "Background" && tabs.Any(t => t.Slot == "Logo"))
+            {
+                <AppSwitchRow Label="@L["Art_Logo"].Value" Description="@L["Art_LogoHelp"].Value" Value="@picker.LogoVisible"
+                              Disabled="@picker.Busy" ValueChanged="@(visible => picker.SetLogoVisibleAsync(visible))" />
+            }
 
             @if (picker.Failure is { } failure)
             {
@@ -94,7 +90,8 @@
 
 @code {
     private const string SourceProviders = "providers";
-    private const string SourceUpload = "upload";
+    private const string SourceSearch = "search";
+    private AppFileUpload<IBrowserFile>? _upload, _camera;
     private const string SourceLink = "link";
     private const string SourceLibrary = "library";
 
@@ -104,17 +101,6 @@
     private const int ThumbDrawnPx = 140;
     private const int FrameDrawnPx = 160;
     private const int FullDrawnPx = 1280;
-
-    private static readonly IReadOnlyList<AppSelectOption> Sources =
-    [
-        new(SourceProviders, "Provider", AppMaterialIcons.Outlined.Search),
-        new(SourceUpload, "Upload", AppMaterialIcons.Outlined.CloudUpload),
-        new(SourceLink, "From URL", AppMaterialIcons.Outlined.Link),
-        new(SourceLibrary, "Library", AppMaterialIcons.Outlined.PhotoLibrary),
-    ];
-
-    // People, series, curated collections and universes have no provider artwork to offer, so Provider is left out for them.
-    private static readonly IReadOnlyList<AppSelectOption> SourcesWithoutProviders = Sources.Where(option => option.Value != SourceProviders).ToList();
 
     private static readonly IReadOnlyList<AppSelectOption> SizeOptions =
     [
@@ -139,7 +125,7 @@
 
     [Parameter, EditorRequired] public ArtworkPickerSession? Picker { get; set; }
 
-    /// <summary>The phone arrangement (v6 section 4a, D21; v8 D4): tabs that scroll sideways, the carousel at the bottom, 44 px targets, the "..." menu as a bottom sheet, Add artwork as a full-screen step.</summary>
+    /// <summary>The phone arrangement (v6 section 4a, D21; v8 D4): tabs that scroll sideways, the carousel at the bottom, 44 px targets, the "..." menu as a bottom sheet, inline source actions.</summary>
     [Parameter] public bool Phone { get; set; }
 
     protected override async Task OnParametersSetAsync()
@@ -195,7 +181,7 @@
         }
     }
 
-    // -- Pill tabs, one per kind of picture ---------------------------------------------------------------
+    // -- Role tabs, one per kind of picture ---------------------------------------------------------------
 
     private RenderFragment RoleTabs(ArtworkPickerSession picker, IReadOnlyList<ArtworkPickerTab> tabs, string active) => __builder =>
     {
@@ -220,30 +206,31 @@
         </div>
     };
 
-    // -- Add artwork and Refresh, on the right of the tabs --------------------------------------------------
-
     private RenderFragment TopActions(ArtworkPickerSession picker) => __builder =>
     {
-        var providers = Mode?.Fields.ProvidersAvailable != false;
-        <div class="tl-art-picker__actions" role="toolbar" aria-label="Artwork actions">
-            <AppButton ButtonStyle="AppButtonStyle.Outlined"
-                       Tone="AppUiTone.Neutral"
-                       StartIcon="@AppMaterialIcons.Outlined.Add"
-                       Class="tl-art-picker__action tl-art-picker__add"
-                       Disabled="@picker.Busy"
-                       OnClick="@(() => BeginAddAsync())">
-                Add artwork
-            </AppButton>
-            @if (providers)
-            {
-                @* Asks the item's providers for pictures again, even when theirs are already listed. *@
-                <AppIconButton Icon="@AppMaterialIcons.Outlined.Refresh"
-                               Tooltip="Refresh"
-                               AriaLabel="Refresh provider artwork"
-                               Class="tl-art-picker__refresh"
-                               Disabled="@picker.Busy"
-                               OnClick="@(() => BeginAddAsync(SourceProviders, refresh: true))" />
-            }
+        <div class="tl-art-picker__actions">
+            <AppOverflowMenu Label="@L["ArtworkWorkspace_AddArtwork"].Value" Icon="@AppMaterialIcons.Outlined.Add"
+                             EndIcon="@AppMaterialIcons.Outlined.ExpandMore" SheetTitle="@L["EditorArtworkTool_WhereToFindArtwork"].Value" TriggerClass="tl-art-picker__add" Disabled="@picker.Busy">
+                <AppMenuItem Label="@L["Art_Search"].Value" Icon="@AppMaterialIcons.Outlined.Search" OnClick="@(() => BeginAddAsync(SourceSearch))" />
+                @if (Mode?.Fields.ProvidersAvailable != false)
+                {
+                    <AppMenuItem Label="@L["Art_Matched"].Value" Icon="@AppMaterialIcons.Outlined.CloudDownload" OnClick="@(() => BeginAddAsync(SourceProviders))" />
+                }
+                <AppMenuItem Label="@(Phone ? L["EditorPhone_ArtworkChoosePhoto"].Value : L["ArtworkWorkspace_UploadFromDevice"].Value)" Icon="@AppMaterialIcons.Outlined.FileUpload" OnClick="@(() => _upload!.OpenFilePickerAsync())" />
+                @if (Phone)
+                {
+                    <AppMenuItem Label="@L["EditorPhone_ArtworkTakePhoto"].Value" Icon="@AppMaterialIcons.Outlined.PhotoCamera" OnClick="@(() => _camera!.OpenFilePickerAsync())" />
+                }
+                <AppMenuItem Label="@L["ArtworkWorkspace_FromURL"].Value" Icon="@AppMaterialIcons.Outlined.Link" OnClick="@(() => BeginAddAsync(SourceLink))" />
+                <AppMenuItem Label="@L["ArtworkWorkspace_ChooseFromLibrary"].Value" Icon="@AppMaterialIcons.Outlined.PhotoLibrary" OnClick="@(() => BeginAddAsync(SourceLibrary))" />
+            </AppOverflowMenu>
+            <div hidden>
+                <AppFileUpload @ref="_upload" T="IBrowserFile" Accept="image/jpeg,image/png" aria-label="@L["EditorArtworkTool_ChooseAJPEGOrPNG"].Value" FilesChanged="UploadAsync" Disabled="@picker.Busy" />
+                @if (Phone)
+                {
+                    <AppFileUpload @ref="_camera" T="IBrowserFile" Accept="image/jpeg,image/png" FilesChanged="UploadAsync" Disabled="@picker.Busy" capture="environment" data-artwork-camera="true" />
+                }
+            </div>
         </div>
     };
 
@@ -262,18 +249,7 @@
             {
                 <div class="tl-art-picker__none">
                     <AppEmptyState Icon="@AppMaterialIcons.Outlined.Image"
-                                   Title="No artwork yet">
-                        <Action>
-                            <AppButton ButtonStyle="AppButtonStyle.Outlined"
-                                       Tone="AppUiTone.Neutral"
-                                       StartIcon="@AppMaterialIcons.Outlined.Add"
-                                       Class="tl-art-picker__add-empty"
-                                       Disabled="@picker.Busy"
-                                       OnClick="@(() => BeginAddAsync())">
-                                Add artwork
-                            </AppButton>
-                        </Action>
-                    </AppEmptyState>
+                                   Title="No artwork yet" />
                 </div>
             }
 
@@ -445,67 +421,18 @@
     {
         var shape = ArtworkPickerRules.ShapeFor(slot, picker.MediaType);
         var shapeClass = ShapeClass(slot, picker);
-        var providers = Mode?.Fields.ProvidersAvailable != false;
-        <div class="@(Phone ? "tl-art-picker__add-panel tl-art-picker__add-panel--step" : "tl-art-picker__add-panel")" data-artwork-step="@(Phone ? "true" : null)">
-            @if (Phone)
-            {
-                @* On a phone the picker is a full-screen step with a way back (v6 section 4a). *@
-                <div class="tl-art-picker__step-bar">
-                    <AppIconButton Icon="@AppMaterialIcons.Outlined.ArrowBack"
-                                   Tooltip="@L["Common_Back"].Value"
-                                   AriaLabel="@($"Back to {label}")"
-                                   Class="tl-art-picker__back"
-                                   OnClick="EndAdd" />
-                    <strong>@($"Add a {label.ToLowerInvariant()}")</strong>
-                </div>
-            }
-            <div class="@(Phone ? "tl-art-picker__step-body" : "tl-art-picker__add-flow")">
+        <div class="tl-art-picker__add-panel">
+            <div class="tl-art-picker__add-flow">
             <div class="tl-art-picker__add-head">
-                @if (!Phone)
-                {
-                    <strong>@($"Add a {label.ToLowerInvariant()}")</strong>
-                }
                 <span class="tl-art-picker__muted">@label · @ShapeText(shape)</span>
-                <AppSegmentedControl Class="tl-art-picker__sources"
-                                     AriaLabel="@L["EditorArtworkTool_WhereToFindArtwork"].Value"
-                                     Options="@(providers ? Sources : SourcesWithoutProviders)"
-                                     Value="@_source"
-                                     ValueChanged="SelectSourceAsync" />
-                @if (!Phone)
-                {
-                    <AppButton ButtonStyle="AppButtonStyle.Text"
-                               Tone="AppUiTone.Neutral"
-                               StartIcon="@AppMaterialIcons.Outlined.ArrowBack"
-                               Class="tl-art-picker__back"
-                               OnClick="EndAdd">
-                        @($"Back to {label}")
-                    </AppButton>
-                }
+                <AppButton ButtonStyle="AppButtonStyle.Text" Tone="AppUiTone.Neutral" StartIcon="@AppMaterialIcons.Outlined.ArrowBack"
+                           Class="tl-art-picker__back" OnClick="EndAdd">@L["Common_Back"]</AppButton>
             </div>
-
             @switch (_source)
             {
-                case SourceUpload when Phone:
-                    @* The phone's own photos or its camera, through the same upload as on a computer (same types and size limit). *@
-                    <p class="tl-art-picker__hint">@L["EditorArtworkTool_ChooseAJPEGOrPNG"]</p>
-                    <div class="tl-art-picker__phone-sources">
-                        <AppFileUpload T="IBrowserFile" Accept="image/jpeg,image/png" FilesChanged="UploadAsync" Disabled="@picker.Busy" data-artwork-photos="true">
-                            <CustomContent Context="upload">
-                                <AppButton ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Outlined.PhotoLibrary" Disabled="@picker.Busy"
-                                           OnClick="@(() => upload.OpenFilePickerAsync())">@L["EditorPhone_ArtworkChoosePhoto"]</AppButton>
-                            </CustomContent>
-                        </AppFileUpload>
-                        <AppFileUpload T="IBrowserFile" Accept="image/jpeg,image/png" FilesChanged="UploadAsync" Disabled="@picker.Busy" capture="environment" data-artwork-camera="true">
-                            <CustomContent Context="upload">
-                                <AppButton ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Outlined.PhotoCamera" Disabled="@picker.Busy"
-                                           OnClick="@(() => upload.OpenFilePickerAsync())">@L["EditorPhone_ArtworkTakePhoto"]</AppButton>
-                            </CustomContent>
-                        </AppFileUpload>
-                    </div>
-                    break;
-                case SourceUpload:
-                    <p class="tl-art-picker__hint">@L["EditorArtworkTool_ChooseAJPEGOrPNG"]</p>
-                    <AppFileUpload T="IBrowserFile" Accept="image/jpeg,image/png" FilesChanged="UploadAsync" Disabled="@picker.Busy" />
+                case SourceSearch:
+                    <ProviderImageSearch @key="(picker.SearchOwner, slot)" EntityId="@picker.SearchOwner" Title="@picker.SearchTitle" MediaType="@picker.MediaType"
+                                         Role="@ArtworkPickerRules.RoleFor(slot)" Disabled="@picker.Busy" Selected="UseSearchImageAsync" />
                     break;
                 case SourceLink:
                     <AppTextField Label="@L["EditorArtworkTool_PictureWebAddress"].Value"
@@ -703,16 +630,18 @@
 
     private void HideFull() => _magnified = null;
 
-    // Opens the add panel on a source. Refresh asks the providers again even when their pictures are already listed; Choose from Library opens
-    // the Library's picker at once, and a picker closed without a choice goes back to the preview.
-    private async Task BeginAddAsync(string? source = null, bool refresh = false)
+    private async Task UseSearchImageAsync(string url)
     {
-        var providers = Mode?.Fields.ProvidersAvailable != false;
+        if (Picker is not null && await Picker.PasteLinkAsync(url)) EndAdd();
+    }
+
+    private async Task BeginAddAsync(string source)
+    {
         _adding = true;
         _address = string.Empty;
         _languageSeeded = false;
-        _source = source is null || (source == SourceProviders && !providers) ? providers ? SourceProviders : SourceUpload : source;
-        if (_source == SourceProviders && Picker is { ProviderLoading: false } picker && (refresh || picker.Provider is null))
+        _source = source;
+        if (_source == SourceProviders && Picker is { ProviderLoading: false, Provider: null } picker)
         {
             await picker.LoadProviderAsync();
         }
@@ -778,20 +707,6 @@
         _magnified = null;
         _languageSeeded = false;
         await Picker.SelectSlotAsync(slot);
-    }
-
-    private async Task SelectSourceAsync(string source)
-    {
-        _source = source;
-        if (Picker is null)
-        {
-            return;
-        }
-
-        if (source == SourceProviders && Picker.Provider is null && !Picker.ProviderLoading)
-        {
-            await Picker.LoadProviderAsync();
-        }
     }
 
     // An upload and a pasted link are stored as pictures of the item and applied at once; the add panel closes when that went through.

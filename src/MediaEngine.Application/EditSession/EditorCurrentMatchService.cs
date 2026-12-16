@@ -311,11 +311,13 @@ public sealed class EditorCurrentMatchService(
         }
 
         var title = Text(node, "name");
+        var overview = Text(node, "overview");
         if (source.Kind == "Show")
         {
             // The English name, when TheTVDB keeps one, is what the rest of Library shows.
             var english = await tvdb.GetAsync(TvdbProvider, "series_translation", ProviderApiClient.Args(("id", source.ItemId)), ct).ConfigureAwait(false);
             title = Text(english, "name") ?? title;
+            overview = Text(english, "overview") ?? (Text(node, "originalLanguage") is null or "eng" or "en" ? overview : null);
         }
 
         var year = Text(node, "year") ?? YearOf(Text(node, "aired"));
@@ -326,7 +328,7 @@ public sealed class EditorCurrentMatchService(
             Season: Text(node, "seasonNumber") ?? (source.Kind == "Season" ? Text(node, "number") : null),
             Episode: source.Kind == "Episode" ? Text(node, "number") : null,
             ImageUrl: Text(node, "image"),
-            Description: Text(node, "overview"));
+            Description: overview);
     }
 
     private static string? YearOf(string? date) =>

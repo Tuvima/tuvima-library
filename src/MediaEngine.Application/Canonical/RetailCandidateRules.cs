@@ -12,8 +12,10 @@ namespace MediaEngine.Application.Canonical;
 /// </summary>
 internal static class RetailCandidateRules
 {
-    internal static bool IsRetailProviderAllowed(string mediaType, string providerName, Guid providerId) =>
+    internal static bool IsRetailProviderAllowed(string mediaType, string providerName, Guid providerId, string? fieldGroup = null) =>
         MediaTypeParser.Parse(mediaType) != MediaType.TV
+        || (fieldGroup == "show" && string.Equals(providerName, "tmdb", StringComparison.OrdinalIgnoreCase)
+            && providerId == WellKnownProviders.Tmdb)
         || (string.Equals(providerName, "tvdb", StringComparison.OrdinalIgnoreCase)
             && providerId == WellKnownProviders.Tvdb);
 
@@ -35,9 +37,13 @@ internal static class RetailCandidateRules
     {
         incompatibility = null;
         if (policy.MediaType == MediaType.TV.ToString() && policy.TargetFieldGroup == "show"
-            && !IsTvdbShowCandidate(providerItemId, bridgeIds))
+            && (string.Equals(providerName, "tmdb", StringComparison.OrdinalIgnoreCase)
+                ? !bridgeIds.TryGetValue(BridgeIdKeys.TmdbId, out var id) || id != providerItemId
+                    || !int.TryParse(id, out var number) || number <= 0 || id != number.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    || bridgeIds.ContainsKey(BridgeIdKeys.TmdbEpisodeId) || bridgeIds.ContainsKey(BridgeIdKeys.TvdbEpisodeId)
+                : !IsTvdbShowCandidate(providerItemId, bridgeIds)))
         {
-            incompatibility = "Select a TheTVDB series result to match the show; an episode or season result cannot be applied to the series.";
+            incompatibility = "Select a TheTVDB or TMDB series result to match the show; an episode or season result cannot be applied to the series.";
             return false;
         }
 

@@ -66,6 +66,9 @@ public sealed class CollectionItemDto
 
 public sealed class CollectionResolvedItemDto
 {
+    [JsonPropertyName("format_identity")]
+    public string? FormatIdentity { get; init; }
+
     [JsonPropertyName("entity_id")]
     public Guid EntityId { get; init; }
 

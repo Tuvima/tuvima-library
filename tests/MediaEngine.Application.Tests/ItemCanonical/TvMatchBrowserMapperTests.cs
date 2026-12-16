@@ -14,6 +14,20 @@ public sealed class TvMatchBrowserMapperTests
         """)!;
 
     [Fact]
+    public void EnglishSearchTextWinsAndForeignOnlyDescriptionsAreOmitted()
+    {
+        var search = JsonNode.Parse("""
+            [{"tvdb_id":"1","name":"将軍","primary_language":"jpn","translations":{"eng":"Shōgun"},
+              "overview":"日本語","overviews":{"eng":"An English synopsis"}},
+             {"tvdb_id":"2","name":"Another","primary_language":"fra","overview":"Une description"}]
+            """);
+        var shows = TvMatchBrowserMapper.MapShows(search, null);
+        Assert.Equal("Shōgun", shows[0].Name);
+        Assert.Equal("An English synopsis", shows[0].Overview);
+        Assert.Null(shows[1].Overview);
+    }
+
+    [Fact]
     public void EpisodesOfAnotherShow_CarryTheFullShowSeasonAndEpisodeIdentity()
     {
         var season = new TvMatchBrowserSeasonDto("9001", "300", 1, "Season 1", null, false);

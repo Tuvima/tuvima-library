@@ -41,6 +41,28 @@ public partial class CollectionEditorShell
                 item.MediaType)).ToList(),
         };
 
+    private ArtworkSearchImageDto? _draftPoster;
+    private bool _searchDraftArt;
+    private Guid? DraftSearchOwner => _rulesEnabled
+        ? _previewResult?.Items.FirstOrDefault()?.EntityId
+        : _manualItems.FirstOrDefault()?.WorkId;
+
+    private void StageDraftPoster(ArtworkSearchImageDto image)
+    {
+        _artworkFiles.Remove("poster");
+        _artworkPreviewUrls["poster"] = image.Preview;
+        _draftPoster = image;
+        _searchDraftArt = false;
+        MarkDirty();
+    }
+
+    private async Task SaveDraftPosterAsync(Guid id, List<string> failures)
+    {
+        if (_draftPoster is { } poster && await ApiClient.AddArtworkFromUrlAsync("Collection", id,
+            new ArtworkFromUrlRequest(poster.Url, "Primary", EntityLabel: _name, SourceAssetType: "CoverArt")) is null)
+            failures.Add("poster");
+    }
+
     private Task OnArtworkSelected(InputFileChangeEventArgs args) => OnArtworkChosenAsync(args.File);
 
     private async Task OnArtworkChosenAsync(IBrowserFile? file)
@@ -52,12 +74,13 @@ public partial class CollectionEditorShell
 
         ClearNotice();
 
-        var slot = IsPlaylistDialog ? "poster" : _activeArtworkSlot;
+        var slot = IsPlaylistDialog || IsCreateFlow ? "poster" : _activeArtworkSlot;
         if (slot == "logo" && !string.Equals(Path.GetExtension(file.Name), ".png", StringComparison.OrdinalIgnoreCase))
         {
             ShowNotice(L["CollectionEditorShell_CollectionLogosMustBeTransparent"].Value, AppUiTone.Warning);
             return;
         }
+        if (slot == "poster") _draftPoster = null;
         _artworkFiles[slot] = file;
         _removedArtworkSlots.Remove(slot);
         MarkDirty();

@@ -169,7 +169,8 @@
     // A show page and an episode page use the TV flow, a song uses the music flow; every other kind uses the search below.
     private bool IsEntireShow => UsesTvBrowser && Subject?.ScopeId == "series";
 
-    private bool UsesTvBrowser => Subject is not null && EditorTvMatchCandidates.UsesBrowser(Subject.MediaType, Subject.ScopeId);
+    private bool HasTvSubject => Subject is not null && EditorTvMatchCandidates.UsesBrowser(Subject.MediaType, Subject.ScopeId);
+    private bool UsesTvBrowser => HasTvSubject && !string.Equals(_provider, "tmdb", StringComparison.OrdinalIgnoreCase);
 
     // An item with no provider of its own can still offer a box (a local video: paste a YouTube link or ID), so the row follows what the Engine sent.
     private bool HasProviders => _setup is { Providers.Count: > 0 };
@@ -264,7 +265,7 @@
         var id = Subject.EntityId;
         var current = Api.GetEditorCurrentMatchAsync(id);
         var setup = Api.GetEditorMatchSetupAsync(id);
-        var context = UsesTvBrowser ? Api.GetEditorMatchContextAsync(id) : Task.FromResult<EditorMatchContextDto?>(null);
+        var context = HasTvSubject ? Api.GetEditorMatchContextAsync(id) : Task.FromResult<EditorMatchContextDto?>(null);
         await Task.WhenAll(current, setup, context);
         if (_startedFor != id)
         {

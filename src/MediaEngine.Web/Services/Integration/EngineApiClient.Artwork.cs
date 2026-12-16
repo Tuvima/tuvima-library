@@ -217,6 +217,16 @@ public sealed partial class EngineApiClient
         }
     }
 
+    public Task<ArtworkSearchDto?> SearchArtworkAsync(Guid entityId, string query, string sourceType, string role, CancellationToken ct = default) =>
+        GetAsync<ArtworkSearchDto>("Search provider artwork",
+            $"/metadata/{entityId:D}/artwork/search?query={Uri.EscapeDataString(query)}&sourceType={Uri.EscapeDataString(sourceType)}&role={Uri.EscapeDataString(role)}", ct: ct);
+
+    public async Task<bool> SetLogoVisibleAsync(Guid entityId, bool visible, CancellationToken ct = default)
+    {
+        using var response = await _http.PutAsync($"/api/v1/display/artwork/entities/{entityId:D}/logo?visible={visible}", null, ct);
+        return response.IsSuccessStatusCode;
+    }
+
     public async Task<ArtworkEntityWorkspaceDto?> LinkArtworkAssetAsync(
         string entityType, Guid entityId, ArtworkLinkRequest request, CancellationToken ct = default)
     {

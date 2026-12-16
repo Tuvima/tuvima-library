@@ -141,6 +141,7 @@ public sealed class ArtworkChooseFromLibraryTests : AsyncBunitContext
         var preview = new ArtworkEditPreview();
         var picker = new ArtworkPickerSession(api, session, fields, preview, ArtworkChangeSavers.For(api));
         await flow.SelectToolAsync(EditTool.Artwork);
+        await mode.ShowSectionAsync(EditingSection.Artwork, slot);
         var cut = Render<EditorArtworkTool>(parameters => parameters
             .Add(tool => tool.Mode, mode)
             .Add(tool => tool.Picker, picker));
@@ -170,12 +171,7 @@ public sealed class ArtworkChooseFromLibraryTests : AsyncBunitContext
     private static void OpenLibrarySource(IRenderedComponent<EditorArtworkTool> cut)
     {
         cut.Find("button.tl-art-picker__add").Click();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".tl-art-picker__add-panel")));
-        cut.FindAll(".tl-art-picker__sources .app-segmented-control__item").Single(item => item.TextContent.Trim() == "Library").Click();
-        var button = cut.WaitForElement("button.tl-art-picker__open-library");
-        Assert.Equal("Choose from Library", button.TextContent.Trim());
-        Assert.False(button.HasAttribute("disabled"));
-        button.Click();
+        cut.FindAll("[role=menuitem]").Single(i => i.TextContent.Trim() == "Choose from Library").Click();
     }
 
     [Fact]
@@ -259,7 +255,7 @@ public sealed class ArtworkChooseFromLibraryTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task ClosingTheLibraryPickerWithoutAChoice_StaysOnAddArtwork_AndChangesNothing()
+    public async Task ClosingTheLibraryPickerWithoutAChoice_ReturnsToThePreview_AndChangesNothing()
     {
         var (session, cut) = await OpenFilmAsync();
         OpenLibrarySource(cut);
@@ -268,7 +264,7 @@ public sealed class ArtworkChooseFromLibraryTests : AsyncBunitContext
         _dialogs.FindAll(".app-dialog-shell__footer button").First().Click();
 
         cut.WaitForAssertion(() => Assert.Empty(_dialogs.FindAll(".artwork-picker-host")));
-        Assert.NotEmpty(cut.FindAll(".tl-art-picker__add-panel"));
+        Assert.Empty(cut.FindAll(".tl-art-picker__add-panel"));
         Assert.Empty(_links);
         Assert.Empty(_saves);
         Assert.True(session.Pending.IsEmpty);

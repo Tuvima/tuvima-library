@@ -358,7 +358,7 @@ public sealed class CollectionCatalogReadService(
 
         var take = limit + 1;
         var allowedMemberIds = await ExpandAllowedMembersAsync(allowedWorkIds, ct).ConfigureAwait(false);
-        if (collection.PositionsJson is not null)
+        if (collection.PositionsJson is not null || PairFormats(collection))
         {
             var arranged = await ResolveRootItemsAsync(collection, activeProfile, allowedMemberIds, MaxPagedItems, ct).ConfigureAwait(false);
             return new CollectionItemPageResult(true, false, arranged.Count, arranged.Skip(offset).Take(take).ToList(), isPlaylist);
@@ -496,6 +496,10 @@ public sealed class CollectionCatalogReadService(
         return items;
     }
 
+    private static bool PairFormats(Collection collection) =>
+        collection.CollectionType is CollectionType.Custom or CollectionType.Smart
+        && collection.Resolution == CollectionResolution.Query && !string.IsNullOrWhiteSpace(collection.RuleJson);
+
     /// <summary>
     /// The one read behind every collection item list: members the caller may see resolve to their display roots (a
     /// show, a comic series or an album rather than each episode, issue or track) and are listed once each in the
@@ -512,7 +516,7 @@ public sealed class CollectionCatalogReadService(
         CancellationToken ct)
     {
         // Apply positions before taking the preview so a title moved from the end can lead the first page.
-        if (collection.PositionsJson is not null)
+        if (collection.PositionsJson is not null || PairFormats(collection))
         {
             take = Math.Max(take, MaxPagedItems);
         }
@@ -529,14 +533,22 @@ public sealed class CollectionCatalogReadService(
             : await mediaLookupReadService.ResolveItemsAsync(
                 collection.Id, rootMembers.Items.Take(take).ToList(), ct, allowedMemberIds, IsPlaylistCatalogCollection(collection)).ConfigureAwait(false);
 
-        if (collection.PositionsJson is not { } json)
+        if (collection.PositionsJson is null && !PairFormats(collection))
         {
             return resolved;
         }
 
-        var saved = System.Text.Json.JsonSerializer.Deserialize<Guid[][]>(json);
+        var saved = collection.PositionsJson is { } json ? System.Text.Json.JsonSerializer.Deserialize<Guid[][]>(json) : null;
         var byId = resolved.DistinctBy(item => item.WorkId).ToDictionary(item => item.WorkId);
-        var positions = CollectionPositions.Arrange(resolved.OrderBy(item => item.SortOrder).Select(item => item.WorkId), saved);
+        Dictionary<Guid, string?> identities = [];
+        if (PairFormats(collection))
+        {
+            using var connection = db.CreateConnection();
+            identities = CollectionCatalogReadRepository.FormatIdentities(connection,
+                byId.Values.Where(i => TryParseMediaType(i.MediaType) is MediaType.Books or MediaType.Audiobooks).Select(i => i.WorkId), ct);
+        }
+        var positions = CollectionPositions.ArrangeFormats(resolved.OrderBy(item => item.SortOrder)
+            .Select(item => (item.WorkId, identities.GetValueOrDefault(item.WorkId), item.MediaType)), saved);
         var ordered = new List<CollectionItemDto>();
         for (var index = 0; index < positions.Count; index++)
         {

@@ -112,7 +112,7 @@ public sealed class WritePathBlueprintPinTests
     }
 
     [Theory]
-    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", 10, 4)]
+    [InlineData("../../MediaEngine.Application/Artwork/ArtworkAssetService.cs", 10, 5)]
     [InlineData("../../MediaEngine.Application/Artwork/ArtworkWritebackService.cs", 4, 1)]
     [InlineData("../../MediaEngine.Application/Enrichment/EnrichmentRefreshScheduleService.cs", 3, 3)]
     [InlineData("../../MediaEngine.Application/Pipeline/RejectedFileCleanupService.cs", 7, 0)]

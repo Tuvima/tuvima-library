@@ -175,6 +175,7 @@ public sealed record ArtworkEntityWorkspaceDto(
     string EntityType,
     IReadOnlyList<ArtworkEntityVariantDto> Variants)
 {
+    public bool LogoVisible { get; init; } = true;
     public IReadOnlyList<ArtworkRoleDescriptorDto> SupportedRoles { get; init; } = [];
 }
 

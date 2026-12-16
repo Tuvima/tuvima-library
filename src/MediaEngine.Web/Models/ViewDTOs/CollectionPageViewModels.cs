@@ -95,6 +95,7 @@ public sealed class CollectionListItemViewModel
 /// <summary>A resolved item returned from collection rule evaluation.</summary>
 public sealed class CollectionResolvedItemViewModel
 {
+    public string? FormatIdentity { get; init; }
     public Guid EntityId { get; init; }
     public string Title { get; init; } = "";
     public string? Creator { get; init; }

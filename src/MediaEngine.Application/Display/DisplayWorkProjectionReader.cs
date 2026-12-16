@@ -100,18 +100,21 @@ public sealed class DisplayWorkProjectionReader
         var rows = (await DisplayWorkProjectionReadRepository.QueryWorkRowsAsync(conn, limit, detailId, personAssetIds, groups?.RootIds, groups?.WorkIds, lean, ct)).ToList();
         var pseudonymNames = DisplayWorkProjectionReadRepository.QueryPseudonymNames(conn, ct)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var hiddenLogos = MediaEngine.Storage.Artwork.ArtworkAssetRepository.HiddenLogos(conn);
         foreach (var row in rows)
         {
             row.Author = NormalizeContributorList(row.Author, pseudonymNames, preferCollectivePseudonym: true);
             row.Artist = NormalizeContributorList(row.Artist, pseudonymNames, preferCollectivePseudonym: false);
             row.Director = NormalizeContributorList(row.Director, pseudonymNames, preferCollectivePseudonym: false);
             ResolveMemberArtwork(row);
-            row.LogoUrl = DisplayArtworkUrlResolver.Resolve(row.LogoUrl, row.AssetId, "logo", row.LogoState);
+            row.LogoUrl = hiddenLogos.Contains(row.AssetId) || hiddenLogos.Contains(row.WorkId) || hiddenLogos.Contains(row.RootWorkId)
+                ? null : DisplayArtworkUrlResolver.Resolve(row.LogoUrl, row.AssetId, "logo", row.LogoState);
             row.RootCoverUrl = DisplayArtworkUrlResolver.Resolve(row.RootCoverUrl, row.AssetId, "cover", row.RootCoverState);
             row.RootSquareUrl = DisplayArtworkUrlResolver.Resolve(row.RootSquareUrl, row.AssetId, "square", row.RootSquareState);
             row.RootBannerUrl = DisplayArtworkUrlResolver.Resolve(row.RootBannerUrl, row.AssetId, "banner", row.RootBannerState);
             row.RootBackgroundUrl = DisplayArtworkUrlResolver.Resolve(row.RootBackgroundUrl, row.AssetId, "background", row.RootBackgroundState);
-            row.RootLogoUrl = DisplayArtworkUrlResolver.Resolve(row.RootLogoUrl, row.AssetId, "logo", row.RootLogoState);
+            if (row.CollectionId is { } collection && hiddenLogos.Contains(collection)) row.CollectionLogoUrl = null;
+            row.RootLogoUrl = hiddenLogos.Contains(row.RootWorkId) ? null : DisplayArtworkUrlResolver.Resolve(row.RootLogoUrl, row.AssetId, "logo", row.RootLogoState);
         }
 
         var elapsed = Stopwatch.GetElapsedTime(startedAt);

@@ -195,6 +195,7 @@ public partial class CollectionEditorShell
                 }
 
                 var artworkFailures = new List<string>();
+                await SaveDraftPosterAsync(savedCollectionId.Value, artworkFailures);
                 foreach (var (slot, file) in _artworkFiles)
                 {
                     await using var stream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
@@ -335,6 +336,7 @@ public partial class CollectionEditorShell
                 created.Add(id);
                 RememberSaved(id);
                 var failedSlots = new List<string>();
+                await SaveDraftPosterAsync(id, failedSlots);
                 foreach (var (slot, file) in _artworkFiles)
                 {
                     await using var stream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);

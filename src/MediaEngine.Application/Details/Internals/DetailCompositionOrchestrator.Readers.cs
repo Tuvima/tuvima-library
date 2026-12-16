@@ -27,6 +27,13 @@ namespace MediaEngine.Application.Details.Internals;
 
 internal sealed partial class DetailCompositionOrchestrator
 {
+    private bool HideLogo(params Guid?[] owners)
+    {
+        using var connection = _db.CreateConnection();
+        return owners.OfType<Guid>().Where(id => id != Guid.Empty).Distinct()
+            .Any(id => MediaEngine.Storage.Artwork.ArtworkAssetRepository.LogoHidden(connection, id));
+    }
+
     private async Task<IReadOnlyList<CollectionWorkSummary>> LoadCollectionWorksAsync(
         Guid collectionId,
         Guid? rootWorkId,
