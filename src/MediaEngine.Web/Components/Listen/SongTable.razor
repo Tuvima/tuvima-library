@@ -116,7 +116,7 @@ else
         }
     </AppCssElement>;
 
-    private RenderFragment ColumnsMenu => @<AppOverflowMenu Icon="@ColumnsIcon" Size="AppControlSize.Normal" AriaLabel="@L["ListenPage_Columns"].Value">
+    private RenderFragment ColumnsMenu => @<AppOverflowMenu TriggerClass="song-table-columns" Icon="@ColumnsIcon" Size="AppControlSize.Normal" AriaLabel="@L["ListenPage_Columns"].Value">
         <div class="song-table__columns-menu" @onclick:stopPropagation="true">
             <div class="app-menu-section-label" role="presentation">@L["ListenPage_Columns"]</div>
             @foreach (var column in SongTableColumns.Available(Place))

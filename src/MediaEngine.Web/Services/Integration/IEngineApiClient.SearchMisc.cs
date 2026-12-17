@@ -71,6 +71,11 @@ public partial interface IEngineApiClient
     /// <summary>GET /collections/managed — all non-Universe collections for the managed collections surface.</summary>
     Task<List<ManagedCollectionViewModel>> GetManagedCollectionsAsync(Guid? profileId = null, CancellationToken ct = default);
 
+    Task<List<CollectionManagementCatalogViewModel>> GetVisibilityCatalogAsync(Guid? profileId = null, CancellationToken ct = default) => GetCollectionCatalogAsync(profileId, ct);
+    Task<bool> ChangeCollectionPresentationAsync(Guid id, CollectionPresentationChange change, CancellationToken ct = default) => Task.FromResult(false);
+    Task<Guid[]> GetHomeExclusionsAsync(CancellationToken ct = default) => Task.FromResult(Array.Empty<Guid>());
+    Task<bool> SetHomeExclusionAsync(Guid id, bool remove, CancellationToken ct = default) => Task.FromResult(false);
+
     /// <summary>GET /collections/catalog — classified collection data for the Collections hub.</summary>
     Task<List<CollectionManagementCatalogViewModel>> GetCollectionCatalogAsync(Guid? profileId = null, CancellationToken ct = default);
 

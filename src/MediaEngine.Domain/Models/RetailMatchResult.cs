@@ -19,6 +19,8 @@ public sealed class FieldMatchScores
     /// <summary>Title similarity score (0.0–1.0).</summary>
     public double TitleScore { get; init; }
 
+    public bool VerifiedBookEdition { get; init; }
+
     /// <summary>Author/creator similarity score (0.0–1.0).</summary>
     public double AuthorScore { get; init; }
 

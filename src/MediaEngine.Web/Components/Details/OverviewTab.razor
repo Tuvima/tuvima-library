@@ -1,5 +1,6 @@
 @namespace MediaEngine.Web.Components.Details
 @using MediaEngine.Contracts.Details
+@inject MediaEngine.Web.Services.Theming.DeviceContextService OverviewDevice
 @inject IStringLocalizer<SharedStrings> L
 
 <div class="@OverviewSurfaceClass">
@@ -133,7 +134,7 @@
                     }
                 </ul>
             }
-            @if (OverviewDescriptionParagraphs.Count > 0)
+            @if (OverviewDescriptionParagraphs.Count > 0 && Model.DescriptionAttribution?.SourceName != "Wikidata")
             {
                 <DescriptionAttribution Attribution="Model.DescriptionAttribution" Compact="true" />
             }
@@ -161,10 +162,10 @@
                 }
                 else
                 {
-                    @* The director or lead credit first, in a slightly larger row, then a two-column grid of people (D2). One tile throughout (D3). *@
-                    <div class="tl-overview-credit-lead">
-                        <PersonCreditCard Credit="OverviewLeadCredit!" />
-                    </div>
+                    @if (OverviewLeadCredit is { } lead)
+                    {
+                        <div class="tl-overview-credit-lead"><PersonCreditCard Credit="lead" /></div>
+                    }
                     @if (OverviewGridCredits.Count > 0)
                     {
                         <div class="tl-overview-credit-rows">
@@ -190,9 +191,9 @@
     private bool _creditsExpanded;
     private bool _overviewExpanded;
 
-    private bool HasWebsite => IsTv && (TitleLinks ?? Model.TitleLinks).Any(link => link.Kind == "website");
+    private bool HasWebsite => (TitleLinks ?? Model.TitleLinks).Any(link => link.Kind == "website");
     private const int PreviewLength = 520;
-    private bool CanCollapseOverview => OverviewDescriptionParagraphs.Sum(p => p.Length + 1) > PreviewLength + 1;
+    private bool CanCollapseOverview => OverviewDevice.IsPhone && OverviewDescriptionParagraphs.Sum(p => p.Length + 1) > PreviewLength + 1;
 
     // Trim the prose once so the preview cannot jump ahead to a later paragraph.
     private IReadOnlyList<string> VisibleOverviewParagraphs
@@ -200,7 +201,7 @@
         get
         {
             var paragraphs = OverviewDescriptionParagraphs;
-            if (_overviewExpanded)
+            if (!OverviewDevice.IsPhone || _overviewExpanded)
                 return paragraphs;
 
             var text = string.Join("\n", paragraphs);
@@ -258,7 +259,8 @@
             if (ShowSeriesDescription && !IsTv)
                 paragraphs.AddRange(OverviewParagraphs(Model.SequencePlacement?.ContainerDescription));
 
-            paragraphs.AddRange(OverviewParagraphs(Model.Description));
+            paragraphs.AddRange(OverviewParagraphs(Model.EntityType == DetailEntityType.TvEpisode
+                ? Model.SequencePlacement?.ContainerDescription : Model.Description));
             return paragraphs
                 .Where(paragraph => !string.IsNullOrWhiteSpace(paragraph))
                 .ToList();
@@ -268,7 +270,7 @@
     private sealed record OverviewCreditGroup(string Title, IReadOnlyList<EntityCreditViewModel> Credits, int TotalCount);
 
     // Video's heading is "Cast and crew" (details-page-bottom D2); every other kind keeps "Credits". The tab behind "View full credits" is Credits for all.
-    private string CreditPanelTitle => IsVideo ? L["OverviewTab_CastAndCrew"].Value : L["OverviewTab_Credits"].Value;
+    private string CreditPanelTitle => IsShow ? L["Universe_ModeCast"] : IsVideo ? L["OverviewTab_CastAndCrew"].Value : L["OverviewTab_Credits"].Value;
 
     private const string CreditTabKey = "credits";
     private bool HasCreditTab => Model.Tabs.Any(tab =>
@@ -310,9 +312,9 @@
 
     // The credit the right column opens with (the director for a video, the first author or writer otherwise) and the people in the grid
     // under it: up to eight more, three on a phone-width list through the style sheet (four people in all, then "View full credits").
-    private EntityCreditViewModel? OverviewLeadCredit => OverviewCreditRows.Count > 0 ? OverviewCreditRows[0] : null;
+    private EntityCreditViewModel? OverviewLeadCredit => !IsShow && OverviewCreditRows.Count > 0 && (!IsVideo || OverviewCreditRows[0].PrimaryRole == "Director") ? OverviewCreditRows[0] : null;
 
-    private IReadOnlyList<EntityCreditViewModel> OverviewGridCredits => OverviewCreditRows.Skip(1).Take(8).ToList();
+    private IReadOnlyList<EntityCreditViewModel> OverviewGridCredits => OverviewCreditRows.Skip(OverviewLeadCredit is null ? 0 : 1).Take(8).ToList();
 
     // Released, Language and one or two facts of this kind of title; a fact the Engine has no value for is left out.
     private IReadOnlyList<(string Label, string Value)> OverviewFacts
@@ -415,6 +417,7 @@
     }
 
     private bool IsVideo => Model.EntityType is DetailEntityType.Movie or DetailEntityType.MovieSeries or DetailEntityType.TvShow or DetailEntityType.TvSeason or DetailEntityType.TvEpisode;
+    private bool IsShow => Model.EntityType is DetailEntityType.TvShow or DetailEntityType.TvSeason;
     private bool IsTv => Model.EntityType is DetailEntityType.TvShow or DetailEntityType.TvSeason or DetailEntityType.TvEpisode;
     private bool IsBookish => Model.EntityType is DetailEntityType.Book or DetailEntityType.BookSeries or DetailEntityType.Audiobook or DetailEntityType.Work;
     private bool IsComic => Model.EntityType is DetailEntityType.ComicIssue or DetailEntityType.ComicSeries;
@@ -449,7 +452,7 @@
     {
         var groups = new List<OverviewCreditGroup>();
         var directors = CreditsFor(CreditGroupType.Directors).Take(2).ToList();
-        if (directors.Count > 0)
+        if (!IsShow && directors.Count > 0)
             groups.Add(new OverviewCreditGroup("Director", directors, TotalCredits(CreditGroupType.Directors)));
 
         var cast = CreditsFor(CreditGroupType.Cast).Take(8).ToList();

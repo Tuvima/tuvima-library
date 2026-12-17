@@ -696,6 +696,8 @@ public static class DisplayWorkProjectionReadRepository
             From("TrackNumber", asset, "track_number"),
             FromInOrder("CoverUrl", assetWorkRoot, "cover_url", "cover", "poster_url", "poster", "episode_still_url", "episode_still", "still_url", "still"),
         ]);
+            Column("TvdbShowId", r => r.Value(Slot.Root, "tvdb_id")),
+            Column("TvdbEpisodeId", r => r.Value(Slot.Work, "tvdb_episode_id")),
         columns.AddRange(Sizes("Cover", assetWorkRoot, suffix => [$"cover_url{suffix}", $"poster_url{suffix}", $"episode_still_url{suffix}", $"still_url{suffix}"]));
         columns.Add(From("SquareUrl", assetWorkRoot, "square_url", "square"));
         columns.AddRange(Sizes("Square", assetWorkRoot, suffix => [$"square_url{suffix}"]));

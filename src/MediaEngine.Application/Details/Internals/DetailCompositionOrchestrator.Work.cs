@@ -121,6 +121,7 @@ internal sealed partial class DetailCompositionOrchestrator
         SequencePlacementViewModel? sequencePlacement = null;
         IReadOnlyList<CreditGroupViewModel> fullContributorGroups = contributorGroups;
         string? episodeSeriesLogoUrl = null;
+        DescriptionAttributionViewModel? showAttribution = null;
         var titleLinks = TitleLinkReader.Read(values, entityType, MetadataLanguage);
         Guid? episodeShowId = null;
         if (entityType == DetailEntityType.TvEpisode)
@@ -173,6 +174,7 @@ internal sealed partial class DetailCompositionOrchestrator
             contributorGroups = showModel.ContributorGroups.Where(g => g.GroupType != CreditGroupType.Directors)
                 .Concat(directors).ToList();
             episodeSeriesLogoUrl = showModel.Artwork.LogoUrl;
+            showAttribution = showModel.DescriptionAttribution;
             // Only inherit links from the verified parent and the owned episode's own season.
             var season = sequencePlacement.Groups.FirstOrDefault(group => group.Key == sequencePlacement.CurrentGroupKey);
             foreach (var fallback in new[] { season?.TitleLinks, showModel.TitleLinks })
@@ -266,7 +268,7 @@ internal sealed partial class DetailCompositionOrchestrator
             SecondaryTitleTextKind = secondaryTitle.Kind,
             SecondaryTitleTextHasMore = secondaryTitle.HasMore,
             Description = displayDescription ?? longDescription,
-            DescriptionAttribution = descriptionAttribution,
+            DescriptionAttribution = entityType == DetailEntityType.TvEpisode ? showAttribution : descriptionAttribution,
             TitleLinks = titleLinks,
             SourceLinks = await WithArtworkCreditAsync(
                 entityType == DetailEntityType.Movie ? workId : null,

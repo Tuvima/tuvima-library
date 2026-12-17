@@ -172,7 +172,17 @@ public sealed class RetailMatchScoringService : IRetailMatchScoringService
             MediaType.Comics => new[] { "comicvine_id" },
             _ => Array.Empty<string>(),
         };
-        var exactId = verifiedId || idKeys.Any(key => Present(Local(key)) && Present(Remote(key)) && Id(Local(key)!) == Id(Remote(key)!));
+        var localEdition = IsbnValidation.EditionNumbers(Local("isbn", "isbn_13", "isbn_10"));
+        var candidateEdition = IsbnValidation.EditionNumbers(Remote("isbn", "isbn_13", "isbn_10"));
+        var matchingEdition = candidate.MediaType is MediaType.Books or MediaType.Audiobooks
+            && localEdition.HasValue && localEdition == candidateEdition;
+        if (candidate.MediaType is MediaType.Books or MediaType.Audiobooks
+            && localEdition.HasValue && candidateEdition.HasValue && !matchingEdition)
+            blocks.Add("isbn_conflict");
+        var verifiedBook = matchingEdition && !placeholderTitle && titleScore >= .85;
+        if (matchingEdition && !verifiedBook) blocks.Add("isbn_title_conflict");
+        if (verifiedBook) blocks.Remove("required_author_missing");
+        var exactId = matchingEdition || verifiedId || idKeys.Any(key => !key.StartsWith("isbn", StringComparison.OrdinalIgnoreCase) && Present(Local(key)) && Present(Remote(key)) && Id(Local(key)!) == Id(Remote(key)!));
         if (!exactId && identityEvidenceCount < 2)
         {
             blocks.Add("insufficient_identity_evidence");
@@ -185,7 +195,7 @@ public sealed class RetailMatchScoringService : IRetailMatchScoringService
         {
             blocks.Add("structural_identity_contradiction");
         }
-        if (matrix.Fields.ContainsKey("author") && Present(fileCreator) && Present(remoteCreator) && values["author"].Score is < .55)
+        if (!verifiedBook && matrix.Fields.ContainsKey("author") && Present(fileCreator) && Present(remoteCreator) && values["author"].Score is < .55)
         {
             blocks.Add("required_author_contradiction");
         }
@@ -274,6 +284,11 @@ public sealed class RetailMatchScoringService : IRetailMatchScoringService
                 rows.Add(new(key, Label(key, candidate.Scope), null, 0, !Present(remote), "info", 0, "redistribute", "info", local, remote));
             }
         }
+        if (verifiedBook && !failedGate && blocks.Count == 0)
+        {
+            rows.Add(new("isbn_title", "Verified edition and title", 1, 0, false, "identity", 1 - composite, "zero", "exact", localEdition?.Isbn13, candidateEdition?.Isbn13));
+            composite = 1;
+        }
         composite = placeholderTitle ? 0 : Math.Clamp(composite, 0, 1);
         if (failedGate)
         {
@@ -293,6 +308,7 @@ public sealed class RetailMatchScoringService : IRetailMatchScoringService
             FormatScore = rows.FirstOrDefault(row => row.Key == "format" && row.Role == "gate")?.Score ?? 0,
             CrossFieldBoost = rows.Where(row => row.Role is "bonus" or "penalty" && row.Key != "cover").Sum(row => row.Contribution),
             CoverArtScore = rows.Where(row => row.Key == "cover").Sum(row => row.Contribution),
+            VerifiedBookEdition = verifiedBook && !failedGate && blocks.Count == 0,
             CompositeScore = Math.Round(composite, 4),
             FieldScores = rows,
             AutoAcceptBlockReasons = blocks,

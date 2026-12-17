@@ -13,13 +13,13 @@
 ::deep .tl-detail-hero-genres__overflow-trigger {
     display: inline-flex;
     align-items: center;
-    min-height: 2.15rem;
-    padding: 0.35rem 0.9rem;
+    min-height: 1.75rem;
+    padding: 0.2rem 0.55rem;
     border: 1px solid color-mix(in srgb, var(--tl-detail-primary, var(--tl-accent-primary)) 48%, var(--tl-wash-light-5));
     border-radius: var(--tl-radius-pill);
     background: var(--tl-scrim-dark-3);
     color: var(--tl-accent-primary-hover);
-    font-size: var(--tl-type-control-size);
+    font-size: var(--tl-type-secondary-size);
     font-weight: var(--tl-type-control-weight);
     line-height: 1;
     letter-spacing: 0.005em;
@@ -55,7 +55,7 @@
     .tl-detail-hero-genre,
     ::deep .tl-detail-hero-genres__overflow-trigger {
         min-height: 2rem;
-        padding-inline: 0.72rem;
-        font-size: var(--tl-type-control-size);
+        padding-inline: 0.55rem;
+        font-size: var(--tl-type-secondary-size);
     }
 }

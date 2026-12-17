@@ -51,6 +51,7 @@
         }
     }
 
+    <CascadingValue Name="OnHome" Value="true" IsFixed="true">
     <div class="home-discovery-page @(HomeHeroCandidates.Count > 0 ? "home-discovery-page--with-hero" : "home-discovery-page--no-hero")">
         @if (HomeHeroCandidates.Count > 0)
         {
@@ -85,6 +86,7 @@
             </div>
         </div>
     </div>
+    </CascadingValue>
 }
 
 @code {

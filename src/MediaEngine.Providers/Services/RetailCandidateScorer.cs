@@ -48,7 +48,7 @@ public sealed class RetailCandidateScorer
             && !string.IsNullOrWhiteSpace(candidateYear);
         var creatorDirectMatch = creatorPresentOnBothSides
             && RetailTextSimilarity.AreEquivalentNames(fileCreator, candidateCreator);
-        var creatorContradiction = mediaType is not (MediaType.Movies or MediaType.TV or MediaType.Comics) && creatorPresentOnBothSides
+        var creatorContradiction = !retailScore.VerifiedBookEdition && mediaType is not (MediaType.Movies or MediaType.TV or MediaType.Comics) && creatorPresentOnBothSides
             && !creatorDirectMatch
             && retailScore.AuthorScore < weakCreatorThreshold;
         var textEvidence = ComputeTextEvidence(

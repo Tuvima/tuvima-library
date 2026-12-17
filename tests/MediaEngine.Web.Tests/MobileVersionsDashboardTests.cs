@@ -277,7 +277,7 @@ public sealed class MobileVersionsDashboardTests : AsyncBunitContext
     {
         var film = new FilmVersionsDto { WorkId = FilmId, ReadOnlyReason = "folder is read-only" };
 
-        Assert.Equal("Not available · folder is read-only", MobileVersionWords.MenuState(film));
+        Assert.Equal("folder is read-only", MobileVersionWords.MenuState(film));
     }
 
     [Fact]

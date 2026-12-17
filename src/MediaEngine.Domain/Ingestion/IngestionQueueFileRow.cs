@@ -30,4 +30,8 @@ public sealed record IngestionQueueFileRow(
     DateTimeOffset? IdentityUpdatedAt,
     string? MediaType,
     string? HeldToolId,
-    bool HasPendingReview);
+    bool HasPendingReview)
+{
+    /// <summary>Start of the newest identification attempt, independent of the file's original intake.</summary>
+    public DateTimeOffset? IdentityCreatedAt { get; init; }
+}

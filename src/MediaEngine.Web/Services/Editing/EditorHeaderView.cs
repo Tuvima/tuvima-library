@@ -98,7 +98,8 @@ public static class EditorTabRules
     public static bool HasVersionsTab(EditorHeaderConfigDto? config, ItemFieldEditSession fields)
     {
         ArgumentNullException.ThrowIfNull(fields);
-        return string.Equals(config?.Kind, "movie", StringComparison.OrdinalIgnoreCase) && fields.SupportingFile is null && fields.SubjectKind is null;
+        return (string.Equals(config?.Kind, "movie", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(config?.Kind, "tv_episode", StringComparison.OrdinalIgnoreCase)) && fields.SupportingFile is null && fields.SubjectKind is null;
     }
 
     /// <param name="isAdministrator">Only administrators can see Bookmarks or match a person. The Engine checks again.</param>

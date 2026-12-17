@@ -212,6 +212,24 @@ public sealed class DisplayCardBuilderSeriesPreviewTests
     }
 
     [Fact]
+    public void VerifiedDuplicateShowRoots_KeepOneStableCardWithoutCombiningRemakes()
+    {
+        var first = CreateTvEpisode(Guid.NewGuid(), "Series", "1", "1", "/first.jpg", DateTimeOffset.UnixEpoch);
+        var second = CreateTvEpisode(Guid.NewGuid(), "Series", "1", "1", "/second.jpg", DateTimeOffset.UnixEpoch);
+        first.TvdbShowId = second.TvdbShowId = "392573";
+        first.TvdbEpisodeId = second.TvdbEpisodeId = "9240063";
+        var cards = new DisplayCardBuilder();
+        var card = Assert.Single(cards.BuildTvShowCards([first, second]));
+        Assert.Equal(card.Id, Assert.Single(cards.BuildTvShowCards([second, first])).Id);
+        Assert.Equal(1, card.PreviewTotalCount);
+        second.TvdbShowId = "123";
+        Assert.Equal(2, cards.BuildTvShowCards([first, second]).Count);
+        second.TvdbShowId = first.TvdbShowId;
+        second.TvdbEpisodeId = null;
+        Assert.Equal(2, cards.BuildTvShowCards([first, second]).Count);
+    }
+
+    [Fact]
     public void BuildTvShowCards_UsesRootShowArtworkWithOwnedEpisodePreview()
     {
         var rootWorkId = Guid.Parse("33333333-2222-3333-4444-555555555555");

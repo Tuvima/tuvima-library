@@ -15,6 +15,31 @@ public sealed class SavedItemService(IEngineApiClient apiClient, DashboardSessio
     private Guid? _cachedProfileId;
     private Task<IReadOnlyList<ProfileSavedItemDto>>? _cachedList;
 
+    private Guid? _homeViewer;
+    private Task<HashSet<Guid>>? _homeExclusions;
+
+    // Share one read across tiles. Home visibility and saved membership remain independent.
+    public Task<HashSet<Guid>> HomeExclusionsAsync()
+    {
+        lock (_cacheGate)
+        {
+            var viewer = session?.ActiveProfileId;
+            if (_homeExclusions is null || _homeViewer != viewer || _homeExclusions.IsFaulted || _homeExclusions.IsCanceled)
+            {
+                _homeViewer = viewer;
+                _homeExclusions = ReadExclusionsAsync();
+            }
+            return _homeExclusions;
+        }
+    }
+
+    private async Task<HashSet<Guid>> ReadExclusionsAsync() => (await apiClient.GetHomeExclusionsAsync() ?? []).ToHashSet();
+
+    public void RefreshHomeExclusions()
+    {
+        lock (_cacheGate) _homeExclusions = null;
+    }
+
     public event Action? Changed;
 
     /// <summary>

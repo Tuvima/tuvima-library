@@ -170,6 +170,10 @@
                                     <AppSelectItem T="string" Value="@("Listen")">@L["Nav_Listen"]</AppSelectItem>
                                 </AppSelect>
 
+                                @if (_activeSection is CollectionsSectionConfiguration.Automatic or CollectionsSectionConfiguration.Curated)
+                                {
+                                    <AppQuickFilterToggle Label="Hidden" Selected="@_hidden" SelectedChanged="@(value => { _hidden = value; NavigateWithFilters(); })" />
+                                }
                                 @if (_activeSection == CollectionsSectionConfiguration.Automatic)
                                 {
                                     <AppSelect
@@ -331,6 +335,8 @@
     [Parameter] public string? Section { get; set; }
     [Parameter] public string? SearchQuery { get; set; }
     [Parameter] public string? LaneQuery { get; set; }
+    [Parameter] public bool HiddenQuery { get; set; }
+    private bool _hidden;
     [Parameter] public string? KindQuery { get; set; }
     [Parameter] public string? MembershipQuery { get; set; }
     [Parameter] public string? RoleQuery { get; set; }
@@ -413,13 +419,14 @@
 
     private IReadOnlyList<CollectionManagementCatalogViewModel> AutomaticCollections =>
         _collections
+            .Where(collection => collection.Hidden == _hidden)
             .Where(IsAutomaticCollection)
             .ToList();
 
     // Curated: hand-picked, rule, list and pack collections, plus the sets packs make. A set is one tile that opens a page listing its
     // collections, so a collection sitting inside a set the person can see is left to that page (Collections and lists spec 4g).
     private IReadOnlyList<CollectionManagementCatalogViewModel> CuratedCollections =>
-        CuratedWithoutSetMembers(_collections);
+        CuratedWithoutSetMembers(_collections.Where(collection => collection.Hidden == _hidden));
 
     internal static IReadOnlyList<CollectionManagementCatalogViewModel> CuratedWithoutSetMembers(
         IEnumerable<CollectionManagementCatalogViewModel> collections)
@@ -653,6 +660,7 @@
 
     private IReadOnlyList<ActiveFilterChip> ActiveFilterChips =>
     [
+        .. _hidden ? new[] { new ActiveFilterChip("visibility", "Hidden") } : [],
         .. _lane == "all" ? [] : new[] { new ActiveFilterChip("lane", _lane) },
         .. _kind == "all" ? [] : new[] { new ActiveFilterChip("kind", KindFilterLabel) },
         .. _membership == "all" ? [] : new[] { new ActiveFilterChip("membership", MembershipFilterLabel) },
@@ -821,7 +829,7 @@
         {
             var profile = _activeProfile ?? await Orchestrator.GetActiveProfileAsync();
             await ApplyCollectionsAsync(
-                ApiClient.GetCollectionCatalogAsync(profile?.Id, ct),
+                ApiClient.GetVisibilityCatalogAsync(profile?.Id, ct),
                 ApiClient.GetContentGroupsAsync(ct),
                 ct);
         }
@@ -852,7 +860,7 @@
         {
             _activeProfile = await Orchestrator.GetActiveProfileAsync();
 
-            catalogTask = ApiClient.GetCollectionCatalogAsync(_activeProfile?.Id, ct);
+            catalogTask = ApiClient.GetVisibilityCatalogAsync(_activeProfile?.Id, ct);
             shelvesTask = ApiClient.GetContentGroupsAsync(ct);
             peopleRolesTask = ApiClient.GetPersonRoleCountsAsync(ct);
             peopleTask = ApiClient.GetPersonsPageAsync(
@@ -1107,6 +1115,7 @@
 
     private bool MatchesCollectionSearch(CollectionManagementCatalogViewModel collection) =>
         collection.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase)
+        || collection.SourceName?.Contains(_searchText, StringComparison.OrdinalIgnoreCase) == true
         || (collection.Description?.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ?? false)
         || collection.CollectionType.Contains(_searchText, StringComparison.OrdinalIgnoreCase);
 
@@ -1114,6 +1123,7 @@
     {
         _searchText = SearchQuery ?? string.Empty;
         _lane = LaneQuery ?? "all";
+        _hidden = HiddenQuery && _activeSection is CollectionsSectionConfiguration.Automatic or CollectionsSectionConfiguration.Curated;
         _kind = KindQuery ?? "all";
         _membership = MembershipQuery ?? "all";
         _role = RoleQuery ?? "all";
@@ -1182,6 +1192,7 @@
             query.Add($"q={Uri.EscapeDataString(_searchText)}");
         if (_lane != "all")
             query.Add($"lane={Uri.EscapeDataString(_lane)}");
+        if (_hidden) query.Add("visibility=hidden");
         if (_kind != "all" && _activeSection is CollectionsSectionConfiguration.Automatic or CollectionsSectionConfiguration.Shelves)
             query.Add($"kind={Uri.EscapeDataString(_kind)}");
         if (_membership != "all" && _activeSection == CollectionsSectionConfiguration.Curated)
@@ -1203,6 +1214,7 @@
         {
             case "lane": _lane = "all"; break;
             case "kind": _kind = "all"; break;
+            case "visibility": _hidden = false; break;
             case "membership": _membership = "all"; break;
             case "role": _role = "all"; break;
         }
@@ -1212,6 +1224,7 @@
 
     private Task ClearFiltersAsync()
     {
+        _hidden = false;
         _lane = "all";
         _kind = "all";
         _membership = "all";

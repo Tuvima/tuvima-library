@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { centerCue, previewAt } from '../../../src/MediaEngine.Web/wwwroot/js/playback-chrome.js';
+import { centerCue, cueBoundary, previewAt } from '../../../src/MediaEngine.Web/wwwroot/js/playback-chrome.js';
 
 // A subtitle with no position of its own is centered across the picture, whatever cue box the browser built.
 const cue = (over = {}) => ({ position: 'auto', positionAlign: 'center', size: 62, align: 'start', ...over });
@@ -36,4 +36,12 @@ test('a restarted stream previews the full film clock and ends at the exact cue 
     const track = { cues: [cue], activeCues: [] };
     assert.equal(previewAt(track, 5, {}, 3600), 'Later');
     assert.equal(previewAt(track, 6, { end: 'End' }, 3600), 'End');
+});
+
+test('hidden controls leave a safe inset inside the picture, visible controls steer the cues', () => {
+    const letterboxed = { top: 150, bottom: 950 };
+    assert.equal(cueBoundary(letterboxed, null), 898);
+    assert.equal(cueBoundary(letterboxed, 780), 780);
+    assert.equal(cueBoundary(letterboxed, 1000), 950);
+    assert.equal(cueBoundary({ top: 0, bottom: 400 }, null), 374);
 });

@@ -1,5 +1,8 @@
 @namespace MediaEngine.Web.Components.Details
 @using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Components.MediaTiles
+@using MediaEngine.Web.Models.ViewDTOs
+@inject NavigationManager Navigation
 @inject IStringLocalizer<SharedStrings> L
 
 @* The supporting files of one episode or lesson row (universal editor v5 D31, the chip under the row of mock D and I). The row is a link of its own, so the chips
@@ -19,8 +22,16 @@ else
                 <EpisodeSynopsis Text="@Synopsis" />
                 @if (Episode is not null)
                 {
-                    <AppIconButton Icon="@AppMaterialIcons.Outlined.MoreHoriz" AriaLabel="@($"{L["Common_More"]} · {Episode.Title}")"
-                                   OnClick="@(() => _open = true)" />
+                    @if (Episode.EntityType == DetailEntityType.TvEpisode && Guid.TryParse(Episode.Id, out var episodeId) && episodeId != Guid.Empty)
+                    {
+                        <MediaTileActions Item="@(new MediaTileViewModel { Id = episodeId, Title = Episode.Title, WorkId = episodeId, MediaKind = "TV" })"
+                                          EpisodeInformation="@(() => _open = true)" OnDeleted="@(() => Navigation.Refresh(forceReload: true))" />
+                    }
+                    else
+                    {
+                        <AppIconButton Icon="@AppMaterialIcons.Outlined.MoreHoriz" AriaLabel="@($"{L["Common_More"]} · {Episode.Title}")"
+                                       OnClick="@(() => _open = true)" />
+                    }
                     @if (_open)
                     {
                         <AppDialogShell Framed="true" Title="@Episode.Title" FrameOptions="SheetOptions" OnClose="@(() => _open = false)">

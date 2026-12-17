@@ -1,3 +1,4 @@
+using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Collections;
 using MediaEngine.Application.ReadServices;
@@ -36,6 +37,50 @@ public static class CollectionCatalogEndpoints
         .Produces<List<ManagedCollectionDto>>(StatusCodes.Status200OK)
         .RequireClientScope(ClientApiScopes.LibraryRead);
 
+        group.MapPut("/{id:guid}/presentation", async Task<IResult> (
+            Guid id, CollectionPresentationChange change, HttpContext http, IRequestAuthorityResolver resolver,
+            IProfileRepository profiles, CollectionCatalogService catalog, MediaEngine.Storage.Contracts.IDatabaseConnection database, CancellationToken ct) =>
+        {
+            var actor = await resolver.ResolveAsync(http, ct);
+            if (!actor.IsEffectiveAdministrator || actor.ActiveProfileId is not { } viewer) return Results.Forbid();
+            var profile = await profiles.GetByIdAsync(viewer, ct);
+            if (profile is not { IsServerAdministrator: true }) return Results.Forbid();
+            var entry = (await catalog.GetCatalogAsync(profile, ct, includeHidden: true)).FirstOrDefault(c => c.Id == id);
+            if (entry is null || !CanManage(entry)) return ApiErrors.NotFound("Collection unavailable.");
+            var name = change.DisplayName?.Trim();
+            if (change.Operation is "rename" or "reset" && !IsAutomatic(entry)) return ApiErrors.BadRequest("Invalid collection presentation change.");
+            if (change.Operation == "rename" && (string.IsNullOrEmpty(name) || name.Length > 200 || name.Any(char.IsControl)))
+                return ApiErrors.BadRequest("Invalid collection presentation change.");
+            if (change.Operation is not ("rename" or "reset" or "hide" or "restore")) return ApiErrors.BadRequest("Invalid collection presentation change.");
+            bool? hidden = change.Operation switch { "hide" => true, "restore" => false, _ => null };
+            var store = new MediaEngine.Storage.CollectionPresentationRepository(database);
+            await store.SetAsync(entry.PresentationKey, change.Operation == "rename" ? name : null, hidden, ct);
+            MediaEngine.Application.Collections.CollectionLanePolicy.MarkChanged();
+            http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("CollectionPresentation")
+                .LogInformation("Profile {ProfileId} applied {Operation} to collection {CollectionId}", viewer, change.Operation, id);
+            return Results.NoContent();
+        }).WithName("SetCollectionPresentation").RequireAdministratorOrApplication(ApplicationPermissionIds.CollectionsWrite)
+          .RequireCatalogueEntityAccess(ApplicationPermissionIds.CollectionsWrite, "Collection", "id");
+
+        group.MapGet("/home/exclusions", async Task<IResult> (HttpContext http,
+            MediaEngine.Storage.Contracts.IDatabaseConnection database, CancellationToken ct) =>
+        {
+            if (await CollectionEndpoints.ResolveViewerProfileIdAsync(http, ct) is not { } profile) return Results.Unauthorized();
+            return Results.Ok(await new MediaEngine.Storage.CollectionPresentationRepository(database).HomeExclusionsAsync(profile, ct));
+        }).WithName("GetPersonalHomeExclusions").RequireClientScope(ClientApiScopes.ProgressRead);
+
+        group.MapPut("/home/{id:guid}", async Task<IResult> (Guid id, bool remove, HttpContext http,
+            MediaEngine.Storage.Contracts.IDatabaseConnection database, CancellationToken ct) =>
+        {
+            if (await CollectionEndpoints.ResolveViewerProfileIdAsync(http, ct) is not { } profile) return Results.Unauthorized();
+            if (id == Guid.Empty) return ApiErrors.BadRequest("Invalid collection presentation change.");
+            await new MediaEngine.Storage.CollectionPresentationRepository(database).SetHomeAsync(profile, id, remove, ct);
+            return Results.NoContent();
+        }).WithName("SetPersonalHomeExclusion").RequireClientScope(ClientApiScopes.ProgressWrite);
+
+        static bool IsAutomatic(CollectionManagementCatalogDto item) => !item.IsSystem && item.CollectionType is "Series" or "ContentGroup" or "Universe";
+        static bool CanManage(CollectionManagementCatalogDto item) => IsAutomatic(item) || !item.IsSystem && item.CollectionType is "Custom" or "Set";
+
         // GET /collections/catalog — classified collection catalog for the Collections hub.
         group.MapGet("/catalog", async (
             Guid? profileId,
@@ -45,7 +90,12 @@ public static class CollectionCatalogEndpoints
             CancellationToken ct) =>
         {
             var activeProfile = await CollectionEndpoints.ResolveActiveProfileAsync(profileId, profileRepo, httpContext, ct);
-            return Results.Ok(await catalog.GetCatalogAsync(activeProfile, ct));
+            var authority = await httpContext.RequestServices.GetRequiredService<IRequestAuthorityResolver>().ResolveAsync(httpContext, ct);
+            var includeHidden = httpContext.Request.Query["includeHidden"] == "true";
+            var items = await catalog.GetCatalogAsync(activeProfile, ct, includeHidden);
+            foreach (var item in items)
+                item.CanManageVisibility = authority.IsEffectiveAdministrator && activeProfile is { IsServerAdministrator: true } && authority.ActiveProfileId == activeProfile.Id && CanManage(item);
+            return Results.Ok(items);
         })
         .WithName("GetCollectionCatalog")
         .WithSummary("Returns all collections visible to the active profile with server-side family and lane classification for the Collections hub.")

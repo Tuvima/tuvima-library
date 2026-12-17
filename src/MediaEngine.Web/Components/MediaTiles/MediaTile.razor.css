@@ -120,3 +120,5 @@ body.is-song-dragging .media-tile[data-song-drop] .media-tile-media { outline:1p
 .media-tile-video-collection__foot { margin-top:auto; display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:6px; border-top:1px solid color-mix(in srgb, var(--tl-accent-primary) 50%, transparent); }
 .media-tile-video-collection__count { font-size: var(--tl-type-secondary-size); color:var(--tl-text-primary); }
 .media-tile-video-collection__group { display:inline-flex; align-items:center; justify-content:center; color:var(--tl-text-secondary); }
+
+.collection-origin { display: block; font-size: var(--tl-type-caption-size); color: var(--tl-text-secondary); padding-block: .25rem; }

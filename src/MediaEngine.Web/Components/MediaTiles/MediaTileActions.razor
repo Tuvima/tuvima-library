@@ -1,5 +1,6 @@
 @namespace MediaEngine.Web.Components.MediaTiles
 @using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Components.Collections
 @using MediaEngine.Domain.Services
 @using MediaEngine.Web.Components.Details
 @using MediaEngine.Web.Components.Shared
@@ -34,7 +35,15 @@
     </div>
 }
 
+@if (Item.CanManageVisibility && !OnHome)
+{
+    <CollectionPresentationDialog Item="Item" @ref="_presentation" />
+}
+
 @code {
+    [CascadingParameter(Name = "OnHome")] private bool OnHome { get; set; }
+    private bool _removedFromHome;
+    private CollectionPresentationDialog? _presentation;
     private MediaTileActionTarget? _target;
     private Guid _loadedFor;
     private bool _isSaved;
@@ -49,6 +58,7 @@
     [Parameter] public EventCallback OnDeleted { get; set; }
 
     /// <summary>True on a Continue tile: its menu starts with "Go to ..." and holds "Remove from Continue" (D8).</summary>
+    [Parameter] public EventCallback EpisodeInformation { get; set; }
     [Parameter] public bool IsContinue { get; set; }
 
     /// <summary>Raised when "Remove from Continue" is chosen; the tile hides itself and tells the Engine.</summary>
@@ -69,6 +79,20 @@
         get
         {
             var actions = new List<DetailAction>();
+            if (EpisodeInformation.HasDelegate)
+            {
+                actions.Add(new() { Key = "episode-info", Label = "Episode information", Icon = "info" });
+                if (EditorDeviceRule.CanEditItems(DeviceContext, Services.GetService<DashboardSessionAccessor>()))
+                    actions.Add(new() { Key = "episode-versions", Label = "Mobile version", Icon = "download" });
+            }
+            else if (OnHome)
+            {
+                actions.Add(new() { Key = "home-remove", Label = "Remove from Home", Icon = "home" });
+            }
+            else if (Item.CanManageVisibility)
+                actions.AddRange(CollectionPresentationDialog.Actions(Item));
+            if (!OnHome && _removedFromHome)
+                actions.Add(new() { Key = "home-restore", Label = "Show on Home", Icon = "home" });
             // A Continue tile plays when tapped, so its page is one row away (D8): named by what it is.
             if (IsContinue)
             {
@@ -138,8 +162,14 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        _target = MediaTileActionTarget.For(Item);
-        if (_target is null || _saved is null || _loadedFor == _target.Id)
+        _target = EpisodeInformation.HasDelegate ? MediaTileActionTarget.ForEpisode(Item.Id, Item.Title) : MediaTileActionTarget.For(Item);
+        _removedFromHome = false;
+        if (!OnHome && _target is not null && !EpisodeInformation.HasDelegate && _saved is not null)
+        {
+            try { _removedFromHome = (await _saved.HomeExclusionsAsync()).Contains(Item.Id); }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { Logger.LogDebug(e, "Home preferences unavailable"); }
+        }
+        if (_target is null || !_target.CanSave || _saved is null || _loadedFor == _target.Id)
         {
             return;
         }
@@ -214,6 +244,22 @@
 
     private async Task SelectAsync(DetailAction action)
     {
+        if (action.Key is "rename" or "reset" or "hide" or "restore")
+        {
+            _presentation?.Open(action.Key);
+            return;
+        }
+        if (action.Key is "home-remove" or "home-restore")
+        {
+            try
+            {
+                if (await Services.GetRequiredService<IEngineApiClient>().SetHomeExclusionAsync(Item.Id, action.Key == "home-remove"))
+                    Nav.Refresh(forceReload: true);
+                else _notice = "Could not save your change.";
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { _notice = "Could not save your change."; }
+            return;
+        }
         if (action.Key == GoToKey)
         {
             Nav.NavigateTo(MediaTileActionTarget.GoToUrl(Item));
@@ -256,6 +302,10 @@
                 }
 
                 break;
+            case "episode-info":
+                await EpisodeInformation.InvokeAsync();
+                break;
+            case "episode-versions" when EpisodeInformation.HasDelegate:
             case DetailActionKeys.Edit:
                 _notice = null;
                 if (EditorDeviceRule.ItemRefusal(DeviceContext, Services.GetService<DashboardSessionAccessor>()) is { } refusal)
@@ -265,7 +315,7 @@
                 }
 
                 if (Services.GetService<ListEditLauncher>() is { } launcher
-                    && !await launcher.OpenAsync(_target.ToEditTarget()))
+                    && !await launcher.OpenAsync(_target.ToEditTarget(), action.Key == "episode-versions" ? EditTool.Versions : null))
                 {
                     _notice = launcher.LastNotice;
                 }

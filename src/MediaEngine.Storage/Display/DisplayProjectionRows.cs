@@ -39,6 +39,8 @@ public sealed class DisplayWorkRow : IDisplayArtworkRow
     public string MediaType { get; set; } = string.Empty;
     public string? WorkKind { get; set; }
     public Guid RootWorkId { get; set; }
+    public string? TvdbShowId { get; set; }
+    public string? TvdbEpisodeId { get; set; }
     public Guid EditionId { get; set; }
     public Guid AssetId { get; set; }
     public string? IdentityQid { get; set; }

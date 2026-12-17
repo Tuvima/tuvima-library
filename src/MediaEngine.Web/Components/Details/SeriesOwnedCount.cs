@@ -2,11 +2,7 @@ using MediaEngine.Contracts.Details;
 
 namespace MediaEngine.Web.Components.Details;
 
-/// <summary>
-/// How many titles of a Series a person owns (issue 1191, decided by Shy: novellas and short stories count). One rule for every
-/// count the details page draws, so the line under the list and the "In library" fact cannot disagree: the owned titles of the numbered
-/// Series run plus the owned titles listed as "Also in this world" (supplementary, collected-content and broader-context members).
-/// </summary>
+/// <summary>Keep the selected run separate from supplementary holdings.</summary>
 public static class SeriesOwnedCount
 {
     /// <summary>The owned titles of the numbered Series run, across all of its sections.</summary>
@@ -29,20 +25,17 @@ public static class SeriesOwnedCount
     public static int Of(SequencePlacementViewModel placement)
     {
         ArgumentNullException.ThrowIfNull(placement);
-        // The Engine's own count of every owned member wins when it is wider than the placement's items (issue 1191).
-        return Math.Max(placement.OwnedCount ?? 0, InRun(placement) + InAlsoInThisWorld(placement));
+        var run = InRun(placement);
+        // A wider server count is useful for a paged list only when all holdings belong to this scope.
+        return placement.AlsoInThisWorld.Count == 0 ? Math.Max(placement.OwnedCount ?? 0, run) : run;
     }
 
-    /// <summary>
-    /// The total the owned count is "of": the Series' known total for its numbered run, plus every title listed as "Also in this
-    /// world", never less than what is owned.
-    /// </summary>
     public static int KnownTotal(SequencePlacementViewModel placement)
     {
         ArgumentNullException.ThrowIfNull(placement);
         var mainItems = placement.OrderedItems.Sum(Weight);
         var run = Math.Max(placement.TotalKnownItems ?? 0, mainItems);
-        return Math.Max(run + placement.AlsoInThisWorld.Sum(Weight), Of(placement));
+        return Math.Max(run, Of(placement));
     }
 
     // An entry for one file that covers two episodes ("E19-20: A + B") stands for both: episodes count every episode a file covers.

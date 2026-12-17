@@ -148,7 +148,9 @@ public sealed class ItemFieldEditSession
     public string MediaType => _context?.MediaType ?? _mediaType ?? string.Empty;
 
     /// <summary>Whether Match and Identity applies to the active scope (the editor's own rule), so the banner only offers it where it works.</summary>
-    public bool CanMatch => SubjectKind == EditorSubjectKinds.Person ||
+    public bool CanMatch => SubjectKind == EditorSubjectKinds.Person
+        ? _subject is not null && !_subject.Facts.Any(f => f.Label == "Wikidata" && !string.IsNullOrWhiteSpace(f.Value))
+        :
         _subject is null && SupportingFile is null && MediaEditorMatchRule.CanMatch(_context?.MediaType ?? _mediaType, _scope?.ScopeId);
 
     /// <summary>

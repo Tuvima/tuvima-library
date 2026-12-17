@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0117 artwork_hidden_logos).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0118 collection_presentation).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -590,6 +590,12 @@ CREATE TABLE collection_placements (
     is_visible    INTEGER NOT NULL DEFAULT 1,
     created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 , profile_id BLOB REFERENCES profiles(id) ON DELETE CASCADE);
+
+CREATE TABLE collection_presentation (
+    identity_key TEXT NOT NULL PRIMARY KEY,
+    display_name TEXT,
+    hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1))
+);
 
 CREATE TABLE collection_profile_audience (
     collection_id BLOB NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
@@ -2496,6 +2502,12 @@ CREATE TABLE profile_hero_settings (
     allow_listen   INTEGER NOT NULL DEFAULT 1 CHECK (allow_listen IN (0, 1)),
     continued_only INTEGER NOT NULL DEFAULT 0 CHECK (continued_only IN (0, 1)),
     updated_at     TEXT    NOT NULL   -- ISO 8601 UTC
+);
+
+CREATE TABLE profile_home_exclusions (
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    item_id BLOB NOT NULL,
+    PRIMARY KEY (profile_id, item_id)
 );
 
 CREATE TABLE profile_notice_dismissals (

@@ -6,6 +6,19 @@ namespace MediaEngine.Providers.Tests;
 public sealed class EpisodeCreditReaderTests
 {
     [Fact]
+    public void SeasonDirectors_RequireTheVerifiedEpisodeInTheSameOrder()
+    {
+        var season = JsonNode.Parse("""
+            [{"id":11,"show_id":2,"season_number":3,"episode_number":1},
+             {"id":12,"show_id":2,"season_number":3,"episode_number":2,
+              "crew":[{"job":"Director","name":"Rae","id":56,"credit_id":"credit"}]}]
+            """)!.AsArray().OfType<JsonNode>().ToList();
+        Assert.Equal("Rae", Assert.Single(EpisodeCreditReader.SeasonDirectors(season, "2", 3, "11", 1)).Name);
+        Assert.Empty(EpisodeCreditReader.SeasonDirectors(season, "2", 3, "11", 2));
+        Assert.Empty(EpisodeCreditReader.SeasonDirectors(season, "4", 3, "11", 1));
+    }
+
+    [Fact]
     public void RejectsPartialOrMismatchedEvidenceAndAcceptsVerifiedEmpty()
     {
         var response = JsonNode.Parse("""{"id":31,"cast":[],"guest_stars":[],"crew":[]}""")!;

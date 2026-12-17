@@ -79,8 +79,6 @@ public sealed class FaceModelProvider(
     /// <summary>Where this machine's runtime library lives once fetched, or null when none is pinned for its platform.</summary>
     public string? RuntimePath => RuntimeFile() is { } runtime ? PathOf(Path.Combine("runtime", runtime.Name)) : null;
 
-    internal string? VerifiedRuntimePath => RuntimeFile() is { } runtime && IsVerified(runtime, true) ? RuntimePath : null;
-
     /// <summary>True when the models and this machine's runtime library are downloaded and verified.</summary>
     public bool AreReady => Statuses().All(status => status.State == FaceModelState.Ready);
 

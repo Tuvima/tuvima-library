@@ -42,6 +42,8 @@ public partial class DetailPage
     [Parameter] public EventCallback<DetailAction> OnActionSelected { get; set; }
     private IReadOnlyList<DetailTab> VisibleTabs =>
         Model is null ? [] : DetailTabNavigation.GetVisibleTabs(Model).Select(tab =>
+            tab.Key == "overview" && Model.EntityType == DetailEntityType.Person ? new DetailTab { Key = tab.Key, Label = L["Detail_Works"] } :
+            tab.Key == "overview" && IsMusicAlbum ? new DetailTab { Key = tab.Key, Label = L["Common_Tracks"] } :
             tab.Key == "overview" && Model.PrimaryModule.Kind == DetailPrimaryModuleKind.Episodes
                 ? new DetailTab { Key = tab.Key, Label = Model.SequencePlacement is { } placement && VideoFolderWording.IsVideoFolderList(placement.ContainerLabel, placement.ItemLabel) ? L["Detail_Lessons"] : L["Detail_Episodes"] } :
             tab.Key == "overview" && Model.PrimaryModule.Kind == DetailPrimaryModuleKind.CollectionItems
@@ -58,7 +60,7 @@ public partial class DetailPage
     private bool IsAudiobook => PresentationCapabilities.IsAudiobook
         || MediaKindClassifier.IsAudiobook(Model?.Facts?.MediaKind)
         || Model?.OwnedFormats.Any(format => format.FormatType == MediaFormatType.Audiobook) == true;
-    private bool ShowDetailNavigation => Model?.EntityType != DetailEntityType.Person;
+    private bool ShowDetailNavigation => VisibleTabs.Count > 0;
 
     // A Series or collection page: In order and Details tabs, the members as a numbered cover grid (spec group-pages-and-tiles D4).
     private bool IsGroupPage => Model is not null && GroupPageRules.IsGroupPage(Model.EntityType);
@@ -116,8 +118,31 @@ public partial class DetailPage
         }
     }
 
+    private CollectionPresentationDialog? _presentationDialog;
+    private MediaTileViewModel? _presentationItem;
+    private Guid? _presentationFor;
+
     protected override async Task OnParametersSetAsync()
     {
+        var presentationId = Model is { EntityType: DetailEntityType.Collection } && Guid.TryParse(Model.Id, out var collectionId)
+            ? collectionId : (Guid?)null;
+        if (_presentationFor != presentationId)
+        {
+            _presentationFor = presentationId;
+            _presentationItem = null;
+            if (presentationId is { } key)
+            {
+                var profile = await Orchestrator.GetActiveProfileAsync();
+                var catalog = await ApiClient.GetVisibilityCatalogAsync(profile?.Id);
+                if (_presentationFor == key && catalog?.FirstOrDefault(entry => entry.Id == key) is { } entry)
+                    _presentationItem = new MediaTileViewModel
+                    {
+                        Id = key, Title = entry.Name, CanManageVisibility = entry.CanManageVisibility,
+                        CollectionHidden = entry.Hidden, CollectionSourceName = entry.SourceName,
+                        CollectionOrigin = entry.CollectionType is "Custom" or "Set" ? "Created" : "Automatic",
+                    };
+            }
+        }
         if (Model is { EntityType: DetailEntityType.Collection }
             && (Model.CollectionInfo?.IsSet == true || IsCuratedCollection)
             && Guid.TryParse(Model.Id, out var id) && _collectionSummaryFor != id)
@@ -211,7 +236,6 @@ public partial class DetailPage
             else if (Model?.PrimaryModule.Kind is DetailPrimaryModuleKind.Episodes or DetailPrimaryModuleKind.Sequence)
             {
                 Add("Progress", Sequence.Where(x => x.IsOwned).Select(x => Filters.Progress(x.ProgressState, x.ProgressPercent)));
-                Add("Ownership", Sequence.Select(x => Filters.Ownership(x.IsOwned)));
             }
             else
             {
@@ -226,9 +250,7 @@ public partial class DetailPage
     }
     private int FilterTotal => OnCredits ? Credits.Count() : Model?.PrimaryModule.Kind is DetailPrimaryModuleKind.Episodes or DetailPrimaryModuleKind.Sequence
         ? Sequence.Count : Members.Count;
-    private bool HasSequenceTools => !OnCredits && Model?.SequencePlacement is { } placement &&
-        (placement.CanChooseContainer || placement.Groups.Count > 1 || Sequence.Count > 10);
-    private bool HasFilters => Filterable && (HasSequenceTools || FilterTotal > 12 || Sortable || Facets.Count > 0 || Filters.Count > 0);
+    private bool HasFilters => Filterable && (FilterTotal > 12 || Sortable || Facets.Count > 0 || Filters.Count > 0);
     private async Task ChangedFilters()
     {
         Filters.Page = 0;

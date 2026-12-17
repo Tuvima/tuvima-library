@@ -167,6 +167,10 @@ public sealed class MediaTileViewModel
     public string? Creator { get; init; }
     public MediaTilePersonViewModel? Person { get; init; }
     public string? CollectionKey { get; init; }
+    public string? CollectionOrigin { get; init; }
+    public string? CollectionSourceName { get; init; }
+    public bool CollectionHidden { get; init; }
+    public bool CanManageVisibility { get; init; }
     public IReadOnlyList<string> Genres { get; init; } = [];
     public int SortYear { get; init; }
     public DateTimeOffset SortTimestamp { get; init; }

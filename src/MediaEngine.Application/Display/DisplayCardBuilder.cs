@@ -164,9 +164,7 @@ public sealed class DisplayCardBuilder
         IReadOnlyList<DisplayWorkRow> works,
         IReadOnlyDictionary<Guid, DisplayJourneyRow>? progressByWork = null,
         IReadOnlyDictionary<Guid, DisplayTvShowSummary>? summaries = null) =>
-        works
-            .Where(work => DisplayMediaRules.NormalizeDisplayKind(work.MediaType) == "TV")
-            .GroupBy(TvShowGroupId)
+        ResolveTvParents(works, progressByWork, summaries)
             .Select(group => ToTvShowCard(group.Key, group.ToList(), progressByWork, summaries?.GetValueOrDefault(group.Key)))
             .Where(card => card is not null)
             .Cast<DisplayCardDto>()
@@ -309,6 +307,41 @@ public sealed class DisplayCardBuilder
     }
 
     /// <summary>The figures a show card reports about every episode, from rows that need no artwork or text lookups.</summary>
+    // A year may arrive after the provisional show has been created. Only coalesce equivalent,
+    // fully loaded episode sets. Keep the original roots and routes for saved references and files.
+    private static IEnumerable<IGrouping<Guid, DisplayWorkRow>> ResolveTvParents(
+        IReadOnlyList<DisplayWorkRow> works, IReadOnlyDictionary<Guid, DisplayJourneyRow>? progress,
+        IReadOnlyDictionary<Guid, DisplayTvShowSummary>? summaries)
+    {
+        var parents = works.Where(work => DisplayMediaRules.NormalizeDisplayKind(work.MediaType) == "TV").GroupBy(TvShowGroupId);
+        var resolved = new Dictionary<string, IGrouping<Guid, DisplayWorkRow>>(StringComparer.Ordinal);
+        foreach (var parent in parents)
+        {
+            var first = parent.First();
+            if (!long.TryParse(first.TvdbShowId, out var show) || show <= 0
+                || parent.Any(row => row.TvdbShowId != first.TvdbShowId || row.LibraryId != first.LibraryId
+                    || !long.TryParse(row.TvdbEpisodeId, out var episode) || episode <= 0)
+                || summaries?.GetValueOrDefault(parent.Key) is { } summary && summary.EpisodeCount != parent.Count())
+            {
+                yield return parent;
+                continue;
+            }
+
+            var episodes = parent.Select(row => (row.TvdbEpisodeId, row.SeasonNumber, row.EpisodeNumber))
+                .OrderBy(row => row.TvdbEpisodeId, StringComparer.Ordinal);
+            var key = System.Text.Json.JsonSerializer.Serialize(new { first.LibraryId, show,
+                Items = episodes.Select(e => new { e.TvdbEpisodeId, e.SeasonNumber, e.EpisodeNumber }) });
+            if (resolved.TryGetValue(key, out var other))
+            {
+                int Started(IEnumerable<DisplayWorkRow> rows) => rows.Count(row => progress?.ContainsKey(row.WorkId) == true);
+                int preference = Started(parent).CompareTo(Started(other));
+                if (preference < 0 || preference == 0 && parent.Key.CompareTo(other.Key) >= 0) continue;
+            }
+            resolved[key] = parent;
+        }
+        foreach (var parent in resolved.Values) yield return parent;
+    }
+
     public static DisplayTvShowSummary SummarizeTvShow(IReadOnlyList<DisplayWorkRow> works)
     {
         var premiere = works.Select(work => ParseSortYear(work.Year)).Where(year => year > 0).DefaultIfEmpty(0).Min();

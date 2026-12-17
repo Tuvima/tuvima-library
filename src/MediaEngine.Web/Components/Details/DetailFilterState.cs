@@ -6,7 +6,6 @@ namespace MediaEngine.Web.Components.Details;
 
 public sealed class DetailFilterState(IStringLocalizer<SharedStrings> labels)
 {
-    public object SequenceTools { get; } = new();
     public bool Expanded { get; set; }
     public string Query { get; set; } = "";
     public string Order { get; set; } = "default";
@@ -53,9 +52,7 @@ public sealed class DetailFilterState(IStringLocalizer<SharedStrings> labels)
             || creator?.Contains(find, StringComparison.CurrentCultureIgnoreCase) == true;
     }
 
-    public string Ownership(bool owned) => labels[owned ? "Detail_Owned" : "Detail_Missing"].Value;
     public bool Matches(SequenceItemViewModel item) =>
-        Includes("Ownership", Ownership(item.IsOwned)) &&
         MatchesText(item.Title, item.PositionSort?.ToString(System.Globalization.CultureInfo.InvariantCulture)
             ?? item.PositionNumber?.ToString() ?? item.PositionLabel) &&
         Includes("Progress", Progress(item.ProgressState, item.ProgressPercent));

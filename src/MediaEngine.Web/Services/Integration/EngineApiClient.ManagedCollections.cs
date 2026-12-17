@@ -64,13 +64,31 @@ public sealed partial class EngineApiClient
         }
     }
 
-    public async Task<List<CollectionManagementCatalogViewModel>> GetCollectionCatalogAsync(
-        Guid? profileId = null,
-        CancellationToken ct = default)
+    public async Task<bool> ChangeCollectionPresentationAsync(Guid id, CollectionPresentationChange change, CancellationToken ct = default)
+    {
+        using var response = await _http.PutAsJsonAsync($"/collections/{id:D}/presentation", change, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<Guid[]> GetHomeExclusionsAsync(CancellationToken ct = default) =>
+        await GetAsync<Guid[]>("Removed from Home", "/collections/home/exclusions", ct: ct) ?? [];
+
+    public async Task<bool> SetHomeExclusionAsync(Guid id, bool remove, CancellationToken ct = default)
+    {
+        using var response = await _http.PutAsync($"/collections/home/{id:D}?remove={remove}", null, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public Task<List<CollectionManagementCatalogViewModel>> GetCollectionCatalogAsync(Guid? profileId = null, CancellationToken ct = default) => ReadCatalogAsync(profileId, false, ct);
+
+    public Task<List<CollectionManagementCatalogViewModel>> GetVisibilityCatalogAsync(Guid? profileId = null, CancellationToken ct = default) => ReadCatalogAsync(profileId, true, ct);
+
+    private async Task<List<CollectionManagementCatalogViewModel>> ReadCatalogAsync(Guid? profileId, bool includeHidden, CancellationToken ct)
     {
         try
         {
             var url = AppendCollectionProfileQuery("/collections/catalog", profileId);
+            if (includeHidden) url += (url.Contains('?') ? "&" : "?") + "includeHidden=true";
             var contracts = await _http.GetFromJsonAsync<List<CollectionManagementCatalogDto>>(url, ct) ?? [];
             var collections = contracts.Select(CollectionManagementCatalogViewModel.FromContract).ToList();
             foreach (var collection in collections)

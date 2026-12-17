@@ -60,6 +60,11 @@ public partial class DetailPage
 
     private async Task HandleDetailActionAsync(DetailAction action)
     {
+        if (_presentationDialog is not null && action.Key is "rename" or "reset" or "hide" or "restore")
+        {
+            _presentationDialog.Open(action.Key);
+            return;
+        }
         if (Model is null)
         {
             return;

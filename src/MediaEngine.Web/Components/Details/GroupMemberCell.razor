@@ -20,9 +20,11 @@
             @Body
         </div>
     }
+    @ChildContent
 </li>
 
 @code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
 
     /// <summary>The place in the order ("3", "3a"); null for a member without one.</summary>

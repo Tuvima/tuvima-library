@@ -427,6 +427,9 @@ GET	/collections/system-view-detail	dashboard
 GET	/collections/system-views	dashboard
 GET	/collections/{collectionId:guid}/group-detail	dashboard
 DELETE	/collections/{id:guid}	dashboard,apps
+GET	/collections/home/exclusions	dashboard
+PUT	/collections/home/{id:guid}	dashboard
+PUT	/collections/{id:guid}/presentation	dashboard
 PUT	/collections/{id:guid}	dashboard,apps
 DELETE	/collections/{id:guid}/artwork/{slot}	dashboard
 GET	/collections/{id:guid}/artwork/{slot}	dashboard

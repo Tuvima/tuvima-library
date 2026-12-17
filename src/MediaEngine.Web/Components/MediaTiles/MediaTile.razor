@@ -81,16 +81,15 @@ else if (!_removed)
                     <span class="media-tile-standin__tag" aria-label="@($"{L["MediaTile_StandIn_Tag"].Value}. {StandInTooltip}")">@L["MediaTile_StandIn_Tag"]</span>
                 </div>
             }
-            else if (IsVideoCollection)
+            else if (IsVideoCollection || IsVideoStill)
             {
-                @* A folder of videos (issue 1327): the same portrait tile as a single video, so folders and loose videos sit together on one row.
-                   The folder's own name is the only title (no kind word), and a stacked-videos mark with the count says it is a group. *@
+                @* One video treatment for a loose file and a folder. *@
                 <div class="media-tile-video-collection">
                     <div class="media-tile-video-collection__art">
                         @if (!string.IsNullOrWhiteSpace(CardImageUrl))
                         {
-                            <img src="@MediaTileArtworkUrl.ForDrawnSize(CardImageUrl, TileDrawnPx)" alt="" aria-hidden="true" class="media-tile-video-collection__soft" loading="@CardImageLoading" decoding="async" />
-                            <img src="@MediaTileArtworkUrl.ForDrawnSize(CardImageUrl, TileDrawnPx)" alt="" aria-hidden="true" class="media-tile-video-collection__still" loading="@CardImageLoading" decoding="async" />
+                            <img src="@MediaTileArtworkUrl.ForDrawnSize(CardImageUrl, TileDrawnPx)" srcset="@TileSrcSet" sizes="@Item.TileImageSizes" alt="" aria-hidden="true" class="media-tile-video-collection__soft" loading="@CardImageLoading" decoding="async" />
+                            <img src="@MediaTileArtworkUrl.ForDrawnSize(CardImageUrl, TileDrawnPx)" srcset="@TileSrcSet" sizes="@Item.TileImageSizes" alt="" aria-hidden="true" class="media-tile-video-collection__still" loading="@CardImageLoading" decoding="async" />
                         }
                         else
                         {
@@ -99,37 +98,16 @@ else if (!_removed)
                     </div>
                     <span class="media-tile-video-collection__title" data-overflow-tooltip="@Item.Title">@Item.Title</span>
                     <div class="media-tile-video-collection__foot">
-                        <span class="media-tile-video-collection__count">@MediaTileLabels.CountText(Item)</span>
-                        <AppTooltip Text="@L["MediaTile_GroupOfVideos"].Value"><span class="media-tile-video-collection__group" aria-label="@L["MediaTile_GroupOfVideos"].Value"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.VideoLibrary" Size="AppIconSize.Control20" aria-hidden="true" /></span></AppTooltip>
+                        <span class="media-tile-video-collection__count">@(IsVideoCollection ? MediaTileLabels.CountText(Item) : VideoDetail)</span>
+                        @if (IsVideoCollection)
+                        {
+                            <AppTooltip Text="@L["MediaTile_GroupOfVideos"].Value"><span class="media-tile-video-collection__group" aria-label="@L["MediaTile_GroupOfVideos"].Value"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.VideoLibrary" Size="AppIconSize.Control20" aria-hidden="true" /></span></AppTooltip>
+                        }
+                        else
+                        {
+                            <span class="media-tile-video-collection__group" aria-label="Video"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Videocam" Size="AppIconSize.Control20" /></span>
+                        }
                     </div>
-                </div>
-            }
-            else if (IsVideoStill)
-            {
-                @* A video's still on top, its name and one detail line below (D7, D16). With no frame at all the top is a plain dark panel with a video icon. *@
-                <div class="media-tile-video-still">
-                    @if (!string.IsNullOrWhiteSpace(CardImageUrl))
-                    {
-                        <img src="@MediaTileArtworkUrl.ForDrawnSize(CardImageUrl, TileDrawnPx)"
-                             srcset="@TileSrcSet"
-                             sizes="@Item.TileImageSizes"
-                             alt=""
-                             aria-hidden="true"
-                             class="media-tile-video-still__image"
-                             loading="@CardImageLoading"
-                             decoding="async" />
-                    }
-                    else
-                    {
-                        <span class="media-tile-video-still__panel" aria-hidden="true"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Movie" /></span>
-                    }
-                </div>
-                <div class="media-tile-video-text">
-                    <span class="media-tile-video-text__title" data-overflow-tooltip="@Item.Title">@Item.Title</span>
-                    @if (VideoDetail is { } detail)
-                    {
-                        <span class="media-tile-video-text__detail">@detail</span>
-                    }
                 </div>
             }
             else if (ShowCollage)
@@ -236,6 +214,10 @@ else if (!_removed)
         @* Only the episode lists of a show or season (their own pages) keep text under a still: the episode number and title. *@
         <div class="media-tile-episode-caption"><strong>@(Item.EpisodeContext is { } episode ? MediaTileLabels.EpisodeHeading(Item, episode) : Item.Title)</strong><span>@EpisodeShowCaption</span></div>
     }
+        @if (Item.CollectionOrigin is { } origin)
+        {
+            <span class="collection-origin">@origin@(Item.CollectionHidden ? " · Hidden" : "")</span>
+        }
     </a>
     @if (Menu is not null)
     {

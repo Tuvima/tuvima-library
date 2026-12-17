@@ -1,7 +1,7 @@
 .tl-universe-icon {
     position: absolute;
     top: 1.25rem;
-    right: 1.5rem;
+    right: calc(1.5rem + 60px);
     z-index: 6;
     color: var(--tl-tone-accent);
 }
@@ -116,7 +116,7 @@
 @media (max-width: 600px) {
     .tl-universe-icon {
         top: 0.75rem;
-        right: 0.75rem;
+        right: calc(0.75rem + 60px);
     }
 
     .tl-universe-icon__button {

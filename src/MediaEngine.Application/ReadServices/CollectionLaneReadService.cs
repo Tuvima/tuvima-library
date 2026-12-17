@@ -60,6 +60,7 @@ public sealed class CollectionLaneReadService(
             return [];
         }
 
+        var presentation = await catalog.GetPresentationChoicesAsync(profile, ct).ConfigureAwait(false);
         var hidden = profile is null
             ? new HashSet<Guid>()
             : (await placements.GetHiddenCollectionIdsAsync(profile.Id, location, ct).ConfigureAwait(false)).ToHashSet();
@@ -72,6 +73,7 @@ public sealed class CollectionLaneReadService(
         {
             if (!byId.TryGetValue(placement.CollectionId, out var collection)
                 || hidden.Contains(collection.Id)
+                || presentation.GetValueOrDefault(collection.Id)?.Hidden == true
                 || !collection.IsEnabled
                 || !CollectionAccessPolicy.CanAccess(collection, profile)
                 || !CollectionOptionsPolicy.IsInSeason(collection, today)
@@ -100,7 +102,7 @@ public sealed class CollectionLaneReadService(
 
             lanes.Add(new CollectionLane(
                 collection.Id,
-                collection.DisplayName ?? $"Collection {collection.Id.ToString("N")[..8]}",
+                presentation.GetValueOrDefault(collection.Id)?.DisplayName ?? collection.DisplayName ?? $"Collection {collection.Id.ToString("N")[..8]}",
                 collection.Description,
                 CollectionLanePolicy.IsShared(collection),
                 read.Items.Take(CollectionLanePolicy.LaneItemLimit).ToList()));

@@ -96,7 +96,7 @@ public sealed class DisplayProjectionReadService : IRawDisplayProjectionReadServ
 
     public async Task<IReadOnlyList<DisplayHomeCollectionRow>> LoadHomeCollectionsAsync(Guid? profileId, CancellationToken ct)
     {
-        var cacheKey = $"display:home-collections:{profileId?.ToString("N") ?? "shared"}";
+        var cacheKey = $"display:home-collections:{CollectionLanePolicy.Version}:{profileId?.ToString("N") ?? "shared"}";
         if (_cache.TryGetValue(cacheKey, out IReadOnlyList<DisplayHomeCollectionRow>? cached) && cached is not null)
         {
             return cached;

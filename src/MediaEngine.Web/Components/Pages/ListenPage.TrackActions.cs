@@ -98,9 +98,10 @@ public partial class ListenPage
 
     private string? BuildAlbumRouteForTrack(WorkViewModel work)
     {
-        if (work.CollectionId.HasValue)
+        var album = work.RootWorkId is { } root && root != Guid.Empty && root != work.Id ? root : work.CollectionId;
+        if (album is { } albumId && albumId != Guid.Empty)
         {
-            return $"/details/musicalbum/{work.CollectionId.Value:D}?context=listen&track={work.Id:D}";
+            return $"/details/musicalbum/{albumId:D}?context=listen&track={work.Id:D}";
         }
 
         if (string.IsNullOrWhiteSpace(work.Album))

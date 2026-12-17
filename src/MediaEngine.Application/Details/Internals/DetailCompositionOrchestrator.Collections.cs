@@ -38,7 +38,8 @@ internal sealed record CollectionPageSelection(
     IReadOnlyList<CollectionItemDto> Items,
     ContentGroupDto? AudioSeries = null,
     IReadOnlyList<CollectionSystemViewDetailWorkReadModel>? AudioRows = null,
-    bool Forbidden = false)
+    bool Forbidden = false,
+    string? FriendlyName = null)
 {
     public Guid[] MemberIds => AudioRows is null
         ? Items.Select(item => item.WorkId).Distinct().ToArray()
@@ -110,6 +111,11 @@ internal sealed partial class DetailCompositionOrchestrator
 
         if (provider == WellKnownProviders.Wikidata)
         {
+            // Reconciliation supplies both Wikidata facts and Wikipedia article extracts.
+            if (text == GetValue(values, MetadataFieldConstants.Description)
+                && BuildWikipediaDescriptionAttribution(text, GetValue(values, "wikipedia_url")) is { } article)
+                return article;
+
             return new() { SourceName = "Wikidata", SourceUrl = OutsideLinks.Wikidata(GetValue(values, BridgeIdKeys.WikidataQid)) };
         }
 
@@ -189,7 +195,8 @@ internal sealed partial class DetailCompositionOrchestrator
             var result = await _collectionCatalog.GetItemsAsync(collectionId, profile, int.MaxValue, ct);
             if (result.Found)
             {
-                return new(result.Items, Forbidden: result.Forbidden);
+                var label = result.Forbidden ? null : await _collectionCatalog.GetDisplayNameOverrideAsync(collectionId, profile, ct);
+                return new(result.Items, Forbidden: result.Forbidden, FriendlyName: label);
             }
         }
 
@@ -598,7 +605,8 @@ internal sealed partial class DetailCompositionOrchestrator
                     Title = group.First().Title,
                     Credits = group.SelectMany(g => g.Credits)
                         .GroupBy(p => (p.EntityId, p.DisplayName, p.PrimaryRole, p.CharacterName))
-                        .Select(p => p.OrderByDescending(x => x.Seasons.Count).First()).ToList()
+                        .Select(p => p.OrderByDescending(x => x.Seasons.Count).First())
+                        .Take(group.Key == CreditGroupType.Cast ? 20 : int.MaxValue).ToList()
                 }).ToList();
         }
 
@@ -644,7 +652,7 @@ internal sealed partial class DetailCompositionOrchestrator
             0,
             null,
             collectionLogo, HideLogo(collectionId, rootWorkId));
-        var collectionTitle = ResolveDisplayOverride(displayOverrides, "title") ?? ResolveCollectionTitle(entityType, row.DisplayName, rootValues, values);
+        var collectionTitle = (entityType == DetailEntityType.Collection ? collection?.FriendlyName : null) ?? ResolveDisplayOverride(displayOverrides, "title") ?? ResolveCollectionTitle(entityType, row.DisplayName, rootValues, values);
         var sequenceCollectionId = manifest?.CollectionId ?? collectionId;
         var seasonArtwork = entityType == DetailEntityType.TvShow
             ? await LoadTvSeasonArtworkAsync(rootWorkId ?? collectionId, ct)

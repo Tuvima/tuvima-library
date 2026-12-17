@@ -590,6 +590,7 @@ internal sealed partial class DetailCompositionOrchestrator
     private static IReadOnlyList<PersonExternalLink> BuildPersonExternalLinks(MediaEngine.Domain.Entities.Person person, string? wikipediaUrl)
     {
         var links = new List<PersonExternalLink>();
+        AddPersonExternalLink(links, "wikidata", "Wikidata", OutsideLinks.Wikidata(person.WikidataQid), "WD");
         AddPersonExternalLink(links, "website", "Website", person.Website, "WEB");
         AddPersonExternalLink(links, "wikipedia", "Wikipedia", wikipediaUrl, "W");
         AddPersonExternalLink(links, "instagram", "Instagram", BuildSocialUrl("instagram", person.Instagram), "IG");

@@ -23,7 +23,7 @@ public partial interface IEngineApiClient
     Task<ArtworkAssetPageDto?> GetArtworkAssetsAsync(string? search = null, string? role = null, string? aspect = null, Guid? targetEntityId = null, int offset = 0, int limit = 48, CancellationToken ct = default);
     Task<ArtworkAssetPageDto?> GetArtworkAssetsAsync(ArtworkAssetQuery request, CancellationToken ct = default);
     Task<IReadOnlyList<ArtworkLibraryItemDto>> GetUniverseArtworkHierarchyAsync(Guid collectionId, CancellationToken ct = default);
-    Task<ArtworkSearchDto?> SearchArtworkAsync(Guid entityId, string query, string sourceType, string role, CancellationToken ct = default);
+    Task<ArtworkSearchDto?> SearchArtworkAsync(Guid entityId, string query, string sourceType, string role, CancellationToken ct = default, string? provider = null);
     Task<bool> SetLogoVisibleAsync(Guid entityId, bool visible, CancellationToken ct = default);
     Task<ArtworkEntityWorkspaceDto?> GetEntityArtworkAsync(string entityType, Guid entityId, string? mediaType = null, string? groupKind = null, IReadOnlyList<string>? assetTypes = null, CancellationToken ct = default);
     Task<EffectiveArtworkSelection?> GetEffectiveWorkArtworkAsync(Guid workId, string role, string? sourceAssetType = null, CancellationToken ct = default);

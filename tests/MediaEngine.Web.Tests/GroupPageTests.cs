@@ -64,12 +64,12 @@ public sealed class GroupPageTests : AsyncBunitContext
         Assert.Equal("You own 12 of 12 books.", GroupPageRules.OwnedLine(12, 11, "book"));
 
     [Fact]
-    public void TheOwnedLine_ForASeries_CountsNovellasAndUsesTheSeriesOwnWords()
+    public void TheOwnedLine_ForASeries_SeparatesRelatedStoriesAndUsesTheSeriesOwnWords()
     {
         var placement = Placement(owned: 10, total: 11, alsoOwned: 1);
 
         // 10 numbered + 1 novella owned, of 11 known + 1 listed also in this world.
-        Assert.Equal("You own 11 of 12 books.", GroupPageRules.OwnedLine(placement));
+        Assert.Equal("You own 10 of 11 books.", GroupPageRules.OwnedLine(placement));
     }
 
     [Fact]
@@ -335,7 +335,7 @@ public sealed class GroupPageTests : AsyncBunitContext
     {
         var cut = RenderPrimaryModule(CollectionModel(titles: 3, mixed: true));
 
-        Assert.Equal(["portrait", "square", "portrait"], cut.FindAll(".group-member").Select(cell =>
+        Assert.Equal(["portrait", "portrait", "square"], cut.FindAll(".group-member").Select(cell =>
             cell.ClassList.First(name => name.StartsWith("group-member--", StringComparison.Ordinal))["group-member--".Length..]));
     }
 
@@ -345,7 +345,7 @@ public sealed class GroupPageTests : AsyncBunitContext
         var model = CollectionModel(titles: 3, mixed: true);
         var hero = Render<DetailHero>(p => p.Add(c => c.Model, model));
         hero.FindAll(".cover-controls button").Last().Click();
-        Assert.Contains("Title 2", hero.Find(".group-feature a").TextContent);
+        Assert.Contains("Title 2", hero.Find("h1").TextContent);
         Assert.Contains("60000002", hero.Find(".group-feature a").GetAttribute("href"));
         Assert.Empty(hero.FindAll(".group-formats"));
         var filters = new DetailFilterState(Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
@@ -415,7 +415,7 @@ public sealed class GroupPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public void IssueSearchKeepsSourceNumbersAndCanSelectMissingIssues()
+    public void IssueSearchKeepsSourceNumbersAndLeavesOwnershipToVisibilityToggle()
     {
         var state = new DetailFilterState(Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
         var issue = new SequenceItemViewModel { PositionSort = 404.5, Title = "Who I am", IsOwned = false };
@@ -424,9 +424,8 @@ public sealed class GroupPageTests : AsyncBunitContext
         state.Query = "404";
         Assert.False(state.Matches(issue));
         state.Query = "who i";
-        state.Choices["Ownership"] = [state.Ownership(true)];
-        Assert.False(state.Matches(issue));
-        state.Choices["Ownership"] = [state.Ownership(false)];
+        Assert.True(state.Matches(issue));
+        state.Choices["Ownership"] = ["Owned"]; // Ignore stale choices from the retired facet.
         Assert.True(state.Matches(issue));
     }
 
@@ -518,6 +517,7 @@ public sealed class GroupPageTests : AsyncBunitContext
             OrderedItems = run,
             AlsoInThisWorld = also,
             TotalKnownItems = total,
+            HasAuthoritativeTotal = true,
         };
     }
 

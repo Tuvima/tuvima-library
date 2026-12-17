@@ -22,18 +22,13 @@
                        Css="@SeasonAtmosphereStyle"
                        aria-hidden="true" />
     }
+    @if (!IsSeasonContainer && !CanChooseDistinctContainer && !string.IsNullOrWhiteSpace(Placement.ContainerTitle))
+    {
+        <h2 class="series-name">@Placement.ContainerTitle</h2>
+    }
     @if (HasTopControls)
     {
-        @if (Filters is null)
-        {
-            @Header
-        }
-        else
-        {
-            <Microsoft.AspNetCore.Components.Sections.SectionContent SectionId="Filters.SequenceTools">
-                @Header
-            </Microsoft.AspNetCore.Components.Sections.SectionContent>
-        }
+        @Header
     }
 
     @if (Filters is { Count: > 0 } && ActiveItems.Count == 0)

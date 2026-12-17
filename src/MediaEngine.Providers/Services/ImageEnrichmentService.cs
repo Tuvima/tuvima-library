@@ -342,8 +342,7 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
         ITvEpisodeCrosswalk episodeCrosswalk,
         ImageDownloadCoordinator? imageDownloadCoordinator = null,
         ProviderApiClient? tvdb = null,
-        IEpisodeFrameSource? episodeFrames = null,
-        IHeroTitleQueue? titleQueue = null)
+        IEpisodeFrameSource? episodeFrames = null)
     {
         _assetRepo = assetRepo;
         _mediaAssetRepo = mediaAssetRepo;
@@ -363,10 +362,7 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
         _episodeCredits = episodeCredits;
         _episodeCrosswalk = episodeCrosswalk ?? throw new ArgumentNullException(nameof(episodeCrosswalk));
         _fanart = fanart.SingleOrDefault();
-        _titleQueue = titleQueue;
     }
-
-    private readonly IHeroTitleQueue? _titleQueue;
 
     public Task<ImageEnrichmentResult> EnrichWorkImagesAsync(Guid assetId, string? workQid, CancellationToken ct = default) =>
         EnrichWorkImagesCoreAsync(assetId, workQid, forceRefresh: false, ct);
@@ -1030,6 +1026,33 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
 
     // Only use the pictures returned alongside a verified, bidirectional show AND episode match.
     // Leave diagnostics for the primary provider intact and preserve the provenance of each image.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string, int, string, string),
+        (DateTimeOffset Until, Task<IReadOnlyList<JsonNode>> Episodes)> _seasonCredits = new();
+
+    private async Task<IReadOnlyList<JsonNode>> ReadSeasonCreditsAsync(TmdbEpisodeIdentity target, string key, CancellationToken ct)
+    {
+        var language = ResolveMetadataLanguage();
+        var country = _configLoader.LoadCore().Country;
+        var cacheKey = (target.ShowId, target.SeasonNumber, language, country);
+        var now = DateTimeOffset.UtcNow;
+        Task<IReadOnlyList<JsonNode>> pending;
+        lock (_seasonCredits)
+        {
+            if (_seasonCredits.TryGetValue(cacheKey, out var cached) && cached.Until > now
+                && !cached.Episodes.IsFaulted && !cached.Episodes.IsCanceled)
+                pending = cached.Episodes;
+            else
+            {
+                if (_seasonCredits.Count >= 64)
+                    _seasonCredits.TryRemove(_seasonCredits.MinBy(item => item.Value.Until).Key, out _);
+                pending = _creditClient.FetchSeasonEpisodesAsync(target.ShowId, target.SeasonNumber, key, language, country, ct);
+                _seasonCredits[cacheKey] = (now.AddMinutes(15), pending);
+            }
+        }
+        try { return await pending.WaitAsync(ct); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return []; }
+    }
+
     private async Task StoreEpisodeCreditsAsync(ArtworkContext context, TmdbEpisodeIdentity target,
         string provider, string show, string episode, CancellationToken ct)
     {
@@ -1056,6 +1079,7 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
                 return;
             }
 
+            var seasonEvidence = await ReadSeasonCreditsAsync(target, key, ct);
             var current = await ResolveContextAsync(context.AssetId, ct);
             if (current != context)
             {
@@ -1078,7 +1102,12 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
             }
 
             await _episodeCredits.ReplaceAsync(new(context.SelfWorkId, context.RootWorkId, target.EpisodeId,
-                season, number, people), ct);
+                season, number, people)
+            {
+                SeasonDirectors = season == target.SeasonNumber && number == target.EpisodeNumber
+                    ? EpisodeCreditReader.SeasonDirectors(seasonEvidence, target.ShowId, season, target.EpisodeId, number)
+                    : [],
+            }, ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
@@ -1368,10 +1397,6 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
 
         await _assetRepo.SetPreferredAsync(existing!.Id, ct).ConfigureAwait(false);
         await PersistPreferredAssetCanonicalsAsync(ownerEntityId, existing, ct).ConfigureAwait(false);
-        if (assetType is AssetType.Background or AssetType.Logo)
-        {
-            _titleQueue?.Schedule(ownerEntityId);
-        }
         return new ImageAssetProcessingResult(existing.LocalImagePath, stored, 1, currentPreferred?.Id == existing.Id ? 0 : 1);
     }
 

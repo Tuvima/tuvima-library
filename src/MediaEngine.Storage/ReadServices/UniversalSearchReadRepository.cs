@@ -159,7 +159,8 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
         int limit,
         IReadOnlyCollection<Guid> allowedWorkIds,
         Guid? profileId,
-        CancellationToken ct)
+        CancellationToken ct,
+        IReadOnlyDictionary<Guid, CollectionPresentationRepository.Choice>? choices = null)
     {
         ct.ThrowIfCancellationRequested();
         // The works the caller may see arrive as one JSON list, so a library of any size stays under SQLite's value limit.
@@ -172,7 +173,7 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
                 SELECT unhex(value) AS work_id FROM json_each(@AllowedWorkIds)
             )
             SELECT c.id AS Id,
-                   COALESCE(c.display_name, title.value, 'Untitled collection') AS Name,
+                   COALESCE(json_extract(pref.value, '$.DisplayName'), c.display_name, title.value, 'Untitled collection') AS Name,
                    c.collection_type AS CollectionType,
                    c.description AS Description,
                    c.cover_artwork_path AS CoverArtworkPath,
@@ -186,6 +187,7 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
                                                      WHERE pa.collection_id = x.id AND pa.profile_id = @ProfileId))))) FROM collections x WHERE x.id = c.id) THEN 1 ELSE 0 END AS IsRoot,
                    COUNT(DISTINCT CASE WHEN member.id IN (SELECT work_id FROM allowed_works) THEN member.id END) AS ItemCount
             FROM collections c
+            LEFT JOIN json_each(@Choices) pref ON unhex(pref.key) = c.id
             LEFT JOIN canonical_values title ON title.entity_id = c.id AND title.key = 'title'
             LEFT JOIN collection_items ci ON ci.collection_id = c.id
             -- A Universe holds its works through the Series below it, so the works of its enabled, accessible Series count as its
@@ -203,7 +205,7 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
                                      OR (child.audience = 'SelectedProfiles'
                                          AND EXISTS (SELECT 1 FROM collection_profile_audience pa
                                                      WHERE pa.collection_id = child.id AND pa.profile_id = @ProfileId)))))))
-            WHERE c.is_enabled = 1
+            WHERE c.is_enabled = 1 AND COALESCE(json_extract(pref.value, '$.Hidden'), 0) = 0
               -- Who may see the collection at all (the same rule as CollectionAccessPolicy.CanAccess): holding a work the caller
               -- may see is not enough, or another person's private playlist would turn up in their search.
               AND (c.owner_kind = 'Library' OR c.audience = 'Everyone'
@@ -212,7 +214,8 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
                             OR (c.audience = 'SelectedProfiles'
                                 AND EXISTS (SELECT 1 FROM collection_profile_audience pa
                                             WHERE pa.collection_id = c.id AND pa.profile_id = @ProfileId)))))
-              AND (COALESCE(c.display_name, title.value, '') LIKE @Like COLLATE NOCASE
+              AND (json_extract(pref.value, '$.DisplayName') LIKE @Like COLLATE NOCASE
+                   OR COALESCE(c.display_name, title.value, '') LIKE @Like COLLATE NOCASE
                    OR COALESCE(c.description, '') LIKE @Like COLLATE NOCASE)
               AND (
                   member.id IN (SELECT work_id FROM allowed_works)
@@ -228,6 +231,7 @@ public sealed class UniversalSearchReadRepository(IDatabaseConnection db)
             """,
             new
             {
+                Choices = System.Text.Json.JsonSerializer.Serialize(choices?.ToDictionary(pair => pair.Key.ToString("N"), pair => pair.Value) ?? []),
                 Query = query,
                 Prefix = $"{query}%",
                 Like = $"%{query}%",

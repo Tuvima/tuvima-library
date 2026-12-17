@@ -1014,10 +1014,6 @@
     }
 }
 
-/* Keep the accessible name when the full logo is already present in the image. */
-.tl-detail-hero__identity img.tl-detail-hero__logo.embedded-title {
-    position: absolute; clip-path: inset(50%); pointer-events: none;
-}
 
 @media (width < 840px) {
     .tl-detail-stage .tl-detail-hero--watch .tl-detail-hero__inner .tl-detail-hero__synopsis {
@@ -1030,10 +1026,19 @@
 }
 
 .tl-detail-stage .tl-detail-hero--person .tl-detail-person-hero__content .tl-detail-hero__synopsis { display: block; }
-.tl-detail-stage .tl-detail-hero--person .tl-detail-person-hero__content .tl-detail-person-hero__summary { display: block; white-space: pre-line; max-height: 34svh; overflow: auto; }
+.tl-detail-stage .tl-detail-hero .tl-detail-hero__inner .tl-detail-hero__copy .tl-detail-hero__synopsis p.tl-detail-person-hero__summary,
+.tl-detail-stage .tl-detail-hero .tl-detail-hero__inner .tl-detail-hero__copy .tl-detail-hero__synopsis:has([aria-expanded="true"]) p.tl-detail-hero__tagline {
+    display: block;
+    overflow: visible;
+    max-height: none;
+    white-space: pre-line;
+    -webkit-line-clamp: unset;
+}
 
-.tl-detail-hero__inner .tl-detail-hero__synopsis:has([aria-expanded="true"]) p {
-    display: block; overflow: auto; max-height: 34svh; white-space: pre-line;
+.tl-detail-stage .tl-detail-hero__inner .tl-detail-hero__copy .tl-detail-hero__identity h1 {
+    font-family: var(--font-reader);
+    line-height: 1.08;
+    text-wrap: balance;
 }
 
 .show-identity { display: block; color: inherit; text-decoration: none; }

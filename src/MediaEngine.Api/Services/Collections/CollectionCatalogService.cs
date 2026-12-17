@@ -32,10 +32,10 @@ internal sealed class CollectionCatalogService(
             caller.Profile, ct, allowedWorkIds, caller.IsAdministrator);
     }
 
-    public async Task<List<CollectionManagementCatalogDto>> GetCatalogAsync(Profile? activeProfile, CancellationToken ct)
+    public async Task<List<CollectionManagementCatalogDto>> GetCatalogAsync(Profile? activeProfile, CancellationToken ct, bool includeHidden = false)
     {
         var allowedWorkIds = await display.LoadVisibleWorkIdsAsync(ct);
-        var catalog = await catalogReadService.GetCatalogAsync(activeProfile, ct, allowedWorkIds);
+        var catalog = await catalogReadService.GetCatalogAsync(activeProfile, ct, allowedWorkIds, includeHidden: includeHidden);
         return catalog;
     }
 

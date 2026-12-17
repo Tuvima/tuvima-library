@@ -46,6 +46,19 @@ public sealed partial class ConfigDrivenAdapter
         claims = KeepTaggedAlbumWhenCollectionDiffers(request, claims);
         claims = ApplyResultRules(claims, resultNode, request);
 
+        // Only the exact Apple edition endpoint can attest an ISBN absent from its response.
+        // Do not carry that evidence into the subsequent title searches.
+        if (Name == "apple_api" && request.MediaType == MediaType.Books && strategy.Name == "isbn_lookup"
+            && strategy.RequiredFields.Contains("isbn", StringComparer.OrdinalIgnoreCase)
+            && IsbnValidation.NormalizeValid(request.Isbn) is { } requested
+            && claims.Any(c => c.Key == "apple_books_id") && !claims.Any(c => c.Key == "isbn"))
+        {
+            var returned = ExtractFirstString(resultNode, ["isbn", "isbn13", "isbn10"]);
+            if (returned is not null && IsbnValidation.EditionNumbers(returned) != IsbnValidation.EditionNumbers(requested))
+                return [];
+            claims = [.. claims, new ProviderClaim("isbn", requested, 1.0)];
+        }
+
         if (!ClaimsMatchRequest(claims, request, strategy))
         {
             return [];

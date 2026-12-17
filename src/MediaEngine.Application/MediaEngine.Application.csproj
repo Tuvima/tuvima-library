@@ -6,7 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Artwork/ch_PP-OCRv4_det_infer.onnx" LogicalName="Tuvima.TitleDetector.onnx" />
     <InternalsVisibleTo Include="MediaEngine.Api" />
     <InternalsVisibleTo Include="MediaEngine.Api.Tests" />
     <InternalsVisibleTo Include="MediaEngine.Application.Tests" />

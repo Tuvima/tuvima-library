@@ -88,7 +88,7 @@ public static class SongRowMapper
             IsUpdatingDetails = work.IsUpdatingDetails,
             WorkId = work.Id,
             PlaylistItemId = playlistItemId,
-            CollectionId = work.CollectionId,
+            CollectionId = work.RootWorkId is { } album && album != Guid.Empty && album != work.Id ? album : work.CollectionId,
             ArtistPersonId = work.ArtistPersonId,
         };
     }

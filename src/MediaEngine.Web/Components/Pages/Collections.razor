@@ -9,6 +9,7 @@
 <CollectionsPage Section="@Section"
                  SearchQuery="@SearchQuery"
                  LaneQuery="@LaneQuery"
+                 HiddenQuery="@(Query.String("visibility") == "hidden")"
                  KindQuery="@KindQuery"
                  MembershipQuery="@MembershipQuery"
                  RoleQuery="@RoleQuery"
