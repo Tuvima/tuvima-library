@@ -20,7 +20,7 @@ internal static class DetailTabCatalog
         DetailEntityType.Work => ["overview", "credits"],
         DetailEntityType.ComicIssue => ["overview", "credits"],
         DetailEntityType.ComicSeries => ["overview", "details"],
-        DetailEntityType.MusicAlbum => ["overview"],
+        DetailEntityType.MusicAlbum => ["overview", "credits"],
         DetailEntityType.Person => ["overview"],
         DetailEntityType.Collection => ["overview", "details"],
         DetailEntityType.Universe => ["overview"],

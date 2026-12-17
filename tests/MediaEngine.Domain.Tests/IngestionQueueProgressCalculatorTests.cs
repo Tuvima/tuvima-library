@@ -8,6 +8,20 @@ public sealed class IngestionQueueProgressCalculatorTests
     private static readonly DateTimeOffset Base = new(2026, 10, 18, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void LaterIdentificationDoesNotBackdateANewPeriodToIntake()
+    {
+        var retry = Op("retry", MediaOperationStage.Completed, MediaOperationStatus.Succeeded, Base) with
+        {
+            IdentityState = "RetailSearching", IdentityCreatedAt = Base.AddHours(6), IdentityUpdatedAt = Base.AddHours(6).AddMinutes(1),
+        };
+        var active = IngestionQueueProgressCalculator.Calculate([retry], null, Base.AddHours(6).AddMinutes(2));
+        Assert.Equal(Base.AddHours(6), active.State.PeriodStart);
+        Assert.Equal(1, active.Snapshot.FilesFound);
+        var done = IngestionQueueProgressCalculator.Calculate([retry with { IdentityState = "Ready" }], active.State, Base.AddHours(6).AddMinutes(3));
+        Assert.Equal(1, done.Snapshot.FilesDone);
+    }
+
+    [Fact]
     public void FiveHundredMixedFilesThroughEveryStep_NeverDecreaseAndNeverJumpByMoreThanTheStepsDone()
     {
         var sim = QueueSim.Mixed(500, Base);

@@ -27,6 +27,30 @@ public sealed class SeriesManifestRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task OneWayLinkToNumberOne_DoesNotInflateTheMainRun()
+    {
+        var repo = new SeriesManifestRepository(_db);
+        var id = await CreateCollectionAsync("QSeries", "Example");
+        var now = DateTimeOffset.UtcNow;
+        await repo.UpsertManifestAsync(new SeriesManifestHydration
+        {
+            SeriesQid = "QSeries", CollectionId = id, SeriesLabel = "Example",
+            ManifestHash = "manifest-hash", KnownItemQidsHash = "qid-hash", WarningsJson = "[]",
+            ApiMetadataJson = """{"expectedTotalKind":"manifest_items","expectedTotal":2}""",
+            LastHydratedAt = now, CreatedAt = now, UpdatedAt = now,
+        }, [Item(id, "QSeries", "QFirst", "First", 1, "Missing", null, now),
+            Item(id, "QSeries", "QStory", "Story", 2, "Missing", null, now)]);
+        using var connection = _db.CreateConnection();
+        connection.Execute("UPDATE series_manifest_items SET parsed_ordinal=1 WHERE item_qid='QFirst'");
+        connection.Execute("UPDATE series_manifest_items SET parsed_ordinal=NULL, raw_ordinal=NULL, next_qid='QFirst' WHERE item_qid='QStory'");
+        var items = await repo.GetItemsBySeriesQidAsync("QSeries");
+        Assert.Equal("Unpositioned", items.Single(i => i.ItemQid == "QStory").MembershipScope);
+        connection.Execute("UPDATE series_manifest_items SET previous_qid='QStory' WHERE item_qid='QFirst'");
+        items = await repo.GetItemsBySeriesQidAsync("QSeries");
+        Assert.Equal("MainSequence", items.Single(i => i.ItemQid == "QStory").MembershipScope);
+    }
+
+    [Fact]
     public async Task UpsertManifest_PersistsNamedOwnedAndMissingItems()
     {
         var repo = new SeriesManifestRepository(_db);

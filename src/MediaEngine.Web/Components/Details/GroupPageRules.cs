@@ -154,6 +154,8 @@ public static class GroupPageRules
         {
             return $"{DisplayFormat.FormatCountNoun(SeriesOwnedCount.Of(placement), "issue")} owned";
         }
+        if (!placement.HasAuthoritativeTotal)
+            return $"{CountWords(SeriesOwnedCount.Of(placement), placement)} owned";
         return OwnedLine(
             SeriesOwnedCount.Of(placement),
             SeriesOwnedCount.KnownTotal(placement),

@@ -1,9 +1,5 @@
 # Third-party artwork and build tools
 
-## Hero artwork text detector
-
-The Engine uses the unmodified PP-OCRv4 detection model from PaddleOCR (PaddlePaddle authors), converted to ONNX by RapidOCR and distributed in [rapidocr-onnxruntime 1.4.4](https://pypi.org/project/rapidocr-onnxruntime/1.4.4/). The bundled file is `ch_PP-OCRv4_det_infer.onnx`, SHA-256 `d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9`. See [model attribution](https://github.com/RapidAI/RapidOCR/blob/main/MODEL_LICENSES.md) and the Apache License 2.0 text included in `licenses/Google-Material-Apache-2.0.txt`. Inference runs locally.
-
 ## Dashboard fonts
 
 All four font families use the SIL Open Font License 1.1. The license text is bundled with the Dashboard under `fonts/Inter-OFL.txt`.

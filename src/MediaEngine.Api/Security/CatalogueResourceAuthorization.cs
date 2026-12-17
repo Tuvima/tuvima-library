@@ -297,6 +297,13 @@ internal sealed class CatalogueResourceAuthorizationService(
         candidates.AddRange(CatalogueResourceReadRepository.QueryCharacterIdsOfQid(connection, qid, ct)
             .Select(id => ("Character", id)));
 
+        // Restrict the fallback to the Universe page. Other QID endpoints keep their original scope.
+        if (context.GetEndpoint()?.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == "GetUniverseOverview")
+        {
+            candidates.InsertRange(0, CatalogueResourceReadRepository.QueryUniverseShelves(connection, qid, ct)
+                .Select(id => ("Collection", id)));
+        }
+
         var found = false;
         foreach (var candidate in candidates.Distinct())
         {

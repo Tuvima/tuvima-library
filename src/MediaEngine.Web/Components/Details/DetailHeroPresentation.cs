@@ -64,7 +64,7 @@ public sealed class DetailHeroPresentation
         var mode = model.Artwork.HeroArtwork.Mode;
         var isWatchHero = IsWatchEntity(model.EntityType);
         var usePrimaryHeroChrome = isWatchHero || UsesPrimaryHeroChrome(model.EntityType);
-        var useLogo = mode == HeroArtworkMode.BackdropWithLogo && !string.IsNullOrWhiteSpace(model.Artwork.LogoUrl);
+        var useLogo = !string.IsNullOrWhiteSpace(model.Artwork.LogoUrl);
         var hasHeroTagline = !string.IsNullOrWhiteSpace(model.Tagline);
         var secondaryTitleIsDescription = IsDescriptionKind(model.SecondaryTitleTextKind);
         var copySource = hasHeroTagline

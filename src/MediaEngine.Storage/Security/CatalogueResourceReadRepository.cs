@@ -128,6 +128,16 @@ public static class CatalogueResourceReadRepository
             "SELECT id FROM collections WHERE wikidata_qid=@qid;", new { qid }, cancellationToken: ct)).ToList();
     }
 
+    /// <summary>Eligible backing shelves for a Universe represented by a single series.</summary>
+    public static List<Guid> QueryUniverseShelves(IDbConnection connection, string qid, CancellationToken ct) =>
+        connection.Query<Guid>(new CommandDefinition(
+            """
+            SELECT id FROM collections
+            WHERE universe_qid = @qid AND collection_type IN ('ContentGroup', 'Series')
+              AND is_enabled = 1 AND wikidata_qid IS NOT @qid
+              AND NOT EXISTS (SELECT 1 FROM collections WHERE wikidata_qid = @qid AND collection_type = 'Universe')
+            """, new { qid }, cancellationToken: ct)).ToList();
+
     /// <summary>The people with this Wikidata id.</summary>
     public static List<Guid> QueryPersonIdsOfQid(IDbConnection connection, string qid, CancellationToken ct)
     {

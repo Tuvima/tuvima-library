@@ -26,6 +26,9 @@ public sealed record MediaTileActionTarget(Guid Id, string Title, ProfileEntityK
     public bool IsGroup => GroupKind is not null;
 
     /// <summary>The target of a tile, or null when the tile is not a title that can be saved, edited or deleted.</summary>
+    public static MediaTileActionTarget ForEpisode(Guid id, string title) =>
+        new(id, title, ProfileEntityKind.TvShow, DetailEntityType.TvEpisode, "TV", null, CanSave: false);
+
     public static MediaTileActionTarget? For(MediaTileViewModel item)
     {
         ArgumentNullException.ThrowIfNull(item);

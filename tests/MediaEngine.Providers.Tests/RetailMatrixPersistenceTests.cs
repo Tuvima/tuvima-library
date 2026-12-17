@@ -10,6 +10,26 @@ namespace MediaEngine.Providers.Tests;
 
 public sealed class RetailMatrixPersistenceTests
 {
+    [Theory]
+    [InlineData("9781501143823", "The Long Walk", true)]
+    [InlineData("1501143824", "The Long Walk", true)]
+    [InlineData("9781501143823", "The Running Man", false)]
+    [InlineData("9781501143824", "The Long Walk", false)]
+    [InlineData("", "The Long Walk", false)]
+    public void VerifiedBookRequiresCompatibleTitleAndValidEdition(string isbn, string title, bool accepted)
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "config", "pipelines.json"))) root = root.Parent;
+        var scoring = new RetailMatchScoringService(new FuzzyMatchingService(), new ConfigurationDirectoryLoader(Path.Combine(root!.FullName, "config")));
+        var hints = new Dictionary<string, string> { ["title"] = "The Long Walk", ["isbn"] = "9781501143823", ["author"] = "Richard Bachman", ["year"] = "1979" };
+        var score = scoring.ScoreCandidate(hints, title, "Stephen King", "2016", MediaType.Books,
+            extendedMetadata: new() { Kind = MediaType.Books, Signals = new Dictionary<string, string> { ["isbn"] = isbn } });
+        var decision = new RetailCandidateScorer().EvaluateDecision(hints, title, "Stephen King", "2016", score,
+            score.CompositeScore, .9, .65, "edition", mediaType: MediaType.Books);
+        Assert.Equal(accepted, score.VerifiedBookEdition);
+        Assert.Equal(accepted, decision.Outcome == "AutoAccepted");
+    }
+
     [Fact]
     public async Task FullMatrixBreakdownRoundTripsThroughTheCurrentCandidateTable()
     {

@@ -136,8 +136,10 @@ public sealed class CollectionCatalogReadService(
         Profile? activeProfile,
         CancellationToken ct = default,
         IReadOnlySet<Guid>? allowedWorkIds = null,
-        bool listSingleFilmSeries = false)
+        bool listSingleFilmSeries = false,
+        bool includeHidden = false)
     {
+        var preferences = await new MediaEngine.Storage.CollectionPresentationRepository(db).ReadAsync(ct);
         var collections = await GetAccessibleCollectionsAsync(activeProfile, ct).ConfigureAwait(false);
         var allowedMemberIds = await ExpandAllowedMembersAsync(allowedWorkIds, ct).ConfigureAwait(false);
         var candidates = new List<CollectionManagementCatalogCandidate>();
@@ -256,7 +258,13 @@ public sealed class CollectionCatalogReadService(
                 },
                 ct).ConfigureAwait(false);
 
-            dtos.Add(ManagedCollectionMapper.ToCatalog(
+            // A rollup may choose a different representative after a scan. Persist against the relationship.
+            var key = representative.Grouping?.Key is { } relationship
+                ? $"rollup:{relationship}" : $"collection:{representative.Collection.Id:D}";
+            var choice = preferences.GetValueOrDefault(key);
+            if (choice?.Hidden == true && !includeHidden) continue;
+            var sourceName = entries.Count > 1 ? representative.Grouping?.Label ?? representative.Collection.DisplayName : representative.Collection.DisplayName;
+            var dto = ManagedCollectionMapper.ToCatalog(
                 representative.Collection,
                 workIds.Count,
                 activeProfile,
@@ -264,7 +272,7 @@ public sealed class CollectionCatalogReadService(
                 mediaCounts,
                 artworkItems,
                 artworkPalette,
-                entries.Count > 1 ? representative.Grouping?.Label : null,
+                choice?.DisplayName ?? sourceName,
                 person,
                 groupType: ClassifyGroupType(
                     representative.Collection,
@@ -272,7 +280,11 @@ public sealed class CollectionCatalogReadService(
                     mediaCounts,
                     entries.Count > 1 || IsBroadRollupKey(representative.Grouping?.Key)),
                 universeQid: ResolveUniverseQid(representative.Collection),
-                sourceInfo: BuildSourceInfo(representative.Collection, collections, listSources, activeProfile)));
+                sourceInfo: BuildSourceInfo(representative.Collection, collections, listSources, activeProfile));
+            dto.PresentationKey = key;
+            dto.Hidden = choice?.Hidden == true;
+            dto.SourceName = sourceName;
+            dtos.Add(dto);
         }
 
         return dtos
@@ -280,6 +292,34 @@ public sealed class CollectionCatalogReadService(
             .ThenByDescending(dto => dto.IsFeatured)
             .ThenBy(dto => dto.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    public async Task<Dictionary<Guid, MediaEngine.Storage.CollectionPresentationRepository.Choice>> GetPresentationChoicesAsync(
+        Profile? profile, CancellationToken ct)
+    {
+        var choices = await new MediaEngine.Storage.CollectionPresentationRepository(db).ReadAsync(ct);
+        var result = new Dictionary<Guid, MediaEngine.Storage.CollectionPresentationRepository.Choice>();
+        if (choices.Count == 0) return result;
+        var visible = await GetAccessibleCollectionsAsync(profile, ct);
+        foreach (var collection in visible)
+        {
+            var key = GetCollectionCatalogAggregation(collection, visible)?.Key is { } relationship
+                ? $"rollup:{relationship}" : $"collection:{collection.Id:D}";
+            if (choices.TryGetValue(key, out var choice)) result[collection.Id] = choice;
+        }
+        return result;
+    }
+
+    public async Task<string?> GetDisplayNameOverrideAsync(Guid id, Profile? profile, CancellationToken ct)
+    {
+        var choices = await new MediaEngine.Storage.CollectionPresentationRepository(db).ReadAsync(ct);
+        if (choices.Count == 0) return null;
+        var visible = await GetAccessibleCollectionsAsync(profile, ct);
+        var collection = visible.FirstOrDefault(c => c.Id == id);
+        if (collection is null) return null;
+        var key = GetCollectionCatalogAggregation(collection, visible)?.Key is { } relationship
+            ? $"rollup:{relationship}" : $"collection:{id:D}";
+        return choices.GetValueOrDefault(key)?.DisplayName;
     }
 
     public async Task<CollectionManagementCatalogDto?> GetSummaryAsync(

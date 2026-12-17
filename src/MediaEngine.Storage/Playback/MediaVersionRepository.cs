@@ -296,7 +296,7 @@ public sealed class MediaVersionRepository(IDatabaseConnection database)
 
     /// <summary>
     /// The one file that stands for a film: its first file (the lowest asset id, as the editor chooses it) and where it lives. Null when the Work
-    /// is not a film (media type Movies) or holds no file.
+    /// is neither a movie nor a TV episode, or holds no file.
     /// </summary>
     public Task<MediaVersionFilmFile?> FindFilmFileAsync(Guid workId, CancellationToken ct = default)
     {
@@ -307,7 +307,7 @@ public sealed class MediaVersionRepository(IDatabaseConnection database)
             SELECT ma.id AS AssetId, ma.file_path_root AS FilePath
             FROM works w
             JOIN media_assets ma ON ma.id = {EditorFirstFileRule.FirstAssetIdOfWork("w.id")}
-            WHERE w.id = @workId AND w.media_type = 'Movies';
+            WHERE w.id = @workId AND (w.media_type = 'Movies' OR (w.media_type = 'TV' AND w.work_kind = 'child'));
             """,
             new { workId }, cancellationToken: ct));
         return Task.FromResult<MediaVersionFilmFile?>(file);
@@ -581,7 +581,7 @@ public sealed class MediaVersionRepository(IDatabaseConnection database)
             FROM media_assets ma
             JOIN editions e ON e.id = ma.edition_id
             JOIN works w ON w.id = e.work_id
-            WHERE ma.id = @assetId AND w.media_type = 'Movies';
+            WHERE ma.id = @assetId AND (w.media_type = 'Movies' OR (w.media_type = 'TV' AND w.work_kind = 'child'));
             """,
             new { assetId }, cancellationToken: ct));
         return Task.FromResult(row?.ToFacts());

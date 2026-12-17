@@ -36,7 +36,7 @@
     outline-offset: -2px;
 }
 
-.playback-item-menu__label {
+.playback-item-menu ::deep .playback-item-menu__label {
     flex: 1;
     min-width: 0;
     overflow: hidden;

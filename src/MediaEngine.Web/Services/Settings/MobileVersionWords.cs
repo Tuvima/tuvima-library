@@ -24,7 +24,7 @@ public static class MobileVersionWords
 
         if (!string.IsNullOrWhiteSpace(film.ReadOnlyReason))
         {
-            return $"Not available · {film.ReadOnlyReason}";
+            return film.ReadOnlyReason;
         }
 
         var mobile = Mobile(film);
@@ -46,7 +46,7 @@ public static class MobileVersionWords
                 MobileVersionWire.QueueNotEnoughSpace => "Not enough space",
                 MobileVersionWire.QueueCheckingComputer => "Checking this computer",
                 MobileVersionWire.QueueTryingAgain => "Trying again",
-                MobileVersionWire.QueueReadOnlyFolder => "Not available · folder is read-only",
+                MobileVersionWire.QueueReadOnlyFolder => "Read-only folder",
                 _ => "Waiting for tonight",
             },
         };

@@ -85,6 +85,14 @@ public static class DetailCollectionReadRepository
                    ma.id AS AssetId,
                    CAST(w.media_type AS TEXT) AS MediaType,
                    w.ordinal AS Ordinal,
+                   CASE WHEN w.media_type IN ('Books','Audiobooks') THEN
+                       (SELECT CASE WHEN COUNT(DISTINCT UPPER(TRIM(value))) = 1 THEN MAX(UPPER(TRIM(value))) END
+                          FROM canonical_values WHERE entity_id IN (w.id, ma.id)
+                           AND key = 'wikidata_qid' AND UPPER(TRIM(value)) GLOB 'Q[1-9]*'
+                           AND SUBSTR(TRIM(value), 2) NOT GLOB '*[^0-9]*'
+                           AND NOT EXISTS (SELECT 1 FROM canonical_values scope WHERE scope.entity_id IN (w.id, ma.id)
+                               AND scope.key = 'wikidata_qid_scope' AND scope.value <> 'work'))
+                   END AS FormatWorkKey,
                    CAST(COALESCE(w.ordinal_sort, w.ordinal) AS REAL) AS OrdinalSort,
                    CAST(COALESCE(
                        (SELECT NULLIF(CAST(cv.value AS TEXT), '') FROM canonical_values cv WHERE cv.entity_id = ma.id AND cv.key = 'series_position' LIMIT 1),

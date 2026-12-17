@@ -9,8 +9,6 @@ data class BrowsePage(
     val years: List<String>,
 )
 
-data class EmbeddedTitleRegion(val x: Double, val y: Double, val width: Double, val height: Double)
-
 /** A work's detail page, reduced to what the app shows. */
 data class DetailModel(
     val title: String,
@@ -29,8 +27,6 @@ data class DetailModel(
     val showId: String? = null,
     /** The owned files this page lists under the title (a season's episodes, an album's tracks, an audiobook's parts); see [DetailChildren]. */
     val children: List<DetailChildGroup> = emptyList(),
-    /** Coordinates on the original landscape hero only. Zero size means no embedded title. */
-    val embeddedTitle: EmbeddedTitleRegion? = null,
 ) {
     /** True when the person has started this work and has not finished it. */
     val isInProgress: Boolean

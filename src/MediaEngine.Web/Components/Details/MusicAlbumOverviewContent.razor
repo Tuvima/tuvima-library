@@ -3,11 +3,8 @@
 @inject IStringLocalizer<SharedStrings> L
 
 <div class="tl-music-album-overview">
-    <section class="tl-music-album-overview__tracks" aria-labelledby="music-album-tracks-heading">
-        <header class="tl-music-album-overview__heading">
-            <h2 id="music-album-tracks-heading">@L["Common_Tracks"]</h2>
-            <span>@TrackSummary</span>
-        </header>
+    <section class="tl-music-album-overview__tracks" aria-label="@L["Common_Tracks"]">
+        <span class="track-count">@TrackSummary</span>
 
         <MusicTrackList Groups="TrackGroups"
                         AlbumTitle="@Model.Title"
@@ -20,11 +17,20 @@
     <aside class="tl-music-album-overview__credits" aria-labelledby="music-album-credits-heading">
         <header class="tl-music-album-overview__heading">
             <h2 id="music-album-credits-heading">@L["MusicAlbumOverviewContent_Credits"]</h2>
+            @if (Model.ContributorGroups.Count > 0 && Model.Tabs.Any(t => t.Key == "credits"))
+            {
+                <AppButton ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Compact" Label="@L["OverviewTab_ViewFullCredits"].Value" OnClick="OpenCredits" />
+            }
         </header>
 
         @if (Model.ContributorGroups.Count > 0)
         {
-            <ContributorsSection Groups="Model.ContributorGroups" Embedded="true" />
+            <div class="album-credits">
+                @foreach (var group in Artists)
+                {
+                    <PersonCreditCard Credit="group.First()" RoleText="@string.Join(" · ", group.Select(c => c.PrimaryRole).Distinct())" />
+                }
+            </div>
         }
         else
         {
@@ -37,6 +43,12 @@
 
 @code {
     [Parameter, EditorRequired] public DetailPageViewModel Model { get; set; } = default!;
+
+    [Parameter] public EventCallback<string> OnTabRequested { get; set; }
+    private Task OpenCredits() => OnTabRequested.InvokeAsync("credits");
+    private IEnumerable<IGrouping<string, EntityCreditViewModel>> Artists => Model.ContributorGroups
+        .SelectMany(group => group.Credits)
+        .GroupBy(c => string.IsNullOrWhiteSpace(c.EntityId) ? $"name:{c.DisplayName}" : c.EntityId, StringComparer.OrdinalIgnoreCase);
 
     private IReadOnlyList<MediaGroupingViewModel> TrackGroups =>
         Model.PrimaryModule.GroupKeys.Count == 0

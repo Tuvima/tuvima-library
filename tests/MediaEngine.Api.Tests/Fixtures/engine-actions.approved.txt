@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1210 actions
+# 1213 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -267,6 +267,7 @@ GET	/collections/catalog	policy authenticated_user	-
 GET	/collections/content-groups	policy authenticated_user	-
 GET	/collections/entity-field-values/{field}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 GET	/collections/field-values/{field}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+GET	/collections/home/exclusions	policy authenticated_user	-
 GET	/collections/managed	policy authenticated_user	-
 GET	/collections/media-lookup	policy authenticated_user	-
 GET	/collections/packs	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
@@ -1101,6 +1102,7 @@ PUT	/auth/profiles/{profileId:guid}/pin	DenyAnonymousAuthorization + EffectiveAd
 PUT	/backup/cloud/enabled	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 PUT	/backup/cloud/passphrase	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 PUT	/backup/settings	policy administrator	-
+PUT	/collections/home/{id:guid}	policy authenticated_user	-
 PUT	/collections/{id:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 PUT	/collections/{id:guid}/display-overrides	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 PUT	/collections/{id:guid}/enabled	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
@@ -1111,6 +1113,7 @@ PUT	/collections/{id:guid}/list/entries/{entryId:guid}	DenyAnonymousAuthorizatio
 PUT	/collections/{id:guid}/personal-media/{sourceId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 PUT	/collections/{id:guid}/pinned	policy authenticated_user	-
 PUT	/collections/{id:guid}/placements	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+PUT	/collections/{id:guid}/presentation	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 PUT	/entity-editor/universes/{qid}/artwork	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 PUT	/entity-editor/universes/{qid}/details	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 PUT	/entity-editor/universes/{qid}/entities/{id:guid}/artwork	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-

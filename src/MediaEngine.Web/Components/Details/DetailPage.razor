@@ -65,7 +65,11 @@ else if (Model is not null)
             <MediaEngine.Web.Components.SmallExtras.ThemeMusicSpeaker TitleId="@Model.Id" />
         }
         <section class="@DetailStageClass">
-            <DetailHero Model="Model" Filters="MemberFilters"
+            @if (_presentationItem is { CanManageVisibility: true } presentation)
+            {
+                <MediaEngine.Web.Components.Collections.CollectionPresentationDialog Item="presentation" @ref="_presentationDialog" />
+            }
+            <DetailHero Model="Model" CollectionContext="@(_presentationItem is null ? null : _presentationItem.CollectionOrigin + (_presentationItem.CollectionHidden ? " · Hidden" : ""))" Filters="MemberFilters"
                         CanDelete="@CanDeleteFromLibrary"
                         CanAddToCollection="@CanAddToCollection"
                         DeleteActions="GroupDeleteMenuActions"
@@ -97,10 +101,6 @@ else if (Model is not null)
         @* Hero first: the top of the page (cover, title, facts, Play and the tabs) is drawn on its own, then the episodes, cast and the rest follow
            in the very next pass, so the first thing a phone receives and paints is small (issue 1262). *@
         <DetailBody>
-            @if (Model.EntityType == DetailEntityType.Person)
-            {
-                <div class="detail-works-heading"><h2>@L["Detail_Works"]</h2>@FilterTools</div>
-            }
             @if (HasFilters && (Filters.Expanded || Filters.Count > 0))
             {
                 <DetailFilters State="Filters" Sortable="Sortable" Options="Facets" Searchable="@(FilterTotal > 12)" Changed="ChangedFilters" />
@@ -143,7 +143,7 @@ else if (Model is not null)
                     }
                     else if (IsMusicAlbum)
                     {
-                        <MusicAlbumOverviewContent Model="Model" />
+                        <MusicAlbumOverviewContent Model="Model" OnTabRequested="SetActiveTabAsync" />
                         <section class="tl-detail-about" aria-label="@L["DetailPage_AboutThis"].Value">
                             <DetailsTab Model="Model" TitleLinks="VisibleTitleLinks" CanEdit="@CanEditMedia" />
                         </section>
@@ -201,12 +201,6 @@ else if (Model is not null)
 
 @code {
     private RenderFragment FilterTools => @<div class="detail-tools">
-        @if (!OnCredits && Model?.SequencePlacement is not null)
-        {
-            <div class="sequence-tools" hidden="@(!Filters.Expanded)">
-                <Microsoft.AspNetCore.Components.Sections.SectionOutlet SectionId="Filters.SequenceTools" />
-            </div>
-        }
         @if (HasFilters)
         {
             <AppRowButton Class="detail-tools-toggle" OnClick="@(() => Filters.Expanded = !Filters.Expanded)"

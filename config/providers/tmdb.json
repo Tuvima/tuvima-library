@@ -271,6 +271,7 @@
         {
           "kind": "items",
           "path": "credits.cast",
+          "take": 20,
           "where_not_blank": "name",
           "add": "always",
           "sort": [
@@ -499,6 +500,7 @@
         {
           "kind": "items",
           "path": "aggregate_credits.cast",
+          "take": 20,
           "where_not_blank": "name",
           "add": "always",
           "sort": [

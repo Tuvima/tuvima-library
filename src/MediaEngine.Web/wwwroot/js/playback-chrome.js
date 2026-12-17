@@ -26,6 +26,11 @@ export function railPositionsCues(rail, videoRect) {
     return box.top - videoRect.top > videoRect.height * .2 && box.top <= videoRect.top + videoRect.height;
 }
 
+export function cueBoundary(picture, railTop) {
+    if (Number.isFinite(railTop)) return Math.min(picture.bottom, railTop);
+    return picture.bottom - Math.max(0, picture.bottom - picture.top) * 0.065;
+}
+
 export function cueLine(railTop, videoRect) { return Math.max(0, Math.min(95, (railTop - videoRect.top - 12) / Math.max(1, videoRect.height) * 100)); }
 
 // Native WebVTT coordinates span the whole element, including the bars around a contained picture.
@@ -132,7 +137,7 @@ export function attach(host, video) {
         const frame = video.getBoundingClientRect();
         const picture = pictureBounds(frame, video.videoWidth, video.videoHeight);
         const railSteers = !state.hidden && railPositionsCues(rail, frame);
-        const railTop = railSteers ? Math.min(picture.bottom, rail.getBoundingClientRect().top) : picture.bottom;
+        const railTop = cueBoundary(picture, railSteers ? rail.getBoundingClientRect().top : null);
         const active = new Set();
         for (const track of Array.from(video.textTracks || [])) {
             if (track.mode !== 'showing') continue;
@@ -147,7 +152,7 @@ export function attach(host, video) {
                 const authoredY = frame.top + frame.height * original.line / 100;
                 const inside = !original.snapToLines && Number.isFinite(authoredY)
                     && authoredY >= picture.top + 12 && authoredY <= railTop - 12;
-                if (!inside && (railSteers || picture.top > frame.top + 1)) {
+                if (!inside) {
                     // A cue that names no horizontal place of its own sits centered under the picture, whatever the cue box the browser built for it.
                     centerCue(cue, originals.get(cue));
                     if (originals.get(cue).lineAlign !== undefined) {

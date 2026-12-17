@@ -79,7 +79,14 @@
             }
         </Notice>
         <Where>
-            <EditorWhereLine Source="flow" />
+            @if (mode.Fields.SubjectKind == MediaEngine.Contracts.Editing.EditorSubjectKinds.Person)
+            {
+                <span>Managed by Library</span>
+            }
+            else
+            {
+                <EditorWhereLine Source="flow" />
+            }
         </Where>
         <Body>
             @if (_reviewing)

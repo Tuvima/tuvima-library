@@ -27,7 +27,8 @@ public sealed class UniversalSearchReadService(
     IProfileRepository profiles,
     WaitingPersonalStateRepository waiting,
     IUnmatchedAssetRepository? unmatched = null,
-    SupportingFileSearchService? supportingFiles = null) : IUniversalSearchReadService
+    SupportingFileSearchService? supportingFiles = null,
+    CollectionCatalogReadService? catalog = null) : IUniversalSearchReadService
 {
     private readonly UniversalSearchReadRepository _reads = new(db);
 
@@ -329,7 +330,9 @@ public sealed class UniversalSearchReadService(
         IReadOnlyDictionary<Guid, string>? safeCovers,
         CancellationToken ct)
     {
-        var rows = await _reads.SearchCollectionsAsync(query, limit, allowedWorkIds, profileId, ct).ConfigureAwait(false);
+        var choices = catalog is null ? null : await catalog.GetPresentationChoicesAsync(
+            profileId is { } id ? await profiles.GetByIdAsync(id, ct) : null, ct);
+        var rows = await _reads.SearchCollectionsAsync(query, limit, allowedWorkIds, profileId, ct, choices).ConfigureAwait(false);
 
         var memberCovers = safeCovers is null || rows.Count == 0
             ? new Dictionary<Guid, string>()

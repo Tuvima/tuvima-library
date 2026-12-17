@@ -163,8 +163,14 @@ public class ManagedCollectionDto
 /// DTO for the rich Collections hub. This intentionally keeps classification
 /// decisions server-side so the UI does not guess system/global/user semantics.
 /// </summary>
+public sealed record CollectionPresentationChange(string Operation, string? DisplayName = null);
+
 public class CollectionManagementCatalogDto : ManagedCollectionDto
 {
+    [JsonIgnore] public string PresentationKey { get; set; } = string.Empty;
+    [JsonPropertyName("hidden")] public bool Hidden { get; set; }
+    [JsonPropertyName("source_name")] public string? SourceName { get; set; }
+    [JsonPropertyName("can_manage_visibility")] public bool CanManageVisibility { get; set; }
     [JsonPropertyName("family")]
     public string Family { get; init; } = "User";
 

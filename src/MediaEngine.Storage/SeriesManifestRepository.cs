@@ -13,6 +13,21 @@ namespace MediaEngine.Storage;
 
 public sealed class SeriesManifestRepository : ISeriesManifestRepository
 {
+    // A one-way "followed by" link to position one does not put an unnumbered work in
+    // the main run. Preserve reciprocal chains and manifests without a numbered start.
+    internal const string EffectiveScopeSql = """
+        CASE WHEN membership_scope = 'MainSequence'
+              AND parsed_ordinal IS NULL AND NULLIF(TRIM(raw_ordinal), '') IS NULL
+              AND NULLIF(previous_qid, '') IS NULL AND next_qid IS NOT NULL
+              AND EXISTS (SELECT 1 FROM series_manifest_items first_item
+                  WHERE first_item.collection_id = series_manifest_items.collection_id
+                    AND first_item.series_qid = series_manifest_items.series_qid
+                    AND first_item.item_qid = series_manifest_items.next_qid
+                    AND first_item.membership_scope = 'MainSequence' AND first_item.parsed_ordinal = 1
+                    AND NULLIF(first_item.previous_qid, '') IS NULL)
+             THEN 'Unpositioned' ELSE membership_scope END
+        """;
+
     private readonly IDatabaseConnection _db;
     private readonly ILogger<SeriesManifestRepository>? _logger;
 
@@ -73,7 +88,7 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
         ct.ThrowIfCancellationRequested();
         using var conn = _db.CreateConnection();
         var rows = conn.Query<ItemRow>(
-            """
+            $"""
             SELECT id AS Id, collection_id AS CollectionId, series_qid AS SeriesQid,
                    item_qid AS ItemQid, item_label AS ItemLabel, item_description AS ItemDescription,
                    media_type AS MediaType, media_kind AS MediaKind,
@@ -85,7 +100,7 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
                    parent_collection_qid AS ParentCollectionQid,
                    parent_collection_label AS ParentCollectionLabel,
                    is_collection AS IsCollection, is_expanded_from_collection AS IsExpandedFromCollection,
-                   membership_scope AS MembershipScope,
+                   {SeriesManifestRepository.EffectiveScopeSql} AS MembershipScope,
                    source_properties_json AS SourcePropertiesJson,
                    relationships_json AS RelationshipsJson, order_source AS OrderSource,
                    ownership_state AS OwnershipState, linked_work_id AS LinkedWorkId,
@@ -695,6 +710,7 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
                    smi.series_qid AS SeriesQid,
                    COALESCE(NULLIF(c.media_type, ''), NULLIF(smi.media_type, ''), '') AS MediaType,
                    smi.membership_scope AS Scope,
+                   smi.parsed_ordinal AS Position,
                    CASE WHEN COALESCE(h.manifest_source, 'Tuvima.Wikidata') = 'Tuvima.Wikidata' THEN 1 ELSE 0 END AS IsWikidata
             FROM series_manifest_items smi
             LEFT JOIN collections c ON c.id = smi.collection_id
@@ -740,7 +756,11 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
                 listedCache[cacheKey] = listed;
             }
 
-            memberships.Add(listed.Count > 0
+            // A numbered run may itself appear inside a broader filmography.
+            // Its directly positioned members still belong to that immediate run.
+            var positionedFilmRun = SeriesPlacementRule.MediaMatches(row.MediaType, "Movies")
+                && row.Position.HasValue && row.Scope == SeriesMembershipScopeNames.MainSequence;
+            memberships.Add(listed.Count > 0 && !positionedFilmRun
                 ? new SeriesManifestMembership(
                     row.CollectionId, row.SeriesQid, row.MediaType, row.Scope,
                     SeriesMembershipOrigin.WikidataParentCollection, listed)
@@ -774,7 +794,7 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
         }
 
         var rows = conn.Query<ItemRow>(
-            """
+            $"""
             SELECT id AS Id, collection_id AS CollectionId, series_qid AS SeriesQid,
                    item_qid AS ItemQid, item_label AS ItemLabel, item_description AS ItemDescription,
                    media_type AS MediaType, media_kind AS MediaKind,
@@ -786,7 +806,7 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
                    parent_collection_qid AS ParentCollectionQid,
                    parent_collection_label AS ParentCollectionLabel,
                    is_collection AS IsCollection, is_expanded_from_collection AS IsExpandedFromCollection,
-                   membership_scope AS MembershipScope,
+                   {SeriesManifestRepository.EffectiveScopeSql} AS MembershipScope,
                    source_properties_json AS SourcePropertiesJson,
                    relationships_json AS RelationshipsJson, order_source AS OrderSource,
                    ownership_state AS OwnershipState, linked_work_id AS LinkedWorkId,
@@ -826,7 +846,8 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
         var provisionalCount = primaryItems.Count(i => i.OwnershipState == "Provisional");
         var ambiguousCount = primaryItems.Count(i => i.OwnershipState == "Ambiguous");
         var rowMissingCount = primaryItems.Count(i => i.OwnershipState == "Missing");
-        var totalCount = Math.Max(primaryItems.Count, metadata.ExpectedTotal ?? 0);
+        var expected = metadata.ExpectedTotalKind == "manifest_items" ? primaryItems.Count : metadata.ExpectedTotal;
+        var totalCount = Math.Max(primaryItems.Count, expected ?? 0);
         var expectedMissingCount = Math.Max(0, totalCount - ownedCount - provisionalCount - ambiguousCount);
         var missingCount = Math.Max(rowMissingCount, expectedMissingCount);
 
@@ -837,7 +858,7 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
             SeriesLabel = hydration.SeriesLabel,
             LastHydratedAt = DateTimeOffset.Parse(hydration.LastHydratedAt),
             ContainerKind = metadata.ContainerKind,
-            ExpectedTotal = metadata.ExpectedTotal,
+            ExpectedTotal = expected,
             ExpectedTotalKind = metadata.ExpectedTotalKind,
             ExpectedTotalSource = metadata.ExpectedTotalSource,
             ExpectedTotalConfidence = metadata.ExpectedTotalConfidence,
@@ -1170,6 +1191,7 @@ public sealed class SeriesManifestRepository : ISeriesManifestRepository
         public string SeriesQid { get; init; } = string.Empty;
         public string MediaType { get; init; } = string.Empty;
         public string Scope { get; init; } = SeriesMembershipScopeNames.MainSequence;
+        public double? Position { get; init; }
         public int IsWikidata { get; init; }
     }
 

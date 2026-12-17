@@ -1284,3 +1284,7 @@
 .sequence-episode-tile ::deep .media-tile-media { height: auto; aspect-ratio: 16 / 9; }
 .sequence-episode-tile.is-current ::deep .media-tile-media { outline: 2px solid var(--tl-accent-primary); box-shadow: 0 0 22px color-mix(in srgb, var(--tl-accent-primary) 50%, transparent); }
 
+
+.series-name { margin: 0 0 .75rem; font-size: var(--tl-type-heading-size); }
+.tl-series-detail__header { margin-bottom: 1rem; }
+.tl-series-detail__selectors { flex-wrap: wrap; }

@@ -18,7 +18,7 @@ public static partial class MetadataEndpoints
     private static async Task<IResult> SearchArtworkAsync(Guid entityId, string query, string sourceType, string role,
         RetailMatchPreviewService retail, ProviderApiClient tvdb, ImageEnrichmentService images,
         IEnumerable<FanartArtworkProvider> fanart, [Microsoft.AspNetCore.Mvc.FromServices] IExternalLookupGuard guard, IProviderAudienceGate audience,
-        IConfigurationLoader configuration, IHttpClientFactory clients, IMemoryCache cache, CancellationToken ct)
+        IConfigurationLoader configuration, IHttpClientFactory clients, IMemoryCache cache, CancellationToken ct, string? provider = null)
     {
         if (query.Trim().Length is 0 or > 160 || role is not ("Primary" or "Background" or "Logo" or "Portrait")
             || !Enum.TryParse<MediaType>(sourceType, out var type)
@@ -27,6 +27,7 @@ public static partial class MetadataEndpoints
         if (await guard.BlocksEntityAsync(entityId, ct))
             return ApiErrors.BadRequest("Online lookup is disabled for this item.");
 
+        var available = new List<ArtworkSearchImageDto>();
         var failures = new List<string>();
         var found = new List<(string Key, string Provider, string Title, string Url, string? Thumb)>();
         var galleryRole = role == "Portrait" ? "Primary" : role;
@@ -35,6 +36,12 @@ public static partial class MetadataEndpoints
             var config = configuration.LoadProvider(source.Name);
             if (config is null || config.AdultOnly || !config.ProviderCapabilities.Contains("artwork")
                 || !await audience.MayAskAboutItemAsync(source.Name, entityId, ct)) continue;
+            if (provider == "options")
+            {
+                available.Add(new(source.Name, source.DisplayName, "", ""));
+                continue;
+            }
+            if (provider is not (null or "*") && provider != source.Name) continue;
             if (galleryRole != "Primary" && source.Name is not ("tmdb" or "tvdb")) continue;
             try
             {
@@ -72,13 +79,14 @@ public static partial class MetadataEndpoints
 
         async Task SupplementalAsync(string id, string title)
         {
-            if (galleryRole == "Primary" || fanart.FirstOrDefault() is not { Available: true } extra) return;
+            if (provider is not (null or "*") || galleryRole == "Primary" || fanart.FirstOrDefault() is not { Available: true } extra) return;
             var key = type == MediaType.TV ? BridgeIdKeys.TvdbId : BridgeIdKeys.TmdbId;
             var options = await extra.GetAsync(entityId, type, new Dictionary<string, string> { [key] = id }, ct);
             if (options.TryGetValue(galleryRole == "Logo" ? AssetType.Logo : AssetType.Background, out var url))
                 found.Add(("fanart_tv", "Fanart.tv", title, url, null));
         }
 
+        if (provider == "options") return Results.Ok(new ArtworkSearchDto(available, []));
         var candidates = found.DistinctBy(i => i.Url).Take(48).ToArray();
         var previews = new ArtworkSearchImageDto?[candidates.Length];
         await Parallel.ForEachAsync(Enumerable.Range(0, candidates.Length),

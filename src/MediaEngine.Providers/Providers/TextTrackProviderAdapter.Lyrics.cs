@@ -229,7 +229,7 @@ public sealed partial class TextTrackProviderAdapter
             Artist: ReadString(root, rules.Match.ArtistPath),
             Album: ReadString(root, rules.Match.AlbumPath),
             SourceDurationSeconds: !string.IsNullOrEmpty(rules.Duration.Path) && TryPath(root, rules.Duration.Path, out var length)
-                && length.TryGetDouble(out var seconds) ? seconds : null);
+                && length.ValueKind == JsonValueKind.Number && length.TryGetDouble(out var seconds) ? seconds : null);
     }
 
     /// <summary>The most results one text search offers (the caller shows fewer).</summary>
@@ -468,7 +468,7 @@ public sealed partial class TextTrackProviderAdapter
     {
         var rules = _text.Search.Lyrics.Duration;
         if (expected is not > 0 || string.IsNullOrEmpty(rules.Path) || !TryPath(root, rules.Path, out var duration)
-            || !duration.TryGetDouble(out var actual))
+            || duration.ValueKind != JsonValueKind.Number || !duration.TryGetDouble(out var actual))
         {
             return null;
         }

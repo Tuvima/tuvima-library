@@ -36,6 +36,8 @@ public static partial class BackupTableClassification
         Config("tuvima_id_sync", "What this server has learned from Tuvima ID since linking: its place in the changes feed, a suspension notice, the plan proof key list and when a plan proof last passed its checks. A restore without the server key says the server needs to be linked again, and linking again starts this clean."),
         Config("tuvima_id_person_state", "Per Tuvima ID sign-in: whether the person was told once that the plan is ending, so the notice does not return after a restore."),
         Config("profile_notice_dismissals", "Notices a profile has dismissed, so they do not return."),
+        Config("profile_home_exclusions", "Items a profile removed from its own Home.", refs: [Other("item_id")]),
+        Config("collection_presentation", "Collection display names and visibility.", refs: [Other("identity_key")]),
         Config("profile_sequence_preferences", "Whether a profile shows missing items in a series or sequence.", refs: [Other("container_key")]),
         Config("profile_view_policies", "What a profile may do in View (access, sharing, documents)."),
         Config("profile_view_preferences", "A profile's View display preferences."),

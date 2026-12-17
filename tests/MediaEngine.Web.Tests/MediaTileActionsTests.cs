@@ -107,6 +107,24 @@ public sealed class MediaTileActionsTests : AsyncBunitContext
         return [.. cut.FindAll("[role='menuitem']").Select(item => item.TextContent.Trim())];
     }
 
+    [Theory]
+    [InlineData(false, "Automatic", false, "")]
+    [InlineData(false, "Created", true, "")]
+    [InlineData(true, "Automatic", false, "rename,reset,hide")]
+    [InlineData(true, "Automatic", true, "rename,reset,restore")]
+    [InlineData(true, "Created", false, "hide")]
+    [InlineData(true, "Created", true, "restore")]
+    public void CollectionActionsRespectServerPermissionAndOrigin(bool granted, string origin, bool hidden, string expected)
+    {
+        var item = new MediaTileViewModel
+        {
+            Id = Guid.NewGuid(), Title = "Friendly", CollectionSourceName = "Source",
+            CollectionHidden = hidden, CanManageVisibility = granted, CollectionOrigin = origin,
+        };
+        var actions = MediaEngine.Web.Components.Collections.CollectionPresentationDialog.Actions(item);
+        Assert.Equal(expected, string.Join(",", actions.Select(action => action.Key)));
+    }
+
     [Fact]
     public async Task TheMenu_HoldsMyListRestartEditAndDelete_ForAnAdministratorOnADesktop()
     {

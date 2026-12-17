@@ -24,6 +24,7 @@ public sealed partial class DisplayComposerService
     private readonly IHeroOrderer _heroOrderer;
     private readonly IHeroPluginSlides? _heroPluginSlides;
     private readonly BrowseFolderScope? _folderScope;
+    private readonly MediaEngine.Storage.Contracts.IDatabaseConnection? _preferencesDatabase;
 
     public DisplayComposerService(
         IDisplayProjectionReadService readService,
@@ -39,8 +40,10 @@ public sealed partial class DisplayComposerService
         IProfileHeroSettingsRepository? heroSettings = null,
         IHeroOrderer? heroOrderer = null,
         IHeroPluginSlides? heroPluginSlides = null,
-        BrowseFolderScope? folderScope = null)
+        BrowseFolderScope? folderScope = null,
+        MediaEngine.Storage.Contracts.IDatabaseConnection? preferencesDatabase = null)
     {
+        _preferencesDatabase = preferencesDatabase;
         _folderScope = folderScope;
         _heroPluginSlides = heroPluginSlides;
         _heroSettings = heroSettings;
@@ -144,12 +147,17 @@ public sealed partial class DisplayComposerService
         var lanesTask = _readService.LoadCollectionLanesAsync(profileId, CollectionLanePolicy.HomeLocation, ct);
         await Task.WhenAll(worksTask, journeyTask, lanesTask);
 
-        var works = (await worksTask).ToList();
+        HashSet<Guid> excluded = _preferencesDatabase is not null && profileId is { } viewer
+            ? await new MediaEngine.Storage.CollectionPresentationRepository(_preferencesDatabase).HomeExclusionsAsync(viewer, ct)
+            : [];
+        var works = (await worksTask).Where(work => !excluded.Contains(work.WorkId)
+            && (!(DisplayMediaRules.NormalizeDisplayKind(work.MediaType) is "TV" or "Music" or "Video")
+                || !excluded.Contains(work.RootWorkId))).ToList();
         var journey = (await journeyTask).ToList();
         var collectionLanes = await lanesTask;
         var progressByWork = LatestProgressByWork(await _readService.LoadStatesAsync(profileId, null, ct));
         // Started here so the profile's own list is read while the rest of Home is put together.
-        var myListTask = BuildHomeMyListCardsAsync(profileId, progressByWork, shelfLimit, ct);
+        var myListTask = BuildHomeMyListCardsAsync(profileId, progressByWork, shelfLimit + excluded.Count, ct);
         var tvShowCards = _cards.BuildTvShowCards(works, progressByWork);
         var videoCards = _cards.BuildVideoCards(works, progressByWork);
 
@@ -161,6 +169,7 @@ public sealed partial class DisplayComposerService
             .Where(item => item.ProgressPct is > 0 and < 99.5)
             .Select(item => _cards.FromJourney(item, "home"))
             .Concat(BuildMusicJourneyAlbumCards(works, journey))
+            .Where(card => !excluded.Contains(card.Id))
             .OrderByDescending(card => card.SortTimestamp)
             .Take(Math.Max(1, shelfLimit))
             .ToList();
@@ -175,6 +184,7 @@ public sealed partial class DisplayComposerService
             .Concat(tvShowCards.Where(card => readyRoots.Contains((card.WorkId ?? card.Id).ToString("D"))).Select(card => card with { TileTextMode = "coverOnly" }))
             .Concat(videoCards.Where(card => readyRoots.Contains((card.WorkId ?? card.Id).ToString("D"))))
             .Concat(musicAlbumCards.Where(card => readyRoots.Contains((card.WorkId ?? card.Id).ToString("D"))))
+            .Where(card => !excluded.Contains(card.Id))
             .OrderByDescending(card => card.SortTimestamp)
             .ToList();
 
@@ -190,6 +200,7 @@ public sealed partial class DisplayComposerService
             .Select(work => _cards.FromWork(work, "home", progressByWork.GetValueOrDefault(work.WorkId)))
             .Concat(tvShowCards.Select(card => card with { TileTextMode = "coverOnly" }))
             .Concat(videoCards)
+            .Where(card => !excluded.Contains(card.Id))
             .OrderByDescending(card => card.SortTimestamp)
             .Take(Math.Max(1, shelfLimit))
             .ToList();
@@ -198,11 +209,12 @@ public sealed partial class DisplayComposerService
             .Concat(works
                 .Where(work => DisplayMediaRules.NormalizeDisplayKind(work.MediaType) == "Audiobook")
                 .Select(work => _cards.FromWork(work, "home", progressByWork.GetValueOrDefault(work.WorkId))))
+            .Where(card => !excluded.Contains(card.Id))
             .OrderByDescending(card => card.SortTimestamp)
             .Take(Math.Max(1, shelfLimit))
             .ToList();
 
-        var myListCards = await myListTask;
+        var myListCards = (await myListTask).Where(card => !excluded.Contains(card.Id)).Take(Math.Max(1, shelfLimit)).ToList();
 
         var shelves = new List<DisplayShelfDto>();
         DisplayShelfBuilder.AddShelf(shelves, "continue", "Continue Across Media", "Pick up where you left off", continueCards, DisplayGridCatalog.RouteFor("home", "continue"));
@@ -213,7 +225,8 @@ public sealed partial class DisplayComposerService
         DisplayShelfBuilder.AddShelf(shelves, "listen-next", "Listen", "Music and audiobooks ready to resume", listenCards, DisplayGridCatalog.RouteFor("home", "listen-next"));
         // Series and groups of titles are their own row of group tiles; the Dashboard draws it right after Recently added (Group pages and tiles spec WP0b).
         DisplayShelfBuilder.AddShelf(shelves, HomeCollectionsAndSeriesShelfKey, "Collections and series", "Series and groups, the ones with the newest additions first",
-            BuildHomeCollectionsAndSeriesCards(works, progressByWork, shelfLimit), HomeCollectionsAndSeriesRoute);
+            BuildHomeCollectionsAndSeriesCards(works, progressByWork, shelfLimit + excluded.Count)
+                .Where(card => !excluded.Contains(card.Id)).Take(Math.Max(1, shelfLimit)).ToList(), HomeCollectionsAndSeriesRoute);
         // Collections with Show on Home are lanes after the standard rows (Collections and lists spec D9 and D10).
         shelves.AddRange(await BuildCollectionLaneShelvesAsync(collectionLanes, "home", progressByWork, ct));
 
@@ -226,7 +239,7 @@ public sealed partial class DisplayComposerService
         var spotlights = BuildHomeSpotlights(works, progressByWork, tvShowCards, continueCards,
             continueCards.Concat(watchCards).Concat(readCards).Concat(listenCards).Concat(freshCandidates).ToList(), heroSettings, nominations);
 
-        return new DisplayPageDto(
+        var home = new DisplayPageDto(
             Key: "home",
             Title: "Home",
             Subtitle: "A cross-media view of your local library",
@@ -241,6 +254,15 @@ public sealed partial class DisplayComposerService
                     .ToList()
                 : [])
         { Spotlights = spotlights };
+        if (excluded.Count == 0) return home;
+        var visibleHeroes = home.Spotlights.Where(hero => !excluded.Contains(hero.Id ?? hero.WorkId ?? Guid.Empty)).ToList();
+        return home with
+        {
+            Hero = visibleHeroes.FirstOrDefault(), Spotlights = visibleHeroes,
+            Shelves = home.Shelves.Select(shelf => shelf with { Items = shelf.Items.Where(card => !excluded.Contains(card.Id)).ToList() })
+                .Where(shelf => shelf.Items.Count > 0).ToList(),
+            Catalog = home.Catalog.Where(card => !excluded.Contains(card.Id)).ToList(),
+        };
     }
 
     public async Task<DisplayPageDto> BuildBrowseAsync(

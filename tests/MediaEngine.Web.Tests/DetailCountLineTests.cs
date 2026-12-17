@@ -35,12 +35,12 @@ public sealed class DetailCountLineTests : AsyncBunitContext
         Assert.Empty(cut.FindAll(".app-section-row__summary"));
         Assert.DoesNotContain("The Expanse 11 books owned", cut.Markup.Replace("\n", " "));
         Assert.Equal(11, cut.FindAll(".group-member-grid .group-member").Count);
-        Assert.Equal("You own 11 of 11 books.", cut.Find(".tl-detail-owned-line").TextContent.Trim());
+        Assert.Equal("11 books owned", cut.Find(".tl-detail-owned-line").TextContent.Trim());
         Assert.Single(cut.FindAll(".tl-detail-owned-line"));
     }
 
     [Fact]
-    public void ASeriesCount_IncludesNovellasAndShortStoriesListedAlsoInThisWorld()
+    public void ASeriesCount_KeepsSupplementaryStoriesSeparate()
     {
         var placement = SeriesPlacement(owned: 11, alsoOwned: 4, alsoMissing: 1);
 
@@ -48,19 +48,18 @@ public sealed class DetailCountLineTests : AsyncBunitContext
             .Add(c => c.Placement, placement)
             .Add(c => c.DetailSurface, true));
 
-        Assert.Equal("15 books owned", cut.Find(".tl-series-detail > .tl-detail-owned-line").TextContent.Trim());
+        Assert.Equal("11 books owned", cut.Find(".tl-series-detail > .tl-detail-owned-line").TextContent.Trim());
     }
 
     [Fact]
-    public void TheSeriesCountRule_IsOneNumberForTheNumberedRunAndAlsoInThisWorld()
+    public void TheSeriesCountRule_ExcludesRelatedTitlesFromBothCounts()
     {
         var placement = SeriesPlacement(owned: 11, alsoOwned: 4, alsoMissing: 1);
 
         Assert.Equal(11, SeriesOwnedCount.InRun(placement));
         Assert.Equal(4, SeriesOwnedCount.InAlsoInThisWorld(placement));
-        Assert.Equal(15, SeriesOwnedCount.Of(placement));
-        // The known total covers the numbered run and every title listed as also in this world, never less than what is owned.
-        Assert.Equal(11 + 5, SeriesOwnedCount.KnownTotal(placement));
+        Assert.Equal(11, SeriesOwnedCount.Of(placement));
+        Assert.Equal(11, SeriesOwnedCount.KnownTotal(placement));
     }
 
     [Fact]
@@ -85,7 +84,7 @@ public sealed class DetailCountLineTests : AsyncBunitContext
 
         var rows = DetailFileFacts.BuildSeriesFacts(model, "In your library", "First published", "Latest", "Author", "{0} of {1} {2}");
 
-        Assert.Equal("15 books", rows.Single(row => row.Label == "In your library").Value);
+        Assert.Equal("11 books", rows.Single(row => row.Label == "In your library").Value);
     }
 
     [Fact]

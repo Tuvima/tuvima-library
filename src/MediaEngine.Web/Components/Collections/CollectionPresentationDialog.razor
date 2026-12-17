@@ -1,0 +1,74 @@
+@namespace MediaEngine.Web.Components.Collections
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Models.ViewDTOs
+@inject IEngineApiClient Api
+@inject NavigationManager Nav
+
+@if (_pending is { } op)
+{
+    <AppDialogShell Framed="true" Title="@(op switch { "rename" => "Rename collection", "reset" => "Use original name", "hide" => "Hide for everyone", _ => "Restore for everyone" })" OnClose="@(() => _pending = null)">
+        <p>@Item.Title</p>
+        @if (_failed)
+        {
+            <p role="alert">The change could not be saved. Check your permissions and the display name.</p>
+        }
+        @if (op == "rename")
+        {
+            <AppTextField Label="Display name" @bind-Value="_name" />
+        }
+        @if (op is "rename" or "reset")
+        {
+            <p>Original name · @Item.CollectionSourceName</p>
+        }
+        else
+        {
+            <p>This changes visibility for everyone with access. Members and saved items are kept.</p>
+        }
+        <AppButton Disabled="@_saving" OnClick="@(() => ApplyChoiceAsync(op))">Confirm</AppButton>
+    </AppDialogShell>
+}
+
+@code {
+    [Parameter, EditorRequired] public MediaTileViewModel Item { get; set; } = default!;
+    private string? _pending;
+    private string _name = "";
+    private bool _saving, _failed;
+
+    public static IReadOnlyList<DetailAction> Actions(MediaTileViewModel item)
+    {
+        var actions = new List<DetailAction>();
+        if (!item.CanManageVisibility) return actions;
+        if (item.CollectionOrigin == "Automatic")
+        {
+            actions.Add(new() { Key = "rename", Label = "Rename collection", Icon = "edit" });
+            if (item.CollectionSourceName != item.Title)
+                actions.Add(new() { Key = "reset", Label = "Use original name", Icon = "restore" });
+        }
+        actions.Add(new() { Key = item.CollectionHidden ? "restore" : "hide",
+            Label = item.CollectionHidden ? "Restore for everyone" : "Hide for everyone", Icon = "visibility" });
+        return actions;
+    }
+
+    public void Open(string operation)
+    {
+        if (!Actions(Item).Any(a => a.Key == operation)) return;
+        _failed = false;
+        _pending = operation;
+        _name = Item.Title;
+        StateHasChanged();
+    }
+
+    private async Task ApplyChoiceAsync(string op)
+    {
+        if (_saving) return;
+        _saving = true;
+        try
+        {
+            _failed = !await Api.ChangeCollectionPresentationAsync(Item.Id, new(op, op == "rename" ? _name : null));
+            if (!_failed) Nav.Refresh(forceReload: true);
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException) { _failed = true; }
+        finally { _saving = false; }
+    }
+}

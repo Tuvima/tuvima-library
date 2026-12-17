@@ -421,7 +421,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("CreditGroupType.Writers", source);
         Assert.Contains("CreditGroupType.Illustrators", source);
         Assert.DoesNotContain("RelatedEntityChip", source);
-        Assert.Contains("OverviewParagraphs(Model.Description)", source);
+        Assert.Contains("OverviewParagraphs(Model.EntityType == DetailEntityType.TvEpisode", source);
         Assert.Contains("Split('\\n'", source);
         Assert.Contains("Replace(\"\\\\n\", \"\\n\", StringComparison.Ordinal)", source);
         Assert.Contains("DescriptionAttribution Attribution=\"Model.DescriptionAttribution\" Compact=\"true\"", source);
@@ -945,12 +945,12 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains("<MusicAlbumOverviewContent Model=\"Model\"", detailPage);
         Assert.Contains("CurrentActiveTab is \"tracks\" && IsAudiobook", detailPage);
         Assert.Contains("tl-detail-stage--music-album", capabilities);
-        Assert.Contains("ShowDetailNavigation => Model?.EntityType != DetailEntityType.Person", detailPage);
+        Assert.Contains("ShowDetailNavigation => VisibleTabs.Count > 0", detailPage);
         Assert.DoesNotContain("<MusicTrackList", primaryModule);
         Assert.Contains("<MusicTrackList Groups=\"TrackGroups\"", albumOverview);
         Assert.Contains("ArtistName=\"@Model.MusicAlbumCompanion?.PrimaryArtistName\"", albumOverview);
         Assert.DoesNotContain("Compact=", albumOverview);
-        Assert.Contains("<ContributorsSection Groups=\"Model.ContributorGroups\"", albumOverview);
+        Assert.Contains("<PersonCreditCard Credit=\"group.First()\"", albumOverview);
         Assert.Contains("<MusicAlbumSeriesRail Model=\"Model\"", albumOverview);
         Assert.Contains("grid-template-columns: minmax(0, 1fr) minmax(17rem, 27%)", albumOverviewStyles);
         Assert.Contains("background: transparent", albumOverviewStyles);
@@ -1094,7 +1094,7 @@ public sealed class UnifiedDetailComponentTests
         Assert.Contains(".tl-detail-watch-metadata-item--lane-count", detailStyles);
         Assert.Contains("max-width: 44vw", detailHeroStyles);
         Assert.Contains("right: clamp(1rem, 2vw, 3rem)", detailHeroStyles);
-        Assert.Contains("Model?.EntityType != DetailEntityType.Person", detailPage);
+        Assert.Contains("tab.Key == \"overview\" && Model.EntityType == DetailEntityType.Person", detailPage);
         Assert.DoesNotContain("<EditionsTab", detailPage);
         Assert.Contains("<DetailHero Model=\"Model\"", detailPage);
         Assert.DoesNotContain("<MusicTrackList", primaryModule);

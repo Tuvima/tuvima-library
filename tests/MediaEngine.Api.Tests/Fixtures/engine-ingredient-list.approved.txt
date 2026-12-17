@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1402 registrations
+# 1399 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -98,7 +98,6 @@ Singleton MediaEngine.Application.Approvals.ApprovalService -> MediaEngine.Appli
 Singleton MediaEngine.Application.Artwork.ArtworkAssetService -> MediaEngine.Application.Artwork.ArtworkAssetService
 Singleton MediaEngine.Application.Artwork.ArtworkRenditionQueue -> MediaEngine.Application.Artwork.ArtworkRenditionQueue
 Singleton MediaEngine.Application.Artwork.ArtworkWritebackService -> MediaEngine.Application.Artwork.ArtworkWritebackService
-Singleton MediaEngine.Application.Artwork.HeroTitleIndex -> MediaEngine.Application.Artwork.HeroTitleIndex
 Singleton MediaEngine.Application.Artwork.IArtworkRenditionService -> MediaEngine.Application.Artwork.ArtworkRenditionService
 Singleton MediaEngine.Application.Backups.BackupOrchestrator -> MediaEngine.Application.Backups.BackupOrchestrator
 Singleton MediaEngine.Application.Backups.BackupScheduleWorker -> MediaEngine.Application.Backups.BackupScheduleWorker
@@ -797,7 +796,6 @@ Singleton MediaEngine.Domain.Contracts.IFolderFirstCheckRepository -> MediaEngin
 Singleton MediaEngine.Domain.Contracts.IFolderKindChangeRepository -> MediaEngine.Storage.FolderKindChangeRepository
 Singleton MediaEngine.Domain.Contracts.IFolderOrganiseLogRepository -> MediaEngine.Storage.FolderOrganiseLogRepository
 Scoped    MediaEngine.Domain.Contracts.IGrantAdminUnlockService -> MediaEngine.Api.Security.GrantAdminUnlockService
-Singleton MediaEngine.Domain.Contracts.IHeroTitleQueue -> factory in MediaEngine.Api.DependencyInjection.TuvimaHostedServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IHouseholdKidSettingsRepository -> MediaEngine.Storage.HouseholdKidSettingsRepository
 Singleton MediaEngine.Domain.Contracts.IHouseholdLibraryAccessRepository -> MediaEngine.Storage.HouseholdLibraryAccessRepository
 Singleton MediaEngine.Domain.Contracts.IHouseholdMessageRepository -> MediaEngine.Storage.HouseholdMessageRepository
@@ -1328,7 +1326,6 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Faces.FaceScanWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Artwork.ArtworkRenditionRepairStartupService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Artwork.ArtworkRenditionBackgroundService
-Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Artwork.HeroTitleWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Pipeline.RejectedFileCleanupService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Import.ImportUploadSweepHostedService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaHostedServiceCollectionExtensions

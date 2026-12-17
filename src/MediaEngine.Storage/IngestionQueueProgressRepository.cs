@@ -61,9 +61,9 @@ public sealed class IngestionQueueProgressRepository : IIngestionQueueProgressRe
             WHERE +mo.operation_type = 'ingestion.file'
         ),
         latest_job AS (
-            SELECT entity_id, state, media_type, updated_at
+            SELECT entity_id, state, media_type, updated_at, created_at
             FROM (
-                SELECT ij.entity_id, ij.state, ij.media_type, ij.updated_at,
+                SELECT ij.entity_id, ij.state, ij.media_type, ij.updated_at, ij.created_at,
                        ROW_NUMBER() OVER (
                            PARTITION BY ij.entity_id
                            ORDER BY ij.updated_at DESC, ij.created_at DESC) AS rn
@@ -86,6 +86,7 @@ public sealed class IngestionQueueProgressRepository : IIngestionQueueProgressRe
                mo.entity_id        AS AssetId,
                lj.state            AS IdentityState,
                lj.updated_at       AS IdentityUpdatedAt,
+               lj.created_at       AS IdentityCreatedAt,
                COALESCE(
                    lj.media_type,
                    (SELECT il.media_type
@@ -154,7 +155,10 @@ public sealed class IngestionQueueProgressRepository : IIngestionQueueProgressRe
         row.IdentityUpdatedAt is null ? null : ParseTime(row.IdentityUpdatedAt),
         row.MediaType,
         row.HeldToolId,
-        row.HasPendingReview != 0);
+        row.HasPendingReview != 0)
+    {
+        IdentityCreatedAt = row.IdentityCreatedAt is null ? null : ParseTime(row.IdentityCreatedAt),
+    };
 
     private static DateTimeOffset ParseTime(string value) => DateTimeOffset.Parse(
         value,
@@ -173,6 +177,7 @@ public sealed class IngestionQueueProgressRepository : IIngestionQueueProgressRe
         public Guid? AssetId { get; set; }
         public string? IdentityState { get; set; }
         public string? IdentityUpdatedAt { get; set; }
+        public string? IdentityCreatedAt { get; set; }
         public string? MediaType { get; set; }
         public string? HeldToolId { get; set; }
         public long HasPendingReview { get; set; }

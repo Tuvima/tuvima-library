@@ -277,16 +277,10 @@ public struct DetailFacts: Decodable, Sendable {
 }
 
 public struct DetailArtwork: Decodable, Sendable {
-    // Coordinates belong to the uncropped hero only, never the portrait cover.
-    public let embeddedTitle: EmbeddedTitleRegion?
     public let posterUrl: String?
     public let coverUrl: String?
     public let backdropUrl: String?
     public let heroArtwork: DetailHeroArtwork?
-}
-
-public struct EmbeddedTitleRegion: Decodable, Sendable {
-    public let x, y, width, height: Double
 }
 
 public struct DetailHeroArtwork: Decodable, Sendable {

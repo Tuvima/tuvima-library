@@ -134,10 +134,6 @@ internal fun parseDetailModel(json: JSONObject, absolute: (String?) -> String?):
         runtime = facts?.optionalString("runtime") ?: facts?.optionalString("duration"),
         contentRating = facts?.optionalString("contentRating") ?: facts?.optionalString("rating"),
         genres = facts?.optJSONArray("genres")?.strings().orEmpty(),
-        embeddedTitle = artwork?.optJSONObject("embeddedTitle")?.let {
-            EmbeddedTitleRegion(it.optDouble("x", 0.0), it.optDouble("y", 0.0),
-                it.optDouble("width", 0.0), it.optDouble("height", 0.0))
-        },
         artworkUrl = absolute(
             artwork?.optionalString("posterUrl")
                 ?: artwork?.optionalString("coverUrl")

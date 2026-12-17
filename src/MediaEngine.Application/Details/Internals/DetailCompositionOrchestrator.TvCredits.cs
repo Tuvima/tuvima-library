@@ -13,10 +13,20 @@ internal sealed partial class DetailCompositionOrchestrator
             episodes = episodes.Where(e => owned.Contains(e.WorkId.ToString("D"))).ToList();
         }
 
-        var people = (await _persons.FindByNamesAsync(episodes.SelectMany(e => e.Credits).Select(c => c.Name).Distinct(), ct))
+        var entries = episodes.SelectMany(e => e.Credits.Select(c => (Episode: e, Credit: c))).ToList();
+        if (owned is not null)
+        {
+            // Season evidence can supply a season label, never an episode credit or playable episode.
+            entries.AddRange(episodes.SelectMany(e => e.SeasonDirectors.Select(c => (Episode: e with { Episode = 0 }, Credit: c)))
+                .DistinctBy(x => (x.Episode.Season, x.Credit.PersonId)));
+        }
+        var billed = entries.Where(x => x.Credit.Job == "Actor")
+            .OrderBy(x => x.Credit.Order).Select(x => x.Credit.PersonId).Distinct().Take(20).ToHashSet();
+        entries.RemoveAll(x => x.Credit.Job == "Actor" && !billed.Contains(x.Credit.PersonId));
+        var people = (await _persons.FindByNamesAsync(entries.Select(x => x.Credit.Name).Distinct(), ct))
             .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() == 1)
             .ToDictionary(g => g.Key, g => g.Single(), StringComparer.OrdinalIgnoreCase);
-        var credits = episodes.SelectMany(e => e.Credits.Select(c => (Episode: e, Credit: c)))
+        var credits = entries
             .GroupBy(x => (x.Credit.PersonId, x.Credit.Job, x.Credit.Character))
             .Select(group =>
             {
@@ -35,7 +45,7 @@ internal sealed partial class DetailCompositionOrchestrator
                     FallbackInitials = Initials(credit.Name),
                     SourceName = "TMDB",
                     SourceId = credit.PersonId,
-                    EpisodeCoverage = group.Select(x => $"S{x.Episode.Season} E{x.Episode.Episode}").Distinct().ToList(),
+                    EpisodeCoverage = group.Where(x => x.Episode.Episode > 0).Select(x => $"S{x.Episode.Season} E{x.Episode.Episode}").Distinct().ToList(),
                     Seasons = group.Select(x => x.Episode.Season).Distinct().Order().ToList(),
                 };
             }).ToList();
@@ -64,7 +74,7 @@ internal sealed partial class DetailCompositionOrchestrator
                 .Where(group => group.Count() == 1).ToDictionary(group => group.Key, group => group.Single(), StringComparer.OrdinalIgnoreCase);
             var prior = result.FirstOrDefault(group => group.GroupType == type);
             var credits = new List<EntityCreditViewModel>();
-            foreach (var name in names.Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (var name in names.Distinct(StringComparer.OrdinalIgnoreCase).Take(type == CreditGroupType.Cast ? 20 : int.MaxValue))
             {
                 var existing = prior?.Credits.Where(credit => credit.PrimaryRole == role && string.Equals(credit.DisplayName, name, StringComparison.OrdinalIgnoreCase)).ToList();
                 if (existing is { Count: > 0 })

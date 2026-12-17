@@ -56,6 +56,7 @@
                 <AppSelectItem T="string" Value="@("title")">@L["Common_Titles"]</AppSelectItem>
                 <AppSelectItem T="string" Value="@("person")">@L["Wikidata_PeopleGroupTitle"]</AppSelectItem>
                 <AppSelectItem T="string" Value="@("group")">Series &amp; Collections</AppSelectItem>
+                <AppSelectItem T="string" Value="@("hidden")">Hidden collections</AppSelectItem>
                 <AppSelectItem T="string" Value="@("playlist")">@L["Glossary_Playlists"]</AppSelectItem>
             </AppSelect>
 
@@ -270,12 +271,12 @@
         var queryChanged = !string.Equals(incoming, _query, StringComparison.Ordinal);
         _query = incoming;
         _selectedMedia = (Media ?? []).Where(MediaOptions.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        _resultType = ResultType is "title" or "person" or "group" or "playlist" ? ResultType : "all";
+        _resultType = ResultType is "title" or "person" or "group" or "hidden" or "playlist" ? ResultType : "all";
         _yearFrom = YearFrom?.ToString() ?? string.Empty;
         _yearTo = YearTo?.ToString() ?? string.Empty;
         _sort = Sort is "title" or "newest" or "oldest" ? Sort : "relevance";
 
-        if (queryChanged || (_response is null && _query.Length >= MinimumQueryLength))
+        if (queryChanged || _searchedHidden != (_resultType == "hidden") || (_response is null && _query.Length >= MinimumQueryLength))
             await SearchAsync();
         else
             SyncSelectedResultToFilters();
@@ -292,6 +293,17 @@
         _query = value?.Trim() ?? string.Empty;
         UpdateUrl();
         await SearchAsync();
+    }
+
+    private bool _searchedHidden;
+    private async Task<UniversalSearchResponseDto> SearchHiddenAsync(string query, CancellationToken ct)
+    {
+        var catalog = await ApiClient.GetVisibilityCatalogAsync(null, ct);
+        var results = catalog.Where(c => c.Hidden && (c.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || c.SourceName?.Contains(query, StringComparison.OrdinalIgnoreCase) == true))
+            .Select(c => new UniversalSearchResultDto(c.Id, "collection", null, c.Name, "Hidden", null, null, c.CoverArtworkUrl,
+                c.Description, $"/details/collection/{c.Id:D}", "Open collection", "Hidden", 1)).ToArray();
+        return new(query, results.FirstOrDefault(), [new("series-collections", "Hidden collections", results, results.Length, null)], results.Length);
     }
 
     private async Task SearchAsync()
@@ -313,7 +325,8 @@
         _loading = true;
         try
         {
-            var response = await ApiClient.GetUniversalSearchAsync(_query.Trim(), 80, ct);
+            _searchedHidden = _resultType == "hidden";
+            var response = _searchedHidden ? await SearchHiddenAsync(_query.Trim(), ct) : await ApiClient.GetUniversalSearchAsync(_query.Trim(), 80, ct);
             if (ct.IsCancellationRequested)
                 return;
             _response = response;
@@ -479,6 +492,7 @@
     {
         "title" => result.EntityType is "book" or "comic" or "movie" or "tv-show" or "album" or "song" or "audiobook" or "file-missing",
         "person" => result.EntityType == "person",
+        "hidden" => result.EntityType == "collection",
         "group" => result.EntityType is "series" or "collection",
         "playlist" => result.EntityType == "playlist",
         _ => true,
@@ -489,7 +503,7 @@
 
     private static int ParseYear(string? value) => int.TryParse(value, out var parsed) ? parsed : 0;
     private static string NormalizeYear(string? value) => int.TryParse(value, out var parsed) && parsed is >= 1000 and <= 9999 ? parsed.ToString() : string.Empty;
-    private static string ResultTypeLabel(string value) => value switch { "title" => "Titles", "person" => "People", "group" => "Series & Collections", "playlist" => "Playlists", _ => value };
+    private static string ResultTypeLabel(string value) => value switch { "title" => "Titles", "person" => "People", "group" => "Series & Collections", "hidden" => "Hidden collections", "playlist" => "Playlists", _ => value };
     private static string MediaSectionTitle(string mediaType) => mediaType switch { "TV" => "TV Shows", "Music" => "Music", "Audiobook" => "Audiobooks", _ => $"{mediaType}s" };
 
     public void Dispose()

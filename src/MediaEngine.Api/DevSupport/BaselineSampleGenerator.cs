@@ -97,12 +97,66 @@ public static class BaselineSampleGenerator
 
         if (expanded)
         {
-            async Task AddAsync(string relative, byte[] bytes)
+            async Task AddAsync(string relative, byte[] bytes, DateTime? date = null)
             {
                 var path = Path.Combine(sampleRoot, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                await WriteAsync(path, bytes, FileTimeUtc, written, sampleRoot, ct);
+                await WriteAsync(path, bytes, date ?? FileTimeUtc, written, sampleRoot, ct);
             }
+
+            var expected = new List<object>();
+            foreach (var (sample, people) in ViewDensityFixtures.Timeline())
+            {
+                var file = $"personal_photos/Timeline/{sample.FileName}";
+                await AddAsync(file, ViewDensityFixtures.Photograph(sample, people), sample.CapturedAt.UtcDateTime);
+                expected.Add(new { file, sample.CapturedAt, sample.Latitude, sample.Longitude, people });
+            }
+            for (var n = 0; n < 90; n++)
+            {
+                var date = new DateTime(2016, 1, 1, 12, 0, 0, DateTimeKind.Utc).AddMonths(n * 13 % 132).AddDays(n % 25);
+                var file = $"personal_videos/Timeline/{n:D3}.mp4";
+                await AddAsync(file, Mp4Builder.Create($"Outing {n}", year: date.Year), date);
+                expected.Add(new { file, date });
+            }
+            string[] senders = ["Juniper Bank", "Juniper Card", "Cedar Power", "Orbit Internet",
+                "Marble Insurance", "Aspen Mortgage", "County Tax Office", "Maple Market", "Elm Services"];
+            for (var n = 0; n < 196; n++)
+            {
+                var sender = n < 144 ? n % 4 : 4 + n % 5;
+                var date = new DateTime(2023, 1, 1, 12, 0, 0, DateTimeKind.Utc).AddMonths(n < 144 ? n / 4 : n % 36).AddDays(n % 24);
+                var kind = sender switch { 0 or 1 or 5 => "Statement", 2 or 3 => "Bill", 4 => "Renewal", 6 => "Tax notice", 7 => "Receipt", _ => "Letter" };
+                var scan = n % 7 is 1 or 3 or 5;
+                var extension = (n % 7) switch { 5 => "jpg", 6 => "txt", _ => "pdf" };
+                var file = $"documents/Archive/{n:D4}.{extension}";
+                var reference = $"REF{100000 + n}";
+                var lines = new[] { senders[sender], kind, date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                    $"Account ending {4000 + sender}", reference, $"Total USD {32 + n}.50", scan ? $"PixelOnly{1000+n}" : "Electronic copy" };
+                if (date.Year >= 2025) (lines[1], lines[2]) = (lines[2], lines[1]);
+                byte[] bytes;
+                if (extension == "txt") bytes = Encoding.UTF8.GetBytes(string.Join("\n", lines));
+                else if (extension == "jpg")
+                {
+                    using var image = SKImage.FromEncodedData(RenderScanPage(lines));
+                    using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, 83);
+                    bytes = encoded.ToArray();
+                }
+                else
+                {
+                    var pdf = new PdfDocumentBuilder();
+                    var page = pdf.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
+                    if (scan) page.AddPng(RenderScanPage(lines), new PdfRectangle(0, 0, 595, 842));
+                    else
+                    {
+                        var font = pdf.AddStandard14Font(Standard14Font.Helvetica);
+                        for (int j = 0; j < lines.Length; j++) page.AddText(lines[j], 14, new PdfPoint(52, 750 - j * 36), font);
+                        if (sender == 0) pdf.AddPage(UglyToad.PdfPig.Content.PageSize.A4).AddText("Transactions " + reference, 14, new PdfPoint(52, 750), font);
+                    }
+                    bytes = FixDocumentId(pdf.Build());
+                }
+                await AddAsync(file, bytes, date);
+                expected.Add(new { file, date, kind, sender = senders[sender], reference, scan, lines });
+            }
+            await File.WriteAllTextAsync(Path.Combine(sampleRoot, "view-answers.json"), JsonSerializer.Serialize(expected, ManifestJson), ct);
 
             // Same filename in two folders exercises relative document identity.
             await AddAsync("documents/Travel/Receipt.txt", "PrivateTripMarker Seattle ferry"u8.ToArray());
@@ -199,7 +253,7 @@ public static class BaselineSampleGenerator
 
     private static readonly Regex DocumentId = new(@"/ID \[ <[0-9A-Fa-f]{32}><[0-9A-Fa-f]{32}>\]", RegexOptions.CultureInvariant);
 
-    private static byte[] RenderScanPage()
+    private static byte[] RenderScanPage(string[]? content = null)
     {
         using var bitmap = new SKBitmap(620, 877);
         using var canvas = new SKCanvas(bitmap);
@@ -207,7 +261,7 @@ public static class BaselineSampleGenerator
         using var paint = new SKPaint { IsAntialias = true, Color = SKColors.Black };
         using var font = new SKFont(SKTypeface.Default, 22);
         var y = 90f;
-        foreach (var line in new[]
+        foreach (var line in content ?? new[]
         {
             "Pride and Prejudice",
             "by Jane Austen",

@@ -557,3 +557,5 @@
     top: 0;
     right: -4px;
 }
+
+::deep .app-overflow-menu__trigger.song-table-columns { border-color: transparent; }

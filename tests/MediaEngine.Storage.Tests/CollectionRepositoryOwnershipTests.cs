@@ -60,6 +60,31 @@ public sealed class CollectionRepositoryOwnershipTests : IDisposable
     }
 
     [Fact]
+    public async Task DisplayNameVisibilityAndPersonalHomeRemovalAreIndependent()
+    {
+        var store = new CollectionPresentationRepository(_db);
+        const string identity = "rollup:universe:Q123";
+        await store.SetAsync(identity, "Cinema", null, default);
+        await store.SetAsync(identity, null, true, default);
+        await store.SetHomeAsync(Owner, _libraryList, true, default);
+        await store.SetHomeAsync(Owner, _libraryList, true, default);
+        Assert.Empty(await store.HomeExclusionsAsync(Guest, default));
+        Assert.Equal(_libraryList, Assert.Single(await store.HomeExclusionsAsync(Owner, default)));
+        var saved = (await store.ReadAsync(default))[identity];
+        Assert.True(saved.Hidden);
+        Assert.Equal("Cinema", saved.DisplayName);
+        await store.SetAsync(identity, null, null, default);
+        var reset = (await store.ReadAsync(default))[identity];
+        Assert.True(reset.Hidden);
+        Assert.Null(reset.DisplayName);
+        await store.SetAsync(identity, null, false, default);
+        Assert.False((await store.ReadAsync(default))[identity].Hidden);
+        Assert.Single(await store.HomeExclusionsAsync(Owner, default));
+        await store.SetHomeAsync(Owner, _libraryList, false, default);
+        Assert.Empty(await store.HomeExclusionsAsync(Owner, default));
+    }
+
+    [Fact]
     public async Task GetAllAsync_ReturnsOwnershipMembershipAudienceAndSharedProfiles()
     {
         var all = (await new CollectionRepository(_db).GetAllAsync()).ToDictionary(collection => collection.Id);

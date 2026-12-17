@@ -17,7 +17,7 @@ public partial class DetailPage
     private bool CanShowMobileVersion =>
         Model is not null
         && !_removed
-        && Model.EntityType == DetailEntityType.Movie
+        && Model.EntityType is DetailEntityType.Movie or DetailEntityType.TvEpisode
         && Guid.TryParse(Model.Id, out _)
         && EditorDeviceRule.CanEditItems(DeviceContext);
 

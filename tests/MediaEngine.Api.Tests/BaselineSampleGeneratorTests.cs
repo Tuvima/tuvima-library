@@ -22,6 +22,31 @@ public sealed class BaselineSampleGeneratorTests : IDisposable
     }
 
     [Fact]
+    public async Task ExpandedLibrary_ContainsRecurringPeopleAndCorrespondentsAcrossYears()
+    {
+        var samples = ViewDensityFixtures.Timeline().ToArray();
+        Assert.Equal(920, samples.Length);
+        Assert.Equal(11, samples.Select(x => x.Sample.CapturedAt.Year).Distinct().Count());
+        foreach (var id in Enumerable.Range(0, 16))
+        {
+            var visits = samples.Where(x => x.People.Contains(id)).Select(x => x.Sample).ToArray();
+            Assert.True(visits.Select(x => x.City).Distinct().Count() >= 3);
+            Assert.True(visits.Select(x => x.CapturedAt.Year).Distinct().Count() >= 5);
+        }
+        var files = await BaselineSampleGenerator.GenerateAsync(_root, expanded: true);
+        Assert.Equal(1000, files.Count(f => f.Path.StartsWith("personal_photos/", StringComparison.Ordinal)));
+        Assert.Equal(100, files.Count(f => f.Path.StartsWith("personal_videos/", StringComparison.Ordinal)));
+        Assert.Equal(200, files.Count(f => f.Path.StartsWith("documents/", StringComparison.Ordinal)));
+        var manifest = await File.ReadAllTextAsync(Path.Combine(_root, "view-answers.json"));
+        Assert.Contains("PixelOnly", manifest);
+        Assert.Contains("Juniper Bank", manifest);
+        var jpg = await File.ReadAllBytesAsync(Path.Combine(_root, "personal_photos/Timeline/capture-0001.jpg"));
+        Assert.Contains("Exif", System.Text.Encoding.ASCII.GetString(jpg, 0, 200));
+        using var photo = SkiaSharp.SKBitmap.Decode(jpg);
+        Assert.Equal(800, photo.Width);
+    }
+
+    [Fact]
     public async Task GenerateAsync_WritesIdenticalBytesAndFileTimesOnEveryRun()
     {
         var first = await BaselineSampleGenerator.GenerateAsync(Path.Combine(_root, "first"));

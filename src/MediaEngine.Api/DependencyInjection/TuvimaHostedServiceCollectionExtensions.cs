@@ -102,9 +102,6 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddHostedService<MediaEngine.Application.Faces.FaceScanWorker>();
         services.AddHostedService<ArtworkRenditionRepairStartupService>();
         services.AddHostedService<ArtworkRenditionBackgroundService>();
-        services.AddSingleton<HeroTitleIndex>();
-        services.AddSingleton<MediaEngine.Domain.Contracts.IHeroTitleQueue>(sp => sp.GetRequiredService<HeroTitleIndex>());
-        services.AddHostedService<HeroTitleWorker>();
         services.AddHostedService<RejectedFileCleanupService>();
         services.AddHostedService<ImportUploadSweepHostedService>();
         services.AddSingleton<ViewSourceIndexingOptions>();

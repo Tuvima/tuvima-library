@@ -3,7 +3,7 @@
 
 <section class="@SectionClass">
     <div class="tl-section-heading tl-credit-group__heading">
-        <h2>@Group.Title</h2>
+        <h2>@(Group.GroupType == CreditGroupType.Directors ? Group.Credits.Count == 1 ? "Director" : "Directors" : Group.Title)</h2>
         @if (!Embedded)
         {
             <span class="tl-credit-group__count">@Group.Credits.Count</span>

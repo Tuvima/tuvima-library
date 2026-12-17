@@ -999,19 +999,12 @@
     padding-inline: clamp(1rem, 3.5vw, 4.5rem);
 }
 
-.detail-works-heading, .detail-tools { display:flex; align-items:center; gap:.65rem; min-width:0; }
-.detail-works-heading { justify-content:space-between; }
+.detail-tools { display:flex; align-items:center; gap:.65rem; min-width:0; }
 @media (width < 600px) { .detail-filter-caption { display:none; } }
 
-@media (width < 840px) {
-    .tv-support { display: none; }
-}
-
-
-.sequence-tools { max-width: 38vw; min-width: 0; overflow-x: auto; }
-.detail-works-heading { padding-inline: clamp(1rem, 3.5vw, 4.5rem); }
-@media (width < 840px) {
-    .detail-tools:has(.sequence-tools:not([hidden])) { flex-direction: row; }
-    .sequence-tools { position: absolute; inset: 100% 0 auto; z-index: var(--tl-layer-menu); max-width: none; background: var(--tl-bg-root); }
-    .tl-detail-stage__navigation:has(.sequence-tools:not([hidden]) header) { margin-bottom: 4.25rem; }
+/* Long biographies and expanded synopses need room beyond the initial viewport. */
+.tl-detail-stage:has(.tl-detail-person-hero__summary),
+.tl-detail-stage:has(.tl-detail-hero__synopsis [aria-expanded="true"]) {
+    height: auto;
+    max-height: none;
 }

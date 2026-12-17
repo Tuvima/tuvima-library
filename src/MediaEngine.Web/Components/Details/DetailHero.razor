@@ -3,6 +3,7 @@
 @using MediaEngine.Web.Components.Shared
 @using MediaEngine.Web.Models.ViewDTOs
 @using MediaEngine.Web.Services.MediaTiles
+@inject MediaEngine.Web.Services.Theming.DeviceContextService HeroDevice
 @inject IStringLocalizer<SharedStrings> L
 
 <CinematicHeroSurface Artwork="Model.Artwork"
@@ -21,7 +22,7 @@
                              ChosenCoverUrl="@ChosenGroupCoverUrl"
                              DrawnPx="640"
                              AriaLabel="@($"{Model.Title} covers")" />
-            @if (_featured.Count > 1 && ChosenGroupCoverUrl is null)
+            @if (_featured.Count > 1)
             {
                 <div class="cover-controls">
                     <AppIconButton Disabled="@(_index == 0)" Icon="@AppMaterialIcons.Outlined.ChevronLeft"
@@ -107,7 +108,7 @@
             </ActionContent>
             <SynopsisTrailingContent>
                 <DescriptionAttribution Attribution="Model.DescriptionAttribution" Compact="true" />
-                @if (FullBio?.Length > 360)
+                @if (HeroDevice.IsPhone && FullBio?.Length > 360)
                 {
                     <AppRowButton aria-expanded="@(_expanded ? "true" : "false")" OnClick="@(() => _expanded = !_expanded)">@L[_expanded ? "OverviewHeatmap_Less" : "Common_More"]</AppRowButton>
                 }
@@ -116,11 +117,10 @@
     }
     else
     {
-        <DetailHeroContent AllowAiSummary="@(Model.EntityType is not (DetailEntityType.TvEpisode or DetailEntityType.TvShow or DetailEntityType.TvSeason))" Title="@Presentation.Title"
-                           ParentRoute="@ParentShowRoute"
+        <DetailHeroContent AllowAiSummary="@(Model.EntityType is not (DetailEntityType.TvEpisode or DetailEntityType.TvShow or DetailEntityType.TvSeason))" Title="@(FeatureMemberTitle ? FeaturedItem!.Title : Presentation.Title)"
+                           ParentRoute="@ParentShowRoute" ParentTitle="@Model.SequencePlacement?.ContainerTitle"
                            UseLogo="@Presentation.UseLogo"
                            LogoUrl="@Presentation.LogoUrl"
-                           EmbeddedTitle="@Model.Artwork.EmbeddedTitle"
                            Subtitle="@Presentation.Subtitle"
                            SecondaryTitleText="@Presentation.SecondaryTitleText"
                            Synopsis="@(_expanded ? FullHeroCopy : Presentation.HeroCopy)"
@@ -133,6 +133,12 @@
                     @* The path above a group's title: Read, then Series (a collection: just Collections). *@
                     <nav class="tl-detail-hero__path" aria-label="@L["AppBreadcrumbs_Breadcrumb"].Value">
                         <a href="@GroupPathRoot.Href">@GroupPathRoot.Label</a>
+                        @if (CollectionContext is not null) { <span>@CollectionContext</span> }
+                        @if (FeatureMemberTitle)
+                        {
+                            <span aria-hidden="true">&rsaquo;</span>
+                            <span>@Model.Title</span>
+                        }
                         @if (GroupPageRules.PathKind(Model.EntityType) is { } pathKind)
                         {
                             <span aria-hidden="true">&rsaquo;</span>
@@ -182,8 +188,15 @@
                         <div class="group-feature" aria-live="polite">
                             <a href="@DetailPrimaryModule.ResolveRoute(current)">
                                 <small>@DetailPrimaryModule.MediaTypeLabel(current.EntityType) @(current.SeriesNumber ?? current.CollectionPosition?.ToString())</small>
-                                @current.Title
+                                @if (!FeatureMemberTitle) { @current.Title }
                             </a>
+                            @if (current.FormatWorkKey is { } workKey)
+                            {
+                                @foreach (var alternative in _members.Where(other => other.FormatWorkKey == workKey && other.EntityType != current.EntityType))
+                                {
+                                    <a href="@DetailPrimaryModule.ResolveRoute(alternative)">@DetailPrimaryModule.MediaTypeLabel(alternative.EntityType)</a>
+                                }
+                            }
                         </div>
                     }
                     else if (Filters is { Count: > 0 } && _featured.Count == 0)
@@ -239,6 +252,7 @@
 </CinematicHeroSurface>
 
 @code {
+    [Parameter] public string? CollectionContext { get; set; }
     [Parameter, EditorRequired] public DetailPageViewModel Model { get; set; } = default!;
 
     // A show's seasons, counted from the same owned groups the episode row's Season dropdown lists, so the top of the page
@@ -272,6 +286,7 @@
     private IReadOnlyList<(string Label, string Value)> HeroCreditLines => BuildHeroCreditLines();
     private bool IsStructuralContainer => GroupPageRules.IsGroupPage(Model.EntityType);
     private bool IsGroupPage => IsStructuralContainer;
+    private bool FeatureMemberTitle => Model.EntityType == DetailEntityType.Collection && FeaturedItem is not null;
     private (string Label, string Href) GroupPathRoot => Model.IsAudiobookShelf ? ("Listen", "/listen") : GroupPageRules.PathRoot(Model.EntityType);
 
     // A cover somebody chose for the group shows whole in place of its members' covers, as it does on the group's tile.
@@ -293,7 +308,7 @@
     {
         var start = _touch;
         _touch = null;
-        if (start is null || e.ChangedTouches.Length != 1 || ChosenGroupCoverUrl is not null) return;
+        if (start is null || e.ChangedTouches.Length != 1) return;
         var end = e.ChangedTouches[0];
         var dx = end.ClientX - start.ClientX;
         if (Math.Abs(dx) > 48 && Math.Abs(dx) > 1.5 * Math.Abs(end.ClientY - start.ClientY)) Step(dx < 0 ? 1 : -1);
@@ -313,7 +328,7 @@
     [Parameter] public EventCallback<MediaGroupingItemViewModel> OnFeaturedSelected { get; set; }
 
     private MediaGroupingItemViewModel? FeaturedItem =>
-        IsGroupPage && ChosenGroupCoverUrl is null && _featured.Count > 0 ? _featured[_index] : null;
+        IsGroupPage && _featured.Count > 0 ? _featured[_index] : null;
 
     private ProgressViewModel? SelectedProgress => IsGroupPage
         ? FeaturedItem is { ProgressState: LibraryProgressState.InProgress, ProgressPercent: > 0 } member
@@ -409,8 +424,8 @@
         Guid.TryParse(Model.SequencePlacement?.ContainerId, out var showId)
             ? $"/details/tvshow/{showId:D}?context=watch" : null;
     private string? FullHeroCopy => !string.IsNullOrWhiteSpace(Model.Tagline) ? Model.Tagline : Model.Description ?? Presentation.HeroCopy;
-    private string? FullBio => Model.PersonDetails?.Biography ?? Model.Description;
-    private string? PersonBio => !_expanded && FullBio is { Length: > 360 } text
+    private string? FullBio => string.Join("\n\n", PersonParagraphs(Model.PersonDetails?.Biography ?? Model.Description));
+    private string? PersonBio => HeroDevice.IsPhone && !_expanded && FullBio is { Length: > 360 } text
         ? text[..(text.LastIndexOf(' ', 359) is > 220 and var boundary ? boundary : 360)].TrimEnd() + "…" : FullBio;
 
     private string? PersonRoleLabel => Model.PersonDetails?.Roles.Count > 0

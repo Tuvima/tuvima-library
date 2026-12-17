@@ -1749,6 +1749,10 @@ MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.CollectionMa
   ModifiedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
   CanEdit: System.Boolean | nullability=not-null | accessors=get,init
   CanShare: System.Boolean | nullability=not-null | accessors=get,init
+  PresentationKey: System.String | nullability=not-null | accessors=get,set
+  Hidden: System.Boolean | nullability=not-null | accessors=get,set
+  SourceName: System.String | nullability=nullable | accessors=get,set
+  CanManageVisibility: System.Boolean | nullability=not-null | accessors=get,set
   Family: System.String | nullability=not-null | accessors=get,init
   SystemKey: System.String | nullability=nullable | accessors=get,init
   GroupType: System.String | nullability=not-null | accessors=get,init
@@ -1924,6 +1928,10 @@ MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.CollectionPl
   display_limit: System.Int32 | nullability=not-null | accessors=get,init
   display_mode: System.String | nullability=not-null | accessors=get,init
   is_visible: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.CollectionPresentationChange
+  Operation: System.String | nullability=not-null | accessors=get,init
+  DisplayName: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.CollectionPreviewRequest
   RuleDefinition: MediaEngine.Contracts.Collections.CollectionRuleDefinitionDto | nullability=not-null | accessors=get,init
@@ -2297,7 +2305,6 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.AppearanceTitle
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkPresentationMode
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkSet
-  EmbeddedTitle: MediaEngine.Contracts.Details.HeroTitleRegion | nullability=nullable | accessors=get,set
   BackdropUrl: System.String | nullability=nullable | accessors=get,init
   BannerUrl: System.String | nullability=nullable | accessors=get,init
   PosterUrl: System.String | nullability=nullable | accessors=get,init
@@ -2616,12 +2623,6 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.HeroBrandViewModel
   Label: System.String | nullability=nullable | accessors=get,init
   ImageUrl: System.String | nullability=nullable | accessors=get,init
 
-MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.HeroTitleRegion
-  X: System.Double | nullability=not-null | accessors=get,init
-  Y: System.Double | nullability=not-null | accessors=get,init
-  Width: System.Double | nullability=not-null | accessors=get,init
-  Height: System.Double | nullability=not-null | accessors=get,init
-
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LibraryProgressState
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LibraryStatus
@@ -2629,6 +2630,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LibraryStatus
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.MediaFormatType
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.MediaGroupingItemViewModel
+  FormatWorkKey: System.String | nullability=nullable | accessors=get,init
   CollectionPosition: System.Int32? | nullability=nullable | accessors=get,init
   SeriesNumber: System.String | nullability=nullable | accessors=get,init
   Id: System.String | nullability=not-null | accessors=get,init

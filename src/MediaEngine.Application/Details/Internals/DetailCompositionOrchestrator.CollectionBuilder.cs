@@ -908,6 +908,7 @@ internal sealed partial class DetailCompositionOrchestrator
         return new MediaGroupingItemViewModel
         {
             Id = work.Id,
+            FormatWorkKey = work.FormatWorkKey,
             EntityType = entityType,
             Title = work.Title,
             Subtitle = work.MediaType.Contains("music", StringComparison.OrdinalIgnoreCase)

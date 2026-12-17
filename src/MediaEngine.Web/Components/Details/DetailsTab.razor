@@ -31,10 +31,6 @@
         </section>
     }
 
-    @if (Model.EntityType is not (DetailEntityType.TvShow or DetailEntityType.TvEpisode or DetailEntityType.TvSeason))
-    {
-        <ProviderLinks Links="@(TitleLinks ?? Model.TitleLinks)" Kind="website" />
-    }
 
     <ProviderLinks Links="@(TitleLinks ?? Model.TitleLinks)" Kind="related" />
 

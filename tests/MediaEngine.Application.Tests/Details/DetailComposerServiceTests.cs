@@ -366,7 +366,7 @@ public sealed class DetailComposerServiceTests
         Assert.Contains("Kind = $\"{lane}_count\"", source);
         Assert.DoesNotContain("BuildCollectionLaneActions", source);
         Assert.DoesNotContain("Key = $\"collection-{lane}\"", source);
-        Assert.Contains("DetailEntityType.MusicAlbum => [\"overview\"]", source);
+        Assert.Contains("DetailEntityType.MusicAlbum => [\"overview\", \"credits\"]", source);
         Assert.DoesNotContain("DetailEntityType.MusicTrack", source);
         Assert.DoesNotContain("HasUniverseRelationship", source);
         Assert.DoesNotContain("sync-settings", source);
@@ -1516,16 +1516,15 @@ public sealed class DetailComposerServiceTests
     }
 
     [Fact]
-    public void BuildTabs_MusicAlbumUsesOverviewForTracksAndCredits()
+    public void BuildTabs_MusicAlbumUsesOverviewForTracksAndSeparateCredits()
     {
         var tabs = InvokePrivate<List<DetailTab>>(
             "BuildTabs",
             DetailEntityType.MusicAlbum,
             DetailPresentationContext.Listen);
 
-        Assert.Equal(["overview"], tabs.Select(tab => tab.Key));
+        Assert.Equal(["overview", "credits"], tabs.Select(tab => tab.Key));
         Assert.DoesNotContain(tabs, tab => tab.Key == "tracks");
-        Assert.DoesNotContain(tabs, tab => tab.Key == "credits");
     }
 
     [Fact]

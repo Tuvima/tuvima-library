@@ -106,7 +106,7 @@ public sealed class TextTrackRefreshOperationWorker(
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Text-track refresh {OperationId} failed for asset {AssetId}.", operation.Id, assetId);
-            await RetryLaterAsync(operation, ex.Message, FailureRetryWait, ct);
+            await FailOrGiveUpAsync(operation, ex.Message, FailureRetryWait, MaxUnreachableAttempts, ct);
         }
     }
 

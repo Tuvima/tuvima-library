@@ -7,12 +7,9 @@
 
             @if (ParentRoute is not null)
             {
-                <a class="show-identity" href="@ParentRoute">@TitleContent</a>
+                <a class="show-identity" href="@ParentRoute"><span aria-hidden="true">‹ </span>@ParentTitle</a>
             }
-            else
-            {
-                @TitleContent
-            }
+            @TitleContent
 
             @if (!string.IsNullOrWhiteSpace(SecondaryTitleText))
             {
@@ -54,12 +51,13 @@
 </div>
 
 @code {
+    [Parameter] public string? ParentTitle { get; set; }
     [Parameter] public string? ParentRoute { get; set; }
     private RenderFragment TitleContent => __builder =>
     {
             if (UseLogo && !string.IsNullOrWhiteSpace(LogoUrl) && _failedLogo != LogoUrl)
             {
-                <img class="tl-detail-hero__logo" src="@MediaTileArtworkUrl.ForDrawnSize(LogoUrl, 544)" alt="@Title" data-title-region="@Region" @onerror="() => _failedLogo = LogoUrl" />
+                <img class="tl-detail-hero__logo" src="@MediaTileArtworkUrl.ForDrawnSize(LogoUrl, 544)" alt="@Title" @onerror="() => _failedLogo = LogoUrl" />
             }
             else
             {
@@ -67,9 +65,6 @@
             }
     };
     private string? _failedLogo;
-    [Parameter] public MediaEngine.Contracts.Details.HeroTitleRegion? EmbeddedTitle { get; set; }
-    private string? Region => EmbeddedTitle is { } box
-        ? FormattableString.Invariant($"{box.X},{box.Y},{box.Width},{box.Height}") : null;
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter] public bool UseLogo { get; set; }
     [Parameter] public string? LogoUrl { get; set; }

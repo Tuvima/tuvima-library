@@ -9,8 +9,8 @@
     align-items: end;
 }
 .art-search__grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
-    max-height: 42svh;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    max-height: 58svh;
     overflow: auto;
     padding: var(--tl-space-1);
 }

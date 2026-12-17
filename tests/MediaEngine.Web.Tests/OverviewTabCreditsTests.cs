@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Web.Components.Details;
 using Microsoft.AspNetCore.Components;
@@ -52,8 +53,19 @@ public sealed class OverviewTabCreditsTests : AsyncBunitContext
         Render<OverviewTab>(parameters => parameters.Add(component => component.Model, model));
 
     [Fact]
-    public void OverviewPreviewIsContinuousAndExpansionIncludesAllParagraphs()
+    public void DesktopOverviewShowsAllParagraphsWithoutToggle()
     {
+        var body = new string('a', 650);
+        var cut = RenderOverview(new DetailPageViewModel { EntityType = DetailEntityType.Movie, Description = body + "\n\nEnd." });
+        Assert.Equal(new[] { body, "End." }, cut.FindAll(".tl-overview-section__prose p").Select(p => p.TextContent));
+        Assert.Empty(cut.FindAll(".tl-overview-section__more"));
+    }
+
+    [Fact]
+    public async Task PhoneOverviewPreviewIsContinuousAndExpansionIncludesAllParagraphs()
+    {
+        var device = Services.GetRequiredService<MediaEngine.Web.Services.Theming.DeviceContextService>();
+        await device.SwitchDeviceAsync(new MediaEngine.Web.Services.Theming.DeviceContextSnapshot("mobile", "phone", true));
         var first = string.Concat(Enumerable.Repeat("Opening words. ", 40)).TrimEnd();
         var paragraphs = new[] { first, "Second section.", "Third section.", "Fourth section.", "Final section." };
         var cut = RenderOverview(new DetailPageViewModel

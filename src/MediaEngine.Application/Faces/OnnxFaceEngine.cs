@@ -197,7 +197,7 @@ public sealed class OnnxFaceEngine(FaceModelProvider provider, ILogger<OnnxFaceE
     }
 
     /// <summary>Points ONNX Runtime's own library name at the file Tools fetched. Allowed once per process, so later calls only check the path is the same.</summary>
-    internal static void UseRuntime(string path)
+    private static void UseRuntime(string path)
     {
         lock (ResolverGate)
         {

@@ -3,6 +3,7 @@
 @using MediaEngine.Web.Components.Shared
 @using MediaEngine.Web.Services.Integration
 @inject IEngineApiClient ApiClient
+@inject IServiceProvider Services
 @inject IStringLocalizer<SharedStrings> L
 
 @* Home preferences: what the big banner at the top of Home may show. These only narrow what the Library picks from (the order
@@ -22,6 +23,17 @@ else if (_settings is null)
 else
 {
     <div class="settings-listening-page" data-home-section="hero">
+        @if (_removed.Count > 0)
+        {
+            <h2>Removed from Home</h2>
+            @foreach (var entry in _removed)
+            {
+                <div @key="entry.Key">
+                    @entry.Value
+                    <AppButton OnClick="@(() => RestoreAsync(entry.Key))">Show on Home</AppButton>
+                </div>
+            }
+        }
         @if (_failure is not null)
         {
             <AppAlert Tone="AppUiTone.Error" ShowCloseIcon="true" CloseIconClicked="@(() => { _failure = null; })" data-home-failure>@_failure</AppAlert>
@@ -79,6 +91,17 @@ else
 }
 
 @code {
+    private readonly Dictionary<Guid, string> _removed = [];
+    private async Task RestoreAsync(Guid id)
+    {
+        if (await ApiClient.SetHomeExclusionAsync(id, false))
+        {
+            _removed.Remove(id);
+            Services.GetService<MediaEngine.Web.Services.Playback.SavedItemService>()?.RefreshHomeExclusions();
+        }
+        else _failure = "Could not restore this item.";
+    }
+
     private DisplayHeroSettingsDto? _settings;
     private string? _failure;
     private bool _loading = true;
@@ -89,6 +112,16 @@ else
     {
         _loading = true;
         _settings = await ApiClient.GetDisplayHeroSettingsAsync();
+        _removed.Clear();
+        var ids = await ApiClient.GetHomeExclusionsAsync() ?? [];
+        if (ids.Length > 0)
+        {
+            var page = await ApiClient.GetDisplayItemsAsync(ids);
+            foreach (var id in ids)
+                _removed[id] = page?.Catalog.FirstOrDefault(item => item.Id == id)?.Title ?? "Unavailable item";
+            foreach (var collection in await ApiClient.GetCollectionCatalogAsync())
+                if (_removed.ContainsKey(collection.Id)) _removed[collection.Id] = collection.Name;
+        }
         _loading = false;
     }
 

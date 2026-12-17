@@ -131,6 +131,19 @@ public sealed class TextTrackRefreshOperationWorkerTests : IDisposable
         Assert.Equal(MediaOperationStatus.NoResult, (await _operations.GetByIdAsync(fresh.Id))!.Status);
     }
 
+    [Fact]
+    public async Task MalformedProviderResponse_StopsRetryingAfterThreeAttempts()
+    {
+        _source.Failure = new InvalidOperationException("Unexpected provider field type");
+        var operation = await QueueLyricsAsync();
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            await _worker.ProcessAsync(operation, CancellationToken.None);
+            operation = (await _operations.GetByIdAsync(operation.Id))!;
+            Assert.Equal(attempt == 3 ? MediaOperationStatus.FailedTerminal : MediaOperationStatus.RetryWaiting, operation.Status);
+        }
+    }
+
     private static void AssertWaitsAbout(MediaOperation operation, TimeSpan expected)
     {
         var wait = operation.NextRetryAt!.Value - DateTimeOffset.UtcNow;
@@ -156,7 +169,7 @@ public sealed class TextTrackRefreshOperationWorkerTests : IDisposable
 
         public bool IsEnabled => true;
 
-        public TextTrackLookupException? Failure { get; set; }
+        public Exception? Failure { get; set; }
 
         public bool CanHandle(MediaType mediaType) => mediaType == MediaType.Music;
 

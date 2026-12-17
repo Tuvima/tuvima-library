@@ -111,12 +111,10 @@ public static class DetailEndpoints
             var extrasStart = timing.Elapsed.TotalMilliseconds;
             if (detail is not null && album?.Part != AlbumPart.MoreBy)
             {
-                // Independent add-ons, each writing only its own part of the page, run side by side:
+                // Four independent add-ons, each writing only its own part of the page, so they run side by side instead of one after another:
                 // credit readiness; the item's Unmatched state and actions (administrators, single-item pages only); the title's Extras (they carry the
                 // page's own access rules); and the Your copy row (chips and File details of the title's own files, never for a Kids profile or the Vault).
                 await Task.WhenAll(
-                    httpContext.RequestServices.GetService<MediaEngine.Application.Artwork.HeroTitleIndex>()
-                        ?.ApplyAsync(detail.Artwork, ct) ?? Task.CompletedTask,
                     readiness.ApplyAsync(detail, ct),
                     unmatchedState.ApplyAsync(detail, authorizedAssetIds, actionAuthorization, ct),
                     detailExtras.ApplyAsync(detail, authorizedAssetIds, ct),

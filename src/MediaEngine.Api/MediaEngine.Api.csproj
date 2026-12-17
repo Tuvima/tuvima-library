@@ -45,6 +45,7 @@
 
   <ItemGroup>
     <!-- The providers that ship with the Library, kept so a missing or unreadable provider file can be put back at start-up (Plugins screens v4 D37). -->
+    <EmbeddedResource Condition="'$(Configuration)' != 'Release'" Include="DevSupport/fictional-portraits.png" LogicalName="fictional-portraits.png" />
     <EmbeddedResource Include="..\..\config\providers\*.json" LogicalName="MediaEngine.Api.shipped-providers.%(Filename)%(Extension)" />
   </ItemGroup>
 

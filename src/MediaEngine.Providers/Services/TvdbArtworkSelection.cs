@@ -80,7 +80,7 @@ public static class TvdbArtworkSelection
     {
         var preferred = ThreeLetterLanguage(metadataLanguage);
         var scored = artworks
-            .Select(node => (Node: node, Rank: LanguageRank(node, preferred)))
+            .Select(node => (Node: node, Rank: LanguageRank(node, preferred, type)))
             .ToList();
         var acceptable = scored.Where(item => item.Rank > 0).ToList();
         if (type == AssetType.Logo || (type is AssetType.CoverArt or AssetType.SeasonPoster && acceptable.Count > 0))
@@ -95,9 +95,10 @@ public static class TvdbArtworkSelection
             .ToList();
     }
 
-    private static int LanguageRank(JsonNode artwork, string preferred)
+    private static int LanguageRank(JsonNode artwork, string preferred, AssetType type)
     {
         var language = artwork["language"]?.ToString()?.Trim().ToLowerInvariant();
+        if (type == AssetType.Background && (string.IsNullOrEmpty(language) || language == "zxx")) return 4;
         if (string.Equals(language, preferred, StringComparison.Ordinal))
         {
             return 3;

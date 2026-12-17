@@ -17,7 +17,7 @@ public sealed class DetailTabCatalogTests
         { DetailEntityType.TvShow, ["overview", "credits"] },
         { DetailEntityType.TvSeason, ["overview", "credits"] },
         { DetailEntityType.TvEpisode, ["overview", "credits"] },
-        { DetailEntityType.MusicAlbum, ["overview"] },
+        { DetailEntityType.MusicAlbum, ["overview", "credits"] },
         { DetailEntityType.Audiobook, ["overview", "tracks"] },
         { DetailEntityType.Book, ["overview", "credits"] },
         { DetailEntityType.Work, ["overview", "credits"] },

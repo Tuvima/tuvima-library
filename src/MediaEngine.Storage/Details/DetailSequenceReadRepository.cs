@@ -354,6 +354,7 @@ public static class DetailSequenceReadRepository
                   SELECT 1
                   FROM series_manifest_items listing
                   WHERE listing.is_collection = 1
+                    AND (smi.membership_scope <> 'MainSequence' OR smi.parsed_ordinal IS NULL)
                     AND listing.item_qid = smi.series_qid
                     AND listing.series_qid <> smi.series_qid
                     AND LOWER(COALESCE(listing.media_type, '')) = LOWER(COALESCE(c.media_type, smi.media_type, ''))
@@ -410,14 +411,14 @@ public static class DetailSequenceReadRepository
     {
         ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<dynamic>>(conn.Query<dynamic>(new CommandDefinition(
-            """
+            $"""
             SELECT linked_work_id AS LinkedWorkId,
                    item_label AS ItemLabel,
                    raw_ordinal AS RawOrdinal,
                    parsed_ordinal AS ParsedOrdinal,
                    ordinal_scope_qid AS OrdinalScopeQid,
                    sort_order AS SortOrder,
-                   membership_scope AS MembershipScope
+                   {SeriesManifestRepository.EffectiveScopeSql} AS MembershipScope
             FROM series_manifest_items
             WHERE series_qid = @seriesQid
               AND (@mediaType IS NULL OR LOWER(media_type) IN @mediaTypes)
@@ -432,7 +433,7 @@ public static class DetailSequenceReadRepository
     {
         ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<SeriesManifestItemRow>>(conn.Query<SeriesManifestItemRow>(new CommandDefinition(
-            """
+            $"""
             SELECT id AS Id,
                    collection_id AS CollectionId,
                    series_qid AS SeriesQid,
@@ -454,7 +455,7 @@ public static class DetailSequenceReadRepository
                    parent_collection_label AS ParentCollectionLabel,
                    is_collection AS IsCollection,
                    is_expanded_from_collection AS IsExpandedFromCollection,
-                   membership_scope AS MembershipScope,
+                   {SeriesManifestRepository.EffectiveScopeSql} AS MembershipScope,
                    source_properties_json AS SourcePropertiesJson,
                    relationships_json AS RelationshipsJson,
                    order_source AS OrderSource,
@@ -477,7 +478,7 @@ public static class DetailSequenceReadRepository
     {
         ct.ThrowIfCancellationRequested();
         return Task.FromResult<IEnumerable<SeriesManifestItemRow>>(conn.Query<SeriesManifestItemRow>(new CommandDefinition(
-            """
+            $"""
             SELECT id AS Id,
                    collection_id AS CollectionId,
                    series_qid AS SeriesQid,
@@ -499,7 +500,7 @@ public static class DetailSequenceReadRepository
                    parent_collection_label AS ParentCollectionLabel,
                    is_collection AS IsCollection,
                    is_expanded_from_collection AS IsExpandedFromCollection,
-                   membership_scope AS MembershipScope,
+                   {SeriesManifestRepository.EffectiveScopeSql} AS MembershipScope,
                    source_properties_json AS SourcePropertiesJson,
                    relationships_json AS RelationshipsJson,
                    order_source AS OrderSource,

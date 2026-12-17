@@ -357,6 +357,14 @@ public sealed class MediaTileComposerService
             SortYear = card.SortYear,
             SortTimestamp = card.SortTimestamp,
             IsCollection = card.Flags.IsCollection,
+            CollectionOrigin = card.MediaType == "Collection" && card.GroupingType == "collection"
+                ? card.Facts.FirstOrDefault(value => value is "Custom" or "Set" or "Series" or "ContentGroup" or "Universe") switch
+                {
+                    "Custom" or "Set" => "Created",
+                    "Series" or "ContentGroup" or "Universe" => "Automatic",
+                    _ => null,
+                }
+                : null,
             UseGroupTile = useGroupTile,
             IsPlaylist = string.Equals(card.GroupingType, "playlist", StringComparison.OrdinalIgnoreCase),
             GroupKind = presentation is MediaTilePresentation.MovieSeries or MediaTilePresentation.BookSeries

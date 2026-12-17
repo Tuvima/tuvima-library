@@ -59,15 +59,32 @@
                             }
                             else
                             {
-                                <GroupMemberGrid AriaLabel="@RowTitle">
-                                    @foreach (var item in PageItems)
+                                @foreach (var section in PagedTitles.GroupBy(group => group.Count > 1
+                                    ? "Books & audiobooks" : MediaTypeLabel(group[0].EntityType)))
+                                {
+                                    @if (FilteredItems.Select(item => item.EntityType).Distinct().Skip(1).Any())
                                     {
-                                        <GroupMemberCell @key="(item.EntityType, item.Id)" Member="@item" Title="@item.Title"
-                                                         Number="@item.SeriesNumber" ArtworkUrl="@item.ArtworkUrl"
-                                                         Detail="@item.Year" IsOwned="item.IsOwned" Route="@ResolveRoute(item)"
-                                                         Shape="@GroupPageRules.MemberShape(item.EntityType)" Icon="@MediaTypeIcon(item.EntityType)" />
+                                        <h3>@section.Key</h3>
                                     }
-                                </GroupMemberGrid>
+                                    <GroupMemberGrid AriaLabel="@section.Key">
+                                        @foreach (var formats in section)
+                                        {
+                                            var item = formats[0];
+                                            <GroupMemberCell @key="(item.Id, item.EntityType)" Member="@item" Title="@item.Title"
+                                                                 Number="@item.SeriesNumber" ArtworkUrl="@item.ArtworkUrl"
+                                                                 Detail="@item.Year" IsOwned="item.IsOwned" Route="@ResolveRoute(item)"
+                                                                 Shape="@GroupPageRules.MemberShape(item.EntityType)" Icon="@MediaTypeIcon(item.EntityType)">
+                                                @if (formats.Count > 1)
+                                                {
+                                                    @foreach (var format in formats)
+                                                    {
+                                                        <a class="format-link" href="@ResolveRoute(format)">@MediaTypeLabel(format.EntityType)</a>
+                                                    }
+                                                }
+                                            </GroupMemberCell>
+                                        }
+                                    </GroupMemberGrid>
+                                }
                             }
                         }
                         else if (Model.PrimaryModule.Kind == DetailPrimaryModuleKind.CollectionItems)
@@ -131,10 +148,30 @@
 
     private IReadOnlyList<MediaGroupingItemViewModel> AllItems => GroupPageRules.OwnedMembers(Model);
 
-    private int PageCount => (FilteredItems.Count + DetailFilterState.PageSize - 1) / DetailFilterState.PageSize;
+    private int PageCount => (TitleGroups.Count + DetailFilterState.PageSize - 1) / DetailFilterState.PageSize;
     private int PageIndex => Math.Clamp(Filters?.Page ?? 0, 0, Math.Max(0, PageCount - 1));
     private IEnumerable<MediaGroupingItemViewModel> PageItems => Filters is null ? FilteredItems :
         FilteredItems.Skip(PageIndex * DetailFilterState.PageSize).Take(DetailFilterState.PageSize);
+    private IReadOnlyList<List<MediaGroupingItemViewModel>> TitleGroups
+    {
+        get
+        {
+            var items = FilteredItems;
+            if (!IsCollectionGrid || items.Any(item => item.CollectionPosition.HasValue))
+                return items.Select(item => new List<MediaGroupingItemViewModel> { item }).ToList();
+            var pairs = items.Where(item => item.FormatWorkKey != null)
+                .GroupBy(item => item.FormatWorkKey!)
+                .Where(group => group.Count() == 2 && group.Any(x => x.EntityType == DetailEntityType.Book)
+                    && group.Any(x => x.EntityType == DetailEntityType.Audiobook))
+                .Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
+            return items.GroupBy(item => item.FormatWorkKey is { } key && pairs.Contains(key)
+                    ? key : $"{item.EntityType}:{item.Id}")
+                .Select(group => group.ToList()).ToList();
+        }
+    }
+    private IEnumerable<List<MediaGroupingItemViewModel>> PagedTitles => Filters is null ? TitleGroups :
+        TitleGroups.Skip(PageIndex * DetailFilterState.PageSize).Take(DetailFilterState.PageSize);
+
     private IReadOnlyList<MediaGroupingItemViewModel> FilteredItems
     {
         get
@@ -339,7 +376,7 @@
     {
         get
         {
-            var owned = FilteredItems.Count(item => item.IsOwned);
+            var owned = TitleGroups.Count(group => group.Any(item => item.IsOwned));
             var missing = Format is null ? Model.CollectionInfo?.List?.Missing.Count ?? 0 : 0;
             return missing > 0 || owned == 0
                 ? GroupPageRules.OwnedLine(owned, owned + missing, "title")

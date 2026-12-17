@@ -8,6 +8,7 @@
     <p>@L["Art_SearchHelp"]</p>
     <div class="art-search__controls">
         <AppSelect Label="@L["Art_Source"].Value" Options="@Sources" Value="@_type" ValueChanged="ChangeSource" Disabled="@_busy" />
+        <AppSelect Label="@L["Art_Provider"].Value" Options="@_available" Value="@_provider" ValueChanged="ChangeProvider" Disabled="@_busy" />
         <AppTextField Label="@L["Art_Title"].Value" Value="@_query" ValueChanged="@(value => _query = value ?? string.Empty)" Disabled="@_busy" />
         <AppButton StartIcon="@AppMaterialIcons.Outlined.Search" Disabled="@(_busy || string.IsNullOrWhiteSpace(_query))" OnClick="SearchAsync">@L["Art_Search"]</AppButton>
     </div>
@@ -35,12 +36,13 @@
             {
                 <AppSelect Label="@L["Art_Provider"].Value" Options="@Providers" Value="@_filter" ValueChanged="ChangeFilter" />
             }
+            <AppTextField Label="Filter results by title" Value="@_match" ValueChanged="@(value => { _match = value ?? string.Empty; _selected = null; })" />
             <div class="art-search__grid">
-                @foreach (var item in result.Images.Where(i => _filter == "*" || i.Provider == _filter))
+                @foreach (var item in result.Images.Where(i => (_filter == "*" || i.Provider == _filter) && i.Title.Contains(_match.Trim(), StringComparison.OrdinalIgnoreCase)))
                 {
                     <AppRowButton Type="button" aria-pressed="@(_selected == item ? "true" : "false")" OnClick="@(() => _selected = item)">
                         <span class="art-search__tile @(_selected == item ? "is-selected" : "")">
-                            <AppImage Src="@item.Preview" Alt="" DrawnPx="128" Width="112" Height="128" ObjectFit="AppObjectFit.Contain" />
+                            <AppImage Src="@item.Preview" Alt="" DrawnPx="240" Width="208" Height="210" ObjectFit="AppObjectFit.Contain" />
                             <strong>@item.Title</strong><span>@item.Provider</span>
                         </span>
                     </AppRowButton>
@@ -71,24 +73,42 @@
     private string _type = "Movies", _query = "", _filter = "*";
     private bool _busy, _failed;
 
-    protected override void OnInitialized()
+    private string _provider = "*", _match = "";
+    private IReadOnlyList<AppSelectOption> _available = [];
+    private void ChangeProvider(string value) { _provider = value; _result = null; ChangeFilter("*"); }
+    private async Task LoadOptionsAsync()
+    {
+        _busy = true;
+        try
+        {
+            var options = await Api.SearchArtworkAsync(EntityId, "options", _type, Role, _stop.Token, "options");
+            _available = [new("*", L["Art_All"].Value), .. (options?.Images ?? []).Select(i => new AppSelectOption(i.Provider, i.Title))];
+        }
+        catch (HttpRequestException) { _failed = true; }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+        finally { _busy = false; }
+    }
+    protected override async Task OnInitializedAsync()
     {
         _type = Kinds.FirstOrDefault(k => k.Equals(MediaType, StringComparison.OrdinalIgnoreCase)) ?? Kinds[0];
         _query = Title ?? "";
+        await LoadOptionsAsync();
     }
 
-    private void ChangeSource(string source) { _type = source; _result = null; _failed = false; ChangeFilter("*"); }
+    private async Task ChangeSource(string source) { _type = source; _failed = false; ChangeProvider("*"); await LoadOptionsAsync(); }
     private void ChangeFilter(string filter) { _filter = filter; _selected = null; }
     private Task ChooseAsync() => _selected is null ? Task.CompletedTask
         : Staged.HasDelegate ? Staged.InvokeAsync(_selected) : Selected.InvokeAsync(_selected.Url);
 
     private async Task SearchAsync()
     {
-        ChangeSource(_type);
+        ChangeFilter("*");
+        _result = null;
+        _match = "";
         _busy = true;
         try
         {
-            _result = await Api.SearchArtworkAsync(EntityId, _query.Trim(), _type, Role, _stop.Token);
+            _result = await Api.SearchArtworkAsync(EntityId, _query.Trim(), _type, Role, _stop.Token, _provider);
             _failed = _result is null;
         }
         catch (OperationCanceledException) { _failed = true; }

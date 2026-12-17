@@ -61,10 +61,16 @@ public static class IngestionQueueProgressCalculator
                 // A period starts with the earliest unfinished file that arrived after the last period closed
                 // (at the Engine's start, the earliest unfinished file of all). Older unfinished files are
                 // part of the set but do not move the start.
+                // A later identification pass may reuse an already completed intake. Its clock starts
+                // at creation of the new job, never at a changing heartbeat or the original scan.
+                DateTimeOffset Arrival(IngestionQueueFileRow row) =>
+                    row.IdentityCreatedAt is { } attempt && attempt > row.UpdatedAt && attempt <= now
+                    && string.Equals(row.Status, "succeeded", StringComparison.OrdinalIgnoreCase)
+                        ? attempt : row.CreatedAt;
                 var arrivals = prev.PeriodEnded
-                    ? open.Where(file => file.Row.CreatedAt > prev.EndedAt).ToList()
+                    ? open.Where(file => Arrival(file.Row) > prev.EndedAt).ToList()
                     : open;
-                var start = arrivals.Count > 0 ? arrivals.Min(file => file.Row.CreatedAt) : now;
+                var start = arrivals.Count > 0 ? arrivals.Min(file => Arrival(file.Row)) : now;
                 state = new IngestionQueueProgressState { PeriodStart = start };
                 startedNewPeriod = true;
             }

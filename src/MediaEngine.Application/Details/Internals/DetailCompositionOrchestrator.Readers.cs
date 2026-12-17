@@ -84,6 +84,7 @@ internal sealed partial class DetailCompositionOrchestrator
             PositionSeconds = SavedPlaybackTiming.Read((string?)StringValue(row.SavedPlaybackTiming)).PositionSeconds,
             DurationSeconds = SavedPlaybackTiming.Read((string?)StringValue(row.SavedPlaybackTiming)).DurationSeconds,
             // The Work's own number in this Series (its stored pair) first, then today's chain.
+            FormatWorkKey = StringValue(row.FormatWorkKey),
             OrdinalSort = SeriesPositionPairs.SortValueOf(StringValue(row.SeriesPlacementPosition)) ?? DoubleValue(row.OrdinalSort),
             RetailSeriesPosition = StringValue(row.SeriesPlacementPosition) ?? StringValue(row.SeriesPosition),
             SectionKey = StringValue(row.SectionKey),

@@ -1764,7 +1764,6 @@ public sealed partial class EngineApiClient : IEngineApiClient, IDisposable
             Facts = detail.Facts,
             Artwork = new ArtworkSet
             {
-                EmbeddedTitle = artwork.EmbeddedTitle,
                 BackdropUrl = NormalizeOptionalUrl(artwork.BackdropUrl),
                 BannerUrl = NormalizeOptionalUrl(artwork.BannerUrl),
                 PosterUrl = NormalizeOptionalUrl(artwork.PosterUrl),
