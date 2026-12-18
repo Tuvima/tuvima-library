@@ -325,6 +325,11 @@ internal static class ApprovalStatementBuilder
     public static string? PluginSendsDataTo(PluginManifest manifest)
     {
         ArgumentNullException.ThrowIfNull(manifest);
+        if (manifest.Declaration?.HostInferenceDisclosure is { } disclosure)
+        {
+            return disclosure;
+        }
+
         if (!manifest.Permissions.Any(IsNetworkHttp))
         {
             return null;

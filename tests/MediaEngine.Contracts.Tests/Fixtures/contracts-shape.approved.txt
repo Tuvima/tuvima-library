@@ -223,6 +223,44 @@ MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiPluginBudgetStandingDto
   BusySecondsPerHour: System.Int32 | nullability=not-null | accessors=get,set
   OverBudget: System.Boolean | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiRoutingChange
+  Operation: System.String | nullability=not-null | accessors=get,init
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+  Choice: System.String | nullability=nullable | accessors=get,init
+  AnalysisLocal: System.Boolean | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=nullable | accessors=get,init
+  Origin: System.String | nullability=nullable | accessors=get,init
+  Model: System.String | nullability=nullable | accessors=get,init
+  Key: System.String | nullability=nullable | accessors=get,init
+  Approved: System.Boolean | nullability=not-null | accessors=get,init
+  IncludeExisting: System.Boolean | nullability=not-null | accessors=get,init
+  ServiceId: System.Guid? | nullability=nullable | accessors=get,init
+  Direct: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiRoutingResult
+  Success: System.Boolean | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=not-null | accessors=get,init
+  Models: System.Collections.Generic.IReadOnlyList<System.String> | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiRoutingSummary
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+  LibraryDefault: System.String | nullability=not-null | accessors=get,init
+  MoodChoice: System.String | nullability=not-null | accessors=get,init
+  AnalysisLocal: System.Boolean | nullability=not-null | accessors=get,init
+  Services: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ai.AiServiceSummary> | nullability=not-null | accessors=get,init
+  PluginEnabled: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiServiceSummary
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Origin: System.String | nullability=not-null | accessors=get,init
+  Model: System.String | nullability=not-null | accessors=get,init
+  Verified: System.Boolean | nullability=not-null | accessors=get,init
+  Requests: System.Int32 | nullability=not-null | accessors=get,init
+  Completed: System.Int32 | nullability=not-null | accessors=get,init
+  LastOutcome: System.String | nullability=nullable | accessors=get,init
+  Direct: System.Boolean | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiSettingsSavedResponse
   saved: System.Boolean | nullability=not-null | accessors=get,init
 
@@ -10298,6 +10336,7 @@ MediaEngine.Contracts.Plugins.MediaEngine.Contracts.Plugins.PluginSummaryRespons
   Provides: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
   ProvidesCards: System.Collections.Generic.List<MediaEngine.Contracts.Plugins.PluginProvidesCardDto> | nullability=not-null | accessors=get,set
   RequiresLocalAi: System.Boolean | nullability=not-null | accessors=get,set
+  SupportsMoodRouting: System.Boolean | nullability=not-null | accessors=get,set
   ShortDescription: System.String | nullability=not-null | accessors=get,set
   LongDescription: System.String | nullability=not-null | accessors=get,set
   IconPath: System.String | nullability=nullable | accessors=get,set

@@ -44,7 +44,7 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
             groups[0].Items.Select(row => row.Label));
         Assert.Equal(["Libraries", "Playback", "Live TV"], groups.Single(group => group.Label == "Library").Items.Select(row => row.Label));
         Assert.Equal(
-            ["Activity", "General", "Sign-ins & households", "Network & Remote Access", "Local AI", "Connections", "Plugins", "Integrations", "Backups", "System"],
+            ["Activity", "General", "Sign-ins & households", "Network & Remote Access", "AI", "Connections", "Plugins", "Integrations", "Backups", "System"],
             groups.Single(group => group.Label == "Server").Items.Select(row => row.Label));
         Assert.Equal(["Developer Tools"], groups.Single(group => group.Label == "Developer").Items.Select(row => row.Label));
 
@@ -54,7 +54,7 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
         Assert.Equal("/settings/general", Flatten(groups).Single(row => row.Label == "General").Route);
         Assert.Equal("/settings/backups", Flatten(groups).Single(row => row.Label == "Backups").Route);
         Assert.Equal("/settings/system", Flatten(groups).Single(row => row.Label == "System").Route);
-        Assert.Equal("/settings/ai/status", Flatten(groups).Single(row => row.Label == "Local AI").Route);
+        Assert.Equal("/settings/ai/status", Flatten(groups).Single(row => row.Label == "AI").Route);
         Assert.Equal("/settings/integrations", Flatten(groups).Single(row => row.Label == "Integrations").Route);
         Assert.DoesNotContain(Flatten(groups), row => row.Label is "Preferences" or "Users" or "Features" or "Providers" or "Tools and requirements");
     }
@@ -128,7 +128,7 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
     {
         var groups = SettingsMenuBuilder.Build(Context(administrator: true) with { LocalAiBlocked = true });
 
-        var localAi = Flatten(groups).Single(row => row.Label == "Local AI");
+        var localAi = Flatten(groups).Single(row => row.Label == "AI");
         Assert.Equal(MediaSectionAttentionLevel.Blocked, localAi.Attention);
         Assert.Equal("Setup needed", localAi.AttentionLabel);
         Assert.Equal(MediaSectionAttentionLevel.Blocked, groups.Single(group => group.Label == "Server").Items.Max(row => row.EffectiveAttention));
@@ -141,7 +141,7 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
     {
         var groups = SettingsMenuBuilder.Build(Context(administrator: true) with { LocalAiBlocked = true, AiFeaturesOn = false });
 
-        var localAi = Flatten(groups).Single(row => row.Label == "Local AI");
+        var localAi = Flatten(groups).Single(row => row.Label == "AI");
         Assert.Equal(MediaSectionAttentionLevel.None, localAi.EffectiveAttention);
         Assert.Null(localAi.AttentionLabel);
     }
@@ -152,7 +152,7 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
         var groups = SettingsMenuBuilder.Build(Context(administrator: true) with { IsMobile = true });
 
         var labels = Flatten(groups).Select(row => row.Label).ToArray();
-        Assert.Contains("Local AI", labels);
+        Assert.Contains("AI", labels);
         Assert.Contains("Plugins", labels);
         Assert.Contains("Integrations", labels);
         // Settings alignment D13: Developer Tools are open to administrators on a phone, so the area is listed.
@@ -198,7 +198,7 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
         });
 
         var labels = Flatten(groups).Select(row => row.Label).ToArray();
-        Assert.DoesNotContain("Local AI", labels);
+        Assert.DoesNotContain("AI", labels);
         Assert.Contains("Plugins", labels);
         Assert.Contains("Developer Tools", labels);
     }
@@ -239,7 +239,7 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
     [Theory]
     [InlineData(SettingsSection.Plugins, "Plugins", "Server")]
     [InlineData(SettingsSection.Integrations, "Integrations", "Server")]
-    [InlineData(SettingsSection.LocalAi, "Local AI", "Server")]
+    [InlineData(SettingsSection.LocalAi, "AI", "Server")]
     public void PhoneSelector_OnAPageThePhoneMenuLeavesOut_AddsThatPageUnderItsOwnGroup(SettingsSection section, string label, string group)
     {
         var groups = SettingsMenuBuilder.Build(Context(administrator: true) with { IsMobile = true });
@@ -329,7 +329,7 @@ public sealed class SettingsMenuTreeTests : AsyncBunitContext
                             MetaIsNotification: true, Attention: MediaSectionAttentionLevel.Waiting),
                         new("Libraries", "/settings/libraries", AppMaterialIcons.Outlined.Folder, Exact: true),
                     ]),
-                new("Local AI", "/settings/ai", AppMaterialIcons.Outlined.Memory, Exact: true,
+                new("AI", "/settings/ai", AppMaterialIcons.Outlined.Memory, Exact: true,
                     Attention: MediaSectionAttentionLevel.Blocked, AttentionLabel: "Off"),
                 new("Plugins", "/settings/plugins", AppMaterialIcons.Outlined.Extension, Exact: true,
                     Children:

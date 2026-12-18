@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0118 collection_presentation).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0119 ai_connections).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -140,6 +140,41 @@ CREATE TABLE ai_feature_artifacts (
     published_values_json TEXT NOT NULL DEFAULT '{}',
     updated_at            TEXT NOT NULL,
     PRIMARY KEY (entity_id, feature_key)
+);
+
+CREATE TABLE ai_mood_attempts (
+    fingerprint TEXT PRIMARY KEY NOT NULL,
+    service_id BLOB NOT NULL,
+    started INTEGER NOT NULL,
+    outcome TEXT NOT NULL,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    source_claim BLOB NOT NULL,
+    model TEXT NOT NULL
+);
+
+CREATE TABLE ai_routing (
+    singleton INTEGER PRIMARY KEY CHECK (singleton=1),
+    revision INTEGER NOT NULL DEFAULT 0,
+    library_default TEXT NOT NULL DEFAULT 'none',
+    mood_choice TEXT NOT NULL DEFAULT 'builtin',
+    analysis_local INTEGER NOT NULL DEFAULT 1,
+    route_revision INTEGER NOT NULL DEFAULT 0,
+    since_utc TEXT NOT NULL DEFAULT '',
+    cursor_id BLOB
+);
+
+CREATE TABLE ai_service_access (
+    service_id BLOB PRIMARY KEY NOT NULL REFERENCES ai_services(id) ON DELETE CASCADE,
+    protected_key TEXT,
+    expires INTEGER NOT NULL
+);
+
+CREATE TABLE ai_services (
+    id BLOB PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    origin TEXT NOT NULL,
+    direct INTEGER NOT NULL DEFAULT 0,
+    model TEXT NOT NULL
 );
 
 CREATE TABLE ai_usage_records (
@@ -4287,6 +4322,8 @@ CREATE INDEX idx_works_wikidata_qid
                     ON works(wikidata_qid) WHERE wikidata_qid IS NOT NULL;
 
 CREATE INDEX idx_works_work_kind      ON works(work_kind) WHERE work_kind != 'standalone';
+
+CREATE INDEX ix_ai_mood_attempts_service ON ai_mood_attempts(service_id,started);
 
 CREATE INDEX ix_ai_usage_records_caller ON ai_usage_records(caller_kind, caller_id, started_at);
 

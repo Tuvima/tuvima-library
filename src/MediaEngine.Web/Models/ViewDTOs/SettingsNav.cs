@@ -370,7 +370,7 @@ public static class SettingsNav
         new(SettingsSection.General, "server", "general", AppMaterialIcons.Outlined.Settings, "General", true, null, "sqlite", Status: SettingsStatusKind.Live),
         new(SettingsSection.Access, "server", "access", AppMaterialIcons.Outlined.AdminPanelSettings, "Sign-ins & households", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.Network, "server", "network", AppMaterialIcons.Outlined.WifiTethering, "Network & Remote Access", true, null, "json+runtime", Status: SettingsStatusKind.Live),
-        new(SettingsSection.LocalAi, "server", "ai", AppMaterialIcons.Outlined.Memory, "Local AI", true, null, Status: SettingsStatusKind.Live),
+        new(SettingsSection.LocalAi, "server", "ai", AppMaterialIcons.Outlined.Memory, "AI", true, null, Status: SettingsStatusKind.Live),
         new(SettingsSection.Plugins, "server", "plugins", AppMaterialIcons.Outlined.Extension, "Plugins", true, null, "sqlite", Status: SettingsStatusKind.Partial),
         new(SettingsSection.Integrations, "server", "integrations", AppMaterialIcons.Outlined.Link, "Integrations", true, null, "sqlite", Status: SettingsStatusKind.Live),
         new(SettingsSection.Backups, "server", "backups", AppMaterialIcons.Outlined.Backup, "Backups", true, null, Status: SettingsStatusKind.Live),
@@ -461,10 +461,10 @@ public static class SettingsNav
                 Tab("Remote access", AppMaterialIcons.Outlined.Public, SettingsSection.Network, RemoteAccessSubsection),
                 AdvancedTab(SettingsSection.Network),
             ]),
-            Page("Local AI", AppMaterialIcons.Outlined.Memory, SettingsSection.LocalAi,
+            Page("AI", AppMaterialIcons.Outlined.Memory, SettingsSection.LocalAi,
             [
-                Tab("Status and models", AppMaterialIcons.Outlined.Memory, SettingsSection.LocalAi, "status"),
-                AdvancedTab(SettingsSection.LocalAi),
+                Tab("Default and usage", AppMaterialIcons.Outlined.Memory, SettingsSection.LocalAi, "status"),
+                Tab("Models and hardware", AppMaterialIcons.Outlined.Memory, SettingsSection.LocalAi, AdvancedSubsection),
             ]),
             Page("Connections", AppMaterialIcons.Outlined.Link, SettingsSection.Connections),
             Page("Plugins", AppMaterialIcons.Outlined.Extension, SettingsSection.Plugins),
@@ -541,8 +541,8 @@ public static class SettingsNav
             [SettingsSection.LibraryRules] = [],
             [SettingsSection.LocalAi] =
             [
-                new("status", "Status and models", AppMaterialIcons.Outlined.Memory),
-                new(AdvancedSubsection, "Advanced", AppMaterialIcons.Outlined.Settings),
+                new("status", "Default and usage", AppMaterialIcons.Outlined.Memory),
+                new(AdvancedSubsection, "Models and hardware", AppMaterialIcons.Outlined.Memory),
             ],
             [SettingsSection.Plugins] = [],
             [SettingsSection.Playback] =

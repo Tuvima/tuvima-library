@@ -47,7 +47,7 @@ internal static class PluginAccessMapper
             LimitedToLibraryIds = [.. libraryIds ?? []],
             VaultUse = PluginDeclarationRules.VaultWord(resolved.VaultUse),
             VaultWords = PluginDeclarationRules.VaultWords(resolved.VaultUse),
-            DataLeaving = DataLeavingLabel(destinations, usesKey, listsOnly),
+            DataLeaving = declaration?.HostInferenceDisclosure ?? DataLeavingLabel(destinations, usesKey, listsOnly),
             WeightClass = PluginDeclarationRules.WeightWord(resolved.WeightClass),
             TellMeOnFailure = resolved.TellMeOnFailure,
             Changelog = declaration?.Changelog?.Trim(),
