@@ -91,7 +91,7 @@
                     <p class="companion-page__notice" data-note="stopped">@L["CompanionPage_PlaybackStoppedThisIsWhere"]</p>
                 }
 
-                <CompanionScreen Context="context"
+                <CompanionScreen Context="context" Viewer="@(_followedStopped || _spoilerBusy || _holding ? null : Companion.ProfileId)" Boundary="_boundary"
                                  Mode="@(_place?.Mode ?? CompanionModes.Manual)"
                                  DeviceLabel="@_place?.DeviceLabel"
                                  SpoilerBusy="_spoilerBusy"
@@ -129,7 +129,7 @@
 </div>
 
 @code {
-    private const string IntroText = "Companion follows what you are watching or listening to and shows who is on screen, where you have seen them before and a short recap, hiding anything past your place.";
+    private const string IntroText = "Companion follows what you are watching or listening to and shows known characters, local credits and a short recap, hiding anything past your place.";
     private const string IntroHelp = "Start something on a TV or computer and it appears here. Or open any title on your phone, choose Companion from its ... menu and pick where you are.";
 
     private enum CompanionPageStatus { Loading, Ready, NothingToFollow, NotAvailable, Unavailable }
@@ -151,6 +151,8 @@
     private string? _actionFailure; // a follow, place or spoiler change that failed; stays at the top of the page until dismissed or the next try
     private bool _followedStopped;
     private int _ticks;
+    private long _boundary;
+    private (string Device, Guid Asset)? _source;
     private Guid? _loadedFor;
     private PeriodicTimer? _timer;
 
@@ -208,6 +210,7 @@
                     return;
                 }
 
+                _source = session.Followed is { } source ? (source.DeviceId, source.AssetId) : null;
                 _place = CompanionPlace.From(session);
             }
 
@@ -256,6 +259,7 @@
             // what is shown; a read for a different title never leaves the old title's details under the new place.
             if (_context is not null && _context.WorkId == place.WorkId)
             {
+                _boundary++;
                 _status = CompanionPageStatus.Ready;
                 return;
             }
@@ -265,6 +269,11 @@
             return;
         }
 
+        if (_context != null && (!_context.Cast.SequenceEqual(context.Cast) ||
+            !_context.WhosHere.Characters.SequenceEqual(context.WhosHere.Characters)))
+        {
+            _boundary++;
+        }
         _context = context;
         _status = CompanionPageStatus.Ready;
     }
@@ -313,6 +322,9 @@
             var session = await Companion.LoadSessionAsync(_lifetime.Token);
             if (session is null)
             {
+                _boundary++;
+                _followedStopped = true;
+                StateHasChanged();
                 return;
             }
 
@@ -327,7 +339,13 @@
             }
 
             _followedStopped = false;
-            var changed = next.Value.WorkId != _place.Value.WorkId;
+            var source = session.Followed is { } device ? (device.DeviceId, device.AssetId) : ((string, Guid)?)null;
+            var changed = next.Value.WorkId != _place.Value.WorkId || source != _source;
+            if (changed || next.Value.PositionSeconds < _place.Value.PositionSeconds)
+            {
+                _boundary++;
+            }
+            _source = source;
             _place = next;
             _ticks++;
             if (changed || _ticks % ContextEveryTicks == 0)
@@ -363,6 +381,7 @@
             return;
         }
 
+        _source = session.Followed is { } source ? (source.DeviceId, source.AssetId) : null;
         _place = CompanionPlace.From(session);
         _showPicker = false;
         _followedStopped = false;

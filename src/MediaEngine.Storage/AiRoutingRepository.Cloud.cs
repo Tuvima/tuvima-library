@@ -10,7 +10,7 @@ public sealed record CloudCredential(string Owner, string Account, string Provid
 {
     public override string ToString() => "Protected AI credential";
 }
-public sealed record CloudHold(string Id, string TaskName, string Model, string Tariff, long Tokens, long Micros, string? Batch, bool FullContext = false);
+public sealed record CloudHold(string Id, string TaskName, string Model, string Tariff, long Tokens, long Micros, string? Batch, bool FullContext = false, CompanionPermit? Permit = null);
 
 public sealed partial class AiRoutingRepository
 {
@@ -207,6 +207,8 @@ public sealed partial class AiRoutingRepository
     private static void Revoke(SqliteConnection c, SqliteTransaction tx, Guid id, bool remove)
     {
         var old = Read(c, tx);
+        c.Execute("UPDATE ai_companion_preferences SET revision=revision+1,binding=NULL,confirm_cloud=1 WHERE choice=@id OR (choice='inherit' AND @id=@current)",
+            new { id = id.ToString(), current = old.Default }, tx);
         var affected = old.Destination == id.ToString();
         var next = old with { Default = old.Default == id.ToString() ? "none" : old.Default };
         Invalidate(c, tx, old, next, id);
@@ -247,9 +249,14 @@ public sealed partial class AiRoutingRepository
         {
             var payer = Payer(c, tx, key.Owner);
             var limits = payer.Limits;
+            var companion = hold.TaskName == "Companion";
+            if (companion && (hold.Permit == null || !Permitted(c, tx, hold.Permit, key)) || !companion && hold.Permit != null)
+            {
+                return false;
+            }
             if (expectedRevision != null && payer.Revision != expectedRevision || hold.Micros <= 0 || hold.Tokens <= 0 ||
                 Credential(c, tx, key.Owner, key.Account) != key || hold.TaskName != "Sample" &&
-                (key.VerifiedUntil <= DateTimeOffset.UtcNow.ToUnixTimeSeconds() || key.Owner != Shared &&
+                (key.VerifiedUntil <= DateTimeOffset.UtcNow.ToUnixTimeSeconds() || key.Owner != Shared && !companion &&
                 (payer.Selected != key.Account || hold.TaskName != "TasteSummary")))
             {
                 return false;

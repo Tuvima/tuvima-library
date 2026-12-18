@@ -60,7 +60,7 @@ footer{border-top:1px solid var(--line);padding:16px 0 32px;margin-top:16px;font
 @media(max-width:599px){.top{padding:10px 4%}.top nav{width:100%}nav a{flex:1;text-align:center;padding:10px 5px}.card,.hero{border-radius:16px}main,footer{width:92%}main{padding-top:18px}.bar h1{font-size:1.75rem}.bar select{font-size:.86rem;padding:8px}.actions>*{flex-grow:1;justify-content:center}.sky{opacity:.68}dialog{margin:auto auto 0;border-radius:20px 20px 0 0;width:100%;max-width:none}.hero h2{font-size:1.83rem}.actions{gap:8px}}
 </style></head>
 <body>
-<header class="top"><div class="brand"><span class="logo" aria-hidden="true">T</span>Tuvima Library</div><span class="label">Design preview</span><nav aria-label="Review screens"><a href="#companion">Companion</a><a href="#settings">Settings</a><a href="#scenarios">Test cases</a></nav></header>
+<header class="top"><div class="brand"><span class="logo" aria-hidden="true">T</span>Tuvima Library</div><span class="label">Future design</span><nav aria-label="Review screens"><a href="#companion">Companion</a><a href="#settings">Settings</a><a href="#scenarios">Test cases</a></nav></header>
 <main id="screen"></main>
 <footer><span>Simulated sessions and sources · No network or paid calls</span><button data-do="reset" class="quiet">Reset preview</button></footer>
 <dialog aria-labelledby="dialogTitle"><div class="dialogbody"></div></dialog>
@@ -74,7 +74,8 @@ function select(id,options,value,label){return '<select aria-label="'+label+'" d
 const sky='<svg class="sky" viewBox="0 0 540 260" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><defs><radialGradient id="planet" cx=".28" cy=".19" r=".68"><stop stop-color="#99cee3"/><stop offset=".17" stop-color="#756cbf"/><stop offset=".50" stop-color="#3c3e7e"/><stop offset=".94" stop-color="#15172c"/></radialGradient><linearGradient id="shade"><stop stop-color="#15162c"/><stop offset=".58" stop-color="#18182c" stop-opacity=".85"/><stop offset="1" stop-color="#17172b" stop-opacity=".04"/></linearGradient></defs>'+Array.from({length:82},(_,i)=>'<circle cx="'+i*71%538+'" cy="'+(i*131+Math.cos(i)*19)%260+'" r="'+(.4+i%3*.35)+'" fill="white" opacity=".65"/>').join('')+'<circle cx="486" cy="123" r="90" fill="url(#planet)" stroke="#aea3ff"/><g fill="none" transform="rotate(-23 485 123)" stroke="#c7bcff"><ellipse cx="485" cy="123" rx="169" ry="25"/><ellipse cx="485" cy="123" rx="190" ry="32" opacity=".45"/><ellipse cx="485" cy="123" rx="246" ry="48" opacity=".4"/></g><rect width="540" height="260" fill="url(#shade)"/></svg>';
 const names={off:'Off · Library facts only',inherit:'Use Library default',builtin:'Built into Library',local:'Unsloth · Home server',shared:'Claude · Shared',mine:'OpenAI · Personal',gemini:'Gemini · Shared'};
 const people={mira:'Mira',leo:'Leo'};
-const defaults=()=>({route:'off',cues:false,approved:''});
+const defaults=()=>({route:'off',cues:false,confirm:true,approved:''});
+let leoFunded=false;
 let prefs={mira:defaults(),leo:defaults()},who='mira',base='local',paused=false,offline=false,delay=false,broken=false;
 let mode='live',spoilers=false,guide='world',question='',answer='',generated=false,waiting=false,note='',ticket=0,calls=0;
 const pref=()=>prefs[who], target=()=>pref().route==='inherit'?base:pref().route, cloud=()=>['shared','mine','gemini'].includes(target());
@@ -103,7 +104,7 @@ function response(){
  return '<article class="card answer" id="answer" tabindex="-1"><div class="label">Your question</div><h2 id="asked"></h2><p class="fact">'+f.fact+'</p>'+(f.source?item('source','↗',f.source,'Inspect source'):'')+
  (waiting?'<p role="status">Waiting for '+routeLabel()+'…</p><div class="actions">'+btn('rewind','Simulate rewind')+btn('finish','Receive reply')+'</div>':
  generated?'<div class="inset"><span class="label">Assisted wording · '+routeLabel()+'</span><p>'+explanation()+'</p><small>Checked against '+f.source+'</small></div>':
- needsCue?'<p>Subtitle sharing is off. You can read this mention locally or change AI options.</p>':can?btn('assist',cloud()?'Review before sending':'Use '+routeLabel(),'primary'):f.source?'<p>'+status()+'. The source remains available.</p>':'')+
+ needsCue?'<p>Subtitle sharing is off. You can read this mention locally or change AI options.</p>':can?btn('assist',cloud()&&pref().confirm?'Review before sending':'Use '+routeLabel(),'primary'):f.source?'<p>'+status()+'. The source remains available.</p>':'')+
  (answer==='ambiguous'?btn('cast','James Holden · Episode credit'):'')+
  (f.source&&!personal()&&!book()&&answer==='cast'?btn('link','How is Holden linked to the ship?','quiet'):'')+btn('dismiss','Clear question','quiet')+'</article>'
 }
@@ -122,13 +123,13 @@ function companion(){
  return '<div class="grid"><div class="stack">'+header+guideCard+'</div><div class="stack">'+ask+response()+'<section class="card"><h2>'+(personal()?'From your guide':book()?'In this chapter':'Story so far')+'</h2>'+context+(!timed()&&!book()&&!personal()?'<small>Scene details hidden. No matching moment is confirmed here.</small>':'')+(mode==='credits'?'':btn('world','Explore the guide','quiet'))+'</section></div></div>'
 }
 function settings(){
- let p=pref(),choices={...names,inherit:'Use Library default · '+names[base]};if(who!=='mira')delete choices.mine;
+ let p=pref(),choices={...names,inherit:'Use Library default · '+names[base]};if(who!=='mira'){delete choices.mine;if(!leoFunded){delete choices.shared;delete choices.gemini;if(base==='shared')delete choices.inherit;}}
  return '<div class="grid"><div class="stack"><section class="card"><span class="label">My profile / Preferences</span><h2>Companion answers</h2><p>Get sourced answers with AI off. Choose a connection if you want help with the wording.</p><label class="field">AI connection'+select('route',choices,p.route,'AI connection')+'</label>'+
- (p.route!=='off'?'<div class="inset"><b>'+routeLabel()+'</b><p>'+payer()+'</p><small>'+(target()==='builtin'?'Runs on the Library server.':'Your question and only the facts needed for it go to this service.')+'</small></div>'+toggle('cues','Allow short, completed subtitle excerpts',p.cues)+'<p class="small">Private guide notes, file paths and viewing history stay out of AI requests.</p>'+(p.approved!==target()?btn('approve','Approve for '+people[who],'primary'):'<span class="good">✓ Approved for '+people[who]+'</span>'):'<p class="good">No questions will be sent to an AI service.</p>')+link('companion','Back to Companion')+'</section></div><div class="stack"><section class="card"><h2>Where it runs</h2><p>'+status()+'</p>'+item('accounts','◎','Linked accounts',who==='mira'?'OpenAI · Personal':'No personal service')+item('admin','↗','Library default',names[base])+'</section><section class="card"><h2>Before sending</h2><p>Review every cloud request, including your question, sources, payer and estimated hold. You can cancel and keep the local answer.</p><p>Nothing is sent when you open Companion or follow playback.</p></section></div></div>'
+ (p.route!=='off'?'<div class="inset"><b>'+routeLabel()+'</b><p>'+payer()+'</p><small>'+(target()==='builtin'?'Runs on the Library server.':'Your question and only the facts needed for it go to this service.')+'</small></div>'+(cloud()?toggle('confirm','Confirm before sending cloud questions',p.confirm):'')+toggle('cues','Allow short, completed subtitle excerpts',p.cues)+'<p class="small">Private guide notes, file paths and viewing history stay out of AI requests.</p>'+(p.approved!==target()?btn('approve','Approve for '+people[who],'primary'):'<span class="good">✓ Approved for '+people[who]+'</span>'):'<p class="good">No questions will be sent to an AI service.</p>')+link('companion','Back to Companion')+'</section></div><div class="stack"><section class="card"><h2>Where it runs</h2><p>'+status()+'</p>'+item('accounts','◎','Linked accounts',who==='mira'?'OpenAI · Personal':'No personal service')+item('admin','↗','Library default',names[base])+'</section><section class="card"><h2>Before sending</h2><p>Confirmation starts on. If you turn it off, choosing assisted wording sends the question immediately. You can always keep the local answer. Plugin jobs never need household Companion access.</p><p>Nothing is sent when you open Companion or follow playback.</p></section></div></div>'
 }
 function scenarios(){
  return '<div class="grid"><div class="stack"><section class="card"><h2>Try a viewing state</h2><p>These controls change the example only. No player is connected.</p>'+
- [['credits','C','Credits only','No guide or subtitle evidence'],['live','TV','Follow the TV','24:36 · Verified mention'],['rewind','↶','Rewind to 18:12','Earlier facts only'],['cut','≠','Switch cut','Subtitle track does not match'],['manual','M','Choose an episode','No live position'],['book','B','Open the ebook','Unmatched audiobook'],['lost','×','Disconnect the TV','Remove timed sources']].map(x=>item(...x)).join('')+'</section></div><div class="stack"><section class="card"><h2>Try a connection change</h2><label class="field">Simulated Library default'+select('base',{local:names.local,shared:names.shared},base,'Simulated Library default')+'</label>'+toggle('delay','Hold reply until I release it',delay)+toggle('paused','Pause cloud spending',paused)+toggle('offline','Simulate cloud outage',offline)+toggle('broken','Disconnect selected service',broken)+'<p>Simulated AI requests so far · '+calls+'</p>'+link('companion','Return to Companion')+'</section><div class="inset">Choose a service in Settings, hold a reply here, then ask about Holden. Rewind while waiting. The late answer should disappear.</div></div></div>'
+ [['credits','C','Credits only','No guide or subtitle evidence'],['live','TV','Follow the TV','24:36 · Verified mention'],['rewind','↶','Rewind to 18:12','Earlier facts only'],['cut','≠','Switch cut','Subtitle track does not match'],['manual','M','Choose an episode','No live position'],['book','B','Open the ebook','Unmatched audiobook'],['lost','×','Disconnect the TV','Remove timed sources']].map(x=>item(...x)).join('')+'</section></div><div class="stack"><section class="card"><h2>Try a connection change</h2><label class="field">Simulated Library default'+select('base',{local:names.local,shared:names.shared},base,'Simulated Library default')+'</label>'+'<details><summary>Administrator · Shared funding</summary><p>Plugin jobs use their own settings. Allow a profile only if you want to pay for its Companion questions. Mira has permission in this example.</p>'+toggle('grant','Allow Library spending for Leo',leoFunded)+'</details>'+toggle('delay','Hold reply until I release it',delay)+toggle('paused','Pause cloud spending',paused)+toggle('offline','Simulate cloud outage',offline)+toggle('broken','Disconnect selected service',broken)+'<p>Simulated AI requests so far · '+calls+'</p>'+link('companion','Return to Companion')+'</section><div class="inset">Choose a service in Settings, hold a reply here, then ask about Holden. Rewind while waiting. The late answer should disappear.</div></div></div>'
 }
 function render(focus=false){
  let path=page();document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
@@ -170,9 +171,9 @@ document.addEventListener('click',e=>{
  if(id==='device'){popup('Choose a source','<p>Follow a device on this profile or choose your place manually.</p>'+item('live','TV','Living Room TV','The Expanse · 24:36')+item('manual','M','Choose episode manually','Season 2 · Episode 4')+item('book','B','Leviathan Wakes','Ebook · Chapter 3'));return}
  if(id==='world'){popup(personal()?'My guide':book()?'Leviathan Wakes':'The Expanse',personal()?item('notes','M','Personal note','Mira'):item('cast','JH','James Holden',book()?'Book guide':'Episode credit')+(!book()&&(timed()||spoilers)?item('link','↗','Ship assignment','TV guide'):'')+'<p>Browse these example references without moving the player.</p>');return}
  if(id==='accounts'){popup('Linked accounts','<p>'+(who==='mira'?'OpenAI is verified for this profile. Your personal budget stays separate.':'No personal connection has been added.')+'</p><small>In Library this opens the existing account manager. This preview never accepts keys.</small>');return}
- if(id==='admin'){popup('Server · AI','<p>Default · '+names[base]+'</p><p>Administrators manage allowed services and shared spending here. Your own selection belongs in Preferences.</p>');return}
+ if(id==='admin'){popup('Server · AI','<p>Default · '+names[base]+'</p><p>Shared Companion spending starts off for each profile. Mira is approved in this example. Leo is not. Plugin jobs are separate. Your own selection belongs in Preferences.</p>');return}
  if(id==='approve'){pref().approved=target();note='Approved for '+people[who]+'. No question was sent.';render();return}
- if(id==='assist'){cloud()?review():send();return}
+ if(id==='assist'){cloud()&&pref().confirm?review():send();return}
  if(id==='send'){send();return}
  if(id==='finish'){finish();return}
 });
@@ -182,12 +183,17 @@ document.addEventListener('change',e=>{
  switch(k){
   case 'who':who=value;mode='none';guide='world';spoilers=false;note='Profile changed. Select your own source.';break;
   case 'guide':guide=value;spoilers=false;break;
-  case 'route':p.route=value;p.approved='';p.cues=false;break;
-  case 'base':base=value;Object.values(prefs).forEach(x=>{if(x.route==='inherit')x.approved=''});note='Inherited connections now need new approval.';break;
-  case 'cues':p.cues=on;p.approved='';break;
+  case 'route':p.route=value;p.confirm=true;p.approved='';p.cues=false;break;
+  case 'base':base=value;Object.values(prefs).forEach(x=>{if(x.route==='inherit'){x.approved='';x.confirm=true}});note='Inherited connections now need new approval.';break;
+  case 'confirm':p.confirm=on;p.approved='';break;
+  case 'cues':p.cues=on;p.confirm=true;p.approved='';break;
   case 'spoilers':spoilers=on;break;
   case 'delay':delay=on;break;
   case 'paused':paused=on;break;
+  case 'grant':
+   leoFunded=on;
+   if(!on && ['shared','gemini'].includes(prefs.leo.route==='inherit'?base:prefs.leo.route))prefs.leo=defaults();
+   break;
   case 'offline':offline=on;break;
   case 'broken':broken=on;if(on)p.approved='';break;
  }

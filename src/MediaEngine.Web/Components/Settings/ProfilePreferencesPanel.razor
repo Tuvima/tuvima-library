@@ -20,6 +20,9 @@ else
                              Class="profile-detail__section-switch" /></div>
         @switch (Section)
         {
+            case "companion" when IsSelf:
+                <CompanionOptions @key="ProfileId" ProfileId="ProfileId" />
+                break;
             case "listening":
                 <section id="listening" class="profile-detail__preferences" aria-labelledby="profile-prefs-listening">
                     <h2 id="profile-prefs-listening" class="profile-detail__section-heading">@L["ProfileDetailPage_Listening"]</h2>
@@ -69,11 +72,11 @@ else
     /// <summary>True when the Engine refused to show this person's preferences to the viewer; the panel says so instead of drawing them.</summary>
     [Parameter] public bool Forbidden { get; set; }
 
-    private string Section => _section == "home" && !IsSelf ? "watching" : _section;
+    private string Section => (_section == "home" || _section == "companion") && !IsSelf ? "watching" : _section;
 
     private IReadOnlyList<AppSelectOption> Sections =>
         IsSelf
-            ? [new("watching", L["ProfileDetailPage_Watching"].Value), new("listening", L["ProfileDetailPage_Listening"].Value), new("reading", L["ProfileDetailPage_Reading"].Value), new("home", L["Settings_HomeAppearance"].Value)]
+            ? [new("watching", L["ProfileDetailPage_Watching"].Value), new("listening", L["ProfileDetailPage_Listening"].Value), new("reading", L["ProfileDetailPage_Reading"].Value), new("home", L["Settings_HomeAppearance"].Value), new("companion", L["Cq_Tab"].Value)]
             : [new("watching", L["ProfileDetailPage_Watching"].Value), new("listening", L["ProfileDetailPage_Listening"].Value), new("reading", L["ProfileDetailPage_Reading"].Value), new("appearance", L["Settings_Appearance"].Value)];
 
     private void OnSectionChanged(string section) => _section = section;

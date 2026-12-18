@@ -149,8 +149,12 @@ public sealed class CompanionContextReadService(
             .Where(link => story.VisibleQids.Contains(link.WorkQid))
             .ToLookup(link => link.FictionalEntityId);
         var performers = (await people.GetCharacterPerformersAsync(found.Keys, ct).ConfigureAwait(false))
+            .Where(credit => !string.IsNullOrWhiteSpace(row.IdentityQid)
+                && string.Equals(credit.WorkQid, row.IdentityQid, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(credit.PerformerName))
             .GroupBy(credit => credit.FictionalEntityId)
-            .ToDictionary(group => group.Key, group => group.Select(credit => credit.PerformerName).FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)));
+            .Where(group => group.Select(credit => credit.PersonId).Distinct().Count() == 1)
+            .ToDictionary(group => group.Key, group => group.First().PerformerName);
 
         var listed = new List<CompanionCharacterDto>();
         var heldBack = 0;

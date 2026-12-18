@@ -1,0 +1,7 @@
+.companion-questions {display:grid;gap:.8rem;min-width:0;overflow-wrap:anywhere}
+.companion-questions :is(p,h2) {margin:0}
+.companion-questions h2 {font-size:1.15rem}
+.companion-questions form {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.5rem}
+.cq-actions {display:flex;flex-wrap:wrap;gap:.5rem}
+.companion-questions summary {cursor:pointer;min-height:44px;display:list-item;line-height:44px}
+.companion-questions [role=status]:empty {display:none}

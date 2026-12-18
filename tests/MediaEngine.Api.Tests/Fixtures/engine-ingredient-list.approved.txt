@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1416 registrations
+# 1417 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -318,6 +318,7 @@ Singleton MediaEngine.Application.LiveTv.UsbTunerService -> MediaEngine.Applicat
 Singleton MediaEngine.Application.LocalAi.AiAdmissionRules -> MediaEngine.Application.LocalAi.AiAdmissionRules
 Singleton MediaEngine.Application.LocalAi.AiConfigurationService -> MediaEngine.Application.LocalAi.AiConfigurationService
 Singleton MediaEngine.Application.LocalAi.AiRoutingService -> MediaEngine.Application.LocalAi.AiRoutingService
+Scoped    MediaEngine.Application.LocalAi.CompanionPermissions -> MediaEngine.Application.LocalAi.CompanionPermissions
 Singleton MediaEngine.Application.LocalAi.IAiAdmissionRules -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.Application.LocalAi.LocalAiEngineRoom -> MediaEngine.Application.LocalAi.LocalAiEngineRoom
 Singleton MediaEngine.Application.LocalAi.PluginAiBudget -> MediaEngine.Application.LocalAi.PluginAiBudget

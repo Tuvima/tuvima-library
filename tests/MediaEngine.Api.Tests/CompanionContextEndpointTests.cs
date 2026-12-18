@@ -118,6 +118,21 @@ public sealed class CompanionContextEndpointTests : IAsyncLifetime
         _actor.ProfileId = Profile.SeedProfileId;
     }
 
+    [Fact]
+    public async Task LookupUsesOnlyTheActiveProfileAndAuthorizedWork()
+    {
+        var request = new CompanionQuestion(Profile.SeedProfileId, _filmId, "What is this?");
+        const string path = "/api/v1/companion/lookup";
+        var response = await _client.PostAsJsonAsync(path, request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("title", (await response.Content.ReadFromJsonAsync<CompanionAnswer>())!.Kind);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.PostAsJsonAsync(path, request with { ProfileId = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.PostAsJsonAsync(path, request with { WorkId = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsJsonAsync(path, request with { Question = new string('a', 181) })).StatusCode);
+        _actor.Denied.Add(ClientApiScopes.LibraryRead);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.PostAsJsonAsync(path, request)).StatusCode);
+    }
+
     public async Task DisposeAsync()
     {
         _client.Dispose();

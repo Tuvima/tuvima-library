@@ -160,6 +160,15 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
             if (r.Default != next.Default || change.Operation is "remove" or "connect")
             {
                 Invalidate(c, tx, r, next, change.ServiceId);
+                if (r.Default != next.Default)
+                {
+                    c.Execute("UPDATE ai_companion_preferences SET revision=revision+1,binding=NULL,confirm_cloud=1 WHERE choice='inherit'", transaction: tx);
+                }
+                if (change.ServiceId is { } changed)
+                {
+                    c.Execute("UPDATE ai_companion_preferences SET revision=revision+1,binding=NULL,confirm_cloud=1 WHERE choice=@id OR (choice='inherit' AND @id=@current)",
+                        new { id = changed.ToString(), current = r.Default }, tx);
+                }
             }
 
             c.Execute("""

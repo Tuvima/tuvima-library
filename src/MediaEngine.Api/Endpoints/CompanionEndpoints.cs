@@ -146,6 +146,26 @@ public static class CompanionEndpoints
         .RequireClientScope(ClientApiScopes.QueueRead)
         .RequireClientScope(ClientApiScopes.LibraryRead);
 
+        group.MapPost("/lookup", async (CompanionQuestion request, ClaimsPrincipal user,
+            IProfileRepository profiles, CompanionContextReadService context, CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(user.FindFirstValue(TuvimaClaimTypes.ActiveProfileId), out var id)
+                || id == Guid.Empty || request.ProfileId != id || await profiles.GetByIdAsync(id, ct) is not { } profile)
+            {
+                return Results.Forbid();
+            }
+            if (request.WorkId == Guid.Empty || string.IsNullOrWhiteSpace(request.Question) || request.Question.Length > 180)
+            {
+                return ApiErrors.BadRequest("Choose a title and enter a short question.");
+            }
+            var current = await context.GetAsync(request.WorkId, null, null, profile, ct);
+            return current == null ? Results.NotFound() : Results.Ok(CompanionLookup.Answer(current, request.Question));
+        })
+        .WithName("LookupCompanionCredit")
+        .Produces<CompanionAnswer>()
+        .RequireClientScope(ClientApiScopes.QueueRead)
+        .RequireClientScope(ClientApiScopes.LibraryRead);
+
         group.MapDelete("/session", async (
             Guid? profileId,
             string? companionDeviceId,

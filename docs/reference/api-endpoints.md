@@ -576,6 +576,10 @@ Added for dropping big files on a library page (Library setup spec D44). The bro
 
 | Method | Path | Description | Auth |
 |---|---|---|---|
+| GET | `/ai/cloud/companion` | Eligible profiles and Companion funding grants | Administrator |
+| POST | `/ai/cloud/companion` | Change only the named profile’s grant with its current revision | Administrator |
+| GET | `/api/v1/me/ai/companion` | Active profile’s eligible routes and confirmation preference | Eligible human profile |
+| POST | `/api/v1/me/ai/companion` | Save a preference for future assisted questions. No model dispatch | Eligible human profile |
 | GET | `/ai/cloud/` | Shared models, spending and recent requests without keys | Administrator |
 | POST | `/ai/cloud/` | Manage shared credentials, sample, limits, pause, resume and holds | Administrator |
 | GET | `/api/v1/me/ai/` | Personal connections and spending | Eligible active profile |
@@ -822,6 +826,7 @@ A second device on the same profile (for example a phone) can follow where anoth
 
 | Method | Path | Description | Scope |
 |---|---|---|---|
+| POST | `/companion/lookup` | Local credit or title lookup. Requires the signed-in profile, visible work and a question of 1–180 characters. No AI call, playback change or saved history | `queue.read` and `library.read` |
 | GET | `/companion/devices` | The caller's devices that are playing or paused right now, newest first. Each carries its device id, name (the paired device's name when known), client, state, position, duration, work and asset ids and the playing item | `queue.read` |
 | GET | `/companion/session` | This device's choice: `mode` is `none`, `follow` or `manual`. When following, `followed` holds that device's latest state, or is null with `isFollowedDeviceLive` false when it is not live | `queue.read` |
 | PUT | `/companion/session/follow` | Body `{ "deviceId": "..." }`. Follow one of the caller's own devices (one that has reported playback for the profile, or one of its paired devices); any other id is `404` | `progress.write` |
