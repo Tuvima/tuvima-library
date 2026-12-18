@@ -19,6 +19,9 @@ public static class ImportKinds
     /// <summary>A plugin's settings file (Plugin architecture spec C15). Keys are never in it.</summary>
     public const string PluginSettings = "plugin-settings";
 
+    /// <summary>A portable catalogue extract, for preview only.</summary>
+    public const string MigrationPreview = "migration-preview";
+
     /// <summary>The file was not understood as any kind.</summary>
     public const string Unknown = "unknown";
 }

@@ -1,0 +1,46 @@
+{
+  "MediaContainer": {
+    "size": 2,
+    "totalSize": 2,
+    "offset": 0,
+    "Metadata": [
+      {
+        "type": "movie",
+        "ratingKey": "11",
+        "title": "A1",
+        "year": 1981,
+        "Guid": [
+          {
+            "id": "imdb://tt9900001"
+          }
+        ],
+        "duration": 300000,
+        "viewOffset": 90125,
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/synthetic/A1.mkv"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "movie",
+        "ratingKey": "12",
+        "title": "B1",
+        "viewCount": 1,
+        "Media": [
+          {
+            "Part": [
+              {
+                "file": "/synthetic/B1 {tmdb-9900002}/B1.mkv"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -23,7 +23,10 @@ public static class ImportEndpoints
         group.MapPost("/recognise", async (
             ImportRecogniseRequest body,
             [FromServices] ImportRecogniser recogniser,
-            IDisplayProjectionReadService display,
+            [FromServices] IViewerAccessService access,
+            [FromServices] IRequestAuthorityResolver resolver,
+            [FromServices] IAccountRepository accounts,
+            HttpContext http,
             CancellationToken ct) =>
         {
             if (!ListUpload.TryDecode(body.FileName, body.ContentBase64, body.Text, out var bytes, out var error))
@@ -31,9 +34,30 @@ public static class ImportEndpoints
                 return ApiErrors.BadRequest(error!);
             }
 
-            var allowed = await display.LoadVisibleWorkIdsAsync(ct);
-            var preview = await recogniser.RecogniseAsync(
-                new ImportSource(body.FileName ?? string.Empty, bytes!), new ImportContext(null, allowed), ct);
+            async Task<MigrationScope> LoadMigrationScopeAsync(CancellationToken token)
+            {
+                var viewer = await access.GetCatalogueAsync(token);
+                var authority = await resolver.ResolveAsync(http, token);
+                int? size = null;
+                if (authority is
+                    {
+                        PrincipalKind: PrincipalKind.Human, IsEffectiveAdministrator: true,
+                        ActiveProfileId: { } profile, AccountId: { } account
+                    })
+                {
+                    var ids = await accounts.GetProfileIdsAsync(account, token);
+                    if (ids.Contains(profile))
+                    {
+                        size = ids.Count;
+                    }
+                }
+
+                return new MigrationScope(viewer, size);
+            }
+
+            var allowed = await access.GetVisibleWorkIdsAsync(ct);
+            var context = new ImportContext(null, allowed) { LoadMigrationScope = LoadMigrationScopeAsync };
+            var preview = await recogniser.RecogniseAsync(new ImportSource(body.FileName ?? string.Empty, bytes!), context, ct);
             return Results.Ok(preview);
         })
         .WithName("RecogniseImport")

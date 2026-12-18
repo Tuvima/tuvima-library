@@ -29,6 +29,10 @@
                              aria-label="@DropTitle" />
             </div>
             <span class="import-panel__accepts">@AcceptText</span>
+            @if (Accepts(ImportKinds.MigrationPreview) && _shown is null)
+            {
+                <span class="import-panel__accepts">@L["ImportPanel_MigrationHelp"].Value</span>
+            }
         </div>
     }
     else

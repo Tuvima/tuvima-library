@@ -1,0 +1,16 @@
+{
+  "format": "tuvima-migration-preview-v1",
+  "sourceUser": "sample-a",
+  "MediaContainer": {
+    "Metadata": [
+      { "sourceUser": "sample-a", "ratingKey": "1", "type": "movie", "title": "A1", "year": 1981, "Guid": [{ "id": "imdb://tt9900001" }] },
+      { "sourceUser": "sample-a", "ratingKey": "2", "type": "movie", "title": "B1", "file": "X:\\Film\\B1 {tmdb-9900002}\\B1.mkv" },
+      { "sourceUser": "sample-a", "ratingKey": "3", "type": "movie", "title": "A1", "file": "/Films/A1.mkv" },
+      { "sourceUser": "sample-a", "ratingKey": "4", "type": "movie", "title": "A1", "Guid": [{ "id": "imdb://tt9900001" }], "file": "/Films/A1 {imdb-tt9900099}/title.mkv" },
+      { "sourceUser": "sample-a", "ratingKey": "5", "type": "movie", "title": "A1", "editionTitle": "Final Cut", "Guid": [{ "id": "imdb://tt9900001" }] },
+      { "sourceUser": "sample-a", "ratingKey": "6", "type": "movie", "title": "A1", "file": "/Films/A1 {imdb-tt9900001}/title {edition-Theatrical Cut}.mkv" },
+      { "sourceUser": "sample-a", "ratingKey": "1", "type": "movie", "title": "A1", "year": 1981, "Guid": [{ "id": "imdb://tt9900001" }] },
+      { "sourceUser": "sample-b", "ratingKey": "7", "type": "movie", "title": "Private source title", "Guid": [{ "id": "imdb://tt9900001" }] }
+    ]
+  }
+}

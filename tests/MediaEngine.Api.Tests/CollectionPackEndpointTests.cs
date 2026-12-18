@@ -6,6 +6,7 @@ using Dapper;
 using MediaEngine.Api.DependencyInjection;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Import;
 using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Collections;
 using MediaEngine.Domain.Authorization;
@@ -32,7 +33,7 @@ namespace MediaEngine.Api.Tests;
 /// exported as a pack file creates the same collections on another library, and removing a set takes its collections
 /// and their lane placements with it. Runs the real routes against real data stores; only the caller's identity is faked.
 /// </summary>
-public sealed class CollectionPackEndpointTests : IDisposable
+public sealed partial class CollectionPackEndpointTests : IDisposable
 {
     private readonly List<TestLibrary> _libraries = [];
 
@@ -357,6 +358,8 @@ public sealed class CollectionPackEndpointTests : IDisposable
 
         public DatabaseConnection Database { get; }
 
+        public Guid Account => _account;
+
         public Guid Profile { get; } = Guid.NewGuid();
 
         /// <summary>
@@ -451,7 +454,7 @@ public sealed class CollectionPackEndpointTests : IDisposable
                 "INSERT INTO canonical_value_arrays (entity_id, key, ordinal, value, value_qid) VALUES (@entity, @key, (SELECT COUNT(*) FROM canonical_value_arrays WHERE entity_id = @entity AND key = @key), @value, @qid);",
                 new { entity, key, value, qid });
 
-        public async Task<TestApplication> StartAsync()
+        public async Task<TestApplication> StartAsync(bool administrator = false)
         {
             var authority = new RequestAuthority(
                 PrincipalKind.Human,
@@ -464,7 +467,8 @@ public sealed class CollectionPackEndpointTests : IDisposable
                 ActiveProfileInUserHousehold: true,
                 AccountAuthorizationVersion: 1,
                 ProfileAuthorizationVersion: 1,
-                ApplicationAuthorizationVersion: 1);
+                ApplicationAuthorizationVersion: 1,
+                ActiveProfileIsServerAdministrator: administrator);
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddAuthentication("test")
@@ -479,6 +483,8 @@ public sealed class CollectionPackEndpointTests : IDisposable
             builder.Services.AddSingleton<IDatabaseConnection>(Database);
             builder.Services.AddTuvimaStorage();
             builder.Services.AddTuvimaDisplay();
+            builder.Services.AddSingleton<IImportKindHandler, MigrationPreviewHandler>();
+            builder.Services.AddSingleton<ImportRecogniser>();
             builder.Services.AddSingleton<IVaultLibraryRepository>(new FixedVaultLibraries());
             builder.Services.AddSingleton<IHouseholdLibraryAccessRepository, TestLibraryVisibility.NoHouseholdLibraries>();
             builder.Services.AddSingleton<LibraryVisibilityRule>();
@@ -511,6 +517,7 @@ public sealed class CollectionPackEndpointTests : IDisposable
             app.UseAuthentication();
             app.UseAuthorization();
             app.MapCollectionEndpoints();
+            app.MapImportEndpoints();
             await app.StartAsync();
             var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>();
             return new TestApplication(app, new Uri(addresses!.Addresses.Single()));
