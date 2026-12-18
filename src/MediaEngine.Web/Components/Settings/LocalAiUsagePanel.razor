@@ -21,7 +21,7 @@
         <AppSettingsGroup Heading="@L["LocalAiUsagePanel_PluginsUsingLocalAI"].Value" Helper="@L["LocalAiUsagePanel_EachAIFeatureIsA"].Value">
             @if (_usage.Plugins.Count == 0)
             {
-                <AppEmptyState Title="@L["LocalAiUsagePanel_NoPluginUsesLocalAI"].Value" Message="@L["LocalAiUsagePanel_PluginsThatAskForLocal"].Value" />
+                <p>@L["LocalAiUsagePanel_NoPluginUsesLocalAI"] · @L["LocalAiUsagePanel_PluginsThatAskForLocal"]</p>
             }
             else
             {

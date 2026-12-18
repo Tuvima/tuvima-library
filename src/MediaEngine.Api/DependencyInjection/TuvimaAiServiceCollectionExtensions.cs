@@ -1,4 +1,5 @@
 using MediaEngine.AI.Configuration;
+using MediaEngine.AI.Connections;
 using MediaEngine.AI.Features;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.AI.Whisper;
@@ -46,6 +47,10 @@ public static class TuvimaAiServiceCollectionExtensions
         services.AddSingleton<ModelInventory>();
         services.AddSingleton<AiModelSelectionAdvisor>();
         services.AddSingleton<AiFeatureGate>();
+        services.AddSingleton<MediaEngine.Storage.AiRoutingRepository>();
+        services.AddSingleton<LmStudioClient>();
+        services.AddSingleton<AiRoutingService>();
+        services.AddSingleton<ConnectedMoodRunner>();
 
         // The Local AI features are Official plugins: a feature is on exactly when its plugin is on, and the plugin
         // scheduler runs the scheduled passes (see AddTuvimaPlugins).

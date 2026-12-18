@@ -113,7 +113,7 @@ public sealed class SettingsAttentionState(
     private const string AiFeaturePluginPrefix = "tuvima.ai-";
 
     private static bool AnyAiFeatureOn(IEnumerable<PluginSummaryResponse> plugins) =>
-        plugins.Any(plugin => plugin.Enabled && plugin.Id.StartsWith(AiFeaturePluginPrefix, StringComparison.Ordinal));
+        plugins.Any(plugin => plugin.Enabled && (!plugin.SupportsMoodRouting || plugin.RequiresLocalAi) && plugin.Id.StartsWith(AiFeaturePluginPrefix, StringComparison.Ordinal));
 
     /// <summary>
     /// A plugin that is switched on cannot do its job (it did not load, or it does not work with this Library), so the

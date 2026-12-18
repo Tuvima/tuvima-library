@@ -504,6 +504,8 @@ public partial interface IEngineApiClient
 
     /// <summary>GET /ai/status — returns AI subsystem health.</summary>
     Task<AiHealthStatusDto?> GetAiStatusAsync(CancellationToken ct = default);
+    Task<AiRoutingSummary?> GetAiRoutingAsync(CancellationToken ct = default);
+    Task<AiRoutingResult?> ChangeAiRoutingAsync(AiRoutingChange request, CancellationToken ct = default);
 
     /// <summary>GET /ai/models — returns configured model inventory and lifecycle status.</summary>
     Task<IReadOnlyList<AiModelStatusDto>> GetAiModelStatusesAsync(CancellationToken ct = default);

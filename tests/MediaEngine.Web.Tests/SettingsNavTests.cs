@@ -196,7 +196,7 @@ public sealed class SettingsNavTests
             .ToArray();
 
         // Which AI features run is decided on the Plugins page, so Local AI keeps one Status and models tab and Advanced.
-        Assert.Equal(["Status and models", "Advanced"], labels);
+        Assert.Equal(["Default and usage", "Models and hardware"], labels);
         Assert.Equal("status", SettingsNav.GetDefaultSubsection(SettingsSection.LocalAi).Slug);
         Assert.Null(SettingsNav.ResolveSubsection(SettingsSection.LocalAi, "unknown"));
     }
@@ -421,7 +421,7 @@ public sealed class SettingsNavTests
         Assert.Equal(["My profile", "Security & Devices", "Household"], Labels(groups, "personal"));
         Assert.Equal(["Libraries", "Playback", "Live TV"], Labels(groups, "library"));
         Assert.Equal(
-            ["Activity", "General", "Sign-ins & households", "Network & Remote Access", "Local AI", "Connections", "Plugins", "Integrations", "Backups", "System"],
+            ["Activity", "General", "Sign-ins & households", "Network & Remote Access", "AI", "Connections", "Plugins", "Integrations", "Backups", "System"],
             Labels(groups, "server"));
         Assert.Equal(["Developer Tools"], Labels(groups, "developer"));
 
@@ -434,7 +434,7 @@ public sealed class SettingsNavTests
         Assert.Equal(["Now", "History", "Usage", "Performance", "Library jobs"], TabLabels(groups, "Activity"));
         Assert.Equal(["Sign-ins", "Households", "Advanced"], TabLabels(groups, "Sign-ins & households"));
         Assert.Equal(["Home network", "Remote access", "Advanced"], TabLabels(groups, "Network & Remote Access"));
-        Assert.Equal(["Status and models", "Advanced"], TabLabels(groups, "Local AI"));
+        Assert.Equal(["Default and usage", "Models and hardware"], TabLabels(groups, "AI"));
         Assert.Empty(TabLabels(groups, "Plugins"));
         Assert.Empty(TabLabels(groups, "Integrations"));
         Assert.Equal(["Back up and restore", "Destinations", "Advanced"], TabLabels(groups, "Backups"));

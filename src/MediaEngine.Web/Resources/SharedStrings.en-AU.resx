@@ -243,4 +243,5 @@
     <value>Tap the centre to show reading controls.</value>
   </data>
   <data name="DocRead_Text" xml:space="preserve"><value>Recognised text</value></data>
+  <data name="AiRoute_Customize" xml:space="preserve"><value>Customise</value></data>
 </root>
