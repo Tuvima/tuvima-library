@@ -1490,6 +1490,12 @@ public sealed partial class EngineApiClient
 
     // -- GET /ai/profile -------------------------------------------------------
 
+    public Task<AiRoutingSummary?> GetAiRoutingAsync(CancellationToken ct = default) =>
+        GetSettingsResourceAsync<AiRoutingSummary>("/ai/routing", ct);
+
+    public Task<AiRoutingResult?> ChangeAiRoutingAsync(AiRoutingChange request, CancellationToken ct = default) =>
+        PostAsync<AiRoutingChange, AiRoutingResult>("POST /ai/routing", "/ai/routing", request, ct: ct);
+
     public async Task<AiHealthStatusDto?> GetAiStatusAsync(CancellationToken ct = default)
     {
         try

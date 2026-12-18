@@ -7,15 +7,22 @@ namespace MediaEngine.Application.Plugins.AiFeatures;
 /// approved and loaded, which is exactly what <see cref="PluginRegistration.Enabled"/> already says. The catalog is
 /// looked up on first use because the plugins themselves depend on the services that ask this question.
 /// </summary>
-internal sealed class PluginAiFeatureSwitches(IServiceProvider services) : IAiFeatureSwitches
+internal sealed class PluginAiFeatureSwitches(IServiceProvider services, MediaEngine.Storage.AiRoutingRepository routes) : IAiFeatureSwitches
 {
     private PluginCatalog? _catalog;
 
     private PluginCatalog Catalog => _catalog ??= services.GetRequiredService<PluginCatalog>();
 
-    public bool IsOn(AiFeature feature) => IsPluginOn(AiFeaturePluginIds.For(feature));
+    public bool InsightsEnabled => IsPluginOn(AiFeaturePluginIds.DescriptionInsights);
 
-    public bool AnyOn => AiFeaturePluginIds.All.Any(IsPluginOn);
+    public bool IsOn(AiFeature feature) => IsPluginOn(AiFeaturePluginIds.For(feature)) && (feature switch
+    {
+        AiFeature.VibeTags => routes.Current().Destination == "builtin",
+        AiFeature.DescriptionIntelligence => routes.Current().AnalysisLocal,
+        _ => true
+    });
+
+    public bool AnyOn => Enum.GetValues<AiFeature>().Any(IsOn);
 
     private bool IsPluginOn(string pluginId) =>
         Catalog.Get(pluginId) is { Enabled: true, LoadError: null };

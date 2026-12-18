@@ -190,7 +190,7 @@ internal sealed class DescriptionInsightsPlugin(IServiceProvider services) : ITu
     public PluginManifest Manifest { get; } = AiFeaturePluginManifests.Create(
         AiFeaturePluginIds.DescriptionInsights,
         "Description insights",
-        "Reads descriptions and genres and adds themes, mood, setting, period, audience, pace, content warnings and people, a short summary, and mood tags chosen from the words in this plugin's settings. Runs on this machine with Local AI; results are labelled as AI.",
+        "Uses built-in AI for description analysis. Mood tags can use an approved model server for eligible Wikipedia summaries. Choose the service and review what is shared in AI connection. Results are labelled as AI.",
         new PluginCapabilityDescriptor
         {
             Kind = PluginCapabilityKinds.ScheduledJobKind,
@@ -202,7 +202,17 @@ internal sealed class DescriptionInsightsPlugin(IServiceProvider services) : ITu
         scheduled: true,
         defaultSettings: DefaultSettings(),
         settingsSchema: SettingsSchema(),
-        declaration: AiFeaturePluginManifests.Declare("administrators", "heavy", "text_scholar", "descriptive tags and summaries", "Vibe tags is now part of this plugin."));
+        declaration: Declaration());
+
+    private static PluginDeclaration Declaration()
+    {
+        var declaration = AiFeaturePluginManifests.Declare("administrators", "heavy", "text_scholar",
+            "descriptive tags and summaries", "Mood tags can use a separately approved AI connection.");
+        declaration.Requires.Single().Optional = true;
+        declaration.HostInferenceDisclosure =
+            "With your separate approval, Library sends Wikipedia summaries, media categories and mood vocabulary to the selected AI service. Private libraries and Vault items are excluded.";
+        return declaration;
+    }
 
     public IReadOnlyList<IPluginCapability> CreateCapabilities() =>
     [

@@ -1,0 +1,22 @@
+.ai-panel, .ai-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.ai-panel {
+    margin-block-end: 1rem;
+    border-bottom: 1px solid var(--tl-border-default);
+}
+.ai-panel :is(h2, h3, p) { margin: 0; }
+.ai-panel p { opacity: .82; }
+.ai-panel summary { cursor: pointer; padding-block: .65rem; }
+.ai-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+.ai-form { max-width: 42rem; }
