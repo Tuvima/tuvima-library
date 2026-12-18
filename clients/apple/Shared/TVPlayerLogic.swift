@@ -211,6 +211,20 @@ public enum TVPanelID: Equatable, Sendable {
 }
 
 public enum TVPlayerLogic {
+    /// Project the full item from the current clock, even when the timeline is showing a single chapter.
+    public static func finishTime(
+        position: Double, duration: Double?, rate: Double, playing: Bool, now: Date = Date()
+    ) -> Date? {
+        guard playing, let duration, position >= 0, duration > position, rate.isFinite, rate > 0 else { return nil }
+        let end = now.addingTimeInterval((duration - position) / rate)
+        return end <= .distantFuture ? end : nil
+    }
+
+    public static func finishLabel(_ end: Date) -> String {
+        let date: Date.FormatStyle.DateStyle = Calendar.current.isDateInToday(end) ? .omitted : .abbreviated
+        return "Ends around " + end.formatted(date: date, time: .shortened)
+    }
+
     /// The overlay hides after this long with no input.
     public static let overlayHideSeconds = 5.0
     /// The key of the tool-row entry that leaves a Watch Together room (it acts at once and opens no panel).

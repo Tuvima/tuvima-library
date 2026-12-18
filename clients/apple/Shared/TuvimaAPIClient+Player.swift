@@ -59,6 +59,11 @@ public struct PlayerManifest: Decodable, Sendable {
     public let chapters: [PlayerChapter]?
     public let segments: [PlayerSegment]?
     public let technical: Technical?
+    public let playbackPath: PlaybackPath?
+
+    public struct PlaybackPath: Decodable, Sendable {
+        public let rung: String?
+    }
     public let warnings: [String]?
     public let conversionReason: String?
 
@@ -95,10 +100,10 @@ public struct PlayerManifest: Decodable, Sendable {
     }
 
     /// The lines of the Playback information view.
-    public func informationLines(isDownload: Bool) -> [(String, String)] {
+    public func informationLines(isDownload: Bool, deliveredHeight: Double = 0) -> [(String, String)] {
         var lines: [(String, String)] = []
         let height = technical?.height.flatMap { $0 > 0 ? "\($0)p" : nil }
-        if let video = PlayerText.join([height, technical?.videoCodec?.uppercased()]) { lines.append(("Video", video)) }
+        if let video = PlayerText.join([height, technical?.videoCodec?.uppercased()]) { lines.append(("Source video", video)) }
         let channels: String? = technical?.channels.flatMap {
             switch $0 {
             case 1: "Mono"
@@ -108,8 +113,19 @@ public struct PlayerManifest: Decodable, Sendable {
             default: $0 > 0 ? "\($0) channels" : nil
             }
         }
-        if let audio = PlayerText.join([technical?.audioCodec?.uppercased(), channels]) { lines.append(("Audio", audio)) }
-        if !isDownload { lines.append(("Delivery", recommendedDelivery == "hls" ? "Converted" : "Direct")) }
+        if let audio = PlayerText.join([technical?.audioCodec?.uppercased(), channels]) { lines.append(("Source audio", audio)) }
+        guard !isDownload else { return lines }
+        // HLS can carry the original codecs. Only name a conversion the Engine reports.
+        switch playbackPath?.rung {
+        case "direct": lines.append(("Delivery", "Direct play"))
+        case "repackage": lines.append(("Delivery", "Repackaged"))
+        case "convert-sound": lines.append(("Delivery", "Audio converted"))
+        case "encode-picture": lines.append(("Delivery", "Video re-encoded"))
+        default: break
+        }
+        if let height = Int(exactly: deliveredHeight.rounded()), height > 0 {
+            lines.append(("Delivered video", "\(height)p"))
+        }
         return lines
     }
 }

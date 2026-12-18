@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import TuvimaCore
 
@@ -31,7 +32,9 @@ extension TVPlayerController {
         case .skipBack: TVPanels.skipChoices(forward: false, current: skip.back)
         case .skipForward: TVPanels.skipChoices(forward: true, current: skip.forward)
         case .playbackInformation:
-            TVPanels.playbackInformation(manifest?.informationLines(isDownload: false) ?? [])
+            TVPanels.playbackInformation(manifest?.informationLines(
+                isDownload: false, deliveredHeight: Double(player.currentItem?.presentationSize.height ?? 0)
+            ) ?? [])
         case .lyrics: TVPanels.lyrics(hasLyrics: hasLyrics, canFind: canFindLyrics)
         case .chapters:
             TVPanels.chapters(chapters, position: position, duration: duration, wholeBook: device.timelineWholeBook ?? false)
