@@ -152,14 +152,14 @@ public static class CompanionEndpoints
             if (!Guid.TryParse(user.FindFirstValue(TuvimaClaimTypes.ActiveProfileId), out var id)
                 || id == Guid.Empty || request.ProfileId != id || await profiles.GetByIdAsync(id, ct) is not { } profile)
             {
-                return Results.Forbid();
+                return ApiErrors.Forbidden("Use the active profile for Companion lookups.");
             }
             if (request.WorkId == Guid.Empty || string.IsNullOrWhiteSpace(request.Question) || request.Question.Length > 180)
             {
                 return ApiErrors.BadRequest("Choose a title and enter a short question.");
             }
             var current = await context.GetAsync(request.WorkId, null, null, profile, ct);
-            return current == null ? Results.NotFound() : Results.Ok(CompanionLookup.Answer(current, request.Question));
+            return current == null ? ApiErrors.NotFound("The requested title is unavailable.") : Results.Ok(CompanionLookup.Answer(current, request.Question));
         })
         .WithName("LookupCompanionCredit")
         .Produces<CompanionAnswer>()
