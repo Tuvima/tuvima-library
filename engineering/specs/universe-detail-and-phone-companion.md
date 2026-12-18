@@ -1,6 +1,6 @@
 # World Builder, collections and the phone companion
 
-Draft for product review · v11 · Build locally at launch and grow a shared catalog over time
+Draft for product review · v12 · Build locally at launch and grow a shared catalog over time
 
 **Start with a question someone would ask while watching, reading or listening.** Who is this? Where did we meet them? Why does this place matter? How did these two end up on opposite sides? Use the credits and relationships already in the library for the first answer. Use bookmarks to take someone back to the evidence. Let a guide author connect those moments into a story.
 
@@ -352,7 +352,9 @@ Review a proposed Naomi Nagata → crew member of → Canterbury link beside the
 
 If the free pilot is open and the server owner permits it, choose **Contribute selected facts**. Match the ship and role to eligible public evidence. Preview exactly what another household may eventually receive, including future paid distribution. Leave out the passage, private notes and listening point. Confirm this batch or cancel. Follow the receipt for approval, corrections, a duplicate match or withdrawal. A second editor can learn that their proposed ship already exists and accept that match locally.
 
-**Pass when** two unpaid contributors can resolve the same ship, each sees the result of their own submission, and neither gains general catalog access. Without the pilot, keep drafts local and offer permitted file exchange. Opening the pilot later sends nothing until the author reviews and confirms again.
+**Pass when** two unpaid contributors can resolve the same ship, each can manually compare complementary approved facts about the same work, and neither gains general catalog access. Without the pilot, keep drafts local and offer permitted file exchange. Opening the pilot later sends nothing until the author reviews and confirms again.
+
+**Proposed free benefit.** After a useful contribution is approved, choose **Compare community details** for that work and continuity. Keep this manual option after paid launch. See the [launch walkthrough, service handoff and budget](../handoffs/world-contributor-launch.md).
 
 ### 26. Fill existing titles when Tuvima+ arrives (WP26)
 
@@ -731,9 +733,9 @@ Migrate existing local entries, placements and visibility rules in place. Linkin
 
 ### WP25 — Free contribution pilot (change 25)
 
-Library Services needs a live intake, identity matching, review queue, rights ledger and receipt endpoint before it can accumulate shared work. Tuvima ID issues a limited submit and own-receipt grant without a paid plan. No general read, guide publishing or managed AI authority follows. Keep the pilot disabled until consent terms, moderation capacity, deletion and abuse controls pass WP15–19. Require explicit server policy and the submitting author’s confirmation. Never create an automatic backlog of uploads.
+Library Services needs a live intake, identity matching, review queue, rights ledger and receipt endpoint before it can accumulate shared work. Tuvima ID issues limited submit, own-receipt and contributor comparison permissions without a paid plan. No general read, guide publishing or managed AI authority follows. Keep the pilot disabled until consent terms, moderation capacity, deletion and abuse controls pass WP15–19. Require explicit server policy and the submitting author’s confirmation. Never create an automatic backlog of uploads.
 
-Reuse WP15’s allowlist. Accept supported, reviewed structured claims only. Private evidence can suggest a research lead but cannot supply a public citation. Keep exact cues and personal bookmarks local. Sharing verified edition placements requires a separate rights and format review. Normalize by public identity, continuity, predicate, object and qualifiers. Combine matching evidence, preserve independent provenance and route conflicts for review. Repeated model guesses carry no extra authority. Return only the disposition and eligible mappings for the submitted facts. Offer a local comparison before applying a correction. Retain approved revisions under their grants and expire pending submissions on schedule.
+Reuse WP15’s allowlist. Accept supported, reviewed structured claims only. Private evidence can suggest a research lead but cannot supply a public citation. Keep exact cues and personal bookmarks local. Sharing verified edition placements requires a separate rights and format review. Normalize by public identity, continuity, predicate, object and qualifiers. Combine matching evidence, preserve independent provenance and route conflicts for review. Repeated model guesses carry no extra authority. Return the disposition and eligible mappings. A qualifying approval also permits a separate manual comparison restricted to that work under the launch handoff. Offer a local comparison before applying a correction. Retain approved revisions under their grants and expire pending submissions on schedule.
 
 ### WP26 — Deliver accumulated revisions (change 26)
 
@@ -748,7 +750,7 @@ Publish only approved, still-eligible revisions as signed bundles. Recheck redis
 | 2 · One complete story | Create and reopen two linked moments from real bookmarks. Use a movie and an EPUB to prove time and passage handling. Export the story and open it in a second unlinked library (WP7–WP10, WP21–WP22) | Another person understands what changed and can inspect the evidence without receiving private data |
 | 3 · Other formats and safe playback | Review optional article sources (WP11). Validate episode order, recordings, pages, edition comparison, local revisit and phone follow (WP4, WP5, WP8, WP10) | Test one supported and one mismatched copy per format. Enable live context only for clients that pass position and access tests |
 | 4 · Local launch | Ship eligible file exchange and native opt-in assistance independently of hosted work (WP9–10, WP14, WP24) | An offline server passes change 24. A second server can import a permitted file and retain its own edits |
-| 5 · Before Tuvima+ | Open free intake only after testing with synthetic submissions (WP15–19, WP25) | Demonstrate duplicate resolution, conflicting sources, withdrawal and no automatic upload on upgrade |
+| 5 · Launch pilot | Open free intake only after testing with synthetic submissions (WP15–19, WP25) | Demonstrate duplicate resolution, conflicting sources, withdrawal and no automatic upload on upgrade |
 | 6 · Optional provider connection | Separate P1–P4 handoff under WP20, initially with simulated providers | Enable only authorized operations with tested quota, retention, attribution and isolation controls. No dependency on this step for the catalog pilot |
 | 7 · Tuvima+ launch | Enable reviewed catalog delivery and optional guide publishing (WP9, WP23, WP26) | Existing and new titles converge with AI off. Test an interrupted refresh, personal overrides and continued use without a subscription |
 
