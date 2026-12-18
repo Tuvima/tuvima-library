@@ -111,9 +111,9 @@ internal static class OpdsEndpoints
         var feedId = Hashing.DeterministicGuid($"opds:{authority.ActiveProfileId:D}");
         var feed = new XElement(Atom + "feed",
             new XElement(Atom + "id", $"urn:uuid:{feedId:D}"),
-            new XElement(Atom + "title", "Tuvima Library"),
+            new XElement(Atom + "title", "Library"),
             new XElement(Atom + "updated", DateTime.UtcNow),
-            Author("Tuvima Library"),
+            Author("Library"),
             Link("start", prefix + "opds"),
             Link("self", prefix + (after == Guid.Empty ? "opds" : $"opds?after={after:D}")),
             more ? Link("next", $"{prefix}opds?after={last:D}") : null,
