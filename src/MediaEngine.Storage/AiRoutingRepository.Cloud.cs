@@ -257,10 +257,17 @@ public sealed partial class AiRoutingRepository
                 return false;
             }
 
-            return c.Execute("""
+            var reserved = c.Execute("""
                 INSERT OR IGNORE INTO ai_cloud_charges(attempt,owner,account,provider,model,tariff,task,started,tokens,micros,ceiling,status,batch)
                 VALUES(@Id,@Owner,@Account,@Provider,@Model,@Tariff,@TaskName,unixepoch(),@Tokens,@Micros,@Micros,'Held',@Batch)
                 """, new { hold.Id, key.Owner, key.Account, key.Provider, hold.Model, hold.Tariff, hold.TaskName, hold.Tokens, hold.Micros, hold.Batch }, tx) == 1;
+            if (reserved && hold.TaskName == "Sample" && expectedRevision != null)
+            {
+                // Consume the confirmation in the same transaction as the hold.
+                // A replay from the Dashboard must never become another billable call.
+                c.Execute("UPDATE ai_cloud_payers SET revision=revision+1 WHERE owner=@Owner", new { key.Owner }, tx);
+            }
+            return reserved;
         }, ct);
 
     public Task<int> ReleaseUnsentAsync(string id) => db.ExecuteWriteAsync((c, tx, _) => c.Execute(

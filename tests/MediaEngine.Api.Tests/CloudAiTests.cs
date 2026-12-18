@@ -91,6 +91,14 @@ public sealed partial class AiFeaturePluginTests
                 return new(System.Net.HttpStatusCode.TemporaryRedirect);
             }
 
+            if (Mode == "rate")
+            {
+                return new(System.Net.HttpStatusCode.TooManyRequests) { Content = new StringContent("simulation") };
+            }
+            if (Mode == "wrong-model")
+            {
+                model = "unexpected";
+            }
             var text = Mode == "refuse" ? "refused" : JsonSerializer.Serialize(TestAnswer(schema.GetProperty("required")[0].GetString()));
             var usage = new { input_tokens = 32, output_tokens = 5 };
             object result = provider switch
@@ -135,10 +143,10 @@ public sealed partial class AiFeaturePluginTests
         Assert.Equal(7, overview.Activity.Count);
         Assert.Equal(0, overview.Held);
         Assert.True(overview.Today > 0);
-        Assert.True((await cloud.ChangeAsync(SharedOwner, new("save", 2, SharedOwner, id, provider, "simulation", true), default)).Success);
+        Assert.True((await cloud.ChangeAsync(SharedOwner, new("save", 3, SharedOwner, id, provider, "simulation", true), default)).Success);
         Assert.Null(store.Verified(id));
         Assert.False(store.TaskRoute("SeriesAlignment").Authorized);
-        Assert.True((await cloud.ChangeAsync(SharedOwner, new("disconnect", 3, SharedOwner, id, Approved: true), default)).Success);
+        Assert.True((await cloud.ChangeAsync(SharedOwner, new("disconnect", 4, SharedOwner, id, Approved: true), default)).Success);
         Assert.Null(store.CloudKey(SharedOwner, id));
     }
 
@@ -157,7 +165,7 @@ public sealed partial class AiFeaturePluginTests
         var personal = await SetUpCloud(cloud, provider, owner);
         Assert.True((await cloud.ChangeAsync(owner, new("sample", 2, owner, personal, Approved: true), default)).Success);
         Assert.True((await cloud.ChangeAsync(SharedOwner, new("sample", 2, SharedOwner, shared, Approved: true), default)).Success);
-        Assert.True((await cloud.ChangeAsync(owner, new("personal", 2, owner, personal, Approved: true), default)).Success);
+        Assert.True((await cloud.ChangeAsync(owner, new("personal", 3, owner, personal, Approved: true), default)).Success);
         Assert.Null(store.CloudKey(owner, shared));
         Assert.Null(store.Verified(personal));
         foreach (var plugin in AiFeaturePluginIds.All)
@@ -169,7 +177,7 @@ public sealed partial class AiFeaturePluginTests
         Seed(_routingDb, library, "A space adventure");
         Seed(_routingDb, library, "private-edit", true);
         Seed(_routingDb, "unapproved", "private-library");
-        Assert.True((await cloud.ChangeAsync(SharedOwner, new("limits", 2, SharedOwner, Limits: new(5, 10, BatchSize: 1)), default)).Success);
+        Assert.True((await cloud.ChangeAsync(SharedOwner, new("limits", 3, SharedOwner, Limits: new(5, 10, BatchSize: 1)), default)).Success);
         var grant = new AiRoutingChange("features", store.Current().Revision, shared, Approved: true, IncludeExisting: true);
         Assert.False(await store.SaveAsync(grant, null, default));
         Assert.True(await store.SaveAsync(grant with { AcceptCharges = true }, null, default));
@@ -202,7 +210,7 @@ public sealed partial class AiFeaturePluginTests
         Assert.DoesNotContain("private", handler.Requests.Last());
         Assert.Equal(2, (await cloud.OverviewAsync(owner, default)).Activity.Count);
         Assert.Equal(3, (await cloud.OverviewAsync(SharedOwner, default)).Activity.Count);
-        Assert.True((await cloud.ChangeAsync(owner, new("disconnect", 3, owner, personal, Approved: true), default)).Success);
+        Assert.True((await cloud.ChangeAsync(owner, new("disconnect", 4, owner, personal, Approved: true), default)).Success);
         Assert.False(await runner.TasteAsync(me, null, default));
         Assert.Equal(5, handler.Requests.Count);
     }
@@ -230,19 +238,43 @@ public sealed partial class AiFeaturePluginTests
         Assert.False((await cloud.ChangeAsync(owner, sample, default)).Success);
         Assert.Equal("Discarded", Assert.Single((await cloud.OverviewAsync(owner, default)).Activity).Status);
         handler.Mode = "lost";
-        var error = await cloud.ChangeAsync(owner, sample, default);
+        Assert.False((await cloud.ChangeAsync(owner, sample, default)).Success);
+        Assert.Single(handler.Requests);
+        var error = await cloud.ChangeAsync(owner, sample with { Revision = 3 }, default);
         Assert.False(error.Success);
         Assert.DoesNotContain("simulation", error.Message);
         var state = await new AiRoutingRepository(_routingDb).CloudAsync(owner, [], default);
         Assert.True(state.Held > 0);
         var held = state.Activity.First();
-        var resolve = new CloudCommand("resolve", 2, owner, held.Attempt, Approved: true, Amount: 0);
+        var resolve = new CloudCommand("resolve", 4, owner, held.Attempt, Approved: true, Amount: 0);
         Assert.False((await cloud.ChangeAsync(owner, resolve, default)).Success);
         using var c = _routingDb.CreateConnection();
         c.Execute("UPDATE ai_cloud_charges SET started=started-200");
         Assert.True((await cloud.ChangeAsync(owner, resolve, default)).Success);
         Assert.Equal(0, (await cloud.OverviewAsync(owner, default)).Held);
         Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData("OpenAI", "redirect", "Held")]
+    [InlineData("Claude", "rate", "Held")]
+    [InlineData("Gemini", "wrong-model", "Discarded")]
+    public async Task CloudAiNeverReplaysAConfirmedSample(string provider, string mode, string expected)
+    {
+        var store = new AiRoutingRepository(_routingDb);
+        var handler = new ProviderSimulation(provider) { Mode = mode };
+        using var client = new HostedAiClient(handler);
+        var cloud = new CloudInference(store, client, new TestVault(), new PriceClock());
+        var id = await SetUpCloud(cloud, provider);
+        var command = new CloudCommand("sample", 2, SharedOwner, id, Approved: true);
+        var error = await cloud.ChangeAsync(SharedOwner, command, default);
+        Assert.False(error.Success);
+        Assert.DoesNotContain("simulation", error.Message);
+        var restart = new CloudInference(new AiRoutingRepository(_routingDb), client, new TestVault(), new PriceClock());
+        Assert.False((await restart.ChangeAsync(SharedOwner, command, default)).Success);
+        Assert.Single(handler.Requests);
+        Assert.Null(store.Verified(id));
+        Assert.Equal(expected, Assert.Single((await restart.OverviewAsync(SharedOwner, default)).Activity).Status);
     }
 
     [Fact]
@@ -254,7 +286,7 @@ public sealed partial class AiFeaturePluginTests
         var id = await SetUpCloud(cloud, "OpenAI");
         var key = store.CloudKey(SharedOwner, id)!;
         Assert.True((await cloud.ChangeAsync(SharedOwner, new("limits", 2, SharedOwner, Limits: new(1, 1)), default)).Success);
-        Task<bool> Hold(string attempt) => store.HoldAsync(key, new(attempt, "Sample", "model", "test", 100, 600000, null), 3, default);
+        Task<bool> Hold(string attempt) => store.HoldAsync(key, new(attempt, "Sample", "model", "test", 100, 600000, null), null, default);
         Assert.Single(await Task.WhenAll(Task.Run(() => Hold("a")), Task.Run(() => Hold("b"))), x => x);
         var row = Assert.Single((await cloud.OverviewAsync(SharedOwner, default)).Activity);
         Assert.False(await store.SettleAsync(row.Attempt, 100, 700000, "Completed"));

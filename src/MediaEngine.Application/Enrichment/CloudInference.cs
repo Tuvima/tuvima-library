@@ -67,10 +67,10 @@ public sealed class CloudInference(AiRoutingRepository store, HostedAiClient cli
             }
             if (command.Operation == "sample" && command.Approved && command.Id is { } selected)
             {
-                var response = await RequestAsync(owner, selected, "Sample", Guid.NewGuid().ToString("N"),
+                var response = await RequestAsync(owner, selected, "Sample", command.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     "Classify the mood. Choose tense or calm.", new { description = "Two explorers race to escape a collapsing station." },
                     new { type = "object", additionalProperties = false, required = new[] { "tag" }, properties = new { tag = new { type = "string", @enum = new[] { "tense", "calm" } } } },
-                    () => Task.FromResult(true), v => v.GetProperty("tag").GetString() is "tense" or "calm", null, command.Revision, ct);
+                    () => Task.FromResult(true), v => v.EnumerateObject().Count() == 1 && v.GetProperty("tag").GetString() is "tense" or "calm", null, command.Revision, ct);
                 return response.HasValue ? new(true, "Test completed. No task was enabled.") : new(false, "Test paused or unsuccessful. Check limits, access and held charges.");
             }
             if (command.Operation is not ("limits" or "disconnect" or "personal" or "resolve") ||
