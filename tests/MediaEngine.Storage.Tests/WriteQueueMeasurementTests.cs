@@ -42,30 +42,40 @@ public sealed class WriteQueueMeasurementTests : IDisposable
     }
 
     [Fact]
-    public async Task AWriteQueuedBehindAnother_RecordsAWaitAsLongAsTheFirstOnesHold_UnderEachCallersName()
+    public async Task AWriteQueuedBehindAnother_RecordsOnlyTheOverlappingWait_UnderEachCallersName()
     {
-        using var firstHasTheQueue = new ManualResetEventSlim();
+        var clock = new SteppingClock(DateTimeOffset.UnixEpoch);
+        var measurements = new WriteQueueMeasurements { Clock = clock };
+        using var db = new DatabaseConnection(_dbPath) { WriteQueue = measurements };
+        var firstHasTheQueue = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var releaseFirst = new ManualResetEventSlim();
-        var first = Task.Run(() => FirstQueuedWriter(firstHasTheQueue, releaseFirst));
-        Assert.True(firstHasTheQueue.Wait(TimeSpan.FromSeconds(10)));
+        var first = Task.Run(() => FirstQueuedWriter(db, firstHasTheQueue, releaseFirst));
+        Task second;
+        try
+        {
+            await firstHasTheQueue.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            // The first writer already held the lock before the second reached the semaphore.
+            clock.Advance(TimeSpan.FromMilliseconds(80));
+            second = SecondQueuedWriterAsync(db);
+            Assert.False(second.IsCompleted);
+            clock.Advance(TimeSpan.FromMilliseconds(300));
+        }
+        finally
+        {
+            releaseFirst.Set();
+        }
 
-        // Called on this thread, so the second writer is parked in the queue before the first one's delay starts.
-        var second = SecondQueuedWriterAsync();
-        await Task.Delay(300);
-        releaseFirst.Set();
-        await Task.WhenAll(first, second);
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
 
-        var summary = _measurements.TakeSummary();
+        var summary = measurements.TakeSummary();
         var firstCaller = Assert.Single(summary, c => c.Caller == "WriteQueueMeasurementTests.FirstQueuedWriter");
         var secondCaller = Assert.Single(summary, c => c.Caller == "WriteQueueMeasurementTests.SecondQueuedWriterAsync");
         Assert.Equal(1, firstCaller.Count);
         Assert.Equal(1, secondCaller.Count);
-        // The second writer started waiting a moment after the first took the queue, and timers and the
-        // stopwatch can come up a few milliseconds short, so allow a margin on "at least as long as the hold".
-        var margin = TimeSpan.FromMilliseconds(50);
-        Assert.True(firstCaller.MaxHold >= TimeSpan.FromMilliseconds(250), $"first hold {firstCaller.MaxHold}");
-        Assert.True(secondCaller.MaxWait >= firstCaller.MaxHold - margin, $"second wait {secondCaller.MaxWait}, first hold {firstCaller.MaxHold}");
-        Assert.True(firstCaller.MaxWait < TimeSpan.FromMilliseconds(250), "the first write found the queue free");
+        Assert.Equal(TimeSpan.Zero, firstCaller.MaxWait);
+        Assert.Equal(TimeSpan.FromMilliseconds(380), firstCaller.MaxHold);
+        Assert.Equal(TimeSpan.FromMilliseconds(300), secondCaller.MaxWait);
+        Assert.Equal(TimeSpan.Zero, secondCaller.MaxHold);
     }
 
     [Fact]
@@ -189,15 +199,15 @@ public sealed class WriteQueueMeasurementTests : IDisposable
         Assert.DoesNotContain("last 5 min", header);
     }
 
-    private void FirstQueuedWriter(ManualResetEventSlim hasTheQueue, ManualResetEventSlim release)
-        => _db.ExecuteWriteAsync((_, _, _) =>
+    private static void FirstQueuedWriter(DatabaseConnection db, TaskCompletionSource hasTheQueue, ManualResetEventSlim release)
+        => db.ExecuteWriteAsync((_, _, _) =>
         {
-            hasTheQueue.Set();
+            hasTheQueue.SetResult();
             Assert.True(release.Wait(TimeSpan.FromSeconds(10)));
         }).GetAwaiter().GetResult();
 
-    private Task SecondQueuedWriterAsync()
-        => _db.ExecuteWriteAsync((_, _, _) => { });
+    private static Task SecondQueuedWriterAsync(DatabaseConnection db)
+        => db.ExecuteWriteAsync((_, _, _) => { });
 
     private Task FailingWriter()
         => _db.ExecuteWriteAsync((_, _, _) => throw new InvalidOperationException("boom"));
