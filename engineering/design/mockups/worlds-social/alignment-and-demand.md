@@ -25,6 +25,16 @@ Library owns the small local task, with AI off on a fresh install. Require a wor
 
 ### A2 — Edition-specific chapter and position mapping
 
+#### First Engine implementation
+
+Library discovers committed EPUB and MP3, M4A or M4B pairs after insertion and on a periodic reconciliation pass. A matching work QID takes precedence. Without one, an unambiguous base title can nominate files for a speech check. Conflicting known identities or languages remain separate. The worker prepares per-file probe windows without delaying ingestion. Unmarked long recordings get additional searches during the configured transcoding maintenance window. An estimate alone never becomes a match.
+
+Local speech requires both `audio_pack_enabled` and `reading_sync_speech_enabled` in `config/ai.json`, a ready local audio model and FFmpeg. Both switches default off. Leave them off to test structural preparation alone. The temporary word index holds one EPUB revision in memory. SQLite keeps the work queue and matched locations across restarts. A content change invalidates the pair. No transcript is saved.
+
+Use [Test-ReadingSync.ps1](../../../../tools/Test-ReadingSync.ps1) with an authenticated local Engine session and the two asset IDs. The read action returns matching passages for that file. Add `-PositionMs` for a file-relative listening position. A cache hit returns immediately. A missing position can queue a bounded local check. Both assets must be available to the active profile. Spine and word offsets are zero-based and audio times cover speech segments. The word offset counts runs of letters and digits in the reading-order document with markup removed, entities decoded and apostrophes elided.
+
+This first slice provides Engine evidence for a future reader and player. It does not translate word offsets to browser selections, edit a chapter label, write profile progress or automatically move either player. Interactive switching, job controls and device acceptance below remain planned.
+
 #### Prepare the map during ingestion
 
 1. **Capture structure without inference.** Reuse the ingestion inspection for each edition independently. Save the ebook spine, headings and stable reader locations, plus ordered audio files, durations and embedded markers. Match work, language, edition, narrator or recording identity, abridgment and file layout. A title or shared work ID alone is insufficient. Leave ambiguous pairs separate. Reconsider them on a later import or identity correction.

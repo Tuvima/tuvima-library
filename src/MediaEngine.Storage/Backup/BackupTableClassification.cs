@@ -140,6 +140,8 @@ public static partial class BackupTableClassification
         Catalogue("media_artwork_writeback", "Artwork write-back state for files."),
         Catalogue("media_inspection_holds", "Inspection holds on files."),
         Catalogue("playback_inspection_cache", "Cached file inspection results."),
+        Catalogue("reading_sync_pairs", "Local edition pairs rediscovered from available media."),
+        Catalogue("reading_sync_windows", "Rebuildable local speech checks and passage locations."),
         Catalogue("playback_segments", "Intro, credits and recap segments found in files."),
         Catalogue("file_hash_cache", "Cached file hashes."),
         Catalogue("canonical_values", "Winning metadata values, rebuilt from claims."),

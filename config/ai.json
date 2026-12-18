@@ -3,6 +3,7 @@
   "models_directory": "models",
   "resource_profile": "standard",
   "audio_pack_enabled": false,
+  "reading_sync_speech_enabled": false,
   "idle_unload_seconds": 300,
   "inference_timeout_seconds": 60,
   "reserved_cpu_cores": 2,

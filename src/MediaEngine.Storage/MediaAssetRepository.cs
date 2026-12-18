@@ -225,6 +225,10 @@ public sealed class MediaAssetRepository : IMediaAssetRepository
         {
             // The same file coming back from the Recycle bin gets its people's progress back (delete groups D21).
             RecycleBinPersonalState.Reattach(conn, asset.Id, asset.ContentHash);
+            if (Path.GetExtension(asset.FilePathRoot).ToLowerInvariant() is ".epub" or ".mp3" or ".m4b" or ".m4a")
+            {
+                _db.Signals?.Raise(WorkSignalKeys.ReadingSync);
+            }
         }
 
         return Task.FromResult(changes > 0);

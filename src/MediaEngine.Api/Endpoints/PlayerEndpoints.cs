@@ -23,6 +23,49 @@ public static class PlayerEndpoints
             .WithTags("Player")
             .AddEndpointFilter(new PlayerResourceFailureFilter());
 
+        group.MapGet("/reading-sync/{bookId:guid}/{audioId:guid}", async (
+            Guid bookId, Guid audioId, PlayerCatalogueScope scope,
+            [Microsoft.AspNetCore.Mvc.FromServices] ReadingSyncService sync, CancellationToken ct) =>
+        {
+            await scope.RequireProfileAsync(null, ct);
+            await scope.RequireAssetAsync(bookId, ct);
+            await scope.RequireAssetAsync(audioId, ct);
+            return Results.Ok(sync.Read(bookId, audioId));
+        })
+        .WithName("GetReadingSyncAnchors")
+        .WithSummary("Read verified EPUB word and audio time spans for two accessible assets.")
+        .Produces<ReadingSyncAnchorDto[]>()
+        .RequireClientScope(ClientApiScopes.PlaybackRead);
+
+        group.MapPost("/reading-sync/{bookId:guid}/{audioId:guid}", async (
+            Guid bookId, Guid audioId, long positionMs, PlayerCatalogueScope scope,
+            [Microsoft.AspNetCore.Mvc.FromServices] ReadingSyncService sync, CancellationToken ct) =>
+        {
+            await scope.RequireProfileAsync(null, ct);
+            await scope.RequireAssetAsync(bookId, ct);
+            await scope.RequireAssetAsync(audioId, ct);
+            if (positionMs < 0)
+            {
+                return ApiErrors.BadRequest("The listening position cannot be negative.");
+            }
+
+            var hits = sync.Read(bookId, audioId).Where(x => x.StartMs <= positionMs && positionMs < x.EndMs).ToArray();
+            if (hits.Length > 0)
+            {
+                return Results.Ok(hits);
+            }
+
+            return await sync.RequestAsync(bookId, audioId, positionMs, ct)
+                ? Results.Accepted() : Results.NoContent();
+        })
+        .WithName("CheckReadingSyncPosition")
+        .WithSummary("Check a file-relative listening position or queue a permitted local check without moving progress.")
+        .Produces<ReadingSyncAnchorDto[]>()
+        .Produces(StatusCodes.Status202Accepted)
+        .Produces(StatusCodes.Status204NoContent)
+        .Produces(StatusCodes.Status400BadRequest)
+        .RequireClientScope(ClientApiScopes.PlaybackWrite);
+
         group.MapGet("/capabilities", (PlayerService player) =>
             Results.Ok(player.GetCapabilities()))
         .WithName("GetPlayerCapabilities")
