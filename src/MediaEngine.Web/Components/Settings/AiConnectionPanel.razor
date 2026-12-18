@@ -1,0 +1,216 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Ai
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject NavigationManager Nav
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="ai-panel" aria-label="@Title" data-testid="@($"ai-{Mode}")" aria-busy="@_busy">
+    <h2>@Title</h2>
+    @if (_state is { } state)
+    {
+        @if (Mode == "connections")
+        {
+            @foreach (var service in state.Services)
+            {
+                var id = service.Id.ToString();
+                <div class="ai-row" @key="service.Id">
+                    <div>
+                        <strong>@service.Name</strong> · @(service.Verified ? "Verified" : "Check required")
+                        <p>@(service.Direct ? "llama.cpp" : "LM Studio") · @service.Model</p>
+                        @if (state.LibraryDefault == id)
+                        {
+                            <div><AppLink Href="/settings/ai">@L["AiRoute_Default"]</AppLink></div>
+                        }
+                        @if (Effective == id)
+                        {
+                            <AppLink Href="@PluginPath">@L["AiRoute_By", state.MoodChoice == "inherit" ? L["AiRoute_Inherited"].Value : L["AiRoute_Override"].Value]</AppLink>
+                        }
+                    </div>
+                    <AppButton Label="@L["AiRoute_Manage"].Value" Disabled="_busy" OnClick="@(() => Open(service))" />
+                </div>
+            }
+            @if (!_editing)
+            {
+                <AppButton Label="@L["AiRoute_Add"].Value" OnClick="@(() => Open(null))" />
+            }
+            else
+            {
+                <div class="ai-form">
+                    <AppTextField Label="@L["AiRoute_Service"].Value" @bind-Value="_name" MaxLength="80" />
+                    <AppSelect Label="@L["AiRoute_Type"].Value" Value="@_type" Options="Types" Disabled="@(_id != null)" ValueChanged="@((string? v) => { _type = v; ResetCheck(); })" />
+                    <AppTextField Label="@L["AiRoute_Address"].Value" Value="@_origin" Disabled="@(_id != null)" ValueChanged="@((string? v) => { _origin = v; ResetCheck(); })" HelpText="@L["AiRoute_Help"].Value" />
+                    <AppTextField Label="@L["AiRoute_Access"].Value" InputType="AppInputType.Password" autocomplete="off" Value="@_key" ValueChanged="@((string? v) => { _key = v; ResetCheck(); })" />
+                    <AppButton Label="@L["AiRoute_Check"].Value" Disabled="_busy" OnClick="Check" />
+                    @if (_models.Count > 0)
+                    {
+                        <AppSelect Label="@L["AiRoute_Loaded"].Value" @bind-Value="_model" Options="@_models" Disabled="@(_id != null)" />
+                        <AppCheckbox @bind-Value="_approved" Label="@L["AiRoute_Confirm"].Value" />
+                        <AppButton Label="@L["AiRoute_Sample"].Value" Tone="AppUiTone.Primary" Disabled="@(_busy || !_approved)" OnClick="Connect" />
+                    }
+                    @if (_id != null)
+                    {
+                        <details>
+                            <summary>@L["AiRoute_Disconnect"]</summary>
+                            <p>@L["AiRoute_Pause"]</p>
+                            <AppButton Label="@L["AiRoute_Remove"].Value" Disabled="_busy" OnClick="Disconnect" />
+                        </details>
+                    }
+                    <AppButton Label="@L["AiRoute_Cancel"].Value" Disabled="_busy" OnClick="Close" />
+                </div>
+            }
+        }
+        else if (Mode == "plugin")
+        {
+            <p>@L["AiRoute_MoodStatus", Display(state.MoodChoice), !state.PluginEnabled ? L["AiRoute_Paused"].Value : Status]</p>
+            <details>
+                <summary>@L["AiRoute_Customize"]</summary>
+                <div class="ai-form">
+                    <AppSelect Label="@L["AiRoute_Mood"].Value" Value="@_choice" ValueChanged="Choose" Options="@Choices" />
+                    <AppCheckbox Label="@L["AiRoute_Analysis"].Value" @bind-Value="_analysis" />
+                    @if (External)
+                    {
+                        <AppCheckbox Label="@L["AiRoute_Existing"].Value" Value="_existing" ValueChanged="@((bool value) => { _existing = value; _approved = false; })" />
+                        @Approval()
+                    }
+                    <SettingsSaveBar Saving="_busy" Disabled="@(External && !_approved)" OnSave="Save" />
+                </div>
+            </details>
+        }
+        else
+        {
+            <p>@L["AiRoute_Supported"]</p>
+            <AppSelect Label="@L["AiRoute_Default"].Value" Value="@_choice" ValueChanged="Choose" Options="@Choices" />
+            @if (_choice != state.LibraryDefault)
+            {
+                <p>@(state.MoodChoice == "inherit" ? L["AiRoute_Impact", Display(_choice)] : L["AiRoute_Unchanged"])</p>
+                @if (External) { @Approval() }
+                <SettingsSaveBar Saving="_busy" Disabled="@(External && !_approved)" OnSave="Save" />
+            }
+            <AppLink Href="/settings/connections?from=ai">@(state.Services.Count == 0 ? L["AiRoute_Add"] : L["AiRoute_Services"]) →</AppLink>
+            @if (state.Services.Count > 0)
+            {
+                <h3>@L["AiRoute_Usage"]</h3>
+                @foreach (var service in state.Services)
+                {
+                    <div class="ai-row">
+                        <strong>@service.Name</strong>
+                        <span>
+                            @(service.Requests == 0 ? L["AiRoute_NoneYet"].Value : L["AiRoute_Recent", service.Completed, service.Requests].Value)
+                            @if (service.LastOutcome is not (null or "Completed"))
+                            {
+                                <span> · @service.LastOutcome</span>
+                            }
+                        </span>
+                    </div>
+                }
+            }
+
+        }
+    }
+    @if (_busy || _message != null)
+    {
+        <p role="status">@(_busy ? "Working…" : _message)</p>
+    }
+</section>
+
+@code {
+    [Parameter] public string Mode { get; set; } = "default";
+    [Parameter] public EventCallback Changed { get; set; }
+    private const string PluginPath = "/settings/plugins/tuvima.ai-description-insights";
+    private static readonly AppSelectOption[] Types = [new("studio", "LM Studio"), new("direct", "llama.cpp · Single model")];
+    private string Title => Mode switch { "connections" => "AI services", "plugin" => "AI connection", _ => "AI service" };
+    private AiRoutingSummary? _state;
+    private string? _choice, _message, _name, _origin, _key, _model, _type;
+    private Guid? _id;
+    private bool _busy, _editing, _analysis, _existing, _approved;
+    private IReadOnlyList<AppSelectOption> _models = [];
+    private bool ReturnToAi => new Uri(Nav.Uri).Query == "?from=ai";
+    private string? Effective => _state?.MoodChoice == "inherit" ? _state.LibraryDefault : _state?.MoodChoice;
+    private string Status => Effective switch
+    {
+        "none" => "Choose a default", "off" => "Off", "builtin" => "Built-in",
+        _ => _state!.Services.Any(s => s.Id.ToString() == Effective && s.Verified) ? "Verified" : "Check connection"
+    };
+    private bool External => Guid.TryParse(_choice == "inherit" ? _state?.LibraryDefault : _choice, out _)
+        && (Mode == "plugin" || _state?.MoodChoice == "inherit");
+    private string Display(string? id) => id switch
+    {
+        "none" => "None", "off" => "Off", "builtin" => "Built into Library",
+        "inherit" => $"Library default · {Display(_state!.LibraryDefault)}",
+        _ => _state!.Services.FirstOrDefault(s => s.Id.ToString() == id)?.Name ?? "Disconnected"
+    };
+    private IReadOnlyList<AppSelectOption> Choices =>
+    [
+        .. (Mode == "plugin" ? new[] { new AppSelectOption("inherit", Display("inherit")), new("off", "Off") }
+            : new[] { new AppSelectOption("none", "None") }),
+        new("builtin", "Built into Library"),
+        .. _state!.Services.Select(s => new AppSelectOption(s.Id.ToString(), $"{s.Name} · {s.Model}", Disabled: !s.Verified))
+    ];
+
+    private RenderFragment Approval() => @<AppCheckbox @bind-Value="_approved"
+        Label="@L["AiRoute_Allow", Display(_choice), _existing ? L["AiRoute_All"].Value : L["AiRoute_New"].Value].Value" />;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        if (Mode == "connections" && ReturnToAi && _state?.Services.Count == 0) Open(null);
+    }
+
+    private async Task Load()
+    {
+        _state = await Api.GetAiRoutingAsync();
+        if (_state == null) { _message = L["AiRoute_Unavailable"].Value; return; }
+        _choice = Mode == "plugin" ? _state.MoodChoice : _state.LibraryDefault;
+        _analysis = _state.AnalysisLocal;
+        _existing = _approved = false;
+    }
+
+    private void Choose(string? value) { _choice = value; _approved = _existing = false; _message = null; }
+    private void ResetCheck() { _models = []; _approved = false; _message = null; }
+    private void Open(AiServiceSummary? s)
+    {
+        ResetCheck();
+        _editing = true;
+        _id = s?.Id;
+        _name = s?.Name;
+        _type = s?.Direct == true ? "direct" : "studio";
+        _origin = s?.Origin ?? "http://127.0.0.1:1234";
+        _model = s?.Model;
+        _key = null;
+    }
+    private void Close()
+    {
+        _key = null;
+        _editing = false;
+        if (ReturnToAi) Nav.NavigateTo("/settings/ai");
+    }
+    private Task Check() => Execute(new("check", _state!.Revision, Name: _name, Origin: _origin, Key: _key, Direct: _type == "direct"));
+    private Task Connect() => Execute(new("connect", _state!.Revision, Name: _name, Origin: _origin, Model: _model,
+        Key: _key, Approved: _approved, ServiceId: _id, Direct: _type == "direct"));
+    private Task Disconnect() => Execute(new("remove", _state!.Revision, ServiceId: _id));
+    private Task Save() => Execute(new(Mode == "plugin" ? "features" : "default", _state!.Revision, _choice,
+        _analysis, Approved: _approved, IncludeExisting: _existing));
+
+    private async Task Execute(AiRoutingChange change)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var result = await Api.ChangeAiRoutingAsync(change);
+            _message = result?.Message ?? "Could not reach the Engine.";
+            if (result?.Success != true) return;
+            if (result.Models != null)
+            {
+                _models = result.Models.Select(x => new AppSelectOption(x, x)).ToArray();
+                if (_id == null) _model = result.Models.FirstOrDefault();
+                return;
+            }
+            await Load();
+            await Changed.InvokeAsync();
+            if (_editing) Close();
+        }
+        finally { _busy = false; }
+    }
+}

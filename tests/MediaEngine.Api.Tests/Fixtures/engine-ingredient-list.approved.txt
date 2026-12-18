@@ -1,8 +1,9 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1400 registrations
+# 1404 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
+Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
 Singleton MediaEngine.AI.Infrastructure.AiFeatureGate -> MediaEngine.AI.Infrastructure.AiFeatureGate
@@ -226,6 +227,7 @@ Singleton MediaEngine.Application.EngineLogs.EngineLogLocation -> instance of Me
 Singleton MediaEngine.Application.EngineLogs.ILogExportService -> MediaEngine.Application.EngineLogs.LogExportService
 Singleton MediaEngine.Application.EngineLogs.ITechnicalLogService -> MediaEngine.Application.EngineLogs.TechnicalLogService
 Singleton MediaEngine.Application.Enrichment.CollectionBackfillService -> MediaEngine.Application.Enrichment.CollectionBackfillService
+Singleton MediaEngine.Application.Enrichment.ConnectedMoodRunner -> MediaEngine.Application.Enrichment.ConnectedMoodRunner
 Singleton MediaEngine.Application.Enrichment.DescriptionIntelligenceRunner -> MediaEngine.Application.Enrichment.DescriptionIntelligenceRunner
 Singleton MediaEngine.Application.Enrichment.EnrichmentRefreshScheduleService -> MediaEngine.Application.Enrichment.EnrichmentRefreshScheduleService
 Singleton MediaEngine.Application.Enrichment.SeriesAlignmentRunner -> MediaEngine.Application.Enrichment.SeriesAlignmentRunner
@@ -310,6 +312,7 @@ Singleton MediaEngine.Application.LiveTv.TunerDiscoveryService -> MediaEngine.Ap
 Singleton MediaEngine.Application.LiveTv.UsbTunerService -> MediaEngine.Application.LiveTv.UsbTunerService
 Singleton MediaEngine.Application.LocalAi.AiAdmissionRules -> MediaEngine.Application.LocalAi.AiAdmissionRules
 Singleton MediaEngine.Application.LocalAi.AiConfigurationService -> MediaEngine.Application.LocalAi.AiConfigurationService
+Singleton MediaEngine.Application.LocalAi.AiRoutingService -> MediaEngine.Application.LocalAi.AiRoutingService
 Singleton MediaEngine.Application.LocalAi.IAiAdmissionRules -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.Application.LocalAi.LocalAiEngineRoom -> MediaEngine.Application.LocalAi.LocalAiEngineRoom
 Singleton MediaEngine.Application.LocalAi.PluginAiBudget -> MediaEngine.Application.LocalAi.PluginAiBudget
@@ -1189,6 +1192,7 @@ Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeStructuredDiscovery
 Singleton MediaEngine.Providers.Workers.WikidataBridge.BridgeWorkRouter -> MediaEngine.Providers.Workers.WikidataBridge.BridgeWorkRouter
 Singleton MediaEngine.Providers.Workers.WikidataBridgeWorker -> MediaEngine.Providers.Workers.WikidataBridgeWorker
 Singleton MediaEngine.Storage.AccountRepository -> MediaEngine.Storage.AccountRepository
+Singleton MediaEngine.Storage.AiRoutingRepository -> MediaEngine.Storage.AiRoutingRepository
 Singleton MediaEngine.Storage.ApplicationWebhookRepository -> MediaEngine.Storage.ApplicationWebhookRepository
 Singleton MediaEngine.Storage.Backup.BackupRestoreRepository -> MediaEngine.Storage.Backup.BackupRestoreRepository
 Singleton MediaEngine.Storage.Backup.IBackupPortableValueCodec -> MediaEngine.Api.Security.DataProtectionBackupPortableValueCodec

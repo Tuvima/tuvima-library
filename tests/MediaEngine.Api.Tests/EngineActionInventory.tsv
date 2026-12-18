@@ -90,6 +90,8 @@ POST	/ai/models/{role}/load	dashboard
 POST	/ai/models/{role}/unload	dashboard
 GET	/ai/profile	dashboard
 GET	/ai/resources	dashboard
+GET	/ai/routing	dashboard
+POST	/ai/routing	dashboard
 GET	/ai/status	dashboard
 GET	/ai/usage	dashboard
 DELETE	/api/v1/activity/	dashboard

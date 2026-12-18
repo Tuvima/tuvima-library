@@ -365,6 +365,11 @@ public sealed class CanonicalValueRepository : ICanonicalValueRepository, IAiFea
 
         return await _db.ExecuteWriteAsync((conn, tx, innerCt) =>
         {
+            if (request.Guard is { } guard && (guard.Work != request.EntityId || !AiRoutingRepository.StillAllowed(conn, tx, guard)))
+            {
+                return new AiFeatureWriteResult(AiFeatureStatus.Protected, [], [], true);
+            }
+
             var previous = LoadAiFeatureState(conn, tx, request.EntityId, request.FeatureKey);
             if (previous is not null
                 && previous.Attempts == 0

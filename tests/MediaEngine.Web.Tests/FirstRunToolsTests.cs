@@ -602,12 +602,14 @@ public sealed class FirstRunToolsTests : AsyncBunitContext
     public void LocalAiRuntimePage_HoldsTheResourceProfileRuntimeSettingsAndDiagnostics()
     {
         var models = Render<LocalAiSettingsTab>(parameters => parameters.Add(p => p.Subsection, "status"));
-        models.WaitForAssertion(() => Assert.Contains("Resource profile", models.Markup, StringComparison.Ordinal));
+        models.WaitForAssertion(() => Assert.Contains("Library default", models.Markup, StringComparison.Ordinal));
+        Assert.DoesNotContain("Resource profile", models.Markup, StringComparison.Ordinal);
         Assert.Empty(models.FindAll("[data-testid=local-ai-runtime]"));
 
         var cut = Render<LocalAiSettingsTab>(parameters => parameters.Add(p => p.Subsection, "advanced"));
 
         cut.WaitForAssertion(() => Assert.Contains("Runtime settings", cut.Find("[data-testid=local-ai-runtime]").TextContent, StringComparison.Ordinal));
+        Assert.Contains("Resource profile", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Runtime diagnostics", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("Invalidate benchmark", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("AI features are plugins", cut.Markup, StringComparison.Ordinal);
