@@ -74,9 +74,17 @@ public static class HdrScreen
                     return null;
                 }
 
+                // Profile 5 has no compatible base layer, even if a file carries contradictory metadata.
+                if (probe.DolbyVisionProfile == 5)
+                {
+                    return new HdrToneMapNeed(format);
+                }
+
                 return probe.DolbyVisionBaseCompatibility switch
                 {
                     2 => null,
+                    // Profile 7 signals its Blu-ray HDR10 base with compatibility id 6.
+                    6 when probe.DolbyVisionProfile == 7 => shows.Contains(Hdr10) ? null : new HdrToneMapNeed(format, "HDR10"),
                     1 => shows.Contains(Hdr10) ? null : new HdrToneMapNeed(format, "HDR10"),
                     4 => shows.Contains(Hlg) ? null : new HdrToneMapNeed(format, "HLG"),
                     _ => new HdrToneMapNeed(format),
