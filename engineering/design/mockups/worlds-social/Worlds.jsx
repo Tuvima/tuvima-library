@@ -1,42 +1,12 @@
+import { Alignment } from "./Alignment.jsx";
+import { Discovery, discoveryPage, Neighbors, Portrait } from "./Discovery.jsx";
+import { book, initial, initials, snapshot } from "./release.js";
+import { graph } from "./catalog.js";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Wordmark } from "@social/Wordmark";
 import * as glyphs from "@social/Icons";
 
-const book = "Leviathan Wakes";
-const initial = [
-    [
-        "James Holden",
-        "Executive officer",
-        "Helps run the ship and leads the team sent to investigate a distress signal.",
-    ],
-    [
-        "Naomi Nagata",
-        "Chief engineer",
-        "Oversees engineering aboard the Canterbury and works closely with Amos.",
-    ],
-    [
-        "Amos Burton",
-        "Crew member",
-        "Works alongside Naomi on the ship’s equipment. His precise job title is under review.",
-    ],
-    [
-        "Alex Kamal",
-        "Pilot",
-        "Flies the shuttle that takes the team to investigate the signal.",
-    ],
-    [
-        "Shed Garvey",
-        "Medic",
-        "Cares for the crew and joins the team sent out in the Knight.",
-    ],
-].map(([name, role, bio], id) => ({
-    id,
-    name,
-    role,
-    bio,
-    source: "Chapter 1 · Holden",
-}));
 const people = ["Mira Chen", "Owen Bell", "Leah Kim", "Ravi Shah"];
 const colors = [
     "#3e6994",
@@ -89,11 +59,6 @@ const face = (name, i = 0) => (
             .slice(0, 2)}
     </span>
 );
-const initials = {
-    name: "Canterbury",
-    type: "Ice hauler",
-    about: "The Canterbury hauls ice from Saturn’s rings to the Belt. On a routine run, its crew picks up a distress signal from the Scopuli.",
-};
 function Btn({ children, primary, ico, onClick, disabled = false }) {
     return (
         <button
@@ -120,7 +85,8 @@ function Panel({ title, action, children }) {
     );
 }
 function App() {
-    const [page, setPage] = useState(location.hash.slice(1) || "Crew");
+    const [art, setArt] = useState("withart");
+    const [page, setPage] = useState(location.hash.slice(1) || "Explore");
     const [crew, setCrew] = useState(initial),
         [ship, setShip] = useState(initials);
     const [user, U] = useState(0),
@@ -132,7 +98,6 @@ function App() {
         [query, S] = useState("");
     const [follows, F] = useState({}),
         follow = follows[user],
-        [linked, L] = useState(false),
         [notice, N] = useState("");
     const [posts, P] = useState([
         { u: 1, text: "Should we list Holden’s TV assignment here?" },
@@ -147,7 +112,7 @@ function App() {
         [pendingRole, H] = useState("");
     useEffect(() => {
         const change = () => {
-            setPage(location.hash.slice(1) || "Crew");
+            setPage(location.hash.slice(1) || "Explore");
             N("");
             R("");
             window.scrollTo(0, 0);
@@ -354,20 +319,15 @@ function App() {
     }
     function download() {
         if (!earned) return;
-        const obj = {
-            preview: true,
-            world: "The Expanse",
-            continuity: "Novels",
-            work: book,
-            revision: rev,
-            ship,
-            crew: crew.map(({ id, name, role, source }) => ({
-                id,
-                name,
-                role,
-                source,
-            })),
-        };
+        let obj;
+        try {
+            obj = snapshot(crew, ship, rev);
+        } catch {
+            N(
+                "Check the text fields. Links and embedded media cannot be exported.",
+            );
+            return;
+        }
         const link = document.createElement("a");
         link.href = URL.createObjectURL(
             new Blob([JSON.stringify(obj, null, 2)], {
@@ -404,17 +364,19 @@ function App() {
             <div className="wcommunity">
                 <span>{icon("Globe", 26)}</span>Worlds
             </div>
-            {nav("Explore", "Explore Worlds", "Explore")}
-            {nav("Discussion", "Discussions", "Message")}
+            {nav("Explore", "Discover Worlds", "Explore")}
+            {nav("Saved", "Saved Worlds", "Bookmark")}
             {nav("Review", "Review changes", "Scales")}
             {nav("Mine", "My contributions", "Pen")}
             <hr />
             <div className="label">The Expanse</div>
             {nav("Expanse", "World overview", "Globe")}
-            {nav("Crew", ship.name, "Beacon")}
             {nav("Characters", "Characters", "People")}
-            {nav("Sources", "Sources", "Book")}
-            {nav("History", "History", "Clock")}
+            {nav("Factions", "Factions", "Shield")}
+            {nav("Ships", "Ships", "Beacon")}
+            {nav("Places", "Places", "Pin")}
+            {nav("Relationships", "Relationships", "Shared")}
+            {nav("Coverage", "Media coverage", "Book")}
             <hr />
             {nav("Export", "Download JSON", "ArrowDown")}
             {nav("Library", "Connect Library", "Link")}
@@ -432,17 +394,28 @@ function App() {
     const crumbs = (
         <nav className="wcrumb">
             <a href="#Explore">Worlds</a>
-            {icon("ChevronRight", 16)}
-            <a href="#Expanse">The Expanse</a>
-            {![
-                "Explore",
-                "Expanse",
-                "Search",
-                "Export",
-                "Library",
-                "TV",
-            ].includes(page) && (
+            {page !== "Explore" && (
                 <>
+                    {icon("ChevronRight", 16)}
+                    {[
+                        "Saved",
+                        "Tolkien",
+                        "Ferrari",
+                        "Search",
+                        "Persona",
+                    ].includes(page) ? (
+                        <span>
+                            {page === "Tolkien" ? "Middle-earth" : page}
+                        </span>
+                    ) : (
+                        <a href="#Expanse">The Expanse</a>
+                    )}
+                </>
+            )}
+            {tabs.includes(page) && (
+                <>
+                    {icon("ChevronRight", 16)}
+                    <a href="#Ships">Ships</a>
                     {icon("ChevronRight", 16)}
                     <a href="#Crew">{ship.name}</a>
                 </>
@@ -487,7 +460,11 @@ function App() {
         >
             {crew.map((c, j) => (
                 <a key={c.id} className="wrow" href={"#Person" + j}>
-                    {face(c.name, j)}
+                    {art === "withart" && j < 5 ? (
+                        <Portrait index={j} />
+                    ) : (
+                        face(c.name, j)
+                    )}
                     <span>
                         {c.name}
                         <small>{c.role}</small>
@@ -665,8 +642,32 @@ function App() {
         if (page === "Edit" && !draft) start();
         if (page === "Preview" && !draft) go("Crew");
     }, [page]);
+    const model = graph(crew, ship);
+    const [lists, setLists] = useState({});
+    const saved = lists[user] || [];
+    const toggle = (id) =>
+        setLists({
+            ...lists,
+            [user]: saved.includes(id)
+                ? saved.filter((x) => x !== id)
+                : [...saved, id],
+        });
     let content;
-    if (tabs.includes(page))
+    if (discoveryPage(page) || (page !== "Crew" && model.find(page)))
+        content = (
+            <Discovery
+                page={page}
+                model={model}
+                query={query}
+                S={S}
+                art={art}
+                saved={saved}
+                toggle={toggle}
+                Panel={Panel}
+                rev={rev}
+            />
+        );
+    else if (tabs.includes(page))
         content = (
             <>
                 <section className="whero">
@@ -720,170 +721,12 @@ function App() {
                 </div>
             </>
         );
-    else if (
-        ["Explore", "Expanse", "Characters", "TV", "Search"].includes(page)
-    ) {
-        const hits = [
-            ["The Expanse", "World · Novels and television", "Expanse"],
-            [ship.name, ship.type + " · Novels", "Crew"],
-            [book, "Book · Novel continuity", "Sources"],
-            ["Dulcinea", "Television · Season 1", "TV"],
-            ...crew.map((c, j) => [c.name, c.role, "Person" + j]),
-        ].filter((x) =>
-            x.slice(0, 2).join(" ").toLowerCase().includes(query.toLowerCase()),
-        );
+    else if (page === "TV") {
         content = (
             <>
-                <h1>
-                    {
-                        {
-                            Explore: "Explore Worlds",
-                            Expanse: "The Expanse",
-                            Characters: "Characters",
-                            TV: "The television pilot",
-                            Search: "Search Worlds",
-                        }[page]
-                    }
-                </h1>
-                {page === "Search" ? (
-                    <Panel title="Search results">
-                        <input
-                            aria-label="Search entries"
-                            placeholder="Search ships, characters and titles"
-                            type="search"
-                            value={query}
-                            onChange={(e) => S(e.target.value)}
-                        />
-                        {hits.length === 0 && (
-                            <p>No match in this example World.</p>
-                        )}
-                        {hits.map(([n, t, p]) => (
-                            <a key={n} className="wrow" href={"#" + p}>
-                                <span>
-                                    {n}
-                                    <small>{t}</small>
-                                </span>
-                                {icon("ChevronRight")}
-                            </a>
-                        ))}
-                    </Panel>
-                ) : page === "TV" ? (
-                    sources
-                ) : page === "Characters" ? (
-                    roster
-                ) : (
-                    <>
-                        <a
-                            className="whero"
-                            href={page === "Explore" ? "#Expanse" : "#Crew"}
-                        >
-                            <div className="wheroInner">
-                                <span className="wtag">
-                                    {page === "Explore"
-                                        ? "Featured world"
-                                        : "Featured ship · Novels"}
-                                </span>
-                                <h2>
-                                    {page === "Explore"
-                                        ? "The Expanse"
-                                        : ship.name}
-                                </h2>
-                                <span className="wsub">
-                                    {page === "Explore"
-                                        ? "James S. A. Corey"
-                                        : ship.type}
-                                </span>
-                                <b className="wref">
-                                    {page === "Explore"
-                                        ? "Explore World"
-                                        : "Meet the crew"}{" "}
-                                    →
-                                </b>
-                            </div>
-                        </a>
-                        <div className="wcols" style={{ marginTop: 20 }}>
-                            <div className="wstack">
-                                <Panel title="Explore this World">
-                                    {[
-                                        [
-                                            "Crew",
-                                            ship.name,
-                                            "Ships · " + ship.type,
-                                        ],
-                                        [
-                                            "Characters",
-                                            "Characters",
-                                            crew.length + " crew profiles",
-                                        ],
-                                        ["Sources", book, "Novels"],
-                                        [
-                                            "TV",
-                                            "Dulcinea",
-                                            "Television adaptation",
-                                        ],
-                                    ].map(([p, n, t]) => (
-                                        <a
-                                            key={p}
-                                            className="wrow"
-                                            href={"#" + p}
-                                        >
-                                            <span>
-                                                {n}
-                                                <small>{t}</small>
-                                            </span>
-                                            {icon("ChevronRight")}
-                                        </a>
-                                    ))}
-                                </Panel>
-                                {page === "Expanse" && roster}
-                            </div>
-                            <aside className="wstack">
-                                <Panel title="Take it home">
-                                    <p>
-                                        Import a snapshot by hand or connect a
-                                        Library with Tuvima+.
-                                    </p>
-                                    <div className="wbuttons">
-                                        <Btn
-                                            ico="ArrowDown"
-                                            onClick={() => go("Export")}
-                                        >
-                                            Download JSON
-                                        </Btn>
-                                        <Btn onClick={() => go("Library")}>
-                                            Connect Library
-                                        </Btn>
-                                    </div>
-                                </Panel>
-                            </aside>
-                        </div>
-                    </>
-                )}
+                <h1>Dulcinea · S1 E1</h1>
+                {sources}
             </>
-        );
-    } else if (/^Person\d+$/.test(page) && crew[+page.slice(6)]) {
-        const c = crew[+page.slice(6)];
-        content = (
-            <div className="wcols">
-                <Panel>
-                    <h1>{c.name}</h1>
-                    <p>{c.bio}</p>
-                    <h3>Relationships</h3>
-                    <a className="wrow" href="#Crew">
-                        {icon("Globe")}
-                        <span>
-                            {ship.name}
-                            <small>{c.role} · Novels</small>
-                        </span>
-                        {icon("ChevronRight")}
-                    </a>
-                    <p>Evidence · {c.source}</p>
-                    <Btn onClick={() => start(true)} ico="Pen">
-                        Edit crew assignment
-                    </Btn>
-                </Panel>
-                {side}
-            </div>
         );
     } else if (page === "Edit" && draft) {
         const field = (obj, key, text, save, multi = false) => (
@@ -1281,8 +1124,9 @@ function App() {
                         {page === "Export" ? (
                             <>
                                 <p>
-                                    Revision {rev} · Novels · {crew.length} crew
-                                    entries
+                                    Revision {rev} · Text details and
+                                    relationships only. No images or image
+                                    links.
                                 </p>
                                 {earned ? (
                                     <>
@@ -1314,21 +1158,7 @@ function App() {
                                 )}
                             </>
                         ) : plus ? (
-                            <>
-                                <h3>Home Library</h3>
-                                <p>
-                                    {linked
-                                        ? "Connected · Revision " +
-                                          rev +
-                                          " · One book and one audiobook matched."
-                                        : "Allow this simulated server to match public title identifiers and receive approved revisions."}
-                                </p>
-                                <Btn primary onClick={() => L(!linked)}>
-                                    {linked
-                                        ? "Disconnect preview"
-                                        : "Authorize preview server"}
-                                </Btn>
-                            </>
+                            <Alignment rev={rev} />
                         ) : (
                             <p>
                                 Tuvima+ lets a linked server automatically match
@@ -1445,15 +1275,30 @@ function App() {
                     ))}
                 </aside>
                 <aside className="side-nav community-nav">{links}</aside>
-                <main className="page page-wide worlds">
+                <main className={"page page-wide worlds " + art}>
                     <div className="wbread">
                         {crumbs}
+                        <label className="arttoggle">
+                            {icon("Image", 16)}
+                            <select
+                                aria-label="Artwork preview"
+                                value={art}
+                                onChange={(e) => setArt(e.target.value)}
+                            >
+                                <option value="withart">Concept art</option>
+                                <option value="cast23">Library first</option>
+                                <option value="plain23">No artwork</option>
+                            </select>
+                        </label>
                         <a className="preview" href="#Persona">
                             Preview · {people[user].split(" ")[0]}{" "}
                             {icon("ChevronDown", 16)}
                         </a>
                     </div>
                     {content}
+                    {tabs.includes(page) && (
+                        <Neighbors model={model} node={model.find("Crew")} />
+                    )}
                 </main>
             </div>
             {notice && (
@@ -1463,17 +1308,21 @@ function App() {
             )}
             <nav className="bottom-bar">
                 <ul>
-                    {["Explore", "Crew", "Edit", "Review", "Persona"].map(
+                    {["Explore", "Expanse", "Search", "Review", "Persona"].map(
                         (p, j) => (
                             <li key={p}>
                                 <a
                                     className="bottom-item"
-                                    href={"#" + p}
+                                    href={
+                                        j === 2 && tabs.includes(page)
+                                            ? "#Edit"
+                                            : "#" + p
+                                    }
                                     aria-current={
                                         p === page ? "page" : undefined
                                     }
                                     onClick={(e) => {
-                                        if (j === 2) {
+                                        if (j === 2 && tabs.includes(page)) {
                                             e.preventDefault();
                                             start();
                                         }
@@ -1482,8 +1331,10 @@ function App() {
                                     {icon(
                                         [
                                             "Explore",
-                                            "People",
-                                            "Pen",
+                                            "Globe",
+                                            tabs.includes(page)
+                                                ? "Pen"
+                                                : "Search",
                                             "Scales",
                                             "Person",
                                         ][j],
@@ -1493,8 +1344,10 @@ function App() {
                                         {
                                             [
                                                 "Worlds",
-                                                "Crew",
-                                                "Edit",
+                                                "World",
+                                                tabs.includes(page)
+                                                    ? "Edit"
+                                                    : "Search",
                                                 "Review",
                                                 "You",
                                             ][j]

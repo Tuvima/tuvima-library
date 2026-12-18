@@ -537,3 +537,699 @@ hr {
         flex-wrap: wrap;
     }
 }
+
+/* Discovery, directories, relationship browser and source coverage. */
+.worlds .arttoggle,
+.worlds .dhead,
+.worlds .dhead a,
+.tags23,
+.dchips,
+.dtools,
+.gap23,
+.dtools label,
+.branch23,
+.focus23,
+.banner23 .bcopy > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.worlds .arttoggle {
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12px;
+    border: 0;
+    background: transparent;
+    padding: 6px;
+    margin-left: auto;
+}
+.arttoggle select {
+    width: auto;
+    font-size: 13px;
+    padding: 4px 8px;
+    min-height: 34px;
+}
+.dhead {
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+.dhead h1,
+.dhead h2,
+.discovery23 h1 {
+    margin: 0;
+}
+.dhead h1 {
+    letter-spacing: -0.025em;
+}
+.dhead a {
+    font-size: 13px;
+    font-weight: 550;
+    flex-shrink: 0;
+}
+.banner23,
+.cover23,
+.dship {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 14px;
+}
+.banner23 {
+    min-height: clamp(275px, 22vw, 355px);
+    display: flex;
+    align-items: center;
+    background: #071721;
+    color: white;
+    padding: 32px 4%;
+}
+.art23,
+.banner23::after,
+.dship::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+}
+.art23 {
+    background-image: url(panels.webp);
+    background-position: center top;
+    background-size: 100% 300%;
+    display: grid;
+    place-items: center;
+    color: #ffffff94;
+}
+.valley .art23 {
+    background-position: center 50%;
+}
+.road .art23 {
+    background-position: center bottom;
+}
+.art23 svg {
+    display: none;
+}
+.banner23::after {
+    content: "";
+    background: linear-gradient(
+        90deg,
+        #041116e8,
+        #06141ca6 37%,
+        transparent 75%
+    );
+}
+.bcopy {
+    max-width: 54%;
+}
+.bcopy > span {
+    color: #9beaf5;
+    font-size: 13px;
+    font-weight: 600;
+}
+.banner23 :is(h1, h2) {
+    font-size: clamp(32px, 3.25vw, 52px);
+    letter-spacing: -0.045em;
+    line-height: 1.12;
+    margin: 9px 0 12px;
+}
+.banner23 h2 a {
+    color: white;
+}
+.banner23 p {
+    font-size: 15px;
+    max-width: 420px;
+    line-height: 1.55;
+    color: #eff6fa;
+    text-shadow: 0 1px 4px #000;
+}
+.banner23 .btn {
+    background: white;
+    color: #10161a;
+    border: none;
+    font-size: 14px;
+    min-height: 40px;
+    padding: 10px 16px;
+    margin-top: 20px;
+}
+.worlds .banner23 .btn:hover {
+    text-decoration: none;
+    background: #b8edf1;
+}
+.save23 {
+    display: grid;
+    place-items: center;
+    color: white;
+    border: 1px solid #ffffff66;
+    background: #050c17bd;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    position: absolute;
+    right: 16px;
+    top: 16px;
+}
+.save23[aria-pressed="true"],
+.save23:hover {
+    background: var(--accent);
+    color: white;
+}
+.dsection {
+    margin-top: 26px;
+}
+.dchips,
+.dtools,
+.tags23 {
+    flex-wrap: wrap;
+}
+.dchips {
+    margin-bottom: 16px;
+}
+.dchips button,
+.tags23 span {
+    background: var(--surface-raised);
+    font: inherit;
+    line-height: 1.2;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    color: var(--text);
+    padding: 9px 16px;
+}
+.dchips button:hover {
+    border-color: var(--highlight);
+}
+.dchips button[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: var(--highlight);
+    color: var(--highlight);
+}
+.tags23 {
+    margin-top: 20px;
+    gap: 6px;
+}
+.tags23 span {
+    background: #071722a6;
+    color: white;
+    border-color: #ffffff61;
+    padding: 6px 10px;
+    font-size: 12px;
+}
+.covers23,
+.dhalves {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+.cover23 {
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+}
+.cover23 a {
+    display: block;
+    color: var(--text);
+}
+.cover23:hover,
+.people23 a:hover,
+.dship:hover {
+    outline: 2px solid var(--highlight);
+}
+.worlds .cover23 a:hover,
+.worlds .people23 a:hover,
+.worlds .dship:hover {
+    text-decoration: none;
+}
+.dimage {
+    position: relative;
+    aspect-ratio: 3;
+    overflow: hidden;
+    isolation: isolate;
+}
+.covertext {
+    padding: 14px 18px;
+}
+.covertext b {
+    font-size: 18px;
+}
+.covertext small,
+.people23 small,
+.focus23 small,
+.coverage23 small,
+.branch23 small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 400;
+    margin-top: 4px;
+}
+.people23 {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 13px;
+}
+.people23 a {
+    display: flex;
+    flex-direction: column;
+    color: var(--text);
+    border-radius: 10px;
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    overflow: hidden;
+}
+.people23 b {
+    margin: 11px 10px 0;
+    line-height: 1.25;
+    font-weight: 600;
+}
+.people23 small {
+    margin: 4px 10px 13px;
+    font-size: 12px;
+}
+.portrait23,
+.sigil23 {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--highlight);
+}
+.portrait23 {
+    background-image: url(portraits.webp);
+    background-size: 300% 200%;
+}
+.portrait23 i {
+    display: none;
+    font-style: normal;
+    font-weight: 600;
+}
+.worlds .wrow .portrait23,
+.worlds .wrow .sigil23 {
+    flex: 0 0 auto;
+}
+.people23 :is(.portrait23, .sigil23) {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 0;
+}
+.profile23 :is(.portrait23, .sigil23) {
+    width: 90px;
+    height: 90px;
+    border-radius: 12px;
+}
+.sigil23.Helix {
+    color: #fdcc8d;
+    background: #432f1a;
+}
+.sigil23.OPA {
+    color: #90ecdb;
+    background: #193b39;
+}
+.sigil23.Crew {
+    background: url(ship.webp) 81% center/cover;
+}
+.dship {
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    padding: 18px;
+    color: white;
+    background:
+        linear-gradient(0deg, #060c18ec, transparent 82%),
+        url(ship.webp) center/cover;
+    height: 190px;
+}
+.dship b {
+    font-size: 22px;
+}
+.dship small {
+    font-size: 14px;
+    color: white;
+}
+.dship span {
+    color: #a2eaf6;
+    margin-top: 8px;
+}
+.dhalves .wbox {
+    min-height: 190px;
+}
+.dnav {
+    flex-wrap: wrap;
+    gap: 0 20px;
+}
+.dnav a {
+    font-size: 14px;
+}
+.dtools {
+    gap: 16px;
+    justify-content: space-between;
+}
+.dtools label {
+    font-size: 13px;
+}
+.dtools select {
+    flex: 1;
+    width: auto;
+}
+.dmap {
+    display: grid;
+    grid-template-columns: 28% 1fr;
+    align-items: center;
+    padding: 18px 0;
+}
+.focus23 {
+    flex-direction: column;
+    background: var(--accent-soft);
+    border: 1px solid var(--highlight);
+    border-radius: 14px;
+    padding: 22px 10px;
+    text-align: center;
+    position: relative;
+}
+.focus23 .sigil23,
+.focus23 .portrait23 {
+    width: 74px;
+    height: 74px;
+}
+.branches23 {
+    padding-left: 36px;
+}
+.worlds .branch23 {
+    position: relative;
+    padding: 10px 12px;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    gap: 12px;
+}
+.branch23 + .branch23 {
+    margin-top: 10px;
+}
+.branch23 > span:first-child {
+    flex: 1;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+.branch23 > b {
+    flex: 1;
+}
+.branch23::before,
+.branch23::after,
+.focus23:after {
+    position: absolute;
+    content: "";
+    border-color: var(--border-strong);
+    border-style: solid;
+    border-width: 0;
+}
+.branch23::before,
+.focus23:after {
+    width: 19px;
+    top: 50%;
+    border-top-width: 1px;
+}
+.branch23::before {
+    left: -19px;
+}
+.focus23:after {
+    right: -19px;
+}
+.branch23::after {
+    border-left-width: 1px;
+    top: -7px;
+    bottom: -7px;
+    left: -19px;
+}
+.branch23:first-child:after {
+    top: 50%;
+}
+.branch23:last-child:after {
+    bottom: 50%;
+}
+.branches23 p {
+    padding: 15px;
+}
+.coverage23 details + details {
+    border-top: 1px solid var(--border);
+}
+.coverage23 summary {
+    cursor: pointer;
+    display: grid;
+    grid-template-columns: 1fr 2fr 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 0;
+    list-style: none;
+}
+.coverage23 em {
+    font-size: 13px;
+    color: var(--highlight);
+    font-style: normal;
+}
+.coverage23 details[open] summary svg {
+    transform: rotate(180deg);
+}
+.coverage23 details > div {
+    padding: 16px;
+    background: var(--surface);
+    border-radius: 8px;
+}
+.gap23 {
+    margin: 14px 0;
+    font-size: 14px;
+}
+.muted23 {
+    color: var(--text-muted);
+}
+.worlds .gap23 input {
+    margin: 0;
+}
+.plain23 .art23,
+.plain23 .dship,
+.plain23 .whero,
+.plain23 .sigil23.Crew {
+    background: linear-gradient(130deg, #172034, #155569);
+}
+.plain23 .art23 svg {
+    display: block;
+}
+.plain23 .banner23 .art23 {
+    justify-items: end;
+    padding-right: 12%;
+}
+.plain23 .valley .art23 {
+    background: linear-gradient(130deg, #20312b, #346048);
+}
+.plain23 .road .art23 {
+    background: linear-gradient(130deg, #482124, #974933);
+}
+.plain23 .portrait23,
+.cast23 .portrait23 {
+    background-image: none;
+}
+.plain23 .portrait23 i,
+.cast23 .portrait23 i {
+    display: block;
+}
+.plain23 .sigil23.Crew::before {
+    content: "C";
+}
+@media (max-width: 1200px) {
+    .people23 {
+        grid-template-columns: repeat(3, 1fr);
+    }
+    .banner23 .art23 {
+        background-size: auto 300%;
+        background-position-x: 74%;
+    }
+    .bcopy {
+        max-width: 66%;
+    }
+}
+@media (max-width: 840px) {
+    .arttoggle select {
+        min-height: 40px;
+    }
+    .preview {
+        display: none;
+    }
+    .worlds .dnav {
+        flex-wrap: wrap;
+        gap: 0 14px;
+    }
+    .dnav a {
+        padding: 11px 0;
+    }
+    .worlds .wcrumb {
+        flex: 1;
+    }
+    .dtools label {
+        width: 100%;
+    }
+    .worlds .dchips button {
+        min-height: 42px;
+    }
+}
+@media (max-width: 660px) {
+    .covers23,
+    .dhalves {
+        grid-template-columns: 1fr;
+    }
+    .dhead h1 {
+        font-size: 22px;
+    }
+    .worlds .arttoggle {
+        padding: 0;
+    }
+    .arttoggle > svg {
+        display: none;
+    }
+    .arttoggle select {
+        max-width: 118px;
+        font-size: 12px;
+    }
+    .dchips {
+        gap: 6px;
+    }
+    .worlds .dchips button {
+        font-size: 13px;
+        padding: 8px 11px;
+    }
+    .banner23 {
+        align-items: end;
+        min-height: 320px;
+        padding: 18px;
+    }
+    .banner23::after {
+        background: linear-gradient(
+            0deg,
+            #041116 10%,
+            #041116e0 40%,
+            transparent 90%
+        );
+    }
+    .banner23 .art23 {
+        bottom: auto;
+        height: 180px;
+        background-position-x: 86%;
+        mask-image: linear-gradient(black 74%, transparent);
+    }
+    .banner23 p {
+        font-size: 14px;
+    }
+    .bcopy {
+        max-width: 100%;
+    }
+    .people23 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .dmap {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+    .focus23 {
+        padding: 12px;
+    }
+    .focus23:after {
+        display: none;
+    }
+    .branches23 {
+        padding-left: 20px;
+    }
+    .branch23 > span:first-child {
+        max-width: 30%;
+    }
+    .worlds .branch23 {
+        gap: 6px;
+        padding: 9px 7px;
+    }
+    .coverage23 summary {
+        grid-template-columns: 1fr auto;
+    }
+    .coverage23 summary span {
+        grid-area: 2/1;
+    }
+    .coverage23 summary em {
+        grid-area: 1/2;
+    }
+    .coverage23 summary svg {
+        grid-area: 2/2;
+        justify-self: end;
+    }
+    .worlds .coverage23 dl {
+        grid-template-columns: 1fr;
+    }
+    .tags23 span {
+        font-size: 11px;
+    }
+    .tags23 {
+        gap: 5px;
+    }
+    .save23 {
+        width: 44px;
+        height: 44px;
+        top: 10px;
+        right: 10px;
+    }
+}
+
+.stats23 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+.stats23 small:first-child {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+.stats23 svg {
+    color: var(--highlight);
+}
+.stats23 h2 {
+    font-size: 25px;
+    margin-top: 8px !important;
+}
+.stats23 .wbox small:last-child {
+    margin-top: 5px !important;
+}
+.worlds .wbox label.gap23 {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+.worlds .wbox .gap23 input {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    padding: 0;
+}
+.worlds .dnav a svg {
+    vertical-align: middle;
+    margin-right: 4px;
+}
+@media (max-width: 660px) {
+    .stats23 {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+    .stats23 .wbox {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 4px;
+        padding: 12px;
+    }
+    .stats23 .wbox h2 {
+        font-size: 18px;
+        margin: 0 !important;
+    }
+    .stats23 .wbox small:last-child {
+        grid-column: 1/-1;
+    }
+}
+.worlds .dnav a {
+    white-space: nowrap;
+}
