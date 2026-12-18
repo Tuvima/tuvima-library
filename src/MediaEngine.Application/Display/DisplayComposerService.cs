@@ -283,7 +283,8 @@ public sealed partial class DisplayComposerService
         var visibleHeroes = home.Spotlights.Where(hero => !excluded.Contains(hero.Id ?? hero.WorkId ?? Guid.Empty)).ToList();
         return home with
         {
-            Hero = visibleHeroes.FirstOrDefault(), Spotlights = visibleHeroes,
+            Hero = visibleHeroes.FirstOrDefault(),
+            Spotlights = visibleHeroes,
             Shelves = home.Shelves.Select(shelf => shelf with { Items = shelf.Items.Where(card => !excluded.Contains(card.Id)).ToList() })
                 .Where(shelf => shelf.Items.Count > 0).ToList(),
             Catalog = home.Catalog.Where(card => !excluded.Contains(card.Id)).ToList(),

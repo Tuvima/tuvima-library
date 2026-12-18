@@ -21,7 +21,10 @@ public sealed class ViewDocumentFilterState
     public Guid? CorrespondentId
     {
         get => CorrespondentIds.Count == 1 ? CorrespondentIds.Single() : null;
-        set { CorrespondentIds.Clear(); if (value.HasValue)
+        set
+        {
+            CorrespondentIds.Clear();
+            if (value.HasValue)
             {
                 CorrespondentIds.Add(value.Value);
             }
@@ -31,7 +34,10 @@ public sealed class ViewDocumentFilterState
     public Guid? DocumentTypeId
     {
         get => DocumentTypeIds.Count == 1 ? DocumentTypeIds.Single() : null;
-        set { DocumentTypeIds.Clear(); if (value.HasValue)
+        set
+        {
+            DocumentTypeIds.Clear();
+            if (value.HasValue)
             {
                 DocumentTypeIds.Add(value.Value);
             }

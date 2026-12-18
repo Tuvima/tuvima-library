@@ -531,6 +531,9 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
             ["can_edit"] = "false",
             ["can_share"] = "false",
             ["can_delete"] = "false",
+            // Paired clients see the published name, without the original title or visibility controls.
+            ["source_name"] = "null",
+            ["can_manage_visibility"] = "false",
             ["can_rename"] = "false",
             ["can_toggle_global"] = "false",
         };
@@ -1246,6 +1249,7 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
         builder.Services.AddScoped<UniversePageReadService>();
         builder.Services.AddSingleton<UniverseLinkCache>();
         builder.Services.AddSingleton<DisplayShelfBuilder>();
+        builder.Services.AddSingleton<CollectionPresentationRepository>();
         builder.Services.AddScoped<DisplayComposerService>();
         var app = builder.Build();
         app.UseAuthentication();
