@@ -39,6 +39,16 @@ public sealed class ReadingSyncTests
     }
 
     [Fact]
+    public void MemoryHeadroomAppliesOnlyOneReserve()
+    {
+        const long gib = 1024L * 1024 * 1024;
+        Assert.Equal(3072, ReadingSyncSchedule.AvailableMb(30000, 32 * gib, 29 * gib));
+        Assert.Equal(400, ReadingSyncSchedule.AvailableMb(400, 32 * gib, 29 * gib));
+        Assert.Equal(0, ReadingSyncSchedule.AvailableMb(4000, gib, 2 * gib));
+        Assert.Equal(2048, ReadingSyncSchedule.AvailableMb(2048, gib, 0));
+    }
+
+    [Fact]
     public void PlaybackTakesPriorityEvenInsideMaintenanceHours()
     {
         Assert.True(ReadingSyncSchedule.InWindow("23:00-03:00", new TimeOnly(1, 30)));

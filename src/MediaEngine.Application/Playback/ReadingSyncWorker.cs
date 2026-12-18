@@ -8,6 +8,13 @@ namespace MediaEngine.Application.Playback;
 
 public static class ReadingSyncSchedule
 {
+    // HighMemoryLoadThresholdBytes already excludes the GC's safety margin. Subtracting
+    // that margin again before our own reserve can block even a small server indefinitely.
+    internal static long AvailableMb(long budgetMb, long totalBytes, long usedBytes) =>
+        totalBytes > 0 && usedBytes > 0
+            ? Math.Min(budgetMb, Math.Max(0, totalBytes - usedBytes) / 1048576)
+            : budgetMb;
+
     public static bool InWindow(string window, TimeOnly now)
     {
         var parts = window.Split('-');
@@ -53,9 +60,7 @@ public sealed class ReadingSyncWorker(
     {
         var snapshot = resources.GetSnapshot();
         var gc = GC.GetGCMemoryInfo();
-        var free = gc.HighMemoryLoadThresholdBytes > 0 && gc.MemoryLoadBytes > 0
-            ? Math.Min(snapshot.FreeRamMb, (gc.HighMemoryLoadThresholdBytes - gc.MemoryLoadBytes) / 1048576)
-            : snapshot.FreeRamMb;
+        var free = ReadingSyncSchedule.AvailableMb(snapshot.FreeRamMb, gc.TotalAvailableMemoryBytes, gc.MemoryLoadBytes);
         return ReadingSyncSchedule.CanRun(encodes.IsEncoding, hls.PictureEncodes, snapshot.CpuPressure, free);
     }
 
@@ -72,15 +77,15 @@ public sealed class ReadingSyncWorker(
             SyncTask? job = null;
             try
             {
-                if (!Allowed())
-                {
-                    processor.ReleaseIndex();
-                    continue;
-                }
                 if (DateTimeOffset.UtcNow >= reconcile)
                 {
                     await store.ReconcileAsync(stoppingToken).ConfigureAwait(false);
                     reconcile = DateTimeOffset.UtcNow.AddMinutes(1);
+                }
+                if (!Allowed())
+                {
+                    processor.ReleaseIndex();
+                    continue;
                 }
                 var bulk = ReadingSyncSchedule.InWindow(configuration.LoadTranscoding().MaintenanceWindow,
                     TimeOnly.FromDateTime(DateTime.Now));
