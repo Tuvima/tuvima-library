@@ -1,12 +1,27 @@
 # AI connections across Tuvima Library
 
-Draft for product review · 18 December 2026 · v5 · Planning only
+Implementation proposal · v6 · Awaiting product review · No runtime changes shipped
+
+**Review path.** [Product walkthrough](#product-walkthrough) · [Build sequence](#build-sequence) · [Execution mechanics](#execution-mechanics) · [First working release](#first-working-release) · [Sign-off](#product-review-and-handoff)
+
+This document supersedes v1–5. Approval would start M1. Each later milestone needs the evidence in its exit column. A merged planning document does not complete a milestone.
 
 Companion to the [World Builder plan](universe-detail-and-phone-companion.md), especially WP5–6 and WP12–16. Its evidence, rights, identity and publication rules remain authoritative. Packages A–F below belong to this proposal.
 
 ## Product walkthrough
 
 Connect an existing model once and use it across Library wherever it can safely perform the selected task. All six current text features and both proposed World Builder tasks are in scope. Today, turning on a feature can start a model download. A household with a working model server should be able to use these features without installing a second copy.
+
+**First demonstration.** Connect a model server, select it once, enable only Mood tags in Description insights and add a book. Follow the result from its source through the chosen model to the displayed tags and usage record. Change the default while a second request is waiting. See exactly which work pauses, with no unexpected download or charge. The remaining features follow the same rules.
+
+| Journey | Technical design | Delivery and demonstration |
+|---|---|---|
+| 1. Start without AI or upgrade | A, B, F | M1–M2, M4 |
+| 2. Add a service and pick a default | B–D | M2–M4, M6 |
+| 2a. Override one feature and leave its sibling alone | A–D, F | M4–M6 |
+| 3. Ask a question safely | C–E | M7 |
+| 4. Review a private draft | C–E | M8 |
+| 5. Keep sharing separate | D–F | M8 boundary tests and separate World Builder delivery |
 
 ### 1. Start without AI (A, B, F)
 
@@ -101,7 +116,7 @@ Read-only source review. No configured service, credential, model or live databa
 
 ### B. Task selection and runtime ownership (changes 1, 2 and 2a)
 
-Keep [Settings navigation](../../src/MediaEngine.Web/Models/ViewDTOs/SettingsNav.cs) at /settings/ai. Map legacy status links to Default and usage and advanced links to Models and hardware. Preserve access to runtime diagnostics and plugin allowances. Reuse [Local AI panels](../../src/MediaEngine.Web/Components/Settings/LocalAiSettingsTab.razor) for built-in files, runtime and hardware. Usage includes plugin allowances and provider spend. Keep [Plugins](../../src/MediaEngine.Web/Components/Settings/PluginSettingsTab.razor) as the sole owner of plugin approval, enablement, lifecycle and feature settings. Reuse an AppSelect-based control only at each task’s owning surface. Register one editor destination per task and scope alongside its capability and access rules. Reuse the same revision-checked [AI endpoints](../../src/MediaEngine.Api/Endpoints/AiEndpoints.cs) for plugin and native choices. Native tasks use their own permission and consent checks without synthetic plugin registration. Return a permission-filtered read-only dependency summary for connection owners, including status and authorized navigation targets. Keep blocked assignments discoverable after disconnection. Exclude private assignments from other users’ counts and links. Do not expose a second assignment editor through Usage or the default change preview.
+Keep [Settings navigation](../../src/MediaEngine.Web/Models/ViewDTOs/SettingsNav.cs) at /settings/ai. Use the current Settings navigation and update all internal links when changing tab names. Preserve access to runtime diagnostics and plugin allowances. Reuse [Local AI panels](../../src/MediaEngine.Web/Components/Settings/LocalAiSettingsTab.razor) for built-in files, runtime and hardware. Usage includes plugin allowances and provider spend. Keep [Plugins](../../src/MediaEngine.Web/Components/Settings/PluginSettingsTab.razor) as the sole owner of plugin approval, enablement, lifecycle and feature settings. Reuse an AppSelect-based control only at each task’s owning surface. Register one editor destination per task and scope alongside its capability and access rules. Reuse the same revision-checked [AI endpoints](../../src/MediaEngine.Api/Endpoints/AiEndpoints.cs) for plugin and native choices. Native tasks use their own permission and consent checks without synthetic plugin registration. Return a permission-filtered read-only dependency summary for connection owners, including status and authorized navigation targets. Keep blocked assignments discoverable after disconnection. Exclude private assignments from other users’ counts and links. Do not expose a second assignment editor through Usage or the default change preview.
 
 [Connections](../../src/MediaEngine.Web/Components/Settings/MetadataSettingsPage.razor) currently loads ProviderCatalogueDto, filters by user-supplied credential fields and opens ProviderOnboardingDialog. Keep metadata behavior intact. Compose a separate AI list and setup dialog on this page with independent loading, empty and error states. A failed metadata catalog must not hide AI services or vice versa. Support multiple named instances per adapter and authorized keyless loopback even when HasAccount would exclude them. Reuse the existing card and dialog patterns. Keep AI model discovery, verification, grants and secrets in the AI service. Use a fixed internal return target and restore focus after save or cancel. Show affected authorized assignments before disconnecting. No duplicate inventory on AI.
 
@@ -155,6 +170,8 @@ Reserve worst-case cost before dispatch, reconcile reported usage and label esti
 
 ### E. World Builder integration (changes 3–5)
 
+**Ownership under WP14.** World Builder supplies the scoped evidence, schema, semantic checks and editor. The AI service validates transport and structure, enforces grants and limits, then returns a candidate to that owner. Metadata within Tuvima Library Services owns public identity reconciliation. For local-only tasks, block an unverified downstream route even when the first hop is on the LAN.
+
 **Answers, WP5–6.** Resolve selected guide, profile, work, edition, performer, spoiler boundary and verified playback position in the Engine. Personal guide answers stay deterministic and guide-specific. Send only the submitted question, eligible facts with temporary handles and separately permitted completed cues from the correct asset, track and offset. Warn that the question itself goes to the destination. Exclude guide prose, history, paths, IDs, full subtitles and unrelated context. Treat all evidence as untrusted data. Require supported references per statement. With spoilers hidden render verified facts through local templates if wording cannot be proven safe. Recheck position, guide, session and permissions on return. Discard stale output. Never persist an answer as evidence.
 
 **Drafts, WP12–14.** After identity resolution run permitted deterministic enrichment and independently enabled signed downloads first. Reuse IUniverseEnrichmentScheduler plus work-scoped jobs without a QID. Failed downloads never trigger paid work. Deduplicate by owner, grant, work, edition, continuity, evidence revisions, missing fields, language, schema, policy and binding. Skip unchanged or rejected proposals. Never block ingestion.
@@ -175,13 +192,13 @@ For submission require fresh per-batch approval, authority and redistribution ri
 
 ### F. Migration and acceptance (changes 1–5)
 
-1. Migrate once transactionally. Start the default at None and pin previously approved active local features to Built-in within their old scope. Link to each owner to opt back into inheritance. Preserve disabled plugins, existing audio selection, files, results and budgets. Pause ambiguous grants. No automatic backfill, new install or inferred external grant. Preserve old settings for rollback and prevent older workers from interpreting external-only selections as local activation.
-2. Pilot a mixed import with mood tags, series order and profile-requested taste text on direct LM Studio and a hosted adapter. Then qualify both Smart Filing tasks against import deadlines and both description passes against source policy. Qualify each provider per task. Ship compatible combinations independently of World Builder progress. Add answers and drafts under E when their evidence and identity gates pass. Keep exchange behind separate service readiness gates. Rollback stops dispatch, reconciles reservations and restores prior local settings without replay.
+1. For the current supported storage epoch, initialize routing once after plugin approval state is available and before workers start. Use a transaction and an initialization marker. New installations start with None. Pin previously approved active local tasks to Built-in within their existing scope. Preserve disabled plugins, existing audio selection, files, results and budgets. Pause ambiguous grants. No automatic backfill, new install or inferred external grant. Unsupported databases follow repository reset policy.
+2. Follow M1–M8 below. To stop rollout, suspend new external admission, cancel pending work and keep unknown charges reserved. Preserve accepted artifacts. Recover a prior build only with its corresponding pre-change safety copy and workers stopped. Never open the newer schema with an older binary or reroute pending work.
 
 | Acceptance suite | Required observations |
 |---|---|
-| Fresh install, repeated upgrade, downgrade and restart | Zero implicit inference and downloads. Four plugin mappings, six distinct tasks, independent audio and OCR, preserved locks and no duplicate weights across concurrent roles |
-| Connections and AI | Test both setup entry points, cancel, two named instances, keyless loopback, independent catalog outages, personal key isolation and removal of the active default. Verify historical settings links and no second credential editor |
+| Fresh install, repeated upgrade, safety-copy recovery and restart | Zero implicit inference and downloads. Four plugin mappings, six distinct tasks, independent audio and OCR, preserved locks and no duplicate weights across concurrent roles |
+| Connections and AI | Test both setup entry points, cancel, two named instances, keyless loopback, independent catalog outages, personal key isolation and removal of the active default. Verify current settings links and no second credential editor |
 | Default and plugin settings | Assert one editable location per task and scope, read-only dependency links, correct permissions and no private count leakage. Test reopening a native task after first use. Test None, inherited, pinned to current default, Off, reset, deletion, unavailable model, partial plugin readiness and disabling during a run. Reject stale saves and unauthorized personal-key use. Switching default during a job must never resend it |
 | Six existing features | Run each with built-in, fake LAN and fake hosted bindings plus Off and unsupported cases. Capture field allowlists using planted private paths, user edits and activity IDs. Check episode parsing, type conflicts, series gaps, forbidden tags, second-pass opt-out, disputed credits and profile isolation |
 | Mixed routes and backfill | Split tasks within one plugin across two destinations. Verify separate grants, no automatic historical run, capped cost, cancellation, slow import fallback to deterministic processing and no duplicate paid calls after restart |
@@ -192,6 +209,120 @@ For submission require fresh per-batch approval, authority and redistribution ri
 | Independence | Exercise all eight on/off combinations of inference, download and submission permission. No upload without batch review. Two isolated servers converge on a corrected signed revision with private edits intact. Reject tampered packages |
 
 Use AI, Application, Storage, API authorization and Dashboard contract tests with fake transports. Review Engine and wire snapshot changes and backup classifications. Verify task explanations, keyboard access and mobile layout. No real keys or paid calls in CI.
+
+## Build sequence
+
+Milestones are proposed reviewable changes in dependency order. M1–M3 stay internal until M4 can demonstrate one useful feature. Use fake transports and temporary stores throughout development. Keep release controls closed for unqualified combinations. No provider credentials or paid calls are needed for automated acceptance.
+
+| Milestone | Work and dependencies | Required evidence before moving on |
+|---|---|---|
+| M1 · Task contract | Define typed input, result, access policy and decision records. Implement a pure resolver with a fake binding catalog. Establish built-in behavior with the current six callers. No network or settings change | Decision table below passes. Local tests preserve existing outputs, plugin limits and deterministic fallbacks |
+| M2 · Durable settings | After M1, add schema, store, revisions, startup initialization, grants and scoped API projections. Convert built-in readiness, download, benchmark and startup checks together | Fresh, interrupted and repeated startup, current-epoch upgrade and restored-copy tests. Remote-only fixture never requests a runtime or artifact |
+| M3 · Safe execution | After M2, implement the admission ledger, cancellation, bounded transport, validation and LM Studio adapter. Preserve separate local queue. Add synthetic provider fixtures | Captured requests contain only approved inputs. Prove no redirect, load, agent invocation, duplicate dispatch or silent retry. Restart between reservation, send and result |
+| M4 · First usable release | After M3, connect Server → Connections, AI, Plugins and Mood tags end to end. Include read-only dependencies, failure states, usage and mixed plugin availability | Run the [first working release](#first-working-release) demonstration. Review desktop, small screen and keyboard behavior before expanding |
+| M5 · Existing features | After M4, migrate series order, personal taste, description analysis and its optional people pass. Complete and verify Smart filing's ingestion hook separately before exposing its two tasks | Per-task fixtures in A and F, a mixed import, no paid calls from page reads and no changes to locked or rejected results |
+| M6 · Hosted and personal services | After M4, qualify OpenAI, Anthropic and Google independently. Deliver owner-only Linked accounts, spending limits, price bounds, reservations and denial messages before any paid route. Re-run M5 combinations as each qualifies | Two profiles and two payers, simultaneous last-budget requests, revoked credentials, unavailable prices, refusal and transport ambiguity. Publish only proven task/model combinations |
+| M7 · Companion | After M4 and World Builder WP5–6 evidence and access controls, add profile opt-in and transient grounded answers. Hosted choices also require M6 | Rewind, switch devices, profiles and adaptations during inference. Only current, verifiable answers appear |
+| M8 · World drafts | After M4 and WP12–14 identity, evidence and editor contracts, add structured drafts, acceptance and undo. Reuse M6 for paid work. Test independence from WP15–16 | One accepted edge appears in both directions. Repeated generation creates no duplicate. No implicit upload, catalog lookup or paid retry |
+
+M5 and M6 can proceed independently after M4. Neither requires World Builder. A missing World dependency blocks only the corresponding World task. Public compendium operations, moderation and entitlement delivery remain in the World Builder track. This track owns the isolation tests, with simulated catalog clients.
+
+## Execution mechanics
+
+### M1. Carry the task and its owner to the point of use
+
+Keep [AiAbilityCatalog](../../src/MediaEngine.AI/EngineRoom/AiAbilityCatalog.cs) as the built-in mapping. A local role describes a resource, while a task states what information may be sent and what result is valid. Extend existing caller identities with stable definitions for companion answers, private drafts and library drafts. A connection selection alone conveys no authority.
+
+| Proposed boundary | Responsibility |
+|---|---|
+| MediaEngine.Domain | Immutable task identifiers, scope and outcome values, feature-facing contracts. No transport, storage or Dashboard references |
+| MediaEngine.AI | Typed task definitions, constrained local prompt builders, provider schema translation and response validation. Define an executor interface here so feature services need no reference back to Application |
+| MediaEngine.Application | Implement the executor, resolve actor and grant, assemble approved inputs, reserve limits, dispatch and authorize writes. Register beside [LocalAiServiceCollectionExtensions](../../src/MediaEngine.Application/LocalAi/LocalAiServiceCollectionExtensions.cs). Inject fake clock and transport in tests |
+| MediaEngine.Storage | Implement scoped repositories, unique constraints, transaction checks, recovery and reporting. Keep all network and model work outside database locks |
+| MediaEngine.Contracts, Api and Web | Typed request and response records, authorization, redacted projections and one editable setting per scope. The browser cannot supply raw prompts, arbitrary transport headers or a payer identity |
+
+For scheduled work, derive library scope from each owned item before reading evidence. Never use the last Dashboard profile. For interactive work, capture the authenticated profile, access revision and request cancellation token. Pass those explicitly through feature calls. The current tagger arguments omit library and evidence identity. Add a scoped request at the runner boundary. A generic local prompt cannot be converted safely to an external request after rendering.
+
+Resolve in the order below. Return the first blocking reason and a permitted repair link. A ready result holds one immutable destination plus the revisions needed for revalidation. Return no secret. Use the same resolver for setup previews and actual work, with previews forbidden from reserving, downloading or invoking a model.
+
+| Check | If it fails |
+|---|---|
+| Known task, authorized caller, current scope, approved loaded plugin where applicable | Denied or Disabled. Do not reveal another profile's configuration |
+| Task choice Off, Inherit or Override | Off stops here. Inherit with None is Unassigned. An explicit missing override is Disconnected even if the default works |
+| Active connection, exact verified model and required schema, language and context | Needs verification, Incompatible or Offline. No substitute model |
+| Current grant covers destination, payer, trigger, fields and effective scope | Needs approval. A configured default cannot override a refusal |
+| Evidence allowed for this destination and adequate for this task | Insufficient evidence. Skip before sending or charging |
+| Same work already current, queued, rejected or awaiting settlement | Reuse valid scoped result or skip. Do not count a second request |
+| Capacity, plugin allowance and atomic payer reservation | Busy or Limit reached. Expire interactive work at its original deadline |
+
+### M2. Persist decisions and expose narrow commands
+
+**Worked transition.** The default is Home GPU at revision 7. Mood tags inherits, analysis explicitly selects Home GPU and the people pass is off. Change the default to Gemini at revision 8. Only Mood tags needs a new destination grant. Until that grant exists it waits. Analysis keeps running on Home GPU, including queued work whose effective binding has not changed. The people pass remains off. Removing Home GPU now blocks analysis. It cannot inherit Gemini until the owner selects Use Library default and approves that use. Track effective revisions per task so unrelated changes never cancel valid work.
+
+Proposed logical schema follows. Assign the next free numbered upgrade at implementation time. Use the repository's internal GUID BLOB convention, explicit non-null scope keys and partial unique indexes where nullable columns would otherwise admit duplicates. Add constraints for mode, owner kind and valid state transitions.
+
+| Record | Identity and durable state |
+|---|---|
+| ai_connections and ai_connection_secrets | Connection ID, owner, adapter, normalized approved origin, selected model, generation, health and deletion marker. Store encrypted credentials separately, bound to owner, origin and credential revision |
+| ai_capability_checks | Unique connection generation, model revision, adapter and schema version, tested capabilities, last check time and expiry. Never persist sample bodies |
+| ai_default and ai_task_routes | Singleton server default plus unique task and scope choice. Store Built-in as an explicit destination. An absent choice means inheritance only for an independently approved task. Retain tombstones when a referenced service is removed |
+| ai_task_grants | Scope, task, exact effective binding revision, permitted inputs, trigger, payer, policy version and revocation. Consume one-shot authorization atomically with reservation |
+| ai_limits and ai_reservations | Payer, connection, time window, currency, integer cost units and token caps. One reservation per attempt. Keep unresolved liabilities until reconciled |
+| ai_work and ai_attempts | Scoped deduplication key, source and route revisions, lease, deadline, status and sanitized outcome. Store references for background work. Never persist a companion question or raw request for replay |
+
+Use synchronous Dapper operations inside bounded IDatabaseConnection.ExecuteWriteAsync callbacks. Apply compare-and-swap revisions for saves, leases, settlement and result publication. Refresh the generated schema snapshot, classify each table in [BackupTableClassification](../../src/MediaEngine.Storage/Backup/BackupTableClassification.cs) and exercise actual restore. Retain non-secret settings and accepted artifacts. Omit transferable credentials and live approvals. On restore invalidate verification and pause paid work until balances and credentials are rechecked. No restored attempt can dispatch automatically.
+
+Proposed routes under the existing API version prefix. Reuse the current /ai group for administrator settings and keep personal actions under an authenticated current-profile resource. Existing AI status readers must not acquire secret management or spending authority. Explicitly authorize every operation and recheck ownership in Application.
+
+| Operation | Proposed interface and observable behavior |
+|---|---|
+| Manage services | GET/POST /ai/connections and PATCH/DELETE /ai/connections/{id}. Owner-scoped equivalents under /me/ai/connections. Return masked status, model, revision and authorized dependencies. Write-only credential replacement increments generation |
+| Check service | POST /connections/{id}/check or /sample relative to the appropriate AI root. Separate rate limits and explicit paid sample approval. No probes on browsing Settings |
+| Change default | GET /ai/default, POST /ai/default/preview, PUT /ai/default. Bind preview to actor, proposed binding, affected revisions and short expiry. Reject stale approval with 409 and refresh preview |
+| Feature choice | GET/PUT /ai/routes/{task} or /me/ai/routes/{task} with validated scope. Plugin enablement remains in existing plugin operations. Separate permission to grant billable or personal use. Server validates that the scope belongs to the task |
+| Usage and limits | Preserve local /ai/usage summaries. Add scoped aggregate views and versioned limit updates under each AI root. Show unsettled amounts separately. Do not include profile names in shared feature dependency lists |
+
+Return field errors for invalid combinations, a safe unavailable reason for an unverified model and a conflict for stale writes. Use opaque not-found responses for inaccessible private objects. Dashboard requests retain current Engine credential resolution. Provider credentials never become Dashboard service credentials. Check endpoint, authorization, rate-limit, Engine and wire snapshots.
+
+### M3. Dispatch, settle and recover
+
+Background work follows Queued → Reserved → Sending → Validating → Applied. An unsent item may finish Skipped or Cancelled. After dispatch, a known response may finish Refused, Invalid or Discarded. An ambiguous send stays Unknown until reconciled. Track money independently as Held, Released, Settled or Uncertain. A validated output can be discarded after a permission change while its charge remains settled. A terminal attempt is immutable. An authorized retry creates a linked attempt with a fresh reservation.
+
+1. Select candidates within the authorized trigger and snapshot boundary. For new additions, record the activation watermark. For an existing-library run, page by stable addition time and item ID up to a confirmed upper bound. Persist a cursor per scope. Resuming must reach older items even when the newest page contains no candidates.
+2. Build a local fingerprint of task, scope, item, edition, permitted evidence revisions, vocabulary, policy, binding and output contract. Separate this from the idempotency ID of an individual attempt. Keep rejected matches and accepted user edits across model changes. A changed fingerprint alone never starts a paid backfill.
+3. In one write claim eligible work and reserve worst-case spend against every applicable cap. Capture the window at admission, use UTC boundaries and integer currency units, and never combine currencies. Do not double-charge the local plugin allowance already recorded through [IAiUsageRecordRepository](../../src/MediaEngine.Storage/Contracts/IAiUsageRecordRepository.cs).
+4. Recheck revisions after queue wait. Acquire a single send lease and persist Sending before I/O. Resolve the secret just in time. Use a dedicated bounded HTTP client with automatic retry and hedging disabled for inference. Keep native text and OCR calls behind IAiEngineRoom. External-only work never enters its model loading path.
+5. After response, settle the reservation once even if the caller has since lost access. Charge only the recorded payer. Store token counts and the applicable pricing revision. Validate separately, recheck scope and source revisions inside the final write and apply only a current validated result. A stale result can have a real charge. Show it as discarded without exposing content.
+6. On restart, release expired unsent reservations when non-dispatch is certain. Treat interrupted Sending or a lost response as Unknown. Hold the reservation and block automatic retries. Present a reconciliation action to the payer with estimated maximum, reported amount if available and an explicit choice before another attempt. A crash after settlement must never trigger another paid call.
+
+Bound concurrency by destination and owner, reserve interactive capacity and age queued background work fairly. Back off known unsent failures within the original deadline. Stop new admission on revocation. Signal cancellation to active calls, discard stale output and preserve audit facts. Distinguish skipped, refused, invalid and successful empty responses. Only a validated successful result can update a feature artifact.
+
+## First working release
+
+### M4. Prove the whole path with Mood tags
+
+[Description insights](../../src/MediaEngine.Application/Plugins/AiFeatures/AiFeaturePlugins.cs) already schedules mood tags and description analysis separately. [VibeBatchRunner](../../src/MediaEngine.Application/Enrichment/VibeBatchRunner.cs) currently checks TextQuality before scanning, reads the newest 200 entries, passes the general description to a parameter named wikipediaSummary and records a fixed model role. This is the first conversion because it exposes all four issues with a small controlled output.
+
+- Replace the local role check with scoped readiness and the page-zero scan with the bounded cursor. Trace the winning description claim, provider, revision and field-level model-input permission. A general description or WinningProviderId alone cannot establish rights. Omit private edits and unknown lineage. Do not fetch a substitute source silently.
+- Build the outbound input from permitted category, title, genres, vocabulary and bounded summary. Keep entity, scope and source IDs inside Library. Record actual adapter, model revision, transformation and evidence with the resulting feature artifact. Preserve array storage, review thresholds, source attribution and locks. On a skip or malformed reply leave previous tags intact.
+- Change setup, plugin badges and download notices together. If Mood tags is ready and the second task is Off, show that exact state without reporting a broken plugin. Report a partial failure only when another enabled task is blocked. Keep the existing switch authoritative.
+
+**Demonstration script.** Use temporary data, two profiles, a fake LM Studio server and no installed text model. Start on AI, add Home GPU through Connections, save and return. Verify None is still selected. Choose Home GPU, approve Description insights with only Mood tags and add one permitted and one private description. Capture exactly one request. Return two allowed tags and verify their provenance and a single usage record. Repeat the scan and restart with no second request. Enqueue another eligible item, change the default and confirm the old queued work cannot send. Pin Mood tags to Home GPU and disable the plugin. Confirm no invocation or download. Exercise 201 or more records, including an eligible older item, in an explicitly approved backfill.
+
+### M5–M8. Finish one caller at a time
+
+- **Series order** must preserve review gating on sparse, fractional and alternate sets. Never treat the position of a sibling in an array as source evidence. Verify a refused proposal leaves existing order intact.
+- **Taste** separates computing statistics from generating wording. ProfileOverviewReadService and PersonalTasteService read a scoped cached summary or plain text. Only an approved action schedules external wording. A profile switch during generation must invalidate display.
+- **Descriptions** attribute each input before combining sources. Account for each pass separately. If the people pass fails, retain prior verified credits and report the partial outcome. Do not repeat a successful paid first pass.
+- **Smart filing** tests ProcessStage and MediaTypeResolver with actual ingestion fixtures, missing runtime, private filenames and timeouts. Share the per-file deadline across both calls. Prove the ingestion-assist hook before making the plugin visible.
+- **Hosted adapters** require golden synthetic requests, redacted error tests, a provider-specific price ceiling and review of terms at release. Disable unproven combinations. Keep provider-specific payloads out of feature code.
+- **World** delivers the two E journeys independently. Use temporary evidence handles for generation and durable scoped IDs only inside Library. Preview per-title changes, verify undo and validate contribution isolation with no service subscription.
+
+## Product review and handoff
+
+**Decision requested.** Approve M1–M4 as the first implementation target with Mood tags on a direct model server. Keep the remaining tasks in scope and use the M4 demonstration to decide whether the interaction is clear enough for wider rollout. The pilot ceilings in D are starting values to validate. No commitment to a paid provider, agent gateway or undocumented service is required.
+
+**First implementation handoff.** Begin with the resolver and table-driven tests in M1. Preserve [local execution guardrails](../../tests/MediaEngine.Api.Tests/LocalAiEngineRoomGuardrailTests.cs), add route and restart races beside [existing queue tests](../../tests/MediaEngine.Api.Tests/LocalAiEngineRoomRaceTests.cs), and extend [feature persistence tests](../../tests/MediaEngine.Storage.Tests/AiFeaturePersistenceTests.cs), [wire tests](../../tests/MediaEngine.Api.Tests/AiWireContractTests.cs) and [Dashboard tests](../../tests/MediaEngine.Web.Tests/Phase7LocalAiTests.cs). For UI changes capture before and after at 1920×1080, a shorter desktop viewport and phone width. Record build, test, migration and sanitized request evidence with each implementation PR. No implementation checks are claimed by this plan.
 
 ## Plain-English completion summary
 
