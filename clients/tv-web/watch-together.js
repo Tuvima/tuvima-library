@@ -41,6 +41,9 @@
     notNow: 'Not now',
     joining: 'Joining…',
     couldNotJoin: 'Could not join. Try again.',
+    joinUnconfirmed: 'This TV could not confirm you joined. Check the connection and select Join again.',
+    inviteExpired: 'This invitation is no longer available. Ask the host for a new invitation.',
+    incompatibleRoom: 'This TV could not read the session. Check for updates to Library and the TV app.',
     title: 'Watch together',
     together: 'Together',
     withPeople: 'With {0}',
@@ -61,6 +64,12 @@
   function list(value) { return Object.prototype.toString.call(value) === '[object Array]' ? value : []; }
   function fill(template, a) { return text(template).replace('{0}', text(a)); }
   function same(a, b) { return text(a).toLowerCase() === text(b).toLowerCase(); }
+
+  // API v1 may gain optional fields. Only open a player for a file in the requested room.
+  function matchesRoom(session, id) {
+    return !!session && typeof session.sessionId === 'string' && same(session.sessionId, id)
+      && typeof session.assetId === 'string' && !!session.assetId.trim();
+  }
 
   /* ---- invitations ---- */
 
@@ -87,12 +96,14 @@
     var skipped = {};
     var shown = null;
     var busy = false;
+    var generation = 0;
 
     function keyOf(invite) { return text(invite.sessionId).toLowerCase(); }
 
     async function poll() {
       if (busy) { return; }
       busy = true;
+      var started = generation;
       try {
         var answer;
         try {
@@ -100,6 +111,7 @@
         } catch (e) {
           return; // A read that failed is tried again on the next turn; nothing to tell the person.
         }
+        if (started !== generation) { return; }
         var waiting = list(answer && answer.invites);
         var present = {};
         waiting.forEach(function (invite) { if (invite && invite.sessionId) { present[keyOf(invite)] = true; } });
@@ -117,12 +129,14 @@
           deps.onInvite(next);
         }
       } finally {
-        busy = false;
+        if (started === generation) { busy = false; }
       }
     }
 
     return {
       poll: poll,
+      // Switching profile or signing out discards the previous person's answers and any read in flight.
+      reset: function () { generation++; busy = false; skipped = {}; shown = null; },
       /** The person answered or hid the invitation: it is not offered again. */
       handled: function (invite) {
         if (!invite) { return; }
@@ -289,7 +303,8 @@
 
     // Takes a room read in, ignoring one older than what is held. Returns false when the follower stopped (title changed).
     function absorb(fresh) {
-      if (!fresh || number(fresh.version) < number(session.version)) { return true; }
+      if (stopped) { return false; }
+      if (!matchesRoom(fresh, id) || number(fresh.version) < number(session.version)) { return true; }
       session = fresh;
       if (!same(session.assetId, deps.player.assetId)) {
         stopped = true;
@@ -305,7 +320,7 @@
         return absorb(await deps.api.session(id));
       } catch (error) {
         if (isGone(error)) { end(WORDS.sessionEnded); return false; }
-        return true; // A read that failed is tried again; the room carries on.
+        return !stopped; // A read that failed is tried again while still following the room.
       }
     }
 
@@ -362,12 +377,13 @@
           return;
         }
         if (stopped || !advice) { return; }
-        catchingUp = !!advice.showCatchingUp;
-        slow = !!advice.suggestLowerQuality;
         if (number(advice.version) > number(session.version)) {
           if (!(await readRoom())) { return; }
         }
-        if (stopped) { return; }
+        // After reconnect the room may have advanced again, or the read for a new title may have failed.
+        if (stopped || (advice.version != null && number(advice.version) !== number(session.version))) { return; }
+        catchingUp = !!advice.showCatchingUp;
+        slow = !!advice.suggestLowerQuality;
         await apply(advice, sample);
         announce();
       } finally {
@@ -382,9 +398,10 @@
       if (local.action === CONTROL.speed) { body.rate = local.rate; }
       try {
         var fresh = await deps.api.control(id, body);
+        if (stopped || (fresh && !absorb(fresh))) { return; }
         notice = '';
-        if (fresh) { absorb(fresh); }
       } catch (error) {
+        if (stopped) { return; }
         if (isGone(error)) { end(WORDS.sessionEnded); return; }
         // A host-only room says so in its own words; the next report puts this player back in step.
         notice = text(error && error.message);
@@ -412,6 +429,7 @@
     POLL_MS: POLL_MS,
     REPORT_MS: REPORT_MS,
     TICK_MS: TICK_MS,
+    matchesRoom: matchesRoom,
     inviteLine: inviteLine,
     pickInvite: pickInvite,
     createInviteWatcher: createInviteWatcher,

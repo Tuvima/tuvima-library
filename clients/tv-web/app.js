@@ -715,36 +715,72 @@
   }
 
   function showInvite(invite) {
+    var profileId = api.profileId();
     var joining = false;
+    var unconfirmed = false;
     openDialog(function (box, done) {
-      closeInvite = function () { done('gone'); };
+      // Joining consumes the invitation before the answer reaches this TV. An empty poll cannot
+      // distinguish success from expiry while Join is pending or its answer was lost.
+      closeInvite = function (force) {
+        if (force) { done('reset'); }
+        else if (!joining && !unconfirmed) { done('gone'); }
+      };
+      function current() {
+        if (!dialogRoot.contains(box)) { return false; } // Back may already have opened another dialog.
+        if (!api.isSignedIn() || profileId !== api.profileId()) { done('gone'); return false; }
+        return true;
+      }
       box.appendChild(el('h2', '', WT.inviteLine(invite)));
       var problem = el('p', 'muted', '');
+      problem.setAttribute('role', 'status');
       problem.hidden = true;
       box.appendChild(problem);
       var row = el('div', 'button-row');
-      row.appendChild(button(WT.WORDS.notNow, 'watch-decline', function () { if (!joining) { done('decline'); } }));
+      row.appendChild(button(WT.WORDS.notNow, 'watch-decline', function () { if (!joining && current()) { done('decline'); } }));
+      function showProblem(message, keepRetry) {
+        joining = false;
+        unconfirmed = keepRetry;
+        join.textContent = WT.WORDS.join;
+        problem.textContent = message;
+        problem.hidden = false;
+      }
       var join = button(WT.WORDS.join, 'watch-join', async function () {
-        if (joining) { return; }
+        if (joining || !current()) { return; }
         joining = true;
         join.textContent = WT.WORDS.joining;
         problem.hidden = true;
         try {
-          done({ joined: await api.watch.join(invite.sessionId) });
+          // An explicit retry asks the Engine to recheck access and return the room as it is now.
+          var session = await api.watch.join(invite.sessionId);
+          if (!current()) { return; }
+          if (!WT.matchesRoom(session, invite.sessionId)) {
+            showProblem(WT.WORDS.incompatibleRoom, true);
+            return;
+          }
+          done({ joined: session });
         } catch (error) {
-          joining = false;
-          join.textContent = WT.WORDS.join;
-          if (error && (error.status === 404 || error.code === 'not-found' || error.code === 'not-invited')) { done('gone'); return; }
-          problem.textContent = (error && error.name === 'ApiError' && error.message) || WT.WORDS.couldNotJoin;
-          problem.hidden = false;
+          if (!current()) { return; }
+          if (error && (error.status === 404 || error.code === 'not-found' || error.code === 'not-invited')) {
+            done('expired');
+            return;
+          }
+          if (error instanceof SyntaxError) { showProblem(WT.WORDS.incompatibleRoom, true); }
+          else if (!error || api.isNetworkError(error) || error.status === 408 || error.status >= 500) {
+            showProblem(WT.WORDS.joinUnconfirmed, true);
+          } else {
+            showProblem(error.message || WT.WORDS.couldNotJoin, false);
+          }
         }
       }, 'primary');
       row.appendChild(join);
       box.appendChild(row);
     }).then(function (answer) {
       closeInvite = null;
+      if (answer === 'reset' || !api.isSignedIn() || profileId !== api.profileId()) { return; }
       inviteWatcher.handled(invite);
-      if (answer === 'decline') {
+      if (answer === 'expired') {
+        noticeDialog(WT.WORDS.inviteExpired);
+      } else if (answer === 'decline') {
         api.watch.decline(invite.sessionId).catch(function () { /* An invitation the Engine did not hear about simply expires with the room. */ });
       } else if (answer && answer.joined) {
         playTogether(answer.joined);
@@ -758,6 +794,11 @@
     onInvite: showInvite,
     onGone: function () { if (closeInvite) { closeInvite(); } }
   });
+
+  function resetInvites() {
+    inviteWatcher.reset();
+    if (closeInvite) { closeInvite(true); }
+  }
 
   // Plays the room's file from the room's place. When the room moves to another file the player closes and this opens it again
   // for the new file (the person stays in the room); when the room ends the person is told in a plain sentence.
@@ -779,8 +820,11 @@
     return roomChat;
   }
   function leaveChat() { if (roomChat) { roomChat.follow(''); } }
-  // Signing out lets go of the room, the messages and the chat pass.
-  function dropChat() { if (roomChat) { roomChat.reset(); } }
+  // Switching profiles or signing out lets go of the invitations, messages and chat pass.
+  function dropWatchTogether() {
+    resetInvites();
+    if (roomChat) { roomChat.reset(); }
+  }
 
   function playTogether(session) {
     var returnKey = nav.remember();
@@ -1470,6 +1514,7 @@
       }
       try {
         await api.switchProfile(profile.profile_id, pin);
+        dropWatchTogether();
         api.rememberProfile(profile);
         go('home', {}, { root: true });
         return;
@@ -1483,7 +1528,7 @@
             : 'Too many switches. Try again in a minute.';
           return;
         }
-        if (error.status === 401) { dropChat(); await api.signOut(); go('pair', { message: 'Pair this TV again to continue.' }, { root: true }); return; }
+        if (error.status === 401) { dropWatchTogether(); await api.signOut(); go('pair', { message: 'Pair this TV again to continue.' }, { root: true }); return; }
         message.textContent = errorMessage(error);
         return;
       }
@@ -1552,14 +1597,14 @@
     setting('profile', 'Profile', who && who.name ? who.name : 'Switch', function () { go('profiles', {}, { root: true }); });
     setting('server', 'Server', api.server().replace(/^https?:\/\//, ''), async function () {
       if (await confirmDialog('Connect to a different server? This TV will be signed out.', 'Change server')) {
-        dropChat(); await api.signOut();
+        dropWatchTogether(); await api.signOut();
         api.forgetServer();
         go('connect', {}, { root: true });
       }
     });
     setting('signout', 'Sign out of this TV', 'Remove', async function () {
       if (await confirmDialog('Remove this TV from your library? You can pair it again at any time.', 'Sign out')) {
-        dropChat(); await api.signOut();
+        dropWatchTogether(); await api.signOut();
         go('pair', {}, { root: true });
       }
     });
@@ -1645,6 +1690,7 @@
   });
 
   api.on('auth-lost', function () {
+    dropWatchTogether();
     go('pair', { message: 'This TV was signed out. Pair it again to continue.' }, { root: true });
   });
 

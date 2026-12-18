@@ -96,12 +96,17 @@ class FakeEngine {
       return { status: 200, body: { invites } };
     }
     const s = /^\/sessions\/([^/]+)(?:\/(\w+))?$/.exec(route);
-    const r = s && this.rooms.get(s[1]);
+    const r = s && this.rooms.get(s[1].toLowerCase());
     if (!r) { return this.problem(404, undefined, 'There is no such session.'); }
     const verb = s[2] || 'get';
     if (verb === 'join') {
       if (this.refuseJoin) { return this.problem(403, this.refuseJoin.code, this.refuseJoin.message); }
-      if (!r.members.includes(ME)) { r.members.push(ME); r.version++; }
+      if (!r.members.includes(ME)) {
+        if (!r.invited.includes(ME.profileId)) { return this.problem(403, 'not-invited', 'You need an invitation.'); }
+        r.invited = r.invited.filter((p) => p !== ME.profileId);
+        r.members.push(ME);
+        r.version++;
+      }
       return { status: 200, body: this.dto(r) };
     }
     if (verb === 'decline') { r.invited = r.invited.filter((p) => p !== ME.profileId); return { status: 204 }; }
@@ -236,6 +241,28 @@ test('an invitation is shown once, newest first, only when the page may show it,
   assert.deepStrictEqual(gone, ['old'], 'an invitation the Engine no longer lists is taken down');
 });
 
+test('a new profile ignores the old poll and can still see the same room after the first profile skipped it', async () => {
+  const shown = [];
+  let complete;
+  let stall = false;
+  const watcher = WT.createInviteWatcher({
+    invites: async () => stall ? new Promise((resolve) => { complete = resolve; }) : { invites: [{ sessionId: 'same' }] },
+    onInvite: (invite) => shown.push(invite.sessionId)
+  });
+  await watcher.poll();
+  watcher.handled({ sessionId: 'same' });
+  stall = true;
+  const previous = watcher.poll();
+  watcher.reset();
+  stall = false;
+  await watcher.poll();
+  assert.deepStrictEqual(shown, ['same', 'same']);
+  complete({ invites: [{ sessionId: 'private' }] });
+  await previous;
+  assert.deepStrictEqual(shown, ['same', 'same']);
+  assert.strictEqual(watcher.shown().sessionId, 'same');
+});
+
 test('the follower pauses, plays, jumps and follows the room, and says who did it for three seconds', async () => {
   const engine = new FakeEngine();
   const room = engine.room({ id: 's1', host: ALEX, assetId: 'a1', position: 600 });
@@ -288,6 +315,64 @@ test('a person who pauses their own player tells the room, and a refusal is said
   assert.ok(second.events.views.some((v) => v.notice === 'Only Alex can pause or skip in this room.'));
   await drive(second.follower, p2, 3000);
   assert.strictEqual(p2.playing, true, 'the room never paused, so this player plays again');
+});
+
+test('a room read returning after Leave cannot reopen the player on another episode', async () => {
+  const engine = new FakeEngine();
+  const room = engine.room({ id: 'leaving', host: ALEX, assetId: 'episode-1' });
+  room.members.push(ME);
+  let finish;
+  const pending = new Promise((resolve) => { finish = resolve; });
+  const player = new FakePlayer(room.assetId);
+  const { follower, events } = makeFollower(engine, room, player, {
+    api: {
+      session: () => pending,
+      leave: async (id) => reply2(engine.handle('POST', '/api/v1/watch-together/sessions/' + id + '/leave'))
+    }
+  });
+  clock.ms += WT.POLL_MS;
+  const read = follower.step();
+  engine.act(room, ALEX, 'changeTitle', { assetId: 'episode-2' });
+  const delayed = engine.dto(room);
+  await follower.leave();
+  finish(delayed);
+  await read;
+  assert.ok(!room.members.includes(ME));
+  assert.deepStrictEqual(events.title, []);
+  assert.deepStrictEqual(events.views, []);
+});
+
+test('reconnection ignores stale advice and follows the latest room position without echoing it', async () => {
+  const engine = new FakeEngine();
+  const room = engine.room({ id: 'recover', host: ALEX, assetId: 'film', position: 5 });
+  room.members.push(ME);
+  const player = new FakePlayer(room.assetId, 5);
+  let offline = true;
+  let delayed = engine.advice(room, 100);
+  const { follower } = makeFollower(engine, room, player, {
+    api: {
+      session: async () => {
+        if (offline) { throw new TypeError('Offline'); }
+        return engine.dto(room);
+      },
+      report: async (id, body) => {
+        if (offline) { throw new TypeError('Offline'); }
+        if (delayed) { const answer = delayed; delayed = null; return answer; }
+        return engine.advice(room, body.positionSeconds);
+      },
+      control: async () => { player.log.push('unexpected control'); }
+    }
+  });
+  await drive(follower, player, 3500);
+  // Let the next room read succeed before the delayed report comes back.
+  engine.act(room, ALEX, 'pause', { state: 'paused', position: 81 });
+  offline = false;
+  await drive(follower, player, 2500);
+  assert.deepStrictEqual(player.log, [], 'a late seek from an earlier version was discarded');
+  await drive(follower, player, 4000);
+  assert.strictEqual(player.pos, 81);
+  assert.strictEqual(player.playing, false);
+  assert.ok(!player.log.includes('unexpected control'));
 });
 
 test('the follower says the room moved to another file, and ends when the room is gone; Leave tells the Engine', async () => {
@@ -422,6 +507,9 @@ globalThis.fetch = async (url, init) => {
   const method = (init && init.method) || 'GET';
   requested.push(method + ' ' + u);
   const body = init && init.body ? JSON.parse(init.body) : undefined;
+  if (u.endsWith('/switch-profile')) {
+    return reply({ status: 200, body: { access_token: 'test', profile_id: body.profile_id } });
+  }
   const watching = engine.handle(method, u, body);
   if (watching) { return reply(watching); }
   if (u.indexOf('.well-known/tuvima') >= 0) { return reply({ status: 200, body: { supported_api_versions: ['1'] } }); }
@@ -558,6 +646,125 @@ const leaves = () => engine.calls.filter((c) => c.indexOf('/leave') >= 0);
     await app.watchTogether.pollInvites();
     assert.strictEqual(byId.dialog.hidden, true, 'it is not offered again');
     assert.ok(other);
+  });
+
+  // Deliver the request to the Engine but hold the response while the next invitation poll runs.
+  async function holdJoin(id) {
+    const joining = engine.room({ id, host: ALEX, assetId: 'episode-6', position: 45 });
+    await app.watchTogether.pollInvites();
+    let deliver;
+    const network = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      const answer = await network(url, init);
+      if (!url.endsWith('/join')) { return answer; }
+      return new Promise((resolve, reject) => {
+        deliver = (result) => {
+          if (result === 'lost') { reject(new TypeError('Connection lost')); }
+          else { resolve(result || answer); }
+        };
+      });
+    };
+    try {
+      dialogButton('watch-join').click();
+      dialogButton('watch-join').click();
+      await flush();
+    } finally {
+      globalThis.fetch = network;
+    }
+    assert.strictEqual(engine.calls.filter((c) => c === 'POST /sessions/' + id + '/join').length, 1);
+    assert.ok(joining.members.includes(ME));
+    return { joining, deliver };
+  }
+
+  test('a poll after the Engine has accepted Join cannot dismiss a delayed success', async () => {
+    const { joining, deliver } = await holdJoin('slow');
+    clock.ms += WT.POLL_MS;
+    await app.watchTogether.pollInvites();
+    // A compatible v1 server may omit optional fields, add others and format GUIDs differently.
+    const answer = engine.dto(joining);
+    delete answer.workId;
+    answer.sessionId = answer.sessionId.toUpperCase();
+    answer.futureField = 'ignored';
+    deliver(reply({ status: 200, body: answer }));
+    await flush();
+    assert.strictEqual(players().length, 1, 'the accepted invitation opened one player');
+    players()[0].all().find((n) => n.getAttribute('data-key') === 'watch-leave').click();
+    await flush();
+  });
+
+  test('after a lost Join answer, another poll leaves a manual retry at the current room position', async () => {
+    const { joining, deliver } = await holdJoin('lost');
+    deliver('lost');
+    await flush();
+    clock.ms += WT.POLL_MS;
+    await app.watchTogether.pollInvites();
+    assert.ok(dialogButton('watch-join'), 'the consumed invitation still has a retry');
+    assert.match(dialogText(), /connection/i);
+    assert.strictEqual(players().length, 0);
+    assert.strictEqual(engine.calls.filter((c) => c === 'POST /sessions/lost/join').length, 1);
+    engine.act(joining, ALEX, 'seek', { position: 315 });
+    dialogButton('watch-join').click();
+    await flush();
+    assert.strictEqual(players().length, 1);
+    assert.strictEqual(hlsStarts[hlsStarts.length - 1], 315);
+    assert.strictEqual(joining.members.length, 2);
+    players()[0].all().find((n) => n.getAttribute('data-key') === 'watch-leave').click();
+    await flush();
+  });
+
+  test('a retry after the Engine removed a silent member asks for a fresh invitation', async () => {
+    const { joining, deliver } = await holdJoin('expired');
+    deliver('lost');
+    await flush();
+    joining.members = [ALEX];
+    await app.watchTogether.pollInvites();
+    dialogButton('watch-join').click();
+    await flush();
+    assert.match(dialogText(), /new invitation/);
+    assert.strictEqual(players().length, 0);
+    dialogButton('dialog-ok').click();
+    await flush();
+  });
+
+  test('Back during Join protects the next dialog from a late reply', async () => {
+    const { deliver } = await holdJoin('cancelled');
+    keydown({ key: 'Escape', keyCode: 27, preventDefault() {} });
+    await flush();
+    engine.room({ id: 'new', host: { profileId: 'jo', displayName: 'Jo' }, assetId: 'episode-7' });
+    await app.watchTogether.pollInvites();
+    assert.match(dialogText(), /Jo invited/);
+    deliver();
+    await flush();
+    assert.strictEqual(players().length, 0);
+    assert.match(dialogText(), /Jo invited/);
+    dialogButton('watch-decline').click();
+    await flush();
+  });
+
+  test('a mismatched room answer never opens the wrong title, and retry still respects a refusal', async () => {
+    const { deliver } = await holdJoin('incompatible');
+    deliver(reply({ status: 200, body: { sessionId: 'other', assetId: 'other' } }));
+    await flush();
+    await app.watchTogether.pollInvites();
+    assert.match(dialogText(), /updates/);
+    engine.refuseJoin = { code: 'kid-not-allowed', message: 'A parent needs to allow this.' };
+    dialogButton('watch-join').click();
+    await flush();
+    engine.refuseJoin = null;
+    assert.match(dialogText(), /parent/);
+    assert.strictEqual(players().length, 0);
+    dialogButton('watch-decline').click();
+    await flush();
+  });
+
+  test('a Join answer from an earlier profile never starts playback for another profile', async () => {
+    const { deliver } = await holdJoin('switched');
+    await window.TV.api.switchProfile('other');
+    deliver();
+    await flush();
+    assert.strictEqual(players().length, 0);
+    assert.strictEqual(byId.dialog.hidden, true);
+    await window.TV.api.switchProfile(ME.profileId);
   });
 
   test('no invitation interrupts a playing picture; it is shown when the player closes', async () => {

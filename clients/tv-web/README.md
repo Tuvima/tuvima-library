@@ -52,7 +52,12 @@ as a Tizen or webOS app.
   the Dashboard. A pause, play, jump or speed change on the TV is sent to the room
   (`POST .../control`); a room change of file opens that file here. Leave (a button in the
   tool row, or Back) calls `POST .../leave`; a room that ended is said in a plain sentence.
-  Chat is below.
+  A slow Join can finish after the invitation disappears from the server's list.
+  If the TV loses the reply, select **Join** again. The server rechecks access and
+  returns the current room position. A long interruption can end membership,
+  in which case the host must invite the profile again. Back dismisses a pending
+  Join. Switching profiles discards the old profile's invitations and chat state.
+  The TV ignores late room changes after Leave and stale sync advice after reconnect.
 - **Watch together chat** (`watch-together-chat.js`, spec `watch-together-v5` WP10, decisions D34 to D38): read only. The
   Engine says whether chat can be offered (`GET .../sessions/{id}/chat`), keeps the first-use card and this profile's answer
   (`GET` and `PUT .../chat/card`) and signs a seat ticket (`POST .../chat/seat`); it never sees a message. The words go straight to
