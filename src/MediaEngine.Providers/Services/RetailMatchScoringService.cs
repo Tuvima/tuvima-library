@@ -178,10 +178,21 @@ public sealed class RetailMatchScoringService : IRetailMatchScoringService
             && localEdition.HasValue && localEdition == candidateEdition;
         if (candidate.MediaType is MediaType.Books or MediaType.Audiobooks
             && localEdition.HasValue && candidateEdition.HasValue && !matchingEdition)
+        {
             blocks.Add("isbn_conflict");
+        }
+
         var verifiedBook = matchingEdition && !placeholderTitle && titleScore >= .85;
-        if (matchingEdition && !verifiedBook) blocks.Add("isbn_title_conflict");
-        if (verifiedBook) blocks.Remove("required_author_missing");
+        if (matchingEdition && !verifiedBook)
+        {
+            blocks.Add("isbn_title_conflict");
+        }
+
+        if (verifiedBook)
+        {
+            blocks.Remove("required_author_missing");
+        }
+
         var exactId = matchingEdition || verifiedId || idKeys.Any(key => !key.StartsWith("isbn", StringComparison.OrdinalIgnoreCase) && Present(Local(key)) && Present(Remote(key)) && Id(Local(key)!) == Id(Remote(key)!));
         if (!exactId && identityEvidenceCount < 2)
         {

@@ -135,12 +135,17 @@ public partial class DetailPage
                 var profile = await Orchestrator.GetActiveProfileAsync();
                 var catalog = await ApiClient.GetVisibilityCatalogAsync(profile?.Id);
                 if (_presentationFor == key && catalog?.FirstOrDefault(entry => entry.Id == key) is { } entry)
+                {
                     _presentationItem = new MediaTileViewModel
                     {
-                        Id = key, Title = entry.Name, CanManageVisibility = entry.CanManageVisibility,
-                        CollectionHidden = entry.Hidden, CollectionSourceName = entry.SourceName,
+                        Id = key,
+                        Title = entry.Name,
+                        CanManageVisibility = entry.CanManageVisibility,
+                        CollectionHidden = entry.Hidden,
+                        CollectionSourceName = entry.SourceName,
                         CollectionOrigin = entry.CollectionType is "Custom" or "Set" ? "Created" : "Automatic",
                     };
+                }
             }
         }
         if (Model is { EntityType: DetailEntityType.Collection }

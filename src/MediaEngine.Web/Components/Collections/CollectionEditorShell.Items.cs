@@ -29,15 +29,24 @@ public partial class CollectionEditorShell
             foreach (var row in _positions)
             {
                 var anchor = row.FirstOrDefault(visible.Contains);
-                if (anchor != Guid.Empty) hidden[anchor] = row.Where(id => !visible.Contains(id)).ToArray();
+                if (anchor != Guid.Empty)
+                {
+                    hidden[anchor] = row.Where(id => !visible.Contains(id)).ToArray();
+                }
             }
             var edited = new Queue<Guid[]>(positions.Select(row => row.SelectMany(id =>
                 new[] { id }.Concat(hidden.GetValueOrDefault(id) ?? [])).ToArray()));
             var merged = new List<Guid[]>();
             foreach (var row in _positions)
             {
-                if (!row.Any(visible.Contains)) merged.Add(row);
-                else if (edited.TryDequeue(out var replacement)) merged.Add(replacement);
+                if (!row.Any(visible.Contains))
+                {
+                    merged.Add(row);
+                }
+                else if (edited.TryDequeue(out var replacement))
+                {
+                    merged.Add(replacement);
+                }
             }
             merged.AddRange(edited);
             _positions = merged.ToArray();

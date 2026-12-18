@@ -19,7 +19,11 @@ public sealed class RetailMatrixPersistenceTests
     public void VerifiedBookRequiresCompatibleTitleAndValidEdition(string isbn, string title, bool accepted)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "config", "pipelines.json"))) root = root.Parent;
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "config", "pipelines.json")))
+        {
+            root = root.Parent;
+        }
+
         var scoring = new RetailMatchScoringService(new FuzzyMatchingService(), new ConfigurationDirectoryLoader(Path.Combine(root!.FullName, "config")));
         var hints = new Dictionary<string, string> { ["title"] = "The Long Walk", ["isbn"] = "9781501143823", ["author"] = "Richard Bachman", ["year"] = "1979" };
         var score = scoring.ScoreCandidate(hints, title, "Stephen King", "2016", MediaType.Books,

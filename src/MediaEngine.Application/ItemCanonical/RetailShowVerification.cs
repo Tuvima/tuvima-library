@@ -16,7 +16,10 @@ public sealed class RetailShowVerification(ProviderApiClient tvdb, TmdbRetailCli
         var settings = providers.FirstOrDefault(p => p.Name.Equals("tmdb", StringComparison.OrdinalIgnoreCase))?.HttpClient;
         var key = string.IsNullOrWhiteSpace(settings?.ApiKeyOverride) ? settings?.ApiKey : settings.ApiKeyOverride;
         if (!ProviderExecutionFilter.IsEnabled("tmdb", providers) || string.IsNullOrWhiteSpace(key))
+        {
             return (false, null);
+        }
+
         return (true, await tmdb.FetchShowDetailsAsync(id, key, "en", "US", ct));
     }
 }

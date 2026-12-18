@@ -113,7 +113,11 @@ public sealed class DisplayWorkProjectionReader
             row.RootSquareUrl = DisplayArtworkUrlResolver.Resolve(row.RootSquareUrl, row.AssetId, "square", row.RootSquareState);
             row.RootBannerUrl = DisplayArtworkUrlResolver.Resolve(row.RootBannerUrl, row.AssetId, "banner", row.RootBannerState);
             row.RootBackgroundUrl = DisplayArtworkUrlResolver.Resolve(row.RootBackgroundUrl, row.AssetId, "background", row.RootBackgroundState);
-            if (row.CollectionId is { } collection && hiddenLogos.Contains(collection)) row.CollectionLogoUrl = null;
+            if (row.CollectionId is { } collection && hiddenLogos.Contains(collection))
+            {
+                row.CollectionLogoUrl = null;
+            }
+
             row.RootLogoUrl = hiddenLogos.Contains(row.RootWorkId) ? null : DisplayArtworkUrlResolver.Resolve(row.RootLogoUrl, row.AssetId, "logo", row.RootLogoState);
         }
 

@@ -1,8 +1,8 @@
 using Bunit;
-using Microsoft.Extensions.DependencyInjection;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Web.Components.Details;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaEngine.Web.Tests;
 

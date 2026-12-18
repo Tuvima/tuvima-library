@@ -123,9 +123,16 @@ public sealed partial class RetailMatchWriter
         if (isTvShowMatch && providerId == WellKnownProviders.Tmdb)
         {
             var (configured, series) = await shows.ReadTmdbAsync(request.ProviderItemId, ct);
-            if (!configured) return ItemCanonicalOutcome.BadRequest("Connect TMDB in Settings before matching a show.");
+            if (!configured)
+            {
+                return ItemCanonicalOutcome.BadRequest("Connect TMDB in Settings before matching a show.");
+            }
+
             if (series?["id"]?.ToString() != request.ProviderItemId || string.IsNullOrWhiteSpace(series["name"]?.ToString()))
+            {
                 return ItemCanonicalOutcome.BadRequest("TMDB could not verify this show. Search again before applying it.");
+            }
+
             verifiedShowPosterUrl = TmdbRetailClient.PosterUrl(series["poster_path"]?.ToString());
         }
         else if (isTvShowMatch)
@@ -174,7 +181,9 @@ public sealed partial class RetailMatchWriter
 
         // A cross-reference is not a second chosen show identity.
         if (isTvShowMatch)
+        {
             selectedBridgeIds.Remove(providerId == WellKnownProviders.Tmdb ? BridgeIdKeys.TvdbId : BridgeIdKeys.TmdbId);
+        }
 
         if (IsGenericTvChildPolicy(policy))
         {

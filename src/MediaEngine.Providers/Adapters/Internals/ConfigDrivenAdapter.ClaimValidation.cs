@@ -55,7 +55,10 @@ public sealed partial class ConfigDrivenAdapter
         {
             var returned = ExtractFirstString(resultNode, ["isbn", "isbn13", "isbn10"]);
             if (returned is not null && IsbnValidation.EditionNumbers(returned) != IsbnValidation.EditionNumbers(requested))
+            {
                 return [];
+            }
+
             claims = [.. claims, new ProviderClaim("isbn", requested, 1.0)];
         }
 
