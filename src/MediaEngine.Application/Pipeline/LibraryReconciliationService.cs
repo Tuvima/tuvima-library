@@ -56,7 +56,6 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
     private readonly MediaEngine.Ingestion.Contracts.IImportFolderService _importFolders;
     private readonly MediaEngine.Ingestion.Services.ImportFilingJournal _importJournal;
     private readonly ScheduledTaskRunner _runner;
-    private readonly IFileMoveInProgress _moveInProgress;
     private readonly MediaEngine.Ingestion.Services.AssetMissingFileGuard _missingFileGuard;
     private readonly ILogger<LibraryReconciliationService> _logger;
 
@@ -85,7 +84,6 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
         MediaEngine.Ingestion.Services.ImportFilingJournal importJournal,
         IFileMoveInProgress moveInProgress)
     {
-        _moveInProgress = moveInProgress;
         _missingFileGuard = new MediaEngine.Ingestion.Services.AssetMissingFileGuard(
             libraryFolderResolver, importFolders, importJournal, moveInProgress);
         _runner = runner;
@@ -187,7 +185,17 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
         IReadOnlyList<MediaAsset> assets = vaultAssetIds.Count == 0
             ? allAssets
             : allAssets.Where(asset => !vaultAssetIds.Contains(asset.Id)).ToList();
-        await RemoveMissingVaultFilesQuietlyAsync(allAssets.Where(asset => vaultAssetIds.Contains(asset.Id)), ct).ConfigureAwait(false);
+        var libraries = _configLoader.LoadLibraries();
+        var sources = new CleanupSources(libraries, assets, _importFolders);
+        foreach (var group in allAssets.Where(asset => vaultAssetIds.Contains(asset.Id))
+                     .GroupBy(asset => asset.LibraryId, StringComparer.OrdinalIgnoreCase))
+        {
+            if (!string.IsNullOrWhiteSpace(group.Key))
+            {
+                await RemoveMissingVaultFilesQuietlyAsync(group.ToList(), libraries, group.Key, ct).ConfigureAwait(false);
+            }
+        }
+
         int missingCount = 0;
         HashSet<string>? arrivals = null;
 
@@ -198,7 +206,7 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
         {
             ct.ThrowIfCancellationRequested();
 
-            if (File.Exists(asset.FilePathRoot))
+            if (File.Exists(asset.FilePathRoot) || !await sources.AllowsRemovalAsync(asset, ct).ConfigureAwait(false))
             {
                 continue;
             }
@@ -219,18 +227,14 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
 
             // Discovery follows reconciliation at startup. Leave the original row available for
             // DuplicateFileHandler to reconnect, including when a source could not be inspected.
-            arrivals ??= await FindArrivalHashesAsync(allAssets, ct).ConfigureAwait(false);
+            arrivals ??= await FindArrivalHashesAsync(allAssets, libraries, ct).ConfigureAwait(false);
             if (arrivals is null)
             {
                 _logger.LogWarning("Missing-file cleanup deferred because the source inventory was incomplete.");
                 break;
             }
 
-            var current = await _assetRepo.FindByIdAsync(asset.Id, ct).ConfigureAwait(false);
-            if (arrivals.Contains(asset.ContentHash) || current is null ||
-                current.FilePathRoot != asset.FilePathRoot || current.ContentHash != asset.ContentHash ||
-                (await _missingFileGuard.JudgeAsync(current, ct).ConfigureAwait(false)).State !=
-                    MediaEngine.Ingestion.Services.AssetFileState.Gone)
+            if (arrivals.Contains(asset.ContentHash) || !await StillMissingAsync(asset, sources, ct).ConfigureAwait(false))
             {
                 continue;
             }
@@ -432,18 +436,27 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
     /// A Vault file whose source has gone is forgotten without a word: no log line, no activity entry, no count and no event,
     /// so nothing about it reaches an administrator without an unlocked Vault mode session.
     /// </summary>
-    private async Task RemoveMissingVaultFilesQuietlyAsync(IEnumerable<MediaAsset> vaultAssets, CancellationToken ct)
+    private async Task RemoveMissingVaultFilesQuietlyAsync(
+        IReadOnlyList<MediaAsset> vaultAssets, LibrariesConfiguration libraries, string vaultId, CancellationToken ct)
     {
+        var sources = new CleanupSources(libraries, vaultAssets, _importFolders, vaultId);
+        HashSet<string>? arrivals = null;
         foreach (var asset in vaultAssets)
         {
             ct.ThrowIfCancellationRequested();
-            if (File.Exists(asset.FilePathRoot) || await HasMoveInProgressAsync(asset.Id, ct).ConfigureAwait(false))
+            if (File.Exists(asset.FilePathRoot) || !await sources.AllowsRemovalAsync(asset, ct).ConfigureAwait(false))
             {
                 continue;
             }
 
-            var configuredSource = _libraryFolderResolver.ResolveSourceForPath(asset.FilePathRoot);
-            if (configuredSource is not null && !IsConfiguredSourceAvailable(configuredSource.Source.Path))
+            // Keep each Vault's arrivals private. A rename must not cost the original row before discovery.
+            arrivals ??= await FindArrivalHashesAsync(vaultAssets, libraries, ct, vaultId).ConfigureAwait(false);
+            if (arrivals is null)
+            {
+                return;
+            }
+
+            if (arrivals.Contains(asset.ContentHash) || !await StillMissingAsync(asset, sources, ct).ConfigureAwait(false))
             {
                 continue;
             }
@@ -455,8 +468,120 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
         }
     }
 
-    private async Task<bool> HasMoveInProgressAsync(Guid assetId, CancellationToken ct) =>
-        await _moveInProgress.HasMoveForAssetAsync(assetId, ct).ConfigureAwait(false);
+    // Discovery or a move may have reclaimed the row while the source was being checked.
+    private async Task<bool> StillMissingAsync(MediaAsset asset, CleanupSources sources, CancellationToken ct)
+    {
+        var current = await _assetRepo.FindByIdAsync(asset.Id, ct).ConfigureAwait(false);
+        return current is not null && current.Status == AssetStatus.Normal && current.LibraryId == asset.LibraryId &&
+            current.FilePathRoot == asset.FilePathRoot && current.ContentHash == asset.ContentHash &&
+            (await _missingFileGuard.JudgeAsync(current, ct).ConfigureAwait(false)).State ==
+                MediaEngine.Ingestion.Services.AssetFileState.Gone &&
+            await sources.AllowsRemovalAsync(current, ct).ConfigureAwait(false);
+    }
+
+    // An unmounted share can expose an empty directory, unrelated files or the same names on a
+    // different disk. Before cleanup, require a surviving catalogue fingerprint in that source.
+    // A source with no survivors (including an intentional last deletion) waits for a later pass.
+    // This check is for removal only. Intake can still reconnect a moved file by hash.
+    private sealed class CleanupSources(
+        LibrariesConfiguration libraries, IEnumerable<MediaAsset> known, IImportFolderService imports, string? vaultId = null)
+    {
+        private sealed record Survivor(string Path, long Size, DateTime Modified);
+
+        private static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        private readonly ILookup<string, (LibraryFolderConfig Library, LibrarySourceConfig Source)> _roots = libraries.Libraries
+            .SelectMany(library => library.CataloguedSources.Select(source => (Library: library, Source: source)))
+            .ToLookup(entry => NormalizeFolderPath(entry.Source.Path), PathComparer);
+        private ILookup<string?, MediaAsset>? _byRoot;
+        private readonly Dictionary<string, Survivor?> _checked = new(PathComparer);
+
+        // Include paused sources, which the live intake resolver intentionally skips.
+        private string? RootOf(string path)
+        {
+            var folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            while (!string.IsNullOrEmpty(folder) && !_roots.Contains(folder))
+            {
+                folder = Path.GetDirectoryName(folder);
+            }
+
+            return folder;
+        }
+
+        public async Task<bool> AllowsRemovalAsync(MediaAsset asset, CancellationToken ct)
+        {
+            var root = RootOf(asset.FilePathRoot);
+            if (string.IsNullOrEmpty(root))
+            {
+                // An unavailable configuration must not turn library-owned records into loose files.
+                return vaultId is null && (string.IsNullOrWhiteSpace(asset.LibraryId) || imports.IsInImportFolder(asset.FilePathRoot));
+            }
+
+            var entries = _roots[root];
+            if (entries.Count() != 1)
+            {
+                return false;
+            }
+
+            var (library, source) = entries.Single();
+            if (!source.ScanEnabled || library.Kind != LibraryKinds.Catalogued || library.IsVault != (vaultId is not null) ||
+                (!string.IsNullOrWhiteSpace(asset.LibraryId) && !string.Equals(asset.LibraryId, library.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            try
+            {
+                if (!_checked.TryGetValue(root, out var survivor))
+                {
+                    survivor = await FindSurvivorAsync(root, ct).ConfigureAwait(false);
+                    _checked[root] = survivor;
+                }
+
+                if (survivor is null)
+                {
+                    return false;
+                }
+
+                // A share can disappear while the arrival inventory is running.
+                var file = new FileInfo(survivor.Path);
+                return file.Exists && !file.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
+                    file.Length == survivor.Size && file.LastWriteTimeUtc == survivor.Modified;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Do not log a potentially private path.
+                _checked[root] = null;
+                return false;
+            }
+        }
+
+        private async Task<Survivor?> FindSurvivorAsync(string root, CancellationToken ct)
+        {
+            if (!IsConfiguredSourceAvailable(root))
+            {
+                return null;
+            }
+
+            // Group only on the first missing file. Limit the extra I/O to one quick fingerprint
+            // per affected root per pass. A replaced or unreadable sample defers cleanup too.
+            _byRoot ??= known.ToLookup(asset => RootOf(asset.FilePathRoot), PathComparer);
+            foreach (var asset in _byRoot[root])
+            {
+                ct.ThrowIfCancellationRequested();
+                var file = new FileInfo(asset.FilePathRoot);
+                if (!file.Exists || file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    continue;
+                }
+
+                var sample = new Survivor(file.FullName, file.Length, file.LastWriteTimeUtc);
+                var hash = await new MediaEngine.Ingestion.AssetHasher().ComputeAsync(file.FullName, ct).ConfigureAwait(false);
+                return string.Equals(hash.Hex, asset.ContentHash, StringComparison.OrdinalIgnoreCase) ? sample : null;
+            }
+
+            return null;
+        }
+    }
 
     internal static bool IsConfiguredSourceAvailable(string sourcePath) =>
         MediaEngine.Ingestion.Services.AssetMissingFileGuard.IsSourceAvailable(sourcePath);
@@ -630,16 +755,18 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
     // ── Shared Helpers ──────────────────────────────────────────────────────
 
     private async Task<HashSet<string>?> FindArrivalHashesAsync(
-        IReadOnlyList<MediaAsset> known, CancellationToken ct)
+        IReadOnlyList<MediaAsset> known, LibrariesConfiguration configuration, CancellationToken ct, string? vaultId = null)
     {
-        var libraries = _configLoader.LoadLibraries().Libraries;
+        var libraries = configuration.Libraries;
         var privateIds = libraries.Where(library => library.IsVault).Select(library => library.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var sources = libraries
-            .Where(library => !library.IsVault && library.Kind == LibraryKinds.Catalogued)
+            .Where(library => library.Kind == LibraryKinds.Catalogued && (vaultId is null
+                ? !library.IsVault
+                : library.IsVault && string.Equals(library.Id, vaultId, StringComparison.OrdinalIgnoreCase)))
             .SelectMany(library => library.ScannableSources)
             .Select(source => (source.Path, source.IncludeSubdirectories))
             .ToList();
-        if (_importFolders.GetImportPath() is { Length: > 0 } import)
+        if (vaultId is null && _importFolders.GetImportPath() is { Length: > 0 } import)
         {
             sources.Add((import, true));
         }
@@ -662,10 +789,16 @@ public sealed partial class LibraryReconciliationService : BackgroundService, IR
                 {
                     ct.ThrowIfCancellationRequested();
                     if (!seen.Add(Path.GetFullPath(path)) || _importFolders.IsViewSectionPath(path) ||
-                        privateIds.Count > 0 && _libraryFolderResolver.ResolveForPath(path) is { } folder && privateIds.Contains(folder.Id) ||
+                        vaultId is null && privateIds.Count > 0 && _libraryFolderResolver.ResolveForPath(path) is { } folder && privateIds.Contains(folder.Id) ||
                         MediaEngine.Ingestion.Pipeline.IngestionScanFilter.IgnoresPath(path))
                     {
                         continue;
+                    }
+
+                    if (vaultId is not null && !string.Equals(_libraryFolderResolver.ResolveForPath(path)?.Id, vaultId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Never read a candidate outside this Vault or interpret an incomplete inventory as a deletion.
+                        return null;
                     }
 
                     var before = new FileInfo(path);
