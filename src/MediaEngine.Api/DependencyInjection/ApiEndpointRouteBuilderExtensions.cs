@@ -47,6 +47,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapWatchTogetherEndpoints();
         app.MapWatchTogetherChatEndpoints();
         app.MapWatchTogetherAnnouncementEndpoints();
+        app.MapOpdsEndpoints();
         app.MapReadEndpoints();
         app.MapReaderEndpoints();
         app.MapIngestionEndpoints();

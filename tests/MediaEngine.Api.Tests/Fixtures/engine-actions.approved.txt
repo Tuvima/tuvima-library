@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1215 actions
+# 1216 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -468,6 +468,7 @@ GET	/profiles/{id:guid}/settings/playback	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
 GET	/providers/catalogue	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.read)	-
+GET	/read/opds	policy authenticated_user	reader_files
 GET	/read/resolve/{workId:guid}	policy authenticated_user	-
 GET	/read/{assetId:guid}/file	policy authenticated_user	reader_files
 GET	/read/{assetId:guid}/format	policy authenticated_user	-
