@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Companion · M7 design review</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0d0e14;--panel:#181921;--line:#30303c;--dim:#b3b5c6;--lilac:#c5afff;--mint:#83e1cc;--accent:#7043da}
+body{margin:0;background:var(--bg);color:#f7f6fd;font:16px/1.5 "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+button,input,select{font:inherit;color:inherit;max-width:100%}
+button,select,.btn{background:#282933;border:1px solid #414351;border-radius:12px;padding:10px 15px;font-weight:600;cursor:pointer;min-height:46px}
+button:hover,.btn:hover,select:hover{background:#383949}button:disabled{opacity:.57;cursor:default}
+button.primary{background:var(--accent);border-color:transparent;color:white}
+button.primary:hover{background:#8054ed}
+button.quiet,.quiet{background:none;border-color:transparent;color:var(--lilac);padding-inline:4px}
+a{color:var(--lilac);text-underline-offset:4px}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+.top,nav,.row,.bar,.tabs,footer,.actions,.toggle{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.top,.row,.bar,.toggle,footer{justify-content:space-between}
+.top{padding:14px max(5%,calc((100vw - 1120px)/2));border-bottom:1px solid var(--line);background:#111119}
+.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;letter-spacing:-.5px}
+.logo{height:28px;width:28px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#d6c7ff,#733ee2);color:#161123;font-size:18px}
+nav{gap:4px}nav a{color:var(--dim);text-decoration:none;padding:11px 13px;border-radius:10px;min-height:46px}nav a[aria-current]{color:#f2eaff;background:#302744}
+main,footer{width:min(90%,1120px);margin:auto}
+main{padding:28px 0 10px}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.16;letter-spacing:-.035em}h1{font-size:clamp(2rem,4vw,3rem)}h2{font-size:1.3rem}h3{font-size:1.05rem}
+p{color:var(--dim)}small,.small{font-size:.875rem;color:var(--dim)}.label{font-size:.75rem;color:var(--lilac);font-weight:700;letter-spacing:.115em;text-transform:uppercase}
+.good{color:var(--mint)}.warn{color:#ffcf95}
+.bar{margin-bottom:20px}.bar select{background-color:#171820;font-size:.92rem}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:22px}
+.stack{display:grid;gap:16px;min-width:0}.card,.hero,dialog{padding:clamp(18px,2.3vw,28px);border:1px solid var(--line);background:var(--panel);border-radius:21px;min-width:0}
+.card,.hero{display:grid;gap:16px}.card>*{min-width:0}
+.hero{position:relative;isolation:isolate;overflow:hidden;gap:14px;background:linear-gradient(116deg,#1b1b33,#18182b 50%,#262048);border-color:#454254}
+.hero h2{font-size:clamp(1.85rem,4.5vw,2.8rem)}.hero p{color:#e3e2f5}.hero .kicker{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--mint);font-size:.9rem}
+.sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1;opacity:.9}
+.track{background:#ffffff30;height:5px;border-radius:9px;margin:10px 0}.track i{display:block;background:#b499ff;height:100%;border-radius:9px}
+.hero button{background:#151626db;border-color:#ffffff42}
+.toggle{gap:9px;cursor:pointer;min-height:46px}.toggle span{flex:1}.toggle input{appearance:none;width:46px;height:26px;border-radius:20px;background:#474855;margin:0;cursor:pointer}
+.toggle input:checked{background:var(--accent)}.toggle input:before{content:"";display:block;width:20px;height:20px;margin:3px;border-radius:100%;background:white}.toggle input:checked:before{margin-left:23px}
+.item{display:flex;gap:13px;align-items:center;padding:14px 0;border-top:1px solid var(--line);text-align:left;background:none;border-radius:0;border-inline:0;border-bottom:0;width:100%;font-weight:400}
+.item span:nth-child(2){flex:1}.item small{display:block}.item b{font-weight:600}.item:hover{background:none;color:var(--lilac)}.item+.item{margin-top:-15px}
+.badge{display:grid;place-items:center;background:#32304c;color:#e0d5ff;font-weight:600;width:44px;height:44px;flex:none;border-radius:14px}
+.item:nth-child(even) .badge{background:#203c40;color:#a1eadf}
+.ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;background:#101117;border-radius:16px;padding:6px;border:1px solid #57526b}
+.ask input{min-width:0;border:none;background:none;padding:8px;font-size:1rem}
+.choices{display:flex;flex-wrap:wrap;gap:8px}.choices button{font-weight:500;background:#232330;color:#ece7ff;text-align:left;font-size:.92rem;padding:9px 12px}
+.answer{background:linear-gradient(130deg,#262238,#1a1b25);border-color:#53466d}.answer p.fact{font-size:1.17rem;color:#fff}
+.inset{padding:15px;border-radius:13px;background:#101118;display:grid;gap:9px}
+hr{border:0;border-top:1px solid var(--line);margin:1px 0;width:100%}
+.field{display:grid;gap:7px;min-width:0;font-weight:600}.field select{width:100%;min-width:0;padding:12px}
+summary{cursor:pointer;padding:12px 0;color:var(--lilac);font-weight:600}
+.dialogbody{display:grid;gap:17px}
+dialog{color:inherit;width:min(92%,530px);max-height:88dvh;box-shadow:0 20px 80px #0009}dialog::backdrop{background:#03030bcc}
+footer{border-top:1px solid var(--line);padding:16px 0 32px;margin-top:16px;font-size:.85rem;color:var(--dim)}
+.notice{border-left:3px solid var(--mint);padding:10px 14px;background:#1b2b2d;border-radius:3px 10px 10px 3px;color:#dcfff8}
+[hidden]{display:none!important}
+@media(max-width:839px){.grid{grid-template-columns:1fr;gap:16px}main,footer{max-width:620px}.top{gap:8px}.hero{gap:10px}.top .brand{font-size:17px}.bar{margin-bottom:15px}}
+@media(max-width:599px){.top{padding:10px 4%}.top nav{width:100%}nav a{flex:1;text-align:center;padding:10px 5px}.card,.hero{border-radius:16px}main,footer{width:92%}main{padding-top:18px}.bar h1{font-size:1.75rem}.bar select{font-size:.86rem;padding:8px}.actions>*{flex-grow:1;justify-content:center}.sky{opacity:.68}dialog{margin:auto auto 0;border-radius:20px 20px 0 0;width:100%;max-width:none}.hero h2{font-size:1.83rem}.actions{gap:8px}}
+</style></head>
+<body>
+<header class="top"><div class="brand"><span class="logo" aria-hidden="true">T</span>Tuvima Library</div><span class="label">Design preview</span><nav aria-label="Review screens"><a href="#companion">Companion</a><a href="#settings">Settings</a><a href="#scenarios">Test cases</a></nav></header>
+<main id="screen"></main>
+<footer><span>Simulated sessions and sources · No network or paid calls</span><button data-do="reset" class="quiet">Reset preview</button></footer>
+<dialog aria-labelledby="dialogTitle"><div class="dialogbody"></div></dialog>
+<script>
+const $=s=>document.querySelector(s), screenEl=$('main'), modal=$('dialog');
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const btn=(id,name,cl='')=>'<button type="button" class="'+cl+'" data-do="'+id+'">'+name+'</button>';
+const link=(url,name)=>'<a class="btn" href="#'+url+'">'+name+'</a>';
+const row=(a,b)=>'<div class="row">'+a+b+'</div>';
+const toggle=(id,title,on)=>'<label class="toggle"><span>'+title+'</span><input type="checkbox" role="switch" data-toggle="'+id+'" '+(on?'checked':'')+'></label>';
+function select(id,options,value,label){return '<select aria-label="'+label+'" data-select="'+id+'">'+Object.entries(options).map(([key,title])=>'<option value="'+key+'" '+(value===key?'selected':'')+'>'+title+'</option>').join('')+'</select>'}
+const sky='<svg class="sky" viewBox="0 0 540 260" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><defs><radialGradient id="planet" cx=".28" cy=".19" r=".68"><stop stop-color="#99cee3"/><stop offset=".17" stop-color="#756cbf"/><stop offset=".50" stop-color="#3c3e7e"/><stop offset=".94" stop-color="#15172c"/></radialGradient><linearGradient id="shade"><stop stop-color="#15162c"/><stop offset=".58" stop-color="#18182c" stop-opacity=".85"/><stop offset="1" stop-color="#17172b" stop-opacity=".04"/></linearGradient></defs>'+Array.from({length:82},(_,i)=>'<circle cx="'+i*71%538+'" cy="'+(i*131+Math.cos(i)*19)%260+'" r="'+(.4+i%3*.35)+'" fill="white" opacity=".65"/>').join('')+'<circle cx="486" cy="123" r="90" fill="url(#planet)" stroke="#aea3ff"/><g fill="none" transform="rotate(-23 485 123)" stroke="#c7bcff"><ellipse cx="485" cy="123" rx="169" ry="25"/><ellipse cx="485" cy="123" rx="190" ry="32" opacity=".45"/><ellipse cx="485" cy="123" rx="246" ry="48" opacity=".4"/></g><rect width="540" height="260" fill="url(#shade)"/></svg>';
+const names={off:'Off · Library facts only',inherit:'Use Library default',builtin:'Built into Library',local:'Unsloth · Home server',shared:'Claude · Shared',mine:'OpenAI · Personal',gemini:'Gemini · Shared'};
+const people={mira:'Mira',leo:'Leo'};
+const defaults=()=>({route:'off',cues:false,approved:''});
+let prefs={mira:defaults(),leo:defaults()},who='mira',base='local',paused=false,offline=false,delay=false,broken=false;
+let mode='live',spoilers=false,guide='world',question='',answer='',generated=false,waiting=false,note='',ticket=0,calls=0;
+const pref=()=>prefs[who], target=()=>pref().route==='inherit'?base:pref().route, cloud=()=>['shared','mine','gemini'].includes(target());
+const personal=()=>guide==='notes', timed=()=>mode==='live'&&!personal(), book=()=>mode==='book';
+const routeLabel=()=>names[target()], payer=()=>!cloud()?'No API charge':target()==='mine'?'Your personal allowance':'Library allowance';
+const page=()=>['settings','scenarios'].includes(location.hash.slice(1))?location.hash.slice(1):'companion';
+const status=()=>pref().route==='off'?'Assistance is off':broken?'Connection unavailable':pref().approved!==target()?'Approval needed':cloud()&&paused?'Cloud processing paused':offline&&cloud()?'Provider unavailable':personal()?'Private guide · direct answers only':'Ready';
+const clear=()=>{ticket++;question=answer=note='';generated=waiting=false;if(modal.open)modal.close()};
+const item=(id,mark,title,detail)=>'<button class="item" data-do="'+id+'"><span class="badge">'+mark+'</span><span><b>'+title+'</b><small>'+detail+'</small></span><span aria-hidden="true">›</span></button>';
+function popup(title,body,action=''){if(modal.open)modal.close();$('.dialogbody').innerHTML='<h2 id="dialogTitle">'+title+'</h2>'+body+'<div class="actions">'+action+btn('close',action?'Cancel':'Close')+'</div>';modal.showModal()}
+function facts(){
+ if(answer==='ambiguous')return {title:'Choose a name',fact:'A cast credit alone cannot tell me who is on screen. Pick a name from this episode.',source:'',extra:''};
+ if(answer==='unknown')return {title:'No match',fact:'Try one of the example questions below.',source:'',extra:''};
+ if(personal())return {title:'Mira’s note',fact:'“I grouped these scenes around difficult choices.”',source:'Personal guide · Mira',extra:'This is a private interpretation. It stays on your server.'};
+ if(book())return {title:'James Holden',fact:'James Holden is a character in Leviathan Wakes.',source:'Book guide · Character index',extra:'This guide has a chapter reference only. No verified recording match is available.'};
+ if(answer==='mention')return timed()?{title:'The Canterbury',fact:'The ship is mentioned at 23:48.',source:'English subtitles · 23:48',extra:'“The Canterbury.” A mention alone cannot confirm what is on screen.'}:{title:'No verified mention here',fact:'Check the current position or matching subtitles.',source:'',extra:''};
+
+ if(answer==='link'&&mode==='credits')return {title:'No guide',fact:'I have a cast credit, but no verified ship assignment for this episode.',source:'',extra:''};
+ if(answer==='link')return timed()||spoilers?{title:'Holden and the Canterbury',fact:'Holden served as executive officer aboard the Canterbury.',source:'TV guide · Ship assignments',extra:'The guide links James Holden to the Canterbury. This fact becomes available at 23:50 in this example.'}:{title:'Relationship hidden',fact:'No relationship is confirmed at this point in this copy.',source:'',extra:''};
+ return {title:'James Holden',fact:'Steven Strait plays James Holden in The Expanse.',source:'Episode credits · Cast',extra:'This credit establishes the role in this adaptation. It cannot identify someone on screen.'}
+}
+const explanation=()=>book()?'The book guide lists James Holden as a character.':answer==='link'?'The Canterbury was the ship on which Holden served as executive officer.':answer==='mention'?'The dialogue mentions the Canterbury at 23:48.':'James Holden is played by Steven Strait in the TV adaptation.';
+function response(){
+ if(!answer)return '';
+ let f=facts(),needsCue=answer==='mention'&&timed()&&!pref().cues&&status()==='Ready',can=f.source&&!personal()&&!needsCue&&status()==='Ready';
+ return '<article class="card answer" id="answer" tabindex="-1"><div class="label">Your question</div><h2>'+esc(question)+'</h2><p class="fact">'+f.fact+'</p>'+(f.source?item('source','↗',f.source,'Inspect source'):'')+
+ (waiting?'<p role="status">Waiting for '+routeLabel()+'…</p><div class="actions">'+btn('rewind','Simulate rewind')+btn('finish','Receive reply')+'</div>':
+ generated?'<div class="inset"><span class="label">Assisted wording · '+routeLabel()+'</span><p>'+explanation()+'</p><small>Checked against '+f.source+'</small></div>':
+ needsCue?'<p>Subtitle sharing is off. You can read this mention locally or change AI options.</p>':can?btn('assist',cloud()?'Review before sending':'Use '+routeLabel(),'primary'):f.source?'<p>'+status()+'. The source remains available.</p>':'')+
+ (answer==='ambiguous'?btn('cast','James Holden · Episode credit'):'')+
+ (f.source&&!personal()&&!book()&&answer==='cast'?btn('link','How is Holden linked to the ship?','quiet'):'')+btn('dismiss','Clear question','quiet')+'</article>'
+}
+function companion(){
+ if(mode==='none')return '<section class="card"><h2>Choose what to follow</h2><p>Follow a device or set your position manually.</p>'+btn('device','Choose a source','primary')+'</section>';
+ let label=({credits:'Episode credits · No guide',live:'Living Room TV · Following',rewound:'Living Room TV · Rewound',manual:'Manual position · No live timing',cut:'Other cut · Timing unavailable',book:'Manual position · Ebook',lost:'TV disconnected · Timing expired'})[mode];
+ let t=timed()?'24:36':mode==='rewound'?'18:12':'',point=book()?'Chapter 3 · Ebook':'Season 2 · Episode 4';
+ let header='<div class="hero">'+sky+'<div class="kicker">●　'+label+'</div><h2>'+(book()?'Leviathan Wakes':'The Expanse')+'</h2><p>'+point+'</p>'+(t?'<div><div class="track"><i style="width:'+(timed()?57:42)+'%"></i></div>'+row('<small>'+t+'</small>','<small>43:12</small>')+'</div>':'')+'<div class="actions">'+btn('device','Change source')+(!book()&&mode==='live'?btn('rewind','Simulate rewind'):btn('live','Follow TV'))+'</div></div>';
+ let pick=mode==='credits'?'<b>Episode credits only</b>':who==='mira'&&!book()?'<label class="field">Guide'+select('guide',{world:'The Expanse · TV guide',notes:'My guide · Mira'},guide,'Guide')+'</label>':'<strong>'+(book()?'Book guide':'The Expanse · TV guide')+'</strong>';
+ let guideCard='<section class="card">'+pick+toggle('spoilers','Show spoilers',spoilers)+'<p class="small">'+(spoilers?'Later facts from this guide are visible.':timed()?'Only confirmed facts through 24:36.':'Only verified earlier facts and safe general details.')+'</p></section>';
+ let qs=personal()?[['notes','Why did I group these scenes?']]:book()?[['cast','Who is Holden?']]:[['cast','Who plays Holden?'],['link','How is Holden linked to the ship?'],['mention','When was the ship mentioned?']];
+ let ask='<section class="card">'+row('<h2>Ask a question</h2>','<a href="#settings">AI options</a>')+
+ '<form class="ask"><input maxlength="180" aria-label="Your question" placeholder="Ask about this '+(book()?'book':'episode')+'…" required><button class="primary">Ask</button></form><div class="choices">'+qs.map(([id,q])=>btn(id,q)).join('')+'</div><small>Local lookup first · '+(personal()?'Private guide':routeLabel())+'</small></section>';
+ let context=personal()?item('notes','M','My guide','Personal note · Mira'):book()?item('cast','JH','James Holden','Book character · Chapter reference'):
+ item('cast','JH','James Holden','Steven Strait · Episode credit')+(timed()?item('mention','CC','Canterbury','Mentioned in dialogue · 23:48'):'')+((timed()||spoilers)&&mode!=='credits'?item('link','↗','Ship assignment','Verified relationship · TV guide'):'');
+ return '<div class="grid"><div class="stack">'+header+guideCard+'</div><div class="stack">'+ask+response()+'<section class="card"><h2>'+(personal()?'From your guide':book()?'In this chapter':'Story so far')+'</h2>'+context+(!timed()&&!book()&&!personal()?'<small>Scene details hidden. No matching moment is confirmed here.</small>':'')+(mode==='credits'?'':btn('world','Explore the guide','quiet'))+'</section></div></div>'
+}
+function settings(){
+ let p=pref(),choices={...names,inherit:'Use Library default · '+names[base]};if(who!=='mira')delete choices.mine;
+ return '<div class="grid"><div class="stack"><section class="card"><span class="label">My profile / Preferences</span><h2>Companion answers</h2><p>Get sourced answers with AI off. Choose a connection if you want help with the wording.</p><label class="field">AI connection'+select('route',choices,p.route,'AI connection')+'</label>'+
+ (p.route!=='off'?'<div class="inset"><b>'+routeLabel()+'</b><p>'+payer()+'</p><small>'+(target()==='builtin'?'Runs on the Library server.':'Your question and only the facts needed for it go to this service.')+'</small></div>'+toggle('cues','Allow short, completed subtitle excerpts',p.cues)+'<p class="small">Private guide notes, file paths and viewing history stay out of AI requests.</p>'+(p.approved!==target()?btn('approve','Approve for '+people[who],'primary'):'<span class="good">✓ Approved for '+people[who]+'</span>'):'<p class="good">No questions will be sent to an AI service.</p>')+link('companion','Back to Companion')+'</section></div><div class="stack"><section class="card"><h2>Where it runs</h2><p>'+status()+'</p>'+item('accounts','◎','Linked accounts',who==='mira'?'OpenAI · Personal':'No personal service')+item('admin','↗','Library default',names[base])+'</section><section class="card"><h2>Before sending</h2><p>Review every cloud request, including your question, sources, payer and estimated hold. You can cancel and keep the local answer.</p><p>Nothing is sent when you open Companion or follow playback.</p></section></div></div>'
+}
+function scenarios(){
+ return '<div class="grid"><div class="stack"><section class="card"><h2>Try a viewing state</h2><p>These controls change the example only. No player is connected.</p>'+
+ [['credits','C','Credits only','No guide or subtitle evidence'],['live','TV','Follow the TV','24:36 · Verified mention'],['rewind','↶','Rewind to 18:12','Earlier facts only'],['cut','≠','Switch cut','Subtitle track does not match'],['manual','M','Choose an episode','No live position'],['book','B','Open the ebook','Unmatched audiobook'],['lost','×','Disconnect the TV','Remove timed sources']].map(x=>item(...x)).join('')+'</section></div><div class="stack"><section class="card"><h2>Try a connection change</h2><label class="field">Simulated Library default'+select('base',{local:names.local,shared:names.shared},base,'Simulated Library default')+'</label>'+toggle('delay','Hold reply until I release it',delay)+toggle('paused','Pause cloud spending',paused)+toggle('offline','Simulate cloud outage',offline)+toggle('broken','Disconnect selected service',broken)+'<p>Simulated AI requests so far · '+calls+'</p>'+link('companion','Return to Companion')+'</section><div class="inset">Choose a service in Settings, hold a reply here, then ask about Holden. Rewind while waiting. The late answer should disappear.</div></div></div>'
+}
+function render(focus=false){
+ let path=page();document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+path)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ screenEl.innerHTML='<div class="bar"><h1>'+({companion:'Companion',settings:'Settings',scenarios:'Test cases'})[path]+'</h1>'+select('who',people,who,'Active profile')+'</div>'+(note?'<div class="notice" role="status">'+note+'</div><br>':'')+(path==='settings'?settings():path==='scenarios'?scenarios():companion());
+ if(focus&&$('#answer'))$('#answer').focus()
+}
+function source(id){
+ let stale=waiting;clear();mode=id==='rewind'?'rewound':id;guide='world';spoilers=false;
+ if(stale)note='Position changed. The previous reply was discarded.';
+ if(page()!=='companion')location.hash='companion';else render();
+}
+const questions={notes:'Why did I group these scenes?',cast:'Who is Holden?',mention:'When was the ship mentioned?',link:'How is Holden linked to the ship?'};
+function ask(id,text){clear();answer=id;question=text||questions[id];render(true)}
+function finish(){if(!waiting)return;waiting=false;generated=true;render(true)}
+function send(){if(!answer||!facts().source||personal()||status()!=='Ready'||(answer==='mention'&&!pref().cues))return;
+ if(modal.open)modal.close();calls++;waiting=true;generated=false;const id=++ticket;render(true);
+ if(!delay)setTimeout(()=>{if(ticket===id)finish()},900)
+}
+function review(){
+ const f=facts(),excerpt=pref().cues&&timed()&&answer==='mention';
+ popup('Review cloud question','<div class="inset"><b>'+routeLabel()+'</b><p>'+payer()+' · '+(target()==='mine'?'$4.20':who==='mira'?'$8.70':'Funding')+' available</p><small>Example hold · $0.006 USD. Actual charges can vary.</small></div><div class="label">Your question</div><p>'+esc(question)+'</p><div class="label">Facts leaving Library</div><p>'+f.fact+'</p><p>'+(excerpt?'Completed subtitle · “The Canterbury.”':'No subtitle text included.')+'</p><small>Preview only. Avoid putting private details in your question. The service may retain what it receives.</small>',btn('send','Simulate send','primary'))
+}
+document.addEventListener('submit',e=>{
+ e.preventDefault();let q=$('.ask input').value.trim();if(!q)return;
+ let id=!personal()&&!book()&&/who is (this|that)/i.test(q)?'ambiguous':personal()?(/group/i.test(q)?'notes':'unknown'):/mention/i.test(q)&&!book()?'mention':/ship|canterbury/i.test(q)&&!book()?'link':/holden/i.test(q)?'cast':'unknown';
+ ask(id,q)
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-do]');if(!b)return;const id=b.dataset.do;
+ if(id==='close'){modal.close();return}
+ if(id==='reset'){location.reload();return}
+ if(['credits','live','manual','book','lost','cut','rewind'].includes(id)){source(id);return}
+ if(Object.hasOwn(questions,id)){ask(id,b.classList.contains('item')?null:b.textContent);return}
+ if(id==='dismiss'){clear();render();$('.ask input').focus();return}
+ if(id==='source'){let f=facts();popup(f.source,'<p>'+f.extra+'</p><small>Source preview only. Playback and reading progress stay where they are.</small>');return}
+ if(id==='device'){popup('Choose a source','<p>Follow a device on this profile or choose your place manually.</p>'+item('live','TV','Living Room TV','The Expanse · 24:36')+item('manual','M','Choose episode manually','Season 2 · Episode 4')+item('book','B','Leviathan Wakes','Ebook · Chapter 3'));return}
+ if(id==='world'){popup(personal()?'My guide':book()?'Leviathan Wakes':'The Expanse',personal()?item('notes','M','Personal note','Mira'):item('cast','JH','James Holden',book()?'Book guide':'Episode credit')+(!book()&&(timed()||spoilers)?item('link','↗','Ship assignment','TV guide'):'')+'<p>Browse these example references without moving the player.</p>');return}
+ if(id==='accounts'){popup('Linked accounts','<p>'+(who==='mira'?'OpenAI is verified for this profile. Your personal budget stays separate.':'No personal connection has been added.')+'</p><small>In Library this opens the existing account manager. This preview never accepts keys.</small>');return}
+ if(id==='admin'){popup('Server · AI','<p>Default · '+names[base]+'</p><p>Administrators manage allowed services and shared spending here. Your own selection belongs in Preferences.</p>');return}
+ if(id==='approve'){pref().approved=target();note='Approved for '+people[who]+'. No question was sent.';render();return}
+ if(id==='assist'){cloud()?review():send();return}
+ if(id==='send'){send();return}
+ if(id==='finish'){finish();return}
+});
+document.addEventListener('change',e=>{
+ let node=e.target,k=node.dataset.select||node.dataset.toggle;if(!k)return;
+ const value=node.value,on=node.checked,p=pref();clear();
+ switch(k){
+  case 'who':who=value;mode='none';guide='world';spoilers=false;note='Profile changed. Select your own source.';break;
+  case 'guide':guide=value;spoilers=false;break;
+  case 'route':p.route=value;p.approved='';p.cues=false;break;
+  case 'base':base=value;Object.values(prefs).forEach(x=>{if(x.route==='inherit')x.approved=''});note='Inherited connections now need new approval.';break;
+  case 'cues':p.cues=on;p.approved='';break;
+  case 'spoilers':spoilers=on;break;
+  case 'delay':delay=on;break;
+  case 'paused':paused=on;break;
+  case 'offline':offline=on;break;
+  case 'broken':broken=on;if(on)p.approved='';break;
+ }
+ render();document.querySelector('[data-select="'+k+'"],[data-toggle="'+k+'"]')?.focus({preventScroll:true});
+});
+addEventListener('hashchange',()=>{clear();render();window.scrollTo(0,0)});
+render();
+</script></body></html>
