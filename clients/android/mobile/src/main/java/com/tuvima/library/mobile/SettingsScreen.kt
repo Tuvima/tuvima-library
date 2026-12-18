@@ -49,6 +49,7 @@ internal fun SettingsScreen(
     client: TuvimaClient,
     onProfileSwitched: (String) -> Unit,
     onChangeServer: () -> Unit,
+    openBackup: () -> Unit,
     onSignedOut: (String?) -> Unit,
     /** Opens the Switch profile window as soon as the screen appears (the menu's Switch profile and the avatar). */
     openProfilesOnStart: Boolean = false,
@@ -145,6 +146,7 @@ internal fun SettingsScreen(
             } catch (failure: Exception) {
                 false
             }
+            application.cameraBackup.clear()
             client.signOut()
             // The device is gone from the Engine, so its downloads and unsent records go with it.
             application.offline.clearAll()
@@ -183,6 +185,7 @@ internal fun SettingsScreen(
         if (!limited) {
             Spacer(Modifier.height(8.dp))
             Text("Photos and videos", style = MaterialTheme.typography.titleMedium)
+            OutlinedButton(onClick = openBackup, enabled = !busy) { Text("Photo backup") }
             Text(
                 if (client.hasPhotoAccess()) {
                     "Allowed on this phone."
@@ -227,14 +230,7 @@ internal fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     if (target != null) {
-                        OutlinedTextField(
-                            value = pin,
-                            onValueChange = { pin = it },
-                            label = { Text("PIN for ${target.displayName}") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        )
+                        ProfilePinField(target.displayName, pin) { pin = it }
                     } else {
                         when (val current = profiles) {
                             is Load.Loading -> Text("Loading profiles…")
@@ -308,4 +304,16 @@ internal fun SettingsScreen(
             dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
         )
     }
+}
+
+@Composable
+internal fun ProfilePinField(name: String, pin: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = pin,
+        onValueChange = onChange,
+        label = { Text("PIN for $name") },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+    )
 }

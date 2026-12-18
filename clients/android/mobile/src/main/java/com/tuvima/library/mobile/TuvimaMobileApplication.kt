@@ -21,6 +21,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class TuvimaMobileApplication : Application() {
+    internal val cameraBackup by lazy { CameraBackup(this) }
+
+    @Volatile
     var client: TuvimaClient? = null
         private set
 
@@ -37,6 +40,8 @@ class TuvimaMobileApplication : Application() {
     internal val sessionRevoked = MutableStateFlow(false)
 
     fun connect(serverAddress: String): TuvimaClient {
+        client?.takeIf { it.isPaired() && serverAddress == savedServer() }?.let { return it }
+        if (serverAddress != savedServer() && cameraBackup.policy.value != null) cameraBackup.clear()
         getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putString("server", serverAddress).apply()
         return TuvimaClient(
             serverAddress = serverAddress,
@@ -63,6 +68,7 @@ class TuvimaMobileApplication : Application() {
             // A revoked device behaves like a sign-out: the client has already cleared its tokens; the downloads and
             // unsent records of every person on this phone go with it, then the app returns to pairing.
             created.onSessionRevoked = {
+                if (client === created) cameraBackup.clear()
                 offline.clearAll()
                 sessionRevoked.value = true
             }
@@ -75,7 +81,10 @@ class TuvimaMobileApplication : Application() {
     /** Whether the person ticked "photos and videos" before pairing. Off unless they opt in. */
     fun photosOptIn(): Boolean = getSharedPreferences("tuvima_mobile", MODE_PRIVATE).getBoolean("photos_opt_in", false)
 
-    fun setPhotosOptIn(value: Boolean) {
+    fun backupOptIn(): Boolean = getSharedPreferences("tuvima_mobile", MODE_PRIVATE).getBoolean("backup_opt_in", false)
+
+    fun setPhotosOptIn(value: Boolean, backup: Boolean) {
+        getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putBoolean("backup_opt_in", value && backup).apply()
         getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putBoolean("photos_opt_in", value).apply()
     }
 

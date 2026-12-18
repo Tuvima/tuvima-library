@@ -45,6 +45,7 @@ final class AppEnvironment: ObservableObject {
         )
         UserDefaults.standard.set(address, forKey: "tuvima.server")
         api = value
+        PhotoBackupController.shared.attach(value)
         playback.attach(value)
         downloads.attach(value)
         saved.attach(value)
@@ -59,6 +60,7 @@ final class AppEnvironment: ObservableObject {
 
     /// Forgets the server on this device without telling it.
     func disconnect() {
+        PhotoBackupController.shared.detach()
         playback.stop(tellServer: false)
         let current = api
         Task { await current?.signOut() }
@@ -72,6 +74,7 @@ final class AppEnvironment: ObservableObject {
     /// Removes this device on the server, then forgets it here. If the server cannot be reached the device is
     /// still signed out locally and can be removed from the Dashboard's device list.
     func signOut() async {
+        PhotoBackupController.shared.detach()
         playback.stop()
         let current = api
         if let current {
@@ -89,6 +92,7 @@ final class AppEnvironment: ObservableObject {
     /// already cleared its tokens; like a sign-out, this removes every download and unsent record and returns to pairing.
     func sessionRevoked() {
         guard api != nil else { return }
+        PhotoBackupController.shared.detach()
         playback.stop(tellServer: false)
         downloads.clearAll()
         saved.reset()
