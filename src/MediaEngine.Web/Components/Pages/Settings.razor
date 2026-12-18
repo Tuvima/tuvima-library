@@ -554,7 +554,7 @@ else
     private RenderFragment LocalAiNotice => @<LocalAiBlockedNotice />;
     private RenderFragment? PageNoticeFragment => DeviceContext.IsMobile ? null : _activeSection switch
     {
-        SettingsSection.LocalAi when _activeSubsection == SettingsNav.AdvancedSubsection => LocalAiNotice,
+        SettingsSection.LocalAi when _activeSubsection == SettingsNav.AdvancedSubsection && Attention.AiFeaturesOn => LocalAiNotice,
         _ => null,
     };
 

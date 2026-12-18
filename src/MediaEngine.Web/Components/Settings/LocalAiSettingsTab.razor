@@ -83,7 +83,9 @@
 
     private RenderFragment EngineCard()
     {
-        var health = StateCardHealth.ForLocalAiEngine(Attention.LocalAiBlocked, FirstBlockerText(), ActiveModel);
+        var health = Attention.LocalAiBlocked && !Attention.AiFeaturesOn
+            ? new StateCardHealthResult(HealthWord.Off)
+            : StateCardHealth.ForLocalAiEngine(Attention.LocalAiBlocked, FirstBlockerText(), ActiveModel);
         return @<AppStateCard Name="@ActiveModelName()"
                               Kind="StateCardKind.LocalAiEngine"
                               Health="@health.Word"

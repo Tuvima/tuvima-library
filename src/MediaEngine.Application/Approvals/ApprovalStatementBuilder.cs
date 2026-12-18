@@ -325,9 +325,9 @@ internal static class ApprovalStatementBuilder
     public static string? PluginSendsDataTo(PluginManifest manifest)
     {
         ArgumentNullException.ThrowIfNull(manifest);
-        if (manifest.Declaration?.HostInferenceDisclosure is { } disclosure)
+        if (manifest.Declaration?.HostInferenceDisclosure != null)
         {
-            return disclosure;
+            return "the AI service selected separately for Mood tags, only after approval of Wikipedia summaries, media categories and mood vocabulary";
         }
 
         if (!manifest.Permissions.Any(IsNetworkHttp))

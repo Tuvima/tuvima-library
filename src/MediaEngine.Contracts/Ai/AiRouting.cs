@@ -10,6 +10,9 @@ public sealed record AiRoutingSummary(
 public sealed record AiRoutingChange(
     string Operation, long Revision, string? Choice = null, bool AnalysisLocal = false,
     string? Name = null, string? Origin = null, string? Model = null, string? Key = null,
-    bool Approved = false, bool IncludeExisting = false, Guid? ServiceId = null, bool Direct = false);
+    bool Approved = false, bool IncludeExisting = false, Guid? ServiceId = null, bool Direct = false)
+{
+    public override string ToString() => $"AI settings operation {Operation} at revision {Revision}";
+}
 
 public sealed record AiRoutingResult(bool Success, string Message, IReadOnlyList<string>? Models = null);
