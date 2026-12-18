@@ -418,6 +418,19 @@ export function zoomBy(container, delta) {
   state.map.easeTo({ zoom: Math.max(state.map.getMinZoom(), Math.min(state.map.getMaxZoom(), state.map.getZoom() + Number(delta ?? 0))), duration: reducedMotion() ? 0 : 260 });
 }
 
+export function readArea(container, radiusKm) {
+  const map = states.get(container)?.map;
+  if (!map) return null;
+  const lat = value => Math.max(-90, Math.min(90, value)).toFixed(6);
+  const lon = value => Math.max(-180, Math.min(180, value)).toFixed(6);
+  if (radiusKm > 0) {
+    const center = map.getCenter();
+    return [lat(center.lat), lon(center.lng), radiusKm].join(", ");
+  }
+  const bounds = map.getBounds();
+  return [lat(bounds.getSouth()), lon(bounds.getWest()), lat(bounds.getNorth()), lon(bounds.getEast())].join(", ");
+}
+
 export function resize(container) {
   states.get(container)?.map?.resize();
 }

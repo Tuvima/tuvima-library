@@ -22,6 +22,35 @@ internal sealed class PhoneBackupChoiceService(
     ViewStorageService storage,
     TimeProvider clock)
 {
+    internal async Task<ViewOutcome<ViewDone>> ReportAsync(RequestAuthority actor, BackupProgressRequest input, CancellationToken ct)
+    {
+        if (!PhoneBackupProfileService.IsPairedApp(actor) || actor.DeviceId is not Guid id ||
+            actor.AccountId is not Guid account || await devices.GetDeviceAsync(id, ct) is not
+            { IsActive: true, DeviceClass: "mobile", BackupConfirmed: true } device ||
+            device.AccountId != account || device.ApplicationId != actor.ApplicationId || device.ProfileId != actor.ActiveProfileId ||
+            device.BackupProfileId != input.ProfileId || device.BackupRevision != input.Revision ||
+            !ClientAuthorizationService.SplitScopes(device.Scopes).Contains(ClientApiScopes.ViewUpload) ||
+            await accounts.GetActiveProfileAccessAsync(account, input.ProfileId, ct) is null ||
+            !(await access.GetAreasAsync(input.ProfileId, ct)).Contains(AccountFeatureId.View) ||
+            !(await policies.GetPolicyAsync(input.ProfileId, ct)).ViewEnabled)
+        {
+            return ViewOutcome.Forbid();
+        }
+
+        if (input.State is not ("running" or "idle" or "paused" or "offline" or "wifi" or "power" or "permission" or "storage" or "retry") ||
+            input.Verified < 0 || input.Pending < 0 || input.Failed < 0 || input.Skipped < 0 ||
+            (long)input.Verified + input.Pending + input.Failed + input.Skipped > int.MaxValue)
+        {
+            return ViewOutcome.BadRequest("Provide valid backup counts and a supported queue state.");
+        }
+
+        var report = new MediaEngine.Domain.Entities.BackupQueueReport(input.Verified, input.Pending, input.Failed,
+            input.Skipped, input.State, clock.GetUtcNow());
+        return await devices.ReportBackupQueueAsync(id, account, input.ProfileId, input.Revision, report, ct)
+            ? ViewOutcome.NoContent()
+            : ViewOutcome.Forbid();
+    }
+
     internal async Task<ViewOutcome<BackupChoiceDto>> ResolveAsync(RequestAuthority actor, BackupChoiceRequest? change, CancellationToken ct)
     {
         if (!PhoneBackupProfileService.IsPairedApp(actor) || actor.DeviceId is not Guid id || actor.AccountId is not Guid accountId)

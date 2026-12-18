@@ -1,0 +1,34 @@
+@namespace MediaEngine.Web.Components.Pages
+@using MediaEngine.Contracts.LocalAssets
+@inject IEngineApiClient ApiClient
+@inject IStringLocalizer<SharedStrings> L
+
+@if (_offer is not null)
+{
+    <AppUndoNote Offer="_offer" OnCleared="@(() => RequestChanged.InvokeAsync(null))" />
+}
+
+@code {
+    [Parameter] public ViewItemsEditSetRequest? Request { get; set; }
+    [Parameter] public EventCallback<ViewItemsEditSetRequest?> RequestChanged { get; set; }
+    [Parameter] public EventCallback OnUndone { get; set; }
+
+    private ViewItemsEditSetRequest? _previous;
+    private UndoOffer? _offer;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Request, _previous)) return;
+        _previous = Request;
+        _offer = Request is { } inverse ? new UndoOffer(L["ViewEdit_PhotoDetailsChanged"].Value, async () =>
+        {
+            var result = await ApiClient.EditViewItemsAsync(inverse);
+            if (!result.Success || result.Value?.Saved != true)
+            {
+                throw new InvalidOperationException(L["ViewEdit_UndoFailed"].Value);
+            }
+
+            await OnUndone.InvokeAsync();
+        }) : null;
+    }
+}

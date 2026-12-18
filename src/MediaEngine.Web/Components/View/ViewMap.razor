@@ -54,7 +54,7 @@
             // running Blazor session otherwise keeps the previous module in the
             // browser module cache after a Dashboard update.
             await Workspace.EnsureMapPreferenceAsync();
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-map.js?v=20261119.1");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-map.js?v=20261218.1");
             _reference = DotNetObjectReference.Create(this);
             await _module.InvokeVoidAsync("initialize", _container, _reference, new
             {
@@ -86,6 +86,9 @@
         ThumbnailUrl = ThumbnailUrl?.Invoke(item),
     }).Cast<object>().ToArray();
 
+    public async Task<string?> ReadAreaAsync(int radiusKm) => _module is null || !_ready
+        ? null
+        : await _module.InvokeAsync<string?>("readArea", _container, radiusKm);
     public Task ResetWorldAsync() => _module?.InvokeVoidAsync("resetWorld", _container).AsTask() ?? Task.CompletedTask;
     public Task FitHotspotsAsync() => _module?.InvokeVoidAsync("fitHotspots", _container).AsTask() ?? Task.CompletedTask;
     public Task ZoomInAsync() => _module?.InvokeVoidAsync("zoomBy", _container, 1).AsTask() ?? Task.CompletedTask;

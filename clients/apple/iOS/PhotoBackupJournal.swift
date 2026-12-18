@@ -11,6 +11,23 @@ struct PhotoBackupJournal: Codable {
     var nextAttempt: Date?
     var failures = 0
     var counts: Counts?
+    var queue: PhotoBackupQueue?
+    var verifiedAt: Date?
+    var history: [Activity]?
+
+    struct Activity: Codable, Identifiable {
+        var id = UUID()
+        var date = Date()
+        let summary: String
+    }
+
+    /// Keep recent counts and actions on this device only. Avoid filling history with identical checks.
+    mutating func remember(_ summary: String) {
+        var recent = history ?? []
+        if recent.first?.summary == summary { recent.removeFirst() }
+        recent.insert(Activity(summary: summary), at: 0)
+        history = Array(recent.prefix(30))
+    }
 
     struct Counts: Codable {
         let total: Int
@@ -63,6 +80,14 @@ struct PhotoBackupJournal: Codable {
     func receipts() async throws -> Set<String> {
         let urls = try FileManager.default.contentsOfDirectory(at: records, includingPropertiesForKeys: nil)
         return Set(urls.filter { $0.pathExtension == "filed" }.map { $0.deletingPathExtension().lastPathComponent })
+    }
+
+    func verifiedPrimary(for key: String) async throws -> (digest: String, item: UUID) {
+        let receipt = records.appendingPathComponent(key).appendingPathExtension("filed")
+        let progress = try JSONDecoder().decode(Progress.self, from: Data(contentsOf: receipt))
+        guard let item = progress.item, progress.offset == progress.size, progress.size > 0,
+              progress.digest.utf8.count == 64 else { throw URLError(.badServerResponse) }
+        return (progress.digest, item)
     }
 
     func record(_ transfer: PhotoTransfer, original: StagedOriginal, key: String) throws {

@@ -60,6 +60,38 @@ final class PhotoBackupTests: XCTestCase {
         XCTAssertEqual(optedIn.split(separator: " ").filter { $0 == "view.upload" }.count, 1)
     }
 
+    func testSwipeSkipsOnlyOneRevisionAndSurvivesRelaunchUntilRestored() throws {
+        var queue = PhotoBackupQueue()
+        let originals = (0..<50).map { "opaque-\($0)" }
+        queue.skip(originals[1])
+        queue.skip(originals[1])
+        queue.skip(originals[4])
+        queue.skip(originals[9])
+        XCTAssertEqual(originals.filter { !queue.skipped.contains($0) }.count, 47)
+
+        queue = try JSONDecoder().decode(PhotoBackupQueue.self, from: JSONEncoder().encode(queue))
+        queue.restore(all: false)
+        XCTAssertEqual(queue.skipped, [originals[1], originals[4]])
+        var pending = originals
+        pending[1] = "another-revision"
+        queue.reconcile(outstanding: Set(pending))
+        XCTAssertEqual(queue.skipped, [originals[4]])
+        queue.skip(originals[10])
+        queue.restore(all: true)
+        XCTAssertTrue(queue.skipped.isEmpty)
+        queue.restore(all: false)
+        XCTAssertTrue(queue.skipped.isEmpty)
+    }
+
+    func testQueueProgressCountsLogicalItemsAndNeverCreditsSkippedOrFailedAsVerified() {
+        let report = PhotoBackupProgress(total: 52, verified: 1, failed: 48, skipped: 2, state: .retry)
+        XCTAssertEqual(report.pending, 1)
+        XCTAssertEqual(report.verified, 1)
+        XCTAssertEqual(report.pending + report.verified + report.failed + report.skipped, 52)
+        let restored = PhotoBackupProgress(total: 52, verified: 1, failed: 0, skipped: 0, state: .running)
+        XCTAssertEqual(restored.pending, 51)
+    }
+
     func testNewOnlyNeverIncludesUncertainOrOldAssets() throws {
         var options = PhotoBackupOptions()
         XCTAssertTrue(options.wifiOnly)
@@ -96,6 +128,8 @@ final class PhotoBackupTests: XCTestCase {
             let reply = try PhotoTransfer.decode(data)
             if ["filed", "duplicate"].contains(outcome) {
                 XCTAssertNoThrow(try reply.validate(size: 100, digest: digest))
+                XCTAssertNoThrow(try reply.validate(size: 100, digest: digest, parentItem: owner))
+                XCTAssertThrowsError(try reply.validate(size: 100, digest: digest, parentItem: UUID()))
                 XCTAssertThrowsError(try reply.validate(size: 100, digest: String(repeating: "0", count: 64)))
             } else {
                 XCTAssertThrowsError(try reply.validate(size: 100, digest: digest))

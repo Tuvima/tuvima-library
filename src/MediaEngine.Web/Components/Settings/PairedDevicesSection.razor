@@ -4,6 +4,7 @@
 @using MediaEngine.Web.Services.Integration
 @using MediaEngine.Web.Services.Playback
 @using MediaEngine.Contracts.Playback
+@implements IDisposable
 @inject DashboardIdentityClient Identity
 @inject ConfirmedActionRunner Confirmed
 @inject IAppDialogService Dialogs
@@ -200,10 +201,55 @@
 
     private List<ManagedClientDeviceDto> VisibleDevices => _devices.Where(Filter.Matches).ToList();
 
-    protected override async Task OnInitializedAsync() => await LoadDevicesAsync();
+    private PeriodicTimer? _refresh;
+    private int _loadVersion;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _refresh = new PeriodicTimer(TimeSpan.FromSeconds(20));
+        _ = RefreshBackupAsync(_refresh);
+        await LoadDevicesAsync();
+    }
+
+    private async Task RefreshBackupAsync(PeriodicTimer timer)
+    {
+        while (await timer.WaitForNextTickAsync())
+        {
+            if (_loading || _assigning || _signingOut || _clearing.HasValue || !VisibleDevices.Any(d => d.BackupCapable))
+            {
+                continue;
+            }
+            var version = _loadVersion;
+            try
+            {
+                var latest = await Identity.GetManagedDevicesAsync();
+                if (version == _loadVersion && !_assigning)
+                {
+                    _devices = latest;
+                    _loadFailed = false;
+                }
+            }
+            catch (Exception)
+            {
+                // Keep the last report visible. Its age still determines staleness.
+            }
+            if (_refresh != null)
+            {
+                StateHasChanged();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _loadVersion++;
+        _refresh?.Dispose();
+        _refresh = null;
+    }
 
     private async Task LoadDevicesAsync()
     {
+        _loadVersion++;
         _loading = true;
         _loadFailed = false;
         try

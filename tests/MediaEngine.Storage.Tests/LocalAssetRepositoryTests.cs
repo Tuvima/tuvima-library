@@ -514,6 +514,56 @@ public sealed class LocalAssetRepositoryTests : IDisposable
         Assert.Empty(_repository.QueryTimeline(new LocalAssetTimelineQuery([library], OnThisDay: new LocalAssetOnThisDay(12, 25, 2026))).Items);
     }
 
+    [Fact]
+    public async Task PhotoGroups_RequireScopeAndFreshMembership_AndCollapseBeforePagingAndCounting()
+    {
+        var library = Guid.NewGuid();
+        var owner = await CreateOwnership(library);
+        var one = (await AddImage(owner, library, '1', "one.jpg")).ItemId;
+        var two = (await AddImage(owner, library, '2', "two.jpg")).ItemId;
+        var other = Guid.NewGuid();
+        var foreign = (await AddImage(await CreateOwnership(other), other, '3', "private.jpg")).ItemId;
+        using var connection = _database.CreateConnection();
+        connection.Execute("""
+            INSERT INTO view_sources
+                (id,scope_kind,personal_space_id,library_id,source_type,name,source_key,
+                 storage_mode,relative_path,include_subdirectories,enabled,created_at,updated_at)
+            VALUES (@source,'personal',@SpaceId,@library,'browser_upload','Uploads',NULL,
+                 'managed','Uploads',1,1,@now,@now);
+            UPDATE local_file_sources SET source_id=@source WHERE library_id=@library;
+            """, new { source = Guid.NewGuid(), owner.SpaceId, library, now = DateTimeOffset.UtcNow });
+
+        var groups = new ViewPhotoGroupRepository(_database);
+        Task<bool> Change(string action, Guid[] ids, Guid? stack = null) =>
+            groups.ChangeAsync(owner.ProfileId, library, action, ids, stack, default);
+
+        Assert.False(await Change("create", [one, foreign]));
+        Assert.True(await Change("keep", [one, two]));
+        Assert.All(groups.Read(owner.ProfileId, library, true, null, default), row => Assert.Equal(row.Id == one ? two : one, row.KeepWith));
+        Assert.True(await Change("reopen", [one, two]));
+        Assert.True(await Change("create", [one, two]));
+        var members = groups.Read(owner.ProfileId, library, false, null, default);
+        Assert.Equal(new[] { one, two }, members.Select(row => row.Id));
+        var stack = members.First().StackId;
+        Assert.Empty(groups.Read(Guid.NewGuid(), library, false, stack, default));
+        Assert.Empty(groups.Read(owner.ProfileId, library, true, null, default));
+        Assert.False(await Change("unstack", [one], stack));
+        var query = new LocalAssetTimelineQuery([library], CollapseStacks: true);
+        var cover = Assert.Single(_repository.QueryTimeline(query).Items);
+        Assert.Equal(one, cover.Id);
+        Assert.Equal(2, cover.StackSize);
+        Assert.Equal(stack, cover.StackId);
+        Assert.Equal(1, Assert.Single(_repository.QueryTimelineIndex(query)).AssetCount);
+        Assert.Equal(2, _repository.QueryTimeline(query with { CollapseStacks = false }).Items.Count);
+        Assert.True(await Change("cover", [two, one], stack));
+        Assert.Equal(two, Assert.Single(_repository.QueryTimeline(query).Items).Id);
+        connection.Execute("UPDATE local_items SET hidden=1 WHERE id=@two", new { two });
+        Assert.Equal(one, Assert.Single(_repository.QueryTimeline(query).Items).Id);
+        connection.Execute("UPDATE local_items SET hidden=0 WHERE id=@two", new { two });
+        Assert.True(await Change("unstack", [one, two], stack));
+        Assert.Equal(2, _repository.QueryTimeline(query).Items.Count);
+    }
+
     private Task<LocalAssetUpsertResult> AddImage(
         (Guid ProfileId, Guid SpaceId) owner,
         Guid libraryId,

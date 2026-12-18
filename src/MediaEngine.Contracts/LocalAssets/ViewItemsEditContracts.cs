@@ -21,7 +21,17 @@ public sealed record ViewItemsEditRequest(
     [property: JsonPropertyName("gallery_add_ids")] IReadOnlyList<Guid>? GalleryAddIds = null,
     [property: JsonPropertyName("gallery_remove_ids")] IReadOnlyList<Guid>? GalleryRemoveIds = null,
     [property: JsonPropertyName("create_gallery_name")] string? CreateGalleryName = null,
-    [property: JsonPropertyName("document")] ViewItemsDocumentEdit? Document = null);
+    [property: JsonPropertyName("document")] ViewItemsDocumentEdit? Document = null,
+    [property: JsonPropertyName("rating")] int? Rating = null,
+    [property: JsonPropertyName("group_caption")] string? GroupCaption = null,
+    [property: JsonPropertyName("expected_details")] ViewExpectedDetails? ExpectedDetails = null);
+
+/// <summary>The edited fields must still match when the owner requests an undo.</summary>
+public sealed record ViewExpectedDetails(
+    [property: JsonPropertyName("rating")] int? Rating,
+    [property: JsonPropertyName("description")] string? Description,
+    [property: JsonPropertyName("captured_at")] DateTimeOffset? CapturedAt,
+    [property: JsonPropertyName("location")] UpdateLocalAssetLocationRequest? Location);
 
 /// <summary>
 /// The whole of one Save: one edit for each item or group the person changed (when stepping between photos of a gallery, changes on several
@@ -67,7 +77,8 @@ public sealed record ViewItemsEditResultDto(
     [property: JsonPropertyName("refusals")] IReadOnlyList<ViewItemsEditRefusalDto> Refusals,
     [property: JsonPropertyName("message")] string? Message = null,
     [property: JsonPropertyName("created_gallery_id")] Guid? CreatedGalleryId = null,
-    [property: JsonPropertyName("day_moves")] int DayMoves = 0);
+    [property: JsonPropertyName("day_moves")] int DayMoves = 0,
+    [property: JsonPropertyName("undo_details")] ViewItemsEditSetRequest? UndoDetails = null);
 
 /// <summary>Limits of one Save.</summary>
 public static class ViewItemsEditLimits

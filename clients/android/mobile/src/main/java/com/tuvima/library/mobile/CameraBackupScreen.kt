@@ -138,6 +138,9 @@ internal fun CameraBackupScreen(app: TuvimaMobileApplication, client: TuvimaClie
 private fun BackupStatus(queue: CameraBackup, saved: BackupPolicy, owner: BackupProfile, showDetails: Boolean, edit: () -> Unit) {
     val progress by queue.progress.collectAsState()
     val last by queue.lastCheck.collectAsState()
+    val lastVerified by queue.lastVerified.collectAsState()
+    val skips by queue.skips.collectAsState()
+    var showQueue by remember(saved.partition) { mutableStateOf(false) }
     val context = LocalContext.current
     Text("${owner.displayName} · Private", style = MaterialTheme.typography.titleLarge)
     Text(saved.waiting(context) ?: progress.message)
@@ -154,8 +157,9 @@ private fun BackupStatus(queue: CameraBackup, saved: BackupPolicy, owner: Backup
             progress = { (progress.done + progress.fraction) / progress.total },
             modifier = Modifier.fillMaxWidth(),
         )
-        Text("${progress.done} filed · ${progress.total - progress.done} pending")
+        BackupCounts(progress, skips)
     }
+    if (lastVerified > 0) Text("Last verified ${DateFormat.getDateTimeInstance().format(Date(lastVerified))}")
     if (last > 0) Text("Last successful check ${DateFormat.getDateTimeInstance().format(Date(last))}")
     Text(
         listOf(
@@ -179,16 +183,16 @@ private fun BackupStatus(queue: CameraBackup, saved: BackupPolicy, owner: Backup
             ) { Text("Resume") }
         } else {
             OutlinedButton(onClick = { queue.pause(saved) }, modifier = control) { Text("Pause") }
-            Button(onClick = { queue.checkNow(saved) }, modifier = control) { Text("Back up now") }
+            if (progress.issues.isEmpty()) {
+                Button(onClick = { queue.checkNow(saved) }, modifier = control) { Text("Back up now") }
+            }
         }
+    }
+    OutlinedButton(onClick = { showQueue = true }, modifier = control.fillMaxWidth()) {
+        Text(if (progress.issues.isEmpty()) "Backup queue" else "Review queue")
     }
     OutlinedButton(onClick = edit, modifier = control) { Text("Pause and change settings") }
-    progress.failed.forEach { (file, reason) ->
-        Text(reason)
-        TextButton(onClick = { queue.checkNow(saved, file) }, modifier = control, enabled = !saved.paused) {
-            Text("Retry ${file.name}")
-        }
-    }
+    if (showQueue) BackupQueueSheet(queue, saved, progress, skips) { showQueue = false }
 }
 
 @Composable
@@ -337,7 +341,7 @@ private fun BackupSources(
     val selection = CameraSelection(selected, videos, since)
     val estimate = remember(files, selection) {
         val included = selection.files(files)
-        val items = included.distinctBy { it.logicalItem }.size
+        val items = cameraItems(included).size
         "$items items · ${included.size} originals · up to ${OfflineLogic.formatBytes(included.sumOf { it.bytes })}"
     }
     Text(estimate)

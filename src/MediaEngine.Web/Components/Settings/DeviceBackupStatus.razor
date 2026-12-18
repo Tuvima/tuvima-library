@@ -6,6 +6,40 @@
 {
     <AppStatusBadge Tone="AppUiTone.Warning" Text="@L["PairedDevicesSection_ConfirmOnPhone"].Value" />
 }
+else if (Device.BackupQueue is { } queue)
+{
+    var total = queue.Verified + queue.Pending + queue.Failed + queue.Skipped;
+    var stale = queue.ReportedAt < DateTimeOffset.UtcNow.AddDays(-1) ||
+        (queue.State == "running" && queue.ReportedAt < DateTimeOffset.UtcNow.AddMinutes(-15));
+    var key = stale ? "PairedDevicesSection_Stale" : queue.State switch
+    {
+        "wifi" => "BackupQueue_Wifi",
+        "power" => "BackupQueue_Power",
+        "offline" => "BackupQueue_Offline",
+        "permission" => "BackupQueue_Permission",
+        "storage" => "BackupQueue_Storage",
+        "paused" => "BackupQueue_Paused",
+        "retry" => "BackupQueue_Retry",
+        _ when queue.Failed > 0 => "BackupQueue_Retry",
+        "running" => "ViewDrop_Transferring",
+        _ when queue.Skipped > 0 => "BackupQueue_Skipped",
+        _ when queue.Pending > 0 => "BackupQueue_Pending",
+        _ => "BackupQueue_Current",
+    };
+    var tone = key == "BackupQueue_Current" ? AppUiTone.Success : key == "ViewDrop_Transferring" ? AppUiTone.Info : AppUiTone.Warning;
+    <AppStatusBadge Tone="@tone" Text="@L[key].Value" />
+    @if (!stale)
+    {
+        @if (total > 0)
+        {
+            var label = L["BackupQueue_Count", queue.Verified, total].Value;
+            <AppProgressBar Value="@(100d * queue.Verified / total)" Label="@label" ShowValue="true" />
+            <small>@label</small>
+        }
+        <small>@L["BackupQueue_Left", queue.Pending, queue.Failed, queue.Skipped]</small>
+    }
+    <small>@L["BackupQueue_Reported", queue.ReportedAt.ToLocalTime().ToString("g")]</small>
+}
 else if (Device.BackupStatus == "pending" || Device.LastSeenAt < DateTimeOffset.UtcNow.AddDays(-1))
 {
     <AppStatusBadge Tone="AppUiTone.Warning" Text="@L["PairedDevicesSection_Stale"].Value" />

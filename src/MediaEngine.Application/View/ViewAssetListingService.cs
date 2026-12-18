@@ -35,7 +35,9 @@ internal sealed record ViewAssetListQuery(
     bool? Missing = null,
     Guid[]? Source = null,
     bool AnyTag = false,
-    string[]? DynamicRanges = null);
+    bool CollapseStacks = false,
+    string[]? DynamicRanges = null,
+    string[]? Ratings = null);
 
 /// <summary>
 /// The View lists: the timeline page, "on this day", the timeline index and the "added by" chips. Each checks the caller first, then the
@@ -101,7 +103,7 @@ internal sealed class ViewAssetListingService(
                 PersonKey: query.PersonKey, From: query.From, To: query.To, DocumentFilter: documentFilter,
                 AddedByProfileIds: query.AddedBy is { Length: > 0 } ? query.AddedBy : null,
                 IncludeMissing: query.Missing == true,
-                DynamicRanges: query.DynamicRanges,
+                CollapseStacks: query.CollapseStacks, DynamicRanges: query.DynamicRanges, Ratings: query.Ratings,
                 SourceIds: query.Source is { Length: > 0 } ? query.Source : null,
                 Newer: newer, SortByAddedAt: byAdded, AddedBefore: byAdded ? addedBefore : null, AddedAfterKey: byAdded ? addedKey : null), ct);
             return ViewOutcome.FromAccess(result.Outcome, result.Page is { } timelinePage
@@ -208,7 +210,7 @@ internal sealed class ViewAssetListingService(
                 From: query.From, To: query.To, IncludeMissing: query.Missing == true,
                 DocumentFilter: ViewDocumentFilterBuilder.BuildDocumentFilter(query.Tag, null, null, null, null, null, null),
                 AddedByProfileIds: query.AddedBy is { Length: > 0 } ? query.AddedBy : null,
-                DynamicRanges: query.DynamicRanges,
+                CollapseStacks: query.CollapseStacks, DynamicRanges: query.DynamicRanges, Ratings: query.Ratings,
                 SourceIds: query.Source is { Length: > 0 } ? query.Source : null), ct);
             return ViewOutcome.FromAccess(result.Outcome, result.Index);
         }

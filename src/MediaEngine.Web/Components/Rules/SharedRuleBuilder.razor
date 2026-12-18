@@ -385,13 +385,28 @@
                 condition.DisplayValue = null;
             }
         }
-        else if (op != "in" && condition.Values is { Length: > 0 })
+        else if (op is not ("in" or "all") && condition.Values is { Length: > 0 })
         {
             condition.Value = condition.Values[0];
             condition.DisplayValue = condition.DisplayValues?.FirstOrDefault() ?? condition.Value;
             condition.Values = null;
             condition.DisplayValues = null;
         }
+        await NotifyChangedAsync();
+    }
+
+    // Keep the stored IDs when editing a lookup seeded by discovery. New entries can be names.
+    private async Task EditLookupAsync(CollectionRulePredicateViewModel condition, RuleFieldDefinition field, string? add = null, string? remove = null)
+    {
+        var options = SelectedOptions(condition, field).Where(option => option.Value != remove).ToList();
+        if (!string.IsNullOrWhiteSpace(add) && !options.Any(option => string.Equals(option.Label, add.Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            options.Add(new(add.Trim(), add.Trim(), 0, field.ValueProvider.OptionGroup));
+        }
+
+        ClearValue(condition);
+        condition.Values = options.Select(option => option.Value).ToArray();
+        condition.DisplayValues = options.Select(option => option.Label).ToArray();
         await NotifyChangedAsync();
     }
 
@@ -669,6 +684,18 @@
                 }
             </AppSelect>
         }
+        else if (field.ValueProvider.Kind == RuleValueProviderKind.DeferredLookup && condition.Op is "all" or "in")
+        {
+            <div data-form-row-field>
+                <AppTextField @key="condition.Values" Label="@L["Common_Value"].Value" Immediate="false"
+                              Placeholder="@field.ValueProvider.SearchPlaceholder"
+                              ValueChanged="@(value => EditLookupAsync(condition, field, add: value))" />
+                @foreach (var option in SelectedOptions(condition, field))
+                {
+                    <AppChip Text="@option.Label" OnClose="@(() => EditLookupAsync(condition, field, remove: option.Value))" />
+                }
+            </div>
+        }
         else if (field.ValueProvider.Kind == RuleValueProviderKind.CollectionLibrary)
         {
             <CollectionRuleValuePicker Field="@condition.Field"
@@ -695,7 +722,7 @@
         }
         else
         {
-            <AppTextField Value="@condition.Value"
+            <AppTextField Value="@(field.ValueProvider.Kind == RuleValueProviderKind.DeferredLookup ? condition.DisplayValue ?? condition.Value : condition.Value)"
                           ValueChanged="@(value => OnTextValueChangedAsync(condition, value))"
                           Label="@(RuleOperators.TakesWholeNumber(condition.Op) ? L["Common_Number"].Value : L["Common_Value"].Value)"
                           Placeholder="@field.ValueProvider.SearchPlaceholder"

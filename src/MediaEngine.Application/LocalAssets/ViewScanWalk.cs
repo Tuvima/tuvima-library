@@ -45,7 +45,7 @@ internal sealed class ViewScanWalk(
                 if (entries.Count == 1)
                 {
                     var candidate = TryCreateCandidate(entries[0].Path)!;
-                    if (candidate.Extension != ".xmp")
+                    if (candidate.Extension is not (".xmp" or ".aae") && CompanionParent(candidate.Path) is null)
                     {
                         yield return new AssetGroup(candidate, [new AssetMember(candidate, LocalAssetFileRoles.Primary)]);
                     }
@@ -136,7 +136,7 @@ internal sealed class ViewScanWalk(
     {
         public string Key { get; } = Directory
             ? Path + System.IO.Path.DirectorySeparatorChar
-            : System.IO.Path.ChangeExtension(Path, null);
+            : CompoundKey(Path);
     }
 
     /// <summary>

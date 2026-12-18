@@ -10,11 +10,12 @@
 <div class="view-drop-target" @ref="_overlay" data-busy="@(Busy ? "true" : null)" role="status">
     <span>@(Busy ? L["ViewDrop_Busy"].Value : Prompt)</span>
 </div>
-<InputFile @ref="_input" class="view-drop-target__input" OnChange="ChangedAsync" multiple tabindex="-1" aria-hidden="true" />
+<InputFile @ref="_input" class="view-drop-target__input" OnChange="ChangedAsync" accept="@Accept" multiple tabindex="-1" aria-hidden="true" />
 
 @code {
     [Parameter] public EventCallback<ViewDropUploader.Pick> OnFiles { get; set; }
     [Parameter, EditorRequired] public string Prompt { get; set; } = "";
+    [Parameter] public string? Accept { get; set; }
     [Parameter] public bool Busy { get; set; }
     [Parameter] public int MaxFiles { get; set; } = 200;
 
@@ -31,6 +32,13 @@
             return;
         _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-dropzone.js");
         _handle = await _module.InvokeAsync<IJSObjectReference>("attach", _overlay, element);
+    }
+
+    public async Task OpenFilePickerAsync()
+    {
+        if (_disposed || Busy || _input?.Element is not { } element) return;
+        await using var fields = await JS.InvokeAsync<IJSObjectReference>("import", "./js/app-fields.js");
+        await fields.InvokeVoidAsync("openFilePicker", element);
     }
 
     private async Task ChangedAsync(InputFileChangeEventArgs args)

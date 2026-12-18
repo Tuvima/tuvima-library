@@ -20,7 +20,14 @@ import com.tuvima.library.core.TransferStatus
 import com.tuvima.library.core.TuvimaClient
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 
 internal data class BackupPolicy(
@@ -39,26 +46,27 @@ internal data class BackupPolicy(
     fun current(client: TuvimaClient) = server == client.serverOrigin && device == client.backupDeviceId()
     fun authorized(state: BackupAssignment) = state.permits(device, owner, revision)
 
-    fun waiting(context: Context): String? {
-        if (paused) return "Paused"
-        if (context.rollAccess(selection.videos) != access) return "Photo access changed. Review your selection."
+    fun waiting(context: Context): String? = when (waitState(context)) {
+        "paused" -> "Paused"
+        "permission" -> "Photo access changed. Review your selection."
+        "offline" -> "Waiting for network"
+        "wifi" -> "Waiting for unmetered Wi-Fi"
+        "power" -> "Waiting for power"
+        else -> null
+    }
+
+    fun waitState(context: Context): String? {
+        if (paused) return "paused"
+        if (context.rollAccess(selection.videos) != access) return "permission"
         val network = context.getSystemService(ConnectivityManager::class.java)
-        val active = network.getNetworkCapabilities(network.activeNetwork) ?: return "Waiting for network"
+        val active = network.getNetworkCapabilities(network.activeNetwork) ?: return "offline"
         if (wifi && (!active.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || network.isActiveNetworkMetered)) {
-            return "Waiting for unmetered Wi-Fi"
+            return "wifi"
         }
-        if (charging && !context.getSystemService(BatteryManager::class.java).isCharging) return "Waiting for power"
+        if (charging && !context.getSystemService(BatteryManager::class.java).isCharging) return "power"
         return null
     }
 }
-
-internal data class BackupProgress(
-    val message: String,
-    val total: Int = 0,
-    val done: Int = 0,
-    val fraction: Float = 0f,
-    val failed: Map<CameraFile, String> = emptyMap(),
-)
 
 // Local receipts are an optimization. Only the server's idempotent begin response is
 // authoritative for a partial transfer after an interrupted or lost acknowledgement.
@@ -74,17 +82,26 @@ internal class CameraManifest(context: Context) : SQLiteOpenHelper(context, "cam
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
-    fun filed(policy: BackupPolicy): Set<String> = buildSet {
+    fun filed(policy: BackupPolicy): Map<String, String> = buildMap {
         readableDatabase.rawQuery(
-            "SELECT identity FROM originals WHERE binding=? AND item IS NOT NULL",
+            "SELECT identity, sha FROM originals WHERE binding=? AND item IS NOT NULL",
             arrayOf(policy.partition),
-        ).use { while (it.moveToNext()) add(it.getString(0)) }
+        ).use {
+            while (it.moveToNext()) {
+                val key = it.getString(0)
+                val digest = it.getString(1)
+                put(key, digest)
+                // A detached resource has already been copied. Do not silently restore it
+                // as a standalone video when its main photo disappears from the roll.
+                if (COMPANION_SEPARATOR in key) put(key.substringBefore(COMPANION_SEPARATOR), digest)
+            }
+        }
     }
 
-    fun record(policy: BackupPolicy, file: CameraFile, digest: String, status: TransferStatus) {
+    fun record(policy: BackupPolicy, file: CameraFile, key: String, digest: String, status: TransferStatus) {
         val row = ContentValues().apply {
             put("binding", policy.partition)
-            put("identity", file.identity)
+            put("identity", key)
             put("sha", digest)
             put("bytes", file.bytes)
             put("session", status.id)
@@ -117,10 +134,60 @@ internal class CameraBackup(private val app: TuvimaMobileApplication) {
     val lastCheck = MutableStateFlow(prefs.getLong("last", 0))
     val progress = MutableStateFlow(BackupProgress("Waiting for Android"))
 
+    val history = MutableStateFlow(BackupHistory.decode(prefs.getString("checks", null)))
+    val skips = MutableStateFlow(BackupSkips.decode(prefs.getString("skips", null)))
+    val lastVerified = MutableStateFlow(prefs.getLong("verified", 0))
+    private val reports = Channel<BackupPolicy>(Channel.CONFLATED)
+
+    init {
+        // A slow or unreachable progress endpoint must never delay the transfer worker.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            for (expected in reports) {
+                val client = app.client ?: continue
+                if (!expected.current(client)) continue
+                val report = synchronized(this@CameraBackup) {
+                    if (policy.value == expected) progress.value.report(skips.value) else null
+                } ?: continue
+                try {
+                    client.reportBackup(expected.owner, expected.revision, report)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The next status supersedes this snapshot. Never expose private errors.
+                }
+                delay(5_000)
+            }
+        }
+    }
+
+    @Synchronized
+    fun skip(expected: BackupPolicy, file: CameraFile) {
+        if (policy.value != expected || progress.value.issues.none { it.file == file }) return
+        saveSkips(expected, skips.value.skip(file))
+    }
+
+    @Synchronized
+    fun restore(expected: BackupPolicy, all: Boolean) {
+        if (policy.value != expected) return
+        saveSkips(expected, skips.value.restore(progress.value.issues.map { it.file.identity }.toSet(), all))
+    }
+
+    private fun saveSkips(expected: BackupPolicy, next: BackupSkips) {
+        skips.value = next
+        prefs.edit().putString("skips", next.encode()).apply()
+        reports.trySend(expected)
+    }
+
     @Synchronized
     fun save(next: BackupPolicy) {
         if (app.client?.let(next::current) != true) return
-        if (policy.value?.partition != next.partition) lastCheck.value = 0
+        val previous = policy.value
+        if (previous?.partition != next.partition) {
+            lastCheck.value = 0
+            lastVerified.value = 0
+            history.value = BackupHistory()
+            skips.value = BackupSkips()
+        }
         prefs.edit().clear()
             .putString("server", next.server).putString("device", next.device)
             .putString("owner", next.owner).putLong("revision", next.revision)
@@ -128,9 +195,16 @@ internal class CameraBackup(private val app: TuvimaMobileApplication) {
             .putLong("since", next.selection.since).putBoolean("wifi", next.wifi)
             .putBoolean("charging", next.charging).putBoolean("paused", next.paused)
             .putString("access", next.access.name).putString("token", next.token)
-            .putLong("last", lastCheck.value).apply()
+            .putLong("last", lastCheck.value).putLong("verified", lastVerified.value)
+            .putString("skips", skips.value.encode()).putString("checks", history.value.encode()).apply()
         policy.value = next
-        progress.value = BackupProgress(next.waiting(app) ?: "Waiting for Android")
+        val keep = previous?.partition == next.partition && previous.selection == next.selection && previous.access == next.access
+        progress.value = (if (keep) progress.value else BackupProgress("")).copy(
+            message = next.waiting(app) ?: "Waiting for Android",
+            state = next.waitState(app) ?: "running",
+            fraction = 0f,
+        )
+        reports.trySend(next)
         if (next.paused) {
             cancel()
         } else {
@@ -144,11 +218,15 @@ internal class CameraBackup(private val app: TuvimaMobileApplication) {
     }
 
     @Synchronized
-    fun checkNow(expected: BackupPolicy, priority: CameraFile? = null, foreground: Boolean = true) {
+    fun checkNow(expected: BackupPolicy, foreground: Boolean = true) {
         if (policy.value != expected || expected.paused) return
+        expected.waitState(app)?.let { waiting ->
+            progress.value = progress.value.copy(state = waiting, fraction = 0f)
+            reports.trySend(expected)
+        }
         val request = OneTimeWorkRequestBuilder<CameraBackupWorker>()
             .setConstraints(expected.constraints())
-            .setInputData(workDataOf("token" to expected.token, "priority" to priority?.uri, "visible" to foreground))
+            .setInputData(workDataOf("token" to expected.token, "visible" to foreground))
             .build()
         manager.enqueueUniqueWork(NOW, if (foreground) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
     }
@@ -163,6 +241,9 @@ internal class CameraBackup(private val app: TuvimaMobileApplication) {
         policy.value = null
         progress.value = BackupProgress("Off")
         lastCheck.value = 0
+        history.value = BackupHistory()
+        skips.value = BackupSkips()
+        lastVerified.value = 0
         prefs.edit().clear().apply()
         cancel()
         manifest.clear()
@@ -172,17 +253,25 @@ internal class CameraBackup(private val app: TuvimaMobileApplication) {
     fun publish(expected: BackupPolicy, value: BackupProgress, finished: Boolean = false) {
         if (policy.value != expected) return
         progress.value = value
+        reports.trySend(expected)
         if (finished) {
-            lastCheck.value = System.currentTimeMillis()
-            prefs.edit().putLong("last", lastCheck.value).apply()
+            val now = System.currentTimeMillis()
+            if (value.done == value.total) lastCheck.value = now
+            history.value = history.value.add(now, value.report(skips.value))
+            prefs.edit().putLong("last", lastCheck.value).putString("checks", history.value.encode()).apply()
         }
     }
 
     fun filed(expected: BackupPolicy) = manifest.filed(expected)
 
     @Synchronized
-    fun record(expected: BackupPolicy, file: CameraFile, hash: String, state: TransferStatus) {
-        if (policy.value == expected) manifest.record(expected, file, hash, state)
+    fun record(expected: BackupPolicy, file: CameraFile, key: String, hash: String, state: TransferStatus) {
+        if (policy.value != expected) return
+        manifest.record(expected, file, key, hash, state)
+        if (state.itemId != null) {
+            lastVerified.value = System.currentTimeMillis()
+            prefs.edit().putLong("verified", lastVerified.value).apply()
+        }
     }
 
     private fun cancel() {

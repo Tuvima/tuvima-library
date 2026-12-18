@@ -1,5 +1,7 @@
 namespace MediaEngine.Domain.Entities;
 
+public sealed record BackupQueueReport(int Verified, int Pending, int Failed, int Skipped, string State, DateTimeOffset ReportedAt);
+
 public sealed class ClientDevice
 {
     public Guid Id { get; set; }
@@ -20,6 +22,7 @@ public sealed class ClientDevice
 
     /// <summary>The person this phone backs its photos up to. Null until someone chooses one.</summary>
     public Guid? BackupProfileId { get; set; }
+    public BackupQueueReport? BackupQueue { get; set; }
     public long BackupRevision { get; set; }
     public bool BackupConfirmed { get; set; }
     public DateTimeOffset? BackupLastVerifiedAt { get; set; }

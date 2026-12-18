@@ -117,7 +117,7 @@ else if (Queue.Entries.Count > 0 && (Queue.Running || Queue.CanRetry || _open ||
 
     private async Task DismissAsync()
     {
-        Queue.Clear();
+        Queue.ClearBatch();
         await ForgetAsync();
     }
 

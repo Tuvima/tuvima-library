@@ -1,4 +1,5 @@
 using Dapper;
+using MediaEngine.Domain.Models;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage.Contracts;
 
@@ -153,6 +154,77 @@ public sealed class ViewDiscoveryRepositoryTests : IDisposable
 
         var people = _discovery.QueryPeople(new ViewPeopleDiscoveryQuery([owner.LibraryId]));
         Assert.DoesNotContain(people.Items, person => person.DisplayName == "Landlord Lee");
+    }
+
+    [Fact]
+    public async Task Atlas_AreaFiltersPointsBeforeGroupingAndKeepsStoryAndSmartGalleryInSync()
+    {
+        var owner = await CreateOwnership();
+        var time = new DateTimeOffset(2026, 2, 15, 12, 0, 0, TimeSpan.Zero);
+        var nearby = await AddAsset(owner, "Sunset", 41.88, -87.63, "Park", time);
+        await _assets.UpdateLocationAsync(nearby, new(41.88, -87.63, "Park", "Chicago", "Illinois", "USA"));
+        // Same hotspot after rounding to tenths of a degree, but outside the selected radius.
+        await AddAsset(owner, "Sunrise", 41.90, -87.63, "Park", time.AddDays(-1));
+        await AddAsset(owner, "No GPS", null, null, null, time);
+        await AddAsset(await CreateOwnership(), "Private", 41.88, -87.63, "Park", time);
+
+        const string circle = "41.88,-87.63,1";
+        var atlas = _discovery.QueryAtlas(new([owner.LibraryId], Area: circle));
+        var spot = Assert.Single(atlas.Hotspots);
+        Assert.Equal(1, spot.AssetCount);
+        Assert.Equal(1, atlas.MappedAssetCount);
+        Assert.Equal(0, atlas.UnmappedAssetCount);
+        Assert.Equal(1, Assert.Single(atlas.Timeline!).AssetCount);
+        Assert.Equal(nearby, Assert.Single(_discovery.QueryPlaceAssets(new([owner.LibraryId], spot.Key, 0, 20, Area: circle)).AssetIds));
+
+        const string bounds = "41,-88,42,-87";
+        Assert.Single(_discovery.QueryPlaces(new([owner.LibraryId], Search: "illino")).Items);
+        Assert.Empty(_discovery.QueryPlaceAssets(new([owner.LibraryId], "all-mapped", 0, 20)).AssetIds);
+        var region = _discovery.QueryAtlas(new([owner.LibraryId], Search: "illino", Area: bounds));
+        Assert.Equal(1, Assert.Single(region.Hotspots).AssetCount);
+        Assert.Equal(1, region.MappedAssetCount);
+        Assert.Equal(1, Assert.Single(region.Timeline!).AssetCount);
+        var story = _discovery.QueryPlaceAssets(new([owner.LibraryId], "all-mapped", 0, 20, Area: bounds, Search: "illino"));
+        Assert.Equal(nearby, Assert.Single(story.AssetIds));
+
+        var rule = CollectionRuleDefinition.SingleGroup([
+            new() { Field = "map_area", Value = circle },
+            new() { Field = "map_spot", Value = spot.Key },
+            new() { Field = "map_search", Op = "contains", Value = "illino" },
+            new() { Field = "timeline_search", Op = "contains", Value = "suns" },
+            new() { Field = "timeline_date", Op = "gte", Value = "2026-02-15" },
+        ]);
+        var gallery = _assets.QueryTimeline(new([owner.LibraryId], SmartRule: rule));
+        Assert.Equal(nearby, Assert.Single(gallery.Items).Id);
+    }
+
+    [Theory]
+    [InlineData("-1,179,1,-179")]
+    [InlineData("0,180,30")]
+    public async Task Atlas_AreaAcrossAntimeridianSupportsPaging(string area)
+    {
+        var owner = await CreateOwnership();
+        var first = await AddAsset(owner, "East", 0, 179.9, "East");
+        var second = await AddAsset(owner, "West", 0, -179.9, "West");
+        await AddAsset(owner, "Opposite", 0, 0, "Opposite");
+        Assert.Equal(2, _discovery.QueryAtlas(new([owner.LibraryId], Area: area)).MappedAssetCount);
+        var page = _discovery.QueryPlaceAssets(new([owner.LibraryId], "all-mapped", 0, 1, Area: area));
+        Assert.Equal(first, Assert.Single(page.AssetIds));
+        Assert.True(page.HasMore);
+        Assert.Equal(second, Assert.Single(_discovery.QueryPlaceAssets(new([owner.LibraryId], "all-mapped", 1, 1, Area: area)).AssetIds));
+    }
+
+    [Theory]
+    [InlineData("0,0,NaN")]
+    [InlineData("0,0,-1")]
+    [InlineData("40,50,39,51")]
+    [InlineData("10,10,20,181")]
+    [InlineData("10,10,1 OR 1")]
+    public void Atlas_InvalidSelectionsNeverBroadenAQuery(string area)
+    {
+        Assert.Throws<ArgumentException>(() => _discovery.QueryAtlas(new([Guid.NewGuid()], Area: area)));
+        var rule = CollectionRuleDefinition.SingleGroup([new() { Field = "map_area", Value = area }]);
+        Assert.Throws<ArgumentException>(() => LocalAssetSmartRuleSqlCompiler.Compile(rule));
     }
 
     [Fact]

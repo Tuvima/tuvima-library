@@ -65,7 +65,10 @@ public sealed record LocalAssetDto(
     [property: JsonPropertyName("added_by_name")] string? AddedByName = null,
     [property: JsonPropertyName("file_missing")] bool FileMissing = false,
     [property: JsonPropertyName("part_missing")] bool PartMissing = false,
-    [property: JsonPropertyName("photo_range")] PhotoRangeFacts? PhotoRange = null);
+    [property: JsonPropertyName("photo_range")] PhotoRangeFacts? PhotoRange = null,
+    [property: JsonPropertyName("rating")] int Rating = 0,
+    [property: JsonPropertyName("stack_id")] Guid? StackId = null,
+    [property: JsonPropertyName("stack_size")] int StackSize = 0);
 
 public sealed record PhotoRangeFacts(
     [property: JsonPropertyName("dynamic_range")] string? DynamicRange = null,

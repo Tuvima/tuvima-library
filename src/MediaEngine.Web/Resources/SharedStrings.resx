@@ -19185,4 +19185,84 @@
   <data name="Cloud_NeedHour" xml:space="preserve"><value>Hourly request limit reached. Wait for capacity or review Advanced limits.</value></data>
   <data name="Cloud_Next" xml:space="preserve"><value>Return to the sample above to finish setup.</value></data>
   <data name="Cloud_Pick" xml:space="preserve"><value>Sample passed. Select the verified service for your taste summaries.</value></data>
+  <data name="BackupQueue_Wifi" xml:space="preserve"><value>Waiting for Wi-Fi</value></data>
+  <data name="BackupQueue_Power" xml:space="preserve"><value>Waiting for power</value></data>
+  <data name="BackupQueue_Offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="BackupQueue_Permission" xml:space="preserve"><value>Access needed</value></data>
+  <data name="BackupQueue_Storage" xml:space="preserve"><value>Check available storage</value></data>
+  <data name="BackupQueue_Paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="BackupQueue_Retry" xml:space="preserve"><value>Needs attention</value></data>
+  <data name="BackupQueue_Skipped" xml:space="preserve"><value>Items skipped</value></data>
+  <data name="BackupQueue_Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="BackupQueue_Current" xml:space="preserve"><value>Up to date</value></data>
+  <data name="BackupQueue_Count" xml:space="preserve"><value>{0} of {1} verified</value></data>
+  <data name="BackupQueue_Left" xml:space="preserve"><value>{0} pending · {1} failed · {2} skipped</value></data>
+  <data name="BackupQueue_Reported" xml:space="preserve"><value>Reported {0}</value></data>
+  <data name="ViewEdit_Rating" xml:space="preserve"><value>Rating</value></data>
+  <data name="ViewEdit_Unrated" xml:space="preserve"><value>Unrated</value></data>
+  <data name="ViewEdit_OneStar" xml:space="preserve"><value>1 star</value></data>
+  <data name="ViewEdit_Stars" xml:space="preserve"><value>{0} stars</value></data>
+  <data name="ViewEdit_GroupCaption" xml:space="preserve"><value>Caption for all selected items</value></data>
+  <data name="ViewEdit_GroupCaptionHint" xml:space="preserve"><value>Leave blank to keep existing captions. A new caption replaces them for all selected items.</value></data>
+  <data name="ViewEdit_PhotoDetailsChanged" xml:space="preserve"><value>Photo details updated.</value></data>
+  <data name="ViewEdit_UndoFailed" xml:space="preserve"><value>Could not restore the previous details. Refresh and check the items.</value></data>
+  <data name="ViewEdit_ClearLocation" xml:space="preserve"><value>Remove location</value></data>
+  <data name="ViewEdit_DetailsAction" xml:space="preserve"><value>Edit details</value></data>
+  <data name="ViewPeople_Review" xml:space="preserve"><value>Review faces</value></data>
+  <data name="ViewPeople_ReviewTitle" xml:space="preserve"><value>Review faces · {0}</value></data>
+  <data name="ViewPeople_ReviewHint" xml:space="preserve"><value>Select faces to move to another person. Select one to set the cover.</value></data>
+  <data name="ViewPeople_ReviewFace" xml:space="preserve"><value>Face {0}</value></data>
+  <data name="ViewPeople_ReviewMove" xml:space="preserve"><value>Assign to</value></data>
+  <data name="ViewPeople_ReviewNew" xml:space="preserve"><value>New person</value></data>
+  <data name="ViewPeople_ReviewSplit" xml:space="preserve"><value>Remove label</value></data>
+  <data name="ViewPeople_ReviewCount" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="ViewPeople_ReviewCover" xml:space="preserve"><value>Set cover</value></data>
+  <data name="ViewPeople_ReviewLimit" xml:space="preserve"><value>Apply your changes to these 500 faces before selecting more.</value></data>
+  <data name="ViewPeople_ReviewConflict" xml:space="preserve"><value>Could not apply this change. Check the selection or choose an existing person if the name is already in use.</value></data>
+  <data name="ViewUploads_Title" xml:space="preserve"><value>Uploads</value></data>
+  <data name="ViewUploads_Session" xml:space="preserve"><value>Recent uploads in this browser session for the current profile.</value></data>
+  <data name="ViewUploads_Empty" xml:space="preserve"><value>No uploads in this session yet.</value></data>
+  <data name="ViewUploads_Clear" xml:space="preserve"><value>Clear history</value></data>
+  <data name="ViewUploads_RetryAll" xml:space="preserve"><value>Retry all</value></data>
+  <data name="ViewUploads_Summary" xml:space="preserve"><value>{0} added · {1} duplicates · {2} failed · {3} cancelled</value></data>
+  <data name="ViewUploads_Details" xml:space="preserve"><value>{0} · {1} · {2}</value></data>
+  <data name="ViewUploads_InProgress" xml:space="preserve"><value>Current upload</value></data>
+  <data name="ViewUploads_Limit" xml:space="preserve"><value>The latest 20 batches are kept until you change profile or the session ends.</value></data>
+  <data name="ViewUploads_GalleryPending" xml:space="preserve"><value>Gallery assignment incomplete</value></data>
+  <data name="ViewUploads_Stopped" xml:space="preserve"><value>Stopped before completion</value></data>
+  <data name="ViewUploads_Duplicates" xml:space="preserve"><value>Duplicates</value></data>
+  <data name="ViewUploads_Stacks" xml:space="preserve"><value>Stacks</value></data>
+  <data name="ViewGroups_Create" xml:space="preserve"><value>Stack photos</value></data>
+  <data name="ViewGroups_Duplicates" xml:space="preserve"><value>Duplicate review</value></data>
+  <data name="ViewGroups_Stacks" xml:space="preserve"><value>Photo stacks</value></data>
+  <data name="ViewGroups_Count" xml:space="preserve"><value>{0} stacked</value></data>
+  <data name="ViewGroups_Empty" xml:space="preserve"><value>No photo stacks yet. Select two or more photos in your timeline to make one.</value></data>
+  <data name="ViewGroups_Reviewed" xml:space="preserve"><value>No more matching pairs in this review.</value></data>
+  <data name="ViewGroups_Help" xml:space="preserve"><value>Compare matching originals and similar recent thumbnails. Select the photo to keep or use as the stack cover.</value></data>
+  <data name="ViewGroups_StackHelp" xml:space="preserve"><value>Select a photo to open it or make it the cover. Stacking keeps every original.</value></data>
+  <data name="ViewGroups_Position" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="ViewGroups_Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="ViewGroups_Next" xml:space="preserve"><value>Next</value></data>
+  <data name="ViewGroups_Same" xml:space="preserve"><value>Same original</value></data>
+  <data name="ViewGroups_Similar" xml:space="preserve"><value>Similar photos</value></data>
+  <data name="ViewGroups_Keep" xml:space="preserve"><value>Keep both</value></data>
+  <data name="ViewGroups_Trash" xml:space="preserve"><value>Move other to Trash</value></data>
+  <data name="ViewGroups_Cover" xml:space="preserve"><value>Make cover</value></data>
+  <data name="ViewGroups_Unstack" xml:space="preserve"><value>Unstack</value></data>
+  <data name="ViewGroups_Current" xml:space="preserve"><value>Cover</value></data>
+  <data name="ViewGroups_Selected" xml:space="preserve"><value>Selected</value></data>
+  <data name="ViewGroups_Open" xml:space="preserve"><value>Open photo</value></data>
+  <data name="ViewGroups_Undo" xml:space="preserve"><value>Undo last</value></data>
+  <data name="ViewGroups_Created" xml:space="preserve"><value>Photo stack created.</value></data>
+  <data name="ViewGroups_Bytes" xml:space="preserve"><value>{0:N0} bytes</value></data>
+  <data name="ViewDiscovery_Create" xml:space="preserve"><value>Create Smart Gallery</value></data>
+  <data name="ViewDiscovery_SearchArea" xml:space="preserve"><value>Search this area</value></data>
+  <data name="ViewDiscovery_ClearArea" xml:space="preserve"><value>Clear area</value></data>
+  <data name="ViewDiscovery_MapBounds" xml:space="preserve"><value>Visible map bounds</value></data>
+  <data name="ViewDiscovery_AreaMode" xml:space="preserve"><value>Search area</value></data>
+  <data name="ViewDiscovery_Radius" xml:space="preserve"><value>Within {0} km of the map midpoint</value></data>
+  <data name="ViewDiscovery_AreaTitle" xml:space="preserve"><value>Selected area</value></data>
+  <data name="ViewDiscovery_AreaSummary" xml:space="preserve"><value>{0:N0} photos and videos</value></data>
+  <data name="ViewDiscovery_NotReady" xml:space="preserve"><value>Wait for the map to load, then search again.</value></data>
+  <data name="ViewDiscovery_TooMany" xml:space="preserve"><value>Shorten your search or select fewer tags to save these filters.</value></data>
 </root>

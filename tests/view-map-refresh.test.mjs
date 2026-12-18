@@ -40,3 +40,21 @@ test('date-filtered markers refresh while Journey source is loading, including z
   context.updateHotspots(container, [hotspot(10)]);
   assert.equal(state.markers[0].element.children[0].children[0].textContent, '10');
 });
+
+test('area selections use the live viewport or current map center, including the offline map', () => {
+  const source = fs.readFileSync(new URL('../src/MediaEngine.Web/wwwroot/js/view-map.js', import.meta.url), 'utf8')
+    .replace(/^import .*;\r?\n/m, '').replace(/^export /gm, '');
+  const container = {};
+  let longitude = -87.6298;
+  const state = { map: {
+    getBounds: () => ({ getSouth: () => -82, getWest: () => -195, getNorth: () => 84, getEast: () => 194 }),
+    getCenter: () => ({ lat: 41.8781, lng: longitude })
+  } };
+  const context = vm.createContext({ maplibregl: { setWorkerUrl() {} }, container, state });
+  vm.runInContext(source + '\nstates.set(container, state);', context);
+  assert.equal(context.readArea({}, 5), null);
+  assert.equal(context.readArea(container, 0), '-82.000000, -180.000000, 84.000000, 180.000000');
+  assert.equal(context.readArea(container, 5), '41.878100, -87.629800, 5');
+  longitude = 2.5;
+  assert.equal(context.readArea(container, 25), '41.878100, 2.500000, 25');
+});

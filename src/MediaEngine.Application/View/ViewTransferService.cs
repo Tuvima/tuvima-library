@@ -51,7 +51,7 @@ internal sealed class ViewTransferService(
             }
 
             if (input != null && ViewTransferStagingService.Valid(input) &&
-                !ViewUploadRequestService.SupportsTransfer(input.FileName))
+                !ViewUploadRequestService.SupportsTransfer(input))
             {
                 return ViewOutcome.Problem(415, "Unsupported original", "Only photos and personal videos can be backed up.");
             }
@@ -59,7 +59,7 @@ internal sealed class ViewTransferService(
             revision = device.BackupRevision;
             owner = $"phone/{account}/{phone}/{target}/{revision}";
         }
-        else if (actor.PrincipalKind != PrincipalKind.Human || input is { ProfileId: not null } or { Revision: not 0 })
+        else if (actor.PrincipalKind != PrincipalKind.Human || input is { CompanionOf: not null } or { ProfileId: not null } or { Revision: not 0 })
         {
             return ViewOutcome.Forbid();
         }
@@ -105,6 +105,16 @@ internal sealed class ViewTransferService(
                 {
                     return ViewOutcome.Forbid();
                 }
+                if (request.CompanionOf != null)
+                {
+                    if (!await uploads.MatchesDestinationAsync(actor, profile, target, revision, ct) ||
+                        !await uploads.MayTransferAsync("photo.jpg", true, profile, target, ct))
+                    {
+                        return ViewOutcome.Forbid();
+                    }
+                    return await uploads.FileCompanionAsync(target, request, open, ct);
+                }
+
                 var filed = await uploads.UploadAsync(request.FileName, request.TotalBytes, open, ct, revision);
                 if (!filed.IsOk)
                 {

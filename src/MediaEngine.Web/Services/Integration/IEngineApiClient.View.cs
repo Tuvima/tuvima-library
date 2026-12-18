@@ -133,7 +133,9 @@ public sealed record ViewAssetQueryOptions(
     bool IncludeMissing = false,
     string? Sort = null,
     IReadOnlyList<Guid>? Sources = null,
-    IReadOnlyList<string>? DynamicRanges = null);
+    bool CollapseStacks = false,
+    IReadOnlyList<string>? DynamicRanges = null,
+    IReadOnlyList<string>? Ratings = null);
 
 public sealed record ViewUploadResult(bool Success, ViewUploadResponseDto? Upload = null, string? ErrorMessage = null);
 
@@ -153,4 +155,5 @@ public sealed record ViewAtlasQueryOptions(
     DateTimeOffset? From = null,
     DateTimeOffset? To = null,
     string TimelineResolution = "year",
-    bool FavoritesOnly = false);
+    bool FavoritesOnly = false,
+    string? Area = null);

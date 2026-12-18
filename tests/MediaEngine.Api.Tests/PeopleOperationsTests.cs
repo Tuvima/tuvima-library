@@ -93,6 +93,44 @@ public sealed class PeopleOperationsTests
         Assert.Empty(await faces.GetGroupsAsync(owner, null, true, 10));
     }
 
+    [Fact]
+    public async Task CorrectingSelectedFaces_RejectsStaleOrForeignSelections_AndMovesOnlyTheReviewedFaces()
+    {
+        using var fixture = await ScannedAsync(Look(1f, 0f), Look(1f, 0f), Look(1f, 0f), Look(-1f, 0f));
+        var faces = new ViewFaceRepository(fixture.Database);
+        var owner = fixture.OwnerProfileId;
+        var groups = await faces.GetGroupsAsync(owner, false, false, 10);
+        var source = groups.Single(g => g.FaceCount == 3).PersonId;
+        var target = groups.Single(g => g.FaceCount == 1).PersonId;
+        await faces.NamePersonAsync(owner, source, "Alex");
+        await faces.NamePersonAsync(owner, target, "Jamie");
+        var first = Assert.Single(await faces.GetFacesOfPersonAsync(owner, source, 1)).FaceId;
+        var second = Assert.Single(await faces.GetFacesOfPersonAsync(owner, source, 1, offset: 1)).FaceId;
+        var other = Assert.Single(await faces.GetFacesOfPersonAsync(owner, target, 1)).FaceId;
+        Assert.NotEqual(first, second);
+        Assert.True(await faces.SetCoverAsync(owner, source, first));
+        Assert.False(await faces.ReassignFacesAsync(Guid.NewGuid(), source, [first], null, "Sam"));
+        Assert.False(await faces.ReassignFacesAsync(owner, source, [first, other], null, "Sam"));
+        Assert.False(await faces.ReassignFacesAsync(owner, source, [first], Guid.NewGuid(), null));
+        Assert.False(await faces.ReassignFacesAsync(owner, source, [first], null, "JAMIE"));
+        Assert.Equal(3, (await faces.GetGroupAsync(owner, source))!.FaceCount);
+        Assert.Equal(2, (await faces.GetGroupsAsync(owner, true, false, 10)).Count);
+
+        Assert.True(await faces.ReassignFacesAsync(owner, source, [first, second], null, "Sam"));
+        var split = (await faces.GetFaceAsync(owner, first))!.PersonId!.Value;
+        Assert.Equal("Sam", (await faces.GetGroupAsync(owner, split))!.Name);
+        Assert.NotEqual(first, (await faces.GetGroupAsync(owner, source))!.CoverFaceId);
+        Assert.Contains(source, await faces.GetRejectedPeopleAsync(owner, [first]));
+        Assert.False(await faces.ReassignFacesAsync(owner, source, [first], target, null));
+        Assert.True(await faces.ReassignFacesAsync(owner, split, [second], target, null));
+        Assert.Equal(2, (await faces.GetGroupAsync(owner, target))!.FaceCount);
+        Assert.Equal(4, FaceNameAnnotations(fixture));
+        Assert.True(await faces.ReassignFacesAsync(owner, split, [first], null, null));
+        Assert.Null(await faces.GetGroupAsync(owner, split));
+        Assert.Single(await faces.GetGroupsAsync(owner, false, false, 10));
+        Assert.Equal(3, FaceNameAnnotations(fixture));
+    }
+
     private static async Task<ViewLibraryServiceTests.ViewFixture> ScannedAsync(params float[][] looks)
     {
         var fixture = new ViewLibraryServiceTests.ViewFixture(contentKind: ViewContentKinds.Photos);

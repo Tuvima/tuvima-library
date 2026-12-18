@@ -202,6 +202,8 @@ public sealed class ViewEditSession : IReviewSource
 
             switch (row.ChangeId["view:".Length..])
             {
+                case "caption": stage.SetGroupCaption(null); break;
+                case "rating": stage.SetRating(null); break;
                 case "description": stage.SetDescription(stage.Items[0].Description); break;
                 case "tags": stage.RevertTags(); break;
                 case "people": stage.RevertPeople(); break;
@@ -286,6 +288,8 @@ public sealed class ViewEditSession : IReviewSource
         return true;
     }
 
+    public ViewItemsEditSetRequest? UndoDetails { get; private set; }
+
     public bool DataSaved { get; private set; }
 
     public string? Message { get; private set; }
@@ -368,6 +372,7 @@ public sealed class ViewEditSession : IReviewSource
                     return false;
                 }
 
+                UndoDetails = answer.Value.UndoDetails;
                 CreatedGalleryId = answer.Value.CreatedGalleryId;
             }
 

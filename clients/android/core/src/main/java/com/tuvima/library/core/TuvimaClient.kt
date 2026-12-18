@@ -812,10 +812,14 @@ class TuvimaClient(
         parseBackupAssignment(requestJson("PUT", ClientRoutes.VIEW_BACKUP,
             JSONObject().put("profile_id", profileId).put("revision", revision).put("pin", pin)))
 
-    suspend fun resumeBackup(name: String, size: Long, digest: String, owner: String, revision: Long): TransferStatus =
-        parseTransferStatus(requestJson("POST", ClientRoutes.VIEW_TRANSFERS, JSONObject()
-            .put("file_name", name).put("total_bytes", size).put("sha256", digest)
-            .put("profile_id", owner).put("revision", revision)))
+    suspend fun reportBackup(owner: String, revision: Long, report: BackupReport) {
+        requestText("PUT", ClientRoutes.VIEW_BACKUP_PROGRESS, report.body(owner, revision), authenticated = true)
+    }
+
+    suspend fun resumeBackup(
+        name: String, size: Long, digest: String, owner: String, revision: Long, companionOf: String? = null,
+    ): TransferStatus = parseTransferStatus(requestJson("POST", ClientRoutes.VIEW_TRANSFERS,
+        backupOriginalBody(name, size, digest, owner, revision, companionOf)))
 
     suspend fun sendBackupChunk(id: String, offset: Long, bytes: ByteArray): TransferStatus =
         parseTransferStatus(JSONObject(requestText("PUT", ClientRoutes.viewChunk(id, offset), null, true, bytes)))
@@ -1046,7 +1050,7 @@ class TuvimaClient(
         readTimeout = 30_000
         setRequestProperty("Accept", "application/json")
         bearer?.let { setRequestProperty("Authorization", "Bearer $it") }
-        if (path == ClientRoutes.VIEW_BACKUP || path.startsWith(ClientRoutes.VIEW_TRANSFERS)) {
+        if (path == ClientRoutes.VIEW_BACKUP || path == ClientRoutes.VIEW_BACKUP_PROGRESS || path.startsWith(ClientRoutes.VIEW_TRANSFERS)) {
             instanceFollowRedirects = false
         }
         if (bytes != null) {

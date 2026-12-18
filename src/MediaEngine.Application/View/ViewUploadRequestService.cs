@@ -28,11 +28,28 @@ internal sealed class ViewUploadRequestService(
 
     internal Task PrepareSpaceAsync(Guid profile, CancellationToken ct) => storage.EnsurePersonalSpaceAsync(profile, ct);
 
+    internal static bool SupportsTransfer(ViewTransferRequest request)
+    {
+        if (request.CompanionOf is null)
+        {
+            return SupportsTransfer(request.FileName);
+        }
+
+        var extension = Path.GetExtension(request.FileName).ToLowerInvariant();
+        return ViewLibraryService.CompanionRole(extension) is not null &&
+            (extension is not (".xmp" or ".aae") || request.TotalBytes <= 16 * 1024 * 1024);
+    }
+
     internal static bool SupportsTransfer(string name) =>
+        ViewLibraryService.CompanionParent(name) is null &&
         ViewLibraryService.OwnKindOfFileName(name) is ViewContentKinds.Photos or ViewContentKinds.PersonalVideos;
 
     internal async Task<bool> MayTransferAsync(string name, bool native, Guid profile, Guid target, CancellationToken ct)
     {
+        if (native && Path.GetExtension(name).ToLowerInvariant() is ".xmp" or ".aae")
+        {
+            name = "photo.jpg";
+        }
         if (!storage.CanReceiveTransfer(native) || !SupportsTransfer(name))
         {
             return false;
@@ -41,6 +58,21 @@ internal sealed class ViewUploadRequestService(
         var policy = await policies.GetPolicyAsync(target, ct);
         return policy.ViewEnabled && !policy.BlockedContentKinds.Contains(kind) &&
             (target == profile || !(await policies.GetPolicyAsync(profile, ct)).BlockedContentKinds.Contains(kind));
+    }
+
+    internal async Task<ViewOutcome<ViewUploadResponseDto>> FileCompanionAsync(Guid target, ViewTransferRequest request, Func<Stream> open, CancellationToken ct)
+    {
+        try
+        {
+            var result = await filer.FileCompanionAsync(target, request, open, ct);
+            return result == null
+                ? ViewOutcome.Conflict("The original or its companion could not be verified in this personal space.")
+                : new ViewUploadResponseDto(result.ItemId, false, result.FilesAdded, result.SourcesAdded);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
+        {
+            return ViewOutcome.Problem(503, "Verification pending", "Check the stored original before retrying.");
+        }
     }
 
     public async Task<ViewOutcome<ViewUploadResponseDto>> UploadAsync(string fileName, long length, Func<Stream> openRead, CancellationToken ct, long? backupRevision = null)

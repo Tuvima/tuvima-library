@@ -92,6 +92,27 @@ public sealed partial class DeviceProfileSwitchTests
         Assert.Null(state.DefaultProfileId);
     }
 
+    [Fact]
+    public async Task BackupReports_AreRevisionBound_AndCannotCertifyAFile()
+    {
+        var choices = await BackupChoicesAsync();
+        var actor = PhoneAuthority(_mary.Id);
+        var report = new BackupProgressRequest(_jim.Id, 1, 90, 3, 2, 5, "wifi");
+        Assert.Equal(ViewOutcomeKind.Forbid, (await choices.ReportAsync(actor, report, default)).Kind);
+        Assert.True((await choices.ResolveAsync(actor, new(_jim.Id, 0, null), default)).IsOk);
+        Assert.False((await choices.ReportAsync(actor, report with { Failed = -1 }, default)).IsOk);
+        Assert.False((await choices.ReportAsync(actor, report with { State = "photo.jpg" }, default)).IsOk);
+        Assert.False((await choices.ReportAsync(actor, report with { ProfileId = _mary.Id }, default)).IsOk);
+        Assert.True((await choices.ReportAsync(actor, report, default)).IsOk);
+        var device = (await _devices.GetDeviceAsync(_phoneId))!;
+        Assert.Equal(5, device.BackupQueue!.Skipped);
+        Assert.Equal("wifi", device.BackupQueue.State);
+        Assert.Null(device.BackupLastVerifiedAt);
+        Assert.True(await _devices.SetBackupProfileAsync(_phoneId, _mary.Id));
+        Assert.False((await choices.ReportAsync(actor, report, default)).IsOk);
+        Assert.Null((await _devices.GetDeviceAsync(_phoneId))!.BackupQueue);
+    }
+
     private sealed class CameraIdentity(RequestAuthority actor) : IViewRequestProfileContext
     {
         public ValueTask<RequestAuthority> ResolveAuthorityAsync(CancellationToken ct = default) => ValueTask.FromResult(actor);
@@ -126,6 +147,10 @@ public sealed partial class DeviceProfileSwitchTests
         byte[] bytes = [0xFF, 0xD8, 0xFF, 0xE0, .. Enumerable.Range(0, 32).Select(i => (byte)(i + 2)), 0xFF, 0xD9];
         var digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
         var request = new ViewTransferRequest("camera.jpg", bytes.Length, digest, selected.Value!.Revision, _jim.Id);
+        Assert.False((await service.RunAsync(true, default, input: request with
+        {
+            FileName = "shot.jpg.tvpart-0123456789abcdef.mov",
+        })).IsOk);
         var forged = await service.RunAsync(true, default, input: request with { ProfileId = _mary.Id });
         Assert.Equal(ViewOutcomeKind.Forbid, forged.Kind);
         var started = await service.RunAsync(true, default, input: request);
@@ -138,6 +163,25 @@ public sealed partial class DeviceProfileSwitchTests
         Assert.Equal(_jim.Id, connection.QuerySingle<Guid>("SELECT owner_profile_id FROM local_items WHERE id = @id;", new { id = result.Value.Result!.ItemId }));
         Assert.NotNull((await _devices.GetDeviceAsync(_phoneId))!.BackupLastVerifiedAt);
 
+        var editBytes = "<xmp>edit</xmp>"u8.ToArray();
+        var edit = new ViewTransferRequest("camera.XMP", editBytes.Length, Convert.ToHexStringLower(SHA256.HashData(editBytes)),
+            request.Revision, request.ProfileId, digest);
+        Assert.False((await service.RunAsync(true, default, input: edit with { CompanionOf = null })).IsOk);
+        var orphan = await service.RunAsync(true, default, input: edit with { CompanionOf = new string('a', 64) });
+        var orphanId = Assert.IsType<ViewTransferDto>(orphan.Value).Id;
+        Assert.True((await service.RunAsync(true, default, orphanId, body: new MemoryStream(editBytes))).IsOk);
+        Assert.Equal(ViewOutcomeKind.Conflict, (await service.RunAsync(true, default, orphanId, commit: true)).Kind);
+        Assert.Equal(ViewOutcomeKind.Missing, (await service.RunAsync(true, default, orphanId)).Kind);
+        var sidecar = await service.RunAsync(true, default, input: edit);
+        var editId = Assert.IsType<ViewTransferDto>(sidecar.Value).Id;
+        Assert.True((await service.RunAsync(true, default, editId, body: new MemoryStream(editBytes))).IsOk);
+        var receipt = await service.RunAsync(true, default, editId, commit: true);
+        Assert.True(receipt.IsOk, receipt.Detail);
+        Assert.Equal(result.Value.Result.ItemId, receipt.Value!.Result!.ItemId);
+        Assert.Equal(edit.Sha256, receipt.Value.Sha256);
+        var personal = (await spaces.GetByOwnerAsync(_jim.Id))!;
+        await library.ScanAsync(personal.LibraryId);
+        Assert.Equal(1, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM local_item_files WHERE role='sidecar';"));
         var another = await service.RunAsync(true, default, input: request with { FileName = "second.jpg" });
         var second = another.Value!.Id;
         Assert.True((await service.RunAsync(true, default, second, body: new MemoryStream(bytes))).IsOk);

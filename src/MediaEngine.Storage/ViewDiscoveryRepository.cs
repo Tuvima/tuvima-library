@@ -108,10 +108,7 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
             WITH eligible AS (
                 SELECT li.id AS ItemId, li.library_id AS LibraryId,
                        COALESCE(li.captured_at, li.created_at) AS EffectiveAt,
-                       LOWER(COALESCE(
-                           NULLIF(TRIM(lm.location_name), ''),
-                           'location')) || '@' ||
-                           printf('%.1f,%.1f', ROUND(lm.latitude, 1), ROUND(lm.longitude, 1)) AS PlaceKey,
+                       {{ViewMapAreaSql.Spot}} AS PlaceKey,
                        COALESCE(
                            NULLIF(TRIM(lm.location_name), ''),
                            printf('%.3f, %.3f', ROUND(lm.latitude, 3), ROUND(lm.longitude, 3))) AS PlaceName,
@@ -127,10 +124,7 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
                    AND (@HasExcludedKinds = 0 OR li.content_kind IS NULL OR li.content_kind NOT IN @ExcludedKinds)
                    AND lm.latitude IS NOT NULL
                    AND lm.longitude IS NOT NULL
-                   AND (@SearchPattern IS NULL
-                        OR lm.location_name LIKE @SearchPattern ESCAPE '\'
-                        OR printf('%.3f,%.3f', ROUND(lm.latitude, 3), ROUND(lm.longitude, 3))
-                           LIKE @SearchPattern ESCAPE '\')
+                   AND (@Search IS NULL OR {{ViewMapAreaSql.Search("@Search")}})
             ), ranked AS (
                 SELECT *, ROW_NUMBER() OVER (
                     PARTITION BY PlaceKey
@@ -194,7 +188,7 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
         var parameters = new DynamicParameters(new
         {
             Take = query.Limit,
-            SearchPattern = SearchPattern(query.Search),
+            Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(),
             Year = query.Year,
             MediaKind = string.IsNullOrWhiteSpace(query.MediaKind) ? null : query.MediaKind.Trim().ToLowerInvariant(),
             query.From,
@@ -205,12 +199,12 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
         AddExcludedKinds(parameters, query.ExcludedContentKinds);
         AddLibraries(parameters, libraries);
         var libraryPredicate = SharedAwareLibraryPredicate(query.IncludeSharedLibraryAssets, libraries.Length);
+        var areaPredicate = ViewMapAreaSql.Filter(query.Area, parameters);
         var facetPredicate = $$"""
+            ({{areaPredicate}}) AND (@Search IS NULL OR {{ViewMapAreaSql.Search("@Search")}}) AND
             ({{libraryPredicate}})
             AND LOWER(li.media_kind) IN ('image', 'video')
             AND (@HasExcludedKinds = 0 OR li.content_kind IS NULL OR li.content_kind NOT IN @ExcludedKinds)
-            AND (@SearchPattern IS NULL OR lm.location_name LIKE @SearchPattern ESCAPE '\'
-                 OR printf('%.3f,%.3f', ROUND(lm.latitude, 3), ROUND(lm.longitude, 3)) LIKE @SearchPattern ESCAPE '\')
             AND li.hidden = 0
             AND li.archived_at IS NULL
             AND li.trashed_at IS NULL AND li.missing_since IS NULL
@@ -229,8 +223,7 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
             WITH eligible AS (
                 SELECT li.id AS ItemId, li.library_id AS LibraryId, li.media_kind AS MediaKind,
                        COALESCE(li.captured_at, li.created_at) AS EffectiveAt,
-                       LOWER(COALESCE(NULLIF(TRIM(lm.location_name), ''), 'location')) || '@' ||
-                           printf('%.1f,%.1f', ROUND(lm.latitude, 1), ROUND(lm.longitude, 1)) AS PlaceKey,
+                       {{ViewMapAreaSql.Spot}} AS PlaceKey,
                        COALESCE(NULLIF(TRIM(lm.location_name), ''),
                            printf('%.3f, %.3f', ROUND(lm.latitude, 3), ROUND(lm.longitude, 3))) AS PlaceName,
                        lm.latitude AS Latitude, lm.longitude AS Longitude
@@ -239,9 +232,6 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
                  WHERE {{commonPredicate}}
                    AND lm.latitude BETWEEN -90 AND 90
                    AND lm.longitude BETWEEN -180 AND 180
-                   AND (@SearchPattern IS NULL
-                        OR lm.location_name LIKE @SearchPattern ESCAPE '\'
-                        OR printf('%.3f,%.3f', ROUND(lm.latitude, 3), ROUND(lm.longitude, 3)) LIKE @SearchPattern ESCAPE '\')
             ), ranked AS (
                 SELECT *, ROW_NUMBER() OVER (
                     PARTITION BY PlaceKey ORDER BY EffectiveAt DESC, ItemId DESC) AS RepresentativeRank
@@ -287,9 +277,6 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
                   JOIN local_item_metadata lm ON lm.item_id = li.id
                  WHERE {{facetPredicate}}
                    AND lm.latitude BETWEEN -90 AND 90 AND lm.longitude BETWEEN -180 AND 180
-                   AND (@SearchPattern IS NULL
-                        OR lm.location_name LIKE @SearchPattern ESCAPE '\'
-                        OR printf('%.3f,%.3f', ROUND(lm.latitude, 3), ROUND(lm.longitude, 3)) LIKE @SearchPattern ESCAPE '\')
             ), bucketed AS (
                 SELECT ItemId, MediaKind,
                        CASE @Resolution
@@ -325,10 +312,7 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
               FROM local_items li
               JOIN local_item_metadata lm ON lm.item_id = li.id
              WHERE {{facetPredicate}}
-                   AND lm.latitude BETWEEN -90 AND 90 AND lm.longitude BETWEEN -180 AND 180
-               AND (@SearchPattern IS NULL
-                    OR lm.location_name LIKE @SearchPattern ESCAPE '\'
-                    OR printf('%.3f,%.3f', ROUND(lm.latitude, 3), ROUND(lm.longitude, 3)) LIKE @SearchPattern ESCAPE '\');
+                   AND lm.latitude BETWEEN -90 AND 90 AND lm.longitude BETWEEN -180 AND 180;
             """, parameters, cancellationToken: ct));
 
         return new ViewAtlasDiscoveryPage(
@@ -361,7 +345,7 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
             throw new ArgumentOutOfRangeException(nameof(query), "Place media paging is invalid.");
         }
 
-        var libraries = ValidateAtlas(query.AuthorizedLibraryIds, query.Limit, null, query.Year,
+        var libraries = ValidateAtlas(query.AuthorizedLibraryIds, query.Limit, query.Search, query.Year,
             query.MediaKind, query.From, query.To, "year");
         if (libraries.Length == 0 && !query.IncludeSharedLibraryAssets)
         {
@@ -371,6 +355,8 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
         var parameters = new DynamicParameters(new
         {
             query.PlaceKey,
+            AllMapped = query.Area is not null && query.PlaceKey == "all-mapped" ? 1 : 0,
+            Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(),
             query.Offset,
             Take = query.Limit + 1,
             query.Year,
@@ -383,14 +369,14 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
         AddLibraries(parameters, libraries);
         var libraryPredicate = SharedAwareLibraryPredicate(query.IncludeSharedLibraryAssets, libraries.Length);
         using var connection = database.CreateConnection();
+        var areaPredicate = ViewMapAreaSql.Filter(query.Area, parameters);
         var rows = connection.Query<PlaceAssetRow>(new CommandDefinition($$"""
             WITH eligible AS (
                 SELECT li.id AS AssetId,
                        COALESCE(NULLIF(TRIM(lm.location_name), ''),
                            printf('%.3f, %.3f', ROUND(lm.latitude, 3), ROUND(lm.longitude, 3))) AS PlaceName,
                        COALESCE(li.captured_at, li.created_at) AS EffectiveAt,
-                       LOWER(COALESCE(NULLIF(TRIM(lm.location_name), ''), 'location')) || '@' ||
-                           printf('%.1f,%.1f', ROUND(lm.latitude, 1), ROUND(lm.longitude, 1)) AS PlaceKey
+                       {{ViewMapAreaSql.Spot}} AS PlaceKey
                   FROM local_items li
                   JOIN local_item_metadata lm ON lm.item_id = li.id
                  WHERE ({{libraryPredicate}})
@@ -403,10 +389,11 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
                    AND (@From IS NULL OR COALESCE(li.captured_at, li.created_at) >= @From)
                    AND (@To IS NULL OR COALESCE(li.captured_at, li.created_at) <= @To)
                    AND (@FavoritesOnly = 0 OR li.favorite = 1)
+                   AND ({{areaPredicate}}) AND (@Search IS NULL OR {{ViewMapAreaSql.Search("@Search")}})
             )
             SELECT AssetId, PlaceName, COUNT(*) OVER () AS TotalCount
               FROM eligible
-             WHERE PlaceKey = @PlaceKey
+             WHERE @AllMapped = 1 OR PlaceKey = @PlaceKey
              ORDER BY EffectiveAt DESC, AssetId DESC
              LIMIT @Take OFFSET @Offset;
             """, parameters, cancellationToken: ct)).ToList();
@@ -706,6 +693,7 @@ public sealed class ViewDiscoveryRepository(IDatabaseConnection database) : IVie
         var parameters = new DynamicParameters(new
         {
             Take = limit + 1,
+            Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
             SearchPattern = SearchPattern(search),
             CursorCount = cursor?.AssetCount,
             CursorKey = cursor?.Key,
