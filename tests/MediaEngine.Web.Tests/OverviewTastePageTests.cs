@@ -62,6 +62,7 @@ public sealed class OverviewTastePageTests : AsyncBunitContext
     private readonly List<(string Group, string Value)> _removed = [];
     private Func<string?, TasteViewDto?> _answer = _ => null;
     private bool _writesSucceed = true;
+    private readonly List<string> _approvals = [];
 
     private ProfileViewModel _activeProfile = null!;
 
@@ -89,6 +90,11 @@ public sealed class OverviewTastePageTests : AsyncBunitContext
                 _reads.Add((string?)args![0]);
                 return Task.FromResult(_answer((string?)args[0]));
             });
+            stub.SetHandler(nameof(IEngineApiClient.GeneratePersonalTasteAsync), args =>
+            {
+                _approvals.Add((string)args![0]!);
+                return Task.FromResult(true);
+            });
             stub.SetHandler(nameof(IEngineApiClient.AddPersonalTasteItemAsync), args =>
             {
                 _added.Add(((string)args![0]!, (string)args[1]!));
@@ -100,6 +106,26 @@ public sealed class OverviewTastePageTests : AsyncBunitContext
                 return Task.FromResult(_writesSucceed);
             });
         }));
+    }
+
+    [Fact]
+    public void TastePreviewDoesNotGenerateUntilThePersonApproves()
+    {
+        SignIn(Who.Member);
+        var view = Own();
+        var me = Assert.Single(view.People);
+        me.SummaryApproval = "reviewed";
+        me.SummaryPreview = "Home GPU · Science fiction, Books";
+        _answer = _ => view;
+        var cut = Render<OverviewTastePage>();
+        cut.WaitForAssertion(() => Assert.Contains("Home GPU", cut.Markup));
+        Assert.Empty(_approvals);
+        if (Environment.GetEnvironmentVariable("TUVIMA_AI_PREVIEW") is { Length: > 0 } directory)
+        {
+            File.WriteAllText(Path.Combine(directory, "personal.html"), cut.Markup);
+        }
+        cut.FindAll("button").Single(b => b.TextContent.Contains("Send and generate", StringComparison.Ordinal)).Click();
+        cut.WaitForAssertion(() => Assert.Equal("reviewed", Assert.Single(_approvals)));
     }
 
     // ----- Your own taste -----

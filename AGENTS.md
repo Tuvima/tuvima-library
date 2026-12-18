@@ -17,6 +17,8 @@ At runtime, the system is mostly split into two apps:
 
 There is also a standalone `src/MediaEngine.Ingestion` worker host, but the main development/runtime path today is the Engine (`MediaEngine.Api`) plus the Dashboard (`MediaEngine.Web`).
 
+AI tasks use Settings → Connections for model servers, AI for defaults and usage, and the owning plugin for overrides. Keep external inference opt-in. Taste wording requires a reviewed personal request. Smart filing needs a named catalogued library. Keep private inputs, paths and credentials out of requests and logs.
+
 ## Tech Stack
 
 - .NET 10 and C#

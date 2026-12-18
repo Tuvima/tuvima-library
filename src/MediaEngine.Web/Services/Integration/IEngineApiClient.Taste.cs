@@ -4,6 +4,8 @@ namespace MediaEngine.Web.Services.Integration;
 
 public partial interface IEngineApiClient
 {
+    Task<bool> GeneratePersonalTasteAsync(string approval, CancellationToken ct = default) => Task.FromResult(false);
+
     /// <summary>GET /api/v1/taste - the taste of the people a scope covers (<c>me</c>, <c>profile:{id}</c>, <c>household:{id}</c> or <c>everyone</c>; null means me), with their own removals and additions applied. Null when the Engine refuses the scope or cannot be reached.</summary>
     Task<TasteViewDto?> GetPersonalTasteAsync(string? scope = null, CancellationToken ct = default);
 

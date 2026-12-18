@@ -301,9 +301,24 @@ public sealed class MediaTypeResolverTests
         Assert.Equal(expectedReview, resolution.NeedsReview);
     }
 
+    [Fact]
+    public async Task FilingCanSuggestATypeButCannotAutoAssignIt()
+    {
+        var root = TestRoot("filing");
+        var options = Options([root], [new LibraryFolderEntry { Id = "audio", Sources = [Source(root)], MediaTypes = [MediaType.Music, MediaType.Audiobooks] }]);
+        var filing = new TestFiling();
+        var resolver = CreateResolver(options, filing: filing);
+        var file = Path.Combine(root, "folder", "private.mp3");
+        var result = await resolver.ResolveAsync(file, Result(MediaType.Unknown, []), 0);
+        Assert.Equal("audio", Assert.Single(filing.Types));
+        Assert.True(result.NeedsReview);
+        await resolver.ResolveAsync(file, Result(MediaType.Music, [Candidate(MediaType.Music, 0.99)]), 0);
+        Assert.Single(filing.Types);
+    }
+
     private static MediaTypeResolver CreateResolver(
         IngestionOptions options,
-        IMediaTypeAdvisor? advisor = null)
+        IMediaTypeAdvisor? advisor = null, IConnectedFiling? filing = null)
     {
         var monitor = new OptionsMonitorStub<IngestionOptions>(options);
         return new MediaTypeResolver(
@@ -311,7 +326,7 @@ public sealed class MediaTypeResolverTests
             new LibraryFolderResolver(monitor),
             advisor ?? new CountingAdvisor(Candidate(MediaType.Unknown, 0)),
             new MediaTypeExtensionCatalog(new StubConfigurationLoader()),
-            NullLogger<MediaTypeResolver>.Instance);
+            NullLogger<MediaTypeResolver>.Instance, filing: filing ?? new OfflineFiling());
     }
 
     private static IngestionOptions Options(
@@ -371,5 +386,21 @@ public sealed class MediaTypeResolverTests
             CallCount++;
             return Task.FromResult(_candidate);
         }
+    }
+}
+
+internal sealed class TestFiling : IConnectedFiling
+{
+    public List<(string Library, string Stem)> Titles { get; } = [];
+    public List<string> Types { get; } = [];
+    public Task<CleanedSearchQuery?> TitleAsync(string library, string stem, CancellationToken ct)
+    {
+        Titles.Add((library, stem));
+        return Task.FromResult<CleanedSearchQuery?>(new CleanedSearchQuery { Title = "Space Story", Confidence = 0.6 });
+    }
+    public Task<MediaTypeCandidate?> TypeAsync(string library, string? container, double? duration, int? bitrate, bool chapters, CancellationToken ct)
+    {
+        Types.Add(library);
+        return Task.FromResult<MediaTypeCandidate?>(new MediaTypeCandidate { Type = MediaType.Audiobooks, Confidence = 0.4, Reason = "test" });
     }
 }

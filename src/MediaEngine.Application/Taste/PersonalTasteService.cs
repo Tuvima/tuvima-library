@@ -40,7 +40,7 @@ public sealed class PersonalTasteService(
     IProfileRepository profiles,
     IPersonalActivityRepository activity,
     IVibeVocabularySource vibeVocabulary,
-    TimeProvider clock)
+    TimeProvider clock, ITasteWording connected)
 {
     private const int GenreSuggestionLimit = 60;
     private const int ShiftMonths = 12;
@@ -96,6 +96,12 @@ public sealed class PersonalTasteService(
             });
         }
 
+        if (!decision.IncludesOthers && authority.PrincipalKind == PrincipalKind.Human && active is { } self
+            && scopes.CanEditTaste(authority, self) && view.People.SingleOrDefault(p => p.IsYou) is { } ownPerson)
+        {
+            await connected.TasteAsync(ownPerson, null, ct);
+        }
+
         view.Suggestions = await SuggestionsAsync(ct).ConfigureAwait(false);
         return PersonalTasteResult<TasteViewDto>.Ok(view);
     }
@@ -122,6 +128,19 @@ public sealed class PersonalTasteService(
                     .ToDictionary(genre => genre.Key, genre => genre.Sum(entry => entry.Titles), StringComparer.Ordinal),
             }),
     ];
+
+    public async Task<bool> GenerateAsync(RequestAuthority authority, GenerateTasteRequest request, CancellationToken ct)
+    {
+        if (authority.PrincipalKind != PrincipalKind.Human || authority.ActiveProfileId is not { } id
+            || !scopes.CanEditTaste(authority, id) || string.IsNullOrEmpty(request.Approval))
+        {
+            return false;
+        }
+
+        var view = await GetAsync(authority, "me", ct);
+        return view.Value?.People.SingleOrDefault(p => p.IsYou) is { } person && person.SummaryApproval == request.Approval
+            && await connected.TasteAsync(person, request.Approval, ct);
+    }
 
     public Task<PersonalTasteResult<bool>> AddAsync(RequestAuthority authority, string? group, string? value, CancellationToken ct) =>
         ChangeAsync(authority, group, value, TasteOverrideActions.Added, ct);

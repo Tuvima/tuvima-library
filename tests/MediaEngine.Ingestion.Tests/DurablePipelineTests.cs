@@ -1924,7 +1924,7 @@ public sealed partial class DurablePipelineTests : IDisposable
                 new LibraryFolderResolver(new OptionsMonitorStub<IngestionOptions>(options)),
                 new StubMediaTypeAdvisor(),
                 new MediaTypeExtensionCatalog(new StubConfigurationLoader()),
-                NullLogger<MediaTypeResolver>.Instance),
+                NullLogger<MediaTypeResolver>.Instance, new OfflineFiling()),
             new DuplicateResolver(_assetRepo),
             new IngestionLogScribe(_ingestionLog, _publisher, NullLogger<IngestionLogScribe>.Instance),
             new HashDedupeStageDependencies(null),

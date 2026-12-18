@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1407 registrations
+# 1411 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
@@ -229,6 +229,7 @@ Singleton MediaEngine.Application.EngineLogs.ILogExportService -> MediaEngine.Ap
 Singleton MediaEngine.Application.EngineLogs.ITechnicalLogService -> MediaEngine.Application.EngineLogs.TechnicalLogService
 Singleton MediaEngine.Application.Enrichment.CollectionBackfillService -> MediaEngine.Application.Enrichment.CollectionBackfillService
 Singleton MediaEngine.Application.Enrichment.ConnectedMoodRunner -> MediaEngine.Application.Enrichment.ConnectedMoodRunner
+Singleton MediaEngine.Application.Enrichment.ConnectedTasks -> MediaEngine.Application.Enrichment.ConnectedTasks
 Singleton MediaEngine.Application.Enrichment.DescriptionIntelligenceRunner -> MediaEngine.Application.Enrichment.DescriptionIntelligenceRunner
 Singleton MediaEngine.Application.Enrichment.EnrichmentRefreshScheduleService -> MediaEngine.Application.Enrichment.EnrichmentRefreshScheduleService
 Singleton MediaEngine.Application.Enrichment.SeriesAlignmentRunner -> MediaEngine.Application.Enrichment.SeriesAlignmentRunner
@@ -643,6 +644,7 @@ Singleton MediaEngine.Application.SmallExtras.ProfileExtrasService -> MediaEngin
 Singleton MediaEngine.Application.SmallExtras.SmallExtrasConfigurationProvider -> MediaEngine.Application.SmallExtras.SmallExtrasConfigurationProvider
 Singleton MediaEngine.Application.SmallExtras.ThemeMusicService -> MediaEngine.Application.SmallExtras.ThemeMusicService
 Scoped    MediaEngine.Application.SmallExtras.WeeklyDigestService -> MediaEngine.Application.SmallExtras.WeeklyDigestService
+Singleton MediaEngine.Application.Taste.ITasteWording -> MediaEngine.Api.DependencyInjection.TasteWording
 Scoped    MediaEngine.Application.Taste.PersonalTasteService -> MediaEngine.Application.Taste.PersonalTasteService
 Singleton MediaEngine.Application.Tools.ExifTool.IExifToolLocator -> MediaEngine.Application.Tools.ExifTool.ExifToolLocator
 Singleton MediaEngine.Application.Tools.ExifTool.IExifToolRunner -> MediaEngine.Application.Tools.ExifTool.ExifToolRunner
@@ -775,6 +777,8 @@ Singleton MediaEngine.Domain.Contracts.ICollectionRepository -> MediaEngine.Stor
 Singleton MediaEngine.Domain.Contracts.ICollectionViewSourceRepository -> MediaEngine.Storage.CollectionViewSourceRepository
 Singleton MediaEngine.Domain.Contracts.IConfigSecretsStore -> instance of MediaEngine.Storage.Secrets.ConfigFolderSecretsStore
 Singleton MediaEngine.Domain.Contracts.IConfigurationLoader -> instance of MediaEngine.Storage.ConfigurationDirectoryLoader
+Singleton MediaEngine.Domain.Contracts.IConnectedFiling -> MediaEngine.Ingestion.Services.OfflineFiling
+Singleton MediaEngine.Domain.Contracts.IConnectedFiling -> factory in MediaEngine.Api.DependencyInjection.TuvimaAiServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.ICoverArtHashService -> MediaEngine.AI.Features.CoverArtHashService
 Singleton MediaEngine.Domain.Contracts.IDescriptionIntelligenceService -> MediaEngine.AI.Features.DescriptionIntelligenceService
 Singleton MediaEngine.Domain.Contracts.IEditorConfigurationSource -> factory in MediaEngine.Application.DependencyInjection.TuvimaEditSessionAreaServiceCollectionExtensions

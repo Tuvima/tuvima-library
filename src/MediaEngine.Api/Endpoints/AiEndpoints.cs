@@ -27,10 +27,11 @@ internal static class AiEndpoints
     internal static List<Contracts.Plugins.PluginSummaryResponse> WithRuntimeRequirements(
         List<Contracts.Plugins.PluginSummaryResponse> summaries, MediaEngine.Storage.AiRoutingRepository routes)
     {
-        foreach (var plugin in summaries.Where(p => p.SupportsMoodRouting))
+        foreach (var plugin in summaries.Where(p => p.SupportsMoodRouting || p.AiTasks.Count > 0))
         {
             var route = routes.Current();
-            plugin.RequiresLocalAi = route.AnalysisLocal || route.Destination == "builtin";
+            plugin.RequiresLocalAi = plugin.SupportsMoodRouting && route.Destination == "builtin"
+                || plugin.AiTasks.Any(id => id != "Contributors" && routes.TaskRoute(id).Destination == "builtin");
         }
         return summaries;
     }

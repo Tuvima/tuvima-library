@@ -18,6 +18,7 @@ public sealed class ProcessStage
     private readonly IProcessorRouter _processors;
     private readonly IIngestionLogRepository _ingestionLog;
     private readonly ILogger<IngestionEngine> _logger;
+    private readonly IConnectedFiling _filing;
     private readonly ISmartLabeler _smartLabeler;
     private readonly IItemExtrasScanner _extrasScanner;
     private readonly IngestionOperations _ops;
@@ -28,8 +29,9 @@ public sealed class ProcessStage
         ILogger<IngestionEngine> logger,
         ISmartLabeler smartLabeler,
         IItemExtrasScanner extrasScanner,
-        IngestionOperations ops)
+        IngestionOperations ops, IConnectedFiling filing)
     {
+        _filing = filing;
         _processors = processors;
         _ingestionLog = ingestionLog;
         _logger = logger;
@@ -236,7 +238,9 @@ public sealed class ProcessStage
             {
                 try
                 {
-                    var cleaned = await _smartLabeler.CleanAsync(
+                    var suggestion = context.Library is { } folder && rawTitle.Confidence < 0.8
+                        ? await _filing.TitleAsync(folder.Id, Path.GetFileNameWithoutExtension(candidate.Path), ct) : null;
+                    var cleaned = suggestion ?? await _smartLabeler.CleanAsync(
                         Path.GetFileNameWithoutExtension(candidate.Path), ct).ConfigureAwait(false);
 
                     if (!string.IsNullOrWhiteSpace(cleaned.Title) && cleaned.Confidence > 0.5)
