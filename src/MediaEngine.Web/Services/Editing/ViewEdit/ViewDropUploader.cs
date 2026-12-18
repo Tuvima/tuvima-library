@@ -49,30 +49,8 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
 
     public static bool IsDocument(string fileName) => DocumentExtensions.Contains(Path.GetExtension(fileName));
 
-    /// <summary>The reason a file is not a photo or video, in words a person would use.</summary>
-    public static string RejectionReason(string fileName) =>
-        IsDocument(fileName) ? "It is a document." : "It is a " + (Path.GetExtension(fileName).TrimStart('.').ToUpperInvariant() is { Length: > 0 } ext ? ext + " " : string.Empty) + "file.";
-
-    /// <summary>Sorts a drop into files to upload and files to turn away.</summary>
-    public static (IReadOnlyList<IBrowserFile> Valid, IReadOnlyList<ViewDropRejection> Rejected) Sort(IEnumerable<IBrowserFile> files, Func<string, bool>? accepts = null)
-    {
-        accepts ??= IsPhotoOrVideo;
-        var valid = new List<IBrowserFile>();
-        var rejected = new List<ViewDropRejection>();
-        foreach (var file in files)
-        {
-            if (accepts(file.Name))
-            {
-                valid.Add(file);
-            }
-            else
-            {
-                rejected.Add(new ViewDropRejection(file.Name, RejectionReason(file.Name)));
-            }
-        }
-
-        return (valid, rejected);
-    }
+    private string RejectionReason(string fileName) =>
+        IsDocument(fileName) ? L["ViewDrop_Document"].Value : L["ViewDrop_Unsupported"].Value;
 
     public sealed record Pick(IReadOnlyList<IBrowserFile> Files, IJSObjectReference? Handles = null) : IAsyncDisposable
     {

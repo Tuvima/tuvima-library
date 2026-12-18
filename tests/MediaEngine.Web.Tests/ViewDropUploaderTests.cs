@@ -172,6 +172,18 @@ public sealed class ViewDropUploaderTests : AsyncBunitContext
         Assert.Equal(["scan.png"], _sent);
     }
 
+    [Theory]
+    [InlineData("Other.invalid")]
+    [InlineData("NoExtension")]
+    public async Task UnsupportedFilesExplainWhyTheyWereSkipped(string name)
+    {
+        using var uploader = Uploader();
+        var result = await uploader.UploadAsync([new FakeFile(name)]);
+
+        Assert.Empty(_sent);
+        Assert.Equal("This file type isn't supported here.", Assert.Single(result.Rejected).Reason);
+    }
+
     [Fact]
     public async Task APdfDroppedOnPhotosIsRejectedWithTheReasonAndNothingIsSent()
     {

@@ -18977,6 +18977,8 @@
   <data name="Collection_HideAll" xml:space="preserve"><value>Hide for everyone</value></data>
   <data name="Collection_RestoreAll" xml:space="preserve"><value>Restore for everyone</value></data>
   <data name="Artwork_FilterProvider" xml:space="preserve"><value>Filter results by provider</value></data>
+  <data name="ViewDrop_Document" xml:space="preserve"><value>It is a document.</value></data>
+  <data name="ViewDrop_Unsupported" xml:space="preserve"><value>This file type isn't supported here.</value></data>
   <data name="ViewDrop_Size" xml:space="preserve"><value>Choose a non-empty file up to 4 GB.</value></data>
   <data name="ViewDrop_Progress" xml:space="preserve"><value>Uploads ({0})</value></data>
   <data name="ViewDrop_Cancelled" xml:space="preserve"><value>Cancelled</value></data>
