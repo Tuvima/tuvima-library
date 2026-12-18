@@ -227,6 +227,25 @@ public sealed class PlayerConvenienceServiceTests
         Assert.Contains("00:00:10.000 --> 00:00:12.000", original);
     }
 
+    [Theory]
+    [InlineData(1.2, "11", "13")]
+    [InlineData(-1.2, "08", "10")]
+    public async Task RepeatedTextRequests_ApplyTheFileOffsetOnceForThisProfileOnly(double seconds, string start, string end)
+    {
+        const string srt = "1\r\n00:00:10,000 --> 00:00:12,000\r\nDownloaded\r\n";
+        const string extracted = "WEBVTT\n\n00:00:10.000 --> 00:00:12.000\nEmbedded\n";
+        await Service().SetSubtitleOffsetAsync(Profile, Episode, seconds, default);
+
+        var fraction = seconds > 0 ? "200" : "800";
+        var served = await Service().ApplySubtitleOffsetAsync(Profile, Episode, srt, default);
+        Assert.Contains($"00:00:{start},{fraction} --> 00:00:{end},{fraction}", served);
+        Assert.Equal(served, await Service().ApplySubtitleOffsetAsync(Profile, Episode, srt, default));
+        Assert.Contains($"00:00:{start}.{fraction} --> 00:00:{end}.{fraction}",
+            await Service().ApplySubtitleOffsetAsync(Profile, Episode, extracted, default));
+        Assert.Equal(srt, await Service().ApplySubtitleOffsetAsync(Guid.NewGuid(), Episode, srt, default));
+        Assert.Equal(srt, await Service().ApplySubtitleOffsetAsync(Profile, Guid.NewGuid(), srt, default));
+    }
+
     [Fact]
     public async Task WithoutANudgeOrAProfile_TheSubtitleIsServedUnchanged()
     {

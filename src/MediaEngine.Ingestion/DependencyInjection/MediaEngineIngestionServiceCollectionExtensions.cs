@@ -120,6 +120,7 @@ public static class MediaEngineIngestionServiceCollectionExtensions
             sp.GetService<IFFmpegService>(),
             Path.Combine(sp.GetService<AssetPathService>()?.DerivedRoot ?? Path.Combine(Path.GetTempPath(), "tuvima"), "video-frames"),
             sp.GetService<Microsoft.Extensions.Logging.ILogger<VideoStillFrameService>>()));
+        services.TryAddSingleton<IConnectedFiling, OfflineFiling>();
         services.TryAddSingleton<IMediaTypeResolver, MediaTypeResolver>();
         services.TryAddSingleton(sp => new AssetMissingFileGuard(
             sp.GetService<ILibraryFolderResolver>(),

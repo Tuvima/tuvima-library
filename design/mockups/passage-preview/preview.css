@@ -1,0 +1,102 @@
+@font-face {
+    font-family: Inter;
+    src: url(../../../src/MediaEngine.Web/wwwroot/fonts/InterVariable.woff2);
+}
+@font-face {
+    font-family: Tuvima;
+    src: url(../../../src/MediaEngine.Web/wwwroot/fonts/TuvimaSans-Variable.woff2);
+}
+* { box-sizing: border-box }
+body {
+    margin: 0;
+    color: var(--tl-text-primary);
+    font: 16px/1.45 Inter, sans-serif;
+    background: radial-gradient(ellipse at 24% 0%, #302844, transparent 60%) var(--tl-bg-root);
+    height: 100svh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+}
+header, footer, .title, h3, .actions { display: flex; align-items: center; gap: 16px }
+header, footer { padding: 12px clamp(16px, 4vw, 72px); justify-content: space-between }
+header { border-bottom: 1px solid #ffffff17; background: #101115bb }
+header strong { font: 650 21px Tuvima, sans-serif }
+p, label, span { color: var(--tl-text-secondary); font-size: 14px }
+h1, h2, h3, p { margin: 0 }
+main { overflow-y: auto; width: min(816px, 100%); padding: clamp(24px, 6vh, 72px) 20px; margin: 0 auto }
+.title { gap: 22px; flex-wrap: wrap; margin-bottom: 36px }
+.title svg { border-radius: 5px; box-shadow: 0 8px 20px #0005 }
+h1 { font-size: clamp(26px, 4vw, 40px); letter-spacing: -.04em }
+.title p { font-size: 17px }
+label { margin-left: auto; display: grid; gap: 4px }
+h2 { font-size: 21px; margin-bottom: 14px }
+h3 { font-size: 17px; gap: 10px }
+h3 svg, button svg {
+    width: 24px; height: 24px; stroke: #c4aaff; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; fill: none;
+}
+.places { display: grid; gap: 16px; grid-template-columns: 1fr 1fr }
+section, dialog {
+    border: 1px solid #ffffff1c;
+    background: var(--tl-bg-surface-raised);
+    border-radius: var(--tl-radius-xl);
+    padding: 24px;
+    color: inherit;
+}
+section { display: flex; flex-direction: column; gap: 10px }
+section p { flex-grow: 1; margin-bottom: 12px }
+button, select {
+    cursor: pointer;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    min-height: 48px;
+    color: var(--tl-text-primary);
+    background: var(--tl-bg-surface-hover);
+    border: 1px solid #ffffff30;
+    border-radius: var(--tl-control-radius);
+    padding: 8px 12px;
+}
+button:hover, select:hover { border-color: var(--tl-accent-primary-hover) }
+button:focus-visible, select:focus-visible { outline: 3px solid #c5aaff; outline-offset: 3px }
+.resume { color: var(--tl-bg-root); background: var(--tl-text-primary); min-height: 56px }
+.resume:hover { background: #e3dcff }
+.note { margin: 18px 0 }
+#notice:not(:empty) { margin-bottom: 16px; color: #ffd49e }
+#result:not(:empty) { border-left: 3px solid #aa81ff; padding-left: 14px }
+dialog { width: min(420px, 94vw); color: var(--tl-text-primary); margin: auto }
+dialog::backdrop { background: #06070bd9 }
+#confidence { color: #cfb9ff; font-weight: 650 }
+blockquote { margin: 20px 0; font-size: 22px; font-weight: 520 }
+#destination { color: var(--tl-text-primary); font-weight: 600; margin-bottom: 8px }
+.actions { margin-top: 24px; gap: 10px }
+.actions button { min-height: 48px }
+.actions .resume { flex: 1 }
+footer {
+    position: relative; background: #0f131e;
+    padding-bottom: calc(12px + var(--tl-safe-area-bottom));
+}
+footer div, footer span { flex: 1 }
+footer span { text-align: right }
+progress { appearance: none; width: 100%; height: 3px; position: absolute; top: 0; left: 0 }
+progress::-webkit-progress-bar { background: #30364a }
+progress::-webkit-progress-value { background: var(--tl-accent-primary) }
+#toggle { border-radius: 50%; width: 48px; padding: 0; display: grid; place-items: center }
+#toggle svg { fill: currentColor; stroke: none }
+@media (max-width: 599px) {
+    main { padding: 20px 16px }
+    header strong { font-size: 18px }
+    .title { gap: 12px; margin-bottom: 20px }
+    .title svg { width: 52px; height: auto }
+    .title p, label, span, .note { font-size: 13px }
+    label { gap: 0 }
+    select { min-height: 44px }
+    .places { grid-template-columns: 1fr; gap: 12px }
+    section { padding: 16px; gap: 8px }
+    section p { margin-bottom: 4px }
+    footer span { display: none }
+    dialog { padding: 18px }
+}
+@media (max-width: 359px) {
+    .title svg { display: none }
+    .actions { flex-direction: column-reverse; align-items: stretch }
+}

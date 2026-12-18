@@ -1531,8 +1531,8 @@ internal static class PluginEndpoints
         Provides = PluginProvides.Resolve(registration.Manifest.Provides).ToList(),
         ProvidesCards = PluginProvidesSentences.Cards(registration.Manifest.Provides),
         SupportsMoodRouting = registration.Manifest.Id == AiFeaturePluginIds.DescriptionInsights,
-        RequiresLocalAi = registration.Manifest.Declaration?.Requires.Any(requirement =>
-            string.Equals(requirement.Kind, "local_ai", StringComparison.OrdinalIgnoreCase)) == true,
+        AiTasks = MediaEngine.Contracts.Ai.AiTaskOwners.ForPlugin(registration.Manifest.Id).ToList(),
+        RequiresLocalAi = registration.Manifest.Declaration?.Requires.Any(r => !r.Optional && string.Equals(r.Kind, "local_ai", StringComparison.OrdinalIgnoreCase)) == true,
         ShortDescription = PluginDescriptions.Short(registration.Manifest.ShortDescription, registration.Manifest.Description),
         LongDescription = registration.Manifest.Description,
         IconPath = null,

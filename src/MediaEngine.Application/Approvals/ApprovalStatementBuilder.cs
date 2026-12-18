@@ -327,7 +327,7 @@ internal static class ApprovalStatementBuilder
         ArgumentNullException.ThrowIfNull(manifest);
         if (manifest.Declaration?.HostInferenceDisclosure != null)
         {
-            return "the AI service selected separately for Mood tags, only after approval of Wikipedia summaries, media categories and mood vocabulary";
+            return "the model server you approve separately for each task. " + manifest.Declaration.HostInferenceDisclosure;
         }
 
         if (!manifest.Permissions.Any(IsNetworkHttp))

@@ -79,14 +79,18 @@ public sealed class PlaybackToneMapTests
     public void DolbyVision_OnAScreenThatShowsDolbyVision_IsLeftAlone() =>
         Assert.Null(HdrScreen.Need(Picture("Dolby Vision", doviCompatibility: 0, doviProfile: 5), Screen(hdrFormats: HdrScreen.DolbyVision)));
 
-    [Fact]
-    public void DolbyVisionWithAnHdr10Layer_OnAnHdr10Screen_PlaysThatLayer() =>
-        Assert.Null(HdrScreen.Need(Picture("Dolby Vision", doviCompatibility: 1, doviProfile: 8), Screen(hdrFormats: HdrScreen.Hdr10)));
+    [Theory]
+    [InlineData(7, 6)]
+    [InlineData(8, 1)]
+    public void DolbyVisionWithAnHdr10Layer_OnAnHdr10Screen_PlaysThatLayer(int profile, int compatibility) =>
+        Assert.Null(HdrScreen.Need(Picture("Dolby Vision", compatibility, profile), Screen(hdrFormats: HdrScreen.Hdr10)));
 
-    [Fact]
-    public void DolbyVisionWithAnHdr10Layer_OnAnSdrScreen_IsConvertedFromThatLayer()
+    [Theory]
+    [InlineData(7, 6)]
+    [InlineData(8, 1)]
+    public void DolbyVisionWithAnHdr10Layer_OnAnSdrScreen_IsConvertedFromThatLayer(int profile, int compatibility)
     {
-        var need = HdrScreen.Need(Picture("Dolby Vision", doviCompatibility: 1, doviProfile: 8), Screen());
+        var need = HdrScreen.Need(Picture("Dolby Vision", compatibility, profile), Screen());
 
         Assert.NotNull(need);
         Assert.Equal("HDR10", need.BaseLayer);
@@ -97,10 +101,14 @@ public sealed class PlaybackToneMapTests
     public void DolbyVisionWithAnSdrLayer_PlaysThatLayerOnAnySdrScreen() =>
         Assert.Null(HdrScreen.Need(Picture("Dolby Vision", doviCompatibility: 2, doviProfile: 8), Screen()));
 
-    [Fact]
-    public void DolbyVisionWithNoPlainLayer_OnAnHdr10Screen_IsConverted()
+    [Theory]
+    [InlineData(5, 0)]
+    [InlineData(5, 1)] // Even contradictory metadata cannot give profile 5 an HDR10 layer.
+    [InlineData(5, 6)]
+    [InlineData(7, null)]
+    public void DolbyVisionWithNoPlainLayer_OnAnHdr10Screen_IsConverted(int profile, int? compatibility)
     {
-        var need = HdrScreen.Need(Picture("Dolby Vision", doviCompatibility: 0, doviProfile: 5), Screen(hdrFormats: HdrScreen.Hdr10));
+        var need = HdrScreen.Need(Picture("Dolby Vision", compatibility, profile), Screen(hdrFormats: HdrScreen.Hdr10));
 
         Assert.NotNull(need);
         Assert.Null(need.BaseLayer);
@@ -121,6 +129,46 @@ public sealed class PlaybackToneMapTests
     private static PlaybackDecision Decide(HdrToneMapNeed? toneMap, bool forceEncode = false, string? encodeReason = null, bool stereoOnly = false) =>
         PlaybackLadder.Decide(new PlaybackLadderInput(
             ".mkv", Player(), Picture("HDR10") with { Channels = 6 }, false, forceEncode, encodeReason, null, ["hevc"], stereoOnly, MaxAudioChannels: null, ToneMap: toneMap));
+
+    [Theory]
+    [InlineData(7, 6, "truehd", ".mkv", PlaybackRungs.ConvertSound)]
+    [InlineData(8, 1, "dts", ".mkv", PlaybackRungs.ConvertSound)]
+    [InlineData(7, 6, "ac3", ".mkv", PlaybackRungs.Repackage)]
+    [InlineData(8, 1, "ac3", ".mp4", PlaybackRungs.Direct)]
+    [InlineData(5, 0, "ac3", ".mp4", PlaybackRungs.EncodePicture)]
+    public void AnHdr10PlayerWithDolbyDigital_OnlyConvertsWhatItNeeds(int profile, int compatibility, string sound, string extension, string expected)
+    {
+        var report = ClientCapabilitiesNormalizer.Normalize(new ClientCapabilitiesDto
+        {
+            SchemaVersion = 2,
+            Containers = ["mp4"],
+            VideoCodecs = ["hevc"],
+            TenBitVideoCodecs = ["hevc"],
+            HdrFormats = [HdrScreen.Hdr10],
+            AudioCodecs = ["aac", "ac3"],
+            MaxAudioChannels = 6,
+            MaxHeight = 2160,
+        });
+        var probe = Picture("Dolby Vision", compatibility, profile) with
+        {
+            AudioCodec = sound,
+            Channels = sound == "ac3" ? 6 : 8,
+            AudioFormat = sound == "dts" ? "DTS-HD Master Audio" : null,
+        };
+
+        var decision = PlaybackLadder.Decide(new PlaybackLadderInput(
+            extension, PlaybackCapabilitiesService.ResolveProfile("tv", report), probe,
+            TenBitVideoCodecs: report.TenBitVideoCodecs, MaxAudioChannels: report.MaxAudioChannels, ToneMap: HdrScreen.Need(probe, report)));
+
+        Assert.Equal(expected, decision.Rung);
+        Assert.Equal(expected is PlaybackRungs.Repackage or PlaybackRungs.ConvertSound, decision.CopyVideo);
+        Assert.Equal(expected == PlaybackRungs.EncodePicture, decision.ToneMap is not null);
+        if (expected == PlaybackRungs.ConvertSound)
+        {
+            Assert.Equal(new AudioConversion("ac3", 6), decision.Conversion);
+            Assert.Contains("ac3", decision.CopyAudioCodecs);
+        }
+    }
 
     [Fact]
     public void AnHdrFile_OnAScreenThatShowsIt_IsPlayedWithoutAnyColourConversion()
