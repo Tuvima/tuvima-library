@@ -13,6 +13,7 @@ dialog.app-native-dialog.tl-editor-dialog{padding:0;inset:0;color:inherit}
 #workspace{padding:22px 32px 36px;max-width:1150px;margin:auto}
 #identity,.readerTop{display:flex;align-items:center;gap:20px;padding:20px 78px 20px 26px;background:linear-gradient(110deg,#36304b,#292337 46%,#1d1d28);border-bottom:1px solid var(--line);position:relative;isolation:isolate}
 #identity,.readerTop{overflow:hidden}
+#identity{flex:none}
 #identity:before,.readerTop:before{content:"";position:absolute;inset:-28px;filter:blur(25px);z-index:-1;background:linear-gradient(90deg,#171829aa,#1b1c2aee 80%),var(--art) center 35% /cover;opacity:.76}
 .head{flex:1;min-width:0}
 .jacket,.cover{width:68px;height:102px;object-fit:contain;border-radius:5px;background:#11131c;box-shadow:0 4px 16px #0004}
@@ -99,9 +100,9 @@ input[type=checkbox]{height:18px;width:18px;accent-color:var(--accent)}
 #identity .tag{font-size:10px;margin:0}
 #identity h1{font-size:22px}
 .meta{margin-top:1px;font-size:11px}
-.mode{display:flex;align-items:center;gap:12px;width:100%}
+.mode{display:flex;align-items:center;gap:10px;width:100%;flex-wrap:wrap}
 .mode small{font-size:11px;margin:0}
-.switch button{min-height:30px;padding:4px 9px}
+.mode .switch button{min-height:38px;padding:4px 9px}
 .rail{gap:6px;margin-bottom:16px;flex-wrap:wrap}
 .rail button{padding:6px 9px;min-height:40px}
 .split{display:flex;flex-direction:column;align-items:stretch}
