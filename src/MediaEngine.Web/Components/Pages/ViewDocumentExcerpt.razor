@@ -1,0 +1,47 @@
+@namespace MediaEngine.Web.Components.Pages
+@using MediaEngine.Contracts.LocalAssets
+@implements IDisposable
+@inject IEngineApiClient Api
+@inject ViewWorkspaceService Workspace
+@inject IStringLocalizer<SharedStrings> L
+
+@if (_loading)
+{
+    <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewDocumentViewer_LoadingTheText"].Value" />
+}
+else if (!string.IsNullOrWhiteSpace(_excerpt))
+{
+    <p class="document-excerpt">@_excerpt</p>
+}
+else
+{
+    <AppAlert Tone="AppUiTone.Info">@L["DocRead_Missing"]</AppAlert>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid ItemId { get; set; }
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _loading = true;
+    private string? _excerpt;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var generation = Workspace.Generation;
+        try
+        {
+            var result = await Api.GetViewDocumentTextAsync(ItemId, Workspace.ScopeKind, Workspace.ScopeProfileId, _lifetime.Token);
+            if (!_lifetime.IsCancellationRequested && Workspace.Generation == generation && result?.ItemId == ItemId)
+            {
+                _excerpt = result.Text.Length > 480 ? result.Text[..480] + "…" : result.Text;
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        finally { _loading = false; }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

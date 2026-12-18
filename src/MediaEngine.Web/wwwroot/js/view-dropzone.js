@@ -34,3 +34,13 @@ export function attach(overlay, input) {
         },
     };
 }
+
+// Keep only File handles in this tab. Opening a stream remains lazy, including on retry.
+export function retain(input) {
+    const files = Array.from(input.files);
+    input.value = '';
+    return {
+        open(index) { return files[index]; },
+        release(index) { files[index] = null; }
+    };
+}

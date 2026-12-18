@@ -73,6 +73,27 @@ public static class EnginePipelineExtensions
         app.UseMiddleware<IntercomTokenAuthenticationMiddleware>();
         app.UseMiddleware<InteractiveRequestTrackingMiddleware>();
         // Vault routes answer "not found" to a locked caller before any query value or body is read (Videos spec D17).
+        // A successful access change invalidates open View screens, even for a person who just lost access.
+        app.Use(async (context, next) =>
+        {
+            await next(context);
+            if (context.Response.StatusCode is < 200 or >= 300)
+            {
+                return;
+            }
+
+            var name = context.GetEndpoint()?.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName;
+            var gallery = name is "UpdateViewGalleryShares" or "DeleteViewGallery" or "RemoveViewGalleryItems";
+            if (gallery || name is "UpdateViewProfilePolicy" or "ReplaceHouseholdLibraryAccess" or "SetProfileRoles"
+                or "DeleteManagedProfile" or "UpdateLibraries" or "MutateLibrarySettings"
+                or "UpdateViewProfileSource" or "DeleteViewProfileSource" or "CreateViewProfileSource"
+                or "UpdateViewSharedSource" or "DeleteViewSharedSource" or "CreateViewSharedSource")
+            {
+                context.RequestServices.GetRequiredService<MediaEngine.Api.Services.LiveUpdateSender>()
+                    .Publish(MediaEngine.Domain.SignalREvents.ViewAccessChanged, gallery);
+            }
+        });
+
         app.UseMiddleware<VaultGateMiddleware>();
 
         app.MapHealthChecks("/health").RequireAuthorization(AuthPolicies.Administrator);

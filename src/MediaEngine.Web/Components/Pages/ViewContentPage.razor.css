@@ -98,3 +98,18 @@
         min-width: 0;
     }
 }
+
+.view-content-page.view-documents-page {
+    gap: var(--tl-space-3);
+    padding-block-start: var(--tl-space-4);
+}
+
+@media (max-height: 800px) and (min-width: 960px) {
+    .view-content-page.view-documents-page {
+        gap: var(--tl-space-2);
+        padding-block-start: var(--tl-space-2);
+    }
+    .view-documents-page .view-content-page__eyebrow,
+    .view-documents-page .view-content-page__identity p { display: none; }
+    .view-documents-page .view-content-page__header { align-items: center; }
+}

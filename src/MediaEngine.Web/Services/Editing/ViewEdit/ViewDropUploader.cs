@@ -1,7 +1,9 @@
+using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Web.Resources;
 using MediaEngine.Web.Services.Integration;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.Localization;
+using Microsoft.JSInterop;
 
 namespace MediaEngine.Web.Services.Editing;
 
@@ -21,7 +23,7 @@ public sealed record ViewDropRejection(string FileName, string Reason);
 /// anything is sent, valid files in the same drop still upload one after another, and progress ("Uploading 2 of 5") shows on the slim
 /// ribbon, never in a toast. The Engine still checks every file it receives.
 /// </summary>
-public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbon, IStringLocalizer<SharedStrings> L, UIOrchestratorService? profiles = null)
+public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbon, IStringLocalizer<SharedStrings> L, UIOrchestratorService? profiles = null) : IDisposable
 {
     private const long MaxFileBytes = 4L * 1024 * 1024 * 1024;
 
@@ -72,78 +74,298 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
         return (valid, rejected);
     }
 
-    /// <summary>Uploads the files the page accepts (photos and videos unless <paramref name="accepts"/> says otherwise) and turns the rest away.</summary>
-    public async Task<ViewDropResult> UploadAsync(IReadOnlyList<IBrowserFile> files, CancellationToken ct = default, Func<string, bool>? accepts = null)
+    public sealed record Pick(IReadOnlyList<IBrowserFile> Files, IJSObjectReference? Handles = null) : IAsyncDisposable
     {
-        using var batch = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        void Cancel() => batch.Cancel();
-        if (profiles is not null)
+        public static async Task<Pick> CaptureAsync(IJSRuntime js, InputFile input, InputFileChangeEventArgs args)
         {
-            profiles.OnProfileChanged += Cancel;
+            var files = args.GetMultipleFiles(200);
+            await using var module = await js.InvokeAsync<IJSObjectReference>("import", "./js/view-dropzone.js");
+            return new(files, await module.InvokeAsync<IJSObjectReference>("retain", input.Element));
         }
 
-        try
+        public async ValueTask DisposeAsync()
         {
-            return await UploadBatchAsync(files, batch.Token, accepts);
-        }
-        catch (OperationCanceledException) when (batch.IsCancellationRequested)
-        {
-            return new ViewDropResult([], 0, 0, [], [L["ViewDrop_Stopped"].Value]);
-        }
-        finally
-        {
-            if (profiles is not null)
+            if (Handles is null)
             {
-                profiles.OnProfileChanged -= Cancel;
+                return;
             }
+
+            try { await Handles.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
         }
     }
 
-    private async Task<ViewDropResult> UploadBatchAsync(IReadOnlyList<IBrowserFile> files, CancellationToken ct, Func<string, bool>? accepts)
+    public sealed class Entry(IBrowserFile file, int index)
     {
-        var (valid, rejected) = Sort(files, accepts);
-        var itemIds = new List<Guid>();
-        var failed = new List<string>();
-        var duplicates = 0;
-        var added = 0;
-        for (var index = 0; index < valid.Count; index++)
+        public IBrowserFile File { get; } = file;
+        public int Index { get; } = index;
+        public string? Error { get; internal set; }
+        public bool Cancelled { get; internal set; }
+        public bool Finished { get; internal set; }
+        public bool Duplicate { get; internal set; }
+        public Guid? ItemId { get; internal set; }
+        internal CancellationTokenSource? Transfer { get; set; }
+    }
+
+    private Pick? _pick;
+    private Guid? _profile;
+    private ViewGalleryDto? _gallery;
+    private bool _documents;
+    private CancellationTokenSource? _run;
+    private int _generation;
+    public bool Running => _run is not null;
+    private readonly HashSet<Guid> _pending = [];
+    public bool MembershipPending => _pending.Count > 0;
+    public string? Destination => _gallery?.Name;
+    public IReadOnlyList<Entry> Entries { get; private set; } = [];
+    public bool CanRetry => !Running && (MembershipPending || Entries.Any(e => !e.Finished && !e.Cancelled));
+    public event Action? Changed;
+    public event Action<Guid?>? Completed;
+
+    public void Cancel(Entry entry)
+    {
+        if (!Running || entry.Finished || !Entries.Contains(entry))
         {
-            ct.ThrowIfCancellationRequested();
-            var file = valid[index];
-            ribbon.ShowProgress(L["ViewDrop_Uploading", index + 1, valid.Count, file.Name].Value, index, valid.Count);
-            try
-            {
-                await using var stream = file.OpenReadStream(Math.Min(file.Size, MaxFileBytes), ct);
-                var result = await api.UploadViewMediaAsync(stream, file.Name, file.ContentType, ct);
-                ct.ThrowIfCancellationRequested();
-                if (!result.Success || result.Upload is null)
-                {
-                    failed.Add($"{file.Name}: {result.ErrorMessage ?? "The Engine rejected this upload."}");
-                }
-                else if (result.Upload.Outcome == "duplicate")
-                {
-                    duplicates++;
-                    if (result.Upload.ItemId != Guid.Empty)
-                    {
-                        itemIds.Add(result.Upload.ItemId);
-                    }
-                }
-                else
-                {
-                    added++;
-                    if (result.Upload.ItemId != Guid.Empty)
-                    {
-                        itemIds.Add(result.Upload.ItemId);
-                    }
-                }
-            }
-            catch (IOException exception)
-            {
-                failed.Add($"{file.Name}: {exception.Message}");
-            }
+            return;
         }
 
-        return new ViewDropResult(itemIds.Distinct().ToList(), added, duplicates, rejected, failed);
+        entry.Cancelled = true;
+        entry.Transfer?.Cancel();
+        Changed?.Invoke();
+    }
+
+    public async Task CheckAccessAsync()
+    {
+        if (Entries.Count == 0)
+        {
+            return;
+        }
+
+        var generation = _generation;
+        var scopes = await api.GetViewScopesAsync();
+        // An unreachable Engine is not a revocation. Each transfer still requires authorization.
+        if (generation != _generation || scopes is null)
+        {
+            return;
+        }
+
+        if ((_documents && !scopes.CanViewDocuments) || Entries.Any(e =>
+            (IsPicture(e.File.Name) && !scopes.CanViewPhotos) ||
+            (VideoExtensions.Contains(Path.GetExtension(e.File.Name)) && !scopes.CanViewPersonalVideos)))
+        {
+            Clear();
+        }
+    }
+
+    // A JS stream request in flight can otherwise block until the interop timeout.
+    // Keep the browser handles and completed IDs with this circuit for explicit retry.
+    public void Pause()
+    {
+        if (_run is { } active)
+        {
+            // JS stream disposal may still be waiting for the disconnected browser.
+            // Detach this run before cancellation, so its cleanup cannot touch a retry.
+            _generation++;
+            _run = null;
+            active.Cancel();
+            ribbon.Clear();
+            Changed?.Invoke();
+        }
+    }
+
+    public void Clear()
+    {
+        _generation++;
+        _run?.Cancel();
+        _run = null;
+        if (_pick is { } pick)
+        {
+            _ = pick.DisposeAsync();
+        }
+
+        _pick = null;
+        Entries = [];
+        _gallery = null;
+        _profile = null;
+        _pending.Clear();
+        if (profiles is not null)
+        {
+            profiles.OnProfileChanged -= Clear;
+        }
+
+        ribbon.Clear();
+        Changed?.Invoke();
+    }
+
+    public void Dispose() => Clear();
+
+    public Task<ViewDropResult> UploadAsync(IReadOnlyList<IBrowserFile> files, CancellationToken ct = default, Func<string, bool>? accepts = null) =>
+        UploadAsync(new Pick(files), accepts, ct: ct, report: false);
+
+    public async Task<ViewDropResult> UploadAsync(Pick pick, Func<string, bool>? accepts = null, ViewGalleryDto? gallery = null,
+        bool documents = false, bool skipPictures = false, CancellationToken ct = default, bool report = true)
+    {
+        if (Running || CanRetry || pick.Files.Count is 0 or > 200)
+        {
+            await pick.DisposeAsync();
+            return new([], 0, 0, [], [pick.Files.Count > 200 ? L["ViewDrop_TooMany", 200] : L["ViewDrop_Busy"]]);
+        }
+        Clear();
+        if (profiles is not null)
+        {
+            profiles.OnProfileChanged += Clear;
+        }
+
+        _gallery = gallery;
+        _documents = documents;
+        _pick = pick;
+        accepts ??= IsPhotoOrVideo;
+        Entries = pick.Files.Select((file, index) =>
+        {
+            var entry = new Entry(file, index);
+            if (skipPictures && IsPicture(file.Name))
+            {
+                entry.Cancelled = true;
+            }
+            else if (!accepts(file.Name) || file.Size is <= 0 or > MaxFileBytes)
+            {
+                entry.Error = file.Size is <= 0 or > MaxFileBytes ? L["ViewDrop_Size"].Value : RejectionReason(file.Name);
+                entry.Finished = true;
+            }
+            return entry;
+        }).ToArray();
+        return await RunAsync(ct, report);
+    }
+
+    public async Task RetryAsync()
+    {
+        if (CanRetry)
+        {
+            await RunAsync(default);
+        }
+    }
+
+    private async Task<ViewDropResult> RunAsync(CancellationToken ct, bool report = true)
+    {
+        var generation = _generation;
+        var pick = _pick!;
+        using var run = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _run = run;
+        var token = run.Token;
+        Changed?.Invoke();
+        try
+        {
+            var active = profiles is null ? null : (await profiles.GetActiveProfileAsync(token))?.Id;
+            token.ThrowIfCancellationRequested();
+            _profile ??= active;
+            if (profiles is not null && (active is null || active != _profile || (_gallery is not null && _gallery.OwnerProfileId != active)))
+            {
+                Clear();
+                token.ThrowIfCancellationRequested();
+            }
+
+            foreach (var entry in Entries.Where(e => !e.Finished && !e.Cancelled))
+            {
+                token.ThrowIfCancellationRequested();
+                using var transfer = CancellationTokenSource.CreateLinkedTokenSource(token);
+                entry.Transfer = transfer;
+                entry.Error = null;
+                var file = entry.File;
+                ribbon.ShowProgress(L["ViewDrop_Uploading", entry.Index + 1, Entries.Count, file.Name].Value, entry.Index, Entries.Count);
+                try
+                {
+                    var transferToken = transfer.Token;
+                    await using var handle = pick.Handles is null ? null :
+                        await pick.Handles.InvokeAsync<IJSStreamReference>("open", transferToken, entry.Index);
+                    await using var stream = handle is null ? file.OpenReadStream(MaxFileBytes, transferToken)
+                        : await handle.OpenReadStreamAsync(MaxFileBytes, transferToken);
+                    transferToken.ThrowIfCancellationRequested();
+                    var result = await api.UploadViewMediaAsync(stream, file.Name, file.ContentType, transferToken);
+                    transferToken.ThrowIfCancellationRequested();
+                    if (!result.Success || result.Upload is null)
+                    {
+                        entry.Error = result.ErrorMessage ?? L["ViewDrop_Stopped"].Value;
+                    }
+                    else
+                    {
+                        entry.Duplicate = result.Upload.Outcome == "duplicate";
+                        entry.ItemId = result.Upload.ItemId == Guid.Empty ? null : result.Upload.ItemId;
+                        entry.Finished = true;
+                        if (_gallery is not null && entry.ItemId is { } id)
+                        {
+                            _pending.Add(id);
+                        }
+
+                        if (pick.Handles is not null)
+                        {
+                            await pick.Handles.InvokeVoidAsync("release", entry.Index);
+                        }
+                    }
+                }
+                catch (OperationCanceledException) when (entry.Cancelled) { }
+                catch (Exception ex) when (ex is IOException or JSException or JSDisconnectedException or HttpRequestException or TimeoutException or OperationCanceledException)
+                {
+                    if (generation == _generation && !entry.Finished)
+                    {
+                        entry.Error = L["ViewDrop_Stopped"].Value;
+                    }
+
+                    if (ex is JSDisconnectedException)
+                    {
+                        break;
+                    }
+                }
+                finally
+                {
+                    if (entry.Transfer == transfer)
+                    {
+                        entry.Transfer = null;
+                        Changed?.Invoke();
+                    }
+                }
+            }
+
+            token.ThrowIfCancellationRequested();
+            var ids = Entries.Where(e => e.ItemId.HasValue).Select(e => e.ItemId!.Value).Distinct().ToList();
+            var resultBatch = new ViewDropResult(ids, Entries.Count(e => e.Finished && !e.Duplicate && e.Error is null),
+                Entries.Count(e => e.Duplicate), Entries.Where(e => e.Finished && e.Error is not null)
+                    .Select(e => new ViewDropRejection(e.File.Name, e.Error!)).ToList(),
+                Entries.Where(e => !e.Finished).Select(e => $"{e.File.Name}: {e.Error ?? L["ViewDrop_Stopped"].Value}").ToList());
+            if (_gallery is { } destination && MembershipPending)
+            {
+                var response = await api.AddViewGalleryItemsAsync(destination.Id, _pending.ToArray(), token);
+                token.ThrowIfCancellationRequested();
+                if (response is not null)
+                {
+                    _pending.Clear();
+                    resultBatch = resultBatch with { Added = response.Added };
+                }
+            }
+            if (report)
+            {
+                Report(resultBatch, MembershipPending ? null : Destination, _documents ? "ViewDrop_NotAddedToDocuments" : "ViewDrop_NotAdded");
+            }
+
+            if (ids.Count > 0)
+            {
+                Completed?.Invoke(_gallery?.Id);
+            }
+
+            return resultBatch;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return new([], 0, 0, [], [L["ViewDrop_Stopped"].Value]);
+        }
+        finally
+        {
+            if (generation == _generation)
+            {
+                _run = null;
+                Changed?.Invoke();
+                if (!CanRetry) { _pick = null; await pick.DisposeAsync(); }
+            }
+        }
     }
 
     /// <summary>Says on the ribbon what a drop came to. A rejected or failed file shows as an error, and valid files in the same drop are still reported.</summary>

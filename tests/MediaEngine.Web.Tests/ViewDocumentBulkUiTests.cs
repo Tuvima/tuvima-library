@@ -184,6 +184,42 @@ public sealed class ViewDocumentBulkUiTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task RetryOnlySendsTheFailedDocument()
+    {
+        await _device.InitialiseAsync(new DeviceContextSnapshot("web", "desktop", false, FinePointer: true, Hover: true));
+        _handler.BulkResponse = JsonSerializer.Serialize(new
+        {
+            operation = "move_to_trash",
+            requested = 3,
+            done = 1,
+            skipped = 1,
+            failed = 1,
+            items = new[]
+            {
+                new { item_id = ItemIds[0], status = "done" },
+                new { item_id = ItemIds[1], status = "skipped" },
+                new { item_id = ItemIds[2], status = "failed" }
+            }
+        });
+        var cut = RenderLoaded();
+        await EnterSelectModeAsync(cut);
+        for (var index = 0; index < ItemIds.Length; index++)
+        {
+            await ChangeAsync(cut, ".view-document-card__select input", index, true);
+        }
+        await ClickTrashAndConfirmAsync(cut);
+        cut.WaitForAssertion(() => Assert.Contains("Retry failed changes", cut.Find(".view-documents-bulk-report").TextContent, StringComparison.Ordinal));
+        _handler.BulkResponse = null;
+        var host = Render<AppDialogHost>();
+        await ClickAsync(cut, ".view-documents-bulk-report button", button => button.TextContent.Contains("Retry", StringComparison.Ordinal));
+        host.WaitForAssertion(() => Assert.Contains("to Trash?", host.Markup, StringComparison.Ordinal));
+        await host.InvokeAsync(() => host.FindAll("footer button").Single(button => button.TextContent.Trim() == "Move to Trash").Click());
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Retry failed changes", cut.Markup, StringComparison.Ordinal));
+        using var body = JsonDocument.Parse(_handler.LastBulkBody!);
+        Assert.Equal(ItemIds[2], Assert.Single(body.RootElement.GetProperty("item_ids").EnumerateArray()).GetGuid());
+    }
+
+    [Fact]
     public async Task APartialResultNamesTheDocumentsThatWereLeftAloneAndWhy()
     {
         // Move to Trash is offered only where the device may edit items, so these start from a desktop.

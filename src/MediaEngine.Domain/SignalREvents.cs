@@ -21,6 +21,8 @@ public static class SignalREvents
     public const string MediaOperationChanged = "MediaOperationChanged";
 
     // ── Media management ─────────────────────────────────────────────
+    /// <summary>Recheck View permissions. No account, gallery or item data is broadcast.</summary>
+    public const string ViewAccessChanged = "ViewAccessChanged";
     public const string MediaAdded = "MediaAdded";
     public const string MediaRemoved = "MediaRemoved";
 

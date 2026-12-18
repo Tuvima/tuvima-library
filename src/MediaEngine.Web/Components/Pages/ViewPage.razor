@@ -31,11 +31,11 @@
     {
         <AppButton Href="/view/contributions" Label="@L["Common_Contributions"].Value" StartIcon="@AppMaterialIcons.Outlined.MoveToInbox" ButtonStyle="AppButtonStyle.Text" />
         @if (DeviceContext.IsTouch) { <AppButton Class="view-select-toggle" ButtonStyle="AppButtonStyle.Outlined" StartIcon="@AppMaterialIcons.Outlined.CheckCircleOutline" Label="@(_selectMode ? L["ViewPage_Done"].Value : L["ViewPage_Select"].Value)" aria-pressed="@(_selectMode ? "true" : "false")" OnClick="ToggleSelectMode" /> }
-        @if (!Workspace.ScopeKind.CarriesProfileId()) { <AppTooltip Text="@L["ViewFolderRules_UploadsNeedManagedTooltip"].Value" Suppressed="@(!_uploadsOff)"><label class="view-add-media@(_uploading ? " is-busy" : string.Empty)" aria-disabled="@(_uploading || _uploadsOff)" data-uploads-off="@(_uploadsOff ? "true" : null)"><InputFile class="view-add-media__input" OnChange="PickedAsync" multiple disabled="@(_uploading || _uploadsOff)" accept="image/*,video/*" /><span class="view-add-media__label"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Add" />@(_uploading ? L["ViewPage_Uploading"].Value : L["ViewPage_AddMedia"].Value)</span></label></AppTooltip> }
+        @if (!Workspace.ScopeKind.CarriesProfileId()) { <AppTooltip Text="@L["ViewFolderRules_UploadsNeedManagedTooltip"].Value" Suppressed="@(!_uploadsOff)"><label class="view-add-media@(_uploading ? " is-busy" : string.Empty)" aria-disabled="@(_uploading || _uploadsOff || DropUploader.Running || DropUploader.CanRetry)" data-uploads-off="@(_uploadsOff ? "true" : null)"><InputFile @ref="_picker" class="view-add-media__input" OnChange="PickedAsync" multiple disabled="@(_uploading || _uploadsOff || DropUploader.Running || DropUploader.CanRetry)" accept="image/*,video/*" /><span class="view-add-media__label"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Add" />@(_uploading ? L["ViewPage_Uploading"].Value : L["ViewPage_AddMedia"].Value)</span></label></AppTooltip> }
     }
 </HeaderActions>
 <ChildContent>
-@if (!Workspace.ScopeKind.CarriesProfileId() && Workspace.CanViewPhotoTimeline && !_initializing && !_uploadsOff && !DeviceContext.IsPhone) { <ViewDropTarget Prompt="@L["ViewDrop_Photos"].Value" Busy="@_uploading" OnFiles="FilesChosenAsync" /> }
+@if (!Workspace.ScopeKind.CarriesProfileId() && Workspace.CanViewPhotoTimeline && !_initializing && !_uploadsOff && !DeviceContext.IsPhone) { <ViewDropTarget Prompt="@L["ViewDrop_Photos"].Value" Busy="@(_uploading || DropUploader.Running || DropUploader.CanRetry)" OnFiles="FilesChosenAsync" /> }
 @if (!Workspace.ScopeKind.CarriesProfileId() && Workspace.CanViewPhotoTimeline && !_initializing && _uploadsOff) { <ViewUploadsNotice Kind="@ViewContentKinds.Photos" Noun="@ViewFolderRules.Noun(ViewContentKinds.Photos, "Photos")" OnFolderAdded="LoadFoldersAsync" /> }
 @if (_initializing) { <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewPage_LoadingPhotos"].Value" Message="@L["ViewPage_OpeningYourPersonalSpace"].Value" /> }
 else if (Workspace.Scopes is null) { <AppErrorState Title="@L["Common_PhotosCouldNotBeLoaded"].Value" Message="@L["ViewPage_TheDashboardCouldNotResolve"].Value" Retry="InitializeAsync" /> }
@@ -161,7 +161,7 @@ else
     private bool _selectMode;
     // Bumped after a restore, so the Trash header reads the Trash size again. Empty Trash refreshes it itself; a new visit to Trash reads it fresh.
     private int _trashVersion;
-    protected override async Task OnInitializedAsync() { Workspace.ScopeChanged += ScopeSwitchedAsync; Orchestrator.OnProfileChanged += OnProfileChanged; DeviceContext.OnChanged += DeviceChanged; await InitializeAsync(); }
+    protected override async Task OnInitializedAsync() { DropUploader.Changed += UploadChanged; DropUploader.Completed += UploadCompleted; Workspace.ScopeChanged += ScopeSwitchedAsync; DeviceContext.OnChanged += DeviceChanged; await InitializeAsync(); }
     private void DeviceChanged() => _ = InvokeAsync(() => { if (!DeviceContext.IsTouch) { _selectMode = false; } StateHasChanged(); });
     // A new profile starts with no chips and no filter: a chip or a kind filter left from the last profile could not be seen, so it could not be switched off.
     private async Task InitializeAsync() { _initializing = true; _addedBy.Clear(); _tags.Clear(); _chips.Clear(); _addedByChoices = []; _tagChoices = []; _filter = "all"; _folder = null; _day = null; _profileId = (await Orchestrator.GetActiveProfileAsync())?.Id; await Workspace.InitializeAsync(); await Workspace.RefreshReadWordsInPhotosAsync(); await LoadFoldersAsync(); await Workspace.LoadGalleriesAsync(); _initializing = false; if (!Workspace.CanViewPhotoTimeline) { _loading = false; return; } _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); }
@@ -276,7 +276,7 @@ else
             if (version == _loadVersion) _loadingMore = false;
         }
     }
-    private async Task ScopeSwitchedAsync() { await InvokeAsync(async () => { _addedBy.Clear(); _tags.Clear(); _chips.Clear(); _addedByChoices = []; _tagChoices = []; _day = null; _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); StateHasChanged(); }); }
+    private async Task ScopeSwitchedAsync() { await InvokeAsync(async () => { _activeItem = null; _selected.Clear(); _grants.Clear(); _addedBy.Clear(); _tags.Clear(); _chips.Clear(); _addedByChoices = []; _tagChoices = []; _day = null; _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); StateHasChanged(); }); }
     private string SearchPlaceholder => L[Workspace.ReadWordsInPhotos ? "ViewPage_SearchPlaceholderWithWords" : "ViewPage_SearchPlaceholder"].Value;
     private async Task ReadWordsChangedAsync(bool readWords) { if (!await Workspace.SetReadWordsInPhotosAsync(readWords)) Ribbon.Add(L["ViewPage_ReadWordsCouldNotBeSaved"].Value, AppSeverity.Error); }
     private IReadOnlyList<AppSelectOption> DensityOptions => [new(nameof(ViewTimelineDensity.Compact), L["ViewPage_DensityCompact"].Value), new(nameof(ViewTimelineDensity.Comfortable), L["ViewPage_DensityComfortable"].Value), new(nameof(ViewTimelineDensity.Relaxed), L["ViewPage_DensityRelaxed"].Value)];
@@ -331,24 +331,26 @@ else
     private string SelectedScopeLabel => Workspace.Scopes?.AvailableScopes.FirstOrDefault(scope =>
         scope.Kind == Workspace.ScopeKind && (scope.Kind != ViewScopeKind.Profile || scope.ProfileId == Workspace.ScopeProfileId))?.Label
         ?? Workspace.OtherPersonName(Workspace.ScopeProfileId) ?? "this profile";
-    private Task PickedAsync(InputFileChangeEventArgs args)
+    private InputFile? _picker;
+    private async Task PickedAsync(InputFileChangeEventArgs args)
     {
-        if (args.FileCount <= 200) return FilesChosenAsync(args.GetMultipleFiles(200));
-        Ribbon.Add(L["ViewDrop_TooMany", 200], AppSeverity.Error);
-        return Task.CompletedTask;
+        if (args.FileCount > 200) { Ribbon.Add(L["ViewDrop_TooMany", 200], AppSeverity.Error); return; }
+        if (args.FileCount > 0 && _picker is not null) await FilesChosenAsync(await ViewDropUploader.Pick.CaptureAsync(JS, _picker, args));
     }
-    private async Task FilesChosenAsync(IReadOnlyList<IBrowserFile> files)
+    private bool _disposed;
+    private async Task FilesChosenAsync(ViewDropUploader.Pick pick)
     {
-        if (_uploading || files.Count == 0) return;
-        _uploading = true;
-        try
+        if (_disposed || Workspace.ScopeKind.CarriesProfileId() || !Workspace.CanViewPhotoTimeline)
         {
-            var result = await DropUploader.UploadAsync(files);
-            DropUploader.Report(result);
-            if (result.ItemIds.Count > 0) await LoadAsync();
+            await pick.DisposeAsync();
+            return;
         }
+        _uploading = true;
+        try { await DropUploader.UploadAsync(pick); }
         finally { _uploading = false; }
     }
+    private void UploadCompleted(Guid? galleryId) => _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+    private void UploadChanged() => _ = InvokeAsync(StateHasChanged);
     private void OpenItem(LocalAssetDto item) => _activeItem = item;
     private void CloseItem() => _activeItem = null;
     private IReadOnlyList<LocalAssetDto> VisibleItems => _page?.Items ?? [];
@@ -658,8 +660,7 @@ else
         _observeTimeline = false;
         if (_focusAnchoredPeriod) { _focusAnchoredPeriod = false; await _timelineModule.InvokeVoidAsync("focusFirstPeriod"); }
     }
-    private void OnProfileChanged() => _ = InvokeAsync(async () => { _grants.Clear(); Workspace.Reset(); await InitializeAsync(); StateHasChanged(); });
-    public void Dispose() { Workspace.ScopeChanged -= ScopeSwitchedAsync; Orchestrator.OnProfileChanged -= OnProfileChanged; DeviceContext.OnChanged -= DeviceChanged; _searchCts?.Cancel(); _searchCts?.Dispose(); }
+    public void Dispose() { _disposed = true; DropUploader.Changed -= UploadChanged; DropUploader.Completed -= UploadCompleted; Workspace.ScopeChanged -= ScopeSwitchedAsync; DeviceContext.OnChanged -= DeviceChanged; _searchCts?.Cancel(); _searchCts?.Dispose(); }
     public async ValueTask DisposeAsync() { Dispose(); if (_timelineModule is not null) { try { await _timelineModule.InvokeVoidAsync("disconnectTimeline", _timelineSentinel); await _timelineModule.DisposeAsync(); } catch (JSDisconnectedException) { } } _timelineReference?.Dispose(); }
     private sealed record CachedMediaGrant(string Url, DateTimeOffset ExpiresAt);
 }
