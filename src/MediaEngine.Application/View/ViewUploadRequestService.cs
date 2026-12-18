@@ -28,6 +28,18 @@ internal sealed class ViewUploadRequestService(
 
     internal Task PrepareSpaceAsync(Guid profile, CancellationToken ct) => storage.EnsurePersonalSpaceAsync(profile, ct);
 
+    internal static bool SupportsTransfer(ViewTransferRequest request)
+    {
+        if (request.CompanionOf is null)
+        {
+            return SupportsTransfer(request.FileName);
+        }
+
+        var extension = Path.GetExtension(request.FileName).ToLowerInvariant();
+        return ViewLibraryService.CompanionRole(extension) is not null &&
+            (extension is not (".xmp" or ".aae") || request.TotalBytes <= 16 * 1024 * 1024);
+    }
+
     internal static bool SupportsTransfer(string name) =>
         ViewLibraryService.CompanionParent(name) is null &&
         ViewLibraryService.OwnKindOfFileName(name) is ViewContentKinds.Photos or ViewContentKinds.PersonalVideos;

@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using MediaEngine.Application.LocalAssets;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
@@ -24,16 +23,6 @@ internal sealed class ViewTransferService(
     ViewTransferStagingService store,
     TimeProvider clock)
 {
-    private static bool Supported(ViewTransferRequest request)
-    {
-        if (request.CompanionOf is null)
-        {
-            return ViewUploadRequestService.SupportsTransfer(request.FileName);
-        }
-        var role = ViewLibraryService.CompanionRole(Path.GetExtension(request.FileName).ToLowerInvariant());
-        return role is not null && (role != LocalAssetFileRoles.Sidecar || request.TotalBytes <= 16 * 1024 * 1024);
-    }
-
     internal async Task<ViewOutcome<ViewTransferDto>> RunAsync(bool native, CancellationToken ct,
         Guid id = default, ViewTransferRequest? input = null, Stream? body = null,
         long offset = 0, bool commit = false, bool cancel = false)
@@ -62,7 +51,7 @@ internal sealed class ViewTransferService(
             }
 
             if (input != null && ViewTransferStagingService.Valid(input) &&
-                !Supported(input))
+                !ViewUploadRequestService.SupportsTransfer(input))
             {
                 return ViewOutcome.Problem(415, "Unsupported original", "Only photos and personal videos can be backed up.");
             }
