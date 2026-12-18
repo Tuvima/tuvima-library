@@ -123,6 +123,18 @@
                     MetaAriaLabel: $"{peopleWaiting} {(peopleWaiting == 1 ? "group" : "groups")} of faces to name")
                 : new("People", "/view/people", AppMaterialIcons.Outlined.People, Exact: true));
             items.Add(new("Places", "/view/places", AppMaterialIcons.Outlined.Place, Exact: true));
+            if (Workspace.Scopes is { Scope.Kind: ViewScopeKind.Mine } scopes)
+            {
+                if (Workspace.CanViewPhotoTimeline || scopes.CanViewDocuments)
+                {
+                    items.Add(new(L["ViewUploads_Title"].Value, "/view/uploads", AppMaterialIcons.Outlined.FileUpload, Exact: true));
+                }
+                if (scopes.CanViewPhotos)
+                {
+                    items.Add(new(L["ViewUploads_Duplicates"].Value, "/view?organize=duplicates", AppMaterialIcons.Outlined.ContentCopy, Exact: true));
+                    items.Add(new(L["ViewUploads_Stacks"].Value, "/view?organize=stacks", AppMaterialIcons.Outlined.Layers, Exact: true));
+                }
+            }
             return items;
         }
     }

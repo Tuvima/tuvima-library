@@ -8,6 +8,21 @@ namespace MediaEngine.Api.Tests;
 public sealed class ViewScanTests
 {
     [Fact]
+    public void PhoneCompanion_PreservesExistingRawPairAndIgnoresOrphans()
+    {
+        using var fixture = new ViewLibraryServiceTests.ViewFixture();
+        foreach (var name in new[] { "shot.jpg", "shot.dng", "shot.jpg.tvpart-0123456789abcdef.xmp", "other.jpg.tvpart-0123456789abcdef.mov" })
+        {
+            fixture.WritePersonal(name, [1]);
+        }
+        var candidates = Directory.GetFiles(fixture.PersonalRoot)
+            .Select(TryCreateCandidate).OfType<FileCandidate>().ToList();
+        var group = Assert.Single(BuildGroups(candidates));
+        Assert.Equal("shot.jpg", Path.GetFileName(group.Primary.Path));
+        Assert.Equal(3, group.Files.Count);
+    }
+
+    [Fact]
     public void SpilledRuns_PreserveCompoundKeysAndMembersAcrossDirectoryAndRunBoundaries()
     {
         using var fixture = new ViewLibraryServiceTests.ViewFixture();

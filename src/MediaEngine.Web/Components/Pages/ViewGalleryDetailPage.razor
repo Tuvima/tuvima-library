@@ -69,6 +69,7 @@
                     </div>
                 }
             </header>
+            <ViewDetailsUndo @bind-Request="_detailsUndo" OnUndone="RefreshDetailsAsync" />
 
             @if (_page?.Items.Count == 0)
             {
@@ -308,6 +309,7 @@
     protected override async Task OnParametersSetAsync()
     {
         _loading = true;
+        if (_gallery?.Id != GalleryId) _detailsUndo = null;
         _selected.Clear();
         _active = null;
         _profileId = (await Orchestrator.GetActiveProfileAsync())?.Id;
@@ -407,11 +409,20 @@
         }
         var items = SelectedItems.ToList();
         if (items.Count == 0 || items.Count != _selected.Count || !await EditorHost.OpenItemsAsync(items, focusTags: focusTags, thumbnail: Thumbnail)) return;
-        if ((await EditorHost.WhenClosedAsync()).Changed)
+        var closed = await EditorHost.WhenClosedAsync();
+        if (closed.Changed)
         {
-            await Workspace.LoadGalleriesAsync(force: true);
-            await OnParametersSetAsync();
+            _detailsUndo = closed.UndoDetails;
+            await RefreshDetailsAsync();
         }
+    }
+
+    private ViewItemsEditSetRequest? _detailsUndo;
+
+    private async Task RefreshDetailsAsync()
+    {
+        await Workspace.LoadGalleriesAsync(force: true);
+        await OnParametersSetAsync();
     }
 
     private async Task OpenEdit()

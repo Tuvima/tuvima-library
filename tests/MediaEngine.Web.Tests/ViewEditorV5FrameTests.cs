@@ -4,6 +4,7 @@ using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Web.Components.Details;
 using MediaEngine.Web.Components.Editor;
+using MediaEngine.Web.Components.Pages;
 using MediaEngine.Web.Components.Shared;
 using MediaEngine.Web.Services.Editing;
 using MediaEngine.Web.Services.Integration;
@@ -79,6 +80,33 @@ public sealed class ViewEditorV5FrameTests : AsyncBunitContext
         var host = Services.GetRequiredService<ViewEditorHost>();
         Assert.True(await host.OpenItemsAsync(items, rail));
         return host;
+    }
+
+    [Fact]
+    public async Task GroupDetailsStageRatingAndCaptionWithoutSendingAnEdit()
+    {
+        var host = await OpenAsync([_gallery[0], _gallery[1] with { Rating = 3 }]);
+        var stage = host.Session!.Active;
+        var panel = Render<ViewEditDetailsPanel>(p => p.Add(x => x.Stage, stage));
+        var rating = panel.FindComponents<AppSelect>().Single(field => field.Instance.Label == "Rating");
+        rating.Find("select").Change("0");
+        var caption = panel.FindComponents<AppTextField>().Single(field => field.Instance.Label == "Caption for all selected items");
+        caption.Find("input").Input("Family trip");
+        Assert.Equal(0, stage.ToRequest().Rating);
+        Assert.Equal("Family trip", stage.ToRequest().GroupCaption);
+        Assert.Empty(_edits);
+        host.Close();
+    }
+
+    [Fact]
+    public void UndoSubmitsOneInverseAndRefreshesAfterSuccess()
+    {
+        var inverse = new ViewItemsEditSetRequest([new([_gallery[0].Id], Rating: 0), new([_gallery[1].Id], Rating: 4)]);
+        var refreshed = false;
+        var notice = Render<ViewDetailsUndo>(p => p.Add(x => x.Request, inverse).Add(x => x.OnUndone, () => { refreshed = true; }));
+        notice.Find("[data-undo-note-action]").Click();
+        Assert.Same(inverse, Assert.Single(_edits));
+        Assert.True(refreshed);
     }
 
     [Fact]

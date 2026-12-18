@@ -25,6 +25,7 @@ final class PhotoBackupController: NSObject, ObservableObject, PHPhotoLibraryCha
     @Published private(set) var running = false
     @Published private(set) var needsConfirmation = false
 
+    private var dismissed: [String: BackupIssue] = [:]
     private var client: TuvimaAPIClient?
     private var worker: Task<Void, Never>?
     private var wakeup: Task<Void, Never>?
@@ -58,12 +59,14 @@ final class PhotoBackupController: NSObject, ObservableObject, PHPhotoLibraryCha
         } catch {
             stop()
             status = error.localizedDescription
+            reportBlock(error)
         }
     }
 
     func attach(_ api: TuvimaAPIClient) {
         stop()
         client = api
+        resetCounts()
         needsConfirmation = false
         do {
             journal = try PhotoBackupJournal.read()
@@ -130,7 +133,12 @@ final class PhotoBackupController: NSObject, ObservableObject, PHPhotoLibraryCha
         guard generation == epoch, api === client, response.deviceId == state.deviceId,
               let binding = response.binding(origin: api.origin), binding.owner == owner else { throw BackupProblem.assignment }
         try Task.checkCancellation()
-        let value = PhotoBackupJournal(binding: binding, options: options)
+        var value = PhotoBackupJournal(binding: binding, options: options)
+        if journal?.binding == binding {
+            value.queue = journal?.queue
+            value.verifiedAt = journal?.verifiedAt
+            value.history = journal?.history
+        }
         if journal?.binding != binding { try PhotoBackupJournal.erase() }
         try value.save()
         journal = value
@@ -146,6 +154,7 @@ final class PhotoBackupController: NSObject, ObservableObject, PHPhotoLibraryCha
         value.counts = counts
         journal = value
         status = "Paused"
+        report(.paused)
         do { try value.save() }
         catch {
             // A failed durable pause must not silently restart next launch.
@@ -184,6 +193,100 @@ final class PhotoBackupController: NSObject, ObservableObject, PHPhotoLibraryCha
         filed = 0
         files = 0
         issues = []
+        dismissed = [:]
+    }
+
+    var skipped: Int { journal?.queue?.skipped.count ?? 0 }
+    var pending: Int { max(0, total - filed - issues.count - skipped) }
+
+    var canRetry: Bool {
+        guard !running, !needsConfirmation, let journal else { return false }
+        do {
+            try check(journal)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func dismiss(_ issue: BackupIssue) {
+        guard !running, !needsConfirmation, var value = journal,
+              issues.contains(where: { $0.id == issue.id }) else { return }
+        var queue = value.queue ?? PhotoBackupQueue()
+        queue.skip(issue.id)
+        value.remember("Skipped one item")
+        value.queue = queue
+        guard saveQueue(value) else { return }
+        issues.removeAll { $0.id == issue.id }
+        dismissed[issue.id] = issue
+        queueChanged()
+    }
+
+    func restore(all: Bool) {
+        guard !running, !needsConfirmation, var value = journal,
+              var queue = value.queue, !queue.skipped.isEmpty else { return }
+        let keys = all ? queue.skipped : Array(queue.skipped.suffix(1))
+        queue.restore(all: all)
+        value.remember(all ? "Restored all skipped items" : "Restored one skipped item")
+        value.queue = queue
+        guard saveQueue(value) else { return }
+        for key in keys {
+            issues.append(dismissed.removeValue(forKey: key) ??
+                BackupIssue(id: key, name: "Original", problem: "Ready to retry"))
+        }
+        queueChanged()
+    }
+
+    private func saveQueue(_ value: PhotoBackupJournal) -> Bool {
+        do {
+            try value.save()
+            journal = value
+            return true
+        } catch {
+            status = "Couldn’t save the queue. Check device storage."
+            return false
+        }
+    }
+
+    private func queueChanged() {
+        if journal?.paused != true {
+            status = issues.isEmpty ? "Items skipped" : "Some items need attention"
+        }
+        report(journal?.paused == true ? .paused : .retry)
+    }
+
+    // Coalesce consecutive updates, preserving order across a fast pause/resume.
+    // A slow or unavailable reporting endpoint must never hold up original transfers.
+    private var reporting: Task<Void, Never>?
+    private var nextReport: (PhotoBackupBinding, PhotoBackupProgress)?
+    private var lastUpdate: Date?
+
+    private func report(_ state: PhotoBackupProgress.State, throttle: Bool = false) {
+        guard let binding = journal?.binding, !needsConfirmation else { return }
+        if throttle, let lastUpdate, Date().timeIntervalSince(lastUpdate) < 5 { return }
+        lastUpdate = Date()
+        nextReport = (binding, PhotoBackupProgress(total: total, verified: filed, failed: issues.count,
+                                                   skipped: skipped, state: state))
+        guard reporting == nil else { return }
+        reporting = Task {
+            defer { reporting = nil }
+            while let (assignment, progress) = nextReport {
+                nextReport = nil
+                guard let client, journal?.binding == assignment, !needsConfirmation else { continue }
+                try? await client.reportBackup(progress, binding: assignment)
+            }
+        }
+    }
+
+    private func reportBlock(_ error: Error) {
+        switch error {
+        case BackupProblem.network: report(.offline)
+        case BackupProblem.wifi: report(.wifi)
+        case BackupProblem.power: report(.power)
+        case BackupProblem.permission: report(.permission)
+        case TuvimaClientError.http(507, _): report(.storage)
+        default: report((error as NSError).code == NSFileWriteOutOfSpaceError ? .storage : .retry)
+        }
     }
 
     nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
@@ -206,7 +309,7 @@ final class PhotoBackupController: NSObject, ObservableObject, PHPhotoLibraryCha
         }
     }
 
-    func requestScan(now: Bool = false, only: String? = nil) {
+    func requestScan(now: Bool = false) {
         guard let value = journal, !value.paused, let api = client, !running else { return }
         if UIDevice.current.isBatteryMonitoringEnabled != value.options.chargingOnly {
             UIDevice.current.isBatteryMonitoringEnabled = value.options.chargingOnly
@@ -245,17 +348,21 @@ final class PhotoBackupController: NSObject, ObservableObject, PHPhotoLibraryCha
                 guard remote.binding(origin: api.origin) == value.binding else { throw BackupProblem.assignment }
                 try check(value)
                 try value.save() // Recreate the private staging directory after a relaunch.
-                try await scan(api, value, only: only)
+                try await scan(api, value)
                 try check(value)
                 journal?.checked = Date()
                 journal?.counts = counts
                 journal?.nextAttempt = nil
                 journal?.failures = 0
+                let summary = "\(filed) of \(total) verified · \(issues.count) need attention · \(skipped) skipped"
+                journal?.remember(summary)
                 try journal?.save()
-                status = filed == total ? "Up to date" : "Some items need attention"
+                status = filed == total ? "Up to date" : issues.isEmpty ? "Items skipped" : "Some items need attention"
+                report(filed == total ? .idle : .retry)
             } catch {
                 guard epoch == generation, !Task.isCancelled else { return }
                 status = Self.message(error)
+                reportBlock(error)
                 if case TuvimaClientError.photoAccessDenied = error {
                     pause()
                     status = Self.message(error)
@@ -266,6 +373,7 @@ final class PhotoBackupController: NSObject, ObservableObject, PHPhotoLibraryCha
                 } else if !(error is BackupProblem) {
                     let attempts = min(8, value.failures + 1)
                     journal?.failures = attempts
+                    journal?.remember(status)
                     journal?.counts = counts
                     journal?.nextAttempt = Date().addingTimeInterval(min(3600, 15 * pow(2, Double(attempts))))
                     try? journal?.save()
@@ -275,7 +383,7 @@ final class PhotoBackupController: NSObject, ObservableObject, PHPhotoLibraryCha
         }
     }
 
-    private func scan(_ api: TuvimaAPIClient, _ value: PhotoBackupJournal, only: String?) async throws {
+    private func scan(_ api: TuvimaAPIClient, _ value: PhotoBackupJournal) async throws {
         let sources = try await PhotoBackupLibrary.scan(value.options)
         let receipts = try await value.receipts()
         let pending = await PhotoBackupLibrary.pending(sources, receipts: receipts)
@@ -283,51 +391,87 @@ final class PhotoBackupController: NSObject, ObservableObject, PHPhotoLibraryCha
         total = sources.count
         filed = total - pending.items.count
         files = pending.filedFiles
-        if let only {
-            let outstanding = Set(pending.items.map(\.id))
-            issues.removeAll { $0.id == only || !outstanding.contains($0.id) }
-        } else { issues = [] }
+        var queue = value.queue ?? PhotoBackupQueue()
+        if !queue.skipped.isEmpty { queue.reconcile(outstanding: Set(pending.items.map(\.queueKey))) }
+        journal?.queue = queue
+        journal?.counts = counts
+        try journal?.save()
+        let omitted = Set(queue.skipped)
+        dismissed = dismissed.filter { omitted.contains($0.key) }
+        issues = []
+        report(.running)
         for source in pending.items {
             try check(value)
-            if let only, only != source.id { continue }
+            if omitted.contains(source.queueKey) { continue }
+            var primary: (digest: String, item: UUID)?
+            let primaryKey = source.primary?.key
             var issue: BackupIssue?
             if source.resources.isEmpty {
-                issue = BackupIssue(id: source.id, name: "Original", problem: BackupProblem.unavailable.localizedDescription)
+                issue = BackupIssue(id: source.queueKey, name: "Original", problem: BackupProblem.unavailable.localizedDescription)
             }
-            for part in source.resources {
+            for part in source.resources where !receipts.contains(part.key) {
                 try check(value)
                 do {
+                    if part.companion {
+                        guard source.primary?.resource.type == .photo, let primaryKey else { throw BackupProblem.companion }
+                        if primary == nil {
+                            guard receipts.contains(primaryKey) else { throw BackupProblem.unavailable }
+                            primary = try await value.verifiedPrimary(for: primaryKey)
+                            try check(value)
+                        }
+                    }
                     status = "Preparing originals…"
                     try await source.validate(value.options)
                     let original = try await part.stage(in: PhotoBackupJournal.staging, cloud: value.options.downloadFromCloud)
                     defer { try? FileManager.default.removeItem(at: original.file) }
-                    try await transfer(api, value, source, part, original)
+                    if part.sidecar && original.size > 16 * 1024 * 1024 { throw BackupProblem.companion }
+                    let item = try await transfer(api, value, source, part, original, parent: part.companion ? primary : nil)
+                    if part.key == primaryKey { primary = (original.digest, item) }
                     files += 1
                 } catch {
                     try check(value)
+                    var problem = Self.message(error)
                     if let clientError = error as? TuvimaClientError {
-                        guard case let .http(code, _) = clientError, [400, 413, 415, 422].contains(code) else { throw error }
+                        guard case let .http(code, _) = clientError else { throw error }
+                        if part.companion && [409, 503].contains(code) {
+                            // A missing or trashed primary blocks this pair only. Never recreate it automatically.
+                            problem = "Couldn’t verify this companion. Check its original in Library before retrying."
+                        } else if ![400, 413, 415, 422].contains(code) { throw error }
                     }
-                    if let urlError = error as? URLError, urlError.code != .badServerResponse { throw error }
+                    if let urlError = error as? URLError, urlError.code != .badServerResponse {
+                        if let progress, progress > 0 {
+                            problem = "Interrupted · \(Int(progress * 100))% received by server"
+                        }
+                        issues.append(BackupIssue(id: source.queueKey, name: part.resource.originalFilename, problem: problem))
+                        throw error
+                    }
                     if (error as NSError).code == NSFileWriteOutOfSpaceError { throw error }
-                    issue = BackupIssue(id: source.id, name: part.resource.originalFilename, problem: Self.message(error))
+                    issue = BackupIssue(id: source.queueKey, name: part.resource.originalFilename, problem: problem)
+                    progress = nil
+                    if part.key == primaryKey { break }
                 }
             }
-            if let issue { issues.append(issue) } else { filed += 1 }
+            progress = nil
+            if let issue { issues.append(issue) }
+            else {
+                filed += 1
+                journal?.verifiedAt = Date()
+            }
+            report(.running, throttle: true)
         }
     }
 
     private func transfer(
         _ api: TuvimaAPIClient, _ value: PhotoBackupJournal, _ source: BackupSource,
-        _ part: BackupResource, _ original: StagedOriginal
-    ) async throws {
+        _ part: BackupResource, _ original: StagedOriginal, parent: (digest: String, item: UUID)?
+    ) async throws -> UUID {
         try check(value)
         try await source.validate(value.options)
         try check(value)
         var transfer = try await api.resumeBackup(binding: value.binding, name: part.resource.originalFilename,
-                                                  size: original.size, sha256: original.digest)
+                                                  size: original.size, sha256: original.digest, companionOf: parent?.digest)
         try check(value)
-        try transfer.validate(size: original.size, digest: original.digest)
+        try transfer.validate(size: original.size, digest: original.digest, parentItem: parent?.item)
         try value.record(transfer, original: original, key: part.key)
         status = "Backing up originals…"
         while transfer.offset < original.size {
@@ -339,20 +483,27 @@ final class PhotoBackupController: NSObject, ObservableObject, PHPhotoLibraryCha
             try check(value)
             let reply = try await PhotoBackupTransport.shared.upload(request, file: chunk.file)
             try check(value)
-            try reply.validate(size: original.size, digest: original.digest, session: transfer.id, expected: chunk.end)
+            try reply.validate(size: original.size, digest: original.digest, session: transfer.id, expected: chunk.end,
+                               parentItem: parent?.item)
             try value.record(reply, original: original, key: part.key)
             transfer = reply
+            progress = Double(reply.offset) / Double(original.size)
+            report(.running, throttle: true)
         }
         if !transfer.complete {
             try await source.validate(value.options)
             try check(value)
             let receipt = try await api.finishBackup(transfer.id)
             try check(value)
-            try receipt.validate(size: original.size, digest: original.digest, session: transfer.id, expected: original.size)
+            try receipt.validate(size: original.size, digest: original.digest, session: transfer.id, expected: original.size,
+                                 parentItem: parent?.item)
             guard receipt.complete else { throw URLError(.badServerResponse) }
             try value.record(receipt, original: original, key: part.key)
+            transfer = receipt
         }
         progress = nil
+        guard let item = transfer.result?.itemId else { throw URLError(.badServerResponse) }
+        return item
     }
 
     static func message(_ error: Error) -> String {

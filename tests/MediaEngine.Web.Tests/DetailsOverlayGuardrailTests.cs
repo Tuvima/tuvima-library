@@ -91,6 +91,7 @@ public sealed partial class DetailsOverlayGuardrailTests
         ["Components/Pages/SetupPage.razor"] = (1, "Full reload to Home or the sign-in page when setup ends."),
         ["Components/Pages/MyListPage.razor.cs"] = (4, "My List rewriting its own kind and sort address."),
         ["Components/Pages/RecycleBinPage.razor"] = (1, "A denied Recycle bin visit always goes Home and removes the inaccessible address from Back history."),
+        ["Components/Pages/ViewPage.razor"] = (1, "View consumes its own organize query when opening the stacks or duplicates dialog. The destination is always /view."),
         ["Components/Pages/ShelfGridPage.razor.cs"] = (4, "The View all grid rewriting its own sort and filter address."),
         ["Shared/MainLayout.razor"] = (1, "Full reload to the profile picker."),
         ["Services/Navigation/DetailsOverlayState.cs"] = (4, "The overlay's own replaces (DetailsOverlayNavigation and dismissal), which carry their history state."),

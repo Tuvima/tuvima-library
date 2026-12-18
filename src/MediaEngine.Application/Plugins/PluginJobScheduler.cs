@@ -292,8 +292,15 @@ internal sealed class PluginJobScheduler : BackgroundService, IScheduledTaskDesc
                 async runToken =>
                 {
                     using var jobCancellation = CancellationTokenSource.CreateLinkedTokenSource(runToken);
-                    var started = jobTask = Task.Run(() => job.RunAsync(created, jobCancellation.Token), CancellationToken.None);
-                    var limit = Task.Delay(_limits.JobMaxRunTime, runToken);
+                    // Thread-pool queue time is not plugin execution time. Arm the deadline on
+                    // the worker before invoking even a synchronously blocking plugin.
+                    var deadline = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    var started = jobTask = Task.Run(() =>
+                    {
+                        deadline.SetResult(Task.Delay(_limits.JobMaxRunTime, runToken));
+                        return job.RunAsync(created, jobCancellation.Token);
+                    }, CancellationToken.None);
+                    var limit = deadline.Task.Unwrap();
                     if (await Task.WhenAny(started, limit).ConfigureAwait(false) == started)
                     {
                         await started.ConfigureAwait(false);

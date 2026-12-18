@@ -91,6 +91,9 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         builder.Services.AddScoped<ViewLibraryCapacityService>();
         builder.Services.AddScoped<ViewScopeService>();
         builder.Services.AddScoped<ViewAssetListingService>();
+        builder.Services.AddSingleton<IViewPhotoGroupRepository, ViewPhotoGroupRepository>();
+        builder.Services.AddScoped<ViewPhotoGroupService>();
+        builder.Services.AddSingleton(new AssetPathService(_thumbnailRoot));
         builder.Services.AddScoped<ViewUploadRequestService>();
         builder.Services.AddScoped<ViewTransferService>(_ => throw new InvalidOperationException());
         builder.Services.AddScoped<PhoneBackupChoiceService>(_ => throw new InvalidOperationException());
@@ -102,6 +105,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         builder.Services.AddSingleton<IMediaOperationRepository, MediaOperationRepository>();
         builder.Services.AddSingleton<DocumentRulesQueue>();
         builder.Services.AddSingleton<ViewDocumentRuleService>();
+        builder.Services.AddSingleton<IViewFaceRepository>(new ViewFaceRepository(_database));
         builder.Services.AddSingleton<IViewProfileRepository>(_policies);
         builder.Services.AddSingleton<IViewPersonalSpaceRepository>(_spaces);
         builder.Services.AddSingleton<IViewGalleryRepository, ViewGalleryRepository>();
@@ -1292,6 +1296,25 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
     }
 
     [Fact]
+    public async Task AProfileWithoutPhotosCannotListOrReassignFaces()
+    {
+        var owner = await CreatePerson("StandardUser");
+        _actor.Current = owner.Authority;
+        var route = $"/view/faces/groups/{Guid.NewGuid():D}/reassign";
+        var invalid = new ViewReassignFacesRequest([Guid.NewGuid()], Guid.NewGuid(), "Conflicting target", false);
+        using var permitted = await _client.GetAsync("/view/faces/groups");
+        Assert.Equal(HttpStatusCode.OK, permitted.StatusCode);
+        using var rejected = await _client.PostAsJsonAsync(route, invalid);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+
+        await _policies.SavePolicyAsync(ViewProfilePolicy.Default(owner.ProfileId) with { PhotosEnabled = false });
+        using var denied = await _client.GetAsync("/view/faces/groups");
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using var mutation = await _client.PostAsJsonAsync(route, invalid);
+        Assert.Equal(HttpStatusCode.NotFound, mutation.StatusCode);
+    }
+
+    [Fact]
     public async Task AProfileWithoutDocumentsCannotAddMoveOrCountDocumentsInAGallery()
     {
         var owner = await CreatePerson("StandardUser");
@@ -1896,6 +1919,8 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         ["GET /view/other-people"] = NoItems + "household and profile names only",
         ["GET /view/people"] = Covers(Discovery, "QueryPeople"),
         ["GET /view/photo-views"] = NoItems + "audit of who opened photos, no items",
+        ["GET /view/photo-groups"] = Covers(nameof(PhotoGroups_RequireAnOwnedPhotoForEveryMember), "GetFromJsonAsync<ViewPhotoGroupDto[]>(route)"),
+        ["POST /view/photo-groups"] = Covers(nameof(PhotoGroups_RequireAnOwnedPhotoForEveryMember), "[first, document]"),
         ["GET /view/places"] = Covers(Discovery, "QueryPlaces"),
         ["GET /view/places/atlas"] = Covers(Discovery, "QueryAtlas"),
         ["GET /view/places/media"] = Covers(Discovery, "QueryPlaceAssets"),
@@ -1910,6 +1935,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         ["POST /view/faces/groups/{personId:guid}/name"] = NoItems + "faces are read only from photos of the person's own library (documents are a separate kind and never scanned)",
         ["POST /view/faces/groups/{personId:guid}/merge"] = NoItems + "faces are read only from photos of the person's own library (documents are a separate kind and never scanned)",
         ["POST /view/faces/groups/{personId:guid}/confirm"] = NoItems + "faces are read only from photos of the person's own library (documents are a separate kind and never scanned)",
+        ["POST /view/faces/groups/{personId:guid}/reassign"] = NoItems + "reassignment only moves the caller's selected faces within their own photo groups",
         ["POST /view/faces/groups/{personId:guid}/reject"] = NoItems + "faces are read only from photos of the person's own library (documents are a separate kind and never scanned)",
         ["PUT /view/faces/groups/{personId:guid}/hidden"] = NoItems + "faces are read only from photos of the person's own library (documents are a separate kind and never scanned)",
         ["PUT /view/faces/groups/{personId:guid}/cover"] = NoItems + "faces are read only from photos of the person's own library (documents are a separate kind and never scanned)",
@@ -1970,6 +1996,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         ["GET /api/v1/view/transfers/{id:guid}"] = NoItems + "private photo and video transfer only, no document accepted",
         ["POST /api/v1/view/transfers/"] = NoItems + "private photo and video transfer only, no document accepted",
         ["POST /api/v1/view/transfers/{id:guid}/complete"] = NoItems + "private photo and video transfer only, no document accepted",
+        ["PUT /api/v1/view/backup/progress"] = NoItems + "phone queue counts only",
         ["PUT /api/v1/view/backup"] = NoItems + "phone profile assignment only",
         ["PUT /api/v1/view/transfers/{id:guid}"] = NoItems + "private photo and video transfer only, no document accepted",
         ["DELETE /view/transfers/{id:guid}"] = NoItems + "private photo and video transfer only, no document accepted",

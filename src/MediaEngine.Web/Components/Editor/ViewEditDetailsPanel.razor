@@ -9,7 +9,7 @@
 
 @* Details of the photos, videos and documents editor (spec photos-documents-editor D3, D5). Everything here is staged on the session's stage and
    written only by Save changes. One item shows all its fields; a group shows only what is shared and says "Mixed, leave unchanged" where the
-   items differ. Description, title, archive number and notes are never offered to a group. *@
+   items differ. Replacing captions on a group is explicit. Document title, archive number and notes stay single-item only. *@
 <div class="tl-editor-details view-edit-details">
     @if (Stage.IsMedia)
     {
@@ -21,6 +21,31 @@
                 <ViewEditRevert Show="Stage.DescriptionStaged" Field="@L["ViewEdit_Description"].Value" OnRevert="@(() => Stage.RevertDescription())" />
             </div>
         }
+
+        @if (Stage.IsGroup)
+        {
+            <div class="tl-editor-field">
+                <AppTextField Label="@L["ViewEdit_GroupCaption"].Value" MaxLength="4000" Value="@(Stage.GroupCaption ?? string.Empty)"
+                              ValueChanged="@(value => Stage.SetGroupCaption(value?.ToString()))" />
+                <small class="tl-editor-field__hint">@L["ViewEdit_GroupCaptionHint"]</small>
+                <ViewEditRevert Show="@(Stage.GroupCaption is not null)" Field="@L["ViewEdit_GroupCaption"].Value" OnRevert="@(() => Stage.SetGroupCaption(null))" />
+            </div>
+        }
+        <div class="tl-editor-field">
+            <AppSelect Native="true" Label="@L["ViewEdit_Rating"].Value" Value="@((Stage.Rating ?? Stage.OriginalRating)?.ToString(CultureInfo.InvariantCulture) ?? string.Empty)"
+                       ValueChanged="@(value => Stage.SetRating(int.TryParse(value, out var rating) ? rating : null))">
+                @if (!Stage.OriginalRating.HasValue)
+                {
+                    <option value="">@L["ViewEdit_Mixed"]</option>
+                }
+                <option value="0">@L["ViewEdit_Unrated"]</option>
+                @for (var n = 1; n <= 5; n++)
+                {
+                    <option value="@n">@(n == 1 ? L["ViewEdit_OneStar"].Value : L["ViewEdit_Stars", n].Value)</option>
+                }
+            </AppSelect>
+            <ViewEditRevert Show="@Stage.Rating.HasValue" Field="@L["ViewEdit_Rating"].Value" OnRevert="@(() => Stage.SetRating(null))" />
+        </div>
 
         <div class="@FieldClass(ViewEditStage.LockDate)" data-field-key="date" data-locked="@(Stage.IsLocked(ViewEditStage.LockDate) ? "true" : "false")">
             @LabelRow(ViewEditStage.LockDate, L["ViewEdit_DateTaken"].Value, () => Stage.RevertDate())
@@ -57,11 +82,11 @@
         </div>
 
         <div class="@FieldClass(ViewEditStage.LockPlace)" data-field-key="place" data-locked="@(Stage.IsLocked(ViewEditStage.LockPlace) ? "true" : "false")">
-            @LabelRow(ViewEditStage.LockPlace, L["ViewEdit_Place"].Value, () => Stage.RevertPlace())
-            <AppTextField Label="@L["ViewEdit_PlaceName"].Value" HideLabel="true" Placeholder="@L["ViewEdit_PlaceName"].Value"
-                          Value="@(Stage.PlaceMode == ViewPlaceMode.Set ? Stage.PlaceName ?? string.Empty : _placeText)"
-                          ReadOnly="@Stage.IsLocked(ViewEditStage.LockPlace)"
-                          ValueChanged="@(value => _placeText = value?.ToString() ?? string.Empty)" />
+            @LabelRow(ViewEditStage.LockPlace, L["ViewEdit_Place"].Value, RevertLocation)
+            <AppAutocomplete TItem="string" Label="@L["ViewEdit_PlaceName"].Value" Placeholder="@L["ViewEdit_PlaceName"].Value"
+                             Value="@_placeText" SearchFunc="SearchPlacesAsync" CoerceValue="true"
+                             Disabled="@Stage.IsLocked(ViewEditStage.LockPlace)"
+                             ValueChanged="PlaceChanged" />
             <div class="view-edit-details__row">
                 <AppTextField InputMode="@(AppInputMode.@decimal)" Label="@L["ViewEdit_Latitude"].Value" Value="@_lat" ReadOnly="@Stage.IsLocked(ViewEditStage.LockPlace)" ValueChanged="@(value => { _lat = value?.ToString() ?? string.Empty; ApplyPlace(); })" />
                 <AppTextField InputMode="@(AppInputMode.@decimal)" Label="@L["ViewEdit_Longitude"].Value" Value="@_lon" ReadOnly="@Stage.IsLocked(ViewEditStage.LockPlace)" ValueChanged="@(value => { _lon = value?.ToString() ?? string.Empty; ApplyPlace(); })" />
@@ -73,7 +98,8 @@
 
             @if (!Stage.IsLocked(ViewEditStage.LockPlace))
             {
-                <AppButton ButtonStyle="AppButtonStyle.Text" Tone="AppUiTone.Neutral" Size="AppControlSize.Compact" StartIcon="@AppMaterialIcons.Outlined.Replay" OnClick="@(() => Stage.UseOriginalPlace())">@L["ViewEdit_UseOriginal"]</AppButton>
+                <AppButton ButtonStyle="AppButtonStyle.Text" Tone="AppUiTone.Neutral" Size="AppControlSize.Compact" StartIcon="@AppMaterialIcons.Outlined.Replay" OnClick="UseOriginalLocation">@L["ViewEdit_UseOriginal"]</AppButton>
+                <AppButton ButtonStyle="AppButtonStyle.Text" Size="AppControlSize.Compact" OnClick="ClearLocation">@L["ViewEdit_ClearLocation"]</AppButton>
             }
         </div>
     }
@@ -335,7 +361,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _dateMode = Stage.IsGroup ? "shift" : "set";
+        ReadLocation();
+        _dateMode = Stage.IsGroup && Stage.DateMode != ViewDateMode.Set ? "shift" : "set";
         var galleries = await Api.GetViewGalleriesAsync();
         _galleries = (galleries?.Owned ?? []).Where(g => g.Kind == ViewGalleryKind.Manual).ToList();
         if (Stage.IsDocuments)
@@ -360,6 +387,10 @@
         {
             Stage.SetDate(new DateTimeOffset(DateTime.SpecifyKind(parsed, DateTimeKind.Local)));
         }
+        else
+        {
+            Stage.RevertDate();
+        }
     }
 
     private void ApplyShift()
@@ -369,12 +400,86 @@
         Stage.ShiftDate(TimeSpan.FromDays(days) + TimeSpan.FromHours(hours));
     }
 
+    private readonly Dictionary<string, ViewPlaceDto> _places = [];
+
+    private async Task<IEnumerable<string>> SearchPlacesAsync(string? text, CancellationToken ct)
+    {
+        var places = await Api.GetViewPlacesAsync(new ViewDiscoveryQueryOptions(ViewScopeKind.Mine, Search: text, Limit: 20), ct);
+        ct.ThrowIfCancellationRequested();
+        _places.Clear();
+        foreach (var place in places?.Items ?? [])
+        {
+            // Different places can have the same name. Show the coordinates before applying a suggestion.
+            var coordinates = FormattableString.Invariant($"{place.Latitude:F3}, {place.Longitude:F3}");
+            _places[place.Name == coordinates ? coordinates : $"{place.Name} ({coordinates})"] = place;
+        }
+
+        return _places.Keys;
+    }
+
+    private void PlaceChanged(string? value)
+    {
+        _placeText = value ?? string.Empty;
+        if (_places.TryGetValue(_placeText, out var place))
+        {
+            _placeText = place.Name;
+            _lat = place.Latitude.ToString(CultureInfo.InvariantCulture);
+            _lon = place.Longitude.ToString(CultureInfo.InvariantCulture);
+        }
+
+        ApplyPlace();
+    }
+
+    private void ReadLocation()
+    {
+        var item = Stage.IsGroup ? null : Stage.Items.FirstOrDefault();
+        var staged = Stage.PlaceMode == ViewPlaceMode.Set;
+        var reset = Stage.PlaceMode == ViewPlaceMode.Reset;
+        _placeText = (staged ? Stage.PlaceName : reset ? null : item?.LocationName) ?? string.Empty;
+        _lat = (staged ? Stage.Latitude : reset ? item?.EmbeddedLatitude : item?.Latitude)?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        _lon = (staged ? Stage.Longitude : reset ? item?.EmbeddedLongitude : item?.Longitude)?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+    }
+
+    private void RevertLocation()
+    {
+        Stage.RevertPlace();
+        ReadLocation();
+    }
+
+    private void UseOriginalLocation()
+    {
+        Stage.UseOriginalPlace();
+        ReadLocation();
+    }
+
+    private void ClearLocation()
+    {
+        _placeText = _lat = _lon = string.Empty;
+        Stage.SetPlace(null, null, null);
+    }
+
     private void ApplyPlace()
     {
+        if (string.IsNullOrWhiteSpace(_lat) && string.IsNullOrWhiteSpace(_lon))
+        {
+            if (string.IsNullOrWhiteSpace(_placeText))
+            {
+                Stage.RevertPlace();
+            }
+            else
+            {
+                Stage.SetPlace(null, null, _placeText);
+            }
+            return;
+        }
         if (double.TryParse(_lat, NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) && double.TryParse(_lon, NumberStyles.Float, CultureInfo.InvariantCulture, out var lon)
             && lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
         {
             Stage.SetPlace(lat, lon, string.IsNullOrWhiteSpace(_placeText) ? null : _placeText.Trim());
+        }
+        else
+        {
+            Stage.RevertPlace();
         }
     }
 

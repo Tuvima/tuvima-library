@@ -9,7 +9,7 @@ public partial interface IEngineApiClient
 
     Task<ViewFaceGroupDto?> GetViewFaceGroupAsync(Guid personId, CancellationToken ct = default);
 
-    Task<ViewFaceBoxesDto?> GetViewFaceGroupFacesAsync(Guid personId, int take = 60, CancellationToken ct = default);
+    Task<ViewFaceBoxesDto?> GetViewFaceGroupFacesAsync(Guid personId, int take = 60, int offset = 0, CancellationToken ct = default);
 
     Task<ViewFaceSuggestionsDto?> GetViewFaceSuggestionsAsync(Guid personId, CancellationToken ct = default);
 
@@ -22,6 +22,8 @@ public partial interface IEngineApiClient
     Task<bool> MergeViewFacePeopleAsync(Guid personId, Guid intoPersonId, CancellationToken ct = default);
 
     Task<bool> ConfirmViewFacesAsync(Guid personId, IReadOnlyList<Guid> accepted, IReadOnlyList<Guid> rejected, CancellationToken ct = default);
+
+    Task<bool> ReassignViewFacesAsync(Guid personId, ViewReassignFacesRequest request, CancellationToken ct = default);
 
     Task<bool> RejectViewFacesAsync(Guid personId, IReadOnlyList<Guid> faceIds, CancellationToken ct = default);
 

@@ -8,6 +8,16 @@
         <div><h2>@Title</h2><p>@Summary</p></div>
         <AppIconButton ButtonStyle="AppButtonStyle.Text" Icon="@AppMaterialIcons.Outlined.Close" Tooltip="@L["ViewPlaceStoryPanel_ClosePlaceDetails"].Value" AriaLabel="@L["ViewPlaceStoryPanel_ClosePlaceDetails"].Value" OnClick="@(_ => OnClose.InvokeAsync())" />
     </header>
+    @if (OnSmartGallery.HasDelegate)
+    {
+        <AppButton Label="@L["ViewDiscovery_Create"].Value" ButtonStyle="AppButtonStyle.Text"
+                   StartIcon="@AppMaterialIcons.Outlined.AutoAwesome" OnClick="OnSmartGallery" />
+    }
+    @if (OnClearArea.HasDelegate)
+    {
+        <AppButton Label="@L["ViewDiscovery_ClearArea"].Value" ButtonStyle="AppButtonStyle.Text"
+                   StartIcon="@AppMaterialIcons.Outlined.Close" OnClick="OnClearArea" />
+    }
     @if (Hotspot is not null)
     {
         <div class="place-story__chips" aria-label="@L["ViewPlaceStoryPanel_PlaceSummary"].Value">
@@ -59,6 +69,8 @@
     [Parameter] public EventCallback OnLoadMore { get; set; }
     [Parameter, EditorRequired] public Func<LocalAssetDto, string> ThumbnailUrl { get; set; } = _ => string.Empty;
     [Parameter] public EventCallback<LocalAssetDto> OnOpen { get; set; }
+    [Parameter] public EventCallback OnClearArea { get; set; }
+    [Parameter] public EventCallback OnSmartGallery { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     private IEnumerable<IGrouping<DateTimeOffset, LocalAssetDto>> Months => Items.OrderByDescending(Date).GroupBy(item => new DateTimeOffset(Date(item).Year, Date(item).Month, 1, 0, 0, 0, TimeSpan.Zero));
     private int IdentifiedPeopleCount => HasMore ? 0 : Items.SelectMany(item => item.People ?? []).Distinct(StringComparer.OrdinalIgnoreCase).Count();

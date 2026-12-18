@@ -566,7 +566,7 @@ public sealed class ViewStorageService(
         return Path.TrimEndingDirectorySeparator(result);
     }
 
-    private static void EnsureNoReparsePoints(string path)
+    internal static void EnsureNoReparsePoints(string path)
     {
         for (var directory = new DirectoryInfo(path); directory is not null; directory = directory.Parent)
         {

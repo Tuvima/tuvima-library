@@ -55,7 +55,8 @@ public sealed record ViewAtlasDiscoveryQuery(
     DateTimeOffset? To = null,
     string TimelineResolution = "year",
     bool FavoritesOnly = false,
-    IReadOnlyCollection<string>? ExcludedContentKinds = null);
+    IReadOnlyCollection<string>? ExcludedContentKinds = null,
+    string? Area = null);
 
 public sealed record ViewPlaceAssetDiscoveryQuery(
     IReadOnlyCollection<Guid> AuthorizedLibraryIds,
@@ -68,7 +69,9 @@ public sealed record ViewPlaceAssetDiscoveryQuery(
     DateTimeOffset? From = null,
     DateTimeOffset? To = null,
     bool FavoritesOnly = false,
-    IReadOnlyCollection<string>? ExcludedContentKinds = null);
+    IReadOnlyCollection<string>? ExcludedContentKinds = null,
+    string? Area = null,
+    string? Search = null);
 
 public sealed record ViewDiscoveryCursor(int AssetCount, string Key);
 

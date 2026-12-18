@@ -67,6 +67,7 @@ public static class LocalAssetSmartRuleSqlCompiler
             "media_type" => TextScalar(condition, "li.media_kind", "li.media_kind IS NOT NULL"),
             "file_type" => FileType(condition),
             "orientation" => Orientation(condition),
+            "rating" => $"(li.media_kind IN ('image', 'video') AND {TextScalar(condition, "CAST(li.rating AS TEXT)", "li.rating IS NOT NULL")})",
             "dynamic_range" => $"(li.media_kind = 'image' AND {TextScalar(condition, "COALESCE(lm.dynamic_range, 'unknown')", "lm.dynamic_range IS NOT NULL")})",
             "duration" => Numeric(condition, "lm.duration_seconds"),
             "captured_date" => CapturedDate(condition),
@@ -74,6 +75,11 @@ public static class LocalAssetSmartRuleSqlCompiler
                 "SELECT 1 FROM local_item_annotations lia WHERE lia.item_id = li.id AND trim(lia.source) <> '' AND (lia.annotation_kind IN ('person_name', 'named_person', 'face_name') OR (lia.annotation_kind IN ('person_identity', 'face_identity') AND lia.reviewed_at IS NOT NULL))",
                 "lia.annotation_value"),
             "place" => Place(condition),
+            "map_area" => ViewMapAreaSql.Predicate(condition.GetEffectiveValues()[0], value => Add(value)),
+            "map_search" => ViewMapAreaSql.Search(Add(condition.GetEffectiveValues()[0].Trim())),
+            "map_spot" => $"({ViewMapAreaSql.Mapped} AND {ViewMapAreaSql.Spot} = {Add(condition.GetEffectiveValues()[0])})",
+            "timeline_search" => TimelineSearch(condition.GetEffectiveValues()[0]),
+            "timeline_date" => CapturedDate(condition),
             "device" => Device(condition),
             "tags" => Tags(condition),
             "correspondent" => DocumentName(condition, "doc_correspondents", "dcn", "correspondent_id"),
@@ -253,8 +259,9 @@ public static class LocalAssetSmartRuleSqlCompiler
 
         private string CapturedDate(CollectionRulePredicate condition)
         {
-            const string expression = "date(li.captured_at)";
-            const string known = "li.captured_at IS NOT NULL";
+            var timeline = condition.Field == "timeline_date";
+            var expression = timeline ? "date(COALESCE(li.captured_at, li.created_at))" : "date(li.captured_at)";
+            var known = timeline ? "1 = 1" : "li.captured_at IS NOT NULL";
             if (condition.Op is "known" or "unknown")
             {
                 return KnownUnknown(condition.Op, known);
@@ -288,6 +295,16 @@ public static class LocalAssetSmartRuleSqlCompiler
             }
 
             return $"({known} AND {expression} {SqlComparison(condition.Op)} {Add(values[0])})";
+        }
+
+        private string TimelineSearch(string value)
+        {
+            var search = LocalAssetRepository.BuildSearchExpression(value) ?? throw new ArgumentException("Search text required.");
+            return $"""
+                EXISTS (SELECT 1 FROM local_item_search lis
+                        JOIN local_item_search_keys lsk ON lsk.rowid = lis.rowid
+                        WHERE lsk.item_id = li.id AND local_item_search MATCH {Add(search)})
+                """;
         }
 
         private string Place(CollectionRulePredicate condition)

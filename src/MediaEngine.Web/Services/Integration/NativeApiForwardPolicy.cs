@@ -87,6 +87,7 @@ public static class NativeApiForwardPolicy
 
         // Only the phone backup contract. The Engine checks view.upload and the device's confirmed assignment.
         Of(["GET", "PUT"], "view/backup"),
+        Of(["PUT"], "view/backup/progress"),
         Of(["POST"], "view/transfers"),
         Of(["GET", "PUT", "DELETE"], $"view/transfers/{Guid}"),
         Of(["POST"], $"view/transfers/{Guid}/complete"),

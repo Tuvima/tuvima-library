@@ -52,7 +52,7 @@ public static partial class ViewEndpoints
                 var ids = new List<Guid>();
                 foreach (var request in requests)
                 {
-                    var ownerOnly = request.SetDescription || request.PeopleAdd is { Count: > 0 } || request.PeopleRemove is { Count: > 0 }
+                    var ownerOnly = request.Rating.HasValue || request.GroupCaption is not null || request.SetDescription || request.PeopleAdd is { Count: > 0 } || request.PeopleRemove is { Count: > 0 }
                         || request.CapturedAt is not null || request.CapturedShiftSeconds is not null || request.CapturedReset
                         || request.Location is not null || request.GalleryAddIds is { Count: > 0 } || request.GalleryRemoveIds is { Count: > 0 }
                         || !string.IsNullOrWhiteSpace(request.CreateGalleryName);

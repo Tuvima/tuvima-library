@@ -191,12 +191,14 @@ public sealed class ViewFaceRepository(IDatabaseConnection database) : IViewFace
 
     private static ViewFaceGroup ToGroup(System.Data.IDbConnection connection, Guid id, string? name, bool hidden, Guid? cover, int faces, int photos)
     {
-        var samples = connection.Query<Guid>(
-            "SELECT id FROM view_faces WHERE person_id = @id ORDER BY quality DESC LIMIT 6;", new { id }).ToList();
-        return new ViewFaceGroup(id, name, hidden, faces, photos, cover ?? samples.FirstOrDefault(), samples);
+        var samples = connection.Query<Guid>($"""
+            SELECT f.id FROM view_faces f WHERE f.person_id = @id AND {LivePhoto}
+             ORDER BY CASE WHEN f.id = @cover THEN 0 ELSE 1 END, f.quality DESC, f.id LIMIT 6;
+            """, new { id, cover }).ToList();
+        return new ViewFaceGroup(id, name, hidden, faces, photos, samples.Count == 0 ? null : samples[0], samples);
     }
 
-    public Task<IReadOnlyList<ViewFaceBox>> GetFacesOfPersonAsync(Guid ownerProfileId, Guid personId, int limit, CancellationToken ct = default)
+    public Task<IReadOnlyList<ViewFaceBox>> GetFacesOfPersonAsync(Guid ownerProfileId, Guid personId, int limit, int offset = 0, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
@@ -205,8 +207,8 @@ public sealed class ViewFaceRepository(IDatabaseConnection database) : IViewFace
                    f.box_x AS X, f.box_y AS Y, f.box_width AS Width, f.box_height AS Height
               FROM view_faces f LEFT JOIN view_people p ON p.id = f.person_id
              WHERE f.owner_profile_id = @ownerProfileId AND f.person_id = @personId AND {LivePhoto}
-             ORDER BY f.quality DESC LIMIT @limit;
-            """, new { ownerProfileId, personId, limit = Math.Clamp(limit, 1, 500) }).ToList();
+             ORDER BY f.quality DESC, f.id LIMIT @limit OFFSET @offset;
+            """, new { ownerProfileId, personId, limit = Math.Clamp(limit, 1, 500), offset = Math.Max(0, offset) }).ToList();
         return Task.FromResult<IReadOnlyList<ViewFaceBox>>(rows.Select(ToBox).ToList());
     }
 
@@ -337,6 +339,77 @@ public sealed class ViewFaceRepository(IDatabaseConnection database) : IViewFace
             return true;
         }, ct);
 
+    public Task<bool> ReassignFacesAsync(
+        Guid ownerProfileId, Guid personId, IReadOnlyCollection<Guid> faceIds, Guid? intoPersonId, string? newName, CancellationToken ct = default) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            var name = newName?.Trim();
+            if (faceIds.Count is 0 or > 500 || name?.Length is 0 or > 120 || personId == intoPersonId
+                || (name is not null && intoPersonId.HasValue) || !Owns(connection, transaction, ownerProfileId, personId))
+            {
+                return false;
+            }
+
+            // Revalidate the complete selection before creating a group. Another review or a scan might have changed it.
+            var ids = faceIds.Select(GuidSql.ToBlob).ToArray();
+            var selected = connection.Query<Guid>($"""
+                SELECT f.item_id
+                  FROM view_faces f
+                 WHERE f.owner_profile_id = @ownerProfileId AND f.person_id = @personId
+                   AND f.id IN @faceIds AND {LivePhoto};
+                """, new { ownerProfileId, personId, faceIds = ids }, transaction).ToList();
+            if (selected.Count != faceIds.Count)
+            {
+                return false;
+            }
+
+            var target = intoPersonId ?? Guid.NewGuid();
+            var now = Now();
+            if (intoPersonId.HasValue)
+            {
+                if (connection.ExecuteScalar<int>("""
+                    SELECT COUNT(1) FROM view_people
+                     WHERE id = @target AND owner_profile_id = @ownerProfileId AND hidden = 0 AND name IS NOT NULL;
+                    """, new { target, ownerProfileId }, transaction) != 1)
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                if (name is not null && connection.ExecuteScalar<int>("""
+                    SELECT COUNT(1) FROM view_people WHERE owner_profile_id = @ownerProfileId AND lower(name) = lower(@name);
+                    """, new { ownerProfileId, name }, transaction) != 0)
+                {
+                    return false;
+                }
+
+                connection.Execute("""
+                    INSERT INTO view_people (id, owner_profile_id, name, created_at, updated_at)
+                    VALUES (@target, @ownerProfileId, @name, @now, @now);
+                    """, new { target, ownerProfileId, name, now }, transaction);
+            }
+
+            // Keep the correction out of future suggestions for the old group, including an explicit reversal of a prior rejection.
+            connection.Execute("""
+                INSERT OR IGNORE INTO view_face_rejections (face_id, person_id, owner_profile_id)
+                    SELECT id, @personId, @ownerProfileId FROM view_faces
+                     WHERE id IN @faceIds AND owner_profile_id = @ownerProfileId AND person_id = @personId;
+                DELETE FROM view_face_rejections WHERE face_id IN @faceIds AND person_id = @target AND owner_profile_id = @ownerProfileId;
+                UPDATE view_faces SET person_id = @target, confirmed = @confirmed
+                 WHERE id IN @faceIds AND owner_profile_id = @ownerProfileId AND person_id = @personId;
+                UPDATE view_people SET updated_at = @now,
+                       cover_face_id = CASE WHEN cover_face_id IN @faceIds OR cover_face_id IS NULL THEN
+                           (SELECT f.id FROM view_faces f WHERE f.person_id = view_people.id ORDER BY f.quality DESC, f.id LIMIT 1)
+                           ELSE cover_face_id END
+                 WHERE owner_profile_id = @ownerProfileId AND (id = @target OR id = @personId);
+                """, new { ownerProfileId, personId, target, faceIds = ids, now, confirmed = intoPersonId.HasValue || name is not null ? 1 : 0 }, transaction);
+            RemoveEmptyPeople(connection, transaction, ownerProfileId);
+            SyncAnnotations(connection, transaction, ownerProfileId, selected);
+            return true;
+        }, ct);
+
     public Task<bool> RejectFacesAsync(Guid ownerProfileId, Guid personId, IReadOnlyCollection<Guid> faceIds, CancellationToken ct = default) =>
         database.ExecuteWriteAsync((connection, transaction, token) =>
         {
@@ -376,7 +449,7 @@ public sealed class ViewFaceRepository(IDatabaseConnection database) : IViewFace
         {
             token.ThrowIfCancellationRequested();
             var belongs = connection.ExecuteScalar<long>(
-                "SELECT COUNT(1) FROM view_faces WHERE id = @faceId AND person_id = @personId AND owner_profile_id = @ownerProfileId;",
+                $"SELECT COUNT(1) FROM view_faces f WHERE f.id = @faceId AND f.person_id = @personId AND f.owner_profile_id = @ownerProfileId AND {LivePhoto};",
                 new { faceId, personId, ownerProfileId }, transaction) != 0;
             if (!belongs)
             {

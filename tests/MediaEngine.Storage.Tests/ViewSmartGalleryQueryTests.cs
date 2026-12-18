@@ -55,6 +55,28 @@ public sealed class ViewSmartGalleryQueryTests : IDisposable
     }
 
     [Fact]
+    public async Task RatingAndUnratedAgreeAcrossFiltersTimelineIndexAndSmartGalleries()
+    {
+        var now = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero);
+        var favorite = await AddAsync('1', "beach.jpg", LocalAssetMediaKinds.Image, now);
+        var video = await AddAsync('2', "home.mp4", LocalAssetMediaKinds.Video, now.AddDays(-1));
+        var unrated = await AddAsync('3', "raw.dng", LocalAssetMediaKinds.Image, now.AddDays(-2));
+        Assert.True(await _assets.UpdateRatingAsync(favorite.ItemId, 5));
+        Assert.True(await _assets.UpdateRatingAsync(video.ItemId, 2));
+        Assert.Equal(5, _assets.Find(favorite.ItemId)!.Rating);
+
+        var query = new LocalAssetTimelineQuery([_space.LibraryId], Ratings: ["0", "5"]);
+        Assert.Equal([favorite.ItemId, unrated.ItemId], _assets.QueryTimeline(query).Items.Select(item => item.Id));
+        Assert.Equal(2, _assets.QueryTimelineIndex(query).Count);
+        Assert.Empty(_assets.QueryTimeline(query with { Ratings = ["9"] }).Items);
+        var rule = Definition(Group("all", "or", Rule("rating", "in", values: ["0", "5"])));
+        Assert.Equal([favorite.ItemId, unrated.ItemId], Query(rule).Select(item => item.Id));
+        Assert.Equal(video.ItemId, Assert.Single(Query(Definition(Group("all", "or", Rule("rating", "eq", "2"))))).Id);
+        Assert.True(await _assets.UpdateRatingAsync(video.ItemId, 0));
+        Assert.Equal(3, Query(rule).Count);
+    }
+
+    [Fact]
     public async Task PhotoRangesAgreeAcrossTimelineIndexAndRulesAndExpireOnReinspection()
     {
         var now = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero);

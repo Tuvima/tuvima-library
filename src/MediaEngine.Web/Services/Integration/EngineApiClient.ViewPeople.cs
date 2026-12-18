@@ -22,9 +22,13 @@ public sealed partial class EngineApiClient
     public Task<ViewFaceGroupDto?> GetViewFaceGroupAsync(Guid personId, CancellationToken ct = default) =>
         GetAsync<ViewFaceGroupDto>("GET /view/faces/groups/{id}", $"/view/faces/groups/{personId:D}", ct: ct);
 
-    public Task<ViewFaceBoxesDto?> GetViewFaceGroupFacesAsync(Guid personId, int take = 60, CancellationToken ct = default) =>
+    public Task<ViewFaceBoxesDto?> GetViewFaceGroupFacesAsync(Guid personId, int take = 60, int offset = 0, CancellationToken ct = default) =>
         GetAsync<ViewFaceBoxesDto>("GET /view/faces/groups/{id}/faces", $"/view/faces/groups/{personId:D}/faces",
-            query: new Dictionary<string, string?> { ["take"] = take.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct: ct);
+            query: new Dictionary<string, string?>
+            {
+                ["take"] = take.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["offset"] = offset.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            }, ct: ct);
 
     public Task<ViewFaceSuggestionsDto?> GetViewFaceSuggestionsAsync(Guid personId, CancellationToken ct = default) =>
         GetAsync<ViewFaceSuggestionsDto>("GET /view/faces/groups/{id}/suggestions", $"/view/faces/groups/{personId:D}/suggestions", ct: ct);
@@ -43,6 +47,9 @@ public sealed partial class EngineApiClient
 
     public Task<bool> ConfirmViewFacesAsync(Guid personId, IReadOnlyList<Guid> accepted, IReadOnlyList<Guid> rejected, CancellationToken ct = default) =>
         PostAsync("POST /view/faces/groups/{id}/confirm", $"/view/faces/groups/{personId:D}/confirm", new ViewConfirmFacesRequest(accepted, rejected), ct: ct);
+
+    public Task<bool> ReassignViewFacesAsync(Guid personId, ViewReassignFacesRequest request, CancellationToken ct = default) =>
+        PostAsync("POST /view/faces/groups/{id}/reassign", $"/view/faces/groups/{personId:D}/reassign", request, ct: ct);
 
     public Task<bool> RejectViewFacesAsync(Guid personId, IReadOnlyList<Guid> faceIds, CancellationToken ct = default) =>
         PostAsync("POST /view/faces/groups/{id}/reject", $"/view/faces/groups/{personId:D}/reject", new ViewRejectFacesRequest(faceIds), ct: ct);

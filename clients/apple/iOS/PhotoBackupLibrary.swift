@@ -15,7 +15,7 @@ enum BackupProblem: LocalizedError {
         case .wifi: return "Waiting for unmetered Wi-Fi."
         case .assignment: return "Backup destination changed. Confirm the profile on this phone."
         case .unavailable: return "Original unavailable. Check iCloud download access and device storage."
-        case .companion: return "Edit sidecar unavailable for backup. Keep the original in Photos."
+        case .companion: return "Companion unavailable for backup. Keep the original in Photos."
         }
     }
 }
@@ -28,7 +28,12 @@ struct BackupAlbum: Identifiable {
 struct BackupSource: Identifiable {
     let id: String
     let revision: Date?
+    let queueKey: String
     let resources: [BackupResource]
+
+    var primary: BackupResource? {
+        resources.first { $0.resource.type == .photo || $0.resource.type == .video }
+    }
 
     /// Album removal need not change the asset's modification date. Recheck both before
     /// opening a staged original and before committing it.
@@ -58,9 +63,17 @@ struct BackupResource {
         key = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
+    var sidecar: Bool {
+        ["aae", "xmp"].contains((resource.originalFilename as NSString).pathExtension.lowercased())
+    }
+
+    var companion: Bool {
+        sidecar || [.alternatePhoto, .pairedVideo, .fullSizePairedVideo, .adjustmentBasePairedVideo].contains(resource.type)
+    }
+
     /// PhotoKit handles RAW, paired motion, gain maps and full-size edits. Never render a UIImage.
     func stage(in directory: URL, cloud: Bool) async throws -> StagedOriginal {
-        guard resource.type != .adjustmentData else { throw BackupProblem.companion }
+        guard resource.type != .adjustmentData || sidecar else { throw BackupProblem.companion }
         let file = directory.appendingPathComponent(UUID().uuidString)
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = cloud
@@ -184,7 +197,9 @@ enum PhotoBackupLibrary {
             let missing = source.resources.filter { !receipts.contains($0.key) }
             filedFiles += source.resources.count - missing.count
             if !missing.isEmpty || source.resources.isEmpty {
-                items.append(BackupSource(id: source.id, revision: source.revision, resources: missing))
+                // Keep the primary descriptor when retrying an incomplete pair.
+                // The controller reads its existing receipt instead of restaging the original.
+                items.append(source)
             }
         }
         return (items, filedFiles)
@@ -206,10 +221,19 @@ enum PhotoBackupLibrary {
                 guard (asset.mediaType == .image || asset.mediaType == .video),
                       options.includes(created: asset.creationDate, video: asset.mediaType == .video),
                       seen.insert(asset.localIdentifier).inserted else { continue }
-                let resources = countOnly ? [] : PHAssetResource.assetResources(for: asset).enumerated().map {
+                var resources = countOnly ? [] : PHAssetResource.assetResources(for: asset).enumerated().map {
                     BackupResource(asset: asset, resource: $0.element, index: $0.offset)
                 }
-                sources.append(BackupSource(id: asset.localIdentifier, revision: asset.modificationDate, resources: resources))
+                // Preserve the original enumeration index in receipt keys across restarts.
+                if let index = resources.firstIndex(where: { $0.resource.type == .photo || $0.resource.type == .video }),
+                   index != 0 {
+                    let primary = resources.remove(at: index)
+                    resources.insert(primary, at: 0)
+                }
+                let identity = "\(asset.localIdentifier):\(asset.modificationDate?.timeIntervalSinceReferenceDate ?? 0)"
+                let key = countOnly ? "" : SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
+                sources.append(BackupSource(id: asset.localIdentifier, revision: asset.modificationDate,
+                                            queueKey: key, resources: resources))
             }
         }
         if options.albumIds.isEmpty {

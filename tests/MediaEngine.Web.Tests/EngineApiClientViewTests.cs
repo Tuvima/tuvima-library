@@ -58,6 +58,35 @@ public sealed class EngineApiClientViewTests
     }
 
     [Fact]
+    public async Task AtlasAndStorySendTheSameSelectionAcrossPages()
+    {
+        var requests = new List<Uri>();
+        using var http = Http(request =>
+        {
+            requests.Add(request.RequestUri!);
+            return Json(HttpStatusCode.OK, "{}");
+        });
+        var client = Client(http);
+        var options = new ViewAtlasQueryOptions(ViewScopeKind.Mine, Search: "New York", Year: 2026,
+            MediaKind: "video", FavoritesOnly: true, Area: "40.71, -74.01, 10");
+        await client.GetViewAtlasAsync(options);
+        await client.GetViewPlaceMediaAsync("all-mapped", options, offset: 20, limit: 20);
+        Assert.Equal(["/view/places/atlas", "/view/places/media"], requests.Select(uri => uri.AbsolutePath));
+        Assert.All(requests, request =>
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.Query);
+            Assert.Equal("mine", query["scope"].ToString());
+            Assert.Equal("2026", query["year"].ToString());
+            Assert.Equal("video", query["kind"].ToString());
+            Assert.Equal("true", query["favorites"].ToString());
+            Assert.Equal(options.Search, query["q"].ToString());
+            Assert.Equal(options.Area, query["area"].ToString());
+        });
+        Assert.Contains("placeKey=all-mapped", requests.Last().Query, StringComparison.Ordinal);
+        Assert.Contains("offset=20", requests.Last().Query, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task OtherPeople_UsesReadOnlyScopesAndTheDedicatedRoutes()
     {
         var personId = Guid.NewGuid(); var requests = new List<(HttpMethod Method, string Path)>();

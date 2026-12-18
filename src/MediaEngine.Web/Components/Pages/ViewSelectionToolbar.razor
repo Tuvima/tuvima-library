@@ -64,7 +64,8 @@
                 <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnArchive.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Inventory2" />@L["ViewSelectionToolbar_Archive"]</AppRowButton>
             }
             @if (OnHide.HasDelegate) { <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnHide.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.VisibilityOff" />@L["ViewActions_Hide"]</AppRowButton> }
-            @if (OnEdit.HasDelegate) { <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnEdit.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Edit" />@L["ViewEdit_Edit"]</AppRowButton> }
+            @if (OnEdit.HasDelegate) { <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnEdit.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Edit" />@L["ViewEdit_DetailsAction"]</AppRowButton> }
+            @if (OnStack.HasDelegate) { <AppRowButton Class="view-selection-toolbar__action" OnClick="@(_ => OnStack.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.PhotoLibrary" />@L["ViewGroups_Create"]</AppRowButton> }
             @if (OnEditTags.HasDelegate) { <AppRowButton Bare Type="button" Class="view-selection-toolbar__action" OnClick="@(_ => OnEditTags.InvokeAsync())"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Tag" />@L["ViewEdit_EditTags"]</AppRowButton> }
             @if (ShowTrash && OnTrash.HasDelegate)
             {
@@ -117,6 +118,7 @@
 
     /// <summary>Opens the editor window on the selection (spec photos-documents-editor D2). The phone bar offers it in its three-dot menu; a device that may not edit items passes no handler.</summary>
     [Parameter] public EventCallback OnEdit { get; set; }
+    [Parameter] public EventCallback OnStack { get; set; }
     [Parameter] public EventCallback OnEditTags { get; set; }
     [Parameter] public EventCallback OnSharedLibrary { get; set; }
     [Parameter] public bool ShowSharedLibrary { get; set; }
@@ -147,7 +149,8 @@
             if (ShowRestore) { items.Add(new() { Label = L["Common_Restore"].Value, Icon = AppMaterialIcons.Outlined.Restore, OnClick = OnRestore }); }
             else if (OnArchive.HasDelegate) { items.Add(new() { Label = L["ViewSelectionToolbar_Archive"].Value, Icon = AppMaterialIcons.Outlined.Inventory2, OnClick = OnArchive }); }
             if (OnHide.HasDelegate) { items.Add(new() { Label = L["ViewActions_Hide"].Value, Icon = AppMaterialIcons.Outlined.VisibilityOff, OnClick = OnHide }); }
-            if (OnEdit.HasDelegate) { items.Add(new() { Label = L["ViewEdit_Edit"].Value, Icon = AppMaterialIcons.Outlined.Edit, OnClick = OnEdit }); }
+            if (OnEdit.HasDelegate) { items.Add(new() { Label = L["ViewEdit_DetailsAction"].Value, Icon = AppMaterialIcons.Outlined.Edit, OnClick = OnEdit }); }
+            if (OnStack.HasDelegate) { items.Add(new() { Label = L["ViewGroups_Create"].Value, Icon = AppMaterialIcons.Outlined.PhotoLibrary, OnClick = OnStack }); }
             if (OnEditTags.HasDelegate) { items.Add(new() { Label = L["ViewEdit_EditTags"].Value, Icon = AppMaterialIcons.Outlined.Tag, OnClick = OnEditTags }); }
             if (ShowTrash && OnTrash.HasDelegate) { items.Add(new() { Label = L["Common_Trash"].Value, Icon = AppMaterialIcons.Outlined.DeleteOutline, Destructive = true, OnClick = OnTrash }); }
             if (OnRemoveFromGallery.HasDelegate) { items.Add(new() { Label = L["ViewSelectionToolbar_RemoveFromGallery"].Value, Icon = AppMaterialIcons.Outlined.RemoveCircleOutline, OnClick = OnRemoveFromGallery }); }

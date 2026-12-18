@@ -337,6 +337,7 @@ GET	/api/v1/view/transfers/{id:guid}	apps
 POST	/api/v1/view/transfers/	apps
 POST	/api/v1/view/transfers/{id:guid}/complete	apps
 PUT	/api/v1/view/backup	apps
+PUT	/api/v1/view/backup/progress	apps
 PUT	/api/v1/view/transfers/{id:guid}	apps
 GET	/api/v1/view/galleries	apps
 GET	/api/v1/view/galleries/{id:guid}/items	apps
@@ -1162,6 +1163,7 @@ GET	/view/faces/groups	dashboard
 DELETE	/view/faces/groups/{personId:guid}	dashboard
 GET	/view/faces/groups/{personId:guid}	dashboard
 POST	/view/faces/groups/{personId:guid}/confirm	dashboard
+POST	/view/faces/groups/{personId:guid}/reassign	dashboard
 PUT	/view/faces/groups/{personId:guid}/cover	dashboard
 GET	/view/faces/groups/{personId:guid}/faces	dashboard
 PUT	/view/faces/groups/{personId:guid}/hidden	dashboard
@@ -1173,6 +1175,8 @@ GET	/view/faces/items/{itemId:guid}	dashboard
 GET	/view/faces/progress	dashboard
 DELETE	/view/faces/{faceId:guid}	dashboard
 GET	/view/faces/{faceId:guid}/crop	dashboard
+GET	/view/photo-groups	dashboard
+POST	/view/photo-groups	dashboard
 GET	/view/galleries	dashboard,apps
 POST	/view/galleries	dashboard,apps
 POST	/view/galleries/order	dashboard

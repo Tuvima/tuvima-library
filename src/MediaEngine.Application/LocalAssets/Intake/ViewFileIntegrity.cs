@@ -12,7 +12,7 @@ namespace MediaEngine.Application.LocalAssets.Intake;
 public static class ViewFileIntegrity
 {
     /// <summary>The reason code the file is refused with (<c>damaged</c> or <c>empty</c>), or null when it looks complete.</summary>
-    public static string? Check(string path, string mediaKind)
+    public static string? Check(string path, string mediaKind, string? knownExtension = null)
     {
         try
         {
@@ -28,7 +28,7 @@ public static class ViewFileIntegrity
             }
 
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            var extension = Path.GetExtension(path).ToLowerInvariant();
+            var extension = knownExtension ?? Path.GetExtension(path).ToLowerInvariant();
             var intact = mediaKind switch
             {
                 LocalAssetMediaKinds.Image => ImageIsIntact(stream, extension),

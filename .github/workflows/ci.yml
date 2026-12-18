@@ -49,6 +49,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Verify provider credits
+        shell: pwsh
+        run: ./.github/scripts/provider-credits.ps1
+
+      - name: Check provider release safeguards with synthetic keys
+        shell: pwsh
+        run: ./.github/scripts/test-provider-release.ps1
+
       - name: Decide whether code changed
         id: scope
         run: bash .github/scripts/ci-scope.sh "${{ github.event_name }}" "${{ github.base_ref }}" "${{ github.event.before }}"

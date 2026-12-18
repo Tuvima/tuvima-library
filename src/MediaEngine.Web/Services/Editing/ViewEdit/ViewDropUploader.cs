@@ -144,12 +144,16 @@ public sealed partial class ViewDropUploader(IEngineApiClient api, ViewRibbonSta
             _pick = null;
             _ = ReleaseAsync(pick);
         }
+        if (!Running)
+        {
+            RecordHistory();
+        }
         Changed?.Invoke();
     }
 
     public async Task CheckAccessAsync()
     {
-        if (Entries.Count == 0)
+        if (Entries.Count == 0 && _history.Count == 0)
         {
             return;
         }
@@ -160,6 +164,13 @@ public sealed partial class ViewDropUploader(IEngineApiClient api, ViewRibbonSta
         if (generation != _generation || scopes is null)
         {
             return;
+        }
+
+        if (_history.RemoveAll(batch => (batch.Documents && !scopes.CanViewDocuments)
+            || batch.Files.Any(file => (IsPicture(file.Name) && !scopes.CanViewPhotos)
+                || (VideoExtensions.Contains(Path.GetExtension(file.Name)) && !scopes.CanViewPersonalVideos))) > 0)
+        {
+            Changed?.Invoke();
         }
 
         if ((_documents && !scopes.CanViewDocuments) || Entries.Any(e =>
@@ -187,6 +198,7 @@ public sealed partial class ViewDropUploader(IEngineApiClient api, ViewRibbonSta
             _generation++;
             _run = null;
             active.Cancel();
+            RecordHistory();
             _ = _pick?.NotifyAsync("stop");
             ribbon.Clear();
             Changed?.Invoke();
@@ -200,6 +212,16 @@ public sealed partial class ViewDropUploader(IEngineApiClient api, ViewRibbonSta
     }
 
     public void Clear()
+    {
+        _history.Clear();
+        if (profiles is not null)
+        {
+            profiles.OnProfileChanged -= Clear;
+        }
+        ClearBatch();
+    }
+
+    public void ClearBatch()
     {
         _generation++;
         _run?.Cancel();
@@ -215,10 +237,6 @@ public sealed partial class ViewDropUploader(IEngineApiClient api, ViewRibbonSta
         _gallery = null;
         _profile = null;
         _pending.Clear();
-        if (profiles is not null)
-        {
-            profiles.OnProfileChanged -= Clear;
-        }
 
         ribbon.Clear();
         Changed?.Invoke();
@@ -237,9 +255,12 @@ public sealed partial class ViewDropUploader(IEngineApiClient api, ViewRibbonSta
             await pick.DisposeAsync();
             return new([], 0, 0, [], [pick.Files.Count > 200 ? L["ViewDrop_TooMany", 200] : L["ViewDrop_Busy"]]);
         }
-        Clear();
+        ClearBatch();
+        _historyEntryId++;
+        _started = DateTimeOffset.UtcNow;
         if (profiles is not null)
         {
+            profiles.OnProfileChanged -= Clear;
             profiles.OnProfileChanged += Clear;
         }
 
@@ -389,6 +410,7 @@ public sealed partial class ViewDropUploader(IEngineApiClient api, ViewRibbonSta
             if (generation == _generation)
             {
                 _run = null;
+                RecordHistory();
                 Changed?.Invoke();
                 if (!CanRetry) { _pick = null; await ReleaseAsync(pick); }
             }

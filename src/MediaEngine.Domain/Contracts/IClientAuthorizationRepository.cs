@@ -40,6 +40,7 @@ public interface IClientAuthorizationRepository
     Task<bool> SwitchDeviceProfileAsync(Guid deviceId, Guid accountId, Guid expectedProfileId, Guid callerTokenId, Guid newProfileId, ClientToken accessToken, ClientToken refreshToken, DateTimeOffset now, string reason, AuthorizationAuditEvent audit, CancellationToken ct = default);
 
     /// <summary>Sets (or clears, with null) the person an active device backs its photos up to.</summary>
+    Task<bool> ReportBackupQueueAsync(Guid deviceId, Guid accountId, Guid profileId, long revision, BackupQueueReport report, CancellationToken ct);
     Task RecordBackupProgressAsync(Guid deviceId, long revision, DateTimeOffset now, bool verified, CancellationToken ct);
     Task<bool> ConfirmBackupProfileAsync(Guid deviceId, Guid accountId, Guid profileId, long revision, AuthorizationAuditEvent audit, CancellationToken ct);
     Task<bool> SetBackupProfileAsync(Guid deviceId, Guid? profileId, CancellationToken ct = default);

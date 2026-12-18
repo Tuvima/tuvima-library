@@ -57,6 +57,13 @@
         }
     </ContextActions>
     <InfoContent>
+        @if (Item.MediaKind is "image" or "video")
+        {
+            <section class="view-viewer-info__section">
+                <div class="view-viewer-info__heading"><h3>@L["ViewEdit_Rating"]</h3></div>
+                <span>@(Item.Rating switch { 0 => L["ViewEdit_Unrated"].Value, 1 => L["ViewEdit_OneStar"].Value, _ => L["ViewEdit_Stars", Item.Rating].Value })</span>
+            </section>
+        }
         @if (Item.PhotoRange?.DynamicRange == "hdr")
         {
             <section class="view-viewer-info__section">

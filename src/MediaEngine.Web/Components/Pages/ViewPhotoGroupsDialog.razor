@@ -1,0 +1,199 @@
+@using MediaEngine.Contracts.LocalAssets
+@using MediaEngine.Domain.PersonalMedia
+@using MediaEngine.Web.Services.Editing
+@namespace MediaEngine.Web.Components.Pages
+@inject IEngineApiClient ApiClient
+@inject ViewMediaGrantService MediaGrants
+@inject IAppDialogService Dialogs
+@inject DeviceContextService DeviceContext
+@inject IStringLocalizer<SharedStrings> L
+
+<AppDialogShell Title="@L[Duplicates ? "ViewGroups_Duplicates" : "ViewGroups_Stacks"].Value"
+                Subtitle="@L[Duplicates ? "ViewGroups_Help" : "ViewGroups_StackHelp"].Value" Size="Medium" OnClose="@(() => Dialog.Cancel())">
+    <ChildContent>
+        @if (_busy) { <AppProgressBar Indeterminate="true" /> }
+        @if (_failed) { <AppAlert Tone="AppUiTone.Error">@L["ViewPage_ChangeFailed"]</AppAlert> }
+        @if (Current is { } group)
+        {
+            <div class="group-navigation">
+                @if (Duplicates) { <strong>@L[group.SameOriginal ? "ViewGroups_Same" : "ViewGroups_Similar"]</strong> }
+                @if (_groups.Count > 1)
+                {
+                    <AppButton Label="@L["ViewGroups_Previous"].Value" ButtonStyle="AppButtonStyle.Text" Disabled="@(_busy || _position == 0)" OnClick="@(() => Move(-1))" />
+                    <span role="status">@L["ViewGroups_Position", _position + 1, _groups.Count]</span>
+                    <AppButton Label="@L["ViewGroups_Next"].Value" ButtonStyle="AppButtonStyle.Text" Disabled="@(_busy || _position == _groups.Count - 1)" OnClick="@(() => Move(1))" />
+                }
+            </div>
+            <div class="photo-choices @(Duplicates ? "compare" : "")">
+                @foreach (var member in group.Members)
+                {
+                    <AppRowButton @key="member.Id" Disabled="@_busy" aria-pressed="@(member == _selected ? "true" : "false")" OnClick="@(_ => _selected = member)">
+                        <span class="photo-choice @(member == _selected ? "selected" : "")">
+                            <img src="@Thumbnail(member)" loading="lazy" alt="" />
+                            <strong>@member.FileName</strong>
+                            <span>@L["ViewGroups_Bytes", member.ByteSize]</span>
+                            @if (!Duplicates && member == group.Members[0]) { <strong>@L["ViewGroups_Current"]</strong> }
+                            else if (member == _selected) { <strong>@L["ViewGroups_Selected"]</strong> }
+                        </span>
+                    </AppRowButton>
+                }
+            </div>
+        }
+        else if (!_busy && !_failed)
+        {
+            <AppAlert Tone="AppUiTone.Info">@L[Duplicates ? "ViewGroups_Reviewed" : "ViewGroups_Empty"]</AppAlert>
+        }
+    </ChildContent>
+    <FooterContent>
+        @if (_undo is not null && DeviceContext.CanEditItems)
+        {
+            <AppButton Label="@L["ViewGroups_Undo"].Value" ButtonStyle="AppButtonStyle.Text" Disabled="@_busy" OnClick="UndoAsync" />
+        }
+        @if (Current is { } current && _selected is { } selected)
+        {
+            <AppButton Label="@L["ViewGroups_Open"].Value" ButtonStyle="AppButtonStyle.Text" Disabled="@_busy" OnClick="@(() => Dialog.Close(AppDialogResult.Ok(selected.Id)))" />
+            @if (Duplicates && DeviceContext.CanEditItems)
+            {
+                <AppButton Label="@L["ViewGroups_Keep"].Value" ButtonStyle="AppButtonStyle.Text" Disabled="@_busy" OnClick="@(() => ApplyAsync("keep"))" />
+                <AppButton Label="@L["ViewGroups_Create"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Disabled="@_busy" OnClick="@(() => ApplyAsync("create"))" />
+                @if (_trashable.Contains(current.Members.First(m => m != selected).Id))
+                {
+                    <AppButton Label="@L["ViewGroups_Trash"].Value" Tone="AppUiTone.Error" Disabled="@_busy" OnClick="@(() => ApplyAsync("trash"))" />
+                }
+            }
+            else if (DeviceContext.CanEditItems)
+            {
+                <AppButton Label="@L["ViewGroups_Unstack"].Value" ButtonStyle="AppButtonStyle.Text" Disabled="@_busy" OnClick="@(() => ApplyAsync("unstack"))" />
+                <AppButton Label="@L["ViewGroups_Cover"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Disabled="@(_busy || current.Members[0] == selected)" OnClick="@(() => ApplyAsync("cover"))" />
+            }
+        }
+    </FooterContent>
+</AppDialogShell>
+
+@code {
+    [CascadingParameter] private IAppDialogContext Dialog { get; set; } = default!;
+    [Parameter] public bool Duplicates { get; set; }
+    [Parameter] public Guid? StackId { get; set; }
+    [Parameter] public Guid ProfileId { get; set; }
+
+    private readonly Dictionary<Guid, string> _previews = [];
+    private readonly HashSet<Guid> _trashable = [];
+    private List<ViewPhotoGroupDto> _groups = [];
+    private ViewPhotoGroupDto? Current => _groups.ElementAtOrDefault(_position);
+    private ViewPhotoGroupMemberDto? _selected;
+    private Func<Task<bool>>? _undo;
+    private int _position;
+    private bool _busy, _failed;
+
+    private string Thumbnail(ViewPhotoGroupMemberDto member)
+    {
+        if (!_previews.TryGetValue(member.Id, out var url))
+        {
+            var grant = MediaGrants.Create(ProfileId, member.LibraryId, member.Id, ViewMediaResourceKind.Thumbnail,
+                ViewMediaResourceRole.Primary, ViewScopeKind.Mine, null);
+            _previews[member.Id] = url = $"/view-media/{grant.Value}";
+        }
+        return url;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _busy = true;
+        await RefreshAsync();
+        _busy = false;
+    }
+
+    private async Task RefreshAsync()
+    {
+        var groups = await ApiClient.GetViewPhotoGroupsAsync(Duplicates, StackId);
+        _failed = groups is null;
+        _groups = groups?.ToList() ?? [];
+        await SelectGroupAsync();
+    }
+
+    private async Task Move(int offset)
+    {
+        if (_busy) return;
+        _busy = true;
+        _position += offset;
+        await SelectGroupAsync();
+        _busy = false;
+    }
+
+    private async Task SelectGroupAsync()
+    {
+        _position = Math.Clamp(_position, 0, Math.Max(0, _groups.Count - 1));
+        _selected = Current?.Members.FirstOrDefault();
+        _trashable.Clear();
+        if (!Duplicates || Current is not { } group || !DeviceContext.CanEditItems) return;
+        foreach (var item in group.Members)
+        {
+            if (await ApiClient.GetViewItemAsync(item.Id, ViewScopeKind.Mine) is { CanTrash: true } photo && photo.OwnerProfileId == ProfileId)
+                _trashable.Add(item.Id);
+        }
+    }
+
+    private async Task ApplyAsync(string action)
+    {
+        if (_busy || Current is not { } group || _selected is null || EditorDeviceRule.TryRefuseItems(DeviceContext)) return;
+        _busy = true;
+        _failed = false;
+        try
+        {
+            var ids = group.Members.OrderByDescending(m => m == _selected).Select(m => m.Id).ToArray();
+            if (action == "trash")
+            {
+                if (!_trashable.Contains(ids[1]) || !await ViewTrashConfirmation.AskTrashAsync(Dialogs)) return;
+                var keeper = await ApiClient.GetViewItemAsync(ids[0], ViewScopeKind.Mine);
+                if (keeper is not { FileMissing: false, Hidden: false, TrashedAt: null, ArchivedAt: null }
+                    || keeper.OwnerProfileId != ProfileId || !await ApiClient.TrashViewItemAsync(ids[1]))
+                {
+                    _failed = true;
+                    return;
+                }
+                _undo = () => ApiClient.RestoreViewItemAsync(ids[1]);
+            }
+            else
+            {
+                if (!await ApiClient.ChangeViewPhotoGroupAsync(new(action, ids, group.StackId)))
+                {
+                    _failed = true;
+                    return;
+                }
+                _undo = action switch
+                {
+                    "keep" => () => ApiClient.ChangeViewPhotoGroupAsync(new("reopen", ids)),
+                    "create" => () => UndoStackAsync(ids),
+                    _ => null
+                };
+            }
+
+            if (action == "cover")
+                _groups[_position] = group with { Members = group.Members.OrderByDescending(m => m == _selected).ToList() };
+            else
+                _groups.RemoveAt(_position);
+            await SelectGroupAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task<bool> UndoStackAsync(Guid[] ids)
+    {
+        var stacks = await ApiClient.GetViewPhotoGroupsAsync(false, null);
+        var stack = stacks?.FirstOrDefault(s => s.Members.Select(m => m.Id).SequenceEqual(ids));
+        return stack is not null && await ApiClient.ChangeViewPhotoGroupAsync(new("unstack", ids, stack.StackId));
+    }
+
+    private async Task UndoAsync()
+    {
+        if (_busy || _undo is null || EditorDeviceRule.TryRefuseItems(DeviceContext)) return;
+        _busy = true;
+        if (await _undo())
+        {
+            _undo = null;
+            await RefreshAsync();
+        }
+        else _failed = true;
+        _busy = false;
+    }
+}

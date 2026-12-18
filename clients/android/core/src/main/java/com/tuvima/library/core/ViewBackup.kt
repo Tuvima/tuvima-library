@@ -47,3 +47,30 @@ internal fun parseTransferStatus(json: JSONObject): TransferStatus {
     } else null
     return TransferStatus(json.getString("id"), offset, item, json.optionalString("sha256"))
 }
+
+// Device summaries are deliberately closed over counters. File names, source identifiers,
+// folder choices and private errors never leave the phone in a progress report.
+data class BackupReport(
+    val verified: Int,
+    val pending: Int,
+    val failed: Int,
+    val skipped: Int,
+    val state: String,
+) {
+    internal fun body(owner: String, revision: Long): JSONObject = JSONObject()
+        .put("profile_id", owner).put("revision", revision)
+        .put("verified", verified).put("pending", pending)
+        .put("failed", failed).put("skipped", skipped).put("state", state)
+}
+
+internal fun backupOriginalBody(
+    name: String,
+    size: Long,
+    digest: String,
+    owner: String,
+    revision: Long,
+    companionOf: String?,
+): JSONObject = JSONObject()
+    .put("file_name", name).put("total_bytes", size).put("sha256", digest)
+    .put("profile_id", owner).put("revision", revision)
+    .apply { if (companionOf != null) put("companion_of", companionOf) }

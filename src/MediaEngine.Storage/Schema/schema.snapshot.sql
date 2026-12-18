@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0124 reading_sync).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0127 reading_sync).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -579,7 +579,7 @@ CREATE TABLE client_devices (
     revoked_at        TEXT,
     revoked_reason    TEXT,
     backup_profile_id BLOB REFERENCES profiles(id) ON DELETE SET NULL
-, paired_with_tuvima_id INTEGER NOT NULL DEFAULT 0 CHECK (paired_with_tuvima_id IN (0, 1)), backup_revision INTEGER NOT NULL DEFAULT 0, backup_confirmed INTEGER NOT NULL DEFAULT 0, backup_last_verified_at TEXT, backup_started_at TEXT);
+, paired_with_tuvima_id INTEGER NOT NULL DEFAULT 0 CHECK (paired_with_tuvima_id IN (0, 1)), backup_revision INTEGER NOT NULL DEFAULT 0, backup_confirmed INTEGER NOT NULL DEFAULT 0, backup_last_verified_at TEXT, backup_started_at TEXT, backup_queue_json TEXT);
 
 CREATE TABLE client_tokens (
     id              BLOB NOT NULL PRIMARY KEY,
@@ -1683,7 +1683,7 @@ CREATE TABLE local_items (
     hidden              INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
     archived_at         TEXT,
     trashed_at          TEXT, content_kind TEXT
-    CHECK (content_kind IS NULL OR content_kind IN ('photos', 'personal_videos', 'documents')), added_by_profile_id BLOB REFERENCES profiles(id) ON DELETE SET NULL, missing_since TEXT, part_missing INTEGER NOT NULL DEFAULT 0 CHECK (part_missing IN (0, 1)),
+    CHECK (content_kind IS NULL OR content_kind IN ('photos', 'personal_videos', 'documents')), added_by_profile_id BLOB REFERENCES profiles(id) ON DELETE SET NULL, missing_since TEXT, part_missing INTEGER NOT NULL DEFAULT 0 CHECK (part_missing IN (0, 1)), rating INTEGER NOT NULL DEFAULT 0 CHECK (rating BETWEEN 0 AND 5), photo_stack_id BLOB, photo_stack_order INTEGER, photo_keep_with BLOB REFERENCES local_items(id) ON DELETE SET NULL,
     CHECK ((scope_kind = 'personal' AND personal_space_id IS NOT NULL AND owner_profile_id IS NOT NULL)
         OR (scope_kind = 'shared' AND personal_space_id IS NULL AND owner_profile_id IS NULL)),
     UNIQUE (personal_space_id, id)
@@ -4487,6 +4487,8 @@ CREATE INDEX ix_local_items_active_discovery
 
 CREATE INDEX ix_local_items_added_by ON local_items (added_by_profile_id);
 
+CREATE INDEX ix_local_items_keep_with ON local_items(photo_keep_with) WHERE photo_keep_with IS NOT NULL;
+
 CREATE INDEX ix_local_items_library_atlas_timeline
     ON local_items(library_id, hidden, archived_at, trashed_at, media_kind,
                    favorite, COALESCE(captured_at, created_at), id);
@@ -4511,6 +4513,8 @@ CREATE INDEX ix_local_items_owner_timeline
 CREATE INDEX ix_local_items_space_timeline
     ON local_items(personal_space_id, archived_at, trashed_at,
                    COALESCE(captured_at, created_at) DESC, id DESC);
+
+CREATE INDEX ix_local_items_stack ON local_items(photo_stack_id, photo_stack_order) WHERE photo_stack_id IS NOT NULL;
 
 CREATE INDEX ix_media_assets_path_folded ON media_assets (lower(replace(file_path_root, '\', '/')));
 
