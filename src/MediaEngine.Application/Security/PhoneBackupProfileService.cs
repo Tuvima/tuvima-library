@@ -28,6 +28,10 @@ public sealed class PhoneBackupProfileService(
     IAuthorizationAuditWriter audit,
     TimeProvider clock)
 {
+    // Serialize destination changes with filing on the single Engine. Fixed stripes bound memory.
+    private static readonly SemaphoreSlim[] Gates = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+    internal static SemaphoreSlim Gate(Guid deviceId) => Gates[(int)((uint)deviceId.GetHashCode() % Gates.Length)];
+
     public const string AuditEvent = "device.backup_profile_changed";
     public const string ChooseBackupProfileCode = "choose_backup_profile";
 
@@ -35,7 +39,7 @@ public sealed class PhoneBackupProfileService(
     /// Whose personal space an upload lands in. A browser upload belongs to the person signed in. A paired phone's
     /// upload belongs to the person chosen for that phone, whoever it is browsing as; with no choice there is no target.
     /// </summary>
-    public async Task<BackupTarget> ResolveUploadTargetAsync(RequestAuthority authority, Guid browsingProfileId, CancellationToken ct = default)
+    public async Task<BackupTarget> ResolveUploadTargetAsync(RequestAuthority authority, Guid browsingProfileId, CancellationToken ct = default, long? revision = null)
     {
         // Dashboard sessions also carry a device id that the browser supplies, so only a paired app's own token counts.
         if (!IsPairedApp(authority))
@@ -45,6 +49,7 @@ public sealed class PhoneBackupProfileService(
 
         var device = await devices.GetDeviceAsync(authority.DeviceId!.Value, ct).ConfigureAwait(false);
         if (device is { IsActive: true, BackupProfileId: { } backupProfileId } && device.AccountId == authority.AccountId &&
+            (revision is null || (device.BackupConfirmed && device.BackupRevision == revision)) &&
             await InHouseholdAsync(device.AccountId, backupProfileId, ct).ConfigureAwait(false))
         {
             return new BackupTarget(backupProfileId);
@@ -75,7 +80,16 @@ public sealed class PhoneBackupProfileService(
             return BackupProfileOutcome.ProfileNotFound;
         }
 
-        return await ApplyAsync(actor, device.Id, profileId, ct).ConfigureAwait(false);
+        var gate = Gate(device.Id);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await ApplyAsync(actor, device.Id, profileId, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     private async Task<BackupProfileOutcome> ApplyAsync(RequestAuthority actor, Guid deviceId, Guid? profileId, CancellationToken ct)

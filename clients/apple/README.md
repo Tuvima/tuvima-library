@@ -92,13 +92,42 @@ not downloaded by this app yet; `LocalBookFiles` in `Shared/OfflineModels.swift`
 reader. The pure rules are in `Shared/OfflineLogic.swift`.
 
 Photos and videos are opt-in. The connect screen has a separate toggle, **Allow access to my photos
-and videos**, off by default; only when it is on does the app add the three `view.*` scopes to the
+and videos**, off by default. Only when it is on does the app add the three `view.*` scopes to the
 pairing request. The Engine's pairing screen still asks for approval. A `403` on any photo call shows
 "Photo access was not allowed for this device. Re-pair and tick photos and videos to enable it".
 
 The shared `TuvimaCore` framework (built for iOS and tvOS) holds the API client,
 wire models and the pure logic (routes, sort and filter queries, photo timeline merging, typed
 profile-switch results) so it can be tested without a device.
+
+### Photo backup on iPhone and iPad
+
+Select **Allow photo uploads** when pairing to request `view.upload`. This is separate from the three photo
+read permissions. The TV and CarPlay interfaces have no backup settings. In **Photos** or **Settings**, open
+**Photo backup**. A sole household member is preselected only when the Engine supplies a default. Otherwise choose
+an eligible destination. Grant Photos access, review the selection count, confirm backup and enter the destination
+PIN if prompted. Limited access covers only selected assets. Switching the browsing profile never redirects the queue.
+A changed assignment pauses work until the phone confirms it and defaults to **New only**. The date uses each
+asset’s creation time, so an older image imported later stays outside this selection.
+
+The default is local originals from the camera roll, including videos, over unmetered Wi-Fi. Album selection
+deduplicates overlapping assets. iCloud downloads require separate consent and follow the device’s Photos settings.
+PhotoKit streams original resources into protected staging outside iCloud Backup. The app sends at most 4 MiB at
+a time through a background URL session. The server’s acknowledged offset wins on reconnect. Local progress is
+scoped to the server, paired device, destination, assignment revision and PhotoKit source revision. Background
+discovery depends on iOS scheduling. Open the app after a force quit. **Turn off backup** drops local progress
+while leaving the server assignment and media intact.
+
+A logical photo is counted only after every resource returns a filing or duplicate receipt with a matching
+SHA-256 digest and byte count. Live Photo and RAW companions travel as separate files. Unsupported edit
+sidecars remain visible as pending. A filing receipt does not prove a complete restore, and the app never
+removes Photos originals.
+
+Before releasing cleanup, test on physical devices with a 400-item mixed library, including RAW, Live Photos,
+HDR and iCloud-only assets. Interrupt a large transfer at 42%, restart the app and server and compare source
+hashes, offsets, companion sets and owner IDs. Repeat with limited access, an album overlap, a browsing switch,
+a reassignment, revocation, low storage, a locked device, power and Wi-Fi changes, and active playback. Exercise
+VoiceOver and large type on both settings entry points. Confirm a full restore before enabling any removal flow.
 
 ### Find another
 

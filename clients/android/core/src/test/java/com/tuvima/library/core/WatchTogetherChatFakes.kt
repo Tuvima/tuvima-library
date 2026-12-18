@@ -1,12 +1,13 @@
 package com.tuvima.library.core
 
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
 /** A hand-written socket: the room's side is scripted by the test, and every frame the app sent is kept. */
 internal class FakeChatSocket(val address: String, private val listener: WatchTogetherChatSocketListener) : WatchTogetherChatSocket {
-    val sent = mutableListOf<JSONObject>()
+    val sent = CopyOnWriteArrayList<JSONObject>()
     var closed = false
 
     override fun send(text: String): Boolean {
@@ -32,7 +33,7 @@ internal class FakeChatSocket(val address: String, private val listener: WatchTo
 }
 
 internal class FakeChatSockets : WatchTogetherChatSocketFactory {
-    val opened = mutableListOf<FakeChatSocket>()
+    val opened = CopyOnWriteArrayList<FakeChatSocket>()
     var refuseAddress = false
 
     override fun open(address: String, listener: WatchTogetherChatSocketListener): WatchTogetherChatSocket {
@@ -70,7 +71,7 @@ internal class FakeChatEngine : WatchTogetherChatApi {
     var seatAnswer: () -> WatchTogetherCall<WatchTogetherChatSeat> = { WatchTogetherCall.Ok(chatSeat()) }
     var card = chatCard(agreed = true)
     var cardDown = false
-    val calls = mutableListOf<String>()
+    val calls = CopyOnWriteArrayList<String>()
 
     override suspend fun status(sessionId: String): WatchTogetherCall<WatchTogetherChatStatus> {
         calls.add("status")

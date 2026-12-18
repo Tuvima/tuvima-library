@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1219 actions
+# 1231 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -41,6 +41,7 @@ DELETE	/api/v1/profile-state/reactions/{entityKind}/{entityId:guid}	policy authe
 DELETE	/api/v1/profile-state/saved/{entityKind}/{entityId:guid}	policy authenticated_user + policy authenticated_user	-
 DELETE	/api/v1/taste/items/{group}/{**value}	policy human_self_service	-
 DELETE	/api/v1/vault/images/galleries/{galleryId:guid}	policy authenticated_user	-
+DELETE	/api/v1/view/transfers/{id:guid}	policy authenticated_user + policy authenticated_user	-
 DELETE	/auth/passkeys/{credentialId}	policy human_self_service	-
 DELETE	/auth/sessions/others	policy human_self_service	-
 DELETE	/auth/sessions/{sessionId:guid}	policy human_self_service	-
@@ -87,6 +88,7 @@ DELETE	/view/faces/{faceId:guid}	policy authenticated_user	-
 DELETE	/view/galleries/{id:guid}	policy authenticated_user	-
 DELETE	/view/galleries/{id:guid}/items	policy authenticated_user	-
 DELETE	/view/tags/{id:guid}	policy authenticated_user	-
+DELETE	/view/transfers/{id:guid}	policy authenticated_user	-
 GET	/access/admin-unlock	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=False)	-
 GET	/access/applications/	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
 GET	/access/applications/integration-health	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=identity.applications.write)	-
@@ -225,6 +227,7 @@ GET	/api/v1/vault/scenes	policy authenticated_user	-
 GET	/api/v1/vault/scenes/{assetId:guid}	policy authenticated_user	-
 GET	/api/v1/vault/studios	policy authenticated_user	-
 GET	/api/v1/vault/tags	policy authenticated_user	-
+GET	/api/v1/view/backup	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/galleries	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/galleries/{id:guid}/items	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/items/{id:guid}	policy authenticated_user + policy authenticated_user	-
@@ -237,6 +240,7 @@ GET	/api/v1/view/people/{key}/items	policy authenticated_user + policy authentic
 GET	/api/v1/view/places	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/places/{key}/items	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/view/timeline	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/view/transfers/{id:guid}	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/watch-together/announcements/	policy administrator	-
 GET	/api/v1/watch-together/chat/card	policy authenticated_user	-
 GET	/api/v1/watch-together/estimate	policy authenticated_user	-
@@ -635,6 +639,7 @@ GET	/view/share-targets	policy authenticated_user	-
 GET	/view/shared/contributions	policy authenticated_user	-
 GET	/view/shared/contributions/{id:guid}	policy authenticated_user	-
 GET	/view/tag-suggestions	policy authenticated_user	-
+GET	/view/transfers/{id:guid}	policy authenticated_user	-
 GET	/view/trash/summary	policy authenticated_user	-
 GET	/works/{workId:guid}	policy authenticated_user	-
 GET	/works/{workId:guid}/cast	policy authenticated_user	-
@@ -729,6 +734,8 @@ POST	/api/v1/vault/libraries/	DenyAnonymousAuthorization + EffectiveAdministrato
 POST	/api/v1/vault/libraries/{libraryId}/folders	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/api/v1/vault/libraries/{libraryId}/remove	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/api/v1/vault/search	policy authenticated_user	-
+POST	/api/v1/view/transfers/	policy authenticated_user + policy authenticated_user	-
+POST	/api/v1/view/transfers/{id:guid}/complete	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/watch-together/chat/removals	policy administrator	-
 POST	/api/v1/watch-together/chat/removals/undo	policy administrator	-
 POST	/api/v1/watch-together/sessions	policy authenticated_user	-
@@ -1050,6 +1057,8 @@ POST	/view/shared/contributions/{id:guid}/decision	policy authenticated_user	-
 POST	/view/shared/contributions/{id:guid}/retry	policy authenticated_user	-
 POST	/view/shared/items/direct	policy authenticated_user	-
 POST	/view/tags	policy authenticated_user	-
+POST	/view/transfers/	policy authenticated_user	-
+POST	/view/transfers/{id:guid}/complete	policy authenticated_user	-
 POST	/view/trash/empty	policy authenticated_user	-
 POST	/view/trash/empty-preview	policy authenticated_user	-
 POST	/view/uploads	policy authenticated_user	-
@@ -1101,6 +1110,8 @@ PUT	/api/v1/vault/images/galleries/{galleryId:guid}	policy authenticated_user	-
 PUT	/api/v1/vault/images/{imageId:guid}/favorite	policy authenticated_user	-
 PUT	/api/v1/vault/images/{imageId:guid}/tags	policy authenticated_user	-
 PUT	/api/v1/vault/libraries/{libraryId}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+PUT	/api/v1/view/backup	policy authenticated_user + policy authenticated_user	-
+PUT	/api/v1/view/transfers/{id:guid}	policy authenticated_user + policy authenticated_user	-
 PUT	/api/v1/watch-together/announcements/	policy administrator	-
 PUT	/api/v1/watch-together/chat/card	policy authenticated_user	-
 PUT	/api/v1/watch-together/settings/{profileId:guid}	policy authenticated_user	-
@@ -1222,3 +1233,4 @@ PUT	/view/preferences/map	policy authenticated_user	-
 PUT	/view/preferences/photo-words	policy authenticated_user	-
 PUT	/view/preferences/recognize-people	policy authenticated_user	-
 PUT	/view/tags/{id:guid}	policy authenticated_user	-
+PUT	/view/transfers/{id:guid}	policy authenticated_user	-

@@ -60,7 +60,7 @@ import com.tuvima.library.core.NowPlayingLogic
 import com.tuvima.library.core.PhonePlayerLogic
 import com.tuvima.library.core.PlayQueue
 import com.tuvima.library.core.PlayQueueRequest
-import com.tuvima.library.core.PlaybackManifest
+import com.tuvima.library.core.SubtitleTrack
 import com.tuvima.library.core.QueueShuffle
 import com.tuvima.library.core.QueueTrack
 import com.tuvima.library.core.SleepTimer
@@ -78,7 +78,6 @@ import com.tuvima.library.core.VideoErrors
 import com.tuvima.library.core.VideoFailure
 import com.tuvima.library.core.VideoMessages
 import com.tuvima.library.core.OfflineLogic
-import com.tuvima.library.core.OfflineProgressEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -206,6 +205,11 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             }
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                // A paused skip may be the last action before the process is killed. A queue jump is not a seek within the title.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
+                    oldPosition.mediaItem == newPosition.mediaItem && newPosition.mediaItem == player.currentMediaItem) {
+                    saveLocalProgress(ended = false, sync = true, explicitSeek = true)
+                }
                 // A song that ran to its end and moved on to the next one in the queue is reported as finished (the end of the whole queue is
                 // reported by STATE_ENDED below).
                 if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) oldPosition.mediaItem?.let { reportFinished(it, oldPosition.positionMs) }
@@ -608,40 +612,44 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         AudioBridge.problem.value = null
         activeAssetId = assetId
         val api = client
+        val binding = api?.profileBinding()
+        val store = offline.store()
         val local = localItem(assetId)
-        // A download plays from the phone, but its chapters and kind still come from the manifest when the Engine can be reached (briefly asked,
-        // so a phone with no connection starts the file at once and shows no chapters).
-        val manifest = if (api != null) {
+        val download = if (local != null) store.record(assetId) else null
+        // A saved chapter list works immediately. Downloads without one can still ask the Engine when online.
+        val manifest = if (api != null && download?.chapters.isNullOrEmpty()) {
             try {
                 if (local == null) api.playbackManifest(assetId, "local")
                 else kotlinx.coroutines.withTimeoutOrNull(MANIFEST_WAIT_MS) { api.playbackManifest(assetId, "local") }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                // The Engine could not be reached: a download still plays (without chapters); a stream is reported below.
+                // The Engine could not be reached: a download still plays; a stream is reported below.
                 null
             }
         } else {
             null
         }
-        val kind = NowPlayingLogic.kindOf(manifest?.mediaType, entityType ?: offline.store().record(assetId)?.entityType)
+        if (local != null && (store !== offline.store() || binding != client?.profileBinding())) return null
+        val kind = NowPlayingLogic.kindOf(manifest?.mediaType ?: download?.entityType, entityType)
         val now = AudioNow(
             assetId = assetId,
             kind = kind,
             title = title ?: local?.mediaMetadata?.title?.toString().orEmpty().ifEmpty { "Library" },
             artist = if (kind == TvMediaKind.Music) subtitle else null,
             author = if (kind == TvMediaKind.Audiobook) subtitle else null,
-            workId = workId ?: offline.store().record(assetId)?.workId,
-            artworkUrl = artworkUrl ?: offline.store().record(assetId)?.artworkUrl,
-            chapters = manifest?.chapters.orEmpty(),
+            workId = workId ?: download?.workId,
+            artworkUrl = artworkUrl ?: download?.artworkUrl,
+            chapters = manifest?.chapters ?: download?.chapters.orEmpty(),
         )
         audioInfo[assetId] = now
-        val metadata = audioMetadata(now, 0.0, hasNext = false)
+        val resumeMs = if (local != null) OfflineLogic.resumeStartMs(store.progress(assetId)) else 0L
+        val metadata = audioMetadata(now, resumeMs / 1000.0, hasNext = false)
         val item: MediaItem
         val startMs: Long
         if (local != null) {
             item = local.buildUpon().setMediaMetadata(metadata).build()
-            startMs = OfflineLogic.resumeStartMs(offline.store().progress(assetId))
+            startMs = resumeMs
         } else {
             val path = manifest?.playablePath()
             if (manifest == null || path == null) {
@@ -653,6 +661,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         }
         // Speed and skip seconds belong to this phone and this person (the profile's preferences have no write route for apps).
         val prefs = kotlinx.coroutines.withTimeoutOrNull(PREFS_WAIT_MS) { api?.playbackPreferences() }
+        if (local != null && (store !== offline.store() || binding != client?.profileBinding())) return null
         val device = (application as TuvimaMobileApplication).playerChoices.load(api?.currentProfileId())
         AudioBridge.skip.value = PhonePlayerLogic.skip(prefs, device, audio = true)
         player.setAudioAttributes(mediaAudioAttributes(C.AUDIO_CONTENT_TYPE_MUSIC), true)
@@ -1266,8 +1275,8 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
      */
     private fun closeVideo() {
         if (!::player.isInitialized || !isVideoItem(player.currentMediaItem)) return
+        // The pause listener saves the file. Closing an already paused video must not restamp it after a sync.
         player.pause()
-        saveLocalProgress(ended = false, sync = true)
         sendHeartbeat(ended = false)
         clearVideo()
     }
@@ -1289,13 +1298,13 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
 
     /** The downloaded copy of an asset when this phone holds a finished, unexpired one for the person using it. */
     private fun localItem(assetId: String): MediaItem? {
-        val record = offline.store().record(assetId) ?: return null
-        val path = record.filePath ?: return null
-        val file = File(path)
-        if (!record.isComplete || !file.isFile || OfflineLogic.isExpired(record, System.currentTimeMillis())) return null
+        val store = offline.store()
+        val record = store.localMedia(assetId, System.currentTimeMillis()) ?: return null
+        val file = File(record.filePath ?: return null)
         return MediaItem.Builder()
             .setMediaId(assetId)
             .setUri(Uri.fromFile(file))
+            .setSubtitleConfigurations(sidecarSubtitles(store.localSubtitles(record)))
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(record.title)
@@ -1319,27 +1328,20 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
      * Keeps where a downloaded file is up to, on the phone only. The sync worker replays it to the Engine with
      * offline set and this time; nothing is written to History from here.
      */
-    private fun saveLocalProgress(ended: Boolean, sync: Boolean) {
+    private fun saveLocalProgress(ended: Boolean, sync: Boolean, explicitSeek: Boolean = false) {
         if (!::player.isInitialized) return
         val item = player.currentMediaItem ?: return
         if (!isLocalItem(item)) return
-        val store = offline.store()
-        val duration = player.duration.takeIf { it > 0 && it != C.TIME_UNSET }?.let { it / 1000.0 }
-        val position = if (ended && duration != null) duration else player.currentPosition / 1000.0
-        // Too little to be worth recording (the player just opened or just stopped at the start).
-        if (position < MIN_RECORDED_SECONDS && !ended) return
-        store.saveProgress(
-            OfflineProgressEntry(
-                assetId = item.mediaId,
-                positionSeconds = position,
-                durationSeconds = duration,
-                progressPct = OfflineLogic.progressPercent(position, duration),
-                recordedAtMs = System.currentTimeMillis(),
-                pending = true,
-                revision = 0L,
-            ),
+        val pending = offline.store().recordPlayback(
+            assetId = item.mediaId,
+            filePath = item.localConfiguration?.uri?.path ?: return,
+            positionMs = player.currentPosition,
+            durationMs = player.duration,
+            ended = ended,
+            explicitSeek = explicitSeek,
+            nowMs = System.currentTimeMillis(),
         )
-        if (sync) offline.scheduleSync()
+        if (sync && pending) offline.scheduleSync()
     }
 
     /**
@@ -1394,7 +1396,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         if (!::player.isInitialized) return
         val item = player.currentMediaItem ?: return
         if (!isVideoItem(item) || item.mediaId == newAssetId) return
-        saveLocalProgress(ended = ended, sync = true)
+        if (player.isPlaying || ended) saveLocalProgress(ended = ended, sync = true)
         sendHeartbeat(ended = ended)
     }
 
@@ -1443,7 +1445,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
                 is PreparingStep.Play -> {
                     // Sidecar subtitles are fetched through the same data source as the video, so they carry the same bearer token.
                     val item = MediaItem.Builder().setMediaId(assetId).setUri(step.path).setMediaMetadata(metadata)
-                        .setSubtitleConfigurations(sidecarSubtitles(manifest)).build()
+                        .setSubtitleConfigurations(sidecarSubtitles(manifest.subtitleTracks)).build()
                     player.setMediaItem(item, if (resume) StreamResume.startMs(manifest.resumeSeconds, manifest.durationSeconds) else 0L)
                     player.prepare()
                     player.play()
@@ -1457,8 +1459,8 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
     }
 
     /** The Engine's subtitle files as sidecars for a video item (one per track that has a delivery address). */
-    private fun sidecarSubtitles(manifest: PlaybackManifest): List<MediaItem.SubtitleConfiguration> =
-        manifest.subtitleTracks.mapNotNull { track ->
+    private fun sidecarSubtitles(tracks: List<SubtitleTrack>): List<MediaItem.SubtitleConfiguration> =
+        tracks.mapNotNull { track ->
             val url = track.deliveryUrl ?: return@mapNotNull null
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
                 .setMimeType(SubtitleStyleRules.mimeFor(track.codec, url))
@@ -1470,8 +1472,8 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
 
     /**
      * Find another used a result: ask the Engine for the playback manifest again and put the video back in at the same
-     * position and play state with the new subtitle files (spec "Find another on TV", WP8). A downloaded copy has none of the
-     * Engine's subtitle files, so it is left as it is. The result is an error for anything that could not be done, and the
+     * position and play state with the new subtitle files (spec "Find another on TV", WP8). A downloaded copy keeps its local
+     * subtitle files until it is downloaded again. The result is an error for anything that could not be done, and the
      * screen then carries on with the video as it was.
      */
     private fun reloadSubtitles(assetId: String): ListenableFuture<SessionResult> {
@@ -1488,7 +1490,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
                 val position = player.currentPosition
                 val wasPlaying = player.playWhenReady
                 // The title and type stay as they were; the stream address is the manifest's own, and the subtitle files are the new ones.
-                val builder = item.buildUpon().setSubtitleConfigurations(sidecarSubtitles(manifest))
+                val builder = item.buildUpon().setSubtitleConfigurations(sidecarSubtitles(manifest.subtitleTracks))
                 manifest.playablePath()?.let { builder.setUri(Uri.parse(it)) }
                 player.setMediaItem(builder.build(), position)
                 player.prepare()
@@ -1576,7 +1578,8 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         queueJob?.cancel()
         audioTickJob?.cancel()
         AudioBridge.now.value = AudioNow.None
-        saveLocalProgress(ended = false, sync = true)
+        // An interrupted or paused player may now be behind a newer resume point adopted from the Engine.
+        if (player.isPlaying) saveLocalProgress(ended = false, sync = true)
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
         session.release()
         player.release()
@@ -1627,7 +1630,6 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         private const val CAR_QUEUE_WAIT_MS = 100L
         private const val CAR_QUEUE_WAIT_STEPS = 50
         private const val PROGRESS_SAVE_MS = 10_000L
-        private const val MIN_RECORDED_SECONDS = 5.0
         private const val PREFS_WAIT_MS = 2_000L
         private const val MANIFEST_WAIT_MS = 2_500L
     }

@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0120 ai_task_routes).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0122 photo_dynamic_range).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -545,7 +545,7 @@ CREATE TABLE client_devices (
     revoked_at        TEXT,
     revoked_reason    TEXT,
     backup_profile_id BLOB REFERENCES profiles(id) ON DELETE SET NULL
-, paired_with_tuvima_id INTEGER NOT NULL DEFAULT 0 CHECK (paired_with_tuvima_id IN (0, 1)));
+, paired_with_tuvima_id INTEGER NOT NULL DEFAULT 0 CHECK (paired_with_tuvima_id IN (0, 1)), backup_revision INTEGER NOT NULL DEFAULT 0, backup_confirmed INTEGER NOT NULL DEFAULT 0, backup_last_verified_at TEXT, backup_started_at TEXT);
 
 CREATE TABLE client_tokens (
     id              BLOB NOT NULL PRIMARY KEY,
@@ -1615,7 +1615,7 @@ CREATE TABLE local_item_metadata (
     text_source         TEXT CHECK (text_source IS NULL OR text_source IN ('embedded', 'ocr', 'mixed', 'none')),
     metadata_json       TEXT,
     updated_at          TEXT NOT NULL
-);
+, dynamic_range TEXT CHECK (dynamic_range IN ('hdr', 'sdr')), range_encoding TEXT, gain_map_type TEXT, range_version INTEGER, scan_version INTEGER, scan_created_at TEXT);
 
 CREATE TABLE local_item_search_keys (
     rowid               INTEGER PRIMARY KEY AUTOINCREMENT,

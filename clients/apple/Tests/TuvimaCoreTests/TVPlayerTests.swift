@@ -29,6 +29,39 @@ private let show = ShowEpisodes(showTitle: "Shimmer and Shine", seasons: [
 ])
 
 final class TVKeyMapTests: XCTestCase {
+    func testFinishTimeUsesActualRateAndResumeClock() {
+        let now = Date(timeIntervalSince1970: 86340)
+        func finish(_ rate: Double, _ duration: Double? = 130, playing: Bool = true) -> Date? {
+            TVPlayerLogic.finishTime(position: 10, duration: duration, rate: rate, playing: playing, now: now)
+        }
+        XCTAssertEqual(finish(1), now.addingTimeInterval(120))
+        XCTAssertEqual(finish(2), now.addingTimeInterval(60))
+        XCTAssertNil(finish(1, playing: false))
+        XCTAssertNil(finish(0))
+        XCTAssertNil(finish(.nan))
+        XCTAssertNil(finish(1, nil))
+        XCTAssertNil(finish(1, .infinity))
+        XCTAssertNil(finish(1, 10))
+        XCTAssertEqual(TVPlayerLogic.finishTime(position: 100, duration: 130, rate: 0.5, playing: true,
+                                              now: now.addingTimeInterval(30)), now.addingTimeInterval(90))
+    }
+
+    func testPlaybackInformationSeparatesSourceFromDeliveredVideo() throws {
+        func manifest(_ rung: String) throws -> PlayerManifest {
+            let json = """
+            {"assetId":"\(first)","recommendedDelivery":"hls","technical":{"height":1080,"audioCodec":"aac"},
+             "playbackPath":{"rung":"\(rung)"}}
+            """
+            return try JSONDecoder().decode(PlayerManifest.self, from: Data(json.utf8))
+        }
+        let stream = try manifest("repackage")
+        let source = ["Source video: 1080p", "Source audio: AAC"]
+        XCTAssertEqual(stream.informationLines(isDownload: false, deliveredHeight: 720).map { "\($0.0): \($0.1)" },
+                       source + ["Delivery: Repackaged", "Delivered video: 720p"])
+        XCTAssertEqual(stream.informationLines(isDownload: true).map { "\($0.0): \($0.1)" }, source)
+        XCTAssertEqual(try manifest("unknown").informationLines(isDownload: false).map { "\($0.0): \($0.1)" }, source)
+    }
+
     private func effect(_ action: TVKeyAction, _ state: TVKeyState = TVKeyState(overlayVisible: true)) -> TVKeyEffect {
         TVKeyMap.effect(state, action)
     }
@@ -84,11 +117,43 @@ final class TVKeyMapTests: XCTestCase {
         focus.panelOpen = true
         focus = TVControlsFocus.move(focus, .right, transportCount: 5, toolCount: 4)
         XCTAssertEqual(focus.zone, .panel)
-        XCTAssertEqual(TVControlsFocus.leavePanel(focus).zone, .tools)
+        let tools = TVPlayerLogic.tools(kind: .episode, hasEpisodes: true, canBookmark: true, hasChapters: false)
+        let left = TVControlsFocus.leavePanel(focus, panel: .subtitleAppearance, tools: tools)
+        XCTAssertEqual(left.zone, .tools)
+        XCTAssertTrue(left.panelOpen)
+        XCTAssertEqual(tools[left.toolIndex].key, "audio-subtitles")
+    }
+
+    func testEpisodesArrivingDoesNotChangeSelectOrWhereBackReturns() {
+        let old = TVPlayerLogic.tools(kind: .episode, hasEpisodes: false, canBookmark: true, hasChapters: false)
+        let loaded = TVPlayerLogic.tools(kind: .episode, hasEpisodes: true, canBookmark: true, hasChapters: false)
+        let down = TVControlsFocus.move(TVFocus(), .down, transportCount: 5, toolCount: old.count)
+        let held = down.kept(transportCount: 5, previousTools: old, tools: loaded, panelOpen: false)
+        XCTAssertEqual(held.zone, .tools)
+        XCTAssertEqual(loaded[held.toolIndex].key, "audio-subtitles")
+
+        var panel = down
+        panel.zone = .panel
+        panel = panel.kept(transportCount: 5, previousTools: old, tools: loaded, panelOpen: true)
+        XCTAssertEqual(panel.zone, .panel)
+        let back = TVControlsFocus.leavePanel(panel, panel: .audioSubtitles, tools: loaded, closing: true)
+        XCTAssertEqual(held, back)
+        XCTAssertEqual(back.kept(transportCount: 5, previousTools: loaded, tools: old, panelOpen: false), down)
+    }
+
+    func testAMissingToolReturnsToPlayAndNeverSelectsLeave() {
+        let old = TVPlayerLogic.tools(kind: .film, hasEpisodes: false, canBookmark: false, hasChapters: false, inRoom: true, chat: true)
+        let tools = TVPlayerLogic.tools(kind: .film, hasEpisodes: false, canBookmark: false, hasChapters: false, inRoom: true)
+        let focus = TVFocus(zone: .tools, transportIndex: 4, toolIndex: old.count - 2)
+        XCTAssertEqual(focus.kept(transportCount: 5, previousTools: old, tools: tools, panelOpen: false), TVFocus())
+        XCTAssertEqual(TVControlsFocus.leavePanel(focus, panel: .chat, tools: tools, closing: true), TVFocus())
+        let book = TVPlayerLogic.tools(kind: .audiobook, hasEpisodes: false, canBookmark: false, hasChapters: true)
+        XCTAssertEqual(book.map { TVPanelID.of(tool: $0.key) }, [.chapters])
+        XCTAssertTrue(TVPlayerLogic.tools(kind: .audiobook, hasEpisodes: false, canBookmark: false, hasChapters: false).isEmpty)
     }
 
     func testFocusNeverRestsOnAToolThatIsGone() {
-        let focus = TVFocus(zone: .tools, toolIndex: 3).kept(transportCount: 5, toolCount: 0, panelOpen: false)
+        let focus = TVFocus(zone: .tools, toolIndex: 3).kept(transportCount: 5, previousTools: [], tools: [], panelOpen: false)
         XCTAssertEqual(focus.zone, .transport)
         XCTAssertEqual(focus.toolIndex, 0)
     }

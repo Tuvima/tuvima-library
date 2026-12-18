@@ -454,8 +454,23 @@ test('playback information lists the picture, the sound, the delivery and the co
     technical: { height: 1080, videoCodec: 'h264', audioCodec: 'aac', channels: 2, fileName: 'a.mkv' },
     playbackPath: { rung: 'repackage' },
     connection: { path: 'local' }
-  });
-  assert.deepStrictEqual(lines.map((l) => l.label + ': ' + l.value), ['Video: 1080p · H264', 'Audio: AAC · Stereo', 'Delivery: Converted', 'Connection: Local', 'File: a.mkv']);
+  }, 720);
+  assert.deepStrictEqual(lines.map((l) => l.label + ': ' + l.value), ['Source video: 1080p · H264', 'Source audio: AAC · Stereo', 'Delivery: Repackaged', 'Delivered video: 720p', 'Connection: Local', 'File: a.mkv']);
+  assert.deepStrictEqual(L.playbackInfoLines({ recommendedDelivery: 'hls', playbackPath: { rung: 'unknown' } }), []);
+  for (const [rung, value] of [['direct', 'Direct play'], ['convert-sound', 'Audio converted'], ['encode-picture', 'Video re-encoded']]) {
+    assert.deepStrictEqual(L.playbackInfoLines({ playbackPath: { rung } }), [{ label: 'Delivery', value }]);
+  }
+});
+
+test('finish time follows the current rate, position and resume clock, and hides without active finite playback', () => {
+  const now = Date.UTC(2026, 0, 1, 23, 59);
+  assert.equal(L.finishTime(now, 10, 130, 1, true), now + 120000);
+  assert.equal(L.finishTime(now, 10, 130, 2, true), now + 60000);
+  assert.equal(L.finishTime(now + 30000, 100, 130, 0.5, true), now + 90000);
+  assert.equal(L.finishTime(now, 10, 130, 1, false), null);
+  for (const [p, d, rate] of [[0, Infinity, 1], [0, null, 1], [0, 30, NaN], [0, 30, 0], [30, 30, 1], [-1, 30, 1]]) {
+    assert.equal(L.finishTime(now, p, d, rate, true), null);
+  }
 });
 
 /* ---- Samsung and LG key tables ---- */

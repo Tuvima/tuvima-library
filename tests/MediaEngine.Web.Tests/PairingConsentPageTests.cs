@@ -22,6 +22,13 @@ public sealed class PairingConsentPageTests
     private static readonly string[] PhotoScopes = ["view.personal.read", "view.originals.read", "view.galleries.read"];
 
     [Fact]
+    public void CameraUploadRequiresItsOwnTick()
+    {
+        Assert.DoesNotContain("view.upload", ClientApiEdgeEndpoints.ApprovedScopes([" view.upload ", "view.upload"], "allow"));
+        Assert.Equal(["view.upload"], ClientApiEdgeEndpoints.ApprovedScopes([], null, "allow"));
+    }
+
+    [Fact]
     public async Task ThePairingScreen_ListsPhotosAndVideosAsOneUntickedItemInPlainWords()
     {
         await using var host = await PairingHost.StartAsync(["library.read", "playback.read", .. PhotoScopes]);

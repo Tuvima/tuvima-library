@@ -51,13 +51,21 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
     private readonly IDatabaseConnection _db;
     private readonly WorkSignal _signals;
 
+    private readonly TimeProvider _clock;
+
     /// <param name="db">The data store.</param>
     /// <param name="signals">
     /// Told when a task becomes claimable (or when a retry is due), so the workers over the shared task list wake then and not on a
     /// short timer.
     /// </param>
     public MediaOperationRepository(IDatabaseConnection db, WorkSignal signals)
+        : this(db, signals, TimeProvider.System)
     {
+    }
+
+    internal MediaOperationRepository(IDatabaseConnection db, WorkSignal signals, TimeProvider clock)
+    {
+        _clock = clock;
         _db = db;
         _signals = signals;
     }
@@ -70,7 +78,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
             throw new ArgumentException("Media operation idempotency key is required.", nameof(operation));
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var id = operation.Id == Guid.Empty ? Guid.NewGuid() : operation.Id;
         var createdAt = operation.CreatedAt == default ? now : operation.CreatedAt;
         var updatedAt = operation.UpdatedAt == default ? now : operation.UpdatedAt;
@@ -255,7 +263,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
     {
         ct.ThrowIfCancellationRequested();
         var typeClause = operationTypes.Count > 0 ? "AND operation_type IN @OperationTypes" : "";
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var leaseExpiresAt = now.Add(leaseDuration);
         var sql = $"""
             UPDATE media_operations
@@ -372,7 +380,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
                 nextRetryAt = nextRetryAt.ToString("O"),
                 poisonIncrement = policy.ConsumesPoisonBudget ? 1 : 0,
                 category = category.ToString(),
-                now = DateTimeOffset.UtcNow.ToString("O"),
+                now = _clock.GetUtcNow().ToString("O"),
             });
         // Not claimable until the time it was set aside for: the workers wake then.
         if (conn.ExecuteScalar<string>("SELECT operation_type FROM media_operations WHERE id = @id;", new { id }) is { } type)
@@ -414,7 +422,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
             error,
             category = category.ToString(),
             poisonIncrement = policy.ConsumesPoisonBudget ? 1 : 0,
-            now = DateTimeOffset.UtcNow.ToString("O"),
+            now = _clock.GetUtcNow().ToString("O"),
         });
         return Task.CompletedTask;
     }
@@ -463,7 +471,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
         CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         using var conn = _db.CreateConnection();
         conn.Execute("""
             UPDATE media_operations
@@ -503,7 +511,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
                 updated_at = @now
             WHERE id = @id
               AND status IN ('pending','queued','leased','running','retry_waiting','interrupted');
-            """, new { id, now = DateTimeOffset.UtcNow.ToString("O") });
+            """, new { id, now = _clock.GetUtcNow().ToString("O") });
         return Task.FromResult(changed > 0);
     }
 
@@ -520,7 +528,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
                 updated_at = @now
             WHERE id = @id
               AND status IN ('leased','running');
-            """, new { id, reason, now = DateTimeOffset.UtcNow.ToString("O") });
+            """, new { id, reason, now = _clock.GetUtcNow().ToString("O") });
         if (changed > 0)
         {
             _signals.RaiseAll();
@@ -543,7 +551,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
                 updated_at = @now
             WHERE id = @id
               AND status = 'paused';
-            """, new { id, now = DateTimeOffset.UtcNow.ToString("O") });
+            """, new { id, now = _clock.GetUtcNow().ToString("O") });
         if (changed > 0)
         {
             _signals.RaiseAll();
@@ -555,7 +563,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
     public Task<int> ReclaimStuckAsync(TimeSpan stuckThreshold, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var cutoff = now.Subtract(stuckThreshold);
         using var conn = _db.CreateConnection();
         var reclaimed = conn.Execute("""
@@ -599,7 +607,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
               AND COALESCE(heartbeat_at, '') < @engineStartedAt
               AND COALESCE(updated_at, '') < @engineStartedAt;
             """,
-            new { now = DateTimeOffset.UtcNow.ToString("O"), engineStartedAt = engineStartedAt.ToUniversalTime().ToString("O") });
+            new { now = _clock.GetUtcNow().ToString("O"), engineStartedAt = engineStartedAt.ToUniversalTime().ToString("O") });
         if (reclaimed > 0)
         {
             _signals.RaiseAll();
@@ -621,7 +629,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
               ORDER BY j.updated_at DESC, j.created_at DESC
               LIMIT 1)
             """;
-        var now = DateTimeOffset.UtcNow.ToString("O");
+        var now = _clock.GetUtcNow().ToString("O");
         var parameters = new { now, operationType = MediaOperationType.IdentityWikidataBridge };
         var succeeded = conn.Execute($"""
             UPDATE media_operations
@@ -660,7 +668,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
     public Task<int> ReclaimLapsedLeasesAsync(TimeSpan heartbeatGrace, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var cutoff = now.Subtract(heartbeatGrace);
         using var conn = _db.CreateConnection();
         // Only work a worker claimed (it holds a lease owner). Ingestion and plugin runs record stages without a lease, so they
@@ -695,7 +703,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
             return Task.FromResult(0);
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var leaseExpiresAt = now.Add(leaseDuration).ToString("O");
         var renewed = 0;
         using var conn = _db.CreateConnection();
@@ -759,7 +767,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
                 completed_at = @now
             WHERE id = @id;
             """,
-            new { id, status, stage, resultSummary, lastError, missingReason, now = DateTimeOffset.UtcNow.ToString("O") });
+            new { id, status, stage, resultSummary, lastError, missingReason, now = _clock.GetUtcNow().ToString("O") });
         return Task.CompletedTask;
     }
 
@@ -770,7 +778,7 @@ public sealed class MediaOperationRepository : IMediaOperationRepository
             ? new DynamicParameters()
             : new DynamicParameters(extra);
         args.Add("id", id);
-        args.Add("now", DateTimeOffset.UtcNow.ToString("O"));
+        args.Add("now", _clock.GetUtcNow().ToString("O"));
 
         using var conn = _db.CreateConnection();
         conn.Execute(sql, args);

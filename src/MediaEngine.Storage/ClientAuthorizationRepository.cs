@@ -307,11 +307,39 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
             return true;
         }, ct);
 
+    public Task RecordBackupProgressAsync(Guid deviceId, long revision, DateTimeOffset now, bool verified, CancellationToken ct) =>
+        db.ExecuteWriteAsync((conn, tx, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            conn.Execute("""
+                UPDATE client_devices SET backup_started_at = CASE WHEN @verified THEN NULL ELSE @stamp END,
+                    backup_last_verified_at = CASE WHEN @verified THEN @stamp ELSE backup_last_verified_at END
+                WHERE id = @deviceId AND backup_revision = @revision AND revoked_at IS NULL;
+                """, new { deviceId, revision, stamp = Iso(now), verified }, tx);
+        }, ct);
+
+    public Task<bool> ConfirmBackupProfileAsync(Guid deviceId, Guid accountId, Guid profileId, long revision, AuthorizationAuditEvent audit, CancellationToken ct) =>
+        db.ExecuteWriteAsync((conn, tx, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            if (conn.Execute("""
+                UPDATE client_devices SET backup_profile_id = @profileId,
+                    backup_revision = backup_revision + 1, backup_confirmed = 1, backup_started_at = NULL, backup_last_verified_at = NULL
+                WHERE id = @deviceId AND account_id = @accountId AND revoked_at IS NULL
+                    AND device_class = 'mobile' AND backup_revision = @revision;
+                """, new { deviceId, accountId, profileId, revision }, tx) != 1)
+            {
+                return false;
+            }
+            AccountRepository.InsertAuthorizationAudit(conn, tx, audit);
+            return true;
+        }, ct);
+
     public Task<bool> SetBackupProfileAsync(Guid deviceId, Guid? profileId, CancellationToken ct = default) =>
         db.ExecuteWriteAsync((conn, tx, token) =>
         {
             token.ThrowIfCancellationRequested();
-            return conn.Execute("UPDATE client_devices SET backup_profile_id = @profileId WHERE id = @deviceId AND revoked_at IS NULL;",
+            return conn.Execute("UPDATE client_devices SET backup_profile_id = @profileId, backup_revision = backup_revision + 1, backup_confirmed = 0, backup_started_at = NULL, backup_last_verified_at = NULL WHERE id = @deviceId AND revoked_at IS NULL;",
                 new { deviceId, profileId }, tx) == 1;
         }, ct);
 
@@ -424,7 +452,8 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
                client_id AS ClientId, client_name AS ClientName, client_version AS ClientVersion,
                scopes AS Scopes, capabilities_json AS CapabilitiesJson, created_at AS CreatedAt,
                last_seen_at AS LastSeenAt, revoked_at AS RevokedAt, revoked_reason AS RevokedReason,
-               backup_profile_id AS BackupProfileId, paired_with_tuvima_id AS PairedWithTuvimaId
+               backup_profile_id AS BackupProfileId, backup_revision AS BackupRevision, backup_confirmed AS BackupConfirmed,
+               backup_started_at AS BackupStartedAt, backup_last_verified_at AS BackupLastVerifiedAt, paired_with_tuvima_id AS PairedWithTuvimaId
         FROM client_devices
         """;
 
@@ -529,6 +558,10 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         ClientVersion = row.ClientVersion,
         Scopes = row.Scopes,
         BackupProfileId = row.BackupProfileId,
+        BackupRevision = row.BackupRevision,
+        BackupConfirmed = row.BackupConfirmed,
+        BackupStartedAt = Parse(row.BackupStartedAt),
+        BackupLastVerifiedAt = Parse(row.BackupLastVerifiedAt),
         PairedWithTuvimaId = row.PairedWithTuvimaId,
         CapabilitiesJson = row.CapabilitiesJson,
         CreatedAt = ParseRequired(row.CreatedAt),
@@ -606,6 +639,10 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         public string? RevokedAt { get; init; }
         public string? RevokedReason { get; init; }
         public Guid? BackupProfileId { get; init; }
+        public long BackupRevision { get; init; }
+        public bool BackupConfirmed { get; init; }
+        public string? BackupLastVerifiedAt { get; init; }
+        public string? BackupStartedAt { get; init; }
         public bool PairedWithTuvimaId { get; init; }
     }
 

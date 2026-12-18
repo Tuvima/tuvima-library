@@ -332,6 +332,7 @@ class TuvimaClient(
             conversionReason = json.optionalString("conversionReason")?.takeIf(String::isNotBlank),
             mediaType = json.optionalString("mediaType"),
             videoFacts = parsePlaybackTechnical(json),
+            playbackRung = json.optJSONObject("playbackPath")?.optionalString("rung"),
         )
     }
 
@@ -802,6 +803,26 @@ class TuvimaClient(
     /** True when the device was given the photo scopes at pairing. */
     fun hasPhotoAccess(): Boolean = session.current()?.let { PhotoScopes.grantedIn(it.scope) } ?: false
 
+    fun backupDeviceId(): String? = session.current()?.takeIf { "view.upload" in it.scope.split(' ') }?.deviceId
+
+    suspend fun backupAssignment(): BackupAssignment =
+        parseBackupAssignment(requestJson("GET", ClientRoutes.VIEW_BACKUP))
+
+    suspend fun confirmBackup(profileId: String, revision: Long, pin: String?): BackupAssignment =
+        parseBackupAssignment(requestJson("PUT", ClientRoutes.VIEW_BACKUP,
+            JSONObject().put("profile_id", profileId).put("revision", revision).put("pin", pin)))
+
+    suspend fun resumeBackup(name: String, size: Long, digest: String, owner: String, revision: Long): TransferStatus =
+        parseTransferStatus(requestJson("POST", ClientRoutes.VIEW_TRANSFERS, JSONObject()
+            .put("file_name", name).put("total_bytes", size).put("sha256", digest)
+            .put("profile_id", owner).put("revision", revision)))
+
+    suspend fun sendBackupChunk(id: String, offset: Long, bytes: ByteArray): TransferStatus =
+        parseTransferStatus(JSONObject(requestText("PUT", ClientRoutes.viewChunk(id, offset), null, true, bytes)))
+
+    suspend fun completeBackup(id: String): TransferStatus =
+        parseTransferStatus(JSONObject(requestText("POST", ClientRoutes.viewComplete(id), null, true, byteArrayOf())))
+
     private suspend fun <T> photoCall(block: suspend () -> T): T = try {
         block()
     } catch (error: TuvimaHttpException) {
@@ -817,6 +838,26 @@ class TuvimaClient(
             } finally {
                 connection.disconnect()
             }
+        }
+    }
+
+    /** Fetch only the paired Engine's caption for this asset. An optional track cannot redirect the bearer. */
+    suspend fun offlineSubtitle(assetId: String, url: String): ByteArray? = withContext(Dispatchers.IO) {
+        val path = OfflineSubtitles.path(assetId, url, addresses) ?: return@withContext null
+        val connection = openConnection(addresses.current, path, "GET", authenticatedToken()).apply {
+            instanceFollowRedirects = false
+            connectTimeout = 3_000
+            readTimeout = 5_000
+            setRequestProperty("Accept", "text/vtt")
+        }
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK ||
+                !connection.contentType?.substringBefore(';').equals("text/vtt", ignoreCase = true)) return@withContext null
+            val result = connection.inputStream.use { OfflineSubtitles.read(it, connection.contentLengthLong) }
+            requireBoundProfile()
+            result
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -909,14 +950,15 @@ class TuvimaClient(
         path: String,
         body: JSONObject?,
         authenticated: Boolean,
+        bytes: ByteArray? = null,
     ): String = withFailover(method) { origin ->
         withContext(Dispatchers.IO) {
             val credential = if (authenticated) authenticatedToken() else null
-            var connection = openConnection(origin, path, method, credential, body)
+            var connection = openConnection(origin, path, method, credential, body, bytes)
             try {
                 if (connection.responseCode == HttpURLConnection.HTTP_UNAUTHORIZED && authenticated) {
                     connection.disconnect()
-                    connection = openConnection(origin, path, method, refreshToken(force = true), body)
+                    connection = openConnection(origin, path, method, refreshToken(force = true), body, bytes)
                 }
                 checkResponse(connection)
                 connection.inputStream.bufferedReader().use { it.readText() }
@@ -997,13 +1039,22 @@ class TuvimaClient(
         method: String,
         bearer: String?,
         body: JSONObject? = null,
+        bytes: ByteArray? = null,
     ): HttpURLConnection = (URL(addresses.resolve(path, origin) ?: error("A request path is required.")).openConnection() as HttpURLConnection).apply {
         requestMethod = method
         connectTimeout = 15_000
         readTimeout = 30_000
         setRequestProperty("Accept", "application/json")
         bearer?.let { setRequestProperty("Authorization", "Bearer $it") }
-        if (body != null) {
+        if (path == ClientRoutes.VIEW_BACKUP || path.startsWith(ClientRoutes.VIEW_TRANSFERS)) {
+            instanceFollowRedirects = false
+        }
+        if (bytes != null) {
+            doOutput = true
+            setFixedLengthStreamingMode(bytes.size)
+            setRequestProperty("Content-Type", "application/octet-stream")
+            outputStream.use { it.write(bytes) }
+        } else if (body != null) {
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }

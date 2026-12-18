@@ -1003,4 +1003,31 @@
   <data name="BookReader_BookmarkRemoved" xml:space="preserve">
     <value>Lesezeichen entfernt.</value>
   </data>
+  <data name="ViewDrop_AccessChanged" xml:space="preserve"><value>Prüfe vor dem Fortsetzen das Ziel und deine Zugriffsrechte.</value></data>
+  <data name="ViewDrop_StorageFull" xml:space="preserve"><value>Schaffe vor dem Fortsetzen Platz auf dem Server.</value></data>
+  <data name="ViewDrop_Offline" xml:space="preserve"><value>Offline. Setze den Upload fort, sobald du wieder online bist.</value></data>
+  <data name="ViewDrop_Reselect" xml:space="preserve"><value>Wähle zum Fortsetzen dieselben Dateien in Fotos oder der ursprünglichen Galerie erneut aus.</value></data>
+  <data name="ViewDrop_Paused" xml:space="preserve"><value>Pausiert</value></data>
+  <data name="ViewDrop_Checking" xml:space="preserve"><value>Datei wird geprüft</value></data>
+  <data name="ViewDrop_Filing" xml:space="preserve"><value>Prüfen und Ablegen</value></data>
+  <data name="ViewDrop_Transferring" xml:space="preserve"><value>Wird hochgeladen</value></data>
+  <data name="ViewDrop_Destination" xml:space="preserve"><value>Galerie · {0}</value></data>
+  <data name="PairedDevicesSection_BackupHelp" xml:space="preserve"><value>Ein Profilwechsel beim Durchsuchen ändert das Sicherungsziel nicht. Alben und Berechtigungen verwaltest du auf dem Telefon.</value></data>
+  <data name="PairedDevicesSection_BackupLabel" xml:space="preserve"><value>Sicherungsziel für {0}</value></data>
+  <data name="PairedDevicesSection_ClearBackup" xml:space="preserve"><value>Sicherungen von {0} stoppen? Gesicherte Fotos bleiben im ursprünglichen Profil.</value></data>
+  <data name="PairedDevicesSection_ConfirmBackup" xml:space="preserve"><value>Künftige Sicherungen von {0} an {1} senden? Laufende Uploads werden gestoppt. Bestätige den Start auf dem Telefon. Gesicherte Fotos bleiben am bisherigen Ort.</value></data>
+  <data name="PairedDevicesSection_ChangeBackup" xml:space="preserve"><value>Fotosicherung ändern?</value></data>
+  <data name="PairedDevicesSection_ConfirmOnPhone" xml:space="preserve"><value>Auf dem Telefon bestätigen</value></data>
+  <data name="PairedDevicesSection_Stale" xml:space="preserve"><value>Keine aktuelle Meldung</value></data>
+  <data name="PairedDevicesSection_Confirmed" xml:space="preserve"><value>Ziel bestätigt</value></data>
+  <data name="PairedDevicesSection_LastVerified" xml:space="preserve"><value>Letzte Datei geprüft {0}</value></data>
+  <data name="View_DynamicRange" xml:space="preserve"><value>Dynamikumfang</value></data>
+  <data name="View_RangeUnknown" xml:space="preserve"><value>Unbekannt</value></data>
+  <data name="View_HdrSource" xml:space="preserve"><value>HDR-Quelle</value></data>
+  <data name="View_PreviewRange" xml:space="preserve"><value>Dynamikumfang der Vorschau</value></data>
+  <data name="View_SdrPreview" xml:space="preserve"><value>SDR-Vorschau</value></data>
+  <data name="View_AutoPreview" xml:space="preserve"><value>Automatisch wird SDR verwendet, wenn HDR nicht verfügbar ist.</value></data>
+  <data name="View_HdrAuto" xml:space="preserve"><value>HDR · Automatisch</value></data>
+  <data name="View_SdrOnly" xml:space="preserve"><value>Nur SDR</value></data>
+  <data name="ViewDrop_Rejected" xml:space="preserve"><value>Die Datei wurde geändert oder konnte nicht überprüft werden. Prüfe das Original vor der erneuten Auswahl.</value></data>
 </root>

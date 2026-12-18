@@ -146,6 +146,74 @@ public sealed class ViewEditorTests
     }
 
     [Fact]
+    public async Task TagMembershipCountsEachPhotoOnceAndRevertingTheLastChangeSkipsTheEngine()
+    {
+        var calls = 0;
+        var api = EngineApiClientStub.Create(stub => stub.SetHandler(nameof(IEngineApiClient.EditViewItemsAsync), _ =>
+        {
+            calls++;
+            throw new InvalidOperationException("No change should reach the Engine.");
+        }));
+        var items = Enumerable.Range(0, 180).Select(index => Photo($"frame{index}.jpg")).ToList();
+        items[^1] = items[^1] with { Tags = [" TRIP ", "Trip", " beach ", "Beach", " "] };
+        var session = new ViewEditSession(api, items);
+        var stage = session.Active;
+        stage.AddTag(" trip ");
+        Assert.Equal(0, session.ChangeCount);
+        var mixed = stage.TagMemberships().Single(tag => tag.Name == "beach");
+        Assert.Equal(1, mixed.Count);
+        Assert.Null(mixed.Checked);
+        Assert.True(stage.TagMemberships().Single(tag => tag.Name == "Trip").Checked);
+        stage.AddTag("Beach");
+        stage.AddTag(" beach ");
+        Assert.Single(stage.TagsAdd);
+        Assert.All(stage.TagMemberships(), tag => Assert.True(tag.Checked));
+        stage.RemoveTag(" BEACH ");
+        Assert.Empty(stage.TagsAdd);
+        Assert.Single(stage.TagsRemove);
+        Assert.False(stage.TagMemberships().Single(tag => tag.Name == "beach").Checked);
+        stage.RevertTag("beach");
+        Assert.Null(stage.TagMemberships().Single(tag => tag.Name == "beach").Checked);
+        Assert.False(await session.SaveAsync());
+        Assert.Equal(0, calls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RevokedAccessAtPreviewOrWriteKeepsTheWholeTagDraftForReview(bool refusePreview)
+    {
+        var first = Photo();
+        var second = Photo("offscreen.jpg");
+        var calls = new List<bool>();
+        var api = EngineApiClientStub.Create(stub => stub.SetHandler(nameof(IEngineApiClient.EditViewItemsAsync), args =>
+        {
+            var request = (ViewItemsEditSetRequest)args![0]!;
+            var edit = Assert.Single(request.Edits);
+            Assert.Equal([first.Id, second.Id], edit.ItemIds);
+            Assert.Equal(["Beach"], edit.TagsAdd);
+            Assert.Equal(["Trip"], edit.TagsRemove);
+            calls.Add(request.PreviewOnly);
+            var answer = !refusePreview && request.PreviewOnly
+                ? new ViewItemsEditResultDto(false, true, 2, [])
+                : new ViewItemsEditResultDto(false, false, 0, [new ViewItemsEditRefusalDto(second.Id, "Access revoked.")], "Nothing was saved.");
+            return Task.FromResult(new ViewCatalogueResult<ViewItemsEditResultDto>(answer));
+        }));
+        var session = new ViewEditSession(api, [first, second]);
+        session.Active.AddTag("Beach");
+        session.Active.RemoveTag("Trip");
+        Assert.False(await session.SaveAsync());
+        Assert.Equal(refusePreview ? new[] { true } : new[] { true, false }, calls);
+        Assert.False(session.DataSaved);
+        Assert.Contains("offscreen.jpg: Access revoked.", Assert.Single(session.Results).Reason);
+        Assert.Equal(["Beach"], session.Active.TagsAdd);
+        Assert.Equal(["Trip"], session.Active.TagsRemove);
+        session.ConfirmDiscard = () => Task.FromResult(true);
+        Assert.True(await session.LeaveAsync());
+        Assert.False(session.HasPendingChanges);
+    }
+
+    [Fact]
     public async Task AFailedSaveKeepsEveryChangeAndSaysWhy()
     {
         var api = EngineApiClientStub.Create(stub => stub.SetHandler(nameof(IEngineApiClient.EditViewItemsAsync), args =>
@@ -210,6 +278,7 @@ public sealed class ViewEditorTests
         // No device signals (unknown means no): the editor refuses, whatever button asked.
         Assert.False(host.CanEdit);
         Assert.False(await host.OpenItemsAsync([Photo()]));
+        Assert.False(await host.OpenItemsAsync([Photo(), Photo()], focusTags: true));
         Assert.False(host.IsOpen);
     }
 

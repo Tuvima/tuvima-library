@@ -1,3 +1,4 @@
+import BackgroundTasks
 import SwiftUI
 import TuvimaCore
 import UIKit
@@ -27,6 +28,26 @@ final class OrientationController {
 }
 
 final class TuvimaAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: PhotoBackupController.taskID, using: .main) { task in
+            guard let processing = task as? BGProcessingTask else { task.setTaskCompleted(success: false); return }
+            MainActor.assumeIsolated {
+                _ = AppEnvironment.shared
+                PhotoBackupController.shared.process(processing)
+            }
+        }
+        return true
+    }
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        guard identifier == PhotoBackupTransport.identifier else { completionHandler(); return }
+        PhotoBackupTransport.shared.reattach {
+            PhotoBackupController.shared.requestScan()
+            completionHandler()
+        }
+    }
+
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         // iPad keeps its own orientations from Info.plist.
         if UIDevice.current.userInterfaceIdiom != .phone { return .all }

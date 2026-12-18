@@ -10,6 +10,10 @@ namespace MediaEngine.Storage.Contracts;
 /// </summary>
 public interface ILocalAssetRepository
 {
+    /// <summary>Only an unambiguous, unchanged single-photo observation in this exact scope may skip extraction.</summary>
+    Guid? FindUnchangedPhoto(Guid libraryId, Guid? spaceId, Guid? ownerId, LocalAssetFileRegistration file,
+        DateTimeOffset created, int scanVersion, CancellationToken ct = default);
+
     LocalAssetPageDto Query(LocalAssetQuery query, CancellationToken ct = default);
     LocalAssetTimelinePage QueryTimeline(LocalAssetTimelineQuery query, CancellationToken ct = default);
     IReadOnlyList<LocalAssetTimelineBucket> QueryTimelineIndex(LocalAssetTimelineQuery query, CancellationToken ct = default);
@@ -166,7 +170,8 @@ public sealed record LocalAssetTimelineQuery(
     bool IncludeMissing = false,
     LocalAssetOnThisDay? OnThisDay = null,
     IReadOnlyCollection<Guid>? SourceIds = null,
-    bool Newer = false);
+    bool Newer = false,
+    IReadOnlyCollection<string>? DynamicRanges = null);
 
 /// <summary>Photos and videos taken on this month and day in an earlier year (the On this day strip).</summary>
 public sealed record LocalAssetOnThisDay(int Month, int Day, int BeforeYear);
@@ -262,7 +267,10 @@ public sealed record LocalAssetRegistration(
     Guid? ExistingItemId = null,
     string ScopeKind = LocalAssetScopeKinds.Personal,
     string? ContentKind = null,
-    Guid? AddedByProfileId = null);
+    Guid? AddedByProfileId = null,
+    PhotoRangeFacts? PhotoRange = null,
+    int? ScanVersion = null,
+    DateTimeOffset? ScanCreatedAt = null);
 
 public sealed record LocalAssetLocationUpdate(
     double? Latitude,

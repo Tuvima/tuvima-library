@@ -13,7 +13,7 @@ namespace MediaEngine.Web.Tests;
 
 /// <summary>
 /// View browsing (library-setup-groups WP8b-2, D36 and D48): a control for a kind the profile may not use is never drawn, and in the
-/// Shared Library photos and documents can be narrowed to the people who added them, shown as bare profile-name chips.
+/// Shared Library photos and documents can be narrowed to the people who added them, shown by bare profile name.
 /// The Engine is a hand-written handler; it already filters the items itself.
 /// </summary>
 public sealed class ViewBrowseKindVisibilityTests : AsyncBunitContext
@@ -53,8 +53,18 @@ public sealed class ViewBrowseKindVisibilityTests : AsyncBunitContext
     private static IReadOnlyList<string> QuickFilters(IRenderedComponent<ViewPage> cut) =>
         cut.FindAll(".app-discovery-filter__tabs .app-discovery-filter__tab").Select(tab => tab.TextContent.Trim()).ToList();
 
-    private static IReadOnlyList<string> ChipTexts(IRenderedComponent<ViewPage> cut, string group) =>
-        cut.FindAll($".view-filter-chips[aria-label='{group}'] .app-chip").Select(chip => chip.TextContent.Trim()).ToList();
+    private static void OpenPhotoFilter(IRenderedComponent<ViewPage> cut, string label)
+    {
+        var selector = $"tl-adaptive-filters button[aria-label='{label}']";
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(selector)));
+        cut.Find(selector).Click();
+    }
+
+    private static IReadOnlyList<AngleSharp.Dom.IElement> FilterChoices(IRenderedComponent<ViewPage> cut) =>
+        cut.FindAll(".browse-multi-select__options [role=menuitemcheckbox]").Skip(1).ToList(); // First row clears the filter.
+
+    private static IReadOnlyList<string> ChoiceTexts(IRenderedComponent<ViewPage> cut) =>
+        FilterChoices(cut).Select(option => option.TextContent.Trim()).ToList();
 
     private string LastAssetsRequest() => _handler.Requests.Last(request => request.StartsWith("/view/assets?", StringComparison.Ordinal));
 
@@ -148,16 +158,16 @@ public sealed class ViewBrowseKindVisibilityTests : AsyncBunitContext
     }
 
     [Fact]
-    public void InTheSharedLibraryEachContributingProfileGetsABareNameChip()
+    public void InTheSharedLibraryEachContributingProfileGetsABareNameOption()
     {
         _handler.ScopeKind = 0;
         ThreeContributors();
 
         var cut = Render<ViewPage>();
         cut.WaitForAssertion(() => Assert.NotEmpty(QuickFilters(cut)));
-        OpenFilters(cut);
+        OpenPhotoFilter(cut, "Added by");
 
-        cut.WaitForAssertion(() => Assert.Equal(["Alice", "Bob", "Cara"], ChipTexts(cut, "Added by")));
+        cut.WaitForAssertion(() => Assert.Equal(["Alice", "Bob", "Cara"], ChoiceTexts(cut)));
         Assert.DoesNotContain("Added by Alice", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -168,19 +178,19 @@ public sealed class ViewBrowseKindVisibilityTests : AsyncBunitContext
         ThreeContributors();
         var cut = Render<ViewPage>();
         cut.WaitForAssertion(() => Assert.NotEmpty(QuickFilters(cut)));
-        OpenFilters(cut);
-        cut.WaitForAssertion(() => Assert.Equal(3, ChipTexts(cut, "Added by").Count));
+        OpenPhotoFilter(cut, "Added by");
+        cut.WaitForAssertion(() => Assert.Equal(3, ChoiceTexts(cut).Count));
 
-        cut.FindAll(".view-filter-chips[aria-label='Added by'] .app-chip")[0].Click();
-        cut.FindAll(".view-filter-chips[aria-label='Added by'] .app-chip")[1].Click();
+        FilterChoices(cut)[0].Click();
+        FilterChoices(cut)[1].Click();
 
         cut.WaitForAssertion(() => Assert.Equal(2, AddedByValues(LastAssetsRequest()).Count));
         Assert.Equal(new[] { Alice, Bob }.Order(), AddedByValues(LastAssetsRequest()).Order());
-        Assert.Equal(["true", "true", "false"], cut.FindAll(".view-filter-chips[aria-label='Added by'] .app-chip").Select(chip => chip.GetAttribute("aria-pressed")!));
+        Assert.Equal(["true", "true", "false"], FilterChoices(cut).Select(chip => chip.GetAttribute("aria-checked")!));
 
-        cut.FindAll(".view-filter-chips[aria-label='Added by'] .app-chip")[1].Click();
+        FilterChoices(cut)[1].Click();
         cut.WaitForAssertion(() => Assert.Equal([Alice], AddedByValues(LastAssetsRequest())));
-        cut.FindAll(".view-filter-chips[aria-label='Added by'] .app-chip")[0].Click();
+        FilterChoices(cut)[0].Click();
         cut.WaitForAssertion(() => Assert.Empty(AddedByValues(LastAssetsRequest())));
     }
 
@@ -195,7 +205,7 @@ public sealed class ViewBrowseKindVisibilityTests : AsyncBunitContext
         OpenFilters(cut);
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, request => request.StartsWith("/view/assets/added-by", StringComparison.Ordinal)));
-        Assert.Empty(cut.FindAll(".view-filter-chips[aria-label='Added by']"));
+        Assert.Empty(cut.FindAll("tl-adaptive-filters button[aria-label='Added by']"));
     }
 
     [Fact]
@@ -208,7 +218,7 @@ public sealed class ViewBrowseKindVisibilityTests : AsyncBunitContext
         OpenFilters(cut);
 
         Assert.DoesNotContain(_handler.Requests, request => request.StartsWith("/view/assets/added-by", StringComparison.Ordinal));
-        Assert.Empty(cut.FindAll(".view-filter-chips[aria-label='Added by']"));
+        Assert.Empty(cut.FindAll("tl-adaptive-filters button[aria-label='Added by']"));
     }
 
     [Fact]
@@ -219,12 +229,12 @@ public sealed class ViewBrowseKindVisibilityTests : AsyncBunitContext
             + "\"correspondents\":[],\"document_types\":[],\"fields\":[]}";
         var cut = Render<ViewPage>();
         cut.WaitForAssertion(() => Assert.NotEmpty(QuickFilters(cut)));
-        OpenFilters(cut);
-        cut.WaitForAssertion(() => Assert.Equal(["Holiday"], ChipTexts(cut, "Tags")));
+        OpenPhotoFilter(cut, "Tags");
+        cut.WaitForAssertion(() => Assert.Equal(["Holiday"], ChoiceTexts(cut)));
         Assert.Contains(_handler.Requests, request => request.StartsWith("/view/catalogue", StringComparison.Ordinal)
             && request.Contains("kind=image", StringComparison.Ordinal) && request.Contains("kind=video", StringComparison.Ordinal));
 
-        cut.Find(".view-filter-chips[aria-label='Tags'] .app-chip").Click();
+        Assert.Single(FilterChoices(cut)).Click();
 
         cut.WaitForAssertion(() => Assert.Contains($"tag={Tax:D}", LastAssetsRequest(), StringComparison.Ordinal));
     }
@@ -236,12 +246,13 @@ public sealed class ViewBrowseKindVisibilityTests : AsyncBunitContext
             + "\"correspondents\":[],\"document_types\":[],\"fields\":[]}";
         var cut = Render<ViewPage>();
         cut.WaitForAssertion(() => Assert.NotEmpty(QuickFilters(cut)));
-        OpenFilters(cut);
-        cut.WaitForAssertion(() => Assert.Equal(["Holiday"], ChipTexts(cut, "Tags")));
+        OpenPhotoFilter(cut, "Tags");
+        cut.WaitForAssertion(() => Assert.Equal(["Holiday"], ChoiceTexts(cut)));
 
+        OpenFilters(cut);
         cut.FindAll("button").First(button => button.TextContent.Trim() == "Documents").Click();
 
-        cut.WaitForAssertion(() => Assert.Empty(ChipTexts(cut, "Tags")));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("tl-adaptive-filters button[aria-label='Tags']")));
     }
 
     [Fact]

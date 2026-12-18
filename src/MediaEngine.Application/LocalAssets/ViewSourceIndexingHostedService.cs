@@ -303,11 +303,17 @@ public sealed class ViewSourceIndexingHostedService(
                             "View background reconciliation completed for {LibraryId}: {FilesSeen} files, {ItemsAdded} new items, {Errors} errors.",
                             libraryId, result.FilesSeen, result.ItemsAdded, result.Errors);
                     }
+                    if (result is not { Errors: 0 })
+                    {
+                        // There may be an unobserved destination of a move. Never infer removals from a partial scan.
+                        continue;
+                    }
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception exception)
                 {
                     logger.LogWarning(exception, "View background reconciliation failed for {LibraryId}", libraryId);
+                    continue;
                 }
             }
             else

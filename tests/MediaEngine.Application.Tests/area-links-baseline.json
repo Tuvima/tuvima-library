@@ -59,7 +59,7 @@
     "LocalAi->Diagnostics": [2],
     "LocalAi->LocalAssets": [1],
     "LocalAssets->FileWrites": [1],
-    "LocalAssets->Libraries": [2],
+    "LocalAssets->Libraries": [2, 0],
     "LocalAssets->Pipeline": [3],
     "LocalAssets->Tools": [1],
     "LocalAssets->View": [1],

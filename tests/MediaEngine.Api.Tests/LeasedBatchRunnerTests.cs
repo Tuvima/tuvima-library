@@ -21,6 +21,7 @@ public sealed class LeasedBatchRunnerTests : IDisposable
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"tuvima_leased_batch_{Guid.NewGuid():N}.db");
     private readonly DatabaseConnection _database;
     private readonly MediaOperationRepository _operations;
+    private readonly LeaseClock _clock = new();
 
     public LeasedBatchRunnerTests()
     {
@@ -28,7 +29,7 @@ public sealed class LeasedBatchRunnerTests : IDisposable
         _database = new DatabaseConnection(_path);
         _database.InitializeSchema();
         _database.RunStartupChecks();
-        _operations = new MediaOperationRepository(_database, new WorkSignal());
+        _operations = new MediaOperationRepository(_database, new WorkSignal(), _clock);
     }
 
     public void Dispose()
@@ -43,13 +44,14 @@ public sealed class LeasedBatchRunnerTests : IDisposable
     public async Task RunAsync_KeepsTasksTheWorkerHasNotReachedYet_WhileTheRescueRuns()
     {
         var batch = await ClaimAsync(2);
+        var abandoned = Assert.Single(await ClaimAsync(1));
         using var rescue = StartRescue();
         var statusWhenReached = new Dictionary<Guid, string>();
 
         await LeasedBatchRunner.RunAsync(_operations, NullLogger.Instance, Worker, batch, Lease, async operation =>
         {
             statusWhenReached[operation.Id] = (await _operations.GetByIdAsync(operation.Id))!.Status;
-            await Task.Delay(2300);
+            await WorkAcrossLeaseExpiryAsync(operation.Id, abandoned.Id);
             await _operations.MarkSucceededAsync(operation.Id);
         }, CancellationToken.None, renewEvery: TimeSpan.FromMilliseconds(100));
 
@@ -62,6 +64,7 @@ public sealed class LeasedBatchRunnerTests : IDisposable
     public async Task RunAsync_KeepsASingleLongTask_WhileTheRescueRuns()
     {
         var batch = await ClaimAsync(1);
+        var abandoned = Assert.Single(await ClaimAsync(1));
         using var rescue = StartRescue();
         string? statusAtTheEnd = null;
         string? ownerAtTheEnd = null;
@@ -69,7 +72,7 @@ public sealed class LeasedBatchRunnerTests : IDisposable
         await LeasedBatchRunner.RunAsync(_operations, NullLogger.Instance, Worker, batch, Lease, async operation =>
         {
             await _operations.UpdateStageAsync(operation.Id, MediaOperationStage.Parsing, 10);
-            await Task.Delay(2300);
+            await WorkAcrossLeaseExpiryAsync(operation.Id, abandoned.Id);
             var current = await _operations.GetByIdAsync(operation.Id);
             statusAtTheEnd = current!.Status;
             ownerAtTheEnd = current.LeaseOwner;
@@ -111,7 +114,10 @@ public sealed class LeasedBatchRunnerTests : IDisposable
 
         await LeasedBatchRunner.RunAsync(_operations, NullLogger.Instance, Worker, batch, Lease, _ => Task.CompletedTask,
             CancellationToken.None, renewEvery: TimeSpan.FromMilliseconds(40));
-        await Task.Delay(Lease + TimeSpan.FromMilliseconds(300));
+        var observationWindow = Lease + TimeSpan.FromMilliseconds(300);
+        _clock.Advance(observationWindow);
+        // Give a leaked timer the same opportunity to renew as a live one.
+        await Task.Delay(observationWindow);
 
         // The task was never marked finished (the worker "died" after its last item): nothing keeps its lease alive any more.
         Assert.Equal(1, await _operations.ReclaimLapsedLeasesAsync(TimeSpan.FromMilliseconds(100)));
@@ -160,9 +166,9 @@ public sealed class LeasedBatchRunnerTests : IDisposable
                 Stage = MediaOperationStage.Queued,
                 QueueName = "batch-test",
                 Priority = 100,
-                PositionKey = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + i,
-                CreatedAt = DateTimeOffset.UtcNow,
-                UpdatedAt = DateTimeOffset.UtcNow,
+                PositionKey = _clock.GetUtcNow().ToUnixTimeMilliseconds() + i,
+                CreatedAt = _clock.GetUtcNow(),
+                UpdatedAt = _clock.GetUtcNow(),
                 IdempotencyKey = $"batch:{Guid.NewGuid():N}",
             });
         }
@@ -170,6 +176,43 @@ public sealed class LeasedBatchRunnerTests : IDisposable
         var claimed = await _operations.LeaseNextAsync(Worker, [], count, Lease);
         Assert.Equal(count, claimed.Count);
         return claimed;
+    }
+
+    // Keep the real runner timer, background rescue and SQLite writes. Advance the repository
+    // clock only after observing the previous renewal, so a descheduled test process cannot
+    // impersonate a dead worker. A second, unrenewed claim proves the rescue actually ran.
+    private async Task WorkAcrossLeaseExpiryAsync(Guid active, Guid abandoned)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        for (var step = 0; step < 5; step++)
+        {
+            _clock.Advance(TimeSpan.FromMilliseconds(460));
+            var now = _clock.GetUtcNow();
+            while (true)
+            {
+                var current = await _operations.GetByIdAsync(active, timeout.Token);
+                Assert.Equal(Worker, current!.LeaseOwner);
+                if (current.HeartbeatAt == now && current.LeaseExpiresAt == now + Lease)
+                {
+                    break;
+                }
+                await Task.Delay(10, timeout.Token);
+            }
+        }
+
+        while ((await _operations.GetByIdAsync(abandoned, timeout.Token))!.Status != MediaOperationStatus.Interrupted)
+        {
+            await Task.Delay(10, timeout.Token);
+        }
+    }
+
+    private sealed class LeaseClock : TimeProvider
+    {
+        private long _ticks = DateTimeOffset.UtcNow.UtcTicks;
+
+        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _ticks), TimeSpan.Zero);
+
+        public void Advance(TimeSpan duration) => Interlocked.Add(ref _ticks, duration.Ticks);
     }
 
     private RescueHandle StartRescue()
@@ -180,7 +223,7 @@ public sealed class LeasedBatchRunnerTests : IDisposable
             rescueInterval: TimeSpan.FromMilliseconds(80),
             heartbeatGrace: TimeSpan.FromMilliseconds(1200),
             // These tests are about the rescue while the Engine runs: the batch was claimed after the Engine started.
-            engineStartedAt: DateTimeOffset.UtcNow.AddHours(-1));
+            engineStartedAt: _clock.GetUtcNow().AddHours(-1));
         service.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
         return new RescueHandle(service);
     }

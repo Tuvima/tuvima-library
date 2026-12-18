@@ -6,6 +6,8 @@ Loaded into every Claude session and every helper agent, so it holds only what e
 
 Settings separates the active profile, the sign-in account and managed household members. Server Activity is administrator-only. Its Now and Library jobs tabs keep the existing General URLs. History and Usage read local playback intervals with a 30-day default. Keep personal history independent of diagnostic retention.
 
+In View, camera backup has a separate pairing grant and a confirmed owner revision independent of the browsing profile. Keep upload checks on the Engine. Reuse the View filer for both Dashboard and phone transfers. Device originals stay on the phone. See [View transfer verification](engineering/reports/view-transfer-verification.md).
+
 **Tuvima Library** (company: **Tuvima**) is a local-first media library for people who own their media. Its guiding word is **Presentation**: it doesn't create a library, it presents one — stories already on disk, fragmented across formats and folders, are found, identified, enriched with a Priority Cascade, connected across formats, and surfaced as something coherent and beautiful. The Engine, Dashboard, catalog and optional AI run on the user's machine with no Tuvima-hosted account; separately approved AI tasks can use a private model server. Configured providers, downloads and the Places map can make external requests (`docs/explanation/privacy-local-first.md`). Library types: Books (EPUB/PDF + audiobooks), TV, Movies, Music, Comics, Personal/Custom, and Photos (a separate View index that never enters the Work/Edition graph). Code namespaces use `MediaEngine.*` deliberately.
 
 | User-facing | Internal | Example |

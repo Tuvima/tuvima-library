@@ -98,4 +98,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.11.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    // Exercise the real offline JSON files on the JVM, as in :core.
+    testImplementation("com.vaadin.external.google:android-json:0.0.20131108.vaadin1")
 }

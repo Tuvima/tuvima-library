@@ -325,6 +325,13 @@ POST	/api/v1/watch-together/sessions/{sessionId:guid}/report	dashboard
 PUT	/api/v1/watch-together/chat/card	dashboard,apps
 PUT	/api/v1/watch-together/announcements/	dashboard
 PUT	/api/v1/watch-together/settings/{profileId:guid}	dashboard
+DELETE	/api/v1/view/transfers/{id:guid}	apps
+GET	/api/v1/view/backup	apps
+GET	/api/v1/view/transfers/{id:guid}	apps
+POST	/api/v1/view/transfers/	apps
+POST	/api/v1/view/transfers/{id:guid}/complete	apps
+PUT	/api/v1/view/backup	apps
+PUT	/api/v1/view/transfers/{id:guid}	apps
 GET	/api/v1/view/galleries	apps
 GET	/api/v1/view/galleries/{id:guid}/items	apps
 GET	/api/v1/view/items/{id:guid}	apps
@@ -1089,6 +1096,11 @@ GET	/universe/{qid}/overview	dashboard
 GET	/universe/{qid}/paths	dashboard
 GET	/universe/{qid}/things/{id:guid}	dashboard
 GET	/universes	dashboard
+DELETE	/view/transfers/{id:guid}	dashboard
+GET	/view/transfers/{id:guid}	dashboard
+POST	/view/transfers/	dashboard
+POST	/view/transfers/{id:guid}/complete	dashboard
+PUT	/view/transfers/{id:guid}	dashboard
 GET	/view/admin/duplicates	dashboard
 POST	/view/admin/duplicates/scan	dashboard
 POST	/view/admin/duplicates/{id:guid}/dismiss	dashboard

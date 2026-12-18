@@ -132,7 +132,8 @@ public sealed record ViewAssetQueryOptions(
     IReadOnlyList<Guid>? AddedBy = null,
     bool IncludeMissing = false,
     string? Sort = null,
-    IReadOnlyList<Guid>? Sources = null);
+    IReadOnlyList<Guid>? Sources = null,
+    IReadOnlyList<string>? DynamicRanges = null);
 
 public sealed record ViewUploadResult(bool Success, ViewUploadResponseDto? Upload = null, string? ErrorMessage = null);
 

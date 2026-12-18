@@ -3,6 +3,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Processors;
+using MediaEngine.TestSupport;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Processors.Tests;
@@ -16,6 +17,20 @@ public sealed class FFmpegServiceDetectionTests : IDisposable
     private readonly StubTranscodingConfig _config = new();
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [RealFfmpegFact]
+    public async Task Probe_PassesFilenameAsOneArgument()
+    {
+        var tools = RealFfmpeg.Find()!;
+        var service = Service(pathDirectories: [Path.GetDirectoryName(tools.FfmpegPath!)!]);
+        var sample = Path.Combine(_root, "sample.mp4");
+        await tools.MakeSampleVideoAsync(sample, 1);
+        var path = Path.Combine(_root, OperatingSystem.IsWindows() ? "family -version clip.mp4" : "family\" -version \"clip.mp4");
+        File.Move(sample, path);
+
+        Assert.Equal("h264", (await service.ProbeAsync(path))?.VideoCodec);
+        Assert.Equal("h264", (await tools.ProbeAsync(path))?.VideoCodec);
+    }
 
     [Fact]
     public void Service_WithNoToolAnywhere_IsUnavailableAndSaysNothingWasFound()

@@ -136,7 +136,33 @@ public sealed class ViewEditStage
     public HashSet<string> PeopleRemove { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The tags on any chosen item, with how many items carry each (a group shows "on 12 of 40").</summary>
-    public IReadOnlyList<(string Name, int Count)> CurrentTags() => Count(Items.SelectMany(item => item.Tags.Distinct(StringComparer.OrdinalIgnoreCase)));
+    public IReadOnlyList<(string Name, int Count)> CurrentTags() => _tags ??= Count(Items.SelectMany(item =>
+        item.Tags.Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)));
+
+    private IReadOnlyList<(string Name, int Count)>? _tags;
+
+    // Keep removed rows visible so the checkbox can be toggled back without affecting other tags.
+    public IEnumerable<(string Name, int Count, bool? Checked)> TagMemberships()
+    {
+        var current = CurrentTags();
+        foreach (var (name, count) in current)
+        {
+            bool? check = TagsRemove.Contains(name) ? false : TagsAdd.Contains(name) || count == Items.Count ? true : null;
+            yield return (name, count, check);
+        }
+
+        foreach (var name in TagsAdd.Except(current.Select(entry => entry.Name), StringComparer.OrdinalIgnoreCase))
+        {
+            yield return (name, 0, true);
+        }
+    }
+
+    public void RevertTag(string name)
+    {
+        TagsAdd.Remove(name);
+        TagsRemove.Remove(name);
+        Raise();
+    }
 
     public IReadOnlyList<(string Name, int Count)> CurrentPeople() => Count(Items.SelectMany(item => (item.People ?? []).Distinct(StringComparer.OrdinalIgnoreCase)));
 

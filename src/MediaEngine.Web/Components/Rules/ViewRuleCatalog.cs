@@ -31,6 +31,7 @@ public static class ViewRuleCatalog
         [
             Choice("media", "media_type", "Media type", AppMaterialIcons.Outlined.PhotoLibrary, [new("image", "Photos"), new("video", "Videos"), new("audio", "Audio"), new("document", "Documents")]),
             Lookup("media", "file_type", "File type", AppMaterialIcons.Outlined.InsertDriveFile, "view.file-types"),
+            Choice("media", "dynamic_range", "Dynamic range", AppMaterialIcons.Outlined.PhotoLibrary, [new("hdr", "HDR"), new("sdr", "SDR"), new("unknown", "Unknown")]),
             Choice("media", "orientation", "Orientation", AppMaterialIcons.Outlined.CropRotate, [new("landscape", "Landscape"), new("portrait", "Portrait"), new("square", "Square")]),
             Text("media", "duration", "Duration", AppMaterialIcons.Outlined.Schedule, RuleOperators.Number),
             Text("capture", "captured_date", "Capture date", AppMaterialIcons.Outlined.CalendarToday,

@@ -8,7 +8,8 @@ public sealed record ViewIndexedPlace(
     Guid SourceId,
     string FilePath,
     long ByteSize,
-    DateTimeOffset? MissingSince);
+    DateTimeOffset? MissingSince,
+    string IndexedAt);
 
 /// <summary>
 /// Files that disappeared outside Library (Safer deleting in View). A place is marked missing, never deleted; an item reads as Missing
@@ -16,8 +17,8 @@ public sealed record ViewIndexedPlace(
 /// </summary>
 public interface IViewMissingFileRepository
 {
-    /// <summary>Every place indexed under one folder.</summary>
-    Task<IReadOnlyList<ViewIndexedPlace>> GetPlacesAsync(Guid sourceId, CancellationToken ct = default);
+    /// <summary>One page of observations in source index order. No database reader survives the filesystem checks.</summary>
+    Task<IReadOnlyList<ViewIndexedPlace>> GetPlacesAsync(Guid sourceId, ViewIndexedPlace? after, int limit, CancellationToken ct = default);
 
     /// <summary>
     /// Marks the given places missing (from <paramref name="now"/>, unless already marked) and clears the mark on the others, then works out

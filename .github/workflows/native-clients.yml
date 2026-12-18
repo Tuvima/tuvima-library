@@ -99,7 +99,7 @@ jobs:
           gradle-version: "9.3.1"
       - name: Build Android applications
         working-directory: clients/android
-        run: gradle :core:testDebugUnitTest :tv:assembleDebug :mobile:assembleDebug
+        run: gradle :core:testDebugUnitTest :mobile:testDebugUnitTest :tv:assembleDebug :mobile:assembleDebug
       - name: Build unsigned release apps (no signing secrets here; android-release.yml signs them)
         working-directory: clients/android
         run: gradle :tv:assembleRelease :mobile:assembleRelease

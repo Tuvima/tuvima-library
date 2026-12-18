@@ -81,7 +81,17 @@
                 else if (Item.Kind == MediaViewerKind.Document) { <div class="media-viewer__fallback"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Description" /><p>@L["MediaViewerShell_DownloadTheOriginalDocumentTo"]</p></div> }
                 else
                 {
-                    <img src="@Item.PreviewUrl" alt="@(Item.AltText ?? Item.Title)" draggable="false" />
+                    @if (!string.IsNullOrEmpty(HdrImageUrl) && _failedHdrImage != HdrImageUrl)
+                    {
+                        <picture @key="HdrImageUrl">
+                            <source media="(dynamic-range: high)" type="image/jpeg" srcset="@HdrImageUrl" />
+                            <img src="@Item.PreviewUrl" alt="@(Item.AltText ?? Item.Title)" draggable="false" @onerror="@(() => _failedHdrImage = HdrImageUrl)" />
+                        </picture>
+                    }
+                    else
+                    {
+                        <img src="@Item.PreviewUrl" alt="@(Item.AltText ?? Item.Title)" draggable="false" />
+                    }
                     @if (ImageOverlay is not null && ImageAspect is > 0 && _zoom <= 1)
                     {
                         <div class="media-viewer__overlay" style="@($"--media-ratio:{ImageAspect.Value.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture)}")">@ImageOverlay</div>
@@ -141,6 +151,8 @@
 
     [Parameter, EditorRequired] public MediaViewerItem Item { get; set; } = default!;
     [Parameter] public MediaViewerCapabilities Capabilities { get; set; } = new();
+    [Parameter] public string? HdrImageUrl { get; set; }
+    private string? _failedHdrImage;
     [Parameter] public bool IsViewPlayback { get; set; }
     [Parameter] public bool HasPrevious { get; set; }
     [Parameter] public bool HasNext { get; set; }
