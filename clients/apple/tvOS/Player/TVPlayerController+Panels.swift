@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import TuvimaCore
 
@@ -31,7 +32,9 @@ extension TVPlayerController {
         case .skipBack: TVPanels.skipChoices(forward: false, current: skip.back)
         case .skipForward: TVPanels.skipChoices(forward: true, current: skip.forward)
         case .playbackInformation:
-            TVPanels.playbackInformation(manifest?.informationLines(isDownload: false) ?? [])
+            TVPanels.playbackInformation(manifest?.informationLines(
+                isDownload: false, deliveredHeight: Double(player.currentItem?.presentationSize.height ?? 0)
+            ) ?? [])
         case .lyrics: TVPanels.lyrics(hasLyrics: hasLyrics, canFind: canFindLyrics)
         case .chapters:
             TVPanels.chapters(chapters, position: position, duration: duration, wholeBook: device.timelineWholeBook ?? false)
@@ -73,9 +76,10 @@ extension TVPlayerController {
     func closePanel() {
         if panelID == .lyrics { closeLyrics() }
         if panelID == .chat { chat?.closePanel() }
+        if let id = panelID {
+            focus = TVControlsFocus.leavePanel(focus, panel: id, tools: screen.tools, closing: true)
+        }
         panelID = nil
-        focus.zone = .tools
-        focus.panelOpen = false
         scheduleHide()
     }
 
@@ -98,7 +102,7 @@ extension TVPlayerController {
         case .activate(let key, let button): activate(key, button)
         case .choose(let segment, let option): choose(segment, option)
         case .adjust(let key, let delta): adjust(key, delta)
-        case .leave: focus = TVControlsFocus.leavePanel(focus)
+        case .leave: focus = TVControlsFocus.leavePanel(focus, panel: panelID, tools: screen.tools)
         case .none: break
         }
     }

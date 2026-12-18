@@ -300,6 +300,8 @@ internal fun parsePlaybackTechnical(json: JSONObject): PlaybackVideoFacts {
         frameRate = technical.optDouble("frameRate").takeIf { !it.isNaN() && it > 0.0 },
         width = technical.optInt("width").takeIf { it > 0 },
         height = technical.optInt("height").takeIf { it > 0 },
+        videoCodec = technical.optionalString("videoCodec"),
+        audioCodec = technical.optionalString("audioCodec"),
     )
 }
 

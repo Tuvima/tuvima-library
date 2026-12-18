@@ -138,6 +138,8 @@
     }
     if (typeof from.tvKey === 'function' && from.tvKey(direction) === true) { moves++; return true; }
     var next = findNext(from, direction);
+    // A scope can redirect a move across a panel boundary after row-specific keys have had first refusal.
+    if (scope && typeof scope.tvTarget === 'function') { next = scope.tvTarget(from, direction, next); }
     if (next) { moves++; return focus(next); }
     return false;
   }

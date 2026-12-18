@@ -1,5 +1,9 @@
 package com.tuvima.library.core
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 // The television player's rules without a screen (spec native-apps WP5): which transport buttons and tools show, the lines of
@@ -117,6 +121,26 @@ data class TvDeviceChoices(
 data class TvSkip(val back: Int, val forward: Int)
 
 object TvPlayerLogic {
+    private val clock = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    private val dateAndClock = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+
+    /** Use the full item even while the timeline shows a chapter. Never count down through a pause or stall. */
+    fun finishLabel(
+        position: Double,
+        duration: Double?,
+        rate: Double,
+        playing: Boolean,
+        now: Instant = Instant.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): String? {
+        if (!playing || duration == null || !position.isFinite() || position < 0 || !rate.isFinite() || rate <= 0) return null
+        val seconds = (duration - position) / rate
+        if (!seconds.isFinite() || seconds <= 0 || seconds > Long.MAX_VALUE / 1000.0) return null
+        val end = now.plusMillis((seconds * 1000).toLong()).atZone(zone)
+        val format = if (end.toLocalDate() == now.atZone(zone).toLocalDate()) clock else dateAndClock
+        return "Ends around ${format.format(end)}"
+    }
+
     const val OVERLAY_HIDE_MS = 5_000L
     const val DEFAULT_SKIP_BACK = 10
     const val DEFAULT_SKIP_FORWARD = 30
@@ -494,6 +518,24 @@ object TvKeyMap {
 
 /** Where focus is on the controls overlay: the timeline, the transport row or the tool row. */
 data class TvFocus(val zone: TvZone, val transportIndex: Int, val toolIndex: Int = 0, val panelOpen: Boolean = false) {
+    // A late episode list can insert a tool before the focused one. Never let Select act on its new neighbour.
+    fun kept(transportCount: Int, previousTools: List<TvTool>, tools: List<TvTool>, panelOpen: Boolean): TvFocus {
+        val next = copy(
+            transportIndex = transportIndex.coerceIn(0, (transportCount - 1).coerceAtLeast(0)),
+            toolIndex = toolIndex.coerceIn(0, (tools.size - 1).coerceAtLeast(0)),
+            panelOpen = panelOpen,
+        )
+        if (zone != TvZone.Tools) return next
+        return next.onTool(previousTools.getOrNull(toolIndex)?.key, tools)
+    }
+
+    internal fun onTool(key: String?, tools: List<TvTool>): TvFocus {
+        if (zone == TvZone.Tools && key != null && tools.getOrNull(toolIndex)?.key == key) return this
+        val index = tools.indexOfFirst { it.key == key }
+        return if (index < 0) copy(zone = TvZone.Transport, transportIndex = TvPlayerLogic.PLAY_INDEX, toolIndex = 0)
+        else copy(zone = TvZone.Tools, toolIndex = index)
+    }
+
     companion object {
         fun initial(playIndex: Int) = TvFocus(TvZone.Transport, playIndex)
     }
@@ -531,6 +573,7 @@ object TvControlsFocus {
         else -> focus
     }
 
-    /** Left from the panel returns to the tool row that opened it (the panel stays open). */
-    fun leavePanel(focus: TvFocus): TvFocus = focus.copy(zone = TvZone.Tools)
+    /** Left keeps the panel open. Back closes it. Both return to its tool, even after a Captions shortcut. */
+    fun leavePanel(focus: TvFocus, panel: TvPanelId, tools: List<TvTool>, closing: Boolean = false): TvFocus =
+        focus.copy(panelOpen = !closing).onTool(TvPlayerLogic.toolOf(panel), tools)
 }
