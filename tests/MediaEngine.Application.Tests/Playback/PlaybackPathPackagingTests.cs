@@ -49,6 +49,29 @@ public sealed class PlaybackPathPackagingTests
         Assert.Equal("hvc1", video[Array.IndexOf(video, "-tag:v") + 1]);
     }
 
+    [Theory]
+    [InlineData(300_000_000L, 120_160_000L)]
+    [InlineData(0L, 8_160_000L)]
+    [InlineData(long.MaxValue, 1_073_741_983_000L)]
+    public async Task CopiedPicture_DoesNotCapTheSourceEstimateAt100Mbps_OrOverflow(long bytes, long bandwidth)
+    {
+        using var world = await World.CreateAsync("cpu", new HardwareCapabilities(), probe: new MediaProbeResult
+        {
+            VideoCodec = "hevc",
+            Height = 2160,
+            FileSizeBytes = bytes,
+            Duration = TimeSpan.FromSeconds(20),
+        });
+        var decision = new PlaybackDecision(PlaybackRungs.Repackage, "MKV", true, ["aac"]);
+        var result = await world.RunAsync(new HlsStartPlan(decision));
+
+        Assert.Equal("ready", result.Status);
+        await using var resource = await world.Service.OpenResourceAsync(result.PackageId, world.Asset, "master.m3u8");
+        Assert.NotNull(resource);
+        using var reader = new StreamReader(resource.Stream);
+        Assert.Contains($"#EXT-X-STREAM-INF:BANDWIDTH={bandwidth},", await reader.ReadToEndAsync());
+    }
+
     [Fact]
     public void TheCodecLabelOfAMain10Picture_IsReadFromItsSetupBox()
     {

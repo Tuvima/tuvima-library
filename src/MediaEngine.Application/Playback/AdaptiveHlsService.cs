@@ -769,8 +769,10 @@ public sealed class AdaptiveHlsService
     /// <summary>A stand-in rendition for a copied picture: the source's own size and bitrate, never re-encoded.</summary>
     private static HlsRenditionProfile SourceRendition(MediaEngine.Domain.Models.MediaProbeResult probe)
     {
+        // High-bitrate remuxes can average over 100 Mbps. Bound only for the doubled buffer below.
+        // This is still a source estimate, available before all the segments have been written.
         var kbps = probe.Duration.TotalSeconds > 0 && probe.FileSizeBytes > 0
-            ? (int)Math.Clamp(probe.FileSizeBytes * 8d / probe.Duration.TotalSeconds / 1000d, 500, 100_000)
+            ? (int)Math.Clamp(probe.FileSizeBytes * 8d / probe.Duration.TotalSeconds / 1000d, 500, int.MaxValue / 2)
             : 8000;
         return new HlsRenditionProfile
         {
@@ -1092,7 +1094,7 @@ public sealed class AdaptiveHlsService
         for (var index = 0; index < renditions.Count; index++)
         {
             var rendition = renditions[index];
-            var bandwidth = (rendition.VideoBitrateKbps + 160) * 1000;
+            var bandwidth = (rendition.VideoBitrateKbps + 160L) * 1000;
             builder.Append("#EXT-X-STREAM-INF:BANDWIDTH=").Append(bandwidth);
             // A copied picture keeps the file's own codec and level, which are not known here, so no CODECS guess is written for it.
             if (!copiedVideo)
