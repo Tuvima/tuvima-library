@@ -577,9 +577,9 @@ Added for dropping big files on a library page (Library setup spec D44). The bro
 | Method | Path | Description | Auth |
 |---|---|---|---|
 | GET | `/ai/cloud/` | Shared models, spending and recent requests without keys | Administrator |
-| POST | `/ai/cloud/` | Manage shared credentials, sample, limits and holds | Administrator |
+| POST | `/ai/cloud/` | Manage shared credentials, sample, limits, pause, resume and holds | Administrator |
 | GET | `/api/v1/me/ai/` | Personal connections and spending | Eligible active profile |
-| POST | `/api/v1/me/ai/` | Manage own key, sample, limits and taste choice | Eligible active profile |
+| POST | `/api/v1/me/ai/` | Manage own key, sample, limits, pause, resume and taste choice | Eligible active profile |
 | GET | `/ai/status` | AI subsystem health - model load state, hardware tier, resource pressure | Required |
 | GET | `/ai/models` | Status of all configured models (loaded, unloaded, downloading, unavailable) | Required |
 | POST | `/ai/models/{role}/download` | Trigger download for a model role (`text_fast`, `text_quality`, `text_scholar`, `text_cjk`, `audio`) | Administrator |
