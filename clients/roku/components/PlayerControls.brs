@@ -117,6 +117,7 @@ end sub
 ' After a panel closes (or something that needed the video focus ends): focus is the controls again.
 sub focusPlayer()
     if m.p <> invalid
+        if m.p.panel <> "" then restorePlayerTool(m.p.panel)
         m.p.panel = ""
         m.p.panelView = "root"
         m.top.setFocus(true)
@@ -126,9 +127,20 @@ sub focusPlayer()
     end if
 end sub
 
+sub restorePlayerTool(key as String)
+    target = plToolFocus(currentTools(), key)
+    m.p.zone = target.zone
+    m.p.index = target.index
+end sub
+
 sub applyEpisodes(seasons as Object)
     p = m.p
     if p = invalid then return
+    key = ""
+    if p.zone = "tools"
+        tools = currentTools()
+        if p.index >= 0 and p.index < tools.Count() then key = tools[p.index].key
+    end if
     m.showCache = { showId: p.showId, seasons: seasons }
     p.seasons = seasons
     neighbours = plNeighbours(seasons, p.assetId)
@@ -146,6 +158,7 @@ sub applyEpisodes(seasons as Object)
             if p.workId <> "" then runSide("bookmarks", { workId: p.workId })
         end if
     end if
+    if p.zone = "tools" then restorePlayerTool(key)
     refreshPlayer()
 end sub
 
@@ -167,7 +180,7 @@ sub drawOverlay()
     p = m.p
     if p = invalid then return
     tools = currentTools()
-    if p.zone = "tools" and p.index >= tools.Count() then p.index = tools.Count() - 1
+    if p.zone = "tools" and (p.index < 0 or p.index >= tools.Count()) then restorePlayerTool("")
     position = plNum(m.video.position)
     duration = plNum(m.video.duration)
     line = plDetailLine(p.kind, { season: p.season, episode: p.episode, title: p.epTitle, year: p.year, seconds: duration })
@@ -428,7 +441,7 @@ end sub
 
 sub openPanel(name as String)
     p = m.p
-    if p.zone = "timeline" then p.zone = "tools"
+    restorePlayerTool(name)
     p.panel = name
     p.panelView = "root"
     if name = "audio-subtitles"
@@ -468,11 +481,7 @@ end sub
 sub onSideLeave()
     p = m.p
     if p = invalid then return
-    tools = currentTools()
-    for i = 0 to tools.Count() - 1
-        if tools[i].key = p.panel then p.index = i
-    end for
-    p.zone = "tools"
+    restorePlayerTool(p.panel)
     m.top.setFocus(true)
     drawOverlay()
 end sub
