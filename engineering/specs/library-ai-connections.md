@@ -25,7 +25,7 @@ Connect an existing model once and use it across Library wherever it can safely 
 
 ### 1. Start without AI (A, B, F)
 
-On a new server every inference task reads **Off**. Add a book and it becomes available as usual. Trusted metadata, credits, ordinary metadata editing and bookmarks still work. On an eligible Tuvima+ server the World companion can answer from permitted facts with AI off. A missing detail can stay blank. Opening Settings, installing a plugin or signing in starts no inference or model download. Existing users see their previously enabled built-in features and a summary of what carried over.
+On a new server every inference task reads **Off**. Add a book and it becomes available as usual. Trusted metadata, credits, ordinary metadata editing and bookmarks still work. The local World companion can answer from permitted facts with AI off. A missing detail can stay blank. Opening Settings, installing a plugin or signing in starts no inference or model download. Existing users see their previously enabled built-in features and a summary of what carried over.
 
 ### 2. Connect once and choose each use (A–D)
 
@@ -70,7 +70,7 @@ For example, run tags and series suggestions on the household server, use a host
 
 ### 3. Ask about The Expanse (C–E)
 
-Changes 3–5 assume an eligible Tuvima+ server and an authorized profile. This includes private World drafts and World-aware companion answers. The membership check is independent of the connection and spending controls for AI. Ordinary Library AI tasks keep their existing permissions.
+Changes 3–5 work with personal connections on an unlinked server. Membership is required for Tuvima-hosted sharing, delivery and any future Tuvima-managed model execution. Consent and spending controls remain independent.
 
 Watching the show, ask “Who is Holden?” See the credit for this adaptation and any eligible links. If you request assisted wording, Library can use the question and the facts safe at this point. A completed subtitle cue requires separate permission. Rewind while waiting and the old answer disappears. If the model becomes unavailable, the eligible sourced answer remains, with a short explanation. No other model takes over.
 
@@ -188,7 +188,7 @@ Resolve redirects, compatible typed IDs and verified work-scoped roles in order.
 
 Show the per-title diff in the existing editor with source revision, rights, generation method, model, schema, review state and conflicts. Only independently corroborated exact facts qualify for deterministic empty-field filling. Require review for generated prose, inferred edges and uncertain matches. Apply accepted rows atomically against expected revisions with undo and rejection memory. Preserve locked edits. A missing World fact stays out of Needs Review. Personal drafts remain private unless an authorized editor explicitly applies them to a shared scope.
 
-**World access and exchange, WP15–16 and WP23.** Apply [World Builder access](universe-detail-and-phone-companion.md#wp23--enforce-the-tuvima-boundary-everywhere-change-23) before offering, scheduling, dispatching or saving a World task, even on a built-in model. Discard stale responses after access loss. Local models, personal API keys, private drafts and guide files grant no entitlement. Keep hosted reads, community submissions and AI spending separately authorized. Explain identifier disclosure, validate signed revisions and enforce source withdrawals. Ordinary AI settings remain available independently.
+**World access and exchange, WP15–16 and WP23.** Use [the hosted service boundary](universe-detail-and-phone-companion.md#wp23--enforce-the-tuvima-boundary-for-hosted-operations-change-23). Keep local World tasks and user-provided connections available independently. Recheck hosted permissions on dispatch and receipt, suppress duplicate managed builds and never fall back to another payer. Distribute approved reusable records separately from private inference. Enforce source expiry and preserve the user’s independent edits.
 
 For submission require fresh per-batch approval, authority and redistribution rights. Build a new allowlisted envelope of public or temporary references, typed facts, source revisions, rights, assisted flag and random nonce. Exclude private IDs, prompts, keys, raw output, media and activity. Use separate submit and receipt scopes, idempotency, moderation, correction and withdrawal. Saving, downloading and signing in cannot enqueue publication. A credited guide is a separate WP9 action.
 
@@ -227,7 +227,7 @@ Milestones are proposed reviewable changes in dependency order. M1–M3 stay int
 | M7 · Companion | After M4 and World Builder WP5–6 evidence and access controls, add profile opt-in and transient grounded answers. Hosted choices also require M6 | Rewind, switch devices, profiles and adaptations during inference. Only current, verifiable answers appear |
 | M8 · World drafts | After M4 and WP12–14 identity, evidence and editor contracts, add structured drafts, acceptance and undo. Reuse M6 for paid work. Test independence from WP15–16 | One accepted edge appears in both directions. Repeated generation creates no duplicate. No implicit upload, catalog lookup or paid retry |
 
-M5 and M6 can proceed independently after M4. Neither requires World Builder. A missing World dependency or lost World entitlement blocks the affected World tasks only. Hosted Metadata operations, moderation and entitlement delivery remain in the World Builder track. This track owns the isolation tests, with simulated catalog clients.
+M5 and M6 can proceed independently after M4. Neither requires World Builder. A missing World dependency or lost hosted permission blocks the affected operations only. Hosted Metadata operations, moderation and entitlement delivery remain in the World Builder track. This track owns the isolation tests, with simulated catalog clients.
 
 ## Execution mechanics
 
