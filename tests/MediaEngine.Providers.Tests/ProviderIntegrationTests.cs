@@ -24,10 +24,8 @@ namespace MediaEngine.Providers.Tests;
 /// Config-driven adapters are loaded from <c>config/providers/</c> to verify
 /// that the JSON config files correctly drive the universal adapter against live APIs.
 ///
-/// Wikidata remains a coded adapter (SPARQL cannot be expressed as URL templates).
-///
 /// Cover art: downloaded as bytes, SHA-256 hashed, hash logged — images discarded.
-/// These tests are intentionally separated from unit tests via the Integration trait.
+/// These tests are intentionally separated from unit tests via the LiveProvider trait.
 /// </summary>
 [Trait("Category", "LiveProvider")]
 public sealed class ProviderIntegrationTests
@@ -56,7 +54,7 @@ public sealed class ProviderIntegrationTests
             BaseUrl = "https://itunes.apple.com",
         };
 
-        var claims = await adapter.FetchAsync(request);
+        var claims = await LiveProviderDiagnostics.RunAsync(() => adapter.FetchAsync(request));
 
         LogClaims("Apple Books (Ebook)", claims);
         Assert.NotEmpty(claims);
@@ -85,7 +83,7 @@ public sealed class ProviderIntegrationTests
             BaseUrl = "https://itunes.apple.com",
         };
 
-        var claims = await adapter.FetchAsync(request);
+        var claims = await LiveProviderDiagnostics.RunAsync(() => adapter.FetchAsync(request));
 
         LogClaims("Apple Books (Audiobook)", claims);
         Assert.NotEmpty(claims);
@@ -111,16 +109,13 @@ public sealed class ProviderIntegrationTests
             BaseUrl = "https://itunes.apple.com",
         };
 
-        var results = await adapter.SearchAsync(request, limit: 10);
+        var results = await LiveProviderDiagnostics.RunAsync(() => adapter.SearchAsync(request, limit: 10));
 
         _output.WriteLine($"Apple Books Search: {results.Count} results.");
-        foreach (var r in results)
-        {
-            _output.WriteLine($"  [{r.ProviderName}] \"{r.Title}\" by {r.Author} ({r.Year})");
-        }
 
         Assert.NotEmpty(results);
-        Assert.All(results, r => Assert.False(string.IsNullOrWhiteSpace(r.Title)));
+        // xUnit prints offending items in the TRX. Assert on derived values only.
+        Assert.All(results.Select(r => string.IsNullOrWhiteSpace(r.Title)), missing => Assert.False(missing));
     }
 
     [LiveProviderFact]
@@ -130,7 +125,7 @@ public sealed class ProviderIntegrationTests
         Assert.False(string.IsNullOrWhiteSpace(apiKey), "TUVIMA_TEST_TMDB_API_KEY must be injected by the live-provider workflow.");
         var adapter = BuildConfigDrivenAdapter("tmdb", apiKey);
 
-        var claims = await adapter.FetchAsync(new ProviderLookupRequest
+        var claims = await LiveProviderDiagnostics.RunAsync(() => adapter.FetchAsync(new ProviderLookupRequest
         {
             EntityId = Guid.NewGuid(),
             EntityType = EntityType.Work,
@@ -139,7 +134,7 @@ public sealed class ProviderIntegrationTests
             BaseUrl = "https://api.themoviedb.org/3",
             Language = "en",
             Country = "US",
-        });
+        }));
 
         LogClaims("TMDB", claims);
         Assert.NotEmpty(claims);
@@ -208,16 +203,14 @@ public sealed class ProviderIntegrationTests
         _output.WriteLine($"\n═══ {providerName} — {claims.Count} claims ═══");
         foreach (var c in claims)
         {
-            var displayValue = c.Value.Length > 120 ? c.Value[..120] + "…" : c.Value;
-            _output.WriteLine($"  [{c.Key}] = \"{displayValue}\" (confidence: {c.Confidence:F2})");
+            _output.WriteLine($"  [{c.Key}] (confidence: {c.Confidence:F2})");
         }
         _output.WriteLine("");
     }
 
     private static void AssertHasClaim(IReadOnlyList<ProviderClaim> claims, string key)
     {
-        Assert.Contains(claims, c =>
-            string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(key, claims.Select(c => c.Key), StringComparer.OrdinalIgnoreCase);
     }
 
     private async Task HashCoverArt(IReadOnlyList<ProviderClaim> claims)
@@ -240,14 +233,13 @@ public sealed class ProviderIntegrationTests
             var hash = SHA256.HashData(bytes);
             var hexHash = Convert.ToHexString(hash).ToLowerInvariant();
 
-            _output.WriteLine($"  [cover art] URL: {coverClaim.Value}");
             _output.WriteLine($"  [cover art] Size: {bytes.Length:N0} bytes");
             _output.WriteLine($"  [cover art] SHA-256: {hexHash}");
             // Image bytes discarded — not stored.
         }
         catch (Exception ex)
         {
-            _output.WriteLine($"  [cover art] Download failed: {ex.Message}");
+            _output.WriteLine($"  [cover art] Download failed: {LiveProviderDiagnostics.Describe(ex)}");
         }
     }
 

@@ -6,6 +6,8 @@ For every new or substantially revised plan, include a dedicated plain-English p
 
 ## Project Overview
 
+Keep [live provider checks](CONTRIBUTING.md#live-provider-checks) separate from normal CI. Classify only the failing lookup's evidence, keep unknown failures visible, and never print credentials or response values in summaries. Run the offline cases with `node --test tests/build/provider-report.test.mjs` (PowerShell 7).
+
 Tuvima Library is a local-first media library system. It watches folders on disk, reads incoming files, identifies what they are, enriches them with metadata and relationships, stores normalized records in SQLite, and serves a dashboard for browsing, search, reading, settings, and review.
 
 Important naming note: the product is branded as **Tuvima Library**, but most of the code still uses the older `MediaEngine.*` project and namespace names. In this repo, those names refer to the same product.
