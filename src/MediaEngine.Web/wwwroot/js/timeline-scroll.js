@@ -28,13 +28,13 @@ export function activeTimelineSection(sections, scroller, viewportHeight) {
   return sections[low];
 }
 
-export function scrollToTimelineSection(section, sections, scroller, viewportHeight) {
+export function scrollToTimelineSection(section, sections, scroller, viewportHeight, behavior = 'auto') {
   const {start, range, travel} = geometry(sections, scroller, viewportHeight);
   if (!(range > 0) || !scroller.scrollTo) {
-    section.scrollIntoView({block:'start', behavior:'auto'});
+    section.scrollIntoView({block:'start', behavior});
     return;
   }
   const position = section.getBoundingClientRect().top + scroller.scrollTop;
   const target = (position - start) / (1 + travel / range);
-  scroller.scrollTo({top:Math.max(0, Math.min(range, target)), behavior:'auto'});
+  scroller.scrollTo({top:Math.max(0, Math.min(range, target)), behavior});
 }

@@ -7,6 +7,8 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
 {
     private bool _initialized;
     private bool _galleriesLoaded;
+    private int _galleryRequest;
+    public event Action? GalleriesChanged;
     private Task? _initializing;
     private int _generation;
     private TaskCompletionSource _ready = NewReady();
@@ -40,6 +42,13 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
     public bool ViewerInfoOpen => Preferences?.ViewerInfoOpen ?? true;
     public IReadOnlyList<ViewGalleryDto> OwnedGalleries { get; private set; } = [];
     public IReadOnlyList<ViewGalleryDto> SharedGalleries { get; private set; } = [];
+    // The gallery index and both rails exclude saved document searches. Documents still reads the full set.
+    public IReadOnlyList<ViewGalleryDto> OwnedGalleryLinks { get; private set; } = [];
+    public IReadOnlyList<ViewGalleryDto> SharedGalleryLinks { get; private set; } = [];
+
+    private static bool IsGallery(ViewGalleryDto gallery) =>
+        gallery.Kind != ViewGalleryKind.Smart || !ViewSmartGalleryRules.IsDocumentView(gallery.SmartRuleJson);
+
     public IReadOnlyList<Guid> PendingNewGalleryItems { get; private set; } = [];
 
     /// <summary>How many of the person's own documents wait in the Inbox; the Documents tab shows it when above zero.</summary>
@@ -112,6 +121,8 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
         OtherPeople = null;
         OwnedGalleries = [];
         SharedGalleries = [];
+        OwnedGalleryLinks = [];
+        SharedGalleryLinks = [];
         PendingNewGalleryItems = [];
         _trashFailures = [];
     }
@@ -196,6 +207,7 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
             return false;
         }
 
+        await LoadGalleriesAsync(force: true, ct);
         if (ScopeChanged is { } handlers)
         {
             foreach (var handler in handlers.GetInvocationList().Cast<Func<Task>>())
@@ -297,10 +309,20 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
             return;
         }
 
+        var generation = _generation;
+        var request = ++_galleryRequest;
         var result = await api.GetViewGalleriesAsync(ct);
-        OwnedGalleries = result?.Owned.OrderBy(gallery => gallery.SortOrder).ThenBy(gallery => gallery.Name).ToList() ?? [];
+        if (generation != _generation || request != _galleryRequest)
+        {
+            return;
+        }
+
+        OwnedGalleries = result?.Owned.OrderBy(gallery => gallery.SortOrder).ThenBy(gallery => gallery.Name, StringComparer.OrdinalIgnoreCase).ThenBy(gallery => gallery.Id).ToList() ?? [];
         SharedGalleries = result?.SharedWithYou.OrderBy(gallery => gallery.Name).ToList() ?? [];
-        _galleriesLoaded = true;
+        OwnedGalleryLinks = OwnedGalleries.Where(IsGallery).ToList();
+        SharedGalleryLinks = SharedGalleries.Where(IsGallery).ToList();
+        _galleriesLoaded = result is not null;
+        GalleriesChanged?.Invoke();
     }
 
     public void StageNewGalleryItems(IReadOnlyCollection<Guid> itemIds) => PendingNewGalleryItems = [.. itemIds.Distinct()];

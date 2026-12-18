@@ -1,3 +1,14 @@
 .view-drop-target { position: fixed; inset: 0.5rem; z-index: 55; pointer-events: none; border: 2px dashed transparent; border-radius: var(--tl-radius-md); transition: border-color 0.12s ease; }
 .view-drop-target.is-active { border-color: var(--tl-accent-primary); background: transparent; }
 .view-drop-target__input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
+
+.view-drop-target span { display: none; }
+.view-drop-target.is-active { display: grid; place-items: center; }
+.view-drop-target.is-active span {
+    display: block;
+    padding: var(--tl-space-4);
+    background: var(--tl-bg-surface-raised);
+    color: var(--tl-text-primary);
+    border: 1px solid var(--tl-accent-primary);
+    border-radius: var(--tl-radius-md);
+}

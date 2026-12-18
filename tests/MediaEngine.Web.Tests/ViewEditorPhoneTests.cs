@@ -23,6 +23,7 @@ public sealed class ViewEditorPhoneTests : AsyncBunitContext
 {
     private const string HeaderMenu = ".tl-editor-header .app-overflow-menu__trigger, .tl-editor-header .app-row-menu__trigger";
 
+    private readonly List<ViewGalleryPreviewRequest> _previews = [];
     private readonly DeviceContextService _device = new(EngineApiClientStub.CreateDefault());
     private readonly List<ViewItemsEditSetRequest> _edits = [];
     private readonly IRenderedComponent<AppDialogHost> _dialogs;
@@ -33,8 +34,14 @@ public sealed class ViewEditorPhoneTests : AsyncBunitContext
         Services.AddLocalization();
         Services.AddLogging();
         Services.AddSingleton(_device);
+        Services.AddSingleton(new ViewMediaGrantService(new byte[32], TimeSpan.FromMinutes(5)));
         Services.AddSingleton(EngineApiClientStub.Create(stub =>
         {
+            stub.SetHandler(nameof(IEngineApiClient.PreviewViewGalleryAsync), args =>
+            {
+                _previews.Add((ViewGalleryPreviewRequest)args![0]!);
+                return Task.FromResult<ViewGalleryPreviewDto?>(new(17));
+            });
             stub.SetHandler(nameof(IEngineApiClient.EditViewItemsAsync), args =>
             {
                 var request = (ViewItemsEditSetRequest)args![0]!;
@@ -50,6 +57,18 @@ public sealed class ViewEditorPhoneTests : AsyncBunitContext
         Services.AddNativeUiServices();
         Render<AppPopoverHost>();
         _dialogs = Render<AppDialogHost>();
+    }
+
+    [Fact]
+    public void ViewGalleryDraftUsesTheSharedRuleBuilderAndPreviewsWithoutSaving()
+    {
+        var gallery = new ViewGalleryEditStage(null, null, newSmart: true);
+        gallery.SetRule("""{"version":1,"groups":[{"match_mode":"all","join_with_previous":"and","conditions":[{"field":"media_type","op":"eq","value":"image"}]}]}""");
+        var cut = Render<ViewGalleryDetailsPanel>(parameters => parameters.Add(panel => panel.Gallery, gallery));
+        cut.WaitForAssertion(() => Assert.Contains("17 matching items", cut.Find("[role=status]").TextContent));
+        Assert.Contains("media_type", Assert.Single(_previews).SmartRuleJson);
+        Assert.Single(cut.FindAll("[data-rule-domain=view]"));
+        Assert.Empty(_edits);
     }
 
     private static LocalAssetDto Photo() => JsonSerializer.Deserialize<LocalAssetDto>($$"""

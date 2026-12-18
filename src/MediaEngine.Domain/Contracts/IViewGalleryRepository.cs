@@ -20,6 +20,8 @@ public interface IViewGalleryRepository
         IReadOnlyCollection<string>? blockedKinds = null);
     Task<ViewGallery> CreateAsync(CreateViewGalleryCommand command, CancellationToken ct = default);
     Task<ViewGallery?> UpdateAsync(UpdateViewGalleryCommand command, CancellationToken ct = default);
+    Task<(int Count, List<(Guid LibraryId, Guid Id)> Samples)> PreviewMatchesAsync(Guid spaceId, string rule, bool includeDocuments, IReadOnlyCollection<string>? blockedKinds, CancellationToken ct);
+    Task<bool> ReorderAsync(Guid ownerId, IReadOnlyList<Guid> expected, IReadOnlyList<Guid> ordered, CancellationToken ct);
     Task<bool> DeleteAsync(Guid galleryId, CancellationToken ct = default);
     /// <remarks>Without <c>includeDocuments</c> the page leaves documents out (the viewer may not use Documents).</remarks>
     Task<ViewGalleryItemPage> GetItemsAsync(

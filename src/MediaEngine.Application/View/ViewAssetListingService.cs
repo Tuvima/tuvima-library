@@ -23,8 +23,8 @@ internal sealed record ViewAssetListQuery(
     DateTimeOffset? From = null,
     DateTimeOffset? To = null,
     Guid[]? Tag = null,
-    Guid? Correspondent = null,
-    Guid? DocType = null,
+    Guid[]? Correspondent = null,
+    Guid[]? DocType = null,
     DateOnly? DocFrom = null,
     DateOnly? DocTo = null,
     string? Filing = null,
@@ -33,7 +33,8 @@ internal sealed record ViewAssetListQuery(
     string? Sort = null,
     Guid[]? AddedBy = null,
     bool? Missing = null,
-    Guid[]? Source = null);
+    Guid[]? Source = null,
+    bool AnyTag = false);
 
 /// <summary>
 /// The View lists: the timeline page, "on this day", the timeline index and the "added by" chips. Each checks the caller first, then the
@@ -73,18 +74,25 @@ internal sealed class ViewAssetListingService(
             }
 
             var documentFilter = ViewDocumentFilterBuilder.BuildDocumentFilter(
-                query.Tag, query.Correspondent, query.DocType, query.DocFrom, query.DocTo, query.Filing, query.Field, query.DocSort);
+                query.Tag, query.Correspondent, query.DocType, query.DocFrom, query.DocTo, query.Filing, query.Field, query.DocSort, query.AnyTag);
             // "Recently added" orders by when the item was added, newest first. Its page boundary is the added time plus the item key.
             var byAdded = string.Equals(query.Sort, "added", StringComparison.OrdinalIgnoreCase);
             DateTimeOffset? addedBefore = null;
             string? addedKey = null;
-            if (byAdded && !ViewAddedCursor.TryDecode(query.Cursor, out addedBefore, out addedKey))
+            var newer = query.Cursor?.StartsWith("newer:", StringComparison.Ordinal) == true;
+            var position = newer ? query.Cursor![6..] : query.Cursor;
+            if (newer && (string.IsNullOrWhiteSpace(position) || !string.IsNullOrWhiteSpace(documentFilter?.Sort)))
+            {
+                return ViewOutcome.BadRequest("The page position is not valid.");
+            }
+
+            if (byAdded && !ViewAddedCursor.TryDecode(position, out addedBefore, out addedKey))
             {
                 return ViewOutcome.BadRequest("The page position is not valid.");
             }
 
             var result = await queries.QueryAsync(new ViewAssetQueryRequest(
-                requested, query.Limit, byAdded ? null : query.Cursor, query.Search, allowedKinds,
+                requested, query.Limit, byAdded ? null : position, query.Search, allowedKinds,
                 query.Favorite == true, query.Hidden == true, query.Hidden == true, query.GalleryId,
                 ViewAccessChecks.ParseLifecycle(query.Lifecycle),
                 AllowStaleSelectionFallback: string.IsNullOrWhiteSpace(query.Scope),
@@ -93,7 +101,7 @@ internal sealed class ViewAssetListingService(
                 AddedByProfileIds: query.AddedBy is { Length: > 0 } ? query.AddedBy : null,
                 IncludeMissing: query.Missing == true,
                 SourceIds: query.Source is { Length: > 0 } ? query.Source : null,
-                SortByAddedAt: byAdded, AddedBefore: byAdded ? addedBefore : null, AddedAfterKey: byAdded ? addedKey : null), ct);
+                Newer: newer, SortByAddedAt: byAdded, AddedBefore: byAdded ? addedBefore : null, AddedAfterKey: byAdded ? addedKey : null), ct);
             return ViewOutcome.FromAccess(result.Outcome, result.Page is { } timelinePage
                 ? timelinePage with
                 {
@@ -195,6 +203,7 @@ internal sealed class ViewAssetListingService(
                 GalleryId: query.GalleryId,
                 Lifecycle: ViewAccessChecks.ParseLifecycle(query.Lifecycle),
                 AllowStaleSelectionFallback: string.IsNullOrWhiteSpace(query.Scope),
+                From: query.From, To: query.To, IncludeMissing: query.Missing == true,
                 DocumentFilter: ViewDocumentFilterBuilder.BuildDocumentFilter(query.Tag, null, null, null, null, null, null),
                 AddedByProfileIds: query.AddedBy is { Length: > 0 } ? query.AddedBy : null,
                 SourceIds: query.Source is { Length: > 0 } ? query.Source : null), ct);

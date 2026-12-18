@@ -13,13 +13,14 @@ public sealed class CollectionPresentationRepository(IDatabaseConnection databas
         public bool Hidden { get; init; }
     }
 
-    public async Task<Dictionary<string, Choice>> ReadAsync(CancellationToken ct)
+    public Task<Dictionary<string, Choice>> ReadAsync(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
-        var rows = await connection.QueryAsync<Choice>(new CommandDefinition(
+        var rows = connection.Query<Choice>(new CommandDefinition(
             "SELECT identity_key AS IdentityKey, display_name AS DisplayName, hidden AS Hidden FROM collection_presentation",
             cancellationToken: ct));
-        return rows.ToDictionary(row => row.IdentityKey, StringComparer.Ordinal);
+        return Task.FromResult(rows.ToDictionary(row => row.IdentityKey, StringComparer.Ordinal));
     }
 
     public Task<bool> SetAsync(string identity, string? name, bool? hidden, CancellationToken ct) =>
@@ -35,12 +36,14 @@ public sealed class CollectionPresentationRepository(IDatabaseConnection databas
                   """, new { identity, name, hidden }, transaction, cancellationToken: token))
             == 1, ct);
 
-    public async Task<HashSet<Guid>> HomeExclusionsAsync(Guid profileId, CancellationToken ct)
+    public Task<HashSet<Guid>> HomeExclusionsAsync(Guid profileId, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
-        return (await connection.QueryAsync<Guid>(new CommandDefinition(
+        var rows = connection.Query<Guid>(new CommandDefinition(
             "SELECT item_id FROM profile_home_exclusions WHERE profile_id=@profileId",
-            new { profileId }, cancellationToken: ct))).ToHashSet();
+            new { profileId }, cancellationToken: ct));
+        return Task.FromResult(rows.ToHashSet());
     }
 
     public Task SetHomeAsync(Guid profileId, Guid itemId, bool remove, CancellationToken ct) =>

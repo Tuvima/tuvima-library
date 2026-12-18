@@ -21,6 +21,14 @@ public static partial class ViewEndpoints
             (await galleries.ListAsync(ct)).ToResult())
             .WithName("GetViewGalleries").Produces<ViewGalleryListResponse>();
 
+        group.MapPost("/galleries/preview", async (ViewGalleryPreviewRequest request, ViewGalleryService galleries, CancellationToken ct) =>
+            (await galleries.PreviewAsync(request, ct)).ToResult())
+            .WithName("PreviewViewGallery").Produces<ViewGalleryPreviewDto>();
+
+        group.MapPost("/galleries/order", async (ViewGalleryOrderRequest request, ViewGalleryService galleries, CancellationToken ct) =>
+            (await galleries.ReorderAsync(request, ct)).ToResult())
+            .WithName("ReorderViewGalleries").Produces<ViewGalleryOrderDto>().Produces(StatusCodes.Status409Conflict);
+
         group.MapPost("/galleries", async (ViewGalleryRequest request, ViewGalleryService galleries, CancellationToken ct) =>
             (await galleries.CreateAsync(request, ct)).ToResult())
             .WithName("CreateViewGallery").Produces<ViewGalleryDto>(StatusCodes.Status201Created);

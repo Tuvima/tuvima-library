@@ -211,8 +211,21 @@ public sealed partial class EngineApiClient
             AddQuery(query, "tag", tag.ToString("D"));
         }
 
-        AddQuery(query, "correspondent", documents.CorrespondentId?.ToString("D"));
-        AddQuery(query, "docType", documents.DocumentTypeId?.ToString("D"));
+        if (documents.AnyTag && documents.TagIds is { Count: > 1 })
+        {
+            AddQuery(query, "anyTag", "true");
+        }
+
+        foreach (var id in documents.CorrespondentIds ?? (documents.CorrespondentId is { } c ? [c] : []))
+        {
+            AddQuery(query, "correspondent", id.ToString("D"));
+        }
+
+        foreach (var id in documents.DocumentTypeIds ?? (documents.DocumentTypeId is { } t ? [t] : []))
+        {
+            AddQuery(query, "docType", id.ToString("D"));
+        }
+
         AddQuery(query, "docFrom", documents.DateFrom?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         AddQuery(query, "docTo", documents.DateTo?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         AddQuery(query, "filing", documents.FilingState);
@@ -233,6 +246,9 @@ public sealed partial class EngineApiClient
         AddQuery(query, "scopeProfileId", options.Scope.CarriesProfileId()
             ? options.ScopeProfileId?.ToString("D") : null);
         AddQuery(query, "q", options.Search?.Trim());
+        AddQuery(query, "from", options.From?.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        AddQuery(query, "to", options.To?.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        AddQuery(query, "missing", options.IncludeMissing ? "true" : null);
         foreach (var kind in options.Kinds ?? [])
         {
             AddQuery(query, "kind", kind);
@@ -426,6 +442,10 @@ public sealed partial class EngineApiClient
         PostAsync<ViewSharedContributionRevisionRequest, ViewSharedContributionDto>("POST /view/shared/contributions/{id}/retry", $"/view/shared/contributions/{contributionId:D}/retry", new(expectedRevision), ct: ct);
     public Task<ViewSharedContributionDto?> AddViewItemsDirectlyToSharedLibraryAsync(ViewSharedDirectAddRequest request, CancellationToken ct = default) =>
         PostAsync<ViewSharedDirectAddRequest, ViewSharedContributionDto>("POST /view/shared/items/direct", "/view/shared/items/direct", request, ct: ct);
+    public Task<ViewGalleryPreviewDto?> PreviewViewGalleryAsync(ViewGalleryPreviewRequest request, CancellationToken ct = default) =>
+        PostAsync<ViewGalleryPreviewRequest, ViewGalleryPreviewDto>("POST /view/galleries/preview", "/view/galleries/preview", request, ct: ct);
+    public Task<ViewGalleryOrderDto?> ReorderViewGalleriesAsync(ViewGalleryOrderRequest request, CancellationToken ct = default) =>
+        PostAsync<ViewGalleryOrderRequest, ViewGalleryOrderDto>("POST /view/galleries/order", "/view/galleries/order", request, ct: ct);
     public Task<ViewGalleryListResponse?> GetViewGalleriesAsync(CancellationToken ct = default) =>
         GetAsync<ViewGalleryListResponse>("GET /view/galleries", "/view/galleries", ct: ct);
     public Task<ViewGalleryDto?> GetViewGalleryAsync(Guid galleryId, CancellationToken ct = default) =>

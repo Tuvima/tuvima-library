@@ -161,4 +161,7 @@ public sealed record ViewDocumentFilterDto(
     [property: JsonPropertyName("date_to")] DateOnly? DateTo = null,
     [property: JsonPropertyName("filing_state")] string? FilingState = null,
     [property: JsonPropertyName("fields")] IReadOnlyList<ViewDocumentFieldFilterDto>? Fields = null,
-    [property: JsonPropertyName("sort")] string? Sort = null);
+    [property: JsonPropertyName("sort")] string? Sort = null,
+    [property: JsonPropertyName("correspondent_ids")] IReadOnlyList<Guid>? CorrespondentIds = null,
+    [property: JsonPropertyName("document_type_ids")] IReadOnlyList<Guid>? DocumentTypeIds = null,
+    [property: JsonPropertyName("any_tag")] bool AnyTag = false);

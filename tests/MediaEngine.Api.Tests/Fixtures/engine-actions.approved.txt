@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1213 actions
+# 1215 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -1031,6 +1031,8 @@ POST	/view/faces/groups/{personId:guid}/merge	policy authenticated_user	-
 POST	/view/faces/groups/{personId:guid}/name	policy authenticated_user	-
 POST	/view/faces/groups/{personId:guid}/reject	policy authenticated_user	-
 POST	/view/galleries	policy authenticated_user	-
+POST	/view/galleries/order	policy authenticated_user	-
+POST	/view/galleries/preview	policy authenticated_user	-
 POST	/view/galleries/{id:guid}/items	policy authenticated_user	-
 POST	/view/items/edit	policy authenticated_user	-
 POST	/view/items/{id:guid}/archive	policy authenticated_user	-

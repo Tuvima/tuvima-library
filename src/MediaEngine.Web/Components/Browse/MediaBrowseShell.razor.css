@@ -209,6 +209,12 @@
     flex-wrap: nowrap;
 }
 
+/* Keep available width independent of which selectors are currently collapsed. */
+.browse-shell__filter-selects:has(tl-adaptive-filters) {
+    flex: 1 1 0;
+    min-width: min(100%, 10rem);
+}
+
 .browse-shell__filter-selects ::deep .app-field__label {
     margin: 0 0 5px 2px;
     color: var(--tl-text-secondary);

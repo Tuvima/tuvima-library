@@ -132,15 +132,15 @@ public sealed class TouchReorderRulesTests
     }
 
     [Fact]
-    public void MoveUpAndMoveDownDoNotCrossTheEdgeBetweenPinnedAndOtherPlaylists()
+    public void MoveUpAndMoveDownCanCrossTheFormerPinBoundary()
     {
         var pinned = Guid.NewGuid();
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
         var shown = new[] { Playlist(pinned, pinned: true), Playlist(first), Playlist(second) };
 
-        Assert.False(ListenPlaylistOrderState.CanMoveWithinGroup(shown, pinned, 1));
-        Assert.False(ListenPlaylistOrderState.CanMoveWithinGroup(shown, first, -1));
+        Assert.True(ListenPlaylistOrderState.CanMoveWithinGroup(shown, pinned, 1));
+        Assert.True(ListenPlaylistOrderState.CanMoveWithinGroup(shown, first, -1));
         Assert.True(ListenPlaylistOrderState.CanMoveWithinGroup(shown, first, 1));
     }
 }

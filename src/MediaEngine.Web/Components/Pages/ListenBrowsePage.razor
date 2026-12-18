@@ -74,7 +74,6 @@
                            OnRename="RenamePlaylistWindowAsync"
                            OnEditDetails="EditPlaylistDetailsAsync"
                            OnDuplicate="DuplicatePlaylistAsync"
-                           OnTogglePin="TogglePlaylistPinAsync"
                            OnDelete="DeletePlaylistWithAskAsync"
                            OnMoveUp="MovePlaylistUpAsync"
                            OnMoveDown="MovePlaylistDownAsync" />
@@ -85,8 +84,11 @@
                              OnRename="RenamePlaylistWindowAsync"
                              OnEditDetails="EditPlaylistDetailsAsync"
                              OnDuplicate="DuplicatePlaylistAsync"
-                             OnTogglePin="TogglePlaylistPinAsync"
                              OnDelete="DeletePlaylistWithAskAsync"
+                             OnMoveUp="MovePlaylistUpAsync"
+                             OnMoveDown="MovePlaylistDownAsync"
+                             CanMoveUp="@(ListenPlaylistOrderState.CanMoveWithinGroup(_playlists, railMenu.Playlist.Id, -1))"
+                             CanMoveDown="@(ListenPlaylistOrderState.CanMoveWithinGroup(_playlists, railMenu.Playlist.Id, 1))"
                              OnReorder="@ReorderCallback(railMenu)"
                              Class="media-section-shell__manage-menu" />
     </PlaylistMenu>
@@ -145,7 +147,6 @@
                 new(L["Glossary_Favorites"].Value, "/listen/music/playlists/system/favorite-songs", AppMaterialIcons.Outlined.FavoriteBorder),
             };
             playlistItems.AddRange(_playlists
-                .Take(12)
                 .Select(playlist => new MediaSectionNavigationItem(
                     playlist.Name,
                     $"/listen/music/playlists/{playlist.Id:D}",
@@ -157,8 +158,6 @@
                         "playlist",
                         IsSmart: IsSmartPlaylist(playlist),
                         Playlist: playlist))));
-            // The sidebar lists the first twelve (pinned ones first); See all opens the Playlists page with every playlist (spec listen-playlists WP3).
-            playlistItems.Add(new(L["PlaylistTiles_SeeAll"].Value, ListenNavigation.PlaylistsRoute, AppMaterialIcons.Outlined.QueueMusic, Exact: true));
 
             var musicTab = MusicTab;
             var navigationGroups = new List<MediaSectionNavigationGroup>
@@ -198,7 +197,7 @@
                     L["ListenPage_PlaylistName"].Value,
                     new ManualPlaylistCreateTarget(),
                     new SmartPlaylistCreateTarget(),
-                    new NewPlaylistNavigationDropTarget())));
+                    new NewPlaylistNavigationDropTarget()), $"playlists-{_activeProfileId:D}"));
             return navigationGroups;
         }
     }
@@ -292,11 +291,10 @@
             _activeProfile = await Orchestrator.GetActiveProfileAsync();
             _activeProfileId = _activeProfile?.Id;
             _playlistNavigationConfig = _activeProfile?.NavigationConfig;
-            _playlistOrder = ListenPlaylistOrderState.Read(_playlistNavigationConfig);
-            // Pinned playlists first, then the profile's own order (spec listen-playlists D3).
-            _playlists = ListenPlaylistOrderState.Order(
-                (await ApiClient.GetManagedCollectionsAsync(_activeProfileId)).Where(MediaTileComposerService.IsUserVisiblePlaylist),
-                _playlistOrder);
+            var visible = (await ApiClient.GetManagedCollectionsAsync(_activeProfileId))
+                .Where(MediaTileComposerService.IsUserVisiblePlaylist).ToList();
+            _playlistOrder = ListenPlaylistOrderState.InitialOrder(_playlistNavigationConfig, visible);
+            _playlists = ListenPlaylistOrderState.Order(visible, _playlistOrder);
         }
         catch (Exception ex)
         {
@@ -480,12 +478,12 @@
     private async Task<bool> ReorderPlaylistAsync(MediaSectionNavigationReorderEvent reorderEvent)
     {
         _notice = null;
-        var orderedIds = _playlists.Select(playlist => playlist.Id).ToList();
-        List<Guid> updatedOrder;
-        var moved = reorderEvent.BeforeContainerId is { } targetId
-            ? ListenPlaylistOrderState.TryMoveBefore(orderedIds, reorderEvent.Management.ContainerId, targetId, out updatedOrder!)
-            : ListenPlaylistOrderState.TryMoveByOffset(orderedIds, reorderEvent.Management.ContainerId, reorderEvent.Direction, out updatedOrder!);
-        return moved && await SavePlaylistOrderAsync(updatedOrder);
+        if (!_playlists.Select(playlist => playlist.Id).SequenceEqual(reorderEvent.ExpectedIds))
+        {
+            ShowNotice(L["ListenBrowsePage_ThePlaylistOrderCouldNot"].Value, AppUiTone.Error);
+            return false;
+        }
+        return await SavePlaylistOrderAsync(reorderEvent.OrderedIds.ToList());
     }
 
     // The tile's "..." menu (the Playlists page in Manual order): one place earlier or later in the order this profile keeps (spec listen-playlists D3).

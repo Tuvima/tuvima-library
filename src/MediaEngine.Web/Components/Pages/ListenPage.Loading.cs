@@ -59,7 +59,6 @@ public partial class ListenPage
             _activeProfile = profile;
             _activeProfileId = profile?.Id;
             _playlistNavigationConfig = profile?.NavigationConfig;
-            _playlistOrder = ListenPlaylistOrderState.Read(profile?.NavigationConfig);
 
             var shouldLoadListenHub = IsListenHub;
             var shouldLoadMusicBrowseData = IsMusicMode && !shouldLoadListenHub;
@@ -172,6 +171,8 @@ public partial class ListenPage
 
             _managedCollections.Clear();
             _managedCollections.AddRange(collectionsTask.Result);
+            _playlistOrder = ListenPlaylistOrderState.InitialOrder(_playlistNavigationConfig,
+                _managedCollections.Where(MediaTileComposerService.IsUserVisiblePlaylist));
 
             var favoriteRead = ++_favoriteRead;
             var favorites = await LoadFavoriteSongIdsAsync(ct);

@@ -48,7 +48,7 @@ public sealed class CollectionsHubTests
         Assert.Contains("new(People, \"People\", \"/collections/people\", AppMaterialIcons.Outlined.People)", configurationSource, StringComparison.Ordinal);
         Assert.Contains("new(\"Browse library\"", configurationSource, StringComparison.Ordinal);
         Assert.Contains("new(\"Shortcuts\"", configurationSource, StringComparison.Ordinal);
-        Assert.Contains("GetCollectionCatalogAsync", source, StringComparison.Ordinal);
+        Assert.Contains("GetVisibilityCatalogAsync", source, StringComparison.Ordinal);
         Assert.DoesNotContain("GetContributorShelvesAsync", source, StringComparison.Ordinal);
         Assert.Contains("GetContentGroupsAsync", source, StringComparison.Ordinal);
         Assert.DoesNotContain("GetSystemViewGroupsAsync", source, StringComparison.Ordinal);

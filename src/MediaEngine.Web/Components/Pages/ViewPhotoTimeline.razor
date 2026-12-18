@@ -20,7 +20,7 @@
         <section class="view-date-group" aria-labelledby="@DayId(day.Key)"><div class="view-date-group__heading"><AppRowButton Bare Type="button" Class="@($"view-date-group__select is-{groupState}")" role="checkbox" aria-checked="@groupState" AriaLabel="@($"{(selectedCount == ids.Count ? "Clear" : "Select")} all {(SelectEntireDate ? "matching" : $"{ids.Count} loaded")} items from {day.Key:MMMM d}")" OnClick="@(_ => OnSelectDateGroup.InvokeAsync(ids))"><span aria-hidden="true"></span></AppRowButton><h3 id="@DayId(day.Key)">@day.Key.ToString("dddd, MMM d", CultureInfo.CurrentCulture)</h3></div><div class="view-grid"><JustifiedGalleryLayout />
         @foreach (var item in day)
         {
-            <article @key="item.Id" class="@TileClass(item)" @attributes="@TileAttributes(item)" @ondragstart="@(_ => OnDragStarted.InvokeAsync(item.Id))" @ondragend="@(_ => OnDragEnded.InvokeAsync())">
+            <article @key="item.Id" data-timeline-id="@item.Id" class="@TileClass(item)" @attributes="@TileAttributes(item)" @ondragstart="@(_ => OnDragStarted.InvokeAsync(item.Id))" @ondragend="@(_ => OnDragEnded.InvokeAsync())">
                 @if (SelectMode)
                 {
                     @* Select mode: the whole tile is the control. A tap toggles it and Space does the same on the focused tile, because it is a native button. *@

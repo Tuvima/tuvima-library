@@ -87,7 +87,6 @@
                                                  OnRename="OnRename"
                                                  OnEditDetails="OnEditDetails"
                                                  OnDuplicate="OnDuplicate"
-                                                 OnTogglePin="OnTogglePin"
                                                  OnDelete="OnDelete"
                                                  OnMoveUp="@(CanReorder ? EventCallback.Factory.Create<ManagedCollectionViewModel>(this, MoveUpAsync) : default)"
                                                  OnMoveDown="@(CanReorder ? EventCallback.Factory.Create<ManagedCollectionViewModel>(this, MoveDownAsync) : default)"
@@ -111,7 +110,7 @@
     private AppSeverity _noticeSeverity = AppSeverity.Info;
     private SongDragDropService? _drops;
 
-    /// <summary>The playlists in the order this profile keeps them (pinned first); Sort changes only what this page draws.</summary>
+    /// <summary>The playlists in the order this profile keeps them; Sort changes only what this page draws.</summary>
     [Parameter] public IReadOnlyList<ManagedCollectionViewModel> Playlists { get; set; } = [];
 
     /// <summary>True while the playlists are being read: skeleton tiles.</summary>
@@ -142,7 +141,6 @@
     [Parameter] public EventCallback<ManagedCollectionViewModel> OnRename { get; set; }
     [Parameter] public EventCallback<ManagedCollectionViewModel> OnEditDetails { get; set; }
     [Parameter] public EventCallback<ManagedCollectionViewModel> OnDuplicate { get; set; }
-    [Parameter] public EventCallback<ManagedCollectionViewModel> OnTogglePin { get; set; }
     [Parameter] public EventCallback<ManagedCollectionViewModel> OnDelete { get; set; }
 
     /// <summary>
@@ -160,8 +158,6 @@
 
     private bool CanReorder => _sort == PlaylistTileSort.Manual && Playlists.Count > 1 && (OnMoveUp.HasDelegate || OnMoveDown.HasDelegate);
 
-    // A move that would change nothing on screen is greyed: the first tile, the last tile, and the edge between pinned and other playlists
-    // (pinned ones always come first).
     private bool CanMove(ManagedCollectionViewModel playlist, int direction)
         => ListenPlaylistOrderState.CanMoveWithinGroup(Playlists, playlist.Id, direction);
 

@@ -123,7 +123,6 @@ public partial class ListenPage : IDisposable, IAsyncDisposable
     private string? _lastPersistedArtistName;
     private HashSet<Guid> _selectedTrackIds = [];
     private HashSet<Guid> _draggingTrackIds = [];
-    private bool _playlistsExpanded = true;
     private string? _playlistNavigationConfig;
     private List<Guid> _playlistOrder = [];
     private Guid? _draggingPlaylistId;

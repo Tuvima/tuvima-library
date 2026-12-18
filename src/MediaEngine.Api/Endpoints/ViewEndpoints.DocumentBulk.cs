@@ -47,8 +47,9 @@ public static partial class ViewEndpoints
 
         group.MapGet("/documents/export", async (HttpContext http, string? scope, Guid? scopeProfileId,
             string? q, Guid? galleryId, string? lifecycle,
-            Guid[]? tag, Guid? correspondent, Guid? docType, DateOnly? docFrom, DateOnly? docTo,
+            Guid[]? tag, Guid[]? correspondent, Guid[]? docType, bool? anyTag, DateOnly? docFrom, DateOnly? docTo,
             string? filing, string[]? field, string? docSort,
+            [FromQuery(Name = "added_by")] Guid[]? addedBy, [FromQuery(Name = "source")] Guid[]? source,
             IViewRequestProfileContext identity, IViewProfileRepository preferences,
             IViewResourceAuthorizationService authorization, IViewQueryOrchestrator queries,
             IViewCatalogueRepository catalogue, IViewScopeResolver resolver, CancellationToken ct) =>
@@ -70,7 +71,7 @@ public static partial class ViewEndpoints
                 var requested = authority.ActiveProfileId is { } profileId
                     ? await GetScopeAsync(profileId, scope, scopeProfileId, preferences, ct)
                     : ParseScope(scope, scopeProfileId);
-                var documentFilter = BuildDocumentFilter(tag, correspondent, docType, docFrom, docTo, filing, field, docSort);
+                var documentFilter = BuildDocumentFilter(tag, correspondent, docType, docFrom, docTo, filing, field, docSort, anyTag == true);
                 var items = new List<LocalAssetDto>();
                 string? cursor = null;
                 bool more;
@@ -78,7 +79,9 @@ public static partial class ViewEndpoints
                 {
                     var result = await queries.QueryAsync(new ViewAssetQueryRequest(
                         requested, 500, cursor, q, allowedKinds, GalleryId: galleryId,
-                        Lifecycle: ParseLifecycle(lifecycle), DocumentFilter: documentFilter), ct);
+                        Lifecycle: ParseLifecycle(lifecycle), DocumentFilter: documentFilter,
+                        AddedByProfileIds: addedBy is { Length: > 0 } ? addedBy : null,
+                        SourceIds: source is { Length: > 0 } ? source : null), ct);
                     if (result.Page is null)
                     {
                         return Access(result.Outcome);

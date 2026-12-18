@@ -81,18 +81,18 @@
             var actions = new List<DetailAction>();
             if (EpisodeInformation.HasDelegate)
             {
-                actions.Add(new() { Key = "episode-info", Label = "Episode information", Icon = "info" });
+                actions.Add(new() { Key = "episode-info", Label = L["Episode_Information"].Value, Icon = "info" });
                 if (EditorDeviceRule.CanEditItems(DeviceContext, Services.GetService<DashboardSessionAccessor>()))
-                    actions.Add(new() { Key = "episode-versions", Label = "Mobile version", Icon = "download" });
+                    actions.Add(new() { Key = "episode-versions", Label = L["Episode_MobileVersion"].Value, Icon = "download" });
             }
             else if (OnHome)
             {
-                actions.Add(new() { Key = "home-remove", Label = "Remove from Home", Icon = "home" });
+                actions.Add(new() { Key = "home-remove", Label = L["Home_Remove"].Value, Icon = "home" });
             }
             else if (Item.CanManageVisibility)
-                actions.AddRange(CollectionPresentationDialog.Actions(Item));
+                actions.AddRange(CollectionPresentationDialog.Actions(Item, L));
             if (!OnHome && _removedFromHome)
-                actions.Add(new() { Key = "home-restore", Label = "Show on Home", Icon = "home" });
+                actions.Add(new() { Key = "home-restore", Label = L["Home_Show"].Value, Icon = "home" });
             // A Continue tile plays when tapped, so its page is one row away (D8): named by what it is.
             if (IsContinue)
             {
@@ -255,9 +255,9 @@
             {
                 if (await Services.GetRequiredService<IEngineApiClient>().SetHomeExclusionAsync(Item.Id, action.Key == "home-remove"))
                     Nav.Refresh(forceReload: true);
-                else _notice = "Could not save your change.";
+                else _notice = L["Home_ChangeFailed"].Value;
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { _notice = "Could not save your change."; }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { _notice = L["Home_ChangeFailed"].Value; }
             return;
         }
         if (action.Key == GoToKey)

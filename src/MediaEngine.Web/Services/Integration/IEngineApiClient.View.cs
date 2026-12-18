@@ -89,6 +89,8 @@ public partial interface IEngineApiClient
     Task<ViewSharedContributionDto?> DecideViewSharedContributionAsync(Guid contributionId, ViewSharedContributionDecisionRequest request, CancellationToken ct = default);
     Task<ViewSharedContributionDto?> RetryViewSharedContributionAsync(Guid contributionId, int expectedRevision, CancellationToken ct = default);
     Task<ViewSharedContributionDto?> AddViewItemsDirectlyToSharedLibraryAsync(ViewSharedDirectAddRequest request, CancellationToken ct = default);
+    Task<ViewGalleryPreviewDto?> PreviewViewGalleryAsync(ViewGalleryPreviewRequest request, CancellationToken ct = default);
+    Task<ViewGalleryOrderDto?> ReorderViewGalleriesAsync(ViewGalleryOrderRequest request, CancellationToken ct = default);
     Task<ViewGalleryListResponse?> GetViewGalleriesAsync(CancellationToken ct = default);
     Task<ViewGalleryDto?> GetViewGalleryAsync(Guid galleryId, CancellationToken ct = default);
     Task<ViewGalleryDto?> CreateViewGalleryAsync(ViewGalleryRequest request, CancellationToken ct = default);

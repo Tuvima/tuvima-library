@@ -22,6 +22,7 @@ public static class TuvimaDisplayServiceCollectionExtensions
     public static IServiceCollection AddTuvimaDisplay(this IServiceCollection services)
     {
         services.AddSingleton<IByteStreamer, ByteStreamer>();
+        services.AddSingleton<CollectionPresentationRepository>();
         services.AddTuvimaDisplayArea();
         services.AddApiReadServices();
         services.AddSingleton<ILibraryItemCurationRepository, LibraryItemCurationRepository>();

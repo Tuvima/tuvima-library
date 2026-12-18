@@ -655,6 +655,73 @@ public sealed class ViewGalleryRepository(IDatabaseConnection database) : IViewG
         row.SmartRuleJson, row.CoverItemId, row.SortOrder, row.ItemCount,
         DateTimeOffset.Parse(row.CreatedAt), DateTimeOffset.Parse(row.UpdatedAt), row.SoundtrackPlaylistId);
 
+    public Task<bool> ReorderAsync(Guid ownerId, IReadOnlyList<Guid> expected, IReadOnlyList<Guid> ordered, CancellationToken ct) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+        {
+            var current = connection.Query<GalleryRow>(new CommandDefinition("""
+                SELECT id AS Id, name AS Name, sort_order AS SortOrder, gallery_kind AS GalleryKind, smart_rule_json AS SmartRuleJson
+                FROM view_galleries WHERE owner_profile_id = @ownerId
+                """, new { ownerId }, transaction, cancellationToken: token))
+                .Where(row => row.GalleryKind != "smart" || !ViewSmartGalleryRules.IsDocumentView(row.SmartRuleJson))
+                .OrderBy(row => row.SortOrder).ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Id)
+                .Select(row => row.Id).ToList();
+            if (!current.SequenceEqual(expected) || ordered.Count != current.Count || !current.ToHashSet().SetEquals(ordered))
+            {
+                return false;
+            }
+
+            connection.Execute(new CommandDefinition("""
+                UPDATE view_galleries SET sort_order = @position WHERE owner_profile_id = @ownerId AND id = @id
+                """, ordered.Select((id, position) => new { id, position, ownerId }), transaction, cancellationToken: token));
+            return true;
+        }, ct);
+
+    public Task<(int Count, List<(Guid LibraryId, Guid Id)> Samples)> PreviewMatchesAsync(Guid spaceId, string rule, bool includeDocuments, IReadOnlyCollection<string>? blockedKinds, CancellationToken ct)
+    {
+        using var connection = database.CreateConnection();
+        var samples = new List<(Guid LibraryId, Guid Id)>();
+        var count = CountMatches(connection, spaceId, rule, includeDocuments, blockedKinds, ct, samples);
+        return Task.FromResult((count, samples));
+    }
+
+    private static int CountMatches(System.Data.IDbConnection connection, Guid spaceId, string rule, bool includeDocuments,
+        IReadOnlyCollection<string>? blockedKinds, CancellationToken ct,
+        List<(Guid LibraryId, Guid Id)>? samples = null)
+    {
+        var compiled = LocalAssetSmartRuleSqlCompiler.Compile(
+            ViewSmartGalleryRules.Parse(rule));
+        var parameters = new DynamicParameters();
+        parameters.Add("SmartSpaceId", GuidSql.ToBlob(spaceId), System.Data.DbType.Binary);
+        parameters.Add("SmartIncludeDocuments", includeDocuments ? 1 : 0);
+        parameters.Add("SmartHasBlockedKinds", blockedKinds is { Count: > 0 } ? 1 : 0);
+        parameters.Add("SmartBlockedKinds", blockedKinds is { Count: > 0 } ? blockedKinds.ToArray() : new[] { "photos" });
+        parameters.AddDynamicParams(compiled.Parameters);
+        var matches = $$"""
+              FROM local_items li
+              LEFT JOIN local_item_metadata lm ON lm.item_id = li.id
+             WHERE li.personal_space_id = @SmartSpaceId
+               AND li.hidden = 0
+               AND li.archived_at IS NULL
+               AND li.trashed_at IS NULL
+               AND li.missing_since IS NULL
+               AND (@SmartIncludeDocuments = 1 OR li.media_kind <> 'document')
+               AND (@SmartHasBlockedKinds = 0 OR li.content_kind IS NULL OR li.content_kind NOT IN @SmartBlockedKinds)
+               AND ({{compiled.Predicate}})
+            """;
+        if (samples is null)
+        {
+            return connection.ExecuteScalar<int>(new CommandDefinition("SELECT COUNT(1) " + matches, parameters, cancellationToken: ct));
+        }
+
+        // Count and sample the same authorized rows in one SQLite read snapshot.
+        var rows = connection.Query<(Guid LibraryId, Guid Id, int Total)>(new CommandDefinition(
+            "SELECT li.library_id, li.id, COUNT(*) OVER () " + matches +
+            " ORDER BY COALESCE(li.captured_at, li.created_at) DESC, li.id DESC LIMIT 6",
+            parameters, cancellationToken: ct)).ToList();
+        samples.AddRange(rows.Select(row => (row.LibraryId, row.Id)));
+        return rows.FirstOrDefault().Total;
+    }
+
     private static ViewGallery MapWithDynamicCount(
         System.Data.IDbConnection connection,
         GalleryRow row,
@@ -670,27 +737,7 @@ public sealed class ViewGalleryRepository(IDatabaseConnection database) : IViewG
 
         try
         {
-            var compiled = LocalAssetSmartRuleSqlCompiler.Compile(
-                ViewSmartGalleryRules.Parse(gallery.SmartRuleJson));
-            var parameters = new DynamicParameters();
-            parameters.Add("SmartSpaceId", GuidSql.ToBlob(gallery.PersonalSpaceId), System.Data.DbType.Binary);
-            parameters.Add("SmartIncludeDocuments", includeDocuments ? 1 : 0);
-            parameters.Add("SmartHasBlockedKinds", blockedKinds is { Count: > 0 } ? 1 : 0);
-            parameters.Add("SmartBlockedKinds", blockedKinds is { Count: > 0 } ? blockedKinds.ToArray() : new[] { "photos" });
-            parameters.AddDynamicParams(compiled.Parameters);
-            var count = connection.ExecuteScalar<int>(new CommandDefinition($$"""
-                SELECT COUNT(1)
-                  FROM local_items li
-                  LEFT JOIN local_item_metadata lm ON lm.item_id = li.id
-                 WHERE li.personal_space_id = @SmartSpaceId
-                   AND li.hidden = 0
-                   AND li.archived_at IS NULL
-                   AND li.trashed_at IS NULL
-                   AND li.missing_since IS NULL
-                   AND (@SmartIncludeDocuments = 1 OR li.media_kind <> 'document')
-                   AND (@SmartHasBlockedKinds = 0 OR li.content_kind IS NULL OR li.content_kind NOT IN @SmartBlockedKinds)
-                   AND ({{compiled.Predicate}});
-                """, parameters, cancellationToken: ct));
+            var count = CountMatches(connection, gallery.PersonalSpaceId, gallery.SmartRuleJson, includeDocuments, blockedKinds, ct);
             return gallery with { ItemCount = count };
         }
         catch (ArgumentException)
