@@ -54,7 +54,10 @@ public sealed class ResponsivePwaGuardrailTests
         Assert.Contains("html[data-form-factor=\"phone\"] .layout-shell__appbar .tl-toolbar {", collapseRule, StringComparison.Ordinal);
         Assert.Equal(collapse, global.LastIndexOf(collapsedColumns, StringComparison.Ordinal));
 
-        // At 840px and under, the logo and the icons keep their own width and the labels take what is left.
+        // At 960px the labels previously ran into the actions. Switch the grid and wordmark
+        // together at the desktop breakpoint, before the action group runs out of room.
+        const string compactWidth = "@media (max-width: 1180px)";
+        Assert.Contains(compactWidth + " {\n    html:not([data-form-factor=\"phone\"]) .layout-shell__appbar .tl-toolbar {", global, StringComparison.Ordinal);
         var compact = global[global.IndexOf("html:not([data-form-factor=\"phone\"]) .layout-shell__appbar .tl-toolbar {", StringComparison.Ordinal)..];
         compact = compact[..compact.IndexOf('}', StringComparison.Ordinal)];
         Assert.Contains("--shell-topbar-columns: auto minmax(0, 1fr) auto;", compact, StringComparison.Ordinal);
@@ -63,12 +66,12 @@ public sealed class ResponsivePwaGuardrailTests
         // The same width swaps the wordmark for the icon logo and lets the labels scroll inside their own column.
         Assert.Contains("layout-shell__brand-icon-shell--compact", markup, StringComparison.Ordinal);
         var shellCompact = layout[layout.IndexOf(".layout-shell__brand-icon-shell--compact {\n    display: none;", StringComparison.Ordinal)..];
-        shellCompact = shellCompact[shellCompact.IndexOf("@media (max-width: 840px)", StringComparison.Ordinal)..];
+        shellCompact = shellCompact[shellCompact.IndexOf(compactWidth, StringComparison.Ordinal)..];
         Assert.Contains(".layout-shell__brand-lockup {\n        display: none;", shellCompact, StringComparison.Ordinal);
         Assert.Contains("justify-content: safe center;", shellCompact, StringComparison.Ordinal);
         Assert.Contains("overflow-x: auto;", shellCompact, StringComparison.Ordinal);
 
-        // The account button is the avatar alone there, so a long display name cannot push into the labels.
+        // At 840px and below the account button is the avatar alone, so a long display name cannot push into the labels.
         var accountCompact = account[account.IndexOf("@media (max-width: 840px)", StringComparison.Ordinal)..];
         Assert.Contains(".top-nav-account-menu__trigger-copy {\n        display: none;", accountCompact, StringComparison.Ordinal);
     }
