@@ -21,6 +21,27 @@ public sealed class NativeClientContractFixtureTests
     };
 
     [Fact]
+    public void CameraBackupFixtures_BindTheOriginalToTheConfirmedOwnerAndRevision()
+    {
+        var state = Read<BackupChoiceDto>("view-backup.json");
+        var file = Read<ViewTransferRequest>("view-transfer-start.json");
+        var receipt = Read<ViewTransferDto>("view-transfer-receipt.json");
+        Assert.True(state.Confirmed);
+        Assert.Null(state.DefaultProfileId);
+        Assert.Equal(state.ProfileId, file.ProfileId);
+        Assert.NotEqual(Assert.Single(state.Profiles, person => person.IsActive).ProfileId, file.ProfileId);
+        Assert.Equal(state.Revision, file.Revision);
+        Assert.True(receipt.Complete);
+        Assert.Equal(file.TotalBytes, receipt.Offset);
+        Assert.Equal(64, file.Sha256.Length);
+        Assert.Equal(file.Sha256, receipt.Sha256);
+        Assert.NotEqual(Guid.Empty, Assert.IsType<ViewUploadResponseDto>(receipt.Result).ItemId);
+        AssertSameWireNames("view-backup.json", state);
+        AssertSameWireNames("view-transfer-start.json", file);
+        AssertSameWireNames("view-transfer-receipt.json", receipt);
+    }
+
+    [Fact]
     public void CheckedInV1Fixtures_MatchThePublishedContractTypes()
     {
         var discovery = Read<TuvimaDiscoveryResponse>("discovery.json");

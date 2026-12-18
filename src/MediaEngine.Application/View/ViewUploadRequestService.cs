@@ -2,6 +2,7 @@ using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Application.Security;
 using MediaEngine.Contracts.LocalAssets;
+using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 
@@ -20,7 +21,29 @@ internal sealed class ViewUploadRequestService(
     PhoneBackupProfileService backup,
     IViewProfileRepository policies)
 {
-    public async Task<ViewOutcome<ViewUploadResponseDto>> UploadAsync(string fileName, long length, Func<Stream> openRead, CancellationToken ct)
+    internal static SemaphoreSlim DestinationGate(Guid phone) => PhoneBackupProfileService.Gate(phone);
+
+    internal async Task<bool> MatchesDestinationAsync(RequestAuthority actor, Guid profile, Guid target, long revision, CancellationToken ct) =>
+        (await backup.ResolveUploadTargetAsync(actor, profile, ct, revision)).ProfileId == target;
+
+    internal Task PrepareSpaceAsync(Guid profile, CancellationToken ct) => storage.EnsurePersonalSpaceAsync(profile, ct);
+
+    internal static bool SupportsTransfer(string name) =>
+        ViewLibraryService.OwnKindOfFileName(name) is ViewContentKinds.Photos or ViewContentKinds.PersonalVideos;
+
+    internal async Task<bool> MayTransferAsync(string name, bool native, Guid profile, Guid target, CancellationToken ct)
+    {
+        if (!storage.CanReceiveTransfer(native) || !SupportsTransfer(name))
+        {
+            return false;
+        }
+        var kind = ViewLibraryService.OwnKindOfFileName(name)!;
+        var policy = await policies.GetPolicyAsync(target, ct);
+        return policy.ViewEnabled && !policy.BlockedContentKinds.Contains(kind) &&
+            (target == profile || !(await policies.GetPolicyAsync(profile, ct)).BlockedContentKinds.Contains(kind));
+    }
+
+    public async Task<ViewOutcome<ViewUploadResponseDto>> UploadAsync(string fileName, long length, Func<Stream> openRead, CancellationToken ct, long? backupRevision = null)
     {
         var authority = await identity.ResolveAuthorityAsync(ct);
         if (authority.ActiveProfileId is not { } profileId)
@@ -38,8 +61,13 @@ internal sealed class ViewUploadRequestService(
 
         // A paired phone can browse as anyone in the household, so its backups always go to the one person
         // chosen for it, never to whoever it is browsing as. Browser uploads keep using the signed-in person.
+        if (PhoneBackupProfileService.IsPairedApp(authority) && backupRevision is null)
+        {
+            return ViewOutcome.Forbid();
+        }
+
         var requesterProfileId = profileId;
-        var target = await backup.ResolveUploadTargetAsync(authority, profileId, ct);
+        var target = await backup.ResolveUploadTargetAsync(authority, profileId, ct, backupRevision);
         if (target.ProfileId is not { } targetProfileId)
         {
             return ViewOutcome.Conflict(PhoneBackupProfileService.ChooseBackupProfileCode,
@@ -89,7 +117,7 @@ internal sealed class ViewUploadRequestService(
             // someone else's space.
             if (ViewLibraryService.OwnKindOfFileName(fileName) is ViewContentKinds.Photos or ViewContentKinds.PersonalVideos)
             {
-                var filed = await filer.FileUploadAsync(profileId, fileName, input, requesterProfileId, ct);
+                var filed = await filer.FileUploadAsync(profileId, fileName, input, requesterProfileId, ct, mobile: backupRevision.HasValue);
                 return filed.Outcome switch
                 {
                     IntakeOutcomes.Rejected => ViewOutcome.Unprocessable(

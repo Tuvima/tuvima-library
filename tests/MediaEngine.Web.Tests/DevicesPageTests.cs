@@ -237,6 +237,45 @@ public sealed class DevicesPageTests : AsyncBunitContext
     }
 
     [Fact]
+    public void OnlyCapablePhonesOfferHouseholdScopedBackupChoicesToAdministrators()
+    {
+        SignIn(DevicesScope.ServerAdministrator);
+        var cut = Render<DevicesTab>();
+        var phone = cut.WaitForElement($"[data-device-row='{_handler.AnnaPhone}'] .paired-device__backup");
+        Assert.Contains("Confirm on phone", phone.TextContent, StringComparison.Ordinal);
+        var names = phone.QuerySelectorAll("option").Select(item => item.TextContent).ToArray();
+        Assert.Contains("Anna", names);
+        Assert.DoesNotContain("Mary", names);
+        Assert.Empty(cut.FindAll($"[data-device-row='{_handler.TvDevice}'] .paired-device__backup"));
+    }
+
+    [Fact]
+    public void MemberCanReadTheirPhoneDestinationWithoutAnAssignmentControl()
+    {
+        SignIn(DevicesScope.Member);
+        _handler.MemberPhone = true;
+        var cut = Render<DevicesTab>();
+        var phone = cut.WaitForElement(".paired-device__backup");
+        Assert.Contains("Owner", phone.TextContent, StringComparison.Ordinal);
+        Assert.Null(phone.QuerySelector("select"));
+    }
+
+    [Fact]
+    public void StaleReportsDoNotShowLiveProgressOrClaimTheWholeBackupFinished()
+    {
+        var cut = Render<DeviceBackupStatus>(parameters => parameters.Add(component => component.Device, new ManagedClientDeviceDto
+        {
+            BackupConfirmed = true,
+            BackupStatus = "uploading",
+            LastSeenAt = DateTimeOffset.UtcNow.AddDays(-2),
+            BackupLastVerifiedAt = DateTimeOffset.UtcNow.AddDays(-3),
+        }));
+        Assert.Contains("No recent update", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("Last file verified", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[role='progressbar']"));
+    }
+
+    [Fact]
     public void Member_SeesOnlyTheirOwnDevicesAndBrowsers_WithNoFiltersAndNoAdministratorCalls()
     {
         SignIn(DevicesScope.Member);
@@ -745,6 +784,8 @@ public sealed class DevicesPageTests : AsyncBunitContext
             };
         }
 
+        public bool MemberPhone { get; set; }
+
         private List<ManagedClientDeviceDto> Devices()
         {
             var tv = Device(TvDevice, "Living room TV", "television", "Tuvima for Roku", OwnerAccount, OwnerProfile, "Owner", HomeHousehold, TvAbilities());
@@ -752,6 +793,7 @@ public sealed class DevicesPageTests : AsyncBunitContext
             var mary = Device(MaryPhone, "Mary's phone", "mobile", "Tuvima for Android", MaryAccount, MaryProfile, "Mary", CabinHousehold);
             return Scope switch
             {
+                DevicesScope.Member when MemberPhone => [Device(Guid.NewGuid(), "Phone", "mobile", "Tuvima for iOS", OwnerAccount, OwnerProfile, "Owner", HomeHousehold)],
                 DevicesScope.Member => [tv],
                 DevicesScope.HouseholdAdministrator => [tv, anna],
                 _ => [tv, anna, mary],
@@ -785,6 +827,9 @@ public sealed class DevicesPageTests : AsyncBunitContext
             new()
             {
                 Capabilities = capabilities,
+                BackupCapable = platform == "mobile",
+                BackupProfileId = platform == "mobile" ? profile : null,
+                BacksUpTo = platform == "mobile" ? profileName : null,
                 Id = id,
                 DeviceName = name,
                 Platform = platform,

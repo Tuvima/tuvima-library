@@ -112,8 +112,7 @@ public sealed class FFmpegService : IFFmpegService
             return null;
         }
 
-        // ffprobe -v quiet -print_format json -show_format -show_streams -show_chapters
-        var args = $"-v quiet -print_format json -show_format -show_streams -show_chapters \"{filePath}\"";
+        string[] args = ["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", "-i", filePath];
         var (exit, stdout, _) = await RunProcessAsync(installation.FfprobePath!, args, ct).ConfigureAwait(false);
         if (exit != 0 || string.IsNullOrWhiteSpace(stdout))
         {

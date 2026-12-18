@@ -95,7 +95,7 @@ jobs:
         # The configuration cache is off so the passwords are never written into a cache entry.
         run: >-
           gradle --no-configuration-cache
-          :core:testDebugUnitTest
+          :core:testDebugUnitTest :mobile:testDebugUnitTest
           :mobile:assembleRelease :mobile:bundleRelease
           :tv:assembleRelease :tv:bundleRelease
 

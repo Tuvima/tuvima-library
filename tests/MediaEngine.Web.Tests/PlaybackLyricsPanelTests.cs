@@ -662,15 +662,22 @@ public sealed class PlaybackLyricsPanelTests : AsyncBunitContext
     public async Task ThePanelStaysOpenWhenTheSongChanges_AndTheLyricsStartOverForTheNewSong()
     {
         var tracksReads = 0;
-        var cut = await OpenAsync(Api([Track(_track, "local", userOwned: true)], tracksRead: _ => { Interlocked.Increment(ref tracksReads); return Task.CompletedTask; }));
+        var secondRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cut = await OpenAsync(Api([Track(_track, "local", userOwned: true)],
+            tracksRead: _ => Interlocked.Increment(ref tracksReads) == 2 ? secondRead.Task : Task.CompletedTask));
         cut.WaitForAssertion(() => Assert.Equal("synced", View(cut)));
 
         cut.Render(parameters => parameters.Add(p => p.Snapshot, Snapshot("A New Song")));
 
         cut.WaitForAssertion(() => Assert.Equal("A New Song", cut.Find(".playback-lyrics__track").TextContent));
         cut.WaitForAssertion(() => Assert.Equal(2, Volatile.Read(ref tracksReads)));
+        cut.WaitForAssertion(() => Assert.Equal("loading", View(cut)));
         Assert.NotEmpty(cut.FindAll("[data-playback-popover-panel]"));
-        Assert.Equal("synced", View(cut));
+
+        secondRead.SetResult();
+        cut.WaitForAssertion(() => Assert.Equal("synced", View(cut)));
+        Assert.Equal(2, Volatile.Read(ref tracksReads));
+        Assert.NotEmpty(cut.FindAll("[data-playback-popover-panel]"));
     }
 
     [Fact]

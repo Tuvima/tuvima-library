@@ -13,6 +13,7 @@
 <MediaViewerShell Item="@ViewerItem"
                   Capabilities="@ViewerCapabilities"
                   IsViewPlayback="true"
+                  HdrImageUrl="@(Workspace.SdrPhotosOnly ? null : AutoPreviewUrl)"
                   HasPrevious="@HasPrevious"
                   HasNext="@HasNext"
                   Galleries="@ManualGalleries"
@@ -56,6 +57,19 @@
         }
     </ContextActions>
     <InfoContent>
+        @if (Item.PhotoRange?.DynamicRange == "hdr")
+        {
+            <section class="view-viewer-info__section">
+                <div class="view-viewer-info__heading"><h3>@L["View_HdrSource"]</h3></div>
+                @if (!string.IsNullOrEmpty(AutoPreviewUrl))
+                {
+                    <AppSelect Options="@PreviewOptions" Value="@(Workspace.SdrPhotosOnly ? "sdr" : "auto")"
+                               ValueChanged="@(value => Workspace.SdrPhotosOnly = value == "sdr")"
+                               AriaLabel="@L["View_PreviewRange"].Value" />
+                }
+                <small>@L[Workspace.SdrPhotosOnly || string.IsNullOrEmpty(AutoPreviewUrl) ? "View_SdrPreview" : "View_AutoPreview"]</small>
+            </section>
+        }
         @if (Item.FileMissing)
         {
             <section class="view-viewer-info__section view-viewer-info__missing" role="status"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Warning" /><span><strong>@L["ViewImmersiveViewer_FileMissing"]</strong><small>@L["ViewImmersiveViewer_TheFileWasDeletedOr"]</small></span></section>
@@ -112,6 +126,7 @@
     [Parameter, EditorRequired] public LocalAssetDto Item { get; set; } = default!;
     [Parameter] public bool HasPrevious { get; set; }
     [Parameter] public bool HasNext { get; set; }
+    [Parameter] public string? AutoPreviewUrl { get; set; }
     [Parameter] public string ContentUrl { get; set; } = "";
     [Parameter] public string OriginalUrl { get; set; } = "";
     [Parameter] public string ThumbnailUrl { get; set; } = "";
@@ -185,6 +200,8 @@
         }
     }
 
+    private IReadOnlyList<AppSelectOption> PreviewOptions =>
+        [new("auto", L["View_HdrAuto"].Value), new("sdr", L["View_SdrOnly"].Value)];
     private string Title => string.IsNullOrWhiteSpace(Item.Title) ? Item.FileName : Item.Title;
     private DateTimeOffset Captured => Item.CapturedAt ?? Item.CreatedAt;
     private DateTimeOffset CapturedLocal => Captured.ToLocalTime();

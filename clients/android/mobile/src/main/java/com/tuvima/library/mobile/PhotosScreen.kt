@@ -94,9 +94,11 @@ internal fun PhotosScreen(
     openGallery: (ViewGallery) -> Unit,
     openPerson: (ViewPerson) -> Unit,
     openPlace: (ViewPlace) -> Unit,
+    openBackup: (() -> Unit)?,
 ) {
     var tab by remember { mutableStateOf(ViewTab.Timeline) }
     Column(Modifier.fillMaxSize()) {
+        if (openBackup != null) TextButton(onClick = openBackup) { Text("Photo backup") }
         TabChipRows(ViewDiscoveryLogic.tabs(), tab, { it.label }, { tab = it }, perRow = 2)
         when (tab) {
             ViewTab.Timeline -> TimelineGrid(client, openViewer)

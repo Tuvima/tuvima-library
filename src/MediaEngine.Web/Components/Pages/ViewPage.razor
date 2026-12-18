@@ -50,7 +50,7 @@ else
                            SearchAriaLabel="@L["ViewPage_SearchPhotos"].Value"
                            QuickFilterAriaLabel="@L["ViewPage_PhotosQuickFilters"].Value"
                            AdvancedFilterAriaLabel="@L["ViewPage_MorePhotoFilters"].Value"
-                           HasActiveAdvancedFilters="@(_filter is "hidden" or "trash" or "documents" || _addedBy.Count > 0 || _tags.Count > 0 || _includeMissing || _folder is not null)">
+                           HasActiveAdvancedFilters="@(_filter is "hidden" or "trash" or "documents" || _includeMissing || _folder is not null)">
         <SearchContent>
             <ViewSmartSearch Chips="@_chips" Text="@_search" Placeholder="@SearchPlaceholder" AriaLabel="@L["ViewPage_SearchPhotos"].Value"
                              TextChanged="@(text => SearchChanged(text))" ChipAdded="ChipAddedAsync" ChipRemoved="ChipRemovedAsync" />
@@ -79,17 +79,14 @@ else
             }
             @* Which folder the items are in: only once Photos has two or more folders. *@
             <ViewFolderFilter ProfileId="@_profileId" Folders="_folders" Kind="@ViewContentKinds.Photos" Selected="_folder" SelectedChanged="FolderChangedAsync" />
-            @* Who added the items: only in the Shared Library and only when two or more people did. The chips carry the bare name. *@
-            <ViewFilterChipRow Label="@L["Common_AddedBy"].Value" Choices="_addedByChoices" Selected="_addedBy" MinimumChoices="2" OnToggle="ToggleAddedByAsync" />
-            @* Photo and video tags only: they would match nothing while the Documents filter is on. *@
-            @if (_filter != "documents")
-            {
-                <ViewFilterChipRow Label="@L["Common_Tags"].Value" Choices="_tagChoices" Selected="_tags" OnToggle="ToggleTagAsync" />
-            }
         </AdvancedFilters>
     </AppDiscoveryFilterBar>
+    <ViewPhotoFilterRail AddedBy="_addedBy" Tags="_tags" Ranges="_ranges" People="_addedByChoices"
+                         TagChoices="@(_filter == "documents" ? [] : _tagChoices)"
+                         IncludePhotos="@(Workspace.Scopes?.CanViewPhotos != false && _filter is not ("videos" or "documents"))"
+                         OnChanged="@(() => LoadAsync())" />
     @if (_filter == "trash") { <ViewTrashHeader IsMine="@(Workspace.ScopeKind == ViewScopeKind.Mine)" Version="@_trashVersion" OnChanged="@(() => LoadAsync())" /> }
-    @if (_selected.Count > 0) { <ViewSelectionToolbar Count="@_selected.Count" Phone="@DeviceContext.IsPhone" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnClear="CancelSelection" OnAddToGallery="@(SelectedActions.HasFlag(ViewActions.AddToGallery) ? EventCallback.Factory.Create<Guid>(this, AddSelectionToGalleryAsync) : default)" OnCreateGallery="@CreateGalleryCallback" OnDownload="@BarCallback(ViewActions.Download, DownloadSelectionAsync)" OnSharedLibrary="SubmitSelectionToSharedAsync" ShowSharedLibrary="@(Workspace.ScopeKind == ViewScopeKind.Mine)" OnFavorite="@BarCallback(ViewActions.Favorite, FavoriteSelectionAsync)" OnEdit="@BarCallback(ViewActions.Edit, EditSelectionAsync)" OnHide="@BarCallback(ViewActions.Hide, HideSelectionAsync)" OnArchive="@BarCallback(ViewActions.Archive, ArchiveSelectionAsync)" OnRestore="RestoreSelectionAsync" ShowRestore="@SelectedActions.HasFlag(ViewActions.Restore)" OnTrash="TrashSelectionAsync" ShowTrash="@(_filter != "trash" && AnySelected(ViewActions.Trash))" /> }
+    @if (_selected.Count > 0) { <ViewSelectionToolbar Count="@_selected.Count" Phone="@DeviceContext.IsPhone" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnClear="CancelSelection" OnAddToGallery="@(SelectedActions.HasFlag(ViewActions.AddToGallery) ? EventCallback.Factory.Create<Guid>(this, AddSelectionToGalleryAsync) : default)" OnCreateGallery="@CreateGalleryCallback" OnDownload="@BarCallback(ViewActions.Download, DownloadSelectionAsync)" OnSharedLibrary="SubmitSelectionToSharedAsync" ShowSharedLibrary="@(Workspace.ScopeKind == ViewScopeKind.Mine)" OnFavorite="@BarCallback(ViewActions.Favorite, FavoriteSelectionAsync)" OnEdit="@BarCallback(ViewActions.Edit, () => EditSelectionAsync(false))" OnEditTags="@BarCallback(ViewActions.Edit, () => EditSelectionAsync(true))" OnHide="@BarCallback(ViewActions.Hide, HideSelectionAsync)" OnArchive="@BarCallback(ViewActions.Archive, ArchiveSelectionAsync)" OnRestore="RestoreSelectionAsync" ShowRestore="@SelectedActions.HasFlag(ViewActions.Restore)" OnTrash="TrashSelectionAsync" ShowTrash="@(_filter != "trash" && AnySelected(ViewActions.Trash))" /> }
     @if (_loading) { <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewPage_LoadingPhotos"].Value" Message="@L["ViewPage_BuildingYourPersonalTimeline"].Value" /> }
     else if (_page is null) { <AppErrorState Title="@L["Common_PhotosCouldNotBeLoaded"].Value" Message="@L["ViewPage_NoTimeline"].Value" Retry="@(() => LoadAsync())" /> }
     else if (_page.Items.Count == 0) { <AppPageState Kind="AppPageStateKind.Empty" Title="@EmptyTitle" Message="@EmptyMessage" /> }
@@ -111,7 +108,7 @@ else
             <ViewOnThisDayStrip Years="@_onThisDay.Years" CurrentYear="@Today.Year" ThumbnailUrl="@(item => AssetUrl(item, ViewMediaResourceKind.Thumbnail))" OnOpenYear="OpenDayAsync" />
         }
         <div class="view-timeline-layout">
-            <ViewPhotoTimeline Items="@_page.Items" GroupByAdded="@(_filter == "recent")" NoteFor="@ItemNote" Selected="@_selected" SelectMode="@_selectMode" SelectEntireDate="true" Density="@Workspace.Density" ThumbnailUrl="@(item => AssetUrl(item, ViewMediaResourceKind.Thumbnail))" OnOpen="OpenItem" ActionsFor="ActionsFor" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnEditItem="EditItemCallback" OnTrashItem="TrashItemCallback" OnFavoriteItem="FavoriteItemAsync" OnDownloadItem="DownloadItemAsync" OnArchiveItem="ArchiveItemAsync" OnRestoreItem="RestoreItemAsync" OnHideItem="HideItemAsync" OnAddItemToGallery="AddItemToGalleryAsync" OnToggleSelection="ToggleSelection" OnToggleSelectionRequested="ToggleSelectionRequested" OnSelectDateGroup="SelectDateGroup" OnDragStarted="BeginDrag" OnDragEnded="EndDrag" />
+            <ViewPhotoTimeline Items="@_page.Items" GroupByAdded="@(_filter == "recent")" NoteFor="@ItemNote" Selected="@(_selected.ToHashSet())" SelectMode="@_selectMode" SelectEntireDate="true" Density="@Workspace.Density" ThumbnailUrl="@(item => AssetUrl(item, ViewMediaResourceKind.Thumbnail))" OnOpen="OpenItem" ActionsFor="ActionsFor" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnEditItem="EditItemCallback" OnTrashItem="TrashItemCallback" OnFavoriteItem="FavoriteItemAsync" OnDownloadItem="DownloadItemAsync" OnArchiveItem="ArchiveItemAsync" OnRestoreItem="RestoreItemAsync" OnHideItem="HideItemAsync" OnAddItemToGallery="AddItemToGalleryAsync" OnToggleSelection="ToggleSelection" OnToggleSelectionRequested="ToggleSelectionRequested" OnSelectDateGroup="SelectDateGroup" OnDragStarted="BeginDrag" OnDragEnded="EndDrag" />
             @if (_filter != "recent") {
             <ViewTimelineScrubber Buckets="@(_timelineIndex?.Buckets ?? [])" ActiveYear="@_activeYear" ActiveMonth="@_activeMonth" OnJump="JumpToBucketAsync" />
             }
@@ -126,7 +123,7 @@ else
 </ChildContent>
 </ViewContentPage>
 </ViewSectionShell>
-@if (_activeItem is not null) { <ViewImmersiveViewer Item="@_activeItem" HasPrevious="@HasPrevious" HasNext="@HasNext" PositionLabel="@ViewerPosition" ContentUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Preview)" OriginalUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Content)" MotionUrl="@MotionUrl(_activeItem)" ThumbnailUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Thumbnail)" OnClose="CloseItem" OnPrevious="PreviousItem" OnNext="NextItem" OnFavorite="ToggleFavoriteAsync" OnArchive="ArchiveActiveAsync" OnHide="HideActiveAsync" OnRestore="RestoreActiveAsync" OnTrash="TrashActiveAsync" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnAddToGallery="AddActiveToGalleryAsync" OnCreateGallery="@CreateActiveGalleryCallback" CanEdit="@(Workspace.ScopeKind == ViewScopeKind.Mine)" CanManage="@(ItemScope(_activeItem).Kind == ViewScopeKind.Mine)" Actions="@ActionsFor(_activeItem)" OnItemUpdated="Replace" /> }
+@if (_activeItem is not null) { <ViewImmersiveViewer Item="@_activeItem" HasPrevious="@HasPrevious" HasNext="@HasNext" PositionLabel="@ViewerPosition" ContentUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_activeItem.PhotoRange?.GainMapType == "ultra-hdr" ? AssetUrl(_activeItem, ViewMediaResourceKind.AutoPreview) : null)" OriginalUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Content)" MotionUrl="@MotionUrl(_activeItem)" ThumbnailUrl="@AssetUrl(_activeItem, ViewMediaResourceKind.Thumbnail)" OnClose="CloseItem" OnPrevious="PreviousItem" OnNext="NextItem" OnFavorite="ToggleFavoriteAsync" OnArchive="ArchiveActiveAsync" OnHide="HideActiveAsync" OnRestore="RestoreActiveAsync" OnTrash="TrashActiveAsync" ManualGalleries="@Workspace.OwnedGalleries.Where(g => g.Kind == ViewGalleryKind.Manual).ToList()" OnAddToGallery="AddActiveToGalleryAsync" OnCreateGallery="@CreateActiveGalleryCallback" CanEdit="@(Workspace.ScopeKind == ViewScopeKind.Mine)" CanManage="@(ItemScope(_activeItem).Kind == ViewScopeKind.Mine)" Actions="@ActionsFor(_activeItem)" OnItemUpdated="Replace" /> }
 
 @code {
     // Videos is offered only while personal videos are allowed for this profile.
@@ -136,6 +133,7 @@ else
     // The Shared Library's "added by" chips and the tag chips; the choices come from the Engine, the chosen ids are sent as added_by and tag.
     private readonly HashSet<Guid> _addedBy = [];
     private readonly HashSet<Guid> _tags = [];
+    private readonly List<string> _ranges = [];
     // Missing files (deleted outside Library) are found only by searching, and only when this is on.
     private bool _includeMissing;
     private IReadOnlyList<ViewFilterChoice> _addedByChoices = [];
@@ -148,10 +146,14 @@ else
     private ViewAssetTimelinePageDto? _page;
     private ViewTimelineIndexDto? _timelineIndex;
     private LocalAssetDto? _activeItem;
-    private readonly HashSet<Guid> _selected = [];
+    // Keep the selected snapshots across window eviction and whole-date selection. The Engine
+    // checks every ID again at preview and save, including items outside the visible window.
+    private readonly Dictionary<Guid, LocalAssetDto> _selectedItems = [];
+    private Dictionary<Guid, LocalAssetDto>.KeyCollection _selected => _selectedItems.Keys;
     private readonly Dictionary<(Guid, Guid, ViewMediaResourceKind, ViewMediaResourceRole, ViewScopeKind, Guid?), CachedMediaGrant> _grants = [];
     private CancellationTokenSource? _searchCts; private Guid? _profileId; private string _search = ""; private string _filter = "all"; private bool _initializing = true, _loading, _loadingMore, _uploading;
     private DateTimeOffset? _anchorBefore;
+    private string? _windowCursor;
     private Guid? _selectionAnchor;
     private int? _activeYear, _activeMonth;
     private ElementReference _timelineSentinel;
@@ -164,9 +166,9 @@ else
     protected override async Task OnInitializedAsync() { DropUploader.Changed += UploadChanged; DropUploader.Completed += UploadCompleted; Workspace.ScopeChanged += ScopeSwitchedAsync; DeviceContext.OnChanged += DeviceChanged; await InitializeAsync(); }
     private void DeviceChanged() => _ = InvokeAsync(() => { if (!DeviceContext.IsTouch) { _selectMode = false; } StateHasChanged(); });
     // A new profile starts with no chips and no filter: a chip or a kind filter left from the last profile could not be seen, so it could not be switched off.
-    private async Task InitializeAsync() { _initializing = true; _addedBy.Clear(); _tags.Clear(); _chips.Clear(); _addedByChoices = []; _tagChoices = []; _filter = "all"; _folder = null; _day = null; _profileId = (await Orchestrator.GetActiveProfileAsync())?.Id; await Workspace.InitializeAsync(); await Workspace.RefreshReadWordsInPhotosAsync(); await LoadFoldersAsync(); await Workspace.LoadGalleriesAsync(); _initializing = false; if (!Workspace.CanViewPhotoTimeline) { _loading = false; return; } _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); }
+    private async Task InitializeAsync() { _initializing = true; _addedBy.Clear(); _tags.Clear(); _ranges.Clear(); _chips.Clear(); _addedByChoices = []; _tagChoices = []; _filter = "all"; _folder = null; _day = null; _profileId = (await Orchestrator.GetActiveProfileAsync())?.Id; await Workspace.InitializeAsync(); await Workspace.RefreshReadWordsInPhotosAsync(); await LoadFoldersAsync(); await Workspace.LoadGalleriesAsync(); _initializing = false; if (!Workspace.CanViewPhotoTimeline) { _loading = false; return; } _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); }
     private ViewAssetQueryOptions Query(string? cursor = null, DateTimeOffset? anchorBefore = null) => new(Workspace.ScopeKind, Workspace.ScopeProfileId, cursor, EffectiveSearch, _filter switch { "videos" => ["video"], "documents" => ["document"], _ => ["image", "video"] }, _filter == "favorites", _filter == "hidden", _filter switch { "archive" => "archived", "trash" => "trashed", _ => "active" }, AnchorBefore: anchorBefore,
-        Documents: _tags.Count > 0 ? new ViewDocumentFilterDto(TagIds: _tags.ToList()) : null, AddedBy: _addedBy.Count > 0 ? _addedBy.ToList() : null, Sources: _folder is { } folder ? [folder] : null,
+        DynamicRanges: _ranges.ToList(), Documents: _tags.Count > 0 ? new ViewDocumentFilterDto(TagIds: _tags.ToList()) : null, AddedBy: _addedBy.Count > 0 ? _addedBy.ToList() : null, Sources: _folder is { } folder ? [folder] : null,
         IncludeMissing: _includeMissing && !string.IsNullOrWhiteSpace(EffectiveSearch), Sort: _filter == "recent" ? "added" : null,
         From: _day is { } day ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : ViewSearchChips.YearRange(_chips).From, To: _day is { } end ? new DateTimeOffset(end.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero) : ViewSearchChips.YearRange(_chips).To);
     private async Task LoadFoldersAsync()
@@ -191,8 +193,6 @@ else
         _tagChoices = (catalogue?.Tags ?? []).Where(tag => tag.UsageCount > 0).Select(tag => new ViewFilterChoice(tag.Id, tag.Name)).ToList();
         _tags.IntersectWith(_tagChoices.Select(choice => choice.Id));
     }
-    private Task ToggleAddedByAsync(Guid profileId) { if (!_addedBy.Add(profileId)) _addedBy.Remove(profileId); return LoadAsync(); }
-    private Task ToggleTagAsync(Guid tagId) { if (!_tags.Add(tagId)) _tags.Remove(tagId); return LoadAsync(); }
     // On this day: loaded after the timeline and never blocks it; a failed or empty answer simply leaves the strip out.
     private ViewOnThisDayDto? _onThisDay;
     private DateOnly? _day;
@@ -208,33 +208,49 @@ else
     private const int MaximumWindowItems = 600;
     private readonly List<ViewAssetTimelinePageDto> _windows = [];
     private bool _restorePosition;
-    private async Task LoadAsync(DateTimeOffset? anchorBefore = null, bool preserveSelection = false)
+    private async Task RefreshAfterEditAsync()
+    {
+        ClearSelection();
+        var version = _loadVersion;
+        await Task.WhenAll(LoadFilterChoicesAsync(), Workspace.LoadGalleriesAsync(force: true));
+        if (_disposed || version != _loadVersion) return;
+        // Use the adjacent window's opaque cursor to refetch the page containing the first visible
+        // tile, even in Recently added or after paging past the original scrubber anchor.
+        var tile = _timelineModule is null ? null : await _timelineModule.InvokeAsync<string?>("rememberPosition", _timelineSentinel);
+        if (_disposed || version != _loadVersion) return;
+        var index = Guid.TryParse(tile, out var id) ? _windows.FindIndex(page => page.Items.Any(item => item.Id == id)) : -1;
+        var cursor = index > 0 ? _windows[index - 1].NextCursor : index == 0 && _windows.Count > 1 ? _windows[1].PreviousCursor : _windowCursor;
+        await LoadAsync(cursor is null ? _anchorBefore : null, restoreViewport: true, cursor: cursor);
+    }
+
+    private async Task LoadAsync(DateTimeOffset? anchorBefore = null, bool preserveSelection = false, bool restoreViewport = false, string? cursor = null)
     {
         var version = ++_loadVersion;
         _observeTimeline = false;
         _focusAnchoredPeriod = false;
         if (_timelineModule is not null) await _timelineModule.InvokeVoidAsync("disconnectTimeline", _timelineSentinel);
-        _loading = true;
+        _loading = !restoreViewport;
         _loadingMore = false;
         _anchorBefore = anchorBefore;
-        var pageTask = ApiClient.GetViewAssetsAsync(Query(anchorBefore: anchorBefore));
+        _windowCursor = cursor;
+        var pageTask = ApiClient.GetViewAssetsAsync(Query(cursor, anchorBefore));
         // The scrubber is built on the date taken, so Recently added (ordered by date added) has none.
-        var indexTask = anchorBefore.HasValue && _timelineIndex is not null
+        var indexTask = !restoreViewport && anchorBefore.HasValue && _timelineIndex is not null
             ? Task.FromResult<ViewTimelineIndexDto?>(_timelineIndex)
             : _filter == "recent" ? Task.FromResult<ViewTimelineIndexDto?>(null) : ApiClient.GetViewTimelineIndexAsync(Query());
         await Task.WhenAll(pageTask, indexTask);
         if (version != _loadVersion) return;
         _page = pageTask.Result;
         _timelineIndex = indexTask.Result;
-        if (!preserveSelection) _selected.Clear();
+        if (!preserveSelection) _selectedItems.Clear();
         _windows.Clear();
         if (_page is not null) _windows.Add(_page);
-        _restorePosition = false;
+        _restorePosition = restoreViewport;
         _grants.Clear();
         _selectionAnchor = null;
         SetActiveFromFirstItem();
         _observeTimeline = _page?.Items.Count > 0;
-        _focusAnchoredPeriod = _observeTimeline && anchorBefore.HasValue;
+        _focusAnchoredPeriod = _observeTimeline && anchorBefore.HasValue && !restoreViewport;
         _loading = false;
     }
     private Task LoadMoreAsync() => ExtendAsync(newer: false);
@@ -276,7 +292,7 @@ else
             if (version == _loadVersion) _loadingMore = false;
         }
     }
-    private async Task ScopeSwitchedAsync() { await InvokeAsync(async () => { _activeItem = null; _selected.Clear(); _grants.Clear(); _addedBy.Clear(); _tags.Clear(); _chips.Clear(); _addedByChoices = []; _tagChoices = []; _day = null; _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); StateHasChanged(); }); }
+    private async Task ScopeSwitchedAsync() { await InvokeAsync(async () => { _activeItem = null; _selectedItems.Clear(); _grants.Clear(); _addedBy.Clear(); _tags.Clear(); _ranges.Clear(); _chips.Clear(); _addedByChoices = []; _tagChoices = []; _day = null; _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); StateHasChanged(); }); }
     private string SearchPlaceholder => L[Workspace.ReadWordsInPhotos ? "ViewPage_SearchPlaceholderWithWords" : "ViewPage_SearchPlaceholder"].Value;
     private async Task ReadWordsChangedAsync(bool readWords) { if (!await Workspace.SetReadWordsInPhotosAsync(readWords)) Ribbon.Add(L["ViewPage_ReadWordsCouldNotBeSaved"].Value, AppSeverity.Error); }
     private IReadOnlyList<AppSelectOption> DensityOptions => [new(nameof(ViewTimelineDensity.Compact), L["ViewPage_DensityCompact"].Value), new(nameof(ViewTimelineDensity.Comfortable), L["ViewPage_DensityComfortable"].Value), new(nameof(ViewTimelineDensity.Relaxed), L["ViewPage_DensityRelaxed"].Value)];
@@ -307,7 +323,7 @@ else
     }
     private async Task ChipRemovedAsync(ViewSearchChip chip) { _chips.Remove(chip); await LoadAsync(); }
     private async Task ToggleMissingAsync() { _includeMissing = !_includeMissing; await LoadAsync(); }
-    private async Task SetFilterAsync(string filter) { _filter = filter; _day = null; await LoadAsync(); }
+    private async Task SetFilterAsync(string filter) { _filter = filter; if (filter is "videos" or "documents") _ranges.Clear(); if (filter == "documents") _tags.Clear(); _day = null; await LoadAsync(); }
     private string FilterClass(string filter) => $"app-discovery-filter__tab{(_filter == filter ? " is-active" : "")}";
     // The quick filters are the shared tab row (Look v3.1 D1); the Hidden, Trash and Documents choices under More stay chips.
     private string TabClass(string filter) => $"tl-tab app-discovery-filter__tab{(_filter == filter ? " tl-tab-active is-active" : "")}";
@@ -360,7 +376,12 @@ else
     private void PreviousItem() { if (HasPrevious) _activeItem = VisibleItems[ActiveIndex - 1]; }
     private void NextItem() { if (HasNext) _activeItem = VisibleItems[ActiveIndex + 1]; }
     private string? ViewerPosition => ActiveIndex >= 0 ? $"{ActiveIndex + 1} of {VisibleItems.Count}" : null;
-    private void ToggleSelection(Guid id) { if (!_selected.Add(id)) _selected.Remove(id); _selectionAnchor = id; }
+    private void ToggleSelection(Guid id)
+    {
+        if (!_selectedItems.Remove(id) && VisibleItems.FirstOrDefault(item => item.Id == id) is { } item)
+            _selectedItems[id] = item;
+        _selectionAnchor = id;
+    }
     private void ToggleSelectionRequested(ViewPhotoTimeline.SelectionRequest request)
     {
         if (request.ExtendRange && _selectionAnchor is { } anchor)
@@ -370,7 +391,7 @@ else
             var end = items.ToList().FindIndex(item => item.Id == request.ItemId);
             if (start >= 0 && end >= 0)
             {
-                foreach (var item in items.Skip(Math.Min(start, end)).Take(Math.Abs(end - start) + 1)) _selected.Add(item.Id);
+                foreach (var item in items.Skip(Math.Min(start, end)).Take(Math.Abs(end - start) + 1)) _selectedItems[item.Id] = item;
                 _selectionAnchor = request.ItemId;
                 return;
             }
@@ -386,7 +407,7 @@ else
         var date = (item.CapturedAt ?? item.CreatedAt).Date;
         var version = _loadVersion;
         var select = ids.Any(id => !_selected.Contains(id));
-        var matching = new HashSet<Guid>();
+        var matching = new Dictionary<Guid, LocalAssetDto>();
         string? cursor = null;
         _selectingDate = true;
         try
@@ -398,15 +419,20 @@ else
                 var page = await ApiClient.GetViewAssetsAsync(query);
                 if (version != _loadVersion) return;
                 if (page is null) { Ribbon.Add(L["ViewPage_TheFullDateCouldNot"].Value, AppSeverity.Error); return; }
-                matching.UnionWith(page.Items.Where(value => (value.CapturedAt ?? value.CreatedAt).Date == date).Select(value => value.Id));
+                foreach (var value in page.Items.Where(value => (value.CapturedAt ?? value.CreatedAt).Date == date))
+                    matching[value.Id] = value;
                 cursor = page.NextCursor;
             } while (cursor is not null);
-            if (select) _selected.UnionWith(matching); else _selected.ExceptWith(matching);
+            foreach (var (id, value) in matching)
+            {
+                if (select) _selectedItems[id] = value;
+                else _selectedItems.Remove(id);
+            }
             _selectionAnchor = ids.LastOrDefault();
         }
         finally { _selectingDate = false; }
     }
-    private void ClearSelection() { _selected.Clear(); _selectionAnchor = null; }
+    private void ClearSelection() { _selectedItems.Clear(); _selectionAnchor = null; }
     // Select mode is a touch affordance: Done and Cancel both leave it and drop the selection.
     private void ToggleSelectMode()
     {
@@ -422,10 +448,10 @@ else
     private EventCallback CreateActiveGalleryCallback => DeviceContext.CanEditItems && Workspace.ScopeKind == ViewScopeKind.Mine ? EventCallback.Factory.Create(this, CreateActiveGalleryAsync) : default;
     private async Task CreateActiveGalleryAsync() { if (_viewSectionShell is null || _activeItem is null) return; var id = _activeItem.Id; CloseItem(); await _viewSectionShell.BeginManualGalleryCreateAsync([id]); }
     private EventCallback CreateGalleryCallback => DeviceContext.CanEditItems ? EventCallback.Factory.Create(this, CreateGalleryFromSelectionAsync) : default;
-    // The bar offers an action only when the one shared rule (ViewActionPolicy) allows it for every selected photo that is loaded; Trash needs just one trashable photo, since the Engine skips the rest.
+    // The bar offers an action only when the one shared rule (ViewActionPolicy) allows it for every selected photo; Trash needs just one trashable photo, since the Engine skips the rest.
     private ViewActions SelectedActions => _page is null || _selected.Count == 0 ? ViewActions.None
-        : _page.Items.Where(item => _selected.Contains(item.Id)).Select(ActionsFor).DefaultIfEmpty(ViewActions.None).Aggregate((a, b) => a & b);
-    private bool AnySelected(ViewActions action) => _page is not null && _page.Items.Any(item => _selected.Contains(item.Id) && ActionsFor(item).HasFlag(action));
+        : _selectedItems.Values.Select(ActionsFor).DefaultIfEmpty(ViewActions.None).Aggregate((a, b) => a & b);
+    private bool AnySelected(ViewActions action) => _page is not null && _selectedItems.Values.Any(item => ActionsFor(item).HasFlag(action));
     private EventCallback BarCallback(ViewActions action, Func<Task> run) => SelectedActions.HasFlag(action) ? EventCallback.Factory.Create(this, run) : default;
     private Task HideSelectionAsync() => MutateSelectionAsync((id, ct) => ApiClient.SetViewItemHiddenAsync(id, true, ct), L["ViewPage_SelectedHidden"].Value);
     private async Task DownloadSelectionAsync()
@@ -449,7 +475,7 @@ else
         _timelineModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-timeline.js");
         await _timelineModule.InvokeVoidAsync("downloadFiles", files);
     }
-    private void BeginDrag(Guid id) => AssetDrag.Begin(_selected.Contains(id) ? _selected : [id]); private void EndDrag() => AssetDrag.Clear();
+    private void BeginDrag(Guid id) => AssetDrag.Begin(_selected.Contains(id) ? _selected : new[] { id }); private void EndDrag() => AssetDrag.Clear();
     private async Task AddSelectionToGalleryAsync(Guid id) { var result = await ApiClient.AddViewGalleryItemsAsync(id, _selected); if (result is null) { Ribbon.Add(L["ViewPage_TheSelectedItemsCouldNot"].Value, AppSeverity.Error); return; } Ribbon.Add(GalleryResult(result), AppSeverity.Success); ClearSelection(); await Workspace.LoadGalleriesAsync(force: true); }
     private async Task CreateGalleryFromSelectionAsync() { if (_viewSectionShell is null) return; await _viewSectionShell.BeginManualGalleryCreateAsync(_selected); ClearSelection(); }
     private async Task AddActiveToGalleryAsync(Guid id) { if (_activeItem is null) return; var result = await ApiClient.AddViewGalleryItemsAsync(id, [_activeItem.Id]); if (result is not null) Ribbon.Add(GalleryResult(result), AppSeverity.Success); }
@@ -482,12 +508,16 @@ else
     {
         if (_mutatingSelection) return;
         _mutatingSelection = true;
-        var failed = new HashSet<Guid>();
+        var failed = new List<LocalAssetDto>();
         try
         {
-            foreach (var id in _selected.ToArray()) if (skip?.Contains(id) != true && !await action(id, default)) failed.Add(id);
+            var version = _loadVersion;
+            foreach (var item in _selectedItems.Values.ToArray())
+                if (skip?.Contains(item.Id) != true && !await action(item.Id, default)) failed.Add(item);
+            if (version != _loadVersion) return;
             await LoadAsync();
-            _selected.UnionWith(failed);
+            if (_loadVersion != version + 1) return;
+            foreach (var item in failed) _selectedItems[item.Id] = item;
             Ribbon.Add(failed.Count == 0 ? message : $"{failed.Count} items could not be updated and remain selected. Please retry.", failed.Count == 0 ? AppSeverity.Success : AppSeverity.Error);
         }
         finally { _mutatingSelection = false; }
@@ -543,9 +573,9 @@ else
     }
     private async Task EditItemAsync(LocalAssetDto item)
     {
-        if (!await EditorHost.OpenItemsAsync([item])) return;
+        if (!await EditorHost.OpenItemsAsync([item], thumbnail: EditThumbnail)) return;
         var closed = await EditorHost.WhenClosedAsync();
-        if (closed.Changed) { ClearSelection(); await LoadAsync(preserveSelection: false); }
+        if (closed.Changed) await RefreshAfterEditAsync();
     }
     // Move to Trash is offered only where the device may edit items (never a TV); every Trash handler asks here first, so hiding the button is never the only protection.
     private bool TryRefuseTrash()
@@ -561,16 +591,22 @@ else
         if (await ApiClient.TrashViewItemAsync(item.Id, default)) { await LoadAsync(); Ribbon.Add(L["ViewPage_SelectionMovedToTrash"].Value, AppSeverity.Success); }
         else Ribbon.Add(L["ViewPage_ItemCouldNotBeMovedToTrash"].Value, AppSeverity.Error);
     }
-    private EventCallback EditCallback => EditorHost.CanEdit && _filter != "trash" ? EventCallback.Factory.Create(this, EditSelectionAsync) : default;
 
     // Edit opens the one editor window on the ticked items (spec photos-documents-editor): Tags, People, Date taken and Place are shared.
     // Afterward the timeline reads again so the changed dates and places show where they now belong.
-    private async Task EditSelectionAsync()
+    private string EditThumbnail(LocalAssetDto item) => AssetUrl(item, ViewMediaResourceKind.Thumbnail);
+
+    private async Task EditSelectionAsync(bool focusTags)
     {
-        var items = _page?.Items.Where(item => _selected.Contains(item.Id)).ToList() ?? [];
-        if (items.Count == 0 || !await EditorHost.OpenItemsAsync(items)) return;
+        if (!SelectedActions.HasFlag(ViewActions.Edit)) return;
+        if (_selected.Count > ViewItemsEditLimits.MaximumItems)
+        {
+            Ribbon.Add(L["ViewEdit_SelectFewer", ViewItemsEditLimits.MaximumItems].Value, AppSeverity.Warning);
+            return;
+        }
+        if (!await EditorHost.OpenItemsAsync(_selectedItems.Values.ToList(), focusTags: focusTags, thumbnail: EditThumbnail)) return;
         var closed = await EditorHost.WhenClosedAsync();
-        if (closed.Changed) { ClearSelection(); await LoadAsync(preserveSelection: false); }
+        if (closed.Changed) await RefreshAfterEditAsync();
     }
 
     private Task FavoriteSelectionAsync() => MutateSelectionAsync((id, ct) => ApiClient.SetViewItemFavoriteAsync(id, true, ct), L["ViewPage_Favorited"].Value);

@@ -1,0 +1,28 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Authentication
+@inject IStringLocalizer<SharedStrings> L
+
+@if (!Device.BackupConfirmed)
+{
+    <AppStatusBadge Tone="AppUiTone.Warning" Text="@L["PairedDevicesSection_ConfirmOnPhone"].Value" />
+}
+else if (Device.BackupStatus == "pending" || Device.LastSeenAt < DateTimeOffset.UtcNow.AddDays(-1))
+{
+    <AppStatusBadge Tone="AppUiTone.Warning" Text="@L["PairedDevicesSection_Stale"].Value" />
+}
+else if (Device.BackupStatus == "uploading")
+{
+    <AppProgressBar Indeterminate="true" Label="@L["ViewDrop_Transferring"].Value" />
+}
+else
+{
+    <AppStatusBadge Tone="AppUiTone.Info" Text="@L["PairedDevicesSection_Confirmed"].Value" />
+}
+@if (Device.BackupLastVerifiedAt is { } time)
+{
+    <small>@L["PairedDevicesSection_LastVerified", time.LocalDateTime.ToString("g")]</small>
+}
+
+@code {
+    [Parameter, EditorRequired] public ManagedClientDeviceDto Device { get; set; } = default!;
+}

@@ -64,6 +64,7 @@ internal fun LibrariesScreen(
     openPerson: (ViewPerson) -> Unit,
     openPlace: (ViewPlace) -> Unit,
     openPlaylist: (Playlist) -> Unit,
+    openBackup: (() -> Unit)?,
 ) {
     Column(Modifier.fillMaxSize()) {
         key(section) {
@@ -71,7 +72,7 @@ internal fun LibrariesScreen(
                 PhoneSection.Watch -> LaneBrowse(client, "watch", openCard)
                 PhoneSection.Read -> LaneBrowse(client, "read", openCard)
                 PhoneSection.Listen -> ListenScreen(client, play, openCard, openArtist, openPlaylist)
-                PhoneSection.View -> PhotosScreen(client, openViewer, openGallery, openPerson, openPlace)
+                PhoneSection.View -> PhotosScreen(client, openViewer, openGallery, openPerson, openPlace, openBackup)
                 PhoneSection.Collections -> CollectionsScreen(client, openCollection)
             }
         }

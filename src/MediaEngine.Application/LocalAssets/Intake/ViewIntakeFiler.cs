@@ -1,5 +1,4 @@
 using System.Globalization;
-using MediaEngine.Application.Libraries;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Application.View;
@@ -7,6 +6,7 @@ using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
+using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Application.LocalAssets.Intake;
@@ -720,13 +720,14 @@ public sealed class ViewIntakeFiler(
     /// mistaken for a waiting one; it is refused with a reason when it is damaged or there is no room, and otherwise filed straight away.
     /// </summary>
     public async Task<IntakeGroupResult> FileUploadAsync(
-        Guid ownerProfileId, string fileName, Stream content, Guid? addedByProfileId, CancellationToken ct = default)
+        Guid ownerProfileId, string fileName, Stream content, Guid? addedByProfileId, CancellationToken ct = default, bool mobile = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
         ArgumentNullException.ThrowIfNull(content);
-        if (!configuration.LoadLibraries().PersonalLibraryPolicy.AllowBrowserUpload)
+        var policy = configuration.LoadLibraries().PersonalLibraryPolicy;
+        if (mobile ? !policy.AllowMobileBackup || !policy.AllowManagedStorage : !policy.AllowBrowserUpload)
         {
-            throw new InvalidOperationException("Browser upload is disabled by administrator policy.");
+            throw new InvalidOperationException(mobile ? "Mobile backup is disabled by administrator policy." : "Browser upload is disabled by administrator policy.");
         }
 
         var safeName = Path.GetFileName(fileName);

@@ -47,6 +47,39 @@ public sealed class ViewMissingFileServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UnreachableSubdirectory_DoesNotMarkOrPurgeItsFiles()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_folder, "mount"));
+        var item = await AddFileAsync(Path.Combine("mount", "file.jpg"), '3');
+        folder.MoveTo(Path.Combine(_root, "disconnected"));
+
+        Assert.Equal(0, await _service.SweepAsync(_libraryId));
+        Assert.False(_assets.Find(item)!.FileMissing);
+        Assert.Equal(0, Scalar("SELECT folder_reachable FROM view_sources"));
+
+        folder.MoveTo(Path.Combine(_folder, "mount"));
+        await _service.SweepAsync(_libraryId);
+        Assert.Equal(1, Scalar("SELECT folder_reachable FROM view_sources"));
+    }
+
+    [Fact]
+    public async Task Paging_VisitsEveryObservationOnceEvenWithIdenticalIndexTimestamps()
+    {
+        await AddFileAsync("first.jpg", '1');
+        await AddFileAsync("second.jpg", '2');
+        await AddFileAsync("third.jpg", '3');
+        using (var db = _database.CreateConnection())
+        {
+            db.Execute("UPDATE local_file_sources SET indexed_at = '2026-01-01T00:00:00Z';");
+        }
+        var first = await _missing.GetPlacesAsync(_sourceId, null, 2);
+        Assert.Equal(2, first.Count);
+        var last = Assert.Single(await _missing.GetPlacesAsync(_sourceId, first[^1], 2));
+        Assert.DoesNotContain(first, row => row.Id == last.Id);
+        Assert.Empty(await _missing.GetPlacesAsync(_sourceId, last, 2));
+    }
+
+    [Fact]
     public async Task ADeletedFile_IsMarkedMissingAndNothingElseIsRemoved()
     {
         var keep = await AddFileAsync("keep.jpg", '1');

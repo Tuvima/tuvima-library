@@ -20,6 +20,10 @@ public sealed class ClientDevice
 
     /// <summary>The person this phone backs its photos up to. Null until someone chooses one.</summary>
     public Guid? BackupProfileId { get; set; }
+    public long BackupRevision { get; set; }
+    public bool BackupConfirmed { get; set; }
+    public DateTimeOffset? BackupLastVerifiedAt { get; set; }
+    public DateTimeOffset? BackupStartedAt { get; set; }
 
     /// <summary>The person who approved this device's pairing was signed in with Tuvima ID at the time (watch-together spec v5 D36), so its chat may be offered.</summary>
     public bool PairedWithTuvimaId { get; set; }

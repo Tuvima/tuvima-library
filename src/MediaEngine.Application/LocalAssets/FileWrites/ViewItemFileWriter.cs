@@ -183,6 +183,13 @@ public sealed partial class ViewItemFileWriter(
             return await ReadAgainFirstAsync(intent, target, ct);
         }
 
+        // ExifTool versions differ in how they rewrite gain-map directory offsets.
+        // Preserve the original and keep the profile name in the catalogue.
+        if (kind == ViewProfileNameWriter.ExifTool && PhotoRangeDetector.Inspect(path).DynamicRange == "hdr")
+        {
+            return Done(WriteBackOutcome.Unsupported("Kept in Library only: preserving the original HDR data."));
+        }
+
         var keep = kind == ViewProfileNameWriter.OpenXml
             ? OfficeProfileName.Inspect(path)
             : string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase) ? PdfWriteSafety.Inspect(path, logger) : null;

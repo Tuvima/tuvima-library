@@ -64,7 +64,17 @@ public sealed record LocalAssetDto(
     [property: JsonPropertyName("added_by_profile_id")] Guid? AddedByProfileId = null,
     [property: JsonPropertyName("added_by_name")] string? AddedByName = null,
     [property: JsonPropertyName("file_missing")] bool FileMissing = false,
-    [property: JsonPropertyName("part_missing")] bool PartMissing = false);
+    [property: JsonPropertyName("part_missing")] bool PartMissing = false,
+    [property: JsonPropertyName("photo_range")] PhotoRangeFacts? PhotoRange = null);
+
+public sealed record PhotoRangeFacts(
+    [property: JsonPropertyName("dynamic_range")] string? DynamicRange = null,
+    [property: JsonPropertyName("encoding")] string? Encoding = null,
+    [property: JsonPropertyName("gain_map_type")] string? GainMapType = null,
+    [property: JsonPropertyName("version")] int Version = PhotoRangeFacts.DetectorVersion)
+{
+    public const int DetectorVersion = 1;
+}
 
 /// <summary>
 /// What is known about the words read from a document, and how it has been organised. <c>text_source</c> is

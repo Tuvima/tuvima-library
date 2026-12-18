@@ -237,4 +237,132 @@ public sealed class ViewDropUploaderTests : AsyncBunitContext
     [InlineData("archive.zip", false)]
     public void OnlyPhotoAndVideoFileTypesAreAccepted(string name, bool accepted) =>
         Assert.Equal(accepted, ViewDropUploader.IsPhotoOrVideo(name));
+
+    [Fact]
+    public async Task LargeVideoResumesAtConfirmedBytesAndRecoversALostCommitReceipt()
+    {
+        var file = new Video();
+        var id = Guid.NewGuid();
+        var receipt = new ViewUploadResponseDto(Guid.NewGuid(), true, 1, 0);
+        var offsets = new List<long>();
+        var committed = false;
+        var stored = 37;
+        var opens = 0;
+        var api = EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.OpenViewTransferAsync), args =>
+            {
+                var input = Assert.IsType<ViewTransferRequest>(args![0]);
+                Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(file.Bytes)), input.Sha256);
+                Assert.Equal(file.Size, input.TotalBytes);
+                Assert.Null(input.ProfileId);
+                opens++;
+                return Task.FromResult(new ViewTransferDto(id, stored, committed, committed ? receipt : null, committed ? input.Sha256 : null));
+            });
+            stub.SetHandler(nameof(IEngineApiClient.AppendViewTransferAsync), args =>
+            {
+                var offset = Assert.IsType<long>(args![1]);
+                var chunk = Assert.IsType<ReadOnlyMemory<byte>>(args[2]);
+                Assert.Equal(stored, offset);
+                Assert.True(chunk.Span.SequenceEqual(file.Bytes.AsSpan(stored, chunk.Length)));
+                offsets.Add(offset);
+                stored += chunk.Length;
+                if (offsets.Count == 1)
+                {
+                    throw new HttpRequestException("Lost chunk response");
+                }
+                return Task.FromResult(new ViewTransferDto(id, stored, false, null));
+            });
+            stub.SetHandler(nameof(IEngineApiClient.CompleteViewTransferAsync), _ =>
+            {
+                Assert.False(committed);
+                Assert.Equal(file.Size, stored);
+                committed = true;
+                throw new HttpRequestException("Lost receipt");
+            });
+        });
+        using var queue = new ViewDropUploader(api, _ribbon, Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        var result = await queue.UploadAsync([file]);
+
+        Assert.Equal(receipt.ItemId, Assert.Single(result.ItemIds));
+        Assert.Equal(3, opens);
+        Assert.Equal([37L, 37L + 4 * 1024 * 1024], offsets);
+        Assert.False(queue.CanRetry);
+    }
+
+    [Fact]
+    public async Task ACompletedReceiptForDifferentBytesCannotFinishTheUpload()
+    {
+        var file = new Video();
+        var api = EngineApiClientStub.Create(stub => stub.SetHandler(nameof(IEngineApiClient.OpenViewTransferAsync), _ =>
+            Task.FromResult(new ViewTransferDto(Guid.NewGuid(), file.Size, true,
+                new ViewUploadResponseDto(Guid.NewGuid(), true, 1, 0), new string('0', 64)))));
+        using var queue = new ViewDropUploader(api, _ribbon, Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        var result = await queue.UploadAsync([file]);
+        Assert.Single(result.Failed);
+        Assert.Empty(result.ItemIds);
+        Assert.True(queue.CanRetry);
+    }
+
+    [Theory]
+    [InlineData(-1L)]
+    [InlineData(long.MaxValue)]
+    public async Task InvalidServerOffsetCannotTriggerAppendOrCommit(long offset)
+    {
+        var api = EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.OpenViewTransferAsync), _ => Task.FromResult(new ViewTransferDto(Guid.NewGuid(), offset, false, null))));
+        using var queue = new ViewDropUploader(api, _ribbon, Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        var result = await queue.UploadAsync([new Video()]);
+
+        Assert.Single(result.Failed);
+        Assert.True(queue.CanRetry);
+        Assert.Equal(nameof(IEngineApiClient.OpenViewTransferAsync), Assert.Single(((EngineApiClientStub)api).Calls));
+    }
+
+    [Fact]
+    public async Task CancelPausedVideoAbandonsTheExistingSession()
+    {
+        var id = Guid.NewGuid();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelled = new List<Guid>();
+        var api = EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.OpenViewTransferAsync), _ => Task.FromResult(new ViewTransferDto(id, 0, false, null)));
+            stub.SetHandler(nameof(IEngineApiClient.AppendViewTransferAsync), args =>
+            {
+                var stopped = new TaskCompletionSource<ViewTransferDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+                ((CancellationToken)args![3]!).Register(() => stopped.TrySetCanceled());
+                started.SetResult();
+                return stopped.Task;
+            });
+            stub.SetHandler(nameof(IEngineApiClient.CancelViewTransferAsync), args =>
+            {
+                cancelled.Add((Guid)args![0]!);
+                return Task.FromResult(true);
+            });
+        });
+        using var queue = new ViewDropUploader(api, _ribbon, Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        var run = queue.UploadAsync([new Video()]);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        queue.Pause();
+        await run.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(queue.CanRetry);
+        Assert.Empty(cancelled);
+        queue.Cancel(Assert.Single(queue.Entries));
+        Assert.Equal(id, Assert.Single(cancelled));
+        Assert.False(queue.CanRetry);
+    }
+
+    private sealed class Video : IBrowserFile
+    {
+        public byte[] Bytes { get; } = new byte[4 * 1024 * 1024 + 82];
+        public string Name => "trip.mp4";
+        public DateTimeOffset LastModified => DateTimeOffset.UtcNow;
+        public long Size => Bytes.Length;
+        public string ContentType => "video/mp4";
+
+        public Video() => new Random(42).NextBytes(Bytes);
+
+        public Stream OpenReadStream(long maxAllowedSize = 512000, CancellationToken cancellationToken = default) => new MemoryStream(Bytes);
+    }
 }

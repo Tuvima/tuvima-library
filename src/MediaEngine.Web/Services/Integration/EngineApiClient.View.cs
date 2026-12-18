@@ -173,6 +173,10 @@ public sealed partial class EngineApiClient
         AddDocumentFilterQuery(query, options.Documents);
         AddAddedByQuery(query, options.AddedBy);
         AddSourceQuery(query, options.Sources);
+        foreach (var range in options.DynamicRanges ?? [])
+        {
+            query.Add("range=" + Uri.EscapeDataString(range));
+        }
 
         AddQuery(query, "favorite", options.FavoritesOnly ? "true" : null);
         AddQuery(query, "hidden", options.HiddenOnly ? "true" : null);
@@ -259,6 +263,10 @@ public sealed partial class EngineApiClient
         AddQuery(query, "galleryId", options.GalleryId?.ToString("D"));
         AddAddedByQuery(query, options.AddedBy);
         AddSourceQuery(query, options.Sources);
+        foreach (var range in options.DynamicRanges ?? [])
+        {
+            query.Add("range=" + Uri.EscapeDataString(range));
+        }
         foreach (var tag in options.Documents?.TagIds ?? [])
         {
             AddQuery(query, "tag", tag.ToString("D"));

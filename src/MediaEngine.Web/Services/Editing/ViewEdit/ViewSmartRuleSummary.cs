@@ -47,6 +47,15 @@ public static class ViewSmartRuleSummary
         var values = condition.DisplayValues is { Length: > 0 } ? condition.DisplayValues
             : condition.DisplayValue is not null ? [condition.DisplayValue]
             : condition.GetEffectiveValues();
+        if (condition.Field == "dynamic_range")
+        {
+            values = values.Select(value => value.ToLowerInvariant() switch
+            {
+                "hdr" => "HDR",
+                "sdr" => "SDR",
+                _ => "Unknown",
+            }).ToArray();
+        }
         var first = values.FirstOrDefault() ?? string.Empty;
         return condition.Op.ToLowerInvariant() switch
         {

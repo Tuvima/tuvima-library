@@ -90,7 +90,7 @@ else
     /// <summary>The pictures of the cover: one for an item, the first few for a group, none for a gallery.</summary>
     private IReadOnlyList<string> Stack => Session.IsGallery
         ? []
-        : [.. Stage.Items.Take(Stage.IsGroup ? StackSize : 1).Select(item => item.ThumbnailUrl).Where(url => !string.IsNullOrWhiteSpace(url))];
+        : [.. Stage.Items.Take(Stage.IsGroup ? StackSize : 1).Select(item => Session.Thumbnail?.Invoke(item) ?? item.ThumbnailUrl).Where(url => !string.IsNullOrWhiteSpace(url))];
 
     /// <summary>The gallery the item was opened from; a photo outside a gallery has no label.</summary>
     private string? Label => Session.IsGallery ? null : Session.Rail?.GalleryName;
