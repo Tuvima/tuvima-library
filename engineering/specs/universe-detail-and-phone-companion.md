@@ -1,10 +1,12 @@
 # World Builder, collections and the phone companion
 
-Draft for product review · v15 · Worlds in Social, contributor JSON and automatic Library alignment
+Draft for product review · v16 · Local Reading & Listening Sync and shared Worlds
 
 **Start with a question someone would ask while watching, reading or listening.** Who is this? Where did we meet them? Why does this place matter? How did these two end up on opposite sides? Use the credits and relationships already in the library for the first answer. Use bookmarks to take someone back to the evidence. Let a guide author connect those moments into a story.
 
 ## Product walkthrough
+
+**Reading & Listening Sync is a core Library feature.** A reader with both editions can find their place offline without an account, a shared World or Tuvima+. Local speech processing starts off. With permission, Library checks short excerpts before offering to switch. The same verified locations can support bookmarks and companion links. Tuvima+ automates delivery and matching of curated community records. See [local switching and scheduling, A2 and A5](../design/mockups/worlds-social/alignment-and-demand.md#engineering-handoff).
 
 Build locally without an account. On the web, sign in with Tuvima ID, choose or create a persona and join Worlds in Tuvima Social. Members can browse and edit. Genuine contributors can download JSON and import it by hand. With lightweight local World AI enabled, Tuvima+ authorizes an eligible linked server to match and update titles automatically without contributing. See [the Canterbury walkthrough](../handoffs/world-social-app.md).
 
@@ -779,5 +781,7 @@ Keep both AI features independent of the other gates. Defer public hosting until
 Run the collection, universe, companion, authorization, persistence, API contract and Dashboard component suites before sign-off. Verify real devices separately from the offline review. Keep private snapshots, personal annotations and local artwork out of committed fixtures.
 
 ## Plain-English completion summary
+
+Readers keep independent resume points until they choose a verified switch. Losing a subscription leaves local chapter maps, bookmarks and switching available. This decision covers the plan. Playback integration and hardware testing remain delivery work.
 
 Join Worlds in Tuvima Social to explore and build together. Genuine contributors can download JSON for manual import. Tuvima+ connects an eligible server for automatic matching and updates. Local editing stays independent. This is a planning change.
