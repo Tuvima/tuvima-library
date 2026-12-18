@@ -854,6 +854,7 @@ PUT	/profiles/{id:guid}/settings/spoilers	dashboard
 GET	/profiles/{id:guid}/settings/view	dashboard
 PUT	/profiles/{id:guid}/settings/view	dashboard
 GET	/providers/catalogue	dashboard
+GET	/read/opds	tool	Test-OpdsCatalog protocol check
 GET	/read/resolve/{workId:guid}	dashboard
 GET	/read/{assetId:guid}/file	dashboard
 GET	/read/{assetId:guid}/format	dashboard
