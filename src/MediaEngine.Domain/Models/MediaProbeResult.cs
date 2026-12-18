@@ -74,8 +74,8 @@ public sealed record MediaProbeResult
     public int? DolbyVisionProfile { get; init; }
 
     /// <summary>
-    /// The Dolby Vision base-layer compatibility id: 0 none (the picture needs Dolby Vision to look right), 1 an HDR10 layer, 2 SDR, 4 HLG. Null when the picture has no Dolby Vision
-    /// or the file does not say. An id of 1 or 4 means a screen without Dolby Vision can use the plain layer.
+    /// The Dolby Vision base-layer compatibility id: 0 none, 1 HDR10, 2 SDR, 4 HLG, 6 Blu-ray HDR10 (profile 7).
+    /// Null when the picture has no Dolby Vision or the file does not say. Profile 5 has no compatible base layer.
     /// </summary>
     public int? DolbyVisionBaseCompatibility { get; init; }
     public int? Width { get; init; }

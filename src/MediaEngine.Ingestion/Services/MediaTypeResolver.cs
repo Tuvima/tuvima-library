@@ -20,6 +20,7 @@ public sealed class MediaTypeResolver : IMediaTypeResolver
 
     private readonly IOptionsMonitor<IngestionOptions> _options;
     private readonly ILibraryFolderResolver _libraryFolderResolver;
+    private readonly IConnectedFiling _filing;
     private readonly IMediaTypeAdvisor _typeAdvisor;
     private readonly IMediaTypeExtensionCatalog _extensionCatalog;
     private readonly IImportFolderService? _importFolders;
@@ -31,8 +32,9 @@ public sealed class MediaTypeResolver : IMediaTypeResolver
         IMediaTypeAdvisor typeAdvisor,
         IMediaTypeExtensionCatalog extensionCatalog,
         ILogger<MediaTypeResolver> logger,
-        IImportFolderService? importFolders = null)
+        IConnectedFiling filing, IImportFolderService? importFolders = null)
     {
+        _filing = filing;
         _importFolders = importFolders;
         _options = options;
         _libraryFolderResolver = libraryFolderResolver;
@@ -396,6 +398,41 @@ public sealed class MediaTypeResolver : IMediaTypeResolver
                 ? parsedBitrate
                 : null;
 
+            if (processorResult.DetectedType == MediaType.Unknown && _libraryFolderResolver.ResolveForPath(filePath) is { } folder
+                && await _filing.TypeAsync(folder.Id, containerClaim?.Value, duration, bitrate,
+                    processorResult.Claims.Any(c => c.Key == "chapter_count"), ct) is { } suggestion)
+            {
+                // Break a tie between folder priors only. Never promote a weak model guess above the review threshold.
+                if (folder.MediaTypes.Count > 0 && !folder.MediaTypes.Contains(suggestion.Type))
+                {
+                    return;
+                }
+
+                if (processorResult.MediaTypeCandidates.Count == 0 && candidateList.Count > 1 && candidateList.All(c => c.Confidence < options.MediaTypeAutoAssignThreshold))
+                {
+                    var selected = candidateList.FirstOrDefault(c => c.Type == suggestion.Type);
+                    if (selected != null)
+                    {
+                        candidateList.Remove(selected);
+                        candidateList.Insert(0, new MediaTypeCandidate
+                        {
+                            Type = selected.Type,
+                            Confidence = selected.Confidence,
+                            Reason = suggestion.Reason
+                        });
+                    }
+                }
+                else if (candidateList.Count == 0)
+                {
+                    candidateList.Add(new MediaTypeCandidate
+                    {
+                        Type = suggestion.Type,
+                        Confidence = Math.Min(suggestion.Confidence, Math.Max(0, options.MediaTypeReviewThreshold - 0.01)),
+                        Reason = suggestion.Reason
+                    });
+                }
+                return;
+            }
             var aiCandidate = await _typeAdvisor.ClassifyAsync(
                 Path.GetFileName(filePath),
                 containerClaim?.Value,

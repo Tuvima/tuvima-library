@@ -7,16 +7,20 @@ using MediaEngine.Storage;
 namespace MediaEngine.Application.LocalAi;
 
 public sealed class AiRoutingService(AiRoutingRepository store, ISecretStore secrets, LmStudioClient client,
-    IAiFeatureSwitches switches)
+    IAiFeatureSwitches switches, IConfigurationLoader config)
 {
     private readonly SemaphoreSlim _probe = new(1, 1);
 
-    public Task<AiRoutingSummary> ReadAsync(CancellationToken ct) =>
-        store.SummaryAsync(switches.InsightsEnabled, ct);
+    private Dictionary<string, string> Libraries() => config.LoadLibraries().Libraries
+        .Where(l => !l.IsVault && l.Kind == MediaEngine.Domain.Configuration.LibraryKinds.Catalogued)
+        .ToDictionary(l => l.Id, l => l.Name);
+
+    public async Task<AiRoutingSummary> ReadAsync(CancellationToken ct) =>
+        (await store.SummaryAsync(switches.InsightsEnabled, ct)) with { Libraries = Libraries() };
 
     public async Task<AiRoutingResult> ApplyAsync(AiRoutingChange change, CancellationToken ct)
     {
-        if (change.IncludeExisting && change.Operation != "features")
+        if (change.IncludeExisting && change.Operation is not ("features" or "task"))
         {
             return new(false, "Invalid batch request.");
         }
@@ -68,9 +72,14 @@ public sealed class AiRoutingService(AiRoutingRepository store, ISecretStore sec
                 }
                 finally { _probe.Release(); }
             }
-            else if (change.Operation is not ("features" or "default" or "remove"))
+            else if (change.Operation is not ("task" or "features" or "default" or "remove"))
             {
                 return new(false, "Invalid change.");
+            }
+
+            if (change.Library != null && !Libraries().ContainsKey(change.Library))
+            {
+                return new(false, "Choose a catalogued library.");
             }
 
             return await store.SaveAsync(change, encrypted, ct)

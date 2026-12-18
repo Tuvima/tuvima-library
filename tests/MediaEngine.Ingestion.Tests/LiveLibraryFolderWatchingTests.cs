@@ -940,7 +940,7 @@ public sealed class LiveLibraryFolderWatchingTests : IDisposable
                 new LibraryFolderResolver(monitor),
                 new StubMediaTypeAdvisor(),
                 new MediaTypeExtensionCatalog(new StubConfigurationLoader()),
-                NullLogger<MediaTypeResolver>.Instance,
+                NullLogger<MediaTypeResolver>.Instance, new OfflineFiling(),
                 h.Importer),
             new DuplicateResolver(h.Assets),
             new IngestionLogScribe(new IngestionLogRepository(db), publisher, NullLogger<IngestionLogScribe>.Instance),

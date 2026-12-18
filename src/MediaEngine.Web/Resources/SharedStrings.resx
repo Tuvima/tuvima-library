@@ -19040,7 +19040,14 @@
   <data name="AiRoute_Manage" xml:space="preserve"><value>Manage</value></data>
   <data name="AiRoute_Add" xml:space="preserve"><value>Add AI service</value></data>
   <data name="AiRoute_Mood" xml:space="preserve"><value>Mood tags</value></data>
-  <data name="AiRoute_Analysis" xml:space="preserve"><value>Use built-in AI for description analysis</value></data>
+  <data name="AiRoute_Analysis" xml:space="preserve"><value>Description analysis</value></data>
+  <data name="AiRoute_ConnectedUsage" xml:space="preserve"><value>Connected AI · Last 30 days</value></data>
+  <data name="AiRoute_Library" xml:space="preserve"><value>Allowed library</value></data>
+  <data name="AiRoute_Include" xml:space="preserve"><value>Include existing titles</value></data>
+  <data name="AiRoute_TasteAction" xml:space="preserve"><value>Write a taste summary with AI</value></data>
+  <data name="AiRoute_TastePreview" xml:space="preserve"><value>Send only these preferences to {0}</value></data>
+  <data name="AiRoute_TasteSend" xml:space="preserve"><value>Send and generate</value></data>
+  <data name="AiRoute_TasteError" xml:space="preserve"><value>Could not generate a summary. Check the connection.</value></data>
   <data name="AiRoute_Existing" xml:space="preserve"><value>Include eligible existing titles without tags</value></data>
   <data name="AiRoute_Default" xml:space="preserve"><value>Library default</value></data>
   <data name="AiRoute_Disconnect" xml:space="preserve"><value>Disconnect service</value></data>

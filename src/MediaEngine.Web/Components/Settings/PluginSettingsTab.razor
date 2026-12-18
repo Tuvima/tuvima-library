@@ -429,9 +429,9 @@ else
         var waiting = WaitingFor(plugin);
         var attentionAsked = AttentionRequested();
         return @<div class="plugin-page__setup" data-testid="plugin-setup">
-            @if (plugin.SupportsMoodRouting && section == "setup")
+            @if (section == "setup" && (plugin.SupportsMoodRouting || plugin.AiTasks.Count > 0))
             {
-                <AiConnectionPanel Mode="plugin" Changed="RefreshAsync" />
+                <AiConnectionPanel @key="plugin.Id" PluginId="@plugin.Id" ShowMood="plugin.SupportsMoodRouting" Mode="plugin" Changed="RefreshAsync" />
             }
             @if (waiting.Count > 0 || missing is not null || (plugin.RequiresLocalAi && Attention.LocalAiBlocked) || (attentionAsked && status.NeedsAdministrator))
             {
