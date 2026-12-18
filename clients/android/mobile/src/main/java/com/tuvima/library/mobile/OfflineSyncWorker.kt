@@ -206,23 +206,17 @@ class OfflineSyncWorker(context: Context, parameters: WorkerParameters) : Corout
                 throw cancelled
             } catch (failure: TuvimaHttpException) {
                 if (!guard.isBound()) return false
-                val permanent = failure.statusCode in 400..499 && failure.statusCode != 401 &&
-                    failure.statusCode != 408 && failure.statusCode != 429
+                // A 409 means the revision changed again during reconciliation. Keep this entry for retry.
+                val permanent = failure.statusCode in 400..499 && failure.statusCode !in setOf(401, 408, 409, 429)
                 if (!permanent) return false
                 // The Engine refuses this asset for good (gone, or not allowed for this person): stop retrying it.
-                store.completeReplay(entry, entry.copy(pending = false))
+                store.completeReplay(entry, null)
                 continue
             } catch (failure: Exception) {
                 return false
             }
             if (!guard.isBound()) return false
-            val now = System.currentTimeMillis()
-            val updated = if (OfflineLogic.isServerWon(entry, entry.revision, answer)) {
-                OfflineLogic.adoptServerState(entry, answer, now)
-            } else {
-                OfflineLogic.markReplayed(entry, answer)
-            }
-            store.completeReplay(entry, updated)
+            store.completeReplay(entry, answer)
         }
         return true
     }

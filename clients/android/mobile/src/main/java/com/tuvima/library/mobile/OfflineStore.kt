@@ -1,6 +1,11 @@
 package com.tuvima.library.mobile
 
 import android.util.Log
+import com.tuvima.library.core.Chapter
+import com.tuvima.library.core.OfflineStorageLogic
+import com.tuvima.library.core.OfflineSubtitle
+import com.tuvima.library.core.OfflineSubtitles
+import com.tuvima.library.core.SubtitleTrack
 import com.tuvima.library.core.DownloadRecord
 import com.tuvima.library.core.DownloadState
 import com.tuvima.library.core.OfflineKind
@@ -10,6 +15,7 @@ import com.tuvima.library.core.OfflineBookmarkLogic
 import com.tuvima.library.core.PendingBookmark
 import com.tuvima.library.core.PendingReport
 import com.tuvima.library.core.ReportKind
+import com.tuvima.library.core.ServerProgress
 import com.tuvima.library.core.TvBookmark
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,8 +31,8 @@ private const val LOG_TAG = "OfflineStore"
  * What one person's phone holds for offline use, kept in small JSON files under [root]: the downloads, the progress recorded
  * while playing them, the reports the Engine's device download list has not received yet, the bookmarks added offline that have
  * not been sent, and the bookmarks the Engine listed for each downloaded title.
- * The files live in the app's private no-backup folder. Nothing is ever written to History from here; offline
- * progress is only kept until it can be replayed.
+ * The files live in the app's private no-backup folder. Nothing is ever written to History from here; the
+ * position stays available for local resume even after the Engine acknowledges it.
  */
 internal class OfflineStore(val root: File) {
     private val lock = Any()
@@ -47,6 +53,36 @@ internal class OfflineStore(val root: File) {
     fun snapshot(): List<DownloadRecord> = recordState.value
 
     fun record(assetId: String): DownloadRecord? = recordState.value.firstOrNull { it.assetId == assetId }
+
+    /** The stored variant whose bytes are still present. Only the player can establish that it decodes. */
+    fun localMedia(assetId: String, nowMs: Long): DownloadRecord? {
+        val held = record(assetId) ?: return null
+        if (held.kind != OfflineKind.Variant || !held.isComplete || OfflineLogic.isExpired(held, nowMs)) return null
+        return held.takeIf { it.totalBytes > 0 && mediaLength(it) == it.totalBytes }
+    }
+
+    private fun mediaLength(record: DownloadRecord): Long {
+        val file = File(record.filePath ?: return 0L)
+        if (file.parentFile != File(root, "media") || !file.isFile || !file.canRead()) return 0L
+        return file.length()
+    }
+
+    /** Check once on entering Downloads, off the UI thread. Offer Retry for an incomplete copy.
+     * Never change a row replaced while inspecting the file, or treat an expired copy as resumable. */
+    fun checkStoredMedia(nowMs: Long) {
+        for (held in snapshot()) {
+            if (held.kind != OfflineKind.Variant || !held.isComplete || OfflineLogic.isExpired(held, nowMs)) continue
+            val length = mediaLength(held)
+            if (length > 0 && length == held.totalBytes) continue
+            updateTransient(held.assetId) {
+                if (it != held) it else it.copy(
+                    state = DownloadState.Failed,
+                    bytesDone = length.takeIf { bytes -> bytes < held.totalBytes } ?: 0L,
+                    error = "The saved file is missing or incomplete.",
+                )
+            }
+        }
+    }
 
     /** The finished local copy of a kept photo (its View item id), or null when this phone has none to read. */
     fun localPhotoPath(itemId: String): String? = OfflineLogic.localPhotoPath(record(itemId)) { File(it).isFile }
@@ -90,11 +126,35 @@ internal class OfflineStore(val root: File) {
     fun progress(assetId: String): OfflineProgressEntry? =
         synchronized(lock) { progressEntries.firstOrNull { it.assetId == assetId } }
 
-    fun saveProgress(entry: OfflineProgressEntry) {
-        synchronized(lock) {
-            progressEntries = OfflineLogic.recordProgress(progressEntries, entry)
-            persistProgress()
-        }
+    /** Save a player callback only against the download that supplied the file, even after a profile switch.
+     * Returns whether a sync is due. A pause may follow a periodic save at exactly the same position. */
+    fun recordPlayback(
+        assetId: String,
+        filePath: String,
+        positionMs: Long,
+        durationMs: Long,
+        ended: Boolean,
+        explicitSeek: Boolean,
+        nowMs: Long,
+    ): Boolean = synchronized(lock) {
+        val held = record(assetId) ?: return false
+        if (held.kind != OfflineKind.Variant || !held.isComplete || held.filePath != filePath ||
+            OfflineLogic.isExpired(held, nowMs)) return false
+
+        val previous = progress(assetId)
+        val duration = durationMs.takeIf { it > 0 }?.let { it / 1000.0 } ?: previous?.durationSeconds
+        val position = if (ended && duration != null) duration else positionMs / 1000.0
+        // Ignore startup noise, but an intentional seek (even all the way back to zero) is a resume point.
+        if (position < 0 || (!explicitSeek && !ended && position < 5.0)) return false
+        if (!explicitSeek && previous?.positionSeconds == position) return previous.pending
+
+        val entry = OfflineProgressEntry(
+            assetId, position, duration, OfflineLogic.progressPercent(position, duration), nowMs,
+            pending = true, revision = 0L,
+        )
+        progressEntries = OfflineLogic.recordProgress(progressEntries, entry)
+        persistProgress()
+        true
     }
 
     /** Keeps a position read from the Engine as the resume point when nothing was recorded here yet. */
@@ -106,14 +166,23 @@ internal class OfflineStore(val root: File) {
         }
     }
 
-    /**
-     * Stores the result of replaying [sent]. When more was played since (a newer recording), that newer recording
-     * stays pending and only takes the revision the Engine now holds.
-     */
-    fun completeReplay(sent: OfflineProgressEntry, updated: OfflineProgressEntry) {
+    /** A null answer means a permanent refusal. Only acknowledge the exact snapshot sent, never a
+     * different seek at the same clock tick. An intervening save can inherit our own successful write's
+     * revision, but taking another device's revision would bypass the Engine's later-wins check. */
+    fun completeReplay(sent: OfflineProgressEntry, answer: ServerProgress?) {
         synchronized(lock) {
-            val current = progressEntries.firstOrNull { it.assetId == sent.assetId } ?: return
-            val next = if (current.recordedAtMs == sent.recordedAtMs) updated else current.copy(revision = updated.revision)
+            val current = progress(sent.assetId) ?: return
+            if (!current.pending || current.revision != sent.revision) return
+            val next = when {
+                answer == null -> if (current == sent) sent.copy(pending = false) else return
+                OfflineLogic.isServerWon(sent, sent.revision, answer) -> {
+                    if (current != sent) return
+                    OfflineLogic.adoptServerState(sent, answer, System.currentTimeMillis())
+                }
+                current == sent -> OfflineLogic.markReplayed(sent, answer)
+                answer.lastAccessedMs == sent.recordedAtMs -> current.copy(revision = answer.revision)
+                else -> return
+            }
             progressEntries = progressEntries.map { if (it.assetId == sent.assetId) next else it }
             persistProgress()
         }
@@ -188,14 +257,71 @@ internal class OfflineStore(val root: File) {
 
     fun mediaFile(variantId: String, extension: String): File = File(File(root, "media"), "$variantId.$extension")
 
+    // Slot names are local to this variant. Neither a language nor a delivery address becomes a file name.
+    private fun subtitleFile(media: File, slot: Int) = File(media.parentFile, "${media.name}.$slot.vtt")
+
+    /** Called inside update() just before publishing Complete. Optional captions cannot crowd out the media. */
+    fun saveSubtitles(
+        record: DownloadRecord,
+        tracks: List<Pair<SubtitleTrack, ByteArray>>,
+        capBytes: Long,
+    ): List<OfflineSubtitle> {
+        val media = File(record.filePath ?: return emptyList())
+        if (media.parentFile != File(root, "media")) return emptyList()
+        // A retry can return fewer tracks or none. Leave no unindexed slots from the previous attempt.
+        if (media.extension == "mp4") deleteSubtitles(media)
+        if (tracks.isEmpty()) return emptyList()
+        val others = snapshot().filterNot { it.assetId == record.assetId }
+        var committed = OfflineLogic.committedBytes(others) + media.length()
+        val reserved = OfflineStorageLogic.stillToCome(others, record.assetId)
+        return buildList {
+            for ((track, data) in tracks.take(OfflineSubtitles.MAX_TRACKS)) {
+                val bytes = data.size.toLong()
+                if (!OfflineLogic.canQueue(committed, capBytes, bytes) ||
+                    !OfflineStorageLogic.fitsFreeSpace(root.usableSpace, bytes, reserved)) continue
+                val file = subtitleFile(media, size)
+                try {
+                    file.writeBytes(data)
+                    add(OfflineSubtitle(track.language, track.displayName, track.isForced, bytes))
+                    committed += bytes
+                } catch (_: IOException) {
+                    file.delete()
+                }
+            }
+        }
+    }
+
+    /** Only attach intact sidecars to the file already checked by localMedia. */
+    fun localSubtitles(record: DownloadRecord): List<SubtitleTrack> {
+        val media = File(record.filePath ?: return emptyList())
+        if (media.parentFile != File(root, "media")) return emptyList()
+        return record.subtitles.mapIndexedNotNull { slot, track ->
+            val file = subtitleFile(media, slot)
+            if (!file.isFile || !file.canRead() || file.length() != track.bytes) return@mapIndexedNotNull null
+            SubtitleTrack(slot, track.language, "webvtt", track.label, false, track.forced, file.toURI().toString())
+        }
+    }
+
     fun artworkFile(assetId: String): File = File(File(root, "art"), "$assetId.img")
 
     /** Where the 2048 px preview of a kept photo is stored. */
     fun photoFile(itemId: String): File = File(File(root, "photos"), "$itemId.jpg")
 
-    /** Deletes the media (finished or partial) and the saved artwork of a download. */
+    private fun deleteSubtitles(media: File) {
+        repeat(OfflineSubtitles.MAX_TRACKS) { slot -> subtitleFile(media, slot).delete() }
+    }
+
+    /** Remove the media and its text tracks together, also when replacing the variant. */
+    fun deleteMedia(record: DownloadRecord) {
+        record.filePath?.let {
+            val media = File(it)
+            if (media.parentFile == File(root, "media")) deleteSubtitles(media)
+            media.delete()
+        }
+    }
+
     fun deleteFiles(record: DownloadRecord) {
-        record.filePath?.let { File(it).delete() }
+        deleteMedia(record)
         record.artworkPath?.let { File(it).delete() }
     }
 
@@ -270,6 +396,18 @@ internal class OfflineStore(val root: File) {
             queuedAtMs = json.optLong("queued_at_ms"),
             kind = OfflineKind.fromWire(json.readString("kind")),
             workId = json.readString("work_id"),
+            chapters = json.optJSONArray("chapters")?.let { list ->
+                List(list.length()) { list.optJSONObject(it) }.mapNotNull { row ->
+                    val start = row?.readDouble("start") ?: return@mapNotNull null
+                    Chapter(row.optInt("index"), row.optString("title"), start, row.readDouble("end"))
+                }
+            }.orEmpty(),
+            subtitles = json.optJSONArray("subtitles")?.let { list ->
+                List(minOf(list.length(), OfflineSubtitles.MAX_TRACKS)) { slot ->
+                    val row = list.optJSONObject(slot) ?: JSONObject()
+                    OfflineSubtitle(row.readString("language"), row.readString("label"), row.optBoolean("forced"), row.optLong("bytes"))
+                }
+            }.orEmpty(),
         )
     }
 
@@ -393,6 +531,18 @@ internal class OfflineStore(val root: File) {
         .put("queued_at_ms", record.queuedAtMs)
         .put("kind", record.kind.wire)
         .putOpt("work_id", record.workId)
+        .put("chapters", JSONArray().also { array ->
+            record.chapters.forEach {
+                array.put(JSONObject().put("index", it.index).put("title", it.title)
+                    .put("start", it.startSeconds).putOpt("end", it.endSeconds))
+            }
+        })
+        .put("subtitles", JSONArray().also { array ->
+            record.subtitles.forEach {
+                array.put(JSONObject().putOpt("language", it.language).putOpt("label", it.label)
+                    .put("forced", it.forced).put("bytes", it.bytes))
+            }
+        })
 
     private fun progressToJson(entry: OfflineProgressEntry): JSONObject = JSONObject()
         .put("asset_id", entry.assetId)

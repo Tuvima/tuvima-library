@@ -74,7 +74,8 @@ internal fun DownloadsScreen(
 ) {
     val scope = rememberCoroutineScope()
     val offline = application.offline
-    val records by offline.store().records.collectAsState()
+    val store = offline.store()
+    val records by store.records.collectAsState()
     val limitNotice by offline.limitNotice.collectAsState()
     val online by rememberIsOnline()
     var confirmDelete by remember { mutableStateOf<DownloadRecord?>(null) }
@@ -84,10 +85,11 @@ internal fun DownloadsScreen(
     var capBytes by remember { mutableStateOf(application.storageCapBytes()) }
     val now = System.currentTimeMillis()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(store) {
         // Drop copies that have expired, and bring the Engine's list and any offline progress up to date.
         offline.purgeLocallyExpired()
         offline.scheduleSync()
+        withContext(Dispatchers.IO) { store.checkStoredMedia(System.currentTimeMillis()) }
     }
 
     val committed = OfflineLogic.committedBytes(records)
