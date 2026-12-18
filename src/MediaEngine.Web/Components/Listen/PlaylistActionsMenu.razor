@@ -4,7 +4,7 @@
 @inject IStringLocalizer<SharedStrings> L
 
 @* The one "..." menu of a playlist (spec listen-playlists D7), the same wherever a playlist is drawn: the playlist's own page, the sidebar
-   and a tile. Rename, Edit description and cover, Duplicate, Pin to top (Unpin once pinned) and Delete; a Smart list adds Edit rules
+   and a tile. Rename, Edit description and cover, Duplicate and Delete; a Smart list adds Edit rules
    first. Favorites and the other built-in lists have no menu, so this draws nothing for them. Each action hands the playlist back to the
    caller, which does the work (rename and details windows, the one Delete question, the Engine calls). It is a bottom sheet on a phone and
    on a touch tablet, a popover elsewhere, with 44 px rows. The rows are plain words, as in the mockup. The trigger is an icon button, so it has a tooltip and an accessible name. *@
@@ -16,7 +16,7 @@
 }
 
 @code {
-    /// <summary>The playlist the menu is for; its type decides the items and its pinned state decides Pin to top or Unpin.</summary>
+    /// <summary>The playlist the menu is for; its type decides the items.</summary>
     [Parameter, EditorRequired] public ManagedCollectionViewModel Playlist { get; set; } = default!;
 
     /// <summary>Edit rules (Smart lists only): the caller opens the rule editor for the playlist.</summary>
@@ -31,21 +31,19 @@
     /// <summary>Duplicate: the caller copies the playlist with its songs in order.</summary>
     [Parameter] public EventCallback<ManagedCollectionViewModel> OnDuplicate { get; set; }
 
-    /// <summary>Pin to top or Unpin, whichever the menu showed; the caller flips the playlist's pin for this profile.</summary>
-    [Parameter] public EventCallback<ManagedCollectionViewModel> OnTogglePin { get; set; }
 
     /// <summary>Delete: the caller asks once ("are you sure") and deletes.</summary>
     [Parameter] public EventCallback<ManagedCollectionViewModel> OnDelete { get; set; }
 
     /// <summary>
     /// Reorder (optional): only the sidebar of the Listen lane keeps its own reorder mode for playlists, so only it passes this and gets a
-    /// Reorder row after Pin to top. The playlist's own page and the tiles leave it out.
+    /// Reorder row. The playlist's own page and the tiles leave it out.
     /// </summary>
     [Parameter] public EventCallback<ManagedCollectionViewModel> OnReorder { get; set; }
 
     /// <summary>
     /// Move up (optional, spec listen-playlists WP5): the places that keep their own order for the profile (the sidebar and the Playlists page in
-    /// Manual order) pass this and <see cref="OnMoveDown"/>, and get Move up and Move down after Pin to top. This is the way to reorder playlists
+    /// Manual order) pass this and <see cref="OnMoveDown"/>, and get Move up and Move down. This is the way to reorder playlists
     /// without dragging, by keyboard or by touch.
     /// </summary>
     [Parameter] public EventCallback<ManagedCollectionViewModel> OnMoveUp { get; set; }
@@ -53,10 +51,10 @@
     /// <summary>Move down (optional); see <see cref="OnMoveUp"/>.</summary>
     [Parameter] public EventCallback<ManagedCollectionViewModel> OnMoveDown { get; set; }
 
-    /// <summary>False when Move up would change nothing (the first playlist, or the first after the pinned ones); the row is then greyed.</summary>
+    /// <summary>False when Move up would change nothing (the first playlist); the row is then greyed.</summary>
     [Parameter] public bool CanMoveUp { get; set; } = true;
 
-    /// <summary>False when Move down would change nothing (the last playlist, or the last pinned one); the row is then greyed.</summary>
+    /// <summary>False when Move down would change nothing (the last playlist); the row is then greyed.</summary>
     [Parameter] public bool CanMoveDown { get; set; } = true;
 
     /// <summary>Extra class for the menu button, so each place can size and place it.</summary>
@@ -100,12 +98,6 @@
         PlaylistMenuAction.Rename => new AppRowMenuItem { Label = L["Common_Rename"].Value, OnClick = Call(OnRename) },
         PlaylistMenuAction.EditDetails => new AppRowMenuItem { Label = L["PlaylistMenu_EditDetails"].Value, OnClick = Call(OnEditDetails) },
         PlaylistMenuAction.Duplicate => new AppRowMenuItem { Label = L["PlaylistMenu_Duplicate"].Value, OnClick = Call(OnDuplicate) },
-        PlaylistMenuAction.TogglePin => new AppRowMenuItem
-        {
-            Label = Playlist.IsPinned == true ? L["PlaylistMenu_Unpin"].Value : L["PlaylistMenu_PinToTop"].Value,
-           
-            OnClick = Call(OnTogglePin),
-        },
         _ => new AppRowMenuItem { Label = L["Common_Delete"].Value, Destructive = true, OnClick = Call(OnDelete) },
     };
 

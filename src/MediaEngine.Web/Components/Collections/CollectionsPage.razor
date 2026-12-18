@@ -172,7 +172,7 @@
 
                                 @if (_activeSection is CollectionsSectionConfiguration.Automatic or CollectionsSectionConfiguration.Curated)
                                 {
-                                    <AppQuickFilterToggle Label="Hidden" Selected="@_hidden" SelectedChanged="@(value => { _hidden = value; NavigateWithFilters(); })" />
+                                    <AppQuickFilterToggle Label="@L["ViewPage_Hidden"].Value" Selected="@_hidden" SelectedChanged="@(value => { _hidden = value; NavigateWithFilters(); })" />
                                 }
                                 @if (_activeSection == CollectionsSectionConfiguration.Automatic)
                                 {

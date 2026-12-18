@@ -22,6 +22,9 @@
       "earliest_year": null,
       "latest_year": null,
       "can_delete": false,
+      "hidden": false,
+      "source_name": null,
+      "can_manage_visibility": false,
       "can_rename": false,
       "can_toggle_global": false,
       "artwork_items": [
@@ -151,6 +154,9 @@
       "earliest_year": null,
       "latest_year": null,
       "can_delete": false,
+      "hidden": false,
+      "source_name": null,
+      "can_manage_visibility": false,
       "can_rename": false,
       "can_toggle_global": false,
       "artwork_items": [

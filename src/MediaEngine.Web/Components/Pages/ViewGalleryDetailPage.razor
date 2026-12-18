@@ -21,7 +21,7 @@
 <PageTitle>@L["Common_Library", _gallery is null ? L["ViewGalleryDetailPage_GalleryTitle"].Value : _gallery.Name]</PageTitle>
 
 <ViewSectionShell>
-    @if (IsOwner && _gallery?.Kind == ViewGalleryKind.Manual && !DeviceContext.IsPhone) { <ViewDropTarget OnFiles="DropFilesAsync" /> }
+    @if (!_loading && IsOwner && _gallery?.Kind == ViewGalleryKind.Manual && !DeviceContext.IsPhone) { <ViewDropTarget Prompt="@L["ViewDrop_Gallery", _gallery.Name].Value" Busy="@_dropping" OnFiles="DropFilesAsync" /> }
     <div class="view-feature-page">
         @if (_loading)
         {
@@ -33,6 +33,13 @@
         }
         else
         {
+            @if (_pendingMembership is { } pending && pending.Gallery.Id == GalleryId && IsOwner)
+            {
+                <AppAlert Tone="AppUiTone.Error">
+                    @L["ViewSectionShell_GalleryDropFailed", pending.Gallery.Name]
+                    <AppButton Label="@L["Common_Retry"].Value" Disabled="@_dropping" OnClick="RetryMembershipAsync" />
+                </AppAlert>
+            }
             @if (_deviceNotice is not null)
             {
                 <AppAlert Tone="AppUiTone.Info" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(() => _deviceNotice = null)" data-gallery-device-notice>@_deviceNotice</AppAlert>
@@ -248,15 +255,37 @@
         _dropping = true;
         try
         {
+            var destination = _gallery;
             var result = await DropUploader.UploadAsync(files);
-            if (result.ItemIds.Count > 0 && await ApiClient.AddViewGalleryItemsAsync(_gallery.Id, result.ItemIds) is not null)
-            {
-                DropUploader.Report(result, _gallery.Name);
-                await Workspace.LoadGalleriesAsync(force: true);
-                await OnParametersSetAsync();
-            }
-            else DropUploader.Report(result);
+            if (result.ItemIds.Count == 0) DropUploader.Report(result);
+            else await AddUploadedItemsAsync(destination, result);
         }
+        finally { _dropping = false; }
+    }
+
+    private (ViewGalleryDto Gallery, ViewDropResult Batch)? _pendingMembership;
+
+    private async Task AddUploadedItemsAsync(ViewGalleryDto destination, ViewDropResult result)
+    {
+        if ((await Orchestrator.GetActiveProfileAsync())?.Id != destination.OwnerProfileId) return;
+        var response = await ApiClient.AddViewGalleryItemsAsync(destination.Id, result.ItemIds);
+        if (response is null)
+        {
+            _pendingMembership = (destination, result);
+            DropUploader.Report(result);
+            return;
+        }
+        _pendingMembership = null;
+        DropUploader.Report(result with { Added = response.Added }, destination.Name);
+        await Workspace.LoadGalleriesAsync(force: true);
+        if (GalleryId == destination.Id) await OnParametersSetAsync();
+    }
+
+    private async Task RetryMembershipAsync()
+    {
+        if (_dropping || _pendingMembership is not { } pending || pending.Gallery.Id != GalleryId || !IsOwner) return;
+        _dropping = true;
+        try { await AddUploadedItemsAsync(pending.Gallery, pending.Batch); }
         finally { _dropping = false; }
     }
     private IEnumerable<LocalAssetDto> SelectedItems => _page?.Items.Where(item => _selected.Contains(item.Id)) ?? [];

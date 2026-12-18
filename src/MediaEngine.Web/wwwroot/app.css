@@ -5129,7 +5129,7 @@ button.app-toggle-chip.lact-chip.is-on { border-color: var(--lib-area-colour, va
 .view-documents-scope { display: grid; gap: var(--tl-space-1); color: var(--tl-text-secondary); font-size: var(--tl-font-size-secondary); }
 
 .view-documents-sheet__body { display: grid; gap: var(--tl-space-4); padding: var(--tl-space-4); }
-.view-documents-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--tl-space-3); margin: 0; padding: 0; list-style: none; }
+.view-documents-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: var(--tl-space-3); margin: 0; padding: 0; list-style: none; }
 .view-documents-grid--list { grid-template-columns: 1fr; gap: var(--tl-space-2); }
 .document-sources .app-segmented-control { flex-wrap: wrap; max-width: 100%; }
 .document-sources button { min-height: var(--tl-touch-target-min); min-width: var(--tl-touch-target-min); }
@@ -5159,7 +5159,7 @@ button.app-toggle-chip.lact-chip.is-on { border-color: var(--lib-area-colour, va
 .view-document-card__thumb { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; background: var(--tl-bg-surface); }
 .view-document-card__thumb img { width: 100%; height: 100%; object-fit: contain; }
 .view-document-card__tile { display: grid; place-items: center; gap: var(--tl-space-1); color: var(--tl-text-secondary); }
-.view-document-card__tile svg { width: var(--tl-icon-size-xl); height: var(--tl-icon-size-xl); }
+.view-document-card__tile svg { width: var(--tl-icon-size-md); height: var(--tl-icon-size-md); }
 .view-document-card__body { display: grid; gap: var(--tl-space-1); min-width: 0; padding: var(--tl-space-3); }
 .view-document-card__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .view-document-card__date { color: var(--tl-text-muted); }
@@ -5167,14 +5167,96 @@ button.app-toggle-chip.lact-chip.is-on { border-color: var(--lib-area-colour, va
 .view-document-card__snippet mark { padding: 0 2px; border-radius: var(--tl-radius-xs); background: var(--tl-accent-primary-soft); color: var(--tl-text-primary); font-weight: 600; }
 .view-document-card__chips { display: flex; flex-wrap: wrap; gap: var(--tl-space-1); }
 .view-document-card__select { position: absolute; top: var(--tl-space-2); left: var(--tl-space-2); min-width: var(--tl-tap-target-min); min-height: var(--tl-tap-target-min); border-radius: var(--tl-radius-md); background: var(--tl-bg-surface-raised); }
-.view-documents-grid--list .view-document-card__open { grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; }
-.view-documents-grid--list .view-document-card__thumb { aspect-ratio: 1; height: 4.5rem; }
+.view-documents-grid--list .view-document-card__open { grid-template-columns: 3.5rem minmax(0, 1fr); align-items: center; }
+.view-documents-grid--list .view-document-card__thumb { aspect-ratio: 1; height: 3.5rem; }
+.view-documents-grid--list .view-document-card__body { padding-block: var(--tl-space-2); }
 .view-documents-more { justify-self: center; margin-top: var(--tl-space-4); }
 .view-documents-denied, .view-documents-empty { margin-top: var(--tl-space-6); }
+/* Host pages supply these child controls through render fragments across CSS scopes. */
+.detail-filters > * { max-width: 100%; min-width: 0; }
+.app-overflow-menu__trigger.song-table-columns { border-color: transparent; }
+
+tl-adaptive-filters > * {
+    flex: none;
+    width: max-content;
+    max-width: 100%;
+}
+
+tl-adaptive-filters > [data-overflow] {
+    order: 1;
+}
+
+tl-adaptive-filters:not([data-expanded]) > [data-overflow],
+tl-adaptive-filters:not([data-more]) > .adaptive-filters__more {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+tl-adaptive-filters > .adaptive-filters__more button {
+    display: flex;
+    align-items: center;
+    gap: var(--tl-space-2);
+    padding-inline: var(--tl-space-3);
+    height: 48px;
+    background: var(--tl-bg-surface-raised);
+    color: var(--tl-text-primary);
+    border: 1px solid var(--tl-border-subtle);
+    border-radius: var(--tl-radius-md);
+    font-size: var(--tl-type-control-size);
+    font-weight: var(--tl-type-control-weight);
+}
+
+tl-adaptive-filters > .adaptive-filters__more button[aria-expanded=true] .tl-icon-root:last-child {
+    transform: rotate(180deg);
+}
+
+tl-collection-rail .collection-rail__toggle {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--rail-target);
+    background: transparent;
+    color: var(--tl-text-secondary);
+    font-size: var(--tl-type-overline-size);
+    font-weight: var(--tl-type-overline-weight);
+    cursor: pointer;
+}
+
+tl-collection-rail .collection-rail__toggle[aria-expanded=true] .tl-icon-root {
+    transform: rotate(180deg);
+}
+
+tl-collection-rail > .collection-rail__rows[role=group] :is(.media-section-shell__managed-main, .listen-rail__playlist-row, a[href]) {
+    min-height: var(--rail-target);
+}
+
+tl-collection-rail > .collection-rail__rows[role=group] a[href] {
+    padding-block: 3px;
+    gap: 7px;
+    font-size: var(--tl-control-font-size-sm);
+}
+
+tl-collection-rail > .collection-rail__rows[role=group] a[href] > span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* Documents organising: filter rail, details panel and the Settings lists. */
 .view-documents-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tl-space-4); align-items: start; }
 .view-documents-results { min-width: 0; }
-.view-documents-rail { position: sticky; top: var(--tl-space-3); max-height: calc(100vh - var(--tl-space-6)); max-height: calc(100dvh - var(--tl-space-6)); overflow: auto; padding-right: var(--tl-space-1); }
+.view-documents-rail { min-width: 0; }
+.view-documents-controls, .view-documents-filters__dates { display: flex; flex-wrap: wrap; gap: var(--tl-space-2); align-items: center; min-width: 0; }
+.view-documents-filters__dates { border: 0; margin: 0; padding: 0; }
+.view-documents-controls .view-documents-mode { display: flex; flex-wrap: wrap; }
+.view-documents-controls .view-documents-filters__group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tl-space-2); }
+.view-documents-filters tl-adaptive-filters .app-native-select { height: 48px; max-width: min(100%, 16rem); }
+.view-documents-filters .view-documents-saved__list { display: flex; flex-wrap: wrap; max-height: 9rem; overflow: auto; }
+.view-documents-filters .view-documents-saved { display: flex; flex-wrap: wrap; align-items: center; }
 .view-documents-filters { display: grid; gap: var(--tl-space-4); min-width: 0; }
 .view-documents-filters__header { display: flex; align-items: center; justify-content: space-between; gap: var(--tl-space-2); }
 .view-documents-filters__header h2 { margin: 0; font-size: var(--tl-font-size-md); }
@@ -5215,9 +5297,6 @@ button.app-toggle-chip.lact-chip.is-on { border-color: var(--lib-area-colour, va
 .view-rule-editor__row > :last-child { flex: 0 0 auto; }
 .view-rule-editor .app-native-select { min-height: var(--tl-tap-target-min); }
 .view-rule-editor__matches { margin: 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
-@media (min-width: 600px) {
-    .view-documents-layout { grid-template-columns: 15rem minmax(0, 1fr); }
-}
 
 /* The document viewer fills the window above everything else, like the photo viewer. */
 .view-document-viewer { position: fixed; inset: 0; z-index: 1300; display: flex; flex-direction: column; background: var(--tl-bg-surface); color: var(--tl-text-primary); outline: none; }
@@ -5245,9 +5324,6 @@ button.app-toggle-chip.lact-chip.is-on { border-color: var(--lib-area-colour, va
     .view-document-viewer__bar-actions .view-document-viewer__download { min-width: var(--tl-tap-target-min); }
     .view-document-viewer__find { min-width: 100%; }
     .view-document-viewer__tools { gap: var(--tl-space-2); }
-}
-@media (min-width: 1180px) {
-    .view-documents-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
 }
 
 /* Documents Inbox: the Inbox / All documents choice in the filter rail and the cards for documents waiting to be filed.

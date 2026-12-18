@@ -165,7 +165,8 @@ public sealed record LocalAssetTimelineQuery(
     LocalAssetVaultScope? Vault = null,
     bool IncludeMissing = false,
     LocalAssetOnThisDay? OnThisDay = null,
-    IReadOnlyCollection<Guid>? SourceIds = null);
+    IReadOnlyCollection<Guid>? SourceIds = null,
+    bool Newer = false);
 
 /// <summary>Photos and videos taken on this month and day in an earlier year (the On this day strip).</summary>
 public sealed record LocalAssetOnThisDay(int Month, int Day, int BeforeYear);
@@ -195,7 +196,10 @@ public sealed record LocalAssetDocumentFilter(
     string? FilingState = null,
     IReadOnlyList<LocalAssetFieldFilter>? Fields = null,
     string? Sort = null,
-    int Offset = 0);
+    int Offset = 0,
+    IReadOnlyList<Guid>? CorrespondentIds = null,
+    IReadOnlyList<Guid>? DocumentTypeIds = null,
+    bool AnyTag = false);
 
 public sealed record LocalAssetFieldFilter(Guid FieldId, string Value);
 

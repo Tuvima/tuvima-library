@@ -17,7 +17,30 @@ export function timelineRailHeight(rootRect, railTop, viewportHeight) {
   return Math.max(120,bottom-Math.max(top,Math.min(railTop,bottom-140))-20);
 }
 
-export function observeTimeline(anchor, dotnet, canLoadMore = false) {
+const positions = new WeakMap();
+
+export function rememberPosition(anchor) {
+  const root = resolveTimelineScrollRoot(anchor);
+  if (!root) return;
+  const top = root.getBoundingClientRect().top;
+  for (const tile of anchor.parentElement.querySelectorAll('[data-timeline-id]')) {
+    const rect = tile.getBoundingClientRect();
+    if (rect.bottom <= top) continue;
+    positions.set(anchor, { id: tile.dataset.timelineId, offset: rect.top - top });
+    break;
+  }
+}
+
+export function restorePosition(anchor) {
+  const saved = positions.get(anchor);
+  positions.delete(anchor);
+  if (!saved) return;
+  const root = resolveTimelineScrollRoot(anchor);
+  const tile = anchor.parentElement?.querySelector(`[data-timeline-id="${saved.id}"]`);
+  if (root && tile) root.scrollTop += tile.getBoundingClientRect().top - root.getBoundingClientRect().top - saved.offset;
+}
+
+export function observeTimeline(anchor, dotnet, canLoadMore = false, canLoadNewer = false) {
   disconnectTimeline(anchor);
   if (!anchor?.isConnected) return;
 
@@ -37,6 +60,16 @@ export function observeTimeline(anchor, dotnet, canLoadMore = false) {
   };
   bindLoadObserver();
 
+  // Only seek backwards on an upward gesture. A month jump initially shows the top edge too.
+  let previousTop = root.scrollTop;
+  let seeking = false;
+  const seekNewer = () => {
+    if (!canLoadNewer || seeking || timeline.getBoundingClientRect().top < root.getBoundingClientRect().top - 600) return;
+    seeking = true;
+    dotnet.invokeMethodAsync('LoadNewerFromObserverAsync').finally(() => { seeking = false; });
+  };
+  const wheel = event => { if (event.deltaY < 0 && root.scrollTop === 0 && timeline.contains(event.target)) seekNewer(); };
+  timeline.addEventListener('wheel', wheel, {passive:true});
   let frame = 0;
   let lastPeriod = '';
   const updateActivePeriod = () => {
@@ -48,6 +81,8 @@ export function observeTimeline(anchor, dotnet, canLoadMore = false) {
       if (observers.has(anchor)) observers.get(anchor).root=root;
       bindLoadObserver(); lastPeriod='';
     }
+    if (root.scrollTop < previousTop) seekNewer();
+    previousTop = root.scrollTop;
     const sections = [...timeline.querySelectorAll('.view-month[data-year][data-month]')];
     if (!sections.length) return;
 
@@ -56,13 +91,6 @@ export function observeTimeline(anchor, dotnet, canLoadMore = false) {
     if (rail) {
       const availableHeight=timelineRailHeight(rootRect,rail.getBoundingClientRect().top,innerHeight);
       rail.style.setProperty('--timeline-rail-height', `${availableHeight}px`);
-      if (matchMedia('(min-width:901px)').matches) {
-        const years = [...rail.querySelectorAll('.view-timeline-scrubber__year')];
-        const stride = Math.max(1, Math.ceil(years.length / Math.max(2, Math.floor(availableHeight / 24))));
-        years.forEach((year, index) => { year.hidden = index % stride !== 0 && index !== years.length - 1 && !year.classList.contains('is-active') && !year.classList.contains('is-occupied'); });
-      } else {
-        rail.querySelectorAll('.view-timeline-scrubber__year').forEach(year => year.hidden = false);
-      }
     }
     const current = activeTimelineSection(sections, root, innerHeight);
 
@@ -74,7 +102,9 @@ export function observeTimeline(anchor, dotnet, canLoadMore = false) {
       Number(current.dataset.year),
       Number(current.dataset.month)).then(() => requestAnimationFrame(() => {
         if (!anchor.isConnected || !rail || !matchMedia('(min-width:901px)').matches) return;
-        const active = rail.querySelector('.view-timeline-scrubber__year.is-active');
+        if (lastPeriod !== period || rail.matches(':hover, :focus-within')) return;
+        const active = rail.querySelector('.view-timeline-scrubber__months button.is-active')
+          ?? rail.querySelector('.view-timeline-scrubber__year.is-active > button');
         if (!active) return;
         const bounds = rail.getBoundingClientRect();
         const item = active.getBoundingClientRect();
@@ -100,7 +130,10 @@ export function observeTimeline(anchor, dotnet, canLoadMore = false) {
     resizeObserver,
     root,
     scheduleUpdate,
-    cancelFrame: () => frame && cancelAnimationFrame(frame)
+    cancelFrame: () => {
+      timeline.removeEventListener('wheel', wheel);
+      if (frame) cancelAnimationFrame(frame);
+    }
   });
 }
 
@@ -110,7 +143,7 @@ export function jumpToPeriod(year, month) {
   const scroller = resolveTimelineScrollRoot(section);
   if (!scroller) return false;
   const sections = [...scroller.querySelectorAll('.view-month[data-year][data-month]')];
-  scrollToTimelineSection(section, sections, scroller, innerHeight);
+  scrollToTimelineSection(section, sections, scroller, innerHeight, matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
   return true;
 }
 

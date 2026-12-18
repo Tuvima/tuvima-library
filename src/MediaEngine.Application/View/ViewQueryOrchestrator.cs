@@ -30,7 +30,8 @@ public sealed record ViewAssetQueryRequest(
     IReadOnlyCollection<Guid>? AddedByProfileIds = null,
     bool IncludeMissing = false,
     LocalAssetOnThisDay? OnThisDay = null,
-    IReadOnlyCollection<Guid>? SourceIds = null);
+    IReadOnlyCollection<Guid>? SourceIds = null,
+    bool Newer = false);
 
 /// <summary>
 /// Authorized persistence plan. Backends receive only library IDs approved by
@@ -63,7 +64,8 @@ public sealed record ViewAssetQueryPlan(
     IReadOnlyCollection<Guid>? AddedByProfileIds = null,
     bool IncludeMissing = false,
     LocalAssetOnThisDay? OnThisDay = null,
-    IReadOnlyCollection<Guid>? SourceIds = null);
+    IReadOnlyCollection<Guid>? SourceIds = null,
+    bool Newer = false);
 
 public sealed record ViewAddedByResult(
     ViewAccessOutcome Outcome,
@@ -173,7 +175,7 @@ public sealed class ViewQueryOrchestrator(
             // Missing files are found only by a search (D9); the same scope, content-limit and Kids rules as everywhere else still apply.
             IncludeMissing: request.IncludeMissing && !string.IsNullOrWhiteSpace(request.Search),
             OnThisDay: request.OnThisDay,
-            SourceIds: request.SourceIds);
+            SourceIds: request.SourceIds, Newer: request.Newer);
         var page = await backend.QueryAsync(plan, ct).ConfigureAwait(false);
         return new ViewQueryResult(ViewAccessOutcome.Allowed, page, decision.Scope);
     }
@@ -218,9 +220,10 @@ public sealed class ViewQueryOrchestrator(
             smartRule is null ? request.GalleryId : null,
             request.Lifecycle,
             smartRule,
-            request.GalleryId is null && string.IsNullOrWhiteSpace(request.Search),
+            request.GalleryId is null && string.IsNullOrWhiteSpace(request.Search) && !AsksOnlyForDocuments(request.MediaKinds),
             decision.Scope.Kind == ViewScopeKind.Shared,
             null,
+            From: request.From, To: request.To,
             DocumentFilter: request.DocumentFilter,
             ExcludedContentKinds: await BlockedKindsAsync(ct).ConfigureAwait(false),
             AddedByProfileIds: request.AddedByProfileIds,

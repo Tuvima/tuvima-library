@@ -1,0 +1,34 @@
+@namespace MediaEngine.Web.Components.MediaHub
+
+@if (StorageKey is null)
+{
+    @Heading(null)
+    @Editor
+    @ChildContent
+}
+else
+{
+    <tl-collection-rail @key="StorageKey" data-key="@StorageKey">
+        @Heading(Toggle)
+        @Editor
+        <div class="collection-rail__rows" id="@RowsId" role="group" aria-label="@Label">
+            @ChildContent
+        </div>
+    </tl-collection-rail>
+}
+
+@code {
+    [Parameter] public string? StorageKey { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string LabelId { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment<RenderFragment?> Heading { get; set; } = default!;
+    [Parameter] public RenderFragment? Editor { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string RowsId => $"{LabelId}-rows";
+    private RenderFragment Toggle => @<AppRowButton Type="button" Class="collection-rail__toggle"
+        id="@LabelId" aria-expanded="true" aria-controls="@RowsId">
+        <span>@Label</span>
+        <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.ExpandMore" aria-hidden="true" />
+    </AppRowButton>;
+}

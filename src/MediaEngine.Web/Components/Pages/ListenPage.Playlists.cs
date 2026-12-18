@@ -78,16 +78,12 @@ public partial class ListenPage
             return;
         }
 
-        _playlistOrder = updatedOrder;
-        await SavePlaylistOrderAsync();
+        await SavePlaylistOrderAsync(updatedOrder);
     }
 
     private Task MovePlaylistUpAsync(ManagedCollectionViewModel playlist) => MovePlaylistAsync(playlist.Id, -1);
 
     private Task MovePlaylistDownAsync(ManagedCollectionViewModel playlist) => MovePlaylistAsync(playlist.Id, 1);
-
-    private bool CanMovePlaylist(ManagedCollectionViewModel playlist, int direction)
-        => ListenPlaylistOrderState.CanMoveWithinGroup(PlaylistCollections, playlist.Id, direction);
 
     // ---- Reorder by finger (spec listen-playlists WP5, issue 1201) ----
     // The sidebar's playlists are dragged by their grip (playlist-reorder.js): a finger cannot start the browser's drag. A drop reports the playlist
@@ -168,8 +164,7 @@ public partial class ListenPage
             return;
         }
 
-        _playlistOrder = updatedOrder;
-        await SavePlaylistOrderAsync();
+        await SavePlaylistOrderAsync(updatedOrder);
         StateHasChanged();
     });
 
@@ -222,9 +217,8 @@ public partial class ListenPage
             return;
         }
 
-        _playlistOrder = updatedOrder;
         _draggingPlaylistId = null;
-        await SavePlaylistOrderAsync();
+        await SavePlaylistOrderAsync(updatedOrder);
     }
 
     private void BeginPlaylistInlineCreate()
@@ -359,7 +353,7 @@ public partial class ListenPage
     }
 
     private int _savedCollectionCount;
-    private async Task SavePlaylistOrderAsync()
+    private async Task SavePlaylistOrderAsync(List<Guid> updatedOrder)
     {
         if (_activeProfile is null)
         {
@@ -367,7 +361,7 @@ public partial class ListenPage
         }
 
         _notice = null;
-        var updatedConfig = ListenPlaylistOrderState.Write(_playlistNavigationConfig, _playlistOrder);
+        var updatedConfig = ListenPlaylistOrderState.Write(_playlistNavigationConfig, updatedOrder);
         var saved = await Orchestrator.UpdateProfileAsync(
             _activeProfile.Id,
             _activeProfile.DisplayName,
@@ -376,6 +370,7 @@ public partial class ListenPage
 
         if (saved)
         {
+            _playlistOrder = updatedOrder;
             _playlistNavigationConfig = updatedConfig;
         }
         else

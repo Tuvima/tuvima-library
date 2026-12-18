@@ -1,3 +1,4 @@
+@using MediaEngine.Web.Components.Browse
 @using MediaEngine.Contracts.LocalAssets
 @using MediaEngine.Web.Models.ViewDTOs
 @namespace MediaEngine.Web.Components.Pages
@@ -11,93 +12,68 @@
                                      OnApply="OnApplyView" OnSave="OnSaveView" OnRename="OnRenameView" OnDelete="OnDeleteView" OnEdit="OnEditView" />
     }
 
-    <header class="view-documents-filters__header">
-        <h2>@L["Common_Filters"]</h2>
-        @if (State.IsActive)
-        {
-            <AppButton Label="@L["Common_ClearAll"].Value" ButtonStyle="AppButtonStyle.Text" OnClick="ClearAsync" Class="view-documents-filters__clear" />
-        }
-    </header>
+    <div class="view-documents-controls">
+        <div class="view-documents-mode" role="radiogroup" aria-label="@L["ViewDocumentFilterRail_DocumentsToShow"].Value">
+            @if (ShowInbox)
+            {
+                <AppRowButton Bare Type="button" role="radio" aria-checked="@(State.InboxOnly ? "true" : "false")" Class="@ModeClass(State.InboxOnly)" OnClick="@(_ => SetModeAsync(inbox: true, trash: false))">@InboxLabel</AppRowButton>
+            }
+            <AppRowButton Bare Type="button" role="radio" aria-checked="@(!State.InboxOnly && !State.TrashOnly ? "true" : "false")" Class="@ModeClass(!State.InboxOnly && !State.TrashOnly)" OnClick="@(_ => SetModeAsync(inbox: false, trash: false))">@L["ViewDocumentFilterRail_AllDocuments"]</AppRowButton>
+            @if (ShowTrash)
+            {
+                <AppRowButton Bare Type="button" role="radio" aria-checked="@(State.TrashOnly ? "true" : "false")" Class="@ModeClass(State.TrashOnly)" OnClick="@(_ => SetModeAsync(inbox: false, trash: true))">@L["Common_Trash"]</AppRowButton>
+            }
+        </div>
 
-    <div class="view-documents-mode" role="radiogroup" aria-label="@L["ViewDocumentFilterRail_DocumentsToShow"].Value">
-        @if (ShowInbox)
-        {
-            <AppRowButton Bare Type="button" role="radio" aria-checked="@(State.InboxOnly ? "true" : "false")" Class="@ModeClass(State.InboxOnly)" OnClick="@(_ => SetModeAsync(inbox: true, trash: false))">@InboxLabel</AppRowButton>
-        }
-        <AppRowButton Bare Type="button" role="radio" aria-checked="@(!State.InboxOnly && !State.TrashOnly ? "true" : "false")" Class="@ModeClass(!State.InboxOnly && !State.TrashOnly)" OnClick="@(_ => SetModeAsync(inbox: false, trash: false))">@L["ViewDocumentFilterRail_AllDocuments"]</AppRowButton>
-        @if (ShowTrash)
-        {
-            <AppRowButton Bare Type="button" role="radio" aria-checked="@(State.TrashOnly ? "true" : "false")" Class="@ModeClass(State.TrashOnly)" OnClick="@(_ => SetModeAsync(inbox: false, trash: true))">@L["Common_Trash"]</AppRowButton>
-        }
-    </div>
+        <div class="view-documents-filters__group">
+            <span class="view-documents-filters__label">@L["Common_SortBy"]</span>
+            <AppSelect Native="true" aria-label="@L["ViewDocumentFilterRail_SortDocuments"].Value" Value="@(State.Sort ?? string.Empty)" ValueChanged="SortChangedAsync">
+                <option value="">@L["ViewDocumentFilterRail_NewestDateFirst"]</option>
+                <option value="@ViewDocumentSorts.Added">@L["ViewDocumentFilterRail_DateAdded"]</option>
+                <option value="@ViewDocumentSorts.DocumentDate">@L["Common_DocumentDate"]</option>
+                <option value="@ViewDocumentSorts.Title">@L["ViewDocumentFilterRail_TitleAToZ"]</option>
+                <option value="@ViewDocumentSorts.Correspondent">@L["ViewDocumentFilterRail_CorrespondentAToZ"]</option>
+            </AppSelect>
+        </div>
 
-    <div class="view-documents-filters__group">
-        <span class="view-documents-filters__label">@L["Common_SortBy"]</span>
-        <AppSelect Native="true" aria-label="@L["ViewDocumentFilterRail_SortDocuments"].Value" Value="@(State.Sort ?? string.Empty)" ValueChanged="SortChangedAsync">
-            <option value="">@L["ViewDocumentFilterRail_NewestDateFirst"]</option>
-            <option value="@ViewDocumentSorts.Added">@L["ViewDocumentFilterRail_DateAdded"]</option>
-            <option value="@ViewDocumentSorts.DocumentDate">@L["Common_DocumentDate"]</option>
-            <option value="@ViewDocumentSorts.Title">@L["ViewDocumentFilterRail_TitleAToZ"]</option>
-            <option value="@ViewDocumentSorts.Correspondent">@L["ViewDocumentFilterRail_CorrespondentAToZ"]</option>
-        </AppSelect>
+        @if (OnExport.HasDelegate)
+        {
+            <div class="view-documents-filters__group">
+                <AppButton Label="@L["ViewDocumentFilterRail_ExportListCSV"].Value" StartIcon="@AppMaterialIcons.Outlined.Download" ButtonStyle="AppButtonStyle.Outlined" Disabled="@Exporting" Loading="@Exporting" OnClick="OnExport" Class="view-documents-export" />
+            </div>
+        }
     </div>
 
     @if (Catalogue is null)
     {
         <p class="view-documents-filters__hint" role="status">@L["ViewDocumentFilterRail_FiltersWillAppearOnceYour"]</p>
     }
-    else
-    {
-        @if (VisibleTags.Count > 0)
+    <AppAdaptiveFilters>
+        @foreach (var facet in Facets)
         {
-            <fieldset class="view-documents-filters__group">
-                <legend>@L["Common_Tags"]</legend>
-                <ul class="view-documents-filters__list">
-                    @foreach (var tag in VisibleTags)
-                    {
-                        <li @key="tag.Id">
-                            <AppCheckboxRow Label="@($"{tag.Name} ({tag.UsageCount})")" Value="@State.TagIds.Contains(tag.Id)"
-                                            ValueChanged="@(value => ToggleTagAsync(tag.Id, value))" />
-                        </li>
-                    }
-                </ul>
-            </fieldset>
+            <BrowseMultiSelect @key="facet.Key" Label="@facet.Label" ButtonLabel="@(facet.Selected.Count == 0 ? facet.Label : $"{facet.Label} ({facet.Selected.Count})")"
+                               Icon="@facet.Icon" MenuKey="@facet.Key" OpenMenuKey="@_open" OpenMenuKeyChanged="@(key => _open = key)"
+                               Options="@facet.Labels.Keys.ToList()" OptionLabels="@facet.Labels" ShowLabel="false"
+                               SearchPlaceholder="@L["BrowseFilters_Search", facet.Label].Value" AllLabel="@L["Common_Any"].Value"
+                               EmptyText="@L["BrowseFilters_NoOptions"].Value"
+                               SelectedValues="@facet.Selected.Select(id => id.ToString("D")).ToList()"
+                               SelectedValuesChanged="@(values => SelectAsync(facet, values))" />
         }
-
-        @if (VisibleCorrespondents.Count > 0)
-        {
-            <div class="view-documents-filters__group">
-                <span class="view-documents-filters__label">@L["Common_Correspondent"]</span>
-                <AppSelect Native="true" aria-label="@L["ViewDocumentFilterRail_FilterByCorrespondent"].Value" Value="@(State.CorrespondentId?.ToString("D") ?? string.Empty)" ValueChanged="CorrespondentChangedAsync">
-                    <option value="">@L["ViewDocumentFilterRail_AnyCorrespondent"]</option>
-                    @foreach (var correspondent in VisibleCorrespondents)
-                    {
-                        <option value="@correspondent.Id.ToString("D")">@($"{correspondent.Name} ({correspondent.UsageCount})")</option>
-                    }
-                </AppSelect>
-            </div>
-        }
-
-        @if (VisibleTypes.Count > 0)
-        {
-            <div class="view-documents-filters__group">
-                <span class="view-documents-filters__label">@L["Common_Type"]</span>
-                <AppSelect Native="true" aria-label="@L["ViewDocumentFilterRail_FilterByDocumentType"].Value" Value="@(State.DocumentTypeId?.ToString("D") ?? string.Empty)" ValueChanged="TypeChangedAsync">
-                    <option value="">@L["ViewDocumentFilterRail_AnyType"]</option>
-                    @foreach (var type in VisibleTypes)
-                    {
-                        <option value="@type.Id.ToString("D")">@($"{type.Name} ({type.UsageCount})")</option>
-                    }
-                </AppSelect>
-            </div>
-        }
-
+        <div class="view-documents-filters__group">
+            <AppSelect Native="true" aria-label="@L["ViewDocumentFilterRail_DocumentDateRange"].Value" Value="@(State.DatePreset ?? (_customDates || State.DateFrom.HasValue || State.DateTo.HasValue ? "custom" : string.Empty))" ValueChanged="DatePresetChangedAsync">
+                <option value="">@L["Common_Date"]</option>
+                @foreach (var preset in ViewDocumentSavedViews.DatePresets)
+                {
+                    <option value="@preset.Value">@preset.Label</option>
+                }
+                <option value="custom">@L["ViewDocumentFilterRail_AnyTimeOrCustomDates"]</option>
+            </AppSelect>
+        </div>
         @foreach (var field in FilterableFields)
         {
             <div class="view-documents-filters__group" @key="field.Id">
-                <span class="view-documents-filters__label">@field.Name</span>
                 <AppSelect Native="true" aria-label="@($"Filter by {field.Name}")" Value="@(State.Fields.GetValueOrDefault(field.Id) ?? string.Empty)" ValueChanged="@(selected => FieldChangedAsync(field, selected))">
-                    <option value="">@L["Common_Any"]</option>
+                    <option value="">@field.Name</option>
                     @if (field.Kind == ViewDocumentFieldKinds.Bool)
                     {
                         <option value="true">@L["Common_Yes"]</option>
@@ -113,29 +89,18 @@
                 </AppSelect>
             </div>
         }
-    }
-
-    <fieldset class="view-documents-filters__group view-documents-filters__dates">
-        <legend>@L["Common_Date"]</legend>
-        <AppSelect Native="true" aria-label="@L["ViewDocumentFilterRail_DocumentDateRange"].Value" Value="@(State.DatePreset ?? string.Empty)" ValueChanged="DatePresetChangedAsync">
-            <option value="">@L["ViewDocumentFilterRail_AnyTimeOrCustomDates"]</option>
-            @foreach (var preset in ViewDocumentSavedViews.DatePresets)
-            {
-                <option value="@preset.Value">@preset.Label</option>
-            }
-        </AppSelect>
-        <span class="view-documents-filters__label">@L["Common_From"]</span>
-        <AppNativeInput Type="date" Class="view-documents-filters__input" AriaLabel="@L["ViewDocumentFilterRail_DocumentsDatedFrom"].Value" Value="@DateText(State.DateFrom)" ValueChanged="@(value => DateChangedAsync(value, true))" />
-        <span class="view-documents-filters__label">@L["Common_To"]</span>
-        <AppNativeInput Type="date" Class="view-documents-filters__input" AriaLabel="@L["ViewDocumentFilterRail_DocumentsDatedUpTo"].Value" Value="@DateText(State.DateTo)" ValueChanged="@(value => DateChangedAsync(value, false))" />
-    </fieldset>
-
-    @if (OnExport.HasDelegate)
+    </AppAdaptiveFilters>
+    @if (_customDates || State.DateFrom.HasValue || State.DateTo.HasValue)
     {
-        <div class="view-documents-filters__group">
-            <AppButton Label="@L["ViewDocumentFilterRail_ExportListCSV"].Value" StartIcon="@AppMaterialIcons.Outlined.Download" ButtonStyle="AppButtonStyle.Outlined" Disabled="@Exporting" Loading="@Exporting" OnClick="OnExport" Class="view-documents-export" />
-        </div>
+        <fieldset class="view-documents-filters__dates">
+            <legend>@L["Common_Date"]</legend>
+            <span class="view-documents-filters__label">@L["Common_From"]</span>
+            <AppNativeInput Type="date" Class="view-documents-filters__input" AriaLabel="@L["ViewDocumentFilterRail_DocumentsDatedFrom"].Value" Value="@DateText(State.DateFrom)" ValueChanged="@(value => DateChangedAsync(value, true))" />
+            <span class="view-documents-filters__label">@L["Common_To"]</span>
+            <AppNativeInput Type="date" Class="view-documents-filters__input" AriaLabel="@L["ViewDocumentFilterRail_DocumentsDatedUpTo"].Value" Value="@DateText(State.DateTo)" ValueChanged="@(value => DateChangedAsync(value, false))" />
+        </fieldset>
     }
+    <AppActiveFilterSummary Items="@ActiveChips" Remove="RemoveAsync" ClearAll="ClearAsync" />
 </section>
 
 @code {
@@ -203,13 +168,11 @@
 
     private async Task DatePresetChangedAsync(string? selected)
     {
+        _customDates = selected == "custom";
+        if (_customDates) { State.DatePreset = null; await OnChanged.InvokeAsync(); return; }
         var preset = string.IsNullOrWhiteSpace(selected) ? null : selected;
         State.DatePreset = preset;
-        if (preset is not null)
-        {
-            State.DateFrom = null;
-            State.DateTo = null;
-        }
+        State.DateFrom = State.DateTo = null;
 
         await OnChanged.InvokeAsync();
     }
@@ -219,10 +182,10 @@
         .Where(tag => tag.UsageCount > 0 || State.TagIds.Contains(tag.Id)).ToList();
 
     private IReadOnlyList<ViewCorrespondentDto> VisibleCorrespondents => (Catalogue?.Correspondents ?? [])
-        .Where(item => item.UsageCount > 0 || State.CorrespondentId == item.Id).ToList();
+        .Where(item => item.UsageCount > 0 || State.CorrespondentIds.Contains(item.Id)).ToList();
 
     private IReadOnlyList<ViewDocumentTypeDto> VisibleTypes => (Catalogue?.DocumentTypes ?? [])
-        .Where(item => item.UsageCount > 0 || State.DocumentTypeId == item.Id).ToList();
+        .Where(item => item.UsageCount > 0 || State.DocumentTypeIds.Contains(item.Id)).ToList();
 
     // Choice and yes/no fields are cheap to filter by; free text, numbers and dates are found with search instead.
     private IReadOnlyList<ViewDocumentFieldDto> FilterableFields => (Catalogue?.Fields ?? [])
@@ -232,29 +195,73 @@
     private static string DateText(DateOnly? date) =>
         date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 
-    private async Task ToggleTagAsync(Guid id, bool selected)
+    private bool _customDates;
+    private string? _open;
+    private sealed record Facet(string Key, string Label, string Icon, HashSet<Guid> Selected, Dictionary<string, string> Labels);
+
+    private IEnumerable<Facet> Facets
     {
-        if (selected)
+        get
         {
-            State.TagIds.Add(id);
+            if (VisibleTags.Count > 0 || State.TagIds.Count > 0)
+                yield return new("tags", L["Common_Tags"], AppMaterialIcons.Outlined.LocalOffer, State.TagIds,
+                    VisibleTags.ToDictionary(x => x.Id.ToString("D"), x => $"{x.Name} ({x.UsageCount})"));
+            if (VisibleCorrespondents.Count > 0 || State.CorrespondentIds.Count > 0)
+                yield return new("from", L["Common_Correspondent"], AppMaterialIcons.Outlined.PersonOutline, State.CorrespondentIds,
+                    VisibleCorrespondents.ToDictionary(x => x.Id.ToString("D"), x => $"{x.Name} ({x.UsageCount})"));
+            if (VisibleTypes.Count > 0 || State.DocumentTypeIds.Count > 0)
+                yield return new("type", L["Common_Type"], AppMaterialIcons.Outlined.Description, State.DocumentTypeIds,
+                    VisibleTypes.ToDictionary(x => x.Id.ToString("D"), x => $"{x.Name} ({x.UsageCount})"));
+        }
+    }
+
+    private IReadOnlyList<ActiveFilterChip> ActiveChips
+    {
+        get
+        {
+            var chips = new List<ActiveFilterChip>();
+            foreach (var facet in Facets)
+                foreach (var id in facet.Selected)
+                    chips.Add(new($"{facet.Key}/{id:D}", facet.Labels.GetValueOrDefault(id.ToString("D")) ?? facet.Label));
+            foreach (var entry in State.Fields)
+                chips.Add(new($"field/{entry.Key:D}", $"{Catalogue?.Fields.FirstOrDefault(x => x.Id == entry.Key)?.Name} · {entry.Value}"));
+            if (State.DatePreset is { } preset)
+                chips.Add(new("date", ViewDocumentSavedViews.DatePresetLabel(preset)));
+            else if (State.DateFrom.HasValue || State.DateTo.HasValue)
+                chips.Add(new("date", $"{DateText(State.DateFrom)} – {DateText(State.DateTo)}"));
+            if (State.SavedViewId.HasValue)
+                chips.Add(new("saved", State.SavedViewName ?? L["ViewDocumentSavedViewsPanel_SavedViews"].Value));
+            return chips;
+        }
+    }
+
+    private async Task RemoveAsync(string key)
+    {
+        if (key == "date")
+        {
+            _customDates = false;
+            State.DateFrom = State.DateTo = null;
+            State.DatePreset = null;
+        }
+        else if (key == "saved")
+        {
+            State.SavedViewId = null;
+            State.SavedViewName = null;
         }
         else
         {
-            State.TagIds.Remove(id);
+            var parts = key.Split('/');
+            var id = Guid.Parse(parts[1]);
+            if (parts[0] == "field") State.Fields.Remove(id);
+            else Facets.First(x => x.Key == parts[0]).Selected.Remove(id);
         }
-
         await OnChanged.InvokeAsync();
     }
 
-    private async Task CorrespondentChangedAsync(string? selected)
+    private async Task SelectAsync(Facet facet, IReadOnlyList<string> values)
     {
-        State.CorrespondentId = Guid.TryParse(selected, out var id) ? id : null;
-        await OnChanged.InvokeAsync();
-    }
-
-    private async Task TypeChangedAsync(string? selected)
-    {
-        State.DocumentTypeId = Guid.TryParse(selected, out var id) ? id : null;
+        facet.Selected.Clear();
+        facet.Selected.UnionWith(values.Select(Guid.Parse));
         await OnChanged.InvokeAsync();
     }
 
@@ -287,6 +294,8 @@
 
     private async Task ClearAsync()
     {
+        _customDates = false;
+        _open = null;
         State.Clear();
         await OnChanged.InvokeAsync();
     }

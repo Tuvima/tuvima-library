@@ -63,6 +63,7 @@ public sealed class VaultRouteInventoryTests
         ("/api/v1/music/songs/{workId:guid}/similar", "The handler takes the works the caller may see from the authorized display projection and answers not found for a song outside them; it only returns songs from that list, and a Vault song is never a playable song"),
         ("/api/v1/collections/{id:guid}", "Items are limited by the authorized projection"),
         ("/api/v1/collections/{id:guid}/items", "Items are limited by the authorized projection"),
+        ("/collections/home/{id:guid}", "The id identifies a collection. The route changes only the signed-in viewer's Home exclusions and returns no media or metadata."),
         ("/collections/{id:guid}/set", "The id is a Set, a parent collection with no items or files of its own; the service answers not found for anything that is not a Set the caller may edit, and the route needs collections-write"),
         ("/collections/{id:guid}/pack-file", "The id is a Set, which holds no items or files; the export carries only names and rules, never a title, path or item id, and the service answers not found for anything that is not a Set the caller may edit"),
         ("/metadata/{entityId:guid}/tvdb-match/previews/{token}", "The handler authorizes the owning work (EvaluateEntityAsync) before answering"),

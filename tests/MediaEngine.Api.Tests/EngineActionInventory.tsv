@@ -1153,6 +1153,8 @@ DELETE	/view/faces/{faceId:guid}	dashboard
 GET	/view/faces/{faceId:guid}/crop	dashboard
 GET	/view/galleries	dashboard,apps
 POST	/view/galleries	dashboard,apps
+POST	/view/galleries/order	dashboard
+POST	/view/galleries/preview	dashboard
 DELETE	/view/galleries/{id:guid}	dashboard,apps,tool
 GET	/view/galleries/{id:guid}	dashboard,apps,tool
 PUT	/view/galleries/{id:guid}	dashboard,apps,tool

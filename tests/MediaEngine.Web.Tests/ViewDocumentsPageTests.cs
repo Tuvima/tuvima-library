@@ -163,12 +163,14 @@ public sealed class ViewDocumentsPageTests : AsyncBunitContext
         _handler.Assets = "{\"items\":[" + Item("lease.pdf", "application/pdf", "Lease agreement") + "],\"next_cursor\":null,\"has_more\":false}";
         var cut = Render<ViewDocumentsPage>();
 
-        cut.WaitForAssertion(() => Assert.Contains("Tax (3)", cut.Markup, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".browse-multi-select").Count));
+        cut.FindAll(".browse-multi-select__trigger")[1].Click();
         Assert.Contains("Acme (2)", cut.Markup, StringComparison.Ordinal);
+        cut.FindAll(".browse-multi-select__trigger")[0].Click();
         Assert.NotEmpty(cut.FindAll("button.view-document-card__edit"));
         Assert.Contains(_handler.Requests, request => request.StartsWith("/view/catalogue", StringComparison.Ordinal) && request.Contains("kind=document", StringComparison.Ordinal));
 
-        cut.Find("input[type=checkbox]").Change(true);
+        cut.FindAll("[role=menuitemcheckbox]").Single(option => option.TextContent.Trim() == "Tax (3)").Click();
 
         cut.WaitForAssertion(() => Assert.Contains(_handler.Requests, request =>
             request.StartsWith("/view/assets", StringComparison.Ordinal)

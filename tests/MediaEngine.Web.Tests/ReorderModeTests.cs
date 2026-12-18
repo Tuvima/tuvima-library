@@ -17,7 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaEngine.Web.Tests;
 
-/// <summary>The rail's Reorder mode: moves change only a staged copy, and Save order replays them to the page one move at a time.</summary>
+/// <summary>The rail's Reorder mode: moves change only a staged copy, and Save order submits one change.</summary>
 public sealed class ReorderModeTests : AsyncBunitContext
 {
     private static readonly Guid A = Guid.NewGuid();
@@ -96,7 +96,7 @@ public sealed class ReorderModeTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task SaveOrder_ReplaysTheStagedOrder_AndLeavesTheMode()
+    public async Task SaveOrder_SubmitsTheWholeOrderOnce_AndLeavesTheMode()
     {
         var events = new List<MediaSectionNavigationReorderEvent>();
         var cut = RenderShell(events);
@@ -106,15 +106,9 @@ public sealed class ReorderModeTests : AsyncBunitContext
 
         await Call(cut, "SaveReorderAsync");
 
-        // Applying the events in order to [A, B, C] must give [B, C, A].
-        var order = new List<Guid> { A, B, C };
-        foreach (var move in events)
-        {
-            order.Remove(move.Management.ContainerId);
-            order.Insert(order.IndexOf(move.BeforeContainerId!.Value), move.Management.ContainerId);
-        }
-
-        Assert.Equal([B, C, A], order);
+        var order = Assert.Single(events);
+        Assert.Equal([A, B, C], order.ExpectedIds);
+        Assert.Equal([B, C, A], order.OrderedIds);
         Assert.Empty(cut.FindAll("[data-reorder-bar]"));
     }
 

@@ -222,7 +222,7 @@ public sealed class ListenPlaylistsPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task SortReordersTheTilesByNameAndByRecentlyAddedAndKeepsPinnedFirst()
+    public async Task SortReordersTheTilesByNameAndByRecentlyAddedAcrossFormerPinBoundaries()
     {
         await UseFormFactorAsync("desktop");
         var (_, page) = RenderTiles(
@@ -232,7 +232,7 @@ public sealed class ListenPlaylistsPageTests : AsyncBunitContext
             Playlist(Focus, "Focus", "Smart", pinned: true, created: new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero)),
         ]);
 
-        Assert.Equal(["Focus", "Sunday jazz", "Road trip"], TileNames(page));
+        Assert.Equal(["Sunday jazz", "Road trip", "Focus"], TileNames(page));
         Assert.Equal("Sort: Manual", page.Find(".playlist-tiles__sort .app-overflow-menu__trigger").TextContent.Trim());
 
         page.Find(".playlist-tiles__sort .app-overflow-menu__trigger").Click();
@@ -243,7 +243,7 @@ public sealed class ListenPlaylistsPageTests : AsyncBunitContext
         page.Find(".playlist-tiles__sort .app-overflow-menu__trigger").Click();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("button.app-menu-item")));
         _ = page.FindAll("button.app-menu-item").Single(item => item.TextContent.Trim() == "Recently added").ClickAsync(new());
-        page.WaitForAssertion(() => Assert.Equal(["Focus", "Sunday jazz", "Road trip"], TileNames(page)));
+        page.WaitForAssertion(() => Assert.Equal(["Sunday jazz", "Focus", "Road trip"], TileNames(page)));
     }
 
     [Fact]
@@ -462,17 +462,19 @@ public sealed class ListenPlaylistsPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public void PinnedPlaylistsComeFirstThenTheProfilesOwnOrderThenTheNewestOfTheRest()
+    public void InitialOrderKeepsVisibleOrderUntilFirstMove()
     {
         var older = Playlist(RoadTrip, "Road trip", created: new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         var newer = Playlist(Focus, "Focus", created: new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero));
         var pinned = Playlist(Jazz, "Sunday jazz", pinned: true);
 
-        var inOrder = ListenPlaylistOrderState.Order([older, newer, pinned], [older.Id]);
-        var unknownOrder = ListenPlaylistOrderState.Order([older, newer, pinned], []);
+        var initial = ListenPlaylistOrderState.InitialOrder($"{{\"listenPlaylistOrder\":[\"{older.Id}\"]}}", [older, newer, pinned]);
+        var inOrder = ListenPlaylistOrderState.Order([older, newer, pinned], initial);
+        var config = ListenPlaylistOrderState.Write(null, [older.Id, pinned.Id]);
+        var saved = ListenPlaylistOrderState.InitialOrder(config, [older, newer, pinned]);
 
         Assert.Equal(["Sunday jazz", "Road trip", "Focus"], inOrder.Select(playlist => playlist.Name));
-        Assert.Equal(["Sunday jazz", "Focus", "Road trip"], unknownOrder.Select(playlist => playlist.Name));
+        Assert.Equal(["Road trip", "Sunday jazz", "Focus"], ListenPlaylistOrderState.Order([older, newer, pinned], saved).Select(playlist => playlist.Name));
     }
 
     [Fact]
@@ -534,7 +536,7 @@ public sealed class ListenPlaylistsPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task APinnedPlaylistAndAnUnpinnedOneNeverSwapPlacesBecausePinnedAlwaysComeFirst()
+    public async Task MoveDownCanCrossTheFormerPinBoundary()
     {
         await UseFormFactorAsync("desktop");
         Render<AppPopoverHost>();
@@ -545,7 +547,7 @@ public sealed class ListenPlaylistsPageTests : AsyncBunitContext
 
         await OpenTileMenuAsync(page, "Sunday jazz");
 
-        Assert.True(page.FindAll("button.app-menu-item").Single(item => item.TextContent.Trim() == "Move down").HasAttribute("disabled"));
+        Assert.False(page.FindAll("button.app-menu-item").Single(item => item.TextContent.Trim() == "Move down").HasAttribute("disabled"));
     }
 
     [Fact]
@@ -575,7 +577,7 @@ public sealed class ListenPlaylistsPageTests : AsyncBunitContext
 
         await OpenTileMenuAsync(page, "Focus");
 
-        Assert.Equal(["Rename", "Edit description and cover", "Duplicate", "Pin to top", "Delete"], MenuWords(page));
+        Assert.Equal(["Rename", "Edit description and cover", "Duplicate", "Delete"], MenuWords(page));
     }
 
     [Fact]

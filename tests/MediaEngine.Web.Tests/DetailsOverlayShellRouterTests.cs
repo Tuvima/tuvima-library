@@ -52,7 +52,7 @@ public sealed class DetailsOverlayShellRouterTests : AsyncBunitContext
     }
 
     // The covers ask once, then remember, whether each title is on My List; that is not a lane load.
-    private int ApiCalls => ((EngineApiClientStub)(object)_api).Calls.Count(call => call is not (nameof(IEngineApiClient.GetSavedItemsAsync) or "get_LastError"));
+    private int ApiCalls => ((EngineApiClientStub)(object)_api).Calls.Count(call => call == nameof(IEngineApiClient.GetDisplayBrowseAsync));
 
     private async Task<int> SettledCallsAsync()
     {

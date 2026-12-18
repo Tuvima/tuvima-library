@@ -26,18 +26,16 @@ public static class PlaylistTileRules
     public static IReadOnlyList<PlaylistTileSort> SortChoices { get; } = [PlaylistTileSort.Manual, PlaylistTileSort.Name, PlaylistTileSort.RecentlyAdded];
 
     /// <summary>
-    /// The playlists in the order a sort asks for. Whatever the sort, the playlists this profile pinned stay first (Pin to top means top);
     /// Manual keeps the order the caller already gave, which is the profile's own order.
     /// </summary>
     public static List<ManagedCollectionViewModel> Sort(IEnumerable<ManagedCollectionViewModel> playlists, PlaylistTileSort sort)
     {
         ArgumentNullException.ThrowIfNull(playlists);
-        var pinnedFirst = playlists.OrderByDescending(playlist => playlist.IsPinned == true);
         return sort switch
         {
-            PlaylistTileSort.Name => [.. pinnedFirst.ThenBy(playlist => playlist.Name, StringComparer.CurrentCultureIgnoreCase)],
-            PlaylistTileSort.RecentlyAdded => [.. pinnedFirst.ThenByDescending(playlist => playlist.CreatedAt)],
-            _ => [.. pinnedFirst],
+            PlaylistTileSort.Name => [.. playlists.OrderBy(playlist => playlist.Name, StringComparer.CurrentCultureIgnoreCase)],
+            PlaylistTileSort.RecentlyAdded => [.. playlists.OrderByDescending(playlist => playlist.CreatedAt)],
+            _ => [.. playlists],
         };
     }
 

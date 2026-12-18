@@ -63,8 +63,8 @@ public sealed class VideoFolderTileTests : AsyncBunitContext
 
         var cut = Render<MediaTile>(p => p.Add(c => c.Item, item));
 
-        Assert.Empty(cut.FindAll(".media-tile-video-collection"));
-        Assert.Empty(cut.FindAll(".media-tile-video-collection__group"));
+        Assert.Single(cut.FindAll(".is-video-still .media-tile-video-collection__still"));
+        Assert.Equal("Video", cut.Find(".media-tile-video-collection__group").GetAttribute("aria-label"));
     }
 
     private static MediaTileViewModel Folder(string? picture, string? frame = null, bool single = false) => new()

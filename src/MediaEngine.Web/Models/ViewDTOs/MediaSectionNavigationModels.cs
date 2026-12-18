@@ -58,7 +58,8 @@ public enum MediaSectionAttentionLevel
 public sealed record MediaSectionNavigationGroup(
     string Label,
     IReadOnlyList<MediaSectionNavigationItem> Items,
-    MediaSectionNavigationCreateOptions? CreateOptions = null);
+    MediaSectionNavigationCreateOptions? CreateOptions = null,
+    string? CollectionRailKey = null);
 
 public sealed record MediaSectionNavigationItemManagement(
     Guid ContainerId,
@@ -136,10 +137,8 @@ public sealed record MediaSectionNavigationRenameEvent(
     string Name);
 
 public sealed record MediaSectionNavigationReorderEvent(
-    MediaSectionNavigationItem Item,
-    MediaSectionNavigationItemManagement Management,
-    Guid? BeforeContainerId = null,
-    int Direction = 0);
+    IReadOnlyList<Guid> ExpectedIds,
+    IReadOnlyList<Guid> OrderedIds);
 
 /// <summary>
 /// What the rail hands the host to draw a playlist row's "..." menu (spec listen-playlists D7): the playlist, and a way to put the rail into its

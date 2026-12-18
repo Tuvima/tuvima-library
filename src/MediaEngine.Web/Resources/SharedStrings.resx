@@ -2711,12 +2711,6 @@
   <data name="ViewDocumentFilterRail_FiltersWillAppearOnceYour" xml:space="preserve">
     <value>Filters will appear once your documents are organised with tags, correspondents or types.</value>
   </data>
-  <data name="ViewDocumentFilterRail_AnyCorrespondent" xml:space="preserve">
-    <value>Any correspondent</value>
-  </data>
-  <data name="ViewDocumentFilterRail_AnyType" xml:space="preserve">
-    <value>Any type</value>
-  </data>
   <data name="ViewDocumentFilterRail_AnyTimeOrCustomDates" xml:space="preserve">
     <value>Any time or custom dates</value>
   </data>
@@ -2728,12 +2722,6 @@
   </data>
   <data name="ViewDocumentFilterRail_SortDocuments" xml:space="preserve">
     <value>Sort documents</value>
-  </data>
-  <data name="ViewDocumentFilterRail_FilterByCorrespondent" xml:space="preserve">
-    <value>Filter by correspondent</value>
-  </data>
-  <data name="ViewDocumentFilterRail_FilterByDocumentType" xml:space="preserve">
-    <value>Filter by document type</value>
   </data>
   <data name="ViewDocumentFilterRail_DocumentDateRange" xml:space="preserve">
     <value>Document date range</value>
@@ -14969,17 +14957,11 @@
   <data name="ViewPage_LoadingMorePhotos" xml:space="preserve">
     <value>Loading more photos…</value>
   </data>
-  <data name="ViewPage_ContinueOlderWindow" xml:space="preserve">
-    <value>Continue into an older window, or use the date navigator. Your selection is kept.</value>
-  </data>
   <data name="ViewPage_MoreLoadAsYouScroll" xml:space="preserve">
     <value>More photos load as you scroll</value>
   </data>
   <data name="ViewPage_Loading" xml:space="preserve">
     <value>Loading…</value>
-  </data>
-  <data name="ViewPage_ContinueToOlderPhotos" xml:space="preserve">
-    <value>Continue to older photos</value>
   </data>
   <data name="ViewPage_LoadMore" xml:space="preserve">
     <value>Load more</value>
@@ -15155,12 +15137,6 @@
   <data name="PlaylistMenu_Duplicate" xml:space="preserve">
     <value>Duplicate</value>
   </data>
-  <data name="PlaylistMenu_PinToTop" xml:space="preserve">
-    <value>Pin to top</value>
-  </data>
-  <data name="PlaylistMenu_Unpin" xml:space="preserve">
-    <value>Unpin</value>
-  </data>
   <data name="PlaylistEdit_RenameTitle" xml:space="preserve">
     <value>Rename playlist</value>
   </data>
@@ -15226,9 +15202,6 @@
   </data>
   <data name="PlaylistPage_DuplicateFailed" xml:space="preserve">
     <value>Could not duplicate the playlist. Nothing was changed.</value>
-  </data>
-  <data name="PlaylistPage_PinFailed" xml:space="preserve">
-    <value>Could not change the pin. Nothing was changed.</value>
   </data>
   <data name="QueueSave_Button" xml:space="preserve">
     <value>Save queue as playlist</value>
@@ -18972,9 +18945,36 @@
   <data name="Detail_Items" xml:space="preserve"><value>Items</value></data>
   <data name="Detail_Next" xml:space="preserve"><value>Next</value></data>
   <data name="Detail_Previous" xml:space="preserve"><value>Previous</value></data>
-  <data name="Detail_Owned" xml:space="preserve"><value>Owned only</value></data>
-  <data name="Detail_Missing" xml:space="preserve"><value>Missing only</value></data>
   <data name="Detail_Ownership" xml:space="preserve"><value>Ownership</value></data>
   <data name="Detail_Season" xml:space="preserve"><value>Season</value></data>
   <data name="Detail_OpenEpisode" xml:space="preserve"><value>Open episode</value></data>
+  <data name="GalleryPreview_One" xml:space="preserve"><value>1 matching item</value></data>
+  <data name="GalleryPreview_Count" xml:space="preserve"><value>{0:N0} matching items</value></data>
+  <data name="GalleryPreview_Unavailable" xml:space="preserve"><value>Preview unavailable. Check your rules or try again.</value></data>
+  <data name="BrowseFilters_Search" xml:space="preserve"><value>Search {0}</value></data>
+  <data name="BrowseFilters_NoOptions" xml:space="preserve"><value>No matching options</value></data>
+  <data name="ViewPage_LoadNewer" xml:space="preserve"><value>Load newer photos</value></data>
+  <data name="ViewDrop_Photos" xml:space="preserve"><value>Drop photos and videos to add them to Photos</value></data>
+  <data name="ViewDrop_Documents" xml:space="preserve"><value>Drop files to add them to Documents</value></data>
+  <data name="ViewDrop_Gallery" xml:space="preserve"><value>Drop photos and videos to add them to {0}</value></data>
+  <data name="ViewDrop_Busy" xml:space="preserve"><value>Wait for the current upload to finish</value></data>
+  <data name="ViewDrop_TooMany" xml:space="preserve"><value>Choose up to {0} files at a time.</value></data>
+  <data name="ViewDrop_Stopped" xml:space="preserve"><value>Upload stopped. Check the library before retrying.</value></data>
+  <data name="Artwork_FilterTitle" xml:space="preserve"><value>Filter results by title</value></data>
+  <data name="Editor_ManagedByLibrary" xml:space="preserve"><value>Managed by Library</value></data>
+  <data name="Search_HiddenCollections" xml:space="preserve"><value>Hidden collections</value></data>
+  <data name="Home_Removed" xml:space="preserve"><value>Removed from Home</value></data>
+  <data name="Home_Show" xml:space="preserve"><value>Show on Home</value></data>
+  <data name="Home_RestoreFailed" xml:space="preserve"><value>Could not restore this item.</value></data>
+  <data name="Episode_Information" xml:space="preserve"><value>Episode information</value></data>
+  <data name="Episode_MobileVersion" xml:space="preserve"><value>Mobile version</value></data>
+  <data name="Home_Remove" xml:space="preserve"><value>Remove from Home</value></data>
+  <data name="Home_ChangeFailed" xml:space="preserve"><value>Could not save your change.</value></data>
+  <data name="Collection_SaveError" xml:space="preserve"><value>The change could not be saved. Check your permissions and the display name.</value></data>
+  <data name="Collection_OriginalName" xml:space="preserve"><value>Original name · {0}</value></data>
+  <data name="Collection_VisibilityNote" xml:space="preserve"><value>This changes visibility for everyone with access. Members and saved items are kept.</value></data>
+  <data name="Collection_Rename" xml:space="preserve"><value>Rename collection</value></data>
+  <data name="Collection_HideAll" xml:space="preserve"><value>Hide for everyone</value></data>
+  <data name="Collection_RestoreAll" xml:space="preserve"><value>Restore for everyone</value></data>
+  <data name="Artwork_FilterProvider" xml:space="preserve"><value>Filter results by provider</value></data>
 </root>

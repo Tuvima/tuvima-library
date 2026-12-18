@@ -30,10 +30,10 @@ public sealed class PlaylistMenuAndSortRulesTests : AsyncBunitContext
     };
 
     [Fact]
-    public void AHandMadePlaylistsMenu_HasRenameDetailsDuplicatePinAndDeleteLast()
+    public void AHandMadePlaylistsMenu_HasRenameDetailsDuplicateAndDeleteLast()
     {
         Assert.Equal(
-            [PlaylistMenuAction.Rename, PlaylistMenuAction.EditDetails, PlaylistMenuAction.Duplicate, PlaylistMenuAction.TogglePin, PlaylistMenuAction.Delete],
+            [PlaylistMenuAction.Rename, PlaylistMenuAction.EditDetails, PlaylistMenuAction.Duplicate, PlaylistMenuAction.Delete],
             PlaylistMenuRules.ActionsFor(Collection("Playlist")));
     }
 
@@ -41,7 +41,7 @@ public sealed class PlaylistMenuAndSortRulesTests : AsyncBunitContext
     public void ASmartListsMenu_AddsEditRulesFirst_AndLeavesOutDuplicateBecauseARuleListHasNoSongsOfItsOwn()
     {
         Assert.Equal(
-            [PlaylistMenuAction.EditRules, PlaylistMenuAction.Rename, PlaylistMenuAction.EditDetails, PlaylistMenuAction.TogglePin, PlaylistMenuAction.Delete],
+            [PlaylistMenuAction.EditRules, PlaylistMenuAction.Rename, PlaylistMenuAction.EditDetails, PlaylistMenuAction.Delete],
             PlaylistMenuRules.ActionsFor(Collection("Smart", resolution: "query")));
     }
 
@@ -55,7 +55,7 @@ public sealed class PlaylistMenuAndSortRulesTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task ThePlaylistMenuComponent_ReadsUnpinOncePinned_AndHandsThePlaylistBackWhenAnItemIsChosen()
+    public async Task ThePlaylistMenuComponent_HidesLegacyPinActions_AndHandsThePlaylistBackWhenAnItemIsChosen()
     {
         await _device.InitialiseAsync(new DeviceContextSnapshot("web", "desktop", false, FinePointer: true, Hover: true));
         Render<MediaEngine.Web.Components.Shared.AppPopoverHost>();
@@ -64,11 +64,12 @@ public sealed class PlaylistMenuAndSortRulesTests : AsyncBunitContext
 
         var menu = Render<PlaylistActionsMenu>(parameters => parameters
             .Add(component => component.Playlist, playlist)
-            .Add(component => component.OnTogglePin, EventCallback.Factory.Create<ManagedCollectionViewModel>(this, chosen => pinned = chosen)));
+            .Add(component => component.OnRename, EventCallback.Factory.Create<ManagedCollectionViewModel>(this, chosen => pinned = chosen)));
         menu.Find(".app-row-menu__trigger").Click();
         menu.WaitForAssertion(() => Assert.NotEmpty(menu.FindAll("button.app-menu-item")));
         Assert.DoesNotContain(menu.FindAll("button.app-menu-item"), item => item.TextContent.Trim() == "Pin to top");
-        menu.FindAll("button.app-menu-item").Single(item => item.TextContent.Trim() == "Unpin").Click();
+        Assert.DoesNotContain(menu.FindAll("button.app-menu-item"), item => item.TextContent.Trim() == "Unpin");
+        menu.FindAll("button.app-menu-item").Single(item => item.TextContent.Trim() == "Rename").Click();
 
         menu.WaitForAssertion(() => Assert.Same(playlist, pinned));
     }

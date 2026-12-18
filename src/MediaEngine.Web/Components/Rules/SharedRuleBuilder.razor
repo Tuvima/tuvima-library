@@ -764,10 +764,11 @@
         _previewCts?.Cancel();
         _previewCts?.Dispose();
         _previewCts = new();
+        var token = _previewCts.Token;
         try
         {
-            if (!immediate) await Task.Delay(350, _previewCts.Token);
-            await RunPreviewAsync(_previewCts.Token);
+            if (!immediate) await Task.Delay(350, token);
+            await RunPreviewAsync(token);
         }
         catch (OperationCanceledException) { }
     }
@@ -793,16 +794,19 @@
         }
         try
         {
-            Preview = await PreviewLoader!(new(Definition, SortField, SortDirection, SecondarySortField, SecondarySortDirection), token);
+            var result = await PreviewLoader!(new(Definition, SortField, SortDirection, SecondarySortField, SecondarySortDirection), token);
+            token.ThrowIfCancellationRequested();
+            Preview = result;
             await PreviewChanged.InvokeAsync(Preview);
         }
         catch (OperationCanceledException) { throw; }
         catch
         {
+            token.ThrowIfCancellationRequested();
             Preview = null;
             await PreviewChanged.InvokeAsync(null);
         }
-        finally { await InvokeAsync(StateHasChanged); }
+        finally { if (!token.IsCancellationRequested) await InvokeAsync(StateHasChanged); }
     }
 
     private static bool IsValueFreeOperator(string op) => op is "known" or "unknown" or "has_any_value" or "has_no_known_value";

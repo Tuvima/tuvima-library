@@ -1,6 +1,6 @@
 # Tuvima documentation index
 
-> **Status:** Current · **Last updated:** 2026-12-15 · Maintained by Claude Code: update this file whenever a doc is added, moved, or changes status.
+> **Status:** Current · **Last updated:** 2026-12-16 · Maintained by Claude Code: update this file whenever a doc is added, moved, or changes status.
 
 Every documentation file in the repository, one line each, with its status. Two homes:
 
@@ -25,6 +25,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 
 | Spec | Status |
 |---|---|
+| [Spec: View and Listen implementation plan (Documents, Photos, People, Places, galleries, playlists and shared controls)](specs/view-listen-browser.md) | Draft (v1, 2026-12-16) |
 | [Settings review and server activity plan](specs/settings-and-server-activity-review.md) | Implemented (v4, 2026-12-13). Personal and household settings, live sessions, usage and performance. Field checks pending. [Guided mocks](../design/mockups/settings-and-server-activity.html) |
 | [Ingestion reliability and speed across Tuvima Library and Tuvima.Wikidata](specs/ingestion-reliability-and-speed.md) | In progress (v3, 2026-12-12). Wikidata 3.14.0 published. Includes implementation models, measured lookup timings and remaining Library acceptance checks. |
 | [Spec: Details page bottom (chips, Your copy row with File details panel, quiet Sources, Show missing removed, video folder dropdown)](specs/archive/details-page-bottom.md) | Built, awaiting Local checks (v4.2 revision, 2026-11-14; issues #981, #982, #984, #985, #998; amends the Locked editor and details page v4.1; mockups `design/mockups/details-page-bottom.html`) |

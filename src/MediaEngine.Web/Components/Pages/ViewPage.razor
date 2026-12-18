@@ -35,7 +35,7 @@
     }
 </HeaderActions>
 <ChildContent>
-@if (!Workspace.ScopeKind.CarriesProfileId() && Workspace.CanViewPhotoTimeline && !_initializing && !_uploadsOff && !DeviceContext.IsPhone) { <ViewDropTarget OnFiles="FilesChosenAsync" /> }
+@if (!Workspace.ScopeKind.CarriesProfileId() && Workspace.CanViewPhotoTimeline && !_initializing && !_uploadsOff && !DeviceContext.IsPhone) { <ViewDropTarget Prompt="@L["ViewDrop_Photos"].Value" Busy="@_uploading" OnFiles="FilesChosenAsync" /> }
 @if (!Workspace.ScopeKind.CarriesProfileId() && Workspace.CanViewPhotoTimeline && !_initializing && _uploadsOff) { <ViewUploadsNotice Kind="@ViewContentKinds.Photos" Noun="@ViewFolderRules.Noun(ViewContentKinds.Photos, "Photos")" OnFolderAdded="LoadFoldersAsync" /> }
 @if (_initializing) { <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewPage_LoadingPhotos"].Value" Message="@L["ViewPage_OpeningYourPersonalSpace"].Value" /> }
 else if (Workspace.Scopes is null) { <AppErrorState Title="@L["Common_PhotosCouldNotBeLoaded"].Value" Message="@L["ViewPage_TheDashboardCouldNotResolve"].Value" Retry="InitializeAsync" /> }
@@ -95,7 +95,11 @@ else
     else if (_page.Items.Count == 0) { <AppPageState Kind="AppPageStateKind.Empty" Title="@EmptyTitle" Message="@EmptyMessage" /> }
     else
     {
-        @if (_olderWindow) { <AppButton Label="@L["ViewPage_BackToNewestPhotos"].Value" OnClick="@(() => LoadAsync(preserveSelection: true))" /> }
+        @if (_page.PreviousCursor is not null)
+        {
+            <AppButton Label="@L["ViewPage_BackToNewestPhotos"].Value" OnClick="@(() => LoadAsync(preserveSelection: true))" />
+            <AppButton Label="@L["ViewPage_LoadNewer"].Value" Disabled="@_loadingMore" OnClick="LoadNewerAsync" />
+        }
         @if (_day is { } day)
         {
             <div class="view-day-chip">
@@ -115,7 +119,7 @@ else
         <span class="view-timeline-observer-anchor" @ref="_timelineSentinel" aria-hidden="true"></span>
         @if (_page.HasMore)
         {
-            <div class="view-load-more" aria-live="polite"><span class="view-load-more__status">@(_loadingMore ? L["ViewPage_LoadingMorePhotos"].Value : _page.Items.Count >= MaximumWindowItems ? L["ViewPage_ContinueOlderWindow"].Value : L["ViewPage_MoreLoadAsYouScroll"].Value)</span><AppButton ButtonStyle="AppButtonStyle.Text" Disabled="@_loadingMore" OnClick="LoadMoreAsync">@(_loadingMore ? L["ViewPage_Loading"].Value : _page.Items.Count >= MaximumWindowItems ? L["ViewPage_ContinueToOlderPhotos"].Value : L["ViewPage_LoadMore"].Value)</AppButton></div>
+            <div class="view-load-more" aria-live="polite"><span class="view-load-more__status">@(_loadingMore ? L["ViewPage_LoadingMorePhotos"].Value : L["ViewPage_MoreLoadAsYouScroll"].Value)</span><AppButton ButtonStyle="AppButtonStyle.Text" Disabled="@_loadingMore" OnClick="LoadMoreAsync">@(_loadingMore ? L["ViewPage_Loading"].Value : L["ViewPage_LoadMore"].Value)</AppButton></div>
         }
     }
 }
@@ -202,7 +206,8 @@ else
     private async Task ClearDayAsync() { _day = null; await LoadAsync(); }
     private int _loadVersion;
     private const int MaximumWindowItems = 600;
-    private bool _olderWindow;
+    private readonly List<ViewAssetTimelinePageDto> _windows = [];
+    private bool _restorePosition;
     private async Task LoadAsync(DateTimeOffset? anchorBefore = null, bool preserveSelection = false)
     {
         var version = ++_loadVersion;
@@ -214,37 +219,62 @@ else
         _anchorBefore = anchorBefore;
         var pageTask = ApiClient.GetViewAssetsAsync(Query(anchorBefore: anchorBefore));
         // The scrubber is built on the date taken, so Recently added (ordered by date added) has none.
-        var indexTask = _filter == "recent" ? Task.FromResult<ViewTimelineIndexDto?>(null) : ApiClient.GetViewTimelineIndexAsync(Query());
+        var indexTask = anchorBefore.HasValue && _timelineIndex is not null
+            ? Task.FromResult<ViewTimelineIndexDto?>(_timelineIndex)
+            : _filter == "recent" ? Task.FromResult<ViewTimelineIndexDto?>(null) : ApiClient.GetViewTimelineIndexAsync(Query());
         await Task.WhenAll(pageTask, indexTask);
         if (version != _loadVersion) return;
         _page = pageTask.Result;
         _timelineIndex = indexTask.Result;
         if (!preserveSelection) _selected.Clear();
-        _olderWindow = anchorBefore.HasValue;
+        _windows.Clear();
+        if (_page is not null) _windows.Add(_page);
+        _restorePosition = false;
+        _grants.Clear();
         _selectionAnchor = null;
         SetActiveFromFirstItem();
         _observeTimeline = _page?.Items.Count > 0;
         _focusAnchoredPeriod = _observeTimeline && anchorBefore.HasValue;
         _loading = false;
     }
-    private async Task LoadMoreAsync()
+    private Task LoadMoreAsync() => ExtendAsync(newer: false);
+    private Task LoadNewerAsync() => ExtendAsync(newer: true);
+
+    private async Task ExtendAsync(bool newer)
     {
-        if (_page?.NextCursor is null || _loadingMore || _loading) return;
+        var cursor = newer ? _page?.PreviousCursor : _page?.NextCursor;
+        if (cursor is null || _loadingMore || _loading) return;
         var version = _loadVersion;
         _loadingMore = true;
-        var next = await ApiClient.GetViewAssetsAsync(Query(_page.NextCursor));
-        if (version != _loadVersion) return;
-        if (next is not null)
+        try
         {
-            if (_page.Items.Count >= MaximumWindowItems)
+            var next = await ApiClient.GetViewAssetsAsync(Query(cursor));
+            if (version != _loadVersion || next is null) return;
+            if (next.Items.Count == 0)
             {
-                if (_timelineModule is not null) await _timelineModule.InvokeVoidAsync("disconnectTimeline", _timelineSentinel);
-                _page = next; _olderWindow = true; _focusAnchoredPeriod = true;
+                if (newer) _windows[0] = _windows[0] with { PreviousCursor = null };
+                else _windows[^1] = _windows[^1] with { NextCursor = null, HasMore = false };
             }
-            else _page = next with { Items = [.. _page.Items, .. next.Items] };
+            else
+            {
+                if (_timelineModule is not null)
+                    await _timelineModule.InvokeVoidAsync("rememberPosition", _timelineSentinel);
+                if (version != _loadVersion) return;
+                _restorePosition = true;
+                _windows.Insert(newer ? 0 : _windows.Count, next);
+                while (_windows.Count > 1 && _windows.Sum(window => window.Items.Count) > MaximumWindowItems)
+                    _windows.RemoveAt(newer ? _windows.Count - 1 : 0);
+            }
+            var items = _windows.SelectMany(window => window.Items).DistinctBy(item => item.Id).ToList();
+            _page = _windows[^1] with { Items = items, PreviousCursor = _windows[0].PreviousCursor };
+            var retained = items.Select(item => item.Id).ToHashSet();
+            foreach (var key in _grants.Keys.Where(key => !retained.Contains(key.Item2)).ToList()) _grants.Remove(key);
+            _observeTimeline = true;
         }
-        _loadingMore = false;
-        _observeTimeline = _page.Items.Count > 0;
+        finally
+        {
+            if (version == _loadVersion) _loadingMore = false;
+        }
     }
     private async Task ScopeSwitchedAsync() { await InvokeAsync(async () => { _addedBy.Clear(); _tags.Clear(); _chips.Clear(); _addedByChoices = []; _tagChoices = []; _day = null; _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); StateHasChanged(); }); }
     private string SearchPlaceholder => L[Workspace.ReadWordsInPhotos ? "ViewPage_SearchPlaceholderWithWords" : "ViewPage_SearchPlaceholder"].Value;
@@ -301,7 +331,12 @@ else
     private string SelectedScopeLabel => Workspace.Scopes?.AvailableScopes.FirstOrDefault(scope =>
         scope.Kind == Workspace.ScopeKind && (scope.Kind != ViewScopeKind.Profile || scope.ProfileId == Workspace.ScopeProfileId))?.Label
         ?? Workspace.OtherPersonName(Workspace.ScopeProfileId) ?? "this profile";
-    private Task PickedAsync(InputFileChangeEventArgs args) => FilesChosenAsync(args.GetMultipleFiles(200));
+    private Task PickedAsync(InputFileChangeEventArgs args)
+    {
+        if (args.FileCount <= 200) return FilesChosenAsync(args.GetMultipleFiles(200));
+        Ribbon.Add(L["ViewDrop_TooMany", 200], AppSeverity.Error);
+        return Task.CompletedTask;
+    }
     private async Task FilesChosenAsync(IReadOnlyList<IBrowserFile> files)
     {
         if (_uploading || files.Count == 0) return;
@@ -556,7 +591,13 @@ else
     private async Task RestoreActiveAsync() { if (_activeItem is not null && await ApiClient.RestoreViewItemAsync(_activeItem.Id)) { Workspace.ClearTrashFailures([_activeItem.Id]); _trashVersion++; await RemoveActiveAsync(); } }
     private async Task TrashActiveAsync() { if (TryRefuseTrash()) return; if (_activeItem is { CanTrash: true } && await ViewTrashConfirmation.AskTrashAsync(DialogService) && await ApiClient.TrashViewItemAsync(_activeItem.Id)) await RemoveActiveAsync(); }
     private async Task RemoveActiveAsync() { _activeItem = null; await LoadAsync(); }
-    private void Replace(LocalAssetDto updated) { _activeItem = updated; if (_page is not null) _page = _page with { Items = _page.Items.Select(i => i.Id == updated.Id ? updated : i).ToList() }; }
+    private void Replace(LocalAssetDto updated)
+    {
+        _activeItem = updated;
+        for (var i = 0; i < _windows.Count; i++)
+            _windows[i] = _windows[i] with { Items = _windows[i].Items.Select(item => item.Id == updated.Id ? updated : item).ToList() };
+        if (_page is not null) _page = _page with { Items = _page.Items.Select(item => item.Id == updated.Id ? updated : item).ToList() };
+    }
     private string AssetUrl(LocalAssetDto item, ViewMediaResourceKind kind, ViewMediaResourceRole role = ViewMediaResourceRole.Primary)
     {
         if (!_profileId.HasValue) return "";
@@ -593,9 +634,14 @@ else
         _activeYear = date.Year; _activeMonth = date.Month;
     }
     [JSInvokable] public Task SetActiveTimelinePeriod(int year, int month) { _activeYear = year; _activeMonth = month; return InvokeAsync(StateHasChanged); }
+    [JSInvokable] public Task LoadNewerFromObserverAsync() => InvokeAsync(async () =>
+    {
+        await LoadNewerAsync();
+        StateHasChanged();
+    });
     [JSInvokable] public Task LoadMoreFromObserverAsync() => InvokeAsync(async () =>
     {
-        if (_page?.Items.Count >= MaximumWindowItems) return;
+
         await LoadMoreAsync();
         StateHasChanged(); // JS callbacks do not get Blazor's automatic event-handler render.
     });
@@ -603,7 +649,12 @@ else
     {
         if (_loading || _page?.Items.Count is not > 0 || (!_observeTimeline && !_focusAnchoredPeriod)) return;
         _timelineModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-timeline.js");
-        if (_observeTimeline) { _timelineReference ??= DotNetObjectReference.Create(this); await _timelineModule.InvokeVoidAsync("observeTimeline", _timelineSentinel, _timelineReference, _page?.HasMore == true && _page.Items.Count < MaximumWindowItems); }
+        if (_restorePosition)
+        {
+            _restorePosition = false;
+            await _timelineModule.InvokeVoidAsync("restorePosition", _timelineSentinel);
+        }
+        if (_observeTimeline) { _timelineReference ??= DotNetObjectReference.Create(this); await _timelineModule.InvokeVoidAsync("observeTimeline", _timelineSentinel, _timelineReference, _page?.HasMore == true, _page?.PreviousCursor is not null); }
         _observeTimeline = false;
         if (_focusAnchoredPeriod) { _focusAnchoredPeriod = false; await _timelineModule.InvokeVoidAsync("focusFirstPeriod"); }
     }

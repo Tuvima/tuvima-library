@@ -4,28 +4,29 @@
 @using MediaEngine.Web.Models.ViewDTOs
 @inject IEngineApiClient Api
 @inject NavigationManager Nav
+@inject IStringLocalizer<SharedStrings> L
 
 @if (_pending is { } op)
 {
-    <AppDialogShell Framed="true" Title="@(op switch { "rename" => "Rename collection", "reset" => "Use original name", "hide" => "Hide for everyone", _ => "Restore for everyone" })" OnClose="@(() => _pending = null)">
+    <AppDialogShell Framed="true" Title="@(op switch { "rename" => L["Collection_Rename"].Value, "reset" => L["AudioSubtitles_UseOriginalName"].Value, "hide" => L["Collection_HideAll"].Value, _ => L["Collection_RestoreAll"].Value })" OnClose="@(() => _pending = null)">
         <p>@Item.Title</p>
         @if (_failed)
         {
-            <p role="alert">The change could not be saved. Check your permissions and the display name.</p>
+            <p role="alert">@L["Collection_SaveError"]</p>
         }
         @if (op == "rename")
         {
-            <AppTextField Label="Display name" @bind-Value="_name" />
+            <AppTextField Label="@L["SecurityTab_DisplayName"].Value" @bind-Value="_name" />
         }
         @if (op is "rename" or "reset")
         {
-            <p>Original name · @Item.CollectionSourceName</p>
+            <p>@L["Collection_OriginalName", Item.CollectionSourceName ?? string.Empty]</p>
         }
         else
         {
-            <p>This changes visibility for everyone with access. Members and saved items are kept.</p>
+            <p>@L["Collection_VisibilityNote"]</p>
         }
-        <AppButton Disabled="@_saving" OnClick="@(() => ApplyChoiceAsync(op))">Confirm</AppButton>
+        <AppButton Disabled="@_saving" OnClick="@(() => ApplyChoiceAsync(op))">@L["ConfirmItsYouDialog_Confirm"]</AppButton>
     </AppDialogShell>
 }
 
@@ -35,24 +36,24 @@
     private string _name = "";
     private bool _saving, _failed;
 
-    public static IReadOnlyList<DetailAction> Actions(MediaTileViewModel item)
+    public static IReadOnlyList<DetailAction> Actions(MediaTileViewModel item, IStringLocalizer<SharedStrings> strings)
     {
         var actions = new List<DetailAction>();
         if (!item.CanManageVisibility) return actions;
         if (item.CollectionOrigin == "Automatic")
         {
-            actions.Add(new() { Key = "rename", Label = "Rename collection", Icon = "edit" });
+            actions.Add(new() { Key = "rename", Label = strings["Collection_Rename"].Value, Icon = "edit" });
             if (item.CollectionSourceName != item.Title)
-                actions.Add(new() { Key = "reset", Label = "Use original name", Icon = "restore" });
+                actions.Add(new() { Key = "reset", Label = strings["AudioSubtitles_UseOriginalName"].Value, Icon = "restore" });
         }
         actions.Add(new() { Key = item.CollectionHidden ? "restore" : "hide",
-            Label = item.CollectionHidden ? "Restore for everyone" : "Hide for everyone", Icon = "visibility" });
+            Label = item.CollectionHidden ? strings["Collection_RestoreAll"].Value : strings["Collection_HideAll"].Value, Icon = "visibility" });
         return actions;
     }
 
     public void Open(string operation)
     {
-        if (!Actions(Item).Any(a => a.Key == operation)) return;
+        if (!Actions(Item, L).Any(a => a.Key == operation)) return;
         _failed = false;
         _pending = operation;
         _name = Item.Title;

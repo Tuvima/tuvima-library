@@ -1,7 +1,7 @@
 @using System.Globalization
 @using MediaEngine.Contracts.LocalAssets
 @namespace MediaEngine.Web.Components.Pages
-<AppTimelineNavigator Periods="@Periods" ActiveKey="@ActiveYear" ActiveChildKey="@ActiveMonth" ChildLabel="Months" OnJump="JumpAsync" />
+<AppTimelineNavigator Periods="@Periods" ActiveKey="@ActiveYear" ActiveChildKey="@ActiveMonth" ChildLabel="Months" OnJump="JumpAsync" ShowAllMonths="true" />
 @code {
     [Parameter] public IReadOnlyList<ViewTimelineBucketDto> Buckets { get; set; } = [];
     [Parameter] public int? ActiveYear { get; set; }

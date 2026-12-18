@@ -9,7 +9,7 @@
 
 <MediaSectionShell Title="@Title"
                    NavigationGroups="@ShownNavigationGroups"
-                   ShowMobileNavigation="false"
+                   ShowMobileNavigation="@(SectionType == MediaHubSectionType.Listen)"
                    OnNavigationItemDrop="@OnNavigationItemDrop"
                    OnNavigationCreateDrop="@OnNavigationCreateDrop"
                    OnNavigationCreateCanceled="@OnNavigationCreateCanceled"
