@@ -77,7 +77,7 @@ else
 @if (_active is not null)
 {
     <ViewImmersiveViewer Item="@_active" HasPrevious="@HasPrevious" HasNext="@HasNext" PositionLabel="@ViewerPosition"
-                         ContentUrl="@AssetUrl(_active, ViewMediaResourceKind.Preview)" OriginalUrl="@AssetUrl(_active, ViewMediaResourceKind.Content)"
+                         ContentUrl="@AssetUrl(_active, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_active.PhotoRange?.GainMapType == "ultra-hdr" ? AssetUrl(_active, ViewMediaResourceKind.AutoPreview) : null)" OriginalUrl="@AssetUrl(_active, ViewMediaResourceKind.Content)"
                          MotionUrl="@MotionUrl(_active)" ThumbnailUrl="@AssetUrl(_active, ViewMediaResourceKind.Thumbnail)"
                          OnClose="CloseViewer" OnPrevious="PreviousItem" OnNext="NextItem" OnFavorite="ToggleFavoriteAsync"
                          OnArchive="ArchiveAsync" OnTrash="TrashAsync" CanEdit="@(Workspace.ScopeKind == ViewScopeKind.Mine)"

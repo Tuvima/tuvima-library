@@ -24,15 +24,15 @@
                 @if (SelectMode)
                 {
                     @* Select mode: the whole tile is the control. A tap toggles it and Space does the same on the focused tile, because it is a native button. *@
-                    <AppRowButton Bare Type="button" Class="view-tile__surface" aria-pressed="@(Selected.Contains(item.Id) ? "true" : "false")" AriaLabel="@($"Select {Title(item)}")" OnClick="@(args => ToggleAsync(item.Id, args))">
+                    <AppRowButton Bare Type="button" Class="view-tile__surface" aria-pressed="@(Selected.Contains(item.Id) ? "true" : "false")" AriaLabel="@($"Select {AccessibleTitle(item)}")" OnClick="@(args => ToggleAsync(item.Id, args))">
                         @TileFace(item)
                         <span class="view-tile__check" aria-hidden="true"><AppMaterialIcon Icon="@AppMaterialIcons.Filled.Check" Size="AppIconSize.Control20" /></span>
                     </AppRowButton>
                 }
                 else
                 {
-                <AppRowButton Bare Type="button" Class="view-tile__select-control" role="checkbox" aria-checked="@(Selected.Contains(item.Id) ? "true" : "false")" AriaLabel="@($"Select {Title(item)}")" OnClick="@(args => ToggleAsync(item.Id, args))" StopPropagation="true"><span aria-hidden="true"></span></AppRowButton>
-                <AppRowButton Bare Type="button" Class="view-tile__surface" AriaLabel="@($"Open {Title(item)}")" OnClick="@(_ => OnOpen.InvokeAsync(item))">
+                <AppRowButton Bare Type="button" Class="view-tile__select-control" role="checkbox" aria-checked="@(Selected.Contains(item.Id) ? "true" : "false")" AriaLabel="@($"Select {AccessibleTitle(item)}")" OnClick="@(args => ToggleAsync(item.Id, args))" StopPropagation="true"><span aria-hidden="true"></span></AppRowButton>
+                <AppRowButton Bare Type="button" Class="view-tile__surface" AriaLabel="@($"Open {AccessibleTitle(item)}")" OnClick="@(_ => OnOpen.InvokeAsync(item))">
                     @TileFace(item)
                 </AppRowButton>
                 }
@@ -92,6 +92,7 @@
     private RenderFragment TileFace(LocalAssetDto item) => @<text>
         @if (Visual(item)) { <img src="@ThumbnailUrl(item)" alt="" width="@item.Width" height="@item.Height" loading="lazy" decoding="async" /> } else { <span class="view-tile__file-icon"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Description" /><strong>@Title(item)</strong><small>@item.MimeType</small></span> }
         @if (IsLive(item)) { <span class="view-tile__motion"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.MotionPhotosOn" /> Live</span> }
+        @if (item.PhotoRange?.DynamicRange == "hdr") { <span class="view-tile__duration" title="@L["View_HdrSource"]">HDR</span> }
         @if (IsVideo(item)) { <span class="view-tile__duration"><AppMaterialIcon Icon="@AppMaterialIcons.Filled.Videocam" />@(item.DurationSeconds is > 0 ? Duration(item.DurationSeconds.Value) : L["ViewPhotoTimeline_Video"].Value)</span> }
     </text>;
 
@@ -142,6 +143,9 @@
     private static string MonthId(DateTimeOffset date) => $"view-{date:yyyy-MM}";
     private static string DayId(DateTimeOffset date) => $"view-{date:yyyy-MM-dd}";
     private static string Title(LocalAssetDto item) => string.IsNullOrWhiteSpace(item.Title) ? item.FileName : item.Title;
+    private string AccessibleTitle(LocalAssetDto item) =>
+        item.PhotoRange?.DynamicRange == "hdr" ? $"{Title(item)}, {L["View_HdrSource"]}" : Title(item);
+
     private static bool Visual(LocalAssetDto item) => item.MimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) || item.MimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase);
     private static bool IsVideo(LocalAssetDto item) => item.MimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase);
     private static bool IsLive(LocalAssetDto item) => item.Files.Any(file => string.Equals(file.Role, "live_photo_video", StringComparison.OrdinalIgnoreCase));

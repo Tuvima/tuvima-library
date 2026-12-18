@@ -11,6 +11,7 @@ public sealed class ViewPersonalFileDeletionGuardrailTests
 {
     private static readonly Dictionary<string, string> Reviewed = new(StringComparer.Ordinal)
     {
+        ["src/MediaEngine.Application/View/ViewTransferStore.cs"] = "private temporary upload parts and receipts named by the Engine. Never opens a source path",
         ["src/MediaEngine.Application/View/ViewSharedTransferService.cs"] = "staging copies; the original is removed only after EvaluateOriginalDeleteAsync (the gate)",
         ["src/MediaEngine.Application/View/ViewTrashStaging.cs"] = "the hidden Empty Trash staging folder; used only by the gated Empty Trash service",
         ["src/MediaEngine.Application/View/ViewTrashDeletionService.cs"] = "Empty Trash, which asks the gate for every file",

@@ -56,9 +56,13 @@ public static class AccountEndpoints
 
         devices.MapDelete("/{deviceId:guid}", async (Guid deviceId, HttpContext http,
             IRequestAuthorityResolver resolver, ISelfServiceAuthorizationService decisions,
-            [FromServices] ManagedClientDeviceService service, CancellationToken ct) =>
+            [FromServices] ManagedClientDeviceService service, [FromServices] RecentSignInGuard recentSignIn, CancellationToken ct) =>
         {
             var authority = await RequireSelfAsync(http, resolver, decisions, ct);
+            if (await recentSignIn.RefuseHumanIfStaleAsync(http.User, ct).ConfigureAwait(false) is { } stale)
+            {
+                return stale;
+            }
             return await service.RevokeAsync(authority, deviceId, ct) switch
             {
                 ManagedDeviceRevokeOutcome.Revoked => Results.NoContent(),

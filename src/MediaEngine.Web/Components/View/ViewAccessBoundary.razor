@@ -22,7 +22,7 @@
         Orchestrator.OnViewAccessChanged += Refresh;
         Orchestrator.OnProfileChanged += IdentityChanged;
         Session.OnAuthorityChanged += IdentityChanged;
-        Workspace.Disconnected += Uploads.Pause;
+        Workspace.Disconnected += Uploads.Disconnect;
         Workspace.Reconnected += Reconnected;
     }
 
@@ -62,7 +62,7 @@
         Orchestrator.OnViewAccessChanged -= Refresh;
         Orchestrator.OnProfileChanged -= IdentityChanged;
         Session.OnAuthorityChanged -= IdentityChanged;
-        Workspace.Disconnected -= Uploads.Pause;
+        Workspace.Disconnected -= Uploads.Disconnect;
         Workspace.Reconnected -= Reconnected;
     }
 }

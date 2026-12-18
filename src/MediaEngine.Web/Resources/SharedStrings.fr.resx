@@ -1003,4 +1003,31 @@
   <data name="BookReader_BookmarkRemoved" xml:space="preserve">
     <value>Signet supprimé.</value>
   </data>
+  <data name="ViewDrop_AccessChanged" xml:space="preserve"><value>Vérifiez la destination et vos droits d’accès avant de reprendre.</value></data>
+  <data name="ViewDrop_StorageFull" xml:space="preserve"><value>Libérez de l’espace sur le serveur avant de reprendre.</value></data>
+  <data name="ViewDrop_Offline" xml:space="preserve"><value>Hors ligne. Reprenez une fois connecté.</value></data>
+  <data name="ViewDrop_Reselect" xml:space="preserve"><value>Pour reprendre, choisissez les mêmes fichiers dans Photos ou dans la galerie d’origine.</value></data>
+  <data name="ViewDrop_Paused" xml:space="preserve"><value>En pause</value></data>
+  <data name="ViewDrop_Checking" xml:space="preserve"><value>Vérification du fichier</value></data>
+  <data name="ViewDrop_Filing" xml:space="preserve"><value>Vérification et classement</value></data>
+  <data name="ViewDrop_Transferring" xml:space="preserve"><value>Envoi en cours</value></data>
+  <data name="ViewDrop_Destination" xml:space="preserve"><value>Galerie · {0}</value></data>
+  <data name="PairedDevicesSection_BackupHelp" xml:space="preserve"><value>Changer de profil pour parcourir la bibliothèque ne modifie pas la destination des sauvegardes. Gérez les albums et les autorisations sur le téléphone.</value></data>
+  <data name="PairedDevicesSection_BackupLabel" xml:space="preserve"><value>Destination de sauvegarde pour {0}</value></data>
+  <data name="PairedDevicesSection_ClearBackup" xml:space="preserve"><value>Arrêter les sauvegardes de {0} ? Les photos déjà enregistrées resteront dans leur profil d’origine.</value></data>
+  <data name="PairedDevicesSection_ConfirmBackup" xml:space="preserve"><value>Envoyer les prochaines sauvegardes de {0} vers {1} ? Les envois en cours s’arrêteront. Confirmez sur le téléphone pour commencer. Les photos enregistrées resteront en place.</value></data>
+  <data name="PairedDevicesSection_ChangeBackup" xml:space="preserve"><value>Modifier la sauvegarde des photos ?</value></data>
+  <data name="PairedDevicesSection_ConfirmOnPhone" xml:space="preserve"><value>Confirmer sur le téléphone</value></data>
+  <data name="PairedDevicesSection_Stale" xml:space="preserve"><value>Sans nouvelles récentes</value></data>
+  <data name="PairedDevicesSection_Confirmed" xml:space="preserve"><value>Destination confirmée</value></data>
+  <data name="PairedDevicesSection_LastVerified" xml:space="preserve"><value>Dernier fichier vérifié le {0}</value></data>
+  <data name="View_DynamicRange" xml:space="preserve"><value>Plage dynamique</value></data>
+  <data name="View_RangeUnknown" xml:space="preserve"><value>Inconnue</value></data>
+  <data name="View_HdrSource" xml:space="preserve"><value>Source HDR</value></data>
+  <data name="View_PreviewRange" xml:space="preserve"><value>Plage dynamique de l’aperçu</value></data>
+  <data name="View_SdrPreview" xml:space="preserve"><value>Aperçu SDR</value></data>
+  <data name="View_AutoPreview" xml:space="preserve"><value>En mode automatique, le SDR est utilisé si le HDR est indisponible.</value></data>
+  <data name="View_HdrAuto" xml:space="preserve"><value>HDR · Auto</value></data>
+  <data name="View_SdrOnly" xml:space="preserve"><value>SDR uniquement</value></data>
+  <data name="ViewDrop_Rejected" xml:space="preserve"><value>Le fichier a changé ou la vérification a échoué. Vérifiez l’original avant de le sélectionner à nouveau.</value></data>
 </root>

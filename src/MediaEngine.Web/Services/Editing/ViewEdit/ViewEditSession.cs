@@ -64,6 +64,8 @@ public sealed class ViewEditSession : IReviewSource
 
     public ViewEditTool Tool { get; private set; }
 
+    public bool FocusTags { get; init; }
+
     public bool Saving { get; private set; }
 
     public bool Switching { get; private set; }
@@ -358,6 +360,8 @@ public sealed class ViewEditSession : IReviewSource
                 if (!answer.Success || !answer.Value!.Saved)
                 {
                     Message = answer.Value?.Message ?? answer.Error ?? "Nothing was saved. Your changes are still here.";
+                    _results = [.. ReviewRows().Select(row => Result(row, EditSessionChangeStatuses.Failed,
+                        answer.Value is { } refused ? ReasonFor(refused, row) : Message))];
                     return false;
                 }
 
@@ -429,11 +433,22 @@ public sealed class ViewEditSession : IReviewSource
     private ViewItemsEditSetRequest ToSet(bool previewOnly) =>
         new([.. _stages.Where(stage => stage.HasChanges && stage.Items.Count > 0).Select(stage => stage.ToRequest())], previewOnly);
 
-    private static string ReasonFor(ViewItemsEditResultDto result, EditReviewRow row) =>
-        result.Refusals.FirstOrDefault(refusal => refusal.ItemId == row.EntityId)?.Reason
-        ?? result.Refusals.FirstOrDefault()?.Reason
-        ?? result.Message
-        ?? "This change could not be saved.";
+    private string ReasonFor(ViewItemsEditResultDto result, EditReviewRow row)
+    {
+        var group = row.EntityId == Guid.Empty ? _stages.FirstOrDefault(stage => stage.IsGroup) : null;
+        if (group is not null && result.Refusals.Count > 0)
+        {
+            var names = group.Items.ToDictionary(item => item.Id, item => item.FileName);
+            var issues = result.Refusals.Where(entry => names.ContainsKey(entry.ItemId))
+                .Select(entry => $"{names[entry.ItemId]}: {entry.Reason}").ToList();
+            if (issues.Count > 0) return string.Join(" ", issues);
+        }
+
+        return result.Refusals.FirstOrDefault(refusal => refusal.ItemId == row.EntityId)?.Reason
+            ?? result.Refusals.FirstOrDefault()?.Reason
+            ?? result.Message
+            ?? "This change could not be saved.";
+    }
 
     private static EditSessionChangeResult Result(EditReviewRow row, string status, string? reason = null) =>
         new() { Id = row.ChangeId, Kind = row.Kind, EntityId = row.EntityId, Status = status, Reason = reason };

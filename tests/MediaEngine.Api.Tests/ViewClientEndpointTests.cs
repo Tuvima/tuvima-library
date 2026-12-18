@@ -327,11 +327,17 @@ public sealed class ViewClientEndpointTests : IAsyncLifetime
             $"/api/v1/view/items/{photo:D}/thumbnail", $"/api/v1/view/items/{photo:D}/thumbnail?size=160",
             $"/api/v1/view/items/{photo:D}/thumbnail?size=640", $"/api/v1/view/items/{photo:D}/preview",
             $"/api/v1/view/items/{photo:D}/preview?size=1280",
+            $"/api/v1/view/items/{photo:D}/preview?size=1280&rendition=auto",
+            $"/api/v1/view/items/{photo:D}/preview?size=1280&rendition=sdr",
         })
         {
             using var response = await _client.GetAsync(route);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Equal("image/jpeg", response.Content.Headers.ContentType?.MediaType);
+            if (route.Contains("/preview", StringComparison.Ordinal))
+            {
+                Assert.NotNull(response.Headers.ETag);
+            }
             var bytes = await response.Content.ReadAsByteArrayAsync();
             using var decoded = SKBitmap.Decode(bytes);
             Assert.NotNull(decoded);

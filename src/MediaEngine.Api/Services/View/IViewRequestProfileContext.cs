@@ -1,4 +1,5 @@
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Playback;
 using MediaEngine.Application.View;
 using MediaEngine.Domain.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -13,6 +14,21 @@ public sealed class HttpViewRequestProfileContext : IViewRequestProfileContext
 {
     private readonly IHttpContextAccessor accessor;
     private readonly IRequestAuthorityResolver authorityResolver;
+
+    private readonly VideoOptionsService? videoOptions;
+
+    public HttpViewRequestProfileContext(IHttpContextAccessor accessor, IRequestAuthorityResolver authorityResolver,
+        VideoOptionsService videoOptions) : this(accessor, authorityResolver)
+    {
+        this.videoOptions = videoOptions;
+    }
+
+    public async ValueTask<bool> AllowsHdrAsync(CancellationToken ct)
+    {
+        var authority = await ResolveAuthorityAsync(ct);
+        return videoOptions is not null && authority.IsAuthenticated && authority.ActiveProfileId is Guid id && id != Guid.Empty
+            && (await videoOptions.ResolveChoicesAsync(id, null, ct)).AllowHdr;
+    }
 
     public HttpViewRequestProfileContext(IHttpContextAccessor accessor, IRequestAuthorityResolver authorityResolver)
     {

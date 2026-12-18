@@ -15,6 +15,17 @@ public sealed class PersonalMediaActivityRecorderTests
     private readonly ManualTime _time = new();
 
     [Fact]
+    public async Task IncompleteScan_IsOneActionableFailureWithCountsOnly()
+    {
+        await Recorder().RecordIncompleteScanAsync(2, default);
+        var row = Assert.Single(_activity.Entries);
+        Assert.Equal(SystemActionType.MediaFailed, row.ActionType);
+        Assert.Equal("View folder check incomplete", row.CollectionName);
+        Assert.Equal("2 files or folders could not be read. Check access and try again.", row.Detail);
+        Assert.Equal("""{"count":2}""", row.ChangesJson);
+    }
+
+    [Fact]
     public async Task ThreeThousandPhotos_AreOneRowWithTheCount()
     {
         var recorder = Recorder();

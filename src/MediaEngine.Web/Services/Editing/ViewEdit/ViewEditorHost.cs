@@ -37,7 +37,7 @@ public sealed class ViewEditorHost(IEngineApiClient api, DeviceContextService de
     public bool CanEdit => EditorDeviceRule.CanEditItems(device);
 
     /// <summary>Opens the window on photos, videos or documents. Several items open the group editor. False when the device may not edit or nothing was given.</summary>
-    public async Task<bool> OpenItemsAsync(IReadOnlyList<LocalAssetDto> items, ViewEditGalleryRail? rail = null, ViewEditTool tool = ViewEditTool.Details)
+    public async Task<bool> OpenItemsAsync(IReadOnlyList<LocalAssetDto> items, ViewEditGalleryRail? rail = null, ViewEditTool tool = ViewEditTool.Details, bool focusTags = false)
     {
         ArgumentNullException.ThrowIfNull(items);
         if (items.Count == 0 || !CanEdit)
@@ -52,7 +52,7 @@ public sealed class ViewEditorHost(IEngineApiClient api, DeviceContextService de
         }
 
         var shown = items.Count == 1 ? [await FreshAsync(items[0])] : items;
-        Begin(new ViewEditSession(api, shown, rail));
+        Begin(new ViewEditSession(api, shown, rail) { FocusTags = focusTags });
         Session!.SelectTool(tool);
         return true;
     }

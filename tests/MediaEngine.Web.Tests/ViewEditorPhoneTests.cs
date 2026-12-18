@@ -108,6 +108,30 @@ public sealed class ViewEditorPhoneTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task GroupTagShortcutUsesTheSharedEditorAndKeepsMixedChangesReversible()
+    {
+        await _device.InitialiseAsync(new DeviceContextSnapshot("web", "desktop", false, FinePointer: true, Hover: true));
+        var host = Services.GetRequiredService<ViewEditorHost>();
+        Assert.True(await host.OpenItemsAsync([Photo(), Photo() with { Tags = [] }], focusTags: true));
+        var popover = Render<ViewEditorPopover>();
+        const string field = "[data-field-key='tags']";
+        var mixed = popover.WaitForElement($"{field} .app-checkbox input[aria-checked='mixed']");
+        Assert.Contains("2 selected", popover.Find(field).TextContent);
+        Assert.Contains("On 1 of 2", popover.Find(field).TextContent);
+        Assert.Single(popover.FindAll($"{field} .app-tag-input input[autofocus]"));
+        Assert.True(popover.Find("button.tl-editor-window__save").HasAttribute("disabled"));
+        mixed.Change(true);
+        popover.WaitForAssertion(() => Assert.Contains("Trip", host.Session!.Active.TagsAdd));
+        Assert.False(popover.Find("button.tl-editor-window__save").HasAttribute("disabled"));
+        popover.Find($"{field} input[type=checkbox]").Change(false);
+        popover.WaitForAssertion(() => Assert.Contains("Trip", host.Session!.Active.TagsRemove));
+        popover.Find($"{field} button[aria-label$='Trip']").Click();
+        popover.WaitForElement($"{field} input[aria-checked='mixed']");
+        Assert.False(host.Session!.HasPendingChanges);
+        Assert.Empty(_edits);
+    }
+
+    [Fact]
     public async Task OnADesktop_TheViewEditorIsUnchanged()
     {
         var (popover, _) = await OpenAsync(phone: false);

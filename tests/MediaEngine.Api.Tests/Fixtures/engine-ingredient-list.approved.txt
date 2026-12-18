@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1404 registrations
+# 1407 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
@@ -47,6 +47,7 @@ Singleton MediaEngine.Api.Security.IntercomTokenService -> MediaEngine.Api.Secur
 Scoped    MediaEngine.Api.Security.ManagedClientDeviceService -> MediaEngine.Api.Security.ManagedClientDeviceService
 Scoped    MediaEngine.Api.Security.ManagedSessionService -> MediaEngine.Api.Security.ManagedSessionService
 Scoped    MediaEngine.Api.Security.ManagedTuvimaIdLinkService -> MediaEngine.Api.Security.ManagedTuvimaIdLinkService
+Scoped    MediaEngine.Api.Security.PhoneBackupChoiceService -> MediaEngine.Api.Security.PhoneBackupChoiceService
 Singleton MediaEngine.Api.Security.PlayerCatalogueScope -> MediaEngine.Api.Security.PlayerCatalogueScope
 Transient MediaEngine.Api.Security.TuvimaAuthenticationHandler -> MediaEngine.Api.Security.TuvimaAuthenticationHandler
 Scoped    MediaEngine.Api.Security.TuvimaIdMemberRule -> MediaEngine.Api.Security.TuvimaIdMemberRule
@@ -714,6 +715,8 @@ Scoped    MediaEngine.Application.View.ViewSharedContributionService -> MediaEng
 Singleton MediaEngine.Application.View.ViewSharedTransferService -> MediaEngine.Application.View.ViewSharedTransferService
 Scoped    MediaEngine.Application.View.ViewSourceAdminService -> MediaEngine.Application.View.ViewSourceAdminService
 Singleton MediaEngine.Application.View.ViewThumbnailService -> MediaEngine.Application.View.ViewThumbnailService
+Scoped    MediaEngine.Application.View.ViewTransferService -> MediaEngine.Application.View.ViewTransferService
+Singleton MediaEngine.Application.View.ViewTransferStore -> MediaEngine.Application.View.ViewTransferStore
 Scoped    MediaEngine.Application.View.ViewTrashDeletionPlanner -> MediaEngine.Application.View.ViewTrashDeletionPlanner
 Scoped    MediaEngine.Application.View.ViewTrashDeletionService -> MediaEngine.Application.View.ViewTrashDeletionService
 Singleton MediaEngine.Application.View.ViewTrashRecoveryService -> MediaEngine.Application.View.ViewTrashRecoveryService

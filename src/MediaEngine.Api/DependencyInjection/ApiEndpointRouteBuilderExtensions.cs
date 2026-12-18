@@ -39,6 +39,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapViewEndpoints();
         app.MapViewDiscoveryEndpoints();
         app.MapViewClientEndpoints();
+        app.MapViewTransfers();
         app.MapPlaybackEndpoints();
         app.MapPlayerEndpoints();
         app.MapBookmarkFrameEndpoints();

@@ -33,11 +33,15 @@ public sealed class ViewMediaEngineClient(HttpClient http) : IViewMediaEngineCli
         {
             ViewMediaResourceKind.Thumbnail => "thumbnail",
             ViewMediaResourceKind.Content => "content",
-            ViewMediaResourceKind.Preview => "preview",
+            ViewMediaResourceKind.Preview or ViewMediaResourceKind.AutoPreview => "preview",
             _ => throw new ArgumentOutOfRangeException(nameof(grant), "Unsupported View media resource kind."),
         };
         var scope = grant.ScopeKind.ToString().ToLowerInvariant();
         var path = $"/view/items/{grant.AssetId:D}/{resource}?scope={scope}";
+        if (grant.ResourceKind == ViewMediaResourceKind.AutoPreview)
+        {
+            path += "&rendition=auto";
+        }
         if (grant.ResourceKind == ViewMediaResourceKind.Content && grant.ResourceRole != ViewMediaResourceRole.Primary)
         {
             path += $"&role={RoleValue(grant.ResourceRole)}";

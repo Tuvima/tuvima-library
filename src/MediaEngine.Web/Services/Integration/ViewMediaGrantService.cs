@@ -11,6 +11,7 @@ public enum ViewMediaResourceKind : byte
     Preview = 3,
     /// <summary>A small square of one recognized face; the grant's asset id is the face id.</summary>
     FaceCrop = 4,
+    AutoPreview = 5,
 }
 
 public enum ViewMediaResourceRole : byte

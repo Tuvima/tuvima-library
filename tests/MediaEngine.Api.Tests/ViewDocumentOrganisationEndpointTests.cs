@@ -92,6 +92,8 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         builder.Services.AddScoped<ViewScopeService>();
         builder.Services.AddScoped<ViewAssetListingService>();
         builder.Services.AddScoped<ViewUploadRequestService>();
+        builder.Services.AddScoped<ViewTransferService>(_ => throw new InvalidOperationException());
+        builder.Services.AddScoped<PhoneBackupChoiceService>(_ => throw new InvalidOperationException());
         builder.Services.AddScoped<ViewItemReadService>();
         builder.Services.AddScoped<ViewItemStateService>();
         builder.Services.AddScoped<ViewGalleryService>();
@@ -135,6 +137,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         app.MapViewEndpoints();
         app.MapViewDiscoveryEndpoints();
         app.MapViewClientEndpoints();
+        app.MapViewTransfers();
         await app.StartAsync();
         var address = new Uri(app.Services.GetRequiredService<IServer>()
             .Features.Get<IServerAddressesFeature>()!.Addresses.Single());
@@ -1635,6 +1638,12 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
                 services.AddSingleton<IConfigurationLoader>(configuration);
                 services.AddSingleton(storage);
                 services.AddSingleton(library);
+                services.AddSingleton<IAccountRepository>(new AccountRepository(_database));
+                services.AddScoped<ViewTransferService>();
+                services.AddSingleton<IProfileAccessRepository>(new ProfileAccessRepository(_database));
+                services.AddSingleton<IClientAuthorizationRepository>(new ClientAuthorizationRepository(_database));
+                services.AddSingleton(TimeProvider.System);
+                services.AddSingleton(new ViewTransferStore(new TuvimaDataPaths(root), TimeProvider.System));
                 services.AddSingleton((PhoneBackupProfileService)RuntimeHelpers.GetUninitializedObject(typeof(PhoneBackupProfileService)));
                 services.AddSingleton(new ViewIntakeFiler(new ViewIntakeAreas(configuration, new ProfileRepository(_database)),
                     new ViewIntakeRepository(_database), library, storage, _assets, configuration, TimeProvider.System,
@@ -1667,6 +1676,26 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
             Assert.Equal(HttpStatusCode.OK, await UploadAsync(blocked, "Beach.jpg", WholeJpeg(1)));
             Assert.Equal(1, ItemsOf(blocked));
             Assert.Equal(HttpStatusCode.OK, await UploadAsync(allowed, "Hill.jpg", WholeJpeg(2)));
+
+            _actor.Current = blocked.Authority;
+            var bytes = WholeJpeg(3);
+            var request = new ViewTransferRequest("Lake.jpg", bytes.Length, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)));
+            using var document = await client.PostAsJsonAsync("/view/transfers", request with { FileName = "Lease.pdf" });
+            Assert.Equal(HttpStatusCode.Forbidden, document.StatusCode);
+            using var started = await client.PostAsJsonAsync("/view/transfers", request);
+            var session = await started.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<ViewTransferDto>();
+            var path = $"/view/transfers/{session!.Id:D}";
+            using var append = await client.PutAsync(path + "?offset=0", new ByteArrayContent(bytes));
+            append.EnsureSuccessStatusCode();
+            _actor.Current = allowed.Authority;
+            using var forbidden = await client.PostAsync(path + "/complete", null);
+            Assert.Equal(HttpStatusCode.NotFound, forbidden.StatusCode);
+            _actor.Current = blocked.Authority;
+            using var complete = await client.PostAsync(path + "/complete", null);
+            var receipt = await complete.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<ViewTransferDto>();
+            Assert.True(receipt!.Complete);
+            Assert.Equal(receipt, await client.GetFromJsonAsync<ViewTransferDto>(path));
+            Assert.Equal(2, ItemsOf(blocked));
         }
         finally
         {
@@ -1936,6 +1965,18 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         ["POST /view/tags"] = Refused,
         ["POST /view/trash/empty"] = Covers(EmptyTrashWithoutDocuments, "/view/trash/empty"),
         ["POST /view/trash/empty-preview"] = Covers(TrashWithoutDocuments, "/view/trash/empty-preview"),
+        ["DELETE /api/v1/view/transfers/{id:guid}"] = NoItems + "private photo and video transfer only, no document accepted",
+        ["GET /api/v1/view/backup"] = NoItems + "phone profile assignment only",
+        ["GET /api/v1/view/transfers/{id:guid}"] = NoItems + "private photo and video transfer only, no document accepted",
+        ["POST /api/v1/view/transfers/"] = NoItems + "private photo and video transfer only, no document accepted",
+        ["POST /api/v1/view/transfers/{id:guid}/complete"] = NoItems + "private photo and video transfer only, no document accepted",
+        ["PUT /api/v1/view/backup"] = NoItems + "phone profile assignment only",
+        ["PUT /api/v1/view/transfers/{id:guid}"] = NoItems + "private photo and video transfer only, no document accepted",
+        ["DELETE /view/transfers/{id:guid}"] = NoItems + "private photo and video transfer only, no document accepted",
+        ["GET /view/transfers/{id:guid}"] = NoItems + "private photo and video transfer only, no document accepted",
+        ["POST /view/transfers/"] = Covers(UploadRefusal, "/view/transfers"),
+        ["POST /view/transfers/{id:guid}/complete"] = NoItems + "private photo and video transfer only, no document accepted",
+        ["PUT /view/transfers/{id:guid}"] = NoItems + "private photo and video transfer only, no document accepted",
         ["POST /view/uploads"] = Covers(UploadRefusal, "\"Lease.pdf\""),
         ["PUT /view/admin/profiles/{profileId:guid}/sources/{sourceId:guid}"] = NoItems + "administrator source settings, no items",
         ["PUT /view/admin/shared/sources/{sourceId:guid}"] = NoItems + "administrator source settings, no items",

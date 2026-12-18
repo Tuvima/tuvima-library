@@ -1,4 +1,7 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using MediaEngine.Application.Faces;
 using MediaEngine.Application.LocalAssets.Ocr;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
@@ -36,6 +39,25 @@ public sealed class ViewThumbnailService(
     /// viewer previews; each size is a separate managed derivative and the original is never touched.
     /// </summary>
     public static IReadOnlyList<int> ThumbnailEdges { get; } = [160, 320, MaximumEdge];
+
+    internal async Task<string?> GetViewerPreviewAsync(Guid itemId, LocalAssetContentLocation source,
+        int edge, bool auto, IViewRequestProfileContext identity, CancellationToken ct)
+    {
+        if (!PreviewEdges.Contains(edge))
+        {
+            throw new ArgumentOutOfRangeException(nameof(edge));
+        }
+        if (auto && UltraHdrPreview.Enabled && source.MimeType == "image/jpeg"
+            && await identity.AllowsHdrAsync(ct).ConfigureAwait(false))
+        {
+            var hdr = await GetOrCreateAsync(itemId, source, edge, "preview-hdr", ct).ConfigureAwait(false);
+            if (hdr is not null)
+            {
+                return hdr;
+            }
+        }
+        return await GetOrCreateSizedAsync(itemId, source, edge, ct).ConfigureAwait(false);
+    }
 
     public static IReadOnlyList<int> PreviewEdges { get; } = [1280, PreviewMaximumEdge];
 
@@ -97,11 +119,15 @@ public sealed class ViewThumbnailService(
             return null;
         }
 
+        var revision = purpose.StartsWith("preview", StringComparison.Ordinal) && !isVault
+            ? "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+                $"v2/{source.ContentHash}/{File.GetLastWriteTimeUtc(source.FilePath).Ticks}/{source.ByteSize}")))[..24]
+            : string.Empty;
         var target = assetPaths.GetCentralDerivedPath(
             area,
             itemId,
             purpose,
-            $"{purpose}-{maximumEdge}.jpg");
+            $"{purpose}-{maximumEdge}{revision}.jpg");
         if (IsCurrent(target, source.FilePath))
         {
             return target;
@@ -119,6 +145,11 @@ public sealed class ViewThumbnailService(
 
             await _decodeSlots.WaitAsync(ct).ConfigureAwait(false);
             decodeSlot = true;
+            if (purpose == "preview-hdr")
+            {
+                var jpeg = await Task.Run(() => UltraHdrPreview.Render(source.FilePath, maximumEdge, ct), ct).ConfigureAwait(false);
+                return jpeg is not null && SaveAtomic(target, output => output.Write(jpeg)) ? target : null;
+            }
             if (source.MimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
             {
                 return await GenerateVideoAsync(source.FilePath, target, maximumEdge, ct).ConfigureAwait(false)
@@ -273,13 +304,23 @@ public sealed class ViewThumbnailService(
     private static bool GenerateImage(string source, string target, int maximumEdge)
     {
         using var input = File.Open(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        using var bitmap = SKBitmap.Decode(input);
+        using var codec = SKCodec.Create(input);
+        if (codec is null || (long)codec.Info.Width * codec.Info.Height > 100_000_000)
+        {
+            return false;
+        }
+        using var bitmap = SKBitmap.Decode(codec);
         if (bitmap is null || bitmap.Width <= 0 || bitmap.Height <= 0)
         {
             return false;
         }
 
-        return SaveJpeg(bitmap, target, maximumEdge);
+        if (codec.EncodedOrigin == SKEncodedOrigin.TopLeft)
+        {
+            return SaveJpeg(bitmap, target, maximumEdge);
+        }
+        using var upright = OrientedImage.Orient(bitmap, codec.EncodedOrigin);
+        return SaveJpeg(upright, target, maximumEdge);
     }
 
     private static bool SaveJpeg(SKBitmap bitmap, string target, int maximumEdge)
@@ -301,6 +342,11 @@ public sealed class ViewThumbnailService(
             return false;
         }
 
+        return SaveAtomic(target, output => data.SaveTo(output));
+    }
+
+    private static bool SaveAtomic(string target, Action<Stream> write)
+    {
         var directory = Path.GetDirectoryName(target)!;
         Directory.CreateDirectory(directory);
         var temporary = Path.Combine(directory, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.tmp");
@@ -308,7 +354,7 @@ public sealed class ViewThumbnailService(
         {
             using (var output = File.Open(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                data.SaveTo(output);
+                write(output);
             }
             File.Move(temporary, target, overwrite: true);
             return true;

@@ -23,6 +23,15 @@ public sealed class ViewSmartRuleSummaryTests
         Assert.Equal("Place is Beach or Place is Pool.", ViewSmartRuleSummary.Describe(json));
     }
 
+    [Fact]
+    public void DynamicRangeUsesThePhotoVocabulary()
+    {
+        var rule = Rule("all", """{"field":"dynamic_range","op":"in","values":["hdr","sdr"]}""");
+        Assert.Equal("Dynamic range is HDR or SDR.", ViewSmartRuleSummary.Describe(rule));
+        Assert.Equal(ViewSmartRuleSummary.Unreadable, ViewSmartRuleSummary.Describe(
+            Rule("all", """{"field":"dynamic_range","op":"eq","value":"wide-gamut"}""")));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

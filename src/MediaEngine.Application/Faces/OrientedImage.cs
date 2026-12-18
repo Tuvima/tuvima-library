@@ -68,7 +68,7 @@ public static class OrientedImage
         return data?.ToArray();
     }
 
-    private static SKBitmap Orient(SKBitmap source, SKEncodedOrigin origin)
+    internal static SKBitmap Orient(SKBitmap source, SKEncodedOrigin origin)
     {
         if (origin is SKEncodedOrigin.TopLeft or SKEncodedOrigin.Default)
         {

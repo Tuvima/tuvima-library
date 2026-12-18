@@ -190,11 +190,30 @@
         }
     }
 
-    <div class="tl-editor-field">
+    <div class="tl-editor-field" data-field-key="tags">
         <span class="tl-editor-field__label">@L["Common_Tags"]</span>
-        <AppTagInput Commit="CommitTagAsync" Search="SearchTagsAsync" />
+        @if (Stage.IsGroup)
+        {
+            <small class="tl-editor-field__hint" role="status">@L["ViewEdit_GroupTagHint", Stage.Items.Count]</small>
+        }
+        <AppTagInput AutoFocus="FocusTags" Commit="CommitTagAsync" Search="SearchTagsAsync" />
         <ViewEditRevert Show="Stage.TagsAdd.Count + Stage.TagsRemove.Count > 0" Field="@L["Common_Tags"].Value" OnRevert="@(() => Stage.RevertTags())" />
-        @if (Stage.ShownTags().Count > 0)
+        @if (Stage.IsGroup)
+        {
+            @foreach (var (name, count, check) in Stage.TagMemberships())
+            {
+                var add = Stage.TagsAdd.Contains(name);
+                var remove = Stage.TagsRemove.Contains(name);
+                <div @key="name" class="view-edit-details__row">
+                    <AppCheckbox Label="@name" Value="@(check == true)" Indeterminate="@(check is null)"
+                                 ValueChanged="@(value => ToggleTag(name, value))">
+                        <small class="tl-editor-field__hint">@(add ? L["ViewEdit_AddToAll"] : remove ? L["ViewEdit_RemoveFromAll"] : L["ViewEdit_TagCount", count, Stage.Items.Count])</small>
+                    </AppCheckbox>
+                    <ViewEditRevert Show="@(add || remove)" Field="@name" OnRevert="@(() => Stage.RevertTag(name))" />
+                </div>
+            }
+        }
+        else if (Stage.ShownTags().Count > 0)
         {
             <ul class="view-edit-details__chips" aria-label="@L["ViewDocumentDetailsDialog_TagsOnThisDocument"].Value">
                 @foreach (var tag in Stage.ShownTags())
@@ -265,6 +284,7 @@
     private IReadOnlyList<ViewDocumentFieldDto> _fields = [];
     private string _dateMode = "set", _days = string.Empty, _hours = string.Empty, _placeText = string.Empty, _lat = string.Empty, _lon = string.Empty;
 
+    [Parameter] public bool FocusTags { get; set; }
     [Parameter, EditorRequired] public ViewEditStage Stage { get; set; } = default!;
 
     private string FieldClass(string key) => Stage.IsLocked(key) ? "tl-editor-field tl-editor-field--form-locked" : Stage.IsChanged(key) ? "tl-editor-field tl-editor-field--changed" : "tl-editor-field";
@@ -445,6 +465,12 @@
         {
             Stage.AddToGallery(gallery.Id, gallery.Name);
         }
+    }
+
+    private void ToggleTag(string name, bool value)
+    {
+        if (value) Stage.AddTag(name);
+        else Stage.RemoveTag(name);
     }
 
     private Task<bool> CommitTagAsync(string name)

@@ -9773,6 +9773,24 @@
   <data name="ViewEdit_UseOriginal" xml:space="preserve">
     <value>Use original</value>
   </data>
+  <data name="ViewEdit_SelectFewer" xml:space="preserve">
+    <value>Select up to {0} items to edit together.</value>
+  </data>
+  <data name="ViewEdit_EditTags" xml:space="preserve">
+    <value>Edit tags</value>
+  </data>
+  <data name="ViewEdit_GroupTagHint" xml:space="preserve">
+    <value>{0} selected. A dash means some items have the tag. Check to add to all or clear to remove from all.</value>
+  </data>
+  <data name="ViewEdit_AddToAll" xml:space="preserve">
+    <value>Add to all</value>
+  </data>
+  <data name="ViewEdit_RemoveFromAll" xml:space="preserve">
+    <value>Remove from all</value>
+  </data>
+  <data name="ViewEdit_TagCount" xml:space="preserve">
+    <value>On {0} of {1}</value>
+  </data>
   <data name="ViewEdit_Edit" xml:space="preserve">
     <value>Edit</value>
   </data>
@@ -19060,4 +19078,31 @@
   <data name="AiRoute_All" xml:space="preserve"><value>existing and new titles</value></data>
   <data name="AiRoute_New" xml:space="preserve"><value>new titles</value></data>
   <data name="AiRoute_Unavailable" xml:space="preserve"><value>AI settings are unavailable.</value></data>
+  <data name="View_DynamicRange" xml:space="preserve"><value>Dynamic range</value></data>
+  <data name="View_RangeUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="View_HdrSource" xml:space="preserve"><value>HDR source</value></data>
+  <data name="View_PreviewRange" xml:space="preserve"><value>Preview dynamic range</value></data>
+  <data name="View_SdrPreview" xml:space="preserve"><value>SDR preview</value></data>
+  <data name="View_AutoPreview" xml:space="preserve"><value>Auto uses SDR when HDR is unavailable.</value></data>
+  <data name="View_HdrAuto" xml:space="preserve"><value>HDR · Auto</value></data>
+  <data name="View_SdrOnly" xml:space="preserve"><value>SDR only</value></data>
+  <data name="ViewDrop_AccessChanged" xml:space="preserve"><value>Check the destination and your access before resuming.</value></data>
+  <data name="ViewDrop_StorageFull" xml:space="preserve"><value>Free space on the server before resuming.</value></data>
+  <data name="ViewDrop_Offline" xml:space="preserve"><value>Offline. Resume when connected.</value></data>
+  <data name="ViewDrop_Reselect" xml:space="preserve"><value>To resume, select the same files again in Photos or the original gallery.</value></data>
+  <data name="ViewDrop_Paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="ViewDrop_Checking" xml:space="preserve"><value>Checking file</value></data>
+  <data name="ViewDrop_Filing" xml:space="preserve"><value>Verifying and filing</value></data>
+  <data name="ViewDrop_Transferring" xml:space="preserve"><value>Uploading</value></data>
+  <data name="ViewDrop_Destination" xml:space="preserve"><value>Gallery · {0}</value></data>
+  <data name="PairedDevicesSection_BackupHelp" xml:space="preserve"><value>Switching profiles to browse doesn’t change where photos back up. Manage albums and permissions on the phone.</value></data>
+  <data name="PairedDevicesSection_BackupLabel" xml:space="preserve"><value>Backup destination for {0}</value></data>
+  <data name="PairedDevicesSection_ClearBackup" xml:space="preserve"><value>Stop backups from {0}? Photos already saved will stay in their original profile.</value></data>
+  <data name="PairedDevicesSection_ConfirmBackup" xml:space="preserve"><value>Send future backups from {0} to {1}? Current uploads will stop. Confirm on the phone to start. Saved photos stay where they are.</value></data>
+  <data name="PairedDevicesSection_ChangeBackup" xml:space="preserve"><value>Change photo backup?</value></data>
+  <data name="PairedDevicesSection_ConfirmOnPhone" xml:space="preserve"><value>Confirm on phone</value></data>
+  <data name="PairedDevicesSection_Stale" xml:space="preserve"><value>No recent update</value></data>
+  <data name="PairedDevicesSection_Confirmed" xml:space="preserve"><value>Destination confirmed</value></data>
+  <data name="PairedDevicesSection_LastVerified" xml:space="preserve"><value>Last file verified {0}</value></data>
+  <data name="ViewDrop_Rejected" xml:space="preserve"><value>The file changed or could not be verified. Check the original before selecting it again.</value></data>
 </root>
