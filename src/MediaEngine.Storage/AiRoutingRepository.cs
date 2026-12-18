@@ -74,11 +74,22 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
                 return false;
             }
 
+            if (change.ServiceId is { } service && change.Operation is "remove" or "connect" &&
+                c.ExecuteScalar<int>("SELECT count(*) FROM ai_services WHERE id=@service AND origin LIKE 'cloud:%'", new { service }, tx) != 0)
+            {
+                return false;
+            }
+
             var next = r;
             var reset = false;
             switch (change.Operation)
             {
                 case "connect":
+                    if (change.Origin?.StartsWith(Hosted, StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        return false;
+                    }
+
                     var id = change.ServiceId ?? Guid.NewGuid();
                     if (change.ServiceId.HasValue && c.ExecuteScalar<int>("SELECT count(*) FROM ai_services WHERE id=@id", new { id }, tx) != 1)
                     {
@@ -129,6 +140,12 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
                         return false;
                     }
 
+                    var destination = choice == "inherit" ? r.Default : choice;
+                    if (Guid.TryParse(destination, out var paid) && IsCloud(c, tx, paid) && !change.AcceptCharges)
+                    {
+                        return false;
+                    }
+
                     next = defaults ? r with { Default = choice! } : r with { Mood = choice!, AnalysisLocal = change.AnalysisLocal };
                     reset = next.Destination != r.Destination || next.Mood != r.Mood || change.IncludeExisting;
                     if (reset && Guid.TryParse(next.Destination, out var serviceId) && !change.Approved)
@@ -154,7 +171,7 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
                 next.Mood,
                 next.AnalysisLocal,
                 reset,
-                since = change.IncludeExisting ? "" : DateTimeOffset.UtcNow.ToString("O")
+                since = ApprovalWindow(change.IncludeExisting, Guid.TryParse(next.Destination, out var hosted) && IsCloud(c, tx, hosted))
             }, tx);
             return true;
         }, ct);
@@ -182,7 +199,7 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
         using var c = db.CreateConnection();
         return c.Query<(Guid Work, Guid Claim, string Text, string Category, string Library)>(
             Evidence + " AND (@Cursor IS NULL OR w.id>@Cursor) GROUP BY w.id ORDER BY w.id LIMIT 200",
-            new { route.Cursor, since = route.Since, provider = WellKnownProviders.Wikipedia })
+            new { route.Cursor, since = ScanStart(c, route.Since, $"mood/{route.Generation}"), provider = WellKnownProviders.Wikipedia })
             .Select(x => new MoodEvidence(x.Work, x.Claim, x.Text, x.Category, x.Library)).ToList();
     }
 
@@ -203,7 +220,7 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
             "SELECT EXISTS(" + Evidence + """
              AND w.id=@Work AND m.id=@Claim AND a.library_id=@Library AND v.value=@Description
              AND EXISTS(SELECT 1 FROM ai_service_access WHERE service_id=@Service AND expires>unixepoch()))
-            """, new { guard.Work, guard.Claim, guard.Library, guard.Description, guard.Service, since = r.Since, provider = WellKnownProviders.Wikipedia }, tx) == 1;
+            """, new { guard.Work, guard.Claim, guard.Library, guard.Description, guard.Service, since = r.Since.StartsWith(IncludeHistory, StringComparison.Ordinal) ? "" : r.Since, provider = WellKnownProviders.Wikipedia }, tx) == 1;
     }
 
     public bool Attempted(string fingerprint)

@@ -12,7 +12,7 @@ namespace MediaEngine.Application.Enrichment;
 
 /// <summary>Only the individual task builders can select fields for a model request.</summary>
 public sealed partial class ConnectedTasks(AiRoutingRepository store, IAiFeatureSwitches switches, IConfigurationLoader config,
-    IAiFeaturePersistenceRepository persistence, LmStudioClient client, ISecretStore secrets)
+    IAiFeaturePersistenceRepository persistence, LmStudioClient client, ISecretStore secrets, CloudInference cloud)
 {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Guid> _positions = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -102,8 +102,26 @@ public sealed partial class ConnectedTasks(AiRoutingRepository store, IAiFeature
                 return null;
             }
 
-            var value = await client.GenerateAsync(service.Origin, key, service.Model, service.Direct, instruction, input, schema,
-                async () => reserved = Enabled(binding, library) && await store.BeginTaskAsync(binding, service, fingerprint, guard, ct), ct);
+            async Task<bool> Admit() => reserved = Enabled(binding, library) && await store.BeginTaskAsync(binding, service, fingerprint, guard, ct);
+            var hosted = service.Origin.StartsWith(AiRoutingRepository.Hosted, StringComparison.Ordinal);
+            JsonElement value;
+            if (hosted)
+            {
+                var batch = guard == null ? null : store.CloudBatch(guard, binding.Setting.Since);
+                var response = await cloud.RequestAsync(AiRoutingRepository.Shared, service.Id.ToString(), task, fingerprint,
+                    instruction, input, schema, Admit, v => Valid(v, fields) && Enabled(binding, library), batch, null, ct);
+                if (response == null)
+                {
+                    return null;
+                }
+
+                value = response.Value;
+            }
+            else
+            {
+                value = await client.GenerateAsync(service.Origin, key, service.Model, service.Direct, instruction, input, schema, Admit, ct);
+            }
+
             if (!Valid(value, fields) || !Enabled(binding, library) || !await store.CompleteAsync(binding, service.Id, fingerprint,
                 task == "TasteSummary" ? value.GetProperty("summary").GetString() : null, guard, ct))
             {
@@ -111,7 +129,7 @@ public sealed partial class ConnectedTasks(AiRoutingRepository store, IAiFeature
             }
 
             reserved = false;
-            return (value, fingerprint, (service.Direct ? "llama.cpp/" : "lmstudio/") + service.Model);
+            return (value, fingerprint, (hosted ? service.Origin + "/" : service.Direct ? "llama.cpp/" : "lmstudio/") + service.Model);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception) { return null; }

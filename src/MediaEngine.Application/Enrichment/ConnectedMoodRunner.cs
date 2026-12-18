@@ -11,7 +11,7 @@ using MediaEngine.Storage.Contracts;
 namespace MediaEngine.Application.Enrichment;
 
 public sealed class ConnectedMoodRunner(AiRoutingRepository store, IAiFeatureSwitches switches, IConfigurationLoader config,
-    IVibeVocabularySource vocabulary, IAiFeaturePersistenceRepository persistence, LmStudioClient client, ISecretStore secrets)
+    IVibeVocabularySource vocabulary, IAiFeaturePersistenceRepository persistence, LmStudioClient client, ISecretStore secrets, CloudInference cloud)
 {
     private readonly SemaphoreSlim _queue = new(1, 1);
 
@@ -110,8 +110,35 @@ public sealed class ConnectedMoodRunner(AiRoutingRepository store, IAiFeatureSwi
                         outcome = "Cancelled";
                         break;
                     }
-                    var tags = await client.TagsAsync(service.Origin, key, service.Model,
-                        item.Description[..Math.Min(1500, item.Description.Length)], category, words, ct, service.Direct, Admit);
+                    var hosted = service.Origin.StartsWith(AiRoutingRepository.Hosted, StringComparison.Ordinal);
+                    var summary = item.Description[..Math.Min(1500, item.Description.Length)];
+                    string[] tags;
+                    if (hosted)
+                    {
+                        var schema = new
+                        {
+                            type = "object",
+                            additionalProperties = false,
+                            required = new[] { "tags" },
+                            properties = new { tags = new { type = "array", items = new { type = "string", @enum = words } } }
+                        };
+                        var response = await cloud.RequestAsync(AiRoutingRepository.Shared, service.Id.ToString(), "mood", fingerprint,
+                            "Choose one to five mood tags from the vocabulary.", new { category, summary, vocabulary = words }, schema, Admit,
+                            v => v.EnumerateObject().Count() == 1 && v.GetProperty("tags").GetArrayLength() is >= 1 and <= 5 &&
+                                v.GetProperty("tags").EnumerateArray().All(x => words.Contains(x.GetString(), StringComparer.Ordinal)),
+                            store.CloudBatch(guard, route.Since), null, ct);
+                        if (response == null)
+                        {
+                            break;
+                        }
+
+                        tags = response.Value.GetProperty("tags").EnumerateArray().Select(x => x.GetString()!).Distinct().ToArray();
+                    }
+                    else
+                    {
+                        tags = await client.TagsAsync(service.Origin, key, service.Model, summary, category, words, ct, service.Direct, Admit);
+                    }
+
                     if (!reserved)
                     {
                         break;
@@ -125,7 +152,7 @@ public sealed class ConnectedMoodRunner(AiRoutingRepository store, IAiFeatureSwi
                     var write = await persistence.ReplaceAiFeatureAsync(new AiFeatureWriteRequest(item.Work,
                         AiFeatureKeys.Vibe, new Dictionary<string, IReadOnlyList<string>> { ["vibe"] = tags },
                         new Dictionary<string, string?>(), WellKnownProviders.AiProvider, ClaimConfidence.AiDescription,
-                        0.65, 0.75, (service.Direct ? "llama.cpp/" : "lmstudio/") + service.Model, "mood-v1", fingerprint, guard), ct);
+                        0.65, 0.75, (hosted ? service.Origin + "/" : service.Direct ? "llama.cpp/" : "lmstudio/") + service.Model, "mood-v1", fingerprint, guard), ct);
                     outcome = write.Status is AiFeatureStatus.Published or AiFeatureStatus.ReviewRequired ? "Completed" : "Discarded";
                     if (outcome == "Completed")
                     {

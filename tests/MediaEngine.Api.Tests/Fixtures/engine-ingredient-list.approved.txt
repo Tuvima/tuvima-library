@@ -1,8 +1,9 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1411 registrations
+# 1413 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
+Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -227,6 +228,7 @@ Singleton MediaEngine.Application.EditSession.VideoSeriesPlacementService -> Med
 Singleton MediaEngine.Application.EngineLogs.EngineLogLocation -> instance of MediaEngine.Application.EngineLogs.EngineLogLocation
 Singleton MediaEngine.Application.EngineLogs.ILogExportService -> MediaEngine.Application.EngineLogs.LogExportService
 Singleton MediaEngine.Application.EngineLogs.ITechnicalLogService -> MediaEngine.Application.EngineLogs.TechnicalLogService
+Singleton MediaEngine.Application.Enrichment.CloudInference -> MediaEngine.Application.Enrichment.CloudInference
 Singleton MediaEngine.Application.Enrichment.CollectionBackfillService -> MediaEngine.Application.Enrichment.CollectionBackfillService
 Singleton MediaEngine.Application.Enrichment.ConnectedMoodRunner -> MediaEngine.Application.Enrichment.ConnectedMoodRunner
 Singleton MediaEngine.Application.Enrichment.ConnectedTasks -> MediaEngine.Application.Enrichment.ConnectedTasks
