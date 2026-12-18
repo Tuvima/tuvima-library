@@ -85,16 +85,7 @@ public sealed partial class AiFeaturePluginTests
             var field = json.GetProperty("response_format").GetProperty("json_schema").GetProperty("schema").GetProperty("required")[0].GetString();
             var text = json.GetProperty("messages")[1].GetProperty("content").GetString()!;
             requests.Add(text);
-            object answer = field switch
-            {
-                "themes" => new { themes = new[] { "exploration" }, mood = new[] { "tense" }, content_warnings = Array.Empty<string>(), tldr = "A ship is lost.", setting = "Space", time_period = "Future", audience = "Adult", pace = "Fast" },
-                "contributors" => new { contributors = new[] { "Test Writer | author", "Made Up | director" } },
-                "position" => new { position = "2.5" },
-                "title" => new { title = "Space Story" },
-                "mediaType" => new { mediaType = "Audiobooks" },
-                "summary" => new { summary = "You enjoy science fiction." },
-                _ => throw new InvalidOperationException()
-            };
+            var answer = TestAnswer(field);
             return Results.Json(new { model = "demo", choices = new[] { new { finish_reason = "stop", message = new { content = JsonSerializer.Serialize(answer) } } } });
         });
         server.Urls.Add("http://127.0.0.1:0");
@@ -102,9 +93,13 @@ public sealed partial class AiFeaturePluginTests
         var origin = server.Urls.Single();
         const string model = "demo";
         const bool direct = false;
+        await ExerciseTasks(new AiRoutingRepository(_routingDb), requests, origin, model, direct, null, null);
+    }
+
+    private async Task ExerciseTasks(AiRoutingRepository store, List<string> requests, string origin, string model, bool direct, string? account, CloudInference? cloud)
+    {
         var library = Guid.NewGuid().ToString();
         _loader.SaveLibraries(new LibrariesConfiguration { StorageLocations = [new() { Id = "media", Label = "Media", Path = Path.Combine(_root, "library"), AllowWrite = true }], Libraries = [new() { Id = library, Name = "Books", Category = "Books" }] });
-        var store = new AiRoutingRepository(_routingDb);
         var work = Seed(_routingDb, library, "A spaceship disappears near a remote moon in this novel by Test Writer.");
         Seed(_routingDb, library, "private edit", true);
         Seed(_routingDb, "unknown", "private library");
@@ -118,18 +113,22 @@ public sealed partial class AiFeaturePluginTests
             INSERT INTO canonical_values(entity_id,key,value,last_scored_at,winning_provider_id) VALUES(@work,@field,@value,'2025-01-01',@provider);
             """, row);
         }
-        Assert.True(await store.SaveAsync(new("connect", 0, Name: "QA", Origin: origin, Model: model, Direct: direct), null, default));
+        if (account == null)
+        {
+            Assert.True(await store.SaveAsync(new("connect", 0, Name: "QA", Origin: origin, Model: model, Direct: direct), null, default));
+        }
+
         var id = (await store.SummaryAsync(false, default)).Services.Single().Id.ToString();
-        Assert.True(await store.SaveAsync(new("default", 1, id), null, default));
-        Assert.True(await store.SaveAsync(new("features", 2, "off"), null, default));
+        Assert.True(await store.SaveAsync(new("default", store.Current().Revision, id, AcceptCharges: account != null), null, default));
+        Assert.True(await store.SaveAsync(new("features", store.Current().Revision, "off"), null, default));
         foreach (var task in (await store.SummaryAsync(false, default)).Tasks!)
         {
             var change = new AiRoutingChange("task", store.Current().Revision, task.TaskId == "SeriesAlignment" ? id : "inherit",
                 TaskId: task.TaskId, Library: task.TaskId is "SmartLabeling" or "TypeLogic" ? library : null, IncludeExisting: true);
             Assert.False(await store.SaveAsync(change, null, default));
-            Assert.True(await store.SaveAsync(change with { Approved = true }, null, default));
+            Assert.True(await store.SaveAsync(change with { Approved = true, AcceptCharges = account != null }, null, default));
         }
-        ConnectedTasks Runner() => new(store, _switches, _loader, new CanonicalValueRepository(_routingDb), new LmStudioClient(), new NoSecrets());
+        ConnectedTasks Runner() => new(store, _switches, _loader, new CanonicalValueRepository(_routingDb), new LmStudioClient(), new NoSecrets(), cloud ?? new CloudInference(store, new HostedAiClient(), new NoSecrets(), TimeProvider.System));
         var runner = Runner();
         Assert.Equal(0, await runner.EnrichAsync("DescriptionIntelligence", default));
         foreach (var plugin in AiFeaturePluginIds.All)
@@ -171,7 +170,7 @@ public sealed partial class AiFeaturePluginTests
         Assert.True(await store.SaveAsync(new("default", store.Current().Revision, "none"), null, default));
         Assert.False(store.TaskRoute("TasteSummary").Authorized);
         Assert.True(store.TaskRoute("SeriesAlignment").Authorized);
-        Assert.True(await store.SaveAsync(new("default", store.Current().Revision, id), null, default));
+        Assert.True(await store.SaveAsync(new("default", store.Current().Revision, id, AcceptCharges: account != null), null, default));
         Assert.False(store.TaskRoute("TasteSummary").Authorized);
     }
 }

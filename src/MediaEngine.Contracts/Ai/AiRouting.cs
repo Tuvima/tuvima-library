@@ -32,7 +32,7 @@ public sealed record AiTaskSetting(string TaskId, string Choice, string? Approve
 public sealed record AiRoutingChange(
     string Operation, long Revision, string? Choice = null, bool AnalysisLocal = false,
     string? Name = null, string? Origin = null, string? Model = null, string? Key = null,
-    bool Approved = false, bool IncludeExisting = false, Guid? ServiceId = null, bool Direct = false, string? TaskId = null, string? Library = null)
+    bool Approved = false, bool IncludeExisting = false, Guid? ServiceId = null, bool Direct = false, string? TaskId = null, string? Library = null, bool AcceptCharges = false)
 {
     public override string ToString() => $"AI settings operation {Operation} at revision {Revision}";
 }

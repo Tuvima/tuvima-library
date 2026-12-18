@@ -49,6 +49,8 @@ public static class TuvimaAiServiceCollectionExtensions
         services.AddSingleton<AiFeatureGate>();
         services.AddSingleton<MediaEngine.Storage.AiRoutingRepository>();
         services.AddSingleton<LmStudioClient>();
+        services.AddSingleton<HostedAiClient>();
+        services.AddSingleton<CloudInference>();
         services.AddSingleton<AiRoutingService>();
         services.AddSingleton<ConnectedMoodRunner>();
         services.AddSingleton<ConnectedTasks>();

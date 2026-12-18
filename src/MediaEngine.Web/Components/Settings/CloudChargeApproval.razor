@@ -1,0 +1,32 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Ai
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+@if (_data is {} data && data.Models.FirstOrDefault(m=>m.Provider==Provider) is {Available:true} model)
+{
+    @if(Existing)
+    {
+        <p>@L["Cloud_Preview",data.Limits.BatchSize,Money(model.TaskHold*data.Limits.BatchSize)]</p>
+    }
+    @if(data.Limits.Daily<model.TaskHold || data.Limits.Monthly<model.TaskHold || data.Limits.PerRequest<model.TaskHold)
+    {
+        <AppLink Href="/settings/ai">@L["Cloud_Manage"]</AppLink>
+    }
+    <AppCheckbox Label="@L["Cloud_Charges", Money(model.TaskHold)].Value" Value="Approved" ValueChanged="ApprovedChanged" />
+}
+else
+{
+    <p>@L["Cloud_Pricing"]</p>
+}
+
+@code{
+    [Parameter] public string Provider {get;set;}="";
+    [Parameter] public bool Approved {get;set;}
+    [Parameter] public bool Existing {get;set;}
+    [Parameter] public EventCallback<bool> ApprovedChanged {get;set;}
+    private CloudOverview? _data;
+    private static string Money(decimal value)=>value.ToString("0.00####",System.Globalization.CultureInfo.InvariantCulture)+" USD";
+    protected override async Task OnInitializedAsync()=>_data=await Api.CloudSettingsAsync(false);
+}
