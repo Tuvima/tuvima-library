@@ -49,11 +49,51 @@ public sealed class SystemRunningProcessControlTests
             return;
         }
 
-        using var sleeper = StartSleeper();
-        var facts = _control.Find(sleeper.Id)!;
+        // Check immediately after launch, including while the loader is still mapping modules.
+        for (var attempt = 0; attempt < 12; attempt++)
+        {
+            using var sleeper = StartSleeper();
+            try
+            {
+                var facts = _control.Find(sleeper.Id);
+                Assert.NotNull(facts);
+                Assert.EndsWith("sleep", facts.ExecutablePath, StringComparison.Ordinal);
+                Assert.True(_control.Stop(sleeper.Id, facts));
+                Assert.True(sleeper.WaitForExit(TimeSpan.FromSeconds(10)));
+                Assert.NotEqual(0, sleeper.ExitCode);
+            }
+            finally
+            {
+                if (!sleeper.HasExited)
+                {
+                    sleeper.Kill();
+                }
+            }
+        }
+    }
 
-        Assert.True(_control.Stop(sleeper.Id, facts));
-        Assert.True(sleeper.WaitForExit(TimeSpan.FromSeconds(10)));
+    [Theory]
+    [InlineData(null)]
+    [InlineData("/different/sleep")]
+    public void AProcessWithAnUnknownOrDifferentExecutable_IsLeftRunning(string? path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var sleeper = StartSleeper();
+        try
+        {
+            var facts = _control.Find(sleeper.Id);
+            Assert.NotNull(facts);
+            Assert.True(_control.Stop(sleeper.Id, facts with { ExecutablePath = path }));
+            Assert.False(sleeper.HasExited);
+        }
+        finally
+        {
+            sleeper.Kill();
+        }
     }
 
     [Fact]

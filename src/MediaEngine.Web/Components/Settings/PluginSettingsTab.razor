@@ -429,6 +429,10 @@ else
         var waiting = WaitingFor(plugin);
         var attentionAsked = AttentionRequested();
         return @<div class="plugin-page__setup" data-testid="plugin-setup">
+            @if (plugin.SupportsMoodRouting && section == "setup")
+            {
+                <AiConnectionPanel Mode="plugin" Changed="RefreshAsync" />
+            }
             @if (waiting.Count > 0 || missing is not null || (plugin.RequiresLocalAi && Attention.LocalAiBlocked) || (attentionAsked && status.NeedsAdministrator))
             {
                 <AppAlert Tone="AppUiTone.Warning" Class="@(attentionAsked ? "settings-plugin-card-focus" : null)" data-highlighted="@(attentionAsked ? "true" : null)" data-testid="plugin-overview-attention">

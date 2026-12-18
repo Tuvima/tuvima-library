@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1216 actions
+# 1218 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -121,6 +121,7 @@ GET	/ai/enrichment/progress	DenyAnonymousAuthorization + AdministratorOrApplicat
 GET	/ai/models	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.status.read)	-
 GET	/ai/profile	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.status.read)	-
 GET	/ai/resources	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.status.read)	-
+GET	/ai/routing	policy administrator	-
 GET	/ai/status	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.status.read)	-
 GET	/ai/usage	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.status.read)	-
 GET	/api/v1/activity/	policy authenticated_user	-
@@ -670,6 +671,7 @@ POST	/ai/benchmark	DenyAnonymousAuthorization + AdministratorOrApplication(Allow
 POST	/ai/models/{role}/download	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
 POST	/ai/models/{role}/load	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
 POST	/ai/models/{role}/unload	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
+POST	/ai/routing	policy administrator	-
 POST	/api/v1/devices/current/downloads	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/devices/current/switch-profile	policy authenticated_user	-
 POST	/api/v1/display/artwork/entities/{entityType}/{entityId:guid}/from-url	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-

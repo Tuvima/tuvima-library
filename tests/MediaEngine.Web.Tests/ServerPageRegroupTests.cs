@@ -109,7 +109,7 @@ public sealed class ServerPageRegroupTests
             rows.Single(node => node.Section == SettingsSection.Network).Tabs.Select(tab => tab.Label));
         Assert.Equal(["Streaming", "Mobile versions", "Watch together", "Internet radio", "Advanced"],
             rows.Single(node => node.Section == SettingsSection.Playback).Tabs.Select(tab => tab.Label));
-        Assert.Equal(["Status and models", "Advanced"],
+        Assert.Equal(["Default and usage", "Models and hardware"],
             rows.Single(node => node.Section == SettingsSection.LocalAi).Tabs.Select(tab => tab.Label));
         Assert.Empty(rows.Single(node => node.Section == SettingsSection.Plugins).Tabs);
     }

@@ -554,7 +554,7 @@ else
     private RenderFragment LocalAiNotice => @<LocalAiBlockedNotice />;
     private RenderFragment? PageNoticeFragment => DeviceContext.IsMobile ? null : _activeSection switch
     {
-        SettingsSection.LocalAi => LocalAiNotice,
+        SettingsSection.LocalAi when _activeSubsection == SettingsNav.AdvancedSubsection && Attention.AiFeaturesOn => LocalAiNotice,
         _ => null,
     };
 
@@ -1052,8 +1052,8 @@ else
         SettingsSection.Connections => "Manage optional accounts for your library.",
         SettingsSection.LocalAi => _activeSubsection switch
         {
-            SettingsNav.AdvancedSubsection => "Runtime limits, the plugin allowance and what Local AI has done lately.",
-            _ => "How Local AI is doing, which resource profile it uses and its model files.",
+            SettingsNav.AdvancedSubsection => "Manage built-in models, hardware and resource limits.",
+            _ => "Choose the default for supported features and review usage.",
         },
         SettingsSection.Plugins => "Manage installed extensions and keep plugin health under control.",
         SettingsSection.Playback => _activeSubsection switch

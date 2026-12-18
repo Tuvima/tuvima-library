@@ -227,8 +227,15 @@ public sealed class DockerfileGuardrailTests
         var workflow = File.ReadAllText(Path.Combine(repoRoot, ".github", "workflows", "docker-publish.yml"));
         var smoke = File.ReadAllText(Path.Combine(repoRoot, "tests", "container", "smoke.sh"));
 
-        Assert.Contains("docker/setup-qemu-action@v4", workflow);
-        Assert.Contains("docker/setup-buildx-action@v4", workflow);
+        // Both image jobs must use immutable commits from the approved major release.
+        var publishStart = workflow.IndexOf("  build-and-push:", StringComparison.Ordinal);
+        Assert.True(publishStart > 0);
+        foreach (var job in new[] { workflow[..publishStart], workflow[publishStart..] })
+        {
+            Assert.Matches(@"(?m)^ +uses: docker/setup-qemu-action@[0-9a-f]{40} +# v4(?:\.\d+)*\s*$", job);
+            Assert.Matches(@"(?m)^ +uses: docker/setup-buildx-action@[0-9a-f]{40} +# v4(?:\.\d+)*\s*$", job);
+        }
+
         Assert.Contains("linux/amd64", workflow);
         Assert.Contains("linux/arm64", workflow);
         Assert.Contains("tests/container/smoke.sh", workflow);

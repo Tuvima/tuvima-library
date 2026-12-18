@@ -24,10 +24,29 @@ namespace MediaEngine.Api.Endpoints;
 /// </summary>
 internal static class AiEndpoints
 {
+    internal static List<Contracts.Plugins.PluginSummaryResponse> WithRuntimeRequirements(
+        List<Contracts.Plugins.PluginSummaryResponse> summaries, MediaEngine.Storage.AiRoutingRepository routes)
+    {
+        foreach (var plugin in summaries.Where(p => p.SupportsMoodRouting))
+        {
+            var route = routes.Current();
+            plugin.RequiresLocalAi = route.AnalysisLocal || route.Destination == "builtin";
+        }
+        return summaries;
+    }
+
     internal static RouteGroupBuilder MapAiEndpoints(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/ai")
                           .WithTags("AI");
+
+        group.MapGet("/routing", ([FromServices] AiRoutingService routing, CancellationToken ct) => routing.ReadAsync(ct))
+            .WithName("ReadAiRouting").Produces<AiRoutingSummary>()
+            .RequireEffectiveAdministrator();
+        group.MapPost("/routing", (AiRoutingChange change, [FromServices] AiRoutingService routing, CancellationToken ct) =>
+                routing.ApplyAsync(change, ct))
+            .WithName("ChangeAiRouting").Produces<AiRoutingResult>()
+            .RequireEffectiveAdministrator();
 
         // ── GET /ai/status ───────────────────────────────────────────────────
         group.MapGet("/status", (

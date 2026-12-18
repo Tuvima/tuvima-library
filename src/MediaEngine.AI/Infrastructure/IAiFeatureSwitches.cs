@@ -9,6 +9,9 @@ public interface IAiFeatureSwitches
     /// <summary>Whether the plugin behind <paramref name="feature"/> is on.</summary>
     bool IsOn(AiFeature feature);
 
+    /// <summary>Plugin approval independent of whether either task needs local weights.</summary>
+    bool InsightsEnabled => IsOn(AiFeature.VibeTags) || IsOn(AiFeature.DescriptionIntelligence);
+
     /// <summary>True when any AI feature plugin is on. This is what "Local AI is on" means for plugins asking for text abilities.</summary>
     bool AnyOn { get; }
 }
