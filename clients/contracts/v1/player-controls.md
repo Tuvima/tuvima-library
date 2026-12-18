@@ -424,6 +424,20 @@ A tool opens a **side panel on the right** with the same name, rows and footer a
 the Panels table. The paused details, the end card, the Mine | Global
 bookmarks and the Autoplay next episode switch are the same as above.
 
+When tools change, keep focus on the same tool by key. Left from a panel
+or Back from its root returns to its tool, even after a shortcut. If that
+tool has gone, return to Play/Pause. Loading a row never activates a tool.
+
+On Apple TV, Android TV, Fire TV and TV web, the timeline includes an accessible
+“Ends around” estimate during playback. Use the current local clock, full item
+duration, position and actual rate. Include the date across midnight. Hide the
+estimate during pauses and buffering or when the duration or rate is unknown.
+Roku keeps its remaining time display.
+
+Playback information labels the source from the manifest's technical details.
+Delivery uses only a known playback path. HLS alone cannot establish conversion.
+Show delivered video or audio facts only when the player reports them.
+
 **Layout on a 1920 x 1080 screen.**
 
 - Bottom left, on a local gradient: the title, then the one line (as in Paused details). Under it the timeline with the time played at the left and the time left at the right, then the transport row centered with Play the largest and focused first, then the tool row. Skip back and Skip forward carry their seconds (10 and 30 by default) inside the circle, and all five buttons share one centre line.
