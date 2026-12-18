@@ -1,0 +1,5 @@
+.filing-form {
+    display: grid;
+    gap: var(--tl-space-4);
+    min-width: 0;
+}

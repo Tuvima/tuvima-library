@@ -29,6 +29,12 @@
             <span class="view-documents-filters__label">@L["Common_SortBy"]</span>
             <AppSelect Native="true" aria-label="@L["ViewDocumentFilterRail_SortDocuments"].Value" Value="@(State.Sort ?? string.Empty)" ValueChanged="SortChangedAsync">
                 <option value="">@L["ViewDocumentFilterRail_NewestDateFirst"]</option>
+                <option value="@ViewDocumentSorts.DocumentType">@L["DocRead_TypeAscending"]</option>
+                <option value="@ViewDocumentSorts.DocumentTypeDescending">@L["DocRead_TypeDescending"]</option>
+                <option value="@ViewDocumentSorts.OldestAdded">@L["DocRead_SortAdded"]</option>
+                <option value="@ViewDocumentSorts.OldestDocument">@L["DocRead_SortDate"]</option>
+                <option value="@ViewDocumentSorts.TitleDescending">@L["DocRead_SortTitle"]</option>
+                <option value="@ViewDocumentSorts.CorrespondentDescending">@L["DocRead_SortWho"]</option>
                 <option value="@ViewDocumentSorts.Added">@L["ViewDocumentFilterRail_DateAdded"]</option>
                 <option value="@ViewDocumentSorts.DocumentDate">@L["Common_DocumentDate"]</option>
                 <option value="@ViewDocumentSorts.Title">@L["ViewDocumentFilterRail_TitleAToZ"]</option>

@@ -7,7 +7,8 @@ namespace MediaEngine.Web.Services.Integration;
 /// <summary>Registers each signed-in Dashboard circuit with <see cref="OpenScreenRegistry"/> and removes it when the circuit ends.</summary>
 public sealed class OpenScreenCircuitHandler(
     OpenScreenRegistry registry,
-    AuthenticationStateProvider authentication) : CircuitHandler
+    AuthenticationStateProvider authentication,
+    ViewWorkspaceService? workspace = null) : CircuitHandler
 {
     private IDisposable? _registration;
 
@@ -31,6 +32,26 @@ public sealed class OpenScreenCircuitHandler(
         {
             (authentication as SessionRevalidatingAuthenticationStateProvider)?.SignOutScreen();
         });
+    }
+
+    private bool _wasDisconnected;
+
+    public override Task OnConnectionDownAsync(Circuit circuit, CancellationToken cancellationToken)
+    {
+        _wasDisconnected = true;
+        workspace?.OnDisconnect();
+        return Task.CompletedTask;
+    }
+
+    public override Task OnConnectionUpAsync(Circuit circuit, CancellationToken cancellationToken)
+    {
+        if (_wasDisconnected)
+        {
+            _wasDisconnected = false;
+            workspace?.OnReconnect();
+        }
+
+        return Task.CompletedTask;
     }
 
     public override Task OnCircuitClosedAsync(Circuit circuit, CancellationToken cancellationToken)

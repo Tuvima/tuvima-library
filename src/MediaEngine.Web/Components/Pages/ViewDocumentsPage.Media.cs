@@ -23,9 +23,6 @@ public partial class ViewDocumentsPage
         _ => ""
     };
 
-    private Task PickDocumentsAsync(Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs args) =>
-        FilesDroppedAsync(args.GetMultipleFiles(args.FileCount));
-
     private string _source = "all";
     private string _mediaType = "";
     private string _role = "";
@@ -55,7 +52,7 @@ public partial class ViewDocumentsPage
 
     private bool CanShowMedia => Workspace.ScopeKind is ViewScopeKind.Mine or ViewScopeKind.Shared
         && !_filter.InboxOnly && !_filter.TrashOnly && !_filter.SavedViewId.HasValue
-        && !_filter.CorrespondentId.HasValue && !_filter.DocumentTypeId.HasValue && _filter.Fields.Count == 0
+        && _filter.CorrespondentIds.Count == 0 && _filter.DocumentTypeIds.Count == 0 && _filter.Fields.Count == 0
         && _filter.AddedBy.Count == 0 && _folder is null;
     private bool MediaOnly => CanShowMedia && _source == "media";
     private bool HasExtraFilters => _format.Length > 0 || _availability.Length > 0 || MediaOnly;
@@ -98,7 +95,7 @@ public partial class ViewDocumentsPage
                 continue;
             }
 
-            if (required.All(name => name is not null && tags.Contains(name, StringComparer.OrdinalIgnoreCase)))
+            if (required.Length == 0 || required.Any(name => name is not null && tags.Contains(name, StringComparer.OrdinalIgnoreCase)))
             {
                 yield return file;
             }
@@ -120,6 +117,18 @@ public partial class ViewDocumentsPage
         var documents = local.Concat(MatchingAttachments().Select(file => new DocumentRow(null, file)));
         var sorted = _filter.Sort switch
         {
+            ViewDocumentSorts.DocumentType => documents.OrderBy(row => row.Local?.DocumentInfo?.DocumentType is null)
+                .ThenBy(row => row.Local?.DocumentInfo?.DocumentType?.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(row => row.Title, StringComparer.OrdinalIgnoreCase),
+            ViewDocumentSorts.DocumentTypeDescending => documents.OrderBy(row => row.Local?.DocumentInfo?.DocumentType is null)
+                .ThenByDescending(row => row.Local?.DocumentInfo?.DocumentType?.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(row => row.Title, StringComparer.OrdinalIgnoreCase),
+            ViewDocumentSorts.TitleDescending => documents.OrderByDescending(row => row.Title, StringComparer.OrdinalIgnoreCase),
+            ViewDocumentSorts.OldestAdded => documents.OrderBy(row => row.Added),
+            ViewDocumentSorts.OldestDocument => documents.OrderBy(row => row.DocumentDay),
+            ViewDocumentSorts.CorrespondentDescending => documents.OrderBy(row => row.Local?.DocumentInfo?.Correspondent is null)
+                .ThenByDescending(row => row.Local?.DocumentInfo?.Correspondent?.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(row => row.Title, StringComparer.OrdinalIgnoreCase),
             ViewDocumentSorts.Title => documents.OrderBy(row => row.Title, StringComparer.OrdinalIgnoreCase),
             ViewDocumentSorts.Added => documents.OrderByDescending(row => row.Added),
             ViewDocumentSorts.DocumentDate => documents.OrderByDescending(row => row.DocumentDay),
@@ -154,6 +163,7 @@ public partial class ViewDocumentsPage
 
     private void SetFacet(ref string facet, string? value)
     {
+        _preview = null;
         facet = value ?? "";
         _selected.Clear();
         _selectionAnchor = null;

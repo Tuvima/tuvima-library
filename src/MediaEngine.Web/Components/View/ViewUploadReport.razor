@@ -1,0 +1,50 @@
+@namespace MediaEngine.Web.Components.View
+@using MediaEngine.Web.Services.Editing
+@implements IDisposable
+@inject ViewDropUploader Queue
+@inject IStringLocalizer<SharedStrings> L
+
+@if (Queue.Entries.Count > 0 && (Queue.Running || Queue.CanRetry || _open || Queue.Entries.Any(e => e.Cancelled || e.Error is not null)))
+{
+    <aside class="upload-report" aria-label="@L["ViewDrop_Progress", Queue.Entries.Count].Value">
+        <AppButton Label="@L["ViewDrop_Progress", Queue.Entries.Count].Value" Size="AppControlSize.Compact" ButtonStyle="AppButtonStyle.Text"
+                   aria-expanded="@_open" OnClick="@(() => _open = !_open)" />
+        @if (Queue.CanRetry)
+        {
+            <AppButton Label="@(Queue.MembershipPending ? L["ViewDrop_RetryGallery"].Value : L["ViewDrop_Retry"].Value)" Size="AppControlSize.Compact" OnClick="Queue.RetryAsync" />
+        }
+        @if (!Queue.Running)
+        {
+            <AppIconButton Icon="@AppMaterialIcons.Outlined.Close" AriaLabel="@L["ViewDrop_Leave"].Value" Tooltip="@L["ViewDrop_Leave"].Value" OnClick="Queue.Clear" />
+        }
+        @if (Queue.MembershipPending && !Queue.Running)
+        {
+            <AppAlert Tone="AppUiTone.Warning">@L["ViewSectionShell_GalleryDropFailed", Queue.Destination ?? string.Empty]</AppAlert>
+        }
+        @if (_open)
+        {
+            <ul>
+                @foreach (var entry in Queue.Entries)
+                {
+                    <li @key="entry">
+                        <span>@entry.File.Name</span>
+                        <small>@Status(entry)</small>
+                        @if (Queue.Running && !entry.Cancelled && !entry.Finished)
+                        {
+                            <AppButton Label="@L["ViewDocumentsDrop_Cancel"].Value" Size="AppControlSize.Compact" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => Queue.Cancel(entry))" />
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </aside>
+}
+
+@code {
+    private bool _open;
+    private string Status(ViewDropUploader.Entry e) => e.Cancelled ? L["ViewDrop_Cancelled"] : e.Error ??
+        (e.Duplicate ? L["ViewDrop_Duplicate"] : e.Finished ? L["ViewDrop_Complete"] : L["ViewDrop_Waiting"]).Value;
+    protected override void OnInitialized() => Queue.Changed += Update;
+    private void Update() => _ = InvokeAsync(() => { if (Queue.Entries.Count == 0) _open = false; StateHasChanged(); });
+    public void Dispose() => Queue.Changed -= Update;
+}

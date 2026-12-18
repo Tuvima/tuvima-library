@@ -1156,7 +1156,7 @@ html[data-form-factor="phone"] .layout-shell__brand-link {
 /* Compact top bar for tablets and narrow desktop windows: the logo and the icons take their own width and the labels get
    what is left, with tighter edges and gaps, so nothing sits on top of anything else. MainLayout.razor.css swaps in the
    icon logo and lets the labels scroll inside their column at the same width. */
-@media (max-width: 840px) {
+@media (max-width: 1180px) {
     html:not([data-form-factor="phone"]) .layout-shell__appbar .tl-toolbar {
         --shell-topbar-columns: auto minmax(0, 1fr) auto;
         --shell-topbar-gap: 0.5rem;
@@ -3258,7 +3258,15 @@ button.app-menu-item {
     pointer-events: auto;
 }
 
+.listen-rail__playlist-row .listen-rail__more-menu .app-row-menu__trigger {
+    width: var(--rail-target);
+    height: var(--rail-target);
+    min-width: var(--rail-target);
+    min-height: var(--rail-target);
+}
+
 .listen-rail__playlist-row > .playback-tooltip-owner {
+    display: inline-flex;
     position: absolute;
     inset-block-start: 50%;
     inset-inline-end: 4px;
@@ -5267,7 +5275,7 @@ tl-collection-rail > .collection-rail__rows[role=group] a[href] > span {
 .view-documents-filters__input { box-sizing: border-box; width: 100%; min-height: var(--tl-tap-target-min); padding: 0 .85rem; border: 1px solid var(--app-control-border, var(--tl-border-strong)); border-radius: var(--app-control-radius, 0.65rem); background-color: var(--app-control-surface, color-mix(in srgb, var(--tl-bg-root) 86%, transparent)); color: var(--app-control-text, var(--tl-text-primary)); font: inherit; color-scheme: dark; }
 .view-documents-filters__input:focus-visible { outline: 2px solid var(--app-control-focus, var(--tl-focus-ring)); outline-offset: 2px; }
 .view-documents-filters .app-native-select, .view-documents-scope .app-native-select { min-height: var(--tl-tap-target-min); }
-.view-document-card__edit { position: absolute; top: var(--tl-space-2); right: var(--tl-space-2); border-radius: var(--tl-radius-md); background: var(--tl-bg-surface-raised); }
+.view-document-card__edit { position: absolute; top: var(--document-edit-top, var(--tl-space-2)); right: var(--tl-space-2); border-radius: var(--tl-radius-md); background: var(--tl-bg-surface-raised); }
 .view-documents-organise { display: grid; gap: var(--tl-space-4); }
 .view-documents-organise__list { display: grid; gap: var(--tl-space-1); margin: 0; padding: 0; list-style: none; }
 .view-documents-organise__row { display: flex; align-items: center; gap: var(--tl-space-2); min-width: 0; min-height: var(--tl-tap-target-min); }

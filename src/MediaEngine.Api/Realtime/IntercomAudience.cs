@@ -67,6 +67,7 @@ public sealed class IntercomAudienceAuthorizer(
     /// <summary>Events that cannot carry anything about a Vault item, and why. Counts and provider or model state name no item.</summary>
     public static readonly IReadOnlyDictionary<string, string> VaultFreeEvents = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        [SignalREvents.ViewAccessChanged] = "Only a refresh flag, with no identifying information.",
         [SignalREvents.IngestionQueueProgress] = "Totals and state only; no file or title. Vault files in the totals are an open item for the ingestion packets.",
         [SignalREvents.MediaOperationChanged] = "An operation kind, status and counts; no file or title.",
         [SignalREvents.ProviderStatusChanged] = "A provider's health.",
@@ -101,6 +102,11 @@ public sealed class IntercomAudienceAuthorizer(
         if (account?.IsEnabled != true || profile is null)
         {
             return false;
+        }
+
+        if (eventName == SignalREvents.ViewAccessChanged)
+        {
+            return payload is bool;
         }
 
         // A child (restricted) profile never gets administrator authority, as on Engine requests.

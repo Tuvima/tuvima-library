@@ -1,0 +1,94 @@
+@namespace MediaEngine.Web.Components.Pages
+@using MediaEngine.Web.Components.Browse
+@using MediaEngine.Contracts.LocalAssets
+@inject IStringLocalizer<SharedStrings> L
+
+<AppDialogShell Framed Visible Size="Small" Title="@L["DocFile_Title", Ids.Count].Value" OnClose="Cancel">
+    <ChildContent>
+        <div class="filing-form">
+            @foreach (var field in _fields)
+            {
+                <AppSelect Label="@L[field.Label].Value" Options="@Actions" Value="@field.Mode" ValueChanged="@(value => field.Mode = value ?? "keep")" />
+                @if (field.Mode == "set")
+                {
+                    @if (field.Operation == ViewDocumentBulkOperations.SetDocumentDate)
+                    {
+                        <AppTextField InputType="AppInputType.Date" Label="@L[field.Label].Value" @bind-Value="field.Value" />
+                    }
+                    else
+                    {
+                        <AppTextField Label="@L[field.Label].Value" @bind-Value="field.Value" MaxLength="120" />
+                    }
+                }
+            }
+            @if (Tags.Count > 0)
+            {
+                @foreach (var change in _tags)
+                {
+                    <BrowseMultiSelect Label="@L[change.Label].Value" ButtonLabel="@($"{L[change.Label]} ({change.Ids.Count})")" Icon="@AppMaterialIcons.Outlined.LocalOffer"
+                        MenuKey="@change.Label" OpenMenuKey="@_menu" OpenMenuKeyChanged="@(key => _menu = key)" ShowLabel="false"
+                        Options="@Tags.Keys.ToList()" OptionLabels="@Tags" SelectedValues="@change.Ids" SelectedValuesChanged="@(ids => SetTags(change, ids))"
+                        SearchPlaceholder="@L["BrowseFilters_Search", L["Common_Tags"].Value].Value" AllLabel="@L["DocFile_Keep"].Value" EmptyText="@L["BrowseFilters_NoOptions"].Value" />
+                }
+            }
+            <AppCheckboxRow Label="@L["DocFile_Mark"].Value" @bind-Value="_file" />
+        </div>
+    </ChildContent>
+    <FooterContent>
+        <AppButton Label="@L["ViewDocumentsDrop_Cancel"].Value" OnClick="Cancel" ButtonStyle="AppButtonStyle.Text" />
+        <AppButton Label="@L["Common_Apply"].Value" Disabled="@(!Ready)" OnClick="Submit" />
+    </FooterContent>
+</AppDialogShell>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Guid> Ids { get; set; } = [];
+    [Parameter] public ViewDocumentCatalogueDto? Catalogue { get; set; }
+    [Parameter] public EventCallback Cancel { get; set; }
+    [Parameter] public EventCallback<IReadOnlyList<ViewDocumentBulkRequest>> Apply { get; set; }
+    private sealed class Field(string operation, string label)
+    {
+        public string Operation { get; } = operation;
+        public string Label { get; } = label;
+        public string Mode { get; set; } = "keep";
+        public string Value { get; set; } = "";
+        public IReadOnlyList<string> Ids { get; set; } = [];
+    }
+    private readonly Field[] _fields = [
+        new(ViewDocumentBulkOperations.SetCorrespondent, "Common_Correspondent"),
+        new(ViewDocumentBulkOperations.SetDocumentType, "Common_DocumentType"),
+        new(ViewDocumentBulkOperations.SetDocumentDate, "Common_DocumentDate")];
+    private readonly Field[] _tags = [new(ViewDocumentBulkOperations.AddTags, "DocFile_Add"), new(ViewDocumentBulkOperations.RemoveTags, "DocFile_Remove")];
+    private string? _menu;
+    private bool _file;
+    private IReadOnlyDictionary<string, string> Tags => (Catalogue?.Tags ?? []).ToDictionary(t => t.Id.ToString(), t => t.Name);
+    private IReadOnlyList<AppSelectOption> Actions => [new("keep", L["DocFile_Keep"]), new("set", L["DocFile_Set"]), new("clear", L["DocFile_Clear"])];
+    private bool Ready => (_file || _fields.Any(f => f.Mode != "keep") || _tags.Any(f => f.Ids.Count > 0))
+        && _fields.All(f => f.Mode != "set" || (f.Operation == ViewDocumentBulkOperations.SetDocumentDate
+            ? DateOnly.TryParseExact(f.Value, "yyyy-MM-dd", out _) : !string.IsNullOrWhiteSpace(f.Value)));
+
+    private void SetTags(Field field, IReadOnlyList<string> ids)
+    {
+        field.Ids = ids;
+        var other = _tags.Single(t => t != field);
+        other.Ids = other.Ids.Except(ids).ToArray();
+    }
+
+    private Task Submit()
+    {
+        if (!Ready) return Task.CompletedTask;
+        var requests = new List<ViewDocumentBulkRequest>();
+        foreach (var field in _fields.Where(f => f.Mode != "keep"))
+        {
+            var value = field.Mode == "set" ? field.Value.Trim() : null;
+            requests.Add(new(Ids, field.Operation,
+                Correspondent: field == _fields[0] ? value : null,
+                DocumentType: field == _fields[1] ? value : null,
+                DocumentDate: field == _fields[2] && value is not null ? DateOnly.ParseExact(value, "yyyy-MM-dd") : null,
+                Clear: field.Mode == "clear"));
+        }
+        foreach (var field in _tags.Where(f => f.Ids.Count > 0))
+            requests.Add(new(Ids, field.Operation, TagIds: field.Ids.Select(Guid.Parse).ToList()));
+        if (_file) requests.Add(new(Ids, ViewDocumentBulkOperations.MarkFiled));
+        return Apply.InvokeAsync(requests);
+    }
+}

@@ -8,6 +8,11 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
     private bool _initialized;
     private bool _galleriesLoaded;
     private int _galleryRequest;
+    public event Action? Disconnected;
+    internal void OnDisconnect() => Disconnected?.Invoke();
+    public event Action? Reconnected;
+    internal void OnReconnect() => Reconnected?.Invoke();
+
     public event Action? GalleriesChanged;
     private Task? _initializing;
     private int _generation;
@@ -72,8 +77,9 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
             return;
         }
 
+        var generation = _generation;
         var summary = await api.GetViewDocumentInboxSummaryAsync(ViewScopeKind.Mine, null, ct);
-        if (summary is not null)
+        if (generation == _generation && summary is not null)
         {
             SetDocumentInboxCount(Math.Max(0, summary.Count));
         }
@@ -86,7 +92,13 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
 
     public async Task RefreshPeopleWaitingAsync(CancellationToken ct = default)
     {
+        var generation = _generation;
         var progress = await api.GetViewFaceProgressAsync(ct);
+        if (generation != _generation)
+        {
+            return;
+        }
+
         var count = progress is null || progress.State == ViewFaceStates.Off ? 0 : Math.Max(0, progress.UnnamedGroups);
         if (count == PeopleWaitingCount)
         {
@@ -108,8 +120,15 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
         DocumentInboxChanged?.Invoke();
     }
 
+    public int Generation => _generation;
+
     public void Reset()
     {
+        var previousReady = _ready;
+        PeopleWaitingCount = 0;
+        ReadWordsInPhotos = false;
+        BuiltInMapOnly = false;
+        _mapLoaded = false;
         DocumentInboxCount = 0;
         _initialized = false;
         _initializing = null;
@@ -125,6 +144,7 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
         SharedGalleryLinks = [];
         PendingNewGalleryItems = [];
         _trashFailures = [];
+        previousReady.TrySetResult();
     }
 
     /// <summary>
@@ -194,20 +214,25 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
     public async Task<bool> SelectScopeAsync(ViewScopeKind kind, Guid? profileId, CancellationToken ct = default)
     {
         profileId = kind.CarriesProfileId() ? profileId : null;
+        var generation = _generation;
         var saved = await api.UpdateViewPreferencesAsync(kind, profileId, Density, ViewerInfoOpen, ct);
-        if (saved is null)
+        if (saved is null || generation != _generation)
+        {
+            return false;
+        }
+
+        var scopes = await api.GetViewScopesAsync(kind, profileId, ct);
+        if (scopes is null || generation != _generation)
         {
             return false;
         }
 
         Preferences = saved;
-        Scopes = await api.GetViewScopesAsync(kind, profileId, ct);
-        if (Scopes is null)
-        {
-            return false;
-        }
-
-        await LoadGalleriesAsync(force: true, ct);
+        Scopes = scopes;
+        _generation++;
+        PendingNewGalleryItems = [];
+        _trashFailures.Clear();
+        var refresh = LoadGalleriesAsync(force: true, ct);
         if (ScopeChanged is { } handlers)
         {
             foreach (var handler in handlers.GetInvocationList().Cast<Func<Task>>())
@@ -216,6 +241,7 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
             }
         }
 
+        await refresh;
         return true;
     }
 
@@ -234,8 +260,9 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
 
     public async Task<bool> SetDensityAsync(ViewTimelineDensity density, CancellationToken ct = default)
     {
+        var generation = _generation;
         var saved = await api.UpdateViewPreferencesAsync(ScopeKind, ScopeProfileId, density, ViewerInfoOpen, ct);
-        if (saved is null)
+        if (saved is null || generation != _generation)
         {
             return false;
         }
@@ -255,19 +282,34 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
         {
             return;
         }
-        BuiltInMapOnly = await api.GetViewMapBuiltInOnlyAsync(ct);
+        var generation = _generation;
+        var preference = await api.GetViewMapBuiltInOnlyAsync(ct);
+        if (generation != _generation)
+        {
+            return;
+        }
+
+        BuiltInMapOnly = preference;
         _mapLoaded = true;
     }
 
     /// <summary>True when this person switched on reading the words inside their own photos. Loaded with the page; changed with <see cref="SetReadWordsInPhotosAsync"/>.</summary>
     public bool ReadWordsInPhotos { get; private set; }
 
-    public async Task RefreshReadWordsInPhotosAsync(CancellationToken ct = default) =>
-        ReadWordsInPhotos = await api.GetViewReadWordsInPhotosAsync(ct);
+    public async Task RefreshReadWordsInPhotosAsync(CancellationToken ct = default)
+    {
+        var generation = _generation;
+        var preference = await api.GetViewReadWordsInPhotosAsync(ct);
+        if (generation == _generation)
+        {
+            ReadWordsInPhotos = preference;
+        }
+    }
 
     public async Task<bool> SetReadWordsInPhotosAsync(bool readWords, CancellationToken ct = default)
     {
-        if (!await api.SetViewReadWordsInPhotosAsync(readWords, ct))
+        var generation = _generation;
+        if (!await api.SetViewReadWordsInPhotosAsync(readWords, ct) || generation != _generation)
         {
             return false;
         }
@@ -278,7 +320,8 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
 
     public async Task<bool> SetBuiltInMapOnlyAsync(bool builtInOnly, CancellationToken ct = default)
     {
-        if (!await api.SetViewMapBuiltInOnlyAsync(builtInOnly, ct))
+        var generation = _generation;
+        if (!await api.SetViewMapBuiltInOnlyAsync(builtInOnly, ct) || generation != _generation)
         {
             return false;
         }
@@ -293,8 +336,9 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
         {
             Preferences = Preferences with { ViewerInfoOpen = open };
         }
+        var generation = _generation;
         var saved = await api.UpdateViewPreferencesAsync(ScopeKind, ScopeProfileId, Density, open, ct);
-        if (saved is null)
+        if (saved is null || generation != _generation)
         {
             return false;
         }

@@ -78,6 +78,8 @@ public sealed partial class UiShellRenderTests : AsyncBunitContext
         Services.AddScoped<ShellActivityState>(); Services.AddScoped<MediaEngine.Web.Services.Integration.PlayingNowState>();
         Services.AddScoped<ActivityNotificationQueue>();
         Services.AddSingleton(new DashboardAuthUiOptions(false));
+        Services.AddScoped<ViewAssetDragService>();
+        Services.AddScoped<ViewWorkspaceService>();
         Services.AddScoped<ListenAudioDragService>();
         Services.AddScoped<SongDragDropService>();
         Services.AddScoped<IUserPlaybackPreferencesAccessor, UserPlaybackPreferencesAccessor>();

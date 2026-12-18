@@ -18,7 +18,7 @@
             {
                 <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewDocumentRulesPage_LoadingRules"].Value" Message="@L["ViewDocumentRulesPage_ReadingYourAutoFilingRules"].Value" />
             }
-            else if (Workspace.Scopes?.CanViewDocuments == false)
+            else if (Workspace.Scopes is null || Workspace.Scopes.CanViewDocuments == false || Workspace.ScopeKind != MediaEngine.Domain.PersonalMedia.ViewScopeKind.Mine)
             {
                 <AppPageState Kind="AppPageStateKind.Unavailable" Icon="@AppMaterialIcons.Outlined.Lock" Title="@L["Common_DocumentsAreNotAvailableFor"].Value" Message="@L["Common_AskAnAdministratorOfThis"].Value" Class="view-documents-denied" />
             }
@@ -41,6 +41,7 @@
     protected override async Task OnInitializedAsync()
     {
         Device.OnChanged += DeviceChanged;
+        Workspace.ScopeChanged += ScopeChangedAsync;
         // The View shell owns loading the View settings; this page only waits for them.
         await Workspace.WhenReadyAsync();
         _ready = true;
@@ -48,5 +49,11 @@
 
     private void DeviceChanged() => _ = InvokeAsync(StateHasChanged);
 
-    public void Dispose() => Device.OnChanged -= DeviceChanged;
+    private Task ScopeChangedAsync() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Device.OnChanged -= DeviceChanged;
+        Workspace.ScopeChanged -= ScopeChangedAsync;
+    }
 }
