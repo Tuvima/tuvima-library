@@ -138,7 +138,8 @@ public sealed class LibraryReconciliationMoveTests : IDisposable
         var libraries = _configuration.LoadLibraries();
         libraries.Libraries.Single().Sources.Add(new LibrarySourceConfig
         {
-            Id = Guid.NewGuid().ToString("D"), Path = empty,
+            Id = Guid.NewGuid().ToString("D"),
+            Path = empty,
             ManagementMode = LibrarySourceManagementModes.ExistingLibrary,
         });
         _configuration.SaveLibraries(libraries);
