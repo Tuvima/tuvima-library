@@ -507,6 +507,9 @@ globalThis.fetch = async (url, init) => {
   const method = (init && init.method) || 'GET';
   requested.push(method + ' ' + u);
   const body = init && init.body ? JSON.parse(init.body) : undefined;
+  if (u.endsWith('/devices/current/profiles')) {
+    return reply({ status: 200, body: { profiles: [{ profile_id: 'other', display_name: 'Other' }] } });
+  }
   if (u.endsWith('/switch-profile')) {
     return reply({ status: 200, body: { access_token: 'test', profile_id: body.profile_id } });
   }
@@ -797,6 +800,62 @@ const leaves = () => engine.calls.filter((c) => c.indexOf('/leave') >= 0);
     assert.strictEqual(players().length, 0, 'the player closed');
     assert.ok(dialogText().indexOf('The session ended.') >= 0, dialogText());
     assert.strictEqual(leaves().length, callsBefore, 'the room was already gone: no leave sent');
+  });
+
+  // Hold a device response while the previous credentials still work and a new invitation arrives.
+  async function holdDeviceRequest(path, activate) {
+    let deliver;
+    const network = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      const answer = await network(url, init);
+      if (!url.endsWith(path)) { return answer; }
+      return new Promise((resolve) => { deliver = () => resolve(answer); });
+    };
+    try {
+      activate();
+      await flush();
+      assert.ok(deliver, 'the device request reached the Engine');
+      return deliver;
+    } finally {
+      globalThis.fetch = network;
+    }
+  }
+
+  const screenButton = (key) => byId.screen.all().find((n) => n.getAttribute('data-key') === key);
+
+  test('an invitation cannot open while changing profiles, and polling resumes for the new profile', async () => {
+    dialogButton('dialog-ok').click();
+    app.go('profiles');
+    await flush();
+    const deliver = await holdDeviceRequest('/switch-profile', () => screenButton('profile:other').click());
+    engine.room({ id: 'old-profile', host: ALEX, assetId: 'episode-6' });
+    await app.watchTogether.pollInvites();
+    const duringSwitch = dialogText();
+    engine.rooms.delete('old-profile');
+    deliver();
+    await flush();
+    assert.strictEqual(window.TV.api.profileId(), 'other');
+    assert.strictEqual(duringSwitch, '');
+    engine.room({ id: 'new-profile', host: ALEX, assetId: 'episode-7' });
+    await app.watchTogether.pollInvites();
+    assert.match(dialogText(), /Alex invited/);
+    dialogButton('watch-decline').click();
+    await flush();
+  });
+
+  test('a slow device removal cannot show the signed-out profile’s invitation on the pairing screen', async () => {
+    app.go('settings');
+    await flush();
+    screenButton('signout').click();
+    const deliver = await holdDeviceRequest('/devices/d', () => dialogButton('dialog-ok').click());
+    engine.room({ id: 'sign-out', host: ALEX, assetId: 'episode-8' });
+    await app.watchTogether.pollInvites();
+    const duringRemoval = dialogText();
+    deliver();
+    await flush();
+    assert.strictEqual(window.TV.api.isSignedIn(), false);
+    assert.strictEqual(dialogText(), '');
+    assert.strictEqual(duringRemoval, '');
   });
 
   let failed = 0;

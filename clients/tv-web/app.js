@@ -699,6 +699,8 @@
   // the window itself, never as a toast. Chat is a later wave.
   var WT = TV.watchTogether;
   var closeInvite = null;
+  // A device request may leave the previous credentials usable until the reply arrives.
+  var pendingProfileChanges = 0;
 
   function noticeDialog(message) {
     return openDialog(function (box, done) {
@@ -710,6 +712,7 @@
   }
 
   function canPromptInvite() {
+    if (pendingProfileChanges) { return false; }
     if (!api.isSignedIn() || !api.hasServer() || TV.player.isOpen() || !dialogRoot.hidden || !currentScreen) { return false; }
     return ['start', 'connect', 'pair'].indexOf(currentScreen.name) < 0;
   }
@@ -824,6 +827,17 @@
   function dropWatchTogether() {
     resetInvites();
     if (roomChat) { roomChat.reset(); }
+  }
+
+  async function signOutTV() {
+    pendingProfileChanges++;
+    try {
+      dropWatchTogether();
+      await api.signOut();
+    } finally {
+      resetInvites();
+      pendingProfileChanges--;
+    }
   }
 
   function playTogether(session) {
@@ -1512,6 +1526,7 @@
         pin = await pinDialog(profile.display_name, prompt);
         if (!pin) { return; }
       }
+      pendingProfileChanges++;
       try {
         await api.switchProfile(profile.profile_id, pin);
         dropWatchTogether();
@@ -1528,9 +1543,11 @@
             : 'Too many switches. Try again in a minute.';
           return;
         }
-        if (error.status === 401) { dropWatchTogether(); await api.signOut(); go('pair', { message: 'Pair this TV again to continue.' }, { root: true }); return; }
+        if (error.status === 401) { await signOutTV(); go('pair', { message: 'Pair this TV again to continue.' }, { root: true }); return; }
         message.textContent = errorMessage(error);
         return;
+      } finally {
+        pendingProfileChanges--;
       }
     }
   }
@@ -1597,14 +1614,14 @@
     setting('profile', 'Profile', who && who.name ? who.name : 'Switch', function () { go('profiles', {}, { root: true }); });
     setting('server', 'Server', api.server().replace(/^https?:\/\//, ''), async function () {
       if (await confirmDialog('Connect to a different server? This TV will be signed out.', 'Change server')) {
-        dropWatchTogether(); await api.signOut();
+        await signOutTV();
         api.forgetServer();
         go('connect', {}, { root: true });
       }
     });
     setting('signout', 'Sign out of this TV', 'Remove', async function () {
       if (await confirmDialog('Remove this TV from your library? You can pair it again at any time.', 'Sign out')) {
-        dropWatchTogether(); await api.signOut();
+        await signOutTV();
         go('pair', {}, { root: true });
       }
     });
@@ -1694,13 +1711,17 @@
     go('pair', { message: 'This TV was signed out. Pair it again to continue.' }, { root: true });
   });
 
+  function pollInvites() {
+    if (!pendingProfileChanges && api.isSignedIn() && api.hasServer()) { return inviteWatcher.poll(); }
+  }
+
   global.TV.app = {
     go: go, back: goBack, refresh: refreshCurrent, toast: toast, screens: screens,
-    watchTogether: { pollInvites: function () { return inviteWatcher.poll(); }, playTogether: playTogether }
+    watchTogether: { pollInvites: pollInvites, playTogether: playTogether }
   };
 
   applyDisplaySettings();
   show({ name: 'start', params: {}, focusKey: null });
   probeSpeedOnce();
-  global.setInterval(function () { if (api.isSignedIn() && api.hasServer()) { inviteWatcher.poll(); } }, WT.POLL_MS);
+  global.setInterval(pollInvites, WT.POLL_MS);
 })(window);
