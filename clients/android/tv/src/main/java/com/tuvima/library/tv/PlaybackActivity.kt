@@ -629,6 +629,10 @@ class PlaybackActivity : ComponentActivity() {
             selectedTool = panelId?.let { TvPlayerLogic.toolOf(it) },
             playing = playing,
             timeline = TvChapters.timeline(chapters, position, duration, device.timelineWholeBook),
+            finish = if (overlayVisible || isAudioKind()) TvPlayerLogic.finishLabel(
+                position, if (manifest?.hlsStatus == "streaming") manifest?.durationSeconds else duration,
+                player.playbackParameters.speed.toDouble(), player.isPlaying,
+            ) else null,
             ticks = if (device.showBookmarksOnTimeline && duration != null) TvPanels.bookmarkTicks(bookmarks, duration) else emptyList(),
             panel = panel,
             panelFocus = panelFocus,
@@ -661,20 +665,12 @@ class PlaybackActivity : ComponentActivity() {
         TvPanelId.Chapters -> TvPanels.chapters(chapters, position, duration, device.timelineWholeBook)
     }
 
+    @OptIn(UnstableApi::class)
     private fun playbackLines(): List<Pair<String, String>> {
-        var height = 0
-        var videoMime: String? = null
-        var audioMime: String? = null
-        var channels = 0
-        player.currentTracks.groups.forEach { group ->
-            for (index in 0 until group.length) {
-                if (!group.isTrackSelected(index)) continue
-                val format = group.getTrackFormat(index)
-                if (group.type == C.TRACK_TYPE_VIDEO) { height = format.height; videoMime = format.sampleMimeType }
-                if (group.type == C.TRACK_TYPE_AUDIO) { audioMime = format.sampleMimeType; channels = format.channelCount }
-            }
-        }
-        return TvPlaybackInformation.lines(manifest, height, videoMime, audioMime, channels)
+        // An adaptive selection can contain multiple formats. Read the current one from each renderer.
+        val video = player.videoFormat
+        val audio = player.audioFormat
+        return TvPlaybackInformation.lines(manifest, video?.height ?: 0, video?.sampleMimeType, audio?.sampleMimeType, audio?.channelCount ?: 0)
     }
 
     // ---- the overlay -----------------------------------------------------------------------------------------------------

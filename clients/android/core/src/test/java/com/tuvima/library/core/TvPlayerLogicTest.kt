@@ -9,6 +9,23 @@ import org.junit.Test
 class TvPlayerLogicTest {
     private val skip = TvSkip(10, 30)
 
+    @Test
+    fun finishUsesTheActiveRateAndClockAndHidesWhilePausedOrUnknown() {
+        val now = java.time.Instant.parse("2026-01-01T23:58:00Z")
+        val utc = java.time.ZoneOffset.UTC
+        fun label(rate: Double, at: Double = 0.0) = TvPlayerLogic.finishLabel(at, 120.0, rate, true, now, utc)
+        val midnight = java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.SHORT)
+        assertEquals("Ends around ${midnight.format(now.plusSeconds(120).atZone(utc))}", label(1.0))
+        assertEquals(label(2.0), label(1.0, 60.0))
+        assertTrue(label(2.0) != label(1.0))
+        assertNull(label(0.0))
+        assertNull(label(Double.NaN))
+        assertNull(label(1.0, 120.0))
+        assertNull(TvPlayerLogic.finishLabel(0.0, 120.0, 1.0, false))
+        assertNull(TvPlayerLogic.finishLabel(0.0, null, 1.0, true))
+        assertNull(TvPlayerLogic.finishLabel(0.0, Double.POSITIVE_INFINITY, 1.0, true))
+    }
+
     // ---- time and lines of text ----
 
     @Test
