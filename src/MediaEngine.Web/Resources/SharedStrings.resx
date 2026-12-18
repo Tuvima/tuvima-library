@@ -13352,6 +13352,9 @@
   <data name="ImportPanel_ListFieldHelp" xml:space="preserve">
     <value>Drop a file or paste a link. Files: IMDb, Letterboxd, Trakt, Goodreads and StoryGraph exports, any CSV, or one title per line. Links: TMDb lists, MDBList, Open Library lists, MusicBrainz collections.</value>
   </data>
+  <data name="ImportPanel_MigrationHelp" xml:space="preserve">
+    <value>For a read-only preview, drop a Plex section (.plex.json) or Jellyfin items file (.jellyfin.json).</value>
+  </data>
   <data name="ImportPanel_TakesList" xml:space="preserve">
     <value>a list from IMDb, Letterboxd, Trakt, Goodreads or StoryGraph, a text file with one title per line, or a list address from TMDb, MDBList, Open Library, MusicBrainz or Trakt</value>
   </data>

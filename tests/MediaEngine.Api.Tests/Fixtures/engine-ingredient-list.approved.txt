@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1413 registrations
+# 1414 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -256,6 +256,7 @@ Singleton MediaEngine.Application.FileWrites.OutsideChangeGuard -> MediaEngine.A
 Singleton MediaEngine.Application.FileWrites.RestoredFileWriteQueuer -> MediaEngine.Application.FileWrites.RestoredFileWriteQueuer
 Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Application.Import.BookmarkPackImportKindHandler
 Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Application.Import.PackFileImportKindHandler
+Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Application.Import.MigrationPreviewHandler
 Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Application.Import.CollectionListImportKindHandler
 Singleton MediaEngine.Application.Import.IImportKindHandler -> MediaEngine.Application.Import.PluginSettingsImportKindHandler
 Singleton MediaEngine.Application.Import.ImportRecogniser -> MediaEngine.Application.Import.ImportRecogniser

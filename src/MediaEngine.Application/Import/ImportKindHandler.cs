@@ -1,4 +1,5 @@
 using System.Text;
+using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Import;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Entities;
@@ -43,7 +44,13 @@ public sealed class ImportSource
 /// <summary>Who is importing and what they may see.</summary>
 /// <param name="ActiveProfile">The profile making the request, when there is one.</param>
 /// <param name="AllowedWorkIds">The titles that profile may see. Null lets a match consider every title.</param>
-public sealed record ImportContext(Profile? ActiveProfile, IReadOnlySet<Guid>? AllowedWorkIds);
+public sealed record ImportContext(Profile? ActiveProfile, IReadOnlySet<Guid>? AllowedWorkIds)
+{
+    /// <summary>Resolve file visibility and household capacity only for a migration preview.</summary>
+    public Func<CancellationToken, Task<MigrationScope>>? LoadMigrationScope { get; init; }
+}
+
+public sealed record MigrationScope(ViewerCatalogue Viewer, int? HouseholdSize = null);
 
 /// <summary>
 /// One kind of file the shared Import understands (Collections and lists spec D17). The Import recogniser asks each handler in

@@ -1,0 +1,40 @@
+{
+  "Items": [
+    {
+      "Name": "A1",
+      "Id": "11111111111111111111111111111111",
+      "RunTimeTicks": 3000000000,
+      "ProductionYear": 1981,
+      "ProviderIds": {
+        "Imdb": "tt9900001"
+      },
+      "Type": "Movie",
+      "UserData": {
+        "PlaybackPositionTicks": 901250000,
+        "PlayCount": 0,
+        "IsFavorite": false,
+        "Played": false,
+        "Key": "11111111111111111111111111111111",
+        "ItemId": "11111111111111111111111111111111"
+      },
+      "MediaType": "Video"
+    },
+    {
+      "Name": "B1",
+      "Id": "22222222222222222222222222222222",
+      "Path": "/synthetic/B1 [tmdbid-9900002]/B1.mkv",
+      "Type": "Movie",
+      "UserData": {
+        "PlaybackPositionTicks": 0,
+        "PlayCount": 1,
+        "IsFavorite": false,
+        "Played": true,
+        "Key": "22222222222222222222222222222222",
+        "ItemId": "22222222222222222222222222222222"
+      },
+      "MediaType": "Video"
+    }
+  ],
+  "TotalRecordCount": 2,
+  "StartIndex": 0
+}
