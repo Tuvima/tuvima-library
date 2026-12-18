@@ -32,6 +32,7 @@ public sealed class ManagedClientDeviceDto
     [JsonPropertyName("backup_revision")] public long BackupRevision { get; init; }
     [JsonPropertyName("backup_last_verified_at")] public DateTimeOffset? BackupLastVerifiedAt { get; init; }
     [JsonPropertyName("backup_capable")] public bool BackupCapable { get; init; }
+    [JsonPropertyName("backup_queue")] public DeviceBackupQueueDto? BackupQueue { get; init; }
     [JsonPropertyName("backup_status")] public string? BackupStatus { get; init; }
     [JsonPropertyName("backup_profile_id")] public Guid? BackupProfileId { get; init; }
 
@@ -47,3 +48,11 @@ public sealed class SetManagedDeviceBackupProfileRequest
 {
     [JsonPropertyName("profile_id")] public Guid? ProfileId { get; init; }
 }
+
+public sealed record DeviceBackupQueueDto(
+    [property: JsonPropertyName("verified")] int Verified,
+    [property: JsonPropertyName("pending")] int Pending,
+    [property: JsonPropertyName("failed")] int Failed,
+    [property: JsonPropertyName("skipped")] int Skipped,
+    [property: JsonPropertyName("state")] string State,
+    [property: JsonPropertyName("reported_at")] DateTimeOffset ReportedAt);

@@ -110,6 +110,9 @@ public sealed class ManagedClientDeviceService(
                 LastSeenAt = device.LastSeenAt,
                 BackupProfileId = device.BackupProfileId,
                 BackupConfirmed = device.BackupConfirmed,
+                BackupQueue = device.BackupConfirmed && device.BackupQueue is { } queue
+                    ? new DeviceBackupQueueDto(queue.Verified, queue.Pending, queue.Failed, queue.Skipped, queue.State, queue.ReportedAt)
+                    : null,
                 BackupRevision = device.BackupRevision,
                 BackupLastVerifiedAt = device.BackupLastVerifiedAt,
                 BackupCapable = device.DeviceClass == "mobile" && ClientAuthorizationService.SplitScopes(device.Scopes).Contains(ClientApiScopes.ViewUpload),

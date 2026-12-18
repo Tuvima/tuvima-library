@@ -32,7 +32,9 @@ public sealed record ViewAssetQueryRequest(
     LocalAssetOnThisDay? OnThisDay = null,
     IReadOnlyCollection<Guid>? SourceIds = null,
     bool Newer = false,
-    IReadOnlyCollection<string>? DynamicRanges = null);
+    bool CollapseStacks = false,
+    IReadOnlyCollection<string>? DynamicRanges = null,
+    IReadOnlyCollection<string>? Ratings = null);
 
 /// <summary>
 /// Authorized persistence plan. Backends receive only library IDs approved by
@@ -67,7 +69,9 @@ public sealed record ViewAssetQueryPlan(
     LocalAssetOnThisDay? OnThisDay = null,
     IReadOnlyCollection<Guid>? SourceIds = null,
     bool Newer = false,
-    IReadOnlyCollection<string>? DynamicRanges = null);
+    bool CollapseStacks = false,
+    IReadOnlyCollection<string>? DynamicRanges = null,
+    IReadOnlyCollection<string>? Ratings = null);
 
 public sealed record ViewAddedByResult(
     ViewAccessOutcome Outcome,
@@ -177,7 +181,7 @@ public sealed class ViewQueryOrchestrator(
             // Missing files are found only by a search (D9); the same scope, content-limit and Kids rules as everywhere else still apply.
             IncludeMissing: request.IncludeMissing && !string.IsNullOrWhiteSpace(request.Search),
             OnThisDay: request.OnThisDay,
-            DynamicRanges: request.DynamicRanges, SourceIds: request.SourceIds, Newer: request.Newer);
+            CollapseStacks: request.CollapseStacks && decision.Scope.Kind == ViewScopeKind.Mine, DynamicRanges: request.DynamicRanges, Ratings: request.Ratings, SourceIds: request.SourceIds, Newer: request.Newer);
         var page = await backend.QueryAsync(plan, ct).ConfigureAwait(false);
         return new ViewQueryResult(ViewAccessOutcome.Allowed, page, decision.Scope);
     }
@@ -230,7 +234,7 @@ public sealed class ViewQueryOrchestrator(
             ExcludedContentKinds: await BlockedKindsAsync(ct).ConfigureAwait(false),
             AddedByProfileIds: request.AddedByProfileIds,
             IncludeMissing: request.IncludeMissing && !string.IsNullOrWhiteSpace(request.Search),
-            DynamicRanges: request.DynamicRanges, SourceIds: request.SourceIds);
+            CollapseStacks: request.CollapseStacks && decision.Scope.Kind == ViewScopeKind.Mine, DynamicRanges: request.DynamicRanges, Ratings: request.Ratings, SourceIds: request.SourceIds);
         var index = await backend.IndexAsync(plan, ct).ConfigureAwait(false);
         return new ViewTimelineIndexResult(ViewAccessOutcome.Allowed, index, decision.Scope);
     }

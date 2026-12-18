@@ -173,6 +173,14 @@ public sealed partial class EngineApiClient
         AddDocumentFilterQuery(query, options.Documents);
         AddAddedByQuery(query, options.AddedBy);
         AddSourceQuery(query, options.Sources);
+        foreach (var rating in options.Ratings ?? [])
+        {
+            query.Add("rating=" + Uri.EscapeDataString(rating));
+        }
+        if (options.CollapseStacks)
+        {
+            query.Add("collapseStacks=true");
+        }
         foreach (var range in options.DynamicRanges ?? [])
         {
             query.Add("range=" + Uri.EscapeDataString(range));
@@ -263,6 +271,14 @@ public sealed partial class EngineApiClient
         AddQuery(query, "galleryId", options.GalleryId?.ToString("D"));
         AddAddedByQuery(query, options.AddedBy);
         AddSourceQuery(query, options.Sources);
+        foreach (var rating in options.Ratings ?? [])
+        {
+            query.Add("rating=" + Uri.EscapeDataString(rating));
+        }
+        if (options.CollapseStacks)
+        {
+            query.Add("collapseStacks=true");
+        }
         foreach (var range in options.DynamicRanges ?? [])
         {
             query.Add("range=" + Uri.EscapeDataString(range));
@@ -582,6 +598,7 @@ public sealed partial class EngineApiClient
         ["kind"] = options.MediaKind,
         ["from"] = options.From?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
         ["to"] = options.To?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+        ["area"] = options.Area,
         ["resolution"] = options.TimelineResolution,
         ["favorites"] = options.FavoritesOnly ? "true" : null,
     };

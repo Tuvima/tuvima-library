@@ -185,6 +185,7 @@ public sealed class ViewDiscoveryService(
         DateTimeOffset? to = null,
         string? timelineResolution = null,
         bool favoritesOnly = false,
+        string? area = null,
         CancellationToken ct = default)
     {
         var decision = await AuthorizeAsync(scope, ct).ConfigureAwait(false);
@@ -203,7 +204,8 @@ public sealed class ViewDiscoveryService(
             To: to,
             TimelineResolution: timelineResolution ?? "year",
             FavoritesOnly: favoritesOnly,
-            ExcludedContentKinds: await BlockedKindsAsync(ct).ConfigureAwait(false)), ct);
+            ExcludedContentKinds: await BlockedKindsAsync(ct).ConfigureAwait(false),
+            Area: area), ct);
         var hotspots = page.Hotspots.Select(item => new ViewAtlasHotspotDto(
             item.Key, item.Name, item.Latitude, item.Longitude, item.AssetCount,
             item.ImageCount, item.VideoCount, item.EarliestAt, item.LatestAt,
@@ -235,6 +237,8 @@ public sealed class ViewDiscoveryService(
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,
         bool favoritesOnly = false,
+        string? area = null,
+        string? search = null,
         CancellationToken ct = default)
     {
         var decision = await AuthorizeAsync(scope, ct).ConfigureAwait(false);
@@ -258,7 +262,7 @@ public sealed class ViewDiscoveryService(
             from,
             to,
             favoritesOnly,
-            await BlockedKindsAsync(ct).ConfigureAwait(false)), ct);
+            await BlockedKindsAsync(ct).ConfigureAwait(false), area, search), ct);
         var viewerProfileId = (await profileContext.ResolveAuthorityAsync(ct).ConfigureAwait(false)).ActiveProfileId;
         var items = assets.FindMany(page.AssetIds, ct)
             .Select(item => ViewItemCapabilities.ForViewer(item, viewerProfileId))

@@ -368,9 +368,19 @@ Android's power and network restrictions. The default requires unmetered Wi-Fi.
 **Back up now** respects both network and charging choices. Large transfers and manual
 runs request a foreground notification. Camera files are read through MediaStore
 without re-encoding, and each accessible image or video resource has its own transfer.
-A motion photo embedded in a JPEG travels intact. Files outside MediaStore's images
-and video collections, such as standalone XMP sidecars, are outside this backup.
-Separate resources are filed individually. There is no device cleanup action.
+A motion photo embedded in a JPEG travels intact. An unambiguous RAW or motion
+companion with the same folder, file stem and capture time attaches to its verified
+photo. A capture counts once and needs receipts for all selected resources. Files
+outside MediaStore's image and video collections, such as standalone XMP sidecars,
+are outside this backup. There is no device cleanup action.
+
+**Backup queue** shows incomplete items with one **Retry all** action below the
+scrolling list. Swipe left, press Delete or use the accessibility action to skip
+an item. **Undo** restores the most recent skip. **Restore all** includes all
+skipped items in the current selection. Skips survive a restart and apply only to
+the same source version and destination. They never count as verified. **View
+history** shows the last twelve completed checks. The Dashboard receives only
+assignment-bound counts and a general status, without file names or error details.
 
 The private manifest uses the server, paired device, owner, revision and MediaStore
 identity. Interrupted originals are read again, hashed and reopened at the server's

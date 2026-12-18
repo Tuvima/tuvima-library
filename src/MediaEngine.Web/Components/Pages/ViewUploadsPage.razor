@@ -1,0 +1,149 @@
+@page "/view/uploads"
+@namespace MediaEngine.Web.Components.Pages
+@using MediaEngine.Domain.PersonalMedia
+@using MediaEngine.Web.Services.Editing
+@implements IDisposable
+@inject ViewWorkspaceService Workspace
+@inject ViewDropUploader Queue
+@inject ViewFolderGate FolderGate
+@inject IStringLocalizer<SharedStrings> L
+
+<PageTitle>@L["ViewUploads_Title"]</PageTitle>
+<ViewSectionShell>
+    <ViewContentPage Title="@L["ViewUploads_Title"].Value" Subtitle="@L["ViewUploads_Session"].Value">
+        <HeaderActions>
+            @if (Available)
+            {
+                @if (Queue.CanRetry)
+                {
+                    <AppButton Label="@L["ViewUploads_RetryAll"].Value" OnClick="Queue.RetryAsync" ButtonStyle="AppButtonStyle.Filled" />
+                }
+                @if (!Queue.Running && Queue.History.Count > 0)
+                {
+                    <AppButton Label="@L["ViewUploads_Clear"].Value" OnClick="Queue.ClearHistory" ButtonStyle="AppButtonStyle.Text" />
+                }
+                <AppButton Label="@L["ProfileDetailPage_Devices"].Value" StartIcon="@AppMaterialIcons.Outlined.Devices"
+                           ButtonStyle="AppButtonStyle.Text" Href="/settings/security/devices" />
+                @if (Workspace.CanViewPhotoTimeline)
+                {
+                    @if (_uploadsOff)
+                    {
+                        <AppButton Label="@L["Common_Photos"].Value" Href="/view" />
+                    }
+                    else
+                    {
+                        <AppButton Label="@L["ViewPage_AddMedia"].Value" StartIcon="@AppMaterialIcons.Outlined.Add"
+                                   Disabled="@(Queue.Running || Queue.CanRetry)" OnClick="ChooseMediaAsync" />
+                    }
+                }
+                @if (Workspace.CanViewDocuments)
+                {
+                    <AppButton Label="@L["Common_Documents"].Value" Href="/view/documents" />
+                }
+            }
+        </HeaderActions>
+        <ChildContent>
+            @if (!Available)
+            {
+                <AppPageState Kind="AppPageStateKind.Empty" Title="@L["ViewUploads_Empty"].Value" />
+            }
+            else
+            {
+                @if (Queue.Running)
+                {
+                    <AppProgressBar Label="@L["ViewUploads_InProgress"].Value"
+                                    Value="@(100d * Queue.Entries.Count(e => e.Finished || e.Cancelled) / Queue.Entries.Count)" />
+                }
+                @if (Queue.History.Count == 0 && !Queue.Running)
+                {
+                    <AppPageState Kind="AppPageStateKind.Empty" Title="@L["ViewUploads_Empty"].Value" />
+                }
+                else
+                {
+                    <p>@L["ViewUploads_Limit"]</p>
+                    <AppExpansionPanels MultiExpansion="true">
+                        @foreach (var batch in Queue.History)
+                        {
+                            var target = batch.Gallery ?? L[batch.Documents ? "Common_Documents" : "Common_Media"].Value;
+                            var summary = L["ViewUploads_Summary", batch.Added, batch.Duplicates, batch.Failed, batch.Cancelled].Value;
+                            <AppExpansionPanel @key="batch.Id" Text="@L["ViewUploads_Details", target, batch.Started.ToString("u"), summary].Value">
+                                @if (batch.MembershipPending)
+                                {
+                                    <AppAlert Tone="AppUiTone.Warning">@L["ViewUploads_GalleryPending"]</AppAlert>
+                                }
+                                <ul>
+                                    @foreach (var file in batch.Files)
+                                    {
+                                        <li><bdi>@file.Name</bdi> · @Status(file)</li>
+                                    }
+                                </ul>
+                            </AppExpansionPanel>
+                        }
+                    </AppExpansionPanels>
+                }
+            }
+        </ChildContent>
+    </ViewContentPage>
+</ViewSectionShell>
+
+@if (Available && Workspace.CanViewPhotoTimeline && !_uploadsOff)
+{
+    <ViewDropTarget @ref="_target" Accept="image/*,video/*" Prompt="@L["ViewDrop_Photos"].Value"
+                    Busy="@(Queue.Running || Queue.CanRetry)" OnFiles="UploadAsync" />
+}
+
+@code {
+    private ViewDropTarget? _target;
+    private bool _uploadsOff;
+    private Task ChooseMediaAsync() => _target?.OpenFilePickerAsync() ?? Task.CompletedTask;
+
+    private async Task UploadAsync(ViewDropUploader.Pick pick)
+    {
+        if (Available && Workspace.CanViewPhotoTimeline && !_uploadsOff)
+        {
+            await Queue.UploadAsync(pick);
+        }
+        else
+        {
+            await pick.DisposeAsync();
+        }
+    }
+
+    private bool Available => _ready && Workspace.ScopeKind == ViewScopeKind.Mine && Workspace.Scopes is not null
+        && (Workspace.CanViewDocuments || Workspace.CanViewPhotoTimeline);
+    private bool _ready;
+
+    private string Status(ViewDropUploader.FileOutcome file) => file.Error ?? L[file switch
+    {
+        { Cancelled: true } => "ViewDrop_Cancelled",
+        { Duplicate: true } => "ViewDrop_Duplicate",
+        { Added: true } => "ViewDrop_Complete",
+        _ => "ViewUploads_Stopped"
+    }].Value;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Queue.Changed += Update;
+        Workspace.ScopeChanged += OnScopeChangedAsync;
+        await Workspace.InitializeAsync();
+        await OnScopeChangedAsync();
+    }
+
+    private async Task OnScopeChangedAsync()
+    {
+        _ready = false;
+        await Queue.CheckAccessAsync();
+        _uploadsOff = !Workspace.CanViewPhotoTimeline || Workspace.ScopeKind != ViewScopeKind.Mine
+            || await FolderGate.UploadsOffAsync([ViewContentKinds.Photos, ViewContentKinds.PersonalVideos]);
+        _ready = true;
+        Update();
+    }
+
+    private void Update() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Queue.Changed -= Update;
+        Workspace.ScopeChanged -= OnScopeChangedAsync;
+    }
+}

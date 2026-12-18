@@ -227,12 +227,14 @@ public sealed class PluginJobSchedulerTests : IDisposable
         var scheduler = host.NewScheduler();
         await scheduler.RunDueJobsAsync(CancellationToken.None);
 
+        var expectedRuns = 0;
         foreach (var hang in new[] { true, true, false, true, true })
         {
             shouldHang = hang;
             host.Clock.Advance(JustOver);
             await scheduler.RunDueJobsAsync(CancellationToken.None);
             await scheduler.WhenIdleAsync();
+            Assert.Equal(++expectedRuns, job.Runs);
         }
 
         Assert.Equal(5, job.Runs);

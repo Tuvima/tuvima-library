@@ -251,7 +251,7 @@ public sealed class ViewAssetQueryService(ILocalAssetRepository assets) : IViewA
             plan.AddedByProfileIds,
             IncludeMissing: plan.IncludeMissing,
             OnThisDay: plan.OnThisDay,
-            DynamicRanges: plan.DynamicRanges, SourceIds: plan.SourceIds, Newer: plan.Newer), ct);
+            CollapseStacks: plan.CollapseStacks, DynamicRanges: plan.DynamicRanges, Ratings: plan.Ratings, SourceIds: plan.SourceIds, Newer: plan.Newer), ct);
         // A backwards seek reads the nearest newer rows first. Publish both boundaries in display order.
         if (!documentSorted && page.Items.Count > 0)
         {
@@ -294,7 +294,7 @@ public sealed class ViewAssetQueryService(ILocalAssetRepository assets) : IViewA
             ExcludedContentKinds: plan.ExcludedContentKinds,
             AddedByProfileIds: plan.AddedByProfileIds,
             IncludeMissing: plan.IncludeMissing,
-            DynamicRanges: plan.DynamicRanges, SourceIds: plan.SourceIds), ct);
+            CollapseStacks: plan.CollapseStacks, DynamicRanges: plan.DynamicRanges, Ratings: plan.Ratings, SourceIds: plan.SourceIds), ct);
         return Task.FromResult(new ViewTimelineIndexDto(buckets.Select(bucket => new ViewTimelineBucketDto(
             bucket.Year,
             bucket.Month,

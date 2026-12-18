@@ -1,4 +1,5 @@
 using MediaEngine.Contracts.LocalAssets;
+using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Web.Services.Editing;
 using MediaEngine.Web.Services.Integration;
 using MediaEngine.Web.Tests.Support;
@@ -22,6 +23,48 @@ public sealed class ViewDropUploaderTests : AsyncBunitContext
             return Task.FromResult(new ViewUploadResult(true, new ViewUploadResponseDto(Guid.NewGuid(), true, 1, 0)));
         }));
         return new ViewDropUploader(api, _ribbon, Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+    }
+
+    [Fact]
+    public async Task PhotosPermissionRevocationClearsHistoryEvenAfterDismissingTheReport()
+    {
+        var scopes = new ViewScopeResolutionDto(new ViewResolvedScopeDto(ViewScopeKind.Mine, Guid.NewGuid(), false), [], CanViewPhotos: false);
+        var api = EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.GetViewScopesAsync), _ => Task.FromResult<ViewScopeResolutionDto?>(scopes));
+            stub.SetHandler(nameof(IEngineApiClient.UploadViewMediaAsync), _ =>
+                Task.FromResult(new ViewUploadResult(true, new ViewUploadResponseDto(Guid.NewGuid(), true, 1, 0))));
+        });
+        using var uploader = new ViewDropUploader(api, _ribbon, Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        await uploader.UploadAsync([new FakeFile("private.jpg")]);
+        uploader.ClearBatch();
+        Assert.Single(uploader.History);
+        await uploader.CheckAccessAsync();
+        Assert.Empty(uploader.History);
+    }
+
+    [Fact]
+    public async Task HistoryIsBoundedAndDismissalRetainsOnlyTheReportUntilProfileReset()
+    {
+        using var uploader = Uploader();
+        for (var index = 0; index < 21; index++)
+        {
+            await uploader.UploadAsync([new FakeFile($"{index}.jpg"), new FakeFile("document.pdf")]);
+        }
+
+        uploader.ClearBatch();
+        Assert.Empty(uploader.Entries);
+        Assert.Equal(20, uploader.History.Count);
+        Assert.Equal("20.jpg", uploader.History[0].Files[0].Name);
+        Assert.Equal("1.jpg", uploader.History[^1].Files[0].Name);
+        Assert.All(uploader.History, batch =>
+        {
+            Assert.Equal(1, batch.Failed);
+            Assert.Equal(1, batch.Added);
+        });
+
+        uploader.Clear();
+        Assert.Empty(uploader.History);
     }
 
     [Fact]
@@ -68,10 +111,16 @@ public sealed class ViewDropUploaderTests : AsyncBunitContext
             MediaEngine.Domain.PersonalMedia.ViewGalleryKind.Manual, null, null, 0, 0, default, default);
         await uploader.UploadAsync(new ViewDropUploader.Pick([new FakeFile("ok.jpg"), new FakeFile("retry.jpg")]), gallery: gallery);
         Assert.True(uploader.MembershipPending);
+        Assert.True(Assert.Single(uploader.History).MembershipPending);
+        Assert.Equal(1, uploader.History[0].Failed);
         await uploader.RetryAsync();
         await uploader.RetryAsync();
         Assert.False(uploader.CanRetry);
         Assert.Equal(2, attempts);
+        var report = Assert.Single(uploader.History);
+        Assert.False(report.MembershipPending);
+        Assert.Equal("Trip", report.Gallery);
+        Assert.Equal(0, report.Failed);
         Assert.Equal(["ok.jpg", "retry.jpg", "retry.jpg"], _sent);
     }
 
@@ -97,6 +146,7 @@ public sealed class ViewDropUploaderTests : AsyncBunitContext
         Assert.True(uploader.CanRetry);
         await uploader.RetryAsync();
         Assert.Equal(["one.jpg", "two.jpg", "two.jpg", "three.jpg"], _sent);
+        Assert.Equal(3, Assert.Single(uploader.History).Added);
         Assert.False(uploader.CanRetry);
     }
 

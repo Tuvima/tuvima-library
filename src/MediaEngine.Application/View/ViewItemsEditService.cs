@@ -178,7 +178,65 @@ public sealed class ViewItemsEditService(
                 : new ViewItemsEditResultDto(false, false, 0, [], "Nothing was saved: something went wrong, and everything was put back as it was.");
         }
 
-        return new ViewItemsEditResultDto(true, true, total, [], CreatedGalleryId: firstCreated, DayMoves: dayMoves);
+        var reverse = applied.Select(entry => UndoDetails(entry.Item, entry.Request)).OfType<ViewItemsEditRequest>().ToList();
+        return new ViewItemsEditResultDto(true, true, total, [], CreatedGalleryId: firstCreated, DayMoves: dayMoves,
+            UndoDetails: reverse.Count == 0 ? null : new ViewItemsEditSetRequest(reverse));
+    }
+
+    private static UpdateLocalAssetLocationRequest OriginalLocation(LocalAssetDto item) =>
+        item.LocationUserOverride
+            ? new(item.Latitude, item.Longitude, item.LocationName, item.LocationCity, item.LocationRegion, item.LocationCountry, item.LocationCountryCode)
+            : new(null, null, ResetToEmbedded: true);
+
+    // Match the normalized text stored by the metadata writer, including when the API
+    // caller sends padding or a lowercase country code.
+    private static UpdateLocalAssetLocationRequest? ExpectedLocation(UpdateLocalAssetLocationRequest? location)
+    {
+        static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        return location switch
+        {
+            null => null,
+            { ResetToEmbedded: true } => new(null, null, ResetToEmbedded: true),
+            _ => location with
+            {
+                Name = Clean(location.Name),
+                City = Clean(location.City),
+                Region = Clean(location.Region),
+                Country = Clean(location.Country),
+                CountryCode = Clean(location.CountryCode)?.ToUpperInvariant(),
+            },
+        };
+    }
+
+    // Each item gets its own inverse. Only the four photo details that changed are included;
+    // undo follows the same permission and validation path as an ordinary save.
+    private static ViewItemsEditRequest? UndoDetails(LocalAssetDto item, ViewItemsEditRequest change)
+    {
+        var caption = change.SetDescription || change.GroupCaption is not null;
+        var captured = change.CapturedReset || change.CapturedAt.HasValue || change.CapturedShiftSeconds.HasValue;
+        if (change.ExpectedDetails is not null || (!caption && !captured && change.Location is null && change.Rating is null)
+            || item.MediaKind is not (LocalAssetMediaKinds.Image or LocalAssetMediaKinds.Video))
+        {
+            return null;
+        }
+
+        var description = change.GroupCaption ?? change.Description;
+        var expected = new ViewExpectedDetails(change.Rating, string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
+            change.CapturedReset ? item.EmbeddedCapturedAt : NewCapturedAt(item, change), ExpectedLocation(change.Location));
+        return new ViewItemsEditRequest([item.Id], SetDescription: caption, Description: caption ? item.Description : null,
+            CapturedAt: captured && item.CapturedAtUserOverride ? item.CapturedAt : null,
+            CapturedReset: captured && !item.CapturedAtUserOverride,
+            Location: change.Location is null ? null : OriginalLocation(item),
+            Rating: change.Rating.HasValue ? item.Rating : null,
+            ExpectedDetails: expected);
+    }
+
+    private static bool StillMatches(LocalAssetDto item, ViewItemsEditRequest request, ViewExpectedDetails expected)
+    {
+        return (!request.Rating.HasValue || item.Rating == expected.Rating)
+            && (!request.SetDescription || item.Description == expected.Description)
+            && (!(request.CapturedReset || request.CapturedAt.HasValue) || item.CapturedAt == expected.CapturedAt)
+            && (request.Location is null || OriginalLocation(item) == expected.Location);
     }
 
     private static List<Guid> ValidateShape(ViewItemsEditRequest request)
@@ -207,6 +265,20 @@ public sealed class ViewItemsEditService(
             throw new ArgumentException($"One edit can name at most {MaximumNames} tags, people, fields or galleries.");
         }
 
+        if (request.Rating is < 0 or > 5)
+        {
+            throw new ArgumentException("Choose unrated or one to five stars.");
+        }
+        if (request.GroupCaption is { } caption && (request.SetDescription || string.IsNullOrWhiteSpace(caption) || caption.Length > 4000))
+        {
+            throw new ArgumentException("Enter one caption of up to 4000 characters.");
+        }
+
+        if (request.CapturedReset && (request.CapturedAt.HasValue || request.CapturedShiftSeconds.HasValue))
+        {
+            throw new ArgumentException("Resetting a date cannot be combined with setting or shifting it.");
+        }
+
         if (request.CapturedAt is not null && request.CapturedShiftSeconds is not null)
         {
             throw new ArgumentException("Set one date or shift the dates, not both.");
@@ -217,12 +289,28 @@ public sealed class ViewItemsEditService(
             throw new ArgumentException("Latitude and longitude must be given together.");
         }
 
+        if (request.Location is { } location && (location.Latitude is < -90 or > 90 || location.Longitude is < -180 or > 180))
+        {
+            throw new ArgumentException("Coordinates are outside the valid latitude or longitude range.");
+        }
+
         return request.ItemIds.Distinct().ToList();
     }
 
     // Why one item cannot take this Save, or null. Photos and videos take dates, places and people; documents take the document fields.
     private static string? Reason(LocalAssetDto item, bool isDocument, bool group, ViewItemsEditRequest request)
     {
+        if ((request.Rating.HasValue || request.GroupCaption is not null)
+            && item.MediaKind is not (LocalAssetMediaKinds.Image or LocalAssetMediaKinds.Video))
+        {
+            return "Only photos and videos have star ratings and captions.";
+        }
+
+        if (request.ExpectedDetails is { } expected && !StillMatches(item, request, expected))
+        {
+            return "Details have changed since this save. Refresh and check the items.";
+        }
+
         var photoFields = request.CapturedAt is not null || request.CapturedShiftSeconds is not null || request.CapturedReset
             || request.Location is not null || request.PeopleAdd is { Count: > 0 } || request.PeopleRemove is { Count: > 0 };
         if (isDocument && photoFields)
@@ -256,24 +344,29 @@ public sealed class ViewItemsEditService(
     private async Task ApplyAsync(Context context, LocalAssetDto item, ViewItemsEditRequest request, CancellationToken ct)
     {
         var id = item.Id;
-        if (request.SetDescription && !await assets.UpdateDescriptionAsync(id, request.Description, ct).ConfigureAwait(false))
+        if (request.Rating is int rating && !await assets.UpdateRatingAsync(id, rating, ct).ConfigureAwait(false))
         {
             throw new InvalidOperationException("An item is no longer available.");
         }
 
-        if (request.CapturedReset)
+        if ((request.SetDescription || request.GroupCaption is not null)
+            && !await assets.UpdateDescriptionAsync(id, request.GroupCaption ?? request.Description, ct).ConfigureAwait(false))
         {
-            await assets.UpdateCapturedAtAsync(id, null, true, ct).ConfigureAwait(false);
-        }
-        else if (NewCapturedAt(item, request) is { } captured)
-        {
-            await assets.UpdateCapturedAtAsync(id, captured, false, ct).ConfigureAwait(false);
+            throw new InvalidOperationException("An item is no longer available.");
         }
 
-        if (request.Location is { } place)
+        var captured = NewCapturedAt(item, request);
+        if ((request.CapturedReset || captured.HasValue)
+            && !await assets.UpdateCapturedAtAsync(id, captured, request.CapturedReset, ct).ConfigureAwait(false))
         {
-            await assets.UpdateLocationAsync(id, new LocalAssetLocationUpdate(place.Latitude, place.Longitude, place.Name, place.City,
-                place.Region, place.Country, place.CountryCode, place.ResetToEmbedded), ct).ConfigureAwait(false);
+            throw new InvalidOperationException("An item is no longer available.");
+        }
+
+        if (request.Location is { } place
+            && !await assets.UpdateLocationAsync(id, new LocalAssetLocationUpdate(place.Latitude, place.Longitude, place.Name, place.City,
+                place.Region, place.Country, place.CountryCode, place.ResetToEmbedded), ct).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException("An item is no longer available.");
         }
 
         if (request.PeopleAdd is { Count: > 0 } || request.PeopleRemove is { Count: > 0 })
@@ -375,7 +468,12 @@ public sealed class ViewItemsEditService(
         foreach (var (item, request) in touchedItems.Reverse())
         {
             var id = item.Id;
-            if (request.SetDescription && !await Try(() => assets.UpdateDescriptionAsync(id, item.Description, ct)).ConfigureAwait(false))
+            if (request.Rating.HasValue && !await Try(() => assets.UpdateRatingAsync(id, item.Rating, ct)).ConfigureAwait(false))
+            {
+                failed++;
+            }
+
+            if ((request.SetDescription || request.GroupCaption is not null) && !await Try(() => assets.UpdateDescriptionAsync(id, item.Description, ct)).ConfigureAwait(false))
             {
                 failed++;
             }

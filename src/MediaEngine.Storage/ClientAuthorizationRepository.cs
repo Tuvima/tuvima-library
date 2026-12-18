@@ -307,6 +307,17 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
             return true;
         }, ct);
 
+    public Task<bool> ReportBackupQueueAsync(Guid deviceId, Guid accountId, Guid profileId, long revision, BackupQueueReport report, CancellationToken ct) =>
+        db.ExecuteWriteAsync((conn, tx, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            return conn.Execute("""
+                UPDATE client_devices SET backup_queue_json = @json
+                WHERE id = @deviceId AND account_id = @accountId AND backup_profile_id = @profileId
+                    AND backup_revision = @revision AND revoked_at IS NULL AND backup_confirmed = 1;
+                """, new { deviceId, accountId, profileId, revision, json = System.Text.Json.JsonSerializer.Serialize(report) }, tx) == 1;
+        }, ct);
+
     public Task RecordBackupProgressAsync(Guid deviceId, long revision, DateTimeOffset now, bool verified, CancellationToken ct) =>
         db.ExecuteWriteAsync((conn, tx, token) =>
         {
@@ -324,7 +335,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
             token.ThrowIfCancellationRequested();
             if (conn.Execute("""
                 UPDATE client_devices SET backup_profile_id = @profileId,
-                    backup_revision = backup_revision + 1, backup_confirmed = 1, backup_started_at = NULL, backup_last_verified_at = NULL
+                    backup_revision = backup_revision + 1, backup_confirmed = 1, backup_queue_json = NULL, backup_started_at = NULL, backup_last_verified_at = NULL
                 WHERE id = @deviceId AND account_id = @accountId AND revoked_at IS NULL
                     AND device_class = 'mobile' AND backup_revision = @revision;
                 """, new { deviceId, accountId, profileId, revision }, tx) != 1)
@@ -339,7 +350,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         db.ExecuteWriteAsync((conn, tx, token) =>
         {
             token.ThrowIfCancellationRequested();
-            return conn.Execute("UPDATE client_devices SET backup_profile_id = @profileId, backup_revision = backup_revision + 1, backup_confirmed = 0, backup_started_at = NULL, backup_last_verified_at = NULL WHERE id = @deviceId AND revoked_at IS NULL;",
+            return conn.Execute("UPDATE client_devices SET backup_profile_id = @profileId, backup_revision = backup_revision + 1, backup_confirmed = 0, backup_queue_json = NULL, backup_started_at = NULL, backup_last_verified_at = NULL WHERE id = @deviceId AND revoked_at IS NULL;",
                 new { deviceId, profileId }, tx) == 1;
         }, ct);
 
@@ -453,7 +464,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
                scopes AS Scopes, capabilities_json AS CapabilitiesJson, created_at AS CreatedAt,
                last_seen_at AS LastSeenAt, revoked_at AS RevokedAt, revoked_reason AS RevokedReason,
                backup_profile_id AS BackupProfileId, backup_revision AS BackupRevision, backup_confirmed AS BackupConfirmed,
-               backup_started_at AS BackupStartedAt, backup_last_verified_at AS BackupLastVerifiedAt, paired_with_tuvima_id AS PairedWithTuvimaId
+               backup_queue_json AS BackupQueueJson, backup_started_at AS BackupStartedAt, backup_last_verified_at AS BackupLastVerifiedAt, paired_with_tuvima_id AS PairedWithTuvimaId
         FROM client_devices
         """;
 
@@ -560,6 +571,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         BackupProfileId = row.BackupProfileId,
         BackupRevision = row.BackupRevision,
         BackupConfirmed = row.BackupConfirmed,
+        BackupQueue = row.BackupQueueJson is { } json ? System.Text.Json.JsonSerializer.Deserialize<BackupQueueReport>(json) : null,
         BackupStartedAt = Parse(row.BackupStartedAt),
         BackupLastVerifiedAt = Parse(row.BackupLastVerifiedAt),
         PairedWithTuvimaId = row.PairedWithTuvimaId,
@@ -642,6 +654,7 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         public long BackupRevision { get; init; }
         public bool BackupConfirmed { get; init; }
         public string? BackupLastVerifiedAt { get; init; }
+        public string? BackupQueueJson { get; init; }
         public string? BackupStartedAt { get; init; }
         public bool PairedWithTuvimaId { get; init; }
     }

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace MediaEngine.Web.Services.Editing;
 
 /// <summary>What a list needs to know when the View editor closes: whether anything changed and which items it touched, so it refreshes only those rows.</summary>
-public sealed record ViewEditClosedArgs(bool Changed, IReadOnlyList<Guid> ItemIds, IReadOnlyList<Guid> DeletedIds, string? Saved, Guid? CreatedGalleryId);
+public sealed record ViewEditClosedArgs(bool Changed, IReadOnlyList<Guid> ItemIds, IReadOnlyList<Guid> DeletedIds, string? Saved, Guid? CreatedGalleryId, ViewItemsEditSetRequest? UndoDetails = null);
 
 /// <summary>
 /// The one editor window for photos, videos, documents and galleries (spec photos-documents-editor). It lives once per circuit, like the library
@@ -63,7 +63,7 @@ public sealed class ViewEditorHost(IEngineApiClient api, DeviceContextService de
     /// <paramref name="startingMembers"/> are photos already chosen for a new gallery (New gallery from the selection bar).
     /// </summary>
     public async Task<bool> OpenGalleryAsync(ViewGalleryDto? gallery, VaultImageGalleryDto? vault = null, bool newSmart = false, bool newVault = false,
-        IReadOnlyList<LocalAssetDto>? startingMembers = null)
+        IReadOnlyList<LocalAssetDto>? startingMembers = null, string? seed = null)
     {
         if (!CanEdit)
         {
@@ -79,6 +79,10 @@ public sealed class ViewEditorHost(IEngineApiClient api, DeviceContextService de
         if (newVault)
         {
             stage.AsNewVault();
+        }
+        else if (newSmart && gallery is null && seed is not null)
+        {
+            stage.SetRule(seed);
         }
 
         foreach (var member in startingMembers ?? [])
@@ -209,7 +213,7 @@ public sealed class ViewEditorHost(IEngineApiClient api, DeviceContextService de
         }
 
         var args = new ViewEditClosedArgs(_carriedChanged || session.ChangedWhileOpen || _deleted.Count > 0, [.. _carriedTouched.Concat(session.TouchedIds).Distinct()],
-            [.. _deleted], session.LastSaved ?? _carriedSaved, session.CreatedGalleryId ?? _carriedCreated);
+            [.. _deleted], session.LastSaved ?? _carriedSaved, session.CreatedGalleryId ?? _carriedCreated, session.UndoDetails);
         session.Changed -= OnChanged;
         session.CloseRequested -= Close;
         Session = null;

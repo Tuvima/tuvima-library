@@ -78,6 +78,7 @@ private struct PhotoBackupView: View {
             .task(id: PreviewRequest(owner: editing ? owner : nil, options: options, refresh: refreshCount)) {
                 await countSelection()
             }
+            .onChange(of: environment.sessionRevision) { _, _ in dismiss() }
             .onChange(of: backup.needsConfirmation) { _, changed in
                 if changed && !working { Task { await refresh() } }
             }
@@ -123,14 +124,8 @@ private struct PhotoBackupView: View {
                         LabeledContent("Last check", value: checked.formatted(date: .abbreviated, time: .shortened))
                     }
                     if backup.total > 0 {
-                        LabeledContent("Verified items", value: "\(backup.filed) of \(backup.total) items")
+                        PhotoBackupSummary(backup: backup)
                         LabeledContent("Verified files", value: String(backup.files))
-                        LabeledContent("Pending", value: String(backup.total - backup.filed))
-                        ProgressView(value: Double(backup.filed), total: Double(backup.total))
-                            .accessibilityLabel("Items backed up")
-                        if let progress = backup.progress {
-                            ProgressView("Current file", value: progress)
-                        }
                     }
                 } else {
                     Text("Switch to the backup profile to see progress and individual items.").font(.footnote)
@@ -139,6 +134,18 @@ private struct PhotoBackupView: View {
                 Text("iOS chooses when background work runs. Open Library to check sooner. Your originals stay in Photos.")
             }
             if journal.binding.owner == browsing {
+                if PhotoBackupLibrary.canRead {
+                    Section {
+                        NavigationLink {
+                            PhotoBackupQueueView(backup: backup, binding: journal.binding)
+                        } label: {
+                            Label("Backup queue", systemImage: "tray.full")
+                                .frame(minHeight: TuvimaTokens.tapTarget)
+                        }
+                        .badge(backup.issues.count)
+                        PhotoBackupHistoryLink(backup: backup, binding: journal.binding)
+                    }
+                }
                 Section("Selection") {
                     let settings = journal.options
                     LabeledContent("Source", value: settings.albumIds.isEmpty ? "Camera roll" : "\(settings.albumIds.count) albums")
@@ -182,19 +189,6 @@ private struct PhotoBackupView: View {
                 }
             } footer: {
                 Text("Changing settings pauses the current backup until you confirm or resume it.")
-            }
-            if journal.binding.owner == browsing, !backup.issues.isEmpty {
-                Section("Needs attention") {
-                    ForEach(backup.issues) { issue in
-                        VStack(alignment: .leading, spacing: TuvimaTokens.space1) {
-                            Text(issue.name)
-                            Text(issue.problem).font(.footnote).foregroundStyle(TuvimaTokens.textSecondaryColor)
-                            Button("Retry") { backup.requestScan(now: true, only: issue.id) }
-                                .disabled(backup.running || journal.paused)
-                                .frame(minHeight: TuvimaTokens.tapTarget)
-                        }
-                    }
-                }
             }
         }
     }

@@ -162,7 +162,7 @@ public sealed class ViewEditorGuardrailTests
                 (ViewItemActions.Download, "ViewSelectionToolbar_DownloadSelectedItems"),
                 (ViewItemActions.Share, "Common_SubmitToSharedLibrary"),
                 (ViewItemActions.Archive, "ViewSelectionToolbar_Archive\"]</AppRowButton>"),
-                (ViewItemActions.Edit, "ViewEdit_Edit"),
+                (ViewItemActions.Edit, "ViewEdit_DetailsAction"),
                 (ViewItemActions.Trash, "Common_Trash"),
             }),
             ["tile menu"] = (Web("Components/Pages/ViewPhotoTimeline.razor"), new[]

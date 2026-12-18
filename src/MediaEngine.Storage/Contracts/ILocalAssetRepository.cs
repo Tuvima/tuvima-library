@@ -118,6 +118,7 @@ public interface ILocalAssetRepository
         IReadOnlyCollection<string> tags,
         CancellationToken ct = default);
     Task ReplacePeopleAsync(Guid itemId, IReadOnlyCollection<string> people, CancellationToken ct = default);
+    Task<bool> UpdateRatingAsync(Guid itemId, int rating, CancellationToken ct = default);
     Task<bool> UpdateDescriptionAsync(Guid itemId, string? description, CancellationToken ct = default);
     Task<bool> UpdateCapturedAtAsync(Guid itemId, DateTimeOffset? capturedAt, bool resetToEmbedded, CancellationToken ct = default);
     Task<bool> UpdateLocationAsync(Guid itemId, LocalAssetLocationUpdate update, CancellationToken ct = default);
@@ -171,7 +172,9 @@ public sealed record LocalAssetTimelineQuery(
     LocalAssetOnThisDay? OnThisDay = null,
     IReadOnlyCollection<Guid>? SourceIds = null,
     bool Newer = false,
-    IReadOnlyCollection<string>? DynamicRanges = null);
+    bool CollapseStacks = false,
+    IReadOnlyCollection<string>? DynamicRanges = null,
+    IReadOnlyCollection<string>? Ratings = null);
 
 /// <summary>Photos and videos taken on this month and day in an earlier year (the On this day strip).</summary>
 public sealed record LocalAssetOnThisDay(int Month, int Day, int BeforeYear);

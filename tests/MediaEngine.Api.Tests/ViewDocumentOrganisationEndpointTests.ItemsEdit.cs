@@ -63,6 +63,47 @@ public sealed partial class ViewDocumentOrganisationEndpointTests
     }
 
     [Fact]
+    public async Task BulkDetailsPreviewAndUndoRestoreEachOriginalAndRefuseStaleUndo()
+    {
+        var owner = await CreatePerson("StandardUser");
+        var other = await CreatePerson("StandardUser");
+        _actor.Current = owner.Authority;
+        var date = new DateTimeOffset(2026, 3, 8, 1, 30, 0, TimeSpan.Zero);
+        var first = await AddPhoto(owner, 'a', date);
+        var second = await AddPhoto(owner, 'b', date.AddDays(1));
+        Assert.True((await SaveEdit(new([first], Rating: 5, SetDescription: true, Description: "Beach"))).Saved);
+        var request = new ViewItemsEditRequest([first, second], CapturedShiftSeconds: 3600, Rating: 3,
+            Location: new(null, null, " Lisbon ", CountryCode: "pt"), GroupCaption: "Holiday");
+        var preview = await SaveEdit(request, previewOnly: true);
+        Assert.True(preview.Valid);
+        Assert.Null(preview.UndoDetails);
+        Assert.Equal(5, _assets.Find(first)!.Rating);
+        _actor.Current = other.Authority;
+        Assert.False((await SaveEdit(request)).Saved);
+        _actor.Current = owner.Authority;
+        var saved = await SaveEdit(request);
+        Assert.True(saved.Saved);
+        Assert.Equal("Holiday", _assets.Find(first)!.Description);
+        Assert.Equal("Lisbon", _assets.Find(second)!.LocationName);
+        Assert.Equal(3, _assets.Find(second)!.Rating);
+        Assert.NotNull(saved.UndoDetails);
+        using var response = await _client.PostAsJsonAsync("/view/items/edit", saved.UndoDetails);
+        Assert.True((await response.Content.ReadFromJsonAsync<ViewItemsEditResultDto>())!.Saved);
+        Assert.Equal("Beach", _assets.Find(first)!.Description);
+        Assert.Equal(5, _assets.Find(first)!.Rating);
+        Assert.Equal(0, _assets.Find(second)!.Rating);
+        Assert.Null(_assets.Find(second)!.LocationName);
+        Assert.Equal(date.AddDays(1), _assets.Find(second)!.CapturedAt);
+
+        var again = await SaveEdit(request);
+        Assert.True((await SaveEdit(new([second], Rating: 1))).Saved);
+        using var stale = await _client.PostAsJsonAsync("/view/items/edit", again.UndoDetails);
+        Assert.False((await stale.Content.ReadFromJsonAsync<ViewItemsEditResultDto>())!.Saved);
+        Assert.Equal(3, _assets.Find(first)!.Rating);
+        Assert.Equal(1, _assets.Find(second)!.Rating);
+    }
+
+    [Fact]
     public async Task GroupTagsRecheckTheActorAfterPreviewAndPreserveUnrelatedTags()
     {
         var owner = await CreatePerson("StandardUser");

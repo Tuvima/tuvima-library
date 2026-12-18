@@ -46,7 +46,7 @@ public sealed class ViewPeopleService(IViewFaceRepository faces)
                 continue;
             }
 
-            var shown = await faces.GetFacesOfPersonAsync(ownerProfileId, candidate.Id, FacesShown, ct).ConfigureAwait(false);
+            var shown = await faces.GetFacesOfPersonAsync(ownerProfileId, candidate.Id, FacesShown, ct: ct).ConfigureAwait(false);
             result.Add((groups[candidate.Id], shown, candidate.Score));
             if (result.Count == MaxSuggestions)
             {

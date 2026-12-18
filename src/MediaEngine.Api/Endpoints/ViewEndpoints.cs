@@ -44,12 +44,12 @@ public static partial class ViewEndpoints
             bool? withoutLocation, string? personKey, DateTimeOffset? from, DateTimeOffset? to,
             Guid[]? tag, Guid[]? correspondent, Guid[]? docType, bool? anyTag, DateOnly? docFrom, DateOnly? docTo,
             string? filing, string[]? field, string? docSort, string? sort,
-            [FromQuery(Name = "added_by")] Guid[]? addedBy, bool? missing,
-            [FromQuery(Name = "source")] Guid[]? source, [FromQuery(Name = "range")] string[]? ranges,
+            [FromQuery(Name = "added_by")] Guid[]? addedBy, bool? missing, [FromQuery(Name = "rating")] string[]? ratings,
+            [FromQuery(Name = "source")] Guid[]? source, [FromQuery(Name = "range")] string[]? ranges, bool? collapseStacks,
             ViewAssetListingService listing, CancellationToken ct) =>
             (await listing.ListAsync(new ViewAssetListQuery(scope, scopeProfileId, PagedRequest.From(0, limit, 120, 500).Limit,
                 cursor, anchorBefore, q, kind, favorite, hidden, galleryId, lifecycle, withoutLocation, personKey, from, to,
-                tag, correspondent, docType, docFrom, docTo, filing, field, docSort, sort, addedBy, missing, source, anyTag == true, ranges), ct)).ToResult())
+                tag, correspondent, docType, docFrom, docTo, filing, field, docSort, sort, addedBy, missing, source, anyTag == true, collapseStacks == true, ranges, ratings), ct)).ToResult())
             .WithName("GetViewAssets").Produces<ViewAssetTimelinePageDto>();
 
         // On this day: photos and videos taken on this month and day in earlier years. The scopes are fixed in the service, never taken
@@ -60,11 +60,11 @@ public static partial class ViewEndpoints
 
         group.MapGet("/assets/timeline-index", async (string? scope, Guid? scopeProfileId, DateTimeOffset? from, DateTimeOffset? to,
             string? q, string[]? kind, bool? favorite, bool? hidden, Guid? galleryId, string? lifecycle,
-            [FromQuery(Name = "added_by")] Guid[]? addedBy, Guid[]? tag, bool? missing,
-            [FromQuery(Name = "source")] Guid[]? source, [FromQuery(Name = "range")] string[]? ranges,
+            [FromQuery(Name = "added_by")] Guid[]? addedBy, Guid[]? tag, bool? missing, [FromQuery(Name = "rating")] string[]? ratings,
+            [FromQuery(Name = "source")] Guid[]? source, [FromQuery(Name = "range")] string[]? ranges, bool? collapseStacks,
             ViewAssetListingService listing, CancellationToken ct) =>
             (await listing.TimelineIndexAsync(new ViewAssetListQuery(Scope: scope, ScopeProfileId: scopeProfileId, Search: q, Kind: kind,
-                Favorite: favorite, Hidden: hidden, GalleryId: galleryId, Lifecycle: lifecycle, AddedBy: addedBy, Tag: tag, Source: source, DynamicRanges: ranges,
+                Favorite: favorite, Hidden: hidden, GalleryId: galleryId, Lifecycle: lifecycle, AddedBy: addedBy, Tag: tag, Source: source, CollapseStacks: collapseStacks == true, DynamicRanges: ranges, Ratings: ratings,
                 From: from, To: to, Missing: missing), ct)).ToResult())
             .WithName("GetViewTimelineIndex").Produces<ViewTimelineIndexDto>();
 
@@ -116,6 +116,7 @@ public static partial class ViewEndpoints
         MapPhotoWordsPreference(group);
         MapPeople(group);
         MapItemsEdit(group);
+        MapPhotoGroups(group);
         MapTrash(group);
         MapIntake(group);
         MapSharedContributions(group);
@@ -162,7 +163,6 @@ public static partial class ViewEndpoints
         }).WithName("GetViewPhotoViews")
             .WithSummary("Page who opened the caller's own photos (and the household's Shared Library for its administrator), newest first.")
             .Produces<ViewPhotoViewsPageDto>();
-
 
         group.MapGet("/share-targets", async (ViewGalleryService galleries, CancellationToken ct) =>
             (await galleries.GetShareTargetsAsync(ct)).ToResult())

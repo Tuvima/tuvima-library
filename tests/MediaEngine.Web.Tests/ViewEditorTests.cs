@@ -37,6 +37,25 @@ public sealed class ViewEditorTests
     }
 
     [Fact]
+    public void MixedPhotoRatingsDistinguishUnchangedFromUnratedAndGroupCaptionIsExplicit()
+    {
+        var stage = new ViewEditStage([Photo(), Photo("clip.mp4", "video") with { Rating = 5 }]);
+        Assert.Null(stage.OriginalRating);
+        Assert.Null(stage.ToRequest().Rating);
+        stage.SetGroupCaption("   ");
+        Assert.Null(stage.ToRequest().GroupCaption);
+        stage.SetGroupCaption(" Family trip ");
+        stage.SetRating(0);
+        Assert.Equal(2, stage.ChangeCount);
+        Assert.Equal(0, stage.ToRequest().Rating);
+        Assert.Equal("Family trip", stage.ToRequest().GroupCaption);
+        Assert.False(stage.ToRequest().SetDescription);
+        stage.SetRating(null);
+        stage.SetGroupCaption(null);
+        Assert.Equal(0, stage.ChangeCount);
+    }
+
+    [Fact]
     public void TheRevertArrowPutsEachChangedFieldBackWithoutSavingAnything()
     {
         var stage = new ViewEditStage([Photo()]);

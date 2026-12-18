@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1235 actions
+# 1239 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -625,6 +625,7 @@ GET	/view/items/{id:guid}/thumbnail	policy authenticated_user	view_images
 GET	/view/library-capacity	policy authenticated_user	-
 GET	/view/other-people	policy authenticated_user + policy administrator	-
 GET	/view/people	policy authenticated_user	-
+GET	/view/photo-groups	policy authenticated_user	-
 GET	/view/photo-views	policy authenticated_user	-
 GET	/view/places	policy authenticated_user	-
 GET	/view/places/atlas	policy authenticated_user	-
@@ -1044,6 +1045,7 @@ POST	/view/documents/bulk	policy authenticated_user	-
 POST	/view/faces/groups/{personId:guid}/confirm	policy authenticated_user	-
 POST	/view/faces/groups/{personId:guid}/merge	policy authenticated_user	-
 POST	/view/faces/groups/{personId:guid}/name	policy authenticated_user	-
+POST	/view/faces/groups/{personId:guid}/reassign	policy authenticated_user	-
 POST	/view/faces/groups/{personId:guid}/reject	policy authenticated_user	-
 POST	/view/galleries	policy authenticated_user	-
 POST	/view/galleries/order	policy authenticated_user	-
@@ -1054,6 +1056,7 @@ POST	/view/items/{id:guid}/archive	policy authenticated_user	-
 POST	/view/items/{id:guid}/inbox/file	policy authenticated_user	-
 POST	/view/items/{id:guid}/restore	policy authenticated_user	-
 POST	/view/items/{id:guid}/trash	policy authenticated_user	-
+POST	/view/photo-groups	policy authenticated_user	-
 POST	/view/shared/contributions	policy authenticated_user	-
 POST	/view/shared/contributions/preview	policy authenticated_user	-
 POST	/view/shared/contributions/{id:guid}/cancel	policy authenticated_user	-
@@ -1115,6 +1118,7 @@ PUT	/api/v1/vault/images/{imageId:guid}/favorite	policy authenticated_user	-
 PUT	/api/v1/vault/images/{imageId:guid}/tags	policy authenticated_user	-
 PUT	/api/v1/vault/libraries/{libraryId}	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 PUT	/api/v1/view/backup	policy authenticated_user + policy authenticated_user	-
+PUT	/api/v1/view/backup/progress	policy authenticated_user + policy authenticated_user	-
 PUT	/api/v1/view/transfers/{id:guid}	policy authenticated_user + policy authenticated_user	-
 PUT	/api/v1/watch-together/announcements/	policy administrator	-
 PUT	/api/v1/watch-together/chat/card	policy authenticated_user	-
