@@ -13,11 +13,11 @@ public sealed class ImportUploadSweepHostedService : BackgroundService
     private static readonly TimeSpan InitialDelay = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
 
-    private readonly View.ViewTransferStore _transfers;
+    private readonly View.ViewTransferStagingService _transfers;
     private readonly ImportUploadService _uploads;
     private readonly ILogger<ImportUploadSweepHostedService> _logger;
 
-    public ImportUploadSweepHostedService(ImportUploadService uploads, ILogger<ImportUploadSweepHostedService> logger, View.ViewTransferStore transfers)
+    public ImportUploadSweepHostedService(ImportUploadService uploads, ILogger<ImportUploadSweepHostedService> logger, View.ViewTransferStagingService transfers)
     {
         ArgumentNullException.ThrowIfNull(uploads);
         ArgumentNullException.ThrowIfNull(logger);

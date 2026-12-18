@@ -14,7 +14,7 @@
                          Class="@TriggerClass"
                          AriaLabel="@ButtonLabel"
                          aria-haspopup="true"
-                         aria-expanded="@IsOpen"
+                         aria-expanded="@(IsOpen ? "true" : "false")"
                          OnClick="ToggleMenuAsync">
                 <AppMaterialIcon Icon="@Icon" />
                 <span>@ButtonLabel</span>
@@ -41,7 +41,7 @@
                     <AppRowButton Bare Type="button"
                                      Class="@OptionClass(SelectedValues.Count == 0)"
                                      role="menuitemcheckbox"
-                                     aria-checked="@(SelectedValues.Count == 0)"
+                                     aria-checked="@(SelectedValues.Count == 0 ? "true" : "false")"
                                      OnClick="ClearAsync">
                         <AppMaterialIcon Icon="@(SelectedValues.Count == 0 ? AppMaterialIcons.Filled.CheckBox : AppMaterialIcons.Outlined.CheckBoxOutlineBlank)" />
                         <span>
@@ -59,7 +59,7 @@
                         <AppRowButton Bare Type="button"
                                          Class="@OptionClass(selected)"
                                          role="menuitemcheckbox"
-                                         aria-checked="@selected"
+                                         aria-checked="@(selected ? "true" : "false")"
                                          @key="option"
                                          OnClick="@(() => ToggleAsync(option))">
                             <AppMaterialIcon Icon="@(selected ? AppMaterialIcons.Filled.CheckBox : AppMaterialIcons.Outlined.CheckBoxOutlineBlank)" />

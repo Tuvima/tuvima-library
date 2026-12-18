@@ -1,11 +1,10 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
-using MediaEngine.Application.Faces;
-using MediaEngine.Application.LocalAssets;
+using MediaEngine.Processors;
 using SkiaSharp;
 
-namespace MediaEngine.Application.View;
+namespace MediaEngine.Application.LocalAssets;
 
 /// <summary>
 /// Experimental Adobe v1 Ultra HDR writer for sRGB bases. Both JPEGs are regenerated,
@@ -66,7 +65,7 @@ internal static class UltraHdrPreview
         {
             return null;
         }
-        using var upright = OrientedImage.Orient(bitmap, origin);
+        using var upright = ImageOrientation.Apply(bitmap, origin);
         var scale = Math.Min(1d, (double)edge / Math.Max(upright.Width, upright.Height));
         using var resized = upright.Resize(new SKImageInfo(
             Math.Max(1, (int)Math.Round(upright.Width * scale)),

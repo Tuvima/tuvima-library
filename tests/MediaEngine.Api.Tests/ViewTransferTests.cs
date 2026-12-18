@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Services;
+using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Tests;
 
@@ -12,12 +13,13 @@ public sealed class ViewTransferTests : IDisposable
     private int _commits;
     private ViewTransferRequest Request => new("phone.jpg", _data.Length, Convert.ToHexStringLower(SHA256.HashData(_data)));
 
-    private Task<ViewOutcome<ViewTransferDto>> RunAsync(Guid id = default, ViewTransferRequest? input = null, string owner = "A",
+    private async Task<ViewOutcome<ViewTransferDto>> RunAsync(Guid id = default, ViewTransferRequest? input = null, string owner = "A",
         byte[]? data = null, long offset = 0, bool commit = false, bool cancel = false, bool allowed = true)
     {
         // Each call starts with a fresh store, as after an Engine restart.
-        var store = new ViewTransferStore(new TuvimaDataPaths(_root), TimeProvider.System);
-        return store.RunAsync(Guid.Empty, owner, id, input, data == null ? null : new MemoryStream(data), offset, cancel,
+        using var configuration = new ConfigurationDirectoryLoader(Path.Combine(_root, "config"));
+        var store = new ViewTransferStagingService(new TuvimaDataPaths(_root), TimeProvider.System, configuration);
+        return await store.RunAsync(Guid.Empty, owner, id, input, data == null ? null : new MemoryStream(data), offset, cancel,
             commit ? FileAsync : null, _ => Task.FromResult(allowed), default);
     }
 

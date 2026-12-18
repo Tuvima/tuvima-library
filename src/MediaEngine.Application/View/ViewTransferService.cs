@@ -1,6 +1,4 @@
 using System.Security.Cryptography;
-using MediaEngine.Application.LocalAssets;
-using MediaEngine.Application.Security;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
@@ -21,10 +19,8 @@ internal sealed class ViewTransferService(
     IViewPersonalSpaceRepository spaces,
     IViewResourceStore resources,
     IViewProfileRepository policies,
-    PhoneBackupProfileService backup,
     ViewUploadRequestService uploads,
-    ViewStorageService storage,
-    ViewTransferStore store,
+    ViewTransferStagingService store,
     TimeProvider clock)
 {
     internal async Task<ViewOutcome<ViewTransferDto>> RunAsync(bool native, CancellationToken ct,
@@ -42,20 +38,20 @@ internal sealed class ViewTransferService(
         long revision = 0;
         if (native)
         {
-            if (!PhoneBackupProfileService.IsPairedApp(actor) || actor.DeviceId is not Guid phone ||
+            if (actor.PrincipalKind != PrincipalKind.DelegatedUserClient || actor.DeviceId is not Guid phone ||
                 await devices.GetDeviceAsync(phone, ct) is not { DeviceClass: "mobile", IsActive: true, BackupConfirmed: true, BackupProfileId: Guid chosen } device ||
                 device.ApplicationId != actor.ApplicationId || device.AccountId != account || device.ProfileId != profile ||
                 !device.Scopes.Split(' ').Contains(ClientApiScopes.ViewUpload) ||
                 (input != null && (input.Revision != device.BackupRevision || input.ProfileId != chosen)) ||
-                (await backup.ResolveUploadTargetAsync(actor, profile, ct)).ProfileId != chosen ||
+                !await uploads.MatchesDestinationAsync(actor, profile, chosen, device.BackupRevision, ct) ||
                 await accounts.GetActiveProfileAccessAsync(account, chosen, ct) is null ||
                 !(await areas.GetAreasAsync(chosen, ct)).Contains(AccountFeatureId.View))
             {
                 return ViewOutcome.Forbid();
             }
 
-            if (input != null && ViewTransferStore.Valid(input) &&
-                ViewLibraryService.OwnKindOfFileName(input.FileName) is not (ViewContentKinds.Photos or ViewContentKinds.PersonalVideos))
+            if (input != null && ViewTransferStagingService.Valid(input) &&
+                !ViewUploadRequestService.SupportsTransfer(input.FileName))
             {
                 return ViewOutcome.Problem(415, "Unsupported original", "Only photos and personal videos can be backed up.");
             }
@@ -79,7 +75,7 @@ internal sealed class ViewTransferService(
             {
                 return ViewOutcome.Forbid();
             }
-            await storage.EnsurePersonalSpaceAsync(profile, ct);
+            await uploads.PrepareSpaceAsync(profile, ct);
         }
         var access = await authorization.AuthorizeAsync(actor,
             new ViewResourceRequest(ViewScopeRequest.Mine, ViewResourceKind.Upload, null, ViewResourceAction.Contribute), ct);
@@ -88,17 +84,7 @@ internal sealed class ViewTransferService(
             return ViewOutcome.Denied(access.Outcome);
         }
 
-        async Task<bool> Allowed(string name)
-        {
-            var kind = ViewLibraryService.OwnKindOfFileName(name);
-            if (!storage.CanReceiveTransfer(native) || kind is not (ViewContentKinds.Photos or ViewContentKinds.PersonalVideos))
-            {
-                return false;
-            }
-            var policy = await policies.GetPolicyAsync(target, ct);
-            return policy.ViewEnabled && !policy.BlockedContentKinds.Contains(kind) &&
-                (target == profile || !(await policies.GetPolicyAsync(profile, ct)).BlockedContentKinds.Contains(kind));
-        }
+        Task<bool> Allowed(string name) => uploads.MayTransferAsync(name, native, profile, target, ct);
 
         async Task<ViewOutcome<ViewUploadResponseDto>> FileAsync(ViewTransferRequest request, Func<Stream> open)
         {
@@ -109,7 +95,7 @@ internal sealed class ViewTransferService(
 
             // Never hold a device lock while reading network bytes or hashing a large original.
             var phone = actor.DeviceId!.Value;
-            var gate = PhoneBackupProfileService.Gate(phone);
+            var gate = ViewUploadRequestService.DestinationGate(phone);
             await gate.WaitAsync(ct);
             try
             {

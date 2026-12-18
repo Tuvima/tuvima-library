@@ -444,7 +444,10 @@ public sealed class ViewEditSession : IReviewSource
             var names = group.Items.ToDictionary(item => item.Id, item => item.FileName);
             var issues = result.Refusals.Where(entry => names.ContainsKey(entry.ItemId))
                 .Select(entry => $"{names[entry.ItemId]}: {entry.Reason}").ToList();
-            if (issues.Count > 0) return string.Join(" ", issues);
+            if (issues.Count > 0)
+            {
+                return string.Join(" ", issues);
+            }
         }
 
         return result.Refusals.FirstOrDefault(refusal => refusal.ItemId == row.EntityId)?.Reason

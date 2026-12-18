@@ -716,7 +716,7 @@ Singleton MediaEngine.Application.View.ViewSharedTransferService -> MediaEngine.
 Scoped    MediaEngine.Application.View.ViewSourceAdminService -> MediaEngine.Application.View.ViewSourceAdminService
 Singleton MediaEngine.Application.View.ViewThumbnailService -> MediaEngine.Application.View.ViewThumbnailService
 Scoped    MediaEngine.Application.View.ViewTransferService -> MediaEngine.Application.View.ViewTransferService
-Singleton MediaEngine.Application.View.ViewTransferStore -> MediaEngine.Application.View.ViewTransferStore
+Singleton MediaEngine.Application.View.ViewTransferStagingService -> MediaEngine.Application.View.ViewTransferStagingService
 Scoped    MediaEngine.Application.View.ViewTrashDeletionPlanner -> MediaEngine.Application.View.ViewTrashDeletionPlanner
 Scoped    MediaEngine.Application.View.ViewTrashDeletionService -> MediaEngine.Application.View.ViewTrashDeletionService
 Singleton MediaEngine.Application.View.ViewTrashRecoveryService -> MediaEngine.Application.View.ViewTrashRecoveryService

@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace MediaEngine.Application.Libraries;
+namespace MediaEngine.Domain.Services;
 
 /// <summary>
 /// The answer to "will this fit?" before anything is copied or moved (Libraries spec D8, D26). <paramref name="NeededBytes"/> is the

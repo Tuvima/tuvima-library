@@ -56,26 +56,20 @@
 .paired-device__backup {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
     gap: var(--tl-space-1);
     overflow-wrap: anywhere;
     inline-size: clamp(12rem, 16vw, 16rem);
     max-inline-size: 100%;
 }
 
-.paired-device__backup ::deep small,
 .paired-device__refresh small {
     font-size: var(--tl-type-caption-size);
     color: var(--tl-text-secondary);
 }
 
-.paired-device__backup ::deep .app-progress-bar { width: 100%; }
-
 .paired-device__account { overflow-wrap: anywhere; }
 .paired-device__account small { display: block; }
-.paired-device__backup ::deep .app-field { width: 100%; min-width: 0; }
-.paired-device__backup ::deep .app-status-badge { white-space: normal; }
 
-@media (max-width: 42rem) {
+@media (max-width: 600px) {
     .paired-device__backup { inline-size: 100%; }
 }

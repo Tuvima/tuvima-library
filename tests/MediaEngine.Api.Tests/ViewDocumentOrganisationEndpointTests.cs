@@ -1643,7 +1643,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
                 services.AddSingleton<IProfileAccessRepository>(new ProfileAccessRepository(_database));
                 services.AddSingleton<IClientAuthorizationRepository>(new ClientAuthorizationRepository(_database));
                 services.AddSingleton(TimeProvider.System);
-                services.AddSingleton(new ViewTransferStore(new TuvimaDataPaths(root), TimeProvider.System));
+                services.AddSingleton(new ViewTransferStagingService(new TuvimaDataPaths(root), TimeProvider.System, configuration));
                 services.AddSingleton((PhoneBackupProfileService)RuntimeHelpers.GetUninitializedObject(typeof(PhoneBackupProfileService)));
                 services.AddSingleton(new ViewIntakeFiler(new ViewIntakeAreas(configuration, new ProfileRepository(_database)),
                     new ViewIntakeRepository(_database), library, storage, _assets, configuration, TimeProvider.System,

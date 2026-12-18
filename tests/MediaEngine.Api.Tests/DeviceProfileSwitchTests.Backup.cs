@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using Dapper;
 using MediaEngine.Api.Security;
-using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Application.LocalAssets;
+using MediaEngine.Application.LocalAssets.Intake;
 using MediaEngine.Application.Security;
 using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
@@ -121,7 +121,7 @@ public sealed partial class DeviceProfileSwitchTests
         var backup = new PhoneBackupProfileService(_devices, _accounts, profiles, new RealAdministratorDecisions(), new NoOpAudit(), _clock);
         var upload = new ViewUploadRequestService(identity, authorization, library, storage, filer, backup, policies);
         var service = new ViewTransferService(identity, authorization, _devices, _accounts, evaluator, new ProfileAccessRepository(_database),
-            spaces, resources, policies, backup, upload, storage, new ViewTransferStore(new TuvimaDataPaths(_configPath), _clock), _clock);
+            spaces, resources, policies, upload, new ViewTransferStagingService(new TuvimaDataPaths(_configPath), _clock, _configuration), _clock);
 
         byte[] bytes = [0xFF, 0xD8, 0xFF, 0xE0, .. Enumerable.Range(0, 32).Select(i => (byte)(i + 2)), 0xFF, 0xD9];
         var digest = Convert.ToHexStringLower(SHA256.HashData(bytes));

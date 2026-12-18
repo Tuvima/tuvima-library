@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using MediaEngine.Application.Libraries;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.LocalAssets.Filing;
 using MediaEngine.Application.LocalAssets.Intake;
@@ -11,6 +10,7 @@ using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
+using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
 using SkiaSharp;
 

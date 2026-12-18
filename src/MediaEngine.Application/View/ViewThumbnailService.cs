@@ -1,10 +1,11 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
-using MediaEngine.Application.Faces;
+using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.LocalAssets.Ocr;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
+using MediaEngine.Processors;
 using MediaEngine.Storage.Contracts;
 using SkiaSharp;
 
@@ -319,7 +320,7 @@ public sealed class ViewThumbnailService(
         {
             return SaveJpeg(bitmap, target, maximumEdge);
         }
-        using var upright = OrientedImage.Orient(bitmap, codec.EncodedOrigin);
+        using var upright = ImageOrientation.Apply(bitmap, codec.EncodedOrigin);
         return SaveJpeg(upright, target, maximumEdge);
     }
 

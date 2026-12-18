@@ -100,9 +100,12 @@ public sealed partial class ViewDropUploader
     }
 
     private static bool Retryable(Exception ex) => ex is TimeoutException or OperationCanceledException
-        or HttpRequestException { StatusCode: null or HttpStatusCode.RequestTimeout or HttpStatusCode.Conflict
+        or HttpRequestException
+    {
+        StatusCode: null or HttpStatusCode.RequestTimeout or HttpStatusCode.Conflict
             or HttpStatusCode.TooManyRequests or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway
-            or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout };
+            or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout
+    };
 
     private static void Validate(ViewTransferDto session, Entry entry)
     {

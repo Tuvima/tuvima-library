@@ -1,9 +1,7 @@
 using System.Buffers;
 using System.Security.Cryptography;
 using System.Text.Json;
-using MediaEngine.Application.Libraries;
 using MediaEngine.Contracts.LocalAssets;
-using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
 
@@ -13,7 +11,7 @@ namespace MediaEngine.Application.View;
 /// Private staging, outside every View source. The flushed file length is the acknowledged offset.
 /// The caller supplies the trusted owner key, never a path from the request.
 /// </summary>
-public sealed class ViewTransferStore(TuvimaDataPaths paths, TimeProvider clock, IConfigurationLoader? configuration = null)
+public sealed class ViewTransferStagingService(TuvimaDataPaths paths, TimeProvider clock, IConfigurationLoader configuration)
 {
     internal const int PieceBytes = 4 * 1024 * 1024;
     private static readonly SemaphoreSlim[] Locks = Enumerable.Range(0, 128).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
@@ -259,7 +257,7 @@ public sealed class ViewTransferStore(TuvimaDataPaths paths, TimeProvider clock,
             return;
         }
         EnsurePrivate(Root);
-        var hours = configuration?.LoadMaintenance().UploadAbandonHours ?? ImportUploadLimits.DefaultAbandonHours;
+        var hours = configuration.LoadMaintenance().UploadAbandonHours;
         var threshold = clock.GetUtcNow().UtcDateTime.AddHours(-hours);
         var folders = Directory.EnumerateDirectories(Root)
             .Where(folder => Guid.TryParseExact(Path.GetFileName(folder), "N", out _) &&

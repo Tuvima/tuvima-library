@@ -1,4 +1,3 @@
-using MediaEngine.Application.Libraries;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.Security;
 using MediaEngine.Application.View;
@@ -6,6 +5,7 @@ using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using MediaEngine.Identity;
 using MediaEngine.Identity.Contracts;
 
