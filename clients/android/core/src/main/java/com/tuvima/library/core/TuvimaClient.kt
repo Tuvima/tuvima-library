@@ -820,6 +820,26 @@ class TuvimaClient(
         }
     }
 
+    /** Fetch only the paired Engine's caption for this asset. An optional track cannot redirect the bearer. */
+    suspend fun offlineSubtitle(assetId: String, url: String): ByteArray? = withContext(Dispatchers.IO) {
+        val path = OfflineSubtitles.path(assetId, url, addresses) ?: return@withContext null
+        val connection = openConnection(addresses.current, path, "GET", authenticatedToken()).apply {
+            instanceFollowRedirects = false
+            connectTimeout = 3_000
+            readTimeout = 5_000
+            setRequestProperty("Accept", "text/vtt")
+        }
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK ||
+                !connection.contentType?.substringBefore(';').equals("text/vtt", ignoreCase = true)) return@withContext null
+            val result = connection.inputStream.use { OfflineSubtitles.read(it, connection.contentLengthLong) }
+            requireBoundProfile()
+            result
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     suspend fun currentAccessToken(): String = authenticatedToken()
 
     fun isPaired(): Boolean = session.current() != null

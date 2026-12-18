@@ -1,11 +1,17 @@
 package com.tuvima.library.mobile
 
+import com.tuvima.library.core.AudioNow
+import com.tuvima.library.core.Chapter
 import com.tuvima.library.core.DownloadRecord
 import com.tuvima.library.core.DownloadState
+import com.tuvima.library.core.NowPlayingLogic
 import com.tuvima.library.core.OfflineLogic
 import com.tuvima.library.core.OfflineProgressEntry
 import com.tuvima.library.core.PendingBookmark
 import com.tuvima.library.core.ServerProgress
+import com.tuvima.library.core.SleepTimer
+import com.tuvima.library.core.SubtitleTrack
+import com.tuvima.library.core.TvMediaKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -119,6 +125,9 @@ class OfflineStoreTest {
         val file = File(movie.filePath!!)
         file.writeBytes(ByteArray(8))
         assertNull(local())
+        val checked = OfflineStore(root)
+        checked.checkStoredMedia(100_000L)
+        assertEquals(DownloadState.Failed, checked.record("book")!!.state)
         assertTrue(file.delete())
         assertNull(local())
     }
@@ -135,5 +144,51 @@ class OfflineStoreTest {
         assertEquals(other.lastAccessedMs, store.progress("book")!!.recordedAtMs)
         assertFalse(store.save(path, 600_000L, 102_000L))
         assertTrue(OfflineLogic.replayOrder(store.progress()).isEmpty())
+    }
+
+    @Test
+    fun reopenedBookUsesLocalChaptersForSeekingAndSleep() {
+        val root = files.newFolder()
+        val store = OfflineStore(root)
+        val chapters = listOf(Chapter(0, "One", 0.0, 60.0), Chapter(1, "Two", 60.0, null))
+        store.upsert(download(store).copy(chapters = chapters))
+        val record = OfflineStore(root).localMedia("book", 101_000L)!!
+        assertEquals(chapters, record.chapters)
+        val now = AudioNow("book", TvMediaKind.Audiobook, record.title, chapters = record.chapters, isDownload = true)
+        assertEquals("Two", NowPlayingLogic.chapterName(now.chapters, 65.0))
+        assertEquals(120.0, NowPlayingLogic.seekFromTimeline(now, 0.5, 65.0, 180.0, wholeBook = false), 0.0)
+        assertEquals(90.0, NowPlayingLogic.seekFromTimeline(now, 0.5, 65.0, 180.0, wholeBook = true), 0.0)
+        assertEquals(SleepTimer.EndOfChapter(2, 180.0),
+            NowPlayingLogic.sleepTimerFor("end-of-chapter", 0L, now.chapters, 65.0, 180.0))
+    }
+
+    @Test
+    fun localVideoCaptionsRespectTheCapAndDisappearWithTheirDownload() {
+        val root = files.newFolder()
+        val store = OfflineStore(root)
+        val movie = download(store, audio = false)
+        val track = SubtitleTrack(3, "en", "srt", "English", false, true, "https://engine.invalid/stream/book/subtitles/embedded/3")
+        val data = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello\n".toByteArray()
+        val tracks = listOf(track to data)
+        val total = movie.bytesDone + data.size
+        assertTrue(store.saveSubtitles(movie, tracks, total - 1).isEmpty())
+        store.upsert(movie.copy(subtitles = store.saveSubtitles(movie, tracks, total)))
+        assertFalse(File(root, "index.json").readText().contains("engine.invalid"))
+
+        val reopened = OfflineStore(root)
+        val record = reopened.localMedia("book", 101_000L)!!
+        assertEquals(total, OfflineLogic.committedBytes(listOf(record)))
+        val saved = reopened.localSubtitles(record).single()
+        assertTrue(saved.isForced)
+        assertEquals("en", saved.language)
+        assertEquals("webvtt", saved.codec)
+        val file = File(java.net.URI(saved.deliveryUrl!!))
+        assertTrue(file.readBytes().contentEquals(data))
+        assertTrue(OfflineStore(files.newFolder()).localSubtitles(record).isEmpty())
+        file.writeText("WEBVTT")
+        assertTrue(reopened.localSubtitles(record).isEmpty())
+        assertEquals(record, reopened.localMedia("book", 101_000L))
+        reopened.deleteFiles(record)
+        assertFalse(file.exists())
     }
 }

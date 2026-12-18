@@ -1,6 +1,11 @@
 package com.tuvima.library.mobile
 
 import android.util.Log
+import com.tuvima.library.core.Chapter
+import com.tuvima.library.core.OfflineStorageLogic
+import com.tuvima.library.core.OfflineSubtitle
+import com.tuvima.library.core.OfflineSubtitles
+import com.tuvima.library.core.SubtitleTrack
 import com.tuvima.library.core.DownloadRecord
 import com.tuvima.library.core.DownloadState
 import com.tuvima.library.core.OfflineKind
@@ -56,6 +61,18 @@ internal class OfflineStore(val root: File) {
         val file = File(held.filePath ?: return null)
         if (file.parentFile != File(root, "media") || !file.isFile || !file.canRead()) return null
         return held.takeIf { it.totalBytes > 0 && file.length() == it.totalBytes }
+    }
+
+    /** Check once on entering Downloads, off the UI thread. Offer Retry for an incomplete copy.
+     * Never change a row replaced while inspecting the file, or treat an expired copy as resumable. */
+    fun checkStoredMedia(nowMs: Long) {
+        for (held in snapshot()) {
+            if (held.kind != OfflineKind.Variant || !held.isComplete || OfflineLogic.isExpired(held, nowMs)) continue
+            if (localMedia(held.assetId, nowMs) != null) continue
+            updateTransient(held.assetId) {
+                if (it != held) it else it.copy(state = DownloadState.Failed, error = "The saved file is missing or incomplete.")
+            }
+        }
     }
 
     /** The finished local copy of a kept photo (its View item id), or null when this phone has none to read. */
@@ -231,14 +248,67 @@ internal class OfflineStore(val root: File) {
 
     fun mediaFile(variantId: String, extension: String): File = File(File(root, "media"), "$variantId.$extension")
 
+    // Slot names are local to this variant. Neither a language nor a delivery address becomes a file name.
+    private fun subtitleFile(media: File, slot: Int) = File(media.parentFile, "${media.name}.$slot.vtt")
+
+    /** Called inside update() just before publishing Complete. Optional captions cannot crowd out the media. */
+    fun saveSubtitles(
+        record: DownloadRecord,
+        tracks: List<Pair<SubtitleTrack, ByteArray>>,
+        capBytes: Long,
+    ): List<OfflineSubtitle> {
+        if (tracks.isEmpty()) return emptyList()
+        val media = File(record.filePath ?: return emptyList())
+        if (media.parentFile != File(root, "media")) return emptyList()
+        val others = snapshot().filterNot { it.assetId == record.assetId }
+        var committed = OfflineLogic.committedBytes(others) + media.length()
+        val reserved = OfflineStorageLogic.stillToCome(others, record.assetId)
+        return buildList {
+            for ((track, data) in tracks.take(OfflineSubtitles.MAX_TRACKS)) {
+                val bytes = data.size.toLong()
+                if (!OfflineLogic.canQueue(committed, capBytes, bytes) ||
+                    !OfflineStorageLogic.fitsFreeSpace(root.usableSpace, bytes, reserved)) continue
+                val file = subtitleFile(media, size)
+                try {
+                    file.writeBytes(data)
+                    add(OfflineSubtitle(track.language, track.displayName, track.isForced, bytes))
+                    committed += bytes
+                } catch (_: IOException) {
+                    file.delete()
+                }
+            }
+        }
+    }
+
+    /** Only attach intact sidecars to the file already checked by localMedia. */
+    fun localSubtitles(record: DownloadRecord): List<SubtitleTrack> {
+        val media = File(record.filePath ?: return emptyList())
+        if (media.parentFile != File(root, "media")) return emptyList()
+        return record.subtitles.mapIndexedNotNull { slot, track ->
+            val file = subtitleFile(media, slot)
+            if (!file.isFile || !file.canRead() || file.length() != track.bytes) return@mapIndexedNotNull null
+            SubtitleTrack(slot, track.language, "webvtt", track.label, false, track.forced, file.toURI().toString())
+        }
+    }
+
     fun artworkFile(assetId: String): File = File(File(root, "art"), "$assetId.img")
 
     /** Where the 2048 px preview of a kept photo is stored. */
     fun photoFile(itemId: String): File = File(File(root, "photos"), "$itemId.jpg")
 
-    /** Deletes the media (finished or partial) and the saved artwork of a download. */
+    /** Remove the media and its text tracks together, also when replacing the variant. */
+    fun deleteMedia(record: DownloadRecord) {
+        record.filePath?.let {
+            val media = File(it)
+            if (media.parentFile == File(root, "media")) {
+                repeat(OfflineSubtitles.MAX_TRACKS) { slot -> subtitleFile(media, slot).delete() }
+            }
+            media.delete()
+        }
+    }
+
     fun deleteFiles(record: DownloadRecord) {
-        record.filePath?.let { File(it).delete() }
+        deleteMedia(record)
         record.artworkPath?.let { File(it).delete() }
     }
 
@@ -313,6 +383,18 @@ internal class OfflineStore(val root: File) {
             queuedAtMs = json.optLong("queued_at_ms"),
             kind = OfflineKind.fromWire(json.readString("kind")),
             workId = json.readString("work_id"),
+            chapters = json.optJSONArray("chapters")?.let { list ->
+                List(list.length()) { list.optJSONObject(it) }.mapNotNull { row ->
+                    val start = row?.readDouble("start") ?: return@mapNotNull null
+                    Chapter(row.optInt("index"), row.optString("title"), start, row.readDouble("end"))
+                }
+            }.orEmpty(),
+            subtitles = json.optJSONArray("subtitles")?.let { list ->
+                List(minOf(list.length(), OfflineSubtitles.MAX_TRACKS)) { slot ->
+                    val row = list.optJSONObject(slot) ?: JSONObject()
+                    OfflineSubtitle(row.readString("language"), row.readString("label"), row.optBoolean("forced"), row.optLong("bytes"))
+                }
+            }.orEmpty(),
         )
     }
 
@@ -436,6 +518,18 @@ internal class OfflineStore(val root: File) {
         .put("queued_at_ms", record.queuedAtMs)
         .put("kind", record.kind.wire)
         .putOpt("work_id", record.workId)
+        .put("chapters", JSONArray().also { array ->
+            record.chapters.forEach {
+                array.put(JSONObject().put("index", it.index).put("title", it.title)
+                    .put("start", it.startSeconds).putOpt("end", it.endSeconds))
+            }
+        })
+        .put("subtitles", JSONArray().also { array ->
+            record.subtitles.forEach {
+                array.put(JSONObject().putOpt("language", it.language).putOpt("label", it.label)
+                    .put("forced", it.forced).put("bytes", it.bytes))
+            }
+        })
 
     private fun progressToJson(entry: OfflineProgressEntry): JSONObject = JSONObject()
         .put("asset_id", entry.assetId)

@@ -127,6 +127,18 @@ run with `gradle :core:testDebugUnitTest`. They use plain JUnit and cover logic 
 framework; wire-shape parsing uses the Android JSON classes (the `android-json` test dependency) and the Find another
 readers are covered by JVM unit tests against sample answers.
 
+New Android phone downloads keep the audio manifest's chapter times with the file. The audiobook player uses those times for chapter navigation,
+the chapter timeline and end-of-chapter sleep without requesting the chapter list again. Older copies can still read chapters when connected.
+For mobile video, the phone tries up to two distinct caption delivery URLs, with default and forced tracks first. It keeps only the paired
+Engine's WebVTT responses (up to 1 MiB each, within the storage limit), including text converted by the Engine from embedded tracks.
+Audio & subtitles lists the supported tracks the player finds. This does not package an arbitrary language selection, bitmap subtitles or extra audio.
+Missing captions do not block video. Download again to get these additions for older copies.
+
+Downloads checks finished media files when opened and offers Retry for missing or incomplete bytes. The player repeats the check on Play.
+A length check cannot prove a device will decode the file. A paused seek, including a rewind to zero, is saved separately from startup
+position reports. On reconnect the phone only acknowledges the position it sent. Conflicting revisions still use the Engine's timestamp rules,
+so devices with incorrect clocks can disagree about which action was last.
+
 Run `gradle :mobile:testDebugUnitTest` for the phone's offline store. These tests reopen temporary profile folders after
 a pause, seek or sync, including a rewind to zero and a competing update from another device. They check the stored bytes,
 bookmark queue and resume position. Playback, interruptions and Bluetooth routing still need a device.

@@ -61,6 +61,8 @@ data class DownloadRecord(
     val kind: OfflineKind = OfflineKind.Variant,
     /** The Engine's work id (the Details page id), kept so bookmarks of a downloaded title can be read and saved offline. Null when not known. */
     val workId: String? = null,
+    val chapters: List<Chapter> = emptyList(),
+    val subtitles: List<OfflineSubtitle> = emptyList(),
 ) {
     val isComplete: Boolean get() = state == DownloadState.Complete
     val isPhoto: Boolean get() = kind == OfflineKind.Photo
@@ -210,7 +212,7 @@ object OfflineLogic {
 
     /** Bytes the downloads hold or have reserved: what is on disk, and for unfinished ones the size still to come. */
     fun committedBytes(records: List<DownloadRecord>): Long = records.sumOf { record ->
-        if (record.isComplete) record.bytesDone.coerceAtLeast(0L)
+        if (record.isComplete) record.bytesDone.coerceAtLeast(0L) + record.subtitles.sumOf { it.bytes }
         else maxOf(record.bytesDone, record.totalBytes).coerceAtLeast(0L)
     }
 
