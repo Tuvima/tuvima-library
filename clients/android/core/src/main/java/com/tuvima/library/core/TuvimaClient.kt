@@ -332,6 +332,7 @@ class TuvimaClient(
             conversionReason = json.optionalString("conversionReason")?.takeIf(String::isNotBlank),
             mediaType = json.optionalString("mediaType"),
             videoFacts = parsePlaybackTechnical(json),
+            playbackRung = json.optJSONObject("playbackPath")?.optionalString("rung"),
         )
     }
 

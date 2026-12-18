@@ -44,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +69,7 @@ import com.tuvima.library.core.TvPanel
 import com.tuvima.library.core.TvPanelFocus
 import com.tuvima.library.core.TvPanelId
 import com.tuvima.library.core.TvPlayerLogic
+import com.tuvima.library.core.TvPlayerWords
 import com.tuvima.library.core.TvRepeatMode
 import com.tuvima.library.core.TvRow
 import com.tuvima.library.core.TvSegment
@@ -101,6 +103,7 @@ data class TvPlayerScreenState(
     val tools: List<TvTool> = emptyList(),
     val selectedTool: String? = null,
     val playing: Boolean = false,
+    val finish: String? = null,
     val timeline: TvTimeline = TvTimeline("0:00", "", 0.0),
     val ticks: List<Double> = emptyList(),
     val panel: TvPanel? = null,
@@ -212,7 +215,7 @@ private fun VideoControls(state: TvPlayerScreenState, loader: TvImageLoader) {
             TitleBlock(state, pausedDetails, Modifier.align(Alignment.BottomStart))
         }
         if (showControls && !panelOpen) {
-            TimelineRow(state.timeline, state.ticks, state.focus.zone == TvZone.Timeline && state.overlayVisible, Modifier.align(Alignment.BottomCenter))
+            TimelineRow(state.timeline, state.finish, state.ticks, state.focus.zone == TvZone.Timeline && state.overlayVisible, Modifier.align(Alignment.BottomCenter))
         }
         if (showControls) {
             TransportRow(state.transport, state.repeat, state.focus, panelOpen, Modifier.align(Alignment.BottomCenter))
@@ -253,9 +256,9 @@ private fun TitleBlock(state: TvPlayerScreenState, pausedDetails: Boolean, modif
 }
 
 @Composable
-private fun TimelineRow(timeline: TvTimeline, ticks: List<Double>, focused: Boolean, modifier: Modifier) {
+private fun TimelineRow(timeline: TvTimeline, finish: String?, ticks: List<Double>, focused: Boolean, modifier: Modifier) {
     Row(
-        modifier.fillMaxWidth().padding(start = px(96), end = px(96), bottom = px(300)),
+        modifier.fillMaxWidth().padding(start = px(96), end = px(96), bottom = px(300)).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(px(24)),
     ) {
@@ -277,7 +280,7 @@ private fun TimelineRow(timeline: TvTimeline, ticks: List<Double>, focused: Bool
                     .then(if (focused) Modifier.border(px(6), Glow, CircleShape) else Modifier),
             )
         }
-        Text(timeline.left, color = Secondary, fontSize = fs(26))
+        Text(listOfNotNull(timeline.left, finish).joinToString(TvPlayerWords.SEP), color = Secondary, fontSize = fs(26))
     }
 }
 
@@ -440,7 +443,7 @@ private fun NowPlaying(state: TvPlayerScreenState, loader: TvImageLoader) {
                 }
             }
         }
-        TimelineRow(state.timeline, state.ticks, state.focus.zone == TvZone.Timeline, Modifier.align(Alignment.BottomCenter).padding(end = if (panelOpen) px(700) else 0.dp))
+        TimelineRow(state.timeline, state.finish, state.ticks, state.focus.zone == TvZone.Timeline, Modifier.align(Alignment.BottomCenter).padding(end = if (panelOpen) px(700) else 0.dp))
         TransportRow(state.transport, state.repeat, state.focus, panelOpen, Modifier.align(Alignment.BottomCenter))
         ToolRow(state.tools, state.selectedTool, state.focus, panelOpen, Modifier.align(Alignment.BottomCenter))
     }

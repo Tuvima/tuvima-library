@@ -21,6 +21,7 @@ struct TVPlayerScreenState: Equatable {
     var tools: [PlayerControl] = []
     var selectedTool: String?
     var playing = false
+    var finish: String?
     var timeline = PlayerTimeline(elapsed: "0:00", left: "", fraction: 0, start: 0, end: nil)
     var ticks: [Double] = []
     var panel: TVPanel?
@@ -608,13 +609,20 @@ final class TVPlayerController: ObservableObject {
             kind: kind, hasEpisodes: !show.all.isEmpty, canBookmark: canBookmark, hasChapters: !chapters.isEmpty, inRoom: inRoom,
             chat: chatOffered
         )
-        focus = focus.kept(transportCount: next.transport.count, toolCount: next.tools.count, panelOpen: panelID != nil)
+        focus = focus.kept(
+            transportCount: next.transport.count, previousTools: screen.tools, tools: next.tools, panelOpen: panelID != nil
+        )
         next.focus = focus
         next.overlayVisible = overlayVisible || !kind.isVideo
         next.selectedTool = panelID?.tool
         next.timeline = Chapters.timeline(
             chapters, position: at, duration: length, wholeBook: device.timelineWholeBook ?? false
         )
+        next.finish = TVPlayerLogic.finishTime(
+            position: at, duration: manifest?.hlsStatus == "streaming" ? manifest?.durationSeconds : length,
+            rate: Double(player.rate),
+            playing: next.overlayVisible && wantsPlay && !ended && seekTarget == nil && player.timeControlStatus == .playing
+        ).map(TVPlayerLogic.finishLabel)
         next.ticks = BookmarkRules.ticks(
             bookmarks, timeline: next.timeline, show: device.showBookmarksOnTimeline ?? true
         )

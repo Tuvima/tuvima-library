@@ -229,16 +229,29 @@ object TvDevice {
 // ---- playback information ----
 
 object TvPlaybackInformation {
-    /** The lines of the Playback information view: the picture, the sound, how it is delivered and the connection. */
+    /** Manifest facts describe the source. Only active decoder formats describe the delivered tracks. */
     fun lines(manifest: PlaybackManifest?, videoHeight: Int, videoMime: String?, audioMime: String?, channels: Int): List<Pair<String, String>> {
         val sep = TvPlayerWords.SEP
         val lines = mutableListOf<Pair<String, String>>()
+        manifest?.videoFacts?.let { source ->
+            val picture = listOfNotNull(source.height?.takeIf { it > 0 }?.let { "${it}p" }, source.videoCodec?.uppercase())
+                .filter { it.isNotBlank() }.joinToString(sep)
+            if (picture.isNotEmpty()) lines += "Source video" to picture
+            source.audioCodec?.takeIf { it.isNotBlank() }?.let { lines += "Source audio" to it.uppercase() }
+        }
+        val delivery = when (manifest?.playbackRung) {
+            "direct" -> "Direct play"
+            "repackage" -> "Repackaged"
+            "convert-sound" -> "Audio converted"
+            "encode-picture" -> "Video re-encoded"
+            else -> null
+        }
+        if (delivery != null) lines += "Delivery" to delivery
         val video = listOf(if (videoHeight > 0) "${videoHeight}p" else "", codecShort(videoMime)).filter { it.isNotEmpty() }.joinToString(sep)
-        if (video.isNotEmpty()) lines += "Video" to video
+        if (video.isNotEmpty()) lines += "Delivered video" to video
         val audio = listOf(codecShort(audioMime), TvPanels.channelsLabel(channels))
             .filter { it.isNotEmpty() }.joinToString(sep)
-        if (audio.isNotEmpty()) lines += TvPlayerWords.AUDIO to audio
-        if (manifest != null) lines += "Delivery" to if (manifest.recommendedDelivery == "hls") "Converted" else "Direct"
+        if (audio.isNotEmpty()) lines += "Delivered audio" to audio
         return lines
     }
 

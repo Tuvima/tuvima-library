@@ -568,17 +568,29 @@
 
   /* ---- playback information ---- */
 
-  function playbackInfoLines(manifest) {
+  // Project the current item from the actual playback rate and clock.
+  function finishTime(now, position, duration, rate, playing) {
+    if (!playing || !(rate > 0) || !isFinite(rate) || !(position >= 0) || !(duration > position)) { return null; }
+    var end = now + (duration - position) * 1000 / rate;
+    return isFinite(end) && end <= 8640000000000000 ? end : null;
+  }
+
+  function playbackInfoLines(manifest, deliveredHeight) {
     var m = manifest || {};
     var t = m.technical || {};
     var lines = [];
-    var video = [t.height ? t.height + 'p' : '', text(t.videoCodec).toUpperCase()].filter(Boolean).join(SEP);
-    if (video) { lines.push({ label: 'Video', value: video }); }
+    var video = [t.height > 0 ? t.height + 'p' : '', text(t.videoCodec).toUpperCase()].filter(Boolean).join(SEP);
+    if (video) { lines.push({ label: 'Source video', value: video }); }
     var audio = [text(t.audioCodec).toUpperCase(), channelsLabel(t.channels)].filter(Boolean).join(SEP);
-    if (audio) { lines.push({ label: WORDS.audio, value: audio }); }
+    if (audio) { lines.push({ label: 'Source audio', value: audio }); }
     var rung = text(m.playbackPath && m.playbackPath.rung);
-    lines.push({ label: 'Delivery', value: !rung || rung === 'direct' ? 'Direct' : 'Converted' });
-    lines.push({ label: 'Connection', value: text(m.connection && m.connection.path) === 'remote' ? 'Remote' : 'Local' });
+    var paths = { direct: 'Direct play', repackage: 'Repackaged', 'convert-sound': 'Audio converted', 'encode-picture': 'Video re-encoded' };
+    if (Object.prototype.hasOwnProperty.call(paths, rung)) { lines.push({ label: 'Delivery', value: paths[rung] }); }
+    if (deliveredHeight > 0) { lines.push({ label: 'Delivered video', value: deliveredHeight + 'p' }); }
+    var connection = text(m.connection && m.connection.path);
+    if (connection === 'local' || connection === 'remote') {
+      lines.push({ label: 'Connection', value: connection === 'remote' ? 'Remote' : 'Local' });
+    }
     if (t.fileName) { lines.push({ label: 'File', value: text(t.fileName) }); }
     return lines;
   }
@@ -597,6 +609,7 @@
     fill: fill,
     formatTime: formatTime,
     timeLeft: timeLeft,
+    finishTime: finishTime,
     lengthText: lengthText,
     kindOf: kindOf,
     detailLine: detailLine,

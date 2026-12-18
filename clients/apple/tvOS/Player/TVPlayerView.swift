@@ -65,7 +65,8 @@ struct TVPlayerScreen: View {
             return "\(card.heading), \(card.title), \(button)"
         }
         switch state.focus.zone {
-        case .timeline: return "Timeline, \(state.timeline.elapsed)"
+        case .timeline:
+            return ["Timeline", state.timeline.elapsed, state.timeline.left, state.finish].compactMap { $0 }.joined(separator: ", ")
         case .transport:
             guard state.transport.indices.contains(state.focus.transportIndex) else { return state.title }
             let control = state.transport[state.focus.transportIndex]
@@ -221,7 +222,7 @@ struct TVPlayerOverlay: View {
                 .frame(maxHeight: .infinity)
             }
             .frame(height: 40)
-            Text(state.timeline.left).monospacedDigit()
+            Text([state.timeline.left, state.finish].compactMap { $0 }.joined(separator: " · ")).monospacedDigit()
         }
         .font(.system(size: 26))
         .foregroundStyle(C.secondary)
