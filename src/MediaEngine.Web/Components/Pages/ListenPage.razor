@@ -1,3 +1,4 @@
+@using MediaEngine.Web.Services.Navigation
 @page "/listen/music/playlists/{CollectionId:guid}"
 @page "/listen/music/playlists/system/{PlaylistKey}"
 @using Microsoft.AspNetCore.Components.Forms
@@ -54,11 +55,10 @@ else
                                          OnNavigate="NavigateRailLink" />
 
                 <section class="listen-rail__section" @onclick:stopPropagation="true" @ref="_playlistRailRoot">
+                    <CollectionRailGroup StorageKey="@($"playlists-{_activeProfileId:D}")" Label="@L["Glossary_Playlists"].Value" LabelId="listen-playlists">
+                    <Heading Context="heading">
                     <div class="listen-rail__section-heading" data-song-drop="new-playlist" @ondragover:preventDefault="true" @ondrop="DropSongsOnNewPlaylist">
-                        <AppRowButton Bare Type="button" Class="listen-rail__section-toggle" aria-expanded="@_playlistsExpanded" OnClick="@(() => _playlistsExpanded = !_playlistsExpanded)">
-                            <span>@L["Glossary_Playlists"]</span>
-                            <AppMaterialIcon Icon="@(_playlistsExpanded ? AppMaterialIcons.Outlined.ExpandLess : AppMaterialIcons.Outlined.ExpandMore)" Class="tl-u-font-size-18px" />
-                        </AppRowButton>
+                        @heading
                         <AppOverflowMenu Icon="@AppMaterialIcons.Outlined.Add"
                                          AriaLabel="@L["ListenPage_AddPlaylist"].Value"
                                          Size="AppControlSize.Compact"
@@ -74,8 +74,8 @@ else
                         </AppOverflowMenu>
                     </div>
 
-                    @if (_playlistsExpanded)
-                    {
+                    </Heading>
+                    <Editor>
                         @if (_creatingPlaylistInline)
                         {
                             @* The name box has a Create button and closes on Escape or when the focus leaves it (issue 1200). *@
@@ -83,6 +83,8 @@ else
                                              OnCreate="CreatePlaylistNamedAsync"
                                              OnCancel="CancelPlaylistInlineCreate" />
                         }
+                    </Editor>
+                    <ChildContent>
                         @foreach (var item in ListenPinnedPlaylistItems)
                         {
                             <a @key="item.Route" href="@item.Route" target="_top" data-enhance-nav="false" class='@($"listen-rail__item {(IsRouteActive(item.Route) ? " is-active" : null)}")' aria-current="@(IsRouteActive(item.Route) ? "page" : null)" @onclick="@(() => NavigateRailLink(item.Route))" @onclick:preventDefault="true">
@@ -91,10 +93,11 @@ else
                             </a>
                         }
 
-                        @foreach (var playlist in PlaylistCollections)
+                        @{ var shown = PlaylistCollections; }
+                        @foreach (var playlist in shown)
                         {
                             var playlistRoute = $"/listen/music/playlists/{playlist.Id}";
-                            <div class="listen-rail__playlist-row @(playlist.Id == _draggingPlaylistId ? "is-dragging" : null)"
+                            <div @key="playlist.Id" class="listen-rail__playlist-row @(playlist.Id == _draggingPlaylistId ? "is-dragging" : null)"
                                  data-playlist-reorder-row="@playlist.Id"
                                  @ondragover:preventDefault="true"
                                  @ondrop="@(() => DropPlaylistReorderAsync(playlist.Id))">
@@ -111,10 +114,14 @@ else
                                     {
                                         <AppMaterialIcon Icon="@PlaylistIconFor(playlist)" Class="tl-u-font-size-18px" />
                                     }
-                                    <span>@playlist.Name</span>
+                                    <span title="@playlist.Name">@playlist.Name</span>
                                     @if (!CanAcceptPlaylistItems(playlist))
                                     {
                                         <AppChip Text="@L["Common_Smart"].Value" />
+                                    }
+                                    else
+                                    {
+                                        <small>@playlist.ItemCount</small>
                                     }
                                 </a>
                                 <PlaylistActionsMenu Playlist="@playlist"
@@ -122,21 +129,21 @@ else
                                                      OnRename="RenameActivePlaylistAsync"
                                                      OnEditDetails="EditActivePlaylistDetailsAsync"
                                                      OnDuplicate="DuplicatePlaylistAsync"
-                                                     OnTogglePin="TogglePlaylistPinAsync"
                                                      OnDelete="BeginPlaylistDeleteAsync"
                                                      OnMoveUp="MovePlaylistUpAsync"
                                                      OnMoveDown="MovePlaylistDownAsync"
-                                                     CanMoveUp="@CanMovePlaylist(playlist, -1)"
-                                                     CanMoveDown="@CanMovePlaylist(playlist, 1)"
+                                                     CanMoveUp="@(ListenPlaylistOrderState.CanMoveWithinGroup(shown, playlist.Id, -1))"
+                                                     CanMoveDown="@(ListenPlaylistOrderState.CanMoveWithinGroup(shown, playlist.Id, 1))"
                                                      Class="listen-rail__more-menu" />
                             </div>
                         }
 
-                        @* See all opens the Playlists page of tiles with every playlist (spec listen-playlists WP3). *@
+                    </ChildContent>
+                    </CollectionRailGroup>
+                    @* See all opens the Playlists page of tiles with every playlist (spec listen-playlists WP3). *@
                         <a href="@PlaylistsRoute" target="_top" data-enhance-nav="false" class='@($"listen-rail__item listen-rail__see-all {(IsRouteActive(PlaylistsRoute) ? " is-active" : null)}")' aria-current="@(IsRouteActive(PlaylistsRoute) ? "page" : null)" @onclick="@(() => NavigateRailLink(PlaylistsRoute))" @onclick:preventDefault="true">
                             <span>@L["PlaylistTiles_SeeAll"]</span>
                         </a>
-                    }
                 </section>
             </div>
         </aside>
@@ -497,7 +504,6 @@ else
                                              OnRename="RenameActivePlaylistAsync"
                                              OnEditDetails="EditActivePlaylistDetailsAsync"
                                              OnDuplicate="DuplicatePlaylistAsync"
-                                             OnTogglePin="TogglePlaylistPinAsync"
                                              OnDelete="BeginPlaylistDeleteAsync"
                                              Class="listen-playlist-menu" />
                     }

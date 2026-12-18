@@ -80,6 +80,7 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddTuvimaUpkeepArea();
         services.AddSingleton<ITextTrackExportService, TextTrackExportService>();
         services.AddSingleton<ICollectionRepository, CollectionRepository>();
+        services.AddSingleton<MediaEngine.Storage.CollectionPresentationRepository>();
         services.AddSingleton<IPlaylistRepository, PlaylistRepository>();
         services.AddSingleton<ICollectionPlacementRepository, CollectionPlacementRepository>();
         services.AddSingleton<ICollectionListRepository, CollectionListRepository>();

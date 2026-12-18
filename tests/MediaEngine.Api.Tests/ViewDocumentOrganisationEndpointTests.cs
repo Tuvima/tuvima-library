@@ -253,6 +253,7 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
             (HttpMethod.Get, "/view/preferences/documents-pictures", null),
             (HttpMethod.Put, "/view/preferences/documents-pictures", JsonContent.Create(new ViewDocumentsPicturesDto(true))),
             (HttpMethod.Put, $"/view/galleries/{savedView:D}/shares", JsonContent.Create(new ViewGallerySharesRequest([]))),
+            (HttpMethod.Post, "/view/galleries/preview", JsonContent.Create(new ViewGalleryPreviewRequest(DocumentViewRule()))),
             (HttpMethod.Post, "/view/galleries", JsonContent.Create(new ViewGalleryRequest("Saved", ViewGalleryKind.Smart, SmartRuleJson: DocumentViewRule()))),
             (HttpMethod.Get, $"/view/galleries/{savedView:D}", null),
             (HttpMethod.Put, $"/view/galleries/{savedView:D}", JsonContent.Create(new ViewGalleryRequest("Renamed", ViewGalleryKind.Smart, SmartRuleJson: DocumentViewRule()))),
@@ -567,6 +568,28 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         Assert.DoesNotContain(seen!.Tags, tag => tag.Name == "Fourth");
     }
 
+    [Fact]
+    public async Task GalleryReorderRequiresTheCurrentOwnedSetAndSkipsSavedViews()
+    {
+        var alice = await CreatePerson("StandardUser");
+        var bob = await CreatePerson("StandardUser");
+        _actor.Current = alice.Authority;
+        var first = await PostAsync<ViewGalleryDto>("/view/galleries", new ViewGalleryRequest("A", ViewGalleryKind.Manual));
+        var second = await PostAsync<ViewGalleryDto>("/view/galleries", new ViewGalleryRequest("B", ViewGalleryKind.Manual, SortOrder: 1));
+        var saved = await PostAsync<ViewGalleryDto>("/view/galleries", new ViewGalleryRequest("Saved", ViewGalleryKind.Smart, SmartRuleJson: DocumentViewRule(), SortOrder: 9));
+        var move = new ViewGalleryOrderRequest([first.Id, second.Id], [second.Id, first.Id]);
+        _actor.Current = bob.Authority;
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.PostAsJsonAsync("/view/galleries/order", move)).StatusCode);
+        _actor.Current = alice.Authority;
+        Assert.Equal(move.OrderedIds, (await PostAsync<ViewGalleryOrderDto>("/view/galleries/order", move)).OrderedIds);
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.PostAsJsonAsync("/view/galleries/order", move)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsJsonAsync("/view/galleries/order",
+            new ViewGalleryOrderRequest(move.OrderedIds, [first.Id, first.Id]))).StatusCode);
+        var owned = (await _client.GetFromJsonAsync<ViewGalleryListResponse>("/view/galleries"))!.Owned;
+        Assert.Equal(new[] { second.Id, first.Id, saved.Id }, owned.Select(item => item.Id));
+        Assert.Equal(9, owned.Last().SortOrder);
+    }
+
     private static string DocumentViewRule(params (string Field, string Op, string Value)[] more) =>
         ViewSmartGalleryRules.Serialize(CollectionRuleDefinition.SingleGroup(
         [
@@ -597,6 +620,36 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         var acme = catalogue!.Correspondents.Single(item => item.Name == "Acme").Id;
         var tax = catalogue.Tags.Single().Id;
         var rule = DocumentViewRule(("tags", "all", tax.ToString("D")), ("correspondent", "eq", acme.ToString("D")), ("document_date", "within", "last_30_days"));
+        var preview = await PostAsync<ViewGalleryPreviewDto>("/view/galleries/preview", new ViewGalleryPreviewRequest(rule));
+        Assert.Equal(1, preview.Count);
+        Assert.Equal(invoice, Assert.Single(preview.Samples!).Id);
+        Assert.Empty((await _client.GetFromJsonAsync<ViewGalleryListResponse>("/view/galleries"))!.Owned);
+        var globex = catalogue.Correspondents.Single(item => item.Name == "Globex").Id;
+        var invoiceType = catalogue.DocumentTypes.Single(item => item.Name == "Invoice").Id;
+        var letterType = catalogue.DocumentTypes.Single(item => item.Name == "Letter").Id;
+        var multi = $"/view/assets?scope=mine&kind=document&correspondent={acme}&correspondent={globex}&docType={invoiceType}&docType={letterType}";
+        Assert.Equal(2, (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>(multi))!.Items.Count);
+        foreach (var order in new[] { "", "&sort=added" })
+        {
+            var url = multi + "&limit=1" + order;
+            var first = (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>(url))!;
+            Assert.Null(first.PreviousCursor);
+            var last = (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>(url + "&cursor=" + Uri.EscapeDataString(first.NextCursor!)))!;
+            Assert.Null(last.NextCursor);
+            Assert.NotEqual(Assert.Single(first.Items).Id, Assert.Single(last.Items).Id);
+            var back = (await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>(url + "&cursor=" + Uri.EscapeDataString(last.PreviousCursor!)))!;
+            Assert.Equal(first.Items[0].Id, Assert.Single(back.Items).Id);
+            Assert.Null(back.PreviousCursor);
+            Assert.Equal(first.NextCursor, back.NextCursor);
+        }
+        var index = await _client.GetFromJsonAsync<ViewTimelineIndexDto>("/view/assets/timeline-index?scope=mine&kind=document");
+        Assert.Equal(2, index!.Buckets.Sum(bucket => bucket.AssetCount));
+        var before = index.Buckets.Min(bucket => bucket.EarliestAt).AddDays(-1).UtcDateTime.ToString("O");
+        var filtered = await _client.GetFromJsonAsync<ViewTimelineIndexDto>($"/view/assets/timeline-index?scope=mine&kind=document&to={before}");
+        Assert.Empty(filtered!.Buckets);
+        var withTags = multi + $"&tag={tax}&tag={Guid.NewGuid()}";
+        Assert.Empty((await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>(withTags))!.Items);
+        Assert.Equal(invoice, Assert.Single((await _client.GetFromJsonAsync<ViewAssetTimelinePageDto>(withTags + "&anyTag=true"))!.Items).Id);
         var view = await PostAsync<ViewGalleryDto>("/view/galleries", new ViewGalleryRequest("Recent tax invoices", ViewGalleryKind.Smart, SmartRuleJson: rule));
         Assert.True(ViewSmartGalleryRules.IsDocumentView(view.SmartRuleJson));
         // The shelf counts what it matches right now.
@@ -1866,6 +1919,8 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         ["POST /view/document-types"] = Refused,
         ["POST /view/documents/bulk"] = Refused,
         ["POST /view/items/edit"] = Covers("AProfileWithoutDocumentsCannotEditADocumentWithTheOneSave", "/view/items/edit"),
+        ["POST /view/galleries/preview"] = Refused,
+        ["POST /view/galleries/order"] = Covers(nameof(GalleryReorderRequiresTheCurrentOwnedSetAndSkipsSavedViews), "/view/galleries/order"),
         ["POST /view/galleries"] = Covers(GalleryWrite, "PostAsJsonAsync(\"/view/galleries\""),
         ["POST /view/galleries/{id:guid}/items"] = Covers(GalleryWrite, "PostAsJsonAsync($\"/view/galleries/{gallery.Id:D}/items\""),
         ["POST /view/items/{id:guid}/archive"] = Covers(Lifecycle, "/archive"),

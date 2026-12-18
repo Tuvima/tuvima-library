@@ -251,7 +251,19 @@ public sealed class ViewAssetQueryService(ILocalAssetRepository assets) : IViewA
             plan.AddedByProfileIds,
             IncludeMissing: plan.IncludeMissing,
             OnThisDay: plan.OnThisDay,
-            SourceIds: plan.SourceIds), ct);
+            SourceIds: plan.SourceIds, Newer: plan.Newer), ct);
+        // A backwards seek reads the nearest newer rows first. Publish both boundaries in display order.
+        if (!documentSorted && page.Items.Count > 0)
+        {
+            string? Position(LocalAssetDto item) => plan.SortByAddedAt
+                ? ViewAddedCursor.Encode(item)
+                : ViewTimelineCursorCodec.Encode(new(item.CapturedAt ?? item.CreatedAt, item.Id));
+            var hasOlder = plan.Newer || page.HasMore;
+            var hasNewer = plan.Newer ? page.HasMore : cursor is not null || plan.AddedBefore.HasValue || plan.AnchorBefore.HasValue;
+            return Task.FromResult(new ViewAssetTimelinePageDto(page.Items,
+                hasOlder ? Position(page.Items[^1]) : null, hasOlder,
+                PreviousCursor: hasNewer ? "newer:" + Position(page.Items[0]) : null));
+        }
         return Task.FromResult(new ViewAssetTimelinePageDto(
             page.Items,
             plan.SortByAddedAt ? null
@@ -268,6 +280,7 @@ public sealed class ViewAssetQueryService(ILocalAssetRepository assets) : IViewA
         var buckets = assets.QueryTimelineIndex(new LocalAssetTimelineQuery(
             plan.Scope.LibraryIds,
             Search: plan.Search,
+            From: plan.From, To: plan.To,
             MediaKinds: plan.MediaKinds,
             FavoritesOnly: plan.FavoritesOnly,
             IncludeHidden: plan.IncludeHidden,

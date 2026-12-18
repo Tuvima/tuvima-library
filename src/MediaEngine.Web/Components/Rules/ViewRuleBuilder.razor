@@ -13,9 +13,13 @@
                    SecondarySortDirectionChanged="@SecondarySortDirectionChanged"
                    Changed="@Changed"
                    Density="@Density"
+                   ShowSort="@ShowSort"
+                   PreviewChanged="@PreviewChanged"
                    PreviewLoader="@PreviewLoader" />
 
 @code {
+    [Parameter] public bool ShowSort { get; set; } = true;
+    [Parameter] public EventCallback<CollectionPreviewResult?> PreviewChanged { get; set; }
     /// <summary>The fields on offer. View's own list unless the Vault's narrower list is passed.</summary>
     [Parameter] public RuleBuilderCatalog? Catalog { get; set; }
     [Parameter, EditorRequired] public CollectionRuleDefinitionViewModel Definition { get; set; } = new();

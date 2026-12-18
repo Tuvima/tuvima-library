@@ -1,0 +1,13 @@
+.gallery-preview {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--tl-space-1);
+    margin-top: var(--tl-space-2);
+}
+
+.gallery-preview img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: var(--tl-radius-sm);
+}

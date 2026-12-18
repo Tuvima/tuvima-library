@@ -220,7 +220,7 @@ public sealed class ViewLibrarySurfaceTests
         Assert.Contains("ViewGalleryKind.Manual", shell, StringComparison.Ordinal);
         Assert.Contains("ViewGalleryKind.Smart", galleries, StringComparison.Ordinal);
         Assert.Contains("<ViewRuleBuilder", galleryPanel, StringComparison.Ordinal);
-        Assert.Contains(".Take(12)", shell, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Take(12)", shell, StringComparison.Ordinal);
         Assert.Contains("new ManualGalleryNavigationDropTarget", shell, StringComparison.Ordinal);
         Assert.Contains("new NewGalleryNavigationDropTarget", shell, StringComparison.Ordinal);
         Assert.Contains("finally", shell, StringComparison.Ordinal);

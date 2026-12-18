@@ -27,14 +27,26 @@
                 @foreach (var group in NavigationGroups)
                 {
                     <section aria-labelledby="@($"{GroupId(group)}-mobile")">
-                        <div id="@($"{GroupId(group)}-mobile")" class="media-section-shell__mobile-nav-label">@group.Label</div>
+                        <CollectionRailGroup StorageKey="@group.CollectionRailKey" Label="@group.Label"
+                                             LabelId="@($"{GroupId(group)}-mobile")">
+                        <Heading Context="heading">
+                            @if (heading is null)
+                            {
+                                <div id="@($"{GroupId(group)}-mobile")" class="media-section-shell__mobile-nav-label">@group.Label</div>
+                            }
+                            else
+                            {
+                                @heading
+                            }
+                        </Heading>
+                        <ChildContent>
                         @foreach (var item in group.Items)
                         {
                             <a href="@item.Route"
                                class="media-section-shell__mobile-nav-link @(IsOwnRouteActive(item, forceExact: true) ? "is-active" : null)"
                                aria-current="@(IsOwnRouteActive(item, forceExact: true) ? "page" : null)">
                                 <AppMaterialIcon Icon="@item.Icon" aria-hidden="true" />
-                                <span>@item.Label</span>
+                                <span title="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
                                 @if (!string.IsNullOrWhiteSpace(item.Meta))
                                 {
                                     <small>@item.Meta</small>
@@ -57,6 +69,8 @@
                                 }
                             }
                         }
+                        </ChildContent>
+                        </CollectionRailGroup>
                     </section>
                 }
             </div>
@@ -68,12 +82,22 @@
         @foreach (var group in NavigationGroups)
         {
             <section class="media-section-shell__rail-group @(IsFlatTree ? "is-flat" : null)" aria-labelledby="@GroupId(group)">
+                <CollectionRailGroup StorageKey="@group.CollectionRailKey" Label="@group.Label"
+                                     LabelId="@GroupId(group)">
+                <Heading Context="heading">
                 <div class="media-section-shell__rail-heading"
                      data-song-drop="@(group.CreateOptions?.ManualDropTarget is NewPlaylistNavigationDropTarget ? "new-playlist" : group.CreateOptions?.ManualDropTarget is NewGalleryNavigationDropTarget ? "new-gallery" : null)"
                      @ondragover:preventDefault="@(group.CreateOptions?.ManualDropTarget is not null)"
                      @ondrop:preventDefault="@(group.CreateOptions?.ManualDropTarget is not null)"
                      @ondrop="@(() => DropOnCreateGroupAsync(group))">
-                    <div id="@GroupId(group)" class="media-section-shell__rail-label">@group.Label</div>
+                    @if (heading is null)
+                    {
+                        <div id="@GroupId(group)" class="media-section-shell__rail-label">@group.Label</div>
+                    }
+                    else
+                    {
+                        @heading
+                    }
                     @if (group.CreateOptions is { OpensCollectionFlow: true } flowOptions)
                     {
                         <AppIconButton Icon="@AppMaterialIcons.Outlined.Add"
@@ -98,6 +122,8 @@
                         </AppOverflowMenu>
                     }
                 </div>
+                </Heading>
+                <Editor>
                 @if (IsCreating(group))
                 {
                     @* The name box has its own Create button and closes on Escape or when the focus leaves it (issue 1200). *@
@@ -106,6 +132,8 @@
                                      OnCreate="CreateNamedAsync"
                                      OnCancel="CancelCreateAsync" />
                 }
+                </Editor>
+                <ChildContent>
                 @if (FixedColumnTree)
                 {
                     <div class="media-section-shell__tree @(IsFlatTree ? "media-section-shell__tree--flat" : null)">
@@ -137,7 +165,7 @@
                                    @onclick="@(() => NavigateBranch(item))"
                                    @onclick:preventDefault="true">
                                     <AppMaterialIcon Icon="@item.Icon" />
-                                    <span>@item.Label</span>
+                                    <span title="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
                                     @if (!string.IsNullOrWhiteSpace(item.Meta))
                                     {
                                         <span class="media-section-shell__rail-meta @(item.MetaIsNotification ? "media-section-shell__rail-meta--notification" : null)"
@@ -337,7 +365,7 @@
                                        @onclick:preventDefault="true"
                                        aria-current="@(active ? "page" : null)">
                                         <AppMaterialIcon Icon="@item.Icon" />
-                                        <span>@item.Label</span>
+                                        <span title="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
                                         @if (management.IsSmart)
                                         {
                                             <AppChip Text="@L["Common_Smart"].Value" Title="@L["MediaSectionShell_SmartMembershipIsControlledBy"].Value" />
@@ -391,7 +419,7 @@
                            @ondrop="@(() => DropOnNavigationItemAsync(item))"
                            aria-current="@(active ? "page" : null)">
                             <AppMaterialIcon Icon="@item.Icon" />
-                            <span>@item.Label</span>
+                            <span title="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
                             @if (!string.IsNullOrWhiteSpace(item.Meta))
                             {
                                 <span class="media-section-shell__rail-meta @(item.MetaIsNotification ? "media-section-shell__rail-meta--notification" : null)"
@@ -405,6 +433,8 @@
                     }
                 }
                 }
+                </ChildContent>
+                </CollectionRailGroup>
             </section>
         }
         <LibraryStorageSummary Area="@CapacityArea" />
@@ -563,6 +593,14 @@
             return string.Equals(NormalizePathAndQuery(CurrentUri), NormalizePathAndQuery(itemUri), StringComparison.OrdinalIgnoreCase);
         }
 
+        // Most rows cannot match. Avoid scanning the entire navigation once per collection.
+        var currentPath = NormalizePath(CurrentUri);
+        var itemPath = NormalizePath(itemUri);
+        if (item.ActiveRoutes is not { Count: > 0 }
+            && !string.Equals(currentPath, itemPath, StringComparison.OrdinalIgnoreCase)
+            && !currentPath.StartsWith($"{itemPath}/", StringComparison.OrdinalIgnoreCase))
+            return false;
+
         var hasExactShortcut = NavigationGroups
             .SelectMany(group => Flatten(group.Items))
             .Where(candidate => candidate.Exact)
@@ -576,8 +614,6 @@
             return false;
         }
 
-        var currentPath = NormalizePath(CurrentUri);
-        var itemPath = NormalizePath(itemUri);
         if (item.InactiveRoutes is { Count: > 0 } && item.InactiveRoutes.Any(route =>
                 string.Equals(currentPath, route, StringComparison.OrdinalIgnoreCase)
                 || currentPath.StartsWith($"{route}/", StringComparison.OrdinalIgnoreCase)))
@@ -1291,7 +1327,7 @@
         return Task.FromResult(true);
     }
 
-    /// <summary>Save order: replays the staged order to the page one move at a time, then leaves the mode. A move the page refuses stops the rest and leaves the mode too (the page shows why).</summary>
+    /// <summary>Send one snapshot and its replacement so a failed save cannot leave a partial order.</summary>
     private async Task<bool> SaveReorderAsync()
     {
         if (_reorderKind is null || OnNavigationItemReorder is null)
@@ -1305,23 +1341,7 @@
         _reorderBusy = true;
         try
         {
-            var kind = _reorderKind;
-            var itemsById = ManagedItems(kind).GroupBy(item => item.Management!.ContainerId).ToDictionary(group => group.Key, group => group.First());
-            // Rows deleted or added elsewhere while the mode was open are left out, so the replay only touches rows that still exist.
-            var current = _savedOrder.Where(itemsById.ContainsKey).ToList();
-            var target = _stagedOrder.Where(itemsById.ContainsKey).ToList();
-            for (var i = 0; i < Math.Min(target.Count, current.Count); i++)
-            {
-                if (current[i] == target[i])
-                    continue;
-                var moved = itemsById[target[i]];
-                if (!await OnNavigationItemReorder(new(moved, moved.Management!, current[i])))
-                    return false;
-                current.Remove(target[i]);
-                current.Insert(i, target[i]);
-            }
-
-            return true;
+            return await OnNavigationItemReorder(new(_savedOrder.ToArray(), _stagedOrder.ToArray()));
         }
         finally
         {

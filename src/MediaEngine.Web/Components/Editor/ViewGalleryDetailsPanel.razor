@@ -5,6 +5,7 @@
 @using MediaEngine.Web.Services.Editing
 @using MediaEngine.Web.Services.Integration
 @inject IEngineApiClient Api
+@inject ViewMediaGrantService MediaGrants
 @inject UIOrchestratorService Orchestrator
 @inject IStringLocalizer<SharedStrings> L
 
@@ -34,7 +35,34 @@
             </div>
             @if (Gallery.IsSmart)
             {
-                <ViewRuleBuilder Catalog="@(Gallery.IsVault ? VaultRuleCatalog.Instance : null)" Definition="@_rules" DefinitionChanged="RulesChanged" />
+                <ViewRuleBuilder Catalog="@(Gallery.IsVault ? VaultRuleCatalog.Instance : null)" Definition="@_rules" DefinitionChanged="RulesChanged"
+                                 ShowSort="false" PreviewLoader="@(Gallery.IsVault ? null : PreviewAsync)" PreviewChanged="PreviewChanged" />
+                @if (!Gallery.IsVault)
+                {
+                    <small role="status" class="tl-editor-field__hint">
+                        @if (_count is { } count)
+                        {
+                            @L[count == 1 ? "GalleryPreview_One" : "GalleryPreview_Count", count]
+                        }
+                        else if (_unavailable)
+                        {
+                            @L["GalleryPreview_Unavailable"]
+                        }
+                        else if (_rules.AllConditions.Any(ViewGalleryRuleJson.Complete))
+                        {
+                            @L["Common_Loading"]
+                        }
+                    </small>
+                    @if (_thumbnails.Count > 0)
+                    {
+                        <div class="gallery-preview">
+                            @foreach (var source in _thumbnails)
+                            {
+                                <img src="@source" alt="" loading="lazy" />
+                            }
+                        </div>
+                    }
+                }
             }
             else
             {
@@ -78,8 +106,39 @@
             .ToList();
     }
 
+    private IReadOnlyList<string> _thumbnails = [];
+    private int? _count;
+    private bool _unavailable;
+
+    private async Task<CollectionPreviewResult?> PreviewAsync(RuleBuilderPreviewRequest request, CancellationToken token)
+    {
+        var rule = ViewGalleryRuleJson.Serialize(request.Definition);
+        if (rule is null || Gallery.IsVault) return null;
+        var result = await Api.PreviewViewGalleryAsync(new(rule), token);
+        if (result is null) return null;
+        token.ThrowIfCancellationRequested();
+        var profile = await Orchestrator.GetActiveProfileAsync(token);
+        return new CollectionPreviewResult
+        {
+            Count = result.Count,
+            ThumbnailUrls = profile is null ? [] : (result.Samples ?? []).Take(6)
+                .Select(item => "/view-media/" + MediaGrants.Create(profile.Id, item.LibraryId, item.Id, ViewMediaResourceKind.Thumbnail).Value)
+                .ToList()
+        };
+    }
+
+    private void PreviewChanged(CollectionPreviewResult? result)
+    {
+        _thumbnails = result?.ThumbnailUrls ?? [];
+        _count = result?.Count;
+        _unavailable = result is null && _rules.AllConditions.Any(ViewGalleryRuleJson.Complete);
+    }
+
     private void SetSmart(bool value)
     {
+        _thumbnails = [];
+        _count = null;
+        _unavailable = false;
         Gallery.SetSmart(value);
         if (value)
         {
@@ -89,6 +148,9 @@
 
     private Task RulesChanged(CollectionRuleDefinitionViewModel value)
     {
+        _thumbnails = [];
+        _count = null;
+        _unavailable = false;
         _rules = value;
         Gallery.SetRule(ViewGalleryRuleJson.Serialize(value));
         return Task.CompletedTask;

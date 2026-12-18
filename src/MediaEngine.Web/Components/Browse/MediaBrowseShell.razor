@@ -140,6 +140,7 @@
                         <span class="browse-shell__control-label">@L["Common_FilterBy"]</span>
                         <div class="browse-shell__filter-row">
                             <div class="browse-shell__filter-selects">
+                                <AppAdaptiveFilters Enabled="@(!inSheet && (IsMusicTab || IsAudiobookTab))">
                                 @if (GenreFacets.Count > 0 && SupportsFacetFilters)
                                 {
                                      <BrowseMultiSelect Label="@L["Common_Filters"].Value"
@@ -234,6 +235,7 @@
                                                            Class="browse-shell__multi-select browse-shell__multi-select--theme" />
                                      }
                                 }
+                                </AppAdaptiveFilters>
                             </div>
 
                             @if (SupportsFacetFilters)

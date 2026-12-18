@@ -5786,6 +5786,7 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewAssetTim
   NextCursor: System.String | nullability=nullable | accessors=get,init
   HasMore: System.Boolean | nullability=not-null | accessors=get,init
   EditorLimits: MediaEngine.Contracts.LocalAssets.ViewEditorLimitsDto | nullability=nullable | accessors=get,init
+  PreviousCursor: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewAtlasHotspotDto
   Key: System.String | nullability=not-null | accessors=get,init
@@ -5958,6 +5959,9 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewDocument
   FilingState: System.String | nullability=nullable | accessors=get,init
   Fields: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.LocalAssets.ViewDocumentFieldFilterDto> | nullability=nullable | accessors=get,init
   Sort: System.String | nullability=nullable | accessors=get,init
+  CorrespondentIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=nullable | accessors=get,init
+  DocumentTypeIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=nullable | accessors=get,init
+  AnyTag: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewDocumentInboxSummaryDto
   Count: System.Int32 | nullability=not-null | accessors=get,init
@@ -6153,6 +6157,20 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewGalleryL
   Owned: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.LocalAssets.ViewGalleryDto> | nullability=not-null | accessors=get,init
   SharedWithYou: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.LocalAssets.ViewGalleryDto> | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewGalleryOrderDto
+  OrderedIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewGalleryOrderRequest
+  ExpectedIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+  OrderedIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewGalleryPreviewDto
+  Count: System.Int32 | nullability=not-null | accessors=get,init
+  Samples: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.LocalAssets.ViewGallerySampleDto> | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewGalleryPreviewRequest
+  SmartRuleJson: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewGalleryRequest
   Name: System.String | nullability=not-null | accessors=get,init
   Kind: MediaEngine.Domain.PersonalMedia.ViewGalleryKind | nullability=not-null | accessors=get,init
@@ -6161,6 +6179,10 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewGalleryR
   CoverItemId: System.Guid? | nullability=nullable | accessors=get,init
   SortOrder: System.Int32 | nullability=not-null | accessors=get,init
   SoundtrackPlaylistId: System.Guid? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewGallerySampleDto
+  LibraryId: System.Guid | nullability=not-null | accessors=get,init
+  Id: System.Guid | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewGalleryShareDto
   GalleryId: System.Guid | nullability=not-null | accessors=get,init

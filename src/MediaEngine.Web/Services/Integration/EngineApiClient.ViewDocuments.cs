@@ -85,6 +85,8 @@ public sealed partial class EngineApiClient
         AddQuery(query, "lifecycle", options.Lifecycle);
         AddQuery(query, "galleryId", options.GalleryId?.ToString("D"));
         AddDocumentFilterQuery(query, options.Documents);
+        AddAddedByQuery(query, options.AddedBy);
+        AddSourceQuery(query, options.Sources);
         var path = query.Count == 0 ? "/view/documents/export" : $"/view/documents/export?{string.Join('&', query)}";
         try
         {

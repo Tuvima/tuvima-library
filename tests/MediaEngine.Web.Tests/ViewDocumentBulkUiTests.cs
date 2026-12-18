@@ -228,10 +228,11 @@ public sealed class ViewDocumentBulkUiTests : AsyncBunitContext
     public async Task SavingTheCurrentFiltersMakesASmartGalleryThatStaysRelative()
     {
         var cut = RenderLoaded();
-        cut.WaitForAssertion(() => Assert.Contains("Tax (3)", cut.Markup, StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".browse-multi-select")));
+        await ClickAsync(cut, ".browse-multi-select__trigger");
         Assert.Empty(cut.FindAll(".view-documents-saved__save"));
 
-        await ChangeAsync(cut, "input[type=checkbox]", true);
+        await ClickAsync(cut, "[role=menuitemcheckbox]", item => item.TextContent.Trim() == "Tax (3)");
         await ChangeAsync(cut, "select[aria-label='Document date range']", "last_30_days");
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".view-documents-saved__save")));
         await ClickAsync(cut, ".view-documents-saved__save");
@@ -583,6 +584,22 @@ public sealed class ViewDocumentBulkUiTests : AsyncBunitContext
         Assert.NotNull(state.ToDto());
         state.Sort = null;
         Assert.Null(state.ToDto());
+    }
+
+    [Fact]
+    public void MultiSelectsSaveAnyWithinEachFieldAndAllAcrossFields()
+    {
+        var state = new ViewDocumentFilterState();
+        foreach (var ids in new[] { state.CorrespondentIds, state.DocumentTypeIds, state.TagIds })
+            ids.UnionWith([Guid.NewGuid(), Guid.NewGuid()]);
+        var dto = state.ToDto()!;
+        Assert.True(dto.AnyTag);
+        Assert.Equal(2, dto.DocumentTypeIds!.Count);
+        Assert.Equal(2, dto.CorrespondentIds!.Count);
+        var rule = ViewDocumentSavedViews.BuildRuleJson(state, null, new ViewDocumentCatalogueDto([], [], [], []));
+        var definition = ViewSmartGalleryRules.Parse(rule);
+        Assert.Equal("all", Assert.Single(definition.Groups).MatchMode);
+        Assert.Equal(3, definition.AllConditions.Count(c => c.Op == "in" && c.GetEffectiveValues().Length == 2));
     }
 
     [Fact]

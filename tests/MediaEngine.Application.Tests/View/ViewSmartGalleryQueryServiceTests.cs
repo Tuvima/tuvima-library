@@ -48,6 +48,8 @@ public sealed class ViewSmartGalleryQueryServiceTests
         public Task<IReadOnlyList<ViewGallery>> GetSharedWithAsync(Guid profileId, bool includeDocuments = true, CancellationToken ct = default, IReadOnlyCollection<string>? blockedKinds = null) => throw new NotSupportedException();
         public Task<ViewGallery> CreateAsync(CreateViewGalleryCommand command, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ViewGallery?> UpdateAsync(UpdateViewGalleryCommand command, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<(int Count, List<(Guid LibraryId, Guid Id)> Samples)> PreviewMatchesAsync(Guid spaceId, string rule, bool includeDocuments, IReadOnlyCollection<string>? blockedKinds, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> ReorderAsync(Guid ownerId, IReadOnlyList<Guid> expected, IReadOnlyList<Guid> ordered, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> DeleteAsync(Guid galleryId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ViewGalleryItemPage> GetItemsAsync(Guid galleryId, int? afterPosition = null, Guid? afterItemId = null, int limit = 100, bool includeDocuments = true, CancellationToken ct = default, IReadOnlyCollection<string>? blockedKinds = null) => throw new NotSupportedException();
         public Task<AddViewGalleryItemsResult> AddItemsAsync(Guid galleryId, IReadOnlyCollection<Guid> itemIds, IReadOnlyCollection<string>? blockedKinds = null, CancellationToken ct = default) => throw new NotSupportedException();

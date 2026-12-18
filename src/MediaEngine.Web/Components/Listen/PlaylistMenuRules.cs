@@ -10,7 +10,6 @@ public enum PlaylistMenuAction
     Rename,
     EditDetails,
     Duplicate,
-    TogglePin,
     Delete,
 }
 
@@ -23,7 +22,7 @@ public enum PlaylistEditMode
 
 /// <summary>
 /// Which actions the one playlist menu offers for a playlist, so the sidebar, a tile and the playlist's own page all show the same
-/// menu. A hand-made playlist gets Rename, Edit description and cover, Duplicate, Pin to top and Delete; a Smart list adds Edit rules
+/// menu. A hand-made playlist gets Rename, Edit description and cover, Duplicate and Delete; a Smart list adds Edit rules
 /// first and offers Duplicate only when the Engine can copy it (a rule-based list holds no songs of its own to copy). Favorites and the
 /// other built-in lists have no menu. There is no M3U item until that spec is built.
 /// </summary>
@@ -53,7 +52,6 @@ public static class PlaylistMenuRules
             actions.Add(PlaylistMenuAction.Duplicate);
         }
 
-        actions.Add(PlaylistMenuAction.TogglePin);
         actions.Add(PlaylistMenuAction.Delete);
         return actions;
     }

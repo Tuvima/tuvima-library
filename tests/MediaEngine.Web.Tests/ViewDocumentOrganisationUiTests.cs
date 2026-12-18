@@ -57,37 +57,44 @@ public sealed class ViewDocumentOrganisationUiTests : AsyncBunitContext
             .Add(rail => rail.State, state)
             .Add(rail => rail.OnChanged, EventCallback.Factory.Create(this, () => changes++)));
 
-        Assert.Contains("Tax (3)", cut.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("Unused", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains("Acme (2)", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains("Invoice (2)", cut.Markup, StringComparison.Ordinal);
-        // Only choice and yes/no fields are offered as filters.
+        Assert.Equal(3, cut.FindAll("tl-adaptive-filters .browse-multi-select").Count);
         Assert.Contains("Status", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain(">Amount<", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Clear all", cut.Markup, StringComparison.Ordinal);
+        void Select(int index, string label)
+        {
+            cut.FindAll(".browse-multi-select__trigger")[index].Click();
+            var options = cut.FindAll("[role=menuitemcheckbox]");
+            Assert.DoesNotContain(options, row => row.TextContent.Contains("Unused", StringComparison.Ordinal));
+            options.Single(row => row.TextContent.Trim() == label).Click();
+        }
 
-        cut.Find("input[type=checkbox]").Change(true);
+        Select(0, "Tax (3)");
         Assert.Contains(TaxTag, state.TagIds);
-        cut.Find("select[aria-label='Filter by correspondent']").Change(Acme.ToString("D"));
+        Select(1, "Acme (2)");
         Assert.Equal(Acme, state.CorrespondentId);
-        cut.Find("select[aria-label='Filter by document type']").Change(Invoice.ToString("D"));
+        Select(2, "Invoice (2)");
         Assert.Equal(Invoice, state.DocumentTypeId);
         cut.Find("select[aria-label='Filter by Status']").Change("Open");
         Assert.Equal("Open", state.Fields[StatusField]);
+        cut.Find("select[aria-label='Document date range']").Change("custom");
         cut.Find("input[aria-label='Documents dated from']").Change("2026-01-15");
         cut.Find("input[aria-label='Documents dated up to']").Change("2026-02-01");
         Assert.Equal((new DateOnly(2026, 1, 15), new DateOnly(2026, 2, 1)), (state.DateFrom, state.DateTo));
-        Assert.Equal(6, changes);
+        Assert.Equal(7, changes);
 
         var filter = state.ToDto()!;
         Assert.Equal([TaxTag], filter.TagIds);
         Assert.Equal(Acme, filter.CorrespondentId);
         Assert.Equal("Open", Assert.Single(filter.Fields!).Value);
 
-        cut.Find("button.view-documents-filters__clear").Click();
+        cut.Find(".app-active-filter-summary__chip").Click();
+        Assert.Empty(state.TagIds);
+        Assert.Equal(Acme, state.CorrespondentId);
+        cut.Find("button.app-active-filter-summary__clear").Click();
         Assert.False(state.IsActive);
         Assert.Null(state.ToDto());
-        Assert.Equal(7, changes);
+        Assert.Equal(9, changes);
     }
 
     [Fact]

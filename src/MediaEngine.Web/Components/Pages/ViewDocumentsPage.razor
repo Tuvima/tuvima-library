@@ -44,7 +44,7 @@
             }
         </HeaderActions>
         <ChildContent>
-            @if (CanDropFiles && !_uploadsOff) { <ViewDropTarget OnFiles="FilesDroppedAsync" /> }
+            @if (CanDropFiles && !_uploadsOff) { <ViewDropTarget Prompt="@L["ViewDrop_Documents"].Value" Busy="@_dropping" OnFiles="FilesDroppedAsync" /> }
             @if (CanDropFiles && _uploadsOff) { <ViewUploadsNotice Kind="@ViewContentKinds.Documents" Noun="@ViewFolderRules.Noun(ViewContentKinds.Documents, "Documents")" OnFolderAdded="LoadFoldersAsync" /> }
             @if (_loading && !_policyKnown)
             {
@@ -66,7 +66,7 @@
                         {
                             <label class="document-add">
                                 <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Add" /> @L["ViewDocumentsPage_AddDocuments"].Value
-                                <InputFile multiple OnChange="PickDocumentsAsync" aria-label="@L["ViewDocumentsPage_AddDocuments"].Value" />
+                                <InputFile multiple disabled="@_dropping" OnChange="PickDocumentsAsync" aria-label="@L["ViewDocumentsPage_AddDocuments"].Value" />
                             </label>
                         }
                     </QuickFilters>
@@ -470,7 +470,7 @@
     private ViewAssetTimelinePageDto? _page;
     private LocalAssetDto? _active;
     private Guid? _profileId;
-    private bool _loading = true, _loadingMore, _policyKnown, _selectMode, _sheetOpen, _list;
+    private bool _loading = true, _loadingMore, _policyKnown, _selectMode, _sheetOpen, _list = true;
     private string _search = string.Empty;
     private CancellationTokenSource? _searchCts;
     private int _loadVersion;

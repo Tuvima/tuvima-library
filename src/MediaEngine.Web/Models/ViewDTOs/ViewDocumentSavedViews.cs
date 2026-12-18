@@ -30,7 +30,7 @@ public static class ViewDocumentSavedViews
 
     /// <summary>True when there is something worth saving: a filter, or words typed into the search box.</summary>
     public static bool CanSave(ViewDocumentFilterState state, string? search) =>
-        (state.TagIds.Count > 0 || state.CorrespondentId.HasValue || state.DocumentTypeId.HasValue
+        (state.TagIds.Count > 0 || state.CorrespondentIds.Count > 0 || state.DocumentTypeIds.Count > 0
             || state.DateFrom.HasValue || state.DateTo.HasValue || state.DatePreset is not null
             || state.Fields.Count > 0 || state.InboxOnly
             || !string.IsNullOrWhiteSpace(search))
@@ -51,15 +51,23 @@ public static class ViewDocumentSavedViews
         };
         if (state.TagIds.Count > 0)
         {
-            conditions.Add(new() { Field = "tags", Op = "all", Values = state.TagIds.Select(id => id.ToString("D")).ToArray() });
+            conditions.Add(new() { Field = "tags", Op = state.TagIds.Count > 1 ? "in" : "all", Values = state.TagIds.Select(id => id.ToString("D")).ToArray() });
         }
 
-        if (state.CorrespondentId is { } correspondent)
+        if (state.CorrespondentIds.Count > 1)
+        {
+            conditions.Add(new() { Field = "correspondent", Op = "in", Values = state.CorrespondentIds.Select(id => id.ToString("D")).ToArray() });
+        }
+        else if (state.CorrespondentId is { } correspondent)
         {
             conditions.Add(new() { Field = "correspondent", Op = "eq", Value = correspondent.ToString("D") });
         }
 
-        if (state.DocumentTypeId is { } type)
+        if (state.DocumentTypeIds.Count > 1)
+        {
+            conditions.Add(new() { Field = "document_type", Op = "in", Values = state.DocumentTypeIds.Select(id => id.ToString("D")).ToArray() });
+        }
+        else if (state.DocumentTypeId is { } type)
         {
             conditions.Add(new() { Field = "document_type", Op = "eq", Value = type.ToString("D") });
         }

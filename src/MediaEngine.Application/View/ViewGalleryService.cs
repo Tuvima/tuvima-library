@@ -43,6 +43,42 @@ internal sealed class ViewGalleryService(
             (await repository.GetSharedWithAsync(profileId, documents, ct, blocked)).Where(gallery => documents || !ViewAccessChecks.IsDocumentView(gallery)).Select(gallery => ViewContractMapper.ToContract(gallery, blocked, assets)).ToList());
     }
 
+    public async Task<ViewOutcome<ViewGalleryPreviewDto>> PreviewAsync(ViewGalleryPreviewRequest request, CancellationToken ct)
+    {
+        var authority = await identity.ResolveAuthorityAsync(ct);
+        if (authority.ActiveProfileId is not { } profileId) return ViewOutcome.Unauthenticated();
+        var access = await authorization.AuthorizeAsync(authority,
+            new ViewResourceRequest(ViewScopeRequest.Mine, ViewResourceKind.Gallery, null, ViewResourceAction.Manage), ct);
+        if (!access.IsAllowed) return ViewOutcome.Denied(access.Outcome);
+        var documents = await ViewAccessChecks.MayUseDocumentsAsync(authority, preferences, ct);
+        if (!documents && ViewSmartGalleryRules.IsDocumentView(request.SmartRuleJson)) return ViewRefusals.DocumentsRefused();
+        var space = await spaces.GetByOwnerAsync(profileId, ct);
+        if (space is null) return ViewOutcome.Missing();
+        var blocked = await ViewAccessChecks.BlockedKindsAsync(authority, preferences, ct);
+        try
+        {
+            var rule = ViewSmartGalleryRules.Normalize(request.SmartRuleJson);
+            var result = await repository.PreviewMatchesAsync(space.Id, rule, documents, blocked, ct);
+            return new ViewGalleryPreviewDto(result.Count, result.Samples.Select(item => new ViewGallerySampleDto(item.LibraryId, item.Id)).ToList());
+        }
+        catch (ArgumentException error) { return ViewOutcome.BadRequest(error.Message); }
+    }
+
+    public async Task<ViewOutcome<ViewGalleryOrderDto>> ReorderAsync(ViewGalleryOrderRequest request, CancellationToken ct)
+    {
+        var authority = await identity.ResolveAuthorityAsync(ct);
+        if (authority.ActiveProfileId is not { } profileId) return ViewOutcome.Unauthenticated();
+        var access = await authorization.AuthorizeAsync(authority,
+            new ViewResourceRequest(ViewScopeRequest.Mine, ViewResourceKind.Gallery, null, ViewResourceAction.Manage), ct);
+        if (!access.IsAllowed) return ViewOutcome.Denied(access.Outcome);
+        if (request.ExpectedIds is null || request.OrderedIds is null || request.ExpectedIds.Count != request.OrderedIds.Count
+            || request.OrderedIds.Distinct().Count() != request.OrderedIds.Count || !request.OrderedIds.ToHashSet().SetEquals(request.ExpectedIds))
+            return ViewOutcome.BadRequest("The gallery order must contain the same IDs once each.");
+        if (!await repository.ReorderAsync(profileId, request.ExpectedIds, request.OrderedIds, ct))
+            return ViewOutcome.Conflict("The gallery list changed. Reload it before reordering.");
+        return new ViewGalleryOrderDto(request.OrderedIds);
+    }
+
     public async Task<ViewOutcome<ViewGalleryDto>> CreateAsync(ViewGalleryRequest request, CancellationToken ct)
     {
         var authority = await identity.ResolveAuthorityAsync(ct);

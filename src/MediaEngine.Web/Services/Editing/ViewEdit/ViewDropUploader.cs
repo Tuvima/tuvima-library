@@ -21,7 +21,7 @@ public sealed record ViewDropRejection(string FileName, string Reason);
 /// anything is sent, valid files in the same drop still upload one after another, and progress ("Uploading 2 of 5") shows on the slim
 /// ribbon, never in a toast. The Engine still checks every file it receives.
 /// </summary>
-public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbon, IStringLocalizer<SharedStrings> L)
+public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbon, IStringLocalizer<SharedStrings> L, UIOrchestratorService? profiles = null)
 {
     private const long MaxFileBytes = 4L * 1024 * 1024 * 1024;
 
@@ -75,18 +75,40 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
     /// <summary>Uploads the files the page accepts (photos and videos unless <paramref name="accepts"/> says otherwise) and turns the rest away.</summary>
     public async Task<ViewDropResult> UploadAsync(IReadOnlyList<IBrowserFile> files, CancellationToken ct = default, Func<string, bool>? accepts = null)
     {
+        using var batch = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        void Cancel() => batch.Cancel();
+        if (profiles is not null) profiles.OnProfileChanged += Cancel;
+        try
+        {
+            return await UploadBatchAsync(files, batch.Token, accepts);
+        }
+        catch (OperationCanceledException) when (batch.IsCancellationRequested)
+        {
+            return new ViewDropResult([], 0, 0, [], [L["ViewDrop_Stopped"].Value]);
+        }
+        finally
+        {
+            if (profiles is not null) profiles.OnProfileChanged -= Cancel;
+        }
+    }
+
+    private async Task<ViewDropResult> UploadBatchAsync(IReadOnlyList<IBrowserFile> files, CancellationToken ct, Func<string, bool>? accepts)
+    {
         var (valid, rejected) = Sort(files, accepts);
         var itemIds = new List<Guid>();
         var failed = new List<string>();
         var duplicates = 0;
+        var added = 0;
         for (var index = 0; index < valid.Count; index++)
         {
+            ct.ThrowIfCancellationRequested();
             var file = valid[index];
             ribbon.ShowProgress(L["ViewDrop_Uploading", index + 1, valid.Count, file.Name].Value, index, valid.Count);
             try
             {
                 await using var stream = file.OpenReadStream(Math.Min(file.Size, MaxFileBytes), ct);
                 var result = await api.UploadViewMediaAsync(stream, file.Name, file.ContentType, ct);
+                ct.ThrowIfCancellationRequested();
                 if (!result.Success || result.Upload is null)
                 {
                     failed.Add($"{file.Name}: {result.ErrorMessage ?? "The Engine rejected this upload."}");
@@ -101,7 +123,8 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
                 }
                 else
                 {
-                    itemIds.Add(result.Upload.ItemId);
+                    added++;
+                    if (result.Upload.ItemId != Guid.Empty) itemIds.Add(result.Upload.ItemId);
                 }
             }
             catch (IOException exception)
@@ -110,7 +133,7 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
             }
         }
 
-        return new ViewDropResult(itemIds, itemIds.Count - duplicates, duplicates, rejected, failed);
+        return new ViewDropResult(itemIds.Distinct().ToList(), added, duplicates, rejected, failed);
     }
 
     /// <summary>Says on the ribbon what a drop came to. A rejected or failed file shows as an error, and valid files in the same drop are still reported.</summary>

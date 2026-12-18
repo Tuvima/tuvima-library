@@ -18977,4 +18977,16 @@
   <data name="Detail_Ownership" xml:space="preserve"><value>Ownership</value></data>
   <data name="Detail_Season" xml:space="preserve"><value>Season</value></data>
   <data name="Detail_OpenEpisode" xml:space="preserve"><value>Open episode</value></data>
+  <data name="GalleryPreview_One" xml:space="preserve"><value>1 matching item</value></data>
+  <data name="GalleryPreview_Count" xml:space="preserve"><value>{0:N0} matching items</value></data>
+  <data name="GalleryPreview_Unavailable" xml:space="preserve"><value>Preview unavailable. Check your rules or try again.</value></data>
+  <data name="BrowseFilters_Search" xml:space="preserve"><value>Search {0}</value></data>
+  <data name="BrowseFilters_NoOptions" xml:space="preserve"><value>No matching options</value></data>
+  <data name="ViewPage_LoadNewer" xml:space="preserve"><value>Load newer photos</value></data>
+  <data name="ViewDrop_Photos" xml:space="preserve"><value>Drop photos and videos to add them to Photos</value></data>
+  <data name="ViewDrop_Documents" xml:space="preserve"><value>Drop files to add them to Documents</value></data>
+  <data name="ViewDrop_Gallery" xml:space="preserve"><value>Drop photos and videos to add them to {0}</value></data>
+  <data name="ViewDrop_Busy" xml:space="preserve"><value>Wait for the current upload to finish</value></data>
+  <data name="ViewDrop_TooMany" xml:space="preserve"><value>Choose up to {0} files at a time.</value></data>
+  <data name="ViewDrop_Stopped" xml:space="preserve"><value>Upload stopped. Check the library before retrying.</value></data>
 </root>

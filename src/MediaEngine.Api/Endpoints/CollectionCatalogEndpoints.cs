@@ -39,7 +39,7 @@ public static class CollectionCatalogEndpoints
 
         group.MapPut("/{id:guid}/presentation", async Task<IResult> (
             Guid id, CollectionPresentationChange change, HttpContext http, IRequestAuthorityResolver resolver,
-            IProfileRepository profiles, CollectionCatalogService catalog, MediaEngine.Storage.Contracts.IDatabaseConnection database, CancellationToken ct) =>
+            IProfileRepository profiles, CollectionCatalogService catalog, [Microsoft.AspNetCore.Mvc.FromServices] MediaEngine.Storage.CollectionPresentationRepository store, CancellationToken ct) =>
         {
             var actor = await resolver.ResolveAsync(http, ct);
             if (!actor.IsEffectiveAdministrator || actor.ActiveProfileId is not { } viewer) return Results.Forbid();
@@ -53,7 +53,6 @@ public static class CollectionCatalogEndpoints
                 return ApiErrors.BadRequest("Invalid collection presentation change.");
             if (change.Operation is not ("rename" or "reset" or "hide" or "restore")) return ApiErrors.BadRequest("Invalid collection presentation change.");
             bool? hidden = change.Operation switch { "hide" => true, "restore" => false, _ => null };
-            var store = new MediaEngine.Storage.CollectionPresentationRepository(database);
             await store.SetAsync(entry.PresentationKey, change.Operation == "rename" ? name : null, hidden, ct);
             MediaEngine.Application.Collections.CollectionLanePolicy.MarkChanged();
             http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("CollectionPresentation")
@@ -63,18 +62,18 @@ public static class CollectionCatalogEndpoints
           .RequireCatalogueEntityAccess(ApplicationPermissionIds.CollectionsWrite, "Collection", "id");
 
         group.MapGet("/home/exclusions", async Task<IResult> (HttpContext http,
-            MediaEngine.Storage.Contracts.IDatabaseConnection database, CancellationToken ct) =>
+            [Microsoft.AspNetCore.Mvc.FromServices] MediaEngine.Storage.CollectionPresentationRepository store, CancellationToken ct) =>
         {
             if (await CollectionEndpoints.ResolveViewerProfileIdAsync(http, ct) is not { } profile) return Results.Unauthorized();
-            return Results.Ok(await new MediaEngine.Storage.CollectionPresentationRepository(database).HomeExclusionsAsync(profile, ct));
+            return Results.Ok(await store.HomeExclusionsAsync(profile, ct));
         }).WithName("GetPersonalHomeExclusions").RequireClientScope(ClientApiScopes.ProgressRead);
 
         group.MapPut("/home/{id:guid}", async Task<IResult> (Guid id, bool remove, HttpContext http,
-            MediaEngine.Storage.Contracts.IDatabaseConnection database, CancellationToken ct) =>
+            [Microsoft.AspNetCore.Mvc.FromServices] MediaEngine.Storage.CollectionPresentationRepository store, CancellationToken ct) =>
         {
             if (await CollectionEndpoints.ResolveViewerProfileIdAsync(http, ct) is not { } profile) return Results.Unauthorized();
             if (id == Guid.Empty) return ApiErrors.BadRequest("Invalid collection presentation change.");
-            await new MediaEngine.Storage.CollectionPresentationRepository(database).SetHomeAsync(profile, id, remove, ct);
+            await store.SetHomeAsync(profile, id, remove, ct);
             return Results.NoContent();
         }).WithName("SetPersonalHomeExclusion").RequireClientScope(ClientApiScopes.ProgressWrite);
 

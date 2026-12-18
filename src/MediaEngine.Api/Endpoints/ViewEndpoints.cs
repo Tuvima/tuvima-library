@@ -42,30 +42,30 @@ public static partial class ViewEndpoints
             int? limit, string? cursor, DateTimeOffset? anchorBefore, string? q, string[]? kind,
             bool? favorite, bool? hidden, Guid? galleryId, string? lifecycle,
             bool? withoutLocation, string? personKey, DateTimeOffset? from, DateTimeOffset? to,
-            Guid[]? tag, Guid? correspondent, Guid? docType, DateOnly? docFrom, DateOnly? docTo,
+            Guid[]? tag, Guid[]? correspondent, Guid[]? docType, bool? anyTag, DateOnly? docFrom, DateOnly? docTo,
             string? filing, string[]? field, string? docSort, string? sort,
             [FromQuery(Name = "added_by")] Guid[]? addedBy, bool? missing,
             [FromQuery(Name = "source")] Guid[]? source,
             ViewAssetListingService listing, CancellationToken ct) =>
             (await listing.ListAsync(new ViewAssetListQuery(scope, scopeProfileId, PagedRequest.From(0, limit, 120, 500).Limit,
                 cursor, anchorBefore, q, kind, favorite, hidden, galleryId, lifecycle, withoutLocation, personKey, from, to,
-                tag, correspondent, docType, docFrom, docTo, filing, field, docSort, sort, addedBy, missing, source), ct)).ToResult())
+                tag, correspondent, docType, docFrom, docTo, filing, field, docSort, sort, addedBy, missing, source, anyTag == true), ct)).ToResult())
             .WithName("GetViewAssets").Produces<ViewAssetTimelinePageDto>();
 
         // On this day: photos and videos taken on this month and day in earlier years. The scopes are fixed in the service, never taken
         // from the request: only the caller's own space and the Shared Library are read, so no look at another person is logged.
-        group.MapGet("/assets/on-this-day", async (int month, int day, int year,
-            ViewAssetListingService listing, CancellationToken ct) =>
+        group.MapGet("/assets/on-this-day", async (int month, int day, int year, ViewAssetListingService listing, CancellationToken ct) =>
             (await listing.OnThisDayAsync(month, day, year, ct)).ToResult())
             .WithName("GetViewOnThisDay").Produces<ViewOnThisDayDto>();
 
-        group.MapGet("/assets/timeline-index", async (string? scope, Guid? scopeProfileId,
+        group.MapGet("/assets/timeline-index", async (string? scope, Guid? scopeProfileId, DateTimeOffset? from, DateTimeOffset? to,
             string? q, string[]? kind, bool? favorite, bool? hidden, Guid? galleryId, string? lifecycle,
-            [FromQuery(Name = "added_by")] Guid[]? addedBy, Guid[]? tag,
+            [FromQuery(Name = "added_by")] Guid[]? addedBy, Guid[]? tag, bool? missing,
             [FromQuery(Name = "source")] Guid[]? source,
             ViewAssetListingService listing, CancellationToken ct) =>
             (await listing.TimelineIndexAsync(new ViewAssetListQuery(Scope: scope, ScopeProfileId: scopeProfileId, Search: q, Kind: kind,
-                Favorite: favorite, Hidden: hidden, GalleryId: galleryId, Lifecycle: lifecycle, AddedBy: addedBy, Tag: tag, Source: source), ct)).ToResult())
+                Favorite: favorite, Hidden: hidden, GalleryId: galleryId, Lifecycle: lifecycle, AddedBy: addedBy, Tag: tag, Source: source,
+                From: from, To: to, Missing: missing), ct)).ToResult())
             .WithName("GetViewTimelineIndex").Produces<ViewTimelineIndexDto>();
 
         // The profiles that added items in a scope, with counts: the chips that filter a shared gallery by who added it.

@@ -1,0 +1,25 @@
+@namespace MediaEngine.Web.Components.Browse
+@inject IStringLocalizer<SharedStrings> L
+
+@if (!Enabled)
+{
+    @ChildContent
+}
+else
+{
+    <tl-adaptive-filters role="group" aria-label="@L["Common_Filters"].Value">
+        @ChildContent
+        <div class="adaptive-filters__more">
+            <AppRowButton Class="browse-multi-select__trigger" aria-expanded="false">
+                <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Tune" />
+                <span>@L["SearchPage_MoreFilters"]</span>
+                <AppMaterialIcon Icon="@AppMaterialIcons.Outlined.KeyboardArrowDown" />
+            </AppRowButton>
+        </div>
+    </tl-adaptive-filters>
+}
+
+@code {
+    [Parameter] public bool Enabled { get; set; } = true;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

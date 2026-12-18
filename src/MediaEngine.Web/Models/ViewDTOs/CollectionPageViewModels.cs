@@ -107,6 +107,8 @@ public sealed class CollectionResolvedItemViewModel
 /// <summary>Result of a collection preview (rule evaluation without saving).</summary>
 public sealed class CollectionPreviewResult
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<string> ThumbnailUrls { get; init; } = [];
     public int Count { get; init; }
     public List<CollectionResolvedItemViewModel> Items { get; init; } = [];
     public Dictionary<string, int> MediaTypeCounts { get; init; } = [];
