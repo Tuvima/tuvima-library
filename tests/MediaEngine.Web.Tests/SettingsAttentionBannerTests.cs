@@ -589,7 +589,7 @@ public sealed class SettingsAttentionBannerTests : AsyncBunitContext
         Assert.False(State.LocalAiBlocked);
         Assert.Empty(Render<LocalAiBlockedNotice>().FindAll("[data-settings-notice]"));
         Assert.Equal(MediaSectionAttentionLevel.None,
-            Flatten(SettingsMenuBuilder.Build(MenuContext(State))).Single(row => row.Label == "Local AI").EffectiveAttention);
+            Flatten(SettingsMenuBuilder.Build(MenuContext(State))).Single(row => row.Label == "AI").EffectiveAttention);
     }
 
     [Fact]
@@ -632,8 +632,8 @@ public sealed class SettingsAttentionBannerTests : AsyncBunitContext
         var groups = SettingsMenuBuilder.Build(MenuContext(State));
         var rows = Flatten(groups).ToArray();
 
-        Assert.Equal(MediaSectionAttentionLevel.Blocked, rows.Single(row => row.Label == "Local AI").Attention);
-        Assert.Equal("Setup needed", rows.Single(row => row.Label == "Local AI").AttentionLabel);
+        Assert.Equal(MediaSectionAttentionLevel.Blocked, rows.Single(row => row.Label == "AI").Attention);
+        Assert.Equal("Setup needed", rows.Single(row => row.Label == "AI").AttentionLabel);
         Assert.Equal(MediaSectionAttentionLevel.None, rows.Single(row => row.Label == "Libraries").Attention);
         Assert.Equal("3", rows.Single(row => row.Label == "Libraries").Meta);
         Assert.Equal(MediaSectionAttentionLevel.None, rows.Single(row => row.Label == "System").EffectiveAttention);

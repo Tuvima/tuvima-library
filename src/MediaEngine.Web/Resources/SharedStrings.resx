@@ -19027,4 +19027,40 @@
   <data name="DocFile_Deferred" xml:space="preserve"><value>Still in the inbox because another change failed.</value></data>
   <data name="DocRead_TypeAscending" xml:space="preserve"><value>Document type A to Z</value></data>
   <data name="DocRead_TypeDescending" xml:space="preserve"><value>Document type Z to A</value></data>
+  <data name="AiRoute_Service" xml:space="preserve"><value>Service name</value></data>
+  <data name="AiRoute_Type" xml:space="preserve"><value>Server type</value></data>
+  <data name="AiRoute_Address" xml:space="preserve"><value>Server address</value></data>
+  <data name="AiRoute_Access" xml:space="preserve"><value>Access token</value></data>
+  <data name="AiRoute_Check" xml:space="preserve"><value>Check access</value></data>
+  <data name="AiRoute_Loaded" xml:space="preserve"><value>Loaded model</value></data>
+  <data name="AiRoute_Sample" xml:space="preserve"><value>Test and save</value></data>
+  <data name="AiRoute_Confirm" xml:space="preserve"><value>This is a direct inference server with no tools, automatic model loading or paid forwarding. Test one fictional description.</value></data>
+  <data name="AiRoute_Remove" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="AiRoute_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="AiRoute_Manage" xml:space="preserve"><value>Manage</value></data>
+  <data name="AiRoute_Add" xml:space="preserve"><value>Add AI service</value></data>
+  <data name="AiRoute_Mood" xml:space="preserve"><value>Mood tags</value></data>
+  <data name="AiRoute_Analysis" xml:space="preserve"><value>Use built-in AI for description analysis</value></data>
+  <data name="AiRoute_Existing" xml:space="preserve"><value>Include eligible existing titles without tags</value></data>
+  <data name="AiRoute_Default" xml:space="preserve"><value>Library default</value></data>
+  <data name="AiRoute_Disconnect" xml:space="preserve"><value>Disconnect service</value></data>
+  <data name="AiRoute_Pause" xml:space="preserve"><value>Assigned features will pause. No replacement will be selected.</value></data>
+  <data name="AiRoute_Customize" xml:space="preserve"><value>Customize</value></data>
+  <data name="AiRoute_Supported" xml:space="preserve"><value>Supported features can use this service when you enable them.</value></data>
+  <data name="AiRoute_Usage" xml:space="preserve"><value>Mood tags · Last 30 days</value></data>
+  <data name="AiRoute_Help" xml:space="preserve"><value>Use HTTPS and a token on your network. Keyless HTTP is limited to this Engine’s loopback address.</value></data>
+  <data name="AiRoute_By" xml:space="preserve"><value>Mood tags · {0}</value></data>
+  <data name="AiRoute_Override" xml:space="preserve"><value>Override</value></data>
+  <data name="AiRoute_Inherited" xml:space="preserve"><value>Default</value></data>
+  <data name="AiRoute_MoodStatus" xml:space="preserve"><value>Mood tags · {0} · {1}</value></data>
+  <data name="AiRoute_Paused" xml:space="preserve"><value>Plugin off</value></data>
+  <data name="AiRoute_Impact" xml:space="preserve"><value>Mood tags will use {0}. Pending work will pause.</value></data>
+  <data name="AiRoute_Unchanged" xml:space="preserve"><value>Mood tags has its own selection. It will stay unchanged.</value></data>
+  <data name="AiRoute_Recent" xml:space="preserve"><value>{0} of {1} completed</value></data>
+  <data name="AiRoute_NoneYet" xml:space="preserve"><value>No requests</value></data>
+  <data name="AiRoute_Services" xml:space="preserve"><value>Manage AI services</value></data>
+  <data name="AiRoute_Allow" xml:space="preserve"><value>Allow {0} to receive eligible Wikipedia summaries, media categories and mood vocabulary for {1}. The server may retain requests.</value></data>
+  <data name="AiRoute_All" xml:space="preserve"><value>existing and new titles</value></data>
+  <data name="AiRoute_New" xml:space="preserve"><value>new titles</value></data>
+  <data name="AiRoute_Unavailable" xml:space="preserve"><value>AI settings are unavailable.</value></data>
 </root>

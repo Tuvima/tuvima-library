@@ -518,7 +518,11 @@ public sealed class FFmpegService : IFFmpegService
 
         try
         {
-            var path = process.MainModule?.FileName ?? process.StartInfo.FileName;
+            if (ProcessExecutable.ReadPath(process) is not { } path)
+            {
+                return;
+            }
+
             started(new BackgroundProcessStart(process.Id, new DateTimeOffset(process.StartTime.ToUniversalTime()), path));
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)

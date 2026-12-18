@@ -19,6 +19,7 @@ public sealed class VibeBatchRunner
     private const string FeatureKey = AiFeatureKeys.Vibe;
     private const string ModelId = "text_quality";
     private const string PromptVersion = "vibe-v1";
+    private readonly ConnectedMoodRunner _connected;
     private readonly AiSettings _settings;
     private readonly AiFeatureGate _featureGate;
     private readonly IVibeTagger _tagger;
@@ -36,8 +37,9 @@ public sealed class VibeBatchRunner
         ICanonicalValueArrayRepository canonicalArrays,
         IAiFeaturePersistenceRepository featurePersistence,
         ILibraryItemRepository libraryItems,
-        ILogger<VibeBatchRunner> logger)
+        ILogger<VibeBatchRunner> logger, ConnectedMoodRunner connected)
     {
+        _connected = connected;
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(featureGate);
         ArgumentNullException.ThrowIfNull(tagger);
@@ -59,6 +61,11 @@ public sealed class VibeBatchRunner
 
     public async Task<TaskRunResult> RunBatchAsync(CancellationToken ct)
     {
+        if (await _connected.RunAsync(ct) is { } resultFromServer)
+        {
+            return resultFromServer.Skip is { } reason ? TaskRunResult.Skipped(reason) : TaskRunResult.Succeeded(resultFromServer.ItemsProcessed);
+        }
+
         if (!_featureGate.CanExecute(AiFeature.VibeTags, MediaEngine.Domain.Enums.AiModelRole.TextQuality))
         {
             _logger.LogDebug("VibeBatchRunner: feature disabled or selected model unavailable — skipping before scan");

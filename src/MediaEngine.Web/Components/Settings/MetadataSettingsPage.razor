@@ -6,6 +6,8 @@
 @inject IServiceProvider Services
 @inject IStringLocalizer<SharedStrings> L
 
+<AiConnectionPanel Mode="connections" />
+
 @if (_loading)
 {
     <AppPageState Kind="AppPageStateKind.Loading" Title="@L["Connections_Loading"].Value" />

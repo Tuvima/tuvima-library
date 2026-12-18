@@ -42,6 +42,9 @@ public sealed class ApprovalFlowTests : AsyncBunitContext
         Services.AddLocalization();
         _api = EngineApiClientStub.Create(stub =>
         {
+            stub.SetHandler(nameof(IEngineApiClient.GetAiRoutingAsync), _ => Task.FromResult<AiRoutingSummary?>(
+                new AiRoutingSummary(4, ProfileId.ToString(), "inherit", false,
+                    [new AiServiceSummary(ProfileId, "Home GPU", "http://localhost:1234", "Qwen 4B", true, 12, 12, "Completed", true)], true)));
             stub.SetHandler(nameof(IEngineApiClient.GetPluginsAsync), _ =>
                 Task.FromResult<IReadOnlyList<PluginSummaryResponse>>(_plugins.ToList()));
             stub.SetHandler(nameof(IEngineApiClient.GetPluginSetupPageAsync), args =>
@@ -323,6 +326,35 @@ public sealed class ApprovalFlowTests : AsyncBunitContext
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void RoutingShowsOneOwnerForEachChoice()
+    {
+        var page = Render<LocalAiSettingsTab>();
+        page.WaitForAssertion(() => Assert.Contains("Home GPU", page.Markup));
+        Assert.Contains("12 of 12 completed", page.Markup);
+        var hardware = Render<LocalAiSettingsTab>(p => p.Add(x => x.Subsection, "advanced"));
+        var plugin = Render<AiConnectionPanel>(p => p.Add(x => x.Mode, "plugin"));
+        Assert.Contains("Library default · Home GPU", plugin.Find("p").TextContent);
+        Assert.True(plugin.Find("[data-settings-save-bar] button").HasAttribute("disabled"));
+        var connections = Render<AiConnectionPanel>(p => p.Add(x => x.Mode, "connections"));
+        Assert.Empty(connections.FindAll("input"));
+        Capture("connections", connections.Markup);
+        connections.FindAll("button").Single(b => b.TextContent.Trim() == "Add AI service").Click();
+        Assert.Single(connections.FindAll("input[type=password]"));
+        Capture("add", connections.Markup);
+        Capture("default", page.Markup);
+        Capture("hardware", hardware.Markup);
+        Capture("plugin", plugin.Markup);
+    }
+
+    private static void Capture(string page, string markup)
+    {
+        if (Environment.GetEnvironmentVariable("TUVIMA_AI_PREVIEW") is { Length: > 0 } directory)
+        {
+            File.WriteAllText(Path.Combine(directory, page + ".html"), markup);
+        }
+    }
 
     private async Task<IRenderedComponent<LocalAiSettingsTab>> RenderLocalAiAsync()
     {

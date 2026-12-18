@@ -1,12 +1,26 @@
 # World Builder, collections and the phone companion
 
-Draft for product review · v8 · Shared catalog, service responsibilities and provider rights
+Draft for product review · v15 · Worlds in Social, contributor JSON and automatic Library alignment
 
 **Start with a question someone would ask while watching, reading or listening.** Who is this? Where did we meet them? Why does this place matter? How did these two end up on opposite sides? Use the credits and relationships already in the library for the first answer. Use bookmarks to take someone back to the evidence. Let a guide author connect those moments into a story.
 
 ## Product walkthrough
 
-**What changes in v8.** Library continues to use the owner’s chosen sources for titles and subtitles. Tuvima Library Services maintains approved community knowledge about those titles. Tuvima ID checks eligibility without seeing the titles. A future provider connection could simplify setup where the suppliers permit it.
+Build locally without an account. On the web, sign in with Tuvima ID, choose or create a persona and join Worlds in Tuvima Social. Members can browse and edit. Genuine contributors can download JSON and import it by hand. Tuvima+ authorizes an eligible linked server to match and update titles automatically without contributing. See [the Canterbury walkthrough](../handoffs/world-social-app.md).
+
+**Three releases can move independently.** [Build locally](#24-build-locally-at-launch-wp24) works offline with installed models. [Contribute selected facts](#25-contribute-selected-facts-before-tuvima-wp25) needs a budgeted intake service if we want a shared catalog growing before subscriptions. [Fill existing titles](#26-fill-existing-titles-when-tuvima-arrives-wp26) adds subscriber-only manual and automatic delivery later.
+
+| What I can do | Local launch | Later with Tuvima+ |
+|---|---|---|
+| Open media, search, view ordinary cast and creator credits, edit title metadata, use collections, play or read | Available as today | Unchanged |
+| Ordinary bookmarks and attaching your own positions to a World | Available locally | Also discover reviewed shared positions for a matched edition |
+| Explore, Family tree, World map, stories and the companion | Use local records and manually imported contributor snapshots | Automatically match reviewed details and keep them current |
+| Edit, compare editions, save for yourself or your household, and exchange eligible local files | Available with local permissions | Same editor plus hosted distribution and synchronization |
+| AI assistance | Optional built-in model or your own connection. Imported facts work with AI off | Automated alignment works with AI off |
+
+A reader can build the Canterbury by hand, add a bookmark and use it on a phone without connecting to Tuvima. A subscriber can open a prepared crew list and a suggested event first, then correct it or add their own context. Neither path requires a personal AI key. A downloaded event becomes a live cue only after verifying its location in that edition.
+
+**Reading this plan.** This supersedes v14’s subscriber-only catalog. Hosted World operations described as Library Services or Metadata below are capabilities of the Worlds app in Social. Separate provider services and credited guide publishing remain distinct. See [the local editor](#21-build-the-canterbury-in-the-existing-editor-wp21) and [access changes](#23-keep-your-work-when-access-changes-wp23).
 
 | Start here | Review |
 |---|---|
@@ -16,7 +30,7 @@ Draft for product review · v8 · Shared catalog, service responsibilities and p
 | [Source rights](#wp19--decide-what-the-service-may-keep-changes-1920) | What can be stored, shown, exported and removed |
 | [Separate provider work](../handoffs/library-services-provider-access.md) | One optional endpoint, cache and quota controls |
 
-**Tuvima Library Services** is the approved name for the hosted Library services included in the planned **Tuvima+** membership. The name and membership decision cover the hosted services. The implementation below remains a proposal. **Metadata** is the first service described here. It gives each identified media item a shared page that people can improve over time. **World Builder** is the editor in Library for stories, people and relationships. With downloads enabled, adding a title can bring in reviewed relationships and explanations from other installations. Using AI, receiving updates and contributing facts are independent choices. See [the eight examples and the cross-installation walkthrough](#13-see-what-arrives-with-a-title-wp12-wp13).
+**Worlds** is a Tuvima Social community with a built-in World Builder app. Start with [the website experience](../handoffs/world-social-app.md). Library retains its independent editor, stories, relationships and phone companion. Tuvima Library Services remains a possible umbrella for other provider capabilities. World Builder needs no separate services repository.
 
 **World** is the name people see. A World can explain a single movie such as *Ferrari*, a nonfiction course, a personal selection of books or the whole of Tolkien’s legendarium. **World Builder** is the editing experience inside the existing editor. A collection still organizes titles. A World explains their people, events and ideas. A verified fictional universe remains one possible source of evidence behind a World.
 
@@ -84,7 +98,7 @@ Start with local Wikidata names and relationships. From Collections or a title c
 
 Choose **Export** from a story or guide. Default to the current story, with options for selected moments or the whole guide. Show a short list of included titles, explanations, relationships and bookmark positions. Save one file. The recipient opens it, reviews matches and chooses **Add private copy**. A missing title can be matched later. Existing **Export bookmarks** remains available for someone who wants only the positions.
 
-Build on a downloaded guide privately. **Submit to Tuvima** is a separate, deliberate step for people who want to publish a credited, reviewed version. Recipients can review updates, keep their own edits or return to an earlier version. Downloads are optional. The local seed and installed guides work offline.
+Build on a downloaded guide privately. **Submit to Tuvima** is a separate, deliberate step for people who want to publish a credited, reviewed version. Recipients can review updates, keep their own edits or return to an earlier version. Downloads are optional. Local guides work offline. Shared material follows its distribution and retention terms.
 
 **Pass when** installing preserves local corrections, personal bookmarks and collection order. A second install shows changes or reports an identical copy. Someone without the movie can read permitted general articles without gaining a playable title. Neither importing nor exporting publishes anything.
 
@@ -92,7 +106,7 @@ Build on a downloaded guide privately. **Submit to Tuvima** is a separate, delib
 
 On the same profile, choose the active session and a guide. Open **Live** on the phone or the player’s bookmark panel. A confirmed scene bookmark can say who is present, connect them to their actor and explain an event. A full name in a subtitle earns only **Mentioned in dialogue**. An unmarked stretch can show earlier mentions and film credits. In a reader the same guide can introduce a place at a chapter or passage. Select a detail to explore at your own pace, then return to the current moment. The phone never seeks the movie.
 
-**Pass when** pausing freezes the feed, rewinding hides later details, a different cut requires a match, and an unsupported edition keeps general articles available. With AI off and no internet, verified guide material still works. No image, label, alert or link gives away an upcoming reveal.
+**Pass when** pausing freezes the feed, rewinding hides later details, a different cut requires a match, and an unsupported edition keeps general articles available. With AI off and no internet, verified cached guide material works within its access and rights deadlines. No image, label, alert or link gives away an upcoming reveal.
 
 ### 7. Open the same page from a title or Collections (WP1, WP2, WP7)
 
@@ -205,7 +219,7 @@ The book summary can tell us that Holden and Naomi serve aboard the Canterbury. 
 
 These are review scenarios. Harness files exercise identity and format handling. They do not prove a scene, chapter alignment, rights to redistribute a source or live player behavior. The [baseline selection](../../src/MediaEngine.Api/DevSupport/DevSeedEndpoints.Baseline.cs), [broader fixtures](../../src/MediaEngine.Api/DevSupport/DevSeedEndpoints.cs) and [companion tests](../../tests/MediaEngine.Api.Tests/CompanionContextReadServiceTests.cs) supply repeatable cases. Use synthetic evidence for exact positions in automated tests.
 
-**Pass when** a disconnected installation can open the identified title, inspect the source of a link and improve a sparse entry. Reimporting the title retains the same page and the owner’s edits. An editor can distinguish an established relationship from a suggested one.
+**Pass when** an unlinked local installation can open the identified title, inspect the source of a link and improve a sparse entry. Reimporting the title retains the same page and the owner’s edits. An editor can distinguish an established relationship from a suggested one.
 
 ### 14. Let a chosen AI provider fill gaps privately (WP6, WP12–WP14)
 
@@ -221,22 +235,22 @@ After trying one title, optionally enable **Fill missing details on new titles**
 
 ### 15. Let a contribution help a different Library installation (WP9, WP12, WP13, WP15, WP16)
 
-**Library** keeps local Worlds, editing, bookmark stories, file exchange and optional AI connections. When the server owner’s Tuvima+ membership covers the linked server, people with permission can enable **Download World details** under **Tuvima Library Services → Metadata**. This feature matches identities across installations and distributes reviewed information and corrections. Everyone uses the same data format.
+**Use Tuvima+ for automatic delivery.** Join Worlds with a persona and choose **Connect Library**. The app recognizes eligible owners through Tuvima ID. Confirm the linked server and enable **Automatically update Worlds**. Contributor JSON and automated delivery share approved revisions.
 
-An owner with Support 1 or Support 3 gets the same Library features. A household member using that server needs no separate paid plan. When eligibility ends, new hosted metadata downloads stop. Local editing, bookmarks, file exchange and permitted offline use continue. A temporary verification failure should explain the connection problem and respect the last valid permission until it expires.
+An owner with Support 1 or Support 3 gets the same Library features. A household member using that server needs no separate paid plan. A temporary verification failure respects the last valid permission until expiry. Once access ends, local World editing, personal bookmarks and manual file exchange remain available as described in change 23.
 
 1. On one server, an editor creates a missing ship, links it to the book and verifies a crew assignment. **Contribute facts** shows exactly which public facts, references and attribution would leave the server. Nothing is selected from private notes. Declining leaves the local result intact.
 2. Tuvima checks the evidence, rights and identity. If another reader has already contributed the ship under an alias, a reviewer can resolve both to one entry. A disputed television assignment stays separate. A contribution can be corrected or withdrawn using a receipt.
-3. On an unrelated installation, someone adds the book with **Download World details** enabled and AI off. The approved connection arrives beside their usual title metadata. They can open the ship, see who served there and inspect the evidence. They never see the other reader’s account, library, filenames or activity. Their own picture and corrections take precedence.
-4. If that person later adds the series, the same World can show a linked adaptation. They can decline an update, report an error, or use their installed guide offline. A member who turns downloads off keeps their own work and any previously downloaded material whose terms permit continued use.
+3. On an unrelated installation, someone adds the book with **Automatically update Worlds** enabled and AI off. The approved connection arrives beside their usual title metadata. They can open the ship, see who served there and inspect the evidence. They never see the other reader’s account, library, filenames or activity. Their own picture and corrections take precedence.
+4. If that person later adds the series, the same World can show a linked adaptation. They can decline an update, report an error, or use permitted cached details offline within the valid grant. A member who turns downloads off keeps their own work and any previously downloaded material whose terms permit continued use.
 
-**Pass when** two fresh installations with different local IDs converge on one approved public identity without exchanging household data. A third installation can import an allowed file without signing in. No subscription, login or provider key silently enables uploads. A metadata lookup can disclose interest in a title to the service, so explain that before activation.
+**Pass when** two fresh installations with different local IDs converge on one approved public identity without exchanging household data. A third unlinked server can import a permitted file without making a request to Tuvima. No subscription, login or provider key silently enables uploads. A metadata lookup can disclose interest in a title to the service, so explain that before activation.
 
 ### 16. Resolve competing Expanse contributions (WP13–WP16)
 
 **Installation A · The novel.** A reader adds *Leviathan Wakes*. The local synopsis identifies Jim Holden as executive officer of the ice hauler Canterbury. A local model could suggest this connection, or the reader could enter it by hand. The editor confirms it locally. To contribute, the reader must supply an eligible public reference. If the only evidence is restricted, the local guide still works. After review, the metadata service assigns the ship a stable public ID even if it has no Wikidata ID.
 
-**Installation B · The audiobook.** A listener has already created “James Holden”, “the Canterbury” and the role “XO”. They have a personal bookmark near the introduction. Library recognizes the recording as a version of the novel. The editor compares the suggested matches against the ship type, work, character identity, role and source. Once confirmed, the listener sees one ship and one crew assignment. Their preferred spelling and bookmark remain on their server. The duplicate submission adds a citation only if it supplies new evidence. A retry creates nothing.
+**Installation B · The audiobook.** A subscriber with World downloads enabled has already created “James Holden”, “the Canterbury” and the role “XO”. They have a personal bookmark near the introduction. Library recognizes the recording as a version of the novel. The editor compares the suggested matches against the ship type, work, character identity, role and source. Once confirmed, the listener sees one ship and one crew assignment. Their preferred spelling and bookmark remain on their server. The duplicate submission adds a citation only if it supplies new evidence. A retry creates nothing.
 
 **Installation C · The television pilot.** A viewer adds *The Expanse* with AI off. A verified credit links Steven Strait to the television portrayal. The viewer can follow the link to Holden in the novel. A difference in how the series introduces him stays attached to the episode. A reader can use the performer portrait without gaining an owned episode or inheriting its spoilers.
 
@@ -248,9 +262,9 @@ An owner with Support 1 or Support 3 gets the same Library features. A household
 
 A reader opens *Leviathan Wakes* and chooses **View shared details**. The page brings together the work, its editions, credited contributors, sources and recent changes. Someone with the audiobook can use the same page to find the right recording. A standalone movie, an episode or a nonfiction lesson can have a page even if nobody builds a World for it.
 
-**Edit my copy** changes only that Library. **Suggest a correction** opens the shared record alongside the proposed change. A listener who spots a narrator credited to the wrong recording selects that edition, supplies a permitted public source and previews the change. The submitted correction stays pending. Other readers continue seeing the last approved version.
+**Save for me** changes only the current profile. **Contribute to Tuvima** opens the shared record alongside the proposed change. A listener who spots a narrator credited to the wrong recording selects that edition, supplies a permitted public source and previews the change. The submitted correction stays pending. Other readers continue seeing the last approved version.
 
-A reviewer can compare versions, request evidence, reject the suggestion with a reason or approve it. Approval creates a new revision. The corrected credit reaches matching recordings on refresh and leaves other recordings and personal edits intact. Anyone can inspect the change history and report an error. A correction to a previously approved change creates another visible revision.
+On the web, a reader proposes one sourced correction. Two independent qualified reviewers check the exact version. A supported objection pauses it for investigation. Reviewers can participate without paying and see private review material only for assigned changes. Once consensus and release checks pass, a new revision reaches eligible matching recordings on refresh. Other recordings and personal edits stay intact. See [community review and the Canterbury example](../handoffs/world-community-review.md).
 
 Start with World details alongside existing providers. Later the same records could supply titles, credits, edition information and artwork where permitted. Additional Library services can have their own settings and access rules without renaming Metadata or World Builder.
 
@@ -258,17 +272,17 @@ Start with World details alongside existing providers. Later the same records co
 
 ### 18. Add a title and see where each detail comes from (WP17, WP20)
 
-An owner enables **Download World details**. Adding *Ferrari* still uses the selected movie provider for the film record. Library Services can supply approved links between the drivers and the 24 Hours of Le Mans. The person opening the film sees its usual details and a single **Explore world** action. In **Sources**, each fact identifies its origin, version, last update and whether the owner has changed it. Show only controls that apply to that source.
+An owner enables **Automatically update Worlds**. Adding *Ferrari* still uses the selected movie provider for the film record. The Worlds app can supply approved links between the drivers and the 24 Hours of Le Mans. The person opening the film sees its usual details and a single **Explore world** action. In **Sources**, each fact identifies its origin, version, last update and whether the owner has changed it. Show only controls that apply to that source.
 
 If the viewer selects **Find subtitles**, their subtitle provider still owns the search and download. Opening a World consumes no subtitle download. The owner may eventually opt into one Library Services connection for supported lookups. Settings must say which requests go through Tuvima, which go directly to a provider, which account pays and what happens if a provider is unavailable. A valid membership alone never switches an existing provider route.
 
-**Pass when** losing the World service leaves the film playable, direct provider settings intact and the last permitted details readable. A failed subtitle search affects only subtitles. An unavailable picture can disappear without deleting the independently sourced driver or race.
+**Pass when** losing the World service leaves the film playable, direct provider settings intact and cached World details readable only while entitlement and rights allow. A failed subtitle search affects only subtitles. An unavailable picture can disappear without deleting the independently sourced driver or race.
 
 ### 19. Improve a common record without forcing everyone to agree (WP17–WP19)
 
 Imagine 10,000 independently managed Libraries. One reader calls the ship “Canterbury”, another uses “the Canterbury” and a third has a translated name. A shared record gives them a common destination. Each can keep a preferred display name, cover and private bookmarks. The audiobook and novel can use the same approved crew assignment while the television adaptation has its own evidence.
 
-From the ship, choose **Compare sources**. See the current fact, its scope and the proposed change. **Keep mine** locks a local choice. **Use shared** removes that override. **Suggest a correction** submits only the reviewed public fields. For an unresolved match, choose **Same entry**, **Different entry** or **Decide later**. A local choice never merges public records. A contributor can follow a receipt from pending through a request for evidence to a decision, then submit a correction. A reviewer can group repeated suggestions, inspect their original evidence and undo a mistaken merge.
+From the ship, choose **Compare sources**. See the current fact, its scope and the proposed change. **Keep mine** locks a local choice. **Reset my change** removes only the personal override and reveals the next eligible value. **Contribute to Tuvima** previews the eligible fields and requires confirmation before submission. For an unresolved match, choose **Same entry**, **Different entry** or **Decide later**. A local choice never merges public records. A contributor can follow a receipt from pending through a request for evidence to a decision, then submit a correction. A reviewer can group repeated suggestions, inspect their original evidence and undo a mistaken merge.
 
 **Pass when** thousands of identical submissions from one source leave one supported fact. Two identically named ships in different stories stay distinct. After a correction or split, local bookmarks still work, locked wording survives, and uncertain links are flagged for their editor.
 
@@ -276,9 +290,77 @@ From the ship, choose **Compare sources**. See the current fact, its scope and t
 
 A community member adds an original explanation and a link to an article. A provider also supplies a portrait. The editor previews **Local only**, **Eligible to share** or **Link only** for each part and sees why. If the image permission expires, the portrait falls back to another allowed rendition or the name. The original explanation can stay if its own permissions allow it. If the referenced article changes, the editor can review the affected claims without replacing the entire guide.
 
-An owner who loses hosted access can still edit the World, export eligible original work and use records whose terms permit offline retention. Someone requesting removal of a contribution can see the outcome without buying a subscription. Subscription expiry, source expiry and a correction are separate events.
+After automatic access ends, editing, local navigation, bookmark use and eligible manual exports continue. Keep independently earned downloads available. Stop direct server delivery and preserve only the external material whose terms allow it. Receipt-based withdrawal remains available.
 
 **Pass when** a restricted excerpt cannot leak through search, a downloaded guide, an AI prompt, a translated variant or an old revision. A backup restore reapplies known withdrawals before displaying content. The owner sees what remains and what needs a fresh connection.
+
+### 21. Build the Canterbury in the existing editor (WP21)
+
+Open **Collections → Worlds → The Expanse → Edit**, or choose **Build world** on a title without a guide. Both enter the existing editor with the same World selected. A media editor still opens on its media fields. A World uses six sections within that editor.
+
+| Section | What you do |
+|---|---|
+| Overview | Name the World, choose artwork, inspect the source and see specific gaps such as missing portraits and unmatched books |
+| Media | Verify works, recordings and editions. Separate novels from the TV adaptation. Match a recording without adding a second copy of the story |
+| World | Find or add characters, factions, places, objects, events, species and concepts. Edit identity, aliases, history, portrayals, relationships and appearances |
+| Stories | Select bookmarks, record what changed, order events, choose spoiler rules and match the same event to other editions |
+| Sources | Compare the approved record with local changes, resolve duplicates, inspect citations and review suggestions |
+| History | See authorized revisions by audience, restore an earlier value, follow submission receipts and inspect the effect of a shared correction |
+
+**First open with AI off.** Start with the permitted details already in Library, then show the approved material available from an imported snapshot or a connected Social community. In the sparse Expanse example, six linked characters have short descriptions. The synopsis names the Canterbury crew. It does not automatically turn that text into verified relationships. Show **Review crew references**, **Match recordings** and **Find portrayals** only where there is actionable evidence. Never score a World as a percentage complete.
+
+1. Select **Characters → Jim Holden**. Compare the stored name and introduction, add “James Holden” as an alias, and keep the TV portrait labeled with its adaptation when a verified credit and permitted image are available. The actor and character retain separate pages.
+2. In **Relationships**, choose **Crew member of**. Search for Canterbury. Compare possible matches by type and continuity before choosing **Create object → Spacecraft**. Enter “Canterbury”, the role “Executive officer”, the novels as the continuity and *Leviathan Wakes* as the supporting work. Return to Holden with the unsaved relationship intact.
+3. Open the new ship from that relationship. Add Naomi as chief engineer, Alex as pilot and Amos as engineer. Create Shed Garvey inline if needed and give him the medic role. Attach the supporting reference once to the selected rows, then review each claim. The reverse crew list and map come from those same five links.
+4. From the reader, save an ordinary bookmark. Choose **Add to World → Significant event** and describe the distress signal. Select the vessel and participants separately. Preview immediately before and after the reveal. The corresponding audio position stays unmatched until someone confirms it in this recording.
+5. Review the staged ship, crew, event and affected pages together. Preview as another permitted viewer. Choose an audience in change 22. **Cancel** discards the staged World edits and leaves the ordinary bookmark untouched. On a phone, navigate category → entry → section and return to the same draft, selection and scroll position.
+
+**Pass when** saving once creates one ship and five assignments. Editing a role from either end updates both pages. A spoiler-hidden event has no visible participant links before its reveal. The walkthrough works without model calls, a TV copy or an external ID for the ship.
+
+### 22. Choose who sees each change (WP22)
+
+| Choice | Example | Result |
+|---|---|---|
+| **Save for me** · default | Prefer a different Holden portrait or add a theory | Only this profile sees the change. It never enters a household preview or an upload automatically |
+| **Save for my Library** | Give selected household profiles a reading guide | An authorized Library editor previews the audience and saves a server-local revision. Each reader still needs access to the linked titles |
+| **Contribute to Tuvima** | Correct the Canterbury crew list for other installations | Review an eligible selection and its sources, then submit deliberately. The community version stays unchanged until approval |
+
+A personal portrait and a factual correction can be staged together. Save the portrait privately. Select just the correction for a household copy or a community submission. Show the exact fields, dependencies and audience before changing scope. If the correction refers to a private ship, offer to match an existing shared ship, prepare a separately reviewed eligible entry or leave the correction private. Never silently include a private dependency.
+
+A second profile sees approved community information plus applicable household changes. Their own choices win where allowed. **Reset my change** reveals the household value, then the approved value if no household change exists. Resetting a household value is a separate operation. A contributor can follow a pending decision, answer a request for evidence or withdraw the submission. Rejection leaves their local work intact. Approval arrives as an ordinary signed update and never automatically removes a local preference.
+
+**Pass when** two profiles on one server and a third on another see the expected variants of one entry. Publishing an eligible crew fact sends no private portrait, theory, position or draft. A household administrator gains no private-draft browsing privilege merely by managing the server.
+
+### 23. Keep your work when access changes (WP23)
+
+- **Connection lost.** Keep local editing, the companion and permitted cached material available. Explain which online actions are paused.
+- **Grace.** Honor signed service permissions within their deadlines. If eligibility cannot be verified, pause only the affected hosted requests.
+- **Access ends.** Stop automated delivery, guide publishing and managed jobs. Check free contribution access independently. Protect local drafts, original writing, household choices and positions. Never move paid work to a user’s key or local model automatically.
+- **Return.** Refresh eligible shared revisions, compare with personal changes and resolve conflicts before sharing again. Do not send queued contributions automatically.
+
+**Pass when** an unlinked installation can complete the entire Canterbury exercise, including preview and local save. After lapse, that same work still opens, new paid actions are unavailable and the owner can withdraw an earlier submission.
+
+### 24. Build locally at launch (WP24)
+
+Open *Leviathan Wakes* in the existing editor and choose **Build locally**. With AI off, inspect names, chapter markers and existing links. Add the Canterbury manually or select **Suggest connections** for this title. See the installed model, scope, estimated work and a separate **Use local speech recognition** switch before starting. A missing pack offers an explicit download. Skip it and keep editing.
+
+Review a proposed Naomi Nagata → crew member of → Canterbury link beside the passage that supports it. Accept the link, leave her exact role unresolved if needed, and save a bookmark answering “Who works on this ship?” Choose **Find matching moments** for the audiobook. If the prologue occupies track 001, preview track 002 for chapter one. Listen, adjust and confirm the actual passage before the phone uses it. A TV adaptation gets its own scene and reveal point.
+
+**Pass when** an offline household can stop and resume the search, reject a mistaken name, accept one connection and see it on the same profile’s phone at the confirmed moment. With AI off, the same result is possible manually. Playback and reading remain usable throughout.
+
+### 25. Contribute selected facts before Tuvima+ (WP25)
+
+Join Worlds with a Social persona, choose **Contribute selected facts** and preview the public references, credit and terms covering manual downloads and paid automation. Keep private passages and bookmarks local. A receipt allows status, correction and withdrawal.
+
+**Pass when** a new member can browse the approved crew and propose a correction. Once that correction qualifies, the contributor can download the World, manually match it to an offline Library and later import a revised file. An unrelated member cannot obtain the file.
+
+**Launch scope.** Run the Worlds app inside Social with voluntary intake, community review and contributor downloads. See [launch gates](../handoffs/world-contributor-launch.md).
+
+### 26. Fill existing titles when Tuvima+ arrives (WP26)
+
+Enable **Automatically update Worlds** with AI off. Preview the existing titles in scope and the public identifiers needed to match them. Run once for the current library and optionally keep new imports and corrections up to date. See which titles gained details, which need a match and which have no coverage yet. Inspect the approved crew list beside the household’s version and keep a personal correction.
+
+**Pass when** a subscriber with no contributions receives the approved ship on an existing book without reimporting. A second server that stays local retains its crew, editor, bookmarks, phone experience and local inference without a service call.
 
 ## Scope and review status
 
@@ -290,7 +372,7 @@ Test rich relationship coverage with Tolkien, sparse character portraits with Th
 
 ## Technical implementation and evidence
 
-Retain the [Universe rules](universe.md), [entry points](universe-entry-points.md), [contents](universe-contents.md) and [shared series decisions](universe-v6-shared-series.md) for evidence, access and sequence semantics. This proposal replaces separate collection and universe presentation and editing flows where they conflict with the shared design. The walkthrough headings map each numbered change to its work packages below.
+Retain the [Universe rules](universe.md), [entry points](universe-entry-points.md), [contents](universe-contents.md) and [shared series decisions](universe-v6-shared-series.md) for evidence, access and sequence semantics. This proposal replaces separate collection and universe presentation and editing flows where they conflict with the shared design. The walkthrough headings map each numbered change to its work packages below. The entitlement, audience and recovery rules in WP21–WP23 apply to every World surface, including legacy routes.
 
 ### WP1 — Separate membership, world identity and authorship (changes 7–9)
 
@@ -380,10 +462,10 @@ Use each surface’s existing bookmark list or command. For **Revisit**, preserv
 
 ### WP9 — Portable guides and an optional Tuvima catalog (changes 5–6 and 15)
 
-- Keep provider seed, installed edition and private edits as separate layers. Resolve stable scoped entity and relationship IDs with attribution, language, continuity and source revisions. Refresh the seed without replacing human work. Preserve competing interpretations with their provenance. An optional public article view and installed Explore pages use the same article, source and link model. A guide can exist without owned copies. Only authorized owned items appear in library grids.
+- Keep provider seed, installed edition and private edits as separate layers. Resolve stable scoped entity and relationship IDs with attribution, language, continuity and source revisions. Refresh the seed without replacing human work. Preserve competing interpretations with their provenance. A hosted shared article view and installed Explore pages use the same article, source and link model. A guide can exist without owned copies. Only authorized owned items appear in library grids.
 - Register a versioned universe kind through the existing [import handler pattern](../../src/MediaEngine.Application/Import/BookmarkPackImportKindHandler.cs). Compose a manifest, entries, relations and per-title bookmark sets using [BookmarkPackArchive](../../src/MediaEngine.Application/Playback/BookmarkPackArchive.cs) validation and placement. Keep standalone bookmark files compatible and collection rule packs independent. Use portable IDs and edition evidence. Exclude media, subtitle text, local paths, artwork, private notes, profile data and secrets. Validate schema, checksums, sizes, expansion, paths and references before preview. Render text safely. Reject invalid packages without partial writes.
 - Preview exact outgoing content and rights to redistribute it. For incoming files or catalog downloads, stage title matches, bookmark comparison and conflicts before atomic private install. Keep reviewed local placements separate from downloaded positions. Deduplicate by package ID, revision and digest. Show a three-way update diff against the prior revision, preserve local changes and support rollback. Never change playback progress, private bookmarks, access grants or canonical identities.
-- Tuvima hosts an optional searchable catalog of versioned guides, with credited contributors, language, edition coverage, sources, licensing, moderation, reporting and withdrawal. Verify official package signatures before install. Keep draft, submission, review and publication separate. Match against the library locally. For this guide catalog send only explicit searches, selected download requests or reviewed submissions. WP16 defines a separately enabled metadata lookup. Never send the library inventory, playback positions, questions or history for discovery. Catalog availability must never gate local use.
+- Tuvima hosts an optional searchable catalog of versioned guides, with credited contributors, language, edition coverage, sources, licensing, moderation, reporting and withdrawal. Verify official package signatures before install. Keep draft, submission, review and publication separate. Match against the library locally. For this guide catalog send only explicit searches, selected download requests or reviewed submissions. WP16 defines a separately enabled metadata lookup. Never send the library inventory, playback positions, questions or history for discovery. Catalog outages do not block ordinary Library use. Local guides require no membership. Respect shared material’s retention terms.
 
 ### WP10 — Connect evidence, events and story order (changes 1–6 and 11)
 
@@ -416,7 +498,7 @@ Keep each concept independently editable. Use stable IDs within a guide, with so
 
 ### WP12 — Populate titles with AI off (changes 13–15)
 
-Run after identity resolution for new ingestions, repairs and explicitly scoped backfills. Reuse the [World enrichment scheduler](../../src/MediaEngine.Domain/Contracts/IUniverseEnrichmentScheduler.cs) where it accepts the identity. Add a work-scoped path for titles without a universe QID. Keep playback and initial availability independent of enrichment. A local-only installation uses existing permitted metadata and cached material. Network access follows each connection’s policy. AI off invokes no model for any step.
+Check service eligibility before scheduling hosted work. Run after identity resolution for new ingestions, repairs and explicitly scoped backfills. Reuse the [World enrichment scheduler](../../src/MediaEngine.Domain/Contracts/IUniverseEnrichmentScheduler.cs) where it accepts the identity. Add a work-scoped path for titles without a universe QID. Keep playback and initial availability independent of enrichment. A server with remote lookups disabled uses existing permitted metadata and cached material. Network access follows each connection’s policy. AI off invokes no model for any step.
 
 | Input | May populate automatically | Keep for review or exclude |
 |---|---|---|
@@ -494,7 +576,7 @@ Map ship to the controlled object subtype. Bind the assertion to the supplied wo
 
 ### WP15 — Contribute selected public facts safely (changes 15–17)
 
-**Trust boundary.** Tuvima ID handles authentication and plan eligibility. The Metadata service within Tuvima Library Services manages shared records. Its write and read paths are separate from sign-in, backup, playback and social services. Reuse the bounded, no-redirect client pattern in [Tuvima ID registration](../../src/MediaEngine.Api/DependencyInjection/TuvimaIdServiceCollectionExtensions.cs). Introduce a dedicated service audience and short-lived, least-privilege tokens for read, submit and receipt management. Verify entitlement and authorization server-side on every operation. Never forward a sign-in assertion or an AI key. Use TLS, encrypt retained data at rest, isolate moderation access and rotate service keys.
+**Trust boundary.** Tuvima ID handles authentication and plan eligibility. The Worlds app in Social manages shared records. Its write and read paths are separate from sign-in, backup, playback and ordinary Social posting. Reuse the bounded, no-redirect client pattern in [Tuvima ID registration](../../src/MediaEngine.Api/DependencyInjection/TuvimaIdServiceCollectionExtensions.cs). Introduce a dedicated service audience and short-lived, least-privilege tokens for read, submit and receipt management. Verify entitlement and authorization server-side on every operation. Never forward a sign-in assertion or an AI key. Use TLS, encrypt retained data at rest, isolate moderation access and rotate service keys.
 
 **Contribution is off by default.** A completed ingestion, subscription, AI request or saved edit cannot enqueue an upload. Start with explicit per-batch review by the authorized contributor and the applicable server policy. Recheck consent, source rights and current revisions immediately before dispatch. Show the exact outgoing fields and the intended audience. Cancel pending work on withdrawal. Separate a credited guide publication under WP9 from a de-identified metadata contribution.
 
@@ -505,22 +587,22 @@ Map ship to the controlled object subtype. Bind the assertion to the supplied wo
 - Build a fresh allowlisted object locally. Never redact a database dump. Resolve references to approved public sources. Permit a new public label only when matched to a reviewed public source span. Unverified custom names, free text and personally sensitive claims about real people stay local by default. Restrict public person records to supported public credits and approved public evidence. Do not strip the identity of the actor a public credit describes. Treat contributor identity separately. Exclude private people and private media completely.
 - Check both client and server for unknown fields, hidden markup, control characters, unsafe identifiers, personal data and embedded secrets. Reject uncertain content before upload. Revalidate without retaining rejected bodies. The first version excludes open-ended prose, raw bookmarks and timings. Longer original articles and edition-specific guide positions require the separately reviewed publishing process. Public summaries can be composed from approved claims with deterministic templates or by a licensed editorial process.
 - Authenticate at the gateway and strip account and network metadata before passing the normalized payload to review. Keep operational security records separate, minimized and access-controlled. Never log payloads, query strings or per-account title histories. Define retention, deletion, backup expiry and abuse investigation procedures before the pilot. Propose at most seven days for restricted gateway logs and 30 days for unreviewed submissions, subject to review. Disclosure must acknowledge possible IP, timing and rare-title correlation. Do not promise complete anonymity. Test re-identification risk using [NIST SP 800-188](https://csrc.nist.gov/pubs/sp/800/188/final).
-- Return a random receipt with separately stored proof of control for status, correction and withdrawal. Keep receipt secrets outside the public graph. Rate-limit submissions, validate size and schema, reject replay, quarantine conflicts and require evidence and moderation before publication. AI output alone is never evidence. An accepted fact needs a permitted source and reviewer decision. Reject unlicensed republication, fabricated biographies and duplicate voting. Initially require human review for every public change.
+- Return a random receipt with separately stored proof of control for status, correction and withdrawal. Keep receipt secrets outside the public graph. Rate-limit submissions, validate size and schema, reject replay, quarantine conflicts and require evidence and moderation before publication. AI output alone is never evidence. An accepted fact needs a permitted source and a recorded decision under the review policy. Reject unlicensed republication, fabricated biographies and duplicate voting. Initially require human review for every public change.
 - Withdrawal removes pending material and the contributor’s evidence from the service. Re-evaluate independently supported facts. Publish a correction or tombstone for unsupported claims. Propagate removals to connected clients on refresh. Explain that independent offline exports cannot be recalled. Provide a public issue and takedown process even without a receipt.
 
-### WP16 — Operate Metadata within Tuvima Library Services (changes 15–17)
+### WP16 — Operate the Worlds app inside Tuvima Social (changes 15–17)
 
-**Service boundary.** Use the full umbrella name in settings and connection consent. Use **Metadata** for this service, **World details** for the initial feature and **World Builder** for the editor. Keep service permissions, availability, consent and status independent. The shared catalog can grow into a general metadata provider. No additional service, paid tier or provider replacement is committed by this proposal.
+**Service boundary.** Present the community as Worlds and the editing experience as World Builder. Keep the direct Library connection, portable releases, contribution and review permissions independent. The proposed Metadata routes below belong to the Social app.
 
-**Shared page and review history.** Give every accepted work a stable public page independent of World membership or local ownership. Attach edition, recording, episode and continuity claims at their correct scope. Render approved revisions with public evidence links and a field-level change log. Keep contributor accounts, private review messages, receipts and individual server activity out of the public history. Route reports and suggested corrections through WP15. Do not accept unrestricted wiki text through the structured contribution endpoint.
+**Shared page and review history.** Give every accepted work a stable shared page for eligible readers independent of World membership or local ownership. Attach edition, recording, episode and continuity claims at their correct scope. Render approved revisions with public evidence links and a field-level change log. Keep contributor accounts, private review messages, receipts and individual server activity out of the public history. Route reports and suggested corrections through WP15. Do not accept unrestricted wiki text through the structured contribution endpoint.
 
 Each suggestion references the target record and the revision it was based on. Preserve independent proposals. Require a fresh comparison if the same field changed before approval. Reviewers may request evidence, reject, approve or supersede with a reason. Publish approved changes as signed immutable revisions. Undo by publishing a corrective revision, with redaction of withdrawn or unsafe content in served history. Test concurrent edits, an incorrect edition, a rejected change, a withdrawn citation and a local override.
 
-**Membership and access.** Tuvima Library Services is part of the planned Tuvima+ offer. Apply the [Library agreement, section 6](../contracts/self-hosted-apps-contract.md#6-plan-proof) to both Support 1 and Support 3. Their numbers describe monthly community choices. The existing published feature list does not yet define a shared metadata permission. Agree that contract with Tuvima ID before rollout. Keep enhanced TV guide access separate.
+**Membership and access.** Automatic server delivery is part of the planned Tuvima+ offer. Define the free submission and receipt permissions separately under WP25. Apply the [Library agreement, section 6](../contracts/self-hosted-apps-contract.md#6-plan-proof) to both Support 1 and Support 3. Their numbers describe monthly community choices. The existing published feature list does not yet define a shared metadata permission. Agree that contract with Tuvima ID before rollout. Keep enhanced TV guide access separate.
 
-**Repository ownership.** Library owns the public client and interchange format. The private `tuvima-library-services` repository owns the hosted catalog, moderation and delivery. Tuvima ID owns subscription decisions. See WP17 for implementation boundaries and cross-repository tests.
+**Repository ownership.** Social hosts the app, graph, moderation and release jobs. Library owns local editing, JSON import and synchronization. Tuvima ID owns authentication, linked-server authority and subscription decisions.
 
-Tuvima ID owns membership, billing and the decision about each benefit. Library verifies the linked server’s signed permission for local controls. The hosted service verifies a short-lived credential issued for its own audience on every request. Keep the server’s plan proof local. The identity check requires no title IDs, media inventory or AI keys. Keep read access, submission consent and reviewer privileges separate. Never infer access from the plan name, the number of community choices or an existing TV guide permission. An unavailable eligibility check must remain distinguishable from denial. Keep local editing and permitted offline use available in either case.
+Tuvima ID owns membership, billing and the decision about each benefit. Library verifies the linked server’s signed permission for local controls. The hosted service verifies a short-lived credential issued for its own audience on every request. Keep the server’s plan proof local. The identity check requires no title IDs, media inventory or AI keys. Keep read access, submission consent and reviewer privileges separate. Never infer access from the plan name, the number of community choices or an existing TV guide permission. An unavailable eligibility check must remain distinguishable from denial. Keep ordinary media editing available in either case. Follow WP23 for World operations.
 
 These routes are proposals. No live service or entitlement is assumed.
 
@@ -540,17 +622,17 @@ These routes are proposals. No live service or entitlement is assumed.
 
 ### WP17 — Deliver one experience across three repositories (changes 18–20)
 
-These are proposed interfaces. The private service repository exists. The hosted catalog and the new service authorization path still need implementation. Keep one public versioned contract in Library, with synthetic fixtures that the two private repositories can test. Keep operational policies, signing material and commercial agreements private.
+Keep a public versioned contract and synthetic fixtures in Library for Social and ID integration tests. The World APIs and authorization exchange remain proposed. No separate hosted repository is required.
 
 | Repository and responsibility | First deliverables | Evidence for acceptance |
 |---|---|---|
-| `tuvima-library` · the public client | Engine jobs after trusted ingestion and backfill, public ID mappings, local source layers, permission checks, signed revision validation, pending submissions, receipt store and change history. Dashboard uses the existing editor, Connections, Sources, comparison, rollback and spoiler-aware companion | A title works with no sign-in. A stale response cannot change the active edition. A failed refresh preserves allowable data. A local correction survives an update |
-| `tuvima-library-services` · the hosted catalog | Public identity registry, edition and continuity graph, evidence and permissions per field, moderation queue, version history, contributor receipts, abuse reporting, signed releases, withdrawal feed and purge jobs. Expose WP16 lookup and contribution routes. Use a separate provider access module only after WP20 approval | Parallel imports converge. A moderator can explain a merge and undo it. No pending change reaches readers. An ineligible field cannot enter a release |
+| `tuvima-library` · the public client | Engine jobs after trusted ingestion and backfill, public ID mappings, local source layers, permission checks, signed revision validation, pending submissions, receipt store and change history. Dashboard uses the existing editor, Connections, Sources, comparison, rollback and spoiler-aware companion | Ordinary title use needs no Tuvima ID. Automated delivery needs signed eligibility. Free submission needs a distinct contributor grant. A stale response cannot change the active edition. A failed refresh preserves allowable data. A local correction survives an update |
+| `tuvima-social` · the hosted catalog | Public identity registry, edition and continuity graph, evidence and permissions per field, moderation queue, version history, contributor receipts, abuse reporting, signed releases, withdrawal feed and purge jobs. Expose WP16 lookup and contribution routes. Host the community app and enforce contributor downloads separately from direct delivery | Parallel imports converge. A moderator can explain a merge and undo it. No pending change reaches readers. An ineligible field cannot enter a release |
 | `tuvima-id` · eligibility and credentials | Register the service audience and feature permissions, evaluate the linked owner’s membership, issue a narrowly scoped service credential, publish verification keys, signal entitlement changes and define revocation behavior | Verify both Support plans, a free guest on an eligible server, wrong audience, invalid proof, expiry, suspension, unlinking and unavailable ID. No title identifier reaches ID |
 
-**Proposed ID exchange.** Use the existing [linked-server agreement](../contracts/self-hosted-apps-contract.md#6-plan-proof) for registration, signed plan proof, refresh after plan changes and local eligibility display. A valid local proof alone cannot call Metadata. Add a separately versioned grant for the authenticated linked server. The Engine requests a short-lived credential for the Library Services audience and a minimal set of scopes. ID sees the requested benefit and server binding, never the lookup body. Specify issuer, audience, opaque service-specific subject, expiry, token ID, grant version and allowed operations in the contract. Do not send a long-lived Library credential to a provider.
+**Proposed ID exchange.** Use the existing [linked-server agreement](../contracts/self-hosted-apps-contract.md#6-plan-proof) for registration, signed plan proof, refresh after plan changes and local eligibility display. A valid local proof alone cannot call Metadata. Add a separately versioned grant for the authenticated linked server. The Engine requests a short-lived credential for the Social Worlds delivery audience and a minimal set of scopes. ID sees the requested benefit and server binding, never the lookup body. Specify issuer, audience, opaque service-specific subject, expiry, token ID, grant version and allowed operations in the contract. Do not send a long-lived Library credential to a provider.
 
-- Separate eligibility for reading shared metadata, making a suggestion, managing the submitter’s own receipt and privileged moderation. Define an independent scope for any hosted provider route. These are proposed operations, not existing ID keys. Paid access never grants moderation, submission consent or third-party rights. Keep reviewer assignments in Services. Never issue a general reviewer token to a household server.
+- Separate eligibility for member browsing, contributor downloads, automatic server access, making a suggestion, managing the submitter’s own receipt and privileged moderation. Define an independent scope for any hosted provider route. These are proposed operations, not existing ID keys. Paid access never grants moderation, submission consent or third-party rights. Keep reviewer assignments in Social. Never issue a general reviewer token to a household server.
 - Validate the signature, issuer, audience, expiry and operation at Services. Rotate keys with overlap. Refresh once on expiry, stop retrying a denial, and bound offline grant validity. On suspension or unlinking invalidate active grants via a revocation signal and refuse renewal. Require a current grant for writes. When verification is unavailable, pause hosted operations whose authorization cannot be proven. Distinguish temporary failure from loss of eligibility.
 - Library checks the acting profile before every local read or mutation. Services rechecks access on every hosted call. Bind a receipt to an independent secret so a person can request withdrawal after lapse without retaining a contributor identity on the public claim. Define the recovery process for lost receipts before launch.
 - Contract tests run against synthetic requests and responses in all three repositories. Pin the compatibility version and test the preceding client version. Deploy additive readers and disabled endpoints before enabling issuance. Roll back the capability independently of ordinary provider ingestion. No deployment is part of this plan.
@@ -569,7 +651,7 @@ These are proposed interfaces. The private service repository exists. The hosted
 | A verified external ID appears later | Attach it to the existing public record and publish a redirect if needed | On a collision, compare both records and dependencies before a reversible merge |
 | Same episode under different broadcast orders | Map the provider episode identity and preserve each numbering scheme | Never equate episodes by season and number alone |
 
-**Review operations.** Group suggestions by affected identity and claim. Show the material difference, source lineage, rights, continuity, submission count and affected titles. Prioritize safety and removal requests, then identity conflicts, then ordinary improvements. Keep popularity separate from truth. Require a second reviewer for wide merges and splits. Record reason codes, evidence and the previous revision. Rate-limit abuse at intake and separate contributor reputation from published provenance. Do not route these cases to Library’s ingestion Needs Review queue.
+**Review operations.** Group suggestions by affected identity and claim. For authorized stewards show the material difference, source lineage, rights, continuity, submission count and affected titles. Prioritize safety and removal requests, then identity conflicts, then ordinary improvements. Keep popularity separate from truth. Follow [the web review policy](../handoffs/world-community-review.md) for scoped assignments, independent consensus, AI triage, appeals and audited rules. Require two independent stewards for wide merges and splits. Record reason codes, evidence and the previous revision. Rate-limit abuse at intake and separate contributor reputation from published provenance. Do not route these cases to Library’s ingestion Needs Review queue.
 
 **Read and recovery.** Publish a signed manifest per work, locale and revision, plus bounded changes for affected entities. Include schema and vocabulary versions, base revision, redirect map, deletions, digest and rights deadlines. Exclude user-specific playback and spoilers from shared packages. Library filters before delivery to each profile. Detect out-of-order or missing deltas, reject stale writes, resume from a verified snapshot and atomically rebuild affected search, map and family projections. A split remaps only proven links. Preserve unresolved local bookmarks for review.
 
@@ -601,17 +683,76 @@ World Builder reads the stable public IDs and permitted fields it receives. It m
 
 Use one connection for supported services and expose per-operation capability and origin. A combined result must keep provider responses, shared claims and local corrections distinguishable. A response from the gateway is never itself authority to publish a claim. World requests must not initiate subtitle searches or downloads. Do not forward private API keys to Services or pool personal quotas. Keep a blocked provider direct where an independently permitted direct path exists and the owner enabled it. A managed route may never silently switch credentials or change who pays.
 
+### WP21 — Extend the editor and keep one shared authority (change 21)
+
+Reuse the [existing editor](../../src/MediaEngine.Web/Components/Editor/EditorPopover.razor), [World navigation](../../src/MediaEngine.Web/Components/Editor/EditorUniverseRail.razor), [entry kinds](../../src/MediaEngine.Contracts/Editing/EditorUniverseThings.cs) and WP7 collection launcher. Keep existing field, picture, matching, validation, history and save behavior. The six sections describe the World context. Do not add six tabs to every title or replace the existing Bookmarks or Companions tools.
+
+| Responsible component | Authoritative data and behavior |
+|---|---|
+| Tuvima Social · Worlds | Global IDs, scoped external mappings, published vocabulary, approved entities, portrayals, relationships, events, stories, approved edition references, public evidence, licenses, moderation, redirects, splits and signed revisions |
+| Library Engine · private state | Local work and asset mappings, personal and household overrides, unpublished entries, original artwork, drafts, exact bookmark placements, local spoilers, progress, consent, conflict history and receipt secrets. No centralized copy by default |
+| Library Engine · replaceable cache | Authorized shared records and media renditions where permitted, revision manifests, expirations and indexes. Discard and rebuild without losing local work. No independent global identity registry or moderation queue |
+| Dashboard and phone | Editor navigation, previews, source and audience labels, staged changes, comparison and recovery controls. Render only the projection authorized by the Engine |
+| Tuvima ID | Server eligibility, proof lifetime and service authorization. No media identities, draft contents, bookmark positions or contributor history |
+
+Centralize public reconciliation in the Worlds app. Local IDs remain valid for drafts and private entities, including custom Worlds. Only the Worlds app assigns or merges global identities. A downloaded redirect updates local references without replacing private IDs. If an inline creation races a catalog update, show the two records and let the editor rebind all staged references before saving. A missing shared record may remain a private placeholder.
+
+Use one draft across the navigation trail. Track temporary IDs, dependencies, evidence, original revision, changed fields and audience. Validate permissible subject and object types, inverse labels, role, period, continuity, title, source and reveal separately. Save a selected local scope atomically with optimistic concurrency. Return field-level conflicts for comparison. Never leave a partial crew, duplicate reverse edge or orphaned event on retry. Preview with the same permissions and spoiler logic as the live projection.
+
+### WP22 — Isolate personal, household and community edits (change 22)
+
+- **Personal.** Key drafts and overrides by profile, World, entry and field or assertion. Derive the actor from the authenticated profile. A private author can copy eligible selections to a larger audience only with permission. Never let an administrator use a different profile ID to enumerate a private draft through an editor, export, search, history or preview route.
+- **Household.** Require Library-level edit authority and current access to every dependency. Record audience, author, revision and target scope. Recheck dynamic membership and title access per reader. Withdraw a dependent field when its source falls out of scope. A personal draft stays separate from the saved household copy.
+- **Community.** Require the WP15 submission permission, a confirmed selection and a fresh preview of the allowed envelope. Validate again at dispatch. Stage no automatic sync of local revisions. A batch save never implies a submission. Keep local saves independent of the network result. Use a receipt and idempotency key on retry. Separate credited story publication under WP9 from the structured fact workflow. At launch require independent authorized human approvals for new facts. Later allow separately validated, narrow structured rules. AI has no approval authority.
+- **Resolution.** Check entitlement, profile, audience, title, rights and spoilers before projection. Apply eligible personal overrides above household overrides above approved shared fields above permitted local seed values. Preserve explicit suppression separately from inheritance. An override cannot grant access, undo a withdrawal or expose a hidden endpoint. Resolve relationships by stable assertion identity. Build inverse links, counts, search and map paths from the resulting graph. Never let a deleted or hidden value reappear through a weaker source.
+- **Updates.** Compare the previous shared base, current revision and local override. Apply unrelated updates, preserve locked fields, show conflicts per audience and let that audience’s editor retain, reconcile or reset. Rebind an approved suggestion to its public ID only after a verified match. Keep independent local work and remove restricted dependencies on withdrawal.
+
+### WP23 — Enforce the Tuvima+ boundary for hosted operations (change 23)
+
+Classify each action by destination, not by screen. Local edits, user-configured inference, stories, graphs, local file exchange and the phone companion use normal profile permissions. Enforce dedicated service permissions for Tuvima-hosted operations. Check the server grant separately from profile access, publication consent and provider billing. No shared repository or service connection is needed to create a local identity.
+
+| State | Authorized behavior |
+|---|---|
+| No paid access | Permit local use and file import. Members browse and propose. Check earned JSON access at download. Deny direct server synchronization. Preserve withdrawal |
+| Active or eligible grace with valid proof | Apply profile permissions and rights. Check the specific service grant again for hosted operations. Leave AI and sharing independently off by default |
+| Service unreachable with valid proof | Allow authorized local operations on permitted cached material until the earlier applicable deadline. No new remote calls without their own valid authority |
+| Proof expired or unverifiable with no valid prior proof | Pause hosted operations and show verification status in Settings. Keep local records active |
+
+Recheck authorization at dispatch, on return and before applying a hosted result. Invalidate stale responses and subscriptions after access loss. Expire restricted fields in every projection without losing independent local work. On renewal refresh rights and compare revisions. Never resume spending or publishing implicitly.
+
+Migrate existing local entries, placements and visibility rules in place. Linking a server neither submits the catalog nor changes its audience. A file can carry permitted original work, never a service credential, rights extension or membership grant.
+
+**Managed preparation proposal.** Generate a candidate once per eligible public work, language, continuity, evidence revision and schema. Reuse exact matches and refresh only changed dependencies. Use rights-cleared references, independent validation, spoiler review and publication approval. Provide a service-prepared introduction, crew, glossary and event suggestions before asking subscribers to contribute. Never charge for generation on every import or use private media by default. Precompute edition-specific positions only from permitted sources with a verified mapping. An unresolved event stays browseable without an automatic reveal. Keep personal questions, direct model connections and hosted preparation separate.
+
+### WP24 — Native local assistance (change 24)
+
+1. Run after normal ingestion, on explicit selection first. Index permitted chapter headings, credit aliases, text and timed captions locally. Compare ordered sections and neighboring anchors, accounting for front matter, split tracks, abridgments and different cuts. Rank moments that answer a question, introduce a person or change a relationship. Merge repeated mentions. Show why each candidate matters. A mention alone proves neither presence nor allegiance.
+2. Use existing timings first. Where speech is needed, decode only a chosen window into transient local audio. Connect [the transcription interface](../../src/MediaEngine.AI/Whisper/IAudioTranscriptionService.cs), map segment times back to the recording and compare nearby words and names against the selected passage. Flag homophones, ambiguity and contradictory evidence. A search may miss the passage. Offer manual placement or an explicit wider search. Never align adaptations by percentage.
+3. Keep private text and speech inside the Engine. A separate built-in-only path may process short permitted spans with temporary references under WP14 validation. Require human confirmation for facts and separate confirmation for edition anchors. External connections retain the public packet limits. Discard audio and transcript scratch data on completion, cancellation or crash recovery. Remove file paths from Whisper logging before rollout.
+4. Start with one background job and a proposed ceiling of three 30-second windows per search. Show processed seconds and allow cancel. Yield to playback, support idle-only work and checkpoint completed sections without retaining raw excerpts. Cache decisions by evidence revision, model and edition. Repeat runs skip unchanged work. Measure memory, elapsed time, playback stalls, false matches and accepted results against the AI-off baseline on modest hardware before enabling unattended batches.
+
+### WP25 — Free contribution pilot (change 25)
+
+The Social app owns intake, review, release signing and withdrawal. Keep membership, author consent, effective persona, contributor downloads, reviewer assignments and paid server access separate. For Library submissions require explicit server policy and author confirmation. Web contributions require no server.
+
+Reuse WP15’s allowlist. Accept supported, reviewed structured claims only. Private evidence can suggest a research lead but cannot supply a public citation. Keep exact cues and personal bookmarks local. Sharing verified edition placements requires a separate rights and format review. Normalize by public identity, continuity, predicate, object and qualifiers. Combine matching evidence, preserve independent provenance and route conflicts for review. Repeated model guesses carry no extra authority. Return only the submission status and a bounded reason code. Publish approved facts through the member website and permitted releases. Receipt possession grants no download. Retain approved revisions under their grants and expire pending submissions on schedule.
+
+### WP26 — Deliver accumulated revisions (change 26)
+
+Publish only approved, still-eligible revisions as signed bundles. Recheck redistribution terms at paid release. Library matches authorized works in bounded resumable batches using public identifiers, then requests changes since the last applied revision. Keep the matching list local until download consent. Skip ambiguous matches and retry transient failures without rescanning files. Apply each revision once, preserve local overrides, process removals and support rollback within rights. Track coverage by work, adaptation and edition separately. Test interruption, repeated imports, lapse and renewal. No inference, publishing or contributor enrollment follows from subscribing.
+
 ### Delivery order and review gates
 
 | Stage | Deliverable | Proceed when |
 |---|---|---|
+| 0 · Service boundary | Separate local and hosted operations before enabling the service (WP17, WP23) | An unlinked server can build and use the ship independently. Denied service access stops hosted work only |
 | 1 · Useful without contributions | Coverage audit, common identity contract, AI-off ingestion, credits, portrait fallback and sourced relationships (WP1–WP3, WP5, WP10–WP13) | A sparse title answers a real credit question. A richer one explains a supported connection. Missing facts stay unknown |
-| 2 · One complete story | Create and reopen two linked moments from real bookmarks. Use a movie and an EPUB to prove time and passage handling. Export the story and open it in a second library (WP7–WP10) | Another person understands what changed and can inspect the evidence without receiving private data |
+| 2 · One complete story | Create and reopen two linked moments from real bookmarks. Use a movie and an EPUB to prove time and passage handling. Export the story and open it in a second unlinked library (WP7–WP10, WP21–WP22) | Another person understands what changed and can inspect the evidence without receiving private data |
 | 3 · Other formats and safe playback | Review optional article sources (WP11). Validate episode order, recordings, pages, edition comparison, local revisit and phone follow (WP4, WP5, WP8, WP10) | Test one supported and one mismatched copy per format. Enable live context only for clients that pass position and access tests |
-| 4 · Distribution | Whole-guide files, update comparison, rollback and optional Tuvima publishing (WP9–WP10) | Independent installs preserve local work and a rejected update leaves the prior version usable |
-| 5 · Shared metadata pilot | Test read-only signed bundles against synthetic works, then invite reviewed contributions from independent servers (WP13, WP15–WP19) | Prove privacy, moderation, rights, entitlement, identity reconciliation, removal and rollback before public deployment |
+| 4 · Local launch | Ship eligible file exchange and native opt-in assistance independently of hosted work (WP9–10, WP14, WP24) | An offline server passes change 24. A second server can import a permitted file and retain its own edits |
+| 5 · Launch pilot | Open Worlds in Social after the intake and export checks (WP15–19, WP25) | Demonstrate persona-bound earned downloads, a denied download, manual reimport, withdrawal and rollback |
 | 6 · Optional provider connection | Separate P1–P4 handoff under WP20, initially with simulated providers | Enable only authorized operations with tested quota, retention, attribution and isolation controls. No dependency on this step for the catalog pilot |
-| Optional · AI-assisted building | Test each enabled adapter on the same evidence set, starting with a single title, then bounded automation (WP6, WP14) | No extra privileges, charges or uploads without consent. Compare against the AI-off result |
+| 7 · Tuvima+ launch | Enable automatic server delivery and optional guide publishing (WP9, WP23, WP26) | Existing and new titles converge with AI off. Test an interrupted refresh, personal overrides and continued use without a subscription |
 
 Keep both AI features independent of the other gates. Defer public hosting until the file exchange proves a guide is useful to someone other than its author. Confirm the shared metadata permission contract, licensed inputs, retention and moderation ownership before launch.
 
@@ -632,8 +773,11 @@ Keep both AI features independent of the other gates. Defer public hosting until
 10. **Independent installations (WP9, WP13, WP15–WP16).** Test read only, contribution only where permitted, both and neither. Inspect outbound requests, persisted data and logs with seeded fake personal data. Reject leakage, replay, duplicate IDs, a poisoned update and forged signatures. Verify signed correction, withdrawal, changing QIDs, expired permission and offline use. Test both paid plans with and without the signed permission, guests on an eligible server, expiry, unlinking, temporary verification failures and a credential intended for a different product. Neither plan label alone grants access or reviewer rights.
 11. **Service boundaries (WP17–WP20).** Demonstrate receipt-based withdrawal after lapse and refusal of a wrong-audience token. Run the 10,000-client conflict rehearsal. Trace one licensed field through expiry, search, export and backup recovery. Verify one provider outage cannot block a different provider or local use.
 
+12. **Editor and audiences (WP21–WP22).** Build the ship, five assignments and distress signal from change 21. Change one role from the ship page. Verify the character page and reverse links. Test two profiles, a restricted profile and a separate server. Check mixed-scope submissions, revoked title access, duplicate saves, cancellation, concurrent edits and reset at each scope.
+13. **Subscription lifecycle (WP23).** Compare an unlinked server, an eligible server with AI off, lapse and renewal. Verify local work and ordinary bookmarks survive every transition, no managed cost repeats on a cache hit, and no private activity or contribution is uploaded automatically.
+
 Run the collection, universe, companion, authorization, persistence, API contract and Dashboard component suites before sign-off. Verify real devices separately from the offline review. Keep private snapshots, personal annotations and local artwork out of committed fixtures.
 
 ## Plain-English completion summary
 
-Library keeps the editor, bookmarks and personal choices. Library Services brings approved community corrections to other installations. Tuvima ID checks access without receiving title names. Each fact carries its source and permitted uses. Provider searches and subtitle downloads remain with their suppliers. A separate project can simplify access where providers permit it. These plans change no running services or provider agreements.
+Join Worlds in Tuvima Social to explore and build together. Genuine contributors can download JSON for manual import. Tuvima+ connects an eligible server for automatic matching and updates. Local editing stays independent. This is a planning change.

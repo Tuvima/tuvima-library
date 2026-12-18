@@ -178,6 +178,7 @@ public sealed record PluginSummaryResponse
     /// <summary>True when the plugin needs Local AI to work (its requirements list a Local AI ability).</summary>
     [JsonPropertyName("requires_local_ai")]
     public bool RequiresLocalAi { get; set; }
+    public bool SupportsMoodRouting { get; set; }
 
     /// <summary>One sentence of at most 90 characters for the tile and the row.</summary>
     [JsonPropertyName("short_description")]

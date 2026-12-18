@@ -285,12 +285,12 @@ public sealed class StateCardPagesTests : AsyncBunitContext
     // ── Local AI ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task LocalAiStatus_DrawsOneEngineCard_WithNoFeatureCardsOrSwitchesOfItsOwn()
+    public async Task LocalAiHardware_DrawsOneEngineCard_WithNoFeatureCardsOrSwitchesOfItsOwn()
     {
         _plugins = AiFeaturePlugins();
         await State.StartAsync();
 
-        var cut = Render<LocalAiSettingsTab>();
+        var cut = Render<LocalAiSettingsTab>(p => p.Add(x => x.Subsection, "advanced"));
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-state-card=localaiengine]")));
         Assert.Empty(cut.FindAll(".local-ai-settings__feature-card"));
@@ -300,7 +300,22 @@ public sealed class StateCardPagesTests : AsyncBunitContext
     }
 
     [Fact]
-    public async Task LocalAiStatus_WhileLocalAiIsBlocked_ShowsTheEngineAsBroken()
+    public async Task LocalAiHardware_UninstalledRuntimeIsOptionalForExternalOnlyFeatures()
+    {
+        _onTools = () => new ToolRequirementsDto(
+            ToolInstallKinds.Source, DateTimeOffset.UnixEpoch, true,
+            [new ToolRequirementDto(ToolRequirementIds.AiRuntime, "Local AI engine", "tool", ToolRequirementLevels.Required,
+                ToolRequirementStates.Missing, "Local AI waits.", null, "Download it.", null, 0, false, false, false, null)]);
+        _plugins = AiFeaturePlugins();
+        _plugins[0] = _plugins[0] with { Enabled = true, SupportsMoodRouting = true, RequiresLocalAi = false };
+        await State.StartAsync();
+        var cut = Render<LocalAiSettingsTab>(p => p.Add(x => x.Subsection, "advanced"));
+        cut.WaitForAssertion(() => Assert.Equal("off", cut.Find("[data-state-card=localaiengine]").GetAttribute("data-health")));
+        State.Stop();
+    }
+
+    [Fact]
+    public async Task LocalAiHardware_WhileLocalAiIsBlocked_ShowsTheEngineAsBroken()
     {
         _onTools = () => new ToolRequirementsDto(
             ToolInstallKinds.Source,
@@ -312,7 +327,7 @@ public sealed class StateCardPagesTests : AsyncBunitContext
         _plugins[0] = _plugins[0] with { Enabled = true };
         await State.StartAsync();
 
-        var cut = Render<LocalAiSettingsTab>();
+        var cut = Render<LocalAiSettingsTab>(p => p.Add(x => x.Subsection, "advanced"));
 
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("[data-state-card=localaiengine]")));
         Assert.Equal("broken", cut.Find("[data-state-card=localaiengine]").GetAttribute("data-health"));

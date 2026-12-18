@@ -62,7 +62,7 @@ public sealed class ProviderConnectionTests : AsyncBunitContext
         project.Onboarding!.Credentials[0].Ownership = "application_managed";
         project.Onboarding.Credentials.Add(new() { Key = "client_key", Required = false });
         _catalogue = [project];
-        Assert.Empty(Render<MetadataSettingsPage>().FindAll("button"));
+        Assert.Empty(Render<MetadataSettingsPage>().FindAll("[data-testid=provider-connections] button"));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class ProviderConnectionTests : AsyncBunitContext
     {
         var cut = Render<MetadataSettingsPage>();
         _catalogue = [Service("subdl", true)];
-        cut.Find("button").Click();
+        cut.FindAll("button").Single(button => button.TextContent.Contains("Try again", StringComparison.OrdinalIgnoreCase)).Click();
         cut.WaitForAssertion(() => Assert.Contains("Manage", cut.Markup));
     }
 
