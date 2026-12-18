@@ -39,6 +39,7 @@ function fakeElement(tag) {
     set textContent(v) { node.children.forEach((c) => { c.parentNode = null; }); node.children = []; node._text = String(v); },
     get textContent() { return node._text + node.children.map((c) => c.textContent).join(''); },
     appendChild(child) { child.parentNode = node; node.children.push(child); return child; },
+    get childNodes() { return node.children; },
     get firstChild() { return node.children[0]; },
     get lastChild() { return node.children[node.children.length - 1]; },
     replaceChild(child, old) { node.children[node.children.indexOf(old)] = child; child.parentNode = node; old.parentNode = null; },
@@ -59,7 +60,11 @@ function fakeElement(tag) {
       const wanted = selector.replace(/^\./, '').split('.');
       return node.all().filter((n) => wanted.every((c) => n.classList.has(c)));
     },
-    querySelector(selector) { return node.querySelectorAll(selector)[0] || null; }
+    querySelector(selector) {
+      const key = /^\[data-key="([^"]+)"\]$/.exec(selector);
+      if (key) { return node.all().find((n) => n.getAttribute('data-key') === key[1]) || null; }
+      return node.querySelectorAll(selector)[0] || null;
+    }
   };
   return node;
 }
@@ -248,18 +253,49 @@ function test(name, fn) { tests.push([name, fn]); }
     api.manifest = async () => ({ recommendedDelivery: 'hls', hlsStatus: 'ready', hlsUrl: '/sample.m3u8' });
     window.Hls = { isSupported: () => false };
     try {
-      for (const [from, to] of [['tool-episodes', 'play-pause'], ['tool-audio-subtitles', 'tool-audio-subtitles']]) {
+      for (const [from, to, openBeforeLoad] of [
+        ['tool-episodes', 'play-pause', false],
+        ['tool-audio-subtitles', 'tool-audio-subtitles', false],
+        ['tool-episodes', 'play-pause', true]
+      ]) {
         let release;
         const episodes = new Promise((resolve) => { release = resolve; });
         const screen = player.open({ assetId: 'one', showId: 'show', restart: true, getEpisodes: () => episodes });
         try {
           await tick();
           const button = (key) => bodyNode.all().find((n) => n.getAttribute('data-key') === key);
+          press('ArrowDown', 40); // Show the controls.
           assert.ok(nav.focus(button(from)));
+          if (openBeforeLoad) { press('Enter', 13); }
           release({});
           await tick();
           assert.strictEqual(button('tool-episodes'), undefined);
+          if (openBeforeLoad) {
+            assert.strictEqual(nav.remember(), 'panel-close');
+            press('ArrowLeft', 37);
+            assert.strictEqual(nav.remember(), 'play-pause', 'the panel owner disappeared');
+            continue;
+          }
           assert.strictEqual(document.activeElement, button(to), 'focus must be on the live button');
+          if (to === 'tool-audio-subtitles') {
+            press('Enter', 13);
+            const row = button('subs-off');
+            assert.strictEqual(nav.remember(), 'subs-off');
+            // The seek bar is closer to the panel than the tool which opened it.
+            row._rect = { left: 900, right: 1200, top: 0, width: 300, height: 50 };
+            button('seek')._rect = { left: 700, right: 800, top: 0, width: 100, height: 50 };
+            button('panel-close')._rect = { left: 1250, right: 1350, top: 0, width: 100, height: 50 };
+            press('ArrowRight', 39);
+            assert.strictEqual(nav.remember(), 'panel-close');
+            press('ArrowLeft', 37);
+            assert.strictEqual(nav.remember(), 'subs-off', 'keep horizontal movement within the panel');
+            press('ArrowLeft', 37);
+            assert.strictEqual(nav.remember(), to);
+            assert.ok(bodyNode.all().includes(row), 'Left keeps the panel open');
+            press('Escape', 27);
+            assert.strictEqual(nav.remember(), to);
+            assert.strictEqual(button('subs-off'), undefined, 'Back closes the panel');
+          }
         } finally { screen.close(); }
       }
     } finally {

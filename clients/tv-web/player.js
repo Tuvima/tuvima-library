@@ -682,6 +682,20 @@
       renderPanel(panelRootFocus() || '');
     }
 
+    function panelOwner(name) {
+      var tool = null;
+      Object.keys(L.PANEL_OF_TOOL).forEach(function (t) { if (L.PANEL_OF_TOOL[t] === name) { tool = state.tools[t]; } });
+      return tool || state.transport['play-pause'];
+    }
+
+    // Left keeps the panel open. Keep horizontal choices inside it and never land on an unrelated transport button.
+    root.tvTarget = function (from, direction, next) {
+      if (direction === 'left' && panelIsOpen() && panel.contains(from) && !panel.contains(next)) {
+        return panelOwner(state.panel.open);
+      }
+      return next;
+    };
+
     // Closing a panel never changes playback.
     function closePanel() {
       if (!panelIsOpen()) { return; }
@@ -694,9 +708,7 @@
       panel.className = 'side-panel';
       paintTools();
       TV.nav.setScope(root);
-      var tool = null;
-      Object.keys(L.PANEL_OF_TOOL).forEach(function (t) { if (L.PANEL_OF_TOOL[t] === key) { tool = state.tools[t]; } });
-      TV.nav.focus(tool || state.transport['play-pause']);
+      TV.nav.focus(panelOwner(key));
       showOverlay();
       paintPausedClass();
     }
