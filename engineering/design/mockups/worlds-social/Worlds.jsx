@@ -1,3 +1,4 @@
+import { Alignment } from "./Alignment.jsx";
 import { Discovery, discoveryPage, Neighbors, Portrait } from "./Discovery.jsx";
 import { book, initial, initials, snapshot } from "./release.js";
 import { graph } from "./catalog.js";
@@ -97,7 +98,6 @@ function App() {
         [query, S] = useState("");
     const [follows, F] = useState({}),
         follow = follows[user],
-        [linked, L] = useState(false),
         [notice, N] = useState("");
     const [posts, P] = useState([
         { u: 1, text: "Should we list Holden’s TV assignment here?" },
@@ -1158,21 +1158,7 @@ function App() {
                                 )}
                             </>
                         ) : plus ? (
-                            <>
-                                <h3>Home Library</h3>
-                                <p>
-                                    {linked
-                                        ? "Connected · Revision " +
-                                          rev +
-                                          " · One book and one audiobook matched."
-                                        : "Allow this simulated server to match public title identifiers and receive approved revisions."}
-                                </p>
-                                <Btn primary onClick={() => L(!linked)}>
-                                    {linked
-                                        ? "Disconnect preview"
-                                        : "Authorize preview server"}
-                                </Btn>
-                            </>
+                            <Alignment rev={rev} />
                         ) : (
                             <p>
                                 Tuvima+ lets a linked server automatically match

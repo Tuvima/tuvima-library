@@ -1,3 +1,4 @@
+import { demand, meetsDemand, thresholdFloor } from "./demand.js";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Wordmark } from "@social/Wordmark";
@@ -16,6 +17,8 @@ const nav = [
     ["Budget", "Sliders"],
     ["Text release", "Book"],
     ["Coverage", "List"],
+    ["Demand", "People"],
+    ["Local findings", "Book"],
     ["Decision log", "Clock"],
 ];
 const jobs = [
@@ -64,6 +67,11 @@ function Admin() {
     const [assigned, assign] = useState([]);
     const [text, T] = useState(false),
         [audit, V] = useState(false);
+    const [triage, route] = useState("");
+    const [minimum, setMin] = useState(100),
+        [proposed, propose] = useState(100);
+    const countFor = (i) => demand.find((row) => row.job === i)?.servers;
+    const eligible = (i) => meetsDemand(countFor(i), minimum);
     const job = jobs[selected],
         item = queue[selected],
         spent = queue.reduce((n, q) => n + q.runs * rate, 0);
@@ -72,10 +80,12 @@ function Admin() {
         Q(queue.map((q, i) => (i === selected ? { ...q, ...patch } : q)));
     }
     function act(state, extra = {}) {
+        if (state === "Draft" && blocked) return;
         update({ state, ...extra });
         note(job.name + " · " + state);
     }
     const blocked =
+        !eligible(selected) ||
         pause ||
         spent + rate > cap ||
         item.runs >= attempts ||
@@ -103,7 +113,9 @@ function Admin() {
         </div>
     );
     const pending = queue.filter(
-        (q) => !["Held", "Removed", "Approved"].includes(q.state),
+        (q, i) =>
+            !["Held", "Removed", "Approved"].includes(q.state) &&
+            (q.state !== "Waiting" || eligible(i)),
     ).length;
     const list = (
         <Box title="Illustration requests">
@@ -115,7 +127,10 @@ function Admin() {
                     <span>
                         {j.name}
                         <small>
-                            {j.type} · {j.reason} · {queue[i].state}
+                            {j.type} · {countFor(i)} servers ·{" "}
+                            {queue[i].state === "Waiting" && !eligible(i)
+                                ? "Below threshold"
+                                : queue[i].state}
                         </small>
                     </span>
                     {ico("ChevronRight")}
@@ -125,6 +140,9 @@ function Admin() {
     );
     const controls = (
         <Box title="Generation controls">
+            <button className="btn btn-small" onClick={() => set(5)}>
+                Demand threshold · {minimum} servers
+            </button>
             <p>
                 {pause
                     ? "Paused by an administrator"
@@ -201,7 +219,10 @@ function Admin() {
                 </nav>
                 <div className="wbread">
                     <h1>{nav[tab][0]}</h1>
-                    <small>The Expanse · Simulation</small>
+                    <small>
+                        {tab === 5 || tab === 0 ? "All Worlds" : "The Expanse"}{" "}
+                        · Simulation
+                    </small>
                 </div>
                 {tab === 0 ? (
                     <div className="wstack">
@@ -256,6 +277,12 @@ function Admin() {
                                     {job.type} · Leviathan Wakes · Novel
                                     continuity
                                 </small>
+                                <p role="status">
+                                    {countFor(selected)} distinct servers ·{" "}
+                                    {eligible(selected)
+                                        ? "Demand threshold met"
+                                        : "Below threshold · New generation blocked"}
+                                </p>
                                 <p>Supported · {job.known}</p>
                                 <p>Unknown · {job.unknown}</p>
                                 <a
@@ -570,6 +597,162 @@ function Admin() {
                             </Box>
                             {logList}
                         </aside>
+                    </div>
+                ) : tab === 5 ? (
+                    <div className="wcols">
+                        <Box title="Artwork demand">
+                            <p>
+                                Illustrative counts from the last 90 days. Each
+                                opted-in Library server counts once per subject,
+                                across copies and formats. Text stays available
+                                at every level.
+                            </p>
+                            {demand.map((row) => (
+                                <div key={row.name} className="wrow">
+                                    <span>
+                                        {row.name}
+                                        <small>
+                                            {row.type} · {row.scope}
+                                        </small>
+                                        <small>
+                                            {row.servers === null
+                                                ? "Below reporting floor"
+                                                : row.servers + " servers"}{" "}
+                                            ·{" "}
+                                            {meetsDemand(row.servers, minimum)
+                                                ? "Eligible for consideration"
+                                                : "Text only"}
+                                        </small>
+                                    </span>
+                                    {row.job !== null && (
+                                        <button
+                                            className="btn btn-small"
+                                            onClick={() => open(row.job)}
+                                        >
+                                            Inspect
+                                        </button>
+                                    )}
+                                </div>
+                            ))}
+                        </Box>
+                        <aside className="wstack">
+                            <Box title="Minimum audience">
+                                <label>
+                                    Distinct servers
+                                    <input
+                                        type="number"
+                                        min={thresholdFloor}
+                                        step="1"
+                                        value={proposed}
+                                        onChange={(e) =>
+                                            propose(Number(e.target.value))
+                                        }
+                                    />
+                                </label>
+                                <p>
+                                    Current minimum · {minimum}. Changes affect
+                                    new attempts and retries. Existing approved
+                                    artwork is retained.
+                                </p>
+                                <button
+                                    className="btn btn-primary btn-small"
+                                    disabled={
+                                        !Number.isSafeInteger(proposed) ||
+                                        proposed < thresholdFloor ||
+                                        proposed === minimum
+                                    }
+                                    onClick={() => {
+                                        setMin(proposed);
+                                        note(
+                                            "Threshold changed from " +
+                                                minimum +
+                                                " to " +
+                                                proposed +
+                                                " servers",
+                                        );
+                                    }}
+                                >
+                                    Apply threshold
+                                </button>
+                                <small>
+                                    Eligibility opens a review. It never
+                                    triggers generation.
+                                </small>
+                            </Box>
+                            {logList}
+                        </aside>
+                    </div>
+                ) : tab === 6 ? (
+                    <div className="wcols">
+                        <Box title="Leviathan Wakes · Chapter 1">
+                            <p>
+                                Three example submissions, two recordings. The
+                                server keeps the private passage match and
+                                playback position.
+                            </p>
+                            <div className="wrow">
+                                <span>
+                                    Jefferson Mays · Example edition A
+                                    <small>
+                                        001 · Prologue → 002 · Chapter 1 ·
+                                        Holden
+                                    </small>
+                                    <small>
+                                        Two reports · Same source revision · One
+                                        evidence record
+                                    </small>
+                                </span>
+                            </div>
+                            <div className="wrow">
+                                <span>
+                                    Other recording · Edition B
+                                    <small>001 · Chapter 1 · Holden</small>
+                                    <small>
+                                        Different chapter layout · Keep separate
+                                    </small>
+                                </span>
+                            </div>
+                            <p>
+                                Compare the public edition identifiers and
+                                chapter list. A matching model prediction is
+                                never independent corroboration.
+                            </p>
+                            <div className="wbuttons">
+                                {[
+                                    "Request edition proof",
+                                    "Route A for review",
+                                    "Hold conflict",
+                                ].map((option) => (
+                                    <button
+                                        className="btn btn-small"
+                                        key={option}
+                                        onClick={() => {
+                                            route(option);
+                                            note(
+                                                "Chapter suggestion · " +
+                                                    option,
+                                            );
+                                        }}
+                                    >
+                                        {option}
+                                    </button>
+                                ))}
+                            </div>
+                            <p role="status">{triage || "Awaiting decision"}</p>
+                        </Box>
+                        <Box title="Before distribution">
+                            <p>
+                                Require a permitted source, exact edition match
+                                and normal community approval. Release labels
+                                with evidence. Exclude private text, audio,
+                                exact offsets and progress.
+                            </p>
+                            <p>
+                                Existing track names and personal edits take
+                                priority. Withdraw incorrect suggestions through
+                                the revision feed.
+                            </p>
+                        </Box>
                     </div>
                 ) : (
                     logList

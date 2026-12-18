@@ -18,9 +18,13 @@ The generator uses Social’s React runtime, icons, Wordmark, design tokens, glo
 
 ## Staff preview
 
-The separate staff entry point includes the artwork queue, illustration budget, source and rights checks, independent approval simulation, a text-only release inspector and session log. Both previews share the same initial fixtures and export serializer. Changes stay in the active tab. This offline demonstration provides no live authentication or administrative access. Production must authorize staff server-side on each action, separately from subscription status or community reputation.
+The separate staff entry point includes aggregate demand thresholds, local chapter triage, the artwork queue, illustration budget, source and rights checks, independent approval simulation, a text-only release inspector and session log. Both previews share the same initial fixtures and export serializer. Changes stay in the active tab. This offline demonstration provides no live authentication or administrative access. Production must authorize staff server-side on each action, separately from subscription status or community reputation.
 
 Run `node engineering/design/mockups/worlds-social/check.mjs` from Library to compare this fixture with MediaType and check both directions of every link.
+
+## Try assisted alignment
+
+Open Connect Library and select Ravi. Enable local World AI and authorize the preview server. Apply or restore suggested labels, confirm the opening passage to switch media and try another recording. Preview a separate contribution. No real media plays. Staff can open Local findings to compare equivalent and mismatched reports, or Demand to change the generation threshold. The numbers are synthetic. See [the sync and demand walkthrough](alignment-and-demand.md).
 
 ## Try the Canterbury
 

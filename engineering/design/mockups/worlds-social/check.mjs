@@ -82,3 +82,15 @@ assert.throws(() =>
 );
 assert.equal(snapshot().entries.length, model.nodes.length);
 console.log("Text export checks passed.");
+import { meetsDemand } from "./demand.js";
+for (const [count, limit, result] of [
+    [null, 100, false],
+    [99, 100, false],
+    [100, 100, true],
+    [101, 100, true],
+    [999, 1, false],
+    [250, 500, false],
+    [NaN, 100, false],
+])
+    assert.equal(meetsDemand(count, limit), result);
+console.log("Demand checks passed.");
