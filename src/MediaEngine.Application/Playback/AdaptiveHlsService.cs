@@ -80,7 +80,8 @@ public sealed class AdaptiveHlsService
     {
         var settings = _configuration.LoadTranscoding();
         plan ??= HlsStartPlan.EncodeDefault;
-        var profileKey = BuildProfileKey(settings.AdaptiveHls, plan);
+        // Only multi-track packages need a new cache key for the corrected audio group.
+        var profileKey = BuildProfileKey(settings.AdaptiveHls, plan, audioTracks.Count);
         var existing = await _packages.FindAsync(assetId, sourceHash, profileKey, ct).ConfigureAwait(false);
         // A conversion that was stopped (Stop in Playing now, a jump, a cancel in Activity) is still tidying up for a moment: its folder is being
         // removed and its record deleted. A start that asks in that moment used to be handed that doomed stream and failed (resume after a
@@ -768,8 +769,10 @@ public sealed class AdaptiveHlsService
     /// <summary>A stand-in rendition for a copied picture: the source's own size and bitrate, never re-encoded.</summary>
     private static HlsRenditionProfile SourceRendition(MediaEngine.Domain.Models.MediaProbeResult probe)
     {
+        // High-bitrate remuxes can average over 100 Mbps. Bound only for the doubled buffer below.
+        // This is still a source estimate, available before all the segments have been written.
         var kbps = probe.Duration.TotalSeconds > 0 && probe.FileSizeBytes > 0
-            ? (int)Math.Clamp(probe.FileSizeBytes * 8d / probe.Duration.TotalSeconds / 1000d, 500, 100_000)
+            ? (int)Math.Clamp(probe.FileSizeBytes * 8d / probe.Duration.TotalSeconds / 1000d, 500, int.MaxValue / 2)
             : 8000;
         return new HlsRenditionProfile
         {
@@ -1058,14 +1061,26 @@ public sealed class AdaptiveHlsService
         // Pieces in fragmented MP4 need playlist version 7; Apple players refuse a master playlist that says less.
         var builder = new StringBuilder($"#EXTM3U\n#EXT-X-VERSION:{(fragmented ? 7 : 3)}\n#EXT-X-INDEPENDENT-SEGMENTS\n");
         var audioNames = UniqueNames([.. audioTracks.Select((track, index) => Escape(track.DisplayName ?? $"Audio {index + 1}"))]);
+        // RFC 8216 section 4.3.4.1.1: one default, and only one automatic choice per language.
+        // The first available track stands in until the file's preferred track is ready.
+        var defaultAudio = Enumerable.Range(0, audioTracks.Count).FirstOrDefault(index => audioTracks[index].IsDefault);
+        var automaticLanguages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (audioTracks.Count > 0)
+        {
+            automaticLanguages.Add(Escape(audioTracks[defaultAudio].Language ?? "und"));
+        }
         for (var index = 0; index < audioTracks.Count; index++)
         {
             var track = audioTracks[index];
+            var language = Escape(track.Language ?? "und");
+            var isDefault = index == defaultAudio;
+            var automatic = isDefault || automaticLanguages.Add(language);
             builder.Append("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"")
                 .Append(audioNames[index])
-                .Append("\",LANGUAGE=\"").Append(Escape(track.Language ?? "und"))
-                .Append("\",DEFAULT=").Append(track.IsDefault || index == 0 ? "YES" : "NO")
-                .Append(",AUTOSELECT=YES,URI=\"a").Append(index).Append("/index.m3u8\"\n");
+                .Append("\",LANGUAGE=\"").Append(language)
+                .Append("\",DEFAULT=").Append(isDefault ? "YES" : "NO")
+                .Append(",AUTOSELECT=").Append(automatic ? "YES" : "NO")
+                .Append(",URI=\"a").Append(index).Append("/index.m3u8\"\n");
         }
         for (var index = 0; index < captions.Count; index++)
         {
@@ -1079,7 +1094,7 @@ public sealed class AdaptiveHlsService
         for (var index = 0; index < renditions.Count; index++)
         {
             var rendition = renditions[index];
-            var bandwidth = (rendition.VideoBitrateKbps + 160) * 1000;
+            var bandwidth = (rendition.VideoBitrateKbps + 160L) * 1000;
             builder.Append("#EXT-X-STREAM-INF:BANDWIDTH=").Append(bandwidth);
             // A copied picture keeps the file's own codec and level, which are not known here, so no CODECS guess is written for it.
             if (!copiedVideo)
@@ -1229,13 +1244,14 @@ public sealed class AdaptiveHlsService
         return selected;
     }
 
-    private static string BuildProfileKey(AdaptiveHlsSettings settings, HlsStartPlan plan)
+    private static string BuildProfileKey(AdaptiveHlsSettings settings, HlsStartPlan plan, int audioTrackCount)
     {
         var json = JsonSerializer.Serialize(settings);
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)))[..16];
         var audio = string.Join('+', plan.Decision.CopyAudioCodecs.Order(StringComparer.Ordinal)) + $">{plan.Decision.Conversion.Codec}{plan.Decision.Conversion.MaxChannels}";
         var versions = plan.Versions is { } streams ? $":vers{streams.Fingerprint()}" : string.Empty;
-        return $"progressive-v5:{settings.ProfileName}:{plan.Decision.Rung}:h{plan.MaxHeight?.ToString() ?? "-"}:b{plan.MaxBitrateKbps?.ToString() ?? "-"}:{(plan.OfferLowerQuality ? "ladder" : "single")}:a{audio}:burn{plan.BurnSubtitleStreamIndex?.ToString() ?? "-"}:start{(long)plan.StartSeconds}{versions}:{fingerprint}";
+        var version = audioTrackCount > 1 && plan.Versions is null ? 6 : 5;
+        return $"progressive-v{version}:{settings.ProfileName}:{plan.Decision.Rung}:h{plan.MaxHeight?.ToString() ?? "-"}:b{plan.MaxBitrateKbps?.ToString() ?? "-"}:{(plan.OfferLowerQuality ? "ladder" : "single")}:a{audio}:burn{plan.BurnSubtitleStreamIndex?.ToString() ?? "-"}:start{(long)plan.StartSeconds}{versions}:{fingerprint}";
     }
 
     private static bool HasPublishedSegment(string directory)

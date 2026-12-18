@@ -612,6 +612,7 @@ Published pages are listed in `website/publication.json`; status comes from each
 | [.claude/rules/build-and-ai-runtime.md](../.claude/rules/build-and-ai-runtime.md) | Current — Claude rule file |
 | [.claude/rules/cloud-first.md](../.claude/rules/cloud-first.md) | Current — Claude rule file |
 | [engineering/validation/batch.md](validation/batch.md) | Current — local validation batch list |
+| [Video delivery checks](validation/video-delivery.md) | Current — HDR, surround, transport and subtitle matrix |
 | [.claude/rules/dashboard-surfaces.md](../.claude/rules/dashboard-surfaces.md) | Current — Claude rule file |
 | [.claude/rules/dashboard-surfaces-collections-tv.md](../.claude/rules/dashboard-surfaces-collections-tv.md) | Current — Claude rule file (split from dashboard-surfaces) |
 | [.claude/rules/dashboard-surfaces-editor.md](../.claude/rules/dashboard-surfaces-editor.md) | Current — Claude rule file (split from dashboard-surfaces) |
