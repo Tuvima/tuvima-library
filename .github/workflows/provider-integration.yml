@@ -17,7 +17,6 @@ jobs:
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       TUVIMA_RUN_LIVE_PROVIDER_TESTS: "true"
-      TUVIMA_TEST_TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
 
     steps:
       - uses: actions/checkout@v7
@@ -33,7 +32,15 @@ jobs:
         run: dotnet build tests/MediaEngine.Providers.Tests/MediaEngine.Providers.Tests.csproj --no-restore --warnaserror
 
       - name: Run read-only live checks
+        id: live
+        env:
+          TUVIMA_TEST_TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: dotnet test tests/MediaEngine.Providers.Tests/MediaEngine.Providers.Tests.csproj --no-build --filter "Category=LiveProvider" --logger "trx;LogFileName=provider-integration.trx" --results-directory ./TestResults
+
+      - name: Explain live provider failures
+        if: ${{ !cancelled() && steps.live.outcome != 'skipped' }}
+        shell: pwsh
+        run: ./.github/scripts/provider-report.ps1 -Path ./TestResults/provider-integration.trx -Outcome '${{ steps.live.outcome }}'
 
       - name: Upload sanitized test result
         if: always()
