@@ -51,6 +51,9 @@ public static class TuvimaAiServiceCollectionExtensions
         services.AddSingleton<LmStudioClient>();
         services.AddSingleton<AiRoutingService>();
         services.AddSingleton<ConnectedMoodRunner>();
+        services.AddSingleton<ConnectedTasks>();
+        services.AddSingleton<MediaEngine.Application.Taste.ITasteWording, TasteWording>();
+        services.AddSingleton<IConnectedFiling>(sp => sp.GetRequiredService<ConnectedTasks>());
 
         // The Local AI features are Official plugins: a feature is on exactly when its plugin is on, and the plugin
         // scheduler runs the scheduled passes (see AddTuvimaPlugins).

@@ -23,7 +23,7 @@ internal static class AiFeaturePluginIds
     public static IReadOnlyList<string> ResultKeysFor(string pluginId) => pluginId switch
     {
         SeriesOrder => [AiFeatureKeys.SeriesAlignment],
-        DescriptionInsights => [AiFeatureKeys.DescriptionIntelligence, AiFeatureKeys.Vibe],
+        DescriptionInsights => [AiFeatureKeys.DescriptionIntelligence, AiFeatureKeys.Vibe, "contributor_suggestions"],
         _ => [],
     };
 

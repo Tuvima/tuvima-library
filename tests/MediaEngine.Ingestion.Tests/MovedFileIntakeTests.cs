@@ -150,7 +150,7 @@ public sealed class MovedFileIntakeTests : IDisposable
             new IngestionLogRepository(db), new StubSmartLabeler(), new StubMediaTypeAdvisor(), new StubEntityTimelineRepository(),
             new ScoringConfiguration(), _h.Jobs,
             new MediaTypeResolver(monitor, new LibraryFolderResolver(monitor), new StubMediaTypeAdvisor(),
-                new MediaTypeExtensionCatalog(new StubConfigurationLoader()), NullLogger<MediaTypeResolver>.Instance),
+                new MediaTypeExtensionCatalog(new StubConfigurationLoader()), NullLogger<MediaTypeResolver>.Instance, new OfflineFiling()),
             new DuplicateResolver(_h.Assets, followMovedFiles ? new AssetMissingFileGuard(new LibraryFolderResolver(monitor)) : null),
             new IngestionLogScribe(new IngestionLogRepository(db), publisher, NullLogger<IngestionLogScribe>.Instance),
             new HashDedupeStageDependencies(null), new ScoreIdentifyStageDependencies(null), new OrganizeStageDependencies(null),

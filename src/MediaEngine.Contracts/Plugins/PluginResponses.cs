@@ -180,6 +180,9 @@ public sealed record PluginSummaryResponse
     public bool RequiresLocalAi { get; set; }
     public bool SupportsMoodRouting { get; set; }
 
+    [JsonPropertyName("ai_tasks")]
+    public List<string> AiTasks { get; set; } = [];
+
     /// <summary>One sentence of at most 90 characters for the tile and the row.</summary>
     [JsonPropertyName("short_description")]
     public string ShortDescription { get; set; } = "";

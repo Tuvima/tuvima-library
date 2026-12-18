@@ -147,34 +147,37 @@ public sealed class DescriptionIntelligenceService : IDescriptionIntelligenceSer
 
             // ── Pass 2: People extraction (separate, simpler grammar) ────────
             var validPeople = new List<ExtractedPersonRef>();
-            try
+            if (_switches.LocalContributors)
             {
-                var peoplePrompt = PromptTemplates.DescriptionIntelligencePeoplePrompt(
-                    title, combinedDescriptions);
-
-                var peopleResult = await _engineRoom.ExtractJsonOrThrowAsync<PeopleResponse>(
-                    Caller,
-                    ability,
-                    peoplePrompt,
-                    PromptTemplates.DescriptionIntelligencePeopleGrammar,
-                    ct: ct);
-
-                if (peopleResult?.People is not null)
+                try
                 {
-                    validPeople = peopleResult.People
-                        .Where(p => !string.IsNullOrWhiteSpace(p.Name) && p.Name.Contains(' '))
-                        .Select(p => new ExtractedPersonRef(
-                            p.Name.Trim(),
-                            NormalizeRole(p.Role),
-                            ClaimConfidence.AiDescription))
-                        .ToList();
-                }
-            }
-            catch (Exception ex) when (ex is not AiRequestDeferredException)
-            {
-                _logger.LogDebug(ex, "[DESCRIPTION-INTEL] Pass 2 (people) failed for {Title} — continuing without", title);
-            }
+                    var peoplePrompt = PromptTemplates.DescriptionIntelligencePeoplePrompt(
+                        title, combinedDescriptions);
 
+                    var peopleResult = await _engineRoom.ExtractJsonOrThrowAsync<PeopleResponse>(
+                        Caller,
+                        ability,
+                        peoplePrompt,
+                        PromptTemplates.DescriptionIntelligencePeopleGrammar,
+                        ct: ct);
+
+                    if (peopleResult?.People is not null)
+                    {
+                        validPeople = peopleResult.People
+                            .Where(p => !string.IsNullOrWhiteSpace(p.Name) && p.Name.Contains(' '))
+                            .Select(p => new ExtractedPersonRef(
+                                p.Name.Trim(),
+                                NormalizeRole(p.Role),
+                                ClaimConfidence.AiDescription))
+                            .ToList();
+                    }
+                }
+                catch (Exception ex) when (ex is not AiRequestDeferredException)
+                {
+                    _logger.LogDebug(ex, "[DESCRIPTION-INTEL] Pass 2 (people) failed for {Title} — continuing without", title);
+                }
+
+            }
             // ── Validate and build result ────────────────────────────────────
             var validMood = (vocabResult.Mood ?? [])
                 .Where(m => moodVocab.Contains(m, StringComparer.OrdinalIgnoreCase))
