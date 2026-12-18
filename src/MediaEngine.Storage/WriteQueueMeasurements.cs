@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
 namespace MediaEngine.Storage;
@@ -59,11 +58,7 @@ public sealed class WriteQueueMeasurements
         return result;
     }
 
-    internal static long Now() => Stopwatch.GetTimestamp();
-
-    internal static TimeSpan Between(long start, long end) => Stopwatch.GetElapsedTime(start, end);
-
-    internal static TimeSpan Since(long timestamp) => Stopwatch.GetElapsedTime(timestamp);
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     private sealed class CallerTotals
     {

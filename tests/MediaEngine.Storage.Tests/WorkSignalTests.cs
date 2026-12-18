@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dapper;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Events;
+using MediaEngine.TestSupport;
 
 namespace MediaEngine.Storage.Tests;
 
@@ -193,22 +194,34 @@ public sealed class WorkSignalTests : IDisposable
         Assert.True(DateTimeOffset.UtcNow - started >= TimeSpan.FromMilliseconds(250));
     }
 
-    [Fact]
-    public async Task ATaskSetAsideForARetry_WakesTheWorkersWhenItIsDue_AndNotBefore()
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(250, 2)]
+    public async Task ATaskSetAsideForARetry_WakesTheWorkersWhenItIsDue_AndNotBefore(int startMilliseconds, int wakeSecond)
     {
-        var repository = new MediaOperationRepository(_db, _signal);
+        var clock = new SteppingClock(DateTimeOffset.UnixEpoch.AddMilliseconds(startMilliseconds));
+        var signal = new WorkSignal(clock);
+        var repository = new MediaOperationRepository(_db, signal);
         var task = await repository.EnsureAsync(Operation(MediaOperationType.TextTrackLyrics));
-        var watch = _signal.Watch([MediaOperationType.TextTrackLyrics]);
-        var otherKind = _signal.Watch([MediaOperationType.PlaybackBookmarkFrame]);
-        var started = DateTimeOffset.UtcNow;
-        var waiting = watch.WaitAsync(Slow, CancellationToken.None);
-        var otherWaiting = otherKind.WaitAsync(TimeSpan.FromSeconds(3), CancellationToken.None);
+        using var stop = new CancellationTokenSource();
+        var waiting = signal.Watch([MediaOperationType.TextTrackLyrics]).WaitAsync(Slow, stop.Token);
+        var otherWaiting = signal.Watch([MediaOperationType.PlaybackBookmarkFrame]).WaitAsync(Slow, stop.Token);
+        var due = clock.GetUtcNow().AddSeconds(1);
 
-        await repository.MarkFailedRetryableAsync(task.Id, "try again", started.AddSeconds(1));
+        await repository.MarkFailedRetryableAsync(task.Id, "try again", due);
 
+        // Both watches replace their initial safety timers after the announcement.
+        var timers = await clock.PendingTimersAsync(Task.WhenAny(waiting, otherWaiting), minimumCreated: 4);
+        Assert.Equal(2, timers.Length);
+        Assert.Single(timers, timer => timer.DueTime == Slow);
+        var retry = Assert.Single(timers, timer => timer.DueTime != Slow);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddSeconds(wakeSecond), retry.FiresAt);
+        Assert.False(waiting.IsCompleted);
+        clock.Fire(retry);
         await waiting.WaitAsync(Prompt);
-        Assert.InRange(DateTimeOffset.UtcNow - started, TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2.5));
         Assert.False(otherWaiting.IsCompleted, "A retry of one kind of task must not wake the workers of another kind.");
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => otherWaiting.WaitAsync(Prompt));
     }
 
     [Fact]

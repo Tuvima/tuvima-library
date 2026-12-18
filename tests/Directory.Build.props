@@ -7,4 +7,7 @@
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'MediaEngine.Api.Tests' Or '$(MSBuildProjectName)' == 'MediaEngine.Application.Tests' Or '$(MSBuildProjectName)' == 'MediaEngine.Ingestion.Tests' Or '$(MSBuildProjectName)' == 'MediaEngine.Providers.Tests'">
     <Compile Include="$(MSBuildThisFileDirectory)Shared/DiscardedResponses.cs" Link="Shared/DiscardedResponses.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'MediaEngine.Api.Tests' Or '$(MSBuildProjectName)' == 'MediaEngine.Storage.Tests'">
+    <Compile Include="$(MSBuildThisFileDirectory)Shared/SteppingClock.cs" Link="Shared/SteppingClock.cs" />
+  </ItemGroup>
 </Project>
