@@ -8,7 +8,7 @@ Locked by Shy on 2026-12-01 ("lock them").
 **Settled at lock (Shy, 2026-12-01):** Q3 A (commercial skip reuses the Skip markers plugin) and Q4 A (the Engine records with no screen open) were taken as recommended. Q6 (which guide provider sits behind the subscription, with cost, licensing and regions) stays open and gates only the paid-guide packet; the free guide, tuners, IPTV and VPN work do not wait for it. The WireGuard licence check (AGPLv3-compatible) must pass before the VPN packet starts. Build starts after the finishing cycle.
 
 ## 1. Goal
-Watch live over-the-air TV in Library and record shows to keep, on phone, tablet, desktop and TV, with no Tuvima account needed (an optional paid guide comes with the Tuvima subscription). Recordings land in the Library like any other TV, so they get artwork, resume, My List and profiles.
+Watch live over-the-air TV in Library and record shows to keep, on phone, tablet, desktop and TV, with no Tuvima account needed (an optional paid guide comes with either Tuvima+ plan when available). Recordings land in the Library like any other TV, so they get artwork, resume, My List and profiles.
 
 ## 2. Scope
 **In scope**
@@ -16,7 +16,7 @@ Watch live over-the-air TV in Library and record shows to keep, on phone, tablet
 - Reaching external sources through a VPN (Shy, 2026-12-01): see D13.
 - Network tuners (HDHomeRun style) and USB tuners (Shy, 1B, 2026-12-01). USB tuners need driver and OS support, so the spec lists which are supported per operating system.
 - A channel list, a guide, live watching, pause/rewind while live, one-off and series recording, a recordings page, "record what I am watching".
-- Guide data: free by default (the broadcast's own on-air guide from the tuner, plus an optional XMLTV file or address the person supplies). An optional richer paid guide, offered as part of the Tuvima subscription (Shy, 2B, 2026-12-01).
+- Guide data: free by default (the broadcast's own on-air guide from the tuner, plus an optional XMLTV file or address the person supplies). An optional richer paid guide, offered as part of either Tuvima+ plan when available (Shy, 2B, 2026-12-01).
 - Phone and TV parity (section 4).
 **Out of scope**
 - Third-party paid guide services other than Tuvima's own. Cable or streaming "TV Everywhere" logins. Cloud DVR. Transcoding for remote viewing beyond what the playback path already does. Internet radio. Sports-specific features.
@@ -25,7 +25,7 @@ Watch live over-the-air TV in Library and record shows to keep, on phone, tablet
 ## 3. Decisions made (proposed)
 - **D1.** Live TV is a new library kind (Live TV) with its own page under Watch, shown only once a tuner is added. Reason: Ease of use; nothing new appears for people who never use it.
 - **D2.** Tuner discovery on the home network is automatic; the person confirms. Reason: Privacy and ease; no outside calls.
-- **D3.** Guide data: use the tuner's on-air guide first (free, no account). A person may add an XMLTV file or address. The richer paid guide is part of the Tuvima subscription and is strictly optional: Live TV works fully without it, no account is needed for the free path, and nothing contacts a guide service unless the person turns the subscription guide on. What the subscription guide sends (region and channel list only, never viewing history) is named before it is turned on. Reason: Privacy; keeps the no-account promise for everyone not subscribing.
+- **D3.** Guide data: use the tuner's on-air guide first (free, no account). A person may add an XMLTV file or address. The richer paid guide is part of either Tuvima+ plan when available and is strictly optional: Live TV works fully without it, no account is needed for the free path, and nothing contacts a guide service unless the person turns the subscription guide on. What the subscription guide sends (region and channel list only, never viewing history) is named before it is turned on. Reason: Privacy; keeps the no-account promise for everyone not subscribing.
 - **D4.** Live viewing goes through the existing playback decision ladder (direct, repackage, convert sound, encode) so every device gets a stream it can play. Reason: Reliability; one playback path.
 - **D5.** Recordings are saved as ordinary files into a folder the administrator picks and are ingested as TV (matched to TheTVDB, Needs Review when unsure). Reason: Maintenance; no second storage system.
 - **D6.** Series recording rules: new episodes only or all, keep last N, start early / end late. One rule list, no separate "priority" screen at first. Reason: fewer controls.
@@ -74,7 +74,7 @@ New stored items: tuners, channels (with user names, order, hidden), guide entri
 
 ## 8. Risks and open questions
 - **Risks:** needs real hardware to prove; guide quality varies by region; recordings can fill disks; legal wording about recording differs by country (Library only records what the person's own tuner receives).
-- **Answered 2026-12-01:** Q1 B (network and USB tuners); Q2 B (a paid guide, as part of the Tuvima subscription).
+- **Answered 2026-12-01:** Q1 B (network and USB tuners); Q2 B (a paid guide, as part of either Tuvima+ plan when available).
 - **Answered 2026-12-01:** Q5 A (ship the free guide first; add the subscription guide when the premium tier exists).
 - **Answered 2026-12-01:** Q7 A (WireGuard configuration pasted in, only Live TV traffic, kill-switch; WireGuard needs a licence check before build). Q8 A (docs say use a provider you are entitled to; no acknowledgement screen).
 - **Q6.** Which guide provider sits behind the subscription (licensing and cost, region coverage) is unresolved; needs a terms and cost check before any build.
