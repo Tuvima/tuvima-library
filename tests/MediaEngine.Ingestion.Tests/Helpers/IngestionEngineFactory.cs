@@ -84,7 +84,7 @@ internal static class IngestionEngineFactory
         IItemExtrasScanner? extrasScanner = null,
         IIdentificationSourceGate? identificationGate = null,
         IVideoVersionFileObserver? videoVersionObserver = null,
-        IRestoreImportGate? restoreImportGate = null)
+        IRestoreImportGate? restoreImportGate = null, IConnectedFiling? filing = null)
     {
         var emptyStore = EmptyDataStore.Connection;
         var monitor = optionsMonitor ?? new OptionsMonitorStub<IngestionOptions>(options.Value);
@@ -152,7 +152,7 @@ internal static class IngestionEngineFactory
         var stages = new IngestionStages(
             new SettleDetectStage(ops, ingestionLogScribe, options, logger, vaultGuard, fileMaintenance, lockProbe),
             new HashDedupeStage(assetRepo, identityJobRepo, ingestionLog, ingestionLogScribe, logger, guard, ops, fileMaintenance, refresher, playbackStep, reorganizer, duplicates, lockProbe),
-            new ProcessStage(processors, ingestionLog, logger, smartLabeler, extras, ops),
+            new ProcessStage(processors, ingestionLog, logger, smartLabeler, extras, ops, filing ?? new MediaEngine.Ingestion.Services.OfflineFiling()),
             new ScoreIdentifyStage(
                 scorer, scoringConfig, claimRepo, timelineRepo, ingestionLog, mediaTypeResolver, importFolderService, logger, ops, importRouting, hints, cover, registration),
             new OrganizeStage(gate, resolver, logger, options, organizer, reviewItems),

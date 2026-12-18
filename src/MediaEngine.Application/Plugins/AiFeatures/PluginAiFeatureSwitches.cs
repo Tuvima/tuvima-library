@@ -15,15 +15,17 @@ internal sealed class PluginAiFeatureSwitches(IServiceProvider services, MediaEn
 
     public bool InsightsEnabled => IsPluginOn(AiFeaturePluginIds.DescriptionInsights);
 
-    public bool IsOn(AiFeature feature) => IsPluginOn(AiFeaturePluginIds.For(feature)) && (feature switch
+    public bool LocalContributors => routes.TaskRoute("Contributors").Destination == "builtin";
+    public bool Approved(AiFeature feature) => IsPluginOn(AiFeaturePluginIds.For(feature));
+    public bool IsOn(AiFeature feature) => Approved(feature) && (feature switch
     {
         AiFeature.VibeTags => routes.Current().Destination == "builtin",
-        AiFeature.DescriptionIntelligence => routes.Current().AnalysisLocal,
-        _ => true
+        _ => routes.TaskRoute(feature.ToString()).Destination == "builtin"
     });
 
     public bool AnyOn => Enum.GetValues<AiFeature>().Any(IsOn);
 
     private bool IsPluginOn(string pluginId) =>
-        Catalog.Get(pluginId) is { Enabled: true, LoadError: null };
+        Catalog.Get(pluginId) is { Enabled: true, LoadError: null } registration
+        && (pluginId != AiFeaturePluginIds.SmartFiling || registration.Capabilities.Any(c => c.Kind == "ingestion-assist"));
 }

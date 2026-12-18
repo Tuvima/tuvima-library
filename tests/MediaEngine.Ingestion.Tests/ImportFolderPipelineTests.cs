@@ -38,6 +38,27 @@ public sealed class ImportFolderPipelineTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(0.4, 1)]
+    [InlineData(0.9, 0)]
+    public async Task FilingReceivesOnlyWeakTitlesInTheSelectedLibrary(double confidence, int expected)
+    {
+        var h = NewHarness();
+        var path = h.WriteImportFile(Path.Combine("Movies", "Space.Story.1080p.mkv"), "synthetic video");
+        var processors = new TestProcessorLibraryItem();
+        processors.SetResultForPath(path, new ProcessorResult
+        {
+            FilePath = path,
+            DetectedType = MediaType.Movies,
+            Claims = [new ExtractedClaim { Key = "title", Value = "Space.Story.1080p", Confidence = confidence }]
+        });
+        var filing = new TestFiling();
+        await RunEngineAsync(h, processors, () => HasAssetsAsync(h, 1), filing: filing);
+        Assert.Equal(expected, filing.Titles.Count);
+        if (expected == 1) Assert.Equal((ImportFolderHarness.MoviesLibraryId, "Space.Story.1080p"), filing.Titles.Single());
+        Assert.True(File.Exists(path));
+    }
+
     [Fact]
     public async Task A_file_in_the_Movies_folder_takes_the_Movies_type_and_library_from_its_folder()
     {
@@ -383,7 +404,7 @@ public sealed class ImportFolderPipelineTests : IDisposable
         Func<Task<bool>> done,
         TimeSpan? timeout = null,
         bool withMergeLedger = false,
-        IdentityJobStageDependencies? identityStage = null)
+        IdentityJobStageDependencies? identityStage = null, IConnectedFiling? filing = null)
     {
         var db = h.Db.Connection;
         var publisher = new StubEventPublisher();
@@ -442,7 +463,7 @@ public sealed class ImportFolderPipelineTests : IDisposable
                 new LibraryFolderResolver(monitor),
                 new StubMediaTypeAdvisor(),
                 new MediaTypeExtensionCatalog(new StubConfigurationLoader()),
-                NullLogger<MediaTypeResolver>.Instance,
+                NullLogger<MediaTypeResolver>.Instance, new OfflineFiling(),
                 h.Importer),
             new DuplicateResolver(h.Assets),
             new IngestionLogScribe(new IngestionLogRepository(db), publisher, NullLogger<IngestionLogScribe>.Instance),
@@ -457,7 +478,7 @@ public sealed class ImportFolderPipelineTests : IDisposable
             libraryFolderResolver: new LibraryFolderResolver(monitor),
             sourceMutationPolicyGate: gate,
             importFolders: h.Importer,
-            importFiler: h.Filer);
+            importFiler: h.Filer, filing: filing);
 
         using var cts = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(20));
         try

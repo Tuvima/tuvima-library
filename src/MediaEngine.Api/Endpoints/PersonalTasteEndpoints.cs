@@ -36,6 +36,16 @@ public static class PersonalTasteEndpoints
         .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireClientScope(ClientApiScopes.ProgressRead);
 
+        group.MapPost("/summary", async (GenerateTasteRequest request, HttpContext http, IRequestAuthorityResolver resolver,
+            [FromServices] PersonalTasteService service, CancellationToken ct) =>
+            await service.GenerateAsync(await resolver.ResolveAsync(http, ct), request, ct)
+                ? Results.NoContent() : ApiErrors.BadRequest("Refresh your preferences and check the connection."))
+        .WithName("GeneratePersonalTasteSummary")
+        .WithSummary("Generate wording for the signed-in person's reviewed preferences.")
+        .Produces(StatusCodes.Status204NoContent)
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .RequireHumanSelfService();
+
         group.MapPost("/items", async (
             AddTasteItemRequest request,
             HttpContext http,

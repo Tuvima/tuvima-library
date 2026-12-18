@@ -66,6 +66,19 @@
             <SettingsSectionPanel Title="@PanelTitle(person)"
                                   Class="taste-page__person">
                 <div data-taste-person="@person.ProfileId" data-taste-editable="@(editable ? "true" : "false")">
+                    @if (editable && _scope==MeScope && person.SummaryApproval is {} approval)
+                    {
+                        <details @key="approval">
+                            <summary>@L["AiRoute_TasteAction"]</summary>
+                            <p>@L["AiRoute_TastePreview", person.SummaryPreview ?? ""]</p>
+                            <AppButton Label="@L["AiRoute_TasteSend"].Value" Disabled="_generating" OnClick="@(()=>GenerateAsync(approval))" />
+                            @if (_generationFailed) { <p role="status">@L["AiRoute_TasteError"]</p> }
+                        </details>
+                    }
+                    @if (person.Summary is { Length: > 0 } summary && person.IsYou && _scope==MeScope)
+                    {
+                        <p>@summary</p>
+                    }
                     @if (sentence is not null)
                     {
                         <p class="taste-page__sentence" data-taste-sentence>@sentence</p>
@@ -315,6 +328,23 @@
         }
     }
 
+    private bool _generating,_generationFailed;
+    private async Task GenerateAsync(string approval)
+    {
+        if (_generating) return;
+        var profile=Session.ActiveProfileId;
+        _generating=true;
+        try
+        {
+            var ok=await Api.GeneratePersonalTasteAsync(approval);
+            if (profile != Session.ActiveProfileId) { _view = null; return; }
+            if (_scope != MeScope) return;
+            _generationFailed=!ok;
+            await LoadAsync(false);
+        }
+        finally { _generating=false; }
+    }
+
     private async Task LoadAsync(bool showSkeleton = true)
     {
         _loading = true;
@@ -325,7 +355,10 @@
 
         try
         {
-            _view = await Api.GetPersonalTasteAsync(_scope == MeScope ? null : _scope);
+            var scope = _scope;
+            var profile = Session.ActiveProfileId;
+            var next = await Api.GetPersonalTasteAsync(scope == MeScope ? null : scope);
+            if (scope == _scope && profile == Session.ActiveProfileId) _view = next;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {

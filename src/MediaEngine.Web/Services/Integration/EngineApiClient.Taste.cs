@@ -4,6 +4,9 @@ namespace MediaEngine.Web.Services.Integration;
 
 public sealed partial class EngineApiClient
 {
+    public Task<bool> GeneratePersonalTasteAsync(string approval, CancellationToken ct = default) =>
+        PostAsync("POST /api/v1/taste/summary", "/api/v1/taste/summary", new GenerateTasteRequest(approval), ct: ct);
+
     public Task<TasteViewDto?> GetPersonalTasteAsync(string? scope = null, CancellationToken ct = default) =>
         GetAsync<TasteViewDto>(
             "GET /api/v1/taste",

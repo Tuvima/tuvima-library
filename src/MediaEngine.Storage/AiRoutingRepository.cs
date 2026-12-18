@@ -11,7 +11,7 @@ public sealed record VerifiedModel(Guid Id, string Origin, string Model, string?
 public sealed record MoodEvidence(Guid Work, Guid Claim, string Description, string Category, string Library);
 
 /// <summary>One server-owned routing policy. Secrets and live verification never travel with backups.</summary>
-public sealed class AiRoutingRepository(IDatabaseConnection db)
+public sealed partial class AiRoutingRepository(IDatabaseConnection db)
 {
     private static AiRoute Read(SqliteConnection c, SqliteTransaction? tx = null)
     {
@@ -40,14 +40,14 @@ public sealed class AiRoutingRepository(IDatabaseConnection db)
             var items = c.Query<(Guid Id, string Name, string Origin, string Model, long Verified, long Count, long Ok, string? Last, bool Direct)>("""
                 SELECT s.id,s.name,s.origin,s.model,COALESCE(a.expires > unixepoch(),0),
                        count(m.fingerprint),coalesce(sum(m.outcome='Completed'),0),
-                       (SELECT outcome FROM ai_mood_attempts WHERE service_id=s.id ORDER BY started DESC,rowid DESC LIMIT 1),s.direct
+                       (SELECT outcome FROM ai_mood_attempts WHERE task='mood' AND service_id=s.id ORDER BY started DESC,rowid DESC LIMIT 1),s.direct
                 FROM ai_services s LEFT JOIN ai_service_access a ON a.service_id=s.id
-                LEFT JOIN ai_mood_attempts m ON m.service_id=s.id AND m.started >= unixepoch('now','-30 days')
+                LEFT JOIN ai_mood_attempts m ON m.task='mood' AND m.service_id=s.id AND m.started >= unixepoch('now','-30 days')
                 GROUP BY s.id ORDER BY s.name
                 """, transaction: tx)
                 .Select(x => new AiServiceSummary(x.Id, x.Name, x.Origin, x.Model, x.Verified == 1,
                     (int)x.Count, (int)x.Ok, x.Last, x.Direct)).ToArray();
-            return new AiRoutingSummary(r.Revision, r.Default, r.Mood, r.AnalysisLocal, items, enabled);
+            return new AiRoutingSummary(r.Revision, r.Default, r.Mood, r.AnalysisLocal, items, enabled, Settings(c, tx, r, true));
         }, ct);
 
     public VerifiedModel? Verified(string destination)
@@ -98,6 +98,9 @@ public sealed class AiRoutingRepository(IDatabaseConnection db)
                         """, new { id, encrypted }, tx);
                     reset = r.Destination == id.ToString();
                     break;
+                case "task":
+                    if (!SaveSetting(c, tx, r, change)) return false;
+                    break;
                 case "remove":
                     if (c.Execute("DELETE FROM ai_services WHERE id=@ServiceId", new { change.ServiceId }, tx) != 1)
                     {
@@ -132,6 +135,8 @@ public sealed class AiRoutingRepository(IDatabaseConnection db)
                     break;
                 default: return false;
             }
+            if (r.Default != next.Default || change.Operation is "remove" or "connect")
+                Invalidate(c, tx, r, next, change.ServiceId);
             c.Execute("""
                 UPDATE ai_routing SET revision=revision+1,library_default=@Default,mood_choice=@Mood,analysis_local=@AnalysisLocal,
                   route_revision=route_revision+@reset,cursor_id=CASE WHEN @reset THEN NULL ELSE cursor_id END,
@@ -181,6 +186,7 @@ public sealed class AiRoutingRepository(IDatabaseConnection db)
 
     internal static bool StillAllowed(SqliteConnection c, SqliteTransaction tx, MoodGuard guard)
     {
+        if (guard.TaskId != "mood") return CurrentEvidence(c, tx, guard);
         var r = Read(c, tx);
         return r.Generation == guard.Generation && c.ExecuteScalar<int>(
             "SELECT EXISTS(" + Evidence + """

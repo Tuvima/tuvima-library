@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1217 actions
+# 1218 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -712,6 +712,7 @@ POST	/api/v1/progress/status/{commandId:guid}/undo	policy authenticated_user + p
 POST	/api/v1/supporting-files/titles/{titleId:guid}/bulk-delete	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/api/v1/supporting-files/titles/{titleId:guid}/preview	policy administrator	-
 POST	/api/v1/taste/items	policy human_self_service	-
+POST	/api/v1/taste/summary	policy human_self_service	-
 POST	/api/v1/vault/images/galleries	policy authenticated_user	-
 POST	/api/v1/vault/images/galleries/{galleryId:guid}/items	policy authenticated_user	-
 POST	/api/v1/vault/images/galleries/{galleryId:guid}/items/remove	policy authenticated_user	-

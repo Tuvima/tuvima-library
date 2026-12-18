@@ -45,6 +45,7 @@ public sealed class DescriptionIntelligenceRunner
     private readonly IMetadataHarvestingService _harvesting;
     private readonly ILogger<DescriptionIntelligenceRunner> _logger;
 
+    private readonly ConnectedTasks _connected;
     public DescriptionIntelligenceRunner(
         AiSettings settings,
         IConfigurationLoader configLoader,
@@ -62,8 +63,9 @@ public sealed class DescriptionIntelligenceRunner
         IEnumerable<IExternalMetadataProvider> providers,
         IRecursiveIdentityService identityService,
         IMetadataHarvestingService harvesting,
-        ILogger<DescriptionIntelligenceRunner> logger)
+        ILogger<DescriptionIntelligenceRunner> logger, ConnectedTasks connected)
     {
+        _connected = connected;
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(configLoader);
         ArgumentNullException.ThrowIfNull(resourceMonitor);
@@ -103,6 +105,11 @@ public sealed class DescriptionIntelligenceRunner
 
     public async Task<TaskRunResult> ProcessBatchAsync(CancellationToken ct)
     {
+        {
+            var count = await _connected.EnrichAsync("DescriptionIntelligence", ct);
+            var people = await _connected.EnrichAsync("Contributors", ct);
+            if (count.HasValue) return TaskRunResult.Succeeded(count.Value + (people ?? 0));
+        }
         if (!_featureGate.CanExecute(AiFeature.DescriptionIntelligence, MediaEngine.Domain.Enums.AiModelRole.TextScholar))
         {
             _logger.LogDebug("[DESCRIPTION-INTEL-BATCH] Feature disabled or selected model unavailable — skipping before scan");

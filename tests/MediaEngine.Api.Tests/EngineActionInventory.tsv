@@ -258,6 +258,7 @@ POST	/api/v1/supporting-files/titles/{titleId:guid}/bulk-delete	dashboard
 POST	/api/v1/supporting-files/titles/{titleId:guid}/preview	dashboard
 GET	/api/v1/taste/	dashboard
 POST	/api/v1/taste/items	dashboard
+POST	/api/v1/taste/summary	dashboard
 DELETE	/api/v1/taste/items/{group}/{**value}	dashboard
 GET	/api/v1/theme-music/{titleId:guid}	dashboard
 GET	/api/v1/theme-music/{titleId:guid}/file	dashboard

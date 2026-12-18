@@ -153,7 +153,7 @@ public sealed partial class AiFeaturePluginTests : IDisposable
     }
 
     [Fact]
-    public void DescriptionInsights_TurnsBothOfItsFeaturesOn_AndSmartFilingIsHiddenUntilItsHookExists()
+    public void DescriptionInsights_TurnsBothOfItsFeaturesOn_AndSmartFilingHasAnIngestionHook()
     {
         _catalog.SetEnabled(AiFeaturePluginIds.DescriptionInsights, true);
 
@@ -161,7 +161,8 @@ public sealed partial class AiFeaturePluginTests : IDisposable
         Assert.True(_switches.IsOn(AiFeature.DescriptionIntelligence));
         Assert.False(_switches.IsOn(AiFeature.SeriesAlignment));
 
-        Assert.True(_catalog.Get(AiFeaturePluginIds.SmartFiling)!.Manifest.Hidden);
+        Assert.False(_catalog.Get(AiFeaturePluginIds.SmartFiling)!.Manifest.Hidden);
+        Assert.Equal("ingestion-assist", Assert.Single(new SmartFilingPlugin().CreateCapabilities()).Kind);
         Assert.All(
             AiFeaturePluginIds.All.Where(id => id != AiFeaturePluginIds.SmartFiling),
             id => Assert.False(_catalog.Get(id)!.Manifest.Hidden));
@@ -192,6 +193,8 @@ public sealed partial class AiFeaturePluginTests : IDisposable
 
         settings.AudioPackEnabled = false;
         _catalog.SetEnabled(AiFeaturePluginIds.SmartFiling, true);
+        Assert.False(_switches.IsLocalAiOn(settings));
+        _catalog.SetEnabled(AiFeaturePluginIds.SeriesOrder, true);
         Assert.True(_switches.IsLocalAiOn(settings));
     }
 
@@ -262,7 +265,7 @@ public sealed partial class AiFeaturePluginTests : IDisposable
 
     [Theory]
     [InlineData(AiFeaturePluginIds.SeriesOrder, "series_alignment")]
-    [InlineData(AiFeaturePluginIds.DescriptionInsights, "description_intelligence", "vibe")]
+    [InlineData(AiFeaturePluginIds.DescriptionInsights, "description_intelligence", "vibe", "contributor_suggestions")]
     public async Task SwitchingAFeaturePluginOff_RetractsTheResultsItRecorded(string pluginId, params string[] featureKeys)
     {
         var persistence = new RetractionSpy();
