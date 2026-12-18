@@ -10,6 +10,7 @@ import com.tuvima.library.core.DownloadState
 import com.tuvima.library.core.OfflineLogic
 import com.tuvima.library.core.OfflineProgressEntry
 import com.tuvima.library.core.OfflineStorageLogic
+import com.tuvima.library.core.OfflineSubtitles
 import com.tuvima.library.core.PendingReport
 import com.tuvima.library.core.ProfileChangedException
 import com.tuvima.library.core.ReportKind
@@ -46,7 +47,7 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
         return try {
             // Bound to this person: a profile switch mid-download stops every further request instead of sending it with
             // the next person's sign-in. What is on disk stays in this person's own store.
-            withContext(BoundProfile(guard.binding)) { download(app, client, store, record) }
+            withContext(BoundProfile(guard.binding)) { download(app, client, store, record, guard) }
         } catch (cancelled: CancellationException) {
             // Stopped by Pause, Delete or the system (for example the connection dropped). Keep the partial file.
             val current = store.record(assetId)
@@ -81,6 +82,7 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
         client: TuvimaClient,
         store: OfflineStore,
         start: DownloadRecord,
+        guard: SyncGuard,
     ): Result {
         val assetId = start.assetId
         store.update(assetId) { it.copy(state = DownloadState.Preparing, error = null) }
@@ -98,12 +100,12 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
         }
 
         var current = store.record(assetId) ?: return Result.success()
-        var variants = client.playbackManifest(assetId, "local").offlineVariants
-        var variant = OfflineLogic.chooseReadyVariant(variants, current.profileKey, current.variantId)
+        var manifest = client.playbackManifest(assetId, "local")
+        var variant = OfflineLogic.chooseReadyVariant(manifest.offlineVariants, current.profileKey, current.variantId)
 
         if (variant == null && current.variantId != null) {
             // The variant this download was using is no longer ready on the Engine: start over with a new one.
-            current.filePath?.let { File(it).delete() }
+            store.deleteMedia(current)
             current = store.update(assetId) {
                 it.copy(variantId = null, filePath = null, bytesDone = 0L, totalBytes = 0L, variantRequested = false)
             } ?: return Result.success()
@@ -117,8 +119,8 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
             // The Engine prepares the copy in the background. Wait a while here, then let WorkManager come back later.
             for (attempt in 0 until READY_POLLS) {
                 delay(READY_POLL_MS)
-                variants = client.playbackManifest(assetId, "local").offlineVariants
-                variant = OfflineLogic.chooseReadyVariant(variants, current.profileKey, current.variantId)
+                manifest = client.playbackManifest(assetId, "local")
+                variant = OfflineLogic.chooseReadyVariant(manifest.offlineVariants, current.profileKey, current.variantId)
                 if (variant != null) break
             }
         }
@@ -184,15 +186,34 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
         }
 
         val length = file.length()
-        if (expected > 0L && length < expected) {
+        if (length == 0L || (expected > 0L && length != expected)) {
             // Cut short: the next attempt continues from these bytes.
             store.update(assetId) { it.copy(state = DownloadState.Queued, bytesDone = length) }
             return Result.retry()
         }
 
+        // Use the same manifest that offered this copy. Keep normalized chapter times, never stream URLs.
+        val matches = manifest.assetId.equals(assetId, ignoreCase = true)
+        val chapters = if (matches && current.profileKey == OfflineLogic.QUALITY_AUDIO) {
+            manifest.chapters.filter { chapter ->
+                chapter.startSeconds.isFinite() && chapter.startSeconds >= 0 &&
+                    (chapter.endSeconds?.let { it.isFinite() && it > chapter.startSeconds } ?: true)
+            }
+        } else emptyList()
+        val captions = if (matches && current.profileKey == OfflineLogic.QUALITY_MOBILE) {
+            OfflineSubtitles.candidates(manifest.subtitleTracks).mapNotNull { track ->
+                val url = track.deliveryUrl ?: return@mapNotNull null
+                tryOrNull { client.offlineSubtitle(assetId, url) }?.let { track to it }
+            }
+        } else emptyList()
+
+        if (!guard.isBound()) throw ProfileChangedException()
         val storedAt = System.currentTimeMillis()
         val done = store.update(assetId) {
+            if (it.state != DownloadState.Downloading || it.variantId != ready.id || it.queuedAtMs != start.queuedAtMs) return@update it
             it.copy(
+                chapters = chapters,
+                subtitles = store.saveSubtitles(it, captions, app.storageCapBytes()),
                 state = DownloadState.Complete,
                 bytesDone = length,
                 totalBytes = length,
@@ -208,6 +229,7 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
             file.delete()
             return Result.success()
         }
+        if (!done.isComplete || done.queuedAtMs != start.queuedAtMs) return Result.success()
         store.addReport(PendingReport(ReportKind.Store, assetId, ready.id, length, storedAt))
 
         // Start the file where the Engine says the person left off, when nothing was recorded here yet.

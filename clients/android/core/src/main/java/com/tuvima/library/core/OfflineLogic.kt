@@ -61,6 +61,8 @@ data class DownloadRecord(
     val kind: OfflineKind = OfflineKind.Variant,
     /** The Engine's work id (the Details page id), kept so bookmarks of a downloaded title can be read and saved offline. Null when not known. */
     val workId: String? = null,
+    val chapters: List<Chapter> = emptyList(),
+    val subtitles: List<OfflineSubtitle> = emptyList(),
 ) {
     val isComplete: Boolean get() = state == DownloadState.Complete
     val isPhoto: Boolean get() = kind == OfflineKind.Photo
@@ -196,8 +198,6 @@ object OfflineLogic {
 
     const val DEVICE_LIMIT_MESSAGE = "This device has reached its offline limit."
 
-    /** Times this close are treated as the same moment, to allow for the Engine rounding a stored time. */
-    private const val TIME_TOLERANCE_MS = 1_000L
     private const val POSITION_TOLERANCE_SECONDS = 0.5
     private const val PERCENT_TOLERANCE = 0.5
     private const val DAY_MS = 24L * 60L * 60L * 1000L
@@ -212,7 +212,7 @@ object OfflineLogic {
 
     /** Bytes the downloads hold or have reserved: what is on disk, and for unfinished ones the size still to come. */
     fun committedBytes(records: List<DownloadRecord>): Long = records.sumOf { record ->
-        if (record.isComplete) record.bytesDone.coerceAtLeast(0L)
+        if (record.isComplete) record.bytesDone.coerceAtLeast(0L) + record.subtitles.sumOf { it.bytes }
         else maxOf(record.bytesDone, record.totalBytes).coerceAtLeast(0L)
     }
 
@@ -403,7 +403,7 @@ object OfflineLogic {
      */
     fun isServerWon(sent: OfflineProgressEntry, expectedRevision: Long, server: ServerProgress): Boolean {
         val last = server.lastAccessedMs
-        if (last != null && last - sent.recordedAtMs > TIME_TOLERANCE_MS) return true
+        if (last != null && last > sent.recordedAtMs) return true
         if (server.revision <= expectedRevision) return true
         val position = server.positionSeconds
         if (position != null) return abs(position - sent.positionSeconds) > POSITION_TOLERANCE_SECONDS

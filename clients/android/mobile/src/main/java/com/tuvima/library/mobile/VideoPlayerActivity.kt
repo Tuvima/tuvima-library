@@ -1524,8 +1524,7 @@ class VideoPlayerActivity : ComponentActivity() {
                         },
                         canFind = canFindSubtitles,
                     )
-                    // A downloaded copy keeps its first video and audio only (no sidecar or embedded subtitles): say so
-                    // rather than offer a list that cannot work.
+                    // Older downloads and videos without usable text tracks have no local subtitles.
                     val shown = if (textOptions.isEmpty() && playingDownload()) built.copy(body = built.body + TvNote("Not included in this download.")) else built
                     PanelSheet(
                         client = sheetClient,
