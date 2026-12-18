@@ -1,12 +1,12 @@
 # World Builder, collections and the phone companion
 
-Draft for product review · v16 · Local Reading & Listening Sync and shared Worlds
+Draft for product review · v17 · Preparing Reading & Listening Sync around playback
 
 **Start with a question someone would ask while watching, reading or listening.** Who is this? Where did we meet them? Why does this place matter? How did these two end up on opposite sides? Use the credits and relationships already in the library for the first answer. Use bookmarks to take someone back to the evidence. Let a guide author connect those moments into a story.
 
 ## Product walkthrough
 
-**Reading & Listening Sync is a core Library feature.** A reader with both editions can find their place offline without an account, a shared World or Tuvima+. Local speech processing starts off. With permission, Library checks short excerpts before offering to switch. The same verified locations can support bookmarks and companion links. Tuvima+ automates delivery and matching of curated community records. See [local switching and scheduling, A2 and A5](../design/mockups/worlds-social/alignment-and-demand.md#engineering-handoff).
+**Reading & Listening Sync is a core Library feature.** A reader with both editions can find their place offline without an account, a shared World or Tuvima+. Library prepares a local map as editions arrive and reuses verified locations for switches, bookmarks and companion links. Speech processing starts off. With permission, Library checks short excerpts to fill gaps when playback allows (change 27). Tuvima+ automates delivery and matching of curated community records.
 
 Build locally without an account. On the web, sign in with Tuvima ID, choose or create a persona and join Worlds in Tuvima Social. Members can browse and edit. Genuine contributors can download JSON and import it by hand. With lightweight local World AI enabled, Tuvima+ authorizes an eligible linked server to match and update titles automatically without contributing. See [the Canterbury walkthrough](../handoffs/world-social-app.md).
 
@@ -363,6 +363,16 @@ Join Worlds with a Social persona, choose **Contribute selected facts** and prev
 Enable **Automatically update Worlds** after enabling lightweight local World AI. Preview the existing titles in scope and the public identifiers needed to match them. Run once for the current library and optionally keep new imports and corrections up to date. See which titles gained details, which need a match and which have no coverage yet. Inspect the approved crew list beside the household’s version and keep a personal correction.
 
 **Pass when** a subscriber with no contributions receives the approved ship on an existing book without reimporting. A second server that stays local retains its crew, editor, bookmarks, phone experience and local inference without a service call.
+
+### 27. Prepare switches before someone needs them (WP27)
+
+Add the ebook of *Leviathan Wakes* today and its audiobook next week. Both become available as usual. When Library recognizes the pair, it saves the chapter structure and, with permission, checks the narration in the background. A new recording gets its own map. The original tracks and personal labels stay intact.
+
+While someone watches a film, choose **Continue listening**. If Library has already checked this passage, preview the destination immediately, even with speech processing turned off. If only the chapter is known, offer **Open chapter** separately. When a precise match has to wait, show why and let the reader keep reading. A completed check never moves a reader who has since turned the page.
+
+During software video conversion, background checks wait. A single hardware conversion can share resources if playback stays healthy. Once conversion ends, Library can resume work while the film continues from prepared video. Administrators can see what is waiting and schedule large scans for quiet hours.
+
+**Acceptance.** Import in either order, restart the server and switch both ways at a verified passage without loading a model. Repeat during video conversion. An unchecked passage must never open at a guessed time. After replacing the recording, the old time must no longer be offered.
 
 ## Scope and review status
 
@@ -743,6 +753,10 @@ Reuse WP15’s allowlist. Accept supported, reviewed structured claims only. Pri
 
 Publish only approved, still-eligible revisions as signed bundles. Recheck redistribution terms at paid release. Library matches authorized works in bounded resumable batches using public identifiers, then requests changes since the last applied revision. Keep the matching list local until download consent. Skip ambiguous matches and retry transient failures without rescanning files. Apply each revision once, preserve local overrides, process removals and support rollback within rights. Track coverage by work, adaptation and edition separately. Test interruption, repeated imports, lapse and renewal. No inference, publishing or contributor enrollment follows from subscribing. Require the [local World AI capability](../design/mockups/worlds-social/alignment-and-demand.md) for automatic sync. Use the same release discipline for optional chapter suggestions. Exact progress stays local.
 
+### WP27 — Local alignment during ingestion and playback (change 27)
+
+Library owns the [edition map, local cache and scheduling rules](../design/mockups/worlds-social/alignment-and-demand.md#engineering-handoff). Deliver A2 first for structural indexing and safe lookups, then A5 for resumable verification and playback-aware scheduling. Use WP24 for local speech permission. No community service, provider key or generative model is needed. Share evidence only between authorized uses of the same editions. Keep each profile’s progress, bookmarks and undo history independent.
+
 ### Delivery order and review gates
 
 | Stage | Deliverable | Proceed when |
@@ -751,7 +765,7 @@ Publish only approved, still-eligible revisions as signed bundles. Recheck redis
 | 1 · Useful without contributions | Coverage audit, common identity contract, AI-off ingestion, credits, portrait fallback and sourced relationships (WP1–WP3, WP5, WP10–WP13) | A sparse title answers a real credit question. A richer one explains a supported connection. Missing facts stay unknown |
 | 2 · One complete story | Create and reopen two linked moments from real bookmarks. Use a movie and an EPUB to prove time and passage handling. Export the story and open it in a second unlinked library (WP7–WP10, WP21–WP22) | Another person understands what changed and can inspect the evidence without receiving private data |
 | 3 · Other formats and safe playback | Review optional article sources (WP11). Validate episode order, recordings, pages, edition comparison, local revisit and phone follow (WP4, WP5, WP8, WP10) | Test one supported and one mismatched copy per format. Enable live context only for clients that pass position and access tests |
-| 4 · Local launch | Ship eligible file exchange and native opt-in assistance independently of hosted work (WP9–10, WP14, WP24) | An offline server passes change 24. A second server can import a permitted file and retain its own edits |
+| 4 · Local launch | Ship eligible file exchange, local alignment and native opt-in assistance independently of hosted work (WP9–10, WP14, WP24, WP27) | An offline server passes changes 24 and 27. A second server can import a permitted file and retain its own edits |
 | 5 · Launch pilot | Open Worlds in Social after the intake and export checks (WP15–19, WP25) | Demonstrate persona-bound earned downloads, a denied download, manual reimport, withdrawal and rollback |
 | 6 · Optional provider connection | Separate P1–P4 handoff under WP20, initially with simulated providers | Enable only authorized operations with tested quota, retention, attribution and isolation controls. No dependency on this step for the catalog pilot |
 | 7 · Tuvima+ launch | Enable automatic server delivery and optional guide publishing (WP9, WP23, WP26) | Existing and new titles converge with local World AI enabled. Test an interrupted refresh, personal overrides and continued use without a subscription |
@@ -778,10 +792,12 @@ Keep both AI features independent of the other gates. Defer public hosting until
 12. **Editor and audiences (WP21–WP22).** Build the ship, five assignments and distress signal from change 21. Change one role from the ship page. Verify the character page and reverse links. Test two profiles, a restricted profile and a separate server. Check mixed-scope submissions, revoked title access, duplicate saves, cancellation, concurrent edits and reset at each scope.
 13. **Subscription lifecycle (WP23).** Compare an unlinked server, an eligible server with AI off, lapse and renewal. Verify local work and ordinary bookmarks survive every transition, no managed cost repeats on a cache hit, and no private activity or contribution is uploaded automatically. Disabling local World AI pauses automatic World sync. Check reactivation, edition mismatch and preservation of private progress.
 
+14. **Local sync under load (WP27).** Confirm zero speech work on a verified hit or unchanged rescan. Exercise a cache miss, hardware fallback to software, a second conversion, a restart and a seek that restarts conversion. Confirm work resumes exactly once after recovery, including while prepared segments are still playing. Check that no delayed result changes progress.
+
 Run the collection, universe, companion, authorization, persistence, API contract and Dashboard component suites before sign-off. Verify real devices separately from the offline review. Keep private snapshots, personal annotations and local artwork out of committed fixtures.
 
 ## Plain-English completion summary
 
-Readers keep independent resume points until they choose a verified switch. Losing a subscription leaves local chapter maps, bookmarks and switching available. This decision covers the plan. Playback integration and hardware testing remain delivery work.
+Library will prepare common switches in advance, reuse checked passages offline and defer expensive checks when a film needs the server. Readers keep independent resume points until they choose a destination. Losing a subscription leaves local maps, bookmarks and switching available. Playback integration and hardware testing remain delivery work.
 
 Join Worlds in Tuvima Social to explore and build together. Genuine contributors can download JSON for manual import. Tuvima+ connects an eligible server for automatic matching and updates. Local editing stays independent. This is a planning change.
