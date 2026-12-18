@@ -71,8 +71,10 @@ internal sealed class RealFfmpeg : IFFmpegService
 
     public async Task<MediaProbeResult?> ProbeAsync(string filePath, CancellationToken ct = default)
     {
-        var (exit, output, _) = await RunAsync(_ffprobe,
-            $"-v error -print_format json -show_entries format=duration:stream=codec_type,codec_name \"{filePath}\"", ct);
+        var (exit, output, _) = await RunAsync(new ProcessStartInfo(_ffprobe)
+        {
+            ArgumentList = { "-v", "error", "-print_format", "json", "-show_entries", "format=duration:stream=codec_type,codec_name", "-i", filePath },
+        }, ct);
         if (exit != 0)
         {
             return null;
@@ -101,16 +103,25 @@ internal sealed class RealFfmpeg : IFFmpegService
     }
 
     public Task<(int ExitCode, string Output, string Error)> RunAsync(string arguments, CancellationToken ct = default) =>
-        RunAsync(_ffmpeg, arguments, ct);
+        RunAsync(new ProcessStartInfo(_ffmpeg, arguments), ct);
 
-    private static async Task<(int ExitCode, string Output, string Error)> RunAsync(string exe, string arguments, CancellationToken ct = default)
+    public Task<(int ExitCode, string Output, string Error)> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct = default)
     {
-        using var process = Process.Start(new ProcessStartInfo(exe, arguments)
+        var info = new ProcessStartInfo(_ffmpeg);
+        foreach (var argument in arguments)
         {
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-            RedirectStandardInput = true,
-        })!;
+            info.ArgumentList.Add(argument);
+        }
+
+        return RunAsync(info, ct);
+    }
+
+    private static async Task<(int ExitCode, string Output, string Error)> RunAsync(ProcessStartInfo info, CancellationToken ct)
+    {
+        info.RedirectStandardError = true;
+        info.RedirectStandardOutput = true;
+        info.RedirectStandardInput = true;
+        using var process = Process.Start(info)!;
         process.StandardInput.Close();
         var output = process.StandardOutput.ReadToEndAsync(ct);
         var error = process.StandardError.ReadToEndAsync(ct);

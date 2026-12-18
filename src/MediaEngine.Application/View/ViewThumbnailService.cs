@@ -247,7 +247,7 @@ public sealed class ViewThumbnailService(
         try
         {
             var result = await ffmpeg.RunAsync(
-                $"-y -ss 0.5 -i {Quote(source)} -frames:v 1 -vf scale={maximumEdge}:-2:force_original_aspect_ratio=decrease {Quote(temporary)}",
+                ["-y", "-ss", "0.5", "-i", source, "-frames:v", "1", "-vf", $"scale={maximumEdge}:-2:force_original_aspect_ratio=decrease", temporary],
                 ct).ConfigureAwait(false);
             if (result.ExitCode != 0 || !File.Exists(temporary))
             {
@@ -369,5 +369,4 @@ public sealed class ViewThumbnailService(
         }
     }
 
-    private static string Quote(string path) => $"\"{path.Replace("\"", "\\\"")}\"";
 }
