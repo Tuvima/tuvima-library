@@ -53,7 +53,9 @@ public sealed class SidebarShellRenderTests : AsyncBunitContext
             var list = cut.Find("#" + button.GetAttribute("aria-controls"));
             Assert.Equal(count, list.QuerySelectorAll("a").Length);
             if (count > 0)
+            {
                 Assert.Equal($"Gallery {count}", list.QuerySelector("a[aria-current=page]")?.TextContent.Trim());
+            }
         }
     }
 

@@ -124,7 +124,7 @@ public sealed class ViewDocumentOrganisationUiTests : AsyncBunitContext
         cut.Find("select[aria-label='Status']").Change("Open");
         cut.Find("input[aria-label='Amount amount']").Input("120.50");
         cut.Find("input[aria-label='Amount currency']").Input("eur");
-        var comboboxes = cut.FindAll("input[role=combobox]");
+        var comboboxes = cut.FindAll("input.app-autocomplete[role=combobox]");
         comboboxes[0].Input("City Water");
         comboboxes[1].Input("Bill");
 

@@ -358,7 +358,9 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
         var addedKeyComparison = query.Newer ? "<" : ">";
         var orderSql = query.SortByAddedAt ? "li.created_at DESC, lower(hex(li.id)) ASC" : "COALESCE(li.captured_at, li.created_at) DESC, li.id DESC";
         if (query.Newer)
+        {
             orderSql = query.SortByAddedAt ? "li.created_at ASC, lower(hex(li.id)) DESC" : "COALESCE(li.captured_at, li.created_at) ASC, li.id ASC";
+        }
         // A Documents sort pages by position (the caller passes the offset), not by the date boundary.
         if (DocumentSortSql(query.DocumentFilter?.Sort) is { } documentOrder)
         {
@@ -468,7 +470,11 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
             rows.RemoveAt(rows.Count - 1);
         }
 
-        if (query.Newer) rows.Reverse();
+        if (query.Newer)
+        {
+            rows.Reverse();
+        }
+
         var items = AttachSnippets(connection, MapItems(connection, rows), searchExpression);
         var last = rows.LastOrDefault();
         return new LocalAssetTimelinePage(
@@ -2139,18 +2145,28 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
 
         var tags = BindIds("DocTag", filter.TagIds ?? []);
         if (tags.Length > 0 && filter.AnyTag)
+        {
             clauses.Add($"EXISTS (SELECT 1 FROM local_item_tag_links dtl WHERE dtl.item_id = li.id AND dtl.tag_id IN ({string.Join(",", tags)}))");
+        }
         else
+        {
             foreach (var tag in tags)
+            {
                 clauses.Add($"EXISTS (SELECT 1 FROM local_item_tag_links dtl WHERE dtl.item_id = li.id AND dtl.tag_id = {tag})");
+            }
+        }
 
         var correspondents = BindIds("DocCorrespondent", filter.CorrespondentIds ?? (filter.CorrespondentId is { } c ? [c] : []));
         if (correspondents.Length > 0)
+        {
             clauses.Add($"EXISTS (SELECT 1 FROM doc_item_details dcd WHERE dcd.item_id = li.id AND dcd.correspondent_id IN ({string.Join(",", correspondents)}))");
+        }
 
         var types = BindIds("DocType", filter.DocumentTypeIds ?? (filter.DocumentTypeId is { } t ? [t] : []));
         if (types.Length > 0)
+        {
             clauses.Add($"EXISTS (SELECT 1 FROM doc_item_details dtd WHERE dtd.item_id = li.id AND dtd.doc_type_id IN ({string.Join(",", types)}))");
+        }
 
         if (!string.IsNullOrWhiteSpace(filter.FilingState))
         {

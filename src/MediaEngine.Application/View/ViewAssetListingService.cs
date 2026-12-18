@@ -82,7 +82,10 @@ internal sealed class ViewAssetListingService(
             var newer = query.Cursor?.StartsWith("newer:", StringComparison.Ordinal) == true;
             var position = newer ? query.Cursor![6..] : query.Cursor;
             if (newer && (string.IsNullOrWhiteSpace(position) || !string.IsNullOrWhiteSpace(documentFilter?.Sort)))
+            {
                 return ViewOutcome.BadRequest("The page position is not valid.");
+            }
+
             if (byAdded && !ViewAddedCursor.TryDecode(position, out addedBefore, out addedKey))
             {
                 return ViewOutcome.BadRequest("The page position is not valid.");

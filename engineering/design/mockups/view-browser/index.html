@@ -470,14 +470,14 @@ function pick(id,range){if(range&&anchor!==null&&shown.includes(docs[anchor])){l
 function moveDocs(){chosen.forEach(i=>docs[i].mode=mode==='Trash'?'All':'Trash');chosen.clear();preview=null;nav();results()}
 function attr(d){return ' data-id="'+d.id+'" onclick="activate('+d.id+')" class="'+(chosen.has(d.id)||preview===d?'chosen ':'')}
 function actions(el,id){pop(el,['Open','Preview',mode==='Trash'?'Restore':'Move to Trash'],(_,i)=>{if(i===2){chosen=new Set([id]);moveDocs()}else if(i===1)showPreview(id);else reader(id)})}
-function paper(d){return '<div class="paper"><b>'+d.who+'</b><hr><h3>'+esc(d.name)+'</h3><p>'+fmt(d)+'</p>'+d.text+Array.from({length:7},(_,i)=>'<i style="width:'+(i%3===2?60:96)+'%"></i>').join('')+'</div>'}
+function paper(d){return '<div class="paper"><b>'+esc(d.who)+'</b><hr><h3>'+esc(d.name)+'</h3><p>'+fmt(d)+'</p>'+esc(d.text)+Array.from({length:7},(_,i)=>'<i style="width:'+(i%3===2?60:96)+'%"></i>').join('')+'</div>'}
 function card(d){return '<article tabindex="0"'+attr(d)+'"><div class="row">'+check(d)+space+icon('more','event.stopPropagation();actions(this,'+d.id+')','More actions')+'</div>'+paper(d)+'<button style="padding:0;max-width:100%"><span class="clip">'+esc(d.name)+'</span></button><small>'+fmt(d)+'</small></article>'}
-function inbox(d){return '<div class="inbox row">'+paper(d)+'<div class="grow"><h3>'+esc(d.name)+'</h3><p>'+d.who+' · '+fmt(d)+'</p><select aria-label="Suggested type" onchange="docs['+d.id+'].type=this.value">'+opts('type').map(s=>'<option '+(d.type===s?'selected':'')+'>'+s+'</option>').join('')+'</select></div>'+B('Review','','reader('+d.id+')','surface')+B('File','check',"docs["+d.id+"].mode='All';nav();results()",'primary')+'</div>'}
-function panel(d){return '<div class="panel"><div class="row"><h3 class="grow">Preview</h3>'+icon('close','preview=null;results()','Close preview')+'</div>'+paper(d)+'<h3>'+esc(d.name)+'</h3><p>'+d.who+' · '+fmt(d)+'<br>'+d.type+' · '+d.format+' · '+d.tag+' · '+d.folder+(shared?'<br>Added by '+d.by:'')+'</p>'+'<details><summary>Recognized text</summary><p>'+esc(d.text)+'</p></details>'+B('Open Document','','reader('+d.id+')','primary')+'</div>'}
+function inbox(d){return '<div class="inbox row">'+paper(d)+'<div class="grow"><h3>'+esc(d.name)+'</h3><p>'+esc(d.who)+' · '+fmt(d)+'</p><select aria-label="Suggested type" onchange="docs['+d.id+'].type=this.value">'+opts('type').map(s=>'<option '+(d.type===s?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></div>'+B('Review','','reader('+d.id+')','surface')+B('File','check',"docs["+d.id+"].mode='All';nav();results()",'primary')+'</div>'}
+function panel(d){return '<div class="panel"><div class="row"><h3 class="grow">Preview</h3>'+icon('close','preview=null;results()','Close preview')+'</div>'+paper(d)+'<h3>'+esc(d.name)+'</h3><p>'+esc(d.who)+' · '+fmt(d)+'<br>'+esc(d.type)+' · '+esc(d.format)+' · '+esc(d.tag)+' · '+esc(d.folder)+(shared?'<br>Added by '+esc(d.by):'')+'</p>'+'<details><summary>Recognized text</summary><p>'+esc(d.text)+'</p></details>'+B('Open Document','','reader('+d.id+')','primary')+'</div>'}
 function activate(id){preview?showPreview(id):reader(id)}
 function togglePreview(){if(preview){preview=null;results()}else if(shown.length)showPreview([...chosen][0]??shown[0].id)}
 function showPreview(id){if(innerWidth<960)return reader(id);preview=docs[id];results()}
-function reader(id){let d=docs[id],n=shown.indexOf(d);modal(esc(d.name),paper(d)+'<details><summary>Recognized text</summary><p>'+esc(d.text)+'</p></details>'+'<p>'+d.type+' · '+d.format+' · '+d.tag+' · '+d.who+'</p><div class="row">'+(n>0?B('Previous','left','reader('+shown[n-1].id+')'):'')+space+(n<shown.length-1?B('Next','right','reader('+shown[n+1].id+')'):'')+'</div>');dlg.onclose=()=>{pane.querySelector('[data-id="'+id+'"] button')?.focus({preventScroll:true});dlg.onclose=null}}
+function reader(id){let d=docs[id],n=shown.indexOf(d);modal(esc(d.name),paper(d)+'<details><summary>Recognized text</summary><p>'+esc(d.text)+'</p></details>'+'<p>'+esc(d.type)+' · '+esc(d.format)+' · '+esc(d.tag)+' · '+esc(d.who)+'</p><div class="row">'+(n>0?B('Previous','left','reader('+shown[n-1].id+')'):'')+space+(n<shown.length-1?B('Next','right','reader('+shown[n+1].id+')'):'')+'</div>');dlg.onclose=()=>{pane.querySelector('[data-id="'+id+'"] button')?.focus({preventScroll:true});dlg.onclose=null}}
 // Fixed-size gallery rows reserve their height before image decode.
 let ptab='All',density=1,selecting=false,groups=[],offsets=[],current=0,drag=false,viewId=null,visible=[],fav=new Set(),galSort=false
 const months=Array.from({length:12},(_,i)=>new Date(2026,i,1).toLocaleString('en',{month:'long'}))
@@ -981,7 +981,7 @@ function enqueue(files,g=null,doc=false){
  if(doc)docs.push({...docs[3],id:docs.length,name:f.name,sampleShared:j.scope,mode:j.scope?'All':'Inbox',who:'Unknown',format:ext.toUpperCase(),date:new Date(2026,11,16),text:'Local import · No OCR available',file:f.sample?null:f})
  else{
  const id=photoset.length
- if(video&&!f.sample){const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{photoset[id].duration=Math.round(v.duration);URL.revokeObjectURL(v.src);nav()};v.src=URL.createObjectURL(f)}
+ if(video&&!f.sample){const v=document.createElement('video');const url=URL.createObjectURL(f);v.preload='metadata';v.onloadedmetadata=()=>{photoset[id].duration=Math.round(v.duration);URL.revokeObjectURL(url);nav()};v.onerror=()=>URL.revokeObjectURL(url);v.src=url}
  photoset.push({id,idx:24+j.index%6,m:0,added:-0,day:16,place:'Without location',scope:j.scope,folder:'Imports',word:'',name:f.name,kind:video?'Video':'Photo',url:f.sample?'':URL.createObjectURL(f),file:f.sample?null:f})
  if(g&&!g.deleted)g.ids.push(id)
  }
@@ -1165,7 +1165,7 @@ function docMenu(el){pop(el,['Columns',compact?'Standard Rows':'Compact Rows','S
 function columnEditor(){
  modal('Columns',Object.keys(headers).slice(1).map(k=>`<p><label class="row"><input type="checkbox" value="${k}" ${columns.includes(k)?'checked':''}>${headers[k]}</label></p>`).join('')+B('Reset Widths','','widths={};results()')+B('Apply','','saveColumns()','primary'))
 }
-function saveColumns(){columns=all('dialog input:checked').map(el=>el.value);dlg.close();layout(false)}
+function saveColumns(){columns=all('dialog input:checked').map(el=>el.value).filter(k=>Object.hasOwn(headers,k));dlg.close();layout(false)}
 function loadView(i){
  const v=saved[i];go('Documents');filters={...v.filters};query=v.query
  if(v.layout){({grid,compact,sort,direction}=v.layout);columns=[...v.layout.columns];widths={...v.layout.widths}}
@@ -1226,7 +1226,7 @@ pane.addEventListener('keydown',e=>{
 function multi(el,k,list,get,set){
  const host=document.createElement('div')
  host.className='menu checks'
- host.innerHTML='<div class="row"><strong class="grow">'+el.textContent+'</strong><button>Clear</button></div><div class="choices">'+list.map((v,i)=>`<label><input type="checkbox" value="${i}" ${get().includes(v)?'checked':''}>${esc(v)}</label>`).join('')+'</div><button class="primary">Done</button>'
+ host.innerHTML='<div class="row"><strong class="grow">'+esc(el.textContent)+'</strong><button>Clear</button></div><div class="choices">'+list.map((v,i)=>`<label><input type="checkbox" value="${i}" ${get().includes(v)?'checked':''}>${esc(v)}</label>`).join('')+'</div><button class="primary">Done</button>'
  const rect=el.getBoundingClientRect();document.body.append(host)
  host.style.left=Math.min(innerWidth-host.offsetWidth-8,rect.left)+'px';host.style.top=Math.max(8,Math.min(innerHeight-host.offsetHeight-8,rect.bottom+6))+'px'
  host.onchange=()=>set([...host.querySelectorAll('input:checked')].map(x=>list[x.value]))

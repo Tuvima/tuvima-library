@@ -251,7 +251,11 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
     {
         var harness = await StartAsync(context);
         await harness.Flow.SelectToolAsync(EditTool.Artwork);
-        if (context is null) await harness.Mode.ShowSectionAsync(EditingSection.Artwork, "CoverArt");
+        if (context is null)
+        {
+            await harness.Mode.ShowSectionAsync(EditingSection.Artwork, "CoverArt");
+        }
+
         var cut = Render<EditorArtworkTool>(parameters => parameters
             .Add(picker => picker.Mode, harness.Mode)
             .Add(picker => picker.Picker, harness.Picker));
@@ -309,7 +313,7 @@ public sealed class ArtworkPickerTests : AsyncBunitContext
         PickSource(cut, "Search providers");
         cut.WaitForElement(".art-search__controls button.app-button").Click();
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".art-search__tile").Count));
-        var filter = cut.FindComponents<AppSelect>().Single(c => c.Instance.Value == "*");
+        var filter = cut.FindComponents<AppSelect>().Single(c => c.Instance.Label == "Filter results by provider");
         await cut.InvokeAsync(() => filter.Instance.ValueChanged.InvokeAsync("TheTVDB"));
         var tile = Assert.Single(cut.FindAll(".art-search__tile"));
         Assert.Contains("Other show", tile.TextContent);

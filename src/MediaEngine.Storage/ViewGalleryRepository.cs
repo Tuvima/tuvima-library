@@ -666,7 +666,9 @@ public sealed class ViewGalleryRepository(IDatabaseConnection database) : IViewG
                 .OrderBy(row => row.SortOrder).ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Id)
                 .Select(row => row.Id).ToList();
             if (!current.SequenceEqual(expected) || ordered.Count != current.Count || !current.ToHashSet().SetEquals(ordered))
+            {
                 return false;
+            }
 
             connection.Execute(new CommandDefinition("""
                 UPDATE view_galleries SET sort_order = @position WHERE owner_profile_id = @ownerId AND id = @id
@@ -707,7 +709,9 @@ public sealed class ViewGalleryRepository(IDatabaseConnection database) : IViewG
                AND ({{compiled.Predicate}})
             """;
         if (samples is null)
+        {
             return connection.ExecuteScalar<int>(new CommandDefinition("SELECT COUNT(1) " + matches, parameters, cancellationToken: ct));
+        }
 
         // Count and sample the same authorized rows in one SQLite read snapshot.
         var rows = connection.Query<(Guid LibraryId, Guid Id, int Total)>(new CommandDefinition(

@@ -21,13 +21,21 @@ public sealed class ViewDocumentFilterState
     public Guid? CorrespondentId
     {
         get => CorrespondentIds.Count == 1 ? CorrespondentIds.Single() : null;
-        set { CorrespondentIds.Clear(); if (value.HasValue) CorrespondentIds.Add(value.Value); }
+        set { CorrespondentIds.Clear(); if (value.HasValue)
+            {
+                CorrespondentIds.Add(value.Value);
+            }
+        }
     }
     public HashSet<Guid> DocumentTypeIds { get; } = [];
     public Guid? DocumentTypeId
     {
         get => DocumentTypeIds.Count == 1 ? DocumentTypeIds.Single() : null;
-        set { DocumentTypeIds.Clear(); if (value.HasValue) DocumentTypeIds.Add(value.Value); }
+        set { DocumentTypeIds.Clear(); if (value.HasValue)
+            {
+                DocumentTypeIds.Add(value.Value);
+            }
+        }
     }
     public DateOnly? DateFrom { get; set; }
     public DateOnly? DateTo { get; set; }

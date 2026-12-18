@@ -44,7 +44,9 @@ public static class ListenPlaylistOrderState
     {
         var saved = Read(config);
         if (Parse(config)["listenPlaylistManualOrder"] is JsonValue value && value.TryGetValue<bool>(out var manual) && manual)
+        {
             return saved;
+        }
 
         return Order(visible, saved).OrderByDescending(item => item.IsPinned == true).Select(item => item.Id).ToList();
     }

@@ -5173,6 +5173,9 @@ button.app-toggle-chip.lact-chip.is-on { border-color: var(--lib-area-colour, va
 .view-documents-more { justify-self: center; margin-top: var(--tl-space-4); }
 .view-documents-denied, .view-documents-empty { margin-top: var(--tl-space-6); }
 /* Host pages supply these child controls through render fragments across CSS scopes. */
+.detail-filters > * { max-width: 100%; min-width: 0; }
+.app-overflow-menu__trigger.song-table-columns { border-color: transparent; }
+
 tl-adaptive-filters > * {
     flex: none;
     width: max-content;

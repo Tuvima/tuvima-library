@@ -22,7 +22,11 @@ public partial class DetailPage
         get
         {
             var extras = new List<DetailAction>(SetMenuActions ?? []);
-            if (_presentationItem is not null) extras.AddRange(MediaEngine.Web.Components.Collections.CollectionPresentationDialog.Actions(_presentationItem));
+            if (_presentationItem is not null)
+            {
+                extras.AddRange(MediaEngine.Web.Components.Collections.CollectionPresentationDialog.Actions(_presentationItem, L));
+            }
+
             if (CanEditContents)
             {
                 extras.Add(new DetailAction { Key = DetailActionKeys.EditContents, Label = L["CollectionPositions_Edit"].Value, Icon = "edit" });

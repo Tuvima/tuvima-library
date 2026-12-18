@@ -24,9 +24,10 @@ public sealed partial class DisplayComposerService
     private readonly IHeroOrderer _heroOrderer;
     private readonly IHeroPluginSlides? _heroPluginSlides;
     private readonly BrowseFolderScope? _folderScope;
-    private readonly MediaEngine.Storage.Contracts.IDatabaseConnection? _preferencesDatabase;
+    private readonly MediaEngine.Storage.CollectionPresentationRepository? _presentation;
 
     public DisplayComposerService(
+        MediaEngine.Storage.CollectionPresentationRepository presentation,
         IDisplayProjectionReadService readService,
         DisplayCardBuilder cards,
         DisplayShelfBuilder shelves,
@@ -40,10 +41,30 @@ public sealed partial class DisplayComposerService
         IProfileHeroSettingsRepository? heroSettings = null,
         IHeroOrderer? heroOrderer = null,
         IHeroPluginSlides? heroPluginSlides = null,
-        BrowseFolderScope? folderScope = null,
-        MediaEngine.Storage.Contracts.IDatabaseConnection? preferencesDatabase = null)
+        BrowseFolderScope? folderScope = null)
+        : this(readService, cards, shelves, musicStats, formats, personal, manifests, arrays, collections, unmatched,
+            heroSettings, heroOrderer, heroPluginSlides, folderScope)
     {
-        _preferencesDatabase = preferencesDatabase;
+        _presentation = presentation;
+    }
+
+    // Isolated projection tests can compose cards without a profile store.
+    internal DisplayComposerService(
+        IDisplayProjectionReadService readService,
+        DisplayCardBuilder cards,
+        DisplayShelfBuilder shelves,
+        MusicPlayStatsRepository? musicStats = null,
+        DisplayFormatReader? formats = null,
+        DisplayGridPersonalReader? personal = null,
+        ISeriesManifestRepository? manifests = null,
+        ICanonicalValueArrayRepository? arrays = null,
+        ICollectionRepository? collections = null,
+        IUnmatchedAssetRepository? unmatched = null,
+        IProfileHeroSettingsRepository? heroSettings = null,
+        IHeroOrderer? heroOrderer = null,
+        IHeroPluginSlides? heroPluginSlides = null,
+        BrowseFolderScope? folderScope = null)
+    {
         _folderScope = folderScope;
         _heroPluginSlides = heroPluginSlides;
         _heroSettings = heroSettings;
@@ -147,8 +168,8 @@ public sealed partial class DisplayComposerService
         var lanesTask = _readService.LoadCollectionLanesAsync(profileId, CollectionLanePolicy.HomeLocation, ct);
         await Task.WhenAll(worksTask, journeyTask, lanesTask);
 
-        HashSet<Guid> excluded = _preferencesDatabase is not null && profileId is { } viewer
-            ? await new MediaEngine.Storage.CollectionPresentationRepository(_preferencesDatabase).HomeExclusionsAsync(viewer, ct)
+        HashSet<Guid> excluded = _presentation is not null && profileId is { } viewer
+            ? await _presentation.HomeExclusionsAsync(viewer, ct)
             : [];
         var works = (await worksTask).Where(work => !excluded.Contains(work.WorkId)
             && (!(DisplayMediaRules.NormalizeDisplayKind(work.MediaType) is "TV" or "Music" or "Video")
@@ -254,7 +275,11 @@ public sealed partial class DisplayComposerService
                     .ToList()
                 : [])
         { Spotlights = spotlights };
-        if (excluded.Count == 0) return home;
+        if (excluded.Count == 0)
+        {
+            return home;
+        }
+
         var visibleHeroes = home.Spotlights.Where(hero => !excluded.Contains(hero.Id ?? hero.WorkId ?? Guid.Empty)).ToList();
         return home with
         {

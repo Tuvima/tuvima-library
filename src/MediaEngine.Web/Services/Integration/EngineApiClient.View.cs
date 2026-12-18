@@ -211,11 +211,21 @@ public sealed partial class EngineApiClient
             AddQuery(query, "tag", tag.ToString("D"));
         }
 
-        if (documents.AnyTag && documents.TagIds is { Count: > 1 }) AddQuery(query, "anyTag", "true");
+        if (documents.AnyTag && documents.TagIds is { Count: > 1 })
+        {
+            AddQuery(query, "anyTag", "true");
+        }
+
         foreach (var id in documents.CorrespondentIds ?? (documents.CorrespondentId is { } c ? [c] : []))
+        {
             AddQuery(query, "correspondent", id.ToString("D"));
+        }
+
         foreach (var id in documents.DocumentTypeIds ?? (documents.DocumentTypeId is { } t ? [t] : []))
+        {
             AddQuery(query, "docType", id.ToString("D"));
+        }
+
         AddQuery(query, "docFrom", documents.DateFrom?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         AddQuery(query, "docTo", documents.DateTo?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         AddQuery(query, "filing", documents.FilingState);

@@ -591,7 +591,10 @@ public sealed class ViewDocumentBulkUiTests : AsyncBunitContext
     {
         var state = new ViewDocumentFilterState();
         foreach (var ids in new[] { state.CorrespondentIds, state.DocumentTypeIds, state.TagIds })
+        {
             ids.UnionWith([Guid.NewGuid(), Guid.NewGuid()]);
+        }
+
         var dto = state.ToDto()!;
         Assert.True(dto.AnyTag);
         Assert.Equal(2, dto.DocumentTypeIds!.Count);

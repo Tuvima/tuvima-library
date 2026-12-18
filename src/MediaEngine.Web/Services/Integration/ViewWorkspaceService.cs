@@ -312,7 +312,11 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
         var generation = _generation;
         var request = ++_galleryRequest;
         var result = await api.GetViewGalleriesAsync(ct);
-        if (generation != _generation || request != _galleryRequest) return;
+        if (generation != _generation || request != _galleryRequest)
+        {
+            return;
+        }
+
         OwnedGalleries = result?.Owned.OrderBy(gallery => gallery.SortOrder).ThenBy(gallery => gallery.Name, StringComparer.OrdinalIgnoreCase).ThenBy(gallery => gallery.Id).ToList() ?? [];
         SharedGalleries = result?.SharedWithYou.OrderBy(gallery => gallery.Name).ToList() ?? [];
         OwnedGalleryLinks = OwnedGalleries.Where(IsGallery).ToList();

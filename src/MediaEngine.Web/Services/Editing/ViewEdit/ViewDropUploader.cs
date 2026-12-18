@@ -77,7 +77,11 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
     {
         using var batch = CancellationTokenSource.CreateLinkedTokenSource(ct);
         void Cancel() => batch.Cancel();
-        if (profiles is not null) profiles.OnProfileChanged += Cancel;
+        if (profiles is not null)
+        {
+            profiles.OnProfileChanged += Cancel;
+        }
+
         try
         {
             return await UploadBatchAsync(files, batch.Token, accepts);
@@ -88,7 +92,10 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
         }
         finally
         {
-            if (profiles is not null) profiles.OnProfileChanged -= Cancel;
+            if (profiles is not null)
+            {
+                profiles.OnProfileChanged -= Cancel;
+            }
         }
     }
 
@@ -124,7 +131,10 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
                 else
                 {
                     added++;
-                    if (result.Upload.ItemId != Guid.Empty) itemIds.Add(result.Upload.ItemId);
+                    if (result.Upload.ItemId != Guid.Empty)
+                    {
+                        itemIds.Add(result.Upload.ItemId);
+                    }
                 }
             }
             catch (IOException exception)

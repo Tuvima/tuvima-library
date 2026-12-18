@@ -46,7 +46,7 @@
                                class="media-section-shell__mobile-nav-link @(IsOwnRouteActive(item, forceExact: true) ? "is-active" : null)"
                                aria-current="@(IsOwnRouteActive(item, forceExact: true) ? "page" : null)">
                                 <AppMaterialIcon Icon="@item.Icon" aria-hidden="true" />
-                                <span title="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
+                                <span data-overflow-tooltip="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
                                 @if (!string.IsNullOrWhiteSpace(item.Meta))
                                 {
                                     <small>@item.Meta</small>
@@ -165,7 +165,7 @@
                                    @onclick="@(() => NavigateBranch(item))"
                                    @onclick:preventDefault="true">
                                     <AppMaterialIcon Icon="@item.Icon" />
-                                    <span title="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
+                                    <span data-overflow-tooltip="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
                                     @if (!string.IsNullOrWhiteSpace(item.Meta))
                                     {
                                         <span class="media-section-shell__rail-meta @(item.MetaIsNotification ? "media-section-shell__rail-meta--notification" : null)"
@@ -365,7 +365,7 @@
                                        @onclick:preventDefault="true"
                                        aria-current="@(active ? "page" : null)">
                                         <AppMaterialIcon Icon="@item.Icon" />
-                                        <span title="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
+                                        <span data-overflow-tooltip="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
                                         @if (management.IsSmart)
                                         {
                                             <AppChip Text="@L["Common_Smart"].Value" Title="@L["MediaSectionShell_SmartMembershipIsControlledBy"].Value" />
@@ -419,7 +419,7 @@
                            @ondrop="@(() => DropOnNavigationItemAsync(item))"
                            aria-current="@(active ? "page" : null)">
                             <AppMaterialIcon Icon="@item.Icon" />
-                            <span title="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
+                            <span data-overflow-tooltip="@(group.CollectionRailKey is null ? null : item.Label)">@item.Label</span>
                             @if (!string.IsNullOrWhiteSpace(item.Meta))
                             {
                                 <span class="media-section-shell__rail-meta @(item.MetaIsNotification ? "media-section-shell__rail-meta--notification" : null)"

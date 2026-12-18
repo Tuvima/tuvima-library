@@ -114,7 +114,7 @@ else
                                     {
                                         <AppMaterialIcon Icon="@PlaylistIconFor(playlist)" Class="tl-u-font-size-18px" />
                                     }
-                                    <span title="@playlist.Name">@playlist.Name</span>
+                                    <span data-overflow-tooltip="@playlist.Name">@playlist.Name</span>
                                     @if (!CanAcceptPlaylistItems(playlist))
                                     {
                                         <AppChip Text="@L["Common_Smart"].Value" />
