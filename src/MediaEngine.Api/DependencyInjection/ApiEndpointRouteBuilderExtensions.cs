@@ -99,6 +99,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapItemCanonicalEndpoints();
         app.MapSearchEndpoints();
         app.MapAiEndpoints();
+        app.MapCloudAiEndpoints();
         app.MapPluginEndpoints();
         app.MapPluginSourceEndpoints();
         app.MapNotificationEndpoints();

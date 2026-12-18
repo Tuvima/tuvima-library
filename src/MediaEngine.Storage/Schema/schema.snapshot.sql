@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0122 photo_dynamic_range).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0123 cloud_ai).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -117,6 +117,40 @@ CREATE TABLE adaptive_hls_packages (
     completed_at    TEXT,
     last_error      TEXT,
     UNIQUE(asset_id, source_hash, profile_key)
+);
+
+CREATE TABLE ai_cloud_accounts (
+    account TEXT PRIMARY KEY NOT NULL,
+    owner TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    generation INTEGER NOT NULL,
+    encrypted TEXT NOT NULL,
+    verified_until INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (owner,provider)
+);
+
+CREATE TABLE ai_cloud_charges (
+    attempt TEXT PRIMARY KEY NOT NULL,
+    owner TEXT NOT NULL,
+    account TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    tariff TEXT NOT NULL,
+    task TEXT NOT NULL,
+    started INTEGER NOT NULL,
+    tokens INTEGER NOT NULL,
+    micros INTEGER NOT NULL,
+    ceiling INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    summary TEXT,
+    batch TEXT
+);
+
+CREATE TABLE ai_cloud_payers (
+    owner TEXT PRIMARY KEY NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 0,
+    limits TEXT NOT NULL DEFAULT '{}',
+    selected TEXT
 );
 
 CREATE TABLE ai_feature_artifacts (
@@ -4322,6 +4356,10 @@ CREATE INDEX idx_works_wikidata_qid
                     ON works(wikidata_qid) WHERE wikidata_qid IS NOT NULL;
 
 CREATE INDEX idx_works_work_kind      ON works(work_kind) WHERE work_kind != 'standalone';
+
+CREATE INDEX ix_ai_cloud_batch ON ai_cloud_charges(batch) WHERE batch IS NOT NULL;
+
+CREATE INDEX ix_ai_cloud_payer_time ON ai_cloud_charges(owner, started);
 
 CREATE INDEX ix_ai_mood_attempts_service ON ai_mood_attempts(service_id,started);
 

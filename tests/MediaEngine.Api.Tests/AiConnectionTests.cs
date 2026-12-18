@@ -247,7 +247,7 @@ public sealed partial class AiFeaturePluginTests
         Assert.False((await service.ApplyAsync(new("features", 2, "inherit"), default)).Success);
         Assert.True((await service.ApplyAsync(new("features", 2, "inherit", Approved: true, IncludeExisting: true), default)).Success);
         ConnectedMoodRunner Runner() => new(new AiRoutingRepository(db), _switches, _loader, new PluginVibeVocabularySource(_services),
-            new CanonicalValueRepository(db), client, secrets);
+            new CanonicalValueRepository(db), client, secrets, new CloudInference(store, new HostedAiClient(), secrets, TimeProvider.System));
         await Runner().RunAsync(default);
         Assert.Single(requests);
         _catalog.SetEnabled(AiFeaturePluginIds.DescriptionInsights, true);

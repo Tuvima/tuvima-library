@@ -700,7 +700,8 @@ else
         try
         {
             var connections = await EngineApi.GetPluginConnectionsAsync();
-            _accountsOffered = connections?.Plugins.Any(plugin => plugin.Connections.Count > 0) == true;
+            _accountsOffered = connections?.Plugins.Any(plugin => plugin.Connections.Count > 0) == true ||
+                (!_restricted && await EngineApi.CloudSettingsAsync(true) != null);
         }
         catch (HttpRequestException ex)
         {

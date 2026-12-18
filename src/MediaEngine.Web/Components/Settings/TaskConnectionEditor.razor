@@ -13,11 +13,15 @@
             }
             @if (Setting.TaskId is "SeriesAlignment" or "DescriptionIntelligence" or "Contributors")
             {
-                <AppCheckbox Label="@L["AiRoute_Include"].Value" Value="_existing" ValueChanged="@((bool v)=>{_existing=v;_approved=false;})" />
+                <AppCheckbox Label="@L["AiRoute_Include"].Value" Value="_existing" ValueChanged="@((bool v)=>{_existing=v;_paid=_approved=false;})" />
             }
             <AppCheckbox Label="@Disclosure" @bind-Value="_approved" />
+            @if(Paid is {} provider)
+            {
+                <CloudChargeApproval @key="provider" Provider="@provider" Existing="_existing" @bind-Approved="_paid" />
+            }
         }
-        <SettingsSaveBar Saving="Busy" Disabled="@(_choice==null || (External && (!_approved || Filing && string.IsNullOrEmpty(_library))))" OnSave="Apply" />
+        <SettingsSaveBar Saving="Busy" Disabled="@(_choice==null || (Paid!=null && !_paid) || (External && (!_approved || Filing && string.IsNullOrEmpty(_library))))" OnSave="Apply" />
     </div>
 </details>
 @code {
@@ -29,7 +33,8 @@
     [Parameter] public IReadOnlyList<AppSelectOption> Choices {get;set;}=[];
     [Parameter] public EventCallback<AiRoutingChange> Save {get;set;}
     private string? _choice,_library;
-    private bool _approved,_existing;
+    private bool _approved,_existing,_paid;
+    private string? Paid=>State.Services.FirstOrDefault(s=>s.Id.ToString()==Target && s.Origin.StartsWith("cloud:",StringComparison.Ordinal))?.Origin[6..];
     private string? Target=>_choice=="inherit"?State.LibraryDefault:_choice;
     private bool External=>Guid.TryParse(Target,out _);
     private bool Filing=>Setting.TaskId is "TypeLogic" or "SmartLabeling";
@@ -56,7 +61,7 @@
         Choose(Setting.Choice);
         _library=Setting.Library;
     }
-    private void Choose(string? value){_choice=value;_approved=_existing=false;}
-    private void Library(string? value){_library=value;_approved=false;}
-    private Task Apply()=>Save.InvokeAsync(new("task",State.Revision,_choice,Approved:_approved,IncludeExisting:_existing,TaskId:Setting.TaskId,Library:Filing&&External?_library:null));
+    private void Choose(string? value){_choice=value;_paid=_approved=_existing=false;}
+    private void Library(string? value){_library=value;_paid=_approved=false;}
+    private Task Apply()=>Save.InvokeAsync(new("task",State.Revision,_choice,Approved:_approved,IncludeExisting:_existing,TaskId:Setting.TaskId,Library:Filing&&External?_library:null,AcceptCharges:_paid));
 }
