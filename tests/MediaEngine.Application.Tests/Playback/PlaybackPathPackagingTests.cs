@@ -101,6 +101,54 @@ public sealed class PlaybackPathPackagingTests
         Assert.Equal(["Audio (eng)", "Audio (eng) 2", "Audio (eng) 2 2", "Audio (eng) 3"],
             AdaptiveHlsService.UniqueNames(["Audio (eng)", "Audio (eng)", "Audio (eng) 2", "Audio (eng)"]));
 
+    [Theory]
+    [InlineData(false, true, 1)]
+    [InlineData(true, true, 0)]
+    [InlineData(false, false, 0)]
+    public async Task SameLanguageAudio_OffersBothTracksWithOneDefault_AndKeepsTheHdrPicture(bool first, bool second, int preferred)
+    {
+        using var world = await World.CreateAsync("cpu", new HardwareCapabilities(), probe: new MediaProbeResult
+        {
+            VideoCodec = "hevc",
+            Width = 3840,
+            Height = 2160,
+            FrameRate = 24000d / 1001,
+            ColorTransfer = "smpte2084",
+            AudioCodec = "truehd",
+            Channels = 8,
+            Duration = TimeSpan.FromSeconds(20),
+        });
+        var decision = new PlaybackDecision(PlaybackRungs.ConvertSound, "TrueHD", true, ["ac3"], AudioConversionPlan: new AudioConversion("ac3", 6));
+        var result = await world.RunAsync(new HlsStartPlan(decision),
+        [
+            new PlaybackTrackDto { Index = 0, Codec = "truehd", Language = "eng", DisplayName = "Audio (eng)", IsDefault = first },
+            new PlaybackTrackDto { Index = 1, Codec = "ac3", Language = "eng", DisplayName = "Audio (eng)", IsDefault = second },
+            new PlaybackTrackDto { Index = 2, Codec = "ac3", Language = "fra", DisplayName = "Audio (fra)" },
+        ]);
+
+        Assert.Equal("ready", result.Status);
+        await using var resource = await world.Service.OpenResourceAsync(result.PackageId, world.Asset, "master.m3u8");
+        Assert.NotNull(resource);
+        using var reader = new StreamReader(resource.Stream);
+        var master = await reader.ReadToEndAsync();
+        var audio = master.Split('\n').Where(line => line.StartsWith("#EXT-X-MEDIA:TYPE=AUDIO", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(3, audio.Length);
+        Assert.Contains("NAME=\"Audio (eng)\"", audio[0]);
+        Assert.Contains("NAME=\"Audio (eng) 2\"", audio[1]);
+        Assert.Equal(audio[preferred], Assert.Single(audio, line => line.Contains("DEFAULT=YES", StringComparison.Ordinal)));
+        Assert.Contains("AUTOSELECT=YES", audio[preferred]);
+        Assert.Contains("AUTOSELECT=NO", audio[1 - preferred]);
+        Assert.Contains("AUTOSELECT=YES", audio[2]);
+        Assert.Contains("RESOLUTION=3840x2160,FRAME-RATE=23.976,CODECS=\"hvc1.2.4.L153.B0,ac-3\",VIDEO-RANGE=PQ", master);
+        var video = Assert.Single(world.Ffmpeg.Calls, args => args.Contains("0:v:0"));
+        Assert.Equal("copy", video[Array.IndexOf(video, "-c:v") + 1]);
+        var converted = Assert.Single(world.Ffmpeg.Calls, args => args.Contains("0:a:0"));
+        Assert.Equal("ac3", converted[Array.IndexOf(converted, "-c:a") + 1]);
+        Assert.Equal("6", converted[Array.IndexOf(converted, "-ac") + 1]);
+        var fallback = Assert.Single(world.Ffmpeg.Calls, args => args.Contains("0:a:1"));
+        Assert.Equal("copy", fallback[Array.IndexOf(fallback, "-c:a") + 1]);
+    }
+
     [Fact]
     public async Task ConvertSound_CopiesThePictureAndConvertsOnlyTheSound()
     {
@@ -167,6 +215,7 @@ public sealed class PlaybackPathPackagingTests
         private readonly DatabaseConnection _db;
         private readonly ConfigurationDirectoryLoader _config;
         private readonly Guid _asset;
+        public Guid Asset => _asset;
         private string _audioCodec = "aac";
         public FakeFfmpeg Ffmpeg { get; }
         public AdaptiveHlsService Service { get; }
@@ -176,7 +225,7 @@ public sealed class PlaybackPathPackagingTests
             _root = root; _db = db; _config = config; _asset = asset; Ffmpeg = ffmpeg; Service = service;
         }
 
-        public static async Task<World> CreateAsync(string acceleration, HardwareCapabilities hardware, string audioCodec = "aac", string? failEncoder = null, string videoCodec = "h264")
+        public static async Task<World> CreateAsync(string acceleration, HardwareCapabilities hardware, string audioCodec = "aac", string? failEncoder = null, string videoCodec = "h264", MediaProbeResult? probe = null)
         {
             var root = Path.Combine(Path.GetTempPath(), "playback-path-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
@@ -197,16 +246,16 @@ public sealed class PlaybackPathPackagingTests
             }
             var inspection = new PlaybackStateRepository(db);
             await inspection.StoreInspectionAsync(asset, "hash", 100, 20, "mkv", System.Text.Json.JsonSerializer.Serialize(
-                new MediaProbeResult { Height = 1080, Duration = TimeSpan.FromSeconds(20), VideoCodec = videoCodec, AudioCodec = audioCodec }));
+                probe ?? new MediaProbeResult { Height = 1080, Duration = TimeSpan.FromSeconds(20), VideoCodec = videoCodec, AudioCodec = audioCodec }));
             var ffmpeg = new FakeFfmpeg(hardware, failEncoder);
             var service = new AdaptiveHlsService(new AdaptiveHlsPackageRepository(db), new MediaAssetRepository(db), new TextTrackRepository(db),
                 ffmpeg, config, new Lifetime(), NullLogger<AdaptiveHlsService>.Instance, inspection);
             return new World(root, db, config, asset, ffmpeg, service) { _audioCodec = audioCodec };
         }
 
-        public async Task<AdaptiveHlsPreparation> RunAsync(HlsStartPlan plan)
+        public async Task<AdaptiveHlsPreparation> RunAsync(HlsStartPlan plan, IReadOnlyList<PlaybackTrackDto>? tracks = null)
         {
-            var tracks = new[] { new PlaybackTrackDto { Index = 0, Codec = _audioCodec, DisplayName = "Audio", IsDefault = true } };
+            tracks ??= new[] { new PlaybackTrackDto { Index = 0, Codec = _audioCodec, DisplayName = "Audio", IsDefault = true } };
             var result = await Service.EnsurePackageAsync(_asset, "hash", tracks, default, plan);
             for (var attempt = 0; attempt < 80 && result.Status != "ready" && result.Status != "failed"; attempt++)
             {
@@ -248,6 +297,11 @@ public sealed class PlaybackPathPackagingTests
             if (failEncoder is not null && codecIndex >= 0 && copy[codecIndex + 1] == failEncoder)
             {
                 return (1, "", "Driver does not support the required nvenc API version.");
+            }
+            if (copy.Contains("fmp4") && codecIndex >= 0)
+            {
+                byte[] init = [.. "hvcC"u8, 1, 2, 0x20, 0, 0, 0, 0xB0, 0, 0, 0, 0, 0, 153];
+                await File.WriteAllBytesAsync(Path.Combine(Path.GetDirectoryName(playlist)!, "init.mp4"), init, ct);
             }
             var segment = copy.Contains("fmp4") ? "segment_00000.m4s" : "segment_00000.ts";
             await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(playlist)!, segment), "segment", ct);
