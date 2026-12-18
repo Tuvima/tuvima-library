@@ -114,7 +114,8 @@ public sealed class ProviderIntegrationTests
         _output.WriteLine($"Apple Books Search: {results.Count} results.");
 
         Assert.NotEmpty(results);
-        Assert.All(results, r => Assert.False(string.IsNullOrWhiteSpace(r.Title)));
+        // xUnit prints offending items in the TRX. Assert on derived values only.
+        Assert.All(results.Select(r => string.IsNullOrWhiteSpace(r.Title)), missing => Assert.False(missing));
     }
 
     [LiveProviderFact]
@@ -209,8 +210,7 @@ public sealed class ProviderIntegrationTests
 
     private static void AssertHasClaim(IReadOnlyList<ProviderClaim> claims, string key)
     {
-        Assert.Contains(claims, c =>
-            string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(key, claims.Select(c => c.Key), StringComparer.OrdinalIgnoreCase);
     }
 
     private async Task HashCoverArt(IReadOnlyList<ProviderClaim> claims)

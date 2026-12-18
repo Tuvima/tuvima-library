@@ -21,6 +21,15 @@ public sealed class LiveProviderDiagnosticsTests
     }
 
     [Fact]
+    public async Task ParserFailure_RemainsUnexpected_WithoutEchoingTheResponse()
+    {
+        var failure = await Assert.ThrowsAsync<Xunit.Sdk.XunitException>(() =>
+            LiveProviderDiagnostics.RunAsync<int>(() => throw new System.Text.Json.JsonException("private HTTP 503")));
+
+        Assert.Equal("Live lookup: Unexpected lookup failure", failure.Message);
+    }
+
+    [Fact]
     public void Fallbacks_KeepConflictingEvidenceVisible()
     {
         var unavailable = new ProviderUnavailableException("private", statusCode: HttpStatusCode.ServiceUnavailable);

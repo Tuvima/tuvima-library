@@ -12,9 +12,9 @@ internal static class LiveProviderDiagnostics
         {
             return await lookup();
         }
-        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or AggregateException)
+        catch (Exception error)
         {
-            // Provider exception messages may contain a request URL or a key.
+            // Even a parser error can contain a response value, request URL or key.
             throw new XunitException($"Live lookup: {Describe(error)}");
         }
     }
