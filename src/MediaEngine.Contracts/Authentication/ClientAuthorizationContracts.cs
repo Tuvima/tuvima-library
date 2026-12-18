@@ -16,6 +16,7 @@ public static class ClientApiScopes
     public static readonly string DownloadsRead = ApplicationPermissionIds.DownloadsRead.Value;
     public static readonly string DownloadsWrite = ApplicationPermissionIds.DownloadsWrite.Value;
 
+    public static readonly string ViewUpload = ApplicationPermissionIds.ViewUpload.Value;
     public static readonly string ViewPersonalRead = ApplicationPermissionIds.ViewPersonalRead.Value;
     public static readonly string ViewOriginalsRead = ApplicationPermissionIds.ViewOriginalsRead.Value;
     public static readonly string ViewGalleriesRead = ApplicationPermissionIds.ViewGalleriesRead.Value;
@@ -29,7 +30,7 @@ public static class ClientApiScopes
 
     /// <summary>Every scope a paired app may request: the player scopes, then the opt-in <see cref="Photos"/> scopes.</summary>
     public static readonly IReadOnlyList<string> Consumer = Array.AsReadOnly(
-        ApplicationPermissionIds.NativeClient.Concat(ApplicationPermissionIds.NativeClientPhotos).Select(id => id.Value).ToArray());
+        ApplicationPermissionIds.NativeClient.Concat(ApplicationPermissionIds.NativeClientPhotos).Append(ApplicationPermissionIds.ViewUpload).Select(id => id.Value).ToArray());
 
     public static readonly IReadOnlyList<string> Default = Array.AsReadOnly<string>(
     [
@@ -107,6 +108,7 @@ public sealed class PairingReviewResponse
     /// can work. The Dashboard shows the photo item only when this is true and the app asked for photo scopes.
     /// </summary>
     [JsonPropertyName("offers_photo_scopes")] public bool OffersPhotoScopes { get; init; }
+    [JsonPropertyName("offers_backup")] public bool OffersBackup { get; init; }
 }
 
 public sealed class PairingDecisionRequest

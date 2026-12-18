@@ -40,7 +40,7 @@ public static class ViewClientEndpoints
         var group = app.MapGroup(BasePath).WithTags("View (native clients)")
             .RequireAuthorization(AuthPolicies.Authenticated);
 
-        group.MapGet("/timeline", async (string? cursor, int? limit,
+        group.MapGet("/timeline", async (string? cursor, int? limit, [Microsoft.AspNetCore.Mvc.FromQuery] string[]? range,
             IViewRequestProfileContext identity, IViewQueryOrchestrator queries, CancellationToken ct) =>
         {
             var (authority, refusal) = await ResolvePairedAppAsync(identity, ct);
@@ -53,7 +53,7 @@ public static class ViewClientEndpoints
             {
                 var result = await queries.QueryAsync(new ViewAssetQueryRequest(
                     ViewScopeRequest.Mine, PagedRequest.From(0, limit, 100, 200).Limit, cursor,
-                    MediaKinds: PhotoKinds), ct);
+                    MediaKinds: PhotoKinds, DynamicRanges: range), ct);
                 return result.Outcome == ViewAccessOutcome.Allowed && result.Page is { } page
                     ? Results.Ok(ToTimeline(page, authority!.ActiveProfileId!.Value)) : Refuse(result.Outcome);
             }
@@ -309,7 +309,7 @@ public static class ViewClientEndpoints
             .RequireClientScope(ApplicationPermissionIds.ViewPersonalRead.Value)
             .RequireRateLimiting("view_images");
 
-        group.MapGet("/items/{id:guid}/preview", async (Guid id, int? size, HttpResponse response,
+        group.MapGet("/items/{id:guid}/preview", async (Guid id, int? size, string? rendition, HttpResponse response,
             IViewRequestProfileContext identity, IViewResourceAuthorizationService authorization,
             IViewResourceStore resources, ViewThumbnailService thumbnails, ILocalAssetRepository assets,
             IViewProfileRepository policies, CancellationToken ct) =>
@@ -327,12 +327,13 @@ public static class ViewClientEndpoints
                 return refusal;
             }
 
-            var derivative = await thumbnails.GetOrCreateSizedAsync(id, file!, edge, ct);
+            var derivative = await thumbnails.GetViewerPreviewAsync(id, file!, edge, rendition == "auto", identity, ct);
             response.Headers.CacheControl = "private, no-cache";
-            return derivative is null ? StreamEndpoints.CreateArtworkPlaceholderResult() : Results.File(derivative, "image/jpeg");
+            return derivative is null ? StreamEndpoints.CreateArtworkPlaceholderResult()
+                : Results.File(derivative, "image/jpeg", entityTag: ViewDerivativeTag.For(derivative));
         })
             .WithName("GetViewClientItemPreview")
-            .WithSummary("A large JPEG for the viewer; size is the longest edge (1280 or 2048).")
+            .WithSummary("Viewer JPEG sized to 1280 or 2048. Use rendition=auto to allow an embedded HDR gain map. The default is SDR.")
             .Produces(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)

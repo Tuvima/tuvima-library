@@ -10,6 +10,8 @@
     {
         case "advanced":
             @* Runtime settings, invalidate benchmark and diagnostics, then the plugin allowance, then the detailed usage table. *@
+            @EngineCard()
+            <ModelsTab />
             <LocalAiRuntimePanel />
             <LocalAiBudgetPanel />
             <LocalAiUsagePanel View="LocalAiUsagePanel.LocalAiUsageView.Table" />
@@ -50,7 +52,7 @@
         _loadedSubsection = NormalizedSubsection;
         _loading = true;
 
-        if (NormalizedSubsection == "status")
+        if (NormalizedSubsection == "advanced")
             _models = (await Orchestrator.GetAiModelStatusesAsync()).ToList();
 
         _loading = false;
@@ -64,17 +66,15 @@
         }
         else
         {
-            @EngineCard()
-
+            <AiConnectionPanel />
             <LocalAiUsagePanel View="LocalAiUsagePanel.LocalAiUsageView.Plugins" />
 
             @if (SettingsNav.IsVisible(SettingsSection.Plugins, true))
             {
-                <SettingsAdvancedLinkRow Title="AI features are plugins" Description="Smart labelling, vibe tags and the other AI features are switched on, approved and changed on the Plugins page. Turning one on for the first time may download an AI model." Href="/settings/plugins" ActionLabel="Open Plugins" />
+                <SettingsAdvancedLinkRow Title="AI features are plugins" Description="Choose a different connection or turn individual tasks off in each plugin." Href="/settings/plugins" ActionLabel="Open Plugins" />
             }
 
-            @* The resource profile, benchmark and model files sit on this same tab, on every device. *@
-            <ModelsTab />
+
         }
     </text>;
 
@@ -83,7 +83,9 @@
 
     private RenderFragment EngineCard()
     {
-        var health = StateCardHealth.ForLocalAiEngine(Attention.LocalAiBlocked, FirstBlockerText(), ActiveModel);
+        var health = Attention.LocalAiBlocked && !Attention.AiFeaturesOn
+            ? new StateCardHealthResult(HealthWord.Off)
+            : StateCardHealth.ForLocalAiEngine(Attention.LocalAiBlocked, FirstBlockerText(), ActiveModel);
         return @<AppStateCard Name="@ActiveModelName()"
                               Kind="StateCardKind.LocalAiEngine"
                               Health="@health.Word"

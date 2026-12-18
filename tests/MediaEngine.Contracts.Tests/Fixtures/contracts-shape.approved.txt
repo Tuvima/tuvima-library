@@ -223,8 +223,62 @@ MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiPluginBudgetStandingDto
   BusySecondsPerHour: System.Int32 | nullability=not-null | accessors=get,set
   OverBudget: System.Boolean | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiRoutingChange
+  Operation: System.String | nullability=not-null | accessors=get,init
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+  Choice: System.String | nullability=nullable | accessors=get,init
+  AnalysisLocal: System.Boolean | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=nullable | accessors=get,init
+  Origin: System.String | nullability=nullable | accessors=get,init
+  Model: System.String | nullability=nullable | accessors=get,init
+  Key: System.String | nullability=nullable | accessors=get,init
+  Approved: System.Boolean | nullability=not-null | accessors=get,init
+  IncludeExisting: System.Boolean | nullability=not-null | accessors=get,init
+  ServiceId: System.Guid? | nullability=nullable | accessors=get,init
+  Direct: System.Boolean | nullability=not-null | accessors=get,init
+  TaskId: System.String | nullability=nullable | accessors=get,init
+  Library: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiRoutingResult
+  Success: System.Boolean | nullability=not-null | accessors=get,init
+  Message: System.String | nullability=not-null | accessors=get,init
+  Models: System.Collections.Generic.IReadOnlyList<System.String> | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiRoutingSummary
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+  LibraryDefault: System.String | nullability=not-null | accessors=get,init
+  MoodChoice: System.String | nullability=not-null | accessors=get,init
+  AnalysisLocal: System.Boolean | nullability=not-null | accessors=get,init
+  Services: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ai.AiServiceSummary> | nullability=not-null | accessors=get,init
+  PluginEnabled: System.Boolean | nullability=not-null | accessors=get,init
+  Tasks: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ai.AiTaskSetting> | nullability=nullable | accessors=get,init
+  Libraries: System.Collections.Generic.IReadOnlyDictionary<System.String, System.String> | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiServiceSummary
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Origin: System.String | nullability=not-null | accessors=get,init
+  Model: System.String | nullability=not-null | accessors=get,init
+  Verified: System.Boolean | nullability=not-null | accessors=get,init
+  Requests: System.Int32 | nullability=not-null | accessors=get,init
+  Completed: System.Int32 | nullability=not-null | accessors=get,init
+  LastOutcome: System.String | nullability=nullable | accessors=get,init
+  Direct: System.Boolean | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiSettingsSavedResponse
   saved: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiTaskOwners
+
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiTaskSetting
+  TaskId: System.String | nullability=not-null | accessors=get,init
+  Choice: System.String | nullability=not-null | accessors=get,init
+  ApprovedDestination: System.String | nullability=nullable | accessors=get,init
+  Generation: System.Int64 | nullability=not-null | accessors=get,init
+  Since: System.String | nullability=not-null | accessors=get,init
+  Library: System.String | nullability=nullable | accessors=get,init
+  Requests: System.Int32 | nullability=not-null | accessors=get,init
+  Completed: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiUsageResponse
   Since: System.DateTimeOffset | nullability=not-null | accessors=get,set
@@ -1073,6 +1127,11 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Manage
   PairedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
   LastSeenAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
   BacksUpTo: System.String | nullability=nullable | accessors=get,init
+  BackupConfirmed: System.Boolean | nullability=not-null | accessors=get,init
+  BackupRevision: System.Int64 | nullability=not-null | accessors=get,init
+  BackupLastVerifiedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
+  BackupCapable: System.Boolean | nullability=not-null | accessors=get,init
+  BackupStatus: System.String | nullability=nullable | accessors=get,init
   BackupProfileId: System.Guid? | nullability=nullable | accessors=get,init
   HouseholdId: System.Guid? | nullability=nullable | accessors=get,init
   Capabilities: MediaEngine.Contracts.Authentication.ClientCapabilitiesDto | nullability=nullable | accessors=get,init
@@ -1137,6 +1196,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Pairin
   RequestedScopes: System.Collections.Generic.IReadOnlyList<System.String> | nullability=not-null | accessors=get,init
   ExpiresAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
   OffersPhotoScopes: System.Boolean | nullability=not-null | accessors=get,init
+  OffersBackup: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.PasskeyCredentialResponse
   CredentialId: System.String | nullability=not-null | accessors=get,init
@@ -5576,6 +5636,19 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.AddViewGalle
   Added: System.Int32 | nullability=not-null | accessors=get,init
   AlreadyPresent: System.Int32 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.BackupChoiceDto
+  DeviceId: System.Guid | nullability=not-null | accessors=get,init
+  Profiles: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Authentication.DeviceProfileDto> | nullability=not-null | accessors=get,init
+  ProfileId: System.Guid? | nullability=nullable | accessors=get,init
+  DefaultProfileId: System.Guid? | nullability=nullable | accessors=get,init
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+  Confirmed: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.BackupChoiceRequest
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+  Pin: System.String | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.CreateViewSourceRequest
   Name: System.String | nullability=not-null | accessors=get,init
   StorageMode: System.String | nullability=not-null | accessors=get,init
@@ -5675,6 +5748,7 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.LocalAssetDt
   AddedByName: System.String | nullability=nullable | accessors=get,init
   FileMissing: System.Boolean | nullability=not-null | accessors=get,init
   PartMissing: System.Boolean | nullability=not-null | accessors=get,init
+  PhotoRange: MediaEngine.Contracts.LocalAssets.PhotoRangeFacts | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.LocalAssetFileDto
   Id: System.Guid | nullability=not-null | accessors=get,init
@@ -5718,6 +5792,12 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.MediaDocumen
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.MediaDocumentTagRequest
   Name: System.String | nullability=not-null | accessors=get,init
   Present: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.PhotoRangeFacts
+  DynamicRange: System.String | nullability=nullable | accessors=get,init
+  Encoding: System.String | nullability=nullable | accessors=get,init
+  GainMapType: System.String | nullability=nullable | accessors=get,init
+  Version: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ReorderViewDocumentRulesRequest
   RuleIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
@@ -6592,6 +6672,20 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewTimeline
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewTimelineIndexDto
   Buckets: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.LocalAssets.ViewTimelineBucketDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewTransferDto
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Offset: System.Int64 | nullability=not-null | accessors=get,init
+  Complete: System.Boolean | nullability=not-null | accessors=get,init
+  Result: MediaEngine.Contracts.LocalAssets.ViewUploadResponseDto | nullability=nullable | accessors=get,init
+  Sha256: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewTransferRequest
+  FileName: System.String | nullability=not-null | accessors=get,init
+  TotalBytes: System.Int64 | nullability=not-null | accessors=get,init
+  Sha256: System.String | nullability=not-null | accessors=get,init
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+  ProfileId: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewTrashEmptyConflictDto
   Message: System.String | nullability=not-null | accessors=get,init
@@ -10298,6 +10392,8 @@ MediaEngine.Contracts.Plugins.MediaEngine.Contracts.Plugins.PluginSummaryRespons
   Provides: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
   ProvidesCards: System.Collections.Generic.List<MediaEngine.Contracts.Plugins.PluginProvidesCardDto> | nullability=not-null | accessors=get,set
   RequiresLocalAi: System.Boolean | nullability=not-null | accessors=get,set
+  SupportsMoodRouting: System.Boolean | nullability=not-null | accessors=get,set
+  AiTasks: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set
   ShortDescription: System.String | nullability=not-null | accessors=get,set
   LongDescription: System.String | nullability=not-null | accessors=get,set
   IconPath: System.String | nullability=nullable | accessors=get,set
@@ -12818,6 +12914,9 @@ MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.AddTasteItemRequest
   Group: System.String | nullability=not-null | accessors=get,init
   Value: System.String | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.GenerateTasteRequest
+  Approval: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.TasteItemDto
   Value: System.String | nullability=not-null | accessors=get,init
   Weight: System.Double? | nullability=nullable | accessors=get,init
@@ -12829,6 +12928,8 @@ MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.TasteMonthDto
   Genres: System.Collections.Generic.Dictionary<System.String, System.Int32> | nullability=not-null | accessors=get,set
 
 MediaEngine.Contracts.Taste.MediaEngine.Contracts.Taste.TastePersonDto
+  SummaryApproval: System.String | nullability=nullable | accessors=get,set
+  SummaryPreview: System.String | nullability=nullable | accessors=get,set
   ProfileId: System.String | nullability=not-null | accessors=get,set
   Person: System.String | nullability=nullable | accessors=get,set
   IsYou: System.Boolean | nullability=not-null | accessors=get,set

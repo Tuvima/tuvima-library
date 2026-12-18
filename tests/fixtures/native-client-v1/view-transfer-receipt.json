@@ -1,0 +1,14 @@
+{
+  "id": "66666666-6666-6666-6666-666666666666",
+  "offset": 5237711,
+  "complete": true,
+  "result": {
+    "item_id": "77777777-7777-7777-7777-777777777777",
+    "item_added": true,
+    "files_added": 1,
+    "sources_added": 1,
+    "outcome": "filed",
+    "message": null
+  },
+  "sha256": "86ab8d7059e3158fe6c8315beb4b52e80d8e8faefd2f4b76c11b8c1fb97a210b"
+}

@@ -84,6 +84,28 @@ public sealed class PersonalMediaActivityRecorder : BackgroundService
         }
     }
 
+    /// <summary>One aggregate event, without file names, folder paths or profile identifiers.</summary>
+    internal async Task RecordIncompleteScanAsync(int errors, CancellationToken ct)
+    {
+        try
+        {
+            await _activity.LogAsync(new SystemActivityEntry
+            {
+                ActionType = SystemActionType.MediaFailed,
+                CollectionName = "View folder check incomplete",
+                EntityType = "PersonalMedia",
+                Detail = errors == 1
+                    ? "1 file or folder could not be read. Check access and try again."
+                    : $"{errors.ToString("N0", CultureInfo.InvariantCulture)} files or folders could not be read. Check access and try again.",
+                ChangesJson = JsonSerializer.Serialize(new { count = errors }),
+            }, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "The Activity log could not record an incomplete View folder check.");
+        }
+    }
+
     /// <summary>Writes the library's counts as one row and starts counting again. Writes nothing when nothing was counted.</summary>
     public async Task FlushAsync(Guid libraryId, CancellationToken ct = default)
     {

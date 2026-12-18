@@ -27,6 +27,8 @@ public static class AiFeatureKeys
     public const string DescriptionIntelligence = "description_intelligence";
 }
 
+public sealed record MoodGuard(long Generation, Guid Service, Guid Work, Guid Claim, string Library, string Description, string TaskId = "mood", string? Series = null);
+
 public sealed record AiFeatureWriteRequest(
     Guid EntityId,
     string FeatureKey,
@@ -38,7 +40,7 @@ public sealed record AiFeatureWriteRequest(
     double ReviewThreshold,
     string ModelId,
     string PromptVersion,
-    string InputFingerprint);
+    string InputFingerprint, MoodGuard? Guard = null);
 
 public sealed record AiFeatureFailureRequest(
     Guid EntityId,

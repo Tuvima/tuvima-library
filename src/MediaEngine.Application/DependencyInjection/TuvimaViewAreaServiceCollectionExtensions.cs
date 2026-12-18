@@ -25,6 +25,8 @@ public static class TuvimaViewAreaServiceCollectionExtensions
         services.AddScoped<ViewScopeService>();
         services.AddScoped<ViewAssetListingService>();
         services.AddScoped<ViewUploadRequestService>();
+        services.AddSingleton<ViewTransferStagingService>();
+        services.AddScoped<ViewTransferService>();
         services.AddScoped<ViewItemReadService>();
         services.AddScoped<ViewItemStateService>();
         services.AddScoped<ViewGalleryService>();

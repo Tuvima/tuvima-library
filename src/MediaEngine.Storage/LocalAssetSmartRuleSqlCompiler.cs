@@ -67,6 +67,7 @@ public static class LocalAssetSmartRuleSqlCompiler
             "media_type" => TextScalar(condition, "li.media_kind", "li.media_kind IS NOT NULL"),
             "file_type" => FileType(condition),
             "orientation" => Orientation(condition),
+            "dynamic_range" => $"(li.media_kind = 'image' AND {TextScalar(condition, "COALESCE(lm.dynamic_range, 'unknown')", "lm.dynamic_range IS NOT NULL")})",
             "duration" => Numeric(condition, "lm.duration_seconds"),
             "captured_date" => CapturedDate(condition),
             "people" => RelatedText(condition,

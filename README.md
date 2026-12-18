@@ -34,6 +34,7 @@ Tuvima Library starts with the story instead of the file type. Point it at your 
 - **Read, watch and listen built in.** Read EPUBs, comics and PDFs in the browser. Move the pointer to the top edge or tap the centre to show the controls. Close stays visible in the top right. Play music with lyrics and a queue. Listen to audiobooks with chapters, bookmarks, speed and a sleep timer. Watch films and shows with subtitles and Up Next. **Continue Across Media** puts your unfinished book, show and audiobook in one row.
 - **It organises itself, and asks when it isn't sure.** Tuvima reads each file's metadata, checks trusted catalogues and open knowledge from Wikidata and Wikipedia, and fills in titles, artwork, series order, cast and creators. When a match is uncertain, it goes to a **Review Queue** instead of being silently guessed.
 - **A private space for personal media.** **View** gives every profile its own Personal Space for photos, home videos and documents, with a timeline, folders, galleries and favourites. Documents, including scans and photos of paper, are read on your own computer so you can search them, then filed with tags, correspondents and an Inbox. Personal files never go to online catalogues.
+- **Photo backup from your phone.** When pairing iOS or Android, allow uploads separately from photo browsing. Open **Photo backup** in Photos or Settings, confirm whose private space to use and grant access to your camera roll. A household with one profile starts with that person selected. Switching who you browse as leaves backup with the chosen person. Keep the originals on your phone until you have a separate, tested backup.
 - **Made for households.** Households group up to eight people. Each person gets a profile with their own progress, lists and favourites, optional PINs and per-library access, and can have their own sign-in.
 - **Free and open source, for good.** There is no premium tier, no feature paywall and no product telemetry. The AGPLv3 license keeps the source open, so your library never depends on one company staying in business.
 
@@ -104,7 +105,7 @@ Watch Together chat goes through Tuvima Social. Messages are not end-to-end encr
 - No Tuvima account or subscription is required. Playback diagnostics stay on your server.
 - In **Settings → Server → Activity**, administrators can inspect live playback, conversion load and library jobs. **History** keeps up to 30 days of new diagnostic intervals. Choose 1 day, 7 days or Off to keep less. Turning collection off clears these intervals and leaves personal activity intact.
 - Online metadata, artwork, lyrics and subtitle services are contacted only when they are configured and needed.
-- Optional local AI improves matching and descriptions entirely on your hardware.
+- Optional built-in AI runs on your machine. You can also approve selected tasks for a model server on your own computer or private network. Review each plugin’s data sharing before enabling it.
 - Uncertain matches are shown to you, never silently treated as correct.
 
 Some features, such as maps in View, can load data from the internet. [Privacy and local-first behavior](https://docs.tuvima.com/products/library/explanation/privacy-local-first/) explains exactly what connects where.

@@ -22,6 +22,7 @@ public sealed class ViewMissingFileRepository(IDatabaseConnection database) : IV
         public Guid FileId { get; init; }
         public Guid LibraryId { get; init; }
         public Guid SourceId { get; init; }
+        public string IndexedAt { get; init; } = string.Empty;
         public string FilePath { get; init; } = string.Empty;
         public long ByteSize { get; init; }
         public string? MissingSince { get; init; }
@@ -40,19 +41,22 @@ public sealed class ViewMissingFileRepository(IDatabaseConnection database) : IV
         public string? LastMissingSince { get; init; }
     }
 
-    public Task<IReadOnlyList<ViewIndexedPlace>> GetPlacesAsync(Guid sourceId, CancellationToken ct = default)
+    public Task<IReadOnlyList<ViewIndexedPlace>> GetPlacesAsync(Guid sourceId, ViewIndexedPlace? after, int limit, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
         var rows = connection.Query<PlaceRow>(new CommandDefinition("""
             SELECT lfs.id AS Id, lfs.file_id AS FileId, lfs.library_id AS LibraryId, lfs.source_id AS SourceId,
-                   lfs.file_path AS FilePath, lf.byte_size AS ByteSize, lfs.missing_since AS MissingSince
+                   lfs.file_path AS FilePath, lf.byte_size AS ByteSize, lfs.missing_since AS MissingSince, lfs.indexed_at AS IndexedAt
               FROM local_file_sources lfs
               JOIN local_files lf ON lf.id = lfs.file_id
-             WHERE lfs.source_id = @sourceId;
-            """, new { sourceId }, cancellationToken: ct));
+             WHERE lfs.source_id = @sourceId AND lfs.indexed_at <= @stamp
+               AND (lfs.indexed_at < @stamp OR lfs.id > @id)
+             ORDER BY lfs.indexed_at DESC, lfs.id
+             LIMIT @limit;
+            """, new { sourceId, stamp = after?.IndexedAt ?? "9999-12-31T23:59:59.9999999Z", id = after?.Id ?? Guid.Empty, limit }, cancellationToken: ct));
         return Task.FromResult<IReadOnlyList<ViewIndexedPlace>>(rows
-            .Select(row => new ViewIndexedPlace(row.Id, row.FileId, row.LibraryId, row.SourceId, row.FilePath, row.ByteSize, Parse(row.MissingSince)))
+            .Select(row => new ViewIndexedPlace(row.Id, row.FileId, row.LibraryId, row.SourceId, row.FilePath, row.ByteSize, Parse(row.MissingSince), row.IndexedAt))
             .ToList());
     }
 

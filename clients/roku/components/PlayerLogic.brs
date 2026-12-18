@@ -260,6 +260,14 @@ function plTools(kind as String, caps as Object) as Object
     return tools
 end function
 
+' Recover by identity after a panel closes or a late list changes the tools. Play/Pause is always third.
+function plToolFocus(tools as Object, key as String) as Object
+    for i = 0 to tools.Count() - 1
+        if tools[i].key = key then return { zone: "tools", index: i }
+    end for
+    return { zone: "transport", index: 2 }
+end function
+
 ' ---- Keys (the contract's tv-keys table) --------------------------------------------------------------------------
 
 ' What a key does while a video plays on the overlay. state: { overlayVisible, panelOpen, panelView, endCard, zone }.
@@ -634,18 +642,27 @@ function plInfoModel(manifest as Object) as Object
             if video <> "" then video = video + plSep()
             video = video + UCase(plStr(technical.videoCodec))
         end if
-        if video <> "" then rows.Push({ kind: "plain", title: "Video", second: video, check: false, value: "" })
+        if video <> "" then rows.Push({ kind: "plain", title: "Source video", second: video, check: false, value: "" })
         audio = UCase(plStr(technical.audioCodec))
-        if audio <> "" then rows.Push({ kind: "plain", title: "Audio", second: audio, check: false, value: "" })
+        if audio <> "" then rows.Push({ kind: "plain", title: "Source audio", second: audio, check: false, value: "" })
     end if
-    delivery = "Direct"
+    delivery = ""
     if manifest.playbackPath <> invalid
         rung = plStr(manifest.playbackPath.rung)
-        if rung <> "" and rung <> "direct" then delivery = "Converted"
+        if rung = "direct" then delivery = "Direct play"
+        if rung = "repackage" then delivery = "Repackaged"
+        if rung = "convert-sound" then delivery = "Audio converted"
+        if rung = "encode-picture" then delivery = "Video re-encoded"
     end if
-    rows.Push({ kind: "plain", title: "Delivery", second: delivery, check: false, value: "" })
-    connection = "Local"
-    if manifest.connection <> invalid and plStr(manifest.connection.path) = "remote" then connection = "Remote"
-    rows.Push({ kind: "plain", title: "Connection", second: connection, check: false, value: "" })
+    if delivery <> "" then rows.Push({ kind: "plain", title: "Delivery", second: delivery, check: false, value: "" })
+    if manifest.connection <> invalid
+        path = plStr(manifest.connection.path)
+        if path = "local" or path = "remote"
+            connection = "Local"
+            if path = "remote" then connection = "Remote"
+            rows.Push({ kind: "plain", title: "Connection", second: connection, check: false, value: "" })
+        end if
+    end if
+    if rows.Count() = 0 then rows.Push({ kind: "plain", title: "No playback details available", second: "", check: false, value: "" })
     return { title: plWords().playbackInformation, back: true, rows: rows, footer: [], focus: 0 }
 end function

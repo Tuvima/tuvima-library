@@ -297,7 +297,9 @@ public sealed class ItemEndpointRouteTests
     private static bool IsIgnoredPath(string path, string root)
     {
         var separator = Path.DirectorySeparatorChar;
-        return IsIgnoredGeneratedSiteFile(Path.GetRelativePath(root, path))
+        // A checkout itself can live under .tmp. Only ignore generated folders inside that checkout.
+        path = separator + Path.GetRelativePath(root, path);
+        return IsIgnoredGeneratedSiteFile(path[1..])
             || path.Contains($"{separator}bin{separator}", StringComparison.OrdinalIgnoreCase)
             || path.Contains($"{separator}obj{separator}", StringComparison.OrdinalIgnoreCase)
             || path.Contains($"{separator}node_modules{separator}", StringComparison.OrdinalIgnoreCase)

@@ -88,7 +88,8 @@ internal static class AiFeaturePluginManifests
         WeightClass = weight,
         OnFailure = "skip_and_retry",
         Notify = "quiet",
-        Requires = [new PluginRequirement { Kind = "local_ai", Id = aiRole }],
+        Requires = [new PluginRequirement { Kind = "local_ai", Id = aiRole, Optional = true }],
+        HostInferenceDisclosure = "Review the fields under AI connection before allowing a task to send data.",
         Stores = new PluginStores { SavedOutput = savedOutput, OnRemoval = "keep" },
         Changelog = changelog,
     };
@@ -122,16 +123,14 @@ internal sealed class AiFeatureScheduledJob(
 }
 
 /// <summary>
-/// Improves filenames and first guesses when files are added, and decides the media type of a file when it is unclear
-/// (the ingestion-assist hook arrives with WP28 part B). It has nothing to do until that hook exists, so it stays off the
-/// Plugins page until then.
+/// Supplies the approved ingestion assistance for unclear names and media types.
 /// </summary>
 internal sealed class SmartFilingPlugin : ITuvimaPlugin
 {
     public PluginManifest Manifest { get; } = AiFeaturePluginManifests.Create(
         AiFeaturePluginIds.SmartFiling,
         "Smart filing",
-        "Reads file and folder names when files are added: suggests titles, authors, years and episode numbers, and decides the media type when it is unclear. Runs on this machine with Local AI; without it, plain filename rules are used and an unclear file goes to Needs Review.",
+        "Suggests titles and media types for unclear files. Approve cleaned filename text and technical details separately for a selected library.",
         new PluginCapabilityDescriptor
         {
             Kind = "ingestion-assist",
@@ -142,9 +141,10 @@ internal sealed class SmartFilingPlugin : ITuvimaPlugin
         maxTokens: 512,
         scheduled: false,
         declaration: AiFeaturePluginManifests.Declare("administrators", "light", "text_quality", "filing suggestions", "Smart labelling and Type helper are now one plugin."),
-        hidden: true);
+        hidden: false);
 
-    public IReadOnlyList<IPluginCapability> CreateCapabilities() => [];
+    public IReadOnlyList<IPluginCapability> CreateCapabilities() => [new FilingCapability()];
+    private sealed class FilingCapability : IPluginCapability { public string Kind => "ingestion-assist"; }
 }
 
 /// <summary>Suggests the order of works within a series.</summary>
@@ -155,7 +155,7 @@ internal sealed class SeriesOrderPlugin(IServiceProvider services) : ITuvimaPlug
     public PluginManifest Manifest { get; } = AiFeaturePluginManifests.Create(
         AiFeaturePluginIds.SeriesOrder,
         "Series order",
-        "Reads series and title details and suggests the order of works within a series, once a day. Runs on this machine with Local AI; suggestions are labelled as AI.",
+        "Reads series and title details and suggests the order of works within a series, once a day. Can share eligible titles and series names with an approved service. Suggestions need review.",
         new PluginCapabilityDescriptor
         {
             Kind = PluginCapabilityKinds.ScheduledJobKind,
@@ -190,7 +190,7 @@ internal sealed class DescriptionInsightsPlugin(IServiceProvider services) : ITu
     public PluginManifest Manifest { get; } = AiFeaturePluginManifests.Create(
         AiFeaturePluginIds.DescriptionInsights,
         "Description insights",
-        "Reads descriptions and genres and adds themes, mood, setting, period, audience, pace, content warnings and people, a short summary, and mood tags chosen from the words in this plugin's settings. Runs on this machine with Local AI; results are labelled as AI.",
+        "Analyze eligible Wikipedia summaries, suggest contributors and add mood tags with separately approved services. Choose the service and review what is shared in AI connection. Results are labelled as AI.",
         new PluginCapabilityDescriptor
         {
             Kind = PluginCapabilityKinds.ScheduledJobKind,
@@ -202,7 +202,17 @@ internal sealed class DescriptionInsightsPlugin(IServiceProvider services) : ITu
         scheduled: true,
         defaultSettings: DefaultSettings(),
         settingsSchema: SettingsSchema(),
-        declaration: AiFeaturePluginManifests.Declare("administrators", "heavy", "text_scholar", "descriptive tags and summaries", "Vibe tags is now part of this plugin."));
+        declaration: Declaration());
+
+    private static PluginDeclaration Declaration()
+    {
+        var declaration = AiFeaturePluginManifests.Declare("administrators", "heavy", "text_scholar",
+            "descriptive tags and summaries", "Mood tags can use a separately approved AI connection.");
+        declaration.Requires.Single().Optional = true;
+        declaration.HostInferenceDisclosure =
+            "With your separate approval, Library sends Wikipedia summaries, media categories and mood vocabulary to the selected AI service. Private libraries and Vault items are excluded.";
+        return declaration;
+    }
 
     public IReadOnlyList<IPluginCapability> CreateCapabilities() =>
     [
@@ -241,7 +251,7 @@ internal sealed class TasteSummaryPlugin : ITuvimaPlugin
     public PluginManifest Manifest { get; } = AiFeaturePluginManifests.Create(
         AiFeaturePluginIds.TasteSummary,
         "Taste summary",
-        "Writes a sentence or two about a person's taste from what they watched, read and listened to. Runs on this machine with Local AI and never leaves it; without it, the profile page shows the numbers and a plain sentence.",
+        "Writes a sentence or two about a person's taste from what they watched, read and listened to. People can send broad genres, formats and eras to an approved model on request.",
         new PluginCapabilityDescriptor
         {
             Kind = "taste-summary",

@@ -15,6 +15,11 @@ public sealed class PluginDeclaration
     [JsonPropertyName("audience")]
     public string? Audience { get; set; }
 
+    /// <summary>Only a compiled feature can disclose a host-mediated inference destination.
+    /// This never grants a plugin network access.</summary>
+    [JsonIgnore]
+    public string? HostInferenceDisclosure { get; set; }
+
     /// <summary>Optional, stricter than the Library's own rule: <c>never</c> keeps the item away from Vault items altogether. Whether it may work on them otherwise is worked out from where it sends data.</summary>
     [JsonPropertyName("vault")]
     public string? Vault { get; set; }

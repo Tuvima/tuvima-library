@@ -31,6 +31,7 @@ public static class TuvimaSecurityServiceCollectionExtensions
         services.AddScoped<ManagedTuvimaIdLinkService>();
         services.AddSingleton<ClientAuthorizationService>();
         services.AddScoped<PhoneBackupProfileService>();
+        services.AddScoped<PhoneBackupChoiceService>();
         services.AddSingleton<DeviceActionThrottle>();
         services.AddScoped<DeviceProfileSwitchService>();
         services.AddSingleton<IContainerProbe, EnvironmentContainerProbe>();

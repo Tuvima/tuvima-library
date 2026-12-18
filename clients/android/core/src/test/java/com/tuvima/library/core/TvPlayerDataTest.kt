@@ -196,8 +196,16 @@ class TvPlayerDataTest {
     @Test
     fun playbackInformationNamesThePictureTheSoundAndTheDelivery() {
         val lines = TvPlaybackInformation.lines(null, 1080, "video/avc", "audio/ac3", 6)
-        assertEquals("1080p · AVC", lines.first { it.first == "Video" }.second)
-        assertEquals("AC3 · 5.1", lines.first { it.first == "Audio" }.second)
+        assertEquals("1080p · AVC", lines.first { it.first == "Delivered video" }.second)
+        assertEquals("AC3 · 5.1", lines.first { it.first == "Delivered audio" }.second)
         assertTrue(TvPlaybackInformation.lines(null, 0, null, null, 0).isEmpty())
+        val manifest = PlaybackManifest(
+            "item", "hls", false, null, null, null, null, null, null, emptyList(), emptyList(),
+            videoFacts = parsePlaybackTechnical(JSONObject("""{"technical":{"height":2160,"videoCodec":"hevc","audioCodec":"aac"}}""")),
+        )
+        val source = listOf("Source video" to "2160p · HEVC", "Source audio" to "AAC")
+        assertEquals(source, TvPlaybackInformation.lines(manifest, 0, null, null, 0))
+        assertEquals(source + ("Delivery" to "Repackaged") + lines,
+            TvPlaybackInformation.lines(manifest.copy(playbackRung = "repackage"), 1080, "video/avc", "audio/ac3", 6))
     }
 }

@@ -269,6 +269,11 @@ object ClientRoutes {
 
     const val DEVICE_PROFILES = "$API/devices/current/profiles"
     const val SWITCH_PROFILE = "$API/devices/current/switch-profile"
+    const val VIEW_BACKUP = "$API/view/backup"
+    const val VIEW_TRANSFERS = "$API/view/transfers"
+    fun viewChunk(id: String, offset: Long) = "$VIEW_TRANSFERS/${encodePathSegment(id)}?offset=$offset"
+    fun viewComplete(id: String) = "$VIEW_TRANSFERS/${encodePathSegment(id)}/complete"
+
     const val VIEW_GALLERIES = "$API/view/galleries"
 
     fun viewTimeline(cursor: String? = null, limit: Int = 100): String =

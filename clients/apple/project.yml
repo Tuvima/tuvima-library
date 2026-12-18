@@ -47,7 +47,10 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UIAppFonts: [inter_player.ttf]
         UILaunchScreen: {}
-        UIBackgroundModes: [audio, fetch]
+        UIBackgroundModes: [audio, fetch, processing]
+        BGTaskSchedulerPermittedIdentifiers: [com.tuvima.library.Tuvima.photo-discovery]
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+        NSPhotoLibraryUsageDescription: Library backs up the originals you choose to your private profile on your server.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait

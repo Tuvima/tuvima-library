@@ -1,8 +1,21 @@
+using System.Security.Cryptography;
+using System.Text;
 using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Services.View;
 using MediaEngine.Application.View;
 
 namespace MediaEngine.Api.Http;
+
+internal static class ViewDerivativeTag
+{
+    internal static Microsoft.Net.Http.Headers.EntityTagHeaderValue For(string path)
+    {
+        var file = new FileInfo(path);
+        var key = $"{file.FullName}/{file.Length}/{file.LastWriteTimeUtc.Ticks}";
+        var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+        return new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{digest}\"", isWeak: true);
+    }
+}
 
 /// <summary>
 /// Turns what a View service answers into the HTTP result the action always gave: the value, or the same problem answer. The View
@@ -29,7 +42,8 @@ internal static class ViewOutcomeResults
     /// <summary>A file to stream (with range requests when the service asked for them), or the refusal.</summary>
     public static IResult ToFileResult(this ViewOutcome<ViewFileAnswer> outcome) =>
         outcome.Kind == ViewOutcomeKind.Ok
-            ? Results.File(outcome.Value!.Path, outcome.Value.ContentType, enableRangeProcessing: outcome.Value.EnableRangeProcessing)
+            ? Results.File(outcome.Value!.Path, outcome.Value.ContentType, enableRangeProcessing: outcome.Value.EnableRangeProcessing,
+                entityTag: outcome.Value.EnableRangeProcessing ? null : ViewDerivativeTag.For(outcome.Value.Path))
             : Refusal(outcome.Kind, outcome.Detail, outcome.Title, outcome.Status, outcome.Code, outcome.Access);
 
     /// <summary>A refusal as the problem answer the action gave before it moved.</summary>

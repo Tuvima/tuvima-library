@@ -346,3 +346,41 @@ Watch Together chat on the phone and tablet (spec `watch-together-v5`, WP8): the
 Watch Together on Android TV (spec `watch-together-v5`, WP5): the television receives an invitation, joins, plays in step with the room (pause, seek and the room's episode changes) and leaves. It uses the same `core` code as the phone (`WatchTogetherRoom`, `WatchTogetherDriver`, `TuvimaClient.watchTogetherApi()`), the same Engine routes and the scopes the TV already asks for (`playback.read`, `playback.write`), and polls: about every two seconds `GET /invites` while a browsing screen is showing and no room is joined, then `POST /report` about every two seconds while the player plays (see the phone paragraph above). In `tv`, `WatchTogetherTv.kt` draws the invitation card (the host's name, the title when its details page can name it, **JOIN** with focus at once and **NOT NOW**, large text, Back is Not now, the Engine's own sentence when a join is refused, no toasts) over Home and the pages under it only (`TvTogetherRules.lookForInvites`: never over the server address, pairing or error pages), and the small "Together" strip at the top right of the player (everyone in the room as a round letter, who just paused, "Catching up", the slow-connection note; it takes no focus and a note goes by itself after about eight seconds). `PlaybackActivity` opens on Join with the session id (`PlaybackActivity.TOGETHER_SESSION`), starts from the room's place rather than the saved one, and runs the driver while it is showing (`onStart`, stopped in `onStop`). **A television cannot change episode inside a room**: Previous and Next are dimmed, the Episodes tool and the end card's "Up next" and auto-play are off, and the screen follows the room's own title changes instead (`TvTogetherRules.mayChangeTitle`; the room's new file is opened from its start, and the old show's list and names are dropped when the room moves to another show or a film). Pause, play, seek and speed from the remote go to the whole room. **Leave** is the last entry of the player's tool row, "Leave Watch together": it leaves and the video plays on with its normal controls again; closing the player (Back from the controls) leaves too. The player is compared with the room only once a title has opened (`TvTogetherRules.playerReady`), so the old picture under the new file's name is never taken for a jump. Not in this packet: starting a session from the television and inviting people. Chat (read-only) is the next paragraph. This screen has **not been compiled** (no Android SDK on the build machine); the pure rules and the driver-with-a-television-player test are in `core` (`TvWatchTogetherRulesTest`).
 
 Watch Together chat on Android TV (spec `watch-together-v5`, WP10): the television reads and reacts and never writes. It uses the same `core` chat as the phone (`TvChatRules` in `WatchTogetherChatRules.kt` decides the tool, the strip and the overlay's buttons; unit-tested). The player's tool row gets a **Chat** entry (before Leave) only while chat is on for the room and the Engine does not say `hidden`, so a television that was not paired with Tuvima ID shows nothing about chat. In `tv`, `WatchTogetherChatTv.kt` draws a read-only strip of the latest four lines at the bottom left (no focus, no text box) and the overlay the tool opens, driven by the player's own key handler by index: the first-use card (Chat and Not now), the device sign-in code in very large type, or the four reactions, "Chat on your phone" and Close; Back closes it. Not compiled: no Android SDK on the build machine.
+
+## Camera backup on Android
+
+At pairing, select **Allow access to my photos and videos** and **Allow photo backup**.
+Existing read-only pairings must pair again for the optional `view.upload` scope.
+From **View** or **Settings**, open **Photo backup**. Confirm who receives this phone’s
+originals, supply that person’s PIN if required, select folders and allow Android media
+and location access. Location access preserves original EXIF metadata. Android 14 and
+later offer selected photo access in the system permission dialog. Only accessible
+files in checked folders are included. Review the estimate and confirm to begin.
+
+The server supplies eligible profiles and the sole-person default. A confirmed
+destination stays with the phone across browsing changes. Settings changes pause work
+first. A changed assignment needs a new confirmation and starts with **New only**.
+Earlier copies remain in the previous owner's space. Only the active owner sees
+private folder names, counts and individual failures.
+
+WorkManager schedules checks on app resume and approximately hourly, subject to
+Android's power and network restrictions. The default requires unmetered Wi-Fi.
+**Back up now** respects both network and charging choices. Large transfers and manual
+runs request a foreground notification. Camera files are read through MediaStore
+without re-encoding, and each accessible image or video resource has its own transfer.
+A motion photo embedded in a JPEG travels intact. Files outside MediaStore's images
+and video collections, such as standalone XMP sidecars, are outside this backup.
+Separate resources are filed individually. There is no device cleanup action.
+
+The private manifest uses the server, paired device, owner, revision and MediaStore
+identity. Interrupted originals are read again, hashed and reopened at the server's
+acknowledged offset. A complete receipt needs an item ID, matching length and SHA-256.
+Changing the server, signing out or losing the pairing clears the local manifest.
+
+Run `gradle :core:testDebugUnitTest :mobile:testDebugUnitTest` for the protocol,
+selection and interruption tests. Before release, validate on physical devices with
+a mixed library, limited permission, removable storage, an interrupted transfer and
+an owner change during upload. Compare downloaded originals byte-for-byte and verify
+that the former owner's files never appear under the new destination. Verify the
+Google Play declarations for ongoing photo and video access and data sync foreground
+services before submitting a build.

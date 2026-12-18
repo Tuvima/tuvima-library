@@ -79,6 +79,12 @@ public sealed class ViewStorageService(
         }
     }
 
+    internal bool CanReceiveTransfer(bool mobile)
+    {
+        var policy = configuration.LoadLibraries().PersonalLibraryPolicy;
+        return policy.AllowManagedStorage && (mobile ? policy.AllowMobileBackup : policy.AllowBrowserUpload) && IsStorageWritable();
+    }
+
     public string GetRootPath() => GetRootPath(requireWrite: true);
 
     /// <summary>

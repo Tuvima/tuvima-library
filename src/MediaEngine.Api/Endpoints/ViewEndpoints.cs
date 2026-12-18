@@ -45,11 +45,11 @@ public static partial class ViewEndpoints
             Guid[]? tag, Guid[]? correspondent, Guid[]? docType, bool? anyTag, DateOnly? docFrom, DateOnly? docTo,
             string? filing, string[]? field, string? docSort, string? sort,
             [FromQuery(Name = "added_by")] Guid[]? addedBy, bool? missing,
-            [FromQuery(Name = "source")] Guid[]? source,
+            [FromQuery(Name = "source")] Guid[]? source, [FromQuery(Name = "range")] string[]? ranges,
             ViewAssetListingService listing, CancellationToken ct) =>
             (await listing.ListAsync(new ViewAssetListQuery(scope, scopeProfileId, PagedRequest.From(0, limit, 120, 500).Limit,
                 cursor, anchorBefore, q, kind, favorite, hidden, galleryId, lifecycle, withoutLocation, personKey, from, to,
-                tag, correspondent, docType, docFrom, docTo, filing, field, docSort, sort, addedBy, missing, source, anyTag == true), ct)).ToResult())
+                tag, correspondent, docType, docFrom, docTo, filing, field, docSort, sort, addedBy, missing, source, anyTag == true, ranges), ct)).ToResult())
             .WithName("GetViewAssets").Produces<ViewAssetTimelinePageDto>();
 
         // On this day: photos and videos taken on this month and day in earlier years. The scopes are fixed in the service, never taken
@@ -61,10 +61,10 @@ public static partial class ViewEndpoints
         group.MapGet("/assets/timeline-index", async (string? scope, Guid? scopeProfileId, DateTimeOffset? from, DateTimeOffset? to,
             string? q, string[]? kind, bool? favorite, bool? hidden, Guid? galleryId, string? lifecycle,
             [FromQuery(Name = "added_by")] Guid[]? addedBy, Guid[]? tag, bool? missing,
-            [FromQuery(Name = "source")] Guid[]? source,
+            [FromQuery(Name = "source")] Guid[]? source, [FromQuery(Name = "range")] string[]? ranges,
             ViewAssetListingService listing, CancellationToken ct) =>
             (await listing.TimelineIndexAsync(new ViewAssetListQuery(Scope: scope, ScopeProfileId: scopeProfileId, Search: q, Kind: kind,
-                Favorite: favorite, Hidden: hidden, GalleryId: galleryId, Lifecycle: lifecycle, AddedBy: addedBy, Tag: tag, Source: source,
+                Favorite: favorite, Hidden: hidden, GalleryId: galleryId, Lifecycle: lifecycle, AddedBy: addedBy, Tag: tag, Source: source, DynamicRanges: ranges,
                 From: from, To: to, Missing: missing), ct)).ToResult())
             .WithName("GetViewTimelineIndex").Produces<ViewTimelineIndexDto>();
 
@@ -98,9 +98,9 @@ public static partial class ViewEndpoints
             (await items.GetThumbnailAsync(id, scope, scopeProfileId, ct)).ToFileResult())
             .WithName("GetViewItemThumbnail").Produces(StatusCodes.Status200OK).RequireRateLimiting("view_images");
 
-        group.MapGet("/items/{id:guid}/preview", async (Guid id, string? scope, Guid? scopeProfileId,
+        group.MapGet("/items/{id:guid}/preview", async (Guid id, string? scope, Guid? scopeProfileId, string? rendition,
             ViewItemReadService items, CancellationToken ct) =>
-            (await items.GetPreviewAsync(id, scope, scopeProfileId, ct)).ToFileResult())
+            (await items.GetPreviewAsync(id, scope, scopeProfileId, ct, rendition)).ToFileResult())
             .WithName("GetViewItemPreview").Produces(StatusCodes.Status200OK).RequireRateLimiting("view_images");
 
         MapFlag(group, "favorite", (states, id, value, ct) => states.SetFavoriteAsync(id, value, ct));

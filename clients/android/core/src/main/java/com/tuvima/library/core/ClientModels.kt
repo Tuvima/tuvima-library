@@ -142,6 +142,7 @@ data class PlaybackManifest(
     val mediaType: String? = null,
     /** The picture's frame rate and size as the Engine measured them (the manifest's `technical`); empty when it did not say. */
     val videoFacts: PlaybackVideoFacts = PlaybackVideoFacts(),
+    val playbackRung: String? = null,
 ) {
     fun playablePath(): String? = when (recommendedDelivery) {
         // "streaming" is a stream the Engine is still making: it plays from its start while the rest is made, as in the Dashboard.
@@ -153,7 +154,13 @@ data class PlaybackManifest(
 }
 
 /** What the Engine knows of the picture: used by "Match frame rate and resolution" on the television app. */
-data class PlaybackVideoFacts(val frameRate: Double? = null, val width: Int? = null, val height: Int? = null)
+data class PlaybackVideoFacts(
+    val frameRate: Double? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    val videoCodec: String? = null,
+    val audioCodec: String? = null,
+)
 
 data class AudioTrack(
     val index: Int,

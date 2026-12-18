@@ -1,0 +1,62 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Ai
+@inject IStringLocalizer<SharedStrings> L
+<details>
+    <summary>@Title · @DisplayName @Status</summary>
+    <div class="ai-form">
+        <AppSelect Label="@Title" Value="@_choice" Options="@Options" ValueChanged="Choose" Disabled="Busy" />
+        @if (External)
+        {
+            @if (Filing)
+            {
+                <AppSelect Label="@L["AiRoute_Library"].Value" Value="@_library" Options="@Libraries" ValueChanged="Library" />
+            }
+            @if (Setting.TaskId is "SeriesAlignment" or "DescriptionIntelligence" or "Contributors")
+            {
+                <AppCheckbox Label="@L["AiRoute_Include"].Value" Value="_existing" ValueChanged="@((bool v)=>{_existing=v;_approved=false;})" />
+            }
+            <AppCheckbox Label="@Disclosure" @bind-Value="_approved" />
+        }
+        <SettingsSaveBar Saving="Busy" Disabled="@(_choice==null || (External && (!_approved || Filing && string.IsNullOrEmpty(_library))))" OnSave="Apply" />
+    </div>
+</details>
+@code {
+    [Parameter, EditorRequired] public AiTaskSetting Setting {get;set;}=default!;
+    [Parameter, EditorRequired] public AiRoutingSummary State {get;set;}=default!;
+    [Parameter] public string Title {get;set;}="";
+    [Parameter] public string DisplayName {get;set;}="";
+    [Parameter] public bool Busy {get;set;}
+    [Parameter] public IReadOnlyList<AppSelectOption> Choices {get;set;}=[];
+    [Parameter] public EventCallback<AiRoutingChange> Save {get;set;}
+    private string? _choice,_library;
+    private bool _approved,_existing;
+    private string? Target=>_choice=="inherit"?State.LibraryDefault:_choice;
+    private bool External=>Guid.TryParse(Target,out _);
+    private bool Filing=>Setting.TaskId is "TypeLogic" or "SmartLabeling";
+    private string Status=>Setting.TaskId=="Contributors" && Target=="builtin" && State.Tasks?.Any(t=>t.TaskId=="DescriptionIntelligence" && t.Target(State.LibraryDefault)=="builtin")!=true?"· Needs built-in analysis":
+                External && !State.Services.Any(s=>s.Id.ToString()==Target && s.Verified)?"· Check connection":
+        External && Setting.ApprovedDestination!=Target?"· Approval required":"";
+    private long _revision=-1;
+    private IReadOnlyList<AppSelectOption> Libraries=>State.Libraries?.Select(x=>new AppSelectOption(x.Key,x.Value)).ToList()??[];
+    private IReadOnlyList<AppSelectOption> Options=>Setting.TaskId=="Contributors"
+        ? Choices.Where(o=>State.Tasks?.Any(t=>t.TaskId=="DescriptionIntelligence" && t.Target(State.LibraryDefault)=="builtin")==true || o.Value!="builtin" && (o.Value!="inherit" || State.LibraryDefault!="builtin")).ToArray():Choices;
+    private string Disclosure=>"Allow "+State.Services.FirstOrDefault(s=>s.Id.ToString()==Target)?.Name+" to receive "+(Setting.TaskId switch
+    {
+        "SeriesAlignment"=>"eligible work and series titles. These may reveal ownership.",
+        "TasteSummary"=>"broad genres, formats and eras only when a person requests a summary.",
+        "SmartLabeling"=>"cleaned filename text from this library. Names may contain personal information.",
+        "TypeLogic"=>"file format, duration, bitrate and chapter presence from this library.",
+        "Contributors"=>"eligible Wikipedia descriptions for a separate request. Suggestions remain unverified.",
+        _=>"eligible Wikipedia descriptions and media categories."
+    });
+    protected override void OnParametersSet()
+    {
+        if (_revision==State.Revision) return;
+        _revision=State.Revision;
+        Choose(Setting.Choice);
+        _library=Setting.Library;
+    }
+    private void Choose(string? value){_choice=value;_approved=_existing=false;}
+    private void Library(string? value){_library=value;_approved=false;}
+    private Task Apply()=>Save.InvokeAsync(new("task",State.Revision,_choice,Approved:_approved,IncludeExisting:_existing,TaskId:Setting.TaskId,Library:Filing&&External?_library:null));
+}

@@ -44,6 +44,7 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
     public bool CanViewPhotoTimeline => Scopes is null || Scopes.CanViewPhotos || Scopes.CanViewPersonalVideos;
 
     public ViewTimelineDensity Density => Preferences?.TimelineDensity ?? ViewTimelineDensity.Comfortable;
+    public bool SdrPhotosOnly { get; set; }
     public bool ViewerInfoOpen => Preferences?.ViewerInfoOpen ?? true;
     public IReadOnlyList<ViewGalleryDto> OwnedGalleries { get; private set; } = [];
     public IReadOnlyList<ViewGalleryDto> SharedGalleries { get; private set; } = [];
@@ -125,6 +126,7 @@ public sealed class ViewWorkspaceService(IEngineApiClient api)
     public void Reset()
     {
         var previousReady = _ready;
+        SdrPhotosOnly = false;
         PeopleWaitingCount = 0;
         ReadWordsInPhotos = false;
         BuiltInMapOnly = false;

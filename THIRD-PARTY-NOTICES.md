@@ -37,6 +37,10 @@ QRCoder 1.6.0 draws the QR code that Users & Access shows with an invitation lin
 
 PdfPig 0.1.16 (Apache License 2.0) reads the embedded text layer of PDFs, and DocumentFormat.OpenXml 3.5.1 (Microsoft, MIT License) reads text from .docx, .xlsx and .pptx files, so View documents are searchable. Both run inside the Engine on the user's computer; document text is never sent anywhere.
 
+## js-sha256 (resumable uploads)
+
+js-sha256 0.11.1 (Chen, Yi-Cyuan, MIT) fingerprints large files locally in a Dashboard worker. The distribution and license are bundled under `src/MediaEngine.Web/wwwroot/vendor/js-sha256/`. Project: <https://github.com/emn178/js-sha256>.
+
 ## hls.js (adaptive video playback)
 
 hls.js 1.7.3 (Dailymotion and the hls.js contributors, Apache License 2.0) plays adaptive HLS video in browsers that cannot play it natively, in the Dashboard player and in the TV web client. Its file is bundled unmodified under `src/MediaEngine.Web/wwwroot/vendor/hls/` and `clients/tv-web/vendor/` together with its license, and is always loaded from the app itself, never from a CDN. Project: <https://github.com/video-dev/hls.js>.

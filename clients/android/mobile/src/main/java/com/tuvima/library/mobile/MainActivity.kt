@@ -40,6 +40,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        val backup = (application as TuvimaMobileApplication).cameraBackup
+        backup.policy.value?.let { backup.checkNow(it, foreground = false) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val initialDetail = intent.data?.takeIf { it.scheme == "tuvima" && it.host == "details" }
@@ -101,7 +107,12 @@ private fun MobileRoot(
                     startOffline = false
                     it.discover()
                     stage = if (it.isPaired()) MobileStage.Ready
-                    else MobileStage.Pairing(it.beginPairing(PhotoScopes.requested(MOBILE_SCOPES, application.photosOptIn())))
+                    else {
+                        val scopes = PhotoScopes.requestedForPhone(
+                            MOBILE_SCOPES, application.photosOptIn(), application.backupOptIn(),
+                        )
+                        MobileStage.Pairing(it.beginPairing(scopes))
+                    }
                 }
             }.onFailure { failure ->
                 // A paired phone with no connection still opens, so Downloads can play what is saved on it.
@@ -130,8 +141,8 @@ private fun MobileRoot(
     }
 
     when (val current = stage) {
-        MobileStage.Server -> ServerEntry(application.savedServer().orEmpty(), application.photosOptIn()) { address, photos ->
-            application.setPhotosOptIn(photos)
+        MobileStage.Server -> ServerEntry(application.savedServer().orEmpty(), application.photosOptIn(), application.backupOptIn()) { address, photos, backup ->
+            application.setPhotosOptIn(photos, backup)
             connect(address)
         }
         is MobileStage.Pairing -> MobilePairing(client!!, current.session) { result ->
@@ -166,7 +177,8 @@ private fun MobileRoot(
 }
 
 @Composable
-private fun ServerEntry(savedAddress: String, savedPhotos: Boolean, connect: (String, Boolean) -> Unit) {
+private fun ServerEntry(savedAddress: String, savedPhotos: Boolean, savedBackup: Boolean, connect: (String, Boolean, Boolean) -> Unit) {
+    var backup by remember { mutableStateOf(savedBackup) }
     var address by remember { mutableStateOf(savedAddress) }
     var photos by remember { mutableStateOf(savedPhotos) }
     Column(
@@ -189,7 +201,17 @@ private fun ServerEntry(savedAddress: String, savedPhotos: Boolean, connect: (St
             }
         }
         Spacer(Modifier.height(16.dp))
-        Button(onClick = { connect(address, photos) }) { Text("Connect") }
+        if (photos) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = backup, onCheckedChange = { backup = it })
+                Column(Modifier.padding(start = 8.dp)) {
+                    Text("Allow photo backup")
+                    Text("Optional. Choose a private destination and enable backup after pairing.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Button(onClick = { connect(address, photos, backup && photos) }) { Text("Connect") }
     }
 }
 

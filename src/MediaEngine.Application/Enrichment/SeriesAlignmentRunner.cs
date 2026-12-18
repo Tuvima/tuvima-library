@@ -29,6 +29,7 @@ public sealed class SeriesAlignmentRunner
     private readonly ILibraryItemRepository _libraryItems;
     private readonly ILogger<SeriesAlignmentRunner> _logger;
 
+    private readonly ConnectedTasks _connected;
     public SeriesAlignmentRunner(
         AiSettings settings,
         AiFeatureGate featureGate,
@@ -36,8 +37,9 @@ public sealed class SeriesAlignmentRunner
         ICanonicalValueRepository canonicals,
         IAiFeaturePersistenceRepository featurePersistence,
         ILibraryItemRepository libraryItems,
-        ILogger<SeriesAlignmentRunner> logger)
+        ILogger<SeriesAlignmentRunner> logger, ConnectedTasks connected)
     {
+        _connected = connected;
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(featureGate);
         ArgumentNullException.ThrowIfNull(aligner);
@@ -57,6 +59,13 @@ public sealed class SeriesAlignmentRunner
 
     public async Task<TaskRunResult> RunAlignmentAsync(CancellationToken ct)
     {
+        {
+            var count = await _connected.EnrichAsync("SeriesAlignment", ct);
+            if (count.HasValue)
+            {
+                return TaskRunResult.Succeeded(count.Value);
+            }
+        }
         if (!_featureGate.CanExecute(AiFeature.SeriesAlignment, MediaEngine.Domain.Enums.AiModelRole.TextQuality))
         {
             _logger.LogDebug("SeriesAlignmentService: feature disabled or selected model unavailable — skipping before scan");

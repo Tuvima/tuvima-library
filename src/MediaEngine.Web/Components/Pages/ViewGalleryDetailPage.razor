@@ -91,8 +91,9 @@
                 {
                     @* Smart Galleries fill from rules, so their selection only copies (Favorite); removing and editing belong to a manual Gallery you own. *@
                     var canManage = IsOwner && _gallery.Kind == ViewGalleryKind.Manual;
-                    <ViewSelectionToolbar Count="@_selected.Count" OnClear="@(() => _selected.Clear())" OnFavorite="FavoriteSelectionAsync" FavoriteRemoves="@AllSelectedFavorite"
-                                          OnRemoveFromGallery="@(canManage ? EventCallback.Factory.Create(this, RemoveAsync) : default)" OnEdit="@(canManage ? EditCallback : default)" />
+                    <ViewSelectionToolbar Count="@_selected.Count" Phone="@DeviceContext.IsPhone" OnClear="@(() => _selected.Clear())" OnFavorite="FavoriteSelectionAsync" FavoriteRemoves="@AllSelectedFavorite"
+                                          OnRemoveFromGallery="@(canManage ? EventCallback.Factory.Create(this, RemoveAsync) : default)" OnEdit="@(canManage ? EditCallback(false) : default)"
+                                          OnEditTags="@(canManage ? EditCallback(true) : default)" />
                 }
             }
         }
@@ -104,7 +105,7 @@
     <ViewImmersiveViewer Item="@_active"
                          HasPrevious="@(ActiveIndex > 0)"
                          HasNext="@(ActiveIndex >= 0 && (ActiveIndex < (_page?.Items.Count ?? 0) - 1 || _page?.HasMore == true))"
-                         ContentUrl="@Resource(_active, ViewMediaResourceKind.Preview)"
+                         ContentUrl="@Resource(_active, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_active.PhotoRange?.GainMapType == "ultra-hdr" ? Resource(_active, ViewMediaResourceKind.AutoPreview) : null)"
                          OriginalUrl="@Resource(_active, ViewMediaResourceKind.Content)"
                          MotionUrl="@MotionUrl(_active)"
                          PositionLabel="@($"{ActiveIndex + 1} of {_page?.Items.Count ?? 0}")"
@@ -393,13 +394,24 @@
         if (_active is not null) await ApiClient.AddViewGalleryItemsAsync(galleryId, [_active.Id]);
     }
 
-    private EventCallback EditCallback => EditorHost.CanEdit ? EventCallback.Factory.Create(this, EditSelectionAsync) : default;
+    private EventCallback EditCallback(bool focusTags) => EditorHost.CanEdit
+        ? EventCallback.Factory.Create(this, () => EditSelectionAsync(focusTags))
+        : default;
 
-    private async Task EditSelectionAsync()
+    private async Task EditSelectionAsync(bool focusTags)
     {
-        var items = _page?.Items.Where(item => _selected.Contains(item.Id)).ToList() ?? [];
-        if (items.Count == 0 || !await EditorHost.OpenItemsAsync(items)) return;
-        if ((await EditorHost.WhenClosedAsync()).Changed) { _selected.Clear(); await OnParametersSetAsync(); }
+        if (_selected.Count > ViewItemsEditLimits.MaximumItems)
+        {
+            Ribbon.Add(L["ViewEdit_SelectFewer", ViewItemsEditLimits.MaximumItems].Value, AppSeverity.Warning);
+            return;
+        }
+        var items = SelectedItems.ToList();
+        if (items.Count == 0 || items.Count != _selected.Count || !await EditorHost.OpenItemsAsync(items, focusTags: focusTags, thumbnail: Thumbnail)) return;
+        if ((await EditorHost.WhenClosedAsync()).Changed)
+        {
+            await Workspace.LoadGalleriesAsync(force: true);
+            await OnParametersSetAsync();
+        }
     }
 
     private async Task OpenEdit()

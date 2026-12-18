@@ -112,8 +112,7 @@ public sealed class FFmpegService : IFFmpegService
             return null;
         }
 
-        // ffprobe -v quiet -print_format json -show_format -show_streams -show_chapters
-        var args = $"-v quiet -print_format json -show_format -show_streams -show_chapters \"{filePath}\"";
+        string[] args = ["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", "-i", filePath];
         var (exit, stdout, _) = await RunProcessAsync(installation.FfprobePath!, args, ct).ConfigureAwait(false);
         if (exit != 0 || string.IsNullOrWhiteSpace(stdout))
         {
@@ -518,7 +517,11 @@ public sealed class FFmpegService : IFFmpegService
 
         try
         {
-            var path = process.MainModule?.FileName ?? process.StartInfo.FileName;
+            if (ProcessExecutable.ReadPath(process) is not { } path)
+            {
+                return;
+            }
+
             started(new BackgroundProcessStart(process.Id, new DateTimeOffset(process.StartTime.ToUniversalTime()), path));
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)

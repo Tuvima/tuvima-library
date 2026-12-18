@@ -325,6 +325,11 @@ internal static class ApprovalStatementBuilder
     public static string? PluginSendsDataTo(PluginManifest manifest)
     {
         ArgumentNullException.ThrowIfNull(manifest);
+        if (manifest.Declaration?.HostInferenceDisclosure != null)
+        {
+            return "the model server you approve separately for each task. " + manifest.Declaration.HostInferenceDisclosure;
+        }
+
         if (!manifest.Permissions.Any(IsNetworkHttp))
         {
             return null;

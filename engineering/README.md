@@ -25,7 +25,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 
 | Spec | Status |
 |---|---|
-| [World Builder, collections and the phone companion](specs/universe-detail-and-phone-companion.md) | Draft for product review (v8). Repository responsibilities, shared identity, moderation, source rights and a separate [provider access and caching handoff](handoffs/library-services-provider-access.md). |
+| [World Builder, collections and the phone companion](specs/universe-detail-and-phone-companion.md) | Draft for product review (v15). [Worlds in Social](handoffs/world-social-app.md), contributor JSON and automatic Library alignment. [Social mockup](design/mockups/worlds-social/README.md) · [Community review](handoffs/world-community-review.md) · [Contributor launch and budget](handoffs/world-contributor-launch.md) · [Editor preview](design/mockups/world-builder/README.md) · [Provider handoff](handoffs/library-services-provider-access.md) |
 | [Spec: View and Listen implementation plan (Documents, Photos, People, Places, galleries, playlists and shared controls)](specs/view-listen-browser.md) | Draft (v1, 2026-12-16) |
 | [Settings review and server activity plan](specs/settings-and-server-activity-review.md) | Implemented (v4, 2026-12-13). Personal and household settings, live sessions, usage and performance. Field checks pending. [Guided mocks](../design/mockups/settings-and-server-activity.html) |
 | [Ingestion reliability and speed across Tuvima Library and Tuvima.Wikidata](specs/ingestion-reliability-and-speed.md) | In progress (v3, 2026-12-12). Wikidata 3.14.0 published. Includes implementation models, measured lookup timings and remaining Library acceptance checks. |
@@ -612,6 +612,7 @@ Published pages are listed in `website/publication.json`; status comes from each
 | [.claude/rules/build-and-ai-runtime.md](../.claude/rules/build-and-ai-runtime.md) | Current — Claude rule file |
 | [.claude/rules/cloud-first.md](../.claude/rules/cloud-first.md) | Current — Claude rule file |
 | [engineering/validation/batch.md](validation/batch.md) | Current — local validation batch list |
+| [Video delivery checks](validation/video-delivery.md) | Current — HDR, surround, transport and subtitle matrix |
 | [.claude/rules/dashboard-surfaces.md](../.claude/rules/dashboard-surfaces.md) | Current — Claude rule file |
 | [.claude/rules/dashboard-surfaces-collections-tv.md](../.claude/rules/dashboard-surfaces-collections-tv.md) | Current — Claude rule file (split from dashboard-surfaces) |
 | [.claude/rules/dashboard-surfaces-editor.md](../.claude/rules/dashboard-surfaces-editor.md) | Current — Claude rule file (split from dashboard-surfaces) |

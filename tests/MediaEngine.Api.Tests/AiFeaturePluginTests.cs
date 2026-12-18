@@ -16,13 +16,14 @@ namespace MediaEngine.Api.Tests;
 /// Every Local AI feature is an Official plugin: it is on exactly when its plugin is on, its scheduled passes are plugin jobs,
 /// and the words vibe tags may use live in the Vibe tags plugin's settings.
 /// </summary>
-public sealed class AiFeaturePluginTests : IDisposable
+public sealed partial class AiFeaturePluginTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "tuvima-ai-feature-plugins", Guid.NewGuid().ToString("N"));
     private readonly ConfigurationDirectoryLoader _loader;
     private readonly ServiceProvider _services;
     private readonly PluginCatalog _catalog;
     private readonly PluginAiFeatureSwitches _switches;
+    private readonly DatabaseConnection _routingDb;
 
     public AiFeaturePluginTests()
     {
@@ -40,11 +41,13 @@ public sealed class AiFeaturePluginTests : IDisposable
             new ApprovesEverything(),
             NullLogger<PluginCatalog>.Instance);
         _services = new ServiceCollection().AddSingleton(_catalog).BuildServiceProvider();
-        _switches = new PluginAiFeatureSwitches(_services);
+        _routingDb = CreateRoutingDatabase();
+        _switches = new PluginAiFeatureSwitches(_services, new AiRoutingRepository(_routingDb));
     }
 
     public void Dispose()
     {
+        _routingDb.Dispose();
         _services.Dispose();
         try
         {
@@ -150,7 +153,7 @@ public sealed class AiFeaturePluginTests : IDisposable
     }
 
     [Fact]
-    public void DescriptionInsights_TurnsBothOfItsFeaturesOn_AndSmartFilingIsHiddenUntilItsHookExists()
+    public void DescriptionInsights_TurnsBothOfItsFeaturesOn_AndSmartFilingHasAnIngestionHook()
     {
         _catalog.SetEnabled(AiFeaturePluginIds.DescriptionInsights, true);
 
@@ -158,7 +161,8 @@ public sealed class AiFeaturePluginTests : IDisposable
         Assert.True(_switches.IsOn(AiFeature.DescriptionIntelligence));
         Assert.False(_switches.IsOn(AiFeature.SeriesAlignment));
 
-        Assert.True(_catalog.Get(AiFeaturePluginIds.SmartFiling)!.Manifest.Hidden);
+        Assert.False(_catalog.Get(AiFeaturePluginIds.SmartFiling)!.Manifest.Hidden);
+        Assert.Equal("ingestion-assist", Assert.Single(new SmartFilingPlugin().CreateCapabilities()).Kind);
         Assert.All(
             AiFeaturePluginIds.All.Where(id => id != AiFeaturePluginIds.SmartFiling),
             id => Assert.False(_catalog.Get(id)!.Manifest.Hidden));
@@ -189,6 +193,8 @@ public sealed class AiFeaturePluginTests : IDisposable
 
         settings.AudioPackEnabled = false;
         _catalog.SetEnabled(AiFeaturePluginIds.SmartFiling, true);
+        Assert.False(_switches.IsLocalAiOn(settings));
+        _catalog.SetEnabled(AiFeaturePluginIds.SeriesOrder, true);
         Assert.True(_switches.IsLocalAiOn(settings));
     }
 
@@ -259,7 +265,7 @@ public sealed class AiFeaturePluginTests : IDisposable
 
     [Theory]
     [InlineData(AiFeaturePluginIds.SeriesOrder, "series_alignment")]
-    [InlineData(AiFeaturePluginIds.DescriptionInsights, "description_intelligence", "vibe")]
+    [InlineData(AiFeaturePluginIds.DescriptionInsights, "description_intelligence", "vibe", "contributor_suggestions")]
     public async Task SwitchingAFeaturePluginOff_RetractsTheResultsItRecorded(string pluginId, params string[] featureKeys)
     {
         var persistence = new RetractionSpy();

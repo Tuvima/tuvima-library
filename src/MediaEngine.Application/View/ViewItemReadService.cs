@@ -101,8 +101,10 @@ internal sealed class ViewItemReadService(
     public Task<ViewOutcome<ViewFileAnswer>> GetThumbnailAsync(Guid id, string? scope, Guid? scopeProfileId, CancellationToken ct) =>
         GetDerivativeAsync(id, scope, scopeProfileId, (itemId, file, token) => thumbnails.GetOrCreateAsync(itemId, file, token), ct);
 
-    public Task<ViewOutcome<ViewFileAnswer>> GetPreviewAsync(Guid id, string? scope, Guid? scopeProfileId, CancellationToken ct) =>
-        GetDerivativeAsync(id, scope, scopeProfileId, (itemId, file, token) => thumbnails.GetOrCreatePreviewAsync(itemId, file, token), ct);
+    public Task<ViewOutcome<ViewFileAnswer>> GetPreviewAsync(Guid id, string? scope, Guid? scopeProfileId, CancellationToken ct,
+        string? rendition = null) =>
+        GetDerivativeAsync(id, scope, scopeProfileId, (itemId, file, token) => thumbnails.GetViewerPreviewAsync(
+            itemId, file, ViewThumbnailService.PreviewEdges[^1], rendition == "auto", identity, token), ct);
 
     private async Task<ViewOutcome<ViewFileAnswer>> GetDerivativeAsync(Guid id, string? scope, Guid? scopeProfileId,
         Func<Guid, LocalAssetContentLocation, CancellationToken, Task<string?>> create, CancellationToken ct)

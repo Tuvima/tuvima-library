@@ -1,4 +1,5 @@
 const attached = new WeakMap();
+export function setIndeterminate(input, mixed) { if (input) input.indeterminate = mixed; }
 export function attachKeyboard(root) {
     if (!root || attached.has(root)) return;
     const onKey = event => {

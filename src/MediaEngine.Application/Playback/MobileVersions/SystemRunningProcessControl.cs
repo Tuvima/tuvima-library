@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using MediaEngine.Processors;
 using Microsoft.Extensions.Logging;
 
 namespace MediaEngine.Application.Playback.MobileVersions;
@@ -20,16 +21,7 @@ public sealed class SystemRunningProcessControl(ILogger<SystemRunningProcessCont
                 return null;
             }
 
-            string? path = null;
-            try
-            {
-                path = process.MainModule?.FileName;
-            }
-            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException)
-            {
-                // The program file of a process this one may not inspect stays unknown, and an unknown file never counts as the same program.
-            }
-
+            var path = ProcessExecutable.ReadPath(process);
             return new RunningProcessFacts(new DateTimeOffset(process.StartTime.ToUniversalTime()), path);
         }
         catch (ArgumentException)
@@ -80,16 +72,7 @@ public sealed class SystemRunningProcessControl(ILogger<SystemRunningProcessCont
 
     private static bool Matches(Process process, RunningProcessFacts verified)
     {
-        string? path = null;
-        try
-        {
-            path = process.MainModule?.FileName;
-        }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException)
-        {
-            // Unreadable means unverifiable: it does not match.
-        }
-
+        var path = ProcessExecutable.ReadPath(process);
         return path is not null
             && string.Equals(path, verified.ExecutablePath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
             && new DateTimeOffset(process.StartTime.ToUniversalTime()) == verified.StartedAt;

@@ -49,3 +49,32 @@ test('a retained batch outlives the page input and can release each file separat
   assert.equal(batch.open(0), null);
   assert.equal(await batch.open(1).text(), 'b');
 });
+
+test('resumed reads only expose the requested range of the retained file', async () => {
+  const { retain } = await import('../src/MediaEngine.Web/wwwroot/js/view-dropzone.js');
+  const input = { files: [new Blob(['acknowledgedNEXTtail'])] };
+  const batch = retain(input);
+  input.files = [];
+  assert.equal(await batch.slice(0, 12, 4).text(), 'NEXT');
+  batch.release(0);
+  assert.equal(batch.open(0), null);
+});
+
+test('the local upload worker matches a full digest across a slice boundary', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { createHash } = await import('node:crypto');
+  const { runInNewContext } = await import('node:vm');
+  const script = new URL('../src/MediaEngine.Web/wwwroot/js/view-upload-worker.js', import.meta.url);
+  const context = {
+    ArrayBuffer,
+    Uint8Array,
+    importScripts(path) { runInNewContext(readFileSync(new URL(path, script), 'utf8'), context); },
+    postMessage(digest) { this.digest = digest; },
+  };
+  context.self = context;
+  runInNewContext(readFileSync(script, 'utf8'), context);
+  const bytes = Buffer.alloc(4 * 1024 * 1024 + 3, 17);
+  bytes[bytes.length - 1] = 81;
+  await context.onmessage({ data: new Blob([bytes]) });
+  assert.equal(context.digest, createHash('sha256').update(bytes).digest('hex'));
+});

@@ -85,8 +85,14 @@ public static class NativeApiForwardPolicy
         Of(Read, "persons/(?![^/]+/editor$).*"),
         Of(Read, "library/portraits/.*"),
 
+        // Only the phone backup contract. The Engine checks view.upload and the device's confirmed assignment.
+        Of(["GET", "PUT"], "view/backup"),
+        Of(["POST"], "view/transfers"),
+        Of(["GET", "PUT", "DELETE"], $"view/transfers/{Guid}"),
+        Of(["POST"], $"view/transfers/{Guid}/complete"),
+
         // Photos and personal videos (the person's own, read-only; the Engine still needs the photo consent on the device token).
-        // Exactly the twelve GET routes of /api/v1/view, nothing else under view/ and no write verb, no HEAD. The person and place keys are any one segment.
+        // The person and place keys are any one segment.
         Of(["GET"], $"view/(?:timeline|galleries|people|places|galleries/{Guid}/items|people/[^/]+/items|places/[^/]+/items|items/{Guid}(?:/(?:thumbnail|preview|original|playback))?)"),
 
         // Streaming and subtitles: read, plus choosing the preferred subtitle track.

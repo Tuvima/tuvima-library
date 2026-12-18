@@ -396,10 +396,11 @@ public enum PhotoScopes {
     public static let all = ["view.personal.read", "view.originals.read", "view.galleries.read"]
 
     /// `baseScopes` as they are, plus the photo scopes only when the person opted in.
-    public static func requested(baseScopes: String, includePhotos: Bool) -> String {
+    public static func requested(baseScopes: String, includePhotos: Bool, includeUploads: Bool = false) -> String {
         guard includePhotos else { return baseScopes }
         let existing = baseScopes.split(separator: " ").map(String.init)
-        return (existing + all.filter { !existing.contains($0) }).joined(separator: " ")
+        let scopes = includeUploads ? all + ["view.upload"] : all
+        return (existing + scopes.filter { !existing.contains($0) }).joined(separator: " ")
     }
 
     /// True when a token's space-delimited scope string holds the scope that opens the photo timeline.

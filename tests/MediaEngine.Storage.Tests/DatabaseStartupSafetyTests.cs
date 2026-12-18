@@ -298,6 +298,11 @@ public sealed class DatabaseStartupSafetyTests
             ("metadata_claims", "decision_source_provider_id"),
             ("ai_feature_artifacts", "entity_id"),
             ("ai_feature_artifacts", "source_provider_id"),
+            ("ai_mood_attempts", "service_id"),
+            ("ai_mood_attempts", "source_claim"),
+            ("ai_routing", "cursor_id"),
+            ("ai_service_access", "service_id"),
+            ("ai_services", "id"),
             ("canonical_values", "entity_id"),
             ("canonical_values", "winning_provider_id"),
             ("canonical_value_arrays", "entity_id"),
@@ -1487,7 +1492,8 @@ public sealed class DatabaseStartupSafetyTests
 
         using var conn = fixture.Database.CreateConnection();
         Assert.Equal("1", Scalar(conn, "SELECT COUNT(*) FROM applications WHERE id=X'00000000000000000000000000000004';"));
-        Assert.Equal("13", Scalar(conn, "SELECT COUNT(*) FROM application_permission_grants WHERE application_id=X'00000000000000000000000000000004';"));
+        Assert.Equal("1", Scalar(conn, "SELECT COUNT(*) FROM application_permission_grants WHERE application_id=X'00000000000000000000000000000004' AND permission_id='view.upload';"));
+        Assert.Equal("14", Scalar(conn, "SELECT COUNT(*) FROM application_permission_grants WHERE application_id=X'00000000000000000000000000000004';"));
         Assert.Equal("4", Scalar(conn, "SELECT COUNT(*) FROM application_client_bindings WHERE application_id=X'00000000000000000000000000000004';"));
         Assert.Equal("0", Scalar(conn, "SELECT COUNT(*) FROM storage_metadata WHERE key LIKE 'access_native_%';"));
     }

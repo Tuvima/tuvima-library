@@ -426,6 +426,8 @@ internal class EngineApiClientStub : DispatchProxy
                 TokensPerSecond = 8,
             });
 
+        _handlers[nameof(IEngineApiClient.GetAiRoutingAsync)] = _ => Task.FromResult<AiRoutingSummary?>(
+            new AiRoutingSummary(0, "none", "builtin", true, [], false));
         _handlers[nameof(IEngineApiClient.GetAiStatusAsync)] =
             _ => Task.FromResult<AiHealthStatusDto?>(new AiHealthStatusDto
             {

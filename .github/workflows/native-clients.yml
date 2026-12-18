@@ -84,7 +84,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           # The action's default package list includes 'tools', which Google no longer
           # publishes; the next step installs the packages the build needs.
@@ -94,12 +94,12 @@ jobs:
           # Android 37 packages use a minor-versioned name; list them so a rename is visible in the log.
           sdkmanager --list 2>/dev/null | grep -E "platforms;android-3[6-9]|build-tools;3[6-9]" || true
           sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           gradle-version: "9.3.1"
       - name: Build Android applications
         working-directory: clients/android
-        run: gradle :core:testDebugUnitTest :tv:assembleDebug :mobile:assembleDebug
+        run: gradle :core:testDebugUnitTest :mobile:testDebugUnitTest :tv:assembleDebug :mobile:assembleDebug
       - name: Build unsigned release apps (no signing secrets here; android-release.yml signs them)
         working-directory: clients/android
         run: gradle :tv:assembleRelease :mobile:assembleRelease

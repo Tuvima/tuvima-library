@@ -462,9 +462,12 @@ public sealed class ViewLibraryServiceTests
             bool withFiling = false,
             string contentKind = ViewContentKinds.Photos,
             bool addedByAdministrator = false,
-            MediaEngine.Domain.Contracts.IFileWriteQueue? fileWrites = null)
+            MediaEngine.Domain.Contracts.IFileWriteQueue? fileWrites = null,
+            string? personalRootParent = null)
         {
-            PersonalRoot = Path.Combine(_root, "personal");
+            PersonalRoot = personalRootParent is null
+                ? Path.Combine(_root, "personal")
+                : Path.Combine(personalRootParent, $"tuvima-view-measurement-{Guid.NewGuid():N}");
             CatalogueRoot = Path.Combine(_root, "catalogue");
             Directory.CreateDirectory(PersonalRoot);
             Directory.CreateDirectory(CatalogueRoot);
@@ -718,6 +721,10 @@ public sealed class ViewLibraryServiceTests
             _configuration.Dispose();
             _database.Dispose();
             TestTemp.ReleaseSqlitePoolsIn(_root);
+            if (Directory.Exists(PersonalRoot))
+            {
+                Directory.Delete(PersonalRoot, recursive: true);
+            }
             if (Directory.Exists(_root))
             {
                 Directory.Delete(_root, recursive: true);

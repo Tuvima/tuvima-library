@@ -15,6 +15,49 @@ namespace MediaEngine.Storage;
 /// </summary>
 public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalAssetRepository
 {
+    public Guid? FindUnchangedPhoto(Guid libraryId, Guid? spaceId, Guid? ownerId, LocalAssetFileRegistration file,
+        DateTimeOffset created, int scanVersion, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var connection = database.CreateConnection();
+        return connection.QuerySingleOrDefault<Guid?>(new CommandDefinition("""
+            SELECT MIN(li.id)
+              FROM local_file_sources s
+              JOIN local_files f ON f.id = s.file_id
+              JOIN local_item_files link ON link.file_id = f.id AND link.role = 'primary'
+              JOIN local_items li ON li.id = link.item_id AND li.library_id = s.library_id
+              JOIN local_item_metadata m ON m.item_id = li.id
+             WHERE s.library_id = @libraryId AND s.source_id = @SourceId
+               AND s.file_path = @FilePath COLLATE NOCASE AND s.file_path = @FilePath COLLATE BINARY
+               AND s.modified_at = @ModifiedAt AND s.missing_since IS NULL
+               AND f.content_hash = @ContentHash AND f.byte_size = @ByteSize
+               AND li.scope_kind = @scope AND li.personal_space_id IS @spaceId AND li.owner_profile_id IS @ownerId
+               AND li.media_kind = 'image' AND li.primary_file_name = @FileName AND li.primary_mime_type = @MimeType
+               AND li.missing_since IS NULL AND li.trashed_at IS NULL
+               AND m.range_version = @detector AND m.scan_version = @scanVersion AND m.scan_created_at = @created
+               AND NOT EXISTS (SELECT 1 FROM local_item_files l WHERE l.item_id = li.id AND l.role <> 'primary')
+               AND NOT EXISTS (SELECT 1 FROM local_file_sources other WHERE other.file_id = f.id
+                               AND other.library_id = s.library_id AND other.id <> s.id)
+            HAVING COUNT(*) = 1;
+            """, new
+        {
+            libraryId,
+            spaceId,
+            ownerId,
+            scope = spaceId is null ? LocalAssetScopeKinds.Shared : LocalAssetScopeKinds.Personal,
+            file.SourceId,
+            file.FilePath,
+            file.ModifiedAt,
+            file.ContentHash,
+            file.ByteSize,
+            file.FileName,
+            file.MimeType,
+            detector = PhotoRangeFacts.DetectorVersion,
+            scanVersion,
+            created,
+        }, cancellationToken: ct));
+    }
+
     private sealed class ItemRow
     {
         public Guid Id { get; init; }
@@ -58,6 +101,10 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
         public double? FocalLengthMm { get; init; }
         public string? VideoCodec { get; init; }
         public double? FrameRate { get; init; }
+        public string? DynamicRange { get; init; }
+        public string? RangeEncoding { get; init; }
+        public string? GainMapType { get; init; }
+        public int? RangeVersion { get; init; }
         public string? TextSource { get; init; }
         public long TextTruncated { get; init; }
         public long TextEncrypted { get; init; }
@@ -203,6 +250,8 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                    lm.description AS Description, lm.lens_model AS LensModel,
                    lm.exposure_time AS ExposureTime, lm.aperture AS Aperture, lm.iso AS Iso,
                    lm.focal_length_mm AS FocalLengthMm, lm.video_codec AS VideoCodec, lm.frame_rate AS FrameRate,
+                   lm.dynamic_range AS DynamicRange, lm.range_encoding AS RangeEncoding,
+                   lm.gain_map_type AS GainMapType, lm.range_version AS RangeVersion,
                    lm.text_source AS TextSource,
                    dd.document_date AS DocumentDate,
                    dd.correspondent_id AS CorrespondentId, dc.name AS CorrespondentName, dc.colour AS CorrespondentColour,
@@ -390,6 +439,8 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                    lm.description AS Description, lm.lens_model AS LensModel,
                    lm.exposure_time AS ExposureTime, lm.aperture AS Aperture, lm.iso AS Iso,
                    lm.focal_length_mm AS FocalLengthMm, lm.video_codec AS VideoCodec, lm.frame_rate AS FrameRate,
+                   lm.dynamic_range AS DynamicRange, lm.range_encoding AS RangeEncoding,
+                   lm.gain_map_type AS GainMapType, lm.range_version AS RangeVersion,
                    lm.text_source AS TextSource,
                    dd.document_date AS DocumentDate,
                    dd.correspondent_id AS CorrespondentId, dc.name AS CorrespondentName, dc.colour AS CorrespondentColour,
@@ -426,6 +477,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                AND (@HasMediaKinds = 0 OR li.media_kind IN @MediaKinds)
                AND (@HasExcludedKinds = 0 OR li.content_kind IS NULL OR li.content_kind NOT IN @ExcludedKinds)
                AND (@HasAddedBy = 0 OR li.added_by_profile_id IN @AddedByIds)
+               AND (@HasRanges = 0 OR (li.media_kind = 'image' AND COALESCE(lm.dynamic_range, 'unknown') IN @DynamicRanges))
                AND (@HasSources = 0 OR EXISTS (SELECT 1 FROM local_item_files sflif
                     JOIN local_file_sources sflfs ON sflfs.file_id = sflif.file_id AND sflfs.library_id = li.library_id
                    WHERE sflif.item_id = li.id AND sflfs.source_id IN @SourceIds))
@@ -574,6 +626,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                AND (@HasMediaKinds = 0 OR li.media_kind IN @MediaKinds)
                AND (@HasExcludedKinds = 0 OR li.content_kind IS NULL OR li.content_kind NOT IN @ExcludedKinds)
                AND (@HasAddedBy = 0 OR li.added_by_profile_id IN @AddedByIds)
+               AND (@HasRanges = 0 OR (li.media_kind = 'image' AND COALESCE(lm.dynamic_range, 'unknown') IN @DynamicRanges))
                AND (@HasSources = 0 OR EXISTS (SELECT 1 FROM local_item_files sflif
                     JOIN local_file_sources sflfs ON sflfs.file_id = sflif.file_id AND sflfs.library_id = li.library_id
                    WHERE sflif.item_id = li.id AND sflfs.source_id IN @SourceIds))
@@ -640,6 +693,10 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
         parameters.Add("HasAddedBy", query.AddedByProfileIds is null ? 0 : 1);
         // An added_by filter that names only unknown ids matches nothing, rather than silently matching everything.
         parameters.Add("AddedByIds", addedBy.Length == 0 ? new[] { GuidSql.ToBlob(Guid.Empty) } : addedBy);
+        var ranges = query.DynamicRanges?.Select(value => value.Trim().ToLowerInvariant())
+            .Where(value => value is "hdr" or "sdr" or "unknown").Distinct().ToArray() ?? [];
+        parameters.Add("HasRanges", query.DynamicRanges is { Count: > 0 } ? 1 : 0);
+        parameters.Add("DynamicRanges", ranges.Length == 0 ? new[] { "" } : ranges);
         var sources = query.SourceIds?
             .Where(id => id != Guid.Empty)
             .Distinct()
@@ -696,6 +753,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
             SELECT p.id AS ProfileId, p.display_name AS Name, COUNT(*) AS ItemCount
               FROM local_items li
               JOIN profiles p ON p.id = li.added_by_profile_id
+              LEFT JOIN local_item_metadata lm ON lm.item_id = li.id
               LEFT JOIN view_shared_assets vsa ON vsa.item_id = li.id
              WHERE ({{libraryPredicate}})
                AND ((@HiddenOnly = 1 AND li.hidden = 1)
@@ -706,6 +764,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                     OR (@Lifecycle = 2 AND li.trashed_at IS NOT NULL))
                AND (@HasMediaKinds = 0 OR li.media_kind IN @MediaKinds)
                AND (@HasExcludedKinds = 0 OR li.content_kind IS NULL OR li.content_kind NOT IN @ExcludedKinds)
+               AND (@HasRanges = 0 OR (li.media_kind = 'image' AND COALESCE(lm.dynamic_range, 'unknown') IN @DynamicRanges))
                AND (@HasSources = 0 OR EXISTS (SELECT 1 FROM local_item_files sflif
                     JOIN local_file_sources sflfs ON sflfs.file_id = sflif.file_id AND sflfs.library_id = li.library_id
                    WHERE sflif.item_id = li.id AND sflfs.source_id IN @SourceIds))
@@ -919,6 +978,8 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                    lm.description AS Description, lm.lens_model AS LensModel,
                    lm.exposure_time AS ExposureTime, lm.aperture AS Aperture, lm.iso AS Iso,
                    lm.focal_length_mm AS FocalLengthMm, lm.video_codec AS VideoCodec, lm.frame_rate AS FrameRate,
+                   lm.dynamic_range AS DynamicRange, lm.range_encoding AS RangeEncoding,
+                   lm.gain_map_type AS GainMapType, lm.range_version AS RangeVersion,
                    lm.text_source AS TextSource,
                    dd.document_date AS DocumentDate,
                    dd.correspondent_id AS CorrespondentId, dc.name AS CorrespondentName, dc.colour AS CorrespondentColour,
@@ -1178,13 +1239,15 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                     (item_id, width, height, duration_seconds, page_count, device_make,
                      device_model, latitude, longitude, location_name, embedded_latitude,
                      embedded_longitude, location_source, lens_model, exposure_time, aperture,
-                     iso, focal_length_mm, video_codec, frame_rate, document_text, text_source, metadata_json, updated_at)
+                     iso, focal_length_mm, video_codec, frame_rate, dynamic_range, range_encoding, gain_map_type, range_version, scan_version, scan_created_at,
+                     document_text, text_source, metadata_json, updated_at)
                 VALUES
                     (@itemId, @Width, @Height, @DurationSeconds, @PageCount, @DeviceMake,
                      @DeviceModel, @Latitude, @Longitude, @LocationName, @Latitude,
                      @Longitude, CASE WHEN @Latitude IS NOT NULL AND @Longitude IS NOT NULL THEN 'embedded' END,
                      @LensModel, @ExposureTime, @Aperture, @Iso, @FocalLengthMm, @VideoCodec,
-                     @FrameRate, @DocumentText, CASE WHEN @DocumentText IS NOT NULL THEN 'embedded' END, @MetadataJson, @now)
+                     @FrameRate, @DynamicRange, @RangeEncoding, @GainMapType, @RangeVersion, @ScanVersion, @ScanCreatedAt,
+                     @DocumentText, CASE WHEN @DocumentText IS NOT NULL THEN 'embedded' END, @MetadataJson, @now)
                 ON CONFLICT(item_id) DO UPDATE SET
                     width = COALESCE(excluded.width, local_item_metadata.width),
                     height = COALESCE(excluded.height, local_item_metadata.height),
@@ -1209,6 +1272,12 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                     focal_length_mm = COALESCE(excluded.focal_length_mm, local_item_metadata.focal_length_mm),
                     video_codec = COALESCE(excluded.video_codec, local_item_metadata.video_codec),
                     frame_rate = COALESCE(excluded.frame_rate, local_item_metadata.frame_rate),
+                    dynamic_range = excluded.dynamic_range,
+                    range_encoding = excluded.range_encoding,
+                    gain_map_type = excluded.gain_map_type,
+                    range_version = excluded.range_version,
+                    scan_version = excluded.scan_version,
+                    scan_created_at = excluded.scan_created_at,
                     document_text = COALESCE(excluded.document_text, local_item_metadata.document_text),
                     text_source = COALESCE(excluded.text_source, local_item_metadata.text_source),
                     metadata_json = COALESCE(excluded.metadata_json, local_item_metadata.metadata_json),
@@ -1232,6 +1301,12 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                 registration.FocalLengthMm,
                 registration.VideoCodec,
                 registration.FrameRate,
+                DynamicRange = registration.PhotoRange?.DynamicRange,
+                RangeEncoding = registration.PhotoRange?.Encoding,
+                GainMapType = registration.PhotoRange?.GainMapType,
+                RangeVersion = registration.PhotoRange?.Version,
+                registration.ScanVersion,
+                registration.ScanCreatedAt,
                 registration.DocumentText,
                 registration.MetadataJson,
                 now,
@@ -2001,7 +2076,9 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
             AddedByProfileId: row.AddedByName is null ? null : row.AddedByProfileId,
             AddedByName: row.AddedByName,
             FileMissing: row.FileMissing != 0,
-            PartMissing: row.PartMissing != 0);
+            PartMissing: row.PartMissing != 0,
+            PhotoRange: row.RangeVersion is int version
+                ? new PhotoRangeFacts(row.DynamicRange, row.RangeEncoding, row.GainMapType, version) : null);
 
     private static LocalAssetDocumentInfoDto? MapDocumentInfo(
         ItemRow row,

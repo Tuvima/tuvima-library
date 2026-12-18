@@ -27,7 +27,7 @@ export function rememberPosition(anchor) {
     const rect = tile.getBoundingClientRect();
     if (rect.bottom <= top) continue;
     positions.set(anchor, { id: tile.dataset.timelineId, offset: rect.top - top });
-    break;
+    return tile.dataset.timelineId;
   }
 }
 

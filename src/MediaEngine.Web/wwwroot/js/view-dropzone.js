@@ -35,12 +35,45 @@ export function attach(overlay, input) {
     };
 }
 
+// Only a reminder lives in this tab. The Engine matches the reselected file by digest and owner.
+const interrupted = 'view.transfer.interrupted';
+export function needsReselection() {
+    try { return sessionStorage.getItem(interrupted) === '1'; } catch { return false; }
+}
+
+export function forgetReminder() {
+    try { sessionStorage.removeItem(interrupted); } catch {
+        // Storage may be disabled.
+    }
+}
+
 // Keep only File handles in this tab. Opening a stream remains lazy, including on retry.
 export function retain(input) {
     const files = Array.from(input.files);
     input.value = '';
+    let stop;
     return {
         open(index) { return files[index]; },
+        slice(index, start, count) { return files[index].slice(start, start + count); },
+        fingerprint(index) {
+            stop?.();
+            try { sessionStorage.setItem(interrupted, '1'); } catch {}
+            return new Promise((resolve, reject) => {
+                const worker = new Worker(new URL('./view-upload-worker.js', import.meta.url));
+                const finish = digest => {
+                    worker.terminate();
+                    stop = null;
+                    if (digest) resolve(digest);
+                    else reject(new Error('Could not read the selected file.'));
+                };
+                stop = () => finish(null);
+                worker.onerror = stop;
+                worker.onmessage = ({ data }) => finish(data);
+                worker.postMessage(files[index]);
+            });
+        },
+        stop() { stop?.(); },
+        forgetReminder,
         release(index) { files[index] = null; }
     };
 }

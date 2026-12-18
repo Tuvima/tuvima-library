@@ -63,6 +63,33 @@ public sealed partial class ViewDocumentOrganisationEndpointTests
     }
 
     [Fact]
+    public async Task GroupTagsRecheckTheActorAfterPreviewAndPreserveUnrelatedTags()
+    {
+        var owner = await CreatePerson("StandardUser");
+        var other = await CreatePerson("StandardUser");
+        var one = await AddPhoto(owner, 'a');
+        var two = await AddPhoto(owner, 'b');
+        _actor.Current = owner.Authority;
+        Assert.True((await SaveEdit(new ViewItemsEditRequest([one], TagsAdd: ["Beach", "Old"]))).Saved);
+        Assert.True((await SaveEdit(new ViewItemsEditRequest([two], TagsAdd: ["Family"]))).Saved);
+
+        var request = new ViewItemsEditRequest([one, two], TagsAdd: [" beach ", "BEACH"], TagsRemove: [" OLD "]);
+        Assert.True((await SaveEdit(request, previewOnly: true)).Valid);
+        _actor.Current = other.Authority;
+        var refused = await SaveEdit(request);
+        Assert.False(refused.Saved);
+        Assert.Equal(2, refused.Refusals.Count);
+        Assert.Contains("Old", _assets.Find(one)!.Tags);
+        Assert.Equal(["Family"], _assets.Find(two)!.Tags);
+
+        _actor.Current = owner.Authority;
+        Assert.True((await SaveEdit(request, previewOnly: true)).Valid);
+        Assert.True((await SaveEdit(request)).Saved);
+        Assert.Equal(["Beach"], _assets.Find(one)!.Tags);
+        Assert.Equal(["Beach", "Family"], _assets.Find(two)!.Tags.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task APreviewChangesNothingButCountsPhotosThatMoveToAnotherDay()
     {
         var person = await CreatePerson("StandardUser");

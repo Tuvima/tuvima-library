@@ -90,6 +90,8 @@ POST	/ai/models/{role}/load	dashboard
 POST	/ai/models/{role}/unload	dashboard
 GET	/ai/profile	dashboard
 GET	/ai/resources	dashboard
+GET	/ai/routing	dashboard
+POST	/ai/routing	dashboard
 GET	/ai/status	dashboard
 GET	/ai/usage	dashboard
 DELETE	/api/v1/activity/	dashboard
@@ -256,6 +258,7 @@ POST	/api/v1/supporting-files/titles/{titleId:guid}/bulk-delete	dashboard
 POST	/api/v1/supporting-files/titles/{titleId:guid}/preview	dashboard
 GET	/api/v1/taste/	dashboard
 POST	/api/v1/taste/items	dashboard
+POST	/api/v1/taste/summary	dashboard
 DELETE	/api/v1/taste/items/{group}/{**value}	dashboard
 GET	/api/v1/theme-music/{titleId:guid}	dashboard
 GET	/api/v1/theme-music/{titleId:guid}/file	dashboard
@@ -322,6 +325,13 @@ POST	/api/v1/watch-together/sessions/{sessionId:guid}/report	dashboard
 PUT	/api/v1/watch-together/chat/card	dashboard,apps
 PUT	/api/v1/watch-together/announcements/	dashboard
 PUT	/api/v1/watch-together/settings/{profileId:guid}	dashboard
+DELETE	/api/v1/view/transfers/{id:guid}	apps
+GET	/api/v1/view/backup	apps
+GET	/api/v1/view/transfers/{id:guid}	apps
+POST	/api/v1/view/transfers/	apps
+POST	/api/v1/view/transfers/{id:guid}/complete	apps
+PUT	/api/v1/view/backup	apps
+PUT	/api/v1/view/transfers/{id:guid}	apps
 GET	/api/v1/view/galleries	apps
 GET	/api/v1/view/galleries/{id:guid}/items	apps
 GET	/api/v1/view/items/{id:guid}	apps
@@ -844,6 +854,7 @@ PUT	/profiles/{id:guid}/settings/spoilers	dashboard
 GET	/profiles/{id:guid}/settings/view	dashboard
 PUT	/profiles/{id:guid}/settings/view	dashboard
 GET	/providers/catalogue	dashboard
+GET	/read/opds	tool	Test-OpdsCatalog protocol check
 GET	/read/resolve/{workId:guid}	dashboard
 GET	/read/{assetId:guid}/file	dashboard
 GET	/read/{assetId:guid}/format	dashboard
@@ -1085,6 +1096,11 @@ GET	/universe/{qid}/overview	dashboard
 GET	/universe/{qid}/paths	dashboard
 GET	/universe/{qid}/things/{id:guid}	dashboard
 GET	/universes	dashboard
+DELETE	/view/transfers/{id:guid}	dashboard
+GET	/view/transfers/{id:guid}	dashboard
+POST	/view/transfers/	dashboard
+POST	/view/transfers/{id:guid}/complete	dashboard
+PUT	/view/transfers/{id:guid}	dashboard
 GET	/view/admin/duplicates	dashboard
 POST	/view/admin/duplicates/scan	dashboard
 POST	/view/admin/duplicates/{id:guid}/dismiss	dashboard

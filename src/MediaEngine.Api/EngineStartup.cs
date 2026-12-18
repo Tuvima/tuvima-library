@@ -46,6 +46,14 @@ internal static class EngineStartup
         // The import step opens the restore gate when it ends, however it ends; the ingestion engine waits on that gate before its first scan (backup and restore spec D24).
         app.Services.GetRequiredService<IPendingRestoreImportService>().ImportIfPending();
 
+        var switches = app.Services.GetRequiredService<MediaEngine.AI.Infrastructure.IAiFeatureSwitches>();
+        var routing = app.Services.GetRequiredService<AiRoutingRepository>();
+        await routing.InitializeAsync(switches.InsightsEnabled).ConfigureAwait(false);
+        await routing.InitializeTasksAsync(
+            switches.Approved(MediaEngine.AI.Infrastructure.AiFeature.SeriesAlignment),
+            switches.Approved(MediaEngine.AI.Infrastructure.AiFeature.TasteSummary),
+            switches.InsightsEnabled).ConfigureAwait(false);
+
         // The file-name cleaning rules (config/filename_cleaning.json) are installed before the first scan reads a name.
         _ = app.Services.GetRequiredService<MediaEngine.Domain.Services.FilenameCleaningConfigurationProvider>().Current;
 

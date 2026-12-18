@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frankenstein · Switch formats · Tuvima Library</title>
+  <link rel="stylesheet" href="../../../src/MediaEngine.Web/wwwroot/tuvima.tokens.css">
+  <link rel="stylesheet" href="preview.css">
+  <script defer src="../../../.tmp/passage/samples.js"></script>
+  <script defer src="passage.js"></script>
+  <script defer src="preview.js"></script>
+</head>
+<body>
+  <header><strong>Tuvima Library</strong><span>Design preview</span></header>
+  <main>
+    <div class="title">
+      <svg aria-hidden="true" viewBox="0 0 88 118" width="88" height="118">
+        <rect width="88" height="118" rx="5" fill="#32334d"/>
+        <circle cx="53" cy="43" r="24" fill="#f4dcba"/>
+        <path d="M0 71 32 40 46 65 72 51 88 62V118H0" fill="#8b86ae"/>
+        <path d="m0 83 26-24 29 16 14-9 19 12v40H0" fill="#4c486c"/>
+        <path d="m0 90 18-6 19 9 34-17 17 6v36H0" fill="#202437"/>
+        <path d="M6 0v118" stroke="#0c1019" stroke-opacity=".4" stroke-width="4"/>
+      </svg>
+      <div><h1>Frankenstein</h1><p>Mary Shelley</p></div>
+      <label>Ebook edition
+        <select id="edition"><option>1818</option><option>1831</option></select>
+      </label>
+    </div>
+
+    <h2>Your saved places</h2>
+    <p id="notice" role="status"></p>
+    <div class="places">
+      <section>
+        <h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Ebook</h3>
+        <p id="reading"></p>
+        <button id="read" class="resume">Resume reading</button>
+        <button id="listenHere">Continue in audiobook</button>
+      </section>
+      <section>
+        <h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 16v-4a9 9 0 0 1 18 0v4M3 14h4v6H5a2 2 0 0 1-2-2zM21 14h-4v6h2a2 2 0 0 0 2-2z"/></svg>Audiobook · 1818</h3>
+        <p id="listening"></p>
+        <button id="listen" class="resume">Resume listening</button>
+        <button id="readHere">Continue in ebook</button>
+      </section>
+    </div>
+    <p class="note">Generated voice · Times and confidence apply only to these samples.</p>
+    <div id="result" role="status"></div>
+  </main>
+  <dialog aria-labelledby="heading" aria-describedby="explanation">
+    <h2 id="heading"></h2>
+    <p id="confidence"></p>
+    <blockquote id="words"></blockquote>
+    <p id="destination"></p>
+    <p id="explanation">Try this passage once. Both saved places stay the same.</p>
+    <div class="actions">
+      <button id="cancel" autofocus>Cancel</button>
+      <button id="confirm" class="resume"></button>
+    </div>
+  </dialog>
+  <footer>
+    <audio id="sample" preload="none"></audio>
+    <progress aria-label="Sample progress" value="0" max="1"></progress>
+    <div><b>Frankenstein</b><p id="track"></p></div>
+    <button id="toggle" aria-label="Play sample" title="Play sample">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path id="glyph" d="M6 4 20 12 6 20Z"/></svg>
+    </button>
+    <span>Sample player</span>
+  </footer>
+</body>
+</html>

@@ -52,6 +52,7 @@ struct ServerSetupView: View {
     @StateObject private var finder = ServerFinder()
     @State private var server = ""
     @AppStorage(PairingSettings.photosKey) private var allowPhotos = false
+    @AppStorage(PairingSettings.backupKey) private var allowUploads = false
 
     private var isRefused: Bool { model.localNetworkRefused || finder.state == .refused }
 
@@ -84,6 +85,13 @@ struct ServerSetupView: View {
                 Text("Browse your own photos and videos, view and download originals, and your galleries, including galleries shared with you. You still approve this on the server's pairing screen, and it is off unless you turn it on here.")
                     .font(.footnote)
                     .foregroundStyle(TuvimaTokens.textMuted)
+                if allowPhotos {
+                    Toggle("Allow photo uploads", isOn: $allowUploads)
+                        .frame(minHeight: TuvimaTokens.tapTarget)
+                    Text("Backup stays off until you choose a destination and enable it on this phone.")
+                        .font(.footnote)
+                        .foregroundStyle(TuvimaTokens.textMuted)
+                }
             }
             .padding(.top, TuvimaTokens.space4)
         }

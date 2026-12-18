@@ -253,6 +253,7 @@ public static class MetadataFieldConstants
 
         // AI-generated vocabulary fields
         "themes",
+        "suggested_contributors",
         "mood",
         "content_warnings",
         "vibe",

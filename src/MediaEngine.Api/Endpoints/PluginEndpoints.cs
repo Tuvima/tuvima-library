@@ -34,13 +34,12 @@ internal static class PluginEndpoints
         var group = routes.MapGroup("/plugins")
             .WithTags("Plugins");
         group.AddEndpointFilter<ManagedPluginFilter>();
-
         group.MapGet("", async (
             PluginCatalog catalog,
             [FromServices] IConfigSecretsStore secrets,
             [FromServices] PluginHostServicesReader hostServices,
-            ILoggerFactory loggers,
-            CancellationToken ct) =>
+            [FromServices] MediaEngine.Storage.AiRoutingRepository routes,
+            ILoggerFactory loggers, CancellationToken ct) =>
         {
             var summaries = new List<PluginSummaryResponse>();
             foreach (var registration in catalog.List().Where(registration => !registration.Manifest.Hidden))
@@ -51,7 +50,7 @@ internal static class PluginEndpoints
                     await hostServices.DescribeAsync(registration, ct).ConfigureAwait(false)));
             }
 
-            return Results.Ok(summaries);
+            return Results.Ok(AiEndpoints.WithRuntimeRequirements(summaries, routes));
         })
             .WithName("ListPlugins")
             .Produces<IEnumerable<PluginSummaryResponse>>(StatusCodes.Status200OK)
@@ -1531,8 +1530,9 @@ internal static class PluginEndpoints
         Category = PluginCategories.Resolve(registration.Manifest.Category),
         Provides = PluginProvides.Resolve(registration.Manifest.Provides).ToList(),
         ProvidesCards = PluginProvidesSentences.Cards(registration.Manifest.Provides),
-        RequiresLocalAi = registration.Manifest.Declaration?.Requires.Any(requirement =>
-            string.Equals(requirement.Kind, "local_ai", StringComparison.OrdinalIgnoreCase)) == true,
+        SupportsMoodRouting = registration.Manifest.Id == AiFeaturePluginIds.DescriptionInsights,
+        AiTasks = MediaEngine.Contracts.Ai.AiTaskOwners.ForPlugin(registration.Manifest.Id).ToList(),
+        RequiresLocalAi = registration.Manifest.Declaration?.Requires.Any(r => !r.Optional && string.Equals(r.Kind, "local_ai", StringComparison.OrdinalIgnoreCase)) == true,
         ShortDescription = PluginDescriptions.Short(registration.Manifest.ShortDescription, registration.Manifest.Description),
         LongDescription = registration.Manifest.Description,
         IconPath = null,

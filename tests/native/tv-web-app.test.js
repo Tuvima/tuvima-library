@@ -39,6 +39,11 @@ function fakeElement(tag) {
     set textContent(v) { node.children.forEach((c) => { c.parentNode = null; }); node.children = []; node._text = String(v); },
     get textContent() { return node._text + node.children.map((c) => c.textContent).join(''); },
     appendChild(child) { child.parentNode = node; node.children.push(child); return child; },
+    get childNodes() { return node.children; },
+    get firstChild() { return node.children[0]; },
+    get lastChild() { return node.children[node.children.length - 1]; },
+    replaceChild(child, old) { node.children[node.children.indexOf(old)] = child; child.parentNode = node; old.parentNode = null; },
+    removeAttribute(k) { delete node.attrs[k]; },
     removeChild(child) { node.children = node.children.filter((c) => c !== child); child.parentNode = null; return child; },
     setAttribute(k, v) { node.attrs[k] = String(v); },
     getAttribute(k) { return k in node.attrs ? node.attrs[k] : null; },
@@ -55,7 +60,11 @@ function fakeElement(tag) {
       const wanted = selector.replace(/^\./, '').split('.');
       return node.all().filter((n) => wanted.every((c) => n.classList.has(c)));
     },
-    querySelector(selector) { return node.querySelectorAll(selector)[0] || null; }
+    querySelector(selector) {
+      const key = /^\[data-key="([^"]+)"\]$/.exec(selector);
+      if (key) { return node.all().find((n) => n.getAttribute('data-key') === key[1]) || null; }
+      return node.querySelectorAll(selector)[0] || null;
+    }
   };
   return node;
 }
@@ -68,7 +77,10 @@ globalThis.document = {
   activeElement: null,
   body: bodyNode,
   getElementById: (id) => byId[id] || null,
-  createElement: (tag) => fakeElement(tag),
+  createElementNS: (_, tag) => fakeElement(tag),
+  createElement: (tag) => tag === 'video'
+    ? Object.assign(fakeElement(tag), { paused: true, pause() {}, load() {}, canPlayType: () => '' })
+    : fakeElement(tag),
   addEventListener(type, fn) { if (type === 'keydown') { keydown = fn; } },
   querySelectorAll() { return []; },
   querySelector(selector) {
@@ -233,6 +245,102 @@ function test(name, fn) { tests.push([name, fn]); }
     reduce.click();
     assert.strictEqual(store.get('tuvima.tv.reduceAnimation'), 'off');
     assert.ok(!bodyNode.classList.has('reduce-motion'));
+  });
+
+  test('a late empty episode list keeps focus on a surviving tool or returns it to Play', async () => {
+    const { api, player, nav } = window.TV;
+    const manifest = api.manifest;
+    api.manifest = async () => ({ recommendedDelivery: 'hls', hlsStatus: 'ready', hlsUrl: '/sample.m3u8' });
+    window.Hls = { isSupported: () => false };
+    try {
+      for (const [from, to, openBeforeLoad] of [
+        ['tool-episodes', 'play-pause', false],
+        ['tool-audio-subtitles', 'tool-audio-subtitles', false],
+        ['tool-episodes', 'play-pause', true]
+      ]) {
+        let release;
+        const episodes = new Promise((resolve) => { release = resolve; });
+        const screen = player.open({ assetId: 'one', showId: 'show', restart: true, getEpisodes: () => episodes });
+        try {
+          await tick();
+          const button = (key) => bodyNode.all().find((n) => n.getAttribute('data-key') === key);
+          press('ArrowDown', 40); // Show the controls.
+          assert.ok(nav.focus(button(from)));
+          if (openBeforeLoad) { press('Enter', 13); }
+          release({});
+          await tick();
+          assert.strictEqual(button('tool-episodes'), undefined);
+          if (openBeforeLoad) {
+            assert.strictEqual(nav.remember(), 'panel-close');
+            press('ArrowLeft', 37);
+            assert.strictEqual(nav.remember(), 'play-pause', 'the panel owner disappeared');
+            continue;
+          }
+          assert.strictEqual(document.activeElement, button(to), 'focus must be on the live button');
+          if (to === 'tool-audio-subtitles') {
+            press('Enter', 13);
+            const row = button('subs-off');
+            assert.strictEqual(nav.remember(), 'subs-off');
+            // The seek bar is closer to the panel than the tool which opened it.
+            row._rect = { left: 900, right: 1200, top: 0, width: 300, height: 50 };
+            button('seek')._rect = { left: 700, right: 800, top: 0, width: 100, height: 50 };
+            button('panel-close')._rect = { left: 1250, right: 1350, top: 0, width: 100, height: 50 };
+            press('ArrowRight', 39);
+            assert.strictEqual(nav.remember(), 'panel-close');
+            press('ArrowLeft', 37);
+            assert.strictEqual(nav.remember(), 'subs-off', 'keep horizontal movement within the panel');
+            press('ArrowLeft', 37);
+            assert.strictEqual(nav.remember(), to);
+            assert.ok(bodyNode.all().includes(row), 'Left keeps the panel open');
+            press('Escape', 27);
+            assert.strictEqual(nav.remember(), to);
+            assert.strictEqual(button('subs-off'), undefined, 'Back closes the panel');
+          }
+        } finally { screen.close(); }
+      }
+    } finally {
+      api.manifest = manifest;
+      delete window.Hls;
+    }
+  });
+
+  test('the visible and accessible finish time clear on pause and buffering, and update on rate changes', async () => {
+    const { api, player } = window.TV;
+    const manifest = api.manifest;
+    const heartbeat = api.heartbeat;
+    api.manifest = async () => ({ recommendedDelivery: 'hls', hlsStatus: 'ready', hlsUrl: '/sample.m3u8' });
+    api.heartbeat = async () => {};
+    window.Hls = { isSupported: () => false };
+    const screen = player.open({ assetId: 'one', restart: true });
+    try {
+      await tick();
+      const video = bodyNode.all().find((n) => n.tagName === 'VIDEO');
+      const seek = bodyNode.all().find((n) => n.getAttribute('data-key') === 'seek');
+      const right = bodyNode.querySelector('.player-time.right');
+      const fire = (event) => video.listeners[event].forEach((fn) => fn({}));
+      Object.assign(video, { currentTime: 60, duration: 3660, playbackRate: 1, paused: false });
+      fire('playing');
+      const normal = right.textContent;
+      assert.match(normal, /Ends around/);
+      assert.ok(seek.getAttribute('aria-label').includes(normal));
+      video.playbackRate = 2;
+      fire('ratechange');
+      assert.notStrictEqual(right.textContent, normal);
+      assert.match(right.textContent, /Ends around/);
+      fire('waiting');
+      assert.doesNotMatch(right.textContent, /Ends around/);
+      fire('playing');
+      assert.match(right.textContent, /Ends around/);
+      video.paused = true;
+      fire('pause');
+      assert.doesNotMatch(seek.getAttribute('aria-label'), /Ends around/);
+      assert.doesNotMatch(right.textContent, /Ends around/);
+    } finally {
+      screen.close();
+      api.manifest = manifest;
+      api.heartbeat = heartbeat;
+      delete window.Hls;
+    }
   });
 
   let failed = 0;

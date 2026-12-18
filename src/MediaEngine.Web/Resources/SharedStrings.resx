@@ -9773,6 +9773,24 @@
   <data name="ViewEdit_UseOriginal" xml:space="preserve">
     <value>Use original</value>
   </data>
+  <data name="ViewEdit_SelectFewer" xml:space="preserve">
+    <value>Select up to {0} items to edit together.</value>
+  </data>
+  <data name="ViewEdit_EditTags" xml:space="preserve">
+    <value>Edit tags</value>
+  </data>
+  <data name="ViewEdit_GroupTagHint" xml:space="preserve">
+    <value>{0} selected. A dash means some items have the tag. Check to add to all or clear to remove from all.</value>
+  </data>
+  <data name="ViewEdit_AddToAll" xml:space="preserve">
+    <value>Add to all</value>
+  </data>
+  <data name="ViewEdit_RemoveFromAll" xml:space="preserve">
+    <value>Remove from all</value>
+  </data>
+  <data name="ViewEdit_TagCount" xml:space="preserve">
+    <value>On {0} of {1}</value>
+  </data>
   <data name="ViewEdit_Edit" xml:space="preserve">
     <value>Edit</value>
   </data>
@@ -19024,4 +19042,74 @@
   <data name="DocFile_Deferred" xml:space="preserve"><value>Still in the inbox because another change failed.</value></data>
   <data name="DocRead_TypeAscending" xml:space="preserve"><value>Document type A to Z</value></data>
   <data name="DocRead_TypeDescending" xml:space="preserve"><value>Document type Z to A</value></data>
+  <data name="AiRoute_Service" xml:space="preserve"><value>Service name</value></data>
+  <data name="AiRoute_Type" xml:space="preserve"><value>Server type</value></data>
+  <data name="AiRoute_Address" xml:space="preserve"><value>Server address</value></data>
+  <data name="AiRoute_Access" xml:space="preserve"><value>Access token</value></data>
+  <data name="AiRoute_Check" xml:space="preserve"><value>Check access</value></data>
+  <data name="AiRoute_Loaded" xml:space="preserve"><value>Loaded model</value></data>
+  <data name="AiRoute_Sample" xml:space="preserve"><value>Test and save</value></data>
+  <data name="AiRoute_Confirm" xml:space="preserve"><value>This is a direct inference server with no tools, automatic model loading or paid forwarding. Test one fictional description.</value></data>
+  <data name="AiRoute_Remove" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="AiRoute_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="AiRoute_Manage" xml:space="preserve"><value>Manage</value></data>
+  <data name="AiRoute_Add" xml:space="preserve"><value>Add AI service</value></data>
+  <data name="AiRoute_Mood" xml:space="preserve"><value>Mood tags</value></data>
+  <data name="AiRoute_Analysis" xml:space="preserve"><value>Description analysis</value></data>
+  <data name="AiRoute_ConnectedUsage" xml:space="preserve"><value>Connected AI · Last 30 days</value></data>
+  <data name="AiRoute_Library" xml:space="preserve"><value>Allowed library</value></data>
+  <data name="AiRoute_Include" xml:space="preserve"><value>Include existing titles</value></data>
+  <data name="AiRoute_TasteAction" xml:space="preserve"><value>Write a taste summary with AI</value></data>
+  <data name="AiRoute_TastePreview" xml:space="preserve"><value>Send only these preferences to {0}</value></data>
+  <data name="AiRoute_TasteSend" xml:space="preserve"><value>Send and generate</value></data>
+  <data name="AiRoute_TasteError" xml:space="preserve"><value>Could not generate a summary. Check the connection.</value></data>
+  <data name="AiRoute_Existing" xml:space="preserve"><value>Include eligible existing titles without tags</value></data>
+  <data name="AiRoute_Default" xml:space="preserve"><value>Library default</value></data>
+  <data name="AiRoute_Disconnect" xml:space="preserve"><value>Disconnect service</value></data>
+  <data name="AiRoute_Pause" xml:space="preserve"><value>Assigned features will pause. No replacement will be selected.</value></data>
+  <data name="AiRoute_Customize" xml:space="preserve"><value>Customize</value></data>
+  <data name="AiRoute_Supported" xml:space="preserve"><value>Supported features can use this service when you enable them.</value></data>
+  <data name="AiRoute_Usage" xml:space="preserve"><value>Mood tags · Last 30 days</value></data>
+  <data name="AiRoute_Help" xml:space="preserve"><value>Use HTTPS and a token on your network. Keyless HTTP is limited to this Engine’s loopback address.</value></data>
+  <data name="AiRoute_By" xml:space="preserve"><value>Mood tags · {0}</value></data>
+  <data name="AiRoute_Override" xml:space="preserve"><value>Override</value></data>
+  <data name="AiRoute_Inherited" xml:space="preserve"><value>Default</value></data>
+  <data name="AiRoute_MoodStatus" xml:space="preserve"><value>Mood tags · {0} · {1}</value></data>
+  <data name="AiRoute_Paused" xml:space="preserve"><value>Plugin off</value></data>
+  <data name="AiRoute_Impact" xml:space="preserve"><value>Mood tags will use {0}. Pending work will pause.</value></data>
+  <data name="AiRoute_Unchanged" xml:space="preserve"><value>Mood tags has its own selection. It will stay unchanged.</value></data>
+  <data name="AiRoute_Recent" xml:space="preserve"><value>{0} of {1} completed</value></data>
+  <data name="AiRoute_NoneYet" xml:space="preserve"><value>No requests</value></data>
+  <data name="AiRoute_Services" xml:space="preserve"><value>Manage AI services</value></data>
+  <data name="AiRoute_Allow" xml:space="preserve"><value>Allow {0} to receive eligible Wikipedia summaries, media categories and mood vocabulary for {1}. The server may retain requests.</value></data>
+  <data name="AiRoute_All" xml:space="preserve"><value>existing and new titles</value></data>
+  <data name="AiRoute_New" xml:space="preserve"><value>new titles</value></data>
+  <data name="AiRoute_Unavailable" xml:space="preserve"><value>AI settings are unavailable.</value></data>
+  <data name="View_DynamicRange" xml:space="preserve"><value>Dynamic range</value></data>
+  <data name="View_RangeUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="View_HdrSource" xml:space="preserve"><value>HDR source</value></data>
+  <data name="View_PreviewRange" xml:space="preserve"><value>Preview dynamic range</value></data>
+  <data name="View_SdrPreview" xml:space="preserve"><value>SDR preview</value></data>
+  <data name="View_AutoPreview" xml:space="preserve"><value>Auto uses SDR when HDR is unavailable.</value></data>
+  <data name="View_HdrAuto" xml:space="preserve"><value>HDR · Auto</value></data>
+  <data name="View_SdrOnly" xml:space="preserve"><value>SDR only</value></data>
+  <data name="ViewDrop_AccessChanged" xml:space="preserve"><value>Check the destination and your access before resuming.</value></data>
+  <data name="ViewDrop_StorageFull" xml:space="preserve"><value>Free space on the server before resuming.</value></data>
+  <data name="ViewDrop_Offline" xml:space="preserve"><value>Offline. Resume when connected.</value></data>
+  <data name="ViewDrop_Reselect" xml:space="preserve"><value>To resume, select the same files again in Photos or the original gallery.</value></data>
+  <data name="ViewDrop_Paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="ViewDrop_Checking" xml:space="preserve"><value>Checking file</value></data>
+  <data name="ViewDrop_Filing" xml:space="preserve"><value>Verifying and filing</value></data>
+  <data name="ViewDrop_Transferring" xml:space="preserve"><value>Uploading</value></data>
+  <data name="ViewDrop_Destination" xml:space="preserve"><value>Gallery · {0}</value></data>
+  <data name="PairedDevicesSection_BackupHelp" xml:space="preserve"><value>Switching profiles to browse doesn’t change where photos back up. Manage albums and permissions on the phone.</value></data>
+  <data name="PairedDevicesSection_BackupLabel" xml:space="preserve"><value>Backup destination for {0}</value></data>
+  <data name="PairedDevicesSection_ClearBackup" xml:space="preserve"><value>Stop backups from {0}? Photos already saved will stay in their original profile.</value></data>
+  <data name="PairedDevicesSection_ConfirmBackup" xml:space="preserve"><value>Send future backups from {0} to {1}? Current uploads will stop. Confirm on the phone to start. Saved photos stay where they are.</value></data>
+  <data name="PairedDevicesSection_ChangeBackup" xml:space="preserve"><value>Change photo backup?</value></data>
+  <data name="PairedDevicesSection_ConfirmOnPhone" xml:space="preserve"><value>Confirm on phone</value></data>
+  <data name="PairedDevicesSection_Stale" xml:space="preserve"><value>No recent update</value></data>
+  <data name="PairedDevicesSection_Confirmed" xml:space="preserve"><value>Destination confirmed</value></data>
+  <data name="PairedDevicesSection_LastVerified" xml:space="preserve"><value>Last file verified {0}</value></data>
+  <data name="ViewDrop_Rejected" xml:space="preserve"><value>The file changed or could not be verified. Check the original before selecting it again.</value></data>
 </root>

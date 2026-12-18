@@ -1,6 +1,27 @@
 import SwiftUI
 import TuvimaCore
 
+extension View {
+    /// Both flows verify the PIN on the server. Only switching changes the browsing profile.
+    func profilePIN(isPresented: Binding<Bool>, pin: Binding<String>, name: String?, action: String,
+                    cancel: @escaping () -> Void = {}, submit: @escaping (String) -> Void) -> some View {
+        alert("Enter PIN", isPresented: isPresented) {
+            SecureField("PIN", text: pin).keyboardType(.numberPad)
+            Button("Cancel", role: .cancel) {
+                pin.wrappedValue = ""
+                cancel()
+            }
+            Button(action) {
+                let entered = pin.wrappedValue
+                pin.wrappedValue = ""
+                submit(entered)
+            }
+        } message: {
+            Text("Enter the PIN for \(name ?? "this profile").")
+        }
+    }
+}
+
 /// Switching profile: the people this app may use, the PIN step, and what to say after each refusal.
 @MainActor
 final class ProfileSwitchModel: ObservableObject {
@@ -81,6 +102,7 @@ struct SettingsView: View {
               if !limited {
                 Section {
                     LabeledContent("Photos and videos", value: photoAccess ? "Allowed" : "Not allowed")
+                    PhotoBackupButton()
                 } header: {
                     Text("Photos")
                 } footer: {
@@ -116,17 +138,8 @@ struct SettingsView: View {
             await model.load(api: environment.api)
             if let api = environment.api { photoAccess = await api.hasPhotoAccess }
         }
-        .alert("Enter PIN", isPresented: $showingPin) {
-            SecureField("PIN", text: $pin)
-                .keyboardType(.numberPad)
-            Button("Cancel", role: .cancel) {
-                pin = ""
-                model.pinTarget = nil
-            }
-            Button("Switch") { submitPin() }
-        } message: {
-            Text("Enter the PIN for \(model.pinTarget?.displayName ?? "this profile").")
-        }
+        .profilePIN(isPresented: $showingPin, pin: $pin, name: model.pinTarget?.displayName,
+                    action: "Switch", cancel: { model.pinTarget = nil }, submit: submitPin)
         .confirmationDialog("Sign out of this server?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { Task { await environment.signOut() } }
             Button("Cancel", role: .cancel) {}
@@ -170,10 +183,8 @@ struct SettingsView: View {
         }
     }
 
-    private func submitPin() {
+    private func submitPin(_ entered: String) {
         guard let target = model.pinTarget else { return }
-        let entered = pin
-        pin = ""
         Task { await choose(target, pin: entered) }
     }
 

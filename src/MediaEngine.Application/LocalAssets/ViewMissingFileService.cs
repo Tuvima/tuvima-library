@@ -50,29 +50,49 @@ public sealed class ViewMissingFileService(
 
     private async Task<int> SweepFolderAsync(Guid sourceId, string root, CancellationToken ct)
     {
-        var reachable = Directory.Exists(root);
-        await missing.SetFolderReachableAsync(sourceId, reachable, ct).ConfigureAwait(false);
-        if (!reachable)
-        {
-            return 0;
-        }
-
+        RequireReachableFolder(root);
+        const int pageSize = 1024;
         var toMark = new List<Guid>();
         var toClear = new List<Guid>();
-        foreach (var place in await missing.GetPlacesAsync(sourceId, ct).ConfigureAwait(false))
+        ViewIndexedPlace? cursor = null;
+        while (true)
         {
-            ct.ThrowIfCancellationRequested();
-            var exists = File.Exists(place.FilePath);
-            if (!exists && place.MissingSince is null)
+            var places = await missing.GetPlacesAsync(sourceId, cursor, pageSize, ct).ConfigureAwait(false);
+            foreach (var place in places)
             {
-                toMark.Add(place.Id);
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    // File.Exists returns false for an access denial or an I/O error. Only a specific
+                    // file-not-found in a reachable parent is evidence of deletion.
+                    var attributes = File.GetAttributes(place.FilePath);
+                    if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0
+                        && place.MissingSince is not null)
+                    {
+                        toClear.Add(place.Id);
+                    }
+                }
+                catch (FileNotFoundException)
+                {
+                    RequireReachableFolder(Path.GetDirectoryName(place.FilePath)!);
+                    if (place.MissingSince is null)
+                    {
+                        toMark.Add(place.Id);
+                    }
+                }
             }
-            else if (exists && place.MissingSince is not null)
+
+            if (places.Count < pageSize)
             {
-                toClear.Add(place.Id);
+                break;
             }
+            cursor = places[^1];
         }
 
+        // Commit only after a complete walk. A disconnection, denied subtree or cancellation
+        // discards pending changes and leaves this source protected from the retention sweep.
+        RequireReachableFolder(root);
+        await missing.SetFolderReachableAsync(sourceId, true, ct).ConfigureAwait(false);
         var changed = await missing.ApplyAsync(toMark, toClear, clock.GetUtcNow(), ct).ConfigureAwait(false);
         if (toMark.Count > 0 || toClear.Count > 0)
         {
@@ -81,6 +101,15 @@ public sealed class ViewMissingFileService(
         }
 
         return changed;
+    }
+
+    private static void RequireReachableFolder(string path)
+    {
+        var attributes = File.GetAttributes(path);
+        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+        {
+            throw new IOException("The View source directory is no longer available.");
+        }
     }
 
     /// <summary>

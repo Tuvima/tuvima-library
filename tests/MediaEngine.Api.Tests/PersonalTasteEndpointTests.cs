@@ -38,7 +38,7 @@ public sealed class PersonalTasteEndpointTests : IAsyncLifetime
         _world = PersonalActivityWorld.Create();
         _overrides = new TasteOverrideRepository(_world.Database);
         var service = new PersonalTasteService(
-            _world.Scope, new LearnedNothing(), _overrides, new ProfileRepository(_world.Database), new PersonalActivityRepository(_world.Database), new FixedVibeVocabulary(), _world.Clock);
+            _world.Scope, new LearnedNothing(), _overrides, new ProfileRepository(_world.Database), new PersonalActivityRepository(_world.Database), new FixedVibeVocabulary(), _world.Clock, new OfflineTasteWording());
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
         builder.Services.AddAuthorization();
@@ -167,7 +167,7 @@ public sealed class PersonalTasteEndpointTests : IAsyncLifetime
     {
         var edits = Endpoints().Where(endpoint => endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Single() != "GET").ToArray();
 
-        Assert.Equal(2, edits.Length);
+        Assert.Equal(3, edits.Length);
         Assert.All(edits, endpoint =>
             Assert.DoesNotContain(endpoint.RoutePattern.Parameters, parameter =>
                 parameter.Name.Contains("profile", StringComparison.OrdinalIgnoreCase) ||
@@ -184,14 +184,14 @@ public sealed class PersonalTasteEndpointTests : IAsyncLifetime
     {
         var routes = Endpoints().ToArray();
 
-        Assert.Equal(3, routes.Length);
+        Assert.Equal(4, routes.Length);
         Assert.All(routes, endpoint =>
         {
             Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
             Assert.NotEmpty(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>());
         });
 
-        foreach (var name in new[] { "AddPersonalTasteItem", "RemovePersonalTasteItem" })
+        foreach (var name in new[] { "AddPersonalTasteItem", "RemovePersonalTasteItem", "GeneratePersonalTasteSummary" })
         {
             var endpoint = Assert.Single(routes, route => route.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == name);
             var policy = Assert.Single(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>(), data => !string.IsNullOrEmpty(data.Policy));
