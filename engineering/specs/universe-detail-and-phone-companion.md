@@ -1,12 +1,12 @@
 # World Builder, collections and the phone companion
 
-Draft for product review · 18 December 2026 · v7.3 · Shared media records in Tuvima Library Services
+Draft for product review · 18 December 2026 · v7.4 · Tuvima Library Services and Tuvima+ membership
 
 **Start with a question someone would ask while watching, reading or listening.** Who is this? Where did we meet them? Why does this place matter? How did these two end up on opposite sides? Use the credits and relationships already in the library for the first answer. Use bookmarks to take someone back to the evidence. Let a guide author connect those moments into a story.
 
 ## Product walkthrough
 
-**Tuvima Library Services** is the proposed umbrella name for optional services connected to Tuvima Library. **Metadata** is the first service described here. It gives each identified media item a shared page that people can improve over time. **World Builder** is the editor in Library for stories, people and relationships. With downloads enabled, adding a title can bring in reviewed relationships and explanations from other installations. Using AI, receiving updates and contributing facts are independent choices. See [the eight examples and the cross-installation walkthrough](#13-see-what-arrives-with-a-title-wp12-wp13).
+**Tuvima Library Services** is the approved name for the hosted Library services included in the planned **Tuvima+** membership. The name and membership decision cover the hosted services. The implementation below remains a proposal. **Metadata** is the first service described here. It gives each identified media item a shared page that people can improve over time. **World Builder** is the editor in Library for stories, people and relationships. With downloads enabled, adding a title can bring in reviewed relationships and explanations from other installations. Using AI, receiving updates and contributing facts are independent choices. See [the eight examples and the cross-installation walkthrough](#13-see-what-arrives-with-a-title-wp12-wp13).
 
 **World** is the name people see. A World can explain a single movie such as *Ferrari*, a nonfiction course, a personal selection of books or the whole of Tolkien’s legendarium. **World Builder** is the editing experience inside the existing editor. A collection still organizes titles. A World explains their people, events and ideas. A verified fictional universe remains one possible source of evidence behind a World.
 
@@ -211,7 +211,9 @@ After trying one title, optionally enable **Fill missing details on new titles**
 
 ### 15. Let a contribution help a different Library installation (WP9, WP12, WP13, WP15, WP16)
 
-**Library** keeps local Worlds, editing, bookmark stories, file exchange and optional AI connections. Under **Tuvima Library Services → Metadata**, people can enable **Download World details**. This feature matches identities across installations and distributes reviewed information and corrections. Everyone uses the same data format. Access terms remain undecided.
+**Library** keeps local Worlds, editing, bookmark stories, file exchange and optional AI connections. When the server owner’s Tuvima+ membership covers the linked server, people with permission can enable **Download World details** under **Tuvima Library Services → Metadata**. This feature matches identities across installations and distributes reviewed information and corrections. Everyone uses the same data format.
+
+An owner with Support 1 or Support 3 gets the same Library features. A household member using that server needs no separate paid plan. When eligibility ends, new hosted metadata downloads stop. Local editing, bookmarks, file exchange and permitted offline use continue. A temporary verification failure should explain the connection problem and respect the last valid permission until it expires.
 
 1. On one server, an editor creates a missing ship, links it to the book and verifies a crew assignment. **Contribute facts** shows exactly which public facts, references and attribution would leave the server. Nothing is selected from private notes. Declining leaves the local result intact.
 2. Tuvima checks the evidence, rights and identity. If another reader has already contributed the ship under an alias, a reviewer can resolve both to one entry. A disputed television assignment stays separate. A contribution can be corrected or withdrawn using a receipt.
@@ -480,9 +482,11 @@ Map ship to the controlled object subtype. Bind the assertion to the supplied wo
 
 Each suggestion references the target record and the revision it was based on. Preserve independent proposals. Require a fresh comparison if the same field changed before approval. Reviewers may request evidence, reject, approve or supersede with a reason. Publish approved changes as signed immutable revisions. Undo by publishing a corrective revision, with redaction of withdrawn or unsafe content in served history. Test concurrent edits, an incorrect edition, a rejected change, a withdrawn citation and a local override.
 
-**Membership and access.** Under the [Library agreement, section 6](../contracts/self-hosted-apps-contract.md#6-plan-proof), **Tuvima+** names the planned membership. **Support 1** and **Support 3** count monthly community choices. Both offer the same Library benefits. The enhanced TV guide is a separate feature. Neither plan currently defines access to shared metadata.
+**Membership and access.** Tuvima Library Services is part of the planned Tuvima+ offer. Apply the [Library agreement, section 6](../contracts/self-hosted-apps-contract.md#6-plan-proof) to both Support 1 and Support 3. Their numbers describe monthly community choices. The existing published feature list does not yet define a shared metadata permission. Agree that contract with Tuvima ID before rollout. Keep enhanced TV guide access separate.
 
-If a future decision ties access to membership, use a dedicated signed feature permission and enforce it at the service. Never infer access from the plan name, the number of community choices or an existing TV guide permission. An unavailable eligibility check must remain distinguishable from denial. Keep local editing and permitted offline use available in either case.
+**Proposed ownership.** Keep the public client, local editor, offline behavior and public wire contracts in Tuvima Library. Put the hosted catalog, contribution review, revision history and update delivery together in a private `tuvima-library-services` repository. This repository split is a recommendation. Start with one service and a separate catalog database. Add modules as hosted Library features grow. Sharing a subscription does not require moving Social or Onyx features into that repository.
+
+Tuvima ID owns membership, billing and the decision about each benefit. Library verifies the linked server’s signed permission for local controls. The hosted service verifies a short-lived credential issued for its own audience on every request. Keep the server’s plan proof local. The identity check requires no title IDs, media inventory or AI keys. Keep read access, submission consent and reviewer privileges separate. Never infer access from the plan name, the number of community choices or an existing TV guide permission. An unavailable eligibility check must remain distinguishable from denial. Keep local editing and permitted offline use available in either case.
 
 These routes are proposals. No live service or entitlement is assumed.
 
@@ -511,7 +515,7 @@ These routes are proposals. No live service or entitlement is assumed.
 | 5 · Shared metadata pilot | Test read-only signed bundles against synthetic works, then invite reviewed contributions from independent servers (WP13, WP15–WP16) | Prove privacy, moderation, rights, entitlement, identity reconciliation, removal and rollback before public deployment |
 | Optional · AI-assisted building | Test each enabled adapter on the same evidence set, starting with a single title, then bounded automation (WP6, WP14) | No extra privileges, charges or uploads without consent. Compare against the AI-off result |
 
-Keep both AI features independent of the other gates. Defer public hosting until the file exchange proves a guide is useful to someone other than its author. Confirm access terms for shared metadata, licensed inputs, retention and moderation ownership before launch.
+Keep both AI features independent of the other gates. Defer public hosting until the file exchange proves a guide is useful to someone other than its author. Confirm the shared metadata permission contract, licensed inputs, retention and moderation ownership before launch.
 
 ## Delivery and acceptance checks
 
@@ -527,10 +531,10 @@ Keep both AI features independent of the other gates. Defer public hosting until
 
 8. **AI-off ingestion (WP12–WP13).** Run the eight scenarios in change 13 with empty caches, warm caches and disconnected sources. Repeat as a backfill. Validate source attribution, protected text, placeholder stability, conflicting versions and zero inference calls. Compare entity and relationship IDs across reruns.
 9. **Structured enrichment (WP6, WP14).** Submit the same permitted packet to provider test doubles. Verify correctly linked fields, partial rejection, provenance, cost ceilings, no cross-profile access, no automatic sharing, cancellation and undo. Validate any live provider only with synthetic input, explicit consent and an approved budget.
-10. **Independent installations (WP9, WP13, WP15–WP16).** Test read only, contribution only where permitted, both and neither. Inspect outbound requests, persisted data and logs with seeded fake personal data. Reject leakage, replay, duplicate IDs, a poisoned update and forged signatures. Verify signed correction, withdrawal, changing QIDs, expired permission and offline use. Test both membership labels with and without the proposed permission. Neither label alone grants access.
+10. **Independent installations (WP9, WP13, WP15–WP16).** Test read only, contribution only where permitted, both and neither. Inspect outbound requests, persisted data and logs with seeded fake personal data. Reject leakage, replay, duplicate IDs, a poisoned update and forged signatures. Verify signed correction, withdrawal, changing QIDs, expired permission and offline use. Test both paid plans with and without the signed permission, guests on an eligible server, expiry, unlinking, temporary verification failures and a credential intended for a different product. Neither plan label alone grants access or reviewer rights.
 
 Run the collection, universe, companion, authorization, persistence, API contract and Dashboard component suites before sign-off. Verify real devices separately from the offline review. Keep private snapshots, personal annotations and local artwork out of committed fixtures.
 
 ## Plain-English completion summary
 
-A World can start with a single film, class or book and grow across formats. Library uses existing metadata first. An editor can add missing people, explain relationships and connect moments. A personal API key can help build a private draft. Tuvima Library Services could deliver approved corrections and World details to other installations through Metadata, even with AI off. Downloading, generating and contributing each require their own choice. This is a proposal. The application, library and hosted services are unchanged.
+A World can start with a single film, class or book and grow across formats. Library uses existing metadata first. An editor can add missing people, explain relationships and connect moments. A personal API key can help build a private draft. Tuvima Library Services is the hosted part of this experience included with Tuvima+. Its planned Metadata service delivers reviewed updates even with AI off. Local World Builder stays available independently. Downloading, generating and contributing each require their own choice. This is a proposal. The application, library and hosted services are unchanged.
