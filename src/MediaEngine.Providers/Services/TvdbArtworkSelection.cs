@@ -98,7 +98,11 @@ public static class TvdbArtworkSelection
     private static int LanguageRank(JsonNode artwork, string preferred, AssetType type)
     {
         var language = artwork["language"]?.ToString()?.Trim().ToLowerInvariant();
-        if (type == AssetType.Background && (string.IsNullOrEmpty(language) || language == "zxx")) return 4;
+        if (type == AssetType.Background && (string.IsNullOrEmpty(language) || language == "zxx"))
+        {
+            return 4;
+        }
+
         if (string.Equals(language, preferred, StringComparison.Ordinal))
         {
             return 3;

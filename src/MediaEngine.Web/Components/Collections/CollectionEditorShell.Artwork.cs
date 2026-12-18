@@ -60,7 +60,9 @@ public partial class CollectionEditorShell
     {
         if (_draftPoster is { } poster && await ApiClient.AddArtworkFromUrlAsync("Collection", id,
             new ArtworkFromUrlRequest(poster.Url, "Primary", EntityLabel: _name, SourceAssetType: "CoverArt")) is null)
+        {
             failures.Add("poster");
+        }
     }
 
     private Task OnArtworkSelected(InputFileChangeEventArgs args) => OnArtworkChosenAsync(args.File);
@@ -80,7 +82,11 @@ public partial class CollectionEditorShell
             ShowNotice(L["CollectionEditorShell_CollectionLogosMustBeTransparent"].Value, AppUiTone.Warning);
             return;
         }
-        if (slot == "poster") _draftPoster = null;
+        if (slot == "poster")
+        {
+            _draftPoster = null;
+        }
+
         _artworkFiles[slot] = file;
         _removedArtworkSlots.Remove(slot);
         MarkDirty();

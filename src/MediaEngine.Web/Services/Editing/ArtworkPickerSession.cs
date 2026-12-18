@@ -363,8 +363,15 @@ public sealed class ArtworkPickerSession
         return RunChangeAsync(async () =>
         {
             if (!await _api.SetLogoVisibleAsync(owner, visible))
+            {
                 return FailChange(_api.LastError ?? "Logo visibility could not be saved.");
-            if (owner == _fields.ArtworkEntityId) LogoVisible = visible;
+            }
+
+            if (owner == _fields.ArtworkEntityId)
+            {
+                LogoVisible = visible;
+            }
+
             _changedOwners.Add(owner);
             Applied?.Invoke();
             return true;

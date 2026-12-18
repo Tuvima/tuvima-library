@@ -114,7 +114,9 @@ internal sealed partial class DetailCompositionOrchestrator
             // Reconciliation supplies both Wikidata facts and Wikipedia article extracts.
             if (text == GetValue(values, MetadataFieldConstants.Description)
                 && BuildWikipediaDescriptionAttribution(text, GetValue(values, "wikipedia_url")) is { } article)
+            {
                 return article;
+            }
 
             return new() { SourceName = "Wikidata", SourceUrl = OutsideLinks.Wikidata(GetValue(values, BridgeIdKeys.WikidataQid)) };
         }

@@ -26,11 +26,23 @@ public static class CollectionPositions
                  .GroupBy(m => m.Identity))
         {
             var pair = group.Where(m => MediaTypeParser.Parse(m.Media) is Enums.MediaType.Books or Enums.MediaType.Audiobooks).ToArray();
-            if (pair.Length != 2 || MediaTypeParser.Parse(pair[0].Media) == MediaTypeParser.Parse(pair[1].Media)) continue;
+            if (pair.Length != 2 || MediaTypeParser.Parse(pair[0].Media) == MediaTypeParser.Parse(pair[1].Media))
+            {
+                continue;
+            }
+
             var a = pair[0].Id;
             var b = pair[1].Id;
-            if (!singles.Contains(a) || !singles.Contains(b) || (placed.Contains(a) && placed.Contains(b))) continue;
-            if (placed.Contains(b)) (a, b) = (b, a);
+            if (!singles.Contains(a) || !singles.Contains(b) || (placed.Contains(a) && placed.Contains(b)))
+            {
+                continue;
+            }
+
+            if (placed.Contains(b))
+            {
+                (a, b) = (b, a);
+            }
+
             pairs[a] = b;
             joined.Add(b);
         }

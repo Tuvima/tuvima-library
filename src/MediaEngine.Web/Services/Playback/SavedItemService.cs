@@ -37,7 +37,10 @@ public sealed class SavedItemService(IEngineApiClient apiClient, DashboardSessio
 
     public void RefreshHomeExclusions()
     {
-        lock (_cacheGate) _homeExclusions = null;
+        lock (_cacheGate)
+        {
+            _homeExclusions = null;
+        }
     }
 
     public event Action? Changed;

@@ -72,11 +72,21 @@ public static class ViewDensityFixtures
             var site = sites[n * 37 % sites.Count];
             var date = new DateTimeOffset(2016, 1, 1, 10, 0, 0, TimeSpan.Zero)
                 .AddMonths(n * 17 % 132).AddDays(n % 27).AddMinutes(n);
-            if (n == 0) date = new DateTimeOffset(2024, 2, 29, 14, 0, 0, TimeSpan.Zero);
+            if (n == 0)
+            {
+                date = new DateTimeOffset(2024, 2, 29, 14, 0, 0, TimeSpan.Zero);
+            }
+
             int[] people = n % 11 == 0 ? [] : Enumerable.Range(0, 1 + n % 3)
                 .Select(k => (n + k * 7 + n / 16) % 16).ToArray();
-            yield return (site with { FileName = $"capture-{n:D4}.jpg", CapturedAt = date,
-                Number = n + 1, Width = 800, Height = 480 }, people);
+            yield return (site with
+            {
+                FileName = $"capture-{n:D4}.jpg",
+                CapturedAt = date,
+                Number = n + 1,
+                Width = 800,
+                Height = 480
+            }, people);
         }
     }
 
