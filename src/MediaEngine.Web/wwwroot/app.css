@@ -1156,7 +1156,7 @@ html[data-form-factor="phone"] .layout-shell__brand-link {
 /* Compact top bar for tablets and narrow desktop windows: the logo and the icons take their own width and the labels get
    what is left, with tighter edges and gaps, so nothing sits on top of anything else. MainLayout.razor.css swaps in the
    icon logo and lets the labels scroll inside their column at the same width. */
-@media (max-width: 840px) {
+@media (max-width: 1180px) {
     html:not([data-form-factor="phone"]) .layout-shell__appbar .tl-toolbar {
         --shell-topbar-columns: auto minmax(0, 1fr) auto;
         --shell-topbar-gap: 0.5rem;
@@ -3258,7 +3258,15 @@ button.app-menu-item {
     pointer-events: auto;
 }
 
+.listen-rail__playlist-row .listen-rail__more-menu .app-row-menu__trigger {
+    width: var(--rail-target);
+    height: var(--rail-target);
+    min-width: var(--rail-target);
+    min-height: var(--rail-target);
+}
+
 .listen-rail__playlist-row > .playback-tooltip-owner {
+    display: inline-flex;
     position: absolute;
     inset-block-start: 50%;
     inset-inline-end: 4px;

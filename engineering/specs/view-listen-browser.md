@@ -306,6 +306,8 @@ Those checks cover browser behavior and isolated helpers. They do not establish 
 
 ### Fourth implementation checkpoint
 
+- **View and Listen integration.** Photos and its month index default to images and videos. Documents remain accessible through the explicit filter. A mixed library with 727 images and 29 documents returned exactly 727 timeline items in both directions. On playlist detail, the action menu shares the playlist row and Escape returns focus to its trigger.
+
 - **Uploads.** The signed-in Dashboard session owns one batch. It retains browser file handles across page navigation and streams one file at a time. The report supports cancellation and retry, including retrying gallery membership without resending completed files. Profile changes discard the batch. A browser reload, tab close or expired server circuit ends recovery. In Chromium, a 12-document drop finished after navigation to Photos. Interrupting the connection during a separate 16-document upload and choosing Retry after reconnect added exactly 16 documents.
 - **Permission changes.** After a successful access change, the Engine sends an invalidation signal without account or item identifiers. Each Dashboard reloads authorized data. Reconnecting also refreshes View. In a two-session smoke test, revoking Documents closed an open PDF and removed the results. Restoring permission returned the results without reopening the reader.
 - **Reader and list.** The list shares width calculations with Listen. Columns, density, sort direction and preview width can be saved per profile and saved view in this browser. Narrow layouts hide optional columns. The PDF reader can show a spread or switch to available recognized text. Similar titles compares only loaded documents.

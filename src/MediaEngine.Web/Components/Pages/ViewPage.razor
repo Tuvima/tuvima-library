@@ -165,7 +165,7 @@ else
     private void DeviceChanged() => _ = InvokeAsync(() => { if (!DeviceContext.IsTouch) { _selectMode = false; } StateHasChanged(); });
     // A new profile starts with no chips and no filter: a chip or a kind filter left from the last profile could not be seen, so it could not be switched off.
     private async Task InitializeAsync() { _initializing = true; _addedBy.Clear(); _tags.Clear(); _chips.Clear(); _addedByChoices = []; _tagChoices = []; _filter = "all"; _folder = null; _day = null; _profileId = (await Orchestrator.GetActiveProfileAsync())?.Id; await Workspace.InitializeAsync(); await Workspace.RefreshReadWordsInPhotosAsync(); await LoadFoldersAsync(); await Workspace.LoadGalleriesAsync(); _initializing = false; if (!Workspace.CanViewPhotoTimeline) { _loading = false; return; } _ = LoadOnThisDayAsync(); await Task.WhenAll(LoadAsync(), LoadFilterChoicesAsync()); }
-    private ViewAssetQueryOptions Query(string? cursor = null, DateTimeOffset? anchorBefore = null) => new(Workspace.ScopeKind, Workspace.ScopeProfileId, cursor, EffectiveSearch, _filter switch { "videos" => ["video"], "documents" => ["document"], _ => null }, _filter == "favorites", _filter == "hidden", _filter switch { "archive" => "archived", "trash" => "trashed", _ => "active" }, AnchorBefore: anchorBefore,
+    private ViewAssetQueryOptions Query(string? cursor = null, DateTimeOffset? anchorBefore = null) => new(Workspace.ScopeKind, Workspace.ScopeProfileId, cursor, EffectiveSearch, _filter switch { "videos" => ["video"], "documents" => ["document"], _ => ["image", "video"] }, _filter == "favorites", _filter == "hidden", _filter switch { "archive" => "archived", "trash" => "trashed", _ => "active" }, AnchorBefore: anchorBefore,
         Documents: _tags.Count > 0 ? new ViewDocumentFilterDto(TagIds: _tags.ToList()) : null, AddedBy: _addedBy.Count > 0 ? _addedBy.ToList() : null, Sources: _folder is { } folder ? [folder] : null,
         IncludeMissing: _includeMissing && !string.IsNullOrWhiteSpace(EffectiveSearch), Sort: _filter == "recent" ? "added" : null,
         From: _day is { } day ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : ViewSearchChips.YearRange(_chips).From, To: _day is { } end ? new DateTimeOffset(end.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero) : ViewSearchChips.YearRange(_chips).To);
@@ -182,7 +182,7 @@ else
         var scope = Workspace.ScopeKind;
         var scopeProfile = Workspace.ScopeProfileId;
         var addedBy = scope == ViewScopeKind.Shared
-            ? await ApiClient.GetViewAssetsAddedByAsync(new ViewAssetQueryOptions(scope, scopeProfile))
+            ? await ApiClient.GetViewAssetsAddedByAsync(new ViewAssetQueryOptions(scope, scopeProfile, Kinds: ["image", "video"]))
             : null;
         var catalogue = await ApiClient.GetViewCatalogueAsync(scope, scopeProfile, ["image", "video"]);
         // A chip the Engine no longer lists cannot be switched off, so a choice that has gone is dropped from the filter too.

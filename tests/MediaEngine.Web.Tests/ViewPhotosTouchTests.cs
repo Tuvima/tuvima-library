@@ -302,6 +302,23 @@ public sealed class ViewPhotosTouchTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task PhotosAndItsMonthIndexExcludeDocumentsByDefault()
+    {
+        await UseAsync("desktop", touch: false);
+        var handler = new PhotosHandler([Photo("one")]);
+        RegisterPageServices(handler);
+        var cut = Render<ViewPage>();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("article.view-tile")));
+
+        foreach (var path in new[] { "/view/assets", "/view/assets/timeline-index" })
+        {
+            var request = handler.AssetQueries.First(uri => uri.AbsolutePath == path);
+            var kinds = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.Query)["kind"];
+            Assert.Equal("image,video", kinds.ToString());
+        }
+    }
+
+    [Fact]
     public async Task ConfirmingArchiveAfterTheSelectionWasClearedDoesNothingAndReportsNoSuccess()
     {
         await UseAsync("desktop", touch: false);
@@ -578,10 +595,12 @@ public sealed class ViewPhotosTouchTests : AsyncBunitContext
 
         /// <summary>Every request the page made, as "METHOD /path".</summary>
         public IReadOnlyCollection<string> Requests => _requests;
+        public System.Collections.Concurrent.ConcurrentQueue<Uri> AssetQueries { get; } = new();
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             _requests.Enqueue($"{request.Method} {request.RequestUri!.AbsolutePath}");
+            AssetQueries.Enqueue(request.RequestUri);
             var json = request.RequestUri!.AbsolutePath switch
             {
                 "/profiles" => "[]",
