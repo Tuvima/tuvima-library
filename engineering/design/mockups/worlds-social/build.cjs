@@ -6,10 +6,13 @@ const out = path.resolve(process.argv[3] || ".tmp/worlds/Worlds.html");
 const read = (p) => fs.readFileSync(path.join(web, p), "utf8");
 const data = (p, type) =>
     "data:" + type + ";base64," + fs.readFileSync(p).toString("base64");
-async function build() {
+async function build(admin = false) {
+    const dest = admin
+        ? path.join(path.dirname(out), "Worlds-admin.html")
+        : out;
     const { rolldown } = require(path.join(web, "node_modules/rolldown"));
     const bundle = await rolldown({
-        input: path.join(__dirname, "Worlds.jsx"),
+        input: path.join(__dirname, admin ? "Admin.jsx" : "Worlds.jsx"),
         platform: "browser",
         resolve: {
             alias: {
@@ -56,6 +59,10 @@ async function build() {
         .replaceAll("ship.webp", () =>
             data(path.join(__dirname, "ship.webp"), "image/webp"),
         );
+    for (const file of ["panels.webp", "portraits.webp"]) {
+        const url = data(path.join(__dirname, file), "image/webp");
+        css = css.replaceAll(file, () => url);
+    }
     const js = output[0].code
         .replaceAll("/tuvima-logo-mark.svg", () =>
             data(
@@ -66,8 +73,10 @@ async function build() {
         .replaceAll("</script", "<\\/script");
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(
-        out,
-        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Worlds · The Expanse — Social preview</title><style>' +
+        dest,
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Worlds · ' +
+            (admin ? "Administration" : "The Expanse") +
+            " — Social preview</title><style>" +
             css +
             "\n/*" +
             [
@@ -83,9 +92,11 @@ async function build() {
             js +
             "</script></body></html>",
     );
-    console.log(out);
+    console.log(dest);
 }
-build().catch((e) => {
-    console.error(e);
-    process.exitCode = 1;
-});
+build()
+    .then(() => build(true))
+    .catch((e) => {
+        console.error(e);
+        process.exitCode = 1;
+    });
