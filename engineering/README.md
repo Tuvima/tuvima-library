@@ -25,7 +25,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 
 | Spec | Status |
 |---|---|
-| [World Builder, collections and the phone companion](specs/universe-detail-and-phone-companion.md) | Draft for product review (v12). Local building and optional Whisper at launch, free contribution pilot and later Tuvima+ delivery. [Contributor launch and budget](handoffs/world-contributor-launch.md) · [Editor preview](design/mockups/world-builder/README.md) · [Provider handoff](handoffs/library-services-provider-access.md) |
+| [World Builder, collections and the phone companion](specs/universe-detail-and-phone-companion.md) | Draft for product review (v13). Local building and optional Whisper at launch, voluntary intake and subscriber-only curated Worlds. [Contributor launch and budget](handoffs/world-contributor-launch.md) · [Editor preview](design/mockups/world-builder/README.md) · [Provider handoff](handoffs/library-services-provider-access.md) |
 | [Spec: View and Listen implementation plan (Documents, Photos, People, Places, galleries, playlists and shared controls)](specs/view-listen-browser.md) | Draft (v1, 2026-12-16) |
 | [Settings review and server activity plan](specs/settings-and-server-activity-review.md) | Implemented (v4, 2026-12-13). Personal and household settings, live sessions, usage and performance. Field checks pending. [Guided mocks](../design/mockups/settings-and-server-activity.html) |
 | [Ingestion reliability and speed across Tuvima Library and Tuvima.Wikidata](specs/ingestion-reliability-and-speed.md) | In progress (v3, 2026-12-12). Wikidata 3.14.0 published. Includes implementation models, measured lookup timings and remaining Library acceptance checks. |
