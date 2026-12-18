@@ -131,6 +131,7 @@ jobs:
         if: github.ref_type == 'tag' && vars.PROVIDER_RELEASE_TAG == github.ref_name
         shell: pwsh
         env:
+          APPROVED_TAG: ${{ vars.PROVIDER_RELEASE_TAG }}
           RELEASE_TMDB_API_KEY: ${{ secrets.RELEASE_TMDB_API_KEY }}
           RELEASE_TVDB_API_KEY: ${{ secrets.RELEASE_TVDB_API_KEY }}
           RELEASE_FANART_TV_API_KEY: ${{ secrets.RELEASE_FANART_TV_API_KEY }}

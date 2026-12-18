@@ -14,6 +14,14 @@ function Expect-Rejection([string]$Json) {
 }
 try {
     $env:RELEASE_TMDB_API_KEY = 'synthetic-movie'
+    $env:APPROVED_TAG = 'v1.2.3-rc1'
+    $env:GITHUB_REF_TYPE = 'tag'
+    $env:GITHUB_REF_NAME = 'v1.2.3-RC1'
+    Expect-Rejection '{"windows":["tmdb"],"docker":[]}'
+    $env:GITHUB_REF_NAME = $env:APPROVED_TAG
+    $env:GITHUB_REF_TYPE = 'branch'
+    Expect-Rejection '{"windows":["tmdb"],"docker":[]}'
+    $env:GITHUB_REF_TYPE = 'tag'
     $env:RELEASE_TVDB_API_KEY = 'synthetic-series'
     $env:RELEASE_FANART_TV_API_KEY = 'synthetic-art'
     '{"windows":[],"docker":[]}' | Set-Content $policy

@@ -5,6 +5,11 @@ param(
     [string]$Policy = "$PSScriptRoot/../provider-release.json"
 )
 $ErrorActionPreference = 'Stop'
+# Actions expressions compare strings case-insensitively. Require the exact tag here.
+if ($env:GITHUB_REF_TYPE -cne 'tag' -or $env:GITHUB_REF_NAME -cne $env:APPROVED_TAG -or
+    $env:APPROVED_TAG -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?$') {
+    throw 'This ref is not the approved release tag.'
+}
 $rules = Get-Content -Raw -LiteralPath $Policy | ConvertFrom-Json -AsHashtable
 if ($rules.Count -ne 2 -or $rules.windows -isnot [array] -or $rules.docker -isnot [array]) {
     throw 'Invalid provider release policy.'
