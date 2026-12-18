@@ -115,6 +115,36 @@ public sealed class ImportPanelTests : AsyncBunitContext
     }
 
     [Fact]
+    public void MigrationDrop_DisplaysThePreviewWithoutAnApplyAction()
+    {
+        _answers["local.plex.json"] = new ImportPreviewDto
+        {
+            Kind = ImportKinds.MigrationPreview,
+            Recognised = true,
+            Heading = "Plex migration",
+            Facts = [new ImportFactDto("Resume positions", "1")],
+            CanApply = false,
+        };
+        var cut = Render<ImportPanel>(parameters => parameters.Add(panel => panel.ShowPaste, true));
+        Assert.Contains(".plex.json", cut.Markup);
+        Assert.Contains(".jellyfin.json", cut.Markup);
+        Choose(cut, "local.plex.json");
+        cut.WaitForAssertion(() => Assert.Contains("Resume positions", cut.Find("[data-import-frame]").TextContent));
+        Assert.Empty(cut.FindAll("[data-import-frame] button"));
+        Assert.Empty(_applied);
+    }
+
+    [Fact]
+    public void ListOnlyPanel_DoesNotOfferMigration()
+    {
+        var cut = Render<ImportPanel>(parameters => parameters
+            .Add(panel => panel.ShowPaste, true)
+            .Add(panel => panel.AllowedKinds, new[] { ImportKinds.CollectionList }));
+        Assert.DoesNotContain(".plex.json", cut.Markup);
+        Assert.DoesNotContain(".jellyfin.json", cut.Markup);
+    }
+
+    [Fact]
     public void ThePanel_SaysFilesStayOnThisMachine()
     {
         var cut = Render<ImportPanel>();

@@ -1,0 +1,17 @@
+{
+  "format": "tuvima-migration-preview-v1",
+  "origin": "cloud",
+  "profiles": [
+    { "id": "sample-a", "name": "Sam", "email": "shared@example.invalid" },
+    { "id": "sample-b", "name": "Sam", "email": "shared@example.invalid" },
+    { "id": "sample-c", "name": "Sam" }
+  ],
+  "sourceUser": "sample-c",
+  "response": {
+    "MediaContainer": {
+      "Metadata": [
+        { "ratingKey": "11", "type": "movie", "title": "A1", "viewCount": 1, "Guid": [{ "id": "imdb://tt9900001" }] }
+      ]
+    }
+  }
+}

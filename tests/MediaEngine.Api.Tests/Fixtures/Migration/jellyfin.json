@@ -1,0 +1,18 @@
+{
+  "format": "tuvima-migration-preview-v1",
+  "sourceUser": "sample-a",
+  "Items": [
+    { "sourceUser": "sample-a", "Id": "1", "Type": "Movie", "Name": "A1", "ProviderIds": { "Imdb": "tt9900001" } },
+    { "sourceUser": "sample-a", "Id": "2", "Type": "Movie", "Name": "B1", "Path": "/Films/B1 [tmdbid-9900002]/B1.mkv" },
+    { "sourceUser": "sample-a", "Id": "3", "Type": "Episode", "Name": "Opening", "order": "aired", "ParentIndexNumber": 1, "IndexNumber": 1 },
+    { "sourceUser": "sample-a", "Id": "4", "Type": "Episode", "Name": "Opening", "order": "DVD", "ParentIndexNumber": 1, "IndexNumber": 2 },
+    { "sourceUser": "sample-a", "Id": "5", "Type": "Episode", "Name": "Opening", "order": "absolute", "IndexNumber": 15 },
+    { "sourceUser": "sample-a", "Id": "6", "Type": "Episode", "Name": "Special", "ParentIndexNumber": 0, "IndexNumber": 1 },
+    { "sourceUser": "sample-a", "Id": "7", "Type": "Episode", "Path": "/Series/Sample/Season 1/Disc 1/S01E02-E03.mkv", "IndexNumber": 2, "IndexNumberEnd": 3 },
+    { "sourceUser": "sample-a", "Id": "8", "Type": "AudioBook", "Name": "A Quiet Orbit", "isbn": "978-0-306-40615-7", "language": "en", "narrator": "Nora" },
+    { "sourceUser": "sample-a", "Id": "9", "Type": "AudioBook", "Name": "A Quiet Orbit", "isbn": "9780306406157", "language": "de", "narrator": "Mira" },
+    { "sourceUser": "sample-a", "Id": "10", "Type": "Book", "Name": "A Quiet Orbit", "isbn": "9780306406158" },
+    { "sourceUser": "sample-a", "Id": "11", "Type": "Audio", "Name": "Song" },
+    { "sourceUser": "sample-a", "Id": "12", "Type": "Movie", "Name": "Vault source title", "vault": true }
+  ]
+}
