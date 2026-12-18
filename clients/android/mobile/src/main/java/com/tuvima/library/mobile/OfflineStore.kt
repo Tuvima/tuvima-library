@@ -58,9 +58,13 @@ internal class OfflineStore(val root: File) {
     fun localMedia(assetId: String, nowMs: Long): DownloadRecord? {
         val held = record(assetId) ?: return null
         if (held.kind != OfflineKind.Variant || !held.isComplete || OfflineLogic.isExpired(held, nowMs)) return null
-        val file = File(held.filePath ?: return null)
-        if (file.parentFile != File(root, "media") || !file.isFile || !file.canRead()) return null
-        return held.takeIf { it.totalBytes > 0 && file.length() == it.totalBytes }
+        return held.takeIf { it.totalBytes > 0 && mediaLength(it) == it.totalBytes }
+    }
+
+    private fun mediaLength(record: DownloadRecord): Long {
+        val file = File(record.filePath ?: return 0L)
+        if (file.parentFile != File(root, "media") || !file.isFile || !file.canRead()) return 0L
+        return file.length()
     }
 
     /** Check once on entering Downloads, off the UI thread. Offer Retry for an incomplete copy.
@@ -68,9 +72,14 @@ internal class OfflineStore(val root: File) {
     fun checkStoredMedia(nowMs: Long) {
         for (held in snapshot()) {
             if (held.kind != OfflineKind.Variant || !held.isComplete || OfflineLogic.isExpired(held, nowMs)) continue
-            if (localMedia(held.assetId, nowMs) != null) continue
+            val length = mediaLength(held)
+            if (length > 0 && length == held.totalBytes) continue
             updateTransient(held.assetId) {
-                if (it != held) it else it.copy(state = DownloadState.Failed, error = "The saved file is missing or incomplete.")
+                if (it != held) it else it.copy(
+                    state = DownloadState.Failed,
+                    bytesDone = length.takeIf { bytes -> bytes < held.totalBytes } ?: 0L,
+                    error = "The saved file is missing or incomplete.",
+                )
             }
         }
     }
@@ -257,9 +266,11 @@ internal class OfflineStore(val root: File) {
         tracks: List<Pair<SubtitleTrack, ByteArray>>,
         capBytes: Long,
     ): List<OfflineSubtitle> {
-        if (tracks.isEmpty()) return emptyList()
         val media = File(record.filePath ?: return emptyList())
         if (media.parentFile != File(root, "media")) return emptyList()
+        // A retry can return fewer tracks or none. Leave no unindexed slots from the previous attempt.
+        if (media.extension == "mp4") deleteSubtitles(media)
+        if (tracks.isEmpty()) return emptyList()
         val others = snapshot().filterNot { it.assetId == record.assetId }
         var committed = OfflineLogic.committedBytes(others) + media.length()
         val reserved = OfflineStorageLogic.stillToCome(others, record.assetId)
@@ -296,13 +307,15 @@ internal class OfflineStore(val root: File) {
     /** Where the 2048 px preview of a kept photo is stored. */
     fun photoFile(itemId: String): File = File(File(root, "photos"), "$itemId.jpg")
 
+    private fun deleteSubtitles(media: File) {
+        repeat(OfflineSubtitles.MAX_TRACKS) { slot -> subtitleFile(media, slot).delete() }
+    }
+
     /** Remove the media and its text tracks together, also when replacing the variant. */
     fun deleteMedia(record: DownloadRecord) {
         record.filePath?.let {
             val media = File(it)
-            if (media.parentFile == File(root, "media")) {
-                repeat(OfflineSubtitles.MAX_TRACKS) { slot -> subtitleFile(media, slot).delete() }
-            }
+            if (media.parentFile == File(root, "media")) deleteSubtitles(media)
             media.delete()
         }
     }

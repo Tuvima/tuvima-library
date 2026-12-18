@@ -128,8 +128,12 @@ class OfflineStoreTest {
         val checked = OfflineStore(root)
         checked.checkStoredMedia(100_000L)
         assertEquals(DownloadState.Failed, checked.record("book")!!.state)
+        assertEquals(8L, checked.record("book")!!.bytesDone)
         assertTrue(file.delete())
         assertNull(local())
+        val missing = OfflineStore(root)
+        missing.checkStoredMedia(100_000L)
+        assertEquals(0L, missing.record("book")!!.bytesDone)
     }
 
     @Test
@@ -188,6 +192,10 @@ class OfflineStoreTest {
         file.writeText("WEBVTT")
         assertTrue(reopened.localSubtitles(record).isEmpty())
         assertEquals(record, reopened.localMedia("book", 101_000L))
+        assertTrue(reopened.saveSubtitles(record, emptyList(), total).isEmpty())
+        assertFalse(file.exists())
+        assertEquals(record.subtitles, reopened.saveSubtitles(record, tracks, total))
+        assertTrue(file.exists())
         reopened.deleteFiles(record)
         assertFalse(file.exists())
     }
