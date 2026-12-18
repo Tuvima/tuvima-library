@@ -16,15 +16,19 @@ public sealed partial class ConnectedTasks(AiRoutingRepository store, IAiFeature
 {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Guid> _positions = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private sealed record DescriptionInput(
+        [property: System.Text.Json.Serialization.JsonPropertyName("category")] string Category,
+        [property: System.Text.Json.Serialization.JsonPropertyName("description")] string Description);
+
     private static readonly string[] Lists = ["themes", "mood", "content_warnings", "contributors"];
     private static readonly string[] Scalars = ["tldr", "setting", "time_period", "audience", "pace"];
 
     private static (string Instruction, string[] Fields) Contract(string task) => task switch
     {
         "DescriptionIntelligence" => ("Extract themes, mood, warnings, setting, era, audience, pace and a short factual summary. Use empty values for missing facts.", ["themes", "mood", "content_warnings", .. Scalars]),
-        "Contributors" => ("Extract the explicitly named author, if present. Return one item like Jane Doe | author or an empty list. Never invent a name.", ["contributors"]),
+        "Contributors" => ("Extract only explicitly credited contributors. Use Name | role with author, writer, director, narrator or illustrator. If uncertain return an empty list. Never invent a name.", ["contributors"]),
         "SeriesAlignment" => ("Suggest the main series position as a decimal string only if known. Use an empty string when ambiguous or missing. Never infer from display order.", ["position"]),
-        "TasteSummary" => ("Write one short sentence in second person about these preferences. Do not invent titles or personal details.", ["summary"]),
+        "TasteSummary" => ("Write one short sentence in second person. Mention only preferences explicitly present. Ignore empty lists entirely. Never infer a lack of preference or invent personal details.", ["summary"]),
         "SmartLabeling" => ("Extract the exact title from the supplied words, removing release noise. Use an empty string if uncertain.", ["title"]),
         "TypeLogic" => ("Classify as Movies, TV, Music, Audiobooks, Books, Comics or Unknown. Abstain if uncertain.", ["mediaType"]),
         _ => throw new ArgumentException(nameof(task))
@@ -72,6 +76,10 @@ public sealed partial class ConnectedTasks(AiRoutingRepository store, IAiFeature
         try
         {
             var (instruction, fields) = Contract(task);
+            if (task == "Contributors" && input is DescriptionInput { Category: "Books" or "Book" })
+            {
+                instruction = "Extract the explicitly named author, if present. Return one item like Jane Doe | author or an empty list. Never invent a name.";
+            }
             object word = new { type = "string" };
             object Field(string key) => key switch
             {
@@ -161,7 +169,7 @@ public sealed partial class ConnectedTasks(AiRoutingRepository store, IAiFeature
             }
 
             var guard = new MoodGuard(binding.Setting.Generation, Guid.Parse(binding.Destination), item.Work, item.Claim, item.Library, item.Text, task, item.Series);
-            object input = series ? new { title = item.Text, series = item.Series } : new { category = mediaType.ToString(), description = item.Text[..Math.Min(1500, item.Text.Length)] };
+            object input = series ? new { title = item.Text, series = item.Series } : new DescriptionInput(mediaType.ToString(), item.Text[..Math.Min(1500, item.Text.Length)]);
             var feature = series ? AiFeatureKeys.SeriesAlignment : task == "Contributors" ? "contributor_suggestions" : AiFeatureKeys.DescriptionIntelligence;
             var previous = await persistence.GetAiFeatureStateAsync(item.Work, feature, ct);
             if (previous?.CanAttempt(DateTimeOffset.UtcNow) == false)

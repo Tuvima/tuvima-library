@@ -89,7 +89,7 @@ internal static class AiFeaturePluginManifests
         OnFailure = "skip_and_retry",
         Notify = "quiet",
         Requires = [new PluginRequirement { Kind = "local_ai", Id = aiRole, Optional = true }],
-        HostInferenceDisclosure = "Library only shares approved task inputs with a selected AI service after separate approval. Check AI connection for the fields.",
+        HostInferenceDisclosure = "Review the fields under AI connection before allowing a task to send data.",
         Stores = new PluginStores { SavedOutput = savedOutput, OnRemoval = "keep" },
         Changelog = changelog,
     };

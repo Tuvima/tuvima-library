@@ -327,7 +327,7 @@ internal static class ApprovalStatementBuilder
         ArgumentNullException.ThrowIfNull(manifest);
         if (manifest.Declaration?.HostInferenceDisclosure != null)
         {
-            return manifest.Declaration.HostInferenceDisclosure;
+            return "the model server you approve separately for each task. " + manifest.Declaration.HostInferenceDisclosure;
         }
 
         if (!manifest.Permissions.Any(IsNetworkHttp))
