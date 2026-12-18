@@ -268,6 +268,45 @@ function test(name, fn) { tests.push([name, fn]); }
     }
   });
 
+  test('the visible and accessible finish time clear on pause and buffering, and update on rate changes', async () => {
+    const { api, player } = window.TV;
+    const manifest = api.manifest;
+    const heartbeat = api.heartbeat;
+    api.manifest = async () => ({ recommendedDelivery: 'hls', hlsStatus: 'ready', hlsUrl: '/sample.m3u8' });
+    api.heartbeat = async () => {};
+    window.Hls = { isSupported: () => false };
+    const screen = player.open({ assetId: 'one', restart: true });
+    try {
+      await tick();
+      const video = bodyNode.all().find((n) => n.tagName === 'VIDEO');
+      const seek = bodyNode.all().find((n) => n.getAttribute('data-key') === 'seek');
+      const right = bodyNode.querySelector('.player-time.right');
+      const fire = (event) => video.listeners[event].forEach((fn) => fn({}));
+      Object.assign(video, { currentTime: 60, duration: 3660, playbackRate: 1, paused: false });
+      fire('playing');
+      const normal = right.textContent;
+      assert.match(normal, /Ends around/);
+      assert.ok(seek.getAttribute('aria-label').includes(normal));
+      video.playbackRate = 2;
+      fire('ratechange');
+      assert.notStrictEqual(right.textContent, normal);
+      assert.match(right.textContent, /Ends around/);
+      fire('waiting');
+      assert.doesNotMatch(right.textContent, /Ends around/);
+      fire('playing');
+      assert.match(right.textContent, /Ends around/);
+      video.paused = true;
+      fire('pause');
+      assert.doesNotMatch(seek.getAttribute('aria-label'), /Ends around/);
+      assert.doesNotMatch(right.textContent, /Ends around/);
+    } finally {
+      screen.close();
+      api.manifest = manifest;
+      api.heartbeat = heartbeat;
+      delete window.Hls;
+    }
+  });
+
   let failed = 0;
   const queue = tests.slice();
   // The tests above register inside this async block; run them in order now.

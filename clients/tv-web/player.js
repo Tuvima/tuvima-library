@@ -118,6 +118,7 @@
     var seek = el('div', 'seek focusable');
     seek.setAttribute('tabindex', '-1');
     seek.setAttribute('data-key', 'seek');
+    seek.setAttribute('role', 'button');
     var seekFill = el('div', 'seek-fill');
     seek.appendChild(seekFill);
     var timeEnd = el('span', 'player-time right', '');
@@ -284,13 +285,37 @@
       TV.nav.focus(state.transport['play-pause'] || seek);
     }
 
+    var finishKey = '';
+    var finishLabel = '';
     function updateProgress() {
       var duration = video.duration;
       var position = video.currentTime || 0;
       state.lastPosition = position;
       seekFill.style.width = (isFinite(duration) && duration > 0 ? Math.min(100, position / duration * 100) : 0) + '%';
-      timeNow.textContent = L.formatTime(position);
-      timeEnd.textContent = L.timeLeft(position, isFinite(duration) ? duration : 0);
+      var now = Date.now();
+      var manifest = state.manifest || {};
+      // A growing playlist describes only the part encoded so far.
+      var length = manifest.hlsStatus === 'streaming' ? manifest.durationSeconds : lengthSeconds();
+      var end = L.finishTime(now, position, length, video.playbackRate,
+        state.started && !state.buffering && !video.paused && !video.seeking && !video.ended);
+      var key = end === null ? '' : Math.floor(now / 60000) + '/' + Math.floor(end / 60000);
+      if (key !== finishKey) {
+        finishKey = key;
+        finishLabel = '';
+        if (key) {
+          var date = new Date(end);
+          var day = date.toDateString() === new Date(now).toDateString() ? '' : date.toLocaleDateString() + ' ';
+          finishLabel = 'Ends around ' + day + date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        }
+      }
+      var elapsed = L.formatTime(position);
+      var left = L.timeLeft(position, isFinite(length) ? length : 0);
+      var right = [left, finishLabel].filter(Boolean).join(L.SEP);
+      if (timeNow.textContent !== elapsed || timeEnd.textContent !== right || !seek.getAttribute('aria-label')) {
+        timeNow.textContent = elapsed;
+        timeEnd.textContent = right;
+        seek.setAttribute('aria-label', ['Timeline', elapsed, right].filter(Boolean).join(', '));
+      }
       if (state.tickDuration !== lengthSeconds()) { paintTicks(); }
       if (state.panel.open === 'lyrics') { paintLyricsActive(); }
       if (state.panel.open === 'bookmarks' && state.bm.add) {
@@ -1188,7 +1213,7 @@
 
     function renderInformation() {
       var frame = panelFrame(W.playbackInformation, { back: true });
-      L.playbackInfoLines(state.manifest).forEach(function (line) {
+      L.playbackInfoLines(state.manifest, video.videoHeight).forEach(function (line) {
         var row = el('div', 'info-row');
         row.appendChild(el('span', 'info-label', line.label));
         row.appendChild(el('span', 'info-value', line.value));
@@ -1543,13 +1568,16 @@
 
     /* ---- video events ---- */
 
-    video.addEventListener('timeupdate', updateProgress);
+    ['timeupdate', 'ratechange', 'seeking', 'seeked', 'pause', 'ended'].forEach(function (event) {
+      video.addEventListener(event, updateProgress);
+    });
     video.addEventListener('loadedmetadata', function () { paintDetails(); updateProgress(); });
     video.addEventListener('durationchange', function () { paintDetails(); updateProgress(); });
     video.addEventListener('playing', function () {
       if (!state.started && TV.perf) { TV.perf.playbackStarted(); }
       state.started = true;
       state.buffering = false;
+      updateProgress();
       if (watch) { state.ended = false; } // the room may seek back after the film ended
       showStatus('');
       if (Math.abs(video.playbackRate - state.speed) > 0.001) { video.playbackRate = state.speed; }
@@ -1564,7 +1592,7 @@
       if (!state.closed) { beat(false, false); }
     });
     video.addEventListener('play', function () { paintTransport(); paintPausedClass(); });
-    video.addEventListener('waiting', function () { state.buffering = true; showStatus('Buffering...'); });
+    video.addEventListener('waiting', function () { state.buffering = true; updateProgress(); showStatus('Buffering...'); });
     video.addEventListener('seeked', function () { beat(false, false); });
     video.addEventListener('error', function () {
       if (!state.hls) { fail('Playback stopped: the video could not be played.'); }
