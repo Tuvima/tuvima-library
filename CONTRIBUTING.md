@@ -83,6 +83,17 @@ docker build -t tuvima-test .
 
 Do not change native runtime filtering just to make local verification pass. Keep generated QA output under ignored `.tmp/`. Capture relevant visual evidence for presentation changes; do not commit review screenshots.
 
+### Live provider checks
+
+The weekly [Live Provider Integration workflow](.github/workflows/provider-integration.yml) checks Apple Books and TMDB. Each failed test keeps its failing status. Look in the job summary for the reason before changing the adapter.
+
+- **Configuration or access** — check that the provider environment supplies the TMDB credential. HTTP 401 or 403 can also mean the service refused access.
+- **Provider response** — HTTP 420 or 429 indicates throttling. A 5xx response indicates a server error. Neither verifies the expected data.
+- **Transport** — check connectivity and timeouts. The cause could be local or remote.
+- **Possible regression** — investigate the request, parsing and expected claims. Mixed or unknown errors stay in this group even when another check reports a provider outage.
+
+An incomplete report needs investigation. Cover art downloads remain optional diagnostics. To test the report without credentials or network calls, run `node --test tests/build/provider-report.test.mjs` with PowerShell 7 on the path.
+
 ## Change documentation
 
 The public documentation lives in the [tuvima-docs](https://github.com/Tuvima/tuvima-docs) repository and is published at [docs.tuvima.com](https://docs.tuvima.com/). Read [Writing documentation](https://docs.tuvima.com/products/library/develop/writing-docs/) before you edit a page.
