@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0119 ai_connections).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0120 ai_task_routes).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -150,7 +150,7 @@ CREATE TABLE ai_mood_attempts (
     duration_ms INTEGER NOT NULL DEFAULT 0,
     source_claim BLOB NOT NULL,
     model TEXT NOT NULL
-);
+, task TEXT NOT NULL DEFAULT 'mood', result TEXT);
 
 CREATE TABLE ai_routing (
     singleton INTEGER PRIMARY KEY CHECK (singleton=1),
@@ -161,7 +161,7 @@ CREATE TABLE ai_routing (
     route_revision INTEGER NOT NULL DEFAULT 0,
     since_utc TEXT NOT NULL DEFAULT '',
     cursor_id BLOB
-);
+, task_routes TEXT NOT NULL DEFAULT '{}');
 
 CREATE TABLE ai_service_access (
     service_id BLOB PRIMARY KEY NOT NULL REFERENCES ai_services(id) ON DELETE CASCADE,

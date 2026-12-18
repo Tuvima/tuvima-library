@@ -104,7 +104,7 @@ Watch Together chat goes through Tuvima Social. Messages are not end-to-end encr
 - No Tuvima account or subscription is required. Playback diagnostics stay on your server.
 - In **Settings → Server → Activity**, administrators can inspect live playback, conversion load and library jobs. **History** keeps up to 30 days of new diagnostic intervals. Choose 1 day, 7 days or Off to keep less. Turning collection off clears these intervals and leaves personal activity intact.
 - Online metadata, artwork, lyrics and subtitle services are contacted only when they are configured and needed.
-- Optional local AI improves matching and descriptions entirely on your hardware.
+- Optional built-in AI runs on your machine. You can also approve selected tasks for a model server on your own computer or private network. Review each plugin’s data sharing before enabling it.
 - Uncertain matches are shown to you, never silently treated as correct.
 
 Some features, such as maps in View, can load data from the internet. [Privacy and local-first behavior](https://docs.tuvima.com/products/library/explanation/privacy-local-first/) explains exactly what connects where.

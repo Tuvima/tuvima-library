@@ -23,8 +23,12 @@ public sealed record TasteItemDto(
     [property: JsonPropertyName("source")] string Source);
 
 /// <summary>One person's taste with their removals and additions already applied.</summary>
+public sealed record GenerateTasteRequest(string Approval);
+
 public sealed class TastePersonDto
 {
+    [JsonPropertyName("summary_approval")] public string? SummaryApproval { get; set; }
+    [JsonPropertyName("summary_preview")] public string? SummaryPreview { get; set; }
     [JsonPropertyName("profile_id")]
     public string ProfileId { get; set; } = string.Empty;
 

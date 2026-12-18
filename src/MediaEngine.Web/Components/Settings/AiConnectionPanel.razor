@@ -22,10 +22,17 @@
                         {
                             <div><AppLink Href="/settings/ai">@L["AiRoute_Default"]</AppLink></div>
                         }
+                        <details>
+                            <summary>Used by @(Tasks.Count(t=>t.Target(state.LibraryDefault)==id)+(Effective==id?1:0)) tasks</summary>
+                        @foreach (var t in Tasks.Where(t => t.Target(state.LibraryDefault) == id))
+                        {
+                            <div><AppLink Href="@($"/settings/plugins/{Owner(t.TaskId)}")">@Label(t.TaskId) · @(t.Choice == "inherit" ? "Default" : "Override")</AppLink></div>
+                        }
                         @if (Effective == id)
                         {
                             <AppLink Href="@PluginPath">@L["AiRoute_By", state.MoodChoice == "inherit" ? L["AiRoute_Inherited"].Value : L["AiRoute_Override"].Value]</AppLink>
                         }
+                        </details>
                     </div>
                     <AppButton Label="@L["AiRoute_Manage"].Value" Disabled="_busy" OnClick="@(() => Open(service))" />
                 </div>
@@ -62,12 +69,14 @@
         }
         else if (Mode == "plugin")
         {
+            @if (ShowMood)
+            {
             <p>@L["AiRoute_MoodStatus", Display(state.MoodChoice), !state.PluginEnabled ? L["AiRoute_Paused"].Value : Status]</p>
             <details>
                 <summary>@L["AiRoute_Customize"]</summary>
                 <div class="ai-form">
                     <AppSelect Label="@L["AiRoute_Mood"].Value" Value="@_choice" ValueChanged="Choose" Options="@Choices" />
-                    <AppCheckbox Label="@L["AiRoute_Analysis"].Value" @bind-Value="_analysis" />
+
                     @if (External)
                     {
                         <AppCheckbox Label="@L["AiRoute_Existing"].Value" Value="_existing" ValueChanged="@((bool value) => { _existing = value; _approved = false; })" />
@@ -76,6 +85,11 @@
                     <SettingsSaveBar Saving="_busy" Disabled="@(External && !_approved)" OnSave="Save" />
                 </div>
             </details>
+            }
+            @foreach(var t in Tasks.Where(t=>Owner(t.TaskId)==PluginId))
+            {
+                <TaskConnectionEditor @key="t" Setting="t" Title="@Label(t.TaskId)" State="state" Choices="Choices" DisplayName="@Display(t.Choice)" Busy="_busy" Save="Execute" />
+            }
         }
         else
         {
@@ -84,12 +98,21 @@
             @if (_choice != state.LibraryDefault)
             {
                 <p>@(state.MoodChoice == "inherit" ? L["AiRoute_Impact", Display(_choice)] : L["AiRoute_Unchanged"])</p>
+                @foreach(var t in Tasks.Where(t=>t.Choice=="inherit"))
+                {
+                    <div>@Label(t.TaskId) → @Display(_choice) @(Guid.TryParse(_choice,out _) ? "· Approve in plugin" : "")</div>
+                }
                 @if (External) { @Approval() }
                 <SettingsSaveBar Saving="_busy" Disabled="@(External && !_approved)" OnSave="Save" />
             }
             <AppLink Href="/settings/connections?from=ai">@(state.Services.Count == 0 ? L["AiRoute_Add"] : L["AiRoute_Services"]) →</AppLink>
             @if (state.Services.Count > 0)
             {
+                <h3>@L["AiRoute_ConnectedUsage"]</h3>
+                @foreach(var t in Tasks.Where(t=>t.Requests>0))
+                {
+                    <div class="ai-row"><strong>@Label(t.TaskId)</strong><span>@L["AiRoute_Recent", t.Completed, t.Requests]</span></div>
+                }
                 <h3>@L["AiRoute_Usage"]</h3>
                 @foreach (var service in state.Services)
                 {
@@ -115,6 +138,16 @@
 </section>
 
 @code {
+    [Parameter] public bool ShowMood { get; set; } = true;
+    [Parameter] public string PluginId { get; set; } = AiTaskOwners.Owner("DescriptionIntelligence");
+    private IReadOnlyList<AiTaskSetting> Tasks => _state?.Tasks ?? [];
+    private static string Owner(string id) => AiTaskOwners.Owner(id);
+    private string Label(string id) => id switch
+    {
+        "SeriesAlignment"=>"Series order", "TasteSummary"=>"Taste summary",
+        "SmartLabeling"=>"Identify titles", "TypeLogic"=>"Identify media types",
+        "Contributors"=>"Contributor suggestions", _=>L["AiRoute_Analysis"].Value
+    };
     [Parameter] public string Mode { get; set; } = "default";
     [Parameter] public EventCallback Changed { get; set; }
     private const string PluginPath = "/settings/plugins/tuvima.ai-description-insights";

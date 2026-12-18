@@ -229,7 +229,7 @@ public sealed partial class AiFeaturePluginTests
         var store = new AiRoutingRepository(db);
         var client = new LmStudioClient();
         var secrets = new NoSecrets();
-        var service = new AiRoutingService(store, secrets, client, _switches);
+        var service = new AiRoutingService(store, secrets, client, _switches, _loader);
         var library = Guid.NewGuid().ToString();
         _loader.SaveLibraries(new LibrariesConfiguration { StorageLocations = [new() { Id = "media", Label = "Media", Path = Path.Combine(_root, "library"), AllowWrite = true }], Libraries = [new() { Id = library, Name = "Books", Category = "Books" }] });
         var work = Seed(db, library, "A space adventure");
