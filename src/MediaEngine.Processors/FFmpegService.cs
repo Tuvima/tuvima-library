@@ -146,6 +146,18 @@ public sealed class FFmpegService : IFFmpegService
         return await RunProcessAsync(installation.FfmpegPath!, arguments, ct).ConfigureAwait(false);
     }
 
+    public Task<(int ExitCode, string Output, string Error)> RunBackgroundAsync(
+        IReadOnlyList<string> arguments, CancellationToken ct = default)
+    {
+        var installation = Current;
+        if (!installation.IsAvailable)
+        {
+            throw new InvalidOperationException("FFmpeg is not available.");
+        }
+
+        return RunProcessAsync(installation.FfmpegPath!, arguments, ct, background: true);
+    }
+
     public async Task<(int ExitCode, string Output, string Error)> RunBackgroundAsync(
         string arguments, CancellationToken ct = default)
     {
@@ -536,7 +548,7 @@ public sealed class FFmpegService : IFFmpegService
         .Any(parts => parts.Length >= 2 && string.Equals(parts[1], name, StringComparison.OrdinalIgnoreCase));
 
     private static async Task<(int ExitCode, string Output, string Error)> RunProcessAsync(
-        string binary, IReadOnlyList<string> arguments, CancellationToken ct)
+        string binary, IReadOnlyList<string> arguments, CancellationToken ct, bool background = false)
     {
         var psi = new ProcessStartInfo(binary)
         {
@@ -550,8 +562,17 @@ public sealed class FFmpegService : IFFmpegService
             psi.ArgumentList.Add(argument);
         }
 
+        ct.ThrowIfCancellationRequested();
         using var process = new Process { StartInfo = psi };
         process.Start();
+        if (background)
+        {
+            try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+            {
+                // A short task may already have exited, or the platform may not support priority changes.
+            }
+        }
         var stdoutTask = process.StandardOutput.ReadToEndAsync(ct);
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
         try
@@ -565,6 +586,7 @@ public sealed class FFmpegService : IFFmpegService
                 if (!process.HasExited)
                 {
                     process.Kill(entireProcessTree: true);
+                    await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
                 }
             }
             catch (InvalidOperationException)

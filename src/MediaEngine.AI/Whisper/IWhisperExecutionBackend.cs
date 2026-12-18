@@ -37,7 +37,8 @@ internal sealed class WhisperExecutionBackend(AiSettings settings) : IWhisperExe
         CancellationToken cancellationToken)
     {
         var factory = await GetOrLoadFactoryAsync(modelPath, cancellationToken).ConfigureAwait(false);
-        var builder = factory.CreateBuilder().WithLanguage(language);
+        var builder = factory.CreateBuilder().WithLanguage(language)
+            .WithThreads(Math.Clamp(Environment.ProcessorCount - settings.ReservedCpuCores, 1, 2));
         if (translate)
         {
             builder = builder.WithTranslate();

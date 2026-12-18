@@ -41,6 +41,9 @@ public sealed class AdaptiveHlsService
     private readonly ConcurrentDictionary<Guid, AdaptiveHlsRunInfo> _runs = new();
     /// <summary>Starts that are running now, so a jump to another point can drop the one the same viewer had (seek-past-prepared-stream D3).</summary>
     private readonly ConcurrentDictionary<Guid, RunningStart> _running = new();
+    // Unlike IsServing, this excludes viewers reading finished segments and jobs waiting for a slot.
+    private readonly ConcurrentDictionary<Guid, bool> _pictureEncodes = new();
+    internal bool[] PictureEncodes => _pictureEncodes.Values.ToArray();
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _stopTokens = new();
     private readonly PlaybackStateRepository? _inspection;
     private readonly PlaybackActivityRegistry? _activity;
@@ -466,12 +469,25 @@ public sealed class AdaptiveHlsService
             }
             for (var index = 0; index < renditions.Length; index++)
             {
+                if (!copyVideo)
+                {
+                    _pictureEncodes[package.Id] = false;
+                }
+
                 var rendition = renditions[index];
                 var directory = Path.Combine(staging, $"v{index}");
                 Directory.CreateDirectory(directory);
                 var firstRendition = index == 0;
-                Task Publish() => WriteMasterPlaylistAsync(staging, [rendition], audioTracks.Take(1).ToArray(),
+                async Task Publish()
+                {
+                    await WriteMasterPlaylistAsync(staging, [rendition], audioTracks.Take(1).ToArray(),
                     captionTask.IsCompletedSuccessfully ? captionTask.Result : [], copyVideo, fragmented, copiedFacts, ct);
+                    if (!copyVideo && encoder != "libx264" && hardwareToneMap == toneMapping &&
+                        plan.BurnSubtitleRelativeIndex is null && run.RanOn == PlaybackEncodePlaces.GraphicsCard)
+                    {
+                        _pictureEncodes[package.Id] = true;
+                    }
+                }
                 bool AudioReady() => firstAudio is null || HasPublishedSegment(Path.Combine(staging, "a0"));
 
                 var result = await RunVideoAsync(
@@ -488,6 +504,7 @@ public sealed class AdaptiveHlsService
                     _logger.LogWarning("Graphics card encode failed for {AssetId} ({Reason}); restarting on the processor: {Error}",
                         package.AssetId, reason, Tail(result.Error));
                     encoder = "libx264";
+                    _pictureEncodes[package.Id] = false;
                     run.Encoder = encoder;
                     run.RanOn = PlaybackEncodePlaces.Processor;
                     if (tracked is not null)
@@ -514,6 +531,7 @@ public sealed class AdaptiveHlsService
                 NormalizePlaylist(Path.Combine(directory, "index.m3u8"));
             }
 
+            _pictureEncodes.TryRemove(package.Id, out _);
             var generatedAudio = new List<PlaybackTrackDto>();
             // Audio files beside the video (spec player-conveniences D7) are read from their own file; the film's own tracks from the film.
             var separateAudio = audioTracks.Any(track => track.IsExternal) ? ExternalAudioFinder.Find(asset.FilePathRoot) : [];
@@ -581,6 +599,7 @@ public sealed class AdaptiveHlsService
         finally
         {
             _preparations.TryRemove(package.Id, out _);
+            _pictureEncodes.TryRemove(package.Id, out _);
             _running.TryRemove(package.Id, out _);
             _stopTokens.TryRemove(package.Id, out _);
             _activity?.EndEncode(package.Id);

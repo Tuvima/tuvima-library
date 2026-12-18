@@ -1,0 +1,193 @@
+using Dapper;
+using MediaEngine.Storage.Contracts;
+
+namespace MediaEngine.Storage.Playback;
+
+public sealed record SyncPair(Guid BookId, Guid AudioId, string Revision);
+public sealed record SyncWindow(long StartMs, int Priority);
+
+public sealed class SyncTask
+{
+    public Guid BookId { get; init; }
+    public Guid AudioId { get; init; }
+    public required string Revision { get; init; }
+    public required string BookPath { get; init; }
+    public required string AudioPath { get; init; }
+    public string? Inspection { get; init; }
+    public long DurationMs { get; init; }
+    public long StartMs { get; init; }
+    public int Priority { get; init; }
+    public SyncPair Pair => new(BookId, AudioId, Revision);
+}
+
+/// <summary>Only the Engine worker consumes pending windows. A missing result is its durable checkpoint.</summary>
+public sealed class ReadingSyncRepository(IDatabaseConnection database)
+{
+    private sealed class Source
+    {
+        public Guid Id { get; set; }
+        public required string Hash { get; set; }
+        public required string Kind { get; set; }
+        public string? Qid { get; set; }
+        public string? Title { get; set; }
+        public string? Language { get; set; }
+        public string? Key => Title?.Split(':')[0].Trim().ToUpperInvariant();
+        public string? Identity => Qid is { Length: > 1 } && Qid[0] == 'Q' && Qid.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0 ? Qid : null;
+    }
+
+    // Poll committed, normal assets so either import order, late identification and restarts converge.
+    // A unique title may nominate a pair for verification. It never authorizes a position.
+    public async Task ReconcileAsync(CancellationToken ct)
+    {
+        using var connection = database.CreateConnection();
+        var sources = connection.Query<Source>("""
+            SELECT m.id Id, m.content_hash Hash, w.media_type Kind, w.wikidata_qid Qid,
+                   COALESCE((SELECT value FROM canonical_values WHERE entity_id = m.id AND key = 'title'),
+                            (SELECT value FROM canonical_values WHERE entity_id = w.id AND key = 'title')) Title,
+                   (SELECT value FROM canonical_values WHERE entity_id = m.id AND key = 'language') Language
+            FROM media_assets m JOIN editions e ON m.edition_id = e.id JOIN works w ON e.work_id = w.id
+            WHERE m.status = 'Normal' AND m.is_orphaned = 0 AND m.rendition_purpose = 'Original'
+              AND w.is_catalog_only = 0 AND w.work_kind IN ('standalone','child')
+              AND ((w.media_type = 'Books' AND lower(m.file_path_root) LIKE '%.epub')
+                OR (w.media_type = 'Audiobooks' AND lower(substr(m.file_path_root,-4)) IN ('.m4b','.mp3','.m4a')))
+            """).AsList();
+        var books = sources.Where(x => x.Kind == "Books").ToArray();
+        var byId = books.ToLookup(x => x.Identity);
+        var byTitle = books.ToLookup(x => x.Key);
+        var wanted = new HashSet<SyncPair>();
+        foreach (var audio in sources.Where(x => x.Kind == "Audiobooks"))
+        {
+            ct.ThrowIfCancellationRequested();
+            var choices = audio.Identity != null && byId.Contains(audio.Identity)
+                ? byId[audio.Identity]
+                : byTitle[audio.Key].Where(b => !string.IsNullOrWhiteSpace(audio.Key) &&
+                    (audio.Identity is null || b.Identity is null));
+            var matches = choices.Where(b => b.Language == null || audio.Language == null ||
+                string.Equals(b.Language, audio.Language, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+            if (matches.Count != 1)
+            {
+                continue;
+            }
+
+            var book = matches[0];
+            wanted.Add(new(book.Id, audio.Id, $"1:{book.Hash}:{audio.Hash}"));
+        }
+        var current = connection.Query<SyncPair>("SELECT book_id BookId, audio_id AudioId, revision Revision FROM reading_sync_pairs").ToHashSet();
+        if (current.SetEquals(wanted))
+        {
+            return;
+        }
+
+        await database.ExecuteWriteAsync((db, tx, _) =>
+        {
+            foreach (var pair in current.Except(wanted))
+            {
+                db.Execute("DELETE FROM reading_sync_pairs WHERE book_id=@BookId AND audio_id=@AudioId AND revision=@Revision", pair, tx);
+            }
+
+            foreach (var pair in wanted.Except(current))
+            {
+                db.Execute("""
+                    INSERT OR IGNORE INTO reading_sync_pairs(book_id,audio_id,revision)
+                    SELECT b.id,a.id,@Revision FROM media_assets b, media_assets a
+                    WHERE b.id=@BookId AND a.id=@AudioId AND '1:'||b.content_hash||':'||a.content_hash=@Revision
+                      AND b.status='Normal' AND a.status='Normal' AND b.is_orphaned=0 AND a.is_orphaned=0
+                    """, pair, tx);
+            }
+        }, ct);
+    }
+
+    public SyncTask? Next(bool speech, bool bulk)
+    {
+        using var db = database.CreateConnection();
+        return db.QueryFirstOrDefault<SyncTask>("""
+            SELECT p.book_id BookId, p.audio_id AudioId, p.revision Revision, p.duration_ms DurationMs,
+                   b.file_path_root BookPath, a.file_path_root AudioPath,
+                   CASE WHEN p.duration_ms=0 THEN i.metadata_json END Inspection,
+                   COALESCE(w.start_ms,0) StartMs, COALESCE(w.priority,1) Priority
+            FROM reading_sync_pairs p
+            JOIN media_assets b ON b.id=p.book_id JOIN media_assets a ON a.id=p.audio_id
+            LEFT JOIN playback_inspection_cache i ON i.asset_id=a.id AND i.source_hash=a.content_hash
+            LEFT JOIN reading_sync_windows w ON w.book_id=p.book_id AND w.audio_id=p.audio_id AND w.result_json IS NULL
+            WHERE p.retry_at<=unixepoch() AND (p.duration_ms=0 OR
+                (@speech AND w.priority<=@maxPriority AND w.retry_at<=unixepoch()))
+            ORDER BY Priority, p.duration_ms, p.book_id, p.audio_id, StartMs LIMIT 1
+            """, new { speech, maxPriority = bulk ? 3 : 2 });
+    }
+
+    public Task SeedAsync(SyncTask task, long duration, IEnumerable<SyncWindow> windows, CancellationToken ct) =>
+        database.ExecuteWriteAsync((db, tx, _) =>
+        {
+            if (db.Execute("""
+                UPDATE reading_sync_pairs SET duration_ms=@duration
+                WHERE book_id=@BookId AND audio_id=@AudioId AND revision=@Revision AND duration_ms=0
+                """, new { task.BookId, task.AudioId, task.Revision, duration }, tx) == 0)
+            {
+                return;
+            }
+
+            db.Execute("""
+                INSERT OR IGNORE INTO reading_sync_windows(book_id,audio_id,start_ms,priority)
+                VALUES (@BookId,@AudioId,@StartMs,@Priority)
+                """, windows.Select(x => new { task.BookId, task.AudioId, x.StartMs, x.Priority }), tx);
+        }, ct);
+
+    public Task FinishAsync(SyncTask task, string? result, CancellationToken ct) =>
+        database.ExecuteWriteAsync((db, tx, _) =>
+        {
+            if (result == null)
+            {
+                db.Execute("""
+                    UPDATE reading_sync_pairs SET retry_at=unixepoch()+900
+                    WHERE book_id=@BookId AND audio_id=@AudioId AND revision=@Revision
+                    """, task, tx);
+                return;
+            }
+            var saved = db.Execute("""
+                UPDATE reading_sync_windows SET result_json=@result
+                WHERE book_id=@BookId AND audio_id=@AudioId AND start_ms=@StartMs
+                  AND result_json IS NULL
+                  AND EXISTS (SELECT 1 FROM reading_sync_pairs WHERE book_id=@BookId AND audio_id=@AudioId AND revision=@Revision)
+                """, new { task.BookId, task.AudioId, task.StartMs, task.Revision, result }, tx);
+            // An opening may contain music, a chapter heading or credits. Retry once inside
+            // that section, never label the marker itself with the later passage.
+            if (saved == 1 && result == "[]" && task.Priority == 1 && task.StartMs + 41000 <= task.DurationMs)
+            {
+                db.Execute("""
+                    INSERT OR IGNORE INTO reading_sync_windows(book_id,audio_id,start_ms,priority)
+                    SELECT @BookId,@AudioId,@StartMs+25000,2
+                    WHERE NOT EXISTS (SELECT 1 FROM reading_sync_windows
+                        WHERE book_id=@BookId AND audio_id=@AudioId AND priority=1
+                          AND start_ms>@StartMs AND start_ms<@StartMs+41000)
+                    """, task, tx);
+            }
+        }, ct);
+
+    public IReadOnlyList<string> Results(Guid book, Guid audio)
+    {
+        using var db = database.CreateConnection();
+        return db.Query<string>("""
+            SELECT result_json FROM reading_sync_windows WHERE book_id=@book AND audio_id=@audio
+              AND result_json IS NOT NULL AND result_json <> '[]' ORDER BY start_ms
+            """, new { book, audio }).AsList();
+    }
+
+    public Task<bool> RequestAsync(Guid book, Guid audio, long position, CancellationToken ct) =>
+        database.ExecuteWriteAsync<bool>((db, tx, _) =>
+        {
+            var start = Math.Max(0, position / 8000 * 8000 - 4000);
+            var queued = db.Execute("""
+                INSERT INTO reading_sync_windows(book_id,audio_id,start_ms,priority)
+                SELECT book_id,audio_id,@start,0 FROM reading_sync_pairs
+                WHERE book_id=@book AND audio_id=@audio AND @position>=0 AND @position<duration_ms
+                  AND (SELECT count(*) FROM reading_sync_windows WHERE book_id=@book AND audio_id=@audio AND priority=0 AND result_json IS NULL)<8
+                ON CONFLICT(book_id,audio_id,start_ms) DO UPDATE SET priority=0 WHERE result_json IS NULL
+                """, new { book, audio, position, start }, tx) != 0;
+            if (queued)
+            {
+                PostCommitWakes.Note(WorkSignalKeys.ReadingSync);
+            }
+
+            return queued;
+        }, ct);
+}

@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1414 registrations
+# 1418 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -480,6 +480,8 @@ Singleton MediaEngine.Application.Playback.PlaybackActivityRegistry -> MediaEngi
 Singleton MediaEngine.Application.Playback.PlaybackCapacityBenchmark -> MediaEngine.Application.Playback.PlaybackCapacityBenchmark
 Singleton MediaEngine.Application.Playback.PlayerBookmarkVisibility -> MediaEngine.Application.Playback.PlayerBookmarkVisibility
 Singleton MediaEngine.Application.Playback.PlayingNowReadService -> MediaEngine.Application.Playback.PlayingNowReadService
+Singleton MediaEngine.Application.Playback.ReadingSyncProcessor -> MediaEngine.Application.Playback.ReadingSyncProcessor
+Singleton MediaEngine.Application.Playback.ReadingSyncService -> MediaEngine.Application.Playback.ReadingSyncService
 Singleton MediaEngine.Application.Playback.ScrubPreviewCache -> MediaEngine.Application.Playback.ScrubPreviewCache
 Singleton MediaEngine.Application.Playback.ScrubPreviewGenerator -> MediaEngine.Application.Playback.ScrubPreviewGenerator
 Singleton MediaEngine.Application.Playback.ScrubPreviewQueue -> MediaEngine.Application.Playback.ScrubPreviewQueue
@@ -1268,6 +1270,7 @@ Singleton MediaEngine.Storage.Playback.MusicPlayStatsRepository -> MediaEngine.S
 Singleton MediaEngine.Storage.Playback.PlaybackStateRepository -> MediaEngine.Storage.Playback.PlaybackStateRepository
 Singleton MediaEngine.Storage.Playback.PlayerDeviceStateRepository -> MediaEngine.Storage.Playback.PlayerDeviceStateRepository
 Singleton MediaEngine.Storage.Playback.PlayerSessionRepository -> MediaEngine.Storage.Playback.PlayerSessionRepository
+Singleton MediaEngine.Storage.Playback.ReadingSyncRepository -> MediaEngine.Storage.Playback.ReadingSyncRepository
 Singleton MediaEngine.Storage.ScrubPreviewCandidateRepository -> MediaEngine.Storage.ScrubPreviewCandidateRepository
 Singleton MediaEngine.Storage.Services.HierarchyResolver -> MediaEngine.Storage.Services.HierarchyResolver
 Singleton MediaEngine.Storage.Services.WorkHierarchyMaintenanceService -> MediaEngine.Storage.Services.WorkHierarchyMaintenanceService
@@ -1319,6 +1322,7 @@ Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.PlaybackActivityService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory in MediaEngine.Api.DependencyInjection.TuvimaHostedServiceCollectionExtensions
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.ScrubPreviewOperationWorker
+Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.ReadingSyncWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.ScrubPreviewBackfillService
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.BookmarkFrameOperationWorker
 Singleton Microsoft.Extensions.Hosting.IHostedService -> MediaEngine.Application.Playback.BookmarkFrameMaintenanceService

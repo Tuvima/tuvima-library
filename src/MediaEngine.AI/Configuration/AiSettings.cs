@@ -74,6 +74,10 @@ public sealed class AiSettings
     [JsonPropertyName("audio_pack_enabled")]
     public bool AudioPackEnabled { get; set; }
 
+    /// <summary>Allow local speech checks for paired EPUBs and audiobooks. Installing the pack alone is not consent.</summary>
+    [JsonPropertyName("reading_sync_speech_enabled")]
+    public bool ReadingSyncSpeechEnabled { get; set; }
+
     /// <summary>
     /// Runtime definitions are code-owned. Every logical text workload resolves to
     /// the one artifact selected by <see cref="ResourceProfile"/>.

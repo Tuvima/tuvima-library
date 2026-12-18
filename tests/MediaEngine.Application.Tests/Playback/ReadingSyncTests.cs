@@ -1,0 +1,136 @@
+using Dapper;
+using MediaEngine.AI.Whisper;
+using MediaEngine.Application.Playback;
+using MediaEngine.Domain.Models;
+using MediaEngine.Storage;
+using MediaEngine.Storage.Playback;
+
+namespace MediaEngine.Application.Tests;
+
+public sealed class ReadingSyncTests
+{
+    private const string Passage = "The light by the window had gone out";
+
+    [Fact]
+    public void OnlyUniqueOrderedSpeechYieldsCoordinates()
+    {
+        TranscriptionSegment[] words = [new() { Text = Passage, StartMs = 300, EndMs = 4300 }];
+        Assert.Null(new ReadingSyncIndex([Passage, Passage]).Match(words, 10000));
+        Assert.Null(new ReadingSyncIndex(["the window"]).Match(words, 10000));
+        var hit = new ReadingSyncIndex(["intro", "At dawn, " + Passage + "."]).Match(words, 10000);
+        Assert.NotNull(hit);
+        Assert.Equal(1, hit.SpineIndex);
+        Assert.Equal(2, hit.FirstWord);
+        Assert.Equal(9, hit.LastWord);
+        Assert.Equal(10300, hit.StartMs);
+        Assert.Equal(14300, hit.EndMs);
+    }
+
+    [Fact]
+    public void UnmarkedRecordingUsesWordCountsForBulkSearchOnly()
+    {
+        var section = string.Join(' ', Enumerable.Repeat(Passage, 50));
+        var index = new ReadingSyncIndex([section, section]);
+        var windows = ReadingSyncProcessor.Plan(index, 7200000, []);
+        Assert.Contains(new SyncWindow(3596000, 3), windows);
+        var marked = ReadingSyncProcessor.Plan(index, 7200000, [new MediaProbeChapter(1, "002", 3570, null)]);
+        Assert.Contains(new SyncWindow(3570000, 1), marked);
+        Assert.DoesNotContain(marked, x => x.Priority == 3);
+    }
+
+    [Fact]
+    public void PlaybackTakesPriorityEvenInsideMaintenanceHours()
+    {
+        Assert.True(ReadingSyncSchedule.InWindow("23:00-03:00", new TimeOnly(1, 30)));
+        Assert.False(ReadingSyncSchedule.InWindow("23:00-03:00", new TimeOnly(3, 0)));
+        Assert.False(ReadingSyncSchedule.InWindow("invalid", new TimeOnly(1, 30)));
+        Assert.True(ReadingSyncSchedule.CanRun(false, [], .2, 4096));
+        Assert.True(ReadingSyncSchedule.CanRun(false, [true], .2, 4096));
+        Assert.False(ReadingSyncSchedule.CanRun(false, [false], .2, 4096));
+        Assert.False(ReadingSyncSchedule.CanRun(false, [true, true], .2, 4096));
+        Assert.False(ReadingSyncSchedule.CanRun(false, [true], .8, 4096));
+        Assert.False(ReadingSyncSchedule.CanRun(false, [], .9, 4096));
+        Assert.False(ReadingSyncSchedule.CanRun(false, [], .1, 512));
+        Assert.False(ReadingSyncSchedule.CanRun(true, [], .1, 4096));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EitherArrivalOrderPersistsWindowsAndRejectsStaleWrites(bool audioFirst)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"sync-{Guid.NewGuid():N}.db");
+        string? connectionString = null;
+        try
+        {
+            using var database = new DatabaseConnection(path);
+            database.InitializeSchema();
+            using var db = database.CreateConnection();
+            connectionString = db.ConnectionString;
+            var store = new ReadingSyncRepository(database);
+            var ct = CancellationToken.None;
+            Guid Add(bool audio, string? qid)
+            {
+                var id = Guid.NewGuid();
+                db.Execute("""
+                    INSERT INTO works(id,media_type,work_kind,ownership,wikidata_qid) VALUES(@work,@kind,'standalone','Owned',@qid);
+                    INSERT INTO editions(id,work_id) VALUES(@edition,@work);
+                    INSERT INTO media_assets(id,edition_id,content_hash,file_path_root) VALUES(@id,@edition,@hash,@file);
+                    INSERT INTO canonical_values(entity_id,key,value,last_scored_at) VALUES(@id,'title',@title,datetime('now'));
+                    """, new
+                {
+                    work = Guid.NewGuid(),
+                    edition = Guid.NewGuid(),
+                    id,
+                    qid,
+                    hash = Guid.NewGuid().ToString("N"),
+                    kind = audio ? "Audiobooks" : "Books",
+                    file = audio ? "sample.m4b" : "sample.epub",
+                    title = audio ? "Test: A Novella" : "Test"
+                });
+                return id;
+            }
+            var first = Add(audioFirst, "Q123");
+            await store.ReconcileAsync(ct);
+            Assert.Null(store.Next(true, true));
+            Add(!audioFirst, null);
+            await store.ReconcileAsync(ct);
+            var seed = Assert.IsType<SyncTask>(store.Next(false, false));
+            await store.SeedAsync(seed, 60000, [new(0, 1), new(32000, 3)], ct);
+            Assert.Null(store.Next(false, true));
+            await store.ReconcileAsync(ct);
+            var task = Assert.IsType<SyncTask>(store.Next(true, false));
+            await store.FinishAsync(task, "[{}]", ct);
+            var reopened = new ReadingSyncRepository(database);
+            Assert.Single(reopened.Results(task.BookId, task.AudioId));
+            Assert.Null(reopened.Next(true, false));
+            Assert.True(await reopened.RequestAsync(task.BookId, task.AudioId, 32000, ct));
+            Assert.Equal(0, reopened.Next(true, false)!.Priority);
+            db.Execute("UPDATE media_assets SET content_hash='replacement' WHERE id=@first", new { first });
+            Assert.Empty(reopened.Results(task.BookId, task.AudioId));
+            await reopened.ReconcileAsync(ct);
+            await reopened.SeedAsync(reopened.Next(false, true)!, 60000, [new(0, 1)], ct);
+            await reopened.FinishAsync(task, "[{}]", ct);
+            Assert.Empty(reopened.Results(task.BookId, task.AudioId));
+            var identified = Add(false, "Q123");
+            await reopened.ReconcileAsync(ct);
+            if (audioFirst)
+            {
+                // One exact work identity takes precedence over a title-only candidate.
+                Assert.Equal(identified, reopened.Next(true, true)!.BookId);
+                Add(false, "Q123");
+                await reopened.ReconcileAsync(ct);
+            }
+            Assert.Null(reopened.Next(true, true));
+        }
+        finally
+        {
+            if (connectionString != null)
+            {
+                using var pool = new Microsoft.Data.Sqlite.SqliteConnection(connectionString);
+                Microsoft.Data.Sqlite.SqliteConnection.ClearPool(pool);
+            }
+            File.Delete(path);
+        }
+    }
+}

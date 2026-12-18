@@ -30,6 +30,9 @@ public static class TuvimaPlaybackAreaServiceCollectionExtensions
         services.AddSingleton<ScrubPreviewSettingsService>();
         services.AddSingleton<MediaEngine.Storage.ScrubPreviewCandidateRepository>();
         services.AddSingleton<ITranscodeActivitySignal, TranscodeActivitySignal>();
+        services.AddSingleton<MediaEngine.Storage.Playback.ReadingSyncRepository>();
+        services.AddSingleton<ReadingSyncProcessor>();
+        services.AddSingleton<ReadingSyncService>();
         // Bookmark frames (Unified player v2 D21a): one still per video bookmark, made right after the save, in the same cache family.
         services.AddSingleton<BookmarkFrameCache>();
         services.AddSingleton<BookmarkFrameService>();

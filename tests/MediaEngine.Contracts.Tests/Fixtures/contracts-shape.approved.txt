@@ -9527,6 +9527,14 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSettingsDto
   PageLayouts: System.Collections.Generic.Dictionary<System.String, System.String> | nullability=not-null | accessors=get,set
   ComicDirections: System.Collections.Generic.Dictionary<System.String, System.String> | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncAnchorDto
+  SpineIndex: System.Int32 | nullability=not-null | accessors=get,init
+  FirstWord: System.Int32 | nullability=not-null | accessors=get,init
+  LastWord: System.Int32 | nullability=not-null | accessors=get,init
+  StartMs: System.Int64 | nullability=not-null | accessors=get,init
+  EndMs: System.Int64 | nullability=not-null | accessors=get,init
+  MatchedWords: System.Int32 | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.RefreshTextTracksResponse
   operation_id: System.Guid? | nullability=nullable | accessors=get,init
   asset_id: System.Guid | nullability=not-null | accessors=get,init

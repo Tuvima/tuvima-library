@@ -9,6 +9,9 @@ namespace MediaEngine.Storage.Contracts;
 /// </summary>
 public interface IDatabaseConnection : IDisposable
 {
+    /// <summary>The Engine's post-commit signal bus. Standalone database tools have no background workers.</summary>
+    WorkSignal? Signals => null;
+
     /// <summary>
     /// Opens (or returns the already-open) shared connection used only for
     /// schema initialization and startup checks.  Do NOT use for normal

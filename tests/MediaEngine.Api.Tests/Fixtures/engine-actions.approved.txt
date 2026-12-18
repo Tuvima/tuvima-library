@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1235 actions
+# 1237 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -194,6 +194,7 @@ GET	/api/v1/player/audiobooks/{workId:guid}/chapter-overrides	policy authenticat
 GET	/api/v1/player/audiobooks/{workId:guid}/history	policy authenticated_user	-
 GET	/api/v1/player/bookmarks/{bookmarkId:guid}/frame	policy authenticated_user	-
 GET	/api/v1/player/capabilities	policy authenticated_user	-
+GET	/api/v1/player/reading-sync/{bookId:guid}/{audioId:guid}	policy authenticated_user	-
 GET	/api/v1/player/state	policy authenticated_user	-
 GET	/api/v1/profile-state/reactions	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/profile-state/reactions/{entityKind}/{entityId:guid}	policy authenticated_user + policy authenticated_user	-
@@ -713,6 +714,7 @@ POST	/api/v1/player/heartbeat	policy authenticated_user	-
 POST	/api/v1/player/queue/items	policy authenticated_user	-
 POST	/api/v1/player/queue/order	policy authenticated_user	-
 POST	/api/v1/player/queue/replace	policy authenticated_user	-
+POST	/api/v1/player/reading-sync/{bookId:guid}/{audioId:guid}	policy authenticated_user	-
 POST	/api/v1/player/session/takeover	policy authenticated_user	-
 POST	/api/v1/profile-state/favorites/songs/{entityId:guid}/move	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/profile-state/saved/remove	policy authenticated_user + policy authenticated_user	-
