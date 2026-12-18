@@ -29,7 +29,7 @@ public sealed class ConnectedMoodRunner(AiRoutingRepository store, IAiFeatureSwi
         }
 
         var service = store.Verified(route.Destination);
-        var status = route.Resolve(Enabled, service != null, service != null, route.Generation > 0);
+        var status = route.Resolve(Enabled, service != null, service != null, route.Generation > 0 && route.Since != "pending");
         if (status != AiRouteStatus.Ready || service == null)
         {
             return (0, $"Mood tags: {status}");

@@ -12,10 +12,14 @@
         {
             <h3>@L[Personal?"Cloud_Personal":"Cloud_Cloud"]</h3>
             <p>@L[Personal?"Cloud_Owner":"Cloud_Shared"]</p>
-            @foreach(var account in data.Accounts)
+            @if (Personal)
+            {
+                <AppSelect Label="@L["Cloud_Select"].Value" Options="PersonalOptions" Value="@PersonalTarget" ValueChanged="SelectPersonal" Disabled="_busy" />
+            }
+            @foreach(var account in data.Accounts.Where(a=>!_editing))
             {
                 var model=data.Models.Single(m=>m.Provider==account.Provider);
-                <details @key="account.Id">
+                <details @key="account.Id" open="@(!account.Verified)">
                     <summary>@account.Provider · @L[account.Verified?"Cloud_Ready":"Cloud_Verify"] @(account.Selected?L["Cloud_Current"].Value:"")</summary>
                     <div class="cloud-form">
                         @if (Dependencies != null) { @Dependencies(account.Id) }
@@ -24,13 +28,12 @@
                         else if (!account.Verified)
                         {
                             <p>@L["Cloud_Cost",Money(model.SampleHold)]</p>
-                            @if(data.Limits.Daily==0 || data.Limits.Monthly==0){<p>@L["Cloud_Paused"]</p>}
+                            @if(Blocked(model) is {} reason){<p role="status">@reason</p>}
+                            else
+                            {
                             <AppCheckbox Label="@L["Cloud_Checked"].Value" Value="@(_test==account.Id)" ValueChanged="@((bool yes)=>_test=yes?account.Id:null)" />
-                            <AppButton Label="@L["Cloud_Sample"].Value" Disabled="@(_busy || _test!=account.Id || !Enough(model))" OnClick="@(()=>Send("sample",account.Id))" />
-                        }
-                        @if(Personal && account.Verified && !account.Selected)
-                        {
-                            <AppButton Label="@L["Cloud_Select"].Value" Disabled="_busy" OnClick="@(()=>Send("personal",account.Id))" />
+                            <AppButton Label="@L["Cloud_Sample"].Value" Disabled="@(_busy || _test!=account.Id)" OnClick="@(()=>Send("sample",account.Id))" />
+                            }
                         }
                         <AppButton Label="@L["Cloud_Rotate"].Value" Disabled="_busy" OnClick="@(()=>Open(account))" />
                         <details>
@@ -41,10 +44,6 @@
                     </div>
                 </details>
             }
-            @if(Personal && data.HasPersonalChoice)
-            {
-                <AppButton Label="@L["Cloud_Reset"].Value" Disabled="_busy" OnClick="@(()=>Send("personal",""))" />
-            }
             @if(_editing)
             {
                 <div class="cloud-form">
@@ -52,7 +51,7 @@
                     @if(Current is {} picked)
                     {
                         <strong>@picked.Model</strong>
-                        <p>@L["Cloud_Warning"] <a href="@Policy" target="_blank" rel="noopener noreferrer">@L["Cloud_Policy"]</a></p>
+                        <p>@L[Disclosure] <a href="@Policy" target="_blank" rel="noopener noreferrer">@L["Cloud_Policy"]</a></p>
                         @if(_id!=null){<p>@L["Cloud_Change"]</p>}
                         <AppTextField @key="_provider" Label="@L["Cloud_Key"].Value" InputType="AppInputType.Password" autocomplete="off" @bind-Value="_key" MaxLength="4096" />
                         <AppCheckbox @bind-Value="_ack" Label="@L["Cloud_Consent"].Value" />
@@ -65,22 +64,37 @@
             {
                 <AppButton Label="@L["Cloud_Add"].Value" Disabled="_busy" OnClick="@(()=>Open(null))" />
             }
-            @if(!Personal && data.Accounts.Count>0){<AppLink Href="/settings/ai">@L["Cloud_Manage"] →</AppLink>}
+            @if(!Personal && !NeedsLimits && !_editing && data.Accounts.Count>0){<AppLink Href="/settings/ai">@L["Cloud_Manage"] →</AppLink>}
         }
-        @if((LimitsOnly||Personal) && (data.Accounts.Count>0 || data.Activity.Count>0))
+        @if(!_editing && (LimitsOnly || NeedsLimits || Personal && (data.HasPersonalChoice || data.Held>0 || data.Accounts.Count>0 && data.Activity.Count>0)))
         {
-            <h3>@L["Cloud_Limits"]</h3>
-            <strong>@L["Cloud_Month",Money(data.Month),Money(data.Limits.Monthly)]</strong>
-            <span>@L["Cloud_Today",Money(data.Today),Money(data.Limits.Daily)]</span>
-            @if(data.Held>0){<p>@L["Cloud_Held",Money(data.Held)]</p>}
-            <p>@L["Cloud_BudgetInfo"]</p>
-            <div class="cloud-grid">
-                <AppTextField Label="@L["Cloud_Monthly"].Value" @bind-Value="_monthly" />
-                <AppTextField Label="@L["Cloud_Daily"].Value" @bind-Value="_daily" />
+            <div class="cloud-heading">
+                <h3>@L[NeedsLimits ? "Cloud_Setup" : "Cloud_Limits"]</h3>
+                @if (data.Limits.Paused || !NeedsLimits || data.Limits.Monthly>0)
+                {
+                <AppButton Label="@L[data.Limits.Paused ? "Cloud_Resume" : "Cloud_Pause"].Value" Disabled="_busy" OnClick="@(()=>Send(data.Limits.Paused?"resume":"pause",null))" />
+                }
             </div>
+            @if(data.Limits.Paused){<p role="status">@L["Cloud_Paused"]</p>}
+            @if (data.Activity.Any(row=>row.Status=="Exceeded estimate") && data.Limits.Paused){<p>@L["Cloud_Overrun"]</p>}
+            @if(!NeedsLimits || data.Month>0)
+            {
+            <p>@L["Cloud_Month",Money(data.Month),Money(data.Limits.Monthly)]</p>
+            <AppProgressBar Title="@L["Cloud_Limits"].Value" Value="@Percent" />
+            <div class="cloud-stats">
+                <div>@L["Cloud_Spent"]<strong>@Money(data.Month-data.Held)</strong></div>
+                <div>@L["Cloud_Held"]<strong>@Money(data.Held)</strong></div>
+                <div>@L["Cloud_Available"]<strong>@Money(Math.Max(0,data.Limits.Monthly-data.Month))</strong></div>
+            </div>
+            }
+            <p>@L["Cloud_BudgetInfo"]</p>
+            <AppTextField Label="@L["Cloud_Monthly"].Value" @bind-Value="_monthly" />
             <details>
                 <summary>@L["Cloud_Advanced"]</summary>
+                <p>@L["Cloud_Today",Money(data.Today),Money(data.Limits.EffectiveDaily)]</p>
+                <AppCheckbox Label="@L["Cloud_Follow"].Value" @bind-Value="_follow" />
                 <div class="cloud-grid">
+                    @if(!_follow){<AppTextField Label="@L["Cloud_Daily"].Value" @bind-Value="_daily" />}
                     <AppTextField Label="@L["Cloud_Per"].Value" @bind-Value="_per" />
                     <AppNumericField Label="@L["Cloud_Hourly"].Value" Min="1" Max="1000" @bind-Value="_hourly" />
                     <AppNumericField Label="@L["Cloud_Tokens"].Value" Min="1" Max="1000000000" @bind-Value="_tokens" />
@@ -95,7 +109,7 @@
                 @foreach(var row in data.Activity)
                 {
                     <p>@DateTimeOffset.FromUnixTimeSeconds(row.Started).ToString("u") · @L["Cloud_Activity",row.Provider,row.TaskName,row.Status,row.Tokens,Money(row.Amount)]</p>
-                    @if(row.Status=="Held")
+                    @if(row.Status=="Held" && DateTimeOffset.UtcNow.ToUnixTimeSeconds()-row.Started>120)
                     {
                         <details>
                             <summary>@L["Cloud_Resolve"]</summary>
@@ -130,13 +144,39 @@ else if(_notice!=null && !Personal)
     private string Policy=>_provider switch{"OpenAI"=>"https://developers.openai.com/api/docs/guides/your-data","Claude"=>"https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data",_=>"https://ai.google.dev/gemini-api/terms"};
     private IReadOnlyList<AppSelectOption> Providers=>_data!.Models.Where(m=>_id!=null || !_data.Accounts.Any(a=>a.Provider==m.Provider)).Select(m=>new AppSelectOption(m.Provider,m.Provider)).ToArray();
     private static string Money(decimal value)=>value.ToString("0.00####",CultureInfo.InvariantCulture)+" USD";
-    private bool Enough(CloudModel m)=>_data!.Limits.Daily>=_data.Today+m.SampleHold && _data.Limits.Monthly>=_data.Month+m.SampleHold && _data.Limits.PerRequest>=m.SampleHold;
+    private bool _follow;
+    private bool Guiding=>!LimitsOnly && _data!=null && _data.Accounts.Any(a=>!a.Verified);
+    private bool NeedsLimits=>Guiding && _data!.Models.Any(m=>m.Available && _data.Accounts.Any(a=>!a.Verified && a.Provider==m.Provider) && Blocked(m)!=null);
+    private int Percent=>_data!.Limits.Monthly>0?(int)Math.Clamp(100m*_data.Month/_data.Limits.Monthly,0m,100m):0;
+    private string Disclosure=>_provider switch{"OpenAI"=>"Cloud_OpenAI","Claude"=>"Cloud_Claude",_=>"Cloud_Warning"};
+    private string PersonalTarget=>_data!.Accounts.FirstOrDefault(a=>a.Selected)?.Id??(_data.HasPersonalChoice?"missing":"shared");
+    private IReadOnlyList<AppSelectOption> PersonalOptions=>
+    [
+        new("shared",L["Cloud_Reset"].Value),
+        .._data!.Accounts.Where(x=>x.Verified||x.Selected).Select(x=>new AppSelectOption(x.Id,x.Verified?x.Provider:x.Provider+" · "+L["Cloud_Verify"].Value)),
+        ..(PersonalTarget=="missing"?new[]{new AppSelectOption("missing",L["Cloud_Missing"].Value)}:Array.Empty<AppSelectOption>())
+    ];
+    private Task SelectPersonal(string? value)=>string.IsNullOrEmpty(value)||value=="missing"||value==PersonalTarget
+        ?Task.CompletedTask:Send("personal",value=="shared"?null:value);
+    private string? Blocked(CloudModel model)
+    {
+        var data=_data!;
+        var limits=data.Limits;
+        if(limits.Paused)return L["Cloud_Paused"];
+        if(data.Month+model.SampleHold>limits.Monthly)return L["Cloud_NeedMonthly",Money(model.SampleHold)];
+        if(data.Today+model.SampleHold>limits.EffectiveDaily)return L["Cloud_NeedDaily"];
+        if(model.SampleHold>limits.PerRequest)return L["Cloud_NeedPer"];
+        if(data.DayTokens+model.SampleTokens>limits.DailyTokens)return L["Cloud_NeedTokens"];
+        if(data.HourRequests>=limits.HourlyRequests)return L["Cloud_NeedHour"];
+        return null;
+    }
     protected override Task OnInitializedAsync()=>Load();
     private async Task Load()
     {
         _data=await Api.CloudSettingsAsync(Personal);
         if(_data==null){_notice=L["Cloud_Failed"];return;}
         var l=_data.Limits;
+        _follow=l.FollowMonthly;
         _daily=l.Daily.ToString(CultureInfo.InvariantCulture);
         _monthly=l.Monthly.ToString(CultureInfo.InvariantCulture);
         _per=l.PerRequest.ToString(CultureInfo.InvariantCulture);
@@ -148,8 +188,8 @@ else if(_notice!=null && !Personal)
     private static bool Parse(string? raw,out decimal value)=>decimal.TryParse(raw,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out value);
     private Task Limits()
     {
-        if(Parse(_daily,out var daily)&&Parse(_monthly,out var monthly)&&Parse(_per,out var per))
-            return Send("limits",null,new CloudLimits(daily,monthly,per,_hourly,_tokens,_batch));
+        if(Parse(_follow?"0":_daily,out var daily)&&Parse(_monthly,out var monthly)&&Parse(_per,out var per))
+            return Send("limits",null,new CloudLimits(_follow?_data!.Limits.Daily:daily,monthly,per,_hourly,_tokens,_batch,FollowMonthly:_follow));
         _notice=L["Cloud_Bad"];return Task.CompletedTask;
     }
     private Task Resolve(string id)
@@ -169,7 +209,12 @@ else if(_notice!=null && !Personal)
             var result=await Api.ChangeCloudSettingsAsync(Personal,change);
             _notice=result?.Message??L["Cloud_Failed"].Value;
             await Load();
-            if(result?.Success==true)await Changed.InvokeAsync();
+            if(result?.Success==true)
+            {
+                if(operation=="limits" && Guiding && !NeedsLimits)_notice=L["Cloud_Next"];
+                if(operation=="sample" && Personal)_notice=L["Cloud_Pick"];
+                if(operation is "save" or "sample" or "disconnect")await Changed.InvokeAsync();
+            }
         }
         finally{_busy=false;}
     }

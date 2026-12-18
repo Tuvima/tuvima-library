@@ -100,7 +100,7 @@ public sealed partial class AiFeaturePluginTests
                 model = "unexpected";
             }
             var text = Mode == "refuse" ? "refused" : JsonSerializer.Serialize(TestAnswer(schema.GetProperty("required")[0].GetString()));
-            var usage = new { input_tokens = 32, output_tokens = 5 };
+            var usage = new { input_tokens = Mode == "overrun" ? 100000 : 32, output_tokens = 5 };
             object result = provider switch
             {
                 "OpenAI" => new { model, status = "completed", output = new[] { new { type = "message", content = new[] { new { type = "output_text", text } } } }, usage },
@@ -137,7 +137,10 @@ public sealed partial class AiFeaturePluginTests
         Assert.True((await cloud.ChangeAsync(SharedOwner, new("sample", 2, SharedOwner, id, Approved: true), default)).Success);
         Assert.Single(handler.Requests);
         handler.Requests.Clear();
-        Assert.False(await store.SaveAsync(new("default", store.Current().Revision, id), null, default));
+        Assert.True(await store.SaveAsync(new("features", store.Current().Revision, "inherit"), null, default));
+        Assert.True(await store.SaveAsync(new("default", store.Current().Revision, id), null, default));
+        Assert.True((await store.SummaryAsync(true, default)).MoodNeedsApproval);
+        Assert.Empty(handler.Requests);
         await ExerciseTasks(store, handler.Requests, "", "", false, id, cloud);
         var overview = await cloud.OverviewAsync(SharedOwner, default);
         Assert.Equal(7, overview.Activity.Count);
@@ -178,7 +181,13 @@ public sealed partial class AiFeaturePluginTests
         Seed(_routingDb, library, "private-edit", true);
         Seed(_routingDb, "unapproved", "private-library");
         Assert.True((await cloud.ChangeAsync(SharedOwner, new("limits", 3, SharedOwner, Limits: new(5, 10, BatchSize: 1)), default)).Success);
-        var grant = new AiRoutingChange("features", store.Current().Revision, shared, Approved: true, IncludeExisting: true);
+        Assert.True(await store.SaveAsync(new("features", store.Current().Revision, "inherit"), null, default));
+        Assert.True(await store.SaveAsync(new("default", store.Current().Revision, shared, Approved: true, IncludeExisting: true, AcceptCharges: true), null, default));
+        var moodBefore = new ConnectedMoodRunner(store, _switches, _loader, new PluginVibeVocabularySource(_services),
+            new CanonicalValueRepository(_routingDb), new LmStudioClient(), new NoSecrets(), cloud);
+        Assert.Equal(0, (await moodBefore.RunAsync(default))!.Value.ItemsProcessed);
+        Assert.Equal(2, handler.Requests.Count);
+        var grant = new AiRoutingChange("features", store.Current().Revision, "inherit", Approved: true, IncludeExisting: true);
         Assert.False(await store.SaveAsync(grant, null, default));
         Assert.True(await store.SaveAsync(grant with { AcceptCharges = true }, null, default));
         var mood = new ConnectedMoodRunner(store, _switches, _loader, new PluginVibeVocabularySource(_services),
@@ -200,7 +209,7 @@ public sealed partial class AiFeaturePluginTests
         var runner = new ConnectedTasks(store, _switches, _loader, new CanonicalValueRepository(_routingDb), new LmStudioClient(), new NoSecrets(), cloud);
         var me = new TastePersonDto { ProfileId = owner, Genres = [new("private edit", 2, "added"), new("science fiction", 1, "learned")] };
         Assert.True(await runner.TasteAsync(me, null, default));
-        Assert.Contains("You pay", me.SummaryPreview!);
+        Assert.Contains("Your estimated hold", me.SummaryPreview!);
         Assert.False(await runner.TasteAsync(me, "wrong", default));
         Assert.Equal(4, handler.Requests.Count);
         Assert.True(await runner.TasteAsync(me, me.SummaryApproval, default));
@@ -275,6 +284,72 @@ public sealed partial class AiFeaturePluginTests
         Assert.Single(handler.Requests);
         Assert.Null(store.Verified(id));
         Assert.Equal(expected, Assert.Single((await restart.OverviewAsync(SharedOwner, default)).Activity).Status);
+    }
+
+    [Theory]
+    [InlineData("OpenAI")]
+    [InlineData("Claude")]
+    [InlineData("Gemini")]
+    public async Task SmallRequestsUseTheDisplayedAllowanceAndPauseSurvivesRestart(string provider)
+    {
+        var store = new AiRoutingRepository(_routingDb);
+        var handler = new ProviderSimulation(provider);
+        using var client = new HostedAiClient(handler);
+        CloudInference Restart() => new(new AiRoutingRepository(_routingDb), client, new TestVault(), new PriceClock());
+        var cloud = Restart();
+        var id = await SetUpCloud(cloud, provider);
+        var tariff = HostedTariff.Get(provider);
+        var schema = new { type = "object" };
+        var shortText = HostedAiClient.Prepare(tariff, "Reply", new { text = "short" }, schema, 128);
+        var longText = HostedAiClient.Prepare(tariff, "Reply", new { text = new string('語', 100) }, schema, 128);
+        Assert.True(shortText.Micros < longText.Micros);
+        Assert.True(longText.Micros < tariff.Ceiling(128));
+        Assert.Equal(tariff.Context, tariff.InputAllowance(0));
+        Assert.Throws<InvalidOperationException>(() => HostedAiClient.Prepare(tariff, "Reply", new string('x', 35000), schema, 128));
+        var model = (await cloud.OverviewAsync(SharedOwner, default)).Models.Single(m => m.Provider == provider);
+        Assert.InRange(model.SampleHold, 0.000001m, 0.015m);
+        var limits = new CloudLimits(0, model.SampleHold, FollowMonthly: true);
+        Assert.True((await cloud.ChangeAsync(SharedOwner, new("limits", 2, SharedOwner, Limits: limits), default)).Success);
+        Assert.True((await cloud.ChangeAsync(SharedOwner, new("pause", 3, SharedOwner), default)).Success);
+        cloud = Restart();
+        var sample = new CloudCommand("sample", 4, SharedOwner, id, Approved: true);
+        Assert.False((await cloud.ChangeAsync(SharedOwner, sample, default)).Success);
+        Assert.True((await cloud.ChangeAsync(SharedOwner, new("resume", 4, SharedOwner), default)).Success);
+        Assert.Equal(limits, (await cloud.OverviewAsync(SharedOwner, default)).Limits);
+        Assert.Empty(handler.Requests);
+        handler.Mode = "lost";
+        Assert.False((await cloud.ChangeAsync(SharedOwner, sample with { Revision = 5 }, default)).Success);
+        var held = await Restart().OverviewAsync(SharedOwner, default);
+        Assert.Equal(model.SampleHold, held.Held);
+        Assert.Equal(model.SampleTokens, held.DayTokens);
+        Assert.Equal(held.Held, held.Month);
+        Assert.False((await cloud.ChangeAsync(SharedOwner, sample with { Revision = 6 }, default)).Success);
+        Assert.Single(handler.Requests);
+        Assert.NotNull(store.CloudKey(SharedOwner, id));
+    }
+
+    [Fact]
+    public async Task PriorDailyLimitAndUnexpectedUsageFailClosed()
+    {
+        var store = new AiRoutingRepository(_routingDb);
+        var handler = new ProviderSimulation("OpenAI") { Mode = "overrun" };
+        using var client = new HostedAiClient(handler);
+        var cloud = new CloudInference(store, client, new TestVault(), new PriceClock());
+        var id = await SetUpCloud(cloud, "OpenAI");
+        using var c = _routingDb.CreateConnection();
+        c.Execute("""UPDATE ai_cloud_payers SET limits='{"Monthly":1,"Daily":0}'""");
+        var sample = new CloudCommand("sample", 2, SharedOwner, id, Approved: true);
+        Assert.False((await cloud.ChangeAsync(SharedOwner, sample, default)).Success);
+        Assert.Empty(handler.Requests);
+        Assert.True((await cloud.ChangeAsync(SharedOwner, new("limits", 2, SharedOwner, Limits: new(1, 1)), default)).Success);
+        Assert.False((await cloud.ChangeAsync(SharedOwner, sample with { Revision = 3 }, default)).Success);
+        var state = await cloud.OverviewAsync(SharedOwner, default);
+        Assert.True(state.Limits.Paused);
+        Assert.True(state.Limits.FullContext);
+        Assert.Equal(HostedTariff.Get("OpenAI").Ceiling(128) / 1000000m, state.Models.Single(x => x.Provider == "OpenAI").SampleHold);
+        Assert.Equal(0.040008m, state.Month);
+        Assert.Null(store.Verified(id));
+        Assert.Single(handler.Requests);
     }
 
     [Fact]

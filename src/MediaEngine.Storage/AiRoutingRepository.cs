@@ -13,6 +13,7 @@ public sealed record MoodEvidence(Guid Work, Guid Claim, string Description, str
 /// <summary>One server-owned routing policy. Secrets and live verification never travel with backups.</summary>
 public sealed partial class AiRoutingRepository(IDatabaseConnection db)
 {
+    private const string PendingApproval = "pending";
     private static AiRoute Read(SqliteConnection c, SqliteTransaction? tx = null)
     {
         var row = c.QuerySingle<(long Revision, long Generation, string Default, string Mood, bool Local, string Since, Guid? Cursor)>(
@@ -47,7 +48,7 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
                 """, transaction: tx)
                 .Select(x => new AiServiceSummary(x.Id, x.Name, x.Origin, x.Model, x.Verified == 1,
                     (int)x.Count, (int)x.Ok, x.Last, x.Direct)).ToArray();
-            return new AiRoutingSummary(r.Revision, r.Default, r.Mood, r.AnalysisLocal, items, enabled, Settings(c, tx, r, true));
+            return new AiRoutingSummary(r.Revision, r.Default, r.Mood, r.AnalysisLocal, items, enabled, Settings(c, tx, r, true), MoodNeedsApproval: r.Since == PendingApproval);
         }, ct);
 
     public VerifiedModel? Verified(string destination)
@@ -141,14 +142,14 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
                     }
 
                     var destination = choice == "inherit" ? r.Default : choice;
-                    if (Guid.TryParse(destination, out var paid) && IsCloud(c, tx, paid) && !change.AcceptCharges)
+                    if (!defaults && Guid.TryParse(destination, out var paid) && IsCloud(c, tx, paid) && !change.AcceptCharges)
                     {
                         return false;
                     }
 
                     next = defaults ? r with { Default = choice! } : r with { Mood = choice!, AnalysisLocal = change.AnalysisLocal };
-                    reset = next.Destination != r.Destination || next.Mood != r.Mood || change.IncludeExisting;
-                    if (reset && Guid.TryParse(next.Destination, out var serviceId) && !change.Approved)
+                    reset = next.Destination != r.Destination || !defaults && (next.Mood != r.Mood || change.IncludeExisting || r.Since == PendingApproval);
+                    if (!defaults && Guid.TryParse(next.Destination, out var serviceId) && !change.Approved)
                     {
                         return false;
                     }
@@ -171,7 +172,7 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
                 next.Mood,
                 next.AnalysisLocal,
                 reset,
-                since = ApprovalWindow(change.IncludeExisting, Guid.TryParse(next.Destination, out var hosted) && IsCloud(c, tx, hosted))
+                since = change.Operation != "features" && Guid.TryParse(next.Destination, out Guid _) ? PendingApproval : ApprovalWindow(change.IncludeExisting, Guid.TryParse(next.Destination, out var hosted) && IsCloud(c, tx, hosted))
             }, tx);
             return true;
         }, ct);
@@ -216,7 +217,7 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
         }
 
         var r = Read(c, tx);
-        return r.Generation == guard.Generation && c.ExecuteScalar<int>(
+        return r.Since != PendingApproval && r.Destination == guard.Service.ToString() && r.Generation == guard.Generation && c.ExecuteScalar<int>(
             "SELECT EXISTS(" + Evidence + """
              AND w.id=@Work AND m.id=@Claim AND a.library_id=@Library AND v.value=@Description
              AND EXISTS(SELECT 1 FROM ai_service_access WHERE service_id=@Service AND expires>unixepoch()))

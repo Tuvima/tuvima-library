@@ -10,7 +10,7 @@ public sealed record CloudCredential(string Owner, string Account, string Provid
 {
     public override string ToString() => "Protected AI credential";
 }
-public sealed record CloudHold(string Id, string TaskName, string Model, string Tariff, long Tokens, long Micros, string? Batch);
+public sealed record CloudHold(string Id, string TaskName, string Model, string Tariff, long Tokens, long Micros, string? Batch, bool FullContext = false);
 
 public sealed partial class AiRoutingRepository
 {
@@ -25,7 +25,7 @@ public sealed partial class AiRoutingRepository
     {
         var row = c.QuerySingleOrDefault<(long Revision, string? Limits, string? Selected)>(
             "SELECT revision,limits,selected FROM ai_cloud_payers WHERE owner=@owner", new { owner }, tx);
-        return (row.Revision, row.Limits == null ? new() : JsonSerializer.Deserialize<CloudLimits>(row.Limits)!, row.Selected);
+        return (row.Revision, row.Limits == null ? new(FollowMonthly: true) : JsonSerializer.Deserialize<CloudLimits>(row.Limits)!, row.Selected);
     }
 
     private static (long Hour, long Tokens, long Day, long Month, long Held) Totals(SqliteConnection c, SqliteTransaction tx, string owner)
@@ -49,7 +49,7 @@ public sealed partial class AiRoutingRepository
                 SELECT attempt,provider,task,started,tokens,micros,status FROM ai_cloud_charges
                 WHERE owner=@owner ORDER BY (status='Held') DESC,started DESC LIMIT 100
                 """, new { owner }, tx).Select(x => new CloudUsage(x.Id, x.Provider, x.TaskName, x.Started, x.Tokens, x.Micros / Million, x.Status)).ToArray();
-            return new CloudOverview(owner, payer.Revision, payer.Limits, used.Day / Million, used.Month / Million, used.Held / Million, models, accounts, activity, payer.Selected != null);
+            return new CloudOverview(owner, payer.Revision, payer.Limits, used.Day / Million, used.Month / Million, used.Held / Million, models, accounts, activity, payer.Selected != null, used.Hour, used.Tokens);
         }, ct);
 
     private static CloudCredential? Credential(SqliteConnection c, SqliteTransaction tx, string owner, string id) =>
@@ -105,6 +105,13 @@ public sealed partial class AiRoutingRepository
         return Credential(c, tx, owner, id);
     }
 
+    public bool FullContext(string owner)
+    {
+        using var c = db.CreateConnection();
+        using var tx = c.BeginTransaction(deferred: true);
+        return Payer(c, tx, owner).Limits.FullContext;
+    }
+
     public (string? Id, long Generation) PersonalChoice(string owner)
     {
         using var c = db.CreateConnection();
@@ -129,6 +136,10 @@ public sealed partial class AiRoutingRepository
             var account = Credential(c, tx, owner, id);
             switch (command.Operation)
             {
+                case "pause":
+                case "resume":
+                    limits = limits with { Paused = command.Operation == "pause" };
+                    break;
                 case "limits" when command.Limits is { } l:
                     if (l.Daily is < 0 or > 10000 || l.Monthly is < 0 or > 100000 || l.PerRequest is <= 0 or > 100 ||
                         l.HourlyRequests is < 1 or > 1000 || l.DailyTokens is < 1 or > 1000000000 || l.BatchSize is < 1 or > 1000)
@@ -136,9 +147,9 @@ public sealed partial class AiRoutingRepository
                         return false;
                     }
 
-                    limits = l;
+                    limits = l with { Paused = limits.Paused, FullContext = limits.FullContext };
                     break;
-                case "personal" when owner != Shared && (id == "" || account != null):
+                case "personal" when owner != Shared && (id == "" || account != null && account.VerifiedUntil > DateTimeOffset.UtcNow.ToUnixTimeSeconds()):
                     selected = id == "" ? null : id;
                     break;
                 case "resolve" when command.Approved && command.Amount is >= 0 and <= 100:
@@ -245,8 +256,8 @@ public sealed partial class AiRoutingRepository
             }
 
             var used = Totals(c, tx, key.Owner);
-            if (used.Hour >= limits.HourlyRequests || used.Tokens + hold.Tokens > limits.DailyTokens ||
-                hold.Micros > limits.PerRequest * Million || used.Day + hold.Micros > limits.Daily * Million ||
+            if (limits.Paused || limits.FullContext != hold.FullContext || used.Hour >= limits.HourlyRequests || used.Tokens + hold.Tokens > limits.DailyTokens ||
+                hold.Micros > limits.PerRequest * Million || used.Day + hold.Micros > limits.EffectiveDaily * Million ||
                 used.Month + hold.Micros > limits.Monthly * Million)
             {
                 return false;
@@ -272,6 +283,20 @@ public sealed partial class AiRoutingRepository
 
     public Task<int> ReleaseUnsentAsync(string id) => db.ExecuteWriteAsync((c, tx, _) => c.Execute(
         "DELETE FROM ai_cloud_charges WHERE attempt=@id AND status='Held'", new { id }, tx), CancellationToken.None);
+
+    public Task<bool> RecordOverrunAsync(string id, long tokens, long micros) =>
+        db.ExecuteWriteAsync((c, tx, _) =>
+        {
+            var owner = c.QuerySingleOrDefault<string>("SELECT owner FROM ai_cloud_charges WHERE attempt=@id AND status='Held'", new { id }, tx);
+            if (owner == null)
+            {
+                return false;
+            }
+            var limits = Payer(c, tx, owner).Limits with { Paused = true, FullContext = true };
+            c.Execute("UPDATE ai_cloud_payers SET limits=@json,revision=revision+1 WHERE owner=@owner", new { owner, json = JsonSerializer.Serialize(limits) }, tx);
+            c.Execute("UPDATE ai_cloud_charges SET status='Exceeded estimate',tokens=@tokens,micros=@micros WHERE attempt=@id", new { id, tokens, micros }, tx);
+            return true;
+        }, CancellationToken.None);
 
     public Task<bool> SettleAsync(string id, long tokens, long micros, string status, string? personalResult = null) =>
         db.ExecuteWriteAsync((c, tx, _) =>
