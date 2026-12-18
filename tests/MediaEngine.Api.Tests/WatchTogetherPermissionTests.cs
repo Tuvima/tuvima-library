@@ -160,6 +160,38 @@ public sealed class WatchTogetherPermissionTests : IDisposable
     }
 
     [Fact]
+    public async Task RetryingAfterALostJoinResponse_RechecksAccessAndReturnsTheCurrentRoomOnlyOnce()
+    {
+        var host = await AddPersonAsync("Host");
+        var friend = await AddPersonAsync("Friend", password: true);
+        _titles.Allow(host.Profile.Id, Film);
+        _titles.Allow(friend.Profile.Id, Film);
+        _outside.On = true;
+        var room = await StartAsync(host, friend);
+        var caller = await AuthorityAsync(friend);
+
+        // The TV loses the first answer. The next invitation poll sees no invitation.
+        Assert.True((await _service.JoinAsync(caller, true, room.SessionId, default)).IsOk);
+        Assert.Empty(_service.Invites(caller).Value!.Invites);
+        var seek = await _service.ControlAsync(await AuthorityAsync(host), room.SessionId,
+            new WatchTogetherControlRequestDto { Action = WatchTogetherControlActions.Seek, PositionSeconds = 315 }, default);
+        Assert.True(seek.IsOk);
+        var beforeRetry = _publisher.Changes.Count;
+
+        var retry = await _service.JoinAsync(caller, true, room.SessionId, default);
+
+        Assert.Equal(315d, retry.Value!.PositionSeconds);
+        Assert.Equal(2, retry.Value.Members.Count);
+        Assert.Equal(beforeRetry, _publisher.Changes.Count);
+        _outside.On = false;
+        var away = await _service.JoinAsync(caller, true, room.SessionId, default);
+        Assert.Equal(WatchTogetherRefusals.NotSetUpForAway, away.Failure!.Code);
+        _titles.Revoke(friend.Profile.Id, Film);
+        var home = await _service.JoinAsync(caller, false, room.SessionId, default);
+        Assert.Equal(WatchTogetherRefusals.NoAccessToTitle, home.Failure!.Code);
+    }
+
+    [Fact]
     public async Task TheInviteList_ShowsOnlyPeopleWhoMayWatchTheTitle()
     {
         var host = await AddPersonAsync("Host");
