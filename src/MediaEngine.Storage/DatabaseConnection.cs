@@ -200,16 +200,16 @@ public sealed class DatabaseConnection : IDatabaseConnection
         [CallerFilePath] string holderFile = "",
         [CallerMemberName] string holderMember = "")
     {
-        var queuedAt = WriteQueueMeasurements.Now();
+        var queuedAt = WriteQueue.Clock.GetTimestamp();
         await _writeLock.WaitAsync(ct).ConfigureAwait(false);
-        var acquiredAt = WriteQueueMeasurements.Now();
+        var acquiredAt = WriteQueue.Clock.GetTimestamp();
         Volatile.Write(
             ref _writeLockHolder,
             new WriteLockHolder(
                 $"{SourceFileName(holderFile)}.{holderMember}",
                 DateTimeOffset.UtcNow,
                 acquiredAt,
-                WriteQueueMeasurements.Between(queuedAt, acquiredAt)));
+                WriteQueue.Clock.GetElapsedTime(queuedAt, acquiredAt)));
     }
 
     // The caller's path was captured where the Engine was built, so either separator can appear in it.
@@ -224,7 +224,7 @@ public sealed class DatabaseConnection : IDatabaseConnection
     public void ReleaseWriteLock()
     {
         var holder = Volatile.Read(ref _writeLockHolder);
-        var hold = holder is null ? TimeSpan.Zero : WriteQueueMeasurements.Since(holder.AcquiredAt);
+        var hold = holder is null ? TimeSpan.Zero : WriteQueue.Clock.GetElapsedTime(holder.AcquiredAt);
         Volatile.Write(ref _writeLockHolder, null);
         _writeLock.Release();
 
