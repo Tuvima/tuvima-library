@@ -22,18 +22,33 @@ public sealed partial class ConnectedTasks
     public async Task<bool> TasteAsync(TastePersonDto person, string? approval, CancellationToken ct)
     {
         var b = store.TaskRoute("TasteSummary");
-        if (!Enabled(b, null) || store.Verified(b.Destination) is not { } server) return false;
+        if (!Enabled(b, null) || store.Verified(b.Destination) is not { } server)
+        {
+            return false;
+        }
+
         var input = Preferences(person);
         var words = JsonSerializer.SerializeToElement(input).EnumerateObject().SelectMany(p => p.Value.EnumerateArray()).Select(v => v.GetString()).ToArray();
-        if (words.Length == 0) return false;
+        if (words.Length == 0)
+        {
+            return false;
+        }
+
         var scope = person.ProfileId + "-" + b.Setting.Generation;
         var hash = AiFeatureFingerprint.Compute("m5-v1", "TasteSummary", scope, server.Id.ToString(), server.Model, JsonSerializer.Serialize(input));
         if (approval != null)
         {
-            if (approval != hash) return false;
+            if (approval != hash)
+            {
+                return false;
+            }
+
             return await AskAsync(b, input, scope, null, null, ct) != null;
         }
-        if (store.Cached(hash) is { Length: > 0 } sentence) person.Summary = sentence;
+        if (store.Cached(hash) is { Length: > 0 } sentence)
+        {
+            person.Summary = sentence;
+        }
         else
         {
             person.SummaryApproval = hash;

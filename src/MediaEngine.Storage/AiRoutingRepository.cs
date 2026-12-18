@@ -99,7 +99,11 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
                     reset = r.Destination == id.ToString();
                     break;
                 case "task":
-                    if (!SaveSetting(c, tx, r, change)) return false;
+                    if (!SaveSetting(c, tx, r, change))
+                    {
+                        return false;
+                    }
+
                     break;
                 case "remove":
                     if (c.Execute("DELETE FROM ai_services WHERE id=@ServiceId", new { change.ServiceId }, tx) != 1)
@@ -136,7 +140,10 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
                 default: return false;
             }
             if (r.Default != next.Default || change.Operation is "remove" or "connect")
+            {
                 Invalidate(c, tx, r, next, change.ServiceId);
+            }
+
             c.Execute("""
                 UPDATE ai_routing SET revision=revision+1,library_default=@Default,mood_choice=@Mood,analysis_local=@AnalysisLocal,
                   route_revision=route_revision+@reset,cursor_id=CASE WHEN @reset THEN NULL ELSE cursor_id END,
@@ -186,7 +193,11 @@ public sealed partial class AiRoutingRepository(IDatabaseConnection db)
 
     internal static bool StillAllowed(SqliteConnection c, SqliteTransaction tx, MoodGuard guard)
     {
-        if (guard.TaskId != "mood") return CurrentEvidence(c, tx, guard);
+        if (guard.TaskId != "mood")
+        {
+            return CurrentEvidence(c, tx, guard);
+        }
+
         var r = Read(c, tx);
         return r.Generation == guard.Generation && c.ExecuteScalar<int>(
             "SELECT EXISTS(" + Evidence + """

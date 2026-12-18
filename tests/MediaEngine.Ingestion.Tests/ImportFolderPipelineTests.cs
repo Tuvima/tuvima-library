@@ -55,7 +55,11 @@ public sealed class ImportFolderPipelineTests : IDisposable
         var filing = new TestFiling();
         await RunEngineAsync(h, processors, () => HasAssetsAsync(h, 1), filing: filing);
         Assert.Equal(expected, filing.Titles.Count);
-        if (expected == 1) Assert.Equal((ImportFolderHarness.MoviesLibraryId, "Space.Story.1080p"), filing.Titles.Single());
+        if (expected == 1)
+        {
+            Assert.Equal((ImportFolderHarness.MoviesLibraryId, "Space.Story.1080p"), filing.Titles.Single());
+        }
+
         Assert.True(File.Exists(path));
     }
 

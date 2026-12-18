@@ -157,7 +157,10 @@ public sealed class LmStudioClient
         object input, object schema, Func<Task<bool>> admit, CancellationToken ct)
     {
         if (!(await ModelsAsync(origin, key, ct, direct)).Contains(model, StringComparer.Ordinal) || !await admit())
+        {
             throw new InvalidOperationException("Request no longer allowed.");
+        }
+
         var result = await SendAsync(origin, key, new
         {
             model,

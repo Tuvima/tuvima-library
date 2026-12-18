@@ -132,10 +132,17 @@ public sealed partial class AiFeaturePluginTests
         ConnectedTasks Runner() => new(store, _switches, _loader, new CanonicalValueRepository(_routingDb), new LmStudioClient(), new NoSecrets());
         var runner = Runner();
         Assert.Equal(0, await runner.EnrichAsync("DescriptionIntelligence", default));
-        foreach (var plugin in AiFeaturePluginIds.All) _catalog.SetEnabled(plugin, true);
+        foreach (var plugin in AiFeaturePluginIds.All)
+        {
+            _catalog.SetEnabled(plugin, true);
+        }
+
         Assert.False(_switches.AnyOn);
         foreach (var task in new[] { "DescriptionIntelligence", "Contributors", "SeriesAlignment" })
+        {
             Assert.Equal(1, await runner.EnrichAsync(task, default));
+        }
+
         Assert.Equal(0, await Runner().EnrichAsync("DescriptionIntelligence", default));
         Assert.Null(await runner.TitleAsync("unapproved", "private.edit.1080p", default));
         Assert.Null(await runner.TitleAsync(library, "private.name", default));

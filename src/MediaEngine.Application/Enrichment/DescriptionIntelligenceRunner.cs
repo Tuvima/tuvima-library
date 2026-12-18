@@ -108,7 +108,10 @@ public sealed class DescriptionIntelligenceRunner
         {
             var count = await _connected.EnrichAsync("DescriptionIntelligence", ct);
             var people = await _connected.EnrichAsync("Contributors", ct);
-            if (count.HasValue) return TaskRunResult.Succeeded(count.Value + (people ?? 0));
+            if (count.HasValue)
+            {
+                return TaskRunResult.Succeeded(count.Value + (people ?? 0));
+            }
         }
         if (!_featureGate.CanExecute(AiFeature.DescriptionIntelligence, MediaEngine.Domain.Enums.AiModelRole.TextScholar))
         {

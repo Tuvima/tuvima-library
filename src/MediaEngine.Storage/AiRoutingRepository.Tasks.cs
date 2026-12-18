@@ -20,7 +20,11 @@ public sealed partial class AiRoutingRepository
     public Task<int> InitializeTasksAsync(bool series, bool taste, bool insights, CancellationToken ct = default) =>
         db.ExecuteWriteAsync((c, tx, _) =>
         {
-            if (c.QuerySingle<string>("SELECT task_routes FROM ai_routing WHERE singleton=1", transaction: tx) != "{}") return 0;
+            if (c.QuerySingle<string>("SELECT task_routes FROM ai_routing WHERE singleton=1", transaction: tx) != "{}")
+            {
+                return 0;
+            }
+
             var route = Read(c, tx);
             WriteSettings(c, tx, Tasks.Select(id => new AiTaskSetting(id, id switch
             {
@@ -47,7 +51,11 @@ public sealed partial class AiRoutingRepository
                 "DescriptionIntelligence" when route.AnalysisLocal => "builtin",
                 _ => "off"
             });
-            if (!usage) return setting;
+            if (!usage)
+            {
+                return setting;
+            }
+
             var totals = c.QuerySingle<(int Count, int Ok)>("SELECT count(*),coalesce(sum(outcome='Completed'),0) FROM ai_mood_attempts WHERE task=@id AND started>=unixepoch('now','-30 days')", new { id }, tx);
             return setting with { Requests = totals.Count, Completed = totals.Ok };
         }).ToArray();
@@ -67,14 +75,34 @@ public sealed partial class AiRoutingRepository
     {
         var settings = Settings(c, tx, r);
         var i = Array.FindIndex(settings, t => t.TaskId == change.TaskId);
-        if (i < 0 || change.Choice is not { } choice) return false;
+        if (i < 0 || change.Choice is not { } choice)
+        {
+            return false;
+        }
+
         var t = settings[i];
         var target = choice == "inherit" ? r.Default : choice;
-        if (choice is not ("inherit" or "off" or "builtin") && (!Guid.TryParseExact(choice, "D", out var parsed) || parsed.ToString() != choice)) return false;
-        if (t.TaskId == "Contributors" && target == "builtin" && Binding(c, tx, "DescriptionIntelligence").Destination != "builtin") return false;
+        if (choice is not ("inherit" or "off" or "builtin") && (!Guid.TryParseExact(choice, "D", out var parsed) || parsed.ToString() != choice))
+        {
+            return false;
+        }
+
+        if (t.TaskId == "Contributors" && target == "builtin" && Binding(c, tx, "DescriptionIntelligence").Destination != "builtin")
+        {
+            return false;
+        }
+
         var external = Guid.TryParse(target, out var id);
-        if (external && (!change.Approved || !Verified(c, tx, id))) return false;
-        if (external && t.TaskId is "SmartLabeling" or "TypeLogic" && string.IsNullOrWhiteSpace(change.Library)) return false;
+        if (external && (!change.Approved || !Verified(c, tx, id)))
+        {
+            return false;
+        }
+
+        if (external && t.TaskId is "SmartLabeling" or "TypeLogic" && string.IsNullOrWhiteSpace(change.Library))
+        {
+            return false;
+        }
+
         settings[i] = t with
         {
             Choice = choice,

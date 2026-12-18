@@ -61,7 +61,10 @@ public sealed class SeriesAlignmentRunner
     {
         {
             var count = await _connected.EnrichAsync("SeriesAlignment", ct);
-            if (count.HasValue) return TaskRunResult.Succeeded(count.Value);
+            if (count.HasValue)
+            {
+                return TaskRunResult.Succeeded(count.Value);
+            }
         }
         if (!_featureGate.CanExecute(AiFeature.SeriesAlignment, MediaEngine.Domain.Enums.AiModelRole.TextQuality))
         {

@@ -403,7 +403,11 @@ public sealed class MediaTypeResolver : IMediaTypeResolver
                     processorResult.Claims.Any(c => c.Key == "chapter_count"), ct) is { } suggestion)
             {
                 // Break a tie between folder priors only. Never promote a weak model guess above the review threshold.
-                if (folder.MediaTypes.Count > 0 && !folder.MediaTypes.Contains(suggestion.Type)) return;
+                if (folder.MediaTypes.Count > 0 && !folder.MediaTypes.Contains(suggestion.Type))
+                {
+                    return;
+                }
+
                 if (processorResult.MediaTypeCandidates.Count == 0 && candidateList.Count > 1 && candidateList.All(c => c.Confidence < options.MediaTypeAutoAssignThreshold))
                 {
                     var selected = candidateList.FirstOrDefault(c => c.Type == suggestion.Type);

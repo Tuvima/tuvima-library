@@ -34,7 +34,11 @@ public sealed partial class ConnectedTasks(AiRoutingRepository store, IAiFeature
         && s.IndexOfAny(['<', '>', '\\', '/']) < 0;
     private static bool Valid(JsonElement value, string[] fields)
     {
-        if (value.ValueKind != JsonValueKind.Object || value.EnumerateObject().Count() != fields.Length) return false;
+        if (value.ValueKind != JsonValueKind.Object || value.EnumerateObject().Count() != fields.Length)
+        {
+            return false;
+        }
+
         return fields.All(k => value.TryGetProperty(k, out var v) && (Lists.Contains(k)
             ? v.ValueKind == JsonValueKind.Array && v.GetArrayLength() <= 8 && v.EnumerateArray().All(x => x.ValueKind == JsonValueKind.String && Clean(x.GetString(), 96) && !string.IsNullOrWhiteSpace(x.GetString()))
             : v.ValueKind == JsonValueKind.String && Clean(v.GetString(), k is "summary" or "tldr" ? 480 : 150)));
@@ -53,9 +57,17 @@ public sealed partial class ConnectedTasks(AiRoutingRepository store, IAiFeature
         string? library, MoodGuard? guard, CancellationToken ct)
     {
         var task = binding.Setting.TaskId;
-        if (!Enabled(binding, library) || store.Verified(binding.Destination) is not { } service) return null;
+        if (!Enabled(binding, library) || store.Verified(binding.Destination) is not { } service)
+        {
+            return null;
+        }
+
         var fingerprint = AiFeatureFingerprint.Compute("m5-v1", task, scope, service.Id.ToString(), service.Model, JsonSerializer.Serialize(input));
-        if (store.Attempted(fingerprint) || !await _gate.WaitAsync(0, ct)) return null;
+        if (store.Attempted(fingerprint) || !await _gate.WaitAsync(0, ct))
+        {
+            return null;
+        }
+
         var reserved = false;
         try
         {
@@ -77,11 +89,19 @@ public sealed partial class ConnectedTasks(AiRoutingRepository store, IAiFeature
                 properties = fields.ToDictionary(k => k, Field)
             };
             var key = service.ProtectedKey == null ? null : secrets.Decrypt(service.ProtectedKey);
-            if (service.ProtectedKey != null && string.IsNullOrWhiteSpace(key)) return null;
+            if (service.ProtectedKey != null && string.IsNullOrWhiteSpace(key))
+            {
+                return null;
+            }
+
             var value = await client.GenerateAsync(service.Origin, key, service.Model, service.Direct, instruction, input, schema,
                 async () => reserved = Enabled(binding, library) && await store.BeginTaskAsync(binding, service, fingerprint, guard, ct), ct);
             if (!Valid(value, fields) || !Enabled(binding, library) || !await store.CompleteAsync(binding, service.Id, fingerprint,
-                task == "TasteSummary" ? value.GetProperty("summary").GetString() : null, guard, ct)) return null;
+                task == "TasteSummary" ? value.GetProperty("summary").GetString() : null, guard, ct))
+            {
+                return null;
+            }
+
             reserved = false;
             return (value, fingerprint, (service.Direct ? "llama.cpp/" : "lmstudio/") + service.Model);
         }
@@ -90,48 +110,95 @@ public sealed partial class ConnectedTasks(AiRoutingRepository store, IAiFeature
         finally
         {
             _gate.Release();
-            if (reserved) await store.FinishAsync(fingerprint, "Unconfirmed", 0);
+            if (reserved)
+            {
+                await store.FinishAsync(fingerprint, "Unconfirmed", 0);
+            }
         }
     }
 
     public async Task<int?> EnrichAsync(string task, CancellationToken ct)
     {
         var binding = store.TaskRoute(task);
-        if (binding.Destination == "builtin") return null;
-        if (!Enabled(binding, null)) return 0;
+        if (binding.Destination == "builtin")
+        {
+            return null;
+        }
+
+        if (!Enabled(binding, null))
+        {
+            return 0;
+        }
+
         int count = 0, attempts = 0;
         var page = store.Inputs(binding, _positions.TryGetValue(task, out var cursor) ? cursor : null).ToArray();
         var inspected = 0;
         foreach (var item in page)
         {
             ct.ThrowIfCancellationRequested();
-            if (attempts >= 10) break;
+            if (attempts >= 10)
+            {
+                break;
+            }
+
             _positions[task] = item.Work;
             inspected++;
-            if (!Enabled(binding, item.Library)) continue;
+            if (!Enabled(binding, item.Library))
+            {
+                continue;
+            }
+
             if (!Enum.TryParse<MediaEngine.Domain.Enums.MediaType>(item.Category, true, out var mediaType)
-                || !Enum.IsDefined(mediaType) || mediaType == MediaEngine.Domain.Enums.MediaType.Unknown) continue;
+                || !Enum.IsDefined(mediaType) || mediaType == MediaEngine.Domain.Enums.MediaType.Unknown)
+            {
+                continue;
+            }
+
             var series = task == "SeriesAlignment";
-            if (series && (!Clean(item.Text, 160) || !Clean(item.Series, 160) || string.IsNullOrWhiteSpace(item.Series))) continue;
+            if (series && (!Clean(item.Text, 160) || !Clean(item.Series, 160) || string.IsNullOrWhiteSpace(item.Series)))
+            {
+                continue;
+            }
+
             var guard = new MoodGuard(binding.Setting.Generation, Guid.Parse(binding.Destination), item.Work, item.Claim, item.Library, item.Text, task, item.Series);
             object input = series ? new { title = item.Text, series = item.Series } : new { category = mediaType.ToString(), description = item.Text[..Math.Min(1500, item.Text.Length)] };
             var feature = series ? AiFeatureKeys.SeriesAlignment : task == "Contributors" ? "contributor_suggestions" : AiFeatureKeys.DescriptionIntelligence;
             var previous = await persistence.GetAiFeatureStateAsync(item.Work, feature, ct);
-            if (previous?.CanAttempt(DateTimeOffset.UtcNow) == false) continue;
+            if (previous?.CanAttempt(DateTimeOffset.UtcNow) == false)
+            {
+                continue;
+            }
+
             var scope = item.Work.ToString() + item.Claim;
-            if (store.Verified(binding.Destination) is not { } service) break;
+            if (store.Verified(binding.Destination) is not { } service)
+            {
+                break;
+            }
+
             var key = AiFeatureFingerprint.Compute("m5-v1", task, scope, service.Id.ToString(), service.Model, JsonSerializer.Serialize(input));
-            if (store.Attempted(key) || previous?.IsCurrent(key) == true) continue;
+            if (store.Attempted(key) || previous?.IsCurrent(key) == true)
+            {
+                continue;
+            }
+
             attempts++;
             var answer = await AskAsync(binding, input, scope, item.Library, guard, ct);
-            if (answer is not { } result || !Enabled(binding, item.Library)) continue;
+            if (answer is not { } result || !Enabled(binding, item.Library))
+            {
+                continue;
+            }
+
             var arrays = new Dictionary<string, IReadOnlyList<string>>();
             var scalars = new Dictionary<string, string?>();
             if (series)
             {
                 var raw = result.Value.GetProperty("position").GetString();
                 if (!decimal.TryParse(raw, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var position)
-                    || position is <= 0 or > 10000) continue;
+                    || position is <= 0 or > 10000)
+                {
+                    continue;
+                }
+
                 scalars["series_position"] = position.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
             else
@@ -142,17 +209,34 @@ public sealed partial class ConnectedTasks(AiRoutingRepository store, IAiFeature
                     {
                         var words = p.Value.EnumerateArray().Select(v => v.GetString()!).Distinct(StringComparer.OrdinalIgnoreCase)
                             .Where(v => p.Name != "contributors" || v.Split('|') is [var name, var role] && name.Trim().Length > 1 && role.Trim().ToLowerInvariant() is "author" or "writer" or "director" or "narrator" or "illustrator" && item.Text[..Math.Min(1500, item.Text.Length)].Contains(name.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
-                        if (words.Length > 0) arrays[p.Name == "contributors" ? "suggested_contributors" : p.Name] = words;
+                        if (words.Length > 0)
+                        {
+                            arrays[p.Name == "contributors" ? "suggested_contributors" : p.Name] = words;
+                        }
                     }
-                    else if (!string.IsNullOrWhiteSpace(p.Value.GetString())) scalars[p.Name] = p.Value.GetString();
+                    else if (!string.IsNullOrWhiteSpace(p.Value.GetString()))
+                    {
+                        scalars[p.Name] = p.Value.GetString();
+                    }
                 }
             }
-            if (arrays.Count + scalars.Count == 0) continue;
+            if (arrays.Count + scalars.Count == 0)
+            {
+                continue;
+            }
+
             var write = await persistence.ReplaceAiFeatureAsync(new AiFeatureWriteRequest(item.Work, feature, arrays, scalars,
                 WellKnownProviders.AiProvider, 0.7, 0.65, 0.9, result.Model, "m5-v1", result.Fingerprint, guard), ct);
-            if (write.PublishedFields.Count > 0) count++;
+            if (write.PublishedFields.Count > 0)
+            {
+                count++;
+            }
         }
-        if (inspected == page.Length && page.Length < 200) _positions.TryRemove(task, out _);
+        if (inspected == page.Length && page.Length < 200)
+        {
+            _positions.TryRemove(task, out _);
+        }
+
         return count;
     }
 }

@@ -77,7 +77,11 @@ public sealed class AiRoutingService(AiRoutingRepository store, ISecretStore sec
                 return new(false, "Invalid change.");
             }
 
-            if (change.Library != null && !Libraries().ContainsKey(change.Library)) return new(false, "Choose a catalogued library.");
+            if (change.Library != null && !Libraries().ContainsKey(change.Library))
+            {
+                return new(false, "Choose a catalogued library.");
+            }
+
             return await store.SaveAsync(change, encrypted, ct)
                 ? new(true, "Saved.")
                 : new(false, "Check the connection, approval and current settings before saving.");
