@@ -4,7 +4,7 @@
 >
 > **How to read the tags.** Each section starts with a one-line tag saying whether Tuvima ID has built it. "Built (Tuvima ID wave 1)" means it is merged and was checked against the code. "Planned" means the contract is settled but the Tuvima side does not exist yet, so build against a fake.
 >
-> **Decisions behind it:** ADR-0352 to ADR-0354 (linking, plan, domain), ADR-0356 (Trove plans), ADR-0013 (what Tuvima ID and apps each do), ADR-0422 to ADR-0424 (Watch Together, server personas, kid profiles), ADR-0426 (hidden address), ADR-0428 (Tuvima ID orders the certificate), ADR-0429 (chat sign-in with wave 3), ADR-0430 (admin sign-in), ADR-0431 (household linking, server name), ADR-0432 (every profile chats as itself). Library's own D1 to D11 and P1 to P5 stand.
+> **Decisions behind it:** ADR-0352 to ADR-0354 (linking, plan, domain), ADR-0356 (original membership), ADR-0451 (Tuvima+ names and offer), ADR-0013 (what Tuvima ID and apps each do), ADR-0422 to ADR-0424 (Watch Together, server personas, kid profiles), ADR-0426 (hidden address), ADR-0428 (Tuvima ID orders the certificate), ADR-0429 (chat sign-in with wave 3), ADR-0430 (admin sign-in), ADR-0431 (household linking, server name), ADR-0432 (every profile chats as itself). Library's own D1 to D11 and P1 to P5 stand.
 >
 > **Where it will live:** once accepted, this file moves to `docs/contracts/self-hosted-apps-contract.md` in Tuvima/tuvima-id, with a copy in Tuvima/tuvima-library, and both change together.
 
@@ -304,7 +304,7 @@ Header: `{"alg":"ES256","typ":"tuvima-plan+jwt","kid":"..."}`, keys from `tuvima
 
 ### Subscription and entitlements
 
-- **Plan:** Tuvima Trove Bronze ($2.99 a month or $29 a year, ADR-0356) already includes self-hosted apps for up to 3 servers. Watch Together chat, reactions, away sign-in and advanced Watch Together join Bronze. No new tier. As built, any Trove level the owner holds counts, and the latest end date of those levels is the `paidThrough` date. Everyone using the server needs only a free Tuvima ID.
+- **Plan:** An eligible Tuvima+ owner can link up to three servers. The existing service uses the latest qualifying end date as the `paidThrough` date. Check the signed permissions for chat, reactions, remote sign-in and advanced Watch Together. Guests need only a free Tuvima ID. ADR-0451 changes the names and personal offer. Support 1 and Support 3 count community choices, never server slots. ADR-0454 includes up to three linked servers, away access, Watch Together, sealed backups and the enhanced TV guide when available on both plans. Neither plan name replaces signed feature checks.
 - **Metering:** none against the subscription. Chat has fixed caps per server instead (section 14.6). Caps may change before beta. Tuvima's total running cost stays about $15 to $20 a month.
 - **"Active":** a server's chat space exists while the server is linked and its plan is `active` or `grace`. There is no 10-minute check-in. When the plan pauses or the server is unlinked, the space and all its content are deleted.
 
@@ -608,7 +608,7 @@ Library seals a small backup of the server's settings and personal state on the 
 The Library app signs in **as itself** (Library's app client id, the same public client as linking in 3.1), for the person, with the device flow. It works before any server is linked and is **not** a server link: it never uses one of the 3 server places.
 
 1. `POST {device_authorization_endpoint}` with `client_id=<Library's app client id>&scope=backup offline_access`.
-2. Show the code exactly as in 3.1. On `{ID}link` the owner sees "Allow cloud backups": what the app can do (keep up to 5 backups of up to 10 MB, list, download and delete them), that Tuvima can't open them, and that no server place is used. A person without Trove can still approve (so a lapsed owner can restore); the page says backups need Trove. Asking for `backup` together with `servers:link` is refused: ask for one at a time.
+2. Show the code exactly as in 3.1. On `{ID}link` the owner sees "Allow cloud backups": what the app can do (keep up to 5 backups of up to 10 MB, list, download and delete them), that Tuvima can't open them, and that no server place is used. A person without Tuvima+ can still approve (so a lapsed owner can restore); the page says backups need Tuvima+. Asking for `backup` together with `servers:link` is refused: ask for one at a time.
 3. Poll `token_endpoint` with the device-code grant as in 3.1. Success gives `access_token` (15 minutes, scope `backup offline_access`) and `refresh_token`.
 4. Keep the refresh token on the server, sealed like the server key, and use `grant_type=refresh_token&refresh_token=<token>&client_id=<app client id>` for each backup run. Every refresh returns a **new** refresh token: store it before using the access token, and drop the old one. A refresh token stops working after 90 days without use; a re-sent old refresh token is accepted for about 30 seconds (so a lost answer can be retried). After that, re-sending an old one is treated as a stolen token: it is refused **and every refresh token from that sign-in stops working**, so the owner must sign in again. `invalid_grant` means the backup sign-in has ended (the account closed, the app is no longer switched on for backups, or it lapsed from disuse): show "Sign in to Tuvima ID again to keep backing up".
 5. The person's id in this token (`sub`) is the app's private id for them, different from every server's `sub`. Library doesn't need to store it.
@@ -639,11 +639,11 @@ All take `Authorization: Bearer <backup access token>`.
 
 ### 15.4 Plan and lapse
 
-- Library's **plan for linked servers** on Tuvima Developers must switch on a feature with the key `cloud_backup` (every Trove level, from Bronze). Without it every call answers `403 feature_not_in_plan`. Tuvima ID checks it on every call. Like the app's other features, it also appears in a linked server's plan proof (`features`), which Library can use for its screens.
-- **While Trove is paid, and for the 7-day grace after**: everything works, `status: "active"`.
+- Library's **plan for linked servers** on Tuvima Developers must switch on a feature with the key `cloud_backup` (separate from the owner’s personal eligibility). Without it every call answers `403 feature_not_in_plan`. Tuvima ID checks it on every call. Like the app's other features, it also appears in a linked server's plan proof (`features`), which Library can use for its screens.
+- **While Tuvima+ is paid, and for the 7-day grace after**: everything works, `status: "active"`.
 - **After the grace**: uploads answer `402 plan_required` with `subscribeUrl` and `restoreUntil`. List, download and delete keep working until `restoreUntil` (90 days after the grace ended), with `status: "restore_only"`. Show restore as available during those 90 days.
-- **After `restoreUntil`**: every call answers `402 plan_required`, and Tuvima ID's daily clean-up deletes the backups. Renewing Trove before then brings uploads back with the backups intact.
-- **No Trove at all**: `402 plan_required` when the account has no backups. If it still has backups from before (for example the Trove record is gone), they can be restored for 90 days after the newest one was made, with `status: "restore_only"`, as above.
+- **After `restoreUntil`**: every call answers `402 plan_required`, and Tuvima ID's daily clean-up deletes the backups. Renewing Tuvima+ before then brings uploads back with the backups intact.
+- **No Tuvima+ at all**: `402 plan_required` when the account has no backups. If it still has backups from before (for example the Tuvima+ record is gone), they can be restored for 90 days after the newest one was made, with `status: "restore_only"`, as above.
 - **Account deleted**: its backups are deleted by the daily clean-up.
 - The owner can also delete every backup at once under Tuvima ID's **Your servers** page ("Cloud backups", "Delete all cloud backups"). The backup sign-in keeps working, so the next scheduled run makes a new backup.
 - The owner can **stop backups from one app** on the same page ("Stop backups from this app"). That ends the app's backup sign-in at once: the access token gets `401 unauthorized` and the refresh token `invalid_grant`. The backups stay and can be restored after the owner allows backups again, until they are deleted or expire as above. Show "Backups were stopped from your Tuvima ID account. Allow backups again to continue." Library's own "turn off cloud backup" should also drop its tokens.
@@ -665,7 +665,7 @@ JSON `{ "error": "<code>", ... }`.
 | `unauthorized` | 401 | The token's account is closed or unknown, or the owner stopped backups from this app. |
 | `app_unavailable` | 403 | The app is not live or not switched on for backups. |
 | `feature_not_in_plan` | 403 | The app's plan for linked servers lacks `cloud_backup`. |
-| `plan_required` | 402 | No Trove, or past the grace (uploads) or past `restoreUntil` (everything). Has `subscribeUrl`, and `restoreUntil` when restore still works. |
+| `plan_required` | 402 | No Tuvima+, or past the grace (uploads) or past `restoreUntil` (everything). Has `subscribeUrl`, and `restoreUntil` when restore still works. |
 | `too_large` | 413 | Over 10 MB. Has `limit`. |
 | `storage_full` | 409 | The account would go over 50 MB. Has `usedBytes`, `limit`. |
 | `bad_label`, `empty` | 400 | Label over 40 characters or not usable; empty body. |
@@ -677,7 +677,7 @@ A missing or wrong token gets a plain `401` with no body; a token without scope 
 
 ### 15.7 Local run and live set-up
 
-- **Local run:** `tuvima.cmd start` runs Azurite, Microsoft's free storage stand-in, and switches backups on for the sample `tuvima-library` app, whose plan for linked servers has `cloud_backup` on. Use the sample accounts with Trove.
+- **Local run:** `tuvima.cmd start` runs Azurite, Microsoft's free storage stand-in, and switches backups on for the sample `tuvima-library` app, whose plan for linked servers has `cloud_backup` on. Use the sample accounts with Tuvima+.
 - **Tuvima's dev and production:** backups stay off (`503 backups_off`) until the storage is set up (infra `enableBackups`). Production storage is a separate yes from Shy.
 
 ## Amendments log (v1 compared with v0)
@@ -699,7 +699,7 @@ Sources: v0 means contract v0 (2026-11-20); reply means reply v1.2 (2026-12-01);
 13. 4.6: refusal reasons now match the code (unlinked, suspended, app not live, plan paused, person removed); v0's "account is suspended" is dropped because the code has no such check, and closed accounts are reported through `account_closed`.
 14. `tuvima_invite` parameter and claim kept from v0 but tagged Planned: wave 2, because the reply and wave 1 do not include them. (2026-12-03: built in wave 2.)
 15. Section 5: added `account_closed`, `email_match_changed`, `server_restored`, `more` and the `cursor_expired` error name; removed `name_changed` and `server_unlinked`; settle time (about 10 seconds) added.
-16. Section 6: example gets `jti`, `watch_chat` and `watch_plus`; `exp` is capped at `graceUntil`; `403 suspended` added; features and limits rules explained; Trove Bronze price, 3-server limit, no metering and "active" definition added (reply section 3). As built, any Trove level counts, which is wider than the reply's "Bronze".
+16. Section 6: example gets `jti`, `watch_chat` and `watch_plus`; `exp` is capped at `graceUntil`; `403 suspended` added; features and limits rules explained; original membership price, 3-server limit, no metering and "active" definition added (reply section 3). The original implementation accepted all four former levels. Both replacement plans include this benefit under ADR-0454.
 17. Section 7: Library's invitations no longer mention households; 7.2 tagged Planned: wave 2; example expiry date updated.
 18. Section 8: tagged Planned: wave 4 and states what servers see until then; automatic router port opening named.
 19. Section 9: tagged Planned: wave 5; 9.3.3 changed from "may" to **must**; added the success-rate note and the Tuvima ID sign-in rule for outside access (reply section 6); friend-side scope gains `rooms`.

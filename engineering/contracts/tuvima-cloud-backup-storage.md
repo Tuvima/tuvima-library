@@ -42,7 +42,7 @@ Error bodies carry a short code only (above). Library writes the plain words its
 
 ## 5. Plan check
 
-The account's plan must include the feature **`cloud_backup`**. Tuvima ID checks it on every call above, whatever Library's own copy of the plan proof says (contract section 6). Which Trove levels include it is Tuvima's decision.
+The account's plan must include the feature **`cloud_backup`**. Tuvima ID checks it on every call above, whatever Library's own copy of the plan proof says (contract section 6). Both Tuvima+ plans cover backups under ADR-0454.
 
 ## 6. Lapse (spec D10)
 
@@ -57,7 +57,7 @@ If the plan pauses past its grace period: keep the blobs **90 days** (proposed),
 ## 8. Open questions for Tuvima
 
 1. Can the `backup` sign-in finish before any server is linked, without using one of the 3 server slots? (It should not use one.)
-2. Which Trove levels include `cloud_backup`, and is a per-account cost of 50 MB acceptable?
+2. Both plans include backups. Verify the operating cost of the 50 MB per-account limit.
 3. Is 90 days of retention after a lapse acceptable?
 
 ## 9. Library's side, for reference
