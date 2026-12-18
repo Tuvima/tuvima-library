@@ -19130,14 +19130,14 @@
   <data name="Cloud_Rotate" xml:space="preserve"><value>Replace key</value></data>
   <data name="Cloud_Remove" xml:space="preserve"><value>Disconnect and remove key</value></data>
   <data name="Cloud_Forget" xml:space="preserve"><value>Disconnecting stops new work. Revoke the key separately with your provider. Existing charges still count.</value></data>
-  <data name="Cloud_Select" xml:space="preserve"><value>Use for my taste summaries</value></data>
-  <data name="Cloud_Reset" xml:space="preserve"><value>Use the shared taste setting</value></data>
-  <data name="Cloud_Paused" xml:space="preserve"><value>Paid requests are paused. Set both spending limits before testing.</value></data>
+  <data name="Cloud_Select" xml:space="preserve"><value>Taste summaries</value></data>
+  <data name="Cloud_Reset" xml:space="preserve"><value>Use Library settings</value></data>
+  <data name="Cloud_Paused" xml:space="preserve"><value>New cloud requests are paused. Your limits are saved.</value></data>
   <data name="Cloud_Limits" xml:space="preserve"><value>Cloud spending</value></data>
   <data name="Cloud_Today" xml:space="preserve"><value>Today · {0} of {1}</value></data>
   <data name="Cloud_Month" xml:space="preserve"><value>This month · {0} of {1}</value></data>
-  <data name="Cloud_Held" xml:space="preserve"><value>Held for uncertain or pending requests · {0}</value></data>
-  <data name="Cloud_BudgetInfo" xml:space="preserve"><value>Limits cover Library requests only. Days and months reset at midnight UTC. Set either spending limit to zero to pause.</value></data>
+  <data name="Cloud_Held" xml:space="preserve"><value>Pending</value></data>
+  <data name="Cloud_BudgetInfo" xml:space="preserve"><value>Estimated USD amounts for Library only. Pending requests count toward your limits. Months reset at midnight UTC.</value></data>
   <data name="Cloud_Daily" xml:space="preserve"><value>Daily limit (USD)</value></data>
   <data name="Cloud_Monthly" xml:space="preserve"><value>Monthly limit (USD)</value></data>
   <data name="Cloud_Advanced" xml:space="preserve"><value>Advanced limits</value></data>
@@ -19151,22 +19151,40 @@
   <data name="Cloud_Amount" xml:space="preserve"><value>Confirmed charge (USD)</value></data>
   <data name="Cloud_Reconcile" xml:space="preserve"><value>Record charge</value></data>
   <data name="Cloud_Pricing" xml:space="preserve"><value>Pricing unavailable. Paid requests are blocked.</value></data>
-  <data name="Cloud_Cost" xml:space="preserve"><value>The sample may be billed. Library temporarily reserves up to {0} using the full model context, then estimates cost from reported tokens.</value></data>
+  <data name="Cloud_Cost" xml:space="preserve"><value>Estimated hold for the fictional sample · {0}. Your provider may charge for this test.</value></data>
   <data name="Cloud_Manage" xml:space="preserve"><value>Manage cloud spending</value></data>
-  <data name="Cloud_Charges" xml:space="preserve"><value>Allow the shared account to pay for this task, up to {0} per request within its budget.</value></data>
+  <data name="Cloud_Charges" xml:space="preserve"><value>Allow shared spending for this task. Library reserves up to {0} per request. Actual charges may vary.</value></data>
   <data name="Cloud_Preview" xml:space="preserve"><value>Up to {0} existing requests for this task. Maximum total {1} before spending limits.</value></data>
-  <data name="Cloud_Warning" xml:space="preserve"><value>Review provider retention and API terms. Unpaid Gemini use may allow human review and product improvement.</value></data>
+  <data name="Cloud_Warning" xml:space="preserve"><value>Google processes the approved text. Unpaid Gemini use may allow human review and product improvement.</value></data>
   <data name="Cloud_Activity" xml:space="preserve"><value>{0} · {1} · {2} · {3} tokens · {4}</value></data>
   <data name="Cloud_Bad" xml:space="preserve"><value>Enter valid USD amounts with a period for decimals.</value></data>
   <data name="Cloud_Failed" xml:space="preserve"><value>The Engine could not load or update cloud settings.</value></data>
   <data name="Cloud_Policy" xml:space="preserve"><value>Data policy ↗</value></data>
-  <data name="Cloud_Checked" xml:space="preserve"><value>I approve this sample and its maximum charge.</value></data>
+  <data name="Cloud_Checked" xml:space="preserve"><value>I approve this sample and its estimated hold.</value></data>
   <data name="Cloud_Current" xml:space="preserve"><value>Selected for taste</value></data>
   <data name="Cloud_Wait" xml:space="preserve"><value>Check your provider before resolving a charge. Uncertain requests stay held and never repeat automatically.</value></data>
   <data name="Cloud_Change" xml:space="preserve"><value>Changing a key pauses affected tasks until you test it again and review their approvals.</value></data>
   <data name="Cloud_Holding" xml:space="preserve"><value>Amounts are estimates in USD. Held amounts count toward both limits.</value></data>
   <data name="Cloud_NoUsage" xml:space="preserve"><value>No cloud requests yet.</value></data>
   <data name="Cloud_Masked" xml:space="preserve"><value>Key stored · hidden</value></data>
+  <data name="Cloud_OpenAI" xml:space="preserve"><value>OpenAI receives approved text. Library requests that responses are not stored. Provider retention rules still apply.</value></data>
+  <data name="Cloud_Claude" xml:space="preserve"><value>Anthropic receives approved text through the Claude API. Review its retention policy before continuing.</value></data>
+  <data name="Cloud_Pause" xml:space="preserve"><value>Pause cloud processing</value></data>
+  <data name="Cloud_Resume" xml:space="preserve"><value>Resume cloud processing</value></data>
+  <data name="Cloud_Spent" xml:space="preserve"><value>Spent</value></data>
+  <data name="Cloud_Available" xml:space="preserve"><value>Available</value></data>
+  <data name="Cloud_Follow" xml:space="preserve"><value>Use the monthly limit without a separate daily limit</value></data>
+  <data name="Cloud_ReviewMood" xml:space="preserve"><value>Review mood tags in Description insights before sending data.</value></data>
+  <data name="Cloud_Missing" xml:space="preserve"><value>Disconnected · Personal AI is off</value></data>
+  <data name="Cloud_Setup" xml:space="preserve"><value>Check your spending limit before testing</value></data>
+  <data name="Cloud_Overrun" xml:space="preserve"><value>Reported usage exceeded the estimate. Review recent activity before resuming.</value></data>
+  <data name="Cloud_NeedMonthly" xml:space="preserve"><value>The sample needs {0} available this month. Review your monthly limit below.</value></data>
+  <data name="Cloud_NeedDaily" xml:space="preserve"><value>Daily allowance reached. Review Advanced limits or wait until midnight UTC.</value></data>
+  <data name="Cloud_NeedPer" xml:space="preserve"><value>The hold exceeds your per-request limit. Review Advanced limits.</value></data>
+  <data name="Cloud_NeedTokens" xml:space="preserve"><value>The hold exceeds the remaining daily tokens. Review Advanced limits.</value></data>
+  <data name="Cloud_NeedHour" xml:space="preserve"><value>Hourly request limit reached. Wait for capacity or review Advanced limits.</value></data>
+  <data name="Cloud_Next" xml:space="preserve"><value>Return to the sample above to finish setup.</value></data>
+  <data name="Cloud_Pick" xml:space="preserve"><value>Sample passed. Select the verified service for your taste summaries.</value></data>
   <data name="BackupQueue_Wifi" xml:space="preserve"><value>Waiting for Wi-Fi</value></data>
   <data name="BackupQueue_Power" xml:space="preserve"><value>Waiting for power</value></data>
   <data name="BackupQueue_Offline" xml:space="preserve"><value>Offline</value></data>

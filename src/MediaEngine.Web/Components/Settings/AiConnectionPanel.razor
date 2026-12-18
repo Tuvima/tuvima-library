@@ -61,7 +61,7 @@
         {
             @if (ShowMood)
             {
-            <p>@L["AiRoute_MoodStatus", Display(state.MoodChoice), !state.PluginEnabled ? L["AiRoute_Paused"].Value : Status]</p>
+            <p>@L["AiRoute_MoodStatus", Display(state.MoodChoice), state.MoodNeedsApproval ? L["Cloud_ReviewMood"].Value : !state.PluginEnabled ? L["AiRoute_Paused"].Value : Status]</p>
             <details>
                 <summary>@L["AiRoute_Customize"]</summary>
                 <div class="ai-form">
@@ -91,17 +91,12 @@
             <AppSelect Label="@L["AiRoute_Default"].Value" Value="@_choice" ValueChanged="Choose" Options="@Choices" />
             @if (_choice != state.LibraryDefault)
             {
-                <p>@(state.MoodChoice == "inherit" ? L["AiRoute_Impact", Display(_choice)] : L["AiRoute_Unchanged"])</p>
+                <p>@(state.MoodChoice == "inherit" ? Guid.TryParse(_choice, out _) ? L["Cloud_ReviewMood"] : L["AiRoute_Impact", Display(_choice)] : L["AiRoute_Unchanged"])</p>
                 @foreach(var t in Tasks.Where(t=>t.Choice=="inherit"))
                 {
                     <div>@Label(t.TaskId) → @Display(_choice) @(Guid.TryParse(_choice,out _) ? "· Approve in plugin" : "")</div>
                 }
-                @if (External) { @Approval() }
-                @if(Paid is {} defaultProvider)
-                {
-                    <CloudChargeApproval @key="defaultProvider" Provider="@defaultProvider" @bind-Approved="_paid" />
-                }
-                <SettingsSaveBar Saving="_busy" Disabled="@((External && !_approved) || (Paid != null && !_paid))" OnSave="Save" />
+                <SettingsSaveBar Saving="_busy" OnSave="Save" />
             }
             <AppLink Href="/settings/connections?from=ai">@(state.Services.Count == 0 ? L["AiRoute_Add"] : L["AiRoute_Services"]) →</AppLink>
             @if (state.Services.Count > 0)
@@ -207,7 +202,7 @@
     protected override async Task OnInitializedAsync()
     {
         await Load();
-        if (Mode == "connections" && ReturnToAi && _state?.Services.Count == 0) Open(null);
+
     }
 
     private async Task Load()

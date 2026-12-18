@@ -254,6 +254,7 @@ MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiRoutingSummary
   PluginEnabled: System.Boolean | nullability=not-null | accessors=get,init
   Tasks: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ai.AiTaskSetting> | nullability=nullable | accessors=get,init
   Libraries: System.Collections.Generic.IReadOnlyDictionary<System.String, System.String> | nullability=nullable | accessors=get,init
+  MoodNeedsApproval: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiServiceSummary
   Id: System.Guid | nullability=not-null | accessors=get,init
@@ -322,6 +323,10 @@ MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.CloudLimits
   HourlyRequests: System.Int32 | nullability=not-null | accessors=get,init
   DailyTokens: System.Int32 | nullability=not-null | accessors=get,init
   BatchSize: System.Int32 | nullability=not-null | accessors=get,init
+  Paused: System.Boolean | nullability=not-null | accessors=get,init
+  FollowMonthly: System.Boolean | nullability=not-null | accessors=get,init
+  FullContext: System.Boolean | nullability=not-null | accessors=get,init
+  EffectiveDaily: System.Decimal | nullability=not-null | accessors=get
 
 MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.CloudModel
   Provider: System.String | nullability=not-null | accessors=get,init
@@ -329,6 +334,7 @@ MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.CloudModel
   SampleHold: System.Decimal | nullability=not-null | accessors=get,init
   TaskHold: System.Decimal | nullability=not-null | accessors=get,init
   Available: System.Boolean | nullability=not-null | accessors=get,init
+  SampleTokens: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.CloudOverview
   Owner: System.String | nullability=not-null | accessors=get,init
@@ -341,6 +347,8 @@ MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.CloudOverview
   Accounts: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ai.CloudAccount> | nullability=not-null | accessors=get,init
   Activity: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ai.CloudUsage> | nullability=not-null | accessors=get,init
   HasPersonalChoice: System.Boolean | nullability=not-null | accessors=get,init
+  HourRequests: System.Int64 | nullability=not-null | accessors=get,init
+  DayTokens: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.CloudResult
   Success: System.Boolean | nullability=not-null | accessors=get,init

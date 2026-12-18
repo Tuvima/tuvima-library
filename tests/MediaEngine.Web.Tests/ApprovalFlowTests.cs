@@ -32,6 +32,7 @@ public sealed class ApprovalFlowTests : AsyncBunitContext
     private readonly List<(string PluginId, bool Enabled, string? Hash)> _pluginCalls = [];
     private List<PluginSummaryResponse> _plugins = [];
     private CloudOverview? _cloud;
+    private readonly List<CloudCommand> _changes = [];
     private AiUsageResponse _usage = new() { Days = 7 };
     private List<ApprovalRecordResponse> _approvals = [];
     private bool _pluginNeedsApproval = true;
@@ -43,6 +44,14 @@ public sealed class ApprovalFlowTests : AsyncBunitContext
         Services.AddLocalization();
         _api = EngineApiClientStub.Create(stub =>
         {
+            stub.SetHandler(nameof(IEngineApiClient.ChangeCloudSettingsAsync), args =>
+            {
+                var change = args!.OfType<CloudCommand>().Single();
+                _changes.Add(change);
+                var state = _cloud!;
+                _cloud = state with { Limits = state.Limits with { Paused = change.Operation == "pause" }, Revision = state.Revision + 1 };
+                return Task.FromResult<CloudResult?>(new(true, "Saved."));
+            });
             stub.SetHandler(nameof(IEngineApiClient.CloudSettingsAsync), _ => Task.FromResult(_cloud));
             stub.SetHandler(nameof(IEngineApiClient.GetAiRoutingAsync), _ => Task.FromResult<AiRoutingSummary?>(
                 new AiRoutingSummary(4, ProfileId.ToString(), "inherit", false,
@@ -365,7 +374,7 @@ public sealed class ApprovalFlowTests : AsyncBunitContext
     public void CloudAiShowsSeparateSpendingAndConnectionControls()
     {
         _cloud = new("library", 1, new(2, 10), 0.2m, 1.3m, 0.2m,
-            [new("Claude", "claude-haiku-4-5-20251001", 0.20064m, 0.20256m, true), new("OpenAI", "gpt-4.1-mini-2025-04-14", 0.419236m, 0.41985m, true)],
+            [new("Claude", "claude-haiku-4-5-20251001", 0.0059m, 0.072192m, true), new("OpenAI", "gpt-4.1-mini-2025-04-14", 0.0024m, 0.028672m, true)],
             [new("test", "Claude", "Claude", true, false)],
             [new("hold", "Claude", "Sample", 1780000000, 200128, 0.2m, "Held")]);
         foreach (var mode in new[] { "connections", "limits", "personal" })
@@ -381,8 +390,39 @@ public sealed class ApprovalFlowTests : AsyncBunitContext
             }
             panel.FindAll("button").Single(b => b.TextContent.Trim() == "Add cloud service").Click();
             Assert.Single(panel.FindAll("input[type=password]"));
+            Assert.DoesNotContain("Gemini", panel.Markup);
             Capture("cloud-add-" + mode, panel.Markup);
         }
+    }
+
+    [Fact]
+    public void CloudAiGuidesFirstUseAndKeepsPauseSeparateFromLimits()
+    {
+        _cloud = new("owner", 1, new(FollowMonthly: true), 0, 0, 0,
+            [new("Claude", "Haiku", 0.005m, 0.072192m, true)], [], []);
+        var empty = Render<CloudAiPanel>(p => p.Add(x => x.Mode, "personal"));
+        Assert.DoesNotContain("Monthly limit", empty.Markup);
+        Assert.Contains("Use Library settings", empty.Markup);
+        Capture("personal-empty", empty.Markup);
+        _cloud = _cloud with { Accounts = [new("test", "Claude", "Claude", false, false)] };
+        var setup = Render<CloudAiPanel>();
+        Assert.Contains("Monthly limit", setup.Markup);
+        Assert.DoesNotContain("Daily limit (USD)", setup.Markup);
+        Assert.Contains("available this month", setup.Markup);
+        Assert.Empty(_changes);
+        Capture("setup-limit", setup.Markup);
+        _cloud = _cloud with { Limits = new(0, 5, FollowMonthly: true) };
+        var funded = Render<CloudAiPanel>();
+        Assert.DoesNotContain("available this month", funded.Markup);
+        Capture("setup-funded", funded.Markup);
+        var budget = Render<CloudAiPanel>(p => p.Add(x => x.Mode, "limits"));
+        budget.FindAll("button").Single(b => b.TextContent.Trim() == "Pause cloud processing").Click();
+        Assert.Equal("pause", Assert.Single(_changes).Operation);
+        Assert.Equal(5, _cloud.Limits.Monthly);
+        Capture("paused", budget.Markup);
+        budget.FindAll("button").Single(b => b.TextContent.Trim() == "Resume cloud processing").Click();
+        Assert.Equal("resume", _changes.Last().Operation);
+        Assert.Equal(5, _cloud.Limits.Monthly);
     }
 
     private static void Capture(string page, string markup)

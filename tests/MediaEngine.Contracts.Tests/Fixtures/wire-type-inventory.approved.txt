@@ -294,6 +294,7 @@
   PluginEnabled: System.Boolean | json=pluginEnabled | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Tasks: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ai.AiTaskSetting> | json=tasks | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Libraries: System.Collections.Generic.IReadOnlyDictionary<System.String, System.String> | json=libraries | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  MoodNeedsApproval: System.Boolean | json=moodNeedsApproval | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Ai.AiServiceSummary
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -370,6 +371,10 @@
   HourlyRequests: System.Int32 | json=hourlyRequests | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   DailyTokens: System.Int32 | json=dailyTokens | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   BatchSize: System.Int32 | json=batchSize | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Paused: System.Boolean | json=paused | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FollowMonthly: System.Boolean | json=followMonthly | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  FullContext: System.Boolean | json=fullContext | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  EffectiveDaily: System.Decimal | json=effectiveDaily | nullability=not-null | accessors=get | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Ai.CloudModel
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -378,6 +383,7 @@
   SampleHold: System.Decimal | json=sampleHold | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   TaskHold: System.Decimal | json=taskHold | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Available: System.Boolean | json=available | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SampleTokens: System.Int64 | json=sampleTokens | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Ai.CloudOverview
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -391,6 +397,8 @@
   Accounts: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ai.CloudAccount> | json=accounts | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Activity: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Ai.CloudUsage> | json=activity | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   HasPersonalChoice: System.Boolean | json=hasPersonalChoice | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  HourRequests: System.Int64 | json=hourRequests | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  DayTokens: System.Int64 | json=dayTokens | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Ai.CloudResult
   kind=class | converter=default | number-handling=default | unmapped=default

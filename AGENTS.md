@@ -19,7 +19,7 @@ At runtime, the system is mostly split into two apps:
 
 There is also a standalone `src/MediaEngine.Ingestion` worker host, but the main development/runtime path today is the Engine (`MediaEngine.Api`) plus the Dashboard (`MediaEngine.Web`).
 
-AI tasks use Settings → Connections for shared local and cloud model servers, Linked accounts for personal taste keys, AI for defaults and spending, and the owning plugin for overrides. Keep external inference opt-in. Taste wording requires a reviewed personal request. Smart filing needs a named catalogued library. Keep private inputs, paths and credentials out of requests and logs.
+AI tasks use Settings → Connections for shared local and cloud model servers, Linked accounts for personal taste keys, AI for defaults and spending, and the owning plugin for overrides. Changing a default cannot approve external processing. Keep the shared allowance consistent across setup and AI, including pause and resume. Taste wording requires a reviewed personal request. Smart filing needs a named catalogued library. Keep private inputs, paths and credentials out of requests and logs.
 
 ## Tech Stack
 
