@@ -20,7 +20,7 @@ internal static class ViewTransferEndpoints
 
         mobile.MapPut("/backup/progress", async (IViewRequestProfileContext identity, PhoneBackupChoiceService choices, BackupProgressRequest input, CancellationToken ct) =>
             (await choices.ReportAsync(await identity.ResolveAuthorityAsync(ct), input, ct)).ToNoContentResult())
-            .WithName("ReportPhoneBackupProgress").RequireClientScope(ClientApiScopes.ViewUpload);
+            .WithName("ReportPhoneBackupProgress").Produces(StatusCodes.Status204NoContent).RequireClientScope(ClientApiScopes.ViewUpload);
 
         Map(mobile.MapGroup("/transfers"), true);
         Map(app.MapGroup("/view/transfers").WithTags("View").RequireAuthorization(AuthPolicies.Authenticated), false);

@@ -1919,6 +1919,8 @@ public sealed partial class ViewDocumentOrganisationEndpointTests : IAsyncLifeti
         ["GET /view/other-people"] = NoItems + "household and profile names only",
         ["GET /view/people"] = Covers(Discovery, "QueryPeople"),
         ["GET /view/photo-views"] = NoItems + "audit of who opened photos, no items",
+        ["GET /view/photo-groups"] = Covers(nameof(PhotoGroups_RequireAnOwnedPhotoForEveryMember), "GetFromJsonAsync<ViewPhotoGroupDto[]>(route)"),
+        ["POST /view/photo-groups"] = Covers(nameof(PhotoGroups_RequireAnOwnedPhotoForEveryMember), "[first, document]"),
         ["GET /view/places"] = Covers(Discovery, "QueryPlaces"),
         ["GET /view/places/atlas"] = Covers(Discovery, "QueryAtlas"),
         ["GET /view/places/media"] = Covers(Discovery, "QueryPlaceAssets"),

@@ -3,6 +3,7 @@ using MediaEngine.Api.Services.View;
 using MediaEngine.Application.Faces;
 using MediaEngine.Application.View;
 using MediaEngine.Contracts.LocalAssets;
+using MediaEngine.Contracts.Paging;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
 using MediaEngine.Storage.Contracts;
@@ -35,8 +36,11 @@ public static partial class ViewEndpoints
 
         faces.MapGet("/groups/{personId:guid}/faces", async (Guid personId, int? take, int? offset, IViewRequestProfileContext identity, [FromServices] IViewFaceRepository repository,
             [FromServices] IViewProfileRepository profiles, IViewResourceAuthorizationService authorization, CancellationToken ct) =>
-            await OwnFacesAsync(identity, profiles, authorization, manage: false, ct, async profileId =>
-                Results.Ok(new ViewFaceBoxesDto((await repository.GetFacesOfPersonAsync(profileId, personId, take ?? 60, offset ?? 0, ct)).Select(ToDto).ToList()))))
+        {
+            var page = PagedRequest.From(offset, take, defaultLimit: 60, maxLimit: 500);
+            return await OwnFacesAsync(identity, profiles, authorization, manage: false, ct, async profileId =>
+                Results.Ok(new ViewFaceBoxesDto((await repository.GetFacesOfPersonAsync(profileId, personId, page.Limit, page.Offset, ct)).Select(ToDto).ToList())));
+        })
             .WithName("GetViewFaceGroupFaces").Produces<ViewFaceBoxesDto>();
 
         faces.MapGet("/groups/{personId:guid}/suggestions", async (Guid personId, IViewRequestProfileContext identity, [FromServices] ViewPeopleService people,

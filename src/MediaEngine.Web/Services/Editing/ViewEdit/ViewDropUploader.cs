@@ -256,7 +256,7 @@ public sealed partial class ViewDropUploader(IEngineApiClient api, ViewRibbonSta
             return new([], 0, 0, [], [pick.Files.Count > 200 ? L["ViewDrop_TooMany", 200] : L["ViewDrop_Busy"]]);
         }
         ClearBatch();
-        _batchId++;
+        _historyEntryId++;
         _started = DateTimeOffset.UtcNow;
         if (profiles is not null)
         {

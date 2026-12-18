@@ -47,11 +47,13 @@ public sealed partial class ViewDocumentOrganisationEndpointTests
         Assert.Single((await _client.GetFromJsonAsync<ViewPhotoGroupDto[]>(route + "?duplicates=true"))!);
     }
 
-    [Fact]
-    public async Task PhotoGroups_RequireAnOwnedPhotoForEveryMember()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PhotoGroups_RequireAnOwnedPhotoForEveryMember(bool documentsEnabled)
     {
         const string route = "/view/photo-groups";
-        var owner = await CreatePerson("StandardUser");
+        var owner = documentsEnabled ? await CreatePerson("StandardUser") : await CreatePersonWithoutDocuments();
         var other = await CreatePerson("StandardUser");
         var first = await AddItem(owner, 'a', LocalAssetMediaKinds.Image, "First");
         var second = await AddItem(owner, 'b', LocalAssetMediaKinds.Image, "Second");

@@ -14,7 +14,7 @@ public sealed partial class ViewDropUploader
     }
 
     private readonly List<UploadBatch> _history = [];
-    private int _batchId;
+    private int _historyEntryId;
     private DateTimeOffset _started;
     public IReadOnlyList<UploadBatch> History => _history;
 
@@ -30,8 +30,8 @@ public sealed partial class ViewDropUploader
             entry.Finished && !entry.Duplicate && entry.Error is null && !entry.Cancelled,
             entry.Duplicate, entry.Cancelled, entry.Error)).ToArray();
         // A retry updates the same batch, including gallery-only retries.
-        _history.RemoveAll(batch => batch.Id == _batchId);
-        _history.Insert(0, new(_batchId, _started, Destination, _documents, MembershipPending, files));
+        _history.RemoveAll(batch => batch.Id == _historyEntryId);
+        _history.Insert(0, new(_historyEntryId, _started, Destination, _documents, MembershipPending, files));
         if (_history.Count > 20)
         {
             _history.RemoveAt(20);

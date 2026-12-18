@@ -15,6 +15,6 @@ public static partial class ViewEndpoints
 
         group.MapPost("/photo-groups", async (ViewPhotoGroupChange request, [FromServices] ViewPhotoGroupService service, CancellationToken ct) =>
             (await service.ChangeAsync(request, ct)).ToNoContentResult())
-            .WithName("ChangeViewPhotoGroup");
+            .WithName("ChangeViewPhotoGroup").Produces(StatusCodes.Status204NoContent);
     }
 }
