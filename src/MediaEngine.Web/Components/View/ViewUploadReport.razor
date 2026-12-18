@@ -2,20 +2,44 @@
 @using MediaEngine.Web.Services.Editing
 @implements IDisposable
 @inject ViewDropUploader Queue
+@inject IJSRuntime JS
 @inject IStringLocalizer<SharedStrings> L
 
-@if (Queue.Entries.Count > 0 && (Queue.Running || Queue.CanRetry || _open || Queue.Entries.Any(e => e.Cancelled || e.Error is not null)))
+@if (_reselect && Queue.Entries.Count == 0)
 {
+    <aside class="upload-report" role="status">
+        <AppAlert Tone="AppUiTone.Info" ShowCloseIcon="true" CloseIconClicked="ForgetAsync">@L["ViewDrop_Reselect"]</AppAlert>
+    </aside>
+}
+else if (Queue.Entries.Count > 0 && (Queue.Running || Queue.CanRetry || _open || Queue.Entries.Any(e => e.Cancelled || e.Error is not null)))
+{
+    var current = Queue.Entries.FirstOrDefault(e => e.Resumable && !e.Cancelled && !e.Finished && (e.Active || !Queue.Running));
     <aside class="upload-report" aria-label="@L["ViewDrop_Progress", Queue.Entries.Count].Value">
         <AppButton Label="@L["ViewDrop_Progress", Queue.Entries.Count].Value" Size="AppControlSize.Compact" ButtonStyle="AppButtonStyle.Text"
                    aria-expanded="@_open" OnClick="@(() => _open = !_open)" />
         @if (Queue.CanRetry)
         {
-            <AppButton Label="@(Queue.MembershipPending ? L["ViewDrop_RetryGallery"].Value : L["ViewDrop_Retry"].Value)" Size="AppControlSize.Compact" OnClick="Queue.RetryAsync" />
+            <AppButton Label="@(current is not null ? L["Common_Resume"].Value : Queue.MembershipPending ? L["ViewDrop_RetryGallery"].Value : L["ViewDrop_Retry"].Value)"
+                       Size="AppControlSize.Compact" OnClick="Queue.RetryAsync" />
+        }
+        @if (current is { Filing: false } && Queue.Running)
+        {
+            <AppButton Label="@L["FolderJobStatusLine_Pause"].Value" Size="AppControlSize.Compact" OnClick="Queue.Pause" />
         }
         @if (!Queue.Running)
         {
-            <AppIconButton Icon="@AppMaterialIcons.Outlined.Close" AriaLabel="@L["ViewDrop_Leave"].Value" Tooltip="@L["ViewDrop_Leave"].Value" OnClick="Queue.Clear" />
+            <AppIconButton Icon="@AppMaterialIcons.Outlined.Close" AriaLabel="@L["ViewDrop_Leave"].Value" Tooltip="@L["ViewDrop_Leave"].Value" OnClick="DismissAsync" />
+        }
+        @if (current is not null)
+        {
+            <div class="upload-report__progress">
+                <AppProgressBar Label="@Status(current)" Value="@(100d * current.Offset / current.File.Size)"
+                                Indeterminate="@(Queue.Running && (current.Checking || current.Filing))" ShowValue="@(!current.Checking && !current.Filing)" />
+                @if (Queue.Destination is { } destination)
+                {
+                    <small>@L["ViewDrop_Destination", destination]</small>
+                }
+            </div>
         }
         @if (Queue.MembershipPending && !Queue.Running)
         {
@@ -29,7 +53,7 @@
                     <li @key="entry">
                         <span>@entry.File.Name</span>
                         <small>@Status(entry)</small>
-                        @if (Queue.Running && !entry.Cancelled && !entry.Finished)
+                        @if (!entry.Cancelled && !entry.Finished && !entry.Filing)
                         {
                             <AppButton Label="@L["ViewDocumentsDrop_Cancel"].Value" Size="AppControlSize.Compact" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => Queue.Cancel(entry))" />
                         }
@@ -42,9 +66,71 @@
 
 @code {
     private bool _open;
-    private string Status(ViewDropUploader.Entry e) => e.Cancelled ? L["ViewDrop_Cancelled"] : e.Error ??
-        (e.Duplicate ? L["ViewDrop_Duplicate"] : e.Finished ? L["ViewDrop_Complete"] : L["ViewDrop_Waiting"]).Value;
-    protected override void OnInitialized() => Queue.Changed += Update;
-    private void Update() => _ = InvokeAsync(() => { if (Queue.Entries.Count == 0) _open = false; StateHasChanged(); });
-    public void Dispose() => Queue.Changed -= Update;
+    private bool _reselect;
+
+    private string Status(ViewDropUploader.Entry e) => e.Error ?? L[e switch
+    {
+        { Cancelled: true } => "ViewDrop_Cancelled",
+        { Duplicate: true } => "ViewDrop_Duplicate",
+        { Finished: true } => "ViewDrop_Complete",
+        _ when Queue.Offline => "ViewDrop_Offline",
+        _ when !Queue.Running => "ViewDrop_Paused",
+        { Active: false } => "ViewDrop_Waiting",
+        { Checking: true } => "ViewDrop_Checking",
+        { Filing: true } => "ViewDrop_Filing",
+        _ => "ViewDrop_Transferring"
+    }].Value;
+
+    protected override void OnInitialized()
+    {
+        Queue.Changed += Update;
+        Queue.Progress += Update;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Queue.Entries.Count == 0)
+        {
+            try
+            {
+                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-dropzone.js");
+                if (await module.InvokeAsync<bool>("needsReselection") && Queue.Entries.Count == 0)
+                {
+                    _reselect = true;
+                    StateHasChanged();
+                }
+            }
+            catch (JSDisconnectedException) { }
+        }
+    }
+
+    private async Task ForgetAsync()
+    {
+        _reselect = false;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/view-dropzone.js");
+            await module.InvokeVoidAsync("forgetReminder");
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    private async Task DismissAsync()
+    {
+        Queue.Clear();
+        await ForgetAsync();
+    }
+
+    private void Update() => _ = InvokeAsync(() =>
+    {
+        if (Queue.Entries.Count == 0) _open = false;
+        else _reselect = false;
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Queue.Changed -= Update;
+        Queue.Progress -= Update;
+    }
 }

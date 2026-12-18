@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using MediaEngine.Application.Libraries;
 using MediaEngine.Application.LocalAssets;
 using MediaEngine.Application.LocalAssets.Filing;
 using MediaEngine.Application.LocalAssets.Intake;
@@ -11,6 +10,7 @@ using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.PersonalMedia;
+using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
 using SkiaSharp;
 
@@ -137,43 +137,20 @@ public sealed class ViewLibraryService(
         var duplicates = 0;
         var errors = 0;
 
+        var checkUnchanged = Environment.GetEnvironmentVariable("TUVIMA_VIEW_FULL_EXTRACTION") != "1";
         foreach (var (source, sourcePath) in folders)
         {
-            if (!Directory.Exists(sourcePath))
+            ct.ThrowIfCancellationRequested();
+            var walk = new ViewScanWalk(source.IncludeSubdirectories, exception =>
             {
-                continue;
-            }
-
-            IReadOnlyList<string> paths;
-            try
-            {
-                paths = Directory.GetFiles(
-                    sourcePath,
-                    "*",
-                    source.IncludeSubdirectories
-                        ? SearchOption.AllDirectories
-                        : SearchOption.TopDirectoryOnly);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                logger.LogWarning(exception, "Could not enumerate View source {Root}", sourcePath);
+                logger.LogWarning("View folder enumeration failed ({Failure}).", exception.GetType().Name);
                 errors++;
-                continue;
-            }
-
-            // Empty Trash parks files in a hidden folder inside the profile folder for a moment; they are never indexed.
-            var candidates = paths
-                .Where(path => !ViewStorageService.IsInsideStagingFolder(path))
-                .Select(TryCreateCandidate)
-                .Where(candidate => candidate is not null)
-                .Cast<FileCandidate>()
-                .ToList();
-            filesSeen += candidates.Count;
+            });
 
             // A folder takes only what fits its kind. The rest is left exactly where it is (never moved, deleted or
             // changed) and counted on the folder's row, reset by every full scan.
             var skipped = 0;
-            foreach (var group in BuildGroups(candidates))
+            foreach (var group in walk.Read(sourcePath, ct))
             {
                 ct.ThrowIfCancellationRequested();
                 if (!ViewKindAcceptance.SourceAccepts(source.ContentKind, source.SourceKey, group.Primary.Type.MediaKind))
@@ -184,7 +161,7 @@ public sealed class ViewLibraryService(
 
                 try
                 {
-                    var result = await IndexGroupAsync(space, libraryId, source, group, ct);
+                    var result = await IndexGroupAsync(space, libraryId, source, group, ct, checkUnchanged: checkUnchanged);
                     if (result.ItemAdded)
                     {
                         itemsAdded++;
@@ -200,9 +177,16 @@ public sealed class ViewLibraryService(
                 catch (Exception exception) when (
                     exception is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
-                    logger.LogWarning(exception, "Could not index local View item {Path}", group.Primary.Path);
+                    logger.LogWarning("View item indexing failed ({Failure}).", exception.GetType().Name);
                     errors++;
                 }
+            }
+
+            filesSeen += walk.FilesSeen;
+            if (walk.IncompleteDirectories != 0)
+            {
+                // The previous count is more useful than a partial one.
+                continue;
             }
 
             if (space is not null)
@@ -219,6 +203,10 @@ public sealed class ViewLibraryService(
         {
             // A finished scan writes what it added straight away instead of waiting out the quiet period.
             await activityRecorder.FlushAsync(libraryId, ct);
+            if (errors > 0)
+            {
+                await activityRecorder.RecordIncompleteScanAsync(errors, ct);
+            }
         }
 
         return new LocalAssetScanResultDto(
@@ -536,19 +524,64 @@ public sealed class ViewLibraryService(
         source.AddedByProfileId, source.SkippedFileCount, source.KeptInLibraryCount, source.FolderOffline);
 
     /// <param name="space">The Personal Space the file lands in, or <see langword="null"/> for a household's Shared library.</param>
+    private static void VerifySnapshot(LocalAssetFileRegistration snapshot, DateTimeOffset created)
+    {
+        var info = new FileInfo(snapshot.FilePath);
+        if (info.Length != snapshot.ByteSize || info.LastWriteTimeUtc != snapshot.ModifiedAt
+            || info.CreationTimeUtc != created || (info.Attributes & FileAttributes.ReparsePoint) != 0)
+        {
+            throw new IOException("The View file changed during indexing.");
+        }
+    }
+
     private async Task<LocalAssetUpsertResult> IndexGroupAsync(
         ViewPersonalSpace? space,
         Guid libraryId,
         ViewSource source,
         AssetGroup group,
         CancellationToken ct,
-        Guid? addedByProfileId = null)
+        Guid? addedByProfileId = null,
+        bool checkUnchanged = false)
     {
+        // A timestamp alone cannot identify a file, even on a local disk. Verify the bytes every time.
+        // Keep compound assets on the full path to reconcile newly arrived or renamed companions.
+        LocalAssetFileRegistration? verified = null;
+        DateTimeOffset? created = null;
+        int? scanVersion = null;
+        if (checkUnchanged && group.Files.Count == 1 && group.Primary.Type.MediaKind == LocalAssetMediaKinds.Image)
+        {
+            var info = new FileInfo(group.Primary.Path);
+            var size = info.Length;
+            created = new DateTimeOffset(info.CreationTimeUtc);
+            var modified = new DateTimeOffset(info.LastWriteTimeUtc);
+            var hash = await HashAsync(info.FullName, ct);
+            verified = new LocalAssetFileRegistration(info.FullName, hash, info.Name, group.Primary.Type.MimeType,
+                size, modified, SourceId: source.Id);
+            // Bump both values when metadata extraction changes. A newly installed probe also invalidates the cache.
+            scanVersion = ffmpeg is { IsAvailable: true } ? 2 : 1;
+            VerifySnapshot(verified, created.Value);
+            var unchanged = repository.FindUnchangedPhoto(libraryId, space?.Id, space?.OwnerProfileId,
+                verified, created.Value, scanVersion.Value, ct);
+            if (unchanged is Guid itemId)
+            {
+                // OCR can be enabled after import, and a previous queue attempt may have failed.
+                await QueueDocumentTextReadAsync(itemId, group.Primary, [verified], space, ct);
+                return new LocalAssetUpsertResult(itemId, false, 0, 0);
+            }
+        }
+
         var metadata = await ReadMetadataAsync(group.Primary, ct);
         var device = space is null ? null : await ResolveDeviceAsync(space, source, metadata, ct);
         var registrations = new List<LocalAssetFileRegistration>(group.Files.Count);
         foreach (var member in group.Files)
         {
+            if (verified is not null)
+            {
+                VerifySnapshot(verified, created!.Value);
+                registrations.Add(verified with { DeviceId = device?.Id });
+                continue;
+            }
+
             var info = new FileInfo(member.Candidate.Path);
             registrations.Add(new LocalAssetFileRegistration(
                 Path.GetFullPath(member.Candidate.Path),
@@ -584,6 +617,10 @@ public sealed class ViewLibraryService(
             AddedByProfileId: addedBy,
             CapturedAt: metadata.CapturedAt,
             Files: registrations,
+            ScanVersion: metadata.ProbeFailed ? null : scanVersion,
+            ScanCreatedAt: created,
+            PhotoRange: group.Primary.Type.MediaKind == LocalAssetMediaKinds.Image
+                ? PhotoRangeDetector.Inspect(group.Primary.Path) : null,
             Width: metadata.Width,
             Height: metadata.Height,
             DurationSeconds: metadata.DurationSeconds,
@@ -755,6 +792,8 @@ public sealed class ViewLibraryService(
             ? ViewKindAcceptance.OwnKindOf(candidate.Type.MediaKind)
             : null;
 
+    internal static bool IsSupportedExtension(string extension) => SupportedTypes.ContainsKey(extension);
+
     internal static FileCandidate? TryCreateCandidate(string path)
     {
         var extension = Path.GetExtension(path);
@@ -859,6 +898,7 @@ public sealed class ViewLibraryService(
         string? videoCodec = null;
         double? frameRate = null;
         var capturedFromMetadata = false;
+        var probeFailed = false;
 
         if (candidate.Type.MediaKind == LocalAssetMediaKinds.Image)
         {
@@ -911,6 +951,7 @@ public sealed class ViewLibraryService(
             && (candidate.Type.MediaKind is LocalAssetMediaKinds.Image or LocalAssetMediaKinds.Video or LocalAssetMediaKinds.Audio))
         {
             var probe = await ffmpeg.ProbeAsync(candidate.Path, ct).ConfigureAwait(false);
+            probeFailed = probe is null;
             if (probe is not null)
             {
                 title ??= NullIfWhiteSpace(probe.Title);
@@ -948,7 +989,8 @@ public sealed class ViewLibraryService(
             null,
             videoCodec,
             frameRate,
-            capturedFromMetadata);
+            capturedFromMetadata,
+            probeFailed);
     }
 
     /// <summary>
@@ -1016,10 +1058,24 @@ public sealed class ViewLibraryService(
             FileMode.Open,
             FileAccess.Read,
             FileShare.Read,
-            bufferSize: 1024 * 1024,
+            bufferSize: 1,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
-        var hash = await SHA256.HashDataAsync(stream, ct);
-        return Convert.ToHexStringLower(hash);
+        // Avoid allocating a 1 MiB FileStream buffer for every photo in the library.
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(64 * 1024);
+        try
+        {
+            int read;
+            while ((read = await stream.ReadAsync(buffer.AsMemory(), ct)) != 0)
+            {
+                hash.AppendData(buffer, 0, read);
+            }
+            return Convert.ToHexStringLower(hash.GetHashAndReset());
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
     }
 
     private static DateTimeOffset ResolveFileDate(FileInfo info)
@@ -1061,5 +1117,6 @@ public sealed class ViewLibraryService(
         double? FocalLengthMm,
         string? VideoCodec,
         double? FrameRate,
-        bool CapturedAtFromMetadata = false);
+        bool CapturedAtFromMetadata = false,
+        bool ProbeFailed = false);
 }

@@ -23,7 +23,7 @@ public sealed record ViewDropRejection(string FileName, string Reason);
 /// anything is sent, valid files in the same drop still upload one after another, and progress ("Uploading 2 of 5") shows on the slim
 /// ribbon, never in a toast. The Engine still checks every file it receives.
 /// </summary>
-public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbon, IStringLocalizer<SharedStrings> L, UIOrchestratorService? profiles = null) : IDisposable
+public sealed partial class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbon, IStringLocalizer<SharedStrings> L, UIOrchestratorService? profiles = null) : IDisposable
 {
     private const long MaxFileBytes = 4L * 1024 * 1024 * 1024;
 
@@ -61,6 +61,17 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
             return new(files, await module.InvokeAsync<IJSObjectReference>("retain", input.Element));
         }
 
+        internal async ValueTask NotifyAsync(string method)
+        {
+            if (Handles is null)
+            {
+                return;
+            }
+
+            try { await Handles.InvokeVoidAsync(method); }
+            catch (Exception ex) when (ex is JSDisconnectedException or JSException or OperationCanceledException or ObjectDisposedException) { }
+        }
+
         public async ValueTask DisposeAsync()
         {
             if (Handles is null)
@@ -77,6 +88,13 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
     {
         public IBrowserFile File { get; } = file;
         public int Index { get; } = index;
+        public long Offset { get; internal set; }
+        public bool Resumable { get; internal set; }
+        public bool Checking => Resumable && Digest is null;
+        public bool Filing => Resumable && Offset == File.Size;
+        public bool Active => Transfer is { IsCancellationRequested: false };
+        internal string? Digest { get; set; }
+        internal Guid? SessionId { get; set; }
         public string? Error { get; internal set; }
         public bool Cancelled { get; internal set; }
         public bool Finished { get; internal set; }
@@ -91,6 +109,7 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
     private bool _documents;
     private CancellationTokenSource? _run;
     private int _generation;
+    public bool Offline { get; private set; }
     public bool Running => _run is not null;
     private readonly HashSet<Guid> _pending = [];
     public bool MembershipPending => _pending.Count > 0;
@@ -98,17 +117,33 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
     public IReadOnlyList<Entry> Entries { get; private set; } = [];
     public bool CanRetry => !Running && (MembershipPending || Entries.Any(e => !e.Finished && !e.Cancelled));
     public event Action? Changed;
+    // Chunk acknowledgements only update the report. Re-rendering the timeline for each would stall large uploads.
+    public event Action? Progress;
     public event Action<Guid?>? Completed;
 
     public void Cancel(Entry entry)
     {
-        if (!Running || entry.Finished || !Entries.Contains(entry))
+        if (entry.Cancelled || entry.Finished || entry.Filing || !Entries.Contains(entry))
         {
             return;
         }
 
         entry.Cancelled = true;
+        entry.Error = null;
         entry.Transfer?.Cancel();
+        if (entry.Checking)
+        {
+            _ = _pick?.NotifyAsync("stop");
+        }
+        if (entry.SessionId is { } id)
+        {
+            _ = api.CancelViewTransferAsync(id, CancellationToken.None);
+        }
+        if (!Running && !CanRetry && _pick is { } pick)
+        {
+            _pick = null;
+            _ = ReleaseAsync(pick);
+        }
         Changed?.Invoke();
     }
 
@@ -137,6 +172,12 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
 
     // A JS stream request in flight can otherwise block until the interop timeout.
     // Keep the browser handles and completed IDs with this circuit for explicit retry.
+    public void Disconnect()
+    {
+        Offline = true;
+        Pause();
+    }
+
     public void Pause()
     {
         if (_run is { } active)
@@ -146,9 +187,16 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
             _generation++;
             _run = null;
             active.Cancel();
+            _ = _pick?.NotifyAsync("stop");
             ribbon.Clear();
             Changed?.Invoke();
         }
+    }
+
+    private static async Task ReleaseAsync(Pick pick)
+    {
+        await pick.NotifyAsync("forgetReminder");
+        await pick.DisposeAsync();
     }
 
     public void Clear()
@@ -158,6 +206,7 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
         _run = null;
         if (_pick is { } pick)
         {
+            _ = pick.NotifyAsync("stop");
             _ = pick.DisposeAsync();
         }
 
@@ -228,6 +277,7 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
         var generation = _generation;
         var pick = _pick!;
         using var run = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        Offline = false;
         _run = run;
         var token = run.Token;
         Changed?.Invoke();
@@ -253,12 +303,7 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
                 try
                 {
                     var transferToken = transfer.Token;
-                    await using var handle = pick.Handles is null ? null :
-                        await pick.Handles.InvokeAsync<IJSStreamReference>("open", transferToken, entry.Index);
-                    await using var stream = handle is null ? file.OpenReadStream(MaxFileBytes, transferToken)
-                        : await handle.OpenReadStreamAsync(MaxFileBytes, transferToken);
-                    transferToken.ThrowIfCancellationRequested();
-                    var result = await api.UploadViewMediaAsync(stream, file.Name, file.ContentType, transferToken);
+                    var result = await UploadFileAsync(pick, entry, transferToken);
                     transferToken.ThrowIfCancellationRequested();
                     if (!result.Success || result.Upload is null)
                     {
@@ -285,10 +330,14 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
                 {
                     if (generation == _generation && !entry.Finished)
                     {
-                        entry.Error = L["ViewDrop_Stopped"].Value;
+                        Offline = ex is JSDisconnectedException or HttpRequestException { StatusCode: null };
+                        // A lost browser File cannot be reopened. Unblock Add media so the same file can be
+                        // selected again. The idempotent open verifies its digest before reusing partial bytes.
+                        entry.Finished = entry.Resumable && !Offline && ex is JSException;
+                        entry.Error = L[Offline ? "ViewDrop_Offline" : entry.Finished ? "ViewDrop_Reselect" : "ViewDrop_Stopped"].Value;
                     }
 
-                    if (ex is JSDisconnectedException)
+                    if (Offline)
                     {
                         break;
                     }
@@ -341,7 +390,7 @@ public sealed class ViewDropUploader(IEngineApiClient api, ViewRibbonState ribbo
             {
                 _run = null;
                 Changed?.Invoke();
-                if (!CanRetry) { _pick = null; await pick.DisposeAsync(); }
+                if (!CanRetry) { _pick = null; await ReleaseAsync(pick); }
             }
         }
     }

@@ -5,6 +5,8 @@
 @using MediaEngine.Web.Services.Playback
 @using MediaEngine.Contracts.Playback
 @inject DashboardIdentityClient Identity
+@inject ConfirmedActionRunner Confirmed
+@inject IAppDialogService Dialogs
 @inject IStringLocalizer<SharedStrings> L
 
 <SettingsSectionPanel Title="@L["PairedDevicesSection_PairedDevices"].Value"
@@ -34,6 +36,13 @@
     else
     {
         <div>
+            @if (VisibleDevices.Any(d => d.BackupCapable))
+            {
+                <div class="paired-device__refresh">
+                    <small>@L["PairedDevicesSection_BackupHelp"]</small>
+                    <AppButton Label="@L["ListChoices_Refresh"].Value" Size="AppControlSize.Compact" ButtonStyle="AppButtonStyle.Text" OnClick="LoadDevicesAsync" />
+                </div>
+            }
             <AppTable CardsOn="AppTableCardsMode.Phone">
                 <thead>
                     <tr>
@@ -56,7 +65,14 @@
                             <td data-card-role="title">
                                 <span class="paired-device__name">
                                     <DeviceTypeIcon Kind="@DeviceTypeClassifier.Classify(device.Platform, device.ClientName)" />
-                                    <span class="paired-device__text">@device.DeviceName<small>@device.ClientName</small></span>
+                                    <span class="paired-device__text">
+                                        @device.DeviceName
+                                        <small>@device.ClientName</small>
+                                        @if (device.BackupCapable && !string.IsNullOrEmpty(device.ProfileName))
+                                        {
+                                            <small>@L["ViewScopeSwitch_Viewing"] · @device.ProfileName</small>
+                                        }
+                                    </span>
                                 </span>
                                 @if (DeviceAbilitySummary.Describe(device.Capabilities) is { } abilities)
                                 {
@@ -80,28 +96,43 @@
                             <td data-card-role="subtitle">@PlatformLabel(device.Platform)</td>
                             @if (ManagesOthers)
                             {
-                                <td>@device.AccountDisplayName<small>@device.ProfileName</small></td>
+                                <td data-label="@L["PairedDevicesSection_BelongsTo"].Value" class="paired-device__account">
+                                    @device.AccountDisplayName
+                                    @if (!device.BackupCapable)
+                                    {
+                                        <small>@device.ProfileName</small>
+                                    }
+                                </td>
                             }
-                            <td>
-                                @if (device.Platform == "mobile" && People.Count > 0)
+                            <td data-label="@(device.BackupCapable ? L["PairedDevicesSection_BacksUpTo"].Value : null)">
+                                @if (device.Platform == "mobile" && device.BackupCapable)
                                 {
-                                    <AppSelect Native="true" Value="@(device.BackupProfileId?.ToString() ?? string.Empty)"
-                                                     ValueChanged="@(value => SetBackupAsync(device, value))"
-                                                     aria-label="@($"Whose photos {device.DeviceName} backs up")">
-                                        <option value="">@L["PairedDevicesSection_NotChosen"]</option>
-                                        @foreach (var person in People.Where(profile => profile.HouseholdId == device.HouseholdId))
+                                    <div class="paired-device__backup">
+                                        @if (ManagesOthers && People.Any(profile => profile.HouseholdId == device.HouseholdId))
                                         {
-                                            <option value="@person.Id">@person.DisplayName</option>
+                                            <AppSelect @key="_selectionVersion" Native="true" Value="@(device.BackupProfileId?.ToString() ?? string.Empty)"
+                                                       ValueChanged="@(value => SetBackupAsync(device, value))" Disabled="@_assigning"
+                                                       aria-label="@L["PairedDevicesSection_BackupLabel", device.DeviceName].Value">
+                                                <option value="">@L["PairedDevicesSection_NotChosen"]</option>
+                                                @foreach (var person in People.Where(profile => profile.HouseholdId == device.HouseholdId))
+                                                {
+                                                    <option value="@person.Id">@person.DisplayName</option>
+                                                }
+                                            </AppSelect>
                                         }
-                                    </AppSelect>
-                                }
-                                else if (device.Platform == "mobile")
-                                {
-                                    @(string.IsNullOrEmpty(device.BacksUpTo) ? "Not chosen" : device.BacksUpTo)
+                                        else
+                                        {
+                                            <span>@(string.IsNullOrEmpty(device.BacksUpTo) ? L["PairedDevicesSection_NotChosen"].Value : device.BacksUpTo)</span>
+                                        }
+                                        @if (device.BackupProfileId.HasValue)
+                                        {
+                                            <DeviceBackupStatus Device="device" />
+                                        }
+                                    </div>
                                 }
                             </td>
-                            <td>@device.PairedAt.LocalDateTime.ToString("d")</td>
-                            <td>@device.LastSeenAt.LocalDateTime.ToString("g")</td>
+                            <td data-label="@L["PairedDevicesSection_Paired"].Value">@device.PairedAt.LocalDateTime.ToString("d")</td>
+                            <td data-label="@L["PairedDevicesSection_LastSeen"].Value">@device.LastSeenAt.LocalDateTime.ToString("g")</td>
                             <td data-card-role="actions">
                                 <AppButton Label="@L["TopBar_SignOut"].Value" ButtonStyle="AppButtonStyle.Text" Tone="AppUiTone.Error"
                                            Size="AppControlSize.Compact" OnClick="@(() => AskSignOut(device))" />
@@ -190,14 +221,48 @@
         }
     }
 
-    private async Task SetBackupAsync(ManagedClientDeviceDto device, object? value)
+    private bool _assigning;
+    private int _selectionVersion;
+
+    private async Task SetBackupAsync(ManagedClientDeviceDto device, string? value)
     {
-        Guid? profileId = Guid.TryParse(value?.ToString(), out var parsed) ? parsed : null;
+        if (_assigning || !ManagesOthers || !device.BackupCapable)
+        {
+            return;
+        }
+
+        var target = People.FirstOrDefault(person => person.HouseholdId == device.HouseholdId && person.Id.ToString() == value);
+        if ((!string.IsNullOrEmpty(value) && target is null) || target?.Id == device.BackupProfileId)
+        {
+            return;
+        }
+
+        _assigning = true;
         _failure = null;
-        var result = await Identity.SetManagedDeviceBackupProfileAsync(device.Id, profileId);
-        // The selector shows the new choice once the list is read again; only a refusal is told.
-        if (!result.Succeeded) _failure = L["PairedDevicesSection_ThatChangeCouldNotBeSaved"].Value;
-        await LoadDevicesAsync();
+        try
+        {
+            var message = target is null
+                ? L["PairedDevicesSection_ClearBackup", device.DeviceName]
+                : L["PairedDevicesSection_ConfirmBackup", device.DeviceName, target.DisplayName];
+            if (await AppConfirmDialog.ShowAsync(Dialogs, L["PairedDevicesSection_ChangeBackup"].Value, message.Value,
+                    L["Common_Save"].Value, L["Search_Cancel"].Value, primaryDestructive: target is null) != AppConfirmResult.Primary)
+            {
+                return;
+            }
+
+            var result = await Confirmed.RunAsync(() => Identity.SetManagedDeviceBackupProfileAsync(device.Id, target?.Id));
+            if (!result.Succeeded)
+            {
+                _failure = L["PairedDevicesSection_ThatChangeCouldNotBeSaved"].Value;
+            }
+            await LoadDevicesAsync();
+        }
+        finally
+        {
+            // Restore the authoritative native selection even when confirmation was dismissed.
+            _selectionVersion++;
+            _assigning = false;
+        }
     }
 
     private async Task ClearLearnedAsync(ManagedClientDeviceDto device)
@@ -249,7 +314,7 @@
         try
         {
             // The row leaves the list once it is read again; only a refusal is told.
-            var result = await Identity.RevokeManagedDeviceAsync(device.Id);
+            var result = await Confirmed.RunAsync(() => Identity.RevokeManagedDeviceAsync(device.Id));
             if (!result.Succeeded)
             {
                 _failure = L["PairedDevicesSection_ThatDeviceCouldNotBe"].Value;

@@ -301,6 +301,21 @@ public sealed class NativeApiForwarderTests
     [InlineData("HEAD", "view/places/paris@48.9,2.4/items", true, NativeApiForwardDecision.NotFound)]
     [InlineData("HEAD", "view/timeline", true, NativeApiForwardDecision.NotFound)]
     [InlineData("HEAD", "view/items/6f0c2a3e-0000-0000-0000-000000000000/original", true, NativeApiForwardDecision.NotFound)]
+    [InlineData("GET", "view/backup", true, NativeApiForwardDecision.Forward)]
+    [InlineData("PUT", "view/backup", true, NativeApiForwardDecision.Forward)]
+    [InlineData("POST", "view/transfers", true, NativeApiForwardDecision.Forward)]
+    [InlineData("GET", "view/transfers/6f0c2a3e-0000-0000-0000-000000000000", true, NativeApiForwardDecision.Forward)]
+    [InlineData("PUT", "view/transfers/6f0c2a3e-0000-0000-0000-000000000000", true, NativeApiForwardDecision.Forward)]
+    [InlineData("DELETE", "view/transfers/6f0c2a3e-0000-0000-0000-000000000000", true, NativeApiForwardDecision.Forward)]
+    [InlineData("POST", "view/transfers/6f0c2a3e-0000-0000-0000-000000000000/complete", true, NativeApiForwardDecision.Forward)]
+    [InlineData("PUT", "view/backup", false, NativeApiForwardDecision.Unauthorized)]
+    [InlineData("POST", "view/transfers", false, NativeApiForwardDecision.Unauthorized)]
+    [InlineData("PUT", "view/transfers/6f0c2a3e-0000-0000-0000-000000000000", false, NativeApiForwardDecision.Unauthorized)]
+    [InlineData("DELETE", "view/backup", true, NativeApiForwardDecision.NotFound)]
+    [InlineData("GET", "view/transfers", true, NativeApiForwardDecision.NotFound)]
+    [InlineData("POST", "view/transfers/6f0c2a3e-0000-0000-0000-000000000000", true, NativeApiForwardDecision.NotFound)]
+    [InlineData("GET", "view/transfers/notaguid", true, NativeApiForwardDecision.NotFound)]
+    [InlineData("PUT", "view/transfers/6f0c2a3e-0000-0000-0000-000000000000/complete", true, NativeApiForwardDecision.NotFound)]
     // Nothing else under view/: other routes, trailing or extra segments, empty segments, odd IDs.
     [InlineData("GET", "view", true, NativeApiForwardDecision.NotFound)]
     [InlineData("GET", "view/", true, NativeApiForwardDecision.NotFound)]
@@ -601,6 +616,25 @@ public sealed class NativeApiForwarderTests
     }
 
     [Fact]
+    public async Task PhoneBackup_ForwardsAFullBinaryChunkWithOffsetAndBearer()
+    {
+        var bytes = new byte[4 * 1024 * 1024];
+        new Random(42).NextBytes(bytes);
+        var path = $"/api/v1/view/transfers/{Guid.NewGuid():D}?offset=4290772992";
+        await using var engine = await TestApplication.StartChunkReceiverAsync();
+        await using var dashboard = await TestApplication.StartDashboardAsync(engine.Address);
+        using var client = new HttpClient { BaseAddress = dashboard.Address };
+        using var request = Bearer(HttpMethod.Put, path);
+        request.Content = new ByteArrayContent(bytes);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var received = await response.Content.ReadFromJsonAsync<string[]>();
+        Assert.Equal([path, "Bearer app-token", "application/octet-stream", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))], Assert.IsType<string[]>(received));
+    }
+
+    [Fact]
     public async Task ProxyClient_NeverReplaysEngineCookiesOrFollowsRedirects()
     {
         var cookies = new List<string>();
@@ -727,6 +761,17 @@ public sealed class NativeApiForwarderTests
                 // A hostile Engine response must not be able to plant cookies on an app.
                 context.Response.Headers.SetCookie = "engine=1";
                 return Task.CompletedTask;
+            }));
+
+        public static Task<TestApplication> StartChunkReceiverAsync() =>
+            StartAsync(null, app => app.Run(async context =>
+            {
+                var request = context.Request;
+                var digest = await System.Security.Cryptography.SHA256.HashDataAsync(request.Body);
+                await context.Response.WriteAsJsonAsync(new[]
+                {
+                    request.Path + request.QueryString, request.Headers.Authorization.ToString(), request.ContentType, Convert.ToHexString(digest),
+                });
             }));
 
         public static Task<TestApplication> StartThrottledEngineAsync() =>

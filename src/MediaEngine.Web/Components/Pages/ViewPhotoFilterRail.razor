@@ -1,0 +1,82 @@
+@namespace MediaEngine.Web.Components.Pages
+@using MediaEngine.Web.Components.Browse
+@using MediaEngine.Web.Components.View
+@inject IStringLocalizer<SharedStrings> L
+
+@if (Facets.Any())
+{
+    <AppAdaptiveFilters>
+        @foreach (var facet in Facets)
+        {
+            <BrowseMultiSelect @key="facet.Key" Label="@facet.Label" ButtonLabel="@(facet.Selected.Count == 0 ? facet.Label : $"{facet.Label} ({facet.Selected.Count})")"
+                               Icon="@facet.Icon" MenuKey="@facet.Key" OpenMenuKey="@_open" OpenMenuKeyChanged="@(key => _open = key)"
+                               Options="@facet.Options.Keys.ToList()" OptionLabels="@facet.Options" ShowLabel="false"
+                               SearchPlaceholder="@L["BrowseFilters_Search", facet.Label].Value" AllLabel="@L["Common_Any"].Value"
+                               EmptyText="@L["BrowseFilters_NoOptions"].Value" SelectedValues="@facet.Selected"
+                               SelectedValuesChanged="@(values => SelectAsync(facet.Key, values))" />
+        }
+    </AppAdaptiveFilters>
+    <AppActiveFilterSummary Items="@ActiveChips" Remove="RemoveAsync" ClearAll="ClearAsync" />
+}
+
+@code {
+    [Parameter, EditorRequired] public HashSet<Guid> AddedBy { get; set; } = default!;
+    [Parameter, EditorRequired] public HashSet<Guid> Tags { get; set; } = default!;
+    [Parameter, EditorRequired] public List<string> Ranges { get; set; } = default!;
+    [Parameter] public IReadOnlyList<ViewFilterChoice> People { get; set; } = [];
+    [Parameter] public IReadOnlyList<ViewFilterChoice> TagChoices { get; set; } = [];
+    [Parameter] public bool IncludePhotos { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+    private string? _open;
+    private sealed record Facet(string Key, string Label, string Icon, IReadOnlyList<string> Selected, Dictionary<string, string> Options);
+
+    private IEnumerable<Facet> Facets
+    {
+        get
+        {
+            if (People.Count >= 2 || AddedBy.Count > 0)
+                yield return new("added", L["Common_AddedBy"], AppMaterialIcons.Outlined.PersonOutline,
+                    AddedBy.Select(id => id.ToString("D")).ToList(), People.ToDictionary(x => x.Id.ToString("D"), x => x.Text));
+            if (TagChoices.Count > 0 || Tags.Count > 0)
+                yield return new("tags", L["Common_Tags"], AppMaterialIcons.Outlined.LocalOffer,
+                    Tags.Select(id => id.ToString("D")).ToList(), TagChoices.ToDictionary(x => x.Id.ToString("D"), x => x.Text));
+            if (IncludePhotos)
+                yield return new("range", L["View_DynamicRange"], AppMaterialIcons.Outlined.PhotoLibrary, Ranges,
+                    new() { ["hdr"] = "HDR", ["sdr"] = "SDR", ["unknown"] = L["View_RangeUnknown"].Value });
+        }
+    }
+
+    private IReadOnlyList<ActiveFilterChip> ActiveChips => Facets.SelectMany(facet => facet.Selected.Select(value =>
+        new ActiveFilterChip($"{facet.Key}/{value}", facet.Options.GetValueOrDefault(value) ?? facet.Label))).ToList();
+
+    private Task RemoveAsync(string key)
+    {
+        var parts = key.Split('/');
+        var facet = Facets.First(f => f.Key == parts[0]);
+        return SelectAsync(facet.Key, facet.Selected.Where(value => value != parts[1]).ToList());
+    }
+
+    private Task SelectAsync(string key, IReadOnlyList<string> selected)
+    {
+        if (key == "range")
+        {
+            Ranges.Clear();
+            Ranges.AddRange(selected);
+        }
+        else
+        {
+            var ids = key == "tags" ? Tags : AddedBy;
+            ids.Clear();
+            ids.UnionWith(selected.Select(Guid.Parse));
+        }
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task ClearAsync()
+    {
+        Ranges.Clear();
+        Tags.Clear();
+        AddedBy.Clear();
+        return OnChanged.InvokeAsync();
+    }
+}

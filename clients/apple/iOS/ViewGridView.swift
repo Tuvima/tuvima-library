@@ -133,9 +133,15 @@ struct ViewGridView: View {
     }
 
     @State private var mode: Mode = .timeline
+    @Environment(\.treatAsKids) private var limited
 
     var body: some View {
         VStack(spacing: 0) {
+            if !limited {
+                PhotoBackupButton()
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, TuvimaTokens.pageMarginCompact)
+            }
             Picker("View", selection: $mode) {
                 ForEach(Mode.allCases) { item in Text(item.rawValue).tag(item) }
             }

@@ -224,6 +224,12 @@ object PhotoScopes {
         return (existing + all.filter { it !in existing }).joinToString(" ")
     }
 
+    // Upload is a separate opt-in on the phone. TV keeps the read-only photo scope set.
+    fun requestedForPhone(baseScopes: String, includePhotos: Boolean, backup: Boolean): String {
+        val scopes = requested(baseScopes, includePhotos)
+        return if (includePhotos && backup && "view.upload" !in scopes.split(' ')) "$scopes view.upload" else scopes
+    }
+
     /** True when a token's space-delimited scope string holds the scope that opens the photo timeline. */
     fun grantedIn(tokenScope: String): Boolean = "view.personal.read" in tokenScope.split(' ')
 }

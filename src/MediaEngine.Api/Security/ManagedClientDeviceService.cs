@@ -109,6 +109,13 @@ public sealed class ManagedClientDeviceService(
                 PairedAt = device.CreatedAt,
                 LastSeenAt = device.LastSeenAt,
                 BackupProfileId = device.BackupProfileId,
+                BackupConfirmed = device.BackupConfirmed,
+                BackupRevision = device.BackupRevision,
+                BackupLastVerifiedAt = device.BackupLastVerifiedAt,
+                BackupCapable = device.DeviceClass == "mobile" && ClientAuthorizationService.SplitScopes(device.Scopes).Contains(ClientApiScopes.ViewUpload),
+                BackupStatus = device.BackupProfileId is null ? null : !device.BackupConfirmed ? "pending"
+                    : device.BackupStartedAt is { } began ? (began > timeProvider.GetUtcNow().AddMinutes(-15) ? "uploading" : "pending")
+                    : device.BackupLastVerifiedAt is not null ? "verified" : null,
                 HouseholdId = accountProfiles[device.AccountId]?.HouseholdId,
                 BacksUpTo = backupName,
                 Capabilities = ClientAuthorizationService.ReadCapabilities(device),
@@ -133,9 +140,18 @@ public sealed class ManagedClientDeviceService(
             return ManagedDeviceRevokeOutcome.Forbidden;
         }
 
-        if (!await devices.RevokeDeviceByIdAsync(deviceId, timeProvider.GetUtcNow(), RevokedReason, ct).ConfigureAwait(false))
+        var gate = MediaEngine.Application.Security.PhoneBackupProfileService.Gate(deviceId);
+        await gate.WaitAsync(ct);
+        try
         {
-            return ManagedDeviceRevokeOutcome.NotFound;
+            if (!await devices.RevokeDeviceByIdAsync(deviceId, timeProvider.GetUtcNow(), RevokedReason, ct).ConfigureAwait(false))
+            {
+                return ManagedDeviceRevokeOutcome.NotFound;
+            }
+        }
+        finally
+        {
+            gate.Release();
         }
 
         await notifier.NotifyDeviceRevokedAsync(deviceId, ct).ConfigureAwait(false);

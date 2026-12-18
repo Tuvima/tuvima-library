@@ -32,6 +32,7 @@ public static class ViewSmartGalleryRules
         {
             ["media_type"] = Set("eq", "neq", "in", "known", "unknown"),
             ["file_type"] = Set("eq", "neq", "in", "contains", "known", "unknown"),
+            ["dynamic_range"] = Set("eq", "neq", "in", "known", "unknown"),
             ["orientation"] = Set("eq", "neq", "in", "known", "unknown"),
             ["duration"] = Set("eq", "neq", "known", "unknown", "gt", "lt", "gte", "lte", "between"),
             ["captured_date"] = Set("eq", "neq", "known", "unknown", "gt", "lt", "gte", "lte", "between"),
@@ -278,6 +279,11 @@ public static class ViewSmartGalleryRules
         if (condition.Field == "media_type" && values.Any(value => !LocalMediaKinds.Contains(value)))
         {
             throw new ArgumentException("Smart Gallery media_type values must be image, video, document, audio, or other.");
+        }
+
+        if (condition.Field == "dynamic_range" && values.Any(value => value.ToLowerInvariant() is not ("hdr" or "sdr" or "unknown")))
+        {
+            throw new ArgumentException("Smart Gallery dynamic range must be HDR, SDR, or unknown.");
         }
 
         if (condition.Field == "orientation" && values.Any(value => !OrientationValues.Contains(value)))

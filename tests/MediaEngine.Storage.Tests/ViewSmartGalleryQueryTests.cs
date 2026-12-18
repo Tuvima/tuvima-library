@@ -55,6 +55,36 @@ public sealed class ViewSmartGalleryQueryTests : IDisposable
     }
 
     [Fact]
+    public async Task PhotoRangesAgreeAcrossTimelineIndexAndRulesAndExpireOnReinspection()
+    {
+        var now = new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero);
+        var hdr = await AddAsync('1', "family.jpg", LocalAssetMediaKinds.Image, now, tags: ["family"]);
+        var sdr = await AddAsync('2', "home.jpg", LocalAssetMediaKinds.Image, now.AddMinutes(-1));
+        var unknown = await AddAsync('3', "raw.dng", LocalAssetMediaKinds.Image, now);
+        await AddAsync('4', "movie.mp4", LocalAssetMediaKinds.Video, now);
+        await _assets.UpsertAsync(hdr.Registration with { ExistingItemId = hdr.ItemId, PhotoRange = new("hdr", "jpeg", "ultra-hdr") });
+        await _assets.UpsertAsync(sdr.Registration with { ExistingItemId = sdr.ItemId, PhotoRange = new("sdr", "jpeg") });
+
+        var known = new LocalAssetTimelineQuery([_space.LibraryId], DynamicRanges: ["HDR", "sdr"]);
+        var results = _assets.QueryTimeline(known).Items;
+        Assert.Equal(2, results.Count);
+        Assert.Equal("ultra-hdr", results[0].PhotoRange?.GainMapType);
+        Assert.Equal(2, _assets.QueryTimelineIndex(known).Count);
+        var rule = Definition(Group("all", "or", Rule("dynamic_range", "eq", "hdr"), Rule("tags", "eq", "family")));
+        Assert.Equal(hdr.ItemId, Assert.Single(Query(rule)).Id);
+        Assert.Equal(sdr.ItemId, Assert.Single(Query(Definition(Group("all", "or", Rule("dynamic_range", "neq", "hdr"))))).Id);
+        Assert.Equal(unknown.ItemId, Assert.Single(Query(Definition(Group("all", "or", Rule("dynamic_range", "unknown"))))).Id);
+        Assert.Equal(unknown.ItemId, Assert.Single(_assets.QueryTimeline(known with { DynamicRanges = ["unknown"] }).Items).Id);
+
+        await _assets.SetFlagsAsync(sdr.ItemId, favorite: null, hidden: true);
+        Assert.Equal(1, Assert.Single(_assets.QueryTimelineIndex(known)).AssetCount);
+        await _assets.UpsertAsync(hdr.Registration with { ExistingItemId = hdr.ItemId, PhotoRange = new() });
+        Assert.Empty(Query(rule));
+        Assert.Empty(_assets.QueryTimeline(known).Items);
+        Assert.Empty(_assets.QueryTimelineIndex(known));
+    }
+
+    [Fact]
     public async Task MembershipChangesImmediatelyAfterFlagTagAndMetadataChanges()
     {
         var asset = await AddAsync('4', "changing.jpg", LocalAssetMediaKinds.Image,

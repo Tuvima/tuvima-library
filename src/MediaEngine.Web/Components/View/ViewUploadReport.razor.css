@@ -19,3 +19,4 @@
 .upload-report li { display: flex; gap: var(--tl-space-2); align-items: center; padding: var(--tl-space-2); overflow-wrap: anywhere; }
 .upload-report span { flex: 1; min-width: 0; }
 .upload-report small { color: var(--tl-text-secondary); font-size: var(--tl-type-caption-size); }
+.upload-report__progress { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }

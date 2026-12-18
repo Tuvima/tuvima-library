@@ -13,14 +13,16 @@ public sealed class ImportUploadSweepHostedService : BackgroundService
     private static readonly TimeSpan InitialDelay = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
 
+    private readonly View.ViewTransferStagingService _transfers;
     private readonly ImportUploadService _uploads;
     private readonly ILogger<ImportUploadSweepHostedService> _logger;
 
-    public ImportUploadSweepHostedService(ImportUploadService uploads, ILogger<ImportUploadSweepHostedService> logger)
+    public ImportUploadSweepHostedService(ImportUploadService uploads, ILogger<ImportUploadSweepHostedService> logger, View.ViewTransferStagingService transfers)
     {
         ArgumentNullException.ThrowIfNull(uploads);
         ArgumentNullException.ThrowIfNull(logger);
         _uploads = uploads;
+        _transfers = transfers;
         _logger = logger;
     }
 
@@ -34,6 +36,7 @@ public sealed class ImportUploadSweepHostedService : BackgroundService
             {
                 try
                 {
+                    await _transfers.SweepAsync(stoppingToken).ConfigureAwait(false);
                     await _uploads.SweepAsync(stoppingToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

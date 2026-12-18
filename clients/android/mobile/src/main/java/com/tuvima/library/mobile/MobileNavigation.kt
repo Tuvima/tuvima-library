@@ -26,6 +26,7 @@ internal data class PlayRequest(
 
 /** A full-screen page shown over the tabs. The back button or gesture removes the top one. */
 internal sealed interface Overlay {
+    data object PhotoBackup : Overlay
     data class Detail(val entityType: String, val id: String, val assetId: String?) : Overlay
     data class CollectionOpen(val entry: CollectionEntry) : Overlay
     data class UniverseOpen(val qid: String) : Overlay

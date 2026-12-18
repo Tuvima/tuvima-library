@@ -5,7 +5,7 @@
 <form class="app-tag-input" @onsubmit="CommitAsync" @onsubmit:preventDefault>
     <AppNativeInput Type="text" Value="@_draft" ValueChanged="DraftChangedAsync"
                     Disabled="@_committing" Placeholder="@L["AppTagInput_AddTags"].Value" AriaLabel="@L["AppTagInput_TagToAdd"].Value"
-                    list="@_suggestionId" autocomplete="off" />
+                    list="@_suggestionId" autocomplete="off" autofocus="@AutoFocus" />
     <datalist id="@_suggestionId">
         @foreach (var suggestion in _suggestions) { <option value="@suggestion"></option> }
     </datalist>
@@ -13,6 +13,7 @@
 </form>
 
 @code {
+    [Parameter] public bool AutoFocus { get; set; }
     [Parameter, EditorRequired] public Func<string, Task<bool>> Commit { get; set; } = default!;
     [Parameter, EditorRequired] public Func<string?, CancellationToken, Task<IEnumerable<string>>> Search { get; set; } = default!;
     private readonly string _suggestionId = $"tags-{Guid.NewGuid():N}";

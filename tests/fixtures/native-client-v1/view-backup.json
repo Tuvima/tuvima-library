@@ -1,0 +1,25 @@
+{
+  "device_id": "22222222-2222-2222-2222-222222222222",
+  "profiles": [
+    {
+      "profile_id": "33333333-3333-3333-3333-333333333333",
+      "display_name": "Mary",
+      "avatar_url": null,
+      "is_kids": false,
+      "requires_pin": false,
+      "is_active": true
+    },
+    {
+      "profile_id": "44444444-4444-4444-4444-444444444444",
+      "display_name": "Jim",
+      "avatar_url": null,
+      "is_kids": true,
+      "requires_pin": true,
+      "is_active": false
+    }
+  ],
+  "profile_id": "44444444-4444-4444-4444-444444444444",
+  "default_profile_id": null,
+  "revision": 2,
+  "confirmed": true
+}

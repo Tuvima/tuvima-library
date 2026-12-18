@@ -6,6 +6,8 @@ enum PairingSettings {
     /// Stored on the device: whether the person ticked "Allow access to my photos and videos" on the server screen.
     static let photosKey = "tuvima.requestPhotos"
 
+    static let backupKey = "tuvima.requestUploads"
+
     /// The app's own scopes. The photo scopes are added only when the person opts in.
     static let baseScopes =
         "library.read artwork.read progress.read progress.write queue.read queue.write playback.read playback.write downloads.read downloads.write"
@@ -13,7 +15,8 @@ enum PairingSettings {
     static var requestedScopes: String {
         PhotoScopes.requested(
             baseScopes: baseScopes,
-            includePhotos: UserDefaults.standard.bool(forKey: photosKey)
+            includePhotos: UserDefaults.standard.bool(forKey: photosKey),
+            includeUploads: UserDefaults.standard.bool(forKey: backupKey)
         )
     }
 }

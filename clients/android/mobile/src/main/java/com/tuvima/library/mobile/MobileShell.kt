@@ -232,6 +232,7 @@ internal fun MobileShell(
                                     openArtist = { stack.add(Overlay.ArtistOpen(it)) },
                                     openPerson = { stack.add(Overlay.PersonOpen(it)) },
                                     openPlace = { stack.add(Overlay.PlaceOpen(it)) },
+                                    openBackup = if (isKids) null else ({ stack.add(Overlay.PhotoBackup) }),
                                     openPlaylist = { stack.add(Overlay.PlaylistOpen(it.id, it.name, it.isSmart)) },
                                 )
                                 is Destination.Settings -> SettingsScreen(
@@ -240,6 +241,7 @@ internal fun MobileShell(
                                     onProfileSwitched = { profileSwitched() },
                                     onChangeServer = onChangeServer,
                                     onSignedOut = onSignedOut,
+                                    openBackup = { stack.add(Overlay.PhotoBackup) },
                                     openProfilesOnStart = current.openProfiles,
                                     openSignOutOnStart = current.openSignOut,
                                     limited = isKids,
@@ -255,6 +257,9 @@ internal fun MobileShell(
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     key(stack.size, top) {
                         when (top) {
+                            Overlay.PhotoBackup -> if (!isKids) {
+                                CameraBackupScreen(application, client) { stack.removeAt(stack.lastIndex) }
+                            }
                             is Overlay.Detail -> DetailScreen(
                                 application = application,
                                 client = client,

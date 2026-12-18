@@ -4,6 +4,7 @@ using System.Text.Json;
 using Bunit;
 using MediaEngine.Contracts.LocalAssets;
 using MediaEngine.Web.Components.Artwork;
+using MediaEngine.Web.Components.Browse;
 using MediaEngine.Web.Components.Pages;
 using MediaEngine.Web.Components.Shared;
 using MediaEngine.Web.Services.Editing;
@@ -193,6 +194,42 @@ public sealed class ViewPhotosTouchTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task WholeDayEditTagsIncludesPhotosOutsideTheTimelineWindow()
+    {
+        await UseAsync("desktop", touch: false);
+        var photos = new List<LocalAssetDto> { Photo("visible") };
+        RegisterPageServices(new PhotosHandler(photos));
+        var cut = Render<ViewPage>();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("article.view-tile")));
+
+        // The separate whole-day query returns a second item that was outside the first page.
+        photos.Add(Photo("offscreen") with { Tags = ["Beach"] });
+        cut.Find(".view-date-group__select").Click();
+        cut.WaitForAssertion(() => Assert.Equal("2 selected", cut.Find(".view-selection-toolbar__count").TextContent.Trim()));
+        Assert.Single(cut.FindAll("article.view-tile"));
+        var editor = Services.GetRequiredService<ViewEditorHost>();
+        var open = cut.InvokeAsync(() => cut.FindComponent<ViewSelectionToolbar>().Instance.OnEditTags.InvokeAsync());
+        cut.WaitForAssertion(() => Assert.True(editor.IsOpen));
+        Assert.True(editor.Session!.FocusTags);
+        Assert.Equal(photos.Select(photo => photo.Id), editor.Session.Active.Items.Select(photo => photo.Id));
+        Assert.Null(Assert.Single(editor.Session.Active.TagMemberships()).Checked);
+        await cut.InvokeAsync(editor.Close);
+        await open;
+    }
+
+    [Fact]
+    public async Task SelectionBarShowsEditTagsOnlyWhenThePageOffersIt()
+    {
+        await UseAsync("desktop", touch: false);
+        var opened = 0;
+        var cut = Render<ViewSelectionToolbar>(parameters => parameters.Add(toolbar => toolbar.Count, 2));
+        Assert.DoesNotContain("Edit tags", cut.Markup);
+        cut.Render(parameters => parameters.Add(toolbar => toolbar.OnEditTags, EventCallback.Factory.Create(this, () => opened++)));
+        cut.FindAll(".view-selection-toolbar__action").Single(button => button.TextContent.Trim() == "Edit tags").Click();
+        Assert.Equal(1, opened);
+    }
+
+    [Fact]
     public async Task PhoneBarWithoutAnyGalleryDoesNotOfferToCreateOne()
     {
         await UseAsync("phone", touch: true);
@@ -316,6 +353,32 @@ public sealed class ViewPhotosTouchTests : AsyncBunitContext
             var kinds = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.Query)["kind"];
             Assert.Equal("image,video", kinds.ToString());
         }
+    }
+
+    [Fact]
+    public async Task PhotoRangesUseTheSharedMultiSelectAndRequeryBothTimelineAndIndex()
+    {
+        await UseAsync("desktop", touch: false);
+        var handler = new PhotosHandler([Photo("one") with { PhotoRange = new("hdr", "jpeg", "ultra-hdr") }]);
+        RegisterPageServices(handler);
+        var cut = Render<ViewPage>();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("article.view-tile")));
+        Assert.Contains("HDR", cut.Find(".view-tile__surface").GetAttribute("aria-label") ?? "", StringComparison.Ordinal);
+        var range = cut.FindComponents<BrowseMultiSelect>().Single(component => component.Instance.MenuKey == "range");
+        await cut.InvokeAsync(() => range.Instance.SelectedValuesChanged.InvokeAsync(["hdr", "sdr"]));
+        cut.WaitForAssertion(() =>
+        {
+            foreach (var path in new[] { "/view/assets", "/view/assets/timeline-index" })
+            {
+                var request = handler.AssetQueries.Last(uri => uri.AbsolutePath == path);
+                var ranges = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.Query)["range"];
+                Assert.Equal("hdr,sdr", ranges.ToString());
+            }
+        });
+        var summary = cut.FindComponent<AppActiveFilterSummary>();
+        Assert.Equal(2, summary.Instance.Items.Count);
+        await cut.InvokeAsync(() => summary.Instance.Remove.InvokeAsync("range/hdr"));
+        Assert.Equal("SDR", Assert.Single(summary.Instance.Items).Label);
     }
 
     [Fact]

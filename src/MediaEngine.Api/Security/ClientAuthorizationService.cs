@@ -117,6 +117,9 @@ public sealed class ClientAuthorizationService(
             RequestedScopes = SplitScopes(pairing.RequestedScopes),
             ExpiresAt = pairing.ExpiresAt,
             OffersPhotoScopes = offersPhotoScopes,
+            OffersBackup = pairing.DeviceClass == "mobile" && application?.IsEnabled == true &&
+                application.Id == pairing.ApplicationId && application.ApplicationType == ApplicationType.UserClient &&
+                await HasEffectivePermissionsAsync(application, [ClientApiScopes.ViewUpload], ct).ConfigureAwait(false),
         };
     }
 
@@ -176,7 +179,12 @@ public sealed class ClientAuthorizationService(
 
             // Photo access needs the Application to hold the photo permissions too; otherwise the device would show as paired
             // and then fail at token exchange.
-            var photoScopes = approved.Where(scope => ClientApiScopes.Photos.Contains(scope, StringComparer.Ordinal)).ToArray();
+            if (approved.Contains(ClientApiScopes.ViewUpload) && pairing.DeviceClass != "mobile")
+            {
+                throw new ArgumentException("Only a phone may request camera backup.");
+            }
+
+            var photoScopes = approved.Where(scope => scope == ClientApiScopes.ViewUpload || ClientApiScopes.Photos.Contains(scope, StringComparer.Ordinal)).ToArray();
             if (photoScopes.Length > 0
                 && !await HasEffectivePermissionsAsync(boundApplication, photoScopes, ct).ConfigureAwait(false))
             {
