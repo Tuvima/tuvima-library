@@ -49,6 +49,7 @@ public sealed class AiConfigurationService
             _current.ResourceProfile = proposed.ResourceProfile;
             _current.ApplyEffectiveResourceProfile();
             _current.AudioPackEnabled = proposed.AudioPackEnabled;
+            _current.ReadingSyncSpeechEnabled = proposed.ReadingSyncSpeechEnabled;
             _current.IdleUnloadSeconds = proposed.IdleUnloadSeconds;
             _current.InferenceTimeoutSeconds = proposed.InferenceTimeoutSeconds;
             _current.MinimumFreeDiskMB = proposed.MinimumFreeDiskMB;

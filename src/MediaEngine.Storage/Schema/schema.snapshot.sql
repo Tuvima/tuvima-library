@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0127 companion_preferences).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0128 companion_preferences).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -2817,6 +2817,26 @@ CREATE TABLE reader_statistics (
     UNIQUE (user_id, asset_id)
 );
 
+CREATE TABLE reading_sync_pairs (
+    book_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    audio_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    revision TEXT NOT NULL,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    retry_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (book_id, audio_id)
+);
+
+CREATE TABLE reading_sync_windows (
+    book_id BLOB NOT NULL,
+    audio_id BLOB NOT NULL,
+    start_ms INTEGER NOT NULL,
+    priority INTEGER NOT NULL,
+    result_json TEXT,
+    retry_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (book_id, audio_id, start_ms),
+    FOREIGN KEY (book_id, audio_id) REFERENCES reading_sync_pairs(book_id, audio_id) ON DELETE CASCADE
+);
+
 CREATE TABLE recycle_bin_personal_state (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     content_hash TEXT NOT NULL,
@@ -4535,6 +4555,11 @@ CREATE INDEX ix_profile_admin_unlocks_profile ON profile_admin_unlocks(profile_i
 
 CREATE INDEX ix_profiles_household ON profiles(household_id);
 
+CREATE INDEX ix_reading_sync_audio ON reading_sync_pairs(audio_id);
+
+CREATE INDEX ix_reading_sync_pending ON reading_sync_windows(priority, retry_at)
+    WHERE result_json IS NULL;
+
 CREATE INDEX ix_scheduled_task_runs_task_started ON scheduled_task_runs(task_key, started_at DESC);
 
 CREATE INDEX ix_tv_episode_credits_show ON tv_episode_credits(show_work_id, season, episode);
@@ -4669,6 +4694,13 @@ CREATE UNIQUE INDEX ux_works_root_parent_key
     WHERE work_kind = 'parent'
       AND parent_key IS NOT NULL
       AND parent_work_id IS NULL;
+
+CREATE TRIGGER reading_sync_invalidate AFTER UPDATE OF content_hash, edition_id, status, is_orphaned ON media_assets
+WHEN OLD.content_hash <> NEW.content_hash OR OLD.edition_id <> NEW.edition_id
+     OR NEW.status <> 'Normal' OR NEW.is_orphaned <> 0
+BEGIN
+    DELETE FROM reading_sync_pairs WHERE book_id = NEW.id OR audio_id = NEW.id;
+END;
 
 CREATE TRIGGER trg_application_events_no_vault
 BEFORE INSERT ON application_events

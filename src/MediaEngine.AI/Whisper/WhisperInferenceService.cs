@@ -51,7 +51,7 @@ public sealed class WhisperInferenceService : IAudioTranscriptionService, IAsync
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         if (!File.Exists(wavFilePath))
         {
-            _logger.LogWarning("WAV file not found for transcription: {Path}", wavFilePath);
+            _logger.LogWarning("WAV file not found for transcription");
             return [];
         }
 
@@ -69,9 +69,7 @@ public sealed class WhisperInferenceService : IAudioTranscriptionService, IAsync
             ct).ConfigureAwait(false);
 
         _logger.LogInformation(
-            "Transcription complete: {Count} segments from {Path}",
-            segments.Count,
-            wavFilePath);
+            "Transcription complete: {Count} segments", segments.Count);
         return segments;
     }
 

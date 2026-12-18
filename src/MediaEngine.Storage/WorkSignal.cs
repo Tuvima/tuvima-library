@@ -11,6 +11,8 @@ public static class WorkSignalKeys
 
     /// <summary>A file move was asked for, which the file write scheduler does at once (a queued write or filing waits for the scheduled run).</summary>
     public const string FileWrites = "file-writes";
+
+    public const string ReadingSync = "reading-sync";
 }
 
 /// <summary>
