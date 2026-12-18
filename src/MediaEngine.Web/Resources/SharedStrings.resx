@@ -8442,7 +8442,7 @@
     <value>Your accounts could not be loaded. Try again in a moment.</value>
   </data>
   <data name="Accounts_EmptyTitle" xml:space="preserve">
-    <value>No accounts to link</value>
+    <value>No plugin accounts to link</value>
   </data>
   <data name="Accounts_EmptyMessage" xml:space="preserve">
     <value>Switch on a plugin that connects to an account, such as Trakt, and it will appear here.</value>
