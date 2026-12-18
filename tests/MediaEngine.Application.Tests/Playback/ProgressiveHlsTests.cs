@@ -52,10 +52,13 @@ public sealed class ProgressiveHlsTests
             Assert.False(ffmpeg.Completion.Task.IsCompleted);
             var second = await service.EnsurePackageAsync(asset, "hash", []);
             Assert.Equal(first.PackageId, second.PackageId);
-            Assert.Equal(2, ffmpeg.Calls);
             await using var resource = await service.OpenResourceAsync(first.PackageId, asset, "v0/segment_00000.ts");
             Assert.NotNull(resource);
             Assert.Equal("preparing", (await packages.FindByIdAsync(first.PackageId))!.Status);
+
+            // Video can be published before the independent caption worker starts.
+            await ffmpeg.CaptionStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(2, Volatile.Read(ref ffmpeg.Calls));
         }
         finally
         {
@@ -66,6 +69,7 @@ public sealed class ProgressiveHlsTests
             }
         }
         Assert.Equal("ready", (await packages.FindByIdAsync(first.PackageId))!.Status);
+        Assert.Equal(2, Volatile.Read(ref ffmpeg.Calls));
         await using (var captions = await service.OpenResourceAsync(first.PackageId, asset, "captions.json"))
         {
             Assert.NotNull(captions);
@@ -77,6 +81,7 @@ public sealed class ProgressiveHlsTests
     private sealed class SegmentFfmpeg : IFFmpegService
     {
         public TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource CaptionStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Calls;
         public string? FfmpegPath => "fake";
         public string? FfprobePath => "fake";
@@ -90,6 +95,7 @@ public sealed class ProgressiveHlsTests
             var playlist = args[^1];
             if (playlist.EndsWith(".vtt", StringComparison.OrdinalIgnoreCase))
             {
+                CaptionStarted.TrySetResult();
                 await Completion.Task.WaitAsync(ct);
                 await File.WriteAllTextAsync(playlist, "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nCaption\n", ct);
                 return (0, "", "");

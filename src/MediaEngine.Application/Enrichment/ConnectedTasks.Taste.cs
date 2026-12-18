@@ -21,6 +21,11 @@ public sealed partial class ConnectedTasks
 
     public async Task<bool> TasteAsync(TastePersonDto person, string? approval, CancellationToken ct)
     {
+        var choice = store.PersonalChoice(person.ProfileId);
+        if (choice.Id is { } selected)
+        {
+            return await PersonalAsync(person, approval, selected, choice.Generation, ct);
+        }
         var b = store.TaskRoute("TasteSummary");
         if (!Enabled(b, null) || store.Verified(b.Destination) is not { } server)
         {
@@ -53,6 +58,55 @@ public sealed partial class ConnectedTasks
         {
             person.SummaryApproval = hash;
             person.SummaryPreview = store.ServiceName(server.Id) + " · " + string.Join(", ", words);
+            if (server.Origin.StartsWith(AiRoutingRepository.Hosted, StringComparison.Ordinal))
+            {
+                var tariff = MediaEngine.AI.Connections.HostedTariff.Get(server.Origin[AiRoutingRepository.Hosted.Length..]);
+                person.SummaryPreview += $" · Library pays up to USD {tariff.Ceiling(512) / 1000000m:0.000000}";
+            }
+        }
+        return true;
+    }
+
+    private async Task<bool> PersonalAsync(TastePersonDto person, string? approval, string selected, long revision, CancellationToken ct)
+    {
+        var owner = person.ProfileId;
+        var credential = store.CloudKey(owner, selected);
+        bool Allowed() => switches.Approved(MediaEngine.AI.Infrastructure.AiFeature.TasteSummary)
+            && store.PersonalChoice(owner) == (selected, revision);
+        if (!Allowed() || credential == null || credential.VerifiedUntil <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+        {
+            return false;
+        }
+
+        var input = Preferences(person);
+        var words = JsonSerializer.SerializeToElement(input).EnumerateObject().SelectMany(p => p.Value.EnumerateArray()).Select(v => v.GetString()).ToArray();
+        if (words.Length == 0)
+        {
+            return false;
+        }
+
+        var hash = AiFeatureFingerprint.Compute("personal-taste-v1", owner, selected, revision.ToString(), JsonSerializer.Serialize(input));
+        if (approval != null)
+        {
+            if (approval != hash)
+            {
+                return false;
+            }
+
+            var schema = new { type = "object", additionalProperties = false, required = new[] { "summary" }, properties = new { summary = new { type = "string" } } };
+            var reply = await cloud.RequestAsync(owner, selected, "TasteSummary", hash, Contract("TasteSummary").Instruction, input, schema,
+                () => Task.FromResult(Allowed()), v => Valid(v, ["summary"]) && !string.IsNullOrWhiteSpace(v.GetProperty("summary").GetString()) && Allowed(), null, revision, ct);
+            return reply != null;
+        }
+        if (cloud.ReadTaste(owner, selected, hash) is { Length: > 0 } cached)
+        {
+            person.Summary = cached;
+        }
+        else
+        {
+            var tariff = MediaEngine.AI.Connections.HostedTariff.Get(credential.Provider);
+            person.SummaryApproval = hash;
+            person.SummaryPreview = $"{credential.Provider} · {string.Join(", ", words)} · You pay up to USD {tariff.Ceiling(512) / 1000000m:0.000000}";
         }
         return true;
     }

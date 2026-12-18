@@ -1,0 +1,6 @@
+.cloud-panel,.cloud-form,.cloud-grid { display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem;min-width:0;overflow-wrap:anywhere }
+.cloud-panel {border-top:1px solid var(--tl-border-default);margin-block:1.2rem}
+.cloud-form,.cloud-grid {max-width:44rem;padding-block:.75rem}
+.cloud-panel :is(h3,p){margin:0}
+summary{cursor:pointer;padding:.45rem 0}
+@media(min-width:600px){.cloud-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

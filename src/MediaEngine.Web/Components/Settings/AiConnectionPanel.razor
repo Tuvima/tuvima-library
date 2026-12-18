@@ -11,31 +11,21 @@
     {
         @if (Mode == "connections")
         {
-            @foreach (var service in state.Services)
+            @foreach (var service in state.Services.Where(s => !IsCloud(s)))
             {
                 var id = service.Id.ToString();
                 <div class="ai-row" @key="service.Id">
                     <div>
                         <strong>@service.Name</strong> · @(service.Verified ? "Verified" : "Check required")
                         <p>@(service.Direct ? "llama.cpp" : "LM Studio") · @service.Model</p>
-                        @if (state.LibraryDefault == id)
-                        {
-                            <div><AppLink Href="/settings/ai">@L["AiRoute_Default"]</AppLink></div>
-                        }
-                        <details>
-                            <summary>Used by @(Tasks.Count(t=>t.Target(state.LibraryDefault)==id)+(Effective==id?1:0)) tasks</summary>
-                        @foreach (var t in Tasks.Where(t => t.Target(state.LibraryDefault) == id))
-                        {
-                            <div><AppLink Href="@($"/settings/plugins/{Owner(t.TaskId)}")">@Label(t.TaskId) · @(t.Choice == "inherit" ? "Default" : "Override")</AppLink></div>
-                        }
-                        @if (Effective == id)
-                        {
-                            <AppLink Href="@PluginPath">@L["AiRoute_By", state.MoodChoice == "inherit" ? L["AiRoute_Inherited"].Value : L["AiRoute_Override"].Value]</AppLink>
-                        }
-                        </details>
+                        @Dependencies(id)
                     </div>
                     <AppButton Label="@L["AiRoute_Manage"].Value" Disabled="_busy" OnClick="@(() => Open(service))" />
                 </div>
+            }
+            @if (!_editing)
+            {
+                <CloudAiPanel Changed="Load" Dependencies="Dependencies" />
             }
             @if (!_editing)
             {
@@ -79,10 +69,14 @@
 
                     @if (External)
                     {
-                        <AppCheckbox Label="@L["AiRoute_Existing"].Value" Value="_existing" ValueChanged="@((bool value) => { _existing = value; _approved = false; })" />
+                        <AppCheckbox Label="@L["AiRoute_Existing"].Value" Value="_existing" ValueChanged="@((bool value) => { _existing = value; _paid = _approved = false; })" />
                         @Approval()
                     }
-                    <SettingsSaveBar Saving="_busy" Disabled="@(External && !_approved)" OnSave="Save" />
+                    @if(Paid is {} provider)
+                    {
+                        <CloudChargeApproval @key="provider" Provider="@provider" Existing="_existing" @bind-Approved="_paid" />
+                    }
+                    <SettingsSaveBar Saving="_busy" Disabled="@((External && !_approved) || (Paid != null && !_paid))" OnSave="Save" />
                 </div>
             </details>
             }
@@ -103,7 +97,11 @@
                     <div>@Label(t.TaskId) → @Display(_choice) @(Guid.TryParse(_choice,out _) ? "· Approve in plugin" : "")</div>
                 }
                 @if (External) { @Approval() }
-                <SettingsSaveBar Saving="_busy" Disabled="@(External && !_approved)" OnSave="Save" />
+                @if(Paid is {} defaultProvider)
+                {
+                    <CloudChargeApproval @key="defaultProvider" Provider="@defaultProvider" @bind-Approved="_paid" />
+                }
+                <SettingsSaveBar Saving="_busy" Disabled="@((External && !_approved) || (Paid != null && !_paid))" OnSave="Save" />
             }
             <AppLink Href="/settings/connections?from=ai">@(state.Services.Count == 0 ? L["AiRoute_Add"] : L["AiRoute_Services"]) →</AppLink>
             @if (state.Services.Count > 0)
@@ -129,6 +127,7 @@
                 }
             }
 
+            <CloudAiPanel Mode="limits" Changed="Load" />
         }
     }
     @if (_busy || _message != null)
@@ -165,6 +164,27 @@
         "none" => "Choose a default", "off" => "Off", "builtin" => "Built-in",
         _ => _state!.Services.Any(s => s.Id.ToString() == Effective && s.Verified) ? "Verified" : "Check connection"
     };
+    private RenderFragment Dependencies(string id) => @<div>
+        @if (_state!.LibraryDefault == id)
+        {
+            <div><AppLink Href="/settings/ai">@L["AiRoute_Default"]</AppLink></div>
+        }
+        <details>
+            <summary>Used by @(Tasks.Count(t=>t.Target(_state!.LibraryDefault)==id)+(Effective==id?1:0)) tasks</summary>
+        @foreach (var t in Tasks.Where(t => t.Target(_state!.LibraryDefault) == id))
+        {
+            <div><AppLink Href="@($"/settings/plugins/{Owner(t.TaskId)}")">@Label(t.TaskId) · @(t.Choice == "inherit" ? "Default" : "Override")</AppLink></div>
+        }
+        @if (Effective == id)
+        {
+            <AppLink Href="@PluginPath">@L["AiRoute_By", _state!.MoodChoice == "inherit" ? L["AiRoute_Inherited"].Value : L["AiRoute_Override"].Value]</AppLink>
+        }
+        </details>
+    </div>;
+
+    private bool _paid;
+    private static bool IsCloud(AiServiceSummary s)=>s.Origin.StartsWith("cloud:",StringComparison.Ordinal);
+    private string? Paid=>_state?.Services.FirstOrDefault(s=>IsCloud(s)&&s.Id.ToString()==(_choice=="inherit"?_state.LibraryDefault:_choice))?.Origin[6..];
     private bool External => Guid.TryParse(_choice == "inherit" ? _state?.LibraryDefault : _choice, out _)
         && (Mode == "plugin" || _state?.MoodChoice == "inherit");
     private string Display(string? id) => id switch
@@ -196,10 +216,10 @@
         if (_state == null) { _message = L["AiRoute_Unavailable"].Value; return; }
         _choice = Mode == "plugin" ? _state.MoodChoice : _state.LibraryDefault;
         _analysis = _state.AnalysisLocal;
-        _existing = _approved = false;
+        _paid = _existing = _approved = false;
     }
 
-    private void Choose(string? value) { _choice = value; _approved = _existing = false; _message = null; }
+    private void Choose(string? value) { _choice = value; _paid = _approved = _existing = false; _message = null; }
     private void ResetCheck() { _models = []; _approved = false; _message = null; }
     private void Open(AiServiceSummary? s)
     {
@@ -223,7 +243,7 @@
         Key: _key, Approved: _approved, ServiceId: _id, Direct: _type == "direct"));
     private Task Disconnect() => Execute(new("remove", _state!.Revision, ServiceId: _id));
     private Task Save() => Execute(new(Mode == "plugin" ? "features" : "default", _state!.Revision, _choice,
-        _analysis, Approved: _approved, IncludeExisting: _existing));
+        _analysis, Approved: _approved, IncludeExisting: _existing, AcceptCharges: _paid));
 
     private async Task Execute(AiRoutingChange change)
     {

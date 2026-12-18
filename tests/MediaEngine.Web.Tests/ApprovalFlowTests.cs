@@ -31,6 +31,7 @@ public sealed class ApprovalFlowTests : AsyncBunitContext
     private readonly IEngineApiClient _api;
     private readonly List<(string PluginId, bool Enabled, string? Hash)> _pluginCalls = [];
     private List<PluginSummaryResponse> _plugins = [];
+    private CloudOverview? _cloud;
     private AiUsageResponse _usage = new() { Days = 7 };
     private List<ApprovalRecordResponse> _approvals = [];
     private bool _pluginNeedsApproval = true;
@@ -42,6 +43,7 @@ public sealed class ApprovalFlowTests : AsyncBunitContext
         Services.AddLocalization();
         _api = EngineApiClientStub.Create(stub =>
         {
+            stub.SetHandler(nameof(IEngineApiClient.CloudSettingsAsync), _ => Task.FromResult(_cloud));
             stub.SetHandler(nameof(IEngineApiClient.GetAiRoutingAsync), _ => Task.FromResult<AiRoutingSummary?>(
                 new AiRoutingSummary(4, ProfileId.ToString(), "inherit", false,
                     [new AiServiceSummary(ProfileId, "Home GPU", "http://localhost:1234", "Qwen 4B", true, 12, 12, "Completed", true)], true,
@@ -357,6 +359,30 @@ public sealed class ApprovalFlowTests : AsyncBunitContext
         Capture("default", page.Markup);
         Capture("hardware", hardware.Markup);
         Capture("plugin", plugin.Markup);
+    }
+
+    [Fact]
+    public void CloudAiShowsSeparateSpendingAndConnectionControls()
+    {
+        _cloud = new("library", 1, new(2, 10), 0.2m, 1.3m, 0.2m,
+            [new("Claude", "claude-haiku-4-5-20251001", 0.20064m, 0.20256m, true), new("OpenAI", "gpt-4.1-mini-2025-04-14", 0.419236m, 0.41985m, true)],
+            [new("test", "Claude", "Claude", true, false)],
+            [new("hold", "Claude", "Sample", 1780000000, 200128, 0.2m, "Held")]);
+        foreach (var mode in new[] { "connections", "limits", "personal" })
+        {
+            var panel = Render<CloudAiPanel>(p => p.Add(x => x.Mode, mode));
+            Capture("cloud-" + mode, panel.Markup);
+            Assert.Empty(panel.FindAll("input[type=password]"));
+            if (mode == "limits")
+            {
+                Assert.Contains("Daily limit", panel.Markup);
+                Assert.DoesNotContain("Add cloud service", panel.Markup);
+                continue;
+            }
+            panel.FindAll("button").Single(b => b.TextContent.Trim() == "Add cloud service").Click();
+            Assert.Single(panel.FindAll("input[type=password]"));
+            Capture("cloud-add-" + mode, panel.Markup);
+        }
     }
 
     private static void Capture(string page, string markup)

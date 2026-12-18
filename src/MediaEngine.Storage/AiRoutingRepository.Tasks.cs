@@ -93,7 +93,7 @@ public sealed partial class AiRoutingRepository
         }
 
         var external = Guid.TryParse(target, out var id);
-        if (external && (!change.Approved || !Verified(c, tx, id)))
+        if (external && (!change.Approved || !Verified(c, tx, id) || IsCloud(c, tx, id) && !change.AcceptCharges))
         {
             return false;
         }
@@ -109,7 +109,7 @@ public sealed partial class AiRoutingRepository
             Generation = t.Generation + 1,
             ApprovedDestination = external ? target : null,
             Library = change.Library,
-            Since = change.IncludeExisting ? "" : DateTimeOffset.UtcNow.ToString("O")
+            Since = ApprovalWindow(change.IncludeExisting, external && IsCloud(c, tx, id))
         };
         WriteSettings(c, tx, settings);
         return true;
@@ -191,10 +191,10 @@ public sealed partial class AiRoutingRepository
           AND NOT EXISTS(SELECT 1 FROM canonical_values WHERE entity_id=w.id AND key='series_position')))
         """;
 
-    private static object Parameters(TaskBinding b, Guid? work = null, Guid? after = null) => new
+    private static object Parameters(TaskBinding b, string since, Guid? work = null, Guid? after = null) => new
     {
         series = b.Setting.TaskId == "SeriesAlignment",
-        since = b.Setting.Since,
+        since,
         plugin = b.Setting.TaskId == "SeriesAlignment" ? "tuvima.ai-series-order" : "tuvima.ai-description-insights",
         wiki = WellKnownProviders.Wikipedia,
         wd = WellKnownProviders.Wikidata,
@@ -205,14 +205,14 @@ public sealed partial class AiRoutingRepository
     public IEnumerable<(Guid Work, Guid Claim, string Text, string Category, string Library, string? Series)> Inputs(TaskBinding b, Guid? after = null)
     {
         using var c = db.CreateConnection();
-        return c.Query<(Guid, Guid, string, string, string, string?)>(TaskEvidence + " AND (@after IS NULL OR w.id>@after) GROUP BY w.id ORDER BY w.id LIMIT 200", Parameters(b, after: after));
+        return c.Query<(Guid, Guid, string, string, string, string?)>(TaskEvidence + " AND (@after IS NULL OR w.id>@after) GROUP BY w.id ORDER BY w.id LIMIT 200", Parameters(b, ScanStart(c, b.Setting.Since, $"{b.Setting.TaskId}/{b.Setting.Generation}"), after: after));
     }
 
     private static bool CurrentEvidence(SqliteConnection c, SqliteTransaction tx, MoodGuard guard)
     {
         var b = Binding(c, tx, guard.TaskId);
         return b.Setting.Generation == guard.Generation && Allowed(c, tx, b, guard.Service)
-            && c.Query<(Guid Work, Guid Claim, string Text, string Category, string Library, string? Series)>(TaskEvidence + " AND w.id=@work", Parameters(b, guard.Work), tx)
+            && c.Query<(Guid Work, Guid Claim, string Text, string Category, string Library, string? Series)>(TaskEvidence + " AND w.id=@work", Parameters(b, b.Setting.Since.StartsWith(IncludeHistory, StringComparison.Ordinal) ? "" : b.Setting.Since, guard.Work), tx)
             .Any(x => x.Claim == guard.Claim && x.Text == guard.Description && x.Library == guard.Library && x.Series == guard.Series);
     }
 }

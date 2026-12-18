@@ -105,7 +105,7 @@ Watch Together chat goes through Tuvima Social. Messages are not end-to-end encr
 - No Tuvima account or subscription is required. Playback diagnostics stay on your server.
 - In **Settings → Server → Activity**, administrators can inspect live playback, conversion load and library jobs. **History** keeps up to 30 days of new diagnostic intervals. Choose 1 day, 7 days or Off to keep less. Turning collection off clears these intervals and leaves personal activity intact.
 - Online metadata, artwork, lyrics and subtitle services are contacted only when they are configured and needed.
-- Optional built-in AI runs on your machine. You can also approve selected tasks for a model server on your own computer or private network. Review each plugin’s data sharing before enabling it.
+- Optional built-in AI runs on your machine. You can also approve selected tasks for a model server on your own computer or private network, or use your own OpenAI, Claude or Gemini API key. Cloud spending starts paused. Review each plugin’s data sharing before enabling it.
 - Uncertain matches are shown to you, never silently treated as correct.
 
 Some features, such as maps in View, can load data from the internet. [Privacy and local-first behavior](https://docs.tuvima.com/products/library/explanation/privacy-local-first/) explains exactly what connects where.
@@ -176,6 +176,8 @@ Internal planning documents (product overview, architecture decisions, design sy
 ## Contributing
 
 Bug reports, documentation fixes, metadata providers, plugins and code are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+The weekly [live metadata checks](CONTRIBUTING.md#live-provider-checks) explain provider errors, setup issues and possible regressions separately. Pull requests use offline examples.
 
 The Web CI job checks that Series titles and cover art stay clear of each other in Chrome. See [Series browser checks](scripts/visual-qa/series/README.md) to reproduce the desktop, tablet and phone layouts locally.
 
