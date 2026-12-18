@@ -406,7 +406,7 @@
             return;
         }
         var items = SelectedItems.ToList();
-        if (items.Count == 0 || items.Count != _selected.Count || !await EditorHost.OpenItemsAsync(items, focusTags: focusTags)) return;
+        if (items.Count == 0 || items.Count != _selected.Count || !await EditorHost.OpenItemsAsync(items, focusTags: focusTags, thumbnail: Thumbnail)) return;
         if ((await EditorHost.WhenClosedAsync()).Changed)
         {
             await Workspace.LoadGalleriesAsync(force: true);

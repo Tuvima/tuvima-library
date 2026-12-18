@@ -112,10 +112,12 @@ public sealed class ViewEditorPhoneTests : AsyncBunitContext
     {
         await _device.InitialiseAsync(new DeviceContextSnapshot("web", "desktop", false, FinePointer: true, Hover: true));
         var host = Services.GetRequiredService<ViewEditorHost>();
-        Assert.True(await host.OpenItemsAsync([Photo(), Photo() with { Tags = [] }], focusTags: true));
+        Assert.True(await host.OpenItemsAsync([Photo(), Photo() with { Tags = [] }], focusTags: true,
+            thumbnail: item => $"/view-media/{item.Id}"));
         var popover = Render<ViewEditorPopover>();
         const string field = "[data-field-key='tags']";
         var mixed = popover.WaitForElement($"{field} .app-checkbox input[aria-checked='mixed']");
+        Assert.Equal(2, popover.FindAll(".tl-editor-header__layer img[src^='/view-media/']").Count);
         Assert.Contains("2 selected", popover.Find(field).TextContent);
         Assert.Contains("On 1 of 2", popover.Find(field).TextContent);
         Assert.Single(popover.FindAll($"{field} .app-tag-input input[autofocus]"));

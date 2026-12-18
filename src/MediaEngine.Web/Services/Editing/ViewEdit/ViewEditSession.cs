@@ -66,6 +66,9 @@ public sealed class ViewEditSession : IReviewSource
 
     public bool FocusTags { get; init; }
 
+    /// <summary>The source page resolves the header pictures through its own scoped media grants.</summary>
+    public Func<LocalAssetDto, string>? Thumbnail { get; init; }
+
     public bool Saving { get; private set; }
 
     public bool Switching { get; private set; }

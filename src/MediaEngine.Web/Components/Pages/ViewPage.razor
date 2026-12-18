@@ -573,7 +573,7 @@ else
     }
     private async Task EditItemAsync(LocalAssetDto item)
     {
-        if (!await EditorHost.OpenItemsAsync([item])) return;
+        if (!await EditorHost.OpenItemsAsync([item], thumbnail: EditThumbnail)) return;
         var closed = await EditorHost.WhenClosedAsync();
         if (closed.Changed) await RefreshAfterEditAsync();
     }
@@ -594,6 +594,8 @@ else
 
     // Edit opens the one editor window on the ticked items (spec photos-documents-editor): Tags, People, Date taken and Place are shared.
     // Afterward the timeline reads again so the changed dates and places show where they now belong.
+    private string EditThumbnail(LocalAssetDto item) => AssetUrl(item, ViewMediaResourceKind.Thumbnail);
+
     private async Task EditSelectionAsync(bool focusTags)
     {
         if (!SelectedActions.HasFlag(ViewActions.Edit)) return;
@@ -602,7 +604,7 @@ else
             Ribbon.Add(L["ViewEdit_SelectFewer", ViewItemsEditLimits.MaximumItems].Value, AppSeverity.Warning);
             return;
         }
-        if (!await EditorHost.OpenItemsAsync(_selectedItems.Values.ToList(), focusTags: focusTags)) return;
+        if (!await EditorHost.OpenItemsAsync(_selectedItems.Values.ToList(), focusTags: focusTags, thumbnail: EditThumbnail)) return;
         var closed = await EditorHost.WhenClosedAsync();
         if (closed.Changed) await RefreshAfterEditAsync();
     }
