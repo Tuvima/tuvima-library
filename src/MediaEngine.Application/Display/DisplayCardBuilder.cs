@@ -329,17 +329,27 @@ public sealed class DisplayCardBuilder
 
             var episodes = parent.Select(row => (row.TvdbEpisodeId, row.SeasonNumber, row.EpisodeNumber))
                 .OrderBy(row => row.TvdbEpisodeId, StringComparer.Ordinal);
-            var key = System.Text.Json.JsonSerializer.Serialize(new { first.LibraryId, show,
-                Items = episodes.Select(e => new { e.TvdbEpisodeId, e.SeasonNumber, e.EpisodeNumber }) });
+            var key = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                first.LibraryId,
+                show,
+                Items = episodes.Select(e => new { e.TvdbEpisodeId, e.SeasonNumber, e.EpisodeNumber })
+            });
             if (resolved.TryGetValue(key, out var other))
             {
                 int Started(IEnumerable<DisplayWorkRow> rows) => rows.Count(row => progress?.ContainsKey(row.WorkId) == true);
                 int preference = Started(parent).CompareTo(Started(other));
-                if (preference < 0 || preference == 0 && parent.Key.CompareTo(other.Key) >= 0) continue;
+                if (preference < 0 || preference == 0 && parent.Key.CompareTo(other.Key) >= 0)
+                {
+                    continue;
+                }
             }
             resolved[key] = parent;
         }
-        foreach (var parent in resolved.Values) yield return parent;
+        foreach (var parent in resolved.Values)
+        {
+            yield return parent;
+        }
     }
 
     public static DisplayTvShowSummary SummarizeTvShow(IReadOnlyList<DisplayWorkRow> works)

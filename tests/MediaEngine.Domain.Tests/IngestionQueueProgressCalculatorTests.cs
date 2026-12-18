@@ -12,7 +12,9 @@ public sealed class IngestionQueueProgressCalculatorTests
     {
         var retry = Op("retry", MediaOperationStage.Completed, MediaOperationStatus.Succeeded, Base) with
         {
-            IdentityState = "RetailSearching", IdentityCreatedAt = Base.AddHours(6), IdentityUpdatedAt = Base.AddHours(6).AddMinutes(1),
+            IdentityState = "RetailSearching",
+            IdentityCreatedAt = Base.AddHours(6),
+            IdentityUpdatedAt = Base.AddHours(6).AddMinutes(1),
         };
         var active = IngestionQueueProgressCalculator.Calculate([retry], null, Base.AddHours(6).AddMinutes(2));
         Assert.Equal(Base.AddHours(6), active.State.PeriodStart);

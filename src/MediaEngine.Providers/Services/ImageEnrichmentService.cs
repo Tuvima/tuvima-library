@@ -1040,11 +1040,16 @@ public sealed class ImageEnrichmentService : IImageEnrichmentService
         {
             if (_seasonCredits.TryGetValue(cacheKey, out var cached) && cached.Until > now
                 && !cached.Episodes.IsFaulted && !cached.Episodes.IsCanceled)
+            {
                 pending = cached.Episodes;
+            }
             else
             {
                 if (_seasonCredits.Count >= 64)
+                {
                     _seasonCredits.TryRemove(_seasonCredits.MinBy(item => item.Value.Until).Key, out _);
+                }
+
                 pending = _creditClient.FetchSeasonEpisodesAsync(target.ShowId, target.SeasonNumber, key, language, country, ct);
                 _seasonCredits[cacheKey] = (now.AddMinutes(15), pending);
             }

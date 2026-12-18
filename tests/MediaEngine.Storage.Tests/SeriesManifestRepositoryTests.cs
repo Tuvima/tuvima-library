@@ -34,10 +34,16 @@ public sealed class SeriesManifestRepositoryTests : IDisposable
         var now = DateTimeOffset.UtcNow;
         await repo.UpsertManifestAsync(new SeriesManifestHydration
         {
-            SeriesQid = "QSeries", CollectionId = id, SeriesLabel = "Example",
-            ManifestHash = "manifest-hash", KnownItemQidsHash = "qid-hash", WarningsJson = "[]",
+            SeriesQid = "QSeries",
+            CollectionId = id,
+            SeriesLabel = "Example",
+            ManifestHash = "manifest-hash",
+            KnownItemQidsHash = "qid-hash",
+            WarningsJson = "[]",
             ApiMetadataJson = """{"expectedTotalKind":"manifest_items","expectedTotal":2}""",
-            LastHydratedAt = now, CreatedAt = now, UpdatedAt = now,
+            LastHydratedAt = now,
+            CreatedAt = now,
+            UpdatedAt = now,
         }, [Item(id, "QSeries", "QFirst", "First", 1, "Missing", null, now),
             Item(id, "QSeries", "QStory", "Story", 2, "Missing", null, now)]);
         using var connection = _db.CreateConnection();

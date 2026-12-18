@@ -88,7 +88,11 @@ public sealed partial class EngineApiClient
         try
         {
             var url = AppendCollectionProfileQuery("/collections/catalog", profileId);
-            if (includeHidden) url += (url.Contains('?') ? "&" : "?") + "includeHidden=true";
+            if (includeHidden)
+            {
+                url += (url.Contains('?') ? "&" : "?") + "includeHidden=true";
+            }
+
             var contracts = await _http.GetFromJsonAsync<List<CollectionManagementCatalogDto>>(url, ct) ?? [];
             var collections = contracts.Select(CollectionManagementCatalogViewModel.FromContract).ToList();
             foreach (var collection in collections)
