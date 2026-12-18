@@ -1,6 +1,6 @@
 # AI connections across Tuvima Library
 
-Implementation proposal · v6 · Awaiting product review · No runtime changes shipped
+Implementation proposal · v7 · Awaiting product review · No runtime changes shipped
 
 **Review path.** [Product walkthrough](#product-walkthrough) · [Build sequence](#build-sequence) · [Execution mechanics](#execution-mechanics) · [First working release](#first-working-release) · [Sign-off](#product-review-and-handoff)
 
@@ -26,6 +26,8 @@ Connect an existing model once and use it across Library wherever it can safely 
 ### 1. Start without AI (A, B, F)
 
 On a new server every inference task reads **Off**. Add a book and it becomes available as usual. Trusted metadata, credits, ordinary metadata editing and bookmarks still work. The local World companion can answer from permitted facts with AI off. A missing detail can stay blank. Opening Settings, installing a plugin or signing in starts no inference or model download. Existing users see their previously enabled built-in features and a summary of what carried over.
+
+**Launch journey (change 5, E and M8).** On an unlinked server choose **Build locally** for one book. Review a suggested link and optionally search a short audiobook window using an installed speech pack. Confirm a position yourself. With the network disconnected the accepted link and phone cue still work. When free contribution opens, review only eligible facts separately. Cancelling sends nothing. Later a subscriber can download approved details with both local tasks off.
 
 ### 2. Connect once and choose each use (A–D)
 
@@ -70,7 +72,7 @@ For example, run tags and series suggestions on the household server, use a host
 
 ### 3. Ask about The Expanse (C–E)
 
-Changes 3–5 work with personal connections on an unlinked server. Membership is required for Tuvima-hosted sharing, delivery and any future Tuvima-managed model execution. Consent and spending controls remain independent.
+Changes 3–5 work on an unlinked server. Paid catalog delivery, hosted guide publishing and any future managed inference require their own permissions. The proposed free intake accepts selected facts independently of membership. Consent and spending controls remain independent.
 
 Watching the show, ask “Who is Holden?” See the credit for this adaptation and any eligible links. If you request assisted wording, Library can use the question and the facts safe at this point. A completed subtitle cue requires separate permission. Rewind while waiting and the old answer disappears. If the model becomes unavailable, the eligible sourced answer remains, with a short explanation. No other model takes over.
 
@@ -109,7 +111,7 @@ Read-only source review. No configured service, credential, model or live databa
 **Other consumers and boundaries**
 
 - PluginAiClient and PluginAiGateway currently accept plugin-authored prompts or grammars. Existing Local AI permission stays local. Offer external use to plugins that declare a reviewed typed task, bounded fields with verifiable origins and an output schema. Require per-plugin, per-task and destination approval. The Engine builds requests from allowed data. Reject arbitrary prompts, opaque strings and unsupported grammars. Preserve permissions, quotas and priority.
-- WhisperInferenceService has a local audio pack and no downstream transcription caller found in src. A future transcription task could use an existing speech server with timed segments, language support, file-size bounds and explicit audio transfer consent. Text compatibility proves none of these. No new audio workflow in this release.
+- WhisperInferenceService has a local audio pack and no downstream World caller today. WP24 adds a separate built-in speech step for selected windows. An approved text server gets no audio permission. External transcription remains out of scope.
 - DocumentOcrService and plugin image reading use local Tesseract. View’s DocumentSuggester uses local rules. External image reading would expose document pixels and require a separate privacy decision, page and language handling, confidence validation and Documents authorization. Keep existing processing local. Do not route Personal Space or Vault content through text grants.
 - View FaceScanService and OnnxFaceEngine require biometric processing and consistent comparison vectors. Switching models could invalidate existing matches. Keep local permissions, assets and matching separate. HardwareBenchmarkService and model management remain specific to the runtime they manage.
 - Ordinary search, metadata lookup, taste scoring, filing rules and playback need no inference connection. No autonomous tools, general chat or remote server administration.
@@ -178,7 +180,9 @@ Reserve worst-case cost before dispatch, reconcile reported usage and label esti
 
 **Drafts, WP12–14.** After identity resolution run permitted deterministic enrichment and independently enabled signed downloads first. Reuse IUniverseEnrichmentScheduler plus work-scoped jobs without a QID. Failed downloads never trigger paid work. Deduplicate by owner, grant, work, edition, continuity, evidence revisions, missing fields, language, schema, policy and binding. Skip unchanged or rejected proposals. Never block ingestion.
 
-Build a one-work packet of temporary handles and public fields explicitly cleared for model use. Track display, caching, inference, export, redistribution and expiry separately. Unknown rights exclude the field. Never include private writing, book text, transcripts, media, bookmarks, paths, local IDs or profile data. The Engine retrieves evidence. Model output cannot grant rights, assign authoritative IDs, set spoiler timing or change permissions.
+For external destinations, including LAN servers, build a one-work packet of temporary handles and public fields explicitly cleared for model use. Track display, caching, inference, export, redistribution and expiry separately. Unknown rights exclude the field. Never include private writing, book text, transcripts, media, bookmarks, paths, local IDs or profile data. The Engine retrieves evidence. Model output cannot grant rights, assign authoritative IDs, set spoiler timing or change permissions.
+
+**Built-in processing only (WP24).** With explicit local permission, the Engine may use short permitted passages and temporary Whisper segments to locate evidence. Keep these inputs out of generic provider requests, telemetry, logs, durable job records and contributions. Bind processing to the built-in runtime and cancel if that binding changes. Never fall back to another provider. Keep only permitted local references, reviewed facts and confirmed anchors. Test cancellation, interruption, cleanup, playback priority and zero outbound requests with installed packs.
 
 Use WP14’s versioned response with required workRef, continuityRef, entries, assertions, introductions, events and unresolved arrays. Allow empty arrays. Cap each at 16 items, text at 500 characters and evidence at four supplied handles per positive assertion. Reject extra properties, duplicate keys, dangling references, fabricated sources, invalid types, wrong continuity, unsupported predicates, tool calls, refusal or truncation as a whole. Compile each adapter’s supported schema subset and enforce the full contract locally. No prose repair.
 
@@ -188,7 +192,7 @@ Resolve redirects, compatible typed IDs and verified work-scoped roles in order.
 
 Show the per-title diff in the existing editor with source revision, rights, generation method, model, schema, review state and conflicts. Only independently corroborated exact facts qualify for deterministic empty-field filling. Require review for generated prose, inferred edges and uncertain matches. Apply accepted rows atomically against expected revisions with undo and rejection memory. Preserve locked edits. A missing World fact stays out of Needs Review. Personal drafts remain private unless an authorized editor explicitly applies them to a shared scope.
 
-**World access and exchange, WP15–16 and WP23.** Use [the hosted service boundary](universe-detail-and-phone-companion.md#wp23--enforce-the-tuvima-boundary-for-hosted-operations-change-23). Keep local World tasks and user-provided connections available independently. Recheck hosted permissions on dispatch and receipt, suppress duplicate managed builds and never fall back to another payer. Distribute approved reusable records separately from private inference. Enforce source expiry and preserve the user’s independent edits.
+**World access and exchange, WP15–16 and WP23.** Use [the hosted service boundary](universe-detail-and-phone-companion.md#wp23--enforce-the-tuvima-boundary-for-hosted-operations-change-23). Keep local World tasks and user-provided connections available independently. WP25 allows free reviewed submissions with separate consent and authority. WP26 supplies paid catalog updates independently of model settings. Recheck hosted permissions on dispatch and receipt, suppress duplicate managed builds and never fall back to another payer. Distribute approved reusable records separately from private inference. Enforce source expiry and preserve the user’s independent edits.
 
 For submission require fresh per-batch approval, authority and redistribution rights. Build a new allowlisted envelope of public or temporary references, typed facts, source revisions, rights, assisted flag and random nonce. Exclude private IDs, prompts, keys, raw output, media and activity. Use separate submit and receipt scopes, idempotency, moderation, correction and withdrawal. Saving, downloading and signing in cannot enqueue publication. A credited guide is a separate WP9 action.
 
@@ -225,7 +229,7 @@ Milestones are proposed reviewable changes in dependency order. M1–M3 stay int
 | M5 · Existing features | After M4, migrate series order, personal taste, description analysis and its optional people pass. Complete and verify Smart filing's ingestion hook separately before exposing its two tasks | Per-task fixtures in A and F, a mixed import, no paid calls from page reads and no changes to locked or rejected results |
 | M6 · Hosted and personal services | After M4, qualify OpenAI, Anthropic and Google independently. Deliver owner-only Linked accounts, spending limits, price bounds, reservations and denial messages before any paid route. Re-run M5 combinations as each qualifies | Two profiles and two payers, simultaneous last-budget requests, revoked credentials, unavailable prices, refusal and transport ambiguity. Publish only proven task/model combinations |
 | M7 · Companion | After M4 and World Builder WP5–6 evidence and access controls, add profile opt-in and transient grounded answers. Hosted choices also require M6 | Rewind, switch devices, profiles and adaptations during inference. Only current, verifiable answers appear |
-| M8 · World drafts | After M4 and WP12–14 identity, evidence and editor contracts, add structured drafts, acceptance and undo. Reuse M6 for paid work. Test independence from WP15–16 | One accepted edge appears in both directions. Repeated generation creates no duplicate. No implicit upload, catalog lookup or paid retry |
+| M8 · World drafts | After M4 and WP12–14 identity, evidence and editor contracts, add structured drafts, acceptance and undo. Add WP24 local evidence search with a separately enabled Whisper step. Reuse M6 for paid work. Test independence from WP15–16 | One accepted edge appears in both directions. Repeated generation creates no duplicate. No implicit upload, catalog lookup or paid retry |
 
 M5 and M6 can proceed independently after M4. Neither requires World Builder. A missing World dependency or lost hosted permission blocks the affected operations only. Hosted Metadata operations, moderation and entitlement delivery remain in the World Builder track. This track owns the isolation tests, with simulated catalog clients.
 
@@ -328,4 +332,4 @@ Bound concurrency by destination and owner, reserve interactive capacity and age
 
 ## Plain-English completion summary
 
-Manage external AI services alongside existing accounts in Connections. Use AI for the Library default, usage and hardware. Plugins keep their existing on/off and approval controls. Change each exception inside its plugin or built-in feature. Follow Used by from a connection to find the right control. Changing a default never silently moves private data or spending to a new provider. Existing installations keep their approved local behavior.
+Manage external AI services alongside existing accounts in Connections. Use AI for the Library default, usage and hardware. Plugins keep their existing on/off and approval controls. Change each exception inside its plugin or built-in feature. Follow Used by from a connection to find the right control. Changing a default never silently moves private data or spending to a new provider. Existing installations keep their approved local behavior. Local World assistance remains available without membership. Contributing and receiving catalog updates are separate choices.
