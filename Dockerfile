@@ -52,7 +52,9 @@ COPY config/ config/
 # Shared brand images are static web assets of the Dashboard (see MediaEngine.Web.csproj).
 COPY assets/images/ assets/images/
 
-RUN dotnet publish src/MediaEngine.Api/MediaEngine.Api.csproj \
+RUN --mount=type=secret,id=providers \
+    if [ -f /run/secrets/providers ]; then export TuvimaApprovedProviderKeys=/run/secrets/providers; fi && \
+    dotnet publish src/MediaEngine.Api/MediaEngine.Api.csproj \
     --configuration Release \
     --arch $TARGETARCH \
     --output /app/engine \

@@ -76,6 +76,7 @@ jobs:
     name: Build image and push to GHCR
     needs: smoke
     if: github.event_name != 'pull_request'
+    environment: ${{ github.ref_type == 'tag' && vars.PROVIDER_RELEASE_TAG == github.ref_name && 'provider-release' || 'release-keyless' }}
     runs-on: ubuntu-latest
 
     permissions:
@@ -121,6 +122,20 @@ jobs:
       # -- 5. Build & push ------------------------------------------------------
       # GitHub Actions layer cache (type=gha) makes successive builds fast by
       # reusing the NuGet restore and SDK image layers from the previous run.
+      - name: Verify provider credits
+        shell: pwsh
+        run: ./.github/scripts/provider-credits.ps1
+
+      - name: Prepare approved docker project keys
+        id: providers
+        if: github.ref_type == 'tag' && vars.PROVIDER_RELEASE_TAG == github.ref_name
+        shell: pwsh
+        env:
+          RELEASE_TMDB_API_KEY: ${{ secrets.RELEASE_TMDB_API_KEY }}
+          RELEASE_TVDB_API_KEY: ${{ secrets.RELEASE_TVDB_API_KEY }}
+          RELEASE_FANART_TV_API_KEY: ${{ secrets.RELEASE_FANART_TV_API_KEY }}
+        run: ./.github/scripts/provider-release.ps1 -Target docker
+
       - name: Build and push Docker image
         id: build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
@@ -132,8 +147,18 @@ jobs:
           labels:     ${{ steps.meta.outputs.labels }}
           provenance: mode=max
           sbom: true
-          cache-from: type=gha
-          cache-to:   type=gha,mode=max
+          # Credential-bearing builds must neither reuse nor export build layers.
+          secret-files: ${{ steps.providers.outputs.file && format('providers={0}', steps.providers.outputs.file) || '' }}
+          no-cache: ${{ steps.providers.outputs.file != '' }}
+          cache-from: ${{ !steps.providers.outputs.file && 'type=gha' || '' }}
+          cache-to: ${{ !steps.providers.outputs.file && 'type=gha,mode=max' || '' }}
+
+      - name: Remove temporary provider file
+        if: always()
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'tuvima-provider-release.json'
+          if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
 
       - name: Install Cosign
         uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3

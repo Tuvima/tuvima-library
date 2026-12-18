@@ -17,6 +17,7 @@ permissions:
 jobs:
   build-installer:
     runs-on: windows-latest
+    environment: ${{ github.ref_type == 'tag' && vars.PROVIDER_RELEASE_TAG == github.ref_name && 'provider-release' || 'release-keyless' }}
 
     steps:
       # -- Checkout ------------------------------------------------------------
@@ -38,13 +39,30 @@ jobs:
       - name: Extract version
         id: version
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?$') { throw 'Invalid version tag.' }
           $ver = $tag.TrimStart('v')
           echo "VERSION=$ver" >> $env:GITHUB_OUTPUT
         shell: pwsh
 
       # -- Publish Engine (win-x64, self-contained) -------------------------
+      - name: Verify provider credits
+        shell: pwsh
+        run: ./.github/scripts/provider-credits.ps1
+
+      - name: Prepare approved windows project keys
+        id: providers
+        if: github.ref_type == 'tag' && vars.PROVIDER_RELEASE_TAG == github.ref_name
+        shell: pwsh
+        env:
+          RELEASE_TMDB_API_KEY: ${{ secrets.RELEASE_TMDB_API_KEY }}
+          RELEASE_TVDB_API_KEY: ${{ secrets.RELEASE_TVDB_API_KEY }}
+          RELEASE_FANART_TV_API_KEY: ${{ secrets.RELEASE_FANART_TV_API_KEY }}
+        run: ./.github/scripts/provider-release.ps1 -Target windows
+
       - name: Publish Engine
+        env:
+          TuvimaApprovedProviderKeys: ${{ steps.providers.outputs.file }}
         run: |
           dotnet publish src/MediaEngine.Api/MediaEngine.Api.csproj `
             --configuration Release `
@@ -57,6 +75,13 @@ jobs:
         shell: pwsh
 
       # -- Publish Dashboard (win-x64, self-contained) -----------------------
+      - name: Remove temporary provider file
+        if: always()
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'tuvima-provider-release.json'
+          if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
+
       - name: Publish Dashboard
         run: |
           dotnet publish src/MediaEngine.Web/MediaEngine.Web.csproj `
