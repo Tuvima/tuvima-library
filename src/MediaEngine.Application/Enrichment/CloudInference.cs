@@ -15,8 +15,21 @@ public sealed class CloudInference(AiRoutingRepository store, HostedAiClient cli
     private readonly SemaphoreSlim _checks = new(2);
     private bool Priced => clock.GetUtcNow() >= new DateTimeOffset(2026, 12, 18, 0, 0, 0, TimeSpan.Zero) && clock.GetUtcNow() < HostedTariff.Expires;
 
-    public Task<CloudOverview> OverviewAsync(string owner, CancellationToken ct) => store.CloudAsync(owner,
-        HostedTariff.Catalog.Select(t => new CloudModel(t.Provider, t.Model, t.Ceiling(128) / 1000000m, t.Ceiling(512) / 1000000m, Priced)).ToList(), ct);
+    private const string SampleInstruction = "Classify the mood. Choose tense or calm.";
+    private static readonly object SampleInput = new { description = "Two explorers race to escape a collapsing station." };
+    private static readonly object SampleSchema = new { type = "object", additionalProperties = false, required = new[] { "tag" }, properties = new { tag = new { type = "string", @enum = new[] { "tense", "calm" } } } };
+
+    private CloudModel Model(HostedTariff tariff, bool full)
+    {
+        var sample = HostedAiClient.Prepare(tariff, SampleInstruction, SampleInput, SampleSchema, 128);
+        return new(tariff.Provider, tariff.Model, (full ? tariff.Ceiling(128) : sample.Micros) / 1000000m, (full ? tariff.Ceiling(512) : tariff.TaskHold) / 1000000m, Priced, full ? tariff.Context + 128 : sample.Tokens);
+    }
+
+    public async Task<CloudOverview> OverviewAsync(string owner, CancellationToken ct)
+    {
+        var state = await store.CloudAsync(owner, [], ct);
+        return state with { Models = HostedTariff.Catalog.Select(t => Model(t, state.Limits.FullContext)).ToList() };
+    }
 
     private static string Prefix(string owner, string id, string provider) => $"cloud-v1|{owner}|{id}|{provider}|";
 
@@ -68,12 +81,11 @@ public sealed class CloudInference(AiRoutingRepository store, HostedAiClient cli
             if (command.Operation == "sample" && command.Approved && command.Id is { } selected)
             {
                 var response = await RequestAsync(owner, selected, "Sample", command.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    "Classify the mood. Choose tense or calm.", new { description = "Two explorers race to escape a collapsing station." },
-                    new { type = "object", additionalProperties = false, required = new[] { "tag" }, properties = new { tag = new { type = "string", @enum = new[] { "tense", "calm" } } } },
+                    SampleInstruction, SampleInput, SampleSchema,
                     () => Task.FromResult(true), v => v.EnumerateObject().Count() == 1 && v.GetProperty("tag").GetString() is "tense" or "calm", null, command.Revision, ct);
                 return response.HasValue ? new(true, "Test completed. No task was enabled.") : new(false, "Test paused or unsuccessful. Check limits, access and held charges.");
             }
-            if (command.Operation is not ("limits" or "disconnect" or "personal" or "resolve") ||
+            if (command.Operation is not ("pause" or "resume" or "limits" or "disconnect" or "personal" or "resolve") ||
                 command.Operation is "disconnect" or "personal" && !command.Approved ||
                 !await store.ChangeCloudAsync(owner, command, null, null, ct))
             {
@@ -115,7 +127,12 @@ public sealed class CloudInference(AiRoutingRepository store, HostedAiClient cli
         var tariff = HostedTariff.Get(credential.Provider);
         var max = task is "Sample" or "mood" ? 128 : 512;
         var attempt = AiFeatureFingerprint.Compute(owner, id, task, fingerprint);
-        var hold = new CloudHold(attempt, task, tariff.Model, HostedTariff.Revision, tariff.Context + max, tariff.Ceiling(max), batch);
+        HostedAiClient.Prepared request;
+        try { request = HostedAiClient.Prepare(tariff, instruction, input, schema, max); }
+        catch (InvalidOperationException) { return null; }
+        var full = store.FullContext(owner);
+        var hold = new CloudHold(attempt, task, tariff.Model, HostedTariff.Revision, full ? tariff.Context + max : request.Tokens,
+            full ? tariff.Ceiling(max) : request.Micros, batch, full);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(25));
         if (!_busy.TryAdd(id, timeout))
@@ -143,7 +160,12 @@ public sealed class CloudInference(AiRoutingRepository store, HostedAiClient cli
 
             timeout.Token.ThrowIfCancellationRequested();
             sent = true;
-            var result = await client.GenerateAsync(tariff, protectedText[prefix.Length..], instruction, input, schema, max, timeout.Token);
+            var result = await client.GenerateAsync(request, protectedText[prefix.Length..], timeout.Token);
+            if (result.Input + result.Output > hold.Tokens || tariff.Price(result.Input, result.Output) > hold.Micros)
+            {
+                await store.RecordOverrunAsync(attempt, result.Input + result.Output, tariff.Price(result.Input, result.Output));
+                return null;
+            }
             var valid = false;
             try { valid = result.Value is { } value && validate(value); }
             catch (Exception) { valid = false; }

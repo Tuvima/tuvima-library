@@ -61,7 +61,7 @@ public sealed partial class ConnectedTasks
             if (server.Origin.StartsWith(AiRoutingRepository.Hosted, StringComparison.Ordinal))
             {
                 var tariff = MediaEngine.AI.Connections.HostedTariff.Get(server.Origin[AiRoutingRepository.Hosted.Length..]);
-                person.SummaryPreview += $" · Library pays up to USD {tariff.Ceiling(512) / 1000000m:0.000000}";
+                person.SummaryPreview += $" · Library estimated hold up to USD {(store.FullContext(AiRoutingRepository.Shared) ? tariff.Ceiling(512) : tariff.TaskHold) / 1000000m:0.000000}";
             }
         }
         return true;
@@ -106,7 +106,7 @@ public sealed partial class ConnectedTasks
         {
             var tariff = MediaEngine.AI.Connections.HostedTariff.Get(credential.Provider);
             person.SummaryApproval = hash;
-            person.SummaryPreview = $"{credential.Provider} · {string.Join(", ", words)} · You pay up to USD {tariff.Ceiling(512) / 1000000m:0.000000}";
+            person.SummaryPreview = $"{credential.Provider} · {string.Join(", ", words)} · Your estimated hold up to USD {(store.FullContext(owner) ? tariff.Ceiling(512) : tariff.TaskHold) / 1000000m:0.000000}";
         }
         return true;
     }

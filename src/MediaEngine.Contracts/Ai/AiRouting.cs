@@ -21,7 +21,7 @@ public sealed record AiServiceSummary(
 public sealed record AiRoutingSummary(
     long Revision, string LibraryDefault, string MoodChoice, bool AnalysisLocal,
     IReadOnlyList<AiServiceSummary> Services, bool PluginEnabled, IReadOnlyList<AiTaskSetting>? Tasks = null,
-    IReadOnlyDictionary<string, string>? Libraries = null);
+    IReadOnlyDictionary<string, string>? Libraries = null, bool MoodNeedsApproval = false);
 
 public sealed record AiTaskSetting(string TaskId, string Choice, string? ApprovedDestination = null,
     long Generation = 0, string Since = "", string? Library = null, int Requests = 0, int Completed = 0)

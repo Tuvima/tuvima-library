@@ -4,3 +4,8 @@
 .cloud-panel :is(h3,p){margin:0}
 summary{cursor:pointer;padding:.45rem 0}
 @media(min-width:600px){.cloud-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cloud-panel>:first-child {margin-top:.85rem}
+.cloud-heading,.cloud-stats {display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between}
+.cloud-stats strong {display:block;font-variant-numeric:tabular-nums}
+.cloud-stats>div {flex:1 1 5.8rem}
+.cloud-panel>details {min-width:0}

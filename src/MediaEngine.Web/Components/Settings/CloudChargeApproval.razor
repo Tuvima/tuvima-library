@@ -8,13 +8,13 @@
 {
     @if(Existing)
     {
-        <p>@L["Cloud_Preview",data.Limits.BatchSize,Money(model.TaskHold*data.Limits.BatchSize)]</p>
+        <p>@L["Cloud_Preview",data.Limits.BatchSize,Money(Math.Min(model.TaskHold,data.Limits.PerRequest)*data.Limits.BatchSize)]</p>
     }
-    @if(data.Limits.Daily<model.TaskHold || data.Limits.Monthly<model.TaskHold || data.Limits.PerRequest<model.TaskHold)
+    @if(data.Limits.Paused || data.Today>=data.Limits.EffectiveDaily || data.Month>=data.Limits.Monthly)
     {
         <AppLink Href="/settings/ai">@L["Cloud_Manage"]</AppLink>
     }
-    <AppCheckbox Label="@L["Cloud_Charges", Money(model.TaskHold)].Value" Value="Approved" ValueChanged="ApprovedChanged" />
+    <AppCheckbox Label="@L["Cloud_Charges", Money(Math.Min(model.TaskHold,data.Limits.PerRequest))].Value" Value="Approved" ValueChanged="ApprovedChanged" />
 }
 else
 {
