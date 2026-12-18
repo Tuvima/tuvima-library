@@ -19,12 +19,44 @@ public sealed class SidebarShellRenderTests : AsyncBunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddNativeUiServices();
-        var http = new HttpClient(new GalleryHandler()) { BaseAddress = new Uri("http://localhost/") };
+        var http = new HttpClient(_handler) { BaseAddress = new Uri("http://localhost/") };
         Services.AddSingleton<IEngineApiClient>(new EngineApiClient(http, NullLogger<EngineApiClient>.Instance));
         Services.AddScoped<ActiveProfileAccessor>();
         Services.AddScoped<ActiveProfileSessionService>();
         Services.AddSingleton<ViewWorkspaceService>();
         Services.AddSingleton<ViewAssetDragService>();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(12)]
+    [InlineData(13)]
+    [InlineData(26)]
+    [InlineData(200)]
+    public void MediaSectionShell_CollectionRailKeepsAllLinksAndSeparateAccessibleControls(int count)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"/view/galleries/{count}");
+        var rows = Enumerable.Range(1, count).Select(i =>
+            new MediaSectionNavigationItem($"Gallery {i}", $"/view/galleries/{i}", AppMaterialIcons.Outlined.PhotoAlbum)).ToList();
+        var group = new MediaSectionNavigationGroup("Galleries", rows, CollectionRailKey: "galleries-profile");
+        var cut = Render<MediaSectionShell>(parameters => parameters
+            .Add(component => component.Title, "View")
+            .Add(component => component.NavigationGroups, new[] { group })
+            .AddChildContent("<section>View</section>"));
+
+        var toggles = cut.FindAll("tl-collection-rail button[aria-controls]");
+        Assert.Equal(2, toggles.Count);
+        Assert.Equal(2, toggles.Select(button => button.GetAttribute("aria-controls")).Distinct().Count());
+        foreach (var button in toggles)
+        {
+            var list = cut.Find("#" + button.GetAttribute("aria-controls"));
+            Assert.Equal(count, list.QuerySelectorAll("a").Length);
+            if (count > 0)
+            {
+                Assert.Equal($"Gallery {count}", list.QuerySelector("a[aria-current=page]")?.TextContent.Trim());
+            }
+        }
     }
 
     [Fact]
@@ -346,12 +378,39 @@ public sealed class SidebarShellRenderTests : AsyncBunitContext
         ]),
     ];
 
+    private readonly GalleryHandler _handler = new();
+
+    [Fact]
+    public void ViewSectionShell_ShowsAllGalleriesAndReadOnlySharesButNotDocumentSearches()
+    {
+        var owned = Enumerable.Range(1, 13).Select(i => new { id = Guid.NewGuid(), name = $"Gallery {i}", kind = 0 }).Cast<object>().ToList();
+        const string documents = """{"version":1,"groups":[{"match_mode":"all","join_with_previous":"and","conditions":[{"field":"media_type","op":"eq","value":"document"}]}]}""";
+        owned.Add(new { id = Guid.NewGuid(), name = "Saved documents", kind = 1, smart_rule_json = documents });
+        var sharedId = Guid.NewGuid();
+        _handler.Galleries = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            owned,
+            shared_with_you = new[] { new { id = sharedId, name = "Shared trip", kind = 0, item_count = 7 } },
+        });
+
+        var cut = Render<ViewSectionShell>(parameters => parameters.AddChildContent("<section>View</section>"));
+        cut.WaitForAssertion(() => Assert.Equal(14, cut.FindAll("aside tl-collection-rail a").Count));
+        var shared = cut.Find($"aside tl-collection-rail a[href='/view/galleries/{sharedId:D}']");
+        Assert.Contains("Shared trip", shared.TextContent);
+        Assert.False(shared.HasAttribute("data-song-drop"));
+        Assert.DoesNotContain("Saved documents", cut.Markup);
+        Assert.Equal(14, Services.GetRequiredService<ViewWorkspaceService>().OwnedGalleries.Count);
+    }
+
     private sealed class GalleryHandler : HttpMessageHandler
     {
+        public string? Galleries { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var json = request.RequestUri?.AbsolutePath.Equals("/profiles", StringComparison.OrdinalIgnoreCase) == true
                 ? "[]"
+                : request.RequestUri?.AbsolutePath == "/view/galleries" && Galleries is not null ? Galleries
                 : "{\"owned\":[],\"shared_with_you\":[]}";
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {

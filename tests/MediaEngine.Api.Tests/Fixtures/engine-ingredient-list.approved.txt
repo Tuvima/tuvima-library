@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1399 registrations
+# 1400 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.EngineRoom.IAiEngineRoom -> factory in MediaEngine.Application.LocalAi.LocalAiServiceCollectionExtensions
 Singleton MediaEngine.AI.Infrastructure.AiBenchmarkStateStore -> instance of MediaEngine.AI.Infrastructure.AiBenchmarkStateStore
@@ -1195,6 +1195,7 @@ Singleton MediaEngine.Storage.Backup.IBackupPortableValueCodec -> MediaEngine.Ap
 Singleton MediaEngine.Storage.Backup.PersonalStateBackupRepository -> MediaEngine.Storage.Backup.PersonalStateBackupRepository
 Singleton MediaEngine.Storage.Backup.WaitingPersonalStateRepository -> MediaEngine.Storage.Backup.WaitingPersonalStateRepository
 Singleton MediaEngine.Storage.CollectionDisplayOverrideRepository -> MediaEngine.Storage.CollectionDisplayOverrideRepository
+Singleton MediaEngine.Storage.CollectionPresentationRepository -> MediaEngine.Storage.CollectionPresentationRepository
 Singleton MediaEngine.Storage.Contracts.IAiUsageRecordRepository -> MediaEngine.Storage.AiUsageRecordRepository
 Singleton MediaEngine.Storage.Contracts.IApplicationEventOutboxWriter -> MediaEngine.Storage.ApplicationEventOutboxWriter
 Singleton MediaEngine.Storage.Contracts.IApprovalRecordRepository -> MediaEngine.Storage.ApprovalRecordRepository

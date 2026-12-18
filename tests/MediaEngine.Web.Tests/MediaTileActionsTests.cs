@@ -118,10 +118,15 @@ public sealed class MediaTileActionsTests : AsyncBunitContext
     {
         var item = new MediaTileViewModel
         {
-            Id = Guid.NewGuid(), Title = "Friendly", CollectionSourceName = "Source",
-            CollectionHidden = hidden, CanManageVisibility = granted, CollectionOrigin = origin,
+            Id = Guid.NewGuid(),
+            Title = "Friendly",
+            CollectionSourceName = "Source",
+            CollectionHidden = hidden,
+            CanManageVisibility = granted,
+            CollectionOrigin = origin,
         };
-        var actions = MediaEngine.Web.Components.Collections.CollectionPresentationDialog.Actions(item);
+        var actions = MediaEngine.Web.Components.Collections.CollectionPresentationDialog.Actions(item,
+            Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
         Assert.Equal(expected, string.Join(",", actions.Select(action => action.Key)));
     }
 

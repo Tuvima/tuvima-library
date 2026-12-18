@@ -354,7 +354,13 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
         var documentFilterPredicate = BuildDocumentFilter(query.DocumentFilter, parameters);
 
         var effectiveAtSql = query.SortByAddedAt ? "li.created_at" : "COALESCE(li.captured_at, li.created_at)";
+        var dateComparison = query.Newer ? ">" : "<";
+        var addedKeyComparison = query.Newer ? "<" : ">";
         var orderSql = query.SortByAddedAt ? "li.created_at DESC, lower(hex(li.id)) ASC" : "COALESCE(li.captured_at, li.created_at) DESC, li.id DESC";
+        if (query.Newer)
+        {
+            orderSql = query.SortByAddedAt ? "li.created_at ASC, lower(hex(li.id)) DESC" : "COALESCE(li.captured_at, li.created_at) ASC, li.id ASC";
+        }
         // A Documents sort pages by position (the caller passes the offset), not by the date boundary.
         if (DocumentSortSql(query.DocumentFilter?.Sort) is { } documentOrder)
         {
@@ -434,12 +440,12 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                     SELECT 1 FROM local_item_search lis
                       JOIN local_item_search_keys lsk ON lsk.rowid = lis.rowid
                      WHERE lsk.item_id = li.id AND local_item_search MATCH @SearchExpression))
-               AND (@AddedBefore IS NULL OR li.created_at < @AddedBefore
-                    OR (li.created_at = @AddedBefore AND ('view:' || lower(hex(li.id))) > @AddedAfterKey))
+               AND (@AddedBefore IS NULL OR li.created_at {{dateComparison}} @AddedBefore
+                    OR (li.created_at = @AddedBefore AND ('view:' || lower(hex(li.id))) {{addedKeyComparison}} @AddedAfterKey))
                AND (@BeforeEffectiveAt IS NULL
-                    OR COALESCE(li.captured_at, li.created_at) < @BeforeEffectiveAt
+                    OR COALESCE(li.captured_at, li.created_at) {{dateComparison}} @BeforeEffectiveAt
                     OR (COALESCE(li.captured_at, li.created_at) = @BeforeEffectiveAt
-                        AND li.id < @BeforeItemId))
+                        AND li.id {{dateComparison}} @BeforeItemId))
                AND (@AnchorBefore IS NULL
                     OR COALESCE(li.captured_at, li.created_at) < @AnchorBefore)
                AND (@From IS NULL OR COALESCE(li.captured_at, li.created_at) >= @From)
@@ -462,6 +468,11 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
         if (hasMore)
         {
             rows.RemoveAt(rows.Count - 1);
+        }
+
+        if (query.Newer)
+        {
+            rows.Reverse();
         }
 
         var items = AttachSnippets(connection, MapItems(connection, rows), searchExpression);
@@ -521,6 +532,8 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
             : query.Vault is null ? LocalAssetSmartRuleSqlCompiler.Compile(query.SmartRule) : LocalAssetSmartRuleSqlCompiler.CompileForVault(query.SmartRule);
         parameters.AddDynamicParams(new
         {
+            query.From,
+            query.To,
             query.IncludeHidden,
             query.HiddenOnly,
             query.FavoritesOnly,
@@ -569,6 +582,8 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                      WHERE vgi.gallery_id = @GalleryId AND vgi.item_id = li.id))
                AND {{TimelineEligiblePredicate}}
                AND {{MissingVisibilityPredicate}}
+               AND (@From IS NULL OR COALESCE(li.captured_at, li.created_at) >= @From)
+               AND (@To IS NULL OR COALESCE(li.captured_at, li.created_at) <= @To)
                AND ({{smartRule.Predicate}})
                AND ({{documentFilterPredicate}})
                AND (@SearchExpression IS NULL OR EXISTS (
@@ -2121,24 +2136,36 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
 
         _ = DocumentSortSql(filter.Sort);
         var clauses = new List<string>();
-        var tagIndex = 0;
-        foreach (var tagId in (filter.TagIds ?? []).Distinct())
+        // Repeated values form one set per field. Existing callers of tag without anyTag retain all-tag matching.
+        string[] BindIds(string key, IEnumerable<Guid> values) => values.Distinct().Select((id, i) =>
         {
-            parameters.Add($"DocTag{tagIndex}", GuidSql.ToBlob(tagId), System.Data.DbType.Binary);
-            clauses.Add($"EXISTS (SELECT 1 FROM local_item_tag_links dtl WHERE dtl.item_id = li.id AND dtl.tag_id = @DocTag{tagIndex})");
-            tagIndex++;
+            parameters.Add($"{key}{i}", GuidSql.ToBlob(id), System.Data.DbType.Binary);
+            return $"@{key}{i}";
+        }).ToArray();
+
+        var tags = BindIds("DocTag", filter.TagIds ?? []);
+        if (tags.Length > 0 && filter.AnyTag)
+        {
+            clauses.Add($"EXISTS (SELECT 1 FROM local_item_tag_links dtl WHERE dtl.item_id = li.id AND dtl.tag_id IN ({string.Join(",", tags)}))");
+        }
+        else
+        {
+            foreach (var tag in tags)
+            {
+                clauses.Add($"EXISTS (SELECT 1 FROM local_item_tag_links dtl WHERE dtl.item_id = li.id AND dtl.tag_id = {tag})");
+            }
         }
 
-        if (filter.CorrespondentId is { } correspondentId)
+        var correspondents = BindIds("DocCorrespondent", filter.CorrespondentIds ?? (filter.CorrespondentId is { } c ? [c] : []));
+        if (correspondents.Length > 0)
         {
-            parameters.Add("DocCorrespondent", GuidSql.ToBlob(correspondentId), System.Data.DbType.Binary);
-            clauses.Add("EXISTS (SELECT 1 FROM doc_item_details dcd WHERE dcd.item_id = li.id AND dcd.correspondent_id = @DocCorrespondent)");
+            clauses.Add($"EXISTS (SELECT 1 FROM doc_item_details dcd WHERE dcd.item_id = li.id AND dcd.correspondent_id IN ({string.Join(",", correspondents)}))");
         }
 
-        if (filter.DocumentTypeId is { } typeId)
+        var types = BindIds("DocType", filter.DocumentTypeIds ?? (filter.DocumentTypeId is { } t ? [t] : []));
+        if (types.Length > 0)
         {
-            parameters.Add("DocType", GuidSql.ToBlob(typeId), System.Data.DbType.Binary);
-            clauses.Add("EXISTS (SELECT 1 FROM doc_item_details dtd WHERE dtd.item_id = li.id AND dtd.doc_type_id = @DocType)");
+            clauses.Add($"EXISTS (SELECT 1 FROM doc_item_details dtd WHERE dtd.item_id = li.id AND dtd.doc_type_id IN ({string.Join(",", types)}))");
         }
 
         if (!string.IsNullOrWhiteSpace(filter.FilingState))

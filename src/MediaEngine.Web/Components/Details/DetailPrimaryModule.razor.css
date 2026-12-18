@@ -784,4 +784,4 @@
     .tl-detail-primary-module--works .tl-detail-primary-module__item .tl-detail-primary-module__copy { text-align: start; min-width: 0; }
 }
 
-.format-link { display: inline-flex; padding: .4rem .5rem; font-size: .875rem; text-decoration: underline; }
+.format-link { display: inline-flex; padding: .4rem .5rem; font-size: var(--tl-type-secondary-size); text-decoration: underline; }

@@ -1,0 +1,9 @@
+tl-adaptive-filters {
+    position: relative;
+    flex: 1 1 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tl-space-2);
+    min-width: 0;
+}

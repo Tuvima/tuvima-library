@@ -20,21 +20,23 @@ public sealed class ViewTimelineScrubberTests : AsyncBunitContext
     }
 
     [Fact]
-    public void OnlyActiveYearsPopulatedMonthsAppearAndMonthClickJumps()
+    public void PopulatedMonthsStayBetweenYearsAndJumpToTheirOwnYear()
     {
         ViewTimelineBucketDto? jumped = null;
         ViewTimelineBucketDto[] buckets = [Bucket(2026, 9), Bucket(2026, 3), Bucket(2026, 1, 0), Bucket(2025, 7)];
         var cut = Render<ViewTimelineScrubber>(p => p.Add(c => c.Buckets, buckets)
             .Add(c => c.ActiveYear, 2026).Add(c => c.ActiveMonth, 9)
             .Add(c => c.OnJump, value => jumped = value));
-        Assert.Single(cut.FindAll(".view-timeline-scrubber__months"));
-        Assert.Equal(2, cut.FindAll(".view-timeline-scrubber__months button").Count);
+        Assert.Equal(2, cut.FindAll(".view-timeline-scrubber__months").Count);
+        Assert.Equal(3, cut.FindAll(".view-timeline-scrubber__months button").Count);
         cut.FindAll(".view-timeline-scrubber__months button")[1].Click();
         Assert.Equal(Bucket(2026, 3), jumped);
+        cut.FindAll(".view-timeline-scrubber__months button")[2].Click();
+        Assert.Equal(Bucket(2025, 7), jumped);
         cut.Render(p => p.Add(c => c.ActiveYear, 2025).Add(c => c.ActiveMonth, 7));
-        Assert.Single(cut.FindAll(".view-timeline-scrubber__months button"));
-        Assert.Equal("Months in 2025", cut.Find(".view-timeline-scrubber__months").GetAttribute("aria-label"));
-        Assert.Equal("date", cut.Find(".view-timeline-scrubber__months button").GetAttribute("aria-current"));
+        Assert.Single(cut.FindAll(".view-timeline-scrubber__months button.is-active"));
+        Assert.Equal("Months in 2025", cut.Find(".is-active > .view-timeline-scrubber__months").GetAttribute("aria-label"));
+        Assert.Equal("date", cut.Find(".view-timeline-scrubber__months button.is-active").GetAttribute("aria-current"));
     }
 
     private static ViewTimelineBucketDto Bucket(int year, int month, int count = 3)

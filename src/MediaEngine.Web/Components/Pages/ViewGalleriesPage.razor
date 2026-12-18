@@ -28,19 +28,19 @@
         {
             <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewGalleriesPage_LoadingGalleries"].Value" Message="@L["ViewGalleriesPage_OpeningYourGalleries"].Value" />
         }
-        else if (Workspace.OwnedGalleries.Count == 0 && Workspace.SharedGalleries.Count == 0)
+        else if (Workspace.OwnedGalleryLinks.Count == 0 && Workspace.SharedGalleryLinks.Count == 0)
         {
             <AppPageState Kind="AppPageStateKind.Empty" Title="@L["ViewGalleriesPage_NoGalleriesYet"].Value" Message="@L["ViewGalleriesPage_CreateAManualGalleryOr"].Value" />
         }
         else
         {
-            @if (Workspace.OwnedGalleries.Count > 0)
+            @if (Workspace.OwnedGalleryLinks.Count > 0)
             {
-                <section><h2>@L["ViewGalleriesPage_MyGalleries"]</h2><div class="view-gallery-grid">@foreach (var gallery in Workspace.OwnedGalleries) { <a class="view-gallery-card" href="@($"/view/galleries/{gallery.Id:D}")"><AppMaterialIcon Icon="@(gallery.Kind == ViewGalleryKind.Smart ? AppMaterialIcons.Outlined.AutoAwesome : AppMaterialIcons.Outlined.PhotoAlbum)" /><strong>@gallery.Name</strong><span>@L["ViewGalleriesPage_Items", gallery.ItemCount, gallery.Kind]</span></a> }</div></section>
+                <section><h2>@L["ViewGalleriesPage_MyGalleries"]</h2><div class="view-gallery-grid">@foreach (var gallery in Workspace.OwnedGalleryLinks) { <a class="view-gallery-card" href="@($"/view/galleries/{gallery.Id:D}")"><AppMaterialIcon Icon="@(gallery.Kind == ViewGalleryKind.Smart ? AppMaterialIcons.Outlined.AutoAwesome : AppMaterialIcons.Outlined.PhotoAlbum)" /><strong>@gallery.Name</strong><span>@L["ViewGalleriesPage_Items", gallery.ItemCount, gallery.Kind]</span></a> }</div></section>
             }
-            @if (Workspace.SharedGalleries.Count > 0)
+            @if (Workspace.SharedGalleryLinks.Count > 0)
             {
-                <section><h2>@L["ViewGalleriesPage_SharedWithYou"]</h2><div class="view-gallery-grid">@foreach (var gallery in Workspace.SharedGalleries) { <a class="view-gallery-card" href="@($"/view/galleries/{gallery.Id:D}")"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.People" /><strong>@gallery.Name</strong><span>@gallery.ItemCount items</span></a> }</div></section>
+                <section><h2>@L["ViewGalleriesPage_SharedWithYou"]</h2><div class="view-gallery-grid">@foreach (var gallery in Workspace.SharedGalleryLinks) { <a class="view-gallery-card" href="@($"/view/galleries/{gallery.Id:D}")"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.People" /><strong>@gallery.Name</strong><span>@gallery.ItemCount items</span></a> }</div></section>
             }
         }
         </ChildContent>

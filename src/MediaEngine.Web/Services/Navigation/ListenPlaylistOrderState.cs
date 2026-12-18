@@ -33,16 +33,25 @@ public static class ListenPlaylistOrderState
     public static string Write(string? navigationConfig, IEnumerable<Guid> orderedIds)
     {
         var root = Parse(navigationConfig);
+        root["listenPlaylistManualOrder"] = true;
         root[PropertyName] = new JsonArray(
             orderedIds.Distinct().Select(id => JsonValue.Create(id.ToString("D"))).ToArray<JsonNode?>());
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
     }
 
-    /// <summary>
-    /// The order playlists are listed in, in the sidebar and on the Playlists page (spec listen-playlists D3): the ones this profile pinned
-    /// come first, then every playlist in the order the profile keeps (it follows the person across devices); a playlist the saved order
-    /// does not know yet follows the rest, newest first.
-    /// </summary>
+    // Seed from the visible order until the first explicit move. Browsing never writes the profile.
+    public static List<Guid> InitialOrder(string? config, IEnumerable<ManagedCollectionViewModel> visible)
+    {
+        var saved = Read(config);
+        if (Parse(config)["listenPlaylistManualOrder"] is JsonValue value && value.TryGetValue<bool>(out var manual) && manual)
+        {
+            return saved;
+        }
+
+        return Order(visible, saved).OrderByDescending(item => item.IsPinned == true).Select(item => item.Id).ToList();
+    }
+
+    /// <summary>Manual order, followed by new playlists, newest first.</summary>
     public static List<ManagedCollectionViewModel> Order(IEnumerable<ManagedCollectionViewModel> playlists, IReadOnlyList<Guid> savedOrder)
     {
         ArgumentNullException.ThrowIfNull(playlists);
@@ -54,17 +63,11 @@ public static class ListenPlaylistOrderState
         }
 
         return [.. playlists
-            .OrderByDescending(playlist => playlist.IsPinned == true)
-            .ThenBy(playlist => positions.GetValueOrDefault(playlist.Id, int.MaxValue))
+            .OrderBy(playlist => positions.GetValueOrDefault(playlist.Id, int.MaxValue))
             .ThenByDescending(playlist => playlist.ModifiedAt ?? playlist.CreatedAt)
             .ThenBy(playlist => playlist.Name, StringComparer.OrdinalIgnoreCase)];
     }
 
-    /// <summary>
-    /// Whether Move up (<paramref name="direction"/> -1) or Move down (1) does anything visible for a playlist: there is a neighbour that way and
-    /// it is in the same group (pinned lists always come first, so swapping a pinned list with an unpinned one would change nothing on screen).
-    /// <paramref name="ordered"/> is the list as drawn.
-    /// </summary>
     public static bool CanMoveWithinGroup(IReadOnlyList<ManagedCollectionViewModel> ordered, Guid playlistId, int direction)
     {
         ArgumentNullException.ThrowIfNull(ordered);
@@ -81,8 +84,7 @@ public static class ListenPlaylistOrderState
         var neighbour = index + direction;
         return index >= 0
             && neighbour >= 0
-            && neighbour < ordered.Count
-            && (ordered[neighbour].IsPinned == true) == (ordered[index].IsPinned == true);
+            && neighbour < ordered.Count;
     }
 
     public static bool TryMoveByOffset(

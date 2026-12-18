@@ -18,19 +18,59 @@ using MediaEngine.Storage.ReadServices;
 
 namespace MediaEngine.Api.Services.ReadServices;
 
-public sealed class UniversalSearchReadService(
-    IDatabaseConnection db,
-    IDisplayProjectionReadService display,
-    IHttpContextAccessor http,
-    IRequestAuthorityResolver authorities,
-    CharacterSpoilerService spoilers,
-    IProfileRepository profiles,
-    WaitingPersonalStateRepository waiting,
-    IUnmatchedAssetRepository? unmatched = null,
-    SupportingFileSearchService? supportingFiles = null,
-    CollectionCatalogReadService? catalog = null) : IUniversalSearchReadService
+public sealed class UniversalSearchReadService : IUniversalSearchReadService
 {
-    private readonly UniversalSearchReadRepository _reads = new(db);
+    private readonly UniversalSearchReadRepository _reads;
+    private readonly CollectionCatalogReadService? catalog;
+    private readonly IDatabaseConnection db;
+    private readonly IDisplayProjectionReadService display;
+    private readonly IHttpContextAccessor http;
+    private readonly IRequestAuthorityResolver authorities;
+    private readonly CharacterSpoilerService spoilers;
+    private readonly IProfileRepository profiles;
+    private readonly WaitingPersonalStateRepository waiting;
+    private readonly IUnmatchedAssetRepository? unmatched;
+    private readonly SupportingFileSearchService? supportingFiles;
+
+    public UniversalSearchReadService(
+        CollectionCatalogReadService catalog,
+        IDatabaseConnection db,
+        IDisplayProjectionReadService display,
+        IHttpContextAccessor http,
+        IRequestAuthorityResolver authorities,
+        CharacterSpoilerService spoilers,
+        IProfileRepository profiles,
+        WaitingPersonalStateRepository waiting,
+        IUnmatchedAssetRepository? unmatched = null,
+        SupportingFileSearchService? supportingFiles = null)
+        : this(db, display, http, authorities, spoilers, profiles, waiting, unmatched, supportingFiles)
+    {
+        this.catalog = catalog;
+    }
+
+    // Isolated search fixtures do not load the collection catalogue.
+    internal UniversalSearchReadService(
+        IDatabaseConnection db,
+        IDisplayProjectionReadService display,
+        IHttpContextAccessor http,
+        IRequestAuthorityResolver authorities,
+        CharacterSpoilerService spoilers,
+        IProfileRepository profiles,
+        WaitingPersonalStateRepository waiting,
+        IUnmatchedAssetRepository? unmatched = null,
+        SupportingFileSearchService? supportingFiles = null)
+    {
+        _reads = new(db);
+        this.db = db;
+        this.display = display;
+        this.http = http;
+        this.authorities = authorities;
+        this.spoilers = spoilers;
+        this.profiles = profiles;
+        this.waiting = waiting;
+        this.unmatched = unmatched;
+        this.supportingFiles = supportingFiles;
+    }
 
     public async Task<UniversalSearchResponseDto> SearchAsync(string? query, int limit, CancellationToken ct)
     {

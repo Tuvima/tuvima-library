@@ -34,9 +34,9 @@
         {
             @if (Providers.Count > 2)
             {
-                <AppSelect Label="@L["Art_Provider"].Value" Options="@Providers" Value="@_filter" ValueChanged="ChangeFilter" />
+                <AppSelect Label="@L["Artwork_FilterProvider"].Value" Options="@Providers" Value="@_filter" ValueChanged="ChangeFilter" />
             }
-            <AppTextField Label="Filter results by title" Value="@_match" ValueChanged="@(value => { _match = value ?? string.Empty; _selected = null; })" />
+            <AppTextField Label="@L["Artwork_FilterTitle"].Value" Value="@_match" ValueChanged="@(value => { _match = value ?? string.Empty; _selected = null; })" />
             <div class="art-search__grid">
                 @foreach (var item in result.Images.Where(i => (_filter == "*" || i.Provider == _filter) && i.Title.Contains(_match.Trim(), StringComparison.OrdinalIgnoreCase)))
                 {

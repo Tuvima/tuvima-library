@@ -4,7 +4,7 @@ using MediaEngine.Domain.PersonalMedia;
 namespace MediaEngine.Web.Models.ViewDTOs;
 
 /// <summary>
-/// What the Documents page has narrowed the list to: a saved view, tags (all of them), a correspondent, a type, a date
+/// What the Documents page has narrowed the list to: a saved view, tags, correspondents, types, a date
 /// range (fixed days or a relative range such as "last 30 days") and custom field values, plus how the list is
 /// ordered. Dashboard-only; <see cref="ToDto"/> maps it to the wire filter explicitly.
 /// </summary>
@@ -17,8 +17,32 @@ public sealed class ViewDocumentFilterState
     /// it travels as the list query's <c>added_by</c> values.
     /// </summary>
     public HashSet<Guid> AddedBy { get; } = [];
-    public Guid? CorrespondentId { get; set; }
-    public Guid? DocumentTypeId { get; set; }
+    public HashSet<Guid> CorrespondentIds { get; } = [];
+    public Guid? CorrespondentId
+    {
+        get => CorrespondentIds.Count == 1 ? CorrespondentIds.Single() : null;
+        set
+        {
+            CorrespondentIds.Clear();
+            if (value.HasValue)
+            {
+                CorrespondentIds.Add(value.Value);
+            }
+        }
+    }
+    public HashSet<Guid> DocumentTypeIds { get; } = [];
+    public Guid? DocumentTypeId
+    {
+        get => DocumentTypeIds.Count == 1 ? DocumentTypeIds.Single() : null;
+        set
+        {
+            DocumentTypeIds.Clear();
+            if (value.HasValue)
+            {
+                DocumentTypeIds.Add(value.Value);
+            }
+        }
+    }
     public DateOnly? DateFrom { get; set; }
     public DateOnly? DateTo { get; set; }
 
@@ -49,7 +73,7 @@ public sealed class ViewDocumentFilterState
     public Dictionary<Guid, string> Fields { get; } = [];
 
     public int ActiveCount =>
-        TagIds.Count + AddedBy.Count + (CorrespondentId.HasValue ? 1 : 0) + (DocumentTypeId.HasValue ? 1 : 0)
+        TagIds.Count + AddedBy.Count + CorrespondentIds.Count + DocumentTypeIds.Count
         + (DateFrom.HasValue || DateTo.HasValue || DatePreset is not null ? 1 : 0) + Fields.Count
         + (SavedViewId.HasValue ? 1 : 0);
 
@@ -59,8 +83,8 @@ public sealed class ViewDocumentFilterState
     {
         TagIds.Clear();
         AddedBy.Clear();
-        CorrespondentId = null;
-        DocumentTypeId = null;
+        CorrespondentIds.Clear();
+        DocumentTypeIds.Clear();
         DateFrom = null;
         DateTo = null;
         DatePreset = null;
@@ -110,6 +134,9 @@ public sealed class ViewDocumentFilterState
             Fields: Fields.Count == 0
                 ? null
                 : Fields.Select(field => new ViewDocumentFieldFilterDto(field.Key, field.Value)).ToList(),
-            Sort: string.IsNullOrWhiteSpace(Sort) ? null : Sort);
+            Sort: string.IsNullOrWhiteSpace(Sort) ? null : Sort,
+            CorrespondentIds: CorrespondentIds.Count > 1 ? CorrespondentIds.ToArray() : null,
+            DocumentTypeIds: DocumentTypeIds.Count > 1 ? DocumentTypeIds.ToArray() : null,
+            AnyTag: TagIds.Count > 1);
     }
 }

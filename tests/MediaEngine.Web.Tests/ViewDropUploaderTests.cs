@@ -24,6 +24,24 @@ public sealed class ViewDropUploaderTests : AsyncBunitContext
         return new ViewDropUploader(api, _ribbon, Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
     }
 
+    [Fact]
+    public async Task DuplicateWithoutAnIdCannotReduceTheAddedCountOrBecomeAGalleryMember()
+    {
+        var id = Guid.NewGuid();
+        var api = EngineApiClientStub.Create(stub => stub.SetHandler(nameof(IEngineApiClient.UploadViewMediaAsync), arguments =>
+        {
+            var name = (string)arguments![1]!;
+            return Task.FromResult(new ViewUploadResult(true, new ViewUploadResponseDto(
+                name == "unknown.jpg" ? Guid.Empty : id, name == "new.jpg", 0, 0,
+                name == "new.jpg" ? "filed" : "duplicate")));
+        }));
+        var uploader = new ViewDropUploader(api, _ribbon, Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        var result = await uploader.UploadAsync([new FakeFile("new.jpg"), new FakeFile("copy.jpg"), new FakeFile("unknown.jpg")]);
+        Assert.Equal(1, result.Added);
+        Assert.Equal(2, result.Duplicates);
+        Assert.Equal(id, Assert.Single(result.ItemIds));
+    }
+
     private sealed class FakeFile(string name) : IBrowserFile
     {
         public string Name => name;

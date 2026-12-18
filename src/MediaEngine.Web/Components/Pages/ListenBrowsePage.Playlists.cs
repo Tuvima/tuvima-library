@@ -148,19 +148,6 @@ public partial class ListenBrowsePage
         Nav.NavigateTo($"/listen/music/playlists/{copy.Id}");
     }
 
-    // Pin to top and Unpin belong to this profile only; the playlist moves to the first place (or back) at once.
-    private async Task TogglePlaylistPinAsync(ManagedCollectionViewModel playlist)
-    {
-        _notice = null;
-        if (!await ApiClient.SetCollectionPinnedAsync(playlist.Id, playlist.IsPinned != true, _activeProfileId))
-        {
-            ShowNotice(L["PlaylistPage_PinFailed"].Value, AppUiTone.Error);
-            return;
-        }
-
-        await ReloadPlaylistsAsync();
-    }
-
     // Delete asks once, in the shared confirm, then happens at once.
     private async Task DeletePlaylistWithAskAsync(ManagedCollectionViewModel playlist)
     {

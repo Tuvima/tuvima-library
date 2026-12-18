@@ -131,9 +131,16 @@ public static class BaselineSampleGenerator
                 var reference = $"REF{100000 + n}";
                 var lines = new[] { senders[sender], kind, date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
                     $"Account ending {4000 + sender}", reference, $"Total USD {32 + n}.50", scan ? $"PixelOnly{1000+n}" : "Electronic copy" };
-                if (date.Year >= 2025) (lines[1], lines[2]) = (lines[2], lines[1]);
+                if (date.Year >= 2025)
+                {
+                    (lines[1], lines[2]) = (lines[2], lines[1]);
+                }
+
                 byte[] bytes;
-                if (extension == "txt") bytes = Encoding.UTF8.GetBytes(string.Join("\n", lines));
+                if (extension == "txt")
+                {
+                    bytes = Encoding.UTF8.GetBytes(string.Join("\n", lines));
+                }
                 else if (extension == "jpg")
                 {
                     using var image = SKImage.FromEncodedData(RenderScanPage(lines));
@@ -144,19 +151,29 @@ public static class BaselineSampleGenerator
                 {
                     var pdf = new PdfDocumentBuilder();
                     var page = pdf.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
-                    if (scan) page.AddPng(RenderScanPage(lines), new PdfRectangle(0, 0, 595, 842));
+                    if (scan)
+                    {
+                        page.AddPng(RenderScanPage(lines), new PdfRectangle(0, 0, 595, 842));
+                    }
                     else
                     {
                         var font = pdf.AddStandard14Font(Standard14Font.Helvetica);
-                        for (int j = 0; j < lines.Length; j++) page.AddText(lines[j], 14, new PdfPoint(52, 750 - j * 36), font);
-                        if (sender == 0) pdf.AddPage(UglyToad.PdfPig.Content.PageSize.A4).AddText("Transactions " + reference, 14, new PdfPoint(52, 750), font);
+                        for (int j = 0; j < lines.Length; j++)
+                        {
+                            page.AddText(lines[j], 14, new PdfPoint(52, 750 - j * 36), font);
+                        }
+
+                        if (sender == 0)
+                        {
+                            pdf.AddPage(UglyToad.PdfPig.Content.PageSize.A4).AddText("Transactions " + reference, 14, new PdfPoint(52, 750), font);
+                        }
                     }
                     bytes = FixDocumentId(pdf.Build());
                 }
                 await AddAsync(file, bytes, date);
                 expected.Add(new { file, date, kind, sender = senders[sender], reference, scan, lines });
             }
-            await File.WriteAllTextAsync(Path.Combine(sampleRoot, "view-answers.json"), JsonSerializer.Serialize(expected, ManifestJson), ct);
+            await AddAsync("view-answers.json", JsonSerializer.SerializeToUtf8Bytes(expected, ManifestJson));
 
             // Same filename in two folders exercises relative document identity.
             await AddAsync("documents/Travel/Receipt.txt", "PrivateTripMarker Seattle ferry"u8.ToArray());

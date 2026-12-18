@@ -77,7 +77,8 @@ public sealed class SharedRuleBuilderTests : AsyncBunitContext
         Assert.DoesNotContain("collection-rule-builder__group", viewWrapper, StringComparison.Ordinal);
         Assert.Equal(1, Directory.GetFiles(GetRepoFile("src", "MediaEngine.Web", "Components"), "*RuleBuilder.razor", SearchOption.AllDirectories)
             .Count(path => File.ReadAllText(path).Contains("collection-rule-builder__group", StringComparison.Ordinal)));
-        Assert.Contains("Task.Delay(350, _previewCts.Token)", sharedBuilder, StringComparison.Ordinal);
+        Assert.Contains("Task.Delay(350, token)", sharedBuilder, StringComparison.Ordinal);
+        Assert.Contains("token.ThrowIfCancellationRequested()", sharedBuilder, StringComparison.Ordinal);
         Assert.Contains("_previewCts?.Cancel()", sharedBuilder, StringComparison.Ordinal);
     }
 

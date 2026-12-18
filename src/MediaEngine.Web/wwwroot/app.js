@@ -1303,7 +1303,7 @@ window.unregisterMediaTileShelfScrollGuard = function (el) {
  */
 window.scrollToLetter = function (elementId) {
     var el = document.getElementById(elementId);
-    if (el) {
+    if (el && !el.closest('tl-collection-rail')) {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 };

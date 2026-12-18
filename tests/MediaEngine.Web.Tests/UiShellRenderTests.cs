@@ -1366,7 +1366,7 @@ public sealed partial class UiShellRenderTests : AsyncBunitContext
             Assert.Contains(">Albums<", markup);
             Assert.Contains(">Artists<", markup);
             Assert.Contains(">Songs<", markup);
-            Assert.Contains(">See all<", markup);
+            Assert.Single(cut.FindAll("aside tl-collection-rail .collection-rail__toggle"));
             Assert.Contains(">Recently Played<", markup);
             Assert.Contains(">Recently Added<", markup);
             Assert.Contains(" options\"", markup);

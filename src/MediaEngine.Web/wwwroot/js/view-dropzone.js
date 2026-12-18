@@ -5,23 +5,28 @@ export function attach(overlay, input) {
     let depth = 0;
     const show = (on) => overlay.classList.toggle('is-active', on);
     const onEnter = (event) => { if (!hasFiles(event)) return; depth++; show(true); };
-    const onOver = (event) => { if (!hasFiles(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; };
+    const onOver = (event) => { if (!hasFiles(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = overlay.dataset.busy ? 'none' : 'copy'; };
     const onLeave = (event) => { if (!hasFiles(event)) return; depth = Math.max(0, depth - 1); if (depth === 0) show(false); };
+    const reset = () => { depth = 0; show(false); };
     const onDrop = (event) => {
         if (!hasFiles(event)) return;
         event.preventDefault();
-        depth = 0;
-        show(false);
-        if (!event.dataTransfer.files.length) return;
+        reset();
+        if (overlay.dataset.busy || !input.isConnected || !event.dataTransfer.files.length) return;
         input.files = event.dataTransfer.files;
         input.dispatchEvent(new Event('change', { bubbles: true }));
     };
+    window.addEventListener('blur', reset);
+    window.addEventListener('dragend', reset);
     window.addEventListener('dragenter', onEnter);
     window.addEventListener('dragover', onOver);
     window.addEventListener('dragleave', onLeave);
     window.addEventListener('drop', onDrop);
     return {
         dispose() {
+            reset();
+            window.removeEventListener('blur', reset);
+            window.removeEventListener('dragend', reset);
             window.removeEventListener('dragenter', onEnter);
             window.removeEventListener('dragover', onOver);
             window.removeEventListener('dragleave', onLeave);

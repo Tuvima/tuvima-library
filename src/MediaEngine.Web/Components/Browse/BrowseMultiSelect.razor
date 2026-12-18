@@ -1,4 +1,5 @@
 @namespace MediaEngine.Web.Components.Browse
+@inject IStringLocalizer<SharedStrings> L
 
 <div class="@RootClass"
      data-app-dismissible="@(IsOpen ? "open" : null)"
@@ -62,7 +63,7 @@
                                          @key="option"
                                          OnClick="@(() => ToggleAsync(option))">
                             <AppMaterialIcon Icon="@(selected ? AppMaterialIcons.Filled.CheckBox : AppMaterialIcons.Outlined.CheckBoxOutlineBlank)" />
-                            <span><strong>@option</strong></span>
+                            <span><strong>@OptionText(option)</strong></span>
                         </AppRowButton>
                     }
 
@@ -72,6 +73,7 @@
                     }
                 </div>
 
+                <AppButton ButtonStyle="AppButtonStyle.Text" Label="@L["Common_Done"].Value" OnClick="@(() => OpenMenuKeyChanged.InvokeAsync(null))" />
                 @if (!string.IsNullOrWhiteSpace(HelpText))
                 {
                     <div class="browse-multi-select__help">@HelpText</div>
@@ -97,6 +99,8 @@
     [Parameter] public string? AllHelpText { get; set; }
     [Parameter] public string EmptyText { get; set; } = "No matching options";
     [Parameter] public string? HelpText { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, string>? OptionLabels { get; set; }
+    private string OptionText(string key) => OptionLabels?.GetValueOrDefault(key) ?? key;
     [Parameter] public IReadOnlyList<string> Options { get; set; } = [];
     [Parameter] public IReadOnlyList<string> SelectedValues { get; set; } = [];
     [Parameter] public EventCallback<IReadOnlyList<string>> SelectedValuesChanged { get; set; }
@@ -109,7 +113,7 @@
 
     private IReadOnlyList<string> FilteredOptions => Options
         .Where(option => string.IsNullOrWhiteSpace(_searchText)
-                         || option.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase))
+                         || OptionText(option).Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase))
         .ToList();
 
     private string TriggerClass =>

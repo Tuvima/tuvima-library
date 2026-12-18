@@ -284,7 +284,7 @@ public sealed class ListenPlaylistPageTests : AsyncBunitContext
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("button.app-menu-item")));
 
         Assert.Equal(
-            ["Rename", "Edit description and cover", "Duplicate", "Pin to top", "Delete"],
+            ["Rename", "Edit description and cover", "Duplicate", "Delete"],
             page.FindAll("button.app-menu-item").Select(button => button.TextContent.Trim()).ToList());
     }
 

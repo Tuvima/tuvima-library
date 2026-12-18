@@ -363,7 +363,7 @@ public sealed class DetailEditItemSwitchPageTests : AsyncBunitContext
         // The header names the item, and its show above the title.
         Assert.Equal("Episode 2", _editor.Find(".tl-editor-header__title").TextContent.Trim());
         _editor.WaitForAssertion(() => Assert.Contains(EditTrailTestData.ShowTitle, _editor.Find(".tl-editor-header__label").TextContent));
-        Assert.Equal(["Details", "Artwork", "Match", "History"], _editor.FindAll(".tl-editor-window__tabs [role='tab']").Select(tab => tab.TextContent.Trim()));
+        Assert.Equal(["Details", "Artwork", "Match", "History", "Versions"], _editor.FindAll(".tl-editor-window__tabs [role='tab']").Select(tab => tab.TextContent.Trim()));
         // The footer: whether edits reach the files, how many wait, Discard and Save changes.
         Assert.Contains("Edits save in Library", _editor.Find(".tl-editor-window__where").TextContent);
         Assert.Equal("No changes yet", _editor.Find(".tl-editor-window__changes").TextContent.Trim());
@@ -496,7 +496,7 @@ public sealed class DetailEditItemSwitchPageTests : AsyncBunitContext
         await StartEditingAsync(EditTrailTestData.EpisodePage());
 
         _editor.WaitForAssertion(() => Assert.Equal(
-            ["Details", "Artwork", "Match", "History"],
+            ["Details", "Artwork", "Match", "History", "Versions"],
             _editor.FindAll(".tl-editor-window__tabs [role='tab']").Select(tab => tab.TextContent.Trim())));
     }
 

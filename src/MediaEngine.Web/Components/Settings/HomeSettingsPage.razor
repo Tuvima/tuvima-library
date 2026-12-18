@@ -25,12 +25,12 @@ else
     <div class="settings-listening-page" data-home-section="hero">
         @if (_removed.Count > 0)
         {
-            <h2>Removed from Home</h2>
+            <h2>@L["Home_Removed"]</h2>
             @foreach (var entry in _removed)
             {
                 <div @key="entry.Key">
                     @entry.Value
-                    <AppButton OnClick="@(() => RestoreAsync(entry.Key))">Show on Home</AppButton>
+                    <AppButton OnClick="@(() => RestoreAsync(entry.Key))">@L["Home_Show"]</AppButton>
                 </div>
             }
         }
@@ -99,7 +99,7 @@ else
             _removed.Remove(id);
             Services.GetService<MediaEngine.Web.Services.Playback.SavedItemService>()?.RefreshHomeExclusions();
         }
-        else _failure = "Could not restore this item.";
+        else _failure = L["Home_RestoreFailed"].Value;
     }
 
     private DisplayHeroSettingsDto? _settings;

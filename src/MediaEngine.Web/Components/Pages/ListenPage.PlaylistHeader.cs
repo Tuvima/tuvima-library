@@ -257,19 +257,6 @@ public partial class ListenPage
         NavigateTo($"/listen/music/playlists/{copy.Id}");
     }
 
-    // Pin to top and Unpin belong to this profile only.
-    private async Task TogglePlaylistPinAsync(ManagedCollectionViewModel playlist)
-    {
-        _notice = null;
-        if (!await ApiClient.SetCollectionPinnedAsync(playlist.Id, playlist.IsPinned != true, _activeProfileId))
-        {
-            ShowNotice(L["PlaylistPage_PinFailed"].Value, AppUiTone.Error);
-            return;
-        }
-
-        await LoadAsync();
-    }
-
     // Edit rules opens the rule editor over the page for a Smart list.
     private async Task EditPlaylistRulesAsync(ManagedCollectionViewModel playlist)
     {

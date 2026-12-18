@@ -183,7 +183,7 @@ public sealed class CollectionEndpointRouteTests
         Assert.Contains("AddSingleton<ICollectionSearchReadService, CollectionSearchReadService>", registrations, StringComparison.Ordinal);
         Assert.Contains("AddSingleton<ICollectionMediaLookupReadService, CollectionMediaLookupReadService>", registrations, StringComparison.Ordinal);
         Assert.Contains("AddSingleton<CollectionCatalogReadService>", registrations, StringComparison.Ordinal);
-        Assert.Contains("catalogReadService.GetCatalogAsync(activeProfile, ct, allowedWorkIds)", endpointSource, StringComparison.Ordinal);
+        Assert.Contains("catalogReadService.GetCatalogAsync(activeProfile, ct, allowedWorkIds, includeHidden: includeHidden)", endpointSource, StringComparison.Ordinal);
         Assert.Contains("catalogReadService.GetSummaryAsync(id, activeProfile, ct, allowedWorkIds)", endpointSource, StringComparison.Ordinal);
         Assert.Contains("catalogReadService.GetItemsAsync(id, activeProfile, take, ct, allowedWorkIds)", endpointSource, StringComparison.Ordinal);
         Assert.Contains("authority.ActiveProfileId is not { } activeProfileId", endpointSource, StringComparison.Ordinal);

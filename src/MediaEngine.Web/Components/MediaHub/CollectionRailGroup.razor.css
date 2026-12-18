@@ -1,0 +1,15 @@
+tl-collection-rail {
+    display: block;
+    min-width: 0;
+    --rail-target: 34px;
+}
+
+.collection-rail__rows {
+    max-height: max(9rem, 45dvh);
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+@media (any-pointer: coarse) {
+    tl-collection-rail { --rail-target: 44px; }
+}

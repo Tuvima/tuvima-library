@@ -97,7 +97,6 @@ public partial class ListenPage
         ? "audiobooks-books audiobooks-books--list"
         : "audiobooks-books";
     private IReadOnlyList<string> PlaylistCoverUrls => ActivePlaylistTracks.Select(track => track.CoverUrl).Where(url => !string.IsNullOrWhiteSpace(url)).Distinct().Cast<string>().Take(4).ToList();
-    // Pinned playlists first, then the profile's own order (spec listen-playlists D3).
     private IReadOnlyList<ManagedCollectionViewModel> PlaylistCollections => ListenPlaylistOrderState.Order(
         _managedCollections.Where(MediaTileComposerService.IsUserVisiblePlaylist),
         _playlistOrder);

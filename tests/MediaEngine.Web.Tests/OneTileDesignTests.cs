@@ -78,9 +78,9 @@ public sealed class OneTileDesignTests : AsyncBunitContext
         var cut = Render<MediaTile>(p => p.Add(c => c.Item, Video("Beach day", "2:14")));
 
         Assert.NotNull(cut.Find(".media-tile.is-video-still"));
-        Assert.Equal("Beach day", cut.Find(".media-tile-video-text__title").TextContent.Trim());
-        Assert.Equal("2:14", cut.Find(".media-tile-video-text__detail").TextContent.Trim());
-        Assert.Single(cut.FindAll(".media-tile-video-still"));
+        Assert.Equal("Beach day", cut.Find(".media-tile-video-collection__title").TextContent.Trim());
+        Assert.Equal("2:14", cut.Find(".media-tile-video-collection__count").TextContent.Trim());
+        Assert.Single(cut.FindAll(".media-tile-video-collection__art"));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class OneTileDesignTests : AsyncBunitContext
 
         Assert.Equal("Untitled Manuscript", cut.Find(".media-tile-fallback__title").TextContent.Trim());
         Assert.Equal("A. Writer", cut.Find(".media-tile-fallback__detail").TextContent.Trim());
-        Assert.Empty(cut.FindAll(".media-tile-video-still"));
+        Assert.Empty(cut.FindAll(".media-tile-video-collection__art"));
     }
 
     [Fact]

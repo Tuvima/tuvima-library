@@ -2,13 +2,19 @@
 @using Microsoft.AspNetCore.Components.Forms
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject MediaEngine.Web.Services.Editing.ViewRibbonVoice Ribbon
+@inject IStringLocalizer<SharedStrings> L
 @* Makes the whole page a drop target for files: a dashed outline shows while files are dragged over the window, and what is dropped
    comes back through OnFiles, the same as files picked with a button. Drags that carry no files (a photo tile dragged to a Gallery) are left alone. *@
-<div class="view-drop-target" @ref="_overlay" aria-hidden="true"></div>
+<div class="view-drop-target" @ref="_overlay" data-busy="@(Busy ? "true" : null)" role="status">
+    <span>@(Busy ? L["ViewDrop_Busy"].Value : Prompt)</span>
+</div>
 <InputFile @ref="_input" class="view-drop-target__input" OnChange="ChangedAsync" multiple tabindex="-1" aria-hidden="true" />
 
 @code {
     [Parameter] public EventCallback<IReadOnlyList<IBrowserFile>> OnFiles { get; set; }
+    [Parameter, EditorRequired] public string Prompt { get; set; } = "";
+    [Parameter] public bool Busy { get; set; }
     [Parameter] public int MaxFiles { get; set; } = 200;
 
     private const int MaxFilesPerDrop = 500;
@@ -27,7 +33,13 @@
 
     private async Task ChangedAsync(InputFileChangeEventArgs args)
     {
-        var files = args.GetMultipleFiles(Math.Min(MaxFiles, MaxFilesPerDrop));
+        var limit = Math.Min(MaxFiles, MaxFilesPerDrop);
+        if (Busy || args.FileCount > limit)
+        {
+            Ribbon.Add(Busy ? L["ViewDrop_Busy"].Value : L["ViewDrop_TooMany", limit].Value, AppSeverity.Error);
+            return;
+        }
+        var files = args.GetMultipleFiles(limit);
         if (files.Count > 0)
             await OnFiles.InvokeAsync(files);
     }

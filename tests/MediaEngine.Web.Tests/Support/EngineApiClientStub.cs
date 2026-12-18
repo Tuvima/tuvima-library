@@ -592,6 +592,9 @@ internal class EngineApiClientStub : DispatchProxy
                 },
             });
 
+        // DispatchProxy does not run the interface's default visibility-catalog fallback.
+        _handlers[nameof(IEngineApiClient.GetVisibilityCatalogAsync)] =
+            args => _handlers[nameof(IEngineApiClient.GetCollectionCatalogAsync)](args);
         _handlers[nameof(IEngineApiClient.GetCollectionCatalogAsync)] =
             _ => Task.FromResult(new List<CollectionManagementCatalogViewModel>
             {

@@ -115,7 +115,8 @@ public sealed record ViewAssetTimelinePageDto(
     [property: JsonPropertyName("items")] IReadOnlyList<LocalAssetDto> Items,
     [property: JsonPropertyName("next_cursor")] string? NextCursor,
     [property: JsonPropertyName("has_more")] bool HasMore,
-    [property: JsonPropertyName("editor_limits"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ViewEditorLimitsDto? EditorLimits = null);
+    [property: JsonPropertyName("editor_limits"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ViewEditorLimitsDto? EditorLimits = null,
+    [property: JsonPropertyName("previous_cursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviousCursor = null);
 
 /// <summary>
 /// The numbers the View editor's header dropdown follows, from <c>config/editor.json</c> (universal editor v5 D34). The Engine adds them to the
@@ -209,6 +210,16 @@ public sealed record UpdateLocalAssetLocationRequest(
     [property: JsonPropertyName("country")] string? Country = null,
     [property: JsonPropertyName("country_code")] string? CountryCode = null,
     [property: JsonPropertyName("reset_to_embedded")] bool ResetToEmbedded = false);
+
+public sealed record ViewGalleryPreviewRequest([property: JsonPropertyName("smart_rule_json")] string SmartRuleJson);
+public sealed record ViewGalleryPreviewDto([property: JsonPropertyName("count")] int Count,
+    [property: JsonPropertyName("samples")] IReadOnlyList<ViewGallerySampleDto>? Samples = null);
+public sealed record ViewGallerySampleDto([property: JsonPropertyName("library_id")] Guid LibraryId,
+    [property: JsonPropertyName("id")] Guid Id);
+public sealed record ViewGalleryOrderRequest(
+    [property: JsonPropertyName("expected_ids")] IReadOnlyList<Guid> ExpectedIds,
+    [property: JsonPropertyName("ordered_ids")] IReadOnlyList<Guid> OrderedIds);
+public sealed record ViewGalleryOrderDto([property: JsonPropertyName("ordered_ids")] IReadOnlyList<Guid> OrderedIds);
 
 public sealed record ViewGalleryRequest(
     [property: JsonPropertyName("name")] string Name,

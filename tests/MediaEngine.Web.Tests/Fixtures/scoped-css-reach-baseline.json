@@ -110,8 +110,7 @@
       "listen-filter-input",
       "listen-filter-select",
       "listen-rail__add",
-      "listen-rail__drag",
-      "listen-rail__section-toggle"
+      "listen-rail__drag"
     ],
     "src/MediaEngine.Web/Components/Pages/PluginPage.razor": [
       "plugin-page__guide-slot",
