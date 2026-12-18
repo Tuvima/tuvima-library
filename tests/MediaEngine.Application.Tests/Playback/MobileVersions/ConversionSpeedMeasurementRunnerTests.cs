@@ -170,8 +170,12 @@ public sealed class ConversionSpeedMeasurementRunnerTests : IDisposable
 
         _ffmpeg.Hardware = new HardwareCapabilities { GpuName = "A different card" };
         var afterChange = await runner.GetAsync(CancellationToken.None);
+        // Keep the automatic run in flight until the explicit caller has joined it.
+        _ffmpeg.HoldConversions = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var started = await runner.RemeasureIfHardwareChangedAsync(CancellationToken.None);
-        await runner.MeasureAsync(CancellationToken.None); // joins the run that was just started
+        var joined = runner.MeasureAsync(CancellationToken.None);
+        _ffmpeg.HoldConversions.SetResult();
+        await joined;
         var afterRun = await runner.GetAsync(CancellationToken.None);
 
         Assert.True(afterChange.NeedsMeasuring);
@@ -195,7 +199,7 @@ public sealed class ConversionSpeedMeasurementRunnerTests : IDisposable
     [Fact]
     public async Task ConcurrentCalls_ShareOneRun()
     {
-        _ffmpeg.HoldFirstCall = new TaskCompletionSource();
+        _ffmpeg.HoldConversions = new TaskCompletionSource();
         var runner = Runner();
 
         var first = runner.MeasureAsync(CancellationToken.None);
@@ -204,7 +208,7 @@ public sealed class ConversionSpeedMeasurementRunnerTests : IDisposable
         var requested = await runner.RequestMeasurementAsync(CancellationToken.None);
         var measuringWhileRunning = runner.IsMeasuring;
         var statusWhileRunning = await runner.GetAsync(CancellationToken.None);
-        _ffmpeg.HoldFirstCall.SetResult();
+        _ffmpeg.HoldConversions.SetResult();
         var outcomes = await Task.WhenAll(first, second);
 
         Assert.True(requested);
@@ -218,7 +222,7 @@ public sealed class ConversionSpeedMeasurementRunnerTests : IDisposable
     [Fact]
     public async Task AWaitingCallerThatGivesUp_DoesNotStopTheMeasurement()
     {
-        _ffmpeg.HoldFirstCall = new TaskCompletionSource();
+        _ffmpeg.HoldConversions = new TaskCompletionSource();
         var runner = Runner();
         using var giveUp = new CancellationTokenSource();
 
@@ -226,7 +230,7 @@ public sealed class ConversionSpeedMeasurementRunnerTests : IDisposable
         await _ffmpeg.FirstCallStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await giveUp.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
-        _ffmpeg.HoldFirstCall.SetResult();
+        _ffmpeg.HoldConversions.SetResult();
         var give = DateTime.UtcNow.AddSeconds(10);
         while ((await _repository.ListAsync()).Count < 2 && DateTime.UtcNow < give)
         {
@@ -290,8 +294,8 @@ public sealed class ConversionSpeedMeasurementRunnerTests : IDisposable
 
         public HardwareCapabilities Hardware { get; set; } = new();
 
-        /// <summary>When set, the first test conversion waits until this is completed.</summary>
-        public TaskCompletionSource? HoldFirstCall { get; set; }
+        /// <summary>While set, conversions wait for this signal before finishing.</summary>
+        public TaskCompletionSource? HoldConversions { get; set; }
 
         public TaskCompletionSource FirstCallStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -329,10 +333,10 @@ public sealed class ConversionSpeedMeasurementRunnerTests : IDisposable
             if (first)
             {
                 FirstCallStarted.TrySetResult();
-                if (HoldFirstCall is { } hold)
-                {
-                    await hold.Task.WaitAsync(ct);
-                }
+            }
+            if (HoldConversions is { } hold)
+            {
+                await hold.Task.WaitAsync(ct);
             }
 
             var high = arguments.Contains("1920x1080", StringComparison.Ordinal);
