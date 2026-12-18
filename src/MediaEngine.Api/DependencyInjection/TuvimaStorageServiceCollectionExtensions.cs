@@ -56,6 +56,7 @@ public static class TuvimaStorageServiceCollectionExtensions
         services.AddSingleton<IViewPersonalSpaceRepository, ViewPersonalSpaceRepository>();
         services.AddSingleton<IViewSharedLibraryRepository, ViewSharedLibraryRepository>();
         services.AddSingleton<IProfilePersonalMediaRepository, ProfilePersonalMediaRepository>();
+        services.AddSingleton<IViewPhotoGroupRepository, ViewPhotoGroupRepository>();
         services.AddSingleton<IViewGalleryRepository, ViewGalleryRepository>();
         services.AddSingleton<IViewDiscoveryRepository, ViewDiscoveryRepository>();
         services.AddSingleton<ICollectionViewSourceRepository, CollectionViewSourceRepository>();

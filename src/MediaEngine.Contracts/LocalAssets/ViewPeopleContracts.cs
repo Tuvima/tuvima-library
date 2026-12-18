@@ -37,6 +37,13 @@ public sealed record ViewNamePersonResultDto(
     [property: JsonPropertyName("person_id")] Guid PersonId,
     [property: JsonPropertyName("merged")] bool Merged);
 
+/// <summary>Correct only these faces, either moving them to a named group or splitting them into a new named or unnamed group.</summary>
+public sealed record ViewReassignFacesRequest(
+    [property: JsonPropertyName("face_ids")] IReadOnlyList<Guid> FaceIds,
+    [property: JsonPropertyName("into_person_id")] Guid? IntoPersonId,
+    [property: JsonPropertyName("new_name")] string? NewName,
+    [property: JsonPropertyName("remove_label")] bool RemoveLabel);
+
 public sealed record ViewMergePeopleRequest(
     [property: JsonPropertyName("into_person_id")] Guid IntoPersonId);
 

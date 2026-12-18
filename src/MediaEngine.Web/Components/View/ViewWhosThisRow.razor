@@ -17,6 +17,10 @@
                         <ViewFaceImage FaceId="@(group.CoverFaceId ?? group.SampleFaceIds.FirstOrDefault())" ProfileId="@ProfileId" />
                         <span>@ViewPeopleText.Photos(group.PhotoCount)</span>
                     </AppRowButton>
+                    @if (!string.IsNullOrWhiteSpace(ReviewLabel))
+                    {
+                        <AppButton Size="AppControlSize.Compact" ButtonStyle="AppButtonStyle.Text" Label="@ReviewLabel" OnClick="@(() => OnReview.InvokeAsync(group))" />
+                    }
                 </li>
             }
         </ul>
@@ -24,6 +28,8 @@
 }
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<ViewFaceGroupDto> Groups { get; set; } = [];
+    [Parameter] public string? ReviewLabel { get; set; }
+    [Parameter] public EventCallback<ViewFaceGroupDto> OnReview { get; set; }
     [Parameter] public Guid? ProfileId { get; set; }
     [Parameter] public EventCallback<ViewFaceGroupDto> OnOpen { get; set; }
 }

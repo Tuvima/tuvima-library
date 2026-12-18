@@ -32,7 +32,7 @@ public interface IViewFaceRepository
     Task<ViewFaceGroup?> GetGroupAsync(Guid ownerProfileId, Guid personId, CancellationToken ct = default);
 
     /// <summary>The faces of one person or group, best quality first.</summary>
-    Task<IReadOnlyList<ViewFaceBox>> GetFacesOfPersonAsync(Guid ownerProfileId, Guid personId, int limit, CancellationToken ct = default);
+    Task<IReadOnlyList<ViewFaceBox>> GetFacesOfPersonAsync(Guid ownerProfileId, Guid personId, int limit, int offset = 0, CancellationToken ct = default);
 
     /// <summary>The faces found in one photo of this profile.</summary>
     Task<IReadOnlyList<ViewFaceBox>> GetFacesOfItemAsync(Guid ownerProfileId, Guid itemId, CancellationToken ct = default);
@@ -51,6 +51,9 @@ public interface IViewFaceRepository
 
     /// <summary>"Yes, that is them": the accepted faces join the person (confirmed); the rest are marked as not that person and stay where they were.</summary>
     Task<bool> ConfirmFacesAsync(Guid ownerProfileId, Guid personId, IReadOnlyCollection<Guid> acceptedFaceIds, IReadOnlyCollection<Guid> rejectedFaceIds, CancellationToken ct = default);
+
+    /// <summary>Move the selected faces together. A null destination creates a group, unnamed if the label was removed.</summary>
+    Task<bool> ReassignFacesAsync(Guid ownerProfileId, Guid personId, IReadOnlyCollection<Guid> faceIds, Guid? intoPersonId, string? newName, CancellationToken ct = default);
 
     /// <summary>"Not Sam": the faces may never be put with that person again.</summary>
     Task<bool> RejectFacesAsync(Guid ownerProfileId, Guid personId, IReadOnlyCollection<Guid> faceIds, CancellationToken ct = default);

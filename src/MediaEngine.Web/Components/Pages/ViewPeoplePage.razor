@@ -24,7 +24,12 @@ else if (_person is null)
 {
     @if (_progress is { State: ViewFaceStates.GettingTools }) { <p class="view-face-status">@ViewPeopleText.GettingTools</p> }
     else if (_progress is { State: ViewFaceStates.Looking }) { <p class="view-face-status">@ViewPeopleText.Looking(_progress.PhotosLooked, _progress.PhotosTotal)</p> }
-    <ViewWhosThisRow Groups="@_unnamed" ProfileId="@_profileId" OnOpen="NameGroupAsync" />
+    <ViewWhosThisRow Groups="@_unnamed" ProfileId="@_profileId" OnOpen="NameGroupAsync"
+                     ReviewLabel="@(EditorHost.CanEdit ? L["ViewPeople_Review"].Value : null)" OnReview="OpenReview" />
+    @if (_progress is { } progress && _unnamed.Count == _unnamedLimit && _unnamedLimit < Math.Min(500, progress.UnnamedGroups))
+    {
+        <AppButton Label="@L["Common_LoadMore"].Value" ButtonStyle="AppButtonStyle.Text" OnClick="LoadMoreUnknownAsync" />
+    }
 }
 <AppDiscoveryFilterBar SearchValue="@_search" SearchChanged="SearchChanged"
     SearchPlaceholder="@L["ViewPeoplePage_SearchPeople"].Value" SearchAriaLabel="@L["ViewPeoplePage_SearchPeople"].Value" />
@@ -45,6 +50,7 @@ else if (_person is not null)
         @if (_group is not null && Workspace.ScopeKind == ViewScopeKind.Mine && EditorHost.CanEdit)
         {
             <AppOverflowMenu AriaLabel="@_person.DisplayName" SheetTitle="@_person.DisplayName">
+                <AppMenuItem Label="@L["ViewPeople_Review"].Value" Icon="@AppMaterialIcons.Outlined.People" OnClick="@(() => OpenReview(_group))" />
                 <AppMenuItem Label="@ViewPeopleText.Rename" Icon="@AppMaterialIcons.Outlined.Edit" OnClick="RenamePersonAsync" />
                 <AppMenuItem Label="@ViewPeopleText.MergeWith" OnClick="MergePersonAsync" />
                 <AppMenuItem Label="@ViewPeopleText.ChooseCover" OnClick="ChooseCoverAsync" />
@@ -53,6 +59,10 @@ else if (_person is not null)
             </AppOverflowMenu>
         }
     </div>
+    @if (Workspace.ScopeKind == ViewScopeKind.Mine && EditorHost.CanEdit && _group?.Hidden != true && !string.IsNullOrWhiteSpace(_person.DisplayName))
+    {
+        <AppButton Label="@L["ViewDiscovery_Create"].Value" StartIcon="@AppMaterialIcons.Outlined.AutoAwesome" OnClick="CreateForPersonAsync" />
+    }
     @if (_mediaLoading) { <AppPageState Kind="AppPageStateKind.Loading" Title="@L["ViewPeoplePage_LoadingPhotos"].Value" /> }
     else if (_media is null) { <AppErrorState Title="@L["Common_PhotosCouldNotBeLoaded"].Value" Retry="@(() => OpenPersonAsync(_person))" /> }
     else
@@ -88,6 +98,11 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
     <ViewPeopleSettings Progress="@_progress" OnChanged="ReloadAfterChangeAsync" />
 }
 </ViewContentPage></ViewSectionShell>
+@if (_review is not null && EditorHost.CanEdit && Workspace.ScopeKind == ViewScopeKind.Mine)
+{
+    <ViewReviewFacesDialog @key="_review.PersonId" Group="@_review" ProfileId="@_profileId" People="@_namedGroups"
+                           OnClose="@(() => _review = null)" OnSaved="AfterReviewAsync" />
+}
 @if (_active is not null)
 {
     <ViewImmersiveViewer Item="@_active" ContentUrl="@Resource(_active, ViewMediaResourceKind.Preview)" AutoPreviewUrl="@(_active.PhotoRange?.GainMapType == "ultra-hdr" ? Resource(_active, ViewMediaResourceKind.AutoPreview) : null)" OriginalUrl="@Resource(_active, ViewMediaResourceKind.Content)"
@@ -98,6 +113,31 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
         Actions="@ActionsFor(_active)" OnFavorite="ToggleFavoriteAsync" OnArchive="ArchiveActiveAsync" OnTrash="TrashActiveAsync" />
 }
 @code {
+    private ViewFaceGroupDto? _review;
+    private void OpenReview(ViewFaceGroupDto? group) => _review = group;
+    private async Task AfterReviewAsync()
+    {
+        _review = null;
+        var id = _group?.PersonId;
+        await ReloadAfterChangeAsync();
+        if (id is not null && _person is { } previous)
+        {
+            var person = _page?.Items.FirstOrDefault(item => item.Key == previous.Key);
+            await OpenPersonAsync(person ?? previous);
+        }
+    }
+    private async Task CreateForPersonAsync()
+    {
+        if (_person is not null && EditorHost.CanEdit && Workspace.ScopeKind == ViewScopeKind.Mine && _group?.Hidden != true)
+        {
+            if (await EditorHost.OpenGalleryAsync(null, newSmart: true, seed: ViewDiscoveryRules.ForPerson(_person.DisplayName))
+                && (await EditorHost.WhenClosedAsync()).CreatedGalleryId.HasValue)
+            {
+                await Workspace.LoadGalleriesAsync(force: true);
+            }
+        }
+    }
+
     private ViewPersonDto? _person;
     private ViewAssetTimelinePageDto? _media;
     private LocalAssetDto? _active;
@@ -183,6 +223,19 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
     private IReadOnlyList<ViewFaceGroupDto> _unnamed = [];
     private IReadOnlyList<ViewFaceGroupDto> _namedGroups = [];
     private ViewFaceGroupDto? _group;
+    private int _facesVersion;
+    private int _unnamedLimit = 12;
+    private async Task LoadMoreUnknownAsync()
+    {
+        if (Workspace.ScopeKind != ViewScopeKind.Mine || Workspace.Scopes?.CanViewPhotos != true) return;
+        var version = _facesVersion;
+        var count = Math.Min(500, _unnamedLimit + 24);
+        var groups = await ApiClient.GetViewFaceGroupsAsync(false, false, count);
+        if (version != _facesVersion) return;
+        if (groups is null) { Ribbon.Add(L["ViewPeoplePage_PeopleCouldNotBeLoaded"].Value, AppSeverity.Error); return; }
+        _unnamedLimit = count;
+        _unnamed = groups.Items;
+    }
     private bool _showHidden;
     private IReadOnlyList<ViewFaceGroupDto> _hiddenGroups => _namedGroups.Where(group => group.Hidden).ToList();
     private async Task UnhideAsync(ViewFaceGroupDto group)
@@ -192,17 +245,22 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
     }
     private async Task LoadFacesAsync()
     {
-        _progress = await ApiClient.GetViewFaceProgressAsync();
+        var version = ++_facesVersion;
+        _review = null;
+        _group = null;
+        _progress = null;
+        _unnamed = [];
+        _namedGroups = [];
+        if (Workspace.ScopeKind != ViewScopeKind.Mine || Workspace.Scopes?.CanViewPhotos != true) return;
+        var progress = await ApiClient.GetViewFaceProgressAsync();
         await Workspace.RefreshPeopleWaitingAsync();
-        if (_progress is null or { State: ViewFaceStates.Off } || Workspace.ScopeKind != ViewScopeKind.Mine)
-        {
-            _unnamed = [];
-            _namedGroups = [];
-            return;
-        }
+        if (version != _facesVersion) return;
+        _progress = progress;
+        if (progress is null or { State: ViewFaceStates.Off }) return;
 
-        var unnamed = await ApiClient.GetViewFaceGroupsAsync(false, false, 12);
-        var named = await ApiClient.GetViewFaceGroupsAsync(true, true, 200);
+        var unnamed = await ApiClient.GetViewFaceGroupsAsync(false, false, _unnamedLimit);
+        var named = await ApiClient.GetViewFaceGroupsAsync(true, true, 500);
+        if (version != _facesVersion) return;
         _unnamed = unnamed?.Items ?? [];
         _namedGroups = named?.Items ?? [];
         if (_person is not null) { _group = GroupFor(_person); }
@@ -285,7 +343,7 @@ else { <section class="view-discovery-grid" aria-label="@L["Wikidata_PeopleGroup
     private int _peopleVersion;
     private bool _loadingMore;
     public void Dispose() => Workspace.ScopeChanged -= ScopeSwitchedAsync;
-    private async Task ScopeSwitchedAsync() { await InvokeAsync(async () => { ++_mediaVersion; _person = null; _active = null; await LoadAsync(); await LoadFacesAsync(); StateHasChanged(); }); }
+    private async Task ScopeSwitchedAsync() { await InvokeAsync(async () => { ++_mediaVersion; ++_facesVersion; _person = null; _review = null; _group = null; _active = null; _namedGroups = []; _unnamed = []; _progress = null; await LoadAsync(); await LoadFacesAsync(); StateHasChanged(); }); }
     private async Task LoadAsync() { var version = ++_peopleVersion; _loading = true; var page = await ApiClient.GetViewPeopleAsync(Query()); if (version != _peopleVersion) return; _page = page; _loading = false; }
     private async Task SearchChanged(object? value) { _search = value?.ToString() ?? ""; ++_mediaVersion; _person = null; _active = null; await LoadAsync(); }
     private async Task LoadMoreAsync() { if (_page?.NextCursor is null || _loadingMore) return; var version = _peopleVersion; _loadingMore = true; try { var next = await ApiClient.GetViewPeopleAsync(Query(_page.NextCursor)); if (version == _peopleVersion && next is not null) _page = next with { Items = [.. _page.Items, .. next.Items] }; } finally { _loadingMore = false; } }

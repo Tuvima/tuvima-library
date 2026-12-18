@@ -28,6 +28,7 @@ public sealed class NoRedirectsGuardrailTests
         ["Components/Settings/PlayingNow/DeliveryReport.razor"] = "Own filter: History and Usage update the current report's activity and date range and clear its delivery filter.",
         ["Components/Pages/SearchPage.razor"] = "Own filter: the search page rewriting its own query in its own address.",
         ["Components/Pages/MyListPage.razor.cs"] = "Own filter: My List rewriting its own kind and sort address (and dropping a choice the Engine refuses).",
+        ["Components/Pages/ViewPage.razor"] = "View consumes its own organize query when opening the stacks or duplicates dialog. The destination is always /view.",
         ["Components/Pages/ShelfGridPage.razor.cs"] = "Own filter: the View all grid rewriting its own sort and filter address (and dropping a choice the Engine refuses).",
         ["Components/Settings/NeedsReviewPageContent.razor"] = "Own filter: the Needs Review list rewriting its own library filter address.",
         ["Components/Settings/Libraries/LibrariesOverview.razor"] = "Own filter: the Libraries overview rewriting its own area chip address.",

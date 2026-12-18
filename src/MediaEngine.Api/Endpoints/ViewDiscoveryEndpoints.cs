@@ -83,6 +83,7 @@ public static class ViewDiscoveryEndpoints
             string? kind,
             DateTimeOffset? from,
             DateTimeOffset? to,
+            string? area,
             string? resolution,
             bool? favorites,
             ViewDiscoveryService service,
@@ -92,7 +93,7 @@ public static class ViewDiscoveryEndpoints
             {
                 return ToResult(await service.GetAtlasAsync(
                     ParseScope(scope, scopeProfileId), q, year, kind, from, to,
-                    resolution, favorites == true, ct).ConfigureAwait(false));
+                    resolution, favorites == true, area, ct).ConfigureAwait(false));
             }
             catch (ArgumentException exception)
             {
@@ -107,6 +108,8 @@ public static class ViewDiscoveryEndpoints
 
         group.MapGet("/places/media", async (
             string placeKey,
+            string? area,
+            string? q,
             string? scope,
             Guid? scopeProfileId,
             int? offset,
@@ -124,7 +127,7 @@ public static class ViewDiscoveryEndpoints
                 var page = PagedRequest.From(offset, limit, defaultLimit: 250, maxLimit: 500);
                 return ToResult(await service.GetPlaceMediaAsync(
                     ParseScope(scope, scopeProfileId), placeKey, page.Offset, page.Limit,
-                    year, kind, from, to, favorites == true, ct).ConfigureAwait(false));
+                    year, kind, from, to, favorites == true, area, q, ct).ConfigureAwait(false));
             }
             catch (ArgumentException exception)
             {

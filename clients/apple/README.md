@@ -119,9 +119,17 @@ discovery depends on iOS scheduling. Open the app after a force quit. **Turn off
 while leaving the server assignment and media intact.
 
 A logical photo is counted only after every resource returns a filing or duplicate receipt with a matching
-SHA-256 digest and byte count. Live Photo and RAW companions travel as separate files. Unsupported edit
-sidecars remain visible as pending. A filing receipt does not prove a complete restore, and the app never
-removes Photos originals.
+SHA-256 digest and byte count. Live Photo motion, RAW pairs and PhotoKit-provided AAE and XMP files
+(up to 16 MiB per sidecar) must resolve to the verified primary photo’s item. Unsupported resources remain
+unverified. If an attachment fails, a retry uses the local receipt for the original. There is no remote
+deletion feed. A receipt records a successful upload at that time and does not prove a complete restore.
+
+Switch to the destination profile to open **Backup queue**. Swipe left on a failed item to skip that
+revision, or choose **Retry all** to retry outstanding work. **Undo** restores the latest skip and
+**Restore all** returns every skipped item to the queue. Skips survive a restart and never count as
+verified. **Backup history** keeps up to 30 recent activity entries on this device. Progress reports
+send aggregate counts and state to Dashboard without filenames or Photos
+identifiers. The app never removes Photos originals.
 
 Before releasing cleanup, test on physical devices with a 400-item mixed library, including RAW, Live Photos,
 HDR and iCloud-only assets. Interrupt a large transfer at 42%, restart the app and server and compare source

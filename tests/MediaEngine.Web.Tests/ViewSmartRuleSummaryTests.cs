@@ -24,6 +24,15 @@ public sealed class ViewSmartRuleSummaryTests
     }
 
     [Fact]
+    public void RatingsDistinguishUnratedAndRejectInvalidStars()
+    {
+        var rule = Rule("all", """{"field":"rating","op":"in","values":["0","1","5"]}""");
+        Assert.Equal("Rating is Unrated or 1 star or 5 stars.", ViewSmartRuleSummary.Describe(rule));
+        Assert.Equal(ViewSmartRuleSummary.Unreadable, ViewSmartRuleSummary.Describe(
+            Rule("all", """{"field":"rating","op":"eq","value":"6"}""")));
+    }
+
+    [Fact]
     public void DynamicRangeUsesThePhotoVocabulary()
     {
         var rule = Rule("all", """{"field":"dynamic_range","op":"in","values":["hdr","sdr"]}""");

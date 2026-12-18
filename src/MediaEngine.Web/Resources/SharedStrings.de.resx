@@ -1030,4 +1030,84 @@
   <data name="View_HdrAuto" xml:space="preserve"><value>HDR · Automatisch</value></data>
   <data name="View_SdrOnly" xml:space="preserve"><value>Nur SDR</value></data>
   <data name="ViewDrop_Rejected" xml:space="preserve"><value>Die Datei wurde geändert oder konnte nicht überprüft werden. Prüfe das Original vor der erneuten Auswahl.</value></data>
+  <data name="BackupQueue_Wifi" xml:space="preserve"><value>Warten auf WLAN</value></data>
+  <data name="BackupQueue_Power" xml:space="preserve"><value>Warten auf Stromversorgung</value></data>
+  <data name="BackupQueue_Offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="BackupQueue_Permission" xml:space="preserve"><value>Zugriff erforderlich</value></data>
+  <data name="BackupQueue_Storage" xml:space="preserve"><value>Speicherplatz prüfen</value></data>
+  <data name="BackupQueue_Paused" xml:space="preserve"><value>Pausiert</value></data>
+  <data name="BackupQueue_Retry" xml:space="preserve"><value>Überprüfung nötig</value></data>
+  <data name="BackupQueue_Skipped" xml:space="preserve"><value>Elemente übersprungen</value></data>
+  <data name="BackupQueue_Pending" xml:space="preserve"><value>Ausstehend</value></data>
+  <data name="BackupQueue_Current" xml:space="preserve"><value>Aktuell</value></data>
+  <data name="BackupQueue_Count" xml:space="preserve"><value>{0} von {1} überprüft</value></data>
+  <data name="BackupQueue_Left" xml:space="preserve"><value>{0} ausstehend · {1} fehlgeschlagen · {2} übersprungen</value></data>
+  <data name="BackupQueue_Reported" xml:space="preserve"><value>Gemeldet am {0}</value></data>
+  <data name="ViewEdit_Rating" xml:space="preserve"><value>Bewertung</value></data>
+  <data name="ViewEdit_Unrated" xml:space="preserve"><value>Unbewertet</value></data>
+  <data name="ViewEdit_OneStar" xml:space="preserve"><value>1 Stern</value></data>
+  <data name="ViewEdit_Stars" xml:space="preserve"><value>{0} Sterne</value></data>
+  <data name="ViewEdit_GroupCaption" xml:space="preserve"><value>Bildunterschrift für alle ausgewählten Elemente</value></data>
+  <data name="ViewEdit_GroupCaptionHint" xml:space="preserve"><value>Leer lassen, um bestehende Bildunterschriften zu behalten. Eine neue ersetzt sie für alle ausgewählten Elemente.</value></data>
+  <data name="ViewEdit_PhotoDetailsChanged" xml:space="preserve"><value>Fotodetails aktualisiert.</value></data>
+  <data name="ViewEdit_UndoFailed" xml:space="preserve"><value>Vorherige Details konnten nicht wiederhergestellt werden. Aktualisiere die Ansicht und prüfe die Elemente.</value></data>
+  <data name="ViewEdit_ClearLocation" xml:space="preserve"><value>Ort entfernen</value></data>
+  <data name="ViewEdit_DetailsAction" xml:space="preserve"><value>Details bearbeiten</value></data>
+  <data name="ViewPeople_Review" xml:space="preserve"><value>Gesichter prüfen</value></data>
+  <data name="ViewPeople_ReviewTitle" xml:space="preserve"><value>Gesichter prüfen · {0}</value></data>
+  <data name="ViewPeople_ReviewHint" xml:space="preserve"><value>Wähle Gesichter für eine andere Person oder eines als Titelbild.</value></data>
+  <data name="ViewPeople_ReviewFace" xml:space="preserve"><value>Gesicht {0}</value></data>
+  <data name="ViewPeople_ReviewMove" xml:space="preserve"><value>Zuordnen zu</value></data>
+  <data name="ViewPeople_ReviewNew" xml:space="preserve"><value>Neue Person</value></data>
+  <data name="ViewPeople_ReviewSplit" xml:space="preserve"><value>Zuordnung entfernen</value></data>
+  <data name="ViewPeople_ReviewCount" xml:space="preserve"><value>{0} ausgewählt</value></data>
+  <data name="ViewPeople_ReviewCover" xml:space="preserve"><value>Als Titelbild verwenden</value></data>
+  <data name="ViewPeople_ReviewLimit" xml:space="preserve"><value>Wende die Änderungen auf diese 500 Gesichter an, bevor du weitere auswählst.</value></data>
+  <data name="ViewPeople_ReviewConflict" xml:space="preserve"><value>Änderung fehlgeschlagen. Prüfe die Auswahl oder wähle eine vorhandene Person, falls der Name bereits vergeben ist.</value></data>
+  <data name="ViewUploads_Title" xml:space="preserve"><value>Uploads</value></data>
+  <data name="ViewUploads_Session" xml:space="preserve"><value>Letzte Uploads des aktuellen Profils in dieser Browsersitzung.</value></data>
+  <data name="ViewUploads_Empty" xml:space="preserve"><value>Noch keine Uploads in dieser Sitzung.</value></data>
+  <data name="ViewUploads_Clear" xml:space="preserve"><value>Verlauf löschen</value></data>
+  <data name="ViewUploads_RetryAll" xml:space="preserve"><value>Alle erneut versuchen</value></data>
+  <data name="ViewUploads_Summary" xml:space="preserve"><value>{0} hinzugefügt · {1} Duplikate · {2} fehlgeschlagen · {3} abgebrochen</value></data>
+  <data name="ViewUploads_Details" xml:space="preserve"><value>{0} · {1} · {2}</value></data>
+  <data name="ViewUploads_InProgress" xml:space="preserve"><value>Aktueller Upload</value></data>
+  <data name="ViewUploads_Limit" xml:space="preserve"><value>Die letzten 20 Gruppen bleiben bis zum Profilwechsel oder Sitzungsende erhalten.</value></data>
+  <data name="ViewUploads_GalleryPending" xml:space="preserve"><value>Galeriezuordnung unvollständig</value></data>
+  <data name="ViewUploads_Stopped" xml:space="preserve"><value>Vor Abschluss gestoppt</value></data>
+  <data name="ViewUploads_Duplicates" xml:space="preserve"><value>Duplikate</value></data>
+  <data name="ViewUploads_Stacks" xml:space="preserve"><value>Stapel</value></data>
+  <data name="ViewGroups_Create" xml:space="preserve"><value>Fotos stapeln</value></data>
+  <data name="ViewGroups_Duplicates" xml:space="preserve"><value>Duplikate prüfen</value></data>
+  <data name="ViewGroups_Stacks" xml:space="preserve"><value>Fotostapel</value></data>
+  <data name="ViewGroups_Count" xml:space="preserve"><value>{0} gestapelt</value></data>
+  <data name="ViewGroups_Empty" xml:space="preserve"><value>Noch keine Fotostapel. Wähle mindestens zwei Fotos in der Zeitleiste aus, um einen Stapel zu erstellen.</value></data>
+  <data name="ViewGroups_Reviewed" xml:space="preserve"><value>Keine weiteren passenden Paare in dieser Auswahl.</value></data>
+  <data name="ViewGroups_Help" xml:space="preserve"><value>Vergleiche gleiche Originale und ähnliche aktuelle Vorschaubilder. Wähle das Foto zum Behalten oder als Titelbild aus.</value></data>
+  <data name="ViewGroups_StackHelp" xml:space="preserve"><value>Wähle ein Foto zum Öffnen oder als Titelbild. Alle Originale bleiben erhalten.</value></data>
+  <data name="ViewGroups_Position" xml:space="preserve"><value>{0} von {1}</value></data>
+  <data name="ViewGroups_Previous" xml:space="preserve"><value>Zurück</value></data>
+  <data name="ViewGroups_Next" xml:space="preserve"><value>Weiter</value></data>
+  <data name="ViewGroups_Same" xml:space="preserve"><value>Gleiches Original</value></data>
+  <data name="ViewGroups_Similar" xml:space="preserve"><value>Ähnliche Fotos</value></data>
+  <data name="ViewGroups_Keep" xml:space="preserve"><value>Beide behalten</value></data>
+  <data name="ViewGroups_Trash" xml:space="preserve"><value>Anderes in den Papierkorb</value></data>
+  <data name="ViewGroups_Cover" xml:space="preserve"><value>Als Titelbild verwenden</value></data>
+  <data name="ViewGroups_Unstack" xml:space="preserve"><value>Stapel auflösen</value></data>
+  <data name="ViewGroups_Current" xml:space="preserve"><value>Titelbild</value></data>
+  <data name="ViewGroups_Selected" xml:space="preserve"><value>Ausgewählt</value></data>
+  <data name="ViewGroups_Open" xml:space="preserve"><value>Foto öffnen</value></data>
+  <data name="ViewGroups_Undo" xml:space="preserve"><value>Letzte Aktion rückgängig machen</value></data>
+  <data name="ViewGroups_Created" xml:space="preserve"><value>Fotostapel erstellt.</value></data>
+  <data name="ViewGroups_Bytes" xml:space="preserve"><value>{0:N0} Bytes</value></data>
+  <data name="ViewDiscovery_Create" xml:space="preserve"><value>Intelligente Galerie erstellen</value></data>
+  <data name="ViewDiscovery_SearchArea" xml:space="preserve"><value>Diesen Bereich durchsuchen</value></data>
+  <data name="ViewDiscovery_ClearArea" xml:space="preserve"><value>Bereich entfernen</value></data>
+  <data name="ViewDiscovery_MapBounds" xml:space="preserve"><value>Sichtbarer Kartenausschnitt</value></data>
+  <data name="ViewDiscovery_AreaMode" xml:space="preserve"><value>Suchbereich</value></data>
+  <data name="ViewDiscovery_Radius" xml:space="preserve"><value>Im Umkreis von {0} km um die Kartenmitte</value></data>
+  <data name="ViewDiscovery_AreaTitle" xml:space="preserve"><value>Ausgewählter Bereich</value></data>
+  <data name="ViewDiscovery_AreaSummary" xml:space="preserve"><value>{0:N0} Fotos und Videos</value></data>
+  <data name="ViewDiscovery_NotReady" xml:space="preserve"><value>Warte, bis die Karte geladen ist, und suche erneut.</value></data>
+  <data name="ViewDiscovery_TooMany" xml:space="preserve"><value>Verkürze die Suche oder wähle weniger Tags, um die Filter zu speichern.</value></data>
 </root>

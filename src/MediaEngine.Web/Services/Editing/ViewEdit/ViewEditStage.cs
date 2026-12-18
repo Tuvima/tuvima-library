@@ -98,6 +98,44 @@ public sealed class ViewEditStage
         Raise();
     }
 
+    // Blank group captions leave every individual description intact. A non-empty
+    // group caption is explicit in Review and separate from clearing one description.
+    public string? GroupCaption { get; private set; }
+
+    public void SetGroupCaption(string? value)
+    {
+        if (!IsGroup || !IsMedia)
+        {
+            return;
+        }
+
+        GroupCaption = string.IsNullOrWhiteSpace(value) ? null : value;
+        Raise();
+    }
+
+    public int? Rating { get; private set; }
+
+    public int? OriginalRating => Items.Count > 0 && Items.All(item => item.Rating == Items[0].Rating)
+        ? Items[0].Rating : null;
+
+    public void SetRating(int? value)
+    {
+        if (!IsMedia || value is < 0 or > 5)
+        {
+            return;
+        }
+
+        Rating = value == OriginalRating ? null : value;
+        Raise();
+    }
+
+    public static string RatingLabel(string value) => value switch
+    {
+        "0" => "Unrated",
+        "1" => "1 star",
+        _ => $"{value} stars",
+    };
+
     // ---- tags and people ----
 
     public HashSet<string> TagsAdd { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -257,7 +295,7 @@ public sealed class ViewEditStage
 
     public string? PlaceName { get; private set; }
 
-    public void SetPlace(double latitude, double longitude, string? name)
+    public void SetPlace(double? latitude, double? longitude, string? name)
     {
         PlaceMode = ViewPlaceMode.Set;
         Latitude = latitude;
@@ -415,6 +453,8 @@ public sealed class ViewEditStage
     {
         DescriptionStaged = false;
         Description = null;
+        GroupCaption = null;
+        Rating = null;
         TagsAdd.Clear();
         TagsRemove.Clear();
         PeopleAdd.Clear();
@@ -475,7 +515,9 @@ public sealed class ViewEditStage
             GalleryAddIds: GalleriesAdd.Count > 0 ? [.. GalleriesAdd] : null,
             GalleryRemoveIds: GalleriesRemove.Count > 0 ? [.. GalleriesRemove] : null,
             CreateGalleryName: NewGalleryName,
-            Document: document);
+            Document: document,
+            Rating: Rating,
+            GroupCaption: GroupCaption?.Trim());
     }
 
     /// <summary>The rows Review changes shows: one per changed field; a group's rows name the whole group ("40 photos").</summary>
@@ -488,6 +530,15 @@ public sealed class ViewEditStage
         void Add(string key, string what, string? before, string after, string? warning = null) =>
             rows.Add(new EditReviewRow("view:" + key, null, id, EditSessionChangeKinds.Details, EditReviewGroup.Metadata, who, what, before ?? EditReviewRows.AsItIsNow, after, warning));
 
+        if (GroupCaption is not null)
+        {
+            Add("caption", "Caption for all selected items", null, GroupCaption);
+        }
+        if (Rating.HasValue)
+        {
+            Add("rating", "Rating", OriginalRating is int original ? RatingLabel(original.ToString(CultureInfo.InvariantCulture)) : "Mixed",
+                RatingLabel(Rating.Value.ToString(CultureInfo.InvariantCulture)));
+        }
         if (DescriptionStaged)
         {
             Add("description", "Description", Items[0].Description, Description ?? "(empty)");
@@ -518,7 +569,7 @@ public sealed class ViewEditStage
         if (PlaceMode != ViewPlaceMode.None)
         {
             Add("place", "Place", IsGroup ? null : Items[0].LocationName,
-                PlaceMode == ViewPlaceMode.Set ? PlaceName ?? $"{Latitude:0.####}, {Longitude:0.####}" : "What the camera recorded");
+                PlaceMode == ViewPlaceMode.Set ? PlaceName ?? (Latitude.HasValue ? $"{Latitude:0.####}, {Longitude:0.####}" : "Without location") : "What the camera recorded");
         }
 
         if (GalleriesAdd.Count + GalleriesRemove.Count > 0 || NewGalleryName is not null)

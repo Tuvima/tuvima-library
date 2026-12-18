@@ -93,6 +93,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
         public long LocationUserOverride { get; init; }
         public double? EmbeddedLatitude { get; init; }
         public double? EmbeddedLongitude { get; init; }
+        public int Rating { get; init; }
         public string? Description { get; init; }
         public string? LensModel { get; init; }
         public string? ExposureTime { get; init; }
@@ -126,6 +127,8 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
         public long FileMissing { get; init; }
         public long PartMissing { get; init; }
         public DateTimeOffset EffectiveAt { get; init; }
+        public Guid? StackId { get; init; }
+        public int StackSize { get; init; }
         public long SourceCount { get; init; }
         public long TotalCount { get; init; }
     }
@@ -247,7 +250,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                    lm.location_country AS LocationCountry, lm.location_country_code AS LocationCountryCode,
                    lm.location_source AS LocationSource, lm.location_user_override AS LocationUserOverride,
                    lm.embedded_latitude AS EmbeddedLatitude, lm.embedded_longitude AS EmbeddedLongitude,
-                   lm.description AS Description, lm.lens_model AS LensModel,
+                   li.rating AS Rating, lm.description AS Description, lm.lens_model AS LensModel,
                    lm.exposure_time AS ExposureTime, lm.aperture AS Aperture, lm.iso AS Iso,
                    lm.focal_length_mm AS FocalLengthMm, lm.video_codec AS VideoCodec, lm.frame_rate AS FrameRate,
                    lm.dynamic_range AS DynamicRange, lm.range_encoding AS RangeEncoding,
@@ -436,7 +439,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                    lm.location_country AS LocationCountry, lm.location_country_code AS LocationCountryCode,
                    lm.location_source AS LocationSource, lm.location_user_override AS LocationUserOverride,
                    lm.embedded_latitude AS EmbeddedLatitude, lm.embedded_longitude AS EmbeddedLongitude,
-                   lm.description AS Description, lm.lens_model AS LensModel,
+                   li.rating AS Rating, lm.description AS Description, lm.lens_model AS LensModel,
                    lm.exposure_time AS ExposureTime, lm.aperture AS Aperture, lm.iso AS Iso,
                    lm.focal_length_mm AS FocalLengthMm, lm.video_codec AS VideoCodec, lm.frame_rate AS FrameRate,
                    lm.dynamic_range AS DynamicRange, lm.range_encoding AS RangeEncoding,
@@ -452,6 +455,9 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                    li.favorite AS Favorite, li.hidden AS Hidden,
                    li.archived_at AS ArchivedAt, li.trashed_at AS TrashedAt,
                    CASE WHEN li.missing_since IS NULL THEN 0 ELSE 1 END AS FileMissing, li.part_missing AS PartMissing,
+                   CASE WHEN @CollapseStacks THEN li.photo_stack_id END AS StackId,
+                   CASE WHEN @CollapseStacks AND li.photo_stack_id IS NOT NULL THEN
+                       (SELECT COUNT(*) {{StackMembers}}) ELSE 0 END AS StackSize,
                    {{effectiveAtSql}} AS EffectiveAt,
                    (SELECT COUNT(DISTINCT lfs.id)
                       FROM local_item_files lif
@@ -477,6 +483,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                AND (@HasMediaKinds = 0 OR li.media_kind IN @MediaKinds)
                AND (@HasExcludedKinds = 0 OR li.content_kind IS NULL OR li.content_kind NOT IN @ExcludedKinds)
                AND (@HasAddedBy = 0 OR li.added_by_profile_id IN @AddedByIds)
+               AND (@HasRatings = 0 OR (li.media_kind IN ('image', 'video') AND li.rating IN @Ratings))
                AND (@HasRanges = 0 OR (li.media_kind = 'image' AND COALESCE(lm.dynamic_range, 'unknown') IN @DynamicRanges))
                AND (@HasSources = 0 OR EXISTS (SELECT 1 FROM local_item_files sflif
                     JOIN local_file_sources sflfs ON sflfs.file_id = sflif.file_id AND sflfs.library_id = li.library_id
@@ -485,6 +492,8 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                     SELECT 1 FROM view_gallery_items vgi
                      WHERE vgi.gallery_id = @GalleryId AND vgi.item_id = li.id))
                AND {{TimelineEligiblePredicate}}
+               AND (@CollapseStacks = 0 OR li.photo_stack_id IS NULL OR li.id =
+                    (SELECT peer.id {{StackMembers}} ORDER BY peer.photo_stack_order, peer.id LIMIT 1))
                AND {{MissingVisibilityPredicate}}
                AND ({{smartRule.Predicate}})
                AND ({{documentFilterPredicate}})
@@ -626,6 +635,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                AND (@HasMediaKinds = 0 OR li.media_kind IN @MediaKinds)
                AND (@HasExcludedKinds = 0 OR li.content_kind IS NULL OR li.content_kind NOT IN @ExcludedKinds)
                AND (@HasAddedBy = 0 OR li.added_by_profile_id IN @AddedByIds)
+               AND (@HasRatings = 0 OR (li.media_kind IN ('image', 'video') AND li.rating IN @Ratings))
                AND (@HasRanges = 0 OR (li.media_kind = 'image' AND COALESCE(lm.dynamic_range, 'unknown') IN @DynamicRanges))
                AND (@HasSources = 0 OR EXISTS (SELECT 1 FROM local_item_files sflif
                     JOIN local_file_sources sflfs ON sflfs.file_id = sflif.file_id AND sflfs.library_id = li.library_id
@@ -634,6 +644,8 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                     SELECT 1 FROM view_gallery_items vgi
                      WHERE vgi.gallery_id = @GalleryId AND vgi.item_id = li.id))
                AND {{TimelineEligiblePredicate}}
+               AND (@CollapseStacks = 0 OR li.photo_stack_id IS NULL OR li.id =
+                    (SELECT peer.id {{StackMembers}} ORDER BY peer.photo_stack_order, peer.id LIMIT 1))
                AND {{MissingVisibilityPredicate}}
                AND (@From IS NULL OR COALESCE(li.captured_at, li.created_at) >= @From)
                AND (@To IS NULL OR COALESCE(li.captured_at, li.created_at) <= @To)
@@ -653,6 +665,13 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
             row.EarliestAt,
             row.LatestAt)).ToList();
     }
+
+    // Choose the first still-visible member before paging or counting. If the preferred
+    // cover is hidden, archived or missing, another photo represents the stack.
+    private static readonly string StackMembers = """
+        FROM local_items peer WHERE peer.photo_stack_id = li.photo_stack_id
+        AND peer.library_id = li.library_id AND peer.owner_profile_id = li.owner_profile_id AND
+        """ + " " + ViewPhotoGroupRepository.Eligible.Replace("li.", "peer.", StringComparison.Ordinal);
 
     /// <summary>
     /// Items whose files were deleted outside Library are hidden everywhere (Safer deleting in View D7). Only a search with the Missing
@@ -693,8 +712,13 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
         parameters.Add("HasAddedBy", query.AddedByProfileIds is null ? 0 : 1);
         // An added_by filter that names only unknown ids matches nothing, rather than silently matching everything.
         parameters.Add("AddedByIds", addedBy.Length == 0 ? new[] { GuidSql.ToBlob(Guid.Empty) } : addedBy);
+        var ratings = query.Ratings?.Where(value => value is [>= '0' and <= '5'])
+            .Select(value => value[0] - '0').Distinct().ToArray() ?? [];
+        parameters.Add("HasRatings", query.Ratings is { Count: > 0 } ? 1 : 0);
+        parameters.Add("Ratings", ratings.Length == 0 ? new[] { -1 } : ratings);
         var ranges = query.DynamicRanges?.Select(value => value.Trim().ToLowerInvariant())
             .Where(value => value is "hdr" or "sdr" or "unknown").Distinct().ToArray() ?? [];
+        parameters.Add("CollapseStacks", query.CollapseStacks && query.Vault is null ? 1 : 0);
         parameters.Add("HasRanges", query.DynamicRanges is { Count: > 0 } ? 1 : 0);
         parameters.Add("DynamicRanges", ranges.Length == 0 ? new[] { "" } : ranges);
         var sources = query.SourceIds?
@@ -764,6 +788,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                     OR (@Lifecycle = 2 AND li.trashed_at IS NOT NULL))
                AND (@HasMediaKinds = 0 OR li.media_kind IN @MediaKinds)
                AND (@HasExcludedKinds = 0 OR li.content_kind IS NULL OR li.content_kind NOT IN @ExcludedKinds)
+               AND (@HasRatings = 0 OR (li.media_kind IN ('image', 'video') AND li.rating IN @Ratings))
                AND (@HasRanges = 0 OR (li.media_kind = 'image' AND COALESCE(lm.dynamic_range, 'unknown') IN @DynamicRanges))
                AND (@HasSources = 0 OR EXISTS (SELECT 1 FROM local_item_files sflif
                     JOIN local_file_sources sflfs ON sflfs.file_id = sflif.file_id AND sflfs.library_id = li.library_id
@@ -975,7 +1000,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
                    lm.location_country AS LocationCountry, lm.location_country_code AS LocationCountryCode,
                    lm.location_source AS LocationSource, lm.location_user_override AS LocationUserOverride,
                    lm.embedded_latitude AS EmbeddedLatitude, lm.embedded_longitude AS EmbeddedLongitude,
-                   lm.description AS Description, lm.lens_model AS LensModel,
+                   li.rating AS Rating, lm.description AS Description, lm.lens_model AS LensModel,
                    lm.exposure_time AS ExposureTime, lm.aperture AS Aperture, lm.iso AS Iso,
                    lm.focal_length_mm AS FocalLengthMm, lm.video_codec AS VideoCodec, lm.frame_rate AS FrameRate,
                    lm.dynamic_range AS DynamicRange, lm.range_encoding AS RangeEncoding,
@@ -1691,6 +1716,20 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
         }, ct);
     }
 
+    public Task<bool> UpdateRatingAsync(Guid itemId, int rating, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(rating);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(rating, 5);
+        return database.ExecuteWriteAsync((connection, transaction, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            return connection.Execute("""
+                UPDATE local_items SET rating = @rating, updated_at = @now
+                 WHERE id = @itemId AND media_kind IN ('image', 'video');
+                """, new { rating, now = DateTimeOffset.UtcNow, itemId }, transaction) == 1;
+        }, ct);
+    }
+
     public Task<bool> UpdateDescriptionAsync(Guid itemId, string? description, CancellationToken ct = default)
     {
         if (itemId == Guid.Empty)
@@ -2075,8 +2114,11 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
             ContentKind: row.ContentKind,
             AddedByProfileId: row.AddedByName is null ? null : row.AddedByProfileId,
             AddedByName: row.AddedByName,
+            StackId: row.StackSize > 1 ? row.StackId : null,
+            StackSize: row.StackSize,
             FileMissing: row.FileMissing != 0,
             PartMissing: row.PartMissing != 0,
+            Rating: row.Rating,
             PhotoRange: row.RangeVersion is int version
                 ? new PhotoRangeFacts(row.DynamicRange, row.RangeEncoding, row.GainMapType, version) : null);
 
@@ -2497,7 +2539,7 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
             """;
     }
 
-    private static string? BuildSearchExpression(string? search)
+    internal static string? BuildSearchExpression(string? search)
     {
         if (string.IsNullOrWhiteSpace(search))
         {

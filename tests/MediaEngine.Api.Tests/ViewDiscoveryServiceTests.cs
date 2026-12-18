@@ -98,13 +98,15 @@ public sealed class ViewDiscoveryServiceTests
         var repository = new CapturingRepository();
         var service = Service(repository, caller, caller, other);
 
-        var result = await service.GetAtlasAsync(ViewScopeRequest.Mine, year: 2025, mediaKind: "image");
+        var result = await service.GetAtlasAsync(ViewScopeRequest.Mine, search: "Illinois", year: 2025, mediaKind: "image", area: "41,-88,42,-87");
 
         Assert.Equal(ViewAccessOutcome.Allowed, result.Outcome);
         Assert.Equal([caller.PersonalSpace!.LibraryId], repository.AtlasQuery!.AuthorizedLibraryIds);
         Assert.DoesNotContain(other.PersonalSpace!.LibraryId, repository.AtlasQuery.AuthorizedLibraryIds);
         Assert.Equal(2025, repository.AtlasQuery.Year);
         Assert.Equal("image", repository.AtlasQuery.MediaKind);
+        Assert.Equal("Illinois", repository.AtlasQuery.Search);
+        Assert.Equal("41,-88,42,-87", repository.AtlasQuery.Area);
     }
 
     [Theory]

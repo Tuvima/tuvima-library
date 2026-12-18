@@ -32,11 +32,17 @@ public static class ViewSmartGalleryRules
         {
             ["media_type"] = Set("eq", "neq", "in", "known", "unknown"),
             ["file_type"] = Set("eq", "neq", "in", "contains", "known", "unknown"),
+            ["rating"] = Set("eq", "neq", "in"),
             ["dynamic_range"] = Set("eq", "neq", "in", "known", "unknown"),
             ["orientation"] = Set("eq", "neq", "in", "known", "unknown"),
             ["duration"] = Set("eq", "neq", "known", "unknown", "gt", "lt", "gte", "lte", "between"),
             ["captured_date"] = Set("eq", "neq", "known", "unknown", "gt", "lt", "gte", "lte", "between"),
             ["people"] = Set("eq", "neq", "in", "contains", "known", "unknown"),
+            ["timeline_search"] = Set("contains"),
+            ["timeline_date"] = Set("eq", "gt", "gte", "lt", "lte", "between"),
+            ["map_area"] = Set("eq"),
+            ["map_spot"] = Set("eq"),
+            ["map_search"] = Set("contains"),
             ["place"] = Set("eq", "neq", "in", "contains", "known", "unknown"),
             ["device"] = Set("eq", "neq", "in", "contains", "known", "unknown"),
             ["tags"] = Set("eq", "neq", "in", "all", "contains", "known", "unknown"),
@@ -276,11 +282,20 @@ public static class ViewSmartGalleryRules
             throw new ArgumentException($"Smart Gallery {label} contains an empty or overlong value.");
         }
 
+        if (condition.Field == "map_area")
+        {
+            ViewMapArea.Parse(values[0]);
+        }
+
         if (condition.Field == "media_type" && values.Any(value => !LocalMediaKinds.Contains(value)))
         {
             throw new ArgumentException("Smart Gallery media_type values must be image, video, document, audio, or other.");
         }
 
+        if (condition.Field == "rating" && values.Any(value => value is not [>= '0' and <= '5']))
+        {
+            throw new ArgumentException("Smart Gallery rating must be 0 (unrated) or 1 to 5 stars.");
+        }
         if (condition.Field == "dynamic_range" && values.Any(value => value.ToLowerInvariant() is not ("hdr" or "sdr" or "unknown")))
         {
             throw new ArgumentException("Smart Gallery dynamic range must be HDR, SDR, or unknown.");
@@ -329,7 +344,7 @@ public static class ViewSmartGalleryRules
             condition.Value = values[0].Trim().ToLowerInvariant();
             condition.Values = null;
         }
-        else if (condition.Field is "captured_date" or "document_date")
+        else if (condition.Field is "captured_date" or "document_date" or "timeline_date")
         {
             var parsed = new List<DateOnly>(values.Length);
             foreach (var value in values)

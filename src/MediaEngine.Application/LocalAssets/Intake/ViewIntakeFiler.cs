@@ -17,7 +17,7 @@ namespace MediaEngine.Application.LocalAssets.Intake;
 /// for an exact copy, moved to <c>Year/Year-Month-Day/original name</c> inside the person's library, and indexed. Each step is written to
 /// the filing journal first, so a stop in the middle is finished or put back the next time Library starts.
 /// </summary>
-public sealed class ViewIntakeFiler(
+public sealed partial class ViewIntakeFiler(
     ViewIntakeAreas areas,
     IViewIntakeRepository intake,
     ViewLibraryService library,
@@ -732,6 +732,7 @@ public sealed class ViewIntakeFiler(
 
         var safeName = Path.GetFileName(fileName);
         if (string.IsNullOrWhiteSpace(safeName)
+            || ViewLibraryService.CompanionParent(safeName) is not null
             || ViewLibraryService.TryCreateCandidate(safeName) is not { } named
             || ViewKindAcceptance.OwnKindOf(named.Type.MediaKind) is not (ViewContentKinds.Photos or ViewContentKinds.PersonalVideos))
         {

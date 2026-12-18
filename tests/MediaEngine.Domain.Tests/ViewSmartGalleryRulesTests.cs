@@ -37,6 +37,7 @@ public sealed class ViewSmartGalleryRulesTests
     [InlineData("{\"version\":1,\"groups\":[{\"match_mode\":\"all\",\"join_with_previous\":\"or\",\"conditions\":[{\"field\":\"title); DROP TABLE local_items;--\",\"op\":\"eq\",\"value\":\"x\"}]}]}")]
     [InlineData("{\"version\":1,\"groups\":[{\"match_mode\":\"all\",\"join_with_previous\":\"or\",\"conditions\":[{\"field\":\"media_type\",\"op\":\"like\",\"value\":\"%\"}]}]}")]
     [InlineData("{\"version\":1,\"groups\":[{\"match_mode\":\"all\",\"join_with_previous\":\"or\",\"conditions\":[{\"field\":\"captured_date\",\"op\":\"eq\",\"value\":\"08/23/2026\"}]}]}")]
+    [InlineData("""{"version":1,"groups":[{"match_mode":"all","join_with_previous":"or","conditions":[{"field":"rating","op":"in","values":["1","6"]}]}]}""")]
     [InlineData("{not-json")]
     public void RejectsUnsupportedOrMalformedRules(string json)
     {
@@ -52,6 +53,7 @@ public sealed class ViewSmartGalleryRulesTests
             Rule("file_type", "contains", "jpeg"),
             Rule("orientation", "neq", "square"),
             Rule("duration", "gte", "12.5"),
+            Rule("rating", "in", values: ["0", "4", "5"]),
             Rule("captured_date", "lt", "2026-08-24"),
             Rule("people", "known"),
             Rule("place", "unknown"),

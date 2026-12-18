@@ -32,21 +32,32 @@ else
         <div class="view-atlas__map-shell">
             <ViewMap @key="@Workspace.BuiltInMapOnly" @ref="_map" Mode="atlas" Class="view-atlas__map" AriaLabel="@L["ViewPlacesPage_WorldMapOfAuthorizedPhoto"].Value"
                      Hotspots="@_atlas.Hotspots" ThumbnailUrl="HotspotThumbnail" JourneyEnabled="@_journey" ShowNavigation="false" OnHotspotSelected="SelectHotspotAsync" />
+            @if (_radius != "0" && !_showArea)
+            {
+                <span aria-hidden="true" class="view-atlas__target"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.CenterFocusStrong" /></span>
+            }
             <div class="view-atlas__toolbar" aria-label="@L["ViewPlacesPage_AtlasFilters"].Value">
-                <label class="view-atlas__search"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Search" /><AppNativeInput Type="search" Value="@_search" ValueChanged="SearchChangedAsync" Placeholder="@L["ViewPlacesPage_SearchPlacesCitiesOrRegions"].Value" AriaLabel="@L["ViewPlacesPage_SearchPlacesCitiesOrRegions2"].Value" /></label>
+                <label class="view-atlas__search"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Search" /><AppNativeInput Type="search" maxlength="200" Value="@_search" ValueChanged="SearchChangedAsync" Placeholder="@L["ViewPlacesPage_SearchPlacesCitiesOrRegions"].Value" AriaLabel="@L["ViewPlacesPage_SearchPlacesCitiesOrRegions2"].Value" /></label>
                 <AppSelect Options="@TimePresetOptions" Value="@TimePresetValue" ValueChanged="TimePresetChangedAsync" AriaLabel="@L["ViewPlacesPage_FilterPlacesByTime"].Value" />
                 <div class="view-atlas__types" role="group" aria-label="@L["Common_MediaType"].Value"><AppRowButton Bare Type="button" Class="@TypeClass(null)" OnClick="@(_ => SetMediaKindAsync(null))">@L["ApiKeys_AllKeysRevoked"]</AppRowButton><AppRowButton Bare Type="button" Class="@TypeClass("image")" OnClick="@(_ => SetMediaKindAsync("image"))">@L["Common_Photos"]</AppRowButton><AppRowButton Bare Type="button" Class="@TypeClass("video")" OnClick="@(_ => SetMediaKindAsync("video"))">@L["ViewPlacesPage_Videos"]</AppRowButton></div>
-                <AppRowButton Bare Type="button" Class="@($"view-atlas__filters-button{(_filtersOpen || _favoritesOnly ? " is-active" : string.Empty)}")" aria-expanded="@_filtersOpen" OnClick="@(_ => _filtersOpen = !_filtersOpen)"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Tune" />@L["Common_Filters"]</AppRowButton>
+                <AppRowButton Bare Type="button" Class="@($"view-atlas__filters-button{(_filtersOpen || _favoritesOnly || _area is not null ? " is-active" : string.Empty)}")" aria-expanded="@_filtersOpen" OnClick="@(_ => _filtersOpen = !_filtersOpen)"><AppMaterialIcon Icon="@AppMaterialIcons.Outlined.Tune" />@L["Common_Filters"]</AppRowButton>
             </div>
             @if (_filtersOpen)
             {
                 <section class="view-atlas__filter-sheet" aria-label="@L["ViewPlacesPage_PlacesFilters"].Value">
+                    <AppSelect Options="@AreaOptions" Value="@_radius" ValueChanged='@(value => _radius = value ?? "0")' AriaLabel="@L["ViewDiscovery_AreaMode"].Value" />
+                    <AppButton Label="@L["ViewDiscovery_SearchArea"].Value" StartIcon="@AppMaterialIcons.Outlined.Search" OnClick="SearchAreaAsync" />
+                    @if (_area is not null)
+                    {
+                        <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="ClearAreaAsync" Label="@L["ViewDiscovery_ClearArea"].Value" />
+                    }
                     <div class="view-atlas__check"><AppCheckbox Value="@_favoritesOnly" ValueChanged="FavoritesChangedAsync" Label="@L["ViewPlacesPage_FavoritesOnly"].Value" /><small>@L["ViewPlacesPage_ShowMappedMediaMarkedAs"]</small></div>
                     @if (_atlas.UnmappedAssetCount > 0) { <AppButton Label="@($"Without location ({_atlas.UnmappedAssetCount:N0})")" OnClick="ShowUnmappedAsync" /> }
                     @if (_favoritesOnly) { <AppButton ButtonStyle="AppButtonStyle.Text" OnClick="@(() => ClearAdvancedFiltersAsync())" Label="@L["Common_ClearFilters"].Value" /> }
                 </section>
             }
             <div class="view-atlas__compass" role="toolbar" aria-label="@L["ViewPlacesPage_MemoryCompass"].Value">
+                <AppIconButton Icon="@AppMaterialIcons.Outlined.Search" Tooltip="@L["ViewDiscovery_SearchArea"].Value" AriaLabel="@L["ViewDiscovery_SearchArea"].Value" OnClick="SearchAreaAsync" Class="@(_area is not null ? "is-active" : null)" />
                 <AppIconButton Icon="@AppMaterialIcons.Outlined.Add" Tooltip="@L["Common_ZoomIn"].Value" AriaLabel="@L["Common_ZoomIn"].Value" OnClick="ZoomInAsync" />
                 <AppIconButton Icon="@AppMaterialIcons.Outlined.Remove" Tooltip="@L["Common_ZoomOut"].Value" AriaLabel="@L["Common_ZoomOut"].Value" OnClick="ZoomOutAsync" />
                 <AppIconButton Icon="@AppMaterialIcons.Outlined.Public" Tooltip="@L["ViewPlacesPage_World"].Value" AriaLabel="@L["ViewPlacesPage_ShowTheWorld"].Value" OnClick="ResetWorldAsync" />
@@ -63,9 +74,9 @@ else
             </div>
         </div>
 
-        @if (_selectedHotspot is not null || _showUnmapped)
+        @if (_selectedHotspot is not null || _showUnmapped || _showArea)
         {
-            <ViewPlaceStoryPanel Title="@StoryTitle" Summary="@StorySummary" Hotspot="@_selectedHotspot" Items="@StoryItems" Loading="@_storyLoading"
+            <ViewPlaceStoryPanel OnSmartGallery="@SmartGalleryAction" OnClearArea="@ClearAreaAction" Title="@StoryTitle" Summary="@StorySummary" Hotspot="@_selectedHotspot" Items="@StoryItems" Loading="@_storyLoading"
                                  HasMore="@(_showUnmapped ? _unmappedCursor is not null : _placeMedia?.HasMore == true)" OnLoadMore="LoadMoreStoryAsync" ThumbnailUrl="@(item => AssetUrl(item, ViewMediaResourceKind.Thumbnail))" OnOpen="OpenItem" OnClose="CloseStoryAsync" />
         }
     </section>
@@ -114,7 +125,7 @@ else
     // The atlas histogram remains monthly and contextual while the selector controls
     // the calendar precision used by the range handles. This prevents Year mode from
     // collapsing a multi-year library into a handful of oversized bars.
-    private ViewAtlasQueryOptions AtlasQuery() => new(Workspace.ScopeKind, Workspace.ScopeProfileId, _search, _year, _mediaKind, _from, _to, _timelineResolution, _favoritesOnly);
+    private ViewAtlasQueryOptions AtlasQuery() => new(Workspace.ScopeKind, Workspace.ScopeProfileId, _search, _year, _mediaKind, _from, _to, _timelineResolution, _favoritesOnly, _area);
     private int _atlasRequest;
     private async Task LoadAtlasAsync()
     {
@@ -123,7 +134,8 @@ else
         var atlas = await ApiClient.GetViewAtlasAsync(AtlasQuery());
         if (request != _atlasRequest) return;
         _atlas = atlas; _loading = false;
-        if (_selectedHotspot is not null && _atlas is not null)
+        if (_showArea && _atlas is not null) await LoadStoryAsync();
+        else if (_selectedHotspot is not null && _atlas is not null)
         {
             var current = _atlas.Hotspots.FirstOrDefault(item => item.Key == _selectedHotspot.Key);
             if (current is null) CloseStory(); else { _selectedHotspot = current; await LoadStoryAsync(); }
@@ -147,13 +159,62 @@ else
     private async Task BuiltInMapChangedAsync(bool builtInOnly) { if (!await Workspace.SetBuiltInMapOnlyAsync(builtInOnly)) Ribbon.Add(L["ViewPlacesPage_MapChoiceFailed"].Value, AppSeverity.Error); StateHasChanged(); }
     private string TimePresetValue => _year?.ToString() ?? string.Empty;
     private string TypeClass(string? kind) => string.Equals(_mediaKind, kind, StringComparison.Ordinal) ? "is-active" : string.Empty;
-    private async Task SelectHotspotAsync(string key) { _selectedHotspot = _atlas?.Hotspots.FirstOrDefault(item => item.Key == key); _showUnmapped = false; await LoadStoryAsync(); if (_map is not null) await _map.ResizeAsync(); }
+    private string? _area;
+    private string _radius = "0";
+    private bool _showArea;
+    private string? StoryKey => _showArea ? "all-mapped" : _selectedHotspot?.Key;
+    private IReadOnlyList<AppSelectOption> AreaOptions =>
+    [
+        new("0", L["ViewDiscovery_MapBounds"].Value),
+        .. new[] { "1", "5", "10", "25", "50", "100", "250", "500", "1000" }
+            .Select(km => new AppSelectOption(km, L["ViewDiscovery_Radius", km].Value))
+    ];
+
+    private async Task SearchAreaAsync()
+    {
+        var area = _map is null ? null : await _map.ReadAreaAsync(int.Parse(_radius, System.Globalization.CultureInfo.InvariantCulture));
+        if (area is null)
+        {
+            Ribbon.Add(L["ViewDiscovery_NotReady"].Value, AppSeverity.Warning);
+            return;
+        }
+        CloseStory();
+        _filtersOpen = false;
+        _area = area;
+        _showArea = true;
+        await LoadAtlasAsync();
+        if (_map is not null) await _map.ResizeAsync();
+    }
+
+    private async Task ClearAreaAsync()
+    {
+        _area = null;
+        _radius = "0";
+        _filtersOpen = false;
+        await CloseStoryAsync();
+        await LoadAtlasAsync();
+    }
+
+    private EventCallback ClearAreaAction => _area is null ? default : EventCallback.Factory.Create(this, ClearAreaAsync);
+    private EventCallback SmartGalleryAction => !_loading && EditorHost.CanEdit && Workspace.ScopeKind == ViewScopeKind.Mine && !_showUnmapped
+        ? EventCallback.Factory.Create(this, CreateFromPlaceAsync) : default;
+
+    private async Task CreateFromPlaceAsync()
+    {
+        var seed = ViewDiscoveryRules.ForAtlas(AtlasQuery(), _selectedHotspot);
+        if (await EditorHost.OpenGalleryAsync(null, newSmart: true, seed: seed) && (await EditorHost.WhenClosedAsync()).CreatedGalleryId.HasValue)
+        {
+            await Workspace.LoadGalleriesAsync(force: true);
+        }
+    }
+
+    private async Task SelectHotspotAsync(string key) { _showArea = false; _selectedHotspot = _atlas?.Hotspots.FirstOrDefault(item => item.Key == key); _showUnmapped = false; await LoadStoryAsync(); if (_map is not null) await _map.ResizeAsync(); }
     private int _storyVersion;
-    private async Task LoadStoryAsync() { if (_selectedHotspot is null) return; var version = ++_storyVersion; _storyLoading = true; var page = await ApiClient.GetViewPlaceMediaAsync(_selectedHotspot.Key, AtlasQuery()); if (version != _storyVersion) return; _placeMedia = page; _storyLoading = false; _selected.Clear(); _selectionAnchor = null; }
+    private async Task LoadStoryAsync() { if (StoryKey is not { } key) return; var version = ++_storyVersion; _storyLoading = true; var page = await ApiClient.GetViewPlaceMediaAsync(key, AtlasQuery()); if (version != _storyVersion) return; _placeMedia = page; _storyLoading = false; _selected.Clear(); _selectionAnchor = null; }
     private async Task ShowUnmappedAsync()
     {
         var version = ++_storyVersion;
-        _selectedHotspot = null; _placeMedia = null; _showUnmapped = true; _storyLoading = true;
+        _showArea = false; _selectedHotspot = null; _placeMedia = null; _showUnmapped = true; _storyLoading = true;
         var page = await ApiClient.GetViewAssetsAsync(UnmappedQuery());
         if (version != _storyVersion) return;
         _unmapped = page?.Items ?? [];
@@ -177,20 +238,23 @@ else
                 if (version != _storyVersion) return;
                 if (page is not null) { _unmapped = [.. _unmapped, .. page.Items]; _unmappedCursor = page.NextCursor; }
             }
-            else if (_selectedHotspot is not null && _placeMedia?.HasMore == true)
+            else if (StoryKey is { } key && _placeMedia?.HasMore == true)
             {
-                var page = await ApiClient.GetViewPlaceMediaAsync(_selectedHotspot.Key, AtlasQuery(), _placeMedia.Items.Count);
+                var page = await ApiClient.GetViewPlaceMediaAsync(key, AtlasQuery(), _placeMedia.Items.Count);
                 if (version != _storyVersion) return;
                 if (page is not null) _placeMedia = page with { Items = [.. _placeMedia.Items, .. page.Items] };
             }
         }
         finally { if (version == _storyVersion) _storyLoading = false; }
     }
-    private void CloseStory() { ++_storyVersion; _storyLoading = false; _selectedHotspot = null; _placeMedia = null; _showUnmapped = false; _unmapped = []; _unmappedCursor = null; _selected.Clear(); }
+    private void CloseStory() { _showArea = false; ++_storyVersion; _storyLoading = false; _selectedHotspot = null; _placeMedia = null; _showUnmapped = false; _unmapped = []; _unmappedCursor = null; _selected.Clear(); }
     private async Task CloseStoryAsync() { CloseStory(); if (_map is not null) { await InvokeAsync(StateHasChanged); await _map.ResizeAsync(); } }
     private IReadOnlyList<LocalAssetDto> StoryItems => _showUnmapped ? _unmapped : _placeMedia?.Items ?? [];
-    private string StoryTitle => _showUnmapped ? L["ViewPlacesPage_WithoutLocation"].Value : _selectedHotspot?.Name ?? L["ViewPlacesPage_PlaceStory"].Value;
-    private string StorySummary => _showUnmapped ? $"{StoryItems.Count:N0} loaded · open an item to add a precise location" : _selectedHotspot is null ? string.Empty : $"{_selectedHotspot.AssetCount:N0} {(_selectedHotspot.AssetCount == 1 ? "item" : "items")} · {(_selectedHotspot.EarliestAt.Year == _selectedHotspot.LatestAt.Year ? _selectedHotspot.EarliestAt.ToString("yyyy") : $"{_selectedHotspot.EarliestAt:yyyy}–{_selectedHotspot.LatestAt:yyyy}")}";
+    private string AreaTitle => _area is not null && ViewMapArea.Parse(_area) is ViewMapArea.Circle circle
+        ? L["ViewDiscovery_Radius", circle.Kilometers].Value
+        : L["ViewDiscovery_AreaTitle"].Value;
+    private string StoryTitle => _showArea ? AreaTitle : _showUnmapped ? L["ViewPlacesPage_WithoutLocation"].Value : _selectedHotspot?.Name ?? L["ViewPlacesPage_PlaceStory"].Value;
+    private string StorySummary => _showArea ? L["ViewDiscovery_AreaSummary", _atlas?.MappedAssetCount ?? 0].Value : _showUnmapped ? $"{StoryItems.Count:N0} loaded · open an item to add a precise location" : _selectedHotspot is null ? string.Empty : $"{_selectedHotspot.AssetCount:N0} {(_selectedHotspot.AssetCount == 1 ? "item" : "items")} · {(_selectedHotspot.EarliestAt.Year == _selectedHotspot.LatestAt.Year ? _selectedHotspot.EarliestAt.ToString("yyyy") : $"{_selectedHotspot.EarliestAt:yyyy}–{_selectedHotspot.LatestAt:yyyy}")}";
     private string UnmappedTooltip => $"{(_atlas?.UnmappedAssetCount ?? 0):N0} media items have no usable GPS coordinates. Open them to add a location.";
     private Task ResetWorldAsync() => _map?.ResetWorldAsync() ?? Task.CompletedTask;
     private Task FitMemoriesAsync() => _map?.FitHotspotsAsync() ?? Task.CompletedTask;
@@ -204,10 +268,17 @@ else
     private async Task FavoritesChangedAsync(bool value) { _favoritesOnly = value; await LoadAtlasAsync(); }
     private async Task ClearAdvancedFiltersAsync() { _favoritesOnly = false; await LoadAtlasAsync(); }
     private string HotspotThumbnail(ViewAtlasHotspotDto hotspot) => _profileId.HasValue ? GrantUrl(hotspot.RepresentativeLibraryId, hotspot.RepresentativeAssetId, ViewMediaResourceKind.Thumbnail, ViewMediaResourceRole.Primary, Workspace.ScopeKind, Workspace.ScopeProfileId) : string.Empty;
-    public void Dispose() => Workspace.ScopeChanged -= ScopeSwitchedAsync;
+    public void Dispose()
+    {
+        Workspace.ScopeChanged -= ScopeSwitchedAsync;
+        _searchCts?.Cancel();
+        _searchCts?.Dispose();
+        ++_atlasRequest;
+        ++_storyVersion;
+    }
     private async Task ScopeSwitchedAsync()
     {
-        await InvokeAsync(async () => { _grants.Clear(); CloseStory(); _active = null; _atlas = null; await LoadAtlasAsync(); StateHasChanged(); });
+        await InvokeAsync(async () => { _grants.Clear(); _area = null; _radius = "0"; CloseStory(); _active = null; _atlas = null; await LoadAtlasAsync(); StateHasChanged(); });
     }
     private void OpenItem(LocalAssetDto item) => _active = item;
     private void CloseViewer() => _active = null;

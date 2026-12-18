@@ -260,6 +260,28 @@ public sealed class DevicesPageTests : AsyncBunitContext
         Assert.Null(phone.QuerySelector("select"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BackupCountsExcludeSkippedItemsAndExpireIndependentlyOfPlayback(bool stale)
+    {
+        var cut = Render<DeviceBackupStatus>(parameters => parameters.Add(component => component.Device, new ManagedClientDeviceDto
+        {
+            BackupConfirmed = true,
+            LastSeenAt = DateTimeOffset.UtcNow,
+            BackupQueue = new DeviceBackupQueueDto(42, 7, 0, 1, "running", DateTimeOffset.UtcNow.AddMinutes(stale ? -30 : 0)),
+        }));
+        if (stale)
+        {
+            Assert.Contains("No recent update", cut.Markup, StringComparison.Ordinal);
+            Assert.Empty(cut.FindAll("[role='progressbar']"));
+            return;
+        }
+        Assert.Contains("42 of 50 verified", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("1 skipped", cut.Markup, StringComparison.Ordinal);
+        Assert.Single(cut.FindAll("[role='progressbar']"));
+    }
+
     [Fact]
     public void StaleReportsDoNotShowLiveProgressOrClaimTheWholeBackupFinished()
     {

@@ -53,6 +53,7 @@ class ViewBackupTest {
 
     @Test fun nativeRoutesUseV1AndEscapeSegments() {
         assertEquals("/api/v1/view/backup", ClientRoutes.VIEW_BACKUP)
+        assertEquals("/api/v1/view/backup/progress", ClientRoutes.VIEW_BACKUP_PROGRESS)
         assertEquals("/api/v1/view/transfers/a%2Fb?offset=8", ClientRoutes.viewChunk("a/b", 8))
         assertEquals("/api/v1/view/transfers/a/complete", ClientRoutes.viewComplete("a"))
     }
@@ -62,5 +63,31 @@ class ViewBackupTest {
         assertFalse(PhotoScopes.requestedForPhone("read", true, false).contains("view.upload"))
         assertFalse(PhotoScopes.requestedForPhone("read", false, true).contains("view.upload"))
         assertTrue(PhotoScopes.requestedForPhone("read", true, true).contains("view.upload"))
+    }
+
+    @Test fun progressOnlyIncludesAssignmentAndAggregateCounts() {
+        val body = BackupReport(42, 3, 2, 1, "retry").body("alex", 7)
+        assertEquals(
+            setOf("profile_id", "revision", "verified", "pending", "failed", "skipped", "state"),
+            body.keys().asSequence().toSet(),
+        )
+        assertEquals("alex", body.getString("profile_id"))
+        assertEquals(7L, body.getLong("revision"))
+        assertEquals(42, body.getInt("verified"))
+        assertEquals(3, body.getInt("pending"))
+        assertEquals(2, body.getInt("failed"))
+        assertEquals(1, body.getInt("skipped"))
+        assertEquals("retry", body.getString("state"))
+    }
+
+    @Test fun onlyCompanionTransfersIdentifyAPrimaryDigest() {
+        val primary = "a".repeat(64)
+        val secondary = "b".repeat(64)
+        assertFalse(backupOriginalBody("IMG.jpg", 30, primary, "alex", 4, null).has("companion_of"))
+        val body = backupOriginalBody("IMG.dng", 55, secondary, "alex", 4, primary)
+        assertEquals(primary, body.getString("companion_of"))
+        assertEquals(secondary, body.getString("sha256"))
+        assertEquals("alex", body.getString("profile_id"))
+        assertEquals(4L, body.getLong("revision"))
     }
 }

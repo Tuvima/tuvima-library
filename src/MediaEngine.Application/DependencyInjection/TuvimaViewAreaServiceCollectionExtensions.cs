@@ -21,6 +21,7 @@ public static class TuvimaViewAreaServiceCollectionExtensions
         services.AddSingleton<ViewDocumentRuleService>();
         services.AddScoped<ViewDocumentBulkService>();
         services.AddScoped<ViewItemsEditService>();
+        services.AddScoped<ViewPhotoGroupService>();
         services.AddScoped<ViewLibraryCapacityService>();
         services.AddScoped<ViewScopeService>();
         services.AddScoped<ViewAssetListingService>();

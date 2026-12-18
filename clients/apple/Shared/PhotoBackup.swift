@@ -53,6 +53,51 @@ public struct PhotoBackupOptions: Codable, Equatable, Sendable {
     }
 }
 
+/// In the journal, each dismissal belongs to one assignment and one revision of a logical asset.
+/// Store only opaque revision keys. Neither a dismissal nor a retry creates a verification receipt.
+public struct PhotoBackupQueue: Codable, Equatable, Sendable {
+    public private(set) var skipped: [String] = []
+
+    public init() {}
+
+    public mutating func skip(_ key: String) {
+        guard !skipped.contains(key) else { return }
+        skipped.append(key)
+    }
+
+    public mutating func restore(all: Bool) {
+        if all { skipped.removeAll() }
+        else { _ = skipped.popLast() }
+    }
+
+    /// Changing an original creates a new key. Disappearances, completed uploads and
+    /// permission changes must not leave ghost entries in an otherwise empty queue.
+    public mutating func reconcile(outstanding: Set<String>) {
+        skipped.removeAll { !outstanding.contains($0) }
+    }
+}
+
+/// Dashboard receives logical counts and the coarse reason for waiting, never Photos identifiers.
+public struct PhotoBackupProgress: Equatable, Sendable {
+    public enum State: String, Sendable {
+        case running, idle, paused, offline, wifi, power, permission, storage, retry
+    }
+
+    public let verified: Int
+    public let pending: Int
+    public let failed: Int
+    public let skipped: Int
+    public let state: State
+
+    public init(total: Int, verified: Int, failed: Int, skipped: Int, state: State) {
+        self.verified = verified
+        self.skipped = skipped
+        self.failed = failed
+        self.pending = max(0, total - verified - skipped - failed)
+        self.state = state
+    }
+}
+
 public struct PhotoTransfer: Decodable, Sendable {
     public struct Result: Decodable, Sendable {
         public let itemId: UUID
@@ -68,7 +113,8 @@ public struct PhotoTransfer: Decodable, Sendable {
     public static let chunkSize = 4 * 1024 * 1024
 
     /// Trust only an acknowledged byte boundary, even if URLSession reports success.
-    public func validate(size: Int64, digest: String, session: UUID? = nil, expected: Int64? = nil) throws {
+    public func validate(size: Int64, digest: String, session: UUID? = nil, expected: Int64? = nil,
+                         parentItem: UUID? = nil) throws {
         guard size > 0, (0...size).contains(offset),
               session == nil || id == session,
               expected == nil || expected == offset,
@@ -76,6 +122,7 @@ public struct PhotoTransfer: Decodable, Sendable {
         if let result {
             guard offset == size, digest.utf8.count == 64, sha256 == digest,
                   ["filed", "duplicate"].contains(result.outcome),
+                  parentItem == nil || parentItem == result.itemId,
                   result.itemId.uuidString != "00000000-0000-0000-0000-000000000000"
             else { throw URLError(.badServerResponse) }
         }
@@ -107,14 +154,29 @@ extension TuvimaAPIClient {
         return try await send(request, authenticated: true, keys: .convertFromSnakeCase)
     }
 
+    public func reportBackup(_ progress: PhotoBackupProgress, binding: PhotoBackupBinding) async throws {
+        guard origin == binding.origin else { throw TuvimaClientError.invalidServer }
+        var request = URLRequest(url: try resolve(Self.backupPath + "/progress"))
+        request.httpMethod = "PUT"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "profile_id": binding.owner.uuidString, "revision": binding.revision,
+            "verified": progress.verified, "pending": progress.pending, "failed": progress.failed,
+            "skipped": progress.skipped, "state": progress.state.rawValue,
+        ] as [String: Any])
+        _ = try await sendRaw(request, authenticated: true)
+    }
+
     public func resumeBackup(
-        binding: PhotoBackupBinding, name: String, size: Int64, sha256: String
+        binding: PhotoBackupBinding, name: String, size: Int64, sha256: String, companionOf: String? = nil
     ) async throws -> PhotoTransfer {
         guard origin == binding.origin else { throw TuvimaClientError.invalidServer }
-        return try await post(Self.transfersPath, json: [
+        var body: [String: Any] = [
             "file_name": name, "total_bytes": size, "sha256": sha256,
             "revision": binding.revision, "profile_id": binding.owner.uuidString,
-        ], keys: .convertFromSnakeCase)
+        ]
+        if let companionOf { body["companion_of"] = companionOf }
+        return try await post(Self.transfersPath, json: body, keys: .convertFromSnakeCase)
     }
 
     public func backupChunkRequest(_ transfer: PhotoTransfer, wifiOnly: Bool) async throws -> URLRequest {

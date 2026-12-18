@@ -25,6 +25,8 @@
     [Parameter, EditorRequired] public List<string> Ranges { get; set; } = default!;
     [Parameter] public IReadOnlyList<ViewFilterChoice> People { get; set; } = [];
     [Parameter] public IReadOnlyList<ViewFilterChoice> TagChoices { get; set; } = [];
+    [Parameter] public List<string> Ratings { get; set; } = [];
+    [Parameter] public bool IncludeRatings { get; set; }
     [Parameter] public bool IncludePhotos { get; set; }
     [Parameter] public EventCallback OnChanged { get; set; }
     private string? _open;
@@ -40,6 +42,10 @@
             if (TagChoices.Count > 0 || Tags.Count > 0)
                 yield return new("tags", L["Common_Tags"], AppMaterialIcons.Outlined.LocalOffer,
                     Tags.Select(id => id.ToString("D")).ToList(), TagChoices.ToDictionary(x => x.Id.ToString("D"), x => x.Text));
+            if (IncludeRatings)
+                yield return new("rating", L["ViewEdit_Rating"], AppMaterialIcons.Outlined.Star, Ratings,
+                    Enumerable.Range(0, 6).ToDictionary(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        n => n switch { 0 => L["ViewEdit_Unrated"].Value, 1 => L["ViewEdit_OneStar"].Value, _ => L["ViewEdit_Stars", n].Value }));
             if (IncludePhotos)
                 yield return new("range", L["View_DynamicRange"], AppMaterialIcons.Outlined.PhotoLibrary, Ranges,
                     new() { ["hdr"] = "HDR", ["sdr"] = "SDR", ["unknown"] = L["View_RangeUnknown"].Value });
@@ -58,7 +64,12 @@
 
     private Task SelectAsync(string key, IReadOnlyList<string> selected)
     {
-        if (key == "range")
+        if (key == "rating")
+        {
+            Ratings.Clear();
+            Ratings.AddRange(selected);
+        }
+        else if (key == "range")
         {
             Ranges.Clear();
             Ranges.AddRange(selected);
@@ -75,6 +86,7 @@
     private Task ClearAsync()
     {
         Ranges.Clear();
+        Ratings.Clear();
         Tags.Clear();
         AddedBy.Clear();
         return OnChanged.InvokeAsync();

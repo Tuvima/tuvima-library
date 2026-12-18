@@ -88,7 +88,8 @@ public sealed class ViewLibraryService(
             [".ogg"] = new(LocalAssetMediaKinds.Audio, "audio/ogg"),
             [".opus"] = new(LocalAssetMediaKinds.Audio, "audio/opus"),
             [".aiff"] = new(LocalAssetMediaKinds.Audio, "audio/aiff"),
-            // XMP files are indexed only as companions to an adjacent RAW set.
+            // Edit metadata is never a standalone timeline item.
+            [".aae"] = new(LocalAssetMediaKinds.Other, "application/octet-stream"),
             [".xmp"] = new(LocalAssetMediaKinds.Other, "application/rdf+xml"),
         };
 
@@ -306,7 +307,7 @@ public sealed class ViewLibraryService(
         var directory = Path.GetDirectoryName(fullPath)
             ?? throw new InvalidDataException("The local asset directory could not be resolved.");
         var uploadedGroupKey = GetCompoundGroupKey(uploaded);
-        var candidates = Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly)
+        var candidates = Directory.EnumerateFiles(directory, "*", new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false })
             .Select(TryCreateCandidate)
             .Where(candidate => candidate is not null)
             .Cast<FileCandidate>()
@@ -812,6 +813,11 @@ public sealed class ViewLibraryService(
                      .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase))
         {
             var members = stemGroup.OrderBy(candidate => candidate.Path, StringComparer.OrdinalIgnoreCase).ToList();
+            // A phone sends resources independently. Match its versioned companions to
+            // the exact stored primary name, even after a restart or a full rescan.
+            var attached = members.Where(member => CompanionParent(member.Path) != null).ToList();
+            members.RemoveAll(attached.Contains);
+            var start = result.Count;
             var consumed = new HashSet<FileCandidate>();
 
             var images = members.Where(candidate =>
@@ -859,7 +865,7 @@ public sealed class ViewLibraryService(
 
             foreach (var candidate in members.Where(candidate => !consumed.Contains(candidate)))
             {
-                if (candidate.Extension == ".xmp")
+                if (candidate.Extension is ".xmp" or ".aae")
                 {
                     continue;
                 }
@@ -867,13 +873,44 @@ public sealed class ViewLibraryService(
                 result.Add(new AssetGroup(candidate,
                     [new AssetMember(candidate, LocalAssetFileRoles.Primary)]));
             }
+
+            // Preserve conventional Live Photo and RAW sets when attaching extra resources.
+            for (var i = start; attached.Count > 0 && i < result.Count; i++)
+            {
+                var group = result[i];
+                var parts = attached.Where(part => group.Files.Any(file => file.Candidate.Path == CompanionParent(part.Path)))
+                    .Select(part => new AssetMember(part, CompanionRole(part.Extension)!));
+                result[i] = group with { Files = [.. group.Files, .. parts] };
+            }
         }
 
         return result;
     }
 
-    private static string GetCompoundGroupKey(FileCandidate candidate) =>
-        Path.Combine(Path.GetDirectoryName(candidate.Path) ?? string.Empty, Path.GetFileNameWithoutExtension(candidate.Path));
+    internal static string? CompanionRole(string extension) => extension switch
+    {
+        ".xmp" or ".aae" => LocalAssetFileRoles.Sidecar,
+        ".mov" or ".mp4" => LocalAssetFileRoles.LivePhotoVideo,
+        ".jpg" or ".jpeg" or ".heic" or ".heif" => LocalAssetFileRoles.Jpeg,
+        _ when RawExtensions.Contains(extension) => LocalAssetFileRoles.Raw,
+        _ => null,
+    };
+
+    internal static string? CompanionParent(string path)
+    {
+        var marker = path.LastIndexOf(".tvpart-", StringComparison.Ordinal);
+        if (marker < 0 || path.LastIndexOf('.') != marker + 24 ||
+            !path.Substring(marker + 8, 16).All(char.IsAsciiHexDigitLower) ||
+            CompanionRole(Path.GetExtension(path).ToLowerInvariant()) is null)
+        {
+            return null;
+        }
+        var parent = path[..marker];
+        return OwnKindOfFileName(parent) == ViewContentKinds.Photos ? parent : null;
+    }
+
+    internal static string CompoundKey(string path) => Path.ChangeExtension(CompanionParent(path) ?? path, null);
+    private static string GetCompoundGroupKey(FileCandidate candidate) => CompoundKey(candidate.Path);
 
     // A Live Photo is a picture and a short video that share one name.
     private static bool IsLivePhotoPair(FileCandidate image, FileCandidate motion) =>

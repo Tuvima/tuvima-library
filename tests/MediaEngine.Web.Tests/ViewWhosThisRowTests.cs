@@ -20,6 +20,22 @@ public sealed class ViewWhosThisRowTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task ReviewingAnUnnamedGroupDoesNotOpenTheNamingFlow()
+    {
+        ViewFaceGroupDto? reviewed = null;
+        var unknown = new ViewFaceGroupDto(Guid.NewGuid(), null, false, 3, 3, Guid.NewGuid(), []);
+        var cut = Render<ViewWhosThisRow>(parameters => parameters
+            .Add(row => row.Groups, [unknown])
+            .Add(row => row.ProfileId, Profile)
+            .Add(row => row.ReviewLabel, "Review faces")
+            .Add(row => row.OnReview, EventCallback.Factory.Create<ViewFaceGroupDto>(this, group => reviewed = group))
+            .Add(row => row.OnOpen, EventCallback.Factory.Create<ViewFaceGroupDto>(this, _ => Assert.Fail("Unexpected naming flow."))));
+
+        await cut.FindAll("button").Single(button => button.TextContent.Contains("Review faces", StringComparison.Ordinal)).ClickAsync(new());
+        Assert.Equal(unknown, reviewed);
+    }
+
+    [Fact]
     public void NoGroups_ShowsNothing()
     {
         var cut = Render<ViewWhosThisRow>(parameters => parameters.Add(row => row.Groups, []).Add(row => row.ProfileId, Profile));

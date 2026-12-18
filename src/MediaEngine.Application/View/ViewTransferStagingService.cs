@@ -77,6 +77,7 @@ public sealed class ViewTransferStagingService(TuvimaDataPaths paths, TimeProvid
 
     internal static bool Valid(ViewTransferRequest input) =>
         input.TotalBytes is > 0 and <= 4L * 1024 * 1024 * 1024 &&
+        (input.CompanionOf is null || (input.CompanionOf is { Length: 64 } parent && parent.All(char.IsAsciiHexDigitLower) && parent != input.Sha256)) &&
         input.Sha256 is { Length: 64 } hash && hash.All(char.IsAsciiHexDigitLower) &&
         !string.IsNullOrWhiteSpace(input.FileName) && input.FileName.Length <= 255 &&
         !input.FileName.Any(char.IsControl) && input.FileName.IndexOfAny(['/', '\\', ':']) < 0;
@@ -229,7 +230,13 @@ public sealed class ViewTransferStagingService(TuvimaDataPaths paths, TimeProvid
             var result = await commit(request, () => File.OpenRead(file));
             if (!result.IsOk)
             {
-                if (result.Kind == ViewOutcomeKind.Unprocessable)
+                if (request.CompanionOf != null && result.Kind == ViewOutcomeKind.Conflict)
+                {
+                    // A missing primary requires a new session. Release the staging quota.
+                    File.Delete(file);
+                    File.Delete(meta);
+                }
+                else if (result.Kind == ViewOutcomeKind.Unprocessable)
                 {
                     await SaveAsync(meta, ticket with { Rejection = result.Detail ?? "Rejected." }, CancellationToken.None);
                     File.Delete(file);

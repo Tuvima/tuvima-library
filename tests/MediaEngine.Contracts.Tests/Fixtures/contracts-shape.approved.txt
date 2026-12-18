@@ -1058,6 +1058,14 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Device
   ExpiresIn: System.Int32 | nullability=not-null | accessors=get,init
   Interval: System.Int32 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.DeviceBackupQueueDto
+  Verified: System.Int32 | nullability=not-null | accessors=get,init
+  Pending: System.Int32 | nullability=not-null | accessors=get,init
+  Failed: System.Int32 | nullability=not-null | accessors=get,init
+  Skipped: System.Int32 | nullability=not-null | accessors=get,init
+  State: System.String | nullability=not-null | accessors=get,init
+  ReportedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.DeviceProfileDto
   ProfileId: System.Guid | nullability=not-null | accessors=get,init
   DisplayName: System.String | nullability=not-null | accessors=get,init
@@ -1190,6 +1198,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Manage
   BackupRevision: System.Int64 | nullability=not-null | accessors=get,init
   BackupLastVerifiedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
   BackupCapable: System.Boolean | nullability=not-null | accessors=get,init
+  BackupQueue: MediaEngine.Contracts.Authentication.DeviceBackupQueueDto | nullability=nullable | accessors=get,init
   BackupStatus: System.String | nullability=nullable | accessors=get,init
   BackupProfileId: System.Guid? | nullability=nullable | accessors=get,init
   HouseholdId: System.Guid? | nullability=nullable | accessors=get,init
@@ -5708,6 +5717,15 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.BackupChoice
   Revision: System.Int64 | nullability=not-null | accessors=get,init
   Pin: System.String | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.BackupProgressRequest
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+  Verified: System.Int32 | nullability=not-null | accessors=get,init
+  Pending: System.Int32 | nullability=not-null | accessors=get,init
+  Failed: System.Int32 | nullability=not-null | accessors=get,init
+  Skipped: System.Int32 | nullability=not-null | accessors=get,init
+  State: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.CreateViewSourceRequest
   Name: System.String | nullability=not-null | accessors=get,init
   StorageMode: System.String | nullability=not-null | accessors=get,init
@@ -5808,6 +5826,9 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.LocalAssetDt
   FileMissing: System.Boolean | nullability=not-null | accessors=get,init
   PartMissing: System.Boolean | nullability=not-null | accessors=get,init
   PhotoRange: MediaEngine.Contracts.LocalAssets.PhotoRangeFacts | nullability=nullable | accessors=get,init
+  Rating: System.Int32 | nullability=not-null | accessors=get,init
+  StackId: System.Guid? | nullability=nullable | accessors=get,init
+  StackSize: System.Int32 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.LocalAssetFileDto
   Id: System.Guid | nullability=not-null | accessors=get,init
@@ -6215,6 +6236,12 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewEditorLi
   InlineItems: System.Int32 | nullability=not-null | accessors=get,init
   PageSize: System.Int32 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewExpectedDetails
+  Rating: System.Int32? | nullability=nullable | accessors=get,init
+  Description: System.String | nullability=nullable | accessors=get,init
+  CapturedAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
+  Location: MediaEngine.Contracts.LocalAssets.UpdateLocalAssetLocationRequest | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewFaceBoxDto
   FaceId: System.Guid | nullability=not-null | accessors=get,init
   ItemId: System.Guid | nullability=not-null | accessors=get,init
@@ -6408,6 +6435,9 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewItemsEdi
   GalleryRemoveIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=nullable | accessors=get,init
   CreateGalleryName: System.String | nullability=nullable | accessors=get,init
   Document: MediaEngine.Contracts.LocalAssets.ViewItemsDocumentEdit | nullability=nullable | accessors=get,init
+  Rating: System.Int32? | nullability=nullable | accessors=get,init
+  GroupCaption: System.String | nullability=nullable | accessors=get,init
+  ExpectedDetails: MediaEngine.Contracts.LocalAssets.ViewExpectedDetails | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewItemsEditResultDto
   Saved: System.Boolean | nullability=not-null | accessors=get,init
@@ -6417,6 +6447,7 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewItemsEdi
   Message: System.String | nullability=nullable | accessors=get,init
   CreatedGalleryId: System.Guid? | nullability=nullable | accessors=get,init
   DayMoves: System.Int32 | nullability=not-null | accessors=get,init
+  UndoDetails: MediaEngine.Contracts.LocalAssets.ViewItemsEditSetRequest | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewItemsEditSetRequest
   Edits: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.LocalAssets.ViewItemsEditRequest> | nullability=not-null | accessors=get,init
@@ -6495,6 +6526,22 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewPersonal
   Sources: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.LocalAssets.ViewSourceAdminDto> | nullability=not-null | accessors=get,init
   Devices: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.LocalAssets.ViewDeviceAdminDto> | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewPhotoGroupChange
+  Action: System.String | nullability=not-null | accessors=get,init
+  Items: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+  StackId: System.Guid? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewPhotoGroupDto
+  StackId: System.Guid? | nullability=nullable | accessors=get,init
+  SameOriginal: System.Boolean | nullability=not-null | accessors=get,init
+  Members: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.LocalAssets.ViewPhotoGroupMemberDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewPhotoGroupMemberDto
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  LibraryId: System.Guid | nullability=not-null | accessors=get,init
+  FileName: System.String | nullability=not-null | accessors=get,init
+  ByteSize: System.Int64 | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewPhotoViewDto
   Id: System.Int64 | nullability=not-null | accessors=get,init
   ViewedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
@@ -6545,6 +6592,12 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewPreferen
   ScopeProfileId: System.Guid? | nullability=nullable | accessors=get,init
   TimelineDensity: MediaEngine.Domain.PersonalMedia.ViewTimelineDensity | nullability=not-null | accessors=get,init
   ViewerInfoOpen: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewReassignFacesRequest
+  FaceIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=not-null | accessors=get,init
+  IntoPersonId: System.Guid? | nullability=nullable | accessors=get,init
+  NewName: System.String | nullability=nullable | accessors=get,init
+  RemoveLabel: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewRecognizePeopleDto
   Recognize: System.Boolean | nullability=not-null | accessors=get,init
@@ -6745,6 +6798,7 @@ MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewTransfer
   Sha256: System.String | nullability=not-null | accessors=get,init
   Revision: System.Int64 | nullability=not-null | accessors=get,init
   ProfileId: System.Guid? | nullability=nullable | accessors=get,init
+  CompanionOf: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.LocalAssets.MediaEngine.Contracts.LocalAssets.ViewTrashEmptyConflictDto
   Message: System.String | nullability=not-null | accessors=get,init

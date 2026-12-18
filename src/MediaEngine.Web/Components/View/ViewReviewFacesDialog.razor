@@ -1,0 +1,117 @@
+@namespace MediaEngine.Web.Components.View
+@using MediaEngine.Contracts.LocalAssets
+@inject IEngineApiClient ApiClient
+@inject IStringLocalizer<SharedStrings> L
+
+<AppDialogShell Framed Title="@L["ViewPeople_ReviewTitle", Group.Name ?? ViewPeopleText.WhosThis].Value" Size="Medium" OnClose="OnClose">
+    <ChildContent>
+        <p class="view-face-hint">@L["ViewPeople_ReviewHint"]</p>
+        @if (_loadFailed)
+        {
+            <AppErrorState Title="@L["Common_PhotosCouldNotBeLoaded"].Value" Retry="LoadMoreAsync" />
+        }
+        <ul class="view-face-grid">
+            @foreach (var (index, id) in _faces.Index())
+            {
+                var selected = _selected.Contains(id);
+                <li @key="id">
+                    <AppRowButton Class="@("view-face-tile view-face-tile--check" + (selected ? " view-face-tile--on" : string.Empty))"
+                                  AriaLabel="@L["ViewPeople_ReviewFace", index + 1].Value" aria-pressed="@(selected ? "true" : "false")"
+                                  OnClick="@(_ => Toggle(id))">
+                        <ViewFaceImage FaceId="@id" ProfileId="@ProfileId" />
+                    </AppRowButton>
+                </li>
+            }
+        </ul>
+        @if (_more && !_loadFailed)
+        {
+            <AppButton Label="@L["Common_LoadMore"].Value" Disabled="_busy" OnClick="LoadMoreAsync" />
+        }
+        @if (_selected.Count == 500)
+        {
+            <AppAlert Tone="AppUiTone.Info">@L["ViewPeople_ReviewLimit"]</AppAlert>
+        }
+        <AppSelect Label="@L["ViewPeople_ReviewMove"].Value" Options="@Options" Value="@_destination" Disabled="_busy"
+                   ValueChanged="@(value => _destination = value ?? NewPerson)" />
+        @if (_destination == NewPerson)
+        {
+            <AppTextField Label="@ViewPeopleText.NameLabel" Value="@_name" ValueChanged="@(value => _name = value ?? string.Empty)" MaxLength="120" />
+        }
+        @if (_failed)
+        {
+            <AppAlert Tone="AppUiTone.Error">@L["ViewPeople_ReviewConflict"]</AppAlert>
+        }
+    </ChildContent>
+    <FooterContent>
+        <small role="status">@L["ViewPeople_ReviewCount", _selected.Count]</small>
+        <AppButton Label="@L["ViewPeople_ReviewCover"].Value" Disabled="@(_busy || _selected.Count != 1)" OnClick="@(() => ApplyAsync(true))" />
+        <AppButton Label="@L["Common_Apply"].Value" Disabled="@(_busy || _selected.Count == 0 || (_destination == NewPerson && string.IsNullOrWhiteSpace(_name)))"
+                   ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="@(() => ApplyAsync(false))" />
+    </FooterContent>
+</AppDialogShell>
+
+@code {
+    [Parameter, EditorRequired] public ViewFaceGroupDto Group { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<ViewFaceGroupDto> People { get; set; } = [];
+    [Parameter, EditorRequired] public Guid? ProfileId { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private const string NewPerson = "new";
+    private const string RemoveLabel = "remove";
+    private readonly List<Guid> _faces = [];
+    private readonly HashSet<Guid> _selected = [];
+    private bool _busy, _failed, _loadFailed, _more;
+    private int _offset;
+    private string _destination = NewPerson;
+    private string _name = "";
+
+    private IReadOnlyList<AppSelectOption> Options =>
+    [
+        new(NewPerson, L["ViewPeople_ReviewNew"].Value),
+        .. People.Where(p => !p.Hidden && p.Name is not null && p.PersonId != Group.PersonId)
+            .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(p => new AppSelectOption(p.PersonId.ToString("D"), p.Name!)),
+        new(RemoveLabel, L["ViewPeople_ReviewSplit"].Value),
+    ];
+
+    protected override Task OnInitializedAsync() => LoadMoreAsync();
+
+    private async Task LoadMoreAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            const int size = 48;
+            var page = await ApiClient.GetViewFaceGroupFacesAsync(Group.PersonId, size, offset: _offset);
+            _loadFailed = page is null;
+            if (page is null) return;
+            _faces.AddRange(page.Items.Select(face => face.FaceId).Except(_faces).ToList());
+            _offset += page.Items.Count;
+            _more = page.Items.Count == size && _offset < Group.FaceCount;
+        }
+        finally { _busy = false; }
+    }
+
+    private void Toggle(Guid id)
+    {
+        if (!_busy && !_selected.Remove(id) && _selected.Count < 500) _selected.Add(id);
+    }
+
+    private async Task ApplyAsync(bool cover)
+    {
+        if (_busy || _selected.Count == 0) return;
+        _busy = true;
+        try
+        {
+            _failed = cover
+                ? !await ApiClient.SetViewFacePersonCoverAsync(Group.PersonId, _selected.Single())
+                : !await ApiClient.ReassignViewFacesAsync(Group.PersonId, new(_selected.ToArray(),
+                    Guid.TryParse(_destination, out var id) ? id : null, _destination == NewPerson ? _name.Trim() : null,
+                    _destination == RemoveLabel));
+            if (!_failed) await OnSaved.InvokeAsync();
+        }
+        finally { _busy = false; }
+    }
+}
