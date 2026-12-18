@@ -730,6 +730,10 @@ public sealed partial class UIOrchestratorService : IAsyncDisposable, MediaEngin
     public event Action? OnReviewCountChanged;
 
     /// <summary>Fires when the active profile is updated (display name or avatar colour).</summary>
+    public event Action<bool>? OnViewAccessChanged;
+
+    internal void RefreshViewAccess(bool galleriesOnly = false) => OnViewAccessChanged?.Invoke(galleriesOnly);
+
     public event Action? OnProfileChanged;
 
     /// <summary>
@@ -1504,6 +1508,8 @@ public sealed partial class UIOrchestratorService : IAsyncDisposable, MediaEngin
         // -- "MediaRemoved" ----------------------------------------------------
         // A file was removed (orphaned during ingestion scan or reconciliation).
         // Invalidate the collection cache so the home page refreshes on next render.
+        _hubConnection.On<bool>(SignalREvents.ViewAccessChanged, RefreshViewAccess);
+
         _hubConnection.On<LibraryChangedEvent>(SignalREvents.MediaRemoved, _ =>
         {
             _logger.LogInformation("Intercom ? MediaRemoved: invalidating collection cache");
@@ -1569,6 +1575,7 @@ public sealed partial class UIOrchestratorService : IAsyncDisposable, MediaEngin
         };
         _hubConnection.Reconnected += connectionId =>
         {
+            RefreshViewAccess();
             _logger.LogInformation("Intercom reconnected (connectionId={Id})", connectionId);
             OnLiveUpdatesConnected();
             SetEngineConnectionState(EngineConnectionState.Online);

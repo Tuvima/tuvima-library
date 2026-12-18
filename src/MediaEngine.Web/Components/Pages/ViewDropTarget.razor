@@ -1,5 +1,6 @@
 @namespace MediaEngine.Web.Components.Pages
 @using Microsoft.AspNetCore.Components.Forms
+@using MediaEngine.Web.Services.Editing
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject MediaEngine.Web.Services.Editing.ViewRibbonVoice Ribbon
@@ -12,12 +13,13 @@
 <InputFile @ref="_input" class="view-drop-target__input" OnChange="ChangedAsync" multiple tabindex="-1" aria-hidden="true" />
 
 @code {
-    [Parameter] public EventCallback<IReadOnlyList<IBrowserFile>> OnFiles { get; set; }
+    [Parameter] public EventCallback<ViewDropUploader.Pick> OnFiles { get; set; }
     [Parameter, EditorRequired] public string Prompt { get; set; } = "";
     [Parameter] public bool Busy { get; set; }
     [Parameter] public int MaxFiles { get; set; } = 200;
 
     private const int MaxFilesPerDrop = 500;
+    private bool _disposed;
     private ElementReference _overlay;
     private InputFile? _input;
     private IJSObjectReference? _module;
@@ -39,13 +41,21 @@
             Ribbon.Add(Busy ? L["ViewDrop_Busy"].Value : L["ViewDrop_TooMany", limit].Value, AppSeverity.Error);
             return;
         }
-        var files = args.GetMultipleFiles(limit);
-        if (files.Count > 0)
-            await OnFiles.InvokeAsync(files);
+        if (args.FileCount > 0 && _input is not null)
+        {
+            var pick = await ViewDropUploader.Pick.CaptureAsync(JS, _input, args);
+            if (_disposed || Busy)
+            {
+                await pick.DisposeAsync();
+                return;
+            }
+            await OnFiles.InvokeAsync(pick);
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         try
         {
             if (_handle is not null)

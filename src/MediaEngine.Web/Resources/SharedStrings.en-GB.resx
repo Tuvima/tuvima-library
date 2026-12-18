@@ -242,4 +242,5 @@
   <data name="ReaderFrame_TapHint" xml:space="preserve">
     <value>Tap the centre to show reading controls.</value>
   </data>
+  <data name="DocRead_Text" xml:space="preserve"><value>Recognised text</value></data>
 </root>

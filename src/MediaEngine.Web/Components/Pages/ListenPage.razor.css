@@ -206,6 +206,7 @@
 }
 
 .listen-rail__see-all {
+    grid-template-columns: minmax(0, 1fr);
     color: var(--tl-accent-primary);
 }
 

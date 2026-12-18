@@ -36,3 +36,16 @@ test('external drops use the picker, respect an active batch and clean up on nav
     assert.equal(count, 1);
   } finally { delete globalThis.window; }
 });
+
+test('a retained batch outlives the page input and can release each file separately', async () => {
+  const { retain } = await import('../src/MediaEngine.Web/wwwroot/js/view-dropzone.js');
+  const file = new Blob(['a']);
+  const input = { files: [file, new Blob(['b'])], value: 'picked' };
+  const batch = retain(input);
+  input.files = [];
+  assert.equal(input.value, '');
+  assert.equal(batch.open(0), file);
+  batch.release(0);
+  assert.equal(batch.open(0), null);
+  assert.equal(await batch.open(1).text(), 'b');
+});

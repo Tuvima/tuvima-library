@@ -23,6 +23,10 @@
             {
                 <AppIconButton Icon="@AppMaterialIcons.Outlined.ChevronRight" Tooltip="@L["ViewDocumentViewer_NextDocument"].Value" AriaLabel="@L["ViewDocumentViewer_NextDocument"].Value" OnClick="OnNext" />
             }
+            @if (ViewDocumentPresentation.IsPdf(Item) && Item.DocumentInfo is { HasText: true, Encrypted: false })
+            {
+                <AppButton Label="@(_mode == ViewerMode.Pdf ? L["DocRead_Text"].Value : L["DocRead_Pdf"].Value)" ButtonStyle="AppButtonStyle.Text" OnClick="SwitchModeAsync" />
+            }
             @if (CanEditDetails)
             {
                 <AppButton Label="@L["Common_EditDetails"].Value" StartIcon="@AppMaterialIcons.Outlined.Edit" ButtonStyle="AppButtonStyle.Outlined" OnClick="OnEditDetails" Class="view-document-viewer__edit" />
@@ -56,6 +60,10 @@
                 <AppIconButton Icon="@AppMaterialIcons.Outlined.Add" Tooltip="@L["Common_ZoomIn"].Value" AriaLabel="@L["Common_ZoomIn"].Value" OnClick="ZoomInAsync" />
                 <AppIconButton Icon="@AppMaterialIcons.Outlined.FitScreen" Tooltip="@L["ViewDocumentViewer_FitToWidth"].Value" AriaLabel="@L["ViewDocumentViewer_FitToWidth"].Value" OnClick="FitAsync" />
             </div>
+            @if (_pageCount > 1)
+            {
+                <AppButton Label="@(_spread ? L["DocRead_Single"].Value : L["DocRead_Compare"].Value)" ButtonStyle="AppButtonStyle.Text" OnClick="ToggleSpreadAsync" />
+            }
             <form class="view-document-viewer__find" role="search" @onsubmit="FindSubmitAsync" @onsubmit:preventDefault="true">
                 <AppNativeInput Type="search" Value="@_find" ValueChanged="@(value => _find = value?.ToString() ?? string.Empty)" Placeholder="@L["ViewDocumentViewer_FindInThisDocument"].Value" AriaLabel="@L["ViewDocumentViewer_FindInThisDocument"].Value" />
                 <AppIconButton Icon="@AppMaterialIcons.Outlined.KeyboardArrowUp" Tooltip="@L["ViewDocumentViewer_PreviousMatch"].Value" AriaLabel="@L["ViewDocumentViewer_PreviousMatch"].Value" Disabled="@(_findTotal == 0)" OnClick="@(() => FindAgainAsync(true))" />
@@ -66,6 +74,10 @@
         @if (_failed is not null)
         {
             <AppPageState Kind="AppPageStateKind.Unavailable" Title="@_failed.Value.Title" Message="@_failed.Value.Message" Class="view-document-viewer__state" />
+        }
+        @if (_failed is not null && !_protected)
+        {
+            <AppButton Label="@L["Common_Retry"].Value" OnClick="RetryAsync" />
         }
         <div class="view-document-viewer__pdf-frame" hidden="@(_failed is not null)">
             <div class="view-document-viewer__pdf" @ref="_scroller">
@@ -83,6 +95,7 @@
             else if (_text is null)
             {
                 <AppPageState Kind="AppPageStateKind.Unavailable" Title="@L["ViewDocumentViewer_TheTextCouldNotBe"].Value" Message="@L["ViewDocumentViewer_DownloadTheOriginalToRead"].Value" Class="view-document-viewer__state" />
+                <AppButton Label="@L["Common_Retry"].Value" OnClick="RetryAsync" />
             }
             else if (string.IsNullOrEmpty(_text.Text))
             {
@@ -127,6 +140,8 @@
     private ViewerMode _mode;
     private Guid _openedId;
     private int _page = 1, _pageCount, _zoom = 100, _findCurrent, _findTotal;
+    private bool _spread, _protected;
+    [Parameter] public EventCallback OnRenew { get; set; }
     private bool _findMissing, _textLoading, _pdfRequested, _disposed;
     private (string Title, string Message)? _failed;
     private string _find = string.Empty;
@@ -157,23 +172,56 @@
         }
 
         _openedId = Item.Id;
+        _spread = _protected = false;
         _page = 1; _pageCount = 0; _zoom = 100; _findCurrent = 0; _findTotal = 0; _findMissing = false;
         _failed = null; _text = null; _pdfRequested = false;
         _find = SearchTerm?.Trim() ?? string.Empty;
         _mode = ViewDocumentPresentation.IsPdf(Item) ? ViewerMode.Pdf : ViewerMode.Text;
+        if (_mode == ViewerMode.Text) await ReadTextAsync();
+    }
+
+    private async Task ReadTextAsync()
+    {
+        var id = _openedId;
+        _text = null;
+        _textLoading = true;
+        await Module("close");
+        if (_disposed || id != _openedId || _mode != ViewerMode.Text) return;
+        var text = await ApiClient.GetViewDocumentTextAsync(id, ScopeKind, ScopeProfileId);
+        if (!_disposed && id == _openedId && _mode == ViewerMode.Text)
+        {
+            _text = text?.ItemId == id ? text : null;
+            _textLoading = false;
+        }
+    }
+
+    private async Task SwitchModeAsync()
+    {
         if (_mode == ViewerMode.Text)
         {
-            // Leaving a PDF for a text document releases the PDF reader right away.
-            await Module("close");
-            _textLoading = true;
-            var id = Item.Id;
-            var text = await ApiClient.GetViewDocumentTextAsync(id, ScopeKind, ScopeProfileId);
-            if (id == _openedId)
-            {
-                _text = text;
-                _textLoading = false;
-            }
+            _mode = ViewerMode.Pdf;
+            await RetryAsync();
         }
+        else
+        {
+            _mode = ViewerMode.Text;
+            await ReadTextAsync();
+        }
+    }
+
+    private async Task RetryAsync()
+    {
+        if (_mode == ViewerMode.Text) { await ReadTextAsync(); return; }
+        await OnRenew.InvokeAsync();
+        _failed = null;
+        _spread = _protected = _pdfRequested = false;
+        _pageCount = 0;
+    }
+
+    private async Task ToggleSpreadAsync()
+    {
+        _spread = !_spread;
+        await Module("setSpread", _spread);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -237,6 +285,7 @@
     [JSInvokable]
     public Task OnPdfFailed(bool passwordProtected)
     {
+        _protected = passwordProtected;
         _failed = passwordProtected
             ? ("This PDF is password-protected", "Download the original and open it with its password.")
             : ("This PDF could not be shown", "Download the original to open it in another app.");

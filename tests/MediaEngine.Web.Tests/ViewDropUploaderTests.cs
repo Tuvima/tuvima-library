@@ -42,6 +42,104 @@ public sealed class ViewDropUploaderTests : AsyncBunitContext
         Assert.Equal(id, Assert.Single(result.ItemIds));
     }
 
+    [Fact]
+    public async Task RetryOnlyReopensFailuresAndNeverReuploadsForMembership()
+    {
+        var id = Guid.NewGuid();
+        var attempts = 0;
+        var api = EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.UploadViewMediaAsync), args =>
+            {
+                var name = (string)args![1]!;
+                _sent.Add(name);
+                return Task.FromResult(name == "retry.jpg" && _sent.Count == 2
+                    ? new ViewUploadResult(false, ErrorMessage: "Disconnected")
+                    : new ViewUploadResult(true, new ViewUploadResponseDto(id, true, 1, 0)));
+            });
+            stub.SetHandler(nameof(IEngineApiClient.AddViewGalleryItemsAsync), args =>
+            {
+                Assert.Equal(id, Assert.Single((IReadOnlyCollection<Guid>)args![1]!));
+                return Task.FromResult<AddViewGalleryItemsResponseDto?>(++attempts == 1 ? null : new(1, 0));
+            });
+        });
+        using var uploader = new ViewDropUploader(api, _ribbon, Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        var gallery = new ViewGalleryDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Trip", null,
+            MediaEngine.Domain.PersonalMedia.ViewGalleryKind.Manual, null, null, 0, 0, default, default);
+        await uploader.UploadAsync(new ViewDropUploader.Pick([new FakeFile("ok.jpg"), new FakeFile("retry.jpg")]), gallery: gallery);
+        Assert.True(uploader.MembershipPending);
+        await uploader.RetryAsync();
+        await uploader.RetryAsync();
+        Assert.False(uploader.CanRetry);
+        Assert.Equal(2, attempts);
+        Assert.Equal(["ok.jpg", "retry.jpg", "retry.jpg"], _sent);
+    }
+
+    [Fact]
+    public async Task ADisconnectLeavesOnlyUnfinishedTransfersForRetry()
+    {
+        var interrupted = new TaskCompletionSource<ViewUploadResult>();
+        var api = EngineApiClientStub.Create(stub => stub.SetHandler(nameof(IEngineApiClient.UploadViewMediaAsync), args =>
+        {
+            _sent.Add((string)args![1]!);
+            if (_sent.Count == 2)
+            {
+                ((CancellationToken)args[3]!).Register(() => interrupted.TrySetCanceled());
+                return interrupted.Task;
+            }
+
+            return Task.FromResult(new ViewUploadResult(true, new ViewUploadResponseDto(Guid.NewGuid(), true, 1, 0)));
+        }));
+        using var uploader = new ViewDropUploader(api, _ribbon, Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        var batch = uploader.UploadAsync([new FakeFile("one.jpg"), new FakeFile("two.jpg"), new FakeFile("three.jpg")]);
+        uploader.Pause();
+        await batch.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(uploader.CanRetry);
+        await uploader.RetryAsync();
+        Assert.Equal(["one.jpg", "two.jpg", "two.jpg", "three.jpg"], _sent);
+        Assert.False(uploader.CanRetry);
+    }
+
+    [Fact]
+    public async Task CancelWaitingFileAndBlockSecondBatchWithoutLosingFirst()
+    {
+        var done = new TaskCompletionSource<ViewUploadResult>();
+        var api = EngineApiClientStub.Create(stub => stub.SetHandler(nameof(IEngineApiClient.UploadViewMediaAsync), args =>
+        {
+            _sent.Add((string)args![1]!);
+            return done.Task;
+        }));
+        using var uploader = new ViewDropUploader(api, _ribbon, Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<MediaEngine.Web.Resources.SharedStrings>>());
+        var batch = uploader.UploadAsync([new FakeFile("one.jpg"), new FakeFile("two.jpg")]);
+        uploader.Cancel(uploader.Entries[1]);
+        Assert.Single((await uploader.UploadAsync([new FakeFile("other.jpg")])).Failed);
+        done.SetResult(new ViewUploadResult(true, new ViewUploadResponseDto(Guid.NewGuid(), true, 1, 0)));
+        Assert.Equal(1, (await batch).Added);
+        Assert.Equal(["one.jpg"], _sent);
+        Assert.False(uploader.CanRetry);
+    }
+
+    [Fact]
+    public async Task ResetDiscardsDelayedInboxAndGalleryAnswers()
+    {
+        var count = new TaskCompletionSource<ViewDocumentInboxSummaryDto?>();
+        var list = new TaskCompletionSource<ViewGalleryListResponse?>();
+        var api = EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.GetViewDocumentInboxSummaryAsync), _ => count.Task);
+            stub.SetHandler(nameof(IEngineApiClient.GetViewGalleriesAsync), _ => list.Task);
+        });
+        var workspace = new ViewWorkspaceService(api);
+        var refreshing = Task.WhenAll(workspace.RefreshDocumentInboxAsync(), workspace.LoadGalleriesAsync());
+        workspace.Reset();
+        count.SetResult(new(9));
+        list.SetResult(new([], [new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Private", null,
+            MediaEngine.Domain.PersonalMedia.ViewGalleryKind.Manual, null, null, 0, 0, default, default)]));
+        await refreshing;
+        Assert.Equal(0, workspace.DocumentInboxCount);
+        Assert.Empty(workspace.SharedGalleries);
+    }
+
     private sealed class FakeFile(string name) : IBrowserFile
     {
         public string Name => name;
@@ -72,6 +170,18 @@ public sealed class ViewDropUploaderTests : AsyncBunitContext
         await uploader.UploadAsync([new FakeFile("scan.png")], accepts: name => ViewDropUploader.IsDocument(name) || ViewDropUploader.IsPicture(name));
 
         Assert.Equal(["scan.png"], _sent);
+    }
+
+    [Theory]
+    [InlineData("Other.invalid")]
+    [InlineData("NoExtension")]
+    public async Task UnsupportedFilesExplainWhyTheyWereSkipped(string name)
+    {
+        using var uploader = Uploader();
+        var result = await uploader.UploadAsync([new FakeFile(name)]);
+
+        Assert.Empty(_sent);
+        Assert.Equal("This file type isn't supported here.", Assert.Single(result.Rejected).Reason);
     }
 
     [Fact]

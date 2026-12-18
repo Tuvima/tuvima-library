@@ -218,8 +218,8 @@ public sealed class DocumentSavedViewAndBulkTests : IDisposable
         var b = await AddDocument(alice, 'b');
         var c = await AddDocument(alice, 'c');
         var d = await AddDocument(alice, 'd');
-        await Save(alice, a, title: "Zebra", correspondent: "Beta", date: new DateOnly(2026, 1, 5));
-        await Save(alice, b, title: "apple", correspondent: "alpha", date: new DateOnly(2026, 3, 5));
+        await Save(alice, a, title: "Zebra", correspondent: "Beta", documentType: "Receipt", date: new DateOnly(2026, 1, 5));
+        await Save(alice, b, title: "apple", correspondent: "alpha", documentType: "Invoice", date: new DateOnly(2026, 3, 5));
         await Save(alice, c, title: "Mango", date: new DateOnly(2026, 2, 5));
         await Save(alice, d, title: "banana", correspondent: "Gamma", date: new DateOnly(2026, 4, 5));
 
@@ -228,10 +228,16 @@ public sealed class DocumentSavedViewAndBulkTests : IDisposable
             .Items.Select(item => item.Id).ToArray();
 
         Assert.Equal([b, d, c, a], Page(ViewDocumentSorts.Title, 0, 10));
+        Assert.Equal([a, c], Page(ViewDocumentSorts.TitleDescending, 0, 2));
+        Assert.Equal([d, b], Page(ViewDocumentSorts.TitleDescending, 2, 2));
+        Assert.Equal([a, c, b, d], Page(ViewDocumentSorts.OldestDocument, 0, 10));
         Assert.Equal([b, d], Page(ViewDocumentSorts.Title, 0, 2));
         Assert.Equal([c, a], Page(ViewDocumentSorts.Title, 2, 2));
         Assert.Equal([d, b, c, a], Page(ViewDocumentSorts.DocumentDate, 0, 10));
         // Correspondent A to Z with the document that has none last.
+        Assert.Equal([b, a, d, c], Page(ViewDocumentSorts.DocumentType, 0, 10));
+        Assert.Equal([a, b, d, c], Page(ViewDocumentSorts.DocumentTypeDescending, 0, 10));
+        Assert.Equal([d, a, b, c], Page(ViewDocumentSorts.CorrespondentDescending, 0, 10));
         Assert.Equal([b, a, d, c], Page(ViewDocumentSorts.Correspondent, 0, 10));
         Assert.Equal(4, Page(ViewDocumentSorts.Added, 0, 10).Length);
         Assert.Throws<ArgumentException>(() => Page("chaos", 0, 10));

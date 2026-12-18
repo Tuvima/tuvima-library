@@ -1,0 +1,8 @@
+.document-excerpt {
+    margin: 0;
+    padding: var(--tl-space-3);
+    border-radius: var(--tl-radius-md);
+    background: var(--tl-bg-root);
+    white-space: pre-wrap;
+    line-height: 1.5;
+}

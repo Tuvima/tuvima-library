@@ -18977,4 +18977,51 @@
   <data name="Collection_HideAll" xml:space="preserve"><value>Hide for everyone</value></data>
   <data name="Collection_RestoreAll" xml:space="preserve"><value>Restore for everyone</value></data>
   <data name="Artwork_FilterProvider" xml:space="preserve"><value>Filter results by provider</value></data>
+  <data name="ViewDrop_Document" xml:space="preserve"><value>It is a document.</value></data>
+  <data name="ViewDrop_Unsupported" xml:space="preserve"><value>This file type isn't supported here.</value></data>
+  <data name="ViewDrop_Size" xml:space="preserve"><value>Choose a non-empty file up to 4 GB.</value></data>
+  <data name="ViewDrop_Progress" xml:space="preserve"><value>Uploads ({0})</value></data>
+  <data name="ViewDrop_Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="ViewDrop_Waiting" xml:space="preserve"><value>Waiting</value></data>
+  <data name="ViewDrop_Duplicate" xml:space="preserve"><value>Already in library</value></data>
+  <data name="ViewDrop_Complete" xml:space="preserve"><value>Added</value></data>
+  <data name="ViewDrop_Retry" xml:space="preserve"><value>Retry unfinished uploads</value></data>
+  <data name="ViewDrop_RetryGallery" xml:space="preserve"><value>Retry adding to gallery</value></data>
+  <data name="ViewDrop_Leave" xml:space="preserve"><value>Dismiss upload report</value></data>
+  <data name="DocRead_Text" xml:space="preserve"><value>Recognized text</value></data>
+  <data name="DocRead_Pdf" xml:space="preserve"><value>Show PDF</value></data>
+  <data name="DocRead_Single" xml:space="preserve"><value>Single page</value></data>
+  <data name="DocRead_Compare" xml:space="preserve"><value>Two pages</value></data>
+  <data name="DocRead_CompareTitles" xml:space="preserve"><value>Similar titles</value></data>
+  <data name="DocRead_Review" xml:space="preserve"><value>Matching titles among loaded documents. Compare the files before making changes.</value></data>
+  <data name="DocRead_NoMatches" xml:space="preserve"><value>No matching titles among loaded documents.</value></data>
+  <data name="DocRead_Columns" xml:space="preserve"><value>Columns and spacing</value></data>
+  <data name="DocRead_Reset" xml:space="preserve"><value>Reset widths</value></data>
+  <data name="DocRead_Resize" xml:space="preserve"><value>Resize {0}</value></data>
+  <data name="DocRead_Show" xml:space="preserve"><value>Open document</value></data>
+  <data name="DocRead_Hide" xml:space="preserve"><value>Close preview</value></data>
+  <data name="DocRead_Missing" xml:space="preserve"><value>Preview unavailable</value></data>
+  <data name="DocRead_SortTitle" xml:space="preserve"><value>Title Z to A</value></data>
+  <data name="DocRead_SortWho" xml:space="preserve"><value>Correspondent Z to A</value></data>
+  <data name="DocRead_SortDate" xml:space="preserve"><value>Document date, oldest first</value></data>
+  <data name="DocRead_SortAdded" xml:space="preserve"><value>Date added, oldest first</value></data>
+  <data name="DocRead_SaveLayout" xml:space="preserve"><value>Save layout for this view</value></data>
+  <data name="DocFile_Title" xml:space="preserve"><value>File {0} selected documents</value></data>
+  <data name="DocFile_Organize" xml:space="preserve"><value>File together</value></data>
+  <data name="DocFile_Add" xml:space="preserve"><value>Add tags</value></data>
+  <data name="DocFile_Remove" xml:space="preserve"><value>Remove tags</value></data>
+  <data name="DocFile_Mark" xml:space="preserve"><value>Mark filed</value></data>
+  <data name="DocFile_Keep" xml:space="preserve"><value>Keep current</value></data>
+  <data name="DocFile_Set" xml:space="preserve"><value>Set</value></data>
+  <data name="DocFile_Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="DocFile_Done" xml:space="preserve"><value>Updated</value></data>
+  <data name="DocFile_Skipped" xml:space="preserve"><value>Skipped</value></data>
+  <data name="DocFile_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="DocFile_Trash" xml:space="preserve"><value>Move to trash</value></data>
+  <data name="DocFile_Restore" xml:space="preserve"><value>Restore</value></data>
+  <data name="DocFile_Retry" xml:space="preserve"><value>Retry failed changes</value></data>
+  <data name="DocFile_Unconfirmed" xml:space="preserve"><value>The server did not confirm this change.</value></data>
+  <data name="DocFile_Deferred" xml:space="preserve"><value>Still in the inbox because another change failed.</value></data>
+  <data name="DocRead_TypeAscending" xml:space="preserve"><value>Document type A to Z</value></data>
+  <data name="DocRead_TypeDescending" xml:space="preserve"><value>Document type Z to A</value></data>
 </root>

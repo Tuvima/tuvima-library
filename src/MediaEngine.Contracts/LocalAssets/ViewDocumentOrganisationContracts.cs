@@ -45,7 +45,15 @@ public static class ViewDocumentSorts
     /// <summary>Correspondent from A to Z; documents with no correspondent last.</summary>
     public const string Correspondent = "correspondent";
 
-    public static readonly IReadOnlyList<string> All = [Added, DocumentDate, Title, Correspondent];
+    public const string DocumentType = "type";
+    public const string DocumentTypeDescending = "type_desc";
+    public const string OldestAdded = "added_asc";
+    public const string OldestDocument = "document_date_asc";
+    public const string TitleDescending = "title_desc";
+    public const string CorrespondentDescending = "correspondent_desc";
+
+    public static readonly IReadOnlyList<string> All = [Added, DocumentDate, Title, Correspondent,
+        OldestAdded, OldestDocument, TitleDescending, CorrespondentDescending, DocumentType, DocumentTypeDescending];
 }
 
 /// <summary>A tag, correspondent or document type as attached to one item: the name plus enough to filter by.</summary>

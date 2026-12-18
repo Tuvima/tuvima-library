@@ -1,0 +1,68 @@
+@namespace MediaEngine.Web.Components.View
+@using MediaEngine.Web.Services.Editing
+@implements IDisposable
+@inject ViewWorkspaceService Workspace
+@inject UIOrchestratorService Orchestrator
+@inject DashboardSessionAccessor Session
+@inject ViewEditorHost Editor
+@inject ViewDropUploader Uploads
+@inject ViewAssetDragService Drag
+@inject NavigationManager Navigation
+
+@* Remount the routed View page, including any open reader. The upload host lives outside this boundary. *@
+<CascadingValue @key="_revision" Value="Workspace" IsFixed="true">@ChildContent</CascadingValue>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private int _revision;
+    private bool _disposed;
+
+    protected override void OnInitialized()
+    {
+        Orchestrator.OnViewAccessChanged += Refresh;
+        Orchestrator.OnProfileChanged += IdentityChanged;
+        Session.OnAuthorityChanged += IdentityChanged;
+        Workspace.Disconnected += Uploads.Pause;
+        Workspace.Reconnected += Reconnected;
+    }
+
+    private void Reconnected() => Refresh(false);
+    private void IdentityChanged() => Invalidate(true, false);
+    private void Refresh(bool galleriesOnly) => Invalidate(false, galleriesOnly);
+
+    private void Invalidate(bool identityChanged, bool galleriesOnly) => _ = InvokeAsync(async () =>
+    {
+        if (_disposed) return;
+        var path = Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath;
+        var inView = path.Equals("/view", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/view/", StringComparison.OrdinalIgnoreCase);
+        if (identityChanged) Uploads.Clear();
+        if (galleriesOnly && Workspace.Scopes is not null)
+        {
+            var generation = Workspace.Generation;
+            var previous = Workspace.SharedGalleries.Select(g => (g.Id, g.UpdatedAt, g.ItemCount)).ToArray();
+            await Workspace.LoadGalleriesAsync(force: true);
+            if (_disposed || generation != Workspace.Generation) return;
+            if (previous.SequenceEqual(Workspace.SharedGalleries.Select(g => (g.Id, g.UpdatedAt, g.ItemCount)))
+                && !path.StartsWith("/view/galleries/", StringComparison.OrdinalIgnoreCase)) return;
+        }
+        Workspace.Reset();
+        Drag.Clear();
+        if (Editor.IsOpen) Editor.Close();
+        if (inView)
+        {
+            _revision++;
+            StateHasChanged();
+        }
+        if (!identityChanged && !galleriesOnly) await Uploads.CheckAccessAsync();
+    });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Orchestrator.OnViewAccessChanged -= Refresh;
+        Orchestrator.OnProfileChanged -= IdentityChanged;
+        Session.OnAuthorityChanged -= IdentityChanged;
+        Workspace.Disconnected -= Uploads.Pause;
+        Workspace.Reconnected -= Reconnected;
+    }
+}

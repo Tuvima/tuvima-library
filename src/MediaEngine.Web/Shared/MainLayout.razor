@@ -48,6 +48,7 @@
 <MediaEngine.Web.Components.Editor.EditorPopover />
 <MediaEngine.Web.Components.Editor.ViewEditorPopover />
 <MediaEngine.Web.Components.Editor.ViewSavedRibbon />
+<MediaEngine.Web.Components.View.ViewUploadReport />
 <NsfwLockWatcher ActiveProfileId="@_activeProfileId" IsKids="@_isKids" />
 <BrowserCapabilityReporter ActiveProfileId="@_activeProfileId" />
 
@@ -253,7 +254,7 @@
             <MainContent>
                 <div id="main-content" role="main" tabindex="-1" class="tl-main-content @MainContentClass">
                     <div class="layout-shell__container @MainContainerClass">
-                        <CascadingValue Value="_phoneBarTitle" IsFixed="true">@Body</CascadingValue>
+                        <CascadingValue Value="_phoneBarTitle" IsFixed="true"><MediaEngine.Web.Components.View.ViewAccessBoundary>@Body</MediaEngine.Web.Components.View.ViewAccessBoundary></CascadingValue>
                         @if (!IsLaneScrollRoute)
                         {
                             <CatalogueCredits Path="@_currentPath" />

@@ -430,7 +430,7 @@ html[data-form-factor="phone"] .playback-app-frame:has(.layout-shell__intent-doc
     display: none;
 }
 
-@media (max-width: 840px) {
+@media (max-width: 1180px) {
     .layout-shell__brand-lockup {
         display: none;
     }

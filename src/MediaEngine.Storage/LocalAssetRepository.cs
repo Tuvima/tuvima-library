@@ -2119,6 +2119,12 @@ public sealed class LocalAssetRepository(IDatabaseConnection database) : ILocalA
             ? null
             : sort.Trim().ToLowerInvariant() switch
             {
+                ViewDocumentSorts.DocumentType => $"(dt.name IS NULL) ASC, lower(dt.name) ASC, {title} ASC, li.id ASC",
+                ViewDocumentSorts.DocumentTypeDescending => $"(dt.name IS NULL) ASC, lower(dt.name) DESC, {title} ASC, li.id ASC",
+                ViewDocumentSorts.OldestAdded => "li.created_at ASC, li.id ASC",
+                ViewDocumentSorts.OldestDocument => "COALESCE(dd.document_date, substr(COALESCE(li.captured_at, li.created_at), 1, 10)) ASC, li.id ASC",
+                ViewDocumentSorts.TitleDescending => $"{title} DESC, li.id DESC",
+                ViewDocumentSorts.CorrespondentDescending => $"(dc.name IS NULL) ASC, lower(dc.name) DESC, {title} ASC, li.id ASC",
                 ViewDocumentSorts.Added => "li.created_at DESC, li.id DESC",
                 ViewDocumentSorts.DocumentDate => "COALESCE(dd.document_date, substr(COALESCE(li.captured_at, li.created_at), 1, 10)) DESC, li.id DESC",
                 ViewDocumentSorts.Title => $"{title} ASC, li.id ASC",

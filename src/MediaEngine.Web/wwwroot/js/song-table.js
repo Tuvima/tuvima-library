@@ -242,15 +242,8 @@ const COLUMN_GAP = 8;
 const KEYBOARD_STEP = 8;
 const wirings = new WeakMap();
 
-// A width kept between the column's smallest and largest allowed size.
-export function clampWidth(width, min, max) {
-    return Math.min(Math.max(width, min), max);
-}
-
-// The width after the pointer moved by `delta` pixels from where the drag began, rounded to whole pixels and kept within the limits.
-export function widthFromDelta(startWidth, delta, min, max) {
-    return clampWidth(Math.round(startWidth + delta), min, max);
-}
+import { clampWidth, widthFromDelta } from './column-width.js';
+export { clampWidth, widthFromDelta };
 
 // The upper limit for one drag: the column's own limit, or the width it already has when it starts wider than that (the Song column on a
 // very wide screen), so the first move never shrinks it by itself.

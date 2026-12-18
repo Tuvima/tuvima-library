@@ -30,8 +30,11 @@ async function load() {
 }
 
 export async function open(container, viewerElement, url, term, dotnet) {
-    await close();
+    const pending = close();
+    const request = revision;
+    await pending;
     const { lib, viewer } = await load();
+    if (request !== revision || !container.isConnected) return;
     const eventBus = new viewer.EventBus();
     const linkService = new viewer.PDFLinkService({ eventBus });
     const findController = new viewer.PDFFindController({ eventBus, linkService });
@@ -65,7 +68,7 @@ export async function open(container, viewerElement, url, term, dotnet) {
         }
     });
     eventBus.on('scalechanging', event => {
-        if (event.scale > 0) {
+        if (current === state && event.scale > 0) {
             dotnet.invokeMethodAsync('OnPdfZoomChanged', Math.round(event.scale * 100));
         }
     });
@@ -159,7 +162,16 @@ export function fitWidth() {
     }
 }
 
+export function setSpread(enabled) {
+    if (!current?.pdf) return;
+    current.pdfViewer.spreadMode = enabled ? 1 : 0;
+    fitWidth();
+}
+
+let revision = 0;
 export async function close() {
+    revision++;
+
     const state = current;
     current = null;
     if (!state) {

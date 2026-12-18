@@ -13,7 +13,7 @@
     align-items: center;
     gap: var(--tl-space-2);
 }
-.document-sources { justify-content: space-between; }
+.document-sources { gap: var(--tl-space-3); }
 .document-details {
     display: grid;
     gap: var(--tl-space-3);
@@ -48,4 +48,62 @@
 @media (max-width: 600px) {
     .view-documents-grid:not(.view-documents-grid--list) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .view-document-card__title { white-space: normal; overflow-wrap: anywhere; }
+}
+
+.document-host { display: contents; }
+.document-browser { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--tl-space-4); align-items: start; }
+.document-browser[data-preview] { grid-template-columns: minmax(0, 1fr) min(var(--doc-preview), 45%); }
+.document-preview {
+    position: sticky;
+    top: var(--tl-space-3);
+    display: grid;
+    gap: var(--tl-space-3);
+    padding: var(--tl-space-4);
+    overflow-wrap: anywhere;
+    border: 1px solid var(--tl-border-subtle);
+    background: var(--tl-bg-surface-raised);
+    border-radius: var(--tl-radius-lg);
+}
+.document-preview img { width: 100%; max-height: 40vh; object-fit: contain; }
+.document-rows { min-width: 0; container-type: inline-size; }
+.document-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem,100%), 1fr)); gap: var(--tl-space-2); }
+.document-columns, .document-cells { display: none; }
+.document-grip { position: absolute; inset: 0 auto 0 -5px; width: 10px; cursor: col-resize; touch-action: none; z-index: var(--tl-z-dropdown); }
+.document-grip::before { content: ""; position: absolute; inset: 15% 4px; background: var(--tl-border-subtle); }
+.document-grip:focus-visible::before, .document-grip:hover::before { background: var(--tl-accent-primary); }
+.document-actions .documents-count { margin: 0 auto 0 0; }
+.document-actions { margin-block-end: var(--tl-space-2); }
+.document-heading { display: flex; align-items: center; position: relative; min-width: 0; padding-inline-start: var(--tl-space-2); }
+.document-heading .document-grip { left: auto; right: -5px; }
+.document-cell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-inline: var(--tl-space-2); }
+.document-cell strong, .document-cell small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.document-cell small { color: var(--tl-text-secondary); }
+.document-rows[data-compact] .view-documents-grid--list { gap: var(--tl-space-1); }
+.document-rows[data-compact] .view-documents-grid--list .view-document-card__thumb { height: 2.5rem; }
+@container (min-width: 720px) {
+    .document-columns, .document-cells { display: grid; grid-template-columns: var(--doc-tracks); align-items: center; min-width: 0; }
+    .document-columns { position: sticky; top: 0; z-index: var(--tl-z-sticky); background: var(--tl-bg-surface); padding: var(--tl-space-1) 3.5rem; }
+    .view-documents-grid--list .document-cells { padding-inline-end: 3.5rem; }
+    .view-documents-grid--list .document-cells + .view-document-card__body { display: none; }
+}
+.document-heading[hidden], .document-cell[hidden] { display: none; }
+.document-actions:has(.documents-count) { margin-bottom: var(--tl-space-1); }
+.document-filter-toggle { display: none; }
+@media (max-height: 800px) and (min-width: 960px) {
+    .document-filter-toggle { display: inline-flex; }
+    .document-host[data-expanded="no"] .document-sources,
+    .document-host[data-expanded="no"] .view-documents-rail { display: none; }
+    .view-documents-layout { gap: var(--tl-space-2); }
+    .view-documents-grid--list { gap: var(--tl-space-1); }
+    .view-documents-grid--list .view-document-card__thumb { height: 2.5rem; }
+}
+
+@media (max-height: 800px) and (min-width: 960px) and (pointer: fine) {
+    .view-documents-grid--list { gap: 0; }
+    .view-documents-grid--list .view-document-card__thumb { height: 2rem; }
+    .view-documents-grid--list .view-document-card__tile strong { display: none; }
+    .view-documents-grid--list .view-document-card {
+        --tl-tap-target-min: 2.25rem;
+        --document-edit-top: 0;
+    }
 }
