@@ -7,7 +7,7 @@ Shy, 2026-12-01: typing straight into the app would be good, but it should be po
 Locked by Shy on 2026-12-01 ("lock v2"). Version 1 (`watch-together.md`) stays as locked; this version adds to it. Order of work: announcements (WP7, WP8) are built first; chat and reactions (WP9 to WP11) wait for Tuvima ID and Tuvima Social. Build starts after the finishing cycle.
 
 ## 1. Goal
-Watch Together works fully on its own (v1). With a Tuvima subscription and Tuvima Social, sessions gain live chat and reactions typed inside Library. Sessions can also announce themselves to places like Discord.
+Watch Together works fully on its own (v1). With an eligible Tuvima+ plan and Tuvima Social, sessions gain live chat and reactions typed inside Library. Sessions can also announce themselves to places like Discord.
 
 ## 2. Scope
 **In scope:** (a) announcements out through Notifications and application webhooks; (b) chat and reactions inside the player, delivered only by Tuvima Social; (c) the subscription and sign-in checks; (d) per-person and administrator settings.
@@ -15,7 +15,7 @@ Watch Together works fully on its own (v1). With a Tuvima subscription and Tuvim
 
 ## 3. Decisions made (proposed; v1 decisions D1 to D10 still stand)
 - **D11. Watch Together never depends on chat.** With no subscription, no Tuvima Social, or chat switched off, sessions work exactly as in v1 and the chat and reaction controls do not appear. Reason: Reliability; the core feature never waits on a hosted service.
-- **D12. Chat and reactions are a Tuvima subscription feature powered by Tuvima Social.** Typing box, messages, reactions and who-is-typing all live in Tuvima Social; Library shows and sends them through the Social connection. Reason: Shy's product decision; also keeps one chat system to maintain.
+- **D12. Chat and reactions are a Tuvima+ feature powered by Tuvima Social.** Typing box, messages, reactions and who-is-typing all live in Tuvima Social; Library shows and sends them through the Social connection. Reason: Shy's product decision; also keeps one chat system to maintain.
 - **D13. Only Tuvima Social can feed a session.** There is no general "chat bridge" for third-party applications. Discord, and any other service, cannot send messages or reactions into Library, and Library does not offer an open interface for it. Reason: Shy's competitive position.
 - **D14. Announcements out stay open.** Notifications (a plain line to Discord, ntfy, Slack and the rest) and signed application webhooks carry session events: started, joined, left, playback changed, ended. Anyone who sets up a destination may use them. They carry no chat. Reason: Extensibility; these are facts about the session, not the chat.
 - **D15. Privacy and consent.** Announcements: no title and only display names, unless the administrator allows titles after the plain-words approval Library already shows for webhooks. Chat: using Tuvima Social means messages and reactions pass through Tuvima's service, which the administrator and each person are told in plain words before it is turned on (a first-time card). Nothing goes to Tuvima Social unless the person turned chat on and is signed in. Messages are not kept by Library after the session; what Social keeps is Social's own rule, named on that card.
@@ -71,4 +71,4 @@ WP7 and WP8 can ship without Social. WP9 to WP11 wait for it.
 - **Answered 2026-12-01:** Q7 A (automatic link only when Tuvima ID has verified the email; unverified typed-in emails need a one-time confirmation from the local sign-in; the person and the server owner are told and either can unlink).
 
 ## Plain English summary
-Watch Together keeps working with no chat at all. Announcing a session to Discord or other services is open to anyone who sets it up. Live chat and reactions typed inside Library are a Tuvima subscription feature powered by Tuvima Social, and only Tuvima Social can supply them, so no outside product can use it. People are told plainly that chat passes through Tuvima's service before they turn it on.
+Watch Together keeps working with no chat at all. Announcing a session to Discord or other services is open to anyone who sets it up. Live chat and reactions typed inside Library are a Tuvima+ feature powered by Tuvima Social, and only Tuvima Social can supply them, so no outside product can use it. People are told plainly that chat passes through Tuvima's service before they turn it on.

@@ -1,24 +1,24 @@
-# Spec: Tuvima Cloud backup (a Trove feature)
+# Spec: Tuvima Cloud backup (a Tuvima+ feature)
 
 > **Status:** Locked (Shy, 2026-12-02) · **Version:** 1 · **Last updated:** 2026-12-02 · **Related docs:** backup-and-restore.md (D2, D12, D15, D16) · tuvima-id-sign-in.md (Version 3, A13) · contracts/self-hosted-apps-contract.md · first-run-setup-rework.md
 
-Shy, 2026-12-02: Trove can offer a cloud backup so a new Library can restore settings by signing in with Tuvima ID and typing a passphrase; Tuvima has no access. Setup's Restore offers "From a local backup" or "From Tuvima Cloud". Answers 1A, 2A, 3A, 4A, 5A. Mock-up: [Tuvima Cloud backup](../design/mockups/tuvima-cloud-backup.html). Supersedes backup-and-restore.md's "cloud backup out of scope" for this destination only.
+Original direction from Shy on 2026-12-02, using current terminology. Tuvima+ can offer a cloud backup so a new Library can restore settings by signing in with Tuvima ID and typing a passphrase; Tuvima has no access. Setup's Restore offers "From a local backup" or "From Tuvima Cloud". Answers 1A, 2A, 3A, 4A, 5A. Mock-up: [Tuvima Cloud backup](../design/mockups/tuvima-cloud-backup.html). Supersedes backup-and-restore.md's "cloud backup out of scope" for this destination only.
 
 ## 1. Goal
-A Trove owner keeps a sealed copy of their Library's settings and personal state with Tuvima, and restores it on a new computer with only their Tuvima ID and a passphrase.
+An eligible Tuvima+ member keeps a sealed copy of their Library's settings and personal state with Tuvima, and restores it on a new computer with only their Tuvima ID and a passphrase.
 
 ## 2. Scope
 **In:** a new backup destination "Tuvima Cloud"; sealing on the owner's computer; automatic weekly and "Back up now"; keep the last 5; restore at setup and from Settings; the server key (sealed) with rotation after restore; plan feature `cloud_backup`; the Tuvima ID storage service (Tuvima's side, specified in a handoff).
 **Out:** backing up the catalogue or media (same contents as today's backups, backup D2); recovery of a lost passphrase; sharing a backup between people; any Tuvima ability to read a backup.
 
 ## 3. Decisions made (Shy, 2026-12-02)
-- **D1. Opt-in on a Trove plan.** Feature name `cloud_backup` in the plan proof. Off until the owner turns it on and sets a passphrase.
+- **D1. Opt-in on both Tuvima+ plans.** Feature name `cloud_backup` in the plan proof. Off until the owner turns it on and sets a passphrase.
 - **D2. Sealed on the owner's computer.** Library seals the backup with a key made from the passphrase before it leaves; Tuvima stores unreadable data and cannot open it. Reason: Privacy.
 - **D3. No passphrase recovery (2A).** Lost passphrase means the cloud copy cannot be read. The setting says so in one plain line and asks the person to confirm. No printed code.
 - **D4. One named exception to backup D15.** D15 (no passphrase anywhere) stays for local backups and every other destination; this destination alone is sealed because it is stored by someone else.
 - **D5. Same contents as today (backup D2)** plus, new here, the server's private key (3A), sealed with everything else. After a restore Library rotates the key at once so the old machine's key stops working. A local backup still includes the key only behind "Include keys" and the PIN (sign-in A13).
 - **D6. Keep the last 5 (4A).** Automatic weekly, plus a "Back up now" button; the oldest is replaced. A size cap per backup (proposed 10 MB) and per account (proposed 50 MB), enforced by Tuvima ID.
-- **D7. Setup (Shy).** The setup screen offers one "Restore". Choosing it shows two options: "From a local backup" and "From Tuvima Cloud". Tuvima Cloud is always shown. For a person without a Trove plan or without a backup, choosing it explains plainly and offers a way back (5A).
+- **D7. Setup (Shy).** The setup screen offers one "Restore". Choosing it shows two options: "From a local backup" and "From Tuvima Cloud". Tuvima Cloud is always shown. For a person without a Tuvima+ plan or without a backup, choosing it explains plainly and offers a way back (5A).
 - **D8. Restore with Tuvima Cloud.** Sign in with Tuvima ID (owner of the account), pick one of the backups (date and size only), type the passphrase, restore as any backup does. A wrong passphrase changes nothing and can be retried; tries are slowed.
 - **D9. Works with no linked server.** A fresh install has no server link, so the storage is per Tuvima ID account, not per server, and sign-in uses the person's own Tuvima ID (Library's app client, like the friend-side sign-in in the contract section 9.2).
 - **D10. Lapse.** If the plan pauses past grace, Tuvima keeps backups for 90 days (proposed), then deletes them; restores are refused meanwhile with a plain message. Library tells the owner before grace ends.
@@ -59,4 +59,4 @@ Backup archive gains the server key (only for this destination, and only when th
 - **Open for Tuvima:** the storage service and limits; whether "set up with Tuvima ID" can complete before any server is linked; exact retention after a lapse.
 
 ## Plain English summary
-Trove owners can keep a sealed backup with Tuvima. On a new computer, Restore offers a local file or Tuvima Cloud. Sign in, pick a backup, type the passphrase, and the Library returns as it was. Tuvima cannot read it, and a forgotten passphrase cannot be recovered.
+Eligible Tuvima+ members can keep a sealed backup with Tuvima. On a new computer, Restore offers a local file or Tuvima Cloud. Sign in, pick a backup, type the passphrase, and the Library returns as it was. Tuvima cannot read it, and a forgotten passphrase cannot be recovered.
