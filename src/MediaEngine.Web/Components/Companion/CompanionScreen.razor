@@ -64,6 +64,11 @@
         }
     </div>
 
+    @if (Viewer is { } profile)
+    {
+        <CompanionQuestions @key="(profile,Context.WorkId,Context.ChapterIndex,Context.SpoilerLevel,Boundary)" ProfileId="profile" Context="Context" />
+    }
+
     <section class="companion__section" aria-labelledby="@_synopsisId" data-section="synopsis">
         <h2 id="@_synopsisId" class="companion__section-title">@SynopsisHeading</h2>
         @if (!string.IsNullOrWhiteSpace(Context.Synopsis))
@@ -166,6 +171,8 @@
 </article>
 
 @code {
+    [Parameter] public Guid? Viewer { get; set; }
+    [Parameter] public long Boundary { get; set; }
     private static readonly IReadOnlyList<AppSelectOption> SpoilerOptions =
     [
         new(SpoilerLevels.UpToProgress, "Up to here"),

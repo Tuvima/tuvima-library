@@ -296,6 +296,7 @@ public sealed class DatabaseStartupSafetyTests
             ("metadata_claims", "observation_set_id"),
             ("metadata_claims", "provider_id"),
             ("metadata_claims", "decision_source_provider_id"),
+            ("ai_companion_preferences", "profile_id"),
             ("ai_feature_artifacts", "entity_id"),
             ("ai_feature_artifacts", "source_provider_id"),
             ("ai_mood_attempts", "service_id"),

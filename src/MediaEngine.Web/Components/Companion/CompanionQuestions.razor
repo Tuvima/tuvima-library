@@ -1,0 +1,102 @@
+@namespace MediaEngine.Web.Components.Companion
+@using MediaEngine.Contracts.Playback
+@implements IDisposable
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="companion-questions" data-companion-questions aria-label="@L["Cq_Ask"].Value">
+    <h2>@L["Cq_Ask"]</h2>
+    <p>@L["Cq_Local"]</p>
+    <form @onsubmit="Submit" @onsubmit:preventDefault>
+        <AppTextField Label="@L["Cq_Question"].Value" @bind-Value="_text" MaxLength="180" autocomplete="off" />
+        <AppButton Label="@L["Cq_Lookup"].Value" OnClick="Submit" Disabled="@(_busy || string.IsNullOrWhiteSpace(_text))" />
+    </form>
+    <div class="cq-actions">
+        @if (Video)
+        {
+            <AppButton Label="@L["Cq_Cast"].Value" OnClick="@(()=>Ask("cast"))" />
+            <AppButton Label="@L["Cq_This"].Value" OnClick="@(()=>Ask("Who is this?"))" />
+        }
+        <AppButton Label="@L["Cq_Title"].Value" OnClick="@(()=>Ask("Where am I?"))" />
+    </div>
+    <div role="status" aria-live="polite">
+        @if (_busy){<p>@L["Cq_Busy"]</p>}
+        else if (_failed){<p>@L["Cq_Failed"]</p>}
+        else if (_answer is {} answer)
+        {
+            <p>@Message(answer)</p>
+            @if (answer.Choices is { Count: > 0 } names)
+            {
+                <p>@string.Join(", ", names)</p>
+            }
+            @if (answer.Kind is "credit" or "character" or "actor" or "cast" or "title" or "unidentified")
+            {
+                <details>
+                    <summary>@L["Cq_Source"]</summary>
+                    <p>@L["Cq_Evidence", Context.Title, answer.Source ?? L["Cq_Credits"].Value]</p>
+                    @if(Video){<p>@L["Cq_NoScene"]</p>}
+                    @if(!string.IsNullOrEmpty(Context.DetailsRoute)){<AppLink Href="@Context.DetailsRoute">@L["CompanionScreen_OpenItemPage"]</AppLink>}
+                </details>
+            }
+        }
+    </div>
+    @if (_busy || _failed || _answer != null){<AppButton Label="@L["Cq_Clear"].Value" OnClick="Clear" />}
+</section>
+
+@code {
+    [Parameter, EditorRequired] public CompanionContextDto Context { get; set; } = default!;
+    [Parameter, EditorRequired] public Guid ProfileId { get; set; }
+    private bool Video => Context.Kind is CompanionKinds.Film or CompanionKinds.Episode;
+    private string? _text;
+    private bool _failed, _busy;
+    private CompanionAnswer? _answer;
+    private CancellationTokenSource? _pending;
+    private Task Submit() => _busy || string.IsNullOrWhiteSpace(_text) ? Task.CompletedTask : Ask(_text.Trim());
+    private string Message(CompanionAnswer answer) => answer.Kind switch
+    {
+        "credit" => L["Cq_Role",answer.Performer!,answer.Subject!],
+        "actor" => L["Cq_Actor",answer.Subject!],
+        "character" => L["Cq_Character",answer.Subject!],
+        "title" => L["Cq_Position",answer.Subject!,Context.PositionLabel],
+        "missing-role" => L["Cq_MissingRole",answer.Subject!],
+        "ambiguous" => L["Cq_Ambiguous"],
+        "unidentified" => L["Cq_NoScene"],
+        "cast" => L["Cq_Credits"],
+        _ => L["Cq_Missing"]
+    };
+    private async Task Ask(string question)
+    {
+        Clear();
+        using var request = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        _pending=request;
+        _busy=true;
+        try
+        {
+            var answer=await Api.LookupCompanionAsync(new(ProfileId,Context.WorkId,question),request.Token);
+            if (_pending==request && !request.IsCancellationRequested && answer?.WorkId==Context.WorkId)
+            {
+                _answer=answer;
+            }
+        }
+        catch(OperationCanceledException) when(request.IsCancellationRequested) { }
+        finally
+        {
+            if(_pending==request)
+            {
+                _pending=null;
+                _failed=_answer==null;
+                _busy=false;
+            }
+        }
+    }
+    private void Clear()
+    {
+        var pending=_pending;
+        _pending=null;
+        pending?.Cancel();
+        _answer=null;
+        _busy=_failed=false;
+        _text=null;
+    }
+    public void Dispose()=>Clear();
+}

@@ -426,6 +426,9 @@ internal class EngineApiClientStub : DispatchProxy
                 TokensPerSecond = 8,
             });
 
+        _handlers[nameof(IEngineApiClient.ReadCompanionPreferencesAsync)] = _ => Task.FromResult<CompanionPreferences?>(null);
+        _handlers[nameof(IEngineApiClient.ReadCompanionFundingAsync)] = _ => Task.FromResult<CompanionFunding[]?>([]);
+        _handlers[nameof(IEngineApiClient.LookupCompanionAsync)] = _ => Task.FromResult<CompanionAnswer?>(null);
         _handlers[nameof(IEngineApiClient.CloudSettingsAsync)] = _ => Task.FromResult<CloudOverview?>(null);
         _handlers[nameof(IEngineApiClient.ChangeCloudSettingsAsync)] = _ => Task.FromResult<CloudResult?>(null);
         _handlers[nameof(IEngineApiClient.GetAiRoutingAsync)] = _ => Task.FromResult<AiRoutingSummary?>(

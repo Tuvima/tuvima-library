@@ -1,0 +1,61 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Ai
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="companion-options" data-companion-options>
+    <h2>@L["Cq_Heading"]</h2>
+    <p>@L["Cq_Preview"]</p>
+    @if (_data is {} data)
+    {
+        <AppSelect Label="@L["Cq_Connection"].Value" Options="Options" Value="@_choice" ValueChanged="Choose" Disabled="_busy" />
+        @if (_selected is {} destination)
+        {
+            <p>@L[destination.Cloud ? destination.Personal ? "Cq_Personal" : "Cq_Shared" : "Cq_LocalModel"]</p>
+            @if(destination.Cloud)
+            {
+                <AppCheckbox Label="@L["Cq_Confirm"].Value" @bind-Value="_confirm" Disabled="_busy" />
+                @if (!_confirm){<p>@L["Cq_Immediate"]</p>}
+            }
+        }
+        @if (data.NeedsReview && data.Choice == _choice){<p>@L["Cq_Review"]</p>}
+        <SettingsSaveBar Saving="_busy" Disabled="@(_choice!="off" && _selected==null)" OnSave="Save" />
+    }
+    @if (_notice!=null){<p role="status">@_notice</p>}
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid ProfileId {get;set;}
+    private CompanionPreferences? _data;
+    private CompanionDestination? _selected=>_data?.Options.FirstOrDefault(o=>o.Id==_choice);
+    private string _choice="off";
+    private bool _confirm=true,_busy;
+    private string? _notice;
+    private IReadOnlyList<AppSelectOption> Options =>
+    [
+        new("off", L["Cq_Off"].Value),
+        .._data!.Options.Select(o=>new AppSelectOption(o.Id,o.Id=="inherit"?L["Cq_Default",o.Name].Value:o.Personal?L["Cq_Mine",o.Name].Value:o.Name)),
+        ..(_choice!="off" && _selected==null?new[]{new AppSelectOption(_choice,L["Cq_Disconnected"].Value)}:Array.Empty<AppSelectOption>())
+    ];
+    protected override Task OnInitializedAsync()=>Load();
+    private async Task Load()
+    {
+        _data=await Api.ReadCompanionPreferencesAsync();
+        if(_data?.ProfileId!=ProfileId || _data==null){_data=null;_notice=L["Cq_Unavailable"];return;}
+        _choice=_data.Choice;
+        _confirm=_data.ConfirmCloud;
+    }
+    private void Choose(string? value){_choice=value??"off";_confirm=true;_notice=null;}
+    private async Task Save()
+    {
+        if (_busy || _data==null || _data.ProfileId!=ProfileId)return;
+        _busy=true;
+        try
+        {
+            var ok=await Api.SaveCompanionPreferencesAsync(new(ProfileId,_data.Revision,_choice,_confirm,_data.Version));
+            _notice=L[ok?"Cq_Saved":"Cq_Changed"];
+            await Load();
+        }
+        finally{_busy=false;}
+    }
+}

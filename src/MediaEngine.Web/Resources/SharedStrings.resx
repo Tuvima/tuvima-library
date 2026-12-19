@@ -19265,4 +19265,49 @@
   <data name="ViewDiscovery_AreaSummary" xml:space="preserve"><value>{0:N0} photos and videos</value></data>
   <data name="ViewDiscovery_NotReady" xml:space="preserve"><value>Wait for the map to load, then search again.</value></data>
   <data name="ViewDiscovery_TooMany" xml:space="preserve"><value>Shorten your search or select fewer tags to save these filters.</value></data>
+  <data name="Cq_Ask" xml:space="preserve"><value>Ask about this title</value></data>
+  <data name="Cq_Local" xml:space="preserve"><value>Look up a cast member or character by name. Library uses local credits only.</value></data>
+  <data name="Cq_Question" xml:space="preserve"><value>Name or short question</value></data>
+  <data name="Cq_Lookup" xml:space="preserve"><value>Ask</value></data>
+  <data name="Cq_Cast" xml:space="preserve"><value>Who is in the cast?</value></data>
+  <data name="Cq_This" xml:space="preserve"><value>Who is this?</value></data>
+  <data name="Cq_Title" xml:space="preserve"><value>What is this title?</value></data>
+  <data name="Cq_Busy" xml:space="preserve"><value>Checking Library…</value></data>
+  <data name="Cq_Failed" xml:space="preserve"><value>Could not confirm this title. Check your connection and try again.</value></data>
+  <data name="Cq_Source" xml:space="preserve"><value>View source</value></data>
+  <data name="Cq_Evidence" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="Cq_Credits" xml:space="preserve"><value>Cast credits</value></data>
+  <data name="Cq_NoScene" xml:space="preserve"><value>Credits alone cannot identify someone on screen.</value></data>
+  <data name="Cq_Clear" xml:space="preserve"><value>Clear question</value></data>
+  <data name="Cq_Role" xml:space="preserve"><value>{0} plays {1}.</value></data>
+  <data name="Cq_Actor" xml:space="preserve"><value>{0} is listed in the cast.</value></data>
+  <data name="Cq_Character" xml:space="preserve"><value>{0} is listed as a character.</value></data>
+  <data name="Cq_Position" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="Cq_MissingRole" xml:space="preserve"><value>Library has no verified performer for {0} in this edition.</value></data>
+  <data name="Cq_Ambiguous" xml:space="preserve"><value>More than one character matches. Try a full name.</value></data>
+  <data name="Cq_Missing" xml:space="preserve"><value>No verified match here. Try a name or a suggested question.</value></data>
+  <data name="Cq_Tab" xml:space="preserve"><value>Companion</value></data>
+  <data name="Cq_Heading" xml:space="preserve"><value>Companion answers</value></data>
+  <data name="Cq_Preview" xml:space="preserve"><value>Local lookups work with AI off. Save a preference for future assistance. Questions stay in Library until verified World sources are ready and you approve the connection.</value></data>
+  <data name="Cq_Connection" xml:space="preserve"><value>AI connection</value></data>
+  <data name="Cq_Personal" xml:space="preserve"><value>Your personal API allowance would pay for questions you choose to send.</value></data>
+  <data name="Cq_Shared" xml:space="preserve"><value>Your administrator has allowed shared spending for Companion questions.</value></data>
+  <data name="Cq_LocalModel" xml:space="preserve"><value>The selected model would receive your question and the facts needed to answer it.</value></data>
+  <data name="Cq_Confirm" xml:space="preserve"><value>Confirm before sending cloud questions</value></data>
+  <data name="Cq_Immediate" xml:space="preserve"><value>When assistance becomes available, choosing assisted wording will send the question without a second prompt.</value></data>
+  <data name="Cq_Review" xml:space="preserve"><value>The connection changed. Review your selection. No fallback is enabled.</value></data>
+  <data name="Cq_Off" xml:space="preserve"><value>Off · Library facts only</value></data>
+  <data name="Cq_Default" xml:space="preserve"><value>Use Library default · {0}</value></data>
+  <data name="Cq_Mine" xml:space="preserve"><value>{0} · Personal</value></data>
+  <data name="Cq_Disconnected" xml:space="preserve"><value>Connection unavailable</value></data>
+  <data name="Cq_Unavailable" xml:space="preserve"><value>These settings are unavailable for this profile.</value></data>
+  <data name="Cq_Saved" xml:space="preserve"><value>Preference saved. No questions were sent.</value></data>
+  <data name="Cq_Changed" xml:space="preserve"><value>Settings changed or access is unavailable. Review the current settings.</value></data>
+  <data name="Cq_Funding" xml:space="preserve"><value>Manage shared spending for Companion</value></data>
+  <data name="Cq_Explain" xml:space="preserve"><value>Optional and off by default. Only allow a profile if it needs future cloud answers. This does not affect plugins, local lookup or personal keys. Assisted questions are not active yet.</value></data>
+  <data name="Cq_NoProfiles" xml:space="preserve"><value>No eligible profiles.</value></data>
+  <data name="Cq_Allowed" xml:space="preserve"><value>Allowed</value></data>
+  <data name="Cq_Disabled" xml:space="preserve"><value>Off</value></data>
+  <data name="Cq_Remove" xml:space="preserve"><value>Revoke for {0}</value></data>
+  <data name="Cq_Grant" xml:space="preserve"><value>Allow for {0}</value></data>
 </root>

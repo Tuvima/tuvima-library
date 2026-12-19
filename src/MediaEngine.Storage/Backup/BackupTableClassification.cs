@@ -264,6 +264,7 @@ public static partial class BackupTableClassification
         Transient("personal_status_commands", "Recent status changes kept for undo."),
         Config("ai_services", "Saved model server locations and models."),
         Config("ai_routing", "Library default and plugin choices."),
+        Transient("ai_companion_preferences", "Machine-local Companion preferences and per-profile spending permission."),
         Transient("ai_cloud_accounts", "Encrypted owner-specific cloud credentials and verification."),
         Transient("ai_cloud_payers", "Machine-local permission to spend and personal selections."),
         Transient("ai_cloud_charges", "Machine-local charge reservations and settlement history."),

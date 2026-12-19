@@ -123,6 +123,10 @@
             }
 
             <CloudAiPanel Mode="limits" Changed="Load" />
+            @if (state.Services.Any(IsCloud))
+            {
+                <CompanionFundingPanel />
+            }
         }
     }
     @if (_busy || _message != null)
