@@ -1,6 +1,6 @@
 # AI connections across Tuvima Library
 
-**M7 review update · 2026-12-18.** The proposal below records the original design. [M6 refinements](https://github.com/Tuvima/tuvima-library/pull/1691) are now merged. See the [M7.1–M7.9 plan and World Builder dependencies](companion-answers-m7.md), [Companion preview](../design/mockups/companion-m7.html#companion) and [personal Settings preview](../design/mockups/companion-m7.html#settings). M7 is a draft awaiting review.
+**M7 review update · 2026-12-18.** The proposal below records the original design. [M6 refinements](https://github.com/Tuvima/tuvima-library/pull/1691) are now merged. See the [M7.1–M7.9 plan and World Builder dependencies](companion-answers-m7.md), [Companion preview](../design/mockups/companion-m7.html#companion) and [personal Settings preview](../design/mockups/companion-m7.html#settings). M7 is in progress. The first release uses local credits. AI question dispatch awaits verified World evidence.
 
 Implementation proposal · v8 · Awaiting product review · No runtime changes shipped
 

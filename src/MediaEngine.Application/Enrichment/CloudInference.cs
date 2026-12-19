@@ -116,7 +116,7 @@ public sealed class CloudInference(AiRoutingRepository store, HostedAiClient cli
     }
 
     public async Task<JsonElement?> RequestAsync(string owner, string id, string task, string fingerprint, string instruction, object input,
-        object schema, Func<Task<bool>> admit, Func<JsonElement, bool> validate, string? batch, long? revision, CancellationToken ct)
+        object schema, Func<Task<bool>> admit, Func<JsonElement, bool> validate, string? batch, long? revision, CancellationToken ct, CompanionPermit? permit = null)
     {
         var credential = store.CloudKey(owner, id);
         if (!Priced || credential == null || task != "Sample" && credential.VerifiedUntil <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
@@ -132,7 +132,7 @@ public sealed class CloudInference(AiRoutingRepository store, HostedAiClient cli
         catch (InvalidOperationException) { return null; }
         var full = store.FullContext(owner);
         var hold = new CloudHold(attempt, task, tariff.Model, HostedTariff.Revision, full ? tariff.Context + max : request.Tokens,
-            full ? tariff.Ceiling(max) : request.Micros, batch, full);
+            full ? tariff.Ceiling(max) : request.Micros, batch, full, permit);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(25));
         if (!_busy.TryAdd(id, timeout))
@@ -153,7 +153,7 @@ public sealed class CloudInference(AiRoutingRepository store, HostedAiClient cli
             var prefix = Prefix(owner, id, credential.Provider);
             var protectedText = secrets.Decrypt(credential.Encrypted);
             if (!protectedText.StartsWith(prefix, StringComparison.Ordinal) || !await admit() ||
-                store.CloudKey(owner, id) != credential || !Priced)
+                store.CloudKey(owner, id) != credential || !Priced || permit != null && !store.Permitted(permit, credential))
             {
                 return null;
             }
@@ -170,7 +170,11 @@ public sealed class CloudInference(AiRoutingRepository store, HostedAiClient cli
             try { valid = result.Value is { } value && validate(value); }
             catch (Exception) { valid = false; }
             var current = store.CloudKey(owner, id) == credential && !timeout.IsCancellationRequested;
-            if (owner != AiRoutingRepository.Shared && task != "Sample")
+            if (permit != null)
+            {
+                current &= store.Permitted(permit, credential);
+            }
+            else if (owner != AiRoutingRepository.Shared && task != "Sample")
             {
                 var choice = store.PersonalChoice(owner);
                 current &= choice.Id == id && choice.Generation == revision;

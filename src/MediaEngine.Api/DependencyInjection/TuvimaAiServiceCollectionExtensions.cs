@@ -52,6 +52,7 @@ public static class TuvimaAiServiceCollectionExtensions
         services.AddSingleton<HostedAiClient>();
         services.AddSingleton<CloudInference>();
         services.AddSingleton<AiRoutingService>();
+        services.AddScoped<CompanionPermissions>();
         services.AddSingleton<ConnectedMoodRunner>();
         services.AddSingleton<ConnectedTasks>();
         services.AddSingleton<MediaEngine.Application.Taste.ITasteWording, TasteWording>();

@@ -91,14 +91,14 @@ public sealed class ProfileDetailPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public void PreferencesTab_HoldsWatchingListeningReadingAndHome_OnYourOwnProfile()
+    public void PreferencesTab_HoldsWatchingListeningReadingHomeAndCompanion_OnYourOwnProfile()
     {
         Setup(actions: [], navigation: []);
 
         var cut = RenderFor(OwnId, "preferences");
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("section#playback")));
-        Assert.Equal(["Watching", "Listening", "Reading", "Home & appearance"], cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
+        Assert.Equal(["Watching", "Listening", "Reading", "Home & appearance", "Companion"], cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
         // One section at a time: Watching first, then each switch shows only its own section.
         Assert.Equal(["Watching"], cut.FindAll(".profile-detail__section-heading").Select(heading => heading.TextContent));
         cut.FindAll(".profile-detail__section-switch .app-segmented-control__item").Single(item => item.TextContent.Trim() == "Listening").Click();

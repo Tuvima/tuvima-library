@@ -48,6 +48,27 @@ public sealed class CompanionContextReadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CreditUsesOnlyOnePerformerFromTheCurrentAdaptation()
+    {
+        var (service, episodes, film) = await ShowAndFilmAsync();
+        var profile = await ProfileWithLevelAsync(SpoilerLevels.Everything);
+        var alice = await _entities.FindByQidAsync("Q-alice");
+        using var c = _database.CreateConnection();
+        void Cast(string name, string qid) => c.Execute("""
+            INSERT INTO persons(id,name,created_at) VALUES(@id,@name,datetime('now'));
+            INSERT INTO character_performer_links(person_id,fictional_entity_id,work_qid) VALUES(@id,@entity,@qid);
+            """, new { id = Guid.NewGuid(), entity = alice!.Id, name, qid });
+
+        Cast("A Film", "Q-lantern-film");
+        Cast("Z TV", "Q-ep-1");
+        async Task<string?> Performer(Guid work) => Assert.Single((await service.GetAsync(work, null, null, profile))!.WhosHere.Characters).PerformedBy;
+        Assert.Equal("Z TV", await Performer(episodes[0].WorkId));
+        Assert.Equal("A Film", await Performer(film.WorkId));
+        Cast("Second TV", "Q-ep-1");
+        Assert.Null(await Performer(episodes[0].WorkId));
+    }
+
+    [Fact]
     public async Task AnEpisode_ShowsCharactersUpToThatEpisode_HoldsBackLaterOnes_AndNamesTitleLevelOnesWithoutPlotDetails()
     {
         var (service, episodes) = await ShowWithThreeEpisodesAsync();

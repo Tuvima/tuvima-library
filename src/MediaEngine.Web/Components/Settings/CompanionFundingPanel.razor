@@ -1,0 +1,50 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Ai
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+<div class="companion-funding">
+    <AppButton Label="@L["Cq_Funding"].Value" OnClick="Toggle" Disabled="_busy" ButtonStyle="AppButtonStyle.Text" />
+    @if (_expanded)
+    {
+        <p>@L["Cq_Explain"]</p>
+        @if (_rows is {Length:0}){<p>@L["Cq_NoProfiles"]</p>}
+        @foreach(var row in _rows??[])
+        {
+            <div @key="row.ProfileId" class="funding-row">
+                <span>@row.Name · @L[row.Allowed?"Cq_Allowed":"Cq_Disabled"]</span>
+                <AppButton Label="@L[row.Allowed?"Cq_Remove":"Cq_Grant",row.Name].Value" OnClick="@(()=>Change(row))" Disabled="_busy" />
+            </div>
+        }
+        @if (_notice!=null){<p role="status">@_notice</p>}
+    }
+</div>
+
+@code {
+    private bool _expanded,_busy;
+    private CompanionFunding[]? _rows;
+    private string? _notice;
+    private async Task Toggle()
+    {
+        _expanded=!_expanded;
+        if(!_expanded){_rows=null;return;}
+        await Load();
+    }
+    private async Task Load()
+    {
+        _rows=await Api.ReadCompanionFundingAsync();
+        if(_rows==null)_notice=L["Cq_Unavailable"];
+    }
+    private async Task Change(CompanionFunding row)
+    {
+        if(_busy)return;
+        _busy=true;
+        try
+        {
+            var saved=await Api.SaveCompanionFundingAsync(new(row.ProfileId,row.Revision,!row.Allowed));
+            _notice=L[saved?"Cq_Saved":"Cq_Changed"];
+            await Load();
+        }
+        finally{_busy=false;}
+    }
+}

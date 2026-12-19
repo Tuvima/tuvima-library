@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0127 reading_sync).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0128 companion_preferences).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -151,6 +151,15 @@ CREATE TABLE ai_cloud_payers (
     revision INTEGER NOT NULL DEFAULT 0,
     limits TEXT NOT NULL DEFAULT '{}',
     selected TEXT
+);
+
+CREATE TABLE ai_companion_preferences (
+    profile_id BLOB PRIMARY KEY NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL,
+    choice TEXT NOT NULL DEFAULT 'off',
+    confirm_cloud INTEGER NOT NULL DEFAULT 1,
+    binding TEXT,
+    funded INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE ai_feature_artifacts (

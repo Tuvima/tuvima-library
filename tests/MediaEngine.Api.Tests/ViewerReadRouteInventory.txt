@@ -23,6 +23,7 @@
 
 /access/* | own-data | Endpoints/AccountEndpoints.cs | sign-in methods, devices, self-service notices of the signed-in person
 /api/v1/activity* | personal-scope | ../MediaEngine.Application/Activity/PersonalActivityReadService.cs | a person's own activity; others only through the scope authorizer
+/api/v1/me/ai/companion | own-data | Endpoints/CloudAiEndpoints.cs | Active eligible profile only. Returns safe service labels and Companion preferences.
 /api/v1/me/ai | personal-scope | Endpoints/CloudAiEndpoints.cs | Active human profile with permission to manage taste. Returns only its connection labels, limits and usage.
 /api/v1/taste | personal-scope | ../MediaEngine.Application/Taste/PersonalTasteService.cs | a person's own taste
 /api/v1/collections* | display-projection | Endpoints/CollectionClientEndpoints.cs | native app collection reads over the authorized projection

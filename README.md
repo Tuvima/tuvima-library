@@ -105,6 +105,7 @@ Watch Together chat goes through Tuvima Social. Messages are not end-to-end encr
 - No Tuvima account or subscription is required. Playback diagnostics stay on your server.
 - In **Settings → Server → Activity**, administrators can inspect live playback, conversion load and library jobs. **History** keeps up to 30 days of new diagnostic intervals. Choose 1 day, 7 days or Off to keep less. Turning collection off clears these intervals and leaves personal activity intact.
 - Online metadata, artwork, lyrics and subtitle services are contacted only when they are configured and needed.
+- On a phone or tablet, ask Companion about a cast member, character or the title you are following. Current lookups use Library credits without a model or any API charges.
 - Optional built-in AI runs on your machine. You can also approve selected tasks for a model server on your own computer or private network, or use your own OpenAI, Claude or Gemini API key. Cloud spending starts at zero. Choose a monthly allowance in Connections, then monitor or pause it under AI. Review each plugin’s data sharing before enabling it.
 - Uncertain matches are shown to you, never silently treated as correct.
 

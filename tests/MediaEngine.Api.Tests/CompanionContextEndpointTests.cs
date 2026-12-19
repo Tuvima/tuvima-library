@@ -118,6 +118,25 @@ public sealed class CompanionContextEndpointTests : IAsyncLifetime
         _actor.ProfileId = Profile.SeedProfileId;
     }
 
+    [Fact]
+    public async Task LookupUsesOnlyTheActiveProfileAndAuthorizedWork()
+    {
+        var request = new CompanionQuestion(Profile.SeedProfileId, _filmId, "What is this?");
+        const string path = "/api/v1/companion/lookup";
+        var response = await _client.PostAsJsonAsync(path, request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("title", (await response.Content.ReadFromJsonAsync<CompanionAnswer>())!.Kind);
+        const string marker = "CQ_PRIVATE_7529";
+        var missing = await _client.PostAsJsonAsync(path, request with { WorkId = Guid.NewGuid(), Question = marker });
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal("application/problem+json", missing.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain(marker, await missing.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.PostAsJsonAsync(path, request with { ProfileId = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsJsonAsync(path, request with { Question = new string('a', 181) })).StatusCode);
+        _actor.Denied.Add(ClientApiScopes.LibraryRead);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.PostAsJsonAsync(path, request)).StatusCode);
+    }
+
     public async Task DisposeAsync()
     {
         _client.Dispose();

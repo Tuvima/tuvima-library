@@ -18,6 +18,7 @@ public sealed partial class AiFeaturePluginTests
     {
         return field switch
         {
+            "reference" => new { reference = "f0" },
             "tag" => new { tag = "tense" },
             "tags" => new { tags = new[] { "dark", "epic" } },
             "themes" => new { themes = new[] { "exploration" }, mood = new[] { "tense" }, content_warnings = Array.Empty<string>(), tldr = "A ship is lost.", setting = "Space", time_period = "Future", audience = "Adult", pace = "Fast" },

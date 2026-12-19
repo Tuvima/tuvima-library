@@ -34,7 +34,7 @@ public sealed partial class UiShellRenderTests
     }
 
     [Fact]
-    public void MyProfilePreferences_ForAMember_OffersWatchingListeningReadingAndHome_WithNoPersonPageChrome()
+    public void MyProfilePreferences_ForAMember_OffersWatchingListeningReadingHomeAndCompanion_WithNoPersonPageChrome()
     {
         UseMyProfileApi();
         SignInAsMember();
@@ -42,7 +42,7 @@ public sealed partial class UiShellRenderTests
         var host = RenderSettingsWithHosts("overview", "preferences");
 
         host.WaitForAssertion(() => Assert.NotEmpty(host.FindAll("[data-profile-preferences]")));
-        Assert.Equal(["Watching", "Listening", "Reading", "Home & appearance"],
+        Assert.Equal(["Watching", "Listening", "Reading", "Home & appearance", "Companion"],
             host.FindAll(".profile-detail__section-switch .app-segmented-control__item").Select(item => item.TextContent.Trim()));
         Assert.NotEmpty(host.FindAll("section#playback"));
         // The person-page frame (back link, second header card) is not drawn under My profile.

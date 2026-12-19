@@ -1,10 +1,17 @@
 # M7 · Companion answers
 
-> **Status:** Draft · **Version:** 1 · **Last updated:** 2026-12-18 · **Related docs:** [Library AI connections](library-ai-connections.md) · [World Builder v17](universe-detail-and-phone-companion.md) · [Reading and listening alignment](../design/mockups/worlds-social/alignment-and-demand.md)
+> **Status:** In progress · **Version:** 2 · **Last updated:** 2026-12-18 · **Related docs:** [Library AI connections](library-ai-connections.md) · [World Builder v17](universe-detail-and-phone-companion.md) · [Reading and listening alignment](../design/mockups/worlds-social/alignment-and-demand.md)
 
-**For product review only.** [Try Companion](../design/mockups/companion-m7.html#companion) · [Open Settings](../design/mockups/companion-m7.html#settings) · [Try edge cases](../design/mockups/companion-m7.html#scenarios) · [Build order](#build-order) · [Review choices](#review-choices)
+**First increment approved.** [M7 implementation boundary](#first-increment-handoff) · The interactive study includes future World examples. [Try Companion](../design/mockups/companion-m7.html#companion) · [Open Settings](../design/mockups/companion-m7.html#settings) · [Try edge cases](../design/mockups/companion-m7.html#scenarios) · [Build order](#build-order) · [Review choices](#review-choices)
 
 Download the HTML file and open it in a browser if the repository shows source. The three views share a session. Reload to reset. Names, positions, guide entries, prices and replies are illustrative examples. Use the suggested questions or type “Who is this?” to try disambiguation. The mockup matches a few example phrases only. The preview does not open a Library session, read media, call a provider or save preferences.
+
+## Approved release sequence
+
+1. **Build now (M7.1–4 and M7.8).** Phone and tablet users can ask about the cast, a supported role, or their current title using authorized Library data. Sources identify credits and their limits. Manual positions never claim a scene. Keep local questions separate from personal provider preferences.
+2. **Prepare now (M7.4–7).** Save the personal route, confirmation choice and narrow funding permission. Exercise the assisted boundary with fictional data and simulated providers. No live question dispatch. Preferences remain preparatory until the evidence gate passes.
+3. **Wait for World Builder.** WP3–6 must deliver rights, continuity and verified reveal boundaries before any model sees user questions. WP8/10 add exact events, WP7/22 private notes and WP24/27 matched passages. Enable local, then hosted assistance independently. Test each on real devices before releasing that capability.
+4. **Keep household involvement exceptional.** An administrator running plugins does not need to grant anyone access to AI. A personal allowance is only relevant if someone chooses to ask for assisted wording. Keep shared Companion funding collapsed under Server → AI, off for every profile. Never add a household-wide AI switch or a setup prompt.
 
 ## 1. Goal
 
@@ -58,7 +65,7 @@ This milestone does not author World facts, locate scenes by scanning a recordin
 
 - **D1.** Keep local lookup available with assistance off. Every new profile starts off. Existing users get no automatic grant from an installed model, a default, a plugin or an existing taste approval.
 - **D2.** Keep one personal choice in Preferences, linked from Companion. Connections owns shared credentials, Linked accounts owns personal credentials, and Server → AI owns the shared default and spending. No new plugin, Features tab, duplicate credential form or second budget. This proposal reconciles the older Settings wording in World Builder change 12 with the merged M6 controls.
-- **D3.** Recommend a deliberate request for assisted wording after lookup. Confirm each cloud send, even after profile opt-in. An external local server receives the submitted question too. Explain that a LAN server can forward information upstream. A failed route never switches models, inference location or payer.
+- **D3.** Recommend a deliberate request for assisted wording after lookup. Confirm each cloud send by default. The profile may turn confirmation off after reviewing the exact route, payer and allowed data. Each request still requires an explicit action. Changing scope, profile authorization, payer, service or key restores confirmation and requires fresh approval. An external local server receives the submitted question too. Explain that a LAN server can forward information upstream. A failed route never switches models, inference location or payer.
 - **D4.** Keep **Show spoilers** off for each new viewing, title, profile or guide. Reuse current visibility rules as a ceiling. This control cannot elevate access or change the profile’s global setting. Hidden information stays on the Engine.
 - **D5.** Personal guide questions stay local and use the selected guide only. Do not send the note or question to a model. Generated wording cannot become evidence, create a bookmark, change progress or write to a guide.
 
@@ -159,7 +166,7 @@ Require bounded structured text, temporary fact references, cancellation, no too
 
 **Change 5 · Complex · Prepare fake transports now. Requires M6, M7.2–4, M7.7 and WP6.** Reuse [cloud inference](../../src/MediaEngine.Application/Enrichment/CloudInference.cs), [provider requests](../../src/MediaEngine.AI/Connections/HostedAiClient.cs) and [spending reservations](../../src/MediaEngine.Storage/AiRoutingRepository.Cloud.cs). Today personal spending is limited to taste summaries. Add Companion as a separate interactive permission with its own selected connection. Preserve the prohibition on personal keys funding ingestion or another profile. Shared funding requires an explicit administrator grant as well as personal consent.
 
-Build an in-memory preview from the exact bounded request. Include the submitted question, eligible minimal facts and temporary handles. Excerpts additionally require permission, rights, matching asset and track, corrected offset and a cue end at or before the verified position. When cue sharing is off, keep cue-only answers local. Exclude guide prose, user identifiers, paths, history, bookmarks, raw media, full subtitles and unrelated titles. Treat question and source contents as data. No provider tools or web search.
+Build an in-memory preview from the exact bounded request. Include the submitted question, eligible minimal facts and temporary handles. Excerpts additionally require permission, rights, matching asset and track, corrected offset and a cue end at or before the verified position. With per-question confirmation disabled, prepare the same package and bind the same authorization internally on explicit request. When cue sharing is off, keep cue-only answers local. Exclude guide prose, user identifiers, paths, history, bookmarks, raw media, full subtitles and unrelated titles. Treat question and source contents as data. No provider tools or web search.
 
 Issue a short-lived single-use approval bound to the request, authority, route, price revision, payer and boundary. Recheck before dispatch. If the package or estimate changes, preview again. Consume approval with the atomic hold. Deny a second click or replay after restart. Enforce pause, expiry, hourly, daily, monthly, token and individual limits. Reuse M6 request sizing, settlement and overrun protection. Discarding a late answer never erases an incurred charge. Keep uncertain sends held for reconciliation. Never replay the question.
 
@@ -177,7 +184,7 @@ Record an interaction generation for the current profile, session, edition, guid
 
 **Changes 1–6 · Standard · Start with the review fixtures. Complete per proven format.** Extend [Companion page](../../src/MediaEngine.Web/Components/Pages/CompanionPage.razor), [screen](../../src/MediaEngine.Web/Components/Companion/CompanionScreen.razor) and [device rule](../../src/MediaEngine.Web/Services/Companion/CompanionDeviceRule.cs). Keep device selection and existing context sections. Add the guide selector only when needed, one spoiler control, question field, source sheet, optional assistance and a link to Preferences. Keep supported source links accessible without hover. Make repeated live updates quiet and keep focus on the current control.
 
-Phone uses a single column and a dismissible sheet. Tablet can use two columns. The wide mockup is a layout study. Preserve the existing phone/tablet entry rule pending Q1. Desktop Settings remains available. A TV is a playback source only. Remove every simulation control, fictional value and test profile from production.
+Phone uses a single column and a dismissible sheet. Tablet can use two columns. The wide mockup is a layout study. Preserve the existing phone/tablet entry rule (1A). Desktop Settings remains available. A TV is a playback source only. Remove every simulation control, fictional value and test profile from production.
 
 **Done when** keyboard and touch can follow, ask, inspect, cancel, change preferences and return without losing safe context. Escape closes the sheet and restores focus. Narrow widths, long names, missing pictures and reduced motion remain usable.
 
@@ -208,15 +215,23 @@ After implementation, use authorized test media and profiles. Record pass, fail 
 
 ### Review choices
 
-| Choice | Recommendation | Alternative |
-|---|---|---|
-| Q1 · Desktop entry | Keep the phone/tablet second screen and desktop Settings initially. Validate wide layouts now. | Offer a desktop Companion route after separate device and accessibility review. |
-| Q2 · Cloud confirmation | Preview every paid question, with a separate opt-in for eligible subtitle excerpts. | Preview the first question and reconfirm only when scope changes. |
-| Q3 · Shared money | Require explicit administrator funding per eligible profile. Show exact shared balances only to authorized managers. Other profiles see payer, estimated hold and availability. | Limit the first hosted release to personal keys. |
-| Q4 · First release | Prove direct credits and safe manual lookups first. Enable live, local and hosted answers independently as their checks pass. | Hold the whole release until all supported formats pass. |
+| Decision | Approved behavior |
+|---|---|
+| 1A · Devices | Companion remains phone and tablet only. Desktop Settings is available. |
+| 2C · Confirmation | **Confirm before sending cloud questions** starts on. Turning it off never enables automatic requests. |
+| 3A · Shared money | Administrator grants a specific profile permission to use shared funds for Companion only. Each profile still opts in. Plugin processing and personal keys remain independent. |
+| 4A · Release | Direct answers first, then World evidence, then local assistance, then paid assistance. |
 
 The key risks are disclosing a later event through an apparently harmless link, accepting plausible unsupported wording, and charging for stale work. The tests above must cover those failures, including the period between dispatch and receipt.
 
+## First increment handoff
+
+- **M7.1 and M7.8** reuse the existing form-factor rule, device follow and manual picker. The question panel resets when observed source, position direction, chapter, permission-filtered credit data or spoiler level changes. Existing Up to here / Everything controls retain their profile behavior. A new session-only reveal switch requires the World handoff.
+- **M7.2 and M7.3** use a bounded, permission-checked local lookup. Only work-matched performer credits are eligible. No transcript, scene, note, graph or timing assertions. Ambiguous names request clarification. Current title and credit results link back to permitted source information.
+- **M7.4** persists profile choices with confirmation on by default. Funding is separate and initially denied. These preferences are preparatory. Real model use will require a new capability approval after the World gates pass.
+- **M7.5–7** exercise local and hosted transport doubles, temporary fact selection, payer checks, consent, late replies and unsafe evidence. No production question path builds a provider request. Full source rights, live transport qualification, cue handling and exact preview approval remain future work.
+- **M7.9** verify the available slice with synthetic sessions, local HTTP and browser fixtures. Real devices, media and World sources remain separate checks. No hosted test requires paid calls.
+
 ## 9. Completion summary
 
-**Available today:** device following, manual positions, basic context and M6 connection management. **Prepared for review:** this draft, a linked interactive screen study and a dependency map. **Still to build:** the World evidence handoff, new preferences, all question and answer operations, provider qualification and production verification. No implementation is authorized by merging this design. M8 remains separate.
+**Available today:** device following, manual positions, basic context and M6 connection management. **Approved design:** this draft, a linked interactive screen study and a dependency map. **First increment:** direct lookup, profile settings and simulated assistance. World evidence and live question dispatch remain pending. M8 is separate.

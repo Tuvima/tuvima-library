@@ -94,8 +94,12 @@ GET	/ai/routing	dashboard
 POST	/ai/routing	dashboard
 GET	/ai/cloud/	dashboard
 POST	/ai/cloud/	dashboard
+GET	/ai/cloud/companion	dashboard
+POST	/ai/cloud/companion	dashboard
 GET	/api/v1/me/ai/	dashboard
 POST	/api/v1/me/ai/	dashboard
+GET	/api/v1/me/ai/companion	dashboard
+POST	/api/v1/me/ai/companion	dashboard
 GET	/ai/status	dashboard
 GET	/ai/usage	dashboard
 DELETE	/api/v1/activity/	dashboard
@@ -112,6 +116,7 @@ GET	/api/v1/collections/{id:guid}	apps
 GET	/api/v1/collections/{id:guid}/items	apps
 GET	/api/v1/companion/context	dashboard
 GET	/api/v1/companion/devices	dashboard
+POST	/api/v1/companion/lookup	dashboard
 DELETE	/api/v1/companion/session	dashboard
 GET	/api/v1/companion/session	dashboard
 PUT	/api/v1/companion/session/follow	dashboard
