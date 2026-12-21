@@ -36,6 +36,7 @@ public static class PlayerEndpoints
         .WithName("GetReadingSyncMatches")
         .WithSummary("Find cached passages across accessible counterpart files without starting speech work.")
         .Produces<ReadingSyncMatchDto[]>()
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
         .RequireClientScope(ClientApiScopes.PlaybackRead);
 
         group.MapGet("/reading-sync/{bookId:guid}/{audioId:guid}", async (

@@ -24,9 +24,15 @@ public partial class BookReader
         var profile = PreferencesAccessor.ActiveProfileId;
         try
         {
-            if (_module is null || profile is null) return;
+            if (_module is null || profile is null)
+            {
+                return;
+            }
             var here = await _module.InvokeAsync<PageLocation?>("syncLocation");
-            if (here is null) return;
+            if (here is null)
+            {
+                return;
+            }
             var matches = await Api.GetReadingSyncMatchesAsync(AssetId);
             var candidates = requested is null
                 ? matches.Where(m => m.BookId == AssetId && m.Anchor.SpineIndex == here.Spine).OrderBy(m => m.Anchor.FirstWord).ToArray()
@@ -34,9 +40,15 @@ public partial class BookReader
             Preview? preview = null;
             foreach (var match in candidates)
             {
-                if (!StillOpen()) return;
+                if (!StillOpen())
+                {
+                    return;
+                }
                 var cfi = await _module.InvokeAsync<string?>("syncDestination", match.Anchor, here.Cfi, requested is null);
-                if (cfi is null) continue;
+                if (cfi is null)
+                {
+                    continue;
+                }
                 if (requested is not null)
                 {
                     preview = new(match, profile, here, null);
@@ -45,24 +57,39 @@ public partial class BookReader
                 // Multiple recordings covering this page require an edition choice. Never guess.
                 if (preview is not null)
                 {
-                    if (preview.Match.AudioId != match.AudioId) return;
+                    if (preview.Match.AudioId != match.AudioId)
+                    {
+                        return;
+                    }
                     continue;
                 }
 
                 var detail = await Api.GetDetailPageAsync(DetailEntityType.Audiobook, match.AudioWorkId);
                 var item = detail is null ? null : DetailPage.MatchedAudio(detail, match);
-                if (item is null || item.WorkId == Guid.Empty) continue;
+                if (item is null || item.WorkId == Guid.Empty)
+                {
+                    continue;
+                }
                 preview = new(match, profile, here, item);
             }
 
-            if (!StillOpen()) return;
+            if (!StillOpen())
+            {
+                return;
+            }
             _syncPreview = preview;
-            if (requested is not null && preview is null) ShowNotice(L["ReadingSync_Changed"]);
+            if (requested is not null && preview is null)
+            {
+                ShowNotice(L["ReadingSync_Changed"]);
+            }
         }
         catch (Exception ex) when (ex is JSException or OperationCanceledException or InvalidOperationException or HttpRequestException)
         {
             Logger.LogDebug(ex, "Could not preview the paired passage.");
-            if (requested is not null && StillOpen()) ShowNotice(L["ReadingSync_Changed"]);
+            if (requested is not null && StillOpen())
+            {
+                ShowNotice(L["ReadingSync_Changed"]);
+            }
         }
 
         bool StillOpen() => !_disposed && !_disposing && generation == _previewGeneration && profile == PreferencesAccessor.ActiveProfileId;
@@ -70,13 +97,19 @@ public partial class BookReader
 
     private async Task ConfirmSwitchAsync()
     {
-        if (_switching || _module is null || _syncPreview is not { } preview) return;
+        if (_switching || _module is null || _syncPreview is not { } preview)
+        {
+            return;
+        }
         _switching = true;
         try
         {
             var matches = await Api.GetReadingSyncMatchesAsync(AssetId);
             var target = await _module.InvokeAsync<string?>("syncDestination", preview.Match.Anchor, preview.From.Cfi, preview.Audio is not null);
-            if (_disposed || _disposing || _syncPreview != preview) return;
+            if (_disposed || _disposing || _syncPreview != preview)
+            {
+                return;
+            }
             if (target is null || !matches.Contains(preview.Match) || preview.Profile != PreferencesAccessor.ActiveProfileId)
             {
                 _syncPreview = null;

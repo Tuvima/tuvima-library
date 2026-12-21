@@ -94,10 +94,16 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
         var cut = Open();
         var button = cut.FindAll("button").Single(b => b.TextContent.Contains("Open passage from 1:32"));
         Assert.DoesNotContain(_module.Invocations, call => call.Identifier == "goTo");
-        if (!stillVisible) _matches = [];
+        if (!stillVisible)
+        {
+            _matches = [];
+        }
         button.Click();
         Assert.Equal(stillVisible, _module.Invocations.Any(call => call.Identifier == "goTo"));
-        if (!stillVisible) return;
+        if (!stillVisible)
+        {
+            return;
+        }
         cut.Find(".rf-tools button[aria-label='Contents']").Click();
         cut.FindAll("button").Single(b => b.TextContent.Contains("Return to previous")).Click();
         Assert.Equal(Cfi, _module.Invocations.Last(call => call.Identifier == "goTo").Arguments[0]);
@@ -111,7 +117,8 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
         _matches = [new(Asset, audio, work, new(1, 10, 17, 92500, 99500, 8, 123))];
         _audio = new()
         {
-            Title = "Leviathan Wakes", Id = work.ToString(),
+            Title = "Leviathan Wakes",
+            Id = work.ToString(),
             MediaGroups = [new() { Key = "tracks", Items = [
                 new() { Id = work.ToString(), AssetId = Guid.NewGuid().ToString(), EntityType = MediaEngine.Contracts.Details.DetailEntityType.Work, Title = "Other file" },
                 new() { Id = work.ToString(), AssetId = audio.ToString(), EntityType = MediaEngine.Contracts.Details.DetailEntityType.Work, Title = "Chapter 1", StartSeconds = 0, EndSeconds = 90 },
