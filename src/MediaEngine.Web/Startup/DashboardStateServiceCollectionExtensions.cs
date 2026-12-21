@@ -129,6 +129,7 @@ public static class DashboardStateServiceCollectionExtensions
         collection.AddScoped<PlayerPreferenceService>();
         collection.AddScoped<PlaybackSettingsActions>();
         collection.AddScoped<PlaybackTimelineScope>();
+        collection.AddScoped<ReadingSyncTransfer>();
         collection.AddScoped<ContextSidebarPreferences>();
         collection.AddScoped<IContextSidebarPreferences>(services => services.GetRequiredService<ContextSidebarPreferences>());
         collection.AddScoped<ListenContextSidebarState>();

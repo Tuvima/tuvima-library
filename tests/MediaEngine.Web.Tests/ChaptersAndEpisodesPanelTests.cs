@@ -24,6 +24,32 @@ public sealed class ChaptersAndEpisodesPanelTests : AsyncBunitContext
         Services.AddNativeUiServices();
     }
 
+    [Fact]
+    public void ReadingPreviewIsBoundToThisFileProfileAndMinute()
+    {
+        var shown = Book();
+        var audio = shown.Queue[0].AssetId!.Value;
+        var start = (long)shown.CurrentTimeSeconds * 1000;
+        var match = new ReadingSyncMatchDto(Guid.NewGuid(), audio, Guid.NewGuid(), new(1, 10, 17, start, start + 5000, 8, 123));
+        Assert.Null(ReadingSyncTransfer.Near([match], audio, shown.CurrentTimeSeconds - 1));
+        Assert.Null(ReadingSyncTransfer.Near([match], audio, shown.CurrentTimeSeconds + 61));
+        Assert.Null(ReadingSyncTransfer.Near([match], Guid.NewGuid(), shown.CurrentTimeSeconds));
+        var transfer = new ReadingSyncTransfer();
+        transfer.Offer(Guid.NewGuid(), match);
+        Assert.Null(transfer.Take(shown.ProfileId, match.BookId));
+        Services.AddSingleton(transfer);
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncMatchesAsync), _ => Task.FromResult(new[] { match }))));
+        var sink = new RecordingPlaybackSink();
+        var cut = Render<ChaptersPanel>(p => p.Add(x => x.Snapshot, shown).Add(x => x.Commands, sink));
+        var button = cut.FindAll("button").Single(b => b.TextContent.Contains("Continue reading"));
+        Assert.Empty(sink.Commands);
+        button.Click();
+        Assert.Equal(ListenPlaybackCommandActions.Pause, Assert.Single(sink.Commands).Command.Action);
+        Assert.Equal(match, transfer.Take(shown.ProfileId, match.BookId));
+        Assert.Null(transfer.Take(shown.ProfileId, match.BookId));
+    }
+
     // ---- Chapters ----
 
     // Twenty-four chapters of 30:40 each; the listener is 12:08 into chapter 8, so 18:32 remain in it and about 30% of the book is done.

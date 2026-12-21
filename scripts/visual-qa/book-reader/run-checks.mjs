@@ -105,6 +105,27 @@ const pictureWidth = (page, src) => page.evaluate(src => new Promise(resolve => 
 
 console.log('Opening the regression book');
 
+for (const device of [desktop, phone]) {
+    await check(`reading sync verifies the displayed passage after pagination at ${device.viewport.width}px`, () =>
+        withBook(device, {}, async ({ page }) => {
+            const verified = await page.evaluate(async () => {
+                const reader = window.br;
+                const initial = reader.syncLocation();
+                // Chapter two's heading and the first six words in the deterministic fixture.
+                const anchor = { spineIndex: 2, firstWord: 2, lastWord: 9, matchedWords: 8, wordCheck: 3671557892 };
+                const target = await reader.syncDestination(anchor, initial.cfi, false);
+                if (!target) return false;
+                await reader.goTo(target);
+                const here = reader.syncLocation();
+                return here.spine === 2 &&
+                    await reader.syncDestination(anchor, here.cfi, true) === target &&
+                    await reader.syncDestination(anchor, initial.cfi, true) === null &&
+                    await reader.syncDestination({ ...anchor, wordCheck: 0 }, here.cfi, true) === null;
+            });
+            assert(verified, 'the page must accept only the current, verified passage');
+        }));
+}
+
 await check('opens a never-read book at the start with no error', () => withBook(phone, {}, async ({ result, page }) => {
     assert(result.ok, `open failed: ${result.code} ${result.message}`);
     assert(result.restored === false, 'should not claim a restored position');

@@ -23,6 +23,22 @@ public static class PlayerEndpoints
             .WithTags("Player")
             .AddEndpointFilter(new PlayerResourceFailureFilter());
 
+        group.MapGet("/reading-sync/{assetId:guid}", async (
+            Guid assetId, PlayerCatalogueScope scope,
+            [Microsoft.AspNetCore.Mvc.FromServices] ReadingSyncService sync, CancellationToken ct) =>
+        {
+            await scope.RequireProfileAsync(null, ct);
+            await scope.RequireAssetAsync(assetId, ct);
+            var visible = (await scope.AssetsAsync(ct)).GroupBy(row => row.AssetId)
+                .ToDictionary(group => group.Key, group => group.First().RootWorkId);
+            return Results.Ok(sync.Matches(assetId, visible).ToArray());
+        })
+        .WithName("GetReadingSyncMatches")
+        .WithSummary("Find cached passages across accessible counterpart files without starting speech work.")
+        .Produces<ReadingSyncMatchDto[]>()
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
+        .RequireClientScope(ClientApiScopes.PlaybackRead);
+
         group.MapGet("/reading-sync/{bookId:guid}/{audioId:guid}", async (
             Guid bookId, Guid audioId, PlayerCatalogueScope scope,
             [Microsoft.AspNetCore.Mvc.FromServices] ReadingSyncService sync, CancellationToken ct) =>

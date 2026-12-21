@@ -1950,6 +1950,10 @@
   input assetId | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
   response | shape=cf3ce167da0c4a9fe8f9e0ab28622c375474bb94b2b82472bce22756722e512f
 
+[method] GetReadingSyncMatchesAsync
+  input assetId | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
+  response | shape=3ce17a4e7215ecb931729c4e6aba99754f76d49ed1d65674292f9e57aadef8d8
+
 [method] GetRecentActivityAsync
   input limit | default=50 | shape=a55c372cd3166c75252ed2c89a97613bcbf070662810c6de8de63bebabf716c4
   response | shape=a62b83d095c6271c576f2aea42681061eb177f460e3a59090abbcfc1f5195ace
@@ -7631,6 +7635,16 @@ sample={"entity_ids":[],"field_changes":[]}
 [shape] 2f74c48b7ac9d8ff5736b6af24d330eaa74374a899ba943b806f8f6a5d7bce15
 direction=read | kind=array | item=dc8a3bd75d06607e6ca4b5027fb45768c273beb88a1c5bcce08b54a0084d2223
 
+[shape] 2f765b622ce589a4bd4f5bce3cbd773c83945b1a79b6eecc0e71181619a65cdb
+direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
+property=spineIndex | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
+property=firstWord | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
+property=lastWord | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
+property=startMs | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
+property=endMs | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
+property=matchedWords | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
+property=wordCheck | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
+
 [shape] 2f9a7b9cedbe6477b2d266f8c04b7b50799d6bf1a7c119fc6694dc2fa24e2e2a
 direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
 property=key | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
@@ -8476,6 +8490,9 @@ property=field_values | nullability=nullable | accessors=get,set | required=no |
 property=selected_target_ids | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=ffeb60ccda250b03465db2212b4f891fc86f400d5c13daaf621b5cff063430ce
 property=selected_suggestions | nullability=nullable | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=fa4f75deff80b96ec66e1fc1e07bc1a478ab923e51a4929f821c16e3c9ea0227
 sample={"scope_id":"sample","field_values":{},"selected_target_ids":{},"selected_suggestions":{}}
+
+[shape] 3ce17a4e7215ecb931729c4e6aba99754f76d49ed1d65674292f9e57aadef8d8
+direction=read | kind=array | item=542f69daa184e2cd726932ca0e0b98642c08de479956a9ca40cc25ac806ea09b
 
 [shape] 3ce69882392545f477f4fb6d2e2209615aa2f535899baa4a32e5118f3c3175bb
 direction=read | kind=array | item=8922fca9e81e4529691131e0a5b72cf2da20b4fbc3e21a906e937c8234ef7a3f
@@ -10033,6 +10050,13 @@ property=duplicates | nullability=not-null | accessors=get,init | required=no | 
 property=rejected | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
 property=waiting | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
 property=message | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
+
+[shape] 542f69daa184e2cd726932ca0e0b98642c08de479956a9ca40cc25ac806ea09b
+direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
+property=bookId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=c053966c6e811a8ce84683726714ab2f84f40fd250c6cd58763ff6b03e191115
+property=audioId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=c053966c6e811a8ce84683726714ab2f84f40fd250c6cd58763ff6b03e191115
+property=audioWorkId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=c053966c6e811a8ce84683726714ab2f84f40fd250c6cd58763ff6b03e191115
+property=anchor | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=2f765b622ce589a4bd4f5bce3cbd773c83945b1a79b6eecc0e71181619a65cdb
 
 [shape] 54408d395fef3af9355de896eac2610f7487410292cfb0651d6147a5d3e5ebc9
 direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none

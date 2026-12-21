@@ -2,6 +2,8 @@
 
 Loaded into every Claude session and every helper agent, so it holds only what every task needs. Detail lives in `.claude/rules/` (loaded automatically; most are scoped to the folders they govern) and in the docs listed under "Where things live". Do not add dated rule dumps here.
 
+Reading & Listening Sync uses verified local passages in EPUB Contents and audiobook Chapters. Preserve profile access to both files, file-relative times, explicit confirmation and independent progress. See [local alignment](engineering/design/mockups/worlds-social/alignment-and-demand.md#engineering-handoff).
+
 ## Project
 
 Settings separates the active profile, the sign-in account and managed household members. Server Activity is administrator-only. Its Now and Library jobs tabs keep the existing General URLs. History and Usage read local playback intervals with a 30-day default. Keep personal history independent of diagnostic retention.

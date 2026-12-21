@@ -42,6 +42,7 @@ public static class AuthorizedDisplayProjectionReadRepository
                    w.collection_id AS CollectionId,
                    w.media_type AS MediaType,
                    w.work_kind AS WorkKind,
+                   COALESCE(gw.id, pw.id, w.id) AS RootWorkId,
                    ma.id AS AssetId,
                    {ratingSql} AS ContentRating,
                    COALESCE(ma.presented_at, CURRENT_TIMESTAMP) AS CreatedAt
