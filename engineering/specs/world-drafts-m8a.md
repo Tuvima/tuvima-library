@@ -1,6 +1,6 @@
 # M8A · Private World drafts and library enrichment
 
-**Design review · 18 December 2026.** Planning and offline examples only. No runtime changes, new permissions, model qualification or live requests. M8A can prove the mechanics on invented data. M8B connects them to real Worlds after World Builder supplies the contracts below.
+**Design review · 21 December 2026.** Planning and offline examples only. No runtime changes, new permissions, model qualification or live requests. M8A can prove the mechanics on invented data. M8B connects them to real Worlds after World Builder supplies the contracts below.
 
 [AI connections roadmap](library-ai-connections.md#build-sequence) · [World Builder](universe-detail-and-phone-companion.md#wp12--populate-titles-with-ai-off-changes-1315) · [Dependencies](#delivery-map) · [Verification](#verification) · [Handoff](#completion-summary)
 
