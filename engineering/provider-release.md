@@ -1,6 +1,6 @@
 # Provider keys in official releases
 
-Normal builds have no project keys. The public [approval list](../.github/provider-release.json) starts empty. Keep the keyless environment free of secrets. Never put an account credential, a subscriber PIN, a CI key or a private agreement in the repository.
+Normal builds have no project keys. The [approval list](../.github/provider-release.json) selects TMDB, TheTVDB and Fanart.tv for Windows and Docker releases that pass the tag and environment gates below. Keep the keyless environment free of secrets. Never put an account credential, a subscriber PIN, a CI key or a private agreement in the repository.
 
 ## Before approving a provider
 
