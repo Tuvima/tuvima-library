@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';form-action 'none';base-uri 'none'">
+<title>World drafts · Tuvima Library review</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#333440;--dim:#b6b7ca;--mint:#7ee5c4;--lav:#cab5ff;--gold:#ffcd8a}
+body{margin:0;background:radial-gradient(ellipse at 50% 0,#211b36,transparent 60%),#0d0e14;color:#f8f7ff;font:16px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100vh;overflow-wrap:anywhere}
+button,select,input,textarea{color:inherit;font:inherit;accent-color:#9265ff;max-width:100%;min-width:0}
+button,select,textarea,input[type=number],input[type=time],a{border:1px solid #424352;background:#22232e;border-radius:10px;min-height:44px;padding:9px 15px;text-decoration:none;cursor:pointer}
+button,a{font-weight:600}select,textarea{width:100%}textarea{resize:vertical;cursor:text}button:hover:not(:disabled),a:hover,select:hover{background:#333143}
+button:disabled{opacity:.46;cursor:default}button.primary{background:#7541de;border-color:#9669fa}button.primary:hover:not(:disabled){background:#8953ef}
+:focus-visible{outline:3px solid #c4adff;outline-offset:3px}
+nav,.row,.actions,.between,header,.choice{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+nav{background:#101018;border-bottom:1px solid var(--line);padding:12px 4vw;justify-content:center;gap:5px;font-size:14px}
+nav a,nav button,.link{border-color:transparent;background:transparent;color:var(--dim);padding:10px 12px}
+nav a[aria-current],.link{background:#2a213f;color:var(--lav)}
+nav b,small{letter-spacing:.1em;font-size:12px;font-weight:700;text-transform:uppercase;color:var(--lav)}
+nav b{margin-right:14px}nav select{width:auto;font-size:14px;margin-left:14px}
+main,footer{width:min(1080px,92%);margin:auto}
+main{padding:36px 0 12px}header{gap:20px;margin:0 0 28px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,4vw,39px);letter-spacing:-.035em;line-height:1.2;margin:6px 0}
+h2{font-size:22px;letter-spacing:-.02em}h3{font-size:17px}
+p,footer,.sub{color:var(--dim);font-size:15px}p{margin-top:6px}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start;gap:20px}
+.card{background:#191a23;border:1px solid var(--line);padding:24px;border-radius:18px;min-width:0}
+.stack{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.between{justify-content:space-between}.actions{margin-top:18px}.actions button{flex:auto}
+.choice{cursor:pointer;border-top:1px solid var(--line);padding:15px 0;flex-wrap:nowrap;min-height:54px}
+.choice:last-child{padding-bottom:0}.choice span:first-of-type{flex:1}.choice .num{flex:none}.choice input{flex:none;width:19px;height:19px}
+.choice b,.choice em{display:block}.choice em{font-size:14px;font-style:normal;color:var(--dim)}
+.num{font-variant-numeric:tabular-nums;color:var(--lav);font-weight:600}
+.note,.warn,.success{padding:13px 15px;border-radius:11px;background:#262338;color:#ddd2ff;font-size:15px}
+.warn{background:#352a22;color:var(--gold)}.success{color:var(--mint);background:#162e2c}
+#notice:empty{display:none}#notice{margin:0 0 16px}
+summary{cursor:pointer;color:var(--lav);padding:10px 0;min-height:44px;font-weight:600}
+details[open] summary{margin-bottom:6px}
+dl{margin:0}dt{color:var(--dim)}dd{margin:0;font-weight:600;text-align:right}
+dl div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+dl div:last-child{border:0}.badge{font-size:13px;color:var(--mint);font-weight:600;letter-spacing:.02em}
+.field{display:grid;gap:7px;font-weight:600;font-size:15px}.field select,.field input{font-weight:400}
+.cover{width:80px;flex:none;border-radius:5px;box-shadow:0 10px 21px #0007}
+.tile{width:56px;height:56px;display:grid;place-items:center;border-radius:14px;background:#322551;color:#d4bfff;font-size:27px}
+.head{flex:1;min-width:190px}.right{margin-left:auto}.quiet{color:var(--dim)}
+.hero{background:linear-gradient(135deg,#29233e,#191a23 72%);border-color:#51416f}
+.line{border-top:1px solid var(--line);padding-top:16px}
+footer{padding:10px 0 30px;text-align:center;font-size:13px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.card{padding:18px}main{padding-top:22px}nav b{width:100%;text-align:center;margin:0}nav select{margin:0}nav{gap:2px;padding:9px}nav a,nav button{padding:9px 8px}header{gap:12px;margin-bottom:18px}.cover{width:62px}.right{margin:0}.row{gap:8px}dd{text-align:left}}
+</style></head><body>
+<nav aria-label="Design review"><b>M8A · Offline study</b>
+<a href="#draft">Draft</a><a href="#preview">Preview</a><a href="#review">Review</a><a href="#history">History</a><a href="#evidence">Evidence</a><a href="#settings">Settings</a>
+<select id="test" aria-label="Test condition"><option value="normal">Normal run</option><option value="budget">Budget exhausted</option><option value="source">No source rights</option><option value="down">Service offline</option><option value="bad">Invented citation</option><option value="late">Unknown charge</option><option value="stale">Concurrent edit</option><option value="pack">No speech pack</option><option value="member">Reader only</option></select>
+<button id="reset">Reset</button></nav>
+<main><div id="notice" class="note" role="status"></div><div id="app"></div></main>
+<footer>Illustrative data only · No network, AI, charges or saved Library changes · Refresh to reset</footer>
+<script>
+const $=s=>document.querySelector(s),app=$('#app'),test=$('#test')
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const cover=`<svg class="cover" viewBox="0 0 100 146" aria-hidden="true">
+<defs><linearGradient id="sky" x2=".25" y2="1"><stop stop-color="#14213d"/><stop offset=".56" stop-color="#327d95"/><stop offset="1" stop-color="#071326"/></linearGradient><radialGradient id="moon" cx=".3" cy=".05"><stop stop-color="#ffd3a7"/><stop offset=".42" stop-color="#dc7652"/><stop offset="1" stop-color="#261f33"/></radialGradient></defs>
+<path fill="url(#sky)" d="M0 0h100v146H0z"/><g fill="#fff" font-family="Segoe UI,sans-serif" text-anchor="middle" font-weight="800"><text x="50" y="23" font-size="14">LEVIATHAN</text><text x="50" y="42" font-size="20">WAKES</text>
+<circle cx="21" cy="65" r="1"/><circle cx="80" cy="52" r="1"/><circle cx="8" cy="85" r="1"/><circle cx="57" cy="58" r=".7"/></g>
+<circle cx="74" cy="132" r="56" fill="url(#moon)"/><ellipse cx="62" cy="107" rx="89" ry="12" transform="rotate(-25 62 107)" stroke="#ffc698" stroke-width="2" fill="none"/><path fill="#101423" d="m11 98 9-12 4 4 21-24 9-4-5 10-21 22 1 6-8 2z"/><path fill="#b1f7ff" d="m14 97 5 5-19 16z"/><path d="M0 123h100v23H0z" fill="#0d1626"/><text x="50" y="137" font-size="7" fill="white" text-anchor="middle" letter-spacing="1">JAMES S. A. COREY</text></svg>`
+const fields=['People and roles','Places and objects','Relationships','Events','Short introductions']
+const models={off:'Off',inherit:'Use Library default · Unsloth',built:'Built-in AI',local:'Unsloth · LAN',gpt:'OpenAI',claude:'Claude',gemini:'Gemini',chat:'Chat model · incompatible'}
+const modes=['Off','Create drafts','Fill verified details']
+const paid=m=>['gpt','claude','gemini'].includes(m)
+const target=m=>paid(m)?models[m]+' · cloud':m==='inherit'?models.local:models[m]
+const btn=(id,text,primary=false,disabled=false)=>`<button data-action="${id}" class="${primary?'primary':''}" ${disabled?'disabled':''}>${text}</button>`
+const select=(id,label,values,v)=>`<label class="field">${label}<select id="${id}">${Object.entries(values).map(([k,name])=>`<option value="${k}" ${k==v?'selected':''}>${name}</option>`).join('')}</select></label>`
+const check=(id,title,desc,on,extra='',type='checkbox')=>`<label class="choice"><input type="${type}" name="${type==='radio'?'mode':id}" id="${id}" ${on?'checked':''}><span><b>${title}</b><em>${desc}</em></span>${extra}</label>`
+const facts=rows=>'<dl>'+rows.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'
+const head=(title,settings=false)=>`<header>${settings?'<span class="tile">▤</span>':cover}<div class="head"><small>${settings?'Settings / Libraries / Books':'World Builder / The Expanse'}</small><h1 tabindex="-1">${title}</h1><p>${settings?'Automatic work for this library only':'Leviathan Wakes · Novel · English'}</p></div><span class="badge right">${settings?'Administrator view':'Private · Mira'}</span></header>`
+const box=(title,body,hero=false)=>`<section class="card stack ${hero?'hero':''}"><h2>${title}</h2>${body}</section>`
+const grid=(left,right)=>'<div class="grid"><div class="stack">'+left+'</div><div class="stack">'+right+'</div></div>'
+const msg=(t,c='note')=>t?'<div class="'+c+'">'+t+'</div>':''
+const initial=()=>({m:'off',scope:[true,true,true,true,true],mode:0,lib:'inherit',saved:0,route:'inherit',limit:3,hour:'21:00',savedLimit:3,savedHour:'21:00',approval:false,batch:false,held:false,match:false,role:true,intro:false,prose:'The Canterbury is an ice hauler.',rejected:false,done:false,ran:false,speech:false,found:false,placed:false})
+let s=initial(),page='',notice=''
+if(location.hash==='#preview')s.m='claude'
+const cost=(m,lib=false)=>facts([['Destination',target(m)],['Payer',paid(m)?lib?'Library · Books':'Mira · personal':'No API charge'],['Estimated',paid(m)?'$0.02':'$0.00'],['Maximum per title',paid(m)?'$0.04':'$0.00']])
+function blocker(m){
+ if(m==='off')return 'Choose a connection to prepare a draft.'
+ if(m==='chat')return 'This model supports chat only. Choose a model tested for structured World drafts.'
+ if(test.value==='source')return 'No sources have permission for this use. Add evidence manually.'
+ if(test.value==='down')return 'The selected service is unavailable. No alternate will be used.'
+ if(paid(m)&&s.held&&page!=='settings')return 'An earlier charge is unresolved. Funds remain reserved. Check Usage before trying again.'
+ if(paid(m)&&test.value==='budget')return 'Only $0.01 remains. This request requires a $0.04 reservation.'
+ return ''
+}
+const privacy=m=>m==='built'?'Runs on your Library server using installed resources.':m==='off'?'No model is selected.': 'Only cleared public facts and temporary references may leave Library. No book text, audio, bookmarks or profile data.'+(['local','inherit'].includes(m)?' A LAN service can forward requests.':'')
+function draft(){
+ return head('Draft missing details')+grid(box('What should Library look for?',`<p>Only missing details are eligible. Your existing edits are protected.</p><div>${fields.map((f,i)=>check('field'+i,f,['Unconfirmed roles','Ships, stations and locations','Links between known entries','Possible story events','Descriptions for existing entries'][i],s.scope[i],'<span class="num">'+[2,3,5,1,4][i]+(i===3?' gap':' gaps')+'</span>')).join('')}</div>`),box('AI options',select('route','For my World drafts',models,s.m)+`<p>${privacy(s.m)}</p>`+msg(blocker(s.m)||(!s.scope.some(Boolean)?'Choose at least one area.':''),'warn')+btn('preview','Preview request',true,!!blocker(s.m)||!s.scope.some(Boolean))+'<p>This choice applies only to my drafts. Previewing is free.</p>',true)+box('Current scope',facts([['World','The Expanse'],['Continuity','Novels'],['Titles','1'],['Audience','Only me']])+'<p>The television adaptation is excluded.</p>'))
+}
+function preview(){
+ const selected=fields.filter((_,i)=>s.scope[i])
+ const reason=blocker(s.m)||(!selected.length?'No fields selected.':s.ran?'Already reviewed or generated. Unchanged evidence will not be processed again.':'')
+ return head('Check your request')+grid(box('One private draft',`<strong>${selected.join(' · ')||'No fields'}</strong><p>Leviathan Wakes · Book 1 only · No background work</p>`+ (test.value==='source'?msg('No eligible sources.','warn'):`<details open><summary>Permitted inputs</summary><div class="stack"><p>Book title, series, selected gaps and temporary references for this novel.</p>${s.scope.slice(0,3).some(Boolean)?'<div><b>A · Crew register</b><p>Holden · Executive officer · Canterbury</p></div>':''}${s.scope[4]?'<div><b>B · Vessel index</b><p>Canterbury · Ice hauler</p></div>':''}${s.scope[3]?'<div><b>C · Story index</b><p>Ship mentioned. No confirmed event.</p></div>':''}</div></details>`)+msg(privacy(s.m))),box('Processing',cost(s.m)+msg(reason,'warn')+btn('generate','Generate draft',true,!!reason)+btn('draft','Change request')+(s.ran?btn('review','View existing draft'):'')+'<p>Illustrative USD amounts. No paid retry. Nothing is published.</p>',true))
+}
+function review(){
+ if(s.done)return historyView()
+ const f=s.ran?s.request:[true,true,true,true,true], role=f[0]||f[2], ship=role||f[1]||f[4], stale=test.value==='stale'
+ const selected=Number(role&&s.role)+Number(f[4]&&s.intro)
+ const detail=box('Canterbury',`<span class="badge">Existing ship · Novels</span><p>The proposed ship shares a name with one in this World. Compare the source and edition before linking.</p>`+facts([['Current entry','Canterbury · ship'],['Match evidence',f.slice(0,3).some(Boolean)?'A · Novel crew register':'B · Novel vessel index'],['Excluded','TV adaptation']])+check('match','Use existing Canterbury','Leave unchecked to keep the match unresolved.',s.match),true)
+ const changes=(role?box('Crew assignment',check('role','James Holden → Canterbury','Missing role → Executive officer',s.role)+'<details open><summary>A · Crew register</summary><p>The novel lists James Holden as executive officer aboard the Canterbury. Verified against the book record.</p></details>'):'')+
+ (f[4]?box('Introduction',check('intro','Include this introduction','Generated text · Review before saving',s.intro)+'<label class="field">Proposed wording<textarea maxlength="500" id="prose" rows="2">'+esc(s.prose)+'</textarea></label><p>B · Vessel index supports “ice hauler”. Edited wording carries your attribution.</p>'):'')+
+ (f[3]?box('Unresolved event',s.rejected?msg('Dismissed for this evidence revision.','success'):'<p>C · A mention of the Canterbury cannot establish a departure time. This event cannot be applied.</p>'+btn('dismiss','Dismiss suggestion')):'')
+ const reason=stale?'The World changed during review. Compare the latest revision before saving.':test.value==='source'?'Evidence permission has expired.':!selected?'No eligible changes selected.':!s.match?'Resolve the ship match first.':f[4]&&s.intro&&!s.prose.trim()?'Enter an introduction or deselect it.':''
+ return head('Review suggestions')+grid(changes||'<div class="card">The ship already exists. No new entry is needed.</div>',(ship?detail:'')+box('Save for me',facts([['Accepted changes',selected],['New ships',0],['Source revision','Novel · 3'],['Generated by',s.ran?target(s.used):'Example model']])+msg(reason,'warn')+btn('apply','Apply selected changes',true,!!reason)+btn('draft','Back to draft')+'<p>Only your private World changes. No sharing or spoiler timing.</p>'))
+}
+function historyView(){
+ const state=s.done?(s.roleSaved?'Holden · Executive officer':'Introduction updated'):'No changes applied'
+ return head('World history')+grid(box('Leviathan Wakes',`<span class="badge">Private World · ${s.done?'Revision 4':'Revision 3'}</span><h3>${state}</h3>`+(s.done&&s.roleSaved?facts([['James Holden','Executive officer aboard Canterbury'],['Canterbury','Crew · James Holden']])+msg('Both pages show one relationship supported by A · Crew register.','success'):'')+(s.done&&s.textSaved?'<p>'+esc(s.textSaved)+'</p><p>B · Vessel index · '+(s.textSaved==='The Canterbury is an ice hauler.'?'Reviewed draft':'Edited by Mira')+'</p>':'')+ (s.done?btn('undo','Undo changes',false,test.value==='stale'):btn('review','Review sample draft',true))+msg(test.value==='stale'?'Later edits require a new comparison.':'')),box('What stayed the same','<p>The existing ship, TV adaptation, shared library and public catalog are unchanged.</p>'+facts([['Dismissed events',s.rejected?1:0],['Published',0],['New ships',0]])+btn('evidence','Find local evidence')))
+}
+function evidence(){
+ const missing=test.value==='pack'
+ return head('Find supporting evidence')+grid(box('Canterbury · Audiobook',`<p>Existing chapter headings narrow the search to chapter 1. No exact caption match.</p>`+facts([['Recording','English · Unabridged'],['Window','12:00 – 13:30'],['Length','90 seconds']])+ (missing?msg('Speech pack unavailable. No automatic download. Enter a position manually.','warn'):check('speech','Allow local speech search','Use installed Whisper for this window only.',s.speech)+btn('find','Search this window',true,!s.speech))+msg('Temporary audio stays on this server. The text connection is never used.')),box('Placement',(s.found&&!missing?'<p>Possible mention at 12:24. Confirm against this recording. This study contains no playable audio.</p>':'<p>Manual placement is available without speech processing.</p>')+'<label class="field">Position in seconds<input type="number" min="720" max="810" id="seconds" value="'+(s.placed||s.found&&744||720)+'"></label>'+btn('place','Confirm example position',true)+msg(s.placed?'Saved at '+s.placed+' seconds for this recording only.':'','success')+'<p>This marker does not authorize a relationship or a Companion reveal.</p>',true))
+}
+function settings(){
+ const enabled=s.mode>0, reason=enabled?blocker(s.lib):'',dirty=s.saved!==s.mode||s.route!==s.lib||s.savedLimit!==s.limit||s.savedHour!==s.hour
+ const policy=box('New titles',`<p>After normal enrichment, look for missing details in Books.</p><div role="radiogroup" aria-label="Enrichment mode">${modes.map((m,i)=>check('mode'+i,m,['Standard metadata only.','Leave every suggestion for an editor.','Fill confirmed empty fields. Review all other suggestions.'][i],s.mode===i,'','radio')).join('')}</div>`+(enabled?select('lib','AI connection',Object.fromEntries(Object.entries(models).filter(([k])=>k!=='off')),s.lib)+`<details id="advanced" ${s.advanced?'open':''}><summary>Advanced</summary><div class="stack"><label class="field">Run after · Server time<input type="time" id="hour" value="${s.hour}"></label>${select('limit','Maximum titles per run',{1:'1 title',3:'3 titles',5:'5 titles'},s.limit)}<p>One active job per connection. Existing AI spending limits still apply.</p></div></details>`:'')+msg(reason,'warn')+(enabled&&paid(s.lib)&&dirty?check('approval','Authorize Library spending','Up to $'+(.04*s.limit).toFixed(2)+' per run within the existing caps.',s.approval):'')+btn('save','Save settings',true,!dirty||!!reason||enabled&&paid(s.lib)&&!s.approval||enabled&&!s.hour))
+ const summary=box('Books · Current policy',facts([['Active',modes[s.saved]],['Connection',s.saved?target(s.route):'None'],['Added / skipped','0 / 0'],['Spent / pending','$0.00 / $0.00']])+(s.saved?btn('stop','Stop automatic work'):'')+'<p>Personal choices, plugins, Companion and contributions stay independent.</p>',true)
+ const batch=enabled?box('Existing titles',s.batch?msg('Example batch complete. Drafts for '+s.limit+' titles. No automatic edits or charges.','success'):`<p>Up to ${s.limit} eligible titles · Drafts only</p>`+facts([['Destination',target(s.lib)],['Payer',paid(s.lib)?'Library · Books':'No API charge'],['Batch maximum',paid(s.lib)?'$'+(.04*s.limit).toFixed(2):'$0.00']])+msg(dirty?'Save the policy before starting a separate batch.':'')+btn('batch','Approve example batch',false,dirty||!!reason||!s.saved)):''
+ return head('World enrichment',true)+grid(policy,summary+(enabled?box('Proposed run',cost(s.lib,true)+msg(privacy(s.lib))):'')+batch)
+}
+const views={draft,preview,review,history:historyView,evidence,settings}
+function render(focus=''){
+ page=Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1):'draft'
+ document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})
+ $('#notice').textContent=notice
+ app.innerHTML=test.value==='member'?head('Browse The Expanse')+msg('Reader view · You can explore accepted details. Editing, drafting and administrator controls are unavailable.'):views[page]()
+ if(focus)($(focus)||$('h1')).focus({preventScroll:true})
+}
+function go(to){if(page===to)render('h1');else location.hash=to}
+window.addEventListener('hashchange',()=>{if(!location.hash.endsWith('review')&&!location.hash.endsWith('history'))notice='';render('h1');window.scrollTo(0,0)})
+$('#reset').onclick=()=>{s=initial();test.value='normal';notice='';go('draft')}
+test.onchange=()=>{notice='';s.approval=false;s.found=false;s.speech=false;render()}
+app.oninput=e=>{if(e.target.id==='prose'){s.prose=e.target.value;const button=$('[data-action=apply]');if(button&&s.match&&s.intro&& !['source','stale'].includes(test.value))button.disabled=!s.prose.trim()}}
+app.onchange=e=>{
+ const el=e.target,id=el.id
+ if(id==='prose'||id==='seconds')return
+ notice='';s.advanced=$('#advanced')?.open||false
+ if(id.startsWith('field'))s.scope[+id.slice(5)]=el.checked
+ else if(id.startsWith('mode'))s.mode=+id.slice(4)
+ else if(id==='route')s.m=el.value
+ else if(id==='limit')s.limit=+el.value
+ else if(id==='lib'||id==='hour')s[id]=el.value
+ else s[id]=el.checked
+ if(id!=='approval'&&page==='settings'){s.approval=false;s.batch=false}
+ if(id==='speech')s.found=false
+ render('#'+id)
+}
+app.onclick=e=>{
+ const k=e.target.dataset.action
+ if(!k)return
+ notice=''
+ if(Object.hasOwn(views,k)){go(k);return}
+ if(k==='generate'){
+  if(test.value==='bad'){notice='Invented citation rejected. No World changes.';render('h1');return}
+  if(test.value==='late'){s.held=paid(s.m);notice=s.held?'Delivery uncertain. $0.04 remains reserved. No automatic retry.':'No response. No automatic retry.';render('h1');return}
+  s.ran=true;s.request=[...s.scope];s.used=s.m;notice='Example draft ready. No real request was made.';go('review');return
+ }
+ if(k==='dismiss'){s.rejected=true;notice='Dismissed for this evidence revision.'}
+ if(k==='apply'){s.done=true;s.ran=true;s.request??=fields.map(()=>true);s.used??='built';s.roleSaved=s.role&&(s.request[0]||s.request[2]);s.textSaved=s.intro&&s.request[4]?s.prose.trim():'';notice='Changes applied to your private example.';go('history');return}
+ if(k==='undo'){s.done=false;notice='Changes undone. The existing ship was preserved.'}
+ if(k==='save'){s.saved=s.mode;s.route=s.lib;s.savedLimit=s.limit;s.savedHour=s.hour;s.approval=paid(s.lib)&&s.mode>0;notice='Books policy saved in this example. No existing titles started.'}
+ if(k==='stop'){s.saved=s.mode=0;s.approval=s.batch=false;notice='Automatic work stopped. Accepted changes are preserved.'}
+ if(k==='batch')s.batch=true
+ if(k==='find')s.found=true
+ if(k==='place'){const n=$('#seconds');if(!n.checkValidity()||!n.value){notice='Choose a whole second within this window.'}else s.placed=+n.value}
+ render('h1')
+}
+render()
+</script></body></html>
