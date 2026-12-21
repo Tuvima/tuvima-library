@@ -124,11 +124,21 @@ function settings(){
  return head('World enrichment',true)+grid(policy,summary+(enabled?box('Proposed run',cost(s.lib,true)+msg(privacy(s.lib))):'')+batch)
 }
 const views={draft,preview,review,history:historyView,evidence,settings}
+function scene(){
+ switch(page){
+  case 'preview':return preview()
+  case 'review':return review()
+  case 'history':return historyView()
+  case 'evidence':return evidence()
+  case 'settings':return settings()
+  default:return draft()
+ }
+}
 function render(focus=''){
  page=Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1):'draft'
  document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})
  $('#notice').textContent=notice
- app.innerHTML=test.value==='member'?head('Browse The Expanse')+msg('Reader view · You can explore accepted details. Editing, drafting and administrator controls are unavailable.'):views[page]()
+ app.innerHTML=test.value==='member'?head('Browse The Expanse')+msg('Reader view · You can explore accepted details. Editing, drafting and administrator controls are unavailable.'):scene()
  if(focus)($(focus)||$('h1')).focus({preventScroll:true})
 }
 function go(to){if(page===to)render('h1');else location.hash=to}
