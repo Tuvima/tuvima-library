@@ -129,6 +129,8 @@ Current UI entry points:
 
 Treat stale references to old all-in-one workspace components, retired CSS prefixes, broad management workbenches, or removed-workspace docs as cleanup candidates.
 
+Reading & Listening Sync uses verified local passages in EPUB Contents and audiobook Chapters. Preserve profile access to both files, file-relative times, explicit confirmation and independent progress. See [local alignment](engineering/design/mockups/worlds-social/alignment-and-demand.md#engineering-handoff).
+
 ## Quality Gates and Regression Rules
 
 - **Pre-beta destructive cutover and validation rule:** until the product owner explicitly declares the product ready for public beta or changes this rule, solve ingestion, enrichment, identity, organization, and artwork defects systemically in the normal pipeline. Do not add repair jobs, data backfills, corrective migrations, startup fixups, or one-off code that mutates an existing catalogue to compensate for a defect. Validate the corrected behavior by wiping disposable development application state and performing a fresh ingest from the configured source media. Development database and configuration state may be deleted, reset, or rebuilt to reach the current target architecture. Do not add backups, data-preserving migrations, compatibility readers/writers, route aliases, dual schemas, or legacy fallbacks for pre-beta state. Fail fast on obsolete state and reingest. This rule applies only to disposable application/configuration state; existing/read-only media sources and user-owned originals must still be protected from unintended moves, renames, writeback, overwrite, or deletion.

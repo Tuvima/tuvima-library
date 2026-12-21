@@ -37,7 +37,7 @@ public partial class DetailPage
             return;
         }
 
-        var chapters = AudiobookTracks();
+        var chapters = AudiobookTracks(Model);
 
         if (chapters.Count == 0)
         {
@@ -56,7 +56,7 @@ public partial class DetailPage
             return;
         }
 
-        var item = ToAudiobookQueueItem(startItem, chapters, resumePositionSeconds);
+        var item = ToAudiobookQueueItem(Model, startItem, chapters, resumePositionSeconds);
         if (item.WorkId == Guid.Empty)
         {
             return;
@@ -88,7 +88,7 @@ public partial class DetailPage
             return null;
         }
 
-        var chapters = AudiobookTracks();
+        var chapters = AudiobookTracks(Model);
         if (chapters.Count == 0)
         {
             return null;
@@ -331,8 +331,18 @@ public partial class DetailPage
     private static bool IsCompletedChapter(MediaGroupingItemViewModel item) =>
         item.ProgressPercent is >= 99.5;
 
-    private IReadOnlyList<MediaGroupingItemViewModel> AudiobookTracks() =>
-        Model?.MediaGroups
+    internal static ListenQueueItem? MatchedAudio(DetailPageViewModel model, ReadingSyncMatchDto match)
+    {
+        var tracks = AudiobookTracks(model);
+        var seconds = match.Anchor.StartMs / 1000d;
+        var track = tracks.Where(t => Guid.TryParse(t.AssetId, out var id) && id == match.AudioId &&
+                (t.StartSeconds ?? 0) <= seconds && (t.EndSeconds is null || t.EndSeconds > seconds))
+            .MaxBy(t => t.StartSeconds ?? 0);
+        return track is null ? null : ToAudiobookQueueItem(model, track, tracks, seconds);
+    }
+
+    private static IReadOnlyList<MediaGroupingItemViewModel> AudiobookTracks(DetailPageViewModel? model) =>
+        model?.MediaGroups
             .Where(group => string.Equals(group.Key, "tracks", StringComparison.OrdinalIgnoreCase))
             .SelectMany(group => group.Items)
             .Where(item => item.EntityType is DetailEntityType.Audiobook or DetailEntityType.Work)
@@ -341,30 +351,30 @@ public partial class DetailPage
             .ToList()
         ?? [];
 
-    private ListenQueueItem ToAudiobookQueueItem(MediaGroupingItemViewModel item, IReadOnlyList<MediaGroupingItemViewModel> chapters, double? initialPositionSeconds = null)
+    private static ListenQueueItem ToAudiobookQueueItem(DetailPageViewModel? model, MediaGroupingItemViewModel item, IReadOnlyList<MediaGroupingItemViewModel> chapters, double? initialPositionSeconds = null)
         => new()
         {
             WorkId = Guid.TryParse(item.Id, out var workId) ? workId : Guid.Empty,
             AssetId = Guid.TryParse(item.AssetId, out var assetId) ? assetId : null,
             MediaType = "Audiobooks",
-            Title = Model?.Title ?? item.Title,
+            Title = model?.Title ?? item.Title,
             Subtitle = item.Title,
-            Album = Model?.Title,
-            AudiobookWorkId = Guid.TryParse(Model?.Id, out var audiobookId) ? audiobookId : null,
-            AuthorName = string.Join("; ", Model?.Facts?.Authors ?? []),
-            NarratorName = string.Join("; ", Model?.Facts?.Narrators ?? []),
-            Synopsis = Model?.Description,
-            Authors = CanonicalAudiobookContributors(CreditGroupType.Authors),
-            Narrators = CanonicalAudiobookContributors(CreditGroupType.Narrators),
-            CoverUrl = item.ArtworkUrl ?? Model?.Artwork.CoverUrl ?? Model?.Artwork.PosterUrl,
+            Album = model?.Title,
+            AudiobookWorkId = Guid.TryParse(model?.Id, out var audiobookId) ? audiobookId : null,
+            AuthorName = string.Join("; ", model?.Facts?.Authors ?? []),
+            NarratorName = string.Join("; ", model?.Facts?.Narrators ?? []),
+            Synopsis = model?.Description,
+            Authors = CanonicalAudiobookContributors(model, CreditGroupType.Authors),
+            Narrators = CanonicalAudiobookContributors(model, CreditGroupType.Narrators),
+            CoverUrl = item.ArtworkUrl ?? model?.Artwork.CoverUrl ?? model?.Artwork.PosterUrl,
             Duration = item.Duration,
             InitialPositionSeconds = initialPositionSeconds ?? ResumePositionFor(item),
             Chapters = chapters.Select(ToPlaybackChapter).ToList(),
             ChapterIndex = item.ChapterIndex,
         };
 
-    private IReadOnlyList<PlaybackContributorIdentity> CanonicalAudiobookContributors(CreditGroupType groupType) =>
-        Model?.ContributorGroups
+    private static IReadOnlyList<PlaybackContributorIdentity> CanonicalAudiobookContributors(DetailPageViewModel? model, CreditGroupType groupType) =>
+        model?.ContributorGroups
             .Where(group => group.GroupType == groupType)
             .SelectMany(group => group.Credits)
             .Where(credit => !string.IsNullOrWhiteSpace(credit.DisplayName))

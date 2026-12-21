@@ -19310,4 +19310,9 @@
   <data name="Cq_Disabled" xml:space="preserve"><value>Off</value></data>
   <data name="Cq_Remove" xml:space="preserve"><value>Revoke for {0}</value></data>
   <data name="Cq_Grant" xml:space="preserve"><value>Allow for {0}</value></data>
+  <data name="ReadingSync_Read" xml:space="preserve"><value>Continue reading · Preview {0}</value></data>
+  <data name="ReadingSync_Open" xml:space="preserve"><value>Open passage from {0}</value></data>
+  <data name="ReadingSync_Listen" xml:space="preserve"><value>Continue listening · {0} · {1}</value></data>
+  <data name="ReadingSync_Undo" xml:space="preserve"><value>Return to previous reading position</value></data>
+  <data name="ReadingSync_Changed" xml:space="preserve"><value>This passage is no longer available. Check your place and try again.</value></data>
 </root>

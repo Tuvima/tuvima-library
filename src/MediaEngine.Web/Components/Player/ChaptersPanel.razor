@@ -38,6 +38,10 @@
                 </div>
             }
         }
+        @if (Item?.AssetId is Guid audio && Snapshot.ProfileId is Guid profile && Services.GetService<ReadingSyncTransfer>() is { } transfer)
+        {
+            <ContinueReading @key="(profile, audio)" Audio="audio" Profile="profile" Snapshot="Snapshot" Commands="Commands" Transfer="transfer" />
+        }
     </Identity>
     <ChildContent>
         @if (_chapters.Count == 0)

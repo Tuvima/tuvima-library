@@ -1069,6 +1069,34 @@ function notify(state, method, ...args) {
 // Controls and teardown
 // ---------------------------------------------------------------------------
 
+import { locatePassage } from './reading-sync.js';
+
+export function syncLocation() {
+    const here = session?.view?.lastLocation;
+    return here ? { cfi: here.cfi, spine: here.section?.current ?? -1 } : null;
+}
+
+export async function syncDestination(anchor, cfi, onPage) {
+    const state = session;
+    const here = state?.view?.lastLocation;
+    if (!here || !cfi || cfi !== here.cfi) return null;
+    const index = anchor.spineIndex;
+    if (onPage && index !== here.section?.current) return null;
+    // The live paginator injects styles into the head. Count only in the source
+    // document, then resolve its CFI in the displayed document to test visibility.
+    const doc = await state.book.sections[index]?.createDocument?.();
+    if (!doc || session !== state || state.disposed || cfi !== state.view.lastLocation?.cfi) return null;
+    const range = locatePassage(doc, anchor);
+    if (!range) return null;
+    const target = state.view.getCFI(index, range);
+    if (onPage) {
+        const visible = state.view.lastLocation.range;
+        const point = state.view.resolveCFI(target)?.anchor(visible.startContainer.ownerDocument);
+        if (!point || !visible.isPointInRange(point.startContainer, point.startOffset)) return null;
+    }
+    return target;
+}
+
 export function next() { return session?.view?.next(); }
 export function prev() { return session?.view?.prev(); }
 export function goLeft() { return session?.view?.goLeft(); }

@@ -10,6 +10,9 @@
 @using MediaEngine.Web.Services.Navigation
 @using MediaEngine.Web.Services.Playback
 
+@using Microsoft.Extensions.DependencyInjection
+@using MediaEngine.Web.Components.Shared
+@inject IServiceProvider SyncServices
 @inject IEngineApiClient Api
 @inject DashboardSessionAccessor Session
 @inject NavigationManager Nav
@@ -73,6 +76,16 @@
     <PanelContent Context="openTool">
         @if (openTool == ReaderTool.Contents)
         {
+            @if (_syncPreview is { } preview)
+            {
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Primary" Disabled="_switching" OnClick="ConfirmSwitchAsync">
+                    @L[preview.Audio is null ? "ReadingSync_Open" : "ReadingSync_Listen", PlaybackSeekRail.Time(preview.Match.Anchor.StartMs / 1000d), preview.Audio?.Subtitle ?? ""]
+                </AppButton>
+            }
+            @if (_undoCfi is not null)
+            {
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="UndoSwitchAsync">@L["ReadingSync_Undo"]</AppButton>
+            }
             @if (_toc.Count == 0)
             {
                 <p class="rf-empty">@L["BookReader_ThisBookHasNoContents"]</p>
@@ -526,6 +539,11 @@
             await LoadContentsAndHighlightsAsync();
             _state = "ready";
             _reading.Restart();
+            if (SyncServices.GetService<ReadingSyncTransfer>()?.Take(PreferencesAccessor.ActiveProfileId, AssetId) is { } requested)
+            {
+                _requested = requested;
+                await TogglePanel("contents");
+            }
             if (_disposing || _disposed)
             {
                 return;
@@ -933,14 +951,22 @@
         }
 
         _panel = panel;
+        var generation = ++_previewGeneration;
+        _syncPreview = null;
         _focusSearch = panel == "search";
         _selection = null;
         await CallScriptAsync("setInputPaused", true);
         await CallScriptAsync("clearSelection");
+        if (panel == "contents" && generation == _previewGeneration)
+        {
+            await PreviewSwitchAsync(generation);
+        }
     }
 
     private async Task ClosePanelAsync()
     {
+        ++_previewGeneration;
+        _syncPreview = null;
         _panel = null;
         await CallScriptAsync("setInputPaused", false);
     }
