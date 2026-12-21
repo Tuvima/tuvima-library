@@ -1,4 +1,4 @@
-namespace MediaEngine.Application.WorldDrafts;
+namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 internal sealed record WorldFact(Guid Target, DraftField Field, Guid? Subject, string Value,
     string Language, string SpoilerClass = "unplaced");

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace MediaEngine.Application.WorldDrafts;
+namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 internal enum DraftField { Entry, Role, Introduction, Event }
 internal enum Destination { Off, BuiltIn, LocalServer, Hosted }

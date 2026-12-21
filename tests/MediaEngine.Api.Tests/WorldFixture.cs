@@ -1,5 +1,5 @@
 using System.Text.Json;
-using MediaEngine.Application.WorldDrafts;
+using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Storage;
 

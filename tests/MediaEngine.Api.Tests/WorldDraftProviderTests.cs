@@ -2,7 +2,7 @@ using System.Text.Json;
 using MediaEngine.AI.Connections;
 using MediaEngine.AI.EngineRoom;
 using MediaEngine.Application.Enrichment;
-using MediaEngine.Application.WorldDrafts;
+using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Backup;

@@ -1,6 +1,4 @@
-using MediaEngine.Application.Enrichment;
-
-namespace MediaEngine.Application.WorldDrafts;
+namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 internal sealed record LibraryDraftPolicy(Guid Library, Guid Administrator, long Revision, DraftMode Mode = DraftMode.Off,
     int Limit = 1, int AfterHour = 0, long MaximumMicros = 0);

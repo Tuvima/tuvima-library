@@ -1,10 +1,9 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using MediaEngine.AI.Connections;
-using MediaEngine.Application.Enrichment;
 using MediaEngine.Storage;
 
-namespace MediaEngine.Application.WorldDrafts;
+namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 internal sealed record DraftBinding(Destination Destination, string Connection, string Model, string Adapter,
     long Generation, int Context, string? Provider = null, string? Owner = null, int Version = DraftContract.Version);

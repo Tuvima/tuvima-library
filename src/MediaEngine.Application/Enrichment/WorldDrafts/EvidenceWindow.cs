@@ -1,6 +1,6 @@
 using MediaEngine.AI.Whisper;
 
-namespace MediaEngine.Application.WorldDrafts;
+namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 internal sealed record RecordingWindow(Guid Edition, Guid Recording, string Track, long StartMs,
     long DurationMs, long OffsetMs, long Generation, bool Allowed, bool Installed);

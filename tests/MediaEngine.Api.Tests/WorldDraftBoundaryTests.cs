@@ -1,7 +1,7 @@
 using MediaEngine.AI.Connections;
 using MediaEngine.AI.Whisper;
 using MediaEngine.Application.Enrichment;
-using MediaEngine.Application.WorldDrafts;
+using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Tests;
