@@ -2,6 +2,8 @@
 
 **Design review · 21 December 2026.** Planning and offline examples only. No runtime changes, new permissions, model qualification or live requests. M8A can prove the mechanics on invented data. M8B connects them to real Worlds after World Builder supplies the contracts below.
 
+**Which app am I reviewing?** These screens belong to the self-hosted **Library**. “Review” means accepting changes in a private World. “Settings” controls one local library. For the community experience use the [Worlds member and staff mockups](../design/mockups/worlds-social/README.md) and [Social app handoff](../handoffs/world-social-app.md). Public proposals, persona selection, community review, moderation and release history live inside Tuvima Social. Only a separate contribution flow can move eligible facts from Library into that review process. The shared vocabulary and delivery contract connect the two products. Worlds requires no separate repository or deployment and has no dependency on `tuvima-library-services`.
+
 [AI connections roadmap](library-ai-connections.md#build-sequence) · [World Builder](universe-detail-and-phone-companion.md#wp12--populate-titles-with-ai-off-changes-1315) · [Dependencies](#delivery-map) · [Verification](#verification) · [Handoff](#completion-summary)
 
 Open the [standalone study](../design/mockups/world-drafts-m8a.html) locally in a browser. The tabs above the example switch review scenes. **Reset** restores fictional data. The review starts with an existing draft if opened directly. All prices and capability results are illustrative. The simulated editor, saved changes and settings disappear on refresh. The bar containing the scene links and test conditions belongs only to this study.
