@@ -1031,6 +1031,9 @@ public sealed partial class EngineApiClient
         }
     }
 
+    public Task<ReadingSyncMatchDto[]> GetReadingSyncMatchesAsync(Guid assetId, CancellationToken ct = default) =>
+        GetAsync<ReadingSyncMatchDto[]>("GET /player/reading-sync/{assetId}", $"/api/v1/player/reading-sync/{assetId:D}", () => [], ct: ct);
+
     public async Task<ReaderFormatDto?> GetReaderFormatAsync(Guid assetId, CancellationToken ct = default)
     {
         try

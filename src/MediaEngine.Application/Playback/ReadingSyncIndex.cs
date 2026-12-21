@@ -122,6 +122,13 @@ public sealed class ReadingSyncIndex
             return null;
         }
 
-        return new(best.Spine, best.Shift + first, best.Shift + last, start + from, start + to, last - first + 1);
+        // Same UTF-16 checksum as the reader. Reject offsets that drifted during DOM parsing.
+        var check = 2166136261u;
+        foreach (var c in string.Join(" ", words[first..(last + 1)].Select(w => w.Word)))
+        {
+            check = unchecked((check ^ c) * 16777619u);
+        }
+
+        return new(best.Spine, best.Shift + first, best.Shift + last, start + from, start + to, last - first + 1, check);
     }
 }

@@ -1,0 +1,66 @@
+@namespace MediaEngine.Web.Components.Player
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Playback
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject NavigationManager Navigation
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+@if (Current is { } match)
+{
+    <div class="reading-preview">
+        <AppButton FullWidth="true" ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Primary" Disabled="_busy" OnClick="@(() => PreviewAsync(match))">
+            @L["ReadingSync_Read", PlaybackSeekRail.Time(match.Anchor.StartMs / 1000d)]
+        </AppButton>
+    </div>
+}
+@if (_failed)
+{
+    <p role="status">@L["ReadingSync_Changed"]</p>
+}
+
+@code {
+    [Parameter] public Guid Audio { get; set; }
+    [Parameter] public Guid Profile { get; set; }
+    [Parameter, EditorRequired] public ListenPlaybackSnapshot Snapshot { get; set; } = null!;
+    [Parameter, EditorRequired] public IPlaybackCommandSink Commands { get; set; } = null!;
+    [Parameter, EditorRequired] public ReadingSyncTransfer Transfer { get; set; } = null!;
+
+    private ReadingSyncMatchDto[] _matches = [];
+    private bool _busy, _failed, _disposed;
+    private ReadingSyncMatchDto? Current => ReadingSyncTransfer.Near(_matches, Audio, Snapshot.CurrentTimeSeconds);
+
+    protected override async Task OnInitializedAsync() => _matches = await Api.GetReadingSyncMatchesAsync(Audio);
+
+    private async Task PreviewAsync(ReadingSyncMatchDto match)
+    {
+        if (_busy || match != Current) return;
+        var shown = Snapshot;
+        _busy = true;
+        _failed = true;
+        try
+        {
+            if (shown.IsPlaying)
+            {
+                var result = await Commands.SendAsync(shown, new() { Action = ListenPlaybackCommandActions.Pause });
+                if (result?.Outcome != AudiobookBookmarkOperationOutcomes.Success) return;
+            }
+            if (_disposed || Snapshot.PlaybackRequestVersion != shown.PlaybackRequestVersion || Current != match) return;
+            Transfer.Offer(Profile, match);
+            _failed = false;
+            Navigation.NavigateTo($"/read/{match.BookId:D}");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or OperationCanceledException)
+        {
+            _failed = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose() => _disposed = true;
+}

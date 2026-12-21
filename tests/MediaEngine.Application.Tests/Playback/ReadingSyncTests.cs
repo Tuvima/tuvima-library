@@ -24,6 +24,7 @@ public sealed class ReadingSyncTests
         Assert.Equal(9, hit.LastWord);
         Assert.Equal(10300, hit.StartMs);
         Assert.Equal(14300, hit.EndMs);
+        Assert.Equal(3203308822u, hit.WordCheck);
     }
 
     [Fact]
@@ -113,6 +114,15 @@ public sealed class ReadingSyncTests
             await store.FinishAsync(task, "[{}]", ct);
             var reopened = new ReadingSyncRepository(database);
             Assert.Single(reopened.Results(task.BookId, task.AudioId));
+            Assert.Equal(task.Pair, Assert.Single(reopened.PairsFor(task.BookId)));
+            Assert.Equal(task.Pair, Assert.Single(reopened.PairsFor(task.AudioId)));
+            var sync = new ReadingSyncService(reopened, null!, null!);
+            var visible = new Dictionary<Guid, Guid> { [task.BookId] = Guid.NewGuid() };
+            Assert.Empty(sync.Matches(task.BookId, visible));
+            visible[task.AudioId] = Guid.NewGuid();
+            Assert.Equal(visible[task.AudioId], Assert.Single(sync.Matches(task.BookId, visible)).AudioWorkId);
+            visible.Remove(task.BookId);
+            Assert.Empty(sync.Matches(task.AudioId, visible));
             Assert.Null(reopened.Next(true, false));
             Assert.True(await reopened.RequestAsync(task.BookId, task.AudioId, 32000, ct));
             Assert.Equal(0, reopened.Next(true, false)!.Priority);

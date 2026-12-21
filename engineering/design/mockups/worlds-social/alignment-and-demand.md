@@ -31,9 +31,11 @@ Library discovers committed EPUB and MP3, M4A or M4B pairs after insertion and o
 
 Local speech requires both `audio_pack_enabled` and `reading_sync_speech_enabled` in `config/ai.json`, a ready local audio model and FFmpeg. Both switches default off. Leave them off to test structural preparation alone. The temporary word index holds one EPUB revision in memory. SQLite keeps the work queue and matched locations across restarts. A content change invalidates the pair. No transcript is saved.
 
+**Dashboard passage switches.** Open Contents in the reader to see Continue listening when one recording has a checked start on this page. The track name and file time identify the destination. In Chapters, Continue reading pauses playback and opens Contents for confirmation at a checked start up to 60 seconds behind playback. After opening the passage, Contents offers a return to the previous reading position during that reader session. These controls read the local cache only. Missing or ambiguous evidence leaves normal navigation available. The reader checks normalized words against a 32-bit checksum before building a location. Revision 2 replaces earlier cached results during reconciliation and requires local speech permission to rebuild. No saved percentage is transferred.
+
 Use [Test-ReadingSync.ps1](../../../../tools/Test-ReadingSync.ps1) with an authenticated local Engine session and the two asset IDs. The read action returns matching passages for that file. Add `-PositionMs` for a file-relative listening position. A cache hit returns immediately. A missing position can queue a bounded local check. Both assets must be available to the active profile. Spine and word offsets are zero-based and audio times cover speech segments. The word offset counts runs of letters and digits in the reading-order document with markup removed, entities decoded and apostrophes elided.
 
-This first slice provides Engine evidence for a future reader and player. It does not translate word offsets to browser selections, edit a chapter label, write profile progress or automatically move either player. Interactive switching, job controls and device acceptance below remain planned.
+The first switches use cached passages. Chapter naming, on-demand checks from the panels, job controls and broader device acceptance remain planned. Opening either list alone leaves both positions unchanged.
 
 #### Prepare the map during ingestion
 

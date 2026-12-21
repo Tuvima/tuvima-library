@@ -33,6 +33,8 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
     private readonly List<ReaderBookmarkDto> _stored = [];
     private readonly List<Guid> _deleted = [];
     private readonly List<ReaderHighlightDto> _highlights = [];
+    private ReadingSyncMatchDto[] _matches = [];
+    private MediaEngine.Contracts.Details.DetailPageViewModel? _audio;
     private readonly IEngineApiClient _api;
     private readonly DeviceContextService _device;
     private readonly BunitJSModuleInterop _module;
@@ -46,6 +48,8 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
 
         _api = EngineApiClientStub.Create(stub =>
         {
+            stub.SetHandler(nameof(IEngineApiClient.GetDetailPageAsync), _ => Task.FromResult(_audio));
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncMatchesAsync), _ => Task.FromResult(_matches));
             stub.SetHandler(nameof(IEngineApiClient.GetBookmarksAsync), _ => Task.FromResult(_stored.ToList()));
             stub.SetHandler(nameof(IEngineApiClient.GetHighlightsAsync), _ => Task.FromResult(_highlights.ToList()));
             stub.SetHandler(nameof(IEngineApiClient.CreateBookmarkAsync), args =>
@@ -73,6 +77,53 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
         _module.Setup<BookReaderOpenResult>("open", _ => true)
             .SetResult(new BookReaderOpenResult { Ok = true, Title = "Dune", Author = "Frank Herbert", Layout = "reflowable" });
         _module.Setup<List<BookReaderTocItem>>("getToc").SetResult([]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReadingSwitchRequiresConfirmationAndRechecksAccess(bool stillVisible)
+    {
+        var match = new ReadingSyncMatchDto(Asset, Guid.NewGuid(), Guid.NewGuid(), new(2, 10, 17, 92000, 99000, 8, 123));
+        _matches = [match];
+        var transfer = new ReadingSyncTransfer();
+        transfer.Offer(ActiveId, match);
+        Services.AddSingleton(transfer);
+        _module.Setup<BookReader.PageLocation>("syncLocation").SetResult(new(Cfi, 1));
+        _module.Setup<string>("syncDestination", _ => true).SetResult("epubcfi(/6/6!/4/2:0)");
+        var cut = Open();
+        var button = cut.FindAll("button").Single(b => b.TextContent.Contains("Open passage from 1:32"));
+        Assert.DoesNotContain(_module.Invocations, call => call.Identifier == "goTo");
+        if (!stillVisible) _matches = [];
+        button.Click();
+        Assert.Equal(stillVisible, _module.Invocations.Any(call => call.Identifier == "goTo"));
+        if (!stillVisible) return;
+        cut.Find(".rf-tools button[aria-label='Contents']").Click();
+        cut.FindAll("button").Single(b => b.TextContent.Contains("Return to previous")).Click();
+        Assert.Equal(Cfi, _module.Invocations.Last(call => call.Identifier == "goTo").Arguments[0]);
+    }
+
+    [Fact]
+    public void ListeningPreviewUsesTheMatchedFileAndItsChapter()
+    {
+        var audio = Guid.NewGuid();
+        var work = Guid.NewGuid();
+        _matches = [new(Asset, audio, work, new(1, 10, 17, 92500, 99500, 8, 123))];
+        _audio = new()
+        {
+            Title = "Leviathan Wakes", Id = work.ToString(),
+            MediaGroups = [new() { Key = "tracks", Items = [
+                new() { Id = work.ToString(), AssetId = Guid.NewGuid().ToString(), EntityType = MediaEngine.Contracts.Details.DetailEntityType.Work, Title = "Other file" },
+                new() { Id = work.ToString(), AssetId = audio.ToString(), EntityType = MediaEngine.Contracts.Details.DetailEntityType.Work, Title = "Chapter 1", StartSeconds = 0, EndSeconds = 90 },
+                new() { Id = work.ToString(), AssetId = audio.ToString(), EntityType = MediaEngine.Contracts.Details.DetailEntityType.Work, Title = "Chapter 2", StartSeconds = 90, EndSeconds = 240 }
+            ] }]
+        };
+        _module.Setup<BookReader.PageLocation>("syncLocation").SetResult(new(Cfi, 1));
+        _module.Setup<string>("syncDestination", _ => true).SetResult(Cfi);
+        var cut = Open();
+        cut.Find(".rf-tools button[aria-label='Contents']").Click();
+        Assert.Contains("Continue listening · 1:32 · Chapter 2", cut.Markup);
+        Assert.DoesNotContain(_module.Invocations, call => call.Identifier == "goTo");
     }
 
     private Task UsePhoneAsync() => _device.InitialiseAsync(new DeviceContextSnapshot("mobile", "phone", true));

@@ -70,7 +70,7 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
             }
 
             var book = matches[0];
-            wanted.Add(new(book.Id, audio.Id, $"1:{book.Hash}:{audio.Hash}"));
+            wanted.Add(new(book.Id, audio.Id, $"2:{book.Hash}:{audio.Hash}"));
         }
         var current = connection.Query<SyncPair>("SELECT book_id BookId, audio_id AudioId, revision Revision FROM reading_sync_pairs").ToHashSet();
         if (current.SetEquals(wanted))
@@ -90,7 +90,7 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
                 db.Execute("""
                     INSERT OR IGNORE INTO reading_sync_pairs(book_id,audio_id,revision)
                     SELECT b.id,a.id,@Revision FROM media_assets b, media_assets a
-                    WHERE b.id=@BookId AND a.id=@AudioId AND '1:'||b.content_hash||':'||a.content_hash=@Revision
+                    WHERE b.id=@BookId AND a.id=@AudioId AND '2:'||b.content_hash||':'||a.content_hash=@Revision
                       AND b.status='Normal' AND a.status='Normal' AND b.is_orphaned=0 AND a.is_orphaned=0
                     """, pair, tx);
             }
@@ -162,6 +162,15 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
                     """, task, tx);
             }
         }, ct);
+
+    public IReadOnlyList<SyncPair> PairsFor(Guid asset)
+    {
+        using var db = database.CreateConnection();
+        return db.Query<SyncPair>("""
+            SELECT book_id BookId, audio_id AudioId, revision Revision FROM reading_sync_pairs
+            WHERE (book_id=@asset OR audio_id=@asset) AND revision LIKE '2:%'
+            """, new { asset }).AsList();
+    }
 
     public IReadOnlyList<string> Results(Guid book, Guid audio)
     {

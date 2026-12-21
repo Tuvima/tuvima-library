@@ -9634,6 +9634,13 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncAnchorD
   StartMs: System.Int64 | nullability=not-null | accessors=get,init
   EndMs: System.Int64 | nullability=not-null | accessors=get,init
   MatchedWords: System.Int32 | nullability=not-null | accessors=get,init
+  WordCheck: System.UInt32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncMatchDto
+  BookId: System.Guid | nullability=not-null | accessors=get,init
+  AudioId: System.Guid | nullability=not-null | accessors=get,init
+  AudioWorkId: System.Guid | nullability=not-null | accessors=get,init
+  Anchor: MediaEngine.Contracts.Playback.ReadingSyncAnchorDto | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.RefreshTextTracksResponse
   operation_id: System.Guid? | nullability=nullable | accessors=get,init
