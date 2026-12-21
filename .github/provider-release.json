@@ -1,4 +1,4 @@
 {
-  "windows": [],
-  "docker": []
+  "windows": ["tmdb", "tvdb", "fanart_tv"],
+  "docker": ["tmdb", "tvdb", "fanart_tv"]
 }
