@@ -244,33 +244,70 @@ public sealed partial class AiRoutingRepository
             return true;
         }, ct);
 
+    private static bool WithinLimits(SqliteConnection c, SqliteTransaction tx, CloudCredential key, CloudHold hold, CloudLimits limits)
+    {
+        var used = Totals(c, tx, key.Owner);
+        if (limits.Paused || limits.FullContext != hold.FullContext || used.Hour >= limits.HourlyRequests || hold.Tokens > limits.DailyTokens - used.Tokens ||
+            hold.Micros > limits.PerRequest * Million || hold.Micros > limits.EffectiveDaily * Million - used.Day ||
+            hold.Micros > limits.Monthly * Million - used.Month)
+        {
+            return false;
+        }
+
+        if (hold.Batch != null && c.ExecuteScalar<long>("SELECT count(*) FROM ai_cloud_charges WHERE owner=@Owner AND batch=@Batch", new { key.Owner, hold.Batch }, tx) >= limits.BatchSize)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    public bool CanPreviewDraft(CloudCredential key, CloudHold hold, long revision)
+    {
+        using var c = db.CreateConnection();
+        using var tx = c.BeginTransaction(deferred: true);
+        var payer = Payer(c, tx, key.Owner);
+        return payer.Revision == revision && WithinLimits(c, tx, key, hold, payer.Limits) &&
+            c.ExecuteScalar<int>("SELECT count(*) FROM ai_cloud_charges WHERE attempt=@id", new { id = hold.Id }, tx) == 0;
+    }
+
+    public long PayerRevision(string owner)
+    {
+        using var c = db.CreateConnection();
+        using var tx = c.BeginTransaction(deferred: true);
+        return Payer(c, tx, owner).Revision;
+    }
+
     public Task<bool> HoldAsync(CloudCredential key, CloudHold hold, long? expectedRevision, CancellationToken ct) =>
+        ReserveAsync(key, hold, expectedRevision, null, ct);
+
+    // A draft is scoped separately from Taste, Companion and every installed plugin.
+    public Task<bool> HoldDraftAsync(CloudCredential key, CloudHold hold, DraftFunding grant, CancellationToken ct) =>
+        ReserveAsync(key, hold, grant.PayerRevision, grant, ct);
+
+    private Task<bool> ReserveAsync(CloudCredential key, CloudHold hold, long? expectedRevision, DraftFunding? grant, CancellationToken ct) =>
         db.ExecuteWriteAsync((c, tx, _) =>
         {
             var payer = Payer(c, tx, key.Owner);
             var limits = payer.Limits;
             var companion = hold.TaskName == "Companion";
+            if (grant == null ? hold.TaskName is DraftFunding.PrivateTask or DraftFunding.LibraryTask : !grant.Allows(key, hold))
+            {
+                return false;
+            }
             if (companion && (hold.Permit == null || !Permitted(c, tx, hold.Permit, key)) || !companion && hold.Permit != null)
             {
                 return false;
             }
             if (expectedRevision != null && payer.Revision != expectedRevision || hold.Micros <= 0 || hold.Tokens <= 0 ||
                 Credential(c, tx, key.Owner, key.Account) != key || hold.TaskName != "Sample" &&
-                (key.VerifiedUntil <= DateTimeOffset.UtcNow.ToUnixTimeSeconds() || key.Owner != Shared && !companion &&
+                (key.VerifiedUntil <= DateTimeOffset.UtcNow.ToUnixTimeSeconds() || key.Owner != Shared && !companion && grant == null &&
                 (payer.Selected != key.Account || hold.TaskName != "TasteSummary")))
             {
                 return false;
             }
 
-            var used = Totals(c, tx, key.Owner);
-            if (limits.Paused || limits.FullContext != hold.FullContext || used.Hour >= limits.HourlyRequests || used.Tokens + hold.Tokens > limits.DailyTokens ||
-                hold.Micros > limits.PerRequest * Million || used.Day + hold.Micros > limits.EffectiveDaily * Million ||
-                used.Month + hold.Micros > limits.Monthly * Million)
-            {
-                return false;
-            }
-
-            if (hold.Batch != null && c.ExecuteScalar<long>("SELECT count(*) FROM ai_cloud_charges WHERE owner=@Owner AND batch=@Batch", new { key.Owner, hold.Batch }, tx) >= limits.BatchSize)
+            if (!WithinLimits(c, tx, key, hold, limits))
             {
                 return false;
             }

@@ -118,7 +118,7 @@ public sealed class HostedAiClient : IDisposable
 
     public static Prepared Prepare(HostedTariff tariff, string instruction, object input, object format, int limit)
     {
-        if (limit is not (128 or 512))
+        if (limit is not (128 or 512 or 2048))
         {
             throw new ArgumentOutOfRangeException(nameof(limit));
         }
