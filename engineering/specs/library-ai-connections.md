@@ -1,6 +1,6 @@
 # AI connections across Tuvima Library
 
-**M8A design review.** [Detailed plan and dependencies](world-drafts-m8a.md) · [Private draft](../design/mockups/world-drafts-m8a.html#draft) · [Review](../design/mockups/world-drafts-m8a.html#review) · [Library settings](../design/mockups/world-drafts-m8a.html#settings). [M7’s local lookup](https://github.com/Tuvima/tuvima-library/pull/1697) has merged. M8A proposes simulated drafting and safety checks before World Builder. M8B owns real integration. Neither phase has started implementation.
+**M8A simulation foundation.** [Detailed plan and dependencies](world-drafts-m8a.md) · [Private draft](../design/mockups/world-drafts-m8a.html#draft) · [Review](../design/mockups/world-drafts-m8a.html#review) · [Library settings](../design/mockups/world-drafts-m8a.html#settings). [M7’s local lookup](https://github.com/Tuvima/tuvima-library/pull/1697) has merged. M8A implements the [simulation and safety checks](world-drafts-m8a.md#simulation-handoff). Live integration awaits World Builder in M8B.
 
 **M7 review update · 2026-12-18.** The proposal below records the original design. [M6 refinements](https://github.com/Tuvima/tuvima-library/pull/1691) are now merged. See the [M7.1–M7.9 plan and World Builder dependencies](companion-answers-m7.md), [Companion preview](../design/mockups/companion-m7.html#companion) and [personal Settings preview](../design/mockups/companion-m7.html#settings). M7 is in progress. The first release uses local credits. AI question dispatch awaits verified World evidence.
 

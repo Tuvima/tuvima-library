@@ -1,6 +1,6 @@
 # M8A · Private World drafts and library enrichment
 
-**Design review · 21 December 2026.** Planning and offline examples only. No runtime changes, new permissions, model qualification or live requests. M8A can prove the mechanics on invented data. M8B connects them to real Worlds after World Builder supplies the contracts below.
+**M8A · Simulation foundation, 21 December 2026.** The [draft core](../../src/MediaEngine.Application/Enrichment/WorldDrafts) runs behind automated fixtures only. The walkthrough and mockups describe the intended future experience. No Dashboard command, live model qualification, production worker, World migration or paid dispatch is enabled. M8B remains pending.
 
 **Which app am I reviewing?** These screens belong to the self-hosted **Library**. “Review” means accepting changes in a private World. “Settings” controls one local library. For the community experience use the [Worlds member and staff mockups](../design/mockups/worlds-social/README.md) and [Social app handoff](../handoffs/world-social-app.md). Public proposals, persona selection, community review, moderation and release history live inside Tuvima Social. Only a separate contribution flow can move eligible facts from Library into that review process. The shared vocabulary and delivery contract connect the two products. Worlds requires no separate repository or deployment and has no dependency on `tuvima-library-services`.
 
@@ -50,7 +50,7 @@ A private draft stays with its owner. An authorized editor can separately apply 
 
 ## Delivery map
 
-“Now” means eligible for the next implementation pass after review. Every real World operation in the study remains simulated. M8A delivers no live World entry point or persistent parallel editor.
+“Now” describes the simulated implementation. Every real World operation in the study remains simulated. M8A delivers no live World entry point or persistent parallel editor.
 
 | Packet | M8A can build and verify now | M8B needs from World Builder |
 |---|---|---|
@@ -109,7 +109,7 @@ Only WP5–6 can decide what [Companion](companion-answers-m7.md) may reveal. Ve
 
 ## Verification
 
-M8.12 records the fixture, expected result, observed result, request count, payer delta and failure reason for each supported combination. These are future implementation tests. An interactive screen demonstrates intent only.
+M8.12 records the fixture, expected result, observed result, request count, payer delta and failure reason for each supported combination. The middle column covers the simulation. The last column remains a separate release gate. An interactive screen demonstrates intent only.
 
 | Check | M8A simulation and expected outcome | Additional release proof in M8B |
 |---|---|---|
@@ -123,6 +123,13 @@ M8.12 records the fixture, expected result, observed result, request count, paye
 | 11 · Exchange | Toggle Companion, plugin work, contribution and downloads independently. No cross-enablement or uploads | Repeat offline with accepted facts and independent hosted access |
 | 12 · Experience | Phone, tablet, 1920×1080, zoom, keyboard, focus, reduced motion, long names and empty states. Record screenshots and failed paths | Verify compiled Dashboard, assistive technology and actual device playback |
 
+## Simulation handoff
+
+1. [DraftContract](../../src/MediaEngine.Application/Enrichment/WorldDrafts/DraftContract.cs) projects the permitted field set with short-lived handles. The v1 rehearsal supports five entry kinds, crew roles, introductions, events and unresolved questions. It uses exact structured support supplied by the fixture. It cannot derive truth or rights from arbitrary text.
+2. [DraftRun](../../src/MediaEngine.Application/Enrichment/WorldDrafts/DraftRun.cs) keeps the approval, capability and connection scope separate. [Provider tests](../../tests/MediaEngine.Api.Tests/WorldDraftProviderTests.cs) use a scripted Engine, loopback-only local server and in-memory hosted transports with a temporary M6 database. Ordinary feature routes keep their existing limits. Simulated prices do not qualify any real model. Profile-paid drafts require that profile’s account. Shared runs require an administrator and a shared payer. Simulated grant and authorization inputs must come from the server in M8B.
+3. [DraftReview](../../src/MediaEngine.Application/Enrichment/WorldDrafts/DraftReview.cs) rehearses acceptance, provenance, history and reversing the latest merge in memory. [DraftAutomation](../../src/MediaEngine.Application/Enrichment/WorldDrafts/DraftAutomation.cs) plans bounded runs without scheduling work. [EvidenceWindow](../../src/MediaEngine.Application/Enrichment/WorldDrafts/EvidenceWindow.cs) accepts a temporary decoder and speech double. The draft assembly has no Companion publication or exchange action.
+4. [Contract and review tests](../../tests/MediaEngine.Api.Tests/WorldDraftTests.cs) and [boundary tests](../../tests/MediaEngine.Api.Tests/WorldDraftBoundaryTests.cs) cover rejection, duplicate prevention, selection, cancellation and placement. Run from the root after building with `dotnet test tests/MediaEngine.Api.Tests --no-build -m:1 --filter FullyQualifiedName~WorldDraft`. Do not use these fixtures to certify a live destination.
+
 ## Completion summary
 
-This review proposes one private drafting experience and one optional administrator policy. The next implementation can prove routing, validation, budgets and review behaviour against fictional Worlds without changing a real library. Keep the real editor, persistent history, background scheduling, local audio and Companion release behind their World Builder dependencies. Review the personal-key-only recommendation, default-off automation and the separate existing-title approval before enabling implementation.
+M8A provides a private and shared draft rehearsal for engineering review. People using Library still see the existing product. M8B must integrate the World Builder editor, authorized data, durable scheduling, confirmed local placements and real qualification before these controls can ship.
