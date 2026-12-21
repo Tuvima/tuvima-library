@@ -13,7 +13,9 @@ public sealed class CloudInference(AiRoutingRepository store, HostedAiClient cli
     public const string Shared = AiRoutingRepository.Shared;
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _busy = new();
     private readonly SemaphoreSlim _checks = new(2);
-    private bool Priced => clock.GetUtcNow() >= new DateTimeOffset(2026, 12, 18, 0, 0, 0, TimeSpan.Zero) && clock.GetUtcNow() < HostedTariff.Expires;
+    internal static bool PriceCurrent(DateTimeOffset now) =>
+        now >= new DateTimeOffset(2026, 12, 18, 0, 0, 0, TimeSpan.Zero) && now < HostedTariff.Expires;
+    private bool Priced => PriceCurrent(clock.GetUtcNow());
 
     private const string SampleInstruction = "Classify the mood. Choose tense or calm.";
     private static readonly object SampleInput = new { description = "Two explorers race to escape a collapsing station." };

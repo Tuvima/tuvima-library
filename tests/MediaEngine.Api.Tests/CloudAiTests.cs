@@ -18,6 +18,7 @@ public sealed partial class AiFeaturePluginTests
     {
         return field switch
         {
+            "schemaVersion" => WorldFixture.Result(),
             "reference" => new { reference = "f0" },
             "tag" => new { tag = "tense" },
             "tags" => new { tags = new[] { "dark", "epic" } },
@@ -82,6 +83,10 @@ public sealed partial class AiFeaturePluginTests
                 "Claude" => root.GetProperty("output_config").GetProperty("format").GetProperty("schema"),
                 _ => root.GetProperty("generationConfig").GetProperty("responseJsonSchema")
             };
+            if (Mode == "unauthorized")
+            {
+                return new(System.Net.HttpStatusCode.Unauthorized);
+            }
             if (Mode == "lost")
             {
                 throw new HttpRequestException("simulation");
