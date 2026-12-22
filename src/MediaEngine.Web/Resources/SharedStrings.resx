@@ -19315,7 +19315,7 @@
   <data name="ReadingSync_Listen" xml:space="preserve"><value>Continue listening · {0} · {1}</value></data>
   <data name="ReadingSync_Undo" xml:space="preserve"><value>Return to previous reading position</value></data>
   <data name="ReadingSync_Changed" xml:space="preserve"><value>This passage is no longer available. Check your place and try again.</value></data>
-  <data name="SyncAdmin_Title" xml:space="preserve"><value>Reading &amp; Listening Sync</value></data>
+  <data name="SyncAdmin_Title" xml:space="preserve"><value>Reading &amp; listening sync</value></data>
   <data name="SyncAdmin_Manage" xml:space="preserve"><value>Manage sync</value></data>
   <data name="SyncAdmin_Speech" xml:space="preserve"><value>Match passages with local Whisper</value></data>
   <data name="SyncAdmin_Privacy" xml:space="preserve"><value>Check short audiobook samples against paired EPUBs on this server. Library saves matched locations without keeping transcripts.</value></data>

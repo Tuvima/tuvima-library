@@ -21,7 +21,7 @@
         </Actions>
         <ChildContent>
             <div class="reading-sync__summary">
-                <div role="status">@L["SyncAdmin_State_" + status.State, status.MaintenanceWindow]</div>
+                <div role="status">@StateLabel(status)</div>
                 @if (status.Total > 0)
                 {
                     <AppProgressBar Value="@(100d * status.Checked / status.Total)" Label="@L["SyncAdmin_Samples", status.Checked, status.Total].Value" />
@@ -126,6 +126,25 @@ else if (!SummaryOnly && _loaded)
         _status = status;
         if (status is not { Paused: true, Running: false }) _confirm = false;
     }
+
+    private string StateLabel(ReadingSyncStatus status) => status.State switch
+    {
+        "busy" => L["SyncAdmin_State_busy"].Value,
+        "checking" => L["SyncAdmin_State_checking"].Value,
+        "complete" => L["SyncAdmin_State_complete"].Value,
+        "empty" => L["SyncAdmin_State_empty"].Value,
+        "ffmpeg" => L["SyncAdmin_State_ffmpeg"].Value,
+        "model" => L["SyncAdmin_State_model"].Value,
+        "off" => L["SyncAdmin_State_off"].Value,
+        "pack" => L["SyncAdmin_State_pack"].Value,
+        "paused" => L["SyncAdmin_State_paused"].Value,
+        "preparing" => L["SyncAdmin_State_preparing"].Value,
+        "queued" => L["SyncAdmin_State_queued"].Value,
+        "retry" => L["SyncAdmin_State_retry"].Value,
+        "scheduled" => L["SyncAdmin_State_scheduled", status.MaintenanceWindow].Value,
+        "stopping" => L["SyncAdmin_State_stopping"].Value,
+        _ => L["SyncAdmin_Unavailable"].Value
+    };
 
     private Task SetSpeechAsync(bool enabled) => ChangeAsync(enabled ? "enable" : "disable");
     private Task SetScheduleAsync(bool scheduled) => ChangeAsync(scheduled ? "maintenance" : "automatic");

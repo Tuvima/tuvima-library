@@ -3,12 +3,12 @@ using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.AI.Whisper;
 using MediaEngine.Application.LocalAi;
-using MediaEngine.Domain.Enums;
-using Microsoft.Extensions.Logging.Abstractions;
 using MediaEngine.Application.Playback;
+using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Playback;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Application.Tests;
 
