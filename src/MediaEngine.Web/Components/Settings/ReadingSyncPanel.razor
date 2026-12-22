@@ -1,0 +1,160 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Ai
+@using MediaEngine.Web.Models.ViewDTOs
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+@if (_status is { } status && (!SummaryOnly || status.Files > 0))
+{
+    <AppSettingsGroup Heading="@L["SyncAdmin_Title"].Value" Class="reading-sync">
+        <Actions>
+            @if (SummaryOnly)
+            {
+                <AppButton Size="AppControlSize.Compact" Href="@SettingsNav.RouteFor(SettingsSection.LocalAi, SettingsNav.AdvancedSubsection)" Label="@L["SyncAdmin_Manage"].Value" />
+            }
+            else
+            {
+                <AppButton Size="AppControlSize.Compact" Disabled="_saving" Label="@L["Ingestion_Refresh"].Value" OnClick="RefreshAsync" />
+            }
+        </Actions>
+        <ChildContent>
+            <div class="reading-sync__summary">
+                <div role="status">@L["SyncAdmin_State_" + status.State, status.MaintenanceWindow]</div>
+                @if (status.Total > 0)
+                {
+                    <AppProgressBar Value="@(100d * status.Checked / status.Total)" Label="@L["SyncAdmin_Samples", status.Checked, status.Total].Value" />
+                }
+                <div class="tl-typography-caption tl-color-secondary">
+                    @L["SyncAdmin_Counts", status.Files, status.Matched]
+                    @if (status.Unprepared > 0)
+                    {
+                        @L["SyncAdmin_Unprepared", status.Unprepared]
+                    }
+                    @if (status.Deferred > 0)
+                    {
+                        @L["SyncAdmin_Deferred", status.Deferred]
+                    }
+                </div>
+            </div>
+            @if (!SummaryOnly)
+            {
+                <AppSwitchRow Value="status.SpeechEnabled" Disabled="@(_saving || (!status.AudioPackEnabled && !status.SpeechEnabled))"
+                              ValueChanged="SetSpeechAsync" Label="@L["SyncAdmin_Speech"].Value"
+                              Description="@L[status.AudioPackEnabled ? "SyncAdmin_Privacy" : "SyncAdmin_PackFirst"].Value" />
+                <AppSwitchRow Value="status.MaintenanceOnly" Disabled="_saving" ValueChanged="SetScheduleAsync"
+                              Label="@L["SyncAdmin_Schedule", status.MaintenanceWindow].Value" Description="@L["SyncAdmin_Priority"].Value" />
+            }
+            @if (_error)
+            {
+                <AppAlert Tone="AppUiTone.Warning">@L["SyncAdmin_Error"]</AppAlert>
+            }
+            @if (_confirm && status.Paused && !status.Running)
+            {
+                <AppAlert Tone="AppUiTone.Warning">@L["SyncAdmin_Warning"]</AppAlert>
+                <AppActionBar Align="AppHorizontalAlignment.Start">
+                    <AppButton Label="@L["Search_Cancel"].Value" Disabled="_saving" OnClick="@(() => _confirm = false)" />
+                    <AppButton Label="@L["SyncAdmin_Clear"].Value" Tone="AppUiTone.Error" Disabled="_saving" OnClick="ClearAsync" />
+                </AppActionBar>
+            }
+            else
+            {
+                <AppActionBar Align="AppHorizontalAlignment.Start">
+                    <AppButton Label="@L[status.Paused ? "SyncAdmin_Resume" : "SyncAdmin_Pause"].Value" Disabled="_saving" OnClick="TogglePauseAsync" />
+                    @if (!SummaryOnly && status.Paused && !status.Running && status.Total > 0)
+                    {
+                        <AppButton Label="@L["SyncAdmin_Clear"].Value" Disabled="_saving" OnClick="@(() => _confirm = true)" />
+                    }
+                </AppActionBar>
+                @if (!SummaryOnly)
+                {
+                    <p class="tl-typography-caption tl-color-secondary">@L["SyncAdmin_PauseHelp"]</p>
+                }
+            }
+        </ChildContent>
+    </AppSettingsGroup>
+}
+else if (!SummaryOnly && _loaded)
+{
+    <AppAlert Tone="AppUiTone.Warning">@L["SyncAdmin_Unavailable"]</AppAlert>
+}
+
+@code {
+    [Parameter] public bool SummaryOnly { get; set; }
+
+    private readonly CancellationTokenSource _stop = new();
+    private ReadingSyncStatus? _status;
+    private bool _loaded, _saving, _error, _confirm;
+    private int _generation;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+        if (!_stop.IsCancellationRequested)
+        {
+            _ = PollAsync(_stop.Token);
+        }
+    }
+
+    private async Task PollAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (!ct.IsCancellationRequested && !_saving)
+                    {
+                        await RefreshAsync();
+                        StateHasChanged();
+                    }
+                });
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    }
+
+    private async Task RefreshAsync()
+    {
+        var generation = ++_generation;
+        var status = await Api.GetReadingSyncStatusAsync(_stop.Token);
+        if (generation != _generation || _stop.IsCancellationRequested) return;
+        _loaded = true;
+        _status = status;
+        if (status is not { Paused: true, Running: false }) _confirm = false;
+    }
+
+    private Task SetSpeechAsync(bool enabled) => ChangeAsync(enabled ? "enable" : "disable");
+    private Task SetScheduleAsync(bool scheduled) => ChangeAsync(scheduled ? "maintenance" : "automatic");
+    private Task TogglePauseAsync() => ChangeAsync(_status?.Paused == true ? "resume" : "pause");
+    private Task ClearAsync() => _confirm ? ChangeAsync("clear") : Task.CompletedTask;
+
+    private async Task ChangeAsync(string action)
+    {
+        if (_saving || _status is null) return;
+        _saving = true;
+        _confirm = false;
+        _generation++;
+        try
+        {
+            var result = await Api.ChangeReadingSyncAsync(new(action), _stop.Token);
+            if (_stop.IsCancellationRequested) return;
+            _error = result is null;
+            if (result is null) await RefreshAsync();
+            else _status = result;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _stop.Dispose();
+    }
+}

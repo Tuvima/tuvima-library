@@ -20,6 +20,47 @@ public sealed class AiConfigurationService
 
     public AiSettings Current => _current;
 
+    public bool ChangeReadingSync(string action)
+    {
+        lock (_sync)
+        {
+            var persisted = _loader.LoadAi<AiSettings>();
+            if (persisted is null)
+            {
+                return false;
+            }
+
+            persisted.ReadingSyncSpeechEnabled = _current.ReadingSyncSpeechEnabled;
+            persisted.ReadingSyncMaintenanceOnly = _current.ReadingSyncMaintenanceOnly;
+            persisted.ReadingSyncPaused = _current.ReadingSyncPaused;
+            switch (action)
+            {
+                case "enable" when _current.AudioPackEnabled:
+                    persisted.ReadingSyncSpeechEnabled = true;
+                    break;
+                case "disable":
+                    persisted.ReadingSyncSpeechEnabled = false;
+                    break;
+                case "pause":
+                case "resume":
+                    persisted.ReadingSyncPaused = action == "pause";
+                    break;
+                case "maintenance":
+                case "automatic":
+                    persisted.ReadingSyncMaintenanceOnly = action == "maintenance";
+                    break;
+                default:
+                    return false;
+            }
+
+            _loader.SaveAi(persisted);
+            _current.ReadingSyncSpeechEnabled = persisted.ReadingSyncSpeechEnabled;
+            _current.ReadingSyncMaintenanceOnly = persisted.ReadingSyncMaintenanceOnly;
+            _current.ReadingSyncPaused = persisted.ReadingSyncPaused;
+            return true;
+        }
+    }
+
     public IReadOnlyList<AiConfigurationError> Save(AiSettings proposed)
     {
         proposed.HardwareProfile = _current.HardwareProfile;
@@ -49,7 +90,7 @@ public sealed class AiConfigurationService
             _current.ResourceProfile = proposed.ResourceProfile;
             _current.ApplyEffectiveResourceProfile();
             _current.AudioPackEnabled = proposed.AudioPackEnabled;
-            _current.ReadingSyncSpeechEnabled = proposed.ReadingSyncSpeechEnabled;
+            // Reading sync has its own admin commands. General AI saves must preserve those choices.
             _current.IdleUnloadSeconds = proposed.IdleUnloadSeconds;
             _current.InferenceTimeoutSeconds = proposed.InferenceTimeoutSeconds;
             _current.MinimumFreeDiskMB = proposed.MinimumFreeDiskMB;

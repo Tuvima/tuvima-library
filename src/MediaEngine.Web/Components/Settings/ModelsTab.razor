@@ -37,6 +37,8 @@
             </div>
         </AppSettingsGroup>
 
+        <ReadingSyncPanel @key="_config.AudioPackEnabled" />
+
         <AppSettingsGroup Heading="@L["ModelsTab_CurrentMachineBenchmark"].Value">
             <span class="model-card__meta">@BenchmarkSummary(_profile)</span>
             @if (!string.IsNullOrWhiteSpace(_profile?.FailureMessage))

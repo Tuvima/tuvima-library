@@ -97,6 +97,28 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
         }, ct);
     }
 
+    public (int Files, int Unprepared, int Total, int Checked, int Matched, int Bulk, int Deferred) Progress()
+    {
+        using var db = database.CreateConnection();
+        return db.QuerySingle<(int, int, int, int, int, int, int)>("""
+            SELECT (SELECT count(*) FROM reading_sync_pairs),
+                   (SELECT count(*) FROM reading_sync_pairs WHERE duration_ms=0),
+                   count(*), count(result_json),
+                   count(*) FILTER (WHERE result_json <> '[]'),
+                   count(*) FILTER (WHERE result_json IS NULL AND priority=3),
+                   (SELECT count(*) FROM reading_sync_pairs WHERE retry_at>unixepoch())
+            FROM reading_sync_windows
+            """);
+    }
+
+    // Keep the pair identity. Resume rebuilds the original window plan from the current files.
+    public Task ClearAsync(CancellationToken ct) =>
+        database.ExecuteWriteAsync((db, tx, _) =>
+        {
+            db.Execute("DELETE FROM reading_sync_windows", transaction: tx);
+            db.Execute("UPDATE reading_sync_pairs SET duration_ms=0, retry_at=0", transaction: tx);
+        }, ct);
+
     public SyncTask? Next(bool speech, bool bulk)
     {
         using var db = database.CreateConnection();
