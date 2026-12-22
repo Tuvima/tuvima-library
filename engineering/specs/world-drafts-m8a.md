@@ -2,7 +2,7 @@
 
 **M8A · Simulation foundation, 21 December 2026.** The [draft core](../../src/MediaEngine.Application/Enrichment/WorldDrafts) runs behind automated fixtures only. The walkthrough and mockups describe the intended future experience. No Dashboard command, live model qualification, production worker, World migration or paid dispatch is enabled. M8B remains pending.
 
-[Start in Library](../design/mockups/world-enrichment.html#settings) · [Browse The Expanse](../design/mockups/world-enrichment.html#expanse) · [Review](../design/mockups/world-enrichment.html#review) · [Entry rules](#shared-world-model) · [AI roadmap](library-ai-connections.md#build-sequence) · [Delivery map](#delivery-map) · [Verification](#verification)
+[Start in Library](../design/mockups/world-enrichment.html#settings) · [Browse The Expanse](../design/mockups/world-enrichment.html#expanse) · [Review](../design/mockups/world-enrichment.html#review) · [Entry rules](#shared-world-model) · [Standalone titles and continuities](world-scope-and-continuity.md) · [Try Ferrari, Shawshank and Marvel](../design/mockups/world-scope.html) · [AI roadmap](library-ai-connections.md#build-sequence) · [Delivery map](#delivery-map) · [Verification](#verification)
 
 ## Product walkthrough
 
