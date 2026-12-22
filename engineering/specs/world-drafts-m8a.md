@@ -1,52 +1,98 @@
-# M8A · Private World drafts and library enrichment
+# M8A · World enrichment across Library
 
 **M8A · Simulation foundation, 21 December 2026.** The [draft core](../../src/MediaEngine.Application/Enrichment/WorldDrafts) runs behind automated fixtures only. The walkthrough and mockups describe the intended future experience. No Dashboard command, live model qualification, production worker, World migration or paid dispatch is enabled. M8B remains pending.
 
-**Which app am I reviewing?** These screens belong to the self-hosted **Library**. “Review” means accepting changes in a private World. “Settings” controls one local library. For the community experience use the [Worlds member and staff mockups](../design/mockups/worlds-social/README.md) and [Social app handoff](../handoffs/world-social-app.md). Public proposals, persona selection, community review, moderation and release history live inside Tuvima Social. Only a separate contribution flow can move eligible facts from Library into that review process. The shared vocabulary and delivery contract connect the two products. Worlds requires no separate repository or deployment and has no dependency on `tuvima-library-services`.
-
-[AI connections roadmap](library-ai-connections.md#build-sequence) · [World Builder](universe-detail-and-phone-companion.md#wp12--populate-titles-with-ai-off-changes-1315) · [Dependencies](#delivery-map) · [Verification](#verification) · [Handoff](#completion-summary)
-
-Open the [standalone study](../design/mockups/world-drafts-m8a.html) locally in a browser. The tabs above the example switch review scenes. **Reset** restores fictional data. The review starts with an existing draft if opened directly. All prices and capability results are illustrative. The simulated editor, saved changes and settings disappear on refresh. The bar containing the scene links and test conditions belongs only to this study.
+[Start in Library](../design/mockups/world-enrichment.html#settings) · [Browse The Expanse](../design/mockups/world-enrichment.html#expanse) · [Review](../design/mockups/world-enrichment.html#review) · [Entry rules](#shared-world-model) · [AI roadmap](library-ai-connections.md#build-sequence) · [Delivery map](#delivery-map) · [Verification](#verification)
 
 ## Product walkthrough
 
-Today a user can configure AI and look up credits. Populating a World still needs careful decisions about sources, adaptations and duplicate names. The proposal puts those decisions beside the title. Most readers simply enjoy the results and never have to choose a model. Library keeps working when drafting is off.
+A reader should be able to follow a character to a ship, a creature to its species, or a musician to an ensemble without knowing how the information arrived. Today the [M8A core](../../src/MediaEngine.Application/Enrichment/WorldDrafts) runs only in tests. This is the proposed Library experience for review before M8B. Open the HTML locally. It uses illustrative records, simulates an administrator and forgets edits on reload. No request, scan, sign-in, billing or real save occurs.
 
-### 1. Start with one book · M8.1–3
+### 1. Use the same guide everywhere · WP10, WP13, M8.2, M8.5
 
-Open *The Expanse* in World Builder, select *Leviathan Wakes* and choose [Draft missing details](../design/mockups/world-drafts-m8a.html#draft). The novel is selected explicitly. Its audiobook can supply a separately confirmed location later. The TV series stays separate. Choose people and roles, places and objects, relationships, events or introductions. Show only gaps and eligible source counts. Existing edits stay protected.
+Ask three questions. What is this thing? Which particular one is it? How does it relate to something else? The Canterbury is an object, more specifically a spacecraft. The ship called Dawn in another story might be a sailboat. “Ship” by itself cannot decide between them. A named dragon goes under Characters and links to Dragon under Species. A dragon figurine belongs under Objects. A story with no vehicles has no vehicle filter. Try [the sea story](../design/mockups/world-enrichment.html#tide) and [the fantasy story](../design/mockups/world-enrichment.html#vale).
 
-**Pass when** opening the screen costs nothing. Selecting no fields or having no permitted evidence prevents generation. A person without edit rights can still browse everything they could previously see.
+**Pass when** the same editor can add each example without a new tab or code for a specific title. A book and its reading can share facts. The TV version can disagree without changing either.
 
-### 2. Know where the request goes · M8.1, M8.3–4
+### 2. Configure one library · WP12, M8.1, M8.3–4, M8.8
 
-Under **AI options** choose Off, the Library default, built-in processing, a tested local service such as Unsloth, or an eligible hosted connection. Off is the initial state. “For my World drafts” remembers the choice across titles for this profile only. [Preview](../design/mockups/world-drafts-m8a.html#preview) shows the title, scope, permitted inputs, destination, payer, estimated cost and maximum charge. Generate once explicitly. A connection that only supports chat explains what is missing.
+An administrator opens **Settings → Libraries → Read → Books → Lookup**. Use the existing [library tabs](../../src/MediaEngine.Web/Components/Settings/Libraries/LibraryShell.razor). World enrichment starts **Off**. Choose **Create drafts** for editor approval of every change or **Fill verified details** for independently confirmed empty fields only. Choose Library default (Unsloth here) or an eligible override. Explain the selected destination, audience and effect inline. Advanced holds scheduling and run limits. Existing titles always require a separate batch estimate and confirmation. A hosted route needs a separate explicit spending grant before saving.
 
-**Pass when** a changed default needs fresh approval. An unsupported service, missing model, expired permission or insufficient allowance leaves the book available and makes no request. There is no automatic download, cloud switch, second payer or paid retry.
+**Pass when** a single Save covers future eligible titles in this library. Disabled processing leaves accepted entries intact. Saving never backfills The Expanse. The mock opens an already populated example. Connections still owns credentials, AI owns defaults, hardware and usage, and plugins retain their overrides. No second Features screen or household AI setup.
 
-### 3. Decide what belongs in the World · M8.2, M8.5–7
+### 3. Explore a World · WP6–7, WP10, M8.5–7
 
-[Review the Canterbury draft](../design/mockups/world-drafts-m8a.html#review). Library already has a ship with that name. Inspect the matching book evidence, reuse the ship or leave the match unresolved. Accept Holden’s role as executive officer, edit the introduction and dismiss the unsupported event. The text is independently reviewable. A relationship cannot be applied to an unresolved ship. Saving to a private World has no effect on the shared library.
+Open **Collections → Worlds → The Expanse** or follow a linked work. Start on the novels. Browse populated groups, narrow Objects by type and open the Canterbury. A reader sees accepted facts within the allowed spoiler range. A librarian can also review suggestions. Changing format within a work preserves its identity. Switching adaptations changes the guide context. Keep the title, artwork, credits and playback actions on the original media page.
 
-**Pass when** one accepted relationship appears on both Holden and the ship. Repeat generation with unchanged evidence yields no second link or renewed charge. The show stays untouched. [History](../design/mockups/world-drafts-m8a.html#history) explains the origin and lets the owner undo a change without deleting the pre-existing ship. A concurrent edit prompts a fresh comparison.
+**Pass when** a reader can explore without an AI connection or review controls. Hidden, provisional, restricted and future items do not leak through totals, filters, search or inverse links. An empty guide offers authorized manual creation and no invented facts.
 
-### 4. Let the administrator automate a library · M8.4, M8.8
+### 4. Review exceptions in place · WP7, WP14, M8.5–7, M8.11
 
-In [Settings → Libraries → Books → World enrichment](../design/mockups/world-drafts-m8a.html#settings), start **Off**. Choose **Create drafts** for new titles or **Fill verified details**. The latter fills only independently verified empty fields. Prose, inferred relationships, conflicts, uncertain identities and spoiler decisions always wait for the editor. Advanced settings cover the schedule, request ceiling and a separate bounded preview of existing titles. Save shows exactly which library, connection and payer are being authorized. Stop prevents further work.
+In [Review suggestions](../design/mockups/world-enrichment.html#review), compare the book evidence with the existing Canterbury. Accept the proposed crew assignment only after confirming the match, leave it for later or dismiss it. Review wording independently. Keep speculative events out of the actionable count. Expand source details only when needed. Return to the ship, follow Holden, then undo. The change belongs to the Books library World. Personal editing uses a separate private save. Public proposals and moderation stay inside [Tuvima Social](../handoffs/world-social-app.md).
 
-**Pass when** a private choice never starts library work. A library job cannot use a personal key. Users can see added, skipped, outstanding and spent amounts. No extra Features tab, duplicate provider form or general AI permission for the household. Plugins and Companion keep their own choices.
+**Pass when** one action updates both ends, the count falls, no second ship appears, and undo preserves the original ship. A stale comparison prompts a reload. A reader cannot submit an edit, even through a direct link. World suggestions stay with the World, separate from ingestion failures.
 
-### 5. Find the moment privately · M8.9–10
+### 5. Leave specialist tools within reach · M8.1–4, M8.9–12
 
-In [Find evidence](../design/mockups/world-drafts-m8a.html#evidence), search existing permitted text and timings first. If needed, explicitly enable the installed local speech pack for a short selected audiobook window. Listen back in the future editor and confirm a position or leave it unresolved. A mention of the ship proves neither who was aboard nor when that fact should be revealed.
+The existing editor can still offer [one private draft](../design/mockups/world-drafts-m8a.html#draft), [inspect the exact request](../design/mockups/world-drafts-m8a.html#preview), and [place evidence on one recording](../design/mockups/world-drafts-m8a.html#evidence). The earlier scene bar and failure selector belong to the engineering rehearsal. They are never part of the reader journey.
 
-**Pass when** missing speech support leaves manual placement available. No audio reaches an external service, including one on the same machine. No position transfers automatically to another recording, television cut or Companion.
+**Pass when** changing an approved destination pauses work, no silent fallback occurs and a missing speech pack leaves manual placement available. Personal inference, Companion, downloads and public contributions each require their own enablement.
 
-### 6. Keep ownership clear · M8.7, M8.11–12
+## Shared World model
 
-A private draft stays with its owner. An authorized editor can separately apply eligible changes to a shared World. Accepted local facts remain usable offline. Neither action submits anything to Tuvima. Contribution, manual imports and Tuvima+ alignment have separate eligibility and consent.
+**Decision before M8B.** Use [WP10 and WP13](universe-detail-and-phone-companion.md#wp13--one-vocabulary-and-stable-identities-everywhere) for identity and relationships. Manual edits, imports, generated drafts, exchange and reading share one versioned vocabulary. The following types and predicates are proposals. The [editor keys](../../src/MediaEngine.Contracts/Editing/EditorUniverseThings.cs) and [narrow v1 parser](../../src/MediaEngine.Application/Enrichment/WorldDrafts/DraftContract.cs) exist today.
 
-**Pass when** an unlinked server completes the local example, sharing stays off, and disabling all AI leaves accepted details readable and editable.
+### What gets its own entry?
+
+| Existing key | Reader group | Meaning and boundary |
+|---|---|---|
+| characters | Characters | One individual, including a named animal, mythical being or sentient machine. Keep actors and narrators as separate people |
+| factions | Groups | One crew, family, order, government or organization. Preserve the key and map organization to a narrower type |
+| places | Places | A port, planet, room or realm. An event aboard a mobile object need not create a duplicate place |
+| objects | Objects | A specific tool, artifact, vehicle, instrument or container. Its purpose and material can change independently |
+| events | Events | One crossing, battle or performance. Source dates and participants separately. Story order and playback time differ |
+| species | Species | Dragon as a kind of being with its own lore in one World. An allegiance belongs under Groups |
+| concepts | Concepts | A named spell, belief, technique or fictional law. Never use this as a catch-all for uncertain inputs |
+
+A **type** describes many things. An **entry** has a stable identity that can be cited and linked. A **role** describes a relationship in context. An **alias** names the same entry in a language, period and continuity. Free tags aid local discovery only.
+
+- Choose one primary group and the narrowest supported type. Keep stable codes separate from localized singular, plural, synonyms, parent code, allowed group, capabilities, status and registry version. Inherit parent filters without double counting. Reject cycles and invalid parents. Model independent traits separately. A sentient ship can be a Character with a documented craft capability. A separate pilot and hull get two identities.
+- Objects → Vehicle → Watercraft → Sailboat and Objects → Vehicle → Spacecraft share Vehicle. Ice hauling describes a purpose. “Vessel” might also mean a container, a spirit host or a blood vessel. Context and evidence suggest candidates. Keep only a proven parent or leave unclassified for review. Never infer spacecraft from ship. A figurine of a dragon is an object even if the Dragon species also appears.
+- **Add entry** asks for name and group, then an optional searchable type. Compare scoped matches before creating. Offer use existing, create separate with a reason, or decide later. Store proposed terms privately under a safe parent. Shared additions and translations require vocabulary review. Reclassification keeps the ID, previews affected links and blocks incompatible ones pending review. Deprecate codes with explicit mappings. Preserve ambiguous legacy input for reconciliation. Older readers show a known parent without discarding details.
+- Generate groups and useful type filters from visible content in editor order. Enforce access, continuity, work and spoiler rules before computing counts. Keep authorized inventory separate. A media lane or model prompt must never require Ships, Dragons or any minimum set of groups.
+
+### How links work
+
+A predicate specifies eligible source and target groups or capabilities, inverse wording, direction, qualifiers, cardinality, conflict policy and evidence requirements. Offer only valid targets. Validate again on the server.
+
+| Canonical example | Reverse display | Constraint |
+|---|---|---|
+| Holden → crew_member_of → Canterbury, role executive officer | Crew on Canterbury | Individual to crewed craft. Normalize XO only with an approved mapping. A ceramic vessel is ineligible |
+| Ember → member_of_species → Dragon | Known individuals | Character to species. Traits require independent evidence |
+| Mara → member_of → Tide Guild | Members | Individual to group, role and period. A new captain closes an earlier term only with evidence |
+| Crossing → takes_place_at → Dawn | Events aboard Dawn | Event to place or eligible object. A port and vessel can both provide context |
+| Musician → performs_on → recording | Performers | Real person to recording via the canonical credit service. Keep attribution outside the fictional graph |
+
+Store one directional assertion, derive the inverse and normalize symmetric pairs. Resolve redirects before comparing subject, predicate, target or typed value, continuity, work, time span and material qualifiers. Keep citations separately. Localized text has a language and revision. A later role can coexist. Conflicting exclusive roles in the same period need review. Never infer transitive membership, merge on a name or link entries just because they occur together.
+
+### How formats share facts
+
+| Surface | Reuse | What stays specific |
+|---|---|---|
+| Books and audiobooks | Verified same work and continuity share approved facts | Edition, translation, narrator, chapter and recording time. Recheck abridgments |
+| Comics | Same groups across issues | Run, issue, page, panel and continuity. Link reboots by an explicit counterpart |
+| Film and television | Same vocabulary | Adaptation, episode, cut, portrayal and timecode. Link actor to role separately |
+| Music and spoken recordings | Real people, groups, places and credits | Composition, lineup, performance, album, recording and track. A soundtrack never creates a character |
+| Documentary and nonfiction | Reference verified people, groups, places and events when eligible | Preserve person IDs, rights and privacy. No implicit enrollment of personal View media |
+
+Map each work to a reviewed World and continuity. Resolve editions to a work first. Prefer immutable mappings, compatible scoped authority IDs, then verified work credits. Names and translations only suggest matches. Bind temporary handles to one request. Apply WP13 reversible merges, redirects and late IDs. Return ambiguous bookmarks to review after splits. Placement can narrow a reveal for one edition only. Adapters declare permitted evidence, fields, predicates, chronology units and rights. Unsupported media and unlinked titles retain normal processing.
+
+### Contract gate before live integration
+
+1. Agree registry ownership and migration fixtures with World Builder and Social. V1 accepts character, place, organization, object and ship plus limited crew assertions. Map ship conservatively to an object with unresolved craft type unless evidence narrows it. Preserve legacy values privately. Refuse incompatible writes.
+2. Negotiate schema and vocabulary revisions together. Project allowed codes and temporary references only. Recheck types, endpoints, qualifiers, scope and rights at generation, review and transactional save. Reject invented codes and references. Hold ambiguous claims. Models cannot extend the vocabulary.
+3. Require round trips through manual entry, import, simulated draft, review, reading, export and reimport. Check stable IDs, no duplicate counts, multilingual aliases, two Dragon populations, vessel versus cup, orchestra, invalid crew targets, reassignment, stale vocabulary, merge reversal and incompatible reclassification.
+4. Verify shared novel and audiobook roles with separate timing. Confirm cast, adaptation and soundtrack never inherit the role. Test restricted counts, mixed libraries, disabled connections and changed grants during queued work. Require these results before expanding beyond one private title.
 
 ## Delivery map
 
@@ -71,7 +117,7 @@ A private draft stays with its owner. An authorized editor can separately apply 
 
 ### Ownership and sequence
 
-The [AI plan](library-ai-connections.md#e-world-builder-integration-changes-35) owns routing, costs and request handling. [WP14](universe-detail-and-phone-companion.md#wp14--structured-world-enrichment-through-a-selected-connection-changes-14-and-16) owns World edits. Share a single versioned contract and a single editor. Resolve the earlier Settings wording in favour of the feature-owned controls in walkthrough 2 and 4. Settings → Connections manages credentials. Settings → AI manages the default, usage, limits and hardware. Both can link back to the owner of the choice.
+The [AI plan](library-ai-connections.md#e-world-builder-integration-changes-35) owns routing, costs and request handling. [WP14](universe-detail-and-phone-companion.md#wp14--structured-world-enrichment-through-a-selected-connection-changes-14-and-16) owns World edits. Share a single versioned contract and a single editor. Resolve the earlier Settings wording in favour of the feature-owned controls in walkthrough 2 and 5. Settings → Connections manages credentials. Settings → AI manages the default, usage, limits and hardware. Both can link back to the owner of the choice.
 
 1. Freeze synthetic inputs and error cases first (1–3, 11). Define a read-only World snapshot and a proposed change set. The fixture supplies scope, revisions, rights, allowed fields, known entries and source references. No migration, public endpoint, real queue subscription or live dispatch in M8A.
 2. Implement provider simulations and spending tests (1–4). Add scoped matching and review comparisons (5–7). Prove library boundaries, local-only discovery and Companion exclusion (8–11). Run M8.12 before connecting any real input.
@@ -131,5 +177,7 @@ M8.12 records the fixture, expected result, observed result, request count, paye
 4. [Contract and review tests](../../tests/MediaEngine.Api.Tests/WorldDraftTests.cs) and [boundary tests](../../tests/MediaEngine.Api.Tests/WorldDraftBoundaryTests.cs) cover rejection, duplicate prevention, selection, cancellation and placement. Run from the root after building with `dotnet test tests/MediaEngine.Api.Tests --no-build -m:1 --filter FullyQualifiedName~WorldDraft`. Do not use these fixtures to certify a live destination.
 
 ## Completion summary
+
+One library setting controls enrichment. Readers explore populated groups and editors handle exceptions at the entry. Review the vocabulary and migration gates before enabling any real World changes.
 
 M8A provides a private and shared draft rehearsal for engineering review. People using Library still see the existing product. M8B must integrate the World Builder editor, authorized data, durable scheduling, confirmed local placements and real qualification before these controls can ship.
