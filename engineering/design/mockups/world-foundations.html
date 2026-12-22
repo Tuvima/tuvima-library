@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src 'self' data: file:; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>The Glass Vale · Explore · Library</title>
+<style>
+@font-face{font-family:Inter;src:url(../../../src/MediaEngine.Web/wwwroot/fonts/InterVariable.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#101017;color:#faf9ff;font:15px/1.55 Inter,system-ui;color-scheme:dark}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.1;letter-spacing:-.04em}h1{font-size:clamp(38px,4vw,60px)}h2{font-size:clamp(30px,3vw,46px)}h3{font-size:22px}
+a,button,select{color:inherit;font:inherit;text-decoration:none;cursor:pointer;font-weight:550}
+button,select{border:1px solid #ffffff29;padding:9px 14px;background:#24232f;border-radius:10px;max-width:100%}
+a:hover,summary:hover{color:#e2d5ff}button:hover,select:hover{background:#373348}:focus-visible{outline:3px solid #c4a0ff;outline-offset:4px}
+header,nav,.row,.bar{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.bar{justify-content:space-between}header{padding:14px 5vw;background:#13131c;gap:30px}header b{font-size:22px;letter-spacing:-.05em}header b:before{content:'◩';margin-right:9px;color:#bb94fa}header span,p,small,footer{color:#bfbccc}
+header small{margin-left:auto}small{font-size:13px}main,footer{max-width:1460px;margin:auto;padding:24px 5vw}
+.art{display:block;background-image:url(glass-vale-study.png);background-size:202% auto;background-repeat:no-repeat;background-color:#272634;position:relative;flex:none;isolation:isolate;overflow:hidden}
+.art:before{content:'';position:absolute;inset:0;z-index:-1;background:inherit}
+.i{background-position:0 0}.e{background-position:100% 0}.v{background-position:0 100%}.f{background-position:100% 100%}
+.s,.plain .art{background:linear-gradient(140deg,#3d354e,#242230);display:grid;place-items:center}
+.s:before,.plain .art:before{content:attr(data-initial);position:static;font-size:26px;color:#e3d7ff}
+.art:not(.banner){aspect-ratio:1;border-radius:14px}.banner{border-radius:18px;background-image:none;min-height:208px;padding:32px 3vw;display:grid;align-content:end;justify-items:start;gap:8px;background-color:#252539}
+.banner:before{background:url(glass-vale-study.png) 0 80%/202% auto no-repeat;z-index:-2}
+.banner:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0e111de8,transparent 85%),linear-gradient(0deg,#0c0e17b8,transparent 70%);z-index:-1}
+.plain .banner{display:grid;place-items:end start}.plain .banner:before{display:none}
+.over{font-weight:660;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#e2d6ff}
+.banner p{color:#f2eefa}.banner .over{color:#ffe3ad}
+nav{border-bottom:1px solid #ffffff20;gap:26px;margin-bottom:24px}nav a{padding:16px 0}nav a[aria-current]{box-shadow:inset 0 -3px #b991ff;color:#d6bfff}
+.controls{margin-left:auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.controls select,.controls button{font-size:14px}
+.profile{display:grid;grid-template-columns:minmax(160px,232px) minmax(0,1fr) minmax(230px,29%);gap:clamp(20px,3vw,42px);align-items:center}
+.profile .art{width:100%}.profile .s:before,.plain .profile .art:before{font-size:68px}
+.stack{display:grid;gap:13px;align-content:start}.stack,.stack>*{min-width:0}
+.accent,summary{color:#c9afff}summary{cursor:pointer;font-weight:580}details p{margin-top:9px;font-size:14px}
+.source{align-self:stretch;padding:20px 23px;background:#1c1b27;border-radius:15px;display:grid;align-content:center;gap:12px}
+.link{color:#d5baff;font-weight:600}section{margin-top:26px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+.card{display:flex;align-items:center;gap:15px;background:#1d1c27;border-radius:16px;padding:10px 18px 10px 10px}
+.card .art{width:82px;border-radius:11px}.card:hover,.stop:hover{outline:2px solid #bd94ff}.card span span{display:block}.card b,.stop b{font-size:18px}.card small{display:block}.card .accent{font-size:13px}.card i{margin-left:auto;font-style:normal}
+.path{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:25px 0}
+.stop{display:grid;justify-items:center;text-align:center;gap:4px;background:#1c1b27;padding:14px;border-radius:18px;min-width:160px}
+.stop .art{width:125px;margin-bottom:6px}.arrow{min-width:94px;text-align:center;color:#decaff;font-size:14px}.arrow:after{content:'⟶';display:block;font-size:26px;line-height:1;color:#b395e6}
+ol{padding-left:23px;margin:0}li{padding:10px 0;border-bottom:1px solid #ffffff18}li::marker{color:#cdb4ff}
+footer{font-size:13px}footer summary{display:inline-block}
+@media(max-width:980px){header span{display:none}.profile{grid-template-columns:176px 1fr}.source{grid-column:1/-1}nav{gap:14px}.controls{gap:7px}.path{flex-direction:column}.arrow:after{content:'↓'}.stop{width:100%;display:flex;gap:16px;text-align:left}.stop .art{width:64px;margin:0}}
+@media(max-width:700px){main,footer{padding:16px 4vw}header{gap:12px}nav{padding-bottom:12px}.controls{width:100%;margin:0;justify-content:space-between}.profile{grid-template-columns:100px 1fr;gap:15px}.description{display:contents}.description>p,.description>.row{grid-column:1/-1}.banner{min-height:174px;padding:18px}.banner:before{background-position:0 87%}.stop{flex-wrap:wrap}.banner:after{background:linear-gradient(0deg,#0c0e17e0,transparent)}.row,.bar{gap:10px}.source{padding:17px}.controls select,.controls button{padding:9px}.card .art{width:70px}}
+</style>
+<header><b>Library</b><span>Home　 Read　 Watch　 Listen</span><strong>Collections</strong><small>Worlds</small></header>
+<main id="app"></main>
+<footer>Offline study · Original illustrated example · No changes saved
+<details><summary>About the artwork</summary><p>Four generated illustrations for this example. The art is interpretive. It cannot verify a claim. A live Library would resolve each permitted image individually.</p></details></footer>
+<script>
+const entries={
+ i:['Iria','Character','The keeper of the valley. Iria watches the mountain passes from the tower above the river.','Keeper’s journal · Opening page'],
+ e:['Ember','Character','A young silver dragon living in the valley under Iria’s protection.','Field guide · Chapter 1'],
+ v:['Glass Vale','Place','A glacial valley crossed by a river. The tower guards the only bridge through the pass.','Illustrated atlas · Chapter 1'],
+ s:['Dragon','Species','A kind of winged creature native to the vale. Each individual has a separate story.','Field guide · Chapter 1'],
+ f:['Amber figurine','Object','A carving that captures the shape of Ember’s horns and wings.','Keeper’s journal · Chapter 6']
+}
+const facts=[
+ ['i','Protects','e','Protected by','Iria takes responsibility for Ember’s safety.','Keeper’s journal · Chapter 1'],
+ ['i','Watches over','v','Watched over by','The opening map identifies the keeper’s territory.','Illustrated atlas · Chapter 1'],
+ ['e','Lives in','v','Home to','Ember is recorded nesting by the river.','Field guide · Chapter 1'],
+ ['e','Belongs to','s','Known individual','The guide identifies Ember as a silver dragon.','Field guide · Chapter 1'],
+ ['f','Depicts','e','Depicted in','The carver names Ember as the subject. The resemblance alone would not establish this.','Keeper’s journal · Chapter 6']
+]
+const app=document.getElementById('app')
+let late=true,pictures=true
+const keys=()=>Object.keys(entries).filter(k=>late||k!=='f')
+const links=k=>facts.filter(([a,,b])=>keys().includes(a)&&keys().includes(b)&&(k===a||k===b)).map(([a,r,b,inv,why,ref])=>[k===a?b:a,k===a?r:inv,why,ref])
+function path(from,to){
+ const q=[[from,[]]],seen=new Set([from])
+ for(const [start,steps] of q){
+ if(start===to)return steps
+ for(const edge of links(start)){
+ if(seen.has(edge[0]))continue
+ seen.add(edge[0]);q.push([edge[0],[...steps,[start,...edge]]])
+ }}
+ return []
+}
+const image=k=>'<span class="art '+k+'" aria-hidden="true" data-initial="'+entries[k][0][0]+'"></span>'
+const anchor=(k,t)=>'<a class="link" href="#explore/'+k+'">'+t+'</a>'
+const card=([k,r])=>'<a class="card" href="#explore/'+k+'">'+image(k)+'<span><span class="accent">'+r+'</span><b>'+entries[k][0]+'</b><small>'+entries[k][1]+'</small></span><i>›</i></a>'
+const stop=k=>'<a class="stop" href="#explore/'+k+'">'+image(k)+'<b>'+entries[k][0]+'</b><small>'+entries[k][1]+'</small></a>'
+function explore(k){
+ const [name,type,desc,ref]=entries[k],near=links(k),[other,verb,why,cite]=near[0]
+ return `<div class="profile">${image(k)}<div class="stack description">
+ <div class="stack"><span class="over">${type}</span><h2>${name}</h2></div><p>${desc}</p>
+ <div class="row"><a href="#map/${k}" class="link">Trace a connection →</a><small>${pictures&&k!=='s'?'Illustration':'Text guide'}</small></div>
+ </div><aside class="source"><span class="over">How we know</span><b>${verb} ${anchor(other,entries[other][0])}</b><p>${why}</p>
+ <details><summary>View sources</summary><p>Entry · ${ref}</p><p>Relationship · ${cite}</p><p>Illustrated edition · Reviewed example</p></details></aside></div>
+ <section class="stack"><h3>Connections</h3><div class="cards">${near.map(card).join('')}</div></section>`
+}
+function map(k,d){
+ let choices=keys().filter(x=>x!==k)
+ if(!choices.includes(d))d=choices.at(-1)
+ const steps=path(k,d)
+ return `<div class="bar"><div class="stack"><span class="over">Starting with</span><h2>${entries[k][0]}</h2></div>
+ <label>Find a path to　<select id="dest">${choices.map(x=>'<option value="'+x+'" '+(x===d?'selected':'')+'>'+entries[x][0]+'</option>').join('')}</select></label></div>
+ <div class="path">${stop(k)}${steps.map(([,end,r])=>'<div class="arrow">'+r+'</div>'+stop(end)).join('')}</div>
+ <section class="stack"><h3>How they connect</h3><p>Follow each link to see its source. Each step is a separate fact.</p>
+ <ol>${steps.map(([start,end,r,why,cite])=>'<li><details><summary>'+entries[start][0]+' '+r.toLowerCase()+' '+entries[end][0]+'</summary><p>'+why+'</p><p>'+cite+'</p></details></li>').join('')}</ol>
+ <div class="row">${anchor(d,'Explore '+entries[d][0])}　<a class="link" href="#map/${d}/${k}">Reverse path</a></div></section>`
+}
+function render(focus){
+ let [view,k,d]=location.hash.slice(1).split('/')
+ const m=view==='map'
+ if(!keys().includes(k))k='i'
+ if((d&&!keys().includes(d))||location.hash.includes('/f')&&!late){
+ d=undefined;history.replaceState(null,'','#'+(m?'map':'explore')+'/'+k)
+ }
+ document.body.classList.toggle('plain',!pictures)
+ app.innerHTML=`<div class="art banner"><span class="over">Ember’s Oath · Illustrated edition</span><h1>The Glass Vale</h1><p>Follow the people, places and stories of the valley.</p></div>
+ <nav aria-label="World"><a href="#explore/${k}" ${m?'':'aria-current="page"'}>Explore</a><a href="#map/${k}" ${m?'aria-current="page"':''}>World map</a>
+ <div class="controls"><select id="progress" aria-label="Example reading position"><option value="1" ${late?'':'selected'}>Through chapter 1</option><option value="6" ${late?'selected':''}>Through chapter 6</option></select>
+ <button id="toggle">${pictures?'Hide artwork':'Show artwork'}</button></div></nav>${m?map(k,d):explore(k)}`
+ if(focus)document.getElementById(focus)?.focus({preventScroll:true})
+}
+app.onchange=e=>{
+ if(e.target.id==='progress'){late=e.target.value==='6';render('progress')}
+ if(e.target.id==='dest'){history.pushState(null,'','#map/'+location.hash.split('/')[1]+'/'+e.target.value);render('dest')}
+}
+app.onclick=e=>{if(e.target.id==='toggle'){pictures=!pictures;render('toggle')}}
+window.addEventListener('hashchange',()=>{render();const t=app.querySelector('h2');t.tabIndex=-1;t.focus({preventScroll:true});window.scrollTo(0,0)})
+render()
+</script></html>
