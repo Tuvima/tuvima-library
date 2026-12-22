@@ -78,6 +78,12 @@ public sealed class AiSettings
     [JsonPropertyName("reading_sync_speech_enabled")]
     public bool ReadingSyncSpeechEnabled { get; set; }
 
+    [JsonPropertyName("reading_sync_paused")]
+    public bool ReadingSyncPaused { get; set; }
+
+    [JsonPropertyName("reading_sync_maintenance_only")]
+    public bool ReadingSyncMaintenanceOnly { get; set; }
+
     /// <summary>
     /// Runtime definitions are code-owned. Every logical text workload resolves to
     /// the one artifact selected by <see cref="ResourceProfile"/>.

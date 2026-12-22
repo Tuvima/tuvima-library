@@ -1,0 +1,5 @@
+.reading-sync__summary {
+    display: grid;
+    gap: 8px;
+    padding-block: 8px;
+}

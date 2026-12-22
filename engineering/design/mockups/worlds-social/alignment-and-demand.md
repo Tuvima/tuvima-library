@@ -35,7 +35,13 @@ Local speech requires both `audio_pack_enabled` and `reading_sync_speech_enabled
 
 Use [Test-ReadingSync.ps1](../../../../tools/Test-ReadingSync.ps1) with an authenticated local Engine session and the two asset IDs. The read action returns matching passages for that file. Add `-PositionMs` for a file-relative listening position. A cache hit returns immediately. A missing position can queue a bounded local check. Both assets must be available to the active profile. Spine and word offsets are zero-based and audio times cover speech segments. The word offset counts runs of letters and digits in the reading-order document with markup removed, entities decoded and apostrophes elided.
 
-The first switches use cached passages. Chapter naming, on-demand checks from the panels, job controls and broader device acceptance remain planned. Opening either list alone leaves both positions unchanged.
+The first switches use cached passages. Chapter naming, on-demand checks from the panels and broader device acceptance remain planned. Opening either list alone leaves both positions unchanged.
+
+#### Administration
+
+Server administrators use **AI → Models and hardware** to enable speech separately from installing Whisper. **Only check speech during maintenance** applies the existing Playback maintenance hours to all speech checks, including requests for individual positions. Structural preparation still runs outside the window. **Activity → Library jobs** shows aggregate progress for all libraries and allows pause and resume. Counts describe samples and paired files, never reading progress or whole-book coverage.
+
+The Engine persists `reading_sync_paused` and `reading_sync_maintenance_only` alongside speech consent. Pause preserves the queue and verified matches. Clearing requires a paused, idle worker, confirmation in the Dashboard and administrator access to the Engine. Clearing removes windows and resets preparation without touching the pair identity or profile data. Resume rebuilds the plan and checks only with permission.
 
 #### Prepare the map during ingestion
 

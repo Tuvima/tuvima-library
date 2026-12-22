@@ -1,9 +1,14 @@
 using Dapper;
+using MediaEngine.AI.Configuration;
+using MediaEngine.AI.Infrastructure;
 using MediaEngine.AI.Whisper;
+using MediaEngine.Application.LocalAi;
 using MediaEngine.Application.Playback;
+using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Playback;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaEngine.Application.Tests;
 
@@ -63,6 +68,54 @@ public sealed class ReadingSyncTests
         Assert.False(ReadingSyncSchedule.CanRun(false, [], .9, 4096));
         Assert.False(ReadingSyncSchedule.CanRun(false, [], .1, 512));
         Assert.False(ReadingSyncSchedule.CanRun(true, [], .1, 4096));
+    }
+
+    [Fact]
+    public async Task AdminChangesSurviveOtherSettingsAndOnlyClearWhenPausedAndIdle()
+    {
+        var folder = Directory.CreateTempSubdirectory("reading-sync-");
+        try
+        {
+            var loader = new ConfigurationDirectoryLoader(folder.FullName);
+            var settings = new AiSettings { ModelsDirectory = folder.FullName };
+            loader.SaveAi(settings);
+            var ai = new AiConfigurationService(settings, loader);
+            var models = new ModelInventory(settings, NullLogger<ModelInventory>.Instance);
+            var signals = new WorkSignal();
+            var sync = new ReadingSyncService(null!, settings, models);
+            Assert.False(sync.Ready);
+            Assert.False(await sync.ChangeAsync("enable", ai.ChangeReadingSync, signals, default));
+            Assert.False(await sync.ChangeAsync("clear", ai.ChangeReadingSync, signals, default));
+            Assert.False(await sync.ChangeAsync("unknown", ai.ChangeReadingSync, signals, default));
+            settings.AudioPackEnabled = true;
+            models.SetState(AiModelRole.Audio, AiModelState.Ready);
+            Assert.False(sync.Ready);
+            Assert.True(await sync.ChangeAsync("enable", ai.ChangeReadingSync, signals, default));
+            Assert.True(sync.MayCheck(false));
+            Assert.True(await sync.ChangeAsync("maintenance", ai.ChangeReadingSync, signals, default));
+            Assert.False(sync.MayCheck(false));
+            Assert.True(sync.MayCheck(true));
+            Assert.True(sync.TryBegin());
+            Assert.True(await sync.ChangeAsync("pause", ai.ChangeReadingSync, signals, default));
+            Assert.False(sync.MayCheck(true));
+            Assert.False(await sync.ChangeAsync("clear", ai.ChangeReadingSync, signals, default));
+            sync.End();
+
+            var general = new AiSettings { AudioPackEnabled = true, ModelsDirectory = folder.FullName };
+            Assert.Empty(ai.Save(general));
+            var afterRestart = loader.LoadAi<AiSettings>()!;
+            Assert.True(afterRestart.ReadingSyncSpeechEnabled);
+            Assert.True(afterRestart.ReadingSyncPaused);
+            Assert.True(afterRestart.ReadingSyncMaintenanceOnly);
+            Assert.True(await sync.ChangeAsync("resume", ai.ChangeReadingSync, signals, default));
+            Assert.True(sync.MayCheck(true));
+            Assert.True(await sync.ChangeAsync("disable", ai.ChangeReadingSync, signals, default));
+            Assert.False(sync.MayCheck(true));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 
     [Theory]
@@ -126,6 +179,16 @@ public sealed class ReadingSyncTests
             Assert.Null(reopened.Next(true, false));
             Assert.True(await reopened.RequestAsync(task.BookId, task.AudioId, 32000, ct));
             Assert.Equal(0, reopened.Next(true, false)!.Priority);
+            // The on-demand sample is distinct from the opening and bulk samples.
+            Assert.Equal((1, 0, 3, 1, 1, 1, 0), reopened.Progress());
+            var paused = new ReadingSyncService(reopened, new AiSettings { ReadingSyncPaused = true }, null!);
+            Assert.Equal("paused", paused.Status("01:00-05:00", default, true).State);
+            Assert.True(await paused.ChangeAsync("clear", _ => throw new InvalidOperationException(), new WorkSignal(), ct));
+            Assert.Equal((1, 1, 0, 0, 0, 0, 0), reopened.Progress());
+            Assert.Empty(reopened.Results(task.BookId, task.AudioId));
+            await reopened.SeedAsync(reopened.Next(false, true)!, 60000, [new(0, 1)], ct);
+            await reopened.FinishAsync(task, "[{}]", ct);
+            Assert.Single(reopened.Results(task.BookId, task.AudioId));
             db.Execute("UPDATE media_assets SET content_hash='replacement' WHERE id=@first", new { first });
             Assert.Empty(reopened.Results(task.BookId, task.AudioId));
             await reopened.ReconcileAsync(ct);

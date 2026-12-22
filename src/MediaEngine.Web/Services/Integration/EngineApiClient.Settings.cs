@@ -1490,6 +1490,12 @@ public sealed partial class EngineApiClient
 
     // -- GET /ai/profile -------------------------------------------------------
 
+    public Task<ReadingSyncStatus?> GetReadingSyncStatusAsync(CancellationToken ct = default) =>
+        GetSettingsResourceAsync<ReadingSyncStatus>("/ai/reading-sync", ct);
+
+    public Task<ReadingSyncStatus?> ChangeReadingSyncAsync(ReadingSyncChange request, CancellationToken ct = default) =>
+        PostAsync<ReadingSyncChange, ReadingSyncStatus>("POST /ai/reading-sync", "/ai/reading-sync", request, ct: ct);
+
     public Task<AiRoutingSummary?> GetAiRoutingAsync(CancellationToken ct = default) =>
         GetSettingsResourceAsync<AiRoutingSummary>("/ai/routing", ct);
 

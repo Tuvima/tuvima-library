@@ -75,6 +75,7 @@ public sealed class ReadingSyncWorker(
             var watch = signals.Watch([WorkSignalKeys.ReadingSync]);
             delay = TimeSpan.FromSeconds(10);
             SyncTask? job = null;
+            var reserved = false;
             try
             {
                 if (DateTimeOffset.UtcNow >= reconcile)
@@ -82,16 +83,21 @@ public sealed class ReadingSyncWorker(
                     await store.ReconcileAsync(stoppingToken).ConfigureAwait(false);
                     reconcile = DateTimeOffset.UtcNow.AddMinutes(1);
                 }
-                if (!Allowed())
+                sync.WaitingForResources = !Allowed();
+                if (sync.Paused || sync.WaitingForResources || !sync.TryBegin())
                 {
                     processor.ReleaseIndex();
                     continue;
                 }
-                var bulk = ReadingSyncSchedule.InWindow(configuration.LoadTranscoding().MaintenanceWindow,
-                    TimeOnly.FromDateTime(DateTime.Now));
-                job = store.Next(sync.Ready, bulk);
+                reserved = true;
+                var window = configuration.LoadTranscoding().MaintenanceWindow;
+                bool InWindow() => ReadingSyncSchedule.InWindow(window, TimeOnly.FromDateTime(DateTime.Now));
+                var bulk = InWindow();
+                job = store.Next(sync.MayCheck(bulk), bulk);
                 if (job == null)
                 {
+                    sync.End();
+                    reserved = false;
                     processor.ReleaseIndex();
                     // A committed import or a requested position wakes the worker. A safety pass
                     // discovers identities added by later enrichment and recovers after restarts.
@@ -100,13 +106,20 @@ public sealed class ReadingSyncWorker(
                     delay = TimeSpan.FromMilliseconds(500);
                     continue;
                 }
+                bool Suspended() => sync.Paused || (job.DurationMs > 0 &&
+                    (!sync.MayCheck(InWindow()) || (job.Priority == 3 && !InWindow())));
+                if (Suspended())
+                {
+                    continue;
+                }
+
+                sync.MarkChecking(job.DurationMs > 0);
                 using var stop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                 var work = processor.ProcessAsync(job, stop.Token);
                 while (!work.IsCompleted)
                 {
                     await Task.WhenAny(work, Task.Delay(1000, stoppingToken)).ConfigureAwait(false);
-                    if (!work.IsCompleted && (stoppingToken.IsCancellationRequested || !Allowed() ||
-                        (job.DurationMs > 0 && !sync.Ready)))
+                    if (!work.IsCompleted && (stoppingToken.IsCancellationRequested || !Allowed() || Suspended()))
                     {
                         await stop.CancelAsync().ConfigureAwait(false);
                         break;
@@ -127,6 +140,13 @@ public sealed class ReadingSyncWorker(
                     {
                         logger.LogWarning("Reading sync could not save retry time ({Reason})", error.GetType().Name);
                     }
+                }
+            }
+            finally
+            {
+                if (reserved)
+                {
+                    sync.End();
                 }
             }
         }

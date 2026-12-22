@@ -4,6 +4,7 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services;
 using MediaEngine.Application.LocalAi;
+using MediaEngine.Application.Playback;
 using MediaEngine.Application.Plugins;
 using MediaEngine.Contracts.Ai;
 using MediaEngine.Contracts.Approvals;
@@ -12,6 +13,7 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Plugins;
+using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
@@ -40,6 +42,27 @@ internal static class AiEndpoints
     {
         var group = routes.MapGroup("/ai")
                           .WithTags("AI");
+
+        group.MapGet("/reading-sync", ([FromServices] ReadingSyncService sync,
+            [FromServices] IConfigurationLoader configuration, [FromServices] IFFmpegService ffmpeg) =>
+            sync.Status(configuration.LoadTranscoding().MaintenanceWindow, TimeOnly.FromDateTime(DateTime.Now), ffmpeg.IsAvailable))
+            .WithName("ReadingSyncAdministration").Produces<ReadingSyncStatus>()
+            .RequireEffectiveAdministrator();
+
+        group.MapPost("/reading-sync", async (ReadingSyncChange request, [FromServices] ReadingSyncService sync,
+            [FromServices] AiConfigurationService ai, [FromServices] WorkSignal signals,
+            [FromServices] IConfigurationLoader configuration, [FromServices] IFFmpegService ffmpeg, CancellationToken ct) =>
+        {
+            if (!await sync.ChangeAsync(request.Action, ai.ChangeReadingSync, signals, ct))
+            {
+                return ApiErrors.BadRequest("Check the current sync settings. Clearing requires a paused, idle worker.");
+            }
+
+            return Results.Ok(sync.Status(configuration.LoadTranscoding().MaintenanceWindow,
+                TimeOnly.FromDateTime(DateTime.Now), ffmpeg.IsAvailable));
+        })
+            .WithName("ChangeReadingSync").Produces<ReadingSyncStatus>()
+            .RequireEffectiveAdministrator();
 
         group.MapGet("/routing", ([FromServices] AiRoutingService routing, CancellationToken ct) => routing.ReadAsync(ct))
             .WithName("ReadAiRouting").Produces<AiRoutingSummary>()

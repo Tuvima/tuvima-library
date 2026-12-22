@@ -415,6 +415,24 @@ MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.HardwareProfileDto
   FailureMessage: System.String | nullability=nullable | accessors=get,set
   AdvancedEligible: System.Boolean | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.ReadingSyncChange
+  Action: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.ReadingSyncStatus
+  SpeechEnabled: System.Boolean | nullability=not-null | accessors=get,init
+  AudioPackEnabled: System.Boolean | nullability=not-null | accessors=get,init
+  Paused: System.Boolean | nullability=not-null | accessors=get,init
+  MaintenanceOnly: System.Boolean | nullability=not-null | accessors=get,init
+  MaintenanceWindow: System.String | nullability=not-null | accessors=get,init
+  State: System.String | nullability=not-null | accessors=get,init
+  Files: System.Int32 | nullability=not-null | accessors=get,init
+  Unprepared: System.Int32 | nullability=not-null | accessors=get,init
+  Total: System.Int32 | nullability=not-null | accessors=get,init
+  Checked: System.Int32 | nullability=not-null | accessors=get,init
+  Matched: System.Int32 | nullability=not-null | accessors=get,init
+  Deferred: System.Int32 | nullability=not-null | accessors=get,init
+  Running: System.Boolean | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.ResourceSnapshotDto
   TotalRamMb: System.Int64 | nullability=not-null | accessors=get,set
   FreeRamMb: System.Int64 | nullability=not-null | accessors=get,set

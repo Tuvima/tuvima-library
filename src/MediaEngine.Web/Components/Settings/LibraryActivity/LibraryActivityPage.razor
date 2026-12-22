@@ -47,6 +47,11 @@
 
     <LibraryActivityWorkingNow Items="WorkingItems" Total="WorkingTotal" Background="BackgroundNames(activity)" />
 
+    @if (LibraryId is null && _area is null)
+    {
+        <MediaEngine.Web.Components.Settings.ReadingSyncPanel SummaryOnly="true" />
+    }
+
     <LibraryActivityHistory LibraryIds="LibraryIds"
                             MediaTypes="AreaMediaTypes"
                             WorkingIds="WorkingIds"
