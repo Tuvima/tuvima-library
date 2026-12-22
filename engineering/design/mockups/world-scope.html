@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src 'self' data: file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Library · Exploring Worlds</title>
+<style>
+@font-face{font-family:Inter;src:url(../../../src/MediaEngine.Web/wwwroot/fonts/InterVariable.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#101018;color:#faf9ff;font:15px/1.55 Inter,system-ui;color-scheme:dark}
+header,nav,.row,.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header{background:#171620;padding:18px 5vw;gap:32px}header b{font-size:21px;letter-spacing:-.05em}header b:before{content:'◩';color:#c39aff;margin-right:10px}
+header span,small,p,footer{color:#bbb9cc}header small{margin-left:auto}a,button{font:inherit;color:inherit;text-decoration:none;cursor:pointer;font-weight:560}
+button{border-radius:10px;background:#2b2939;padding:10px 15px;border:1px solid #ffffff21}
+button[aria-pressed=true],button:hover{background:#443561;color:#f1eaff;border-color:#b68af6}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #d0baff;outline-offset:4px}
+button.primary{color:#211033;background:#cbb2ff}nav,main,footer{max-width:1220px;margin:auto;padding:0 5vw}
+nav{gap:24px;padding-block:16px}nav a{color:#b9b6ce;padding:6px 0}nav a[aria-current],nav a:hover{color:white;box-shadow:0 3px #bd92ff}
+main{display:grid;gap:22px}main:focus{outline:0}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.13;letter-spacing:-.035em}h1{font-size:clamp(33px,5vw,65px)}h2{font-size:24px}h3{font-size:19px}
+.hero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(20px,4vw,48px);border-radius:20px;min-height:245px;display:grid;align-content:end;gap:13px;background:linear-gradient(110deg,#171321 5%,var(--tone))}
+.hero svg{position:absolute;right:0;top:0;height:100%;z-index:-2;max-width:100%}
+.hero:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#14101de0,transparent 92%),linear-gradient(0deg,#0a0913be,transparent)}
+.hero p{max-width:570px;color:#e6e3ed}.hero small,.eyebrow{text-transform:uppercase;font-size:12px;letter-spacing:.12em;font-weight:700;color:#ddcaff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,242px),1fr));gap:16px}
+article,.note{background:#1e1d29;border:1px solid #ffffff16;padding:23px;border-radius:15px;display:grid;align-content:start;gap:12px}
+.note{background:#1a2429;color:#bbebdf;display:block}.bar{justify-content:space-between}
+section{display:grid;gap:16px}summary,a.next{cursor:pointer;color:#d2b4ff;font-weight:600}
+details{padding-top:15px;border-top:1px solid #ffffff21}details p{padding-top:10px}
+footer{font-size:13px;padding-block:30px}footer a{text-decoration:underline}
+@media(max-width:680px){header span{display:none}header{gap:8px}nav{gap:8px 18px;font-size:14px}article{padding:18px}.hero{min-height:230px}.row button{flex:auto}main{gap:18px}.hero svg{opacity:.75}}
+</style>
+<header><b>Library</b><span>Home　 Read　 Watch　 Listen</span><strong>Collections</strong><small>Worlds</small></header>
+<nav aria-label="Example guides"></nav>
+<main id="app" tabindex="-1"></main>
+<footer>Offline design study · Sample holdings and progress · Reload to reset</footer>
+<script>
+const names={ferrari:'Ferrari',shawshank:'Shawshank',marvel:'Marvel',crossover:'Crossover',republic:'The High Republic'}
+const app=document.getElementById('app')
+const card=(k,h,p)=>'<article><span class="eyebrow">'+k+'</span><h3>'+h+'</h3><p>'+p+'</p></article>'
+const cards=(...c)=>'<div class="grid">'+c.map(x=>card(...x)).join('')+'</div>'
+const note=t=>'<div class="note">'+t+'</div>'
+const more=(s,t)=>'<details><summary>'+s+'</summary><p>'+t+'</p></details>'
+const link=(k,t)=>'<a class="next" href="#'+k+'">'+t+' →</a>'
+const action=(k,t)=>'<button class="primary" data-action="'+k+'">'+t+'</button>'
+const choices=(k,items,i)=>'<div class="row">'+items.map((x,j)=>'<button data-action="'+k+j+'" aria-pressed="'+(i===j)+'">'+x+'</button>').join('')+'</div>'
+function hero(tone,k,t,p,art){
+ return '<div class="hero" style="--tone:'+tone+'"><svg viewBox="0 0 530 260" aria-hidden="true">'+art+'</svg><small>'+k+'</small><h1>'+t+'</h1><p>'+p+'</p></div>'
+}
+const road='<circle cx="339" cy="112" r="92" fill="#ffb27b"/><path d="M0 239L248 128 326 168 443 82 545 109V260H0" fill="#732934"/><path d="M112 260Q166 195 355 187T331 147Q548 171 390 195T330 260" fill="#ffca83"/><path d="M242 260Q250 219 382 189" fill="none" stroke="#9b333e" stroke-width="3" stroke-dasharray="25 9"/>'
+const cell='<circle cx="386" cy="102" r="78" fill="#fdd6a1"/><path d="M52 288L371 86 534 109V260Z" fill="#302730"/>'+Array.from({length:11},(_,i)=>'<path d="M'+(58+i*48)+' 0v260" stroke="#191621" stroke-width="10"/>').join('')
+const rings=Array.from({length:14},(_,i)=>'<ellipse cx="'+(287+7*i)+'" cy="136" rx="'+(39+i*9)+'" ry="'+(105+i*4)+'" transform="rotate('+(i*9)+' 365 124)" fill="none" stroke="#ffaec3" stroke-width="2" opacity=".7"/>').join('')
+const sky='<circle cx="422" cy="82" r="49" fill="#e5bd8b"/><circle cx="315" cy="128" r="97" fill="#152a50" stroke="#66c4d9" stroke-width="3"/><ellipse cx="315" cy="128" rx="222" ry="15" transform="rotate(-24 315 128)" stroke="#a8e5ec" fill="none" stroke-width="4"/>'
+let film=0,book=false,version=0,branch=0,seen=false,format=0
+function ferrari(){
+ return hero('#bd393a','Movie · 2023','Ferrari','Italy, summer 1957. Explore the people and the race behind the film.',road)+choices('film',['In this film','Historical context'],film)+
+ (!film?cards(['Portrayal','Enzo Ferrari','Adam Driver plays Enzo in this film. Follow the credit to the actor or the subject to the historical account.'],['Event','Mille Miglia','The 1957 running of the road race. The race series and this particular event have separate records.'],['Organization','Ferrari','The business in the story has its own entry. It shares a name with the founder and the film.']):
+ cards(['Historical subject','Enzo Ferrari','Biographies and documentaries can refer to this same person. His dialogue in the film stays with the portrayal.'],['Historical event','1957 Mille Miglia','A historical account can be compared with the depiction. A running of the race in another year stays separate.']))+
+ more('Why keep historical context separate?','A driver biography might also mention Le Mans. That alone cannot put Le Mans in a scene or establish that two drivers competed together. A location in the story also differs from a filming location.')+link('shawshank','Try a film that gains a second version')
+}
+function shawshank(){
+ return hero('#996e57',book&&version===1?'Novella · Different Seasons':'Movie · 1994',book&&version===1?'Rita Hayworth and Shawshank Redemption':'The Shawshank Redemption','Explore Andy, Red and the prison where their paths cross.',cell)+
+ (book?choices('version',['Film','Novella','Compare Red'],version):'')+
+ (version===2?cards(['Film · 1994','Red','Morgan Freeman plays Red in the film. Viewing progress belongs to this cut.'],['Novella · 1982','Red','The written character belongs to this account. Its page locations depend on the edition. No film casting is inherited.']):cards(['Character','Andy Dufresne',version?'Appears in the novella.':'Played by Tim Robbins.'],['Character','Red',version?'A fellow prisoner in the story.':'Played by Morgan Freeman.'],['Setting','Shawshank Prison','A place in the story. The physical filming location is separate.']))+
+ '<article><span class="eyebrow">Try a library change</span><h3>'+(book?'Adaptation linked':'You own just the movie')+'</h3><p>'+(book?'Only the identified novella is linked. The other stories keep their own guides. Your movie bookmarks stay in place.':'Simulate adding Different Seasons and approving the match to its novella. The movie guide keeps its identity.')+'</p><div>'+action('book',book?'Undo version link':'Add the novella to this guide')+'</div></article>'+link('marvel','Explore multiple histories')
+}
+const contexts=[
+ ['MCU · Screen','Peter Parker','Tom Holland’s portrayal in Spider-Man: No Way Home. Screen credits stay within this context.'],
+ ['Comics · Main','Peter Parker','An example from The Amazing Spider-Man. Follow the verified issue and run for the applicable story.'],
+ ['Comics · Original Ultimate','Miles Morales','An example from Ultimate Spider-Man (2011). The mantle does not make Miles and Peter the same person.'],
+ ['Animated · Spider-Verse','Miles Morales','An example from Into the Spider-Verse. This film has its own events, credits and reveal points.']
+]
+function marvel(){
+ return hero('#933960','Collections · Worlds','Marvel','Explore Spider-Man in the story you opened, or compare versions side by side.',rings)+
+ '<h2>Spider-Man</h2>'+choices('branch',['MCU','Main comics','Ultimate comics','Spider-Verse','All versions'],branch)+
+ (branch===4?cards(...contexts):cards(contexts[branch]))+
+ (branch===4?note('Four selected portrayals and story versions. Each keeps its own history.'):branch===0?link('crossover','Open No Way Home'):more('Why does this have its own page?','An alternate version can have a different history. A new actor or a switch from a book to a comic alone does not create one.'))+
+ more('How does Library decide?','A reviewed connection links an entry to a particular story. Peter Parker can have several versions. Miles is a different individual who also uses the Spider-Man name. A shared Earth number, publisher or costume cannot establish identity.')
+}
+function crossover(){
+ return hero('#683b8b','MCU · Movie','Spider-Man: No Way Home','One movie in your library. This example uses two simulated viewing positions.',rings)+
+ choices('seen',['At the beginning','After the encounter · spoilers'],Number(seen))+
+ cards(['In this movie','Peter Parker','Tom Holland · Spider-Man'])+
+ (seen?'<h2>From other realities</h2>'+cards(['Visiting · Earlier film series','Peter Parker','An appearance in this movie links back to his own history.'],['Visiting · The Amazing Spider-Man films','Peter Parker','A second visitor retains his own origin and relationships.'])+note('The encounter belongs to this film. Earlier biographies remain separate.'):'<p>Only information available at your current position is shown.</p>')+
+ link('marvel','Return to Marvel')
+}
+function republic(){
+ return hero('#276a91','Star Wars · An era across formats','The High Republic','Explore a story era from more than one shelf.',sky)+choices('format',['All','Books','Comics'],format)+cards(...[['Novel','Light of the Jedi','Read · Book progress stays with its edition.'],['Comic','The High Republic','Read · Issue and page positions stay with the selected run.']].filter((_,i)=>!format||format===i+1))+
+ note('The era connects these works. Every character appearance still needs its own evidence.')+more('What happens if I add the audiobook?','With a verified match, the same work gains a Listen action. It keeps its own narrator and timestamps. A dramatized retelling needs a separate decision.')
+}
+function render(focus=false){
+ let id=location.hash.slice(1);if(!Object.hasOwn(names,id))id='ferrari'
+ document.querySelector('nav').innerHTML=Object.keys(names).map(k=>'<a href="#'+k+'" '+(id===k?'aria-current="page"':'')+'>'+names[k]+'</a>').join('')
+ app.innerHTML=({ferrari,shawshank,marvel,crossover,republic})[id]()
+ if(focus){app.focus({preventScroll:true});window.scrollTo(0,0)}
+}
+app.addEventListener('click',e=>{
+ let key=e.target.dataset.action;if(!key)return
+ if(key==='book'){book=!book;version=0}
+ else{let n=Number(key.at(-1));switch(key.slice(0,-1)){
+ case 'film':film=n;break
+ case 'version':version=n;break
+ case 'branch':branch=n;break
+ case 'seen':seen=!!n;break
+ case 'format':format=n;break}}
+ render();document.querySelector('[data-action="'+key+'"]').focus({preventScroll:true})
+})
+window.addEventListener('hashchange',()=>render(true));render()
+</script></html>
