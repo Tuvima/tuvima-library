@@ -84,21 +84,21 @@ public sealed class ReadingSyncTests
             var signals = new WorkSignal();
             var sync = new ReadingSyncService(null!, settings, models);
             Assert.False(sync.Ready);
-            Assert.False(await sync.ChangeAsync("enable", ai, signals, default));
-            Assert.False(await sync.ChangeAsync("clear", ai, signals, default));
-            Assert.False(await sync.ChangeAsync("unknown", ai, signals, default));
+            Assert.False(await sync.ChangeAsync("enable", ai.ChangeReadingSync, signals, default));
+            Assert.False(await sync.ChangeAsync("clear", ai.ChangeReadingSync, signals, default));
+            Assert.False(await sync.ChangeAsync("unknown", ai.ChangeReadingSync, signals, default));
             settings.AudioPackEnabled = true;
             models.SetState(AiModelRole.Audio, AiModelState.Ready);
             Assert.False(sync.Ready);
-            Assert.True(await sync.ChangeAsync("enable", ai, signals, default));
+            Assert.True(await sync.ChangeAsync("enable", ai.ChangeReadingSync, signals, default));
             Assert.True(sync.MayCheck(false));
-            Assert.True(await sync.ChangeAsync("maintenance", ai, signals, default));
+            Assert.True(await sync.ChangeAsync("maintenance", ai.ChangeReadingSync, signals, default));
             Assert.False(sync.MayCheck(false));
             Assert.True(sync.MayCheck(true));
             Assert.True(sync.TryBegin());
-            Assert.True(await sync.ChangeAsync("pause", ai, signals, default));
+            Assert.True(await sync.ChangeAsync("pause", ai.ChangeReadingSync, signals, default));
             Assert.False(sync.MayCheck(true));
-            Assert.False(await sync.ChangeAsync("clear", ai, signals, default));
+            Assert.False(await sync.ChangeAsync("clear", ai.ChangeReadingSync, signals, default));
             sync.End();
 
             var general = new AiSettings { AudioPackEnabled = true, ModelsDirectory = folder.FullName };
@@ -107,9 +107,9 @@ public sealed class ReadingSyncTests
             Assert.True(afterRestart.ReadingSyncSpeechEnabled);
             Assert.True(afterRestart.ReadingSyncPaused);
             Assert.True(afterRestart.ReadingSyncMaintenanceOnly);
-            Assert.True(await sync.ChangeAsync("resume", ai, signals, default));
+            Assert.True(await sync.ChangeAsync("resume", ai.ChangeReadingSync, signals, default));
             Assert.True(sync.MayCheck(true));
-            Assert.True(await sync.ChangeAsync("disable", ai, signals, default));
+            Assert.True(await sync.ChangeAsync("disable", ai.ChangeReadingSync, signals, default));
             Assert.False(sync.MayCheck(true));
         }
         finally
@@ -183,7 +183,7 @@ public sealed class ReadingSyncTests
             Assert.Equal((1, 0, 3, 1, 1, 1, 0), reopened.Progress());
             var paused = new ReadingSyncService(reopened, new AiSettings { ReadingSyncPaused = true }, null!);
             Assert.Equal("paused", paused.Status("01:00-05:00", default, true).State);
-            Assert.True(await paused.ChangeAsync("clear", null!, new WorkSignal(), ct));
+            Assert.True(await paused.ChangeAsync("clear", _ => throw new InvalidOperationException(), new WorkSignal(), ct));
             Assert.Equal((1, 1, 0, 0, 0, 0, 0), reopened.Progress());
             Assert.Empty(reopened.Results(task.BookId, task.AudioId));
             await reopened.SeedAsync(reopened.Next(false, true)!, 60000, [new(0, 1)], ct);

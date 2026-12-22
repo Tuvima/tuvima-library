@@ -1,7 +1,6 @@
 using System.Text.Json;
 using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Infrastructure;
-using MediaEngine.Application.LocalAi;
 using MediaEngine.Contracts.Ai;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Enums;
@@ -33,7 +32,7 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
         Volatile.Write(ref _busy, 0);
     }
 
-    public async Task<bool> ChangeAsync(string action, AiConfigurationService configuration, WorkSignal signals, CancellationToken ct)
+    public async Task<bool> ChangeAsync(string action, Func<string, bool> saveSetting, WorkSignal signals, CancellationToken ct)
     {
         await _commands.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -54,7 +53,7 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
                     End();
                 }
             }
-            else if (!configuration.ChangeReadingSync(action))
+            else if (!saveSetting(action))
             {
                 return false;
             }

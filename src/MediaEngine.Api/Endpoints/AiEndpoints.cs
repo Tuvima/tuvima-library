@@ -53,7 +53,7 @@ internal static class AiEndpoints
             [FromServices] AiConfigurationService ai, [FromServices] WorkSignal signals,
             [FromServices] IConfigurationLoader configuration, [FromServices] IFFmpegService ffmpeg, CancellationToken ct) =>
         {
-            if (!await sync.ChangeAsync(request.Action, ai, signals, ct))
+            if (!await sync.ChangeAsync(request.Action, ai.ChangeReadingSync, signals, ct))
             {
                 return ApiErrors.BadRequest("Check the current sync settings. Clearing requires a paused, idle worker.");
             }
