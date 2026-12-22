@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; font-src 'self' data: file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Library · World enrichment study</title>
+<style>
+@font-face{font-family:Inter;src:url(../../../src/MediaEngine.Web/wwwroot/fonts/InterVariable.woff2)}
+:root{color-scheme:dark;--line:#ffffff21;--accent:#c9afff;--muted:#b7b5c8;--panel:#201f2b}
+*{box-sizing:border-box}body{margin:0;background:#100f17;color:#faf9ff;font:15px/1.55 Inter,system-ui}
+h1,h2,h3,p{margin:0}h1,h2,h3{letter-spacing:-.035em;line-height:1.2}h1{font-size:clamp(32px,4vw,58px)}h2{font-size:23px}h3{font-size:18px}
+a,button,select,input,textarea{color:inherit;font:inherit}button,select,input,textarea{border:1px solid var(--line);border-radius:10px;background:#292736;padding:10px 15px;max-width:100%}
+a,button{cursor:pointer;text-decoration:none;font-weight:580}button:hover:not(:disabled),select:hover{background:#3a354c}a:hover,summary:hover{color:#e1d1ff}
+button:disabled{opacity:.48;cursor:default}.primary,.primary:hover:not(:disabled){color:#19122c;background:#c3a6ff}.primary:hover:not(:disabled){filter:brightness(1.1)}
+:focus-visible{outline:3px solid #d2c1ff;outline-offset:3px}main:focus{outline:0}
+p,.dim,small{color:var(--muted)}small{font-size:13px}.accent,summary{color:var(--accent)}summary{cursor:pointer;font-weight:600}
+header,.row,.bar,.tabs,.actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.bar{justify-content:space-between}
+header{min-height:68px;padding:10px 4vw;border-bottom:1px solid var(--line);gap:2vw;background:#12111bf5}
+header b{font-size:21px;letter-spacing:-.05em}header b:before{content:'◩';color:#c39aff;margin-right:10px}header span,.tabs span{color:#9995aa}
+header a{padding:7px 0}.push{margin-left:auto}.avatar{background:#413658;color:#ecdcff;border-radius:50%;padding:6px;width:36px;text-align:center}
+main{max-width:1490px;margin:auto;padding:28px 5vw 64px}.stack{display:grid;gap:20px;align-content:start;min-width:0}.stack>*{min-width:0}
+.layout{display:grid;grid-template-columns:210px minmax(0,900px);gap:5vw}.rail{border-right:1px solid var(--line);padding:16px 24px 40px 0;display:grid;align-content:start;gap:4px}
+.rail>*{padding:10px 16px}.rail small,.over{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.active{background:#34294c;border-radius:9px;color:#e1ceff}.tabs{gap:25px;border-bottom:1px solid var(--line)}
+.tabs>*{padding:10px 0;border:0;border-radius:0;background:none;white-space:nowrap}.tabs .selected{box-shadow:inset 0 -3px #b892ff;color:#e1ceff}
+.panel{background:var(--panel);border:1px solid var(--line);padding:clamp(16px,2.3vw,32px);border-radius:18px}.line{border-top:1px solid var(--line);padding-top:20px}
+.setting{display:grid;grid-template-columns:1fr minmax(200px,38%);gap:16px}.setting p,h3+p,summary+p{margin-top:6px}
+label{display:block}input[type=checkbox]{width:18px;height:18px;accent-color:#c7a5ff;vertical-align:middle;margin:0 8px 0 0}
+select{align-self:start}textarea{width:100%;min-height:100px}.ok{color:#92e8cb}.notice{background:#1e3431;border-radius:12px;color:#adf5df;padding:14px 18px}
+.hero{position:relative;isolation:isolate;overflow:hidden;border-radius:20px;min-height:290px;display:flex;align-items:end;padding:clamp(20px,3.6vw,54px);background:#191827}
+.hero svg,.poster svg{width:100%;height:100%;position:absolute;inset:0;z-index:-2}.hero:after,.poster:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#090913db,transparent 90%),linear-gradient(0deg,#090913cc,transparent 80%);z-index:-1}
+.hero p{color:#e1dfed;max-width:480px}.hero .stack{gap:12px;width:100%}.hero .over{color:#e4d5ff}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px}
+.poster{min-height:300px;border-radius:16px;position:relative;isolation:isolate;overflow:hidden;padding:25px;display:grid;align-content:end;gap:5px}.poster:after{background:linear-gradient(0deg,#090913 1%,transparent 95%)}
+.poster:hover,.entry:hover{outline:2px solid #b38bf5}.entries{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:12px}
+.entry{background:#1c1b26;padding:15px;border-radius:14px;display:flex;gap:14px;align-items:center;min-height:88px}.entry small{display:block;font-weight:450}.entry b{overflow-wrap:anywhere}
+.icon{display:grid;place-items:center;flex:none;width:50px;height:54px;border-radius:12px;background:linear-gradient(140deg,var(--c),#24212f);font-size:22px;color:white}.icon svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linejoin:round;stroke-linecap:round}
+.split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(250px,1fr);gap:22px;align-items:start}
+.pill{padding:4px 12px;background:#413451;color:#e2ceff;font-size:13px;border-radius:40px}.quiet{background:none;border:0;color:var(--accent);padding:7px}
+footer{text-align:center;color:#9893ac;font-size:13px;padding:20px}.row,.actions{gap:12px}
+@media(max-width:900px){.rail,header span{display:none}.layout,.split{grid-template-columns:1fr}.tabs{gap:16px}.hero{min-height:250px}}
+@media(max-width:600px){main{padding:18px 4vw}.setting{grid-template-columns:1fr}.tabs{font-size:14px;gap:12px;row-gap:0}.avatar{display:none}header{font-size:14px;justify-content:space-between}header b{font-size:17px}.push{margin:0}.hero:after{background:linear-gradient(0deg,#090913f5,transparent 150%)}.actions>*{flex:auto}.stack{gap:16px}.entry{min-height:72px}.poster{min-height:185px}h2{font-size:21px}}
+</style>
+<header id="top"></header><main tabindex="-1" id="app"></main>
+<footer>Library design study · Fictional data · Reload to reset</footer>
+<dialog id="editor" class="panel" style="width:min(495px,95vw);color:white"><div class="stack">
+<div class="bar"><h2>Add entry</h2><button data-do="close">Close</button></div>
+<label>Name<br><input id="label" maxlength="72" style="width:100%"></label>
+<label>Group　<select id="category"></select></label>
+<label>Type　<select id="sub"></select></label>
+<p>Choose only what the source confirms. You can refine the type later.</p>
+<div id="duplicate"></div><button id="create" data-do="create" class="primary" disabled>Add to World</button>
+</div></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const btn=(txt,act,cls='',disabled=false)=>'<button class="'+cls+'" data-do="'+act+'" '+(disabled?'disabled':'')+'>'+txt+'</button>'
+const link=(hash,txt,cls='')=>'<a class="'+cls+'" href="#'+hash+'">'+txt+'</a>'
+const group=['Characters','Groups','Places','Events','Objects','Species','Concepts']
+const glyph=['M16 3a6 6 0 1 0 .01 0M4 29c0-15 24-15 24 0','M3 6l13-3 13 3v10L16 29 3 16z M16 9v13M10 14h12','M2 27l10-19 7 12 4-7 7 14z M9 14l3 3 3-3','M16 2v28M2 16h28M6 6l20 20M6 26L26 6','M16 2l13 7v14l-13 7-13-7V9z M3 9l13 7 13-7M16 16v14','M4 27C3 5 25 12 29 3c1 20-11 25-20 22M4 29l16-13','M16 2l5 9 9 5-9 5-5 9-5-9-9-5 9-5z']
+const colors=['#654b87','#815760','#29687b','#915b37','#345b91','#307565','#705699']
+const data={
+ expanse:['The Expanse','Leviathan Wakes','Novels','From the docks of Ceres to the ice haulers of the Belt.',[
+ ['James Holden',0,'Character','An officer working in the asteroid belt.'],['Naomi Nagata',0,'Character','An engineer aboard the Canterbury.'],['Outer Planets Alliance',1,'Political movement','A movement in the outer planets.'],['Ceres',2,'Station','A major port in the Belt.'],['Canterbury',4,'Spacecraft','A working ship in the Belt.'],['Rocinante',4,'Spacecraft','A Martian-built corvette.']]],
+ tide:['The Salt Road','The Harbour Bell','Audio drama','A coastal community navigates its last season under sail.',[
+ ['Mara Vale',0,'Character','Captain of the Dawn.'],['Tide Guild',1,'Guild','The harbour’s oldest association.'],['North Harbour',2,'Port','Home port of the Dawn.'],['First crossing',3,'Voyage','The opening passage through the narrows.'],['Dawn',4,'Sailboat','A two-masted watercraft based at North Harbour.'],['Offering vessel',4,'Ceramic bowl','A ritual container kept in the guild hall.']]],
+ vale:['The Glass Vale','Ember’s Oath','Graphic novel','Meet the last keeper of the valley and the dragon she protects.',[
+ ['Ember',0,'Dragon','A young dragon with silver scales.'],['Iria',0,'Keeper','A keeper of the valley.'],['Glass Vale',2,'Valley','A sheltered valley.'],['Dragon figurine',4,'Artifact','A carved figure made of amber.'],['Dragon',5,'Mythical creature','A species native to the vale.'],['The binding',6,'Spell','A promise sealed by magic.']]]}
+const edges={expanse:[[1,'Engineer aboard',4,'Engineer'],[4,'Visits',3,'Visiting craft']],tide:[[0,'Captain aboard',4,'Captain'],[0,'Member of',1,'Member'],[3,'Takes place aboard',4,'Voyage'],[4,'Home port',2,'Based here']],vale:[[0,'Species',4,'Known individual'],[1,'Protects',0,'Protected by'],[3,'Depicts',4,'Depicted by']]}
+let admin=true,mode=0,route=0,hour='21:00',cap=3,filter=-1,kind='',current='expanse',match=false,wording='The Canterbury is an ice hauler.',state=[0,0],decisions=[],message=''
+const modes=['Off','Create drafts','Fill verified details'],routes=['Library default · Unsloth','Built-in · This server','Claude · Shared account']
+const options=(items,index)=>items.map((x,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+x+'</option>').join('')
+function art(id){
+ const n=id==='expanse',sea=id==='tide',a=n?'#99e7ff':sea?'#ffc789':'#c5b2ff',b=n?'#193961':sea?'#b66357':'#405483'
+ let stars=Array.from({length:200},(_,i)=>'<circle cx="'+(i*347%1200)+'" cy="'+(i*i*19%360)+'" r="'+(.35+i%4*.28)+'" fill="white" opacity="'+(.3+i%5*.12)+'"/>').join('')
+ return `<svg viewBox="0 0 1200 360" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+ <defs><radialGradient id="sky${id}" cx="76%" cy="65%" r="72%"><stop stop-color="${a}"/><stop offset=".43" stop-color="${b}"/><stop offset="1" stop-color="#111629"/></radialGradient>
+ <radialGradient id="rim${id}" cx="66%" cy="51%" r="60%"><stop offset=".69" stop-color="#070f20"/><stop offset=".88" stop-color="${b}"/><stop offset=".98" stop-color="${a}"/><stop offset="1" stop-color="white"/></radialGradient></defs>
+ <rect width="1200" height="360" fill="url(#sky${id})"/>${stars}
+ ${n?`<g transform="rotate(-16 960 180)"><circle cx="1030" cy="422" r="365" fill="url(#rimexpanse)"/><ellipse cx="1050" cy="216" rx="575" ry="17" fill="none" stroke="#eefbff" opacity=".36" stroke-width="5"/>
+ <path d="M610 128h163v8H610z" fill="#87e5ff"/><path d="M742 114h26v-7h38v9h51l16-12h46l12 11h27l35 10-32 13h-45l-5 11h-55v-10h-52v13h-36v-8h-26z" fill="#101729" stroke="#9fb9c9" stroke-width="2"/><path d="M785 110v36m16-35v36m65-30v20m12-26v30m17-30v30" stroke="#627689" stroke-width="6"/><path d="M932 122h20m-130 8h23" stroke="#ffc892" stroke-width="4"/></g>`:
+ `<circle cx="924" cy="135" r="86" fill="${a}" opacity=".84"/>
+ <path d="M0 320L570 185 682 220 816 135 939 238 1106 100 1200 148V360H0Z" fill="#29334f" opacity=".65"/>
+ ${sea?'<path d="M0 240H1200V360H0Z" fill="#223552"/><path d="M821 222h209l-43 40H862z M930 55v164h-92z M940 80v139h75z" fill="#151928"/><path d="M692 276h296m-30 16h90m-280 16h198" stroke="#ffc789" stroke-width="3"/>':'<path d="M0 320L650 178 875 280 1000 175 1200 235V360H0Z M961 210V126L947 138 974 70 1001 138 987 126V210Z M1000 210V151L990 157 1010 115 1031 157 1020 151V210Z" fill="#1c2540"/><path d="M764 93Q821 80 847 119Q859 72 909 63L875 88 868 114 848 130 812 102Z" fill="#191c39"/>'}`}
+ </svg>`
+}
+function settings(){
+ return `<div class="layout"><aside class="rail"><small>Settings</small><span>General</span><b class="active">Libraries</b><span>Connections</span><span>AI</span><span>Plugins</span><span>Profiles</span><span>Server</span></aside>
+ <div class="stack"><small>Libraries　 /　 Read　 /　 Books</small><h1>Books</h1>
+ <div class="tabs"><span>Folders</span><span>File handling</span><span>Activity</span><b class="selected">Lookup</b></div>
+ <div><h2>World enrichment</h2><p>Build guides for new books after Library finishes looking them up.</p></div>
+ <div class="panel stack"><label class="setting"><span><b>Enrichment</b><p id="why"></p></span><select id="mode">${options(modes,mode)}</select></label>
+ <div class="stack" id="routing"><label class="setting line"><span><b>AI connection</b><p id="privacy"></p></span><select id="route">${options(routes,route)}</select></label>
+ <details class="line"><summary>Advanced</summary><div class="stack"><p>One job at a time. Existing titles require separate approval.</p>
+ <label class="setting">Start after · server time<input type="time" id="hour" value="${hour}" required></label><label class="setting">Maximum books per run<select id="cap">${[1,3,5].map(n=>'<option '+(n===cap?'selected':'')+'>'+n+'</option>').join('')}</select></label></div></details>
+ <label id="paid"><input id="approve" type="checkbox">Allow shared spending up to <b id="amount"></b> per run within Library limits. Example prices only.</label></div>
+ <div class="bar line"><small>Books only · Existing edits are protected</small>${btn('Save changes','save','primary')}</div></div>
+ <div id="feedback" role="status"></div><div class="bar"><p>Explore a guide already in this library.</p>${link('worlds','Browse Worlds →','accent')}</div></div></div>`
+}
+function update(){
+ let m=+$('mode').value,r=+$('route').value
+ $('why').textContent=['Standard metadata only. No AI requests.','Leave every suggested change for an editor.','Fill only empty fields confirmed by independent sources. Send exceptions to an editor.'][m]
+ $('routing').style.display=m?'grid':'none'
+ $('privacy').textContent=['Unsloth on your network. Only permitted details leave this server.','Processing stays on this server.','Permitted details go to Anthropic. Uses the Library account.'][r]
+ $('paid').style.display=r===2?'block':'none'
+ $('amount').textContent='$'+(+$('cap').value*.04).toFixed(2)
+ document.querySelector('[data-do=save]').disabled=!!m&&((r===2&&!$('approve').checked)||!$('hour').value)
+}
+const crumb=id=>'<div class="row dim">'+link('worlds','Worlds')+' / '+link(id,data[id][0])+'</div>'
+function worlds(){
+ return '<div class="stack"><div class="tabs"><span>Discovery</span><span>Automatic</span><span>Curated</span><span>Shelves</span><span>People</span><b class="selected">Worlds</b></div><h1>Worlds</h1><div class="cards">'+Object.keys(data).map(id=>link(id,art(id)+'<small>'+data[id][2]+'</small><h2>'+data[id][0]+'</h2>','poster')).join('')+'</div></div>'
+}
+const typesByGroup=[['Person','Dragon','Keeper'],['Guild','Political movement','Ensemble'],['Port','Station','Valley'],['Voyage','Performance'],['Vehicle','Spacecraft','Watercraft','Sailboat','Ceramic bowl','Artifact'],['Mythical creature','Animal'],['Spell','Tradition']]
+function populate(){
+ const i=+$('category').value
+ $('sub').innerHTML=options(['Unspecified',...typesByGroup[i]],0)
+}
+function compare(){
+ const name=$('label').value.trim().toLowerCase()
+ const matchIndex=data[current][4].findIndex(x=>x[0].toLowerCase()===name)
+ $('duplicate').innerHTML=matchIndex<0?'':'<p>Same name in this World. Check the existing entry first.</p>'+tile(current,matchIndex)+'<label>Why is this a separate entry?<input id="reason" maxlength="100"></label>'
+ $('create').disabled=!name||matchIndex>=0
+}
+const pending=()=>state.filter(x=>!x).length
+function tile(id,index,role){
+ let [name,g,t]=data[id][4][index]
+ return link(id+'/'+index,'<span class="icon" style="--c:'+colors[g]+'"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+glyph[g]+'"/></svg></span><span><b>'+esc(name)+'</b><small>'+(role||t)+'</small></span>','entry')
+}
+function world(id){
+ let [name,work,cont,intro,list]=data[id],groups=group.map((_,i)=>i).filter(i=>list.some(x=>x[1]===i))
+ let types=[...new Set(list.filter(x=>x[1]===filter).map(x=>x[2]))]
+ return `<div class="stack"><div class="bar">${link('worlds','← Worlds','accent')}<div class="row"><small>${cont}　 /　 ${work}</small>${admin?btn('＋ Add entry','add'):''}</div></div>
+ <div class="hero">${art(id)}<div class="stack"><span class="over">${cont}</span><h1>${name}</h1><div class="bar"><p>${intro}</p>${admin&&id==='expanse'?link('review',pending()?'Review '+pending()+' suggestion'+(pending()===1?'':'s'):'Review history','pill'):''}</div></div></div>
+ <div class="tabs">${[-1,...groups].map(i=>btn(i<0?'Overview':group[i],'filter'+i,filter===i?'selected':'')).join('')}</div>
+ ${types.length>1?'<label>Type　<select id="type"><option value="">All types</option>'+types.map(t=>'<option '+(kind===t?'selected':'')+'>'+t+'</option>').join('')+'</select></label>':''}
+ ${groups.filter(g=>filter<0||g===filter).map(g=>'<h2>'+group[g]+'</h2><div class="entries">'+list.map((x,i)=>x[1]===g&&(!kind||x[2]===kind)?tile(id,i):'').join('')+'</div>').join('')}</div>`
+}
+function entry(id,i){
+ let [name,g,t,desc]=data[id][4][i],links=[...edges[id]]
+ if(id==='expanse'){
+ if(state[0]===1)links.push([0,'Executive officer aboard',4,'Executive officer'])
+ if(i===4&&state[1]===1)desc=wording
+ }
+ return `<div class="stack">${crumb(id)}<div class="hero">${art(id)}<div class="stack"><span class="over">${group[g]}　 /　 ${t}</span><h1>${esc(name)}</h1><p>${esc(desc)}</p></div></div>
+ <div class="bar"><h2>Connections</h2>${id==='expanse'&&admin?link('review','Suggestions & history','accent'):''}</div>
+ <div class="entries">${links.map(([a,verb,b,inv])=>a===i?tile(id,b,verb):b===i?tile(id,a,inv):'').join('')||'<p>No confirmed connections yet.</p>'}</div><small>${data[id][1]} · ${data[id][2]}</small></div>`
+}
+function review(){
+ return `<div class="stack">${crumb('expanse')}<div class="bar"><h1>Review suggestions</h1><span class="pill">Books · Shared World</span></div>
+ <p>Leviathan Wakes · Novels only. Approved changes appear for readers with access to this World.</p>
+ ${message?'<div class="notice" role="status">'+message+'　'+link('expanse/4','View Canterbury →')+'</div>':''}
+ <div class="split"><div class="stack">
+ ${state[0]?'':`<div class="panel stack"><small>1 of 2 · Crew assignment</small><h2>James Holden aboard the Canterbury</h2><p>There’s no role recorded yet. The crew register lists Holden as <b>executive officer</b>.</p>
+ <div class="line stack"><b>Is this the same ship?</b>${tile('expanse',4,'Spacecraft · Novels')}<label><input type="checkbox" id="match" ${match?'checked':''}>Use this Canterbury</label></div>
+ <details><summary>Source and match details</summary><p>A · Novel crew register, revision 3. The name matches. The TV adaptation is excluded. Example draft via Unsloth. Accepting links the two existing entries.</p></details>
+ <div class="actions">${btn('Accept role','accept0','primary',!match)}${btn('Dismiss','dismiss0')}${link('expanse','Decide later','quiet')}</div></div>`}
+ ${state[1]?'':`<div class="panel stack"><small>2 of 2 · Existing Canterbury</small><h2>Update the introduction?</h2><p>Currently “A working ship in the Belt.”</p><label>Proposed wording<textarea maxlength="500" id="words">${esc(wording)}</textarea></label>
+ <details><summary>Source and wording</summary><p>B · Novel vessel index, revision 3. Ice hauler describes the ship’s purpose. Unsloth drafted this text. Edits are credited to you.</p></details>
+ <div class="actions">${btn('Save introduction','accept1','primary',!wording.trim())}${btn('Dismiss','dismiss1')}</div></div>`}
+ ${pending()?'':'<h2>All caught up</h2>'+link('expanse','Return to The Expanse →','accent')}</div>
+ <aside class="panel stack"><h3>World history</h3>${decisions.length?decisions.map(i=>'<p>'+(i?'Introduction':'Crew assignment')+' · '+(state[i]===1?'Accepted':'Dismissed')+'</p>').join('')+btn('Undo latest','undo'):'<p>No decisions yet.</p>'}
+ <details class="line"><summary>Excluded from review</summary><p>A mention of the ship alone cannot establish a departure time. No event was created.</p></details></aside></div></div>`
+}
+function render(reset=true){
+ let [page,num]=location.hash.slice(1).split('/');if(!page)page='settings'
+ if(!admin&&['review','settings'].includes(page))page='expanse'
+ $('top').innerHTML='<b>Library</b><span>Home</span><span>For Me</span><span>Read</span><span>Watch</span><span>Listen</span>'+link('worlds','Collections',page==='settings'?'':'accent')+'<div class="push"></div>'+(admin?link('settings','Settings',page==='settings'?'accent':''):'')+btn(admin?'View as reader':'View as editor','user','quiet')+'<bdi class="avatar">'+(admin?'M':'J')+'</bdi>'
+ let id=Object.hasOwn(data,page)?page:'expanse'
+ if(current!==id){filter=-1;kind='';current=id}
+ $('app').innerHTML=page==='settings'?settings():page==='worlds'?worlds():page==='review'?review():data[id][4][+num]?entry(id,+num):world(id)
+ if(page==='settings')update()
+ if(reset){window.scrollTo(0,0);$('app').focus({preventScroll:true})}
+}
+document.addEventListener('input',e=>{
+ if(e.target.id==='label')compare()
+ if(e.target.id==='reason')$('create').disabled=!e.target.value.trim()
+ if(e.target.id==='category')populate()
+ if(e.target.id==='words'){wording=e.target.value;document.querySelector('[data-do=accept1]').disabled=!wording.trim()}
+ if(e.target.id==='match'){match=e.target.checked;document.querySelector('[data-do=accept0]').disabled=!match}
+ if(e.target.id==='type'){kind=e.target.value;render(false);$('type').focus({preventScroll:true})}
+ if($('mode')){if(e.target.id!=='approve')$('approve').checked=false;$('feedback').innerHTML='';update()}
+})
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return
+ const k=b.dataset.do
+ if(k==='user'){admin=!admin;message='';location.hash=current||'expanse';render();return}
+ if(k.startsWith('filter')){filter=+k.slice(6);kind='';render(false);document.querySelector('.selected').focus({preventScroll:true});return}
+ if(!admin)return
+ if(k==='close'){$('editor').close();return}
+ if(k==='add'){
+ $('label').value='';$('category').innerHTML=options(group,Math.max(0,filter))
+ populate();compare();$('editor').showModal();$('label').focus();return
+ }
+ if(k==='create'){
+ const g=+$('category').value,t=+$('sub').value
+ const next=data[current][4].push([$('label').value.trim(),g,t?typesByGroup[g][t-1]:'Unspecified','Added manually in this example.'])
+ $('editor').close();location.hash=current+'/'+(next-1);return
+ }
+ if(k==='save'){
+ mode=+$('mode').value;route=+$('route').value;hour=$('hour').value;cap=+$('cap').value
+ $('feedback').innerHTML='<div class="notice">'+(mode?modes[mode]+' · '+routes[route]+' · New books only.':'Enrichment is off. Your World entries are unchanged.')+'　'+link('worlds','Browse Worlds →')+'</div>';return
+ }
+ if(k==='undo'){state[decisions.pop()]=0;message='Last decision undone.'}
+ else{let i=+k.at(-1);state[i]=k.startsWith('accept')?1:2;decisions.push(i);message=state[i]===2?'Suggestion dismissed.':i?'Introduction saved.':'One role added to both entries. No new ship created.'}
+ render()
+})
+window.addEventListener('hashchange',()=>{$('editor').close();filter=-1;kind='';message='';render()})
+render()
+</script></html>
