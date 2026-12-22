@@ -1,6 +1,6 @@
 # One film, many stories · World scope and continuity
 
-**Design proposal before M8B** · [Library walkthrough](../design/mockups/world-scope.html) · [Enrichment and shared entry types](world-drafts-m8a.md#shared-world-model) · [World Builder](universe-detail-and-phone-companion.md) · [Verification](#verification)
+**Design proposal before M8B** · [Foundation decisions](world-foundations.md) · [Connected artwork study](../design/mockups/world-foundations.html) · [Library walkthrough](../design/mockups/world-scope.html) · [Enrichment and shared entry types](world-drafts-m8a.md#shared-world-model) · [World Builder](universe-detail-and-phone-companion.md) · [Verification](#verification)
 
 ## Product walkthrough
 
