@@ -2,7 +2,7 @@
 
 Loaded into every Claude session and every helper agent, so it holds only what every task needs. Detail lives in `.claude/rules/` (loaded automatically; most are scoped to the folders they govern) and in the docs listed under "Where things live". Do not add dated rule dumps here.
 
-Reading & Listening Sync uses verified local passages in EPUB Contents and audiobook Chapters. Preserve profile access to both files, file-relative times, explicit confirmation and independent progress. See [local alignment](engineering/design/mockups/worlds-social/alignment-and-demand.md#engineering-handoff).
+Reading & Listening Sync uses verified local passages in EPUB Contents and audiobook Chapters. Preserve profile access to both files, file-relative times, explicit confirmation and independent progress. Server administrators control speech and scheduling in AI → Models and hardware. Keep the server-wide cache clear action behind pause, idle and confirmation. See [local alignment](engineering/design/mockups/worlds-social/alignment-and-demand.md#engineering-handoff).
 
 ## Project
 

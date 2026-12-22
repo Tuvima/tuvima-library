@@ -19315,4 +19315,36 @@
   <data name="ReadingSync_Listen" xml:space="preserve"><value>Continue listening · {0} · {1}</value></data>
   <data name="ReadingSync_Undo" xml:space="preserve"><value>Return to previous reading position</value></data>
   <data name="ReadingSync_Changed" xml:space="preserve"><value>This passage is no longer available. Check your place and try again.</value></data>
+  <data name="SyncAdmin_Title" xml:space="preserve"><value>Reading &amp; listening sync</value></data>
+  <data name="SyncAdmin_Manage" xml:space="preserve"><value>Manage sync</value></data>
+  <data name="SyncAdmin_Speech" xml:space="preserve"><value>Match passages with local Whisper</value></data>
+  <data name="SyncAdmin_Privacy" xml:space="preserve"><value>Check short audiobook samples against paired EPUBs on this server. Library saves matched locations without keeping transcripts.</value></data>
+  <data name="SyncAdmin_PackFirst" xml:space="preserve"><value>Enable the optional Whisper pack above to check new passages. Existing matches stay available.</value></data>
+  <data name="SyncAdmin_Schedule" xml:space="preserve"><value>Only check speech during maintenance · {0}</value></data>
+  <data name="SyncAdmin_Priority" xml:space="preserve"><value>Times use the server clock. Otherwise, regular checks run when resources allow and deeper searches wait for maintenance. Video conversion takes priority.</value></data>
+  <data name="SyncAdmin_Samples" xml:space="preserve"><value>Samples checked · {0:N0} of {1:N0}</value></data>
+  <data name="SyncAdmin_Counts" xml:space="preserve"><value>Paired audio files · {0:N0}   ·   Matched samples · {1:N0}</value></data>
+  <data name="SyncAdmin_Unprepared" xml:space="preserve"><value> · Awaiting preparation · {0:N0}</value></data>
+  <data name="SyncAdmin_Deferred" xml:space="preserve"><value> · Waiting to retry · {0:N0}</value></data>
+  <data name="SyncAdmin_Pause" xml:space="preserve"><value>Pause sync</value></data>
+  <data name="SyncAdmin_Resume" xml:space="preserve"><value>Resume sync</value></data>
+  <data name="SyncAdmin_Clear" xml:space="preserve"><value>Clear sync cache</value></data>
+  <data name="SyncAdmin_PauseHelp" xml:space="preserve"><value>Pause to clear cached checks. Pausing keeps existing matches available and stops new work.</value></data>
+  <data name="SyncAdmin_Warning" xml:space="preserve"><value>Clear all checked passages and pending samples on this server? Everyone loses these switches until the samples are checked again. Books, audio files, bookmarks and progress stay unchanged. Sync stays paused.</value></data>
+  <data name="SyncAdmin_Error" xml:space="preserve"><value>Couldn’t apply that change. Check the current settings and try again.</value></data>
+  <data name="SyncAdmin_Unavailable" xml:space="preserve"><value>Reading &amp; Listening Sync status is unavailable.</value></data>
+  <data name="SyncAdmin_State_stopping" xml:space="preserve"><value>Finishing the current check before pausing</value></data>
+  <data name="SyncAdmin_State_paused" xml:space="preserve"><value>Sync paused</value></data>
+  <data name="SyncAdmin_State_checking" xml:space="preserve"><value>Checking a passage on this server</value></data>
+  <data name="SyncAdmin_State_preparing" xml:space="preserve"><value>Preparing audiobook samples</value></data>
+  <data name="SyncAdmin_State_empty" xml:space="preserve"><value>No matching EPUB and audiobook files yet</value></data>
+  <data name="SyncAdmin_State_ffmpeg" xml:space="preserve"><value>Waiting for FFmpeg</value></data>
+  <data name="SyncAdmin_State_busy" xml:space="preserve"><value>Waiting for video conversion or more free resources</value></data>
+  <data name="SyncAdmin_State_complete" xml:space="preserve"><value>All planned samples checked</value></data>
+  <data name="SyncAdmin_State_off" xml:space="preserve"><value>Local speech checks are off</value></data>
+  <data name="SyncAdmin_State_pack" xml:space="preserve"><value>Waiting for the Whisper pack</value></data>
+  <data name="SyncAdmin_State_model" xml:space="preserve"><value>Waiting for the Whisper model to be ready</value></data>
+  <data name="SyncAdmin_State_scheduled" xml:space="preserve"><value>Waiting for the maintenance window · {0} server time</value></data>
+  <data name="SyncAdmin_State_retry" xml:space="preserve"><value>Some files will be retried automatically</value></data>
+  <data name="SyncAdmin_State_queued" xml:space="preserve"><value>Waiting for the next check</value></data>
 </root>
