@@ -44,9 +44,14 @@ public sealed class WhisperInferenceService : IAudioTranscriptionService, IAsync
         _disposerRegistration = _runtimeCoordinator.RegisterModelDisposer(_backend.DisposeModelAsync);
     }
 
-    public async Task<IReadOnlyList<TranscriptionSegment>> TranscribeAsync(
-        string wavFilePath,
-        CancellationToken ct = default)
+    public Task<IReadOnlyList<TranscriptionSegment>> TranscribeAsync(string wavFilePath, CancellationToken ct = default) =>
+        TranscribeCoreAsync(wavFilePath, false, ct);
+
+    public Task<IReadOnlyList<TranscriptionSegment>> TranscribeWordsAsync(string wavFilePath, CancellationToken ct) =>
+        TranscribeCoreAsync(wavFilePath, true, ct);
+
+    private async Task<IReadOnlyList<TranscriptionSegment>> TranscribeCoreAsync(
+        string wavFilePath, bool wordTiming, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         if (!File.Exists(wavFilePath))
@@ -65,6 +70,7 @@ public sealed class WhisperInferenceService : IAudioTranscriptionService, IAsync
             _inventory.GetModelPath(AiModelRole.Audio),
             language,
             _audioDefinition.Translate,
+            wordTiming,
             wavFilePath,
             ct).ConfigureAwait(false);
 

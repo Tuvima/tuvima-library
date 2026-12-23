@@ -48,7 +48,7 @@
                 if (result?.Outcome != AudiobookBookmarkOperationOutcomes.Success) return;
             }
             if (_disposed || Snapshot.PlaybackRequestVersion != shown.PlaybackRequestVersion || Current != match) return;
-            Transfer.Offer(Profile, match);
+            Transfer.Offer(Profile, match, Snapshot.CurrentTimeSeconds);
             _failed = false;
             Navigation.NavigateTo($"/read/{match.BookId:D}");
         }

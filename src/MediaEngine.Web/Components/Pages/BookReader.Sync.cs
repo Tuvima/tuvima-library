@@ -10,14 +10,19 @@ namespace MediaEngine.Web.Components.Pages;
 public partial class BookReader
 {
     internal sealed record PageLocation(string Cfi, int Spine);
-    private sealed record Preview(ReadingSyncMatchDto Match, Guid? Profile, PageLocation From, ListenQueueItem? Audio);
+    private sealed record Preview(ReadingSyncMatchDto Match, Guid? Profile, PageLocation From, ListenQueueItem? Audio, double Position, string? Selection = null);
+    private Preview? _selectionPreview;
+    private double? _pausedSeconds;
+    private ReadingSyncMatchDto? _returnMatch;
+    private string? _returnPage;
+    private long _returnedAt;
     private Preview? _syncPreview;
     private ReadingSyncMatchDto? _requested;
     private string? _undoCfi;
     private int _previewGeneration;
     private bool _switching;
 
-    private async Task PreviewSwitchAsync(int generation)
+    private async Task PreviewSwitchAsync(int generation, string? selection = null)
     {
         var requested = _requested;
         _requested = null;
@@ -34,8 +39,12 @@ public partial class BookReader
                 return;
             }
             var matches = await Api.GetReadingSyncMatchesAsync(AssetId);
+            var resume = selection is null && here.Cfi == _returnPage && Environment.TickCount64 - _returnedAt < 60000
+                ? _returnMatch : null;
             var candidates = requested is null
-                ? matches.Where(m => m.BookId == AssetId && m.Anchor.SpineIndex == here.Spine).OrderBy(m => m.Anchor.FirstWord).ToArray()
+                ? matches.Where(m => m.BookId == AssetId && m.Anchor.SpineIndex == here.Spine).Where(m => selection is null || m.Anchor.IsSentence)
+                    .OrderByDescending(m => m == resume).ThenByDescending(m => m.Anchor.IsSentence)
+                    .ThenBy(m => m.Anchor.FirstWord).ToArray()
                 : matches.Where(m => m == requested).ToArray();
             Preview? preview = null;
             foreach (var match in candidates)
@@ -44,14 +53,14 @@ public partial class BookReader
                 {
                     return;
                 }
-                var cfi = await _module.InvokeAsync<string?>("syncDestination", match.Anchor, here.Cfi, requested is null);
+                var cfi = await _module.InvokeAsync<string?>("syncDestination", match.Anchor, here.Cfi, requested is null, selection);
                 if (cfi is null)
                 {
                     continue;
                 }
                 if (requested is not null)
                 {
-                    preview = new(match, profile, here, null);
+                    preview = new(match, profile, here, null, match.Anchor.StartMs / 1000d);
                     break;
                 }
                 // Multiple recordings covering this page require an edition choice. Never guess.
@@ -65,16 +74,26 @@ public partial class BookReader
                 }
 
                 var detail = await Api.GetDetailPageAsync(DetailEntityType.Audiobook, match.AudioWorkId);
-                var item = detail is null ? null : DetailPage.MatchedAudio(detail, match);
+                var position = match == resume && _pausedSeconds is double paused ? paused : match.Anchor.StartMs / 1000d;
+                var item = detail is null ? null : DetailPage.MatchedAudio(detail, match, position);
                 if (item is null || item.WorkId == Guid.Empty)
                 {
                     continue;
                 }
-                preview = new(match, profile, here, item);
+                preview = new(match, profile, here, item, position, selection);
             }
 
             if (!StillOpen())
             {
+                return;
+            }
+            if (selection is not null)
+            {
+                if (_selection?.Cfi == selection)
+                {
+                    _selectionPreview = preview;
+                    StateHasChanged();
+                }
                 return;
             }
             _syncPreview = preview;
@@ -95,9 +114,11 @@ public partial class BookReader
         bool StillOpen() => !_disposed && !_disposing && generation == _previewGeneration && profile == PreferencesAccessor.ActiveProfileId;
     }
 
-    private async Task ConfirmSwitchAsync()
+    private Task ConfirmSwitchAsync() => ConfirmSwitchAsync(_syncPreview);
+
+    private async Task ConfirmSwitchAsync(Preview? preview)
     {
-        if (_switching || _module is null || _syncPreview is not { } preview)
+        if (_switching || _module is null || preview is null)
         {
             return;
         }
@@ -105,14 +126,18 @@ public partial class BookReader
         try
         {
             var matches = await Api.GetReadingSyncMatchesAsync(AssetId);
-            var target = await _module.InvokeAsync<string?>("syncDestination", preview.Match.Anchor, preview.From.Cfi, preview.Audio is not null);
-            if (_disposed || _disposing || _syncPreview != preview)
+            var target = await _module.InvokeAsync<string?>("syncDestination", preview.Match.Anchor, preview.From.Cfi, preview.Audio is not null, preview.Selection);
+            if (_disposed || _disposing || (preview.Selection is null ? _syncPreview != preview :
+                _selectionPreview != preview || _selection?.Cfi != preview.Selection))
             {
                 return;
             }
-            if (target is null || !matches.Contains(preview.Match) || preview.Profile != PreferencesAccessor.ActiveProfileId)
+            if (target is null || !matches.Contains(preview.Match) || preview.Profile != PreferencesAccessor.ActiveProfileId ||
+                (preview.Position != preview.Match.Anchor.StartMs / 1000d &&
+                    (_returnMatch != preview.Match || Environment.TickCount64 - _returnedAt >= 60000)))
             {
                 _syncPreview = null;
+                _selectionPreview = null;
                 ShowNotice(L["ReadingSync_Changed"]);
                 return;
             }
@@ -120,7 +145,7 @@ public partial class BookReader
             if (preview.Audio is { } item)
             {
                 await SyncServices.GetRequiredService<PlaybackSessionController>().StartAudiobookAsync(
-                    new(item, AudiobookStartKinds.Chapter, preview.Match.Anchor.StartMs / 1000d, item.ChapterIndex, item.Title));
+                    new(item, AudiobookStartKinds.Chapter, preview.Position, item.ChapterIndex, item.Title));
                 await ExitReader();
             }
             else
@@ -128,6 +153,21 @@ public partial class BookReader
                 _undoCfi = preview.From.Cfi;
                 await ClosePanelAsync();
                 await GoToPlaceAsync(target);
+                if (_module is not null && !_disposed && !_disposing)
+                {
+                    var landed = await _module.InvokeAsync<PageLocation?>("syncLocation");
+                    if (landed is not null && await _module.InvokeAsync<string?>("syncDestination",
+                        preview.Match.Anchor, landed.Cfi, true) == target)
+                    {
+                        _returnMatch = preview.Match;
+                        _returnPage = landed.Cfi;
+                        _returnedAt = Environment.TickCount64;
+                        if (preview.Match.Anchor.IsSentence)
+                        {
+                            await _module.InvokeVoidAsync("flashSentence", preview.Match.Anchor, landed.Cfi);
+                        }
+                    }
+                }
             }
         }
         catch (Exception ex) when (ex is JSException or OperationCanceledException or InvalidOperationException or HttpRequestException)

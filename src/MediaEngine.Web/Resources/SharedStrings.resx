@@ -19310,6 +19310,7 @@
   <data name="Cq_Disabled" xml:space="preserve"><value>Off</value></data>
   <data name="Cq_Remove" xml:space="preserve"><value>Revoke for {0}</value></data>
   <data name="Cq_Grant" xml:space="preserve"><value>Allow for {0}</value></data>
+  <data name="ReadingSync_Sentence" xml:space="preserve"><value>Listen from this sentence</value></data>
   <data name="ReadingSync_Read" xml:space="preserve"><value>Continue reading · Preview {0}</value></data>
   <data name="ReadingSync_Open" xml:space="preserve"><value>Open passage from {0}</value></data>
   <data name="ReadingSync_Listen" xml:space="preserve"><value>Continue listening · {0} · {1}</value></data>
