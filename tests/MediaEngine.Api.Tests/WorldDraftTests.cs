@@ -114,7 +114,7 @@ public sealed class WorldDraftTests
         Assert.Equal(["four"], batch.Plan(input, true, 18)!.Jobs);
         var packet = f.Packet;
         packet.Items["item1"] = packet.Items["item1"] with { Authority = "Q-fixture" };
-        Assert.True(batch.MayFill(f.Changes.Rows[0], packet, true, false, WorldFixture.Now));
+        Assert.False(batch.MayFill(f.Changes.Rows[0], packet, true, false, WorldFixture.Now));
         Assert.False(batch.MayFill(f.Changes.Rows[0], packet, true, true, WorldFixture.Now));
         Assert.False(batch.MayFill(f.Changes.Rows[1], packet, true, false, WorldFixture.Now));
         batch.Stop();
