@@ -52,12 +52,12 @@ internal static class WorldArtwork
             if (backdrop)
             {
                 return picture.Kind switch
-            {
-                PictureKind.World => manual ? 0 : 1,
-                PictureKind.Place => manual ? 0 : 2,
-                PictureKind.Cover => manual ? 0 : 3,
-                _ => -1
-            };
+                {
+                    PictureKind.World => manual ? 0 : 1,
+                    PictureKind.Place => manual ? 0 : 2,
+                    PictureKind.Cover => manual ? 0 : 3,
+                    _ => -1
+                };
             }
 
             return picture.Kind switch
