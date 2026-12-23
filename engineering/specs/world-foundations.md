@@ -4,6 +4,8 @@
 
 **Status** · D1–D5 accepted for the isolated F1–F4 rehearsal. [Implementation and limits](#implementation-and-limits) · [Verification gates](#verification). The [World Builder plan](universe-detail-and-phone-companion.md) owns editing, identity, evidence, artwork and publication. This document makes decisions testable before live integration. No new runtime, migration, public API, provider or image service.
 
+[M8B readiness review and implementation sequence](world-builder-m8b.md) · [Verification gates](world-builder-m8b.md#verification-and-stop-points)
+
 ## Product walkthrough
 
 ### 1. Recognize an entry wherever it appears · F1, F4

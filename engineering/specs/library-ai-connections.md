@@ -12,6 +12,8 @@ This document supersedes v1–5. Approval would start M1. Each later milestone n
 
 Companion to the [World Builder plan](universe-detail-and-phone-companion.md), especially WP5–6 and WP12–16. Its evidence, rights, identity and publication rules remain authoritative. Packages A–F below belong to this proposal.
 
+[M8B readiness review and implementation sequence](world-builder-m8b.md) · [Verification gates](world-builder-m8b.md#verification-and-stop-points)
+
 ## Product walkthrough
 
 Connect an existing model once and use it across Library wherever it can safely perform the selected task. All six current text features and both proposed World Builder tasks are in scope. Today, turning on a feature can start a model download. A household with a working model server should be able to use these features without installing a second copy.
