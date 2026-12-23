@@ -124,7 +124,7 @@
     gap: 0.25rem;
 }
 
-@media (max-width: 23rem) {
+@media (max-width: 600px) {
     .br-float--bar {
         top: min(var(--br-fy, 50%), calc(100% - 7rem));
     }

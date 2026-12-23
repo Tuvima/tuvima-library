@@ -196,7 +196,10 @@ public sealed class ReadingSyncIndex
             }
 
             return new(best.Spine, best.Shift + left, best.Shift + right, start + words[left].Segment.StartMs,
-                start + words[right].Segment.EndMs, right - left + 1, check) { IsSentence = sentence };
+                start + words[right].Segment.EndMs, right - left + 1, check)
+            {
+                IsSentence = sentence,
+            };
         }
     }
 }
