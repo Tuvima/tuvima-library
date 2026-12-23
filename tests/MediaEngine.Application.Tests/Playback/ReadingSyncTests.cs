@@ -33,6 +33,27 @@ public sealed class ReadingSyncTests
     }
 
     [Fact]
+    public void OnlyCompleteTimedSentencesGainTheirOwnStart()
+    {
+        const string text = "At noon the door closed. The light by the window had gone out. Nobody had seen it.";
+        var index = new ReadingSyncIndex([text]);
+        var words = ("door closed " + Passage + " Nobody had").Split(' ')
+            .Select((word, i) => new TranscriptionSegment { Text = word, StartMs = 250 * i, EndMs = 250 * (i + 1) }).ToArray();
+        var hits = index.Align(words, 10000);
+        Assert.Equal(2, hits.Count);
+        Assert.False(hits[0].IsSentence);
+        var sentence = hits[1];
+        Assert.True(sentence.IsSentence);
+        Assert.Equal((5, 12, 10500L, 12500L), (sentence.FirstWord, sentence.LastWord, sentence.StartMs, sentence.EndMs));
+        Assert.Equal(3203308822u, sentence.WordCheck);
+
+        words[3] = new() { Text = "light", StartMs = 500, EndMs = 1000 };
+        Assert.False(Assert.Single(index.Align(words, 10000)).IsSentence);
+        Assert.False(Assert.Single(index.Align([new() { Text = text, EndMs = 5000 }], 0)).IsSentence);
+        Assert.Empty(new ReadingSyncIndex([text, text]).Align(words, 0));
+    }
+
+    [Fact]
     public void UnmarkedRecordingUsesWordCountsForBulkSearchOnly()
     {
         var section = string.Join(' ', Enumerable.Repeat(Passage, 50));

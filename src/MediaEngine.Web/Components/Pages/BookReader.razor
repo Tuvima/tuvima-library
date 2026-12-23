@@ -79,7 +79,7 @@
             @if (_syncPreview is { } preview)
             {
                 <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Primary" Disabled="_switching" OnClick="ConfirmSwitchAsync">
-                    @L[preview.Audio is null ? "ReadingSync_Open" : "ReadingSync_Listen", PlaybackSeekRail.Time(preview.Match.Anchor.StartMs / 1000d), preview.Audio?.Subtitle ?? ""]
+                    @L[preview.Audio is null ? "ReadingSync_Open" : "ReadingSync_Listen", PlaybackSeekRail.Time(preview.Position), preview.Audio?.Subtitle ?? ""]
                 </AppButton>
             }
             @if (_undoCfi is not null)
@@ -244,7 +244,13 @@
                     <AppRowButton Bare Class="br-swatch" Css="@SwatchCss(color)" OnClick="@(() => CreateHighlightAsync(color, false))"
                                      Tooltip="@($"Highlight in {ColorName(color)}")" AriaLabel="@($"Highlight in {ColorName(color)}")" />
                 }
-                <AppIconButton Icon="@AppMaterialIcons.Outlined.EditNote" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => CreateHighlightAsync(HighlightColor.Yellow, true))" Tooltip="@L["BookReader_HighlightAndAddANote"].Value" AriaLabel="@L["BookReader_HighlightAndAddANote"].Value" />
+                <div class="br-selection-actions">
+                    @if (_selectionPreview is { } sentence && sentence.Selection == selected.Cfi)
+                    {
+                        <AppIconButton Icon="@AppMaterialIcons.Outlined.Headphones" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => ConfirmSwitchAsync(sentence))" Tooltip="@L["ReadingSync_Sentence"].Value" AriaLabel="@L["ReadingSync_Sentence"].Value" />
+                    }
+                    <AppIconButton Icon="@AppMaterialIcons.Outlined.EditNote" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => CreateHighlightAsync(HighlightColor.Yellow, true))" Tooltip="@L["BookReader_HighlightAndAddANote"].Value" AriaLabel="@L["BookReader_HighlightAndAddANote"].Value" />
+                </div>
             </AppCssElement>
         }
 
@@ -539,9 +545,10 @@
             await LoadContentsAndHighlightsAsync();
             _state = "ready";
             _reading.Restart();
-            if (SyncServices.GetService<ReadingSyncTransfer>()?.Take(PreferencesAccessor.ActiveProfileId, AssetId) is { } requested)
+            if (SyncServices.GetService<ReadingSyncTransfer>()?.Take(PreferencesAccessor.ActiveProfileId, AssetId, out var pausedSeconds) is { } requested)
             {
                 _requested = requested;
+                _pausedSeconds = pausedSeconds;
                 await TogglePanel("contents");
             }
             if (_disposing || _disposed)
@@ -594,6 +601,10 @@
             return;
         }
 
+        if (_returnPage != cfi)
+        {
+            _returnMatch = null;
+        }
         _latestCfi = cfi;
         _fraction = fraction;
         _sectionLabel = label ?? string.Empty;
@@ -682,8 +693,9 @@
         }
 
         _selection = new PendingSelection(cfi, text, new Anchor(x, y, w, h));
+        _selectionPreview = null;
         StateHasChanged();
-        return Task.CompletedTask;
+        return PreviewSwitchAsync(++_previewGeneration, cfi);
     }
 
     [JSInvokable]

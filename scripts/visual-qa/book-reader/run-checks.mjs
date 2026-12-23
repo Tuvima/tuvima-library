@@ -117,6 +117,26 @@ for (const device of [desktop, phone]) {
                 if (!target) return false;
                 await reader.goTo(target);
                 const here = reader.syncLocation();
+                const sentence = { ...anchor, isSentence: true };
+                const view = document.querySelector('foliate-view');
+                const doc = view.lastLocation.range.startContainer.ownerDocument;
+                const frame = doc.defaultView;
+                if (frame.CSS?.highlights && frame.Highlight) {
+                    await reader.flashSentence(sentence, here.cfi);
+                    const range = Array.from(frame.CSS.highlights.get('tuvima-sentence') ?? [])[0];
+                    if (!range || range.collapsed) return false;
+                    const selection = frame.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                    for (let i = 0; i < 40 && !reader.getSelection(); i++) {
+                        await new Promise(resolve => setTimeout(resolve, 50));
+                    }
+                    const selected = reader.getSelection()?.cfi;
+                    if (!selected || await reader.syncDestination(sentence, here.cfi, true, selected) !== target ||
+                        await reader.syncDestination(anchor, here.cfi, true, selected) !== null) return false;
+                    reader.clearSelection();
+                    if (await reader.syncDestination(sentence, here.cfi, true, selected) !== null) return false;
+                }
                 return here.spine === 2 &&
                     await reader.syncDestination(anchor, here.cfi, true) === target &&
                     await reader.syncDestination(anchor, initial.cfi, true) === null &&

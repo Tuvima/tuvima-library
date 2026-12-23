@@ -108,10 +108,26 @@
 }
 
 .br-float--bar {
+    --br-half: min(11.5rem, 50%);
+    inline-size: max-content;
+    max-inline-size: calc(100% - 0.25rem);
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
     gap: 0.25rem;
     padding: 0.25rem 0.5rem;
+}
+
+.br-selection-actions {
+    display: flex;
+    gap: 0.25rem;
+}
+
+@media (max-width: 600px) {
+    .br-float--bar {
+        top: min(var(--br-fy, 50%), calc(100% - 7rem));
+    }
 }
 
 .br-float--card {

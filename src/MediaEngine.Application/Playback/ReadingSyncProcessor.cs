@@ -56,9 +56,8 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
                 throw new InvalidDataException("Audio excerpt unavailable");
             }
 
-            var segments = await speech.TranscribeAsync(path, ct).ConfigureAwait(false);
-            var match = _index.Match(segments, job.StartMs);
-            var result = match == null ? "[]" : JsonSerializer.Serialize(new[] { match });
+            var segments = await speech.TranscribeWordsAsync(path, ct).ConfigureAwait(false);
+            var result = JsonSerializer.Serialize(_index.Align(segments, job.StartMs));
             await store.FinishAsync(job, result, ct).ConfigureAwait(false);
         }
         finally
