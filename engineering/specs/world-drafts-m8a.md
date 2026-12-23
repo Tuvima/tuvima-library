@@ -4,6 +4,8 @@
 
 [Foundation decisions](world-foundations.md) · [Connected artwork study](../design/mockups/world-foundations.html) · [Start in Library](../design/mockups/world-enrichment.html#settings) · [Browse The Expanse](../design/mockups/world-enrichment.html#expanse) · [Review](../design/mockups/world-enrichment.html#review) · [Entry rules](#shared-world-model) · [Standalone titles and continuities](world-scope-and-continuity.md) · [Try Ferrari, Shawshank and Marvel](../design/mockups/world-scope.html) · [AI roadmap](library-ai-connections.md#build-sequence) · [Delivery map](#delivery-map) · [Verification](#verification)
 
+[M8B readiness review and implementation sequence](world-builder-m8b.md) · [Verification gates](world-builder-m8b.md#verification-and-stop-points)
+
 ## Product walkthrough
 
 A reader should be able to follow a character to a ship, a creature to its species, or a musician to an ensemble without knowing how the information arrived. Today the [M8A core](../../src/MediaEngine.Application/Enrichment/WorldDrafts) runs only in tests. This is the proposed Library experience for review before M8B. Open the HTML locally. It uses illustrative records, simulates an administrator and forgets edits on reload. No request, scan, sign-in, billing or real save occurs.
