@@ -17,6 +17,27 @@ public sealed partial class AiFeaturePluginTests
         new(Destination.Hosted, key.Account, HostedTariff.Get(key.Provider).Model, "hosted-v1", key.Generation,
             16384, key.Provider, key.Owner);
 
+    // A valid v1 ship is only a classification candidate. Only a separately
+    // reviewed type and relationship can turn it into a visible crew assignment.
+    private static void VerifyFoundation(WorldFixture fixture, DraftChanges changes)
+    {
+        var account = StoryAccount.From(changes.Scope);
+        var proposal = Assert.Single(changes.Rows, x => x.Field == DraftField.Entry);
+        var role = Assert.Single(changes.Rows, x => x.Field == DraftField.Role);
+        var ship = new GuideEntry(fixture.Ship, account, WorldVocabulary.FromV1(proposal.Kind)!, proposal.Value);
+        var officer = new GuideEntry(fixture.Holden, account, new("characters"), "James Holden");
+        var reader = new ReaderView(account, changes.Scope.Edition, 0, WorldFixture.Now,
+            System.Collections.Frozen.FrozenSet.ToFrozenSet(new[] { officer.Id, ship.Id }));
+        var claim = new Assertion(account, new(role.Subject!.Value, Relation.Crew, ship.Id, role.Value),
+            [new(role.Evidence.Single(), 1, "Novel register", WorldFixture.Now.AddHours(1))],
+            Reviewed: true, SafeIntroduction: true);
+        var before = new WorldConnections(new(account, [ship, officer]), reader, [claim]);
+        Assert.Empty(before.Links(officer.Id));
+        var reviewed = ship with { Class = new("objects", "spacecraft") };
+        var after = new WorldConnections(new(account, [reviewed, officer]), reader, [claim]);
+        Assert.Equal(Assert.Single(after.Links(officer.Id)).Fact, Assert.Single(after.Links(ship.Id)).Fact);
+    }
+
     [Theory]
     [InlineData("OpenAI", false)]
     [InlineData("OpenAI", true)]
@@ -79,6 +100,7 @@ public sealed partial class AiFeaturePluginTests
         Assert.Equal(mode == "", changes != null);
         if (changes != null)
         {
+            VerifyFoundation(f, changes);
             Assert.False(changes.Rows.Last().Supported);
             Assert.Equal(3, changes.Rows.Count(x => x.Supported));
         }
@@ -190,6 +212,7 @@ public sealed partial class AiFeaturePluginTests
         }
         var changes = await runner.ExecuteAsync(preview, () => request, Generate, default);
         Assert.NotNull(changes);
+        VerifyFoundation(fixture, changes);
         Assert.Contains("Canterbury", payload);
         Assert.DoesNotContain(WorldFixture.Marker, payload);
         Assert.Null(runner.Preview(request));
