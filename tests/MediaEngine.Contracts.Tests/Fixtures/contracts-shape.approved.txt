@@ -9653,6 +9653,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncAnchorD
   EndMs: System.Int64 | nullability=not-null | accessors=get,init
   MatchedWords: System.Int32 | nullability=not-null | accessors=get,init
   WordCheck: System.UInt32 | nullability=not-null | accessors=get,init
+  IsSentence: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncMatchDto
   BookId: System.Guid | nullability=not-null | accessors=get,init

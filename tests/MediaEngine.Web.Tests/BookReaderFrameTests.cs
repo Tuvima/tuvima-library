@@ -110,7 +110,30 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
     }
 
     [Fact]
-    public void ListeningPreviewUsesTheMatchedFileAndItsChapter()
+    public void SentenceWinsOnlyDuringItsVerifiedTimeAndPauseIsSingleUse()
+    {
+        var passage = new ReadingSyncMatchDto(Asset, Guid.NewGuid(), Guid.NewGuid(), new(1, 0, 19, 90000, 106000, 20, 1));
+        var sentence = passage with { Anchor = new(1, 6, 13, 92500, 99500, 8, 123) { IsSentence = true } };
+        ReadingSyncMatchDto? At(double seconds) => ReadingSyncTransfer.Near([passage, sentence], passage.AudioId, seconds);
+        Assert.Equal(passage, At(92.49));
+        Assert.Equal(sentence, At(92.5));
+        Assert.Equal(passage, At(99.5));
+        var transfer = new ReadingSyncTransfer();
+        transfer.Offer(ActiveId, sentence, 97.123);
+        Assert.Equal(sentence, transfer.Take(ActiveId, Asset, out var position));
+        Assert.Equal(97.123, position);
+        Assert.Null(transfer.Take(ActiveId, Asset, out position));
+        Assert.Null(position);
+        transfer.Offer(ActiveId, sentence, 97.123);
+        Assert.Null(transfer.Take(Guid.NewGuid(), Asset, out position));
+        Assert.Null(position);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ListeningPreviewUsesTheMatchedFileAndItsChapter(bool returning, bool selecting)
     {
         var audio = Guid.NewGuid();
         var work = Guid.NewGuid();
@@ -127,10 +150,35 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
         };
         _module.Setup<BookReader.PageLocation>("syncLocation").SetResult(new(Cfi, 1));
         _module.Setup<string>("syncDestination", _ => true).SetResult(Cfi);
+        if (selecting)
+        {
+            _matches[0] = _matches[0] with { Anchor = _matches[0].Anchor with { IsSentence = true } };
+        }
+        if (returning)
+        {
+            var transfer = new ReadingSyncTransfer();
+            transfer.Offer(ActiveId, _matches[0], 98.25);
+            Services.AddSingleton(transfer);
+        }
         var cut = Open();
+        if (selecting)
+        {
+            await cut.InvokeAsync(() => cut.Instance.OnSelection(Cfi, "selected words", 100, 120, 60, 20));
+            Assert.Contains("Listen from this sentence", cut.Markup);
+            await cut.InvokeAsync(() => cut.Instance.OnSelectionCleared());
+            Assert.DoesNotContain("Listen from this sentence", cut.Markup);
+            return;
+        }
+        if (returning)
+        {
+            cut.FindAll("button").Single(b => b.TextContent.Contains("Open passage from")).Click();
+        }
         cut.Find(".rf-tools button[aria-label='Contents']").Click();
-        Assert.Contains("Continue listening · 1:32 · Chapter 2", cut.Markup);
-        Assert.DoesNotContain(_module.Invocations, call => call.Identifier == "goTo");
+        Assert.Contains(returning ? "Continue listening · 1:38 · Chapter 2" : "Continue listening · 1:32 · Chapter 2", cut.Markup);
+        if (!returning)
+        {
+            Assert.DoesNotContain(_module.Invocations, call => call.Identifier == "goTo");
+        }
     }
 
     private Task UsePhoneAsync() => _device.InitialiseAsync(new DeviceContextSnapshot("mobile", "phone", true));

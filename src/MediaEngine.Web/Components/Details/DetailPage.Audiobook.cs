@@ -331,10 +331,10 @@ public partial class DetailPage
     private static bool IsCompletedChapter(MediaGroupingItemViewModel item) =>
         item.ProgressPercent is >= 99.5;
 
-    internal static ListenQueueItem? MatchedAudio(DetailPageViewModel model, ReadingSyncMatchDto match)
+    internal static ListenQueueItem? MatchedAudio(DetailPageViewModel model, ReadingSyncMatchDto match, double? position = null)
     {
         var tracks = AudiobookTracks(model);
-        var seconds = match.Anchor.StartMs / 1000d;
+        var seconds = position ?? match.Anchor.StartMs / 1000d;
         var track = tracks.Where(t => Guid.TryParse(t.AssetId, out var id) && id == match.AudioId &&
                 (t.StartSeconds ?? 0) <= seconds && (t.EndSeconds is null || t.EndSeconds > seconds))
             .MaxBy(t => t.StartSeconds ?? 0);

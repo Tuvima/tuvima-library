@@ -11,6 +11,7 @@ internal interface IWhisperExecutionBackend : IAsyncDisposable
         string modelPath,
         string language,
         bool translate,
+        bool wordTiming,
         string wavFilePath,
         CancellationToken cancellationToken);
 
@@ -33,12 +34,18 @@ internal sealed class WhisperExecutionBackend(AiSettings settings) : IWhisperExe
         string modelPath,
         string language,
         bool translate,
+        bool wordTiming,
         string wavFilePath,
         CancellationToken cancellationToken)
     {
         var factory = await GetOrLoadFactoryAsync(modelPath, cancellationToken).ConfigureAwait(false);
         var builder = factory.CreateBuilder().WithLanguage(language)
             .WithThreads(Math.Clamp(Environment.ProcessorCount - settings.ReservedCpuCores, 1, 2));
+        if (wordTiming)
+        {
+            builder = builder.WithTokenTimestamps().WithMaxSegmentLength(1).SplitOnWord();
+        }
+
         if (translate)
         {
             builder = builder.WithTranslate();

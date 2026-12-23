@@ -1076,7 +1076,7 @@ export function syncLocation() {
     return here ? { cfi: here.cfi, spine: here.section?.current ?? -1 } : null;
 }
 
-export async function syncDestination(anchor, cfi, onPage) {
+export async function syncDestination(anchor, cfi, onPage, selection = null) {
     const state = session;
     const here = state?.view?.lastLocation;
     if (!here || !cfi || cfi !== here.cfi) return null;
@@ -1092,9 +1092,48 @@ export async function syncDestination(anchor, cfi, onPage) {
     if (onPage) {
         const visible = state.view.lastLocation.range;
         const point = state.view.resolveCFI(target)?.anchor(visible.startContainer.ownerDocument);
-        if (!point || !visible.isPointInRange(point.startContainer, point.startOffset)) return null;
+        if (!point) return null;
+        if (selection) {
+            if (!anchor.isSentence || state.selection?.cfi !== selection) return null;
+            const shown = visible.startContainer.ownerDocument;
+            const selected = state.view.resolveCFI(selection)?.anchor(shown);
+            const sentence = sentenceRange(state, doc, anchor, shown);
+            if (!selected || !sentence || selected.collapsed ||
+                !sentence.isPointInRange(selected.startContainer, selected.startOffset) ||
+                !sentence.isPointInRange(selected.endContainer, selected.endOffset)) return null;
+        } else if (!visible.isPointInRange(point.startContainer, point.startOffset)) return null;
     }
     return target;
+}
+
+function sentenceRange(state, doc, anchor, shown) {
+    const source = locatePassage(doc, anchor, true);
+    if (!source) return null;
+    const target = state.view.getCFI(anchor.spineIndex, source);
+    return state.view.resolveCFI(target)?.anchor(shown);
+}
+
+// A transient highlight in the book frame. Never change the text, selection or saved annotations.
+export async function flashSentence(anchor, cfi) {
+    const state = session;
+    if (!anchor.isSentence || !state?.view || state.view.lastLocation?.cfi !== cfi) return;
+    const doc = await state.book.sections[anchor.spineIndex]?.createDocument?.();
+    if (!doc || state !== session || state.disposed || state.view.lastLocation?.cfi !== cfi) return;
+    const shown = state.view.lastLocation.range.startContainer.ownerDocument;
+    const win = shown.defaultView;
+    if (!win?.CSS?.highlights || !win.Highlight) return;
+    const range = sentenceRange(state, doc, anchor, shown);
+    if (!range || range.collapsed) return;
+    const style = shown.createElement('style');
+    style.textContent = '::highlight(tuvima-sentence) { background-color: rgba(204, 158, 255, .48); }';
+    shown.head.append(style);
+    const mark = new win.Highlight(range);
+    const registry = win.CSS.highlights;
+    registry.set('tuvima-sentence', mark);
+    setTimeout(() => {
+        if (registry.get('tuvima-sentence') === mark) registry.delete('tuvima-sentence');
+        style.remove();
+    }, 3500);
 }
 
 export function next() { return session?.view?.next(); }

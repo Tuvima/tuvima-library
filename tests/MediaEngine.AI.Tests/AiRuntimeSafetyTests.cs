@@ -574,6 +574,7 @@ public sealed class AiRuntimeSafetyTests
             string modelPath,
             string language,
             bool translate,
+            bool wordTiming,
             string wavFilePath,
             CancellationToken cancellationToken)
         {
