@@ -14,7 +14,7 @@ internal sealed record WorldItem(Guid Id, string Kind, string Name, Guid Continu
 // WP12 must project individual fields with their own use grants. There is no media or free-form prompt slot.
 internal sealed record WorldSource(Guid Id, Guid Work, Guid Edition, Guid Continuity, DraftField Field,
     string Statement, DateTimeOffset Expires, bool Local, bool External, bool Public, bool Display,
-    bool Retain, bool Independent, Guid? Subject = null, string? Target = null, string? Value = null)
+    bool Retain, bool Independent, Guid? Subject = null, string? Target = null, string? Value = null, Guid? AuthorityRoot = null, bool AutomaticField = false)
 {
     public override string ToString() => "World source";
 }
@@ -208,7 +208,7 @@ internal static class DraftContract
                         Require(reference.StartsWith("new", StringComparison.Ordinal) && reference.Length is > 3 and <= 9 &&
                             reference.Skip(3).All(char.IsAsciiDigit) && !entries.ContainsKey(reference));
                         kind = Get("kind");
-                        Require(kind is "ship" or "character" or "place" or "organization" or "object");
+                        Require(WorldVocabulary.FromV1(kind) != null);
                         value = name = Get("name");
                     }
                     else

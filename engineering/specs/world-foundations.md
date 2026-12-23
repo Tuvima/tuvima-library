@@ -2,7 +2,7 @@
 
 [Visual walkthrough](../design/mockups/world-foundations.html) · [Decisions](#decisions-for-review) · [Alignment](#world-builder-alignment) · [Implementation sequence](#what-can-ship-when) · [Enrichment](world-drafts-m8a.md) · [Scope examples](world-scope-and-continuity.md)
 
-**Status** · Proposed design and offline study. The [World Builder plan](universe-detail-and-phone-companion.md) owns editing, identity, evidence, artwork and publication. This document makes decisions testable before live integration. No new runtime, migration, public API, provider or image service.
+**Status** · D1–D5 accepted for the isolated F1–F4 rehearsal. [Implementation and limits](#implementation-and-limits) · [Verification gates](#verification). The [World Builder plan](universe-detail-and-phone-companion.md) owns editing, identity, evidence, artwork and publication. This document makes decisions testable before live integration. No new runtime, migration, public API, provider or image service.
 
 ## Product walkthrough
 
@@ -125,7 +125,22 @@ Use the WP10 assertion and WP13 vocabulary. Each predicate declares permitted en
 | F4 | Pure artwork ranking and fallback tests with fake asset descriptors, responsive studies and keyboard review | WP2/3/11 governed images, Dashboard components, crop variants, live asset permissions, actual phone and assistive technology checks |
 | Integration | Replay the existing M8A fake-provider harness against a versioned candidate contract, retain v1 behavior and verify rejection without a fallback | M8B starts with one authorized private work and reversible save. Scheduling, public exchange and model qualification are separate gates |
 
-**Recommended first implementation PR** contains only F1 registry fixtures, schemas, compatibility cases and rejection tests in the existing test area. Follow with F2 and F3 as pure functions over snapshots, then F4 ranking. Keep production registration off. Use the existing enrichment area and shared owner-approved contracts. No independent store, second editor, provider connection, image fetch or new service. “Can implement” is a proposal. None of these production tasks is started here.
+## Implementation and limits
+
+The isolated [enrichment components](../../src/MediaEngine.Application/Enrichment/WorldDrafts) exercise the four decisions about data and images plus D5 focused paths. The existing browser study still runs standalone. No applications register these types or expose them as live endpoints.
+
+| Area | Executable now | Deliberately deferred |
+|---|---|---|
+| [Vocabulary](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldVocabulary.cs) | Candidate v2 classification envelope, English and French sample labels, controlled types, parent and replacement validation, v1 input mapping | Published vocabulary, translations beyond the sample, private terms, final provider schema negotiation |
+| [Identity](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldIdentities.cs) | Single-account snapshot, typed authority and verified role matching, alias candidates, late IDs, revision-checked redirects and splits | Durable compare-and-swap, multiple accounts, approved counterpart and visitor bridges, remapping user edits made after a merge |
+| [Relationships](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldConnections.cs) | Typed sample predicates, role aliases, period qualifiers, independently checked evidence and placement, reverse labels, family subset, bounded paths | Real grants, language-specific claims, synchronized reader progress and live Companion answers |
+| [Artwork](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldArtwork.cs) | Selection and width limits over synthetic descriptors with permission, edition, reveal, portrayal, preference and relationship checks | Real image lookup, cropping, asset delivery, authorization, cache invalidation and Dashboard rendering |
+
+The trusted caller supplies authorized entry IDs and eligible context, approved source roots, visibility boundaries and artwork metadata. Recreate the projection when any input changes. A position is comparable only inside one edition. The simulation does not infer a position. Redirects are applied at read time so original references survive splitting. A proposed merge still needs transaction-time conflict review.
+
+[Automatic filling](../../src/MediaEngine.Application/Enrichment/WorldDrafts/DraftAutomation.cs) now requires two distinct trusted upstream authority roots. Existing inputs default to ineligible. An adapter must separately mark an approved nonsensitive structured field. Provider text cannot select these flags. The fake-provider replay treats a v1 ship as unresolved until a separate type decision makes it a valid crew target. A v2 envelope is an internal fixture only.
+
+Run [foundation tests](../../tests/MediaEngine.Api.Tests/WorldFoundationTests.cs), [policy tests](../../tests/MediaEngine.Api.Tests/WorldFoundationPolicyTests.cs) and [M8A simulations](../../tests/MediaEngine.Api.Tests/WorldDraftProviderTests.cs) after building with `dotnet test tests/MediaEngine.Api.Tests --no-build -m:1 --filter "FullyQualifiedName~WorldFoundation|FullyQualifiedName~WorldDraft"`. No live inference is needed.
 
 ## Verification gates
 
@@ -138,4 +153,4 @@ Use the WP10 assertion and WP13 vocabulary. Each predicate declares permitted en
 
 ## Completion summary
 
-One identity leads to one recognizable entry in its context. One sourced fact powers both ends of a link. Only permitted facts and pictures shape a reader’s page. The proposal and visual rehearsal are ready for review. Implement the isolated foundations after the decisions above, then connect one real private title when World Builder can safely save and undo it.
+One identity leads to one recognizable entry in its context. One sourced fact powers both ends of a link. Only permitted facts and pictures shape a reader’s page. F1–F4 now run against synthetic snapshots. The live product remains unchanged. Connect one real private title only after World Builder can safely save and undo it.

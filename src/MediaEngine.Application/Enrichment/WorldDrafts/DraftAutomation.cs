@@ -64,11 +64,32 @@ internal sealed class DraftAutomation(LibraryDraftPolicy policy)
         return true;
     }
 
-    public bool MayFill(DraftProposal row, DraftPacket packet, bool empty, bool locked, DateTimeOffset now) =>
-        !_stop.IsCancellationRequested && policy.Mode == DraftMode.Verified && packet.Scope.Shared &&
-        packet.Scope.Profile == policy.Administrator && packet.Scope.Library == policy.Library &&
-        packet.Scope.PolicyRevision == policy.Revision && empty && !locked && row.Supported &&
-        row.Field == DraftField.Entry && packet.Evidence.Values.Any(e => row.Evidence.Contains(e.Id) &&
-            e.Independent && e.Expires > now && e.Subject != null && e.Target == row.Value &&
-            packet.Items.Values.Any(i => i.Id == e.Subject && i.Authority != null && i.Kind == row.Kind));
+    // AuthorityRoot is the upstream authority, assigned by the trusted source adapter.
+    // Multiple citations, mirrors and generated summaries of a single source count once.
+    public bool MayFill(DraftProposal row, DraftPacket packet, bool empty, bool locked, DateTimeOffset now)
+    {
+        var scope = packet.Scope;
+        if (_stop.IsCancellationRequested || !StoryAccount.From(scope).Valid || policy.Mode != DraftMode.Verified || !scope.Shared ||
+            scope.Profile != policy.Administrator || scope.Library != policy.Library ||
+            scope.PolicyRevision != policy.Revision || !empty || locked || !row.Supported ||
+            row.Field != DraftField.Entry || WorldVocabulary.FromV1(row.Kind) is not { LegacyLabel: null })
+        {
+            return false;
+        }
+
+        var evidence = packet.Evidence.Values.Where(e => row.Evidence.Contains(e.Id)).ToArray();
+        if (evidence.Length != row.Evidence.Length || evidence.Length < 2 ||
+            evidence.Select(e => e.Id).Distinct().Count() != evidence.Length ||
+            evidence.Any(e => e.Field != row.Field || e.Work != scope.Work || e.Edition != scope.Edition ||
+                e.Continuity != scope.Continuity || !e.Independent || !e.AutomaticField || !e.Public || !e.Display || !e.Retain ||
+                e.Expires <= now || e.Target != row.Value || e.Value != row.Kind ||
+                e.AuthorityRoot is null || e.AuthorityRoot == Guid.Empty || e.Subject != evidence[0].Subject))
+        {
+            return false;
+        }
+
+        return evidence.Select(e => e.AuthorityRoot).Distinct().Count() >= 2 &&
+            packet.Items.Values.Any(i => i.Id == evidence[0].Subject && i.Continuity == scope.Continuity &&
+                !string.IsNullOrWhiteSpace(i.Authority) && i.Kind == row.Kind && i.Name == row.Value);
+    }
 }
