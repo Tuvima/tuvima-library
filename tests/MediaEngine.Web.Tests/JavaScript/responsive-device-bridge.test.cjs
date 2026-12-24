@@ -25,7 +25,7 @@ function createBrowser(initialWidth = 1024) {
     const windowListeners = new Map();
     const mediaListeners = new Map();
     const resizeObservers = [];
-    const documentElement = { clientWidth: initialWidth };
+    const documentElement = { clientWidth: initialWidth, setAttribute(name, value) { this[name] = value; } };
     const mediaQuery = {
         addEventListener(type, handler) { mediaListeners.set(type, handler); },
         removeEventListener(type, handler) { if (mediaListeners.get(type) === handler) mediaListeners.delete(type); },
@@ -45,6 +45,7 @@ function createBrowser(initialWidth = 1024) {
     }
     const window = {
         innerWidth: initialWidth,
+        location: { search: "" },
         visualViewport,
         ResizeObserver: MockResizeObserver,
         getComputedStyle: () => ({ getPropertyValue: () => '840px' }),
@@ -57,7 +58,7 @@ function createBrowser(initialWidth = 1024) {
     };
     const document = { documentElement };
     Object.defineProperty(mediaQuery, 'matches', { get: () => window.innerWidth <= 840 });
-    const context = { window, document, Promise, Number, Math, setTimeout, clearTimeout };
+    const context = { window, document, navigator: { userAgent: "Desktop" }, URLSearchParams, Promise, Number, Math, setTimeout, clearTimeout };
     vm.runInNewContext(responsiveBridgeSource, context, { filename: 'app.js:responsive-bridge' });
     return { window, documentElement, mediaQuery, resizeObservers, visualViewportListeners };
 }
@@ -223,13 +224,14 @@ test('MainLayout owns and registers the viewport observer before awaiting device
     const register = mainLayout.indexOf('registerDeviceClassObserver", startupToken, _dotNetRef, _deviceObserverOwner');
     const initialize = mainLayout.indexOf('var deviceInitialization = DeviceContext.InitialiseAsync(detectedDevice);');
     const awaitInitialize = mainLayout.indexOf('await deviceInitialization;');
-    const unregister = mainLayout.indexOf('unregisterDeviceClassObserver", _deviceObserverOwner');
+    const unregister = mainLayout.lastIndexOf('unregisterDeviceClassObserver", _deviceObserverOwner');
     const observeDock = mainLayout.indexOf('playbackTools.observeDock", startupToken, _audioDockRef, _deviceObserverOwner');
-    const disconnectDock = mainLayout.indexOf('playbackTools.disconnectDock", _deviceObserverOwner');
-    const authorityWait = mainLayout.indexOf('await _authorityRefreshTask;');
+    const disconnectDock = mainLayout.lastIndexOf('playbackTools.disconnectDock", _deviceObserverOwner');
+    const cancel = mainLayout.indexOf('_authorityRefreshCancellation.Cancel();');
+    const dispose = mainLayout.indexOf('_authorityRefreshCancellation.Dispose();');
 
     assert.ok(initialize >= 0 && initialize < register && register < observeDock && observeDock < awaitInitialize);
-    assert.ok(unregister >= 0 && disconnectDock > unregister && authorityWait > disconnectDock);
+    assert.ok(cancel >= 0 && unregister > cancel && disconnectDock > unregister && dispose > disconnectDock);
     assert.match(mainLayout, /private readonly string _deviceObserverOwner = Guid\.NewGuid\(\)\.ToString\("N"\);/);
 });
 
@@ -308,4 +310,37 @@ test('a popup opened before publication requests and then reads the fresh opener
 
     assert.deepEqual(popupNotifications, [parentState]);
     assert.equal(popupSync.getLatestState('state-key'), parentState);
+});
+
+test('Listen uses phone presentation at 320 and 390 pixels and desktop at 1280', () => {
+    for (const width of [320, 390, 1280]) {
+        const browser = createBrowser(width);
+        browser.window.tuvimaResponsive.registerDeviceClassObserver({ invokeMethodAsync: async () => {} });
+        assert.equal(browser.documentElement['data-form-factor'], width === 1280 ? 'desktop' : 'phone');
+        browser.window.tuvimaResponsive.unregisterDeviceClassObserver();
+    }
+});
+
+test('music preloads one local successor, releases the previous source and respects data saver', () => {
+    const sources = [];
+    const navigator = { connection: { saveData: false } };
+    const window = { listenPlayback: {} };
+    class Audio {
+        constructor() { sources.push(this); }
+        removeAttribute() { this.src = null; }
+        load() {}
+    }
+    const start = playbackJs.indexOf('// The browser owns decoding');
+    assert.ok(start > 0);
+    vm.runInNewContext(playbackJs.slice(start), { window, navigator, Audio });
+    const sound = window.listenPlayback.musicSound;
+    const path = '/engine-stream/12345678-1234-1234-1234-123456789abc';
+    const owner = {};
+    sound(owner, true, -6, -3, true, path);
+    assert.equal(sources[0].src, path);
+    sound(owner, true, null, null, false, 'https://external.invalid' + path);
+    assert.equal(sources[0].src, null);
+    navigator.connection.saveData = true;
+    sound(owner, true, null, null, false, path);
+    assert.equal(sources.length, 1);
 });
