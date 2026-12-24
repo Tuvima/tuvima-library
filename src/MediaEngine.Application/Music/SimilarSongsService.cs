@@ -1,3 +1,4 @@
+using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Music;
 
@@ -30,10 +31,16 @@ public sealed class SimilarSongsService(
     SongFingerprintIndex index,
     SongFactsReadRepository facts,
     SongAnalysisService analysis,
-    MusicRadioConfigurationProvider configuration)
+    MusicRadioConfigurationProvider configuration) : ISongRanking
 {
     public const int DefaultCount = 20;
     public const int MaxCount = 50;
+
+    public async Task<IReadOnlyList<Guid>> RankAsync(Guid seed, int count, IReadOnlySet<Guid> allowed, CancellationToken ct)
+    {
+        var result = await GetAsync(seed, count, allowed, ct).ConfigureAwait(false);
+        return result?.Items.Select(item => item.WorkId).ToList() ?? [];
+    }
 
     /// <summary>Null when the seed is not a song the caller may see.</summary>
     public async Task<SimilarSongsResult?> GetAsync(

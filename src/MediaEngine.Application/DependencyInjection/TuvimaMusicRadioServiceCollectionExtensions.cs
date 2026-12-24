@@ -1,5 +1,6 @@
 using MediaEngine.Application.Collections;
 using MediaEngine.Application.Music;
+using MediaEngine.Domain.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -23,6 +24,7 @@ public static class TuvimaMusicRadioServiceCollectionExtensions
         services.AddHostedService<SongAnalysisHostedService>();
 
         services.AddSingleton<SimilarSongsService>();
+        services.AddSingleton<ISongRanking>(provider => provider.GetRequiredService<SimilarSongsService>());
         services.AddSingleton<RunningRadios>();
         services.AddSingleton<RadioService>();
         services.AddSingleton<CueSheetService>();

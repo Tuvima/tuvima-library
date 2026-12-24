@@ -1267,7 +1267,7 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
         builder.Services.AddSingleton<SongFingerprintIndex>();
         builder.Services.AddSingleton<SongAnalysisService>();
         builder.Services.AddSingleton(new MusicRadioConfigurationProvider((Func<string?>)(() => null)));
-        builder.Services.AddSingleton<SimilarSongsService>();
+        builder.Services.AddSingleton<ISongRanking, SimilarSongsService>();
         builder.Services.AddScoped<DisplayComposerService>();
         var app = builder.Build();
         app.UseAuthentication();

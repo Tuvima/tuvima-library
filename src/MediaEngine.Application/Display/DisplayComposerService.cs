@@ -31,7 +31,7 @@ public sealed partial class DisplayComposerService
         IDisplayProjectionReadService readService,
         DisplayCardBuilder cards,
         DisplayShelfBuilder shelves,
-        MediaEngine.Application.Music.SimilarSongsService similarSongs,
+        ISongRanking similarSongs,
         MusicPlayStatsRepository? musicStats = null,
         DisplayFormatReader? formats = null,
         DisplayGridPersonalReader? personal = null,
