@@ -107,6 +107,14 @@
             }
 
             <div class="browse-shell__filter-surface">
+                @if (IsMusicTab)
+                {
+                    <details>
+                        <summary style="min-height:44px;cursor:pointer">Search music by field</summary>
+                        <p>Start the search with a field and a colon. For example, <code>composer:Earth, Wind &amp; Fire</code>.</p>
+                        <p>Genre, Mood, Year, Composer, Label, Release type, Primary, Appearances or Edition (MusicBrainz release ID).</p>
+                    </details>
+                }
                 @if (!UsePhoneSongsHeader)
                 {
                     @* The phone Songs list has its own search in the Songs header (music table spec D21). *@

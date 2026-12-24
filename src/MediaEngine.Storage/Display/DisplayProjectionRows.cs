@@ -54,6 +54,13 @@ public sealed class DisplayWorkRow : IDisplayArtworkRow
     public string? Artist { get; set; }
     public Guid? ArtistPersonId { get; set; }
     public string? ArtistPersonName { get; set; }
+    public string? Composer { get; set; }
+    public string? MusicMood { get; set; }
+    public string? RecordLabel { get; set; }
+    public string? ReleaseType { get; set; }
+    public string? ReleaseGroup { get; set; }
+    public string? ReleaseId { get; set; }
+    public string? AlbumArtist { get; set; }
     public string? Album { get; set; }
     public string? Year { get; set; }
     public string? SeriesEndYear { get; set; }

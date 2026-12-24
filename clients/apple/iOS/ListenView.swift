@@ -117,13 +117,22 @@ struct SongsPane: View {
     @StateObject private var model = SongsModel()
     @State private var text = ""
     @State private var applied = ""
+    @State private var field = "All"
     @State private var sort = SongSort.title
 
     private var source: String { artist ?? ListenLogic.songsSource }
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField(ListenLogic.searchSongs, text: $text)
+            HStack {
+                Menu {
+                    Picker("Search field", selection: $field) {
+                        ForEach(["All", "Genre", "Mood", "Year", "Composer", "Label", "Release type", "Primary", "Appearances", "Edition"], id: \.self) { Text($0) }
+                    }
+                } label: {
+                    Label(field, systemImage: "line.3.horizontal.decrease.circle")
+                }.frame(minHeight: 44).padding(.leading)
+                TextField(ListenLogic.searchSongs, text: $text)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .onSubmit { applied = text }
@@ -131,6 +140,7 @@ struct SongsPane: View {
                 .frame(minHeight: TuvimaTokens.controlHeight)
                 .background(TuvimaTokens.bgSurface, in: RoundedRectangle(cornerRadius: TuvimaTokens.controlRadius))
                 .padding(.horizontal, TuvimaTokens.pageMarginCompact)
+            }
             WrappingChips(items: SongSort.allCases, selected: sort, label: \.label) { sort = $0 }
             let count = ListenLogic.songCountText(model.total)
             if !count.isEmpty {
@@ -155,9 +165,9 @@ struct SongsPane: View {
             try? await Task.sleep(for: .milliseconds(350))
             if !Task.isCancelled { applied = text }
         }
-        .task(id: "\(sort.rawValue)|\(applied)") {
+        .task(id: "\(sort.rawValue)|\(field)|\(applied)") {
             environment.saved.ensureLoaded()
-            model.load(api: environment.api, search: applied, sort: sort, artist: artist)
+            model.load(api: environment.api, search: field == "All" || applied.isEmpty ? applied : "\(field):\(applied)", sort: sort, artist: artist)
         }
     }
 

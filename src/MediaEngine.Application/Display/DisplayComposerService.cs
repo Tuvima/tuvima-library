@@ -377,7 +377,13 @@ public sealed partial class DisplayComposerService
             };
         }
 
-        if (!string.IsNullOrWhiteSpace(search))
+        // Scope first, filter the full set, then build facets and page. Preserve punctuation inside a credit.
+        if (string.Equals(mediaType, "Music", StringComparison.OrdinalIgnoreCase) &&
+            MusicSearch(search) is { } matchMusic)
+        {
+            filtered = filtered.Where(matchMusic);
+        }
+        else if (!string.IsNullOrWhiteSpace(search))
         {
             filtered = filtered.Where(work =>
                 Contains(work.Title, search) ||
@@ -959,7 +965,39 @@ public sealed partial class DisplayComposerService
         return groups;
     }
 
+    private static Func<DisplayWorkRow, bool>? MusicSearch(string? search)
+    {
+        if (search is null || search.IndexOf(':') is not (> 0 and <= 16))
+        {
+            return null;
+        }
+
+        var separator = search.IndexOf(':');
+        var value = search[(separator + 1)..].Trim();
+        if (value.Length == 0)
+        {
+            return null;
+        }
+
+        return search[..separator].Trim().ToLowerInvariant() switch
+        {
+            "genre" => row => Contains(row.Genre, value),
+            "mood" => row => Contains(row.MusicMood, value) || Contains(row.Vibe, value),
+            "year" => row => row.Year == value,
+            "composer" => row => Contains(row.Composer, value),
+            "label" => row => Contains(row.RecordLabel, value),
+            "release type" => row => Contains(row.ReleaseType, value),
+            "edition" => row => string.Equals(row.ReleaseId, value, StringComparison.OrdinalIgnoreCase),
+            "appearances" => row => Contains(row.Artist, value) &&
+                !string.IsNullOrWhiteSpace(row.AlbumArtist) && !Contains(row.AlbumArtist, value),
+            "primary" => row => Contains(StringHelpers.FirstNonBlank(row.AlbumArtist, row.Artist), value),
+            _ => null,
+        };
+    }
+
     private static string AlbumIdentity(DisplayWorkRow work) =>
+        !string.IsNullOrWhiteSpace(work.ReleaseGroup) ? $"group|{work.ReleaseGroup}" :
+        !string.IsNullOrWhiteSpace(work.AlbumArtist) ? $"{work.Album?.Trim()}|{work.AlbumArtist.Trim()}" :
         $"{work.Album?.Trim()}|{LeadArtist(StringHelpers.FirstNonBlank(work.Artist, work.Author))}";
 
     private static string LeadArtist(string? artist)

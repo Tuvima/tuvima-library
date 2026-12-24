@@ -197,12 +197,29 @@ internal fun SongsPane(client: TuvimaClient, play: (PlayRequest) -> Unit, artist
             applied = text
         }
     }
-    LaunchedEffect(controller, applied, sort) { controller.reload(applied, sort) }
+    var field by remember { mutableStateOf("All") }
+    var menu by remember { mutableStateOf(false) }
+    LaunchedEffect(controller, applied, sort, field) {
+        controller.reload(if (field == "All" || applied.isBlank()) applied else "$field:$applied", sort)
+    }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
+            leadingIcon = {
+                androidx.compose.foundation.layout.Box {
+                    TextButton(onClick = { menu = true }) { Text(field) }
+                    androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        listOf("All", "Genre", "Mood", "Year", "Composer", "Label", "Release type", "Primary", "Appearances", "Edition").forEach { name ->
+                            androidx.compose.material3.DropdownMenuItem(text = { Text(name) }, onClick = {
+                                field = name
+                                menu = false
+                            })
+                        }
+                    }
+                }
+            },
             placeholder = { Text(ListenLogic.SEARCH_SONGS) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

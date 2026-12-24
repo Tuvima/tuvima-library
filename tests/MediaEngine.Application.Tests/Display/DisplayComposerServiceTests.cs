@@ -58,6 +58,33 @@ public sealed class DisplayComposerServiceTests
         Assert.Equal(new[] { 1995, 2024, 0 }, ascending.Timeline!.Select(p => p.Year));
     }
 
+    [Theory]
+    [InlineData("genre:Jazz")]
+    [InlineData("mood:Upbeat")]
+    [InlineData("year:1998")]
+    [InlineData("composer:Earth, Wind & Fire")]
+    [InlineData("label:Blue")]
+    [InlineData("release type:EP")]
+    [InlineData("appearances:AC/DC")]
+    [InlineData("primary:Various Artists")]
+    [InlineData("edition:edition-one")]
+    public async Task MusicFieldSearchAppliesBeforePaging(string query)
+    {
+        var song = Work(Guid.NewGuid(), "Music", "Z", artist: "AC/DC", year: "1998");
+        song.Genre = "Jazz";
+        song.MusicMood = "Upbeat";
+        song.Composer = "Earth, Wind & Fire";
+        song.RecordLabel = "Blue";
+        song.ReleaseType = "EP";
+        song.AlbumArtist = "Various Artists";
+        song.ReleaseId = "edition-one";
+        var service = CreateComposer(new StubDisplayProjectionRepository([
+            Work(Guid.NewGuid(), "Music", "A", year: "2010"), song], []));
+        var result = await service.BuildBrowseAsync("listen", "Music", "songs", query, 0, 1);
+        Assert.Equal(1, result.TotalCount);
+        Assert.Equal("Z", Assert.Single(result.Catalog).Title);
+    }
+
     [Fact]
     public async Task Timeline_CountsAlbumsAndShowsRatherThanTracksAndEpisodes()
     {
