@@ -116,8 +116,9 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
                    (SELECT count(*) FROM reading_sync_pairs WHERE duration_ms=0),
                    count(*), count(result_json),
                    count(*) FILTER (WHERE result_json <> '[]'),
-                   count(*) FILTER (WHERE result_json IS NULL AND priority=3),
-                   (SELECT count(*) FROM reading_sync_pairs WHERE retry_at>unixepoch())
+                   count(*) FILTER (WHERE result_json IS NULL AND priority>=3),
+                   (SELECT count(*) FROM reading_sync_pairs WHERE retry_at>unixepoch()) +
+                   count(*) FILTER (WHERE result_json IS NULL AND retry_at>unixepoch())
             FROM reading_sync_windows
             """);
     }
@@ -134,19 +135,54 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
     {
         using var db = database.CreateConnection();
         return db.QueryFirstOrDefault<SyncTask>("""
+            WITH turns AS (
+                SELECT book_id, count(*) AS completed, count(*) FILTER (WHERE result_json <> '[]') AS hits,
+                       count(*) FILTER (WHERE priority >= 4) AS deep
+                FROM reading_sync_windows WHERE result_json IS NOT NULL GROUP BY book_id
+            )
             SELECT p.book_id BookId, p.audio_id AudioId, p.revision Revision, p.duration_ms DurationMs,
                    b.file_path_root BookPath, a.file_path_root AudioPath,
                    CASE WHEN p.duration_ms=0 THEN i.metadata_json END Inspection,
                    COALESCE(w.start_ms,0) StartMs, COALESCE(w.priority,1) Priority
             FROM reading_sync_pairs p
             JOIN media_assets b ON b.id=p.book_id JOIN media_assets a ON a.id=p.audio_id
+            LEFT JOIN turns t ON t.book_id=p.book_id
             LEFT JOIN playback_inspection_cache i ON i.asset_id=a.id AND i.source_hash=a.content_hash
             LEFT JOIN reading_sync_windows w ON w.book_id=p.book_id AND w.audio_id=p.audio_id AND w.result_json IS NULL
             WHERE p.retry_at<=unixepoch() AND (p.duration_ms=0 OR
                 (@speech AND w.priority<=@maxPriority AND w.retry_at<=unixepoch()))
-            ORDER BY Priority, p.duration_ms, p.book_id, p.audio_id, StartMs LIMIT 1
-            """, new { speech, maxPriority = bulk ? 3 : 2 });
+            -- Count turns across all recordings of a book. Give each new title up to
+            -- three attempts at a first passage before returning to normal rounds.
+            ORDER BY CASE WHEN w.priority=0 THEN 0 WHEN p.duration_ms=0 THEN 1
+                          WHEN COALESCE(t.hits,0)=0 AND COALESCE(t.completed,0)<3 AND w.priority<=2 THEN 2
+                          ELSE 2+w.priority END,
+                     CASE WHEN w.priority>=4 THEN COALESCE(t.deep,0) ELSE COALESCE(t.completed,0) END,
+                     p.book_id, CASE WHEN p.duration_ms<60000 THEN 1 ELSE 0 END,
+                     CASE WHEN t.hits=0 AND w.start_ms=25000 THEN 0 ELSE 1 END,
+                     w.priority, a.file_path_root, StartMs LIMIT 1
+            """, new { speech, maxPriority = bulk ? 4 : 2 });
     }
+
+    // Once the planned checks drain, bisect the largest remaining sampling gap
+    // per book. Include misses as boundaries so silence cannot loop forever.
+    // This also extends previously completed caches without discarding matches.
+    public Task<bool> ExpandAsync(CancellationToken ct) =>
+        database.ExecuteWriteAsync<bool>((db, tx, _) => db.Execute("""
+            WITH gaps AS (
+                SELECT w.book_id, w.audio_id, w.start_ms,
+                       lead(w.start_ms,1,p.duration_ms) OVER (
+                           PARTITION BY w.book_id,w.audio_id ORDER BY w.start_ms) - w.start_ms AS width
+                FROM reading_sync_windows w JOIN reading_sync_pairs p USING(book_id,audio_id)
+                WHERE p.duration_ms>0
+            ), ranked AS (
+                SELECT *, row_number() OVER (PARTITION BY book_id ORDER BY width DESC,audio_id,start_ms) AS turn
+                FROM gaps WHERE width>60000
+            )
+            INSERT OR IGNORE INTO reading_sync_windows(book_id,audio_id,start_ms,priority)
+            SELECT book_id,audio_id,start_ms+width/2,4 FROM ranked r
+            WHERE turn=1 AND NOT EXISTS (
+                SELECT 1 FROM reading_sync_windows w WHERE w.book_id=r.book_id AND w.result_json IS NULL)
+            """, transaction: tx) > 0, ct);
 
     public Task SeedAsync(SyncTask task, long duration, IEnumerable<SyncWindow> windows, CancellationToken ct) =>
         database.ExecuteWriteAsync((db, tx, _) =>
@@ -170,9 +206,14 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
         {
             if (result == null)
             {
-                db.Execute("""
+                // A failed excerpt must not block a different position in the same file.
+                db.Execute(task.DurationMs == 0 ? """
                     UPDATE reading_sync_pairs SET retry_at=unixepoch()+900
                     WHERE book_id=@BookId AND audio_id=@AudioId AND revision=@Revision
+                    """ : """
+                    UPDATE reading_sync_windows SET retry_at=unixepoch()+900
+                    WHERE book_id=@BookId AND audio_id=@AudioId AND start_ms=@StartMs AND result_json IS NULL
+                      AND EXISTS (SELECT 1 FROM reading_sync_pairs WHERE book_id=@BookId AND audio_id=@AudioId AND revision=@Revision)
                     """, task, tx);
                 return;
             }
@@ -231,16 +272,27 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
             """, new { book, audio }).AsList();
     }
 
+    private static long WindowStart(long position) => Math.Max(0, position / 8000 * 8000 - 4000);
+
+    public bool Pending(Guid book, Guid audio, long position)
+    {
+        using var db = database.CreateConnection();
+        return db.ExecuteScalar<bool>("""
+            SELECT EXISTS(SELECT 1 FROM reading_sync_windows
+                WHERE book_id=@book AND audio_id=@audio AND start_ms=@start AND result_json IS NULL)
+            """, new { book, audio, start = WindowStart(position) });
+    }
+
     public Task<bool> RequestAsync(Guid book, Guid audio, long position, CancellationToken ct) =>
         database.ExecuteWriteAsync<bool>((db, tx, _) =>
         {
-            var start = Math.Max(0, position / 8000 * 8000 - 4000);
+            var start = WindowStart(position);
             var queued = db.Execute("""
                 INSERT INTO reading_sync_windows(book_id,audio_id,start_ms,priority)
                 SELECT book_id,audio_id,@start,0 FROM reading_sync_pairs
                 WHERE book_id=@book AND audio_id=@audio AND @position>=0 AND @position<duration_ms
                   AND (SELECT count(*) FROM reading_sync_windows WHERE book_id=@book AND audio_id=@audio AND priority=0 AND result_json IS NULL)<8
-                ON CONFLICT(book_id,audio_id,start_ms) DO UPDATE SET priority=0 WHERE result_json IS NULL
+                ON CONFLICT(book_id,audio_id,start_ms) DO UPDATE SET priority=0,retry_at=CASE WHEN priority=0 THEN retry_at ELSE 0 END WHERE result_json IS NULL
                 """, new { book, audio, position, start }, tx) != 0;
             if (queued)
             {

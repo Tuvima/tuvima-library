@@ -19311,6 +19311,10 @@
   <data name="Cq_Remove" xml:space="preserve"><value>Revoke for {0}</value></data>
   <data name="Cq_Grant" xml:space="preserve"><value>Allow for {0}</value></data>
   <data name="ReadingSync_Sentence" xml:space="preserve"><value>Listen from this sentence</value></data>
+  <data name="ReadingSync_FindBook" xml:space="preserve"><value>Find this passage in the ebook</value></data>
+  <data name="ReadingSync_FindAudio" xml:space="preserve"><value>Find this page in the audiobook</value></data>
+  <data name="ReadingSync_CheckingPassage" xml:space="preserve"><value>Checking this passage…</value></data>
+  <data name="ReadingSync_NoPassage" xml:space="preserve"><value>No verified passage here yet. Try again later.</value></data>
   <data name="ReadingSync_Read" xml:space="preserve"><value>Continue reading · Preview {0}</value></data>
   <data name="ReadingSync_Open" xml:space="preserve"><value>Open passage from {0}</value></data>
   <data name="ReadingSync_Listen" xml:space="preserve"><value>Continue listening · {0} · {1}</value></data>
@@ -19322,7 +19326,7 @@
   <data name="SyncAdmin_Privacy" xml:space="preserve"><value>Check short audiobook samples against paired EPUBs on this server. Library saves matched locations without keeping transcripts.</value></data>
   <data name="SyncAdmin_PackFirst" xml:space="preserve"><value>Enable the optional Whisper pack above to check new passages. Existing matches stay available.</value></data>
   <data name="SyncAdmin_Schedule" xml:space="preserve"><value>Only check speech during maintenance · {0}</value></data>
-  <data name="SyncAdmin_Priority" xml:space="preserve"><value>Times use the server clock. Otherwise, regular checks run when resources allow and deeper searches wait for maintenance. Video conversion takes priority.</value></data>
+  <data name="SyncAdmin_Priority" xml:space="preserve"><value>Times use the server clock. Books take turns. Requested passages go first when resources allow. Maintenance fills remaining gaps in rounds, so the sample count can grow. Video conversion takes priority.</value></data>
   <data name="SyncAdmin_Samples" xml:space="preserve"><value>Samples checked · {0:N0} of {1:N0}</value></data>
   <data name="SyncAdmin_Counts" xml:space="preserve"><value>Paired audio files · {0:N0}   ·   Matched samples · {1:N0}</value></data>
   <data name="SyncAdmin_Unprepared" xml:space="preserve"><value> · Awaiting preparation · {0:N0}</value></data>

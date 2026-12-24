@@ -49,6 +49,65 @@ public partial class BookReader
     private int _previewGeneration;
     private bool _switching;
 
+    private (Guid Audio, long Position, string Cfi)? _pageSearch;
+    private CancellationTokenSource? _searchStop;
+
+    private void CancelPageSearch()
+    {
+        _pageSearch = null;
+        _searchStop?.Cancel();
+        _searchStop = null;
+    }
+
+    private async Task FindNarrationAsync()
+    {
+        if (_pageSearch is not { } search || _searchStop is not null || _module is null)
+        {
+            return;
+        }
+        var profile = PreferencesAccessor.ActiveProfileId;
+        var generation = _previewGeneration;
+        using var stop = new CancellationTokenSource();
+        _searchStop = stop;
+        try
+        {
+            if (profile is null || (await _module.InvokeAsync<PageLocation?>("syncLocation"))?.Cfi != search.Cfi ||
+                stop.IsCancellationRequested)
+            {
+                return;
+            }
+            var ready = await ReadingSyncTransfer.CheckAsync(Api, AssetId, search.Audio, search.Position, stop.Token);
+            if (stop.IsCancellationRequested || profile != PreferencesAccessor.ActiveProfileId ||
+                (await _module.InvokeAsync<PageLocation?>("syncLocation"))?.Cfi != search.Cfi ||
+                generation != _previewGeneration)
+            {
+                return;
+            }
+            if (ready)
+            {
+                await PreviewSwitchAsync(generation);
+            }
+            if (!stop.IsCancellationRequested && _syncPreview is null)
+            {
+                ShowNotice(L["ReadingSync_NoPassage"]);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JSException)
+        {
+            if (!stop.IsCancellationRequested)
+            {
+                ShowNotice(L["ReadingSync_NoPassage"]);
+            }
+        }
+        finally
+        {
+            if (_searchStop == stop)
+            {
+                _searchStop = null;
+            }
+        }
+    }
+
     private async Task PreviewSwitchAsync(int generation, string? selection = null)
     {
         var requested = _requested;
@@ -124,6 +183,15 @@ public partial class BookReader
                 return;
             }
             _syncPreview = preview;
+            if (preview is null && requested is null && candidates.Length >= 2)
+            {
+                var word = await _module.InvokeAsync<int>("syncPageWord", here.Cfi);
+                if (ReadingSyncTransfer.Estimate(candidates, word) is { } estimate &&
+                    (await Api.GetReadingSyncTargetAsync(estimate.Audio, null))?.BookId == AssetId && StillOpen())
+                {
+                    _pageSearch = (estimate.Audio, estimate.Position, here.Cfi);
+                }
+            }
             if (requested is not null && preview is null)
             {
                 ShowNotice(L["ReadingSync_Changed"]);

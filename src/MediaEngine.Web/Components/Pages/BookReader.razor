@@ -82,6 +82,12 @@
                     @L[preview.Audio is null ? "ReadingSync_Open" : "ReadingSync_Listen", PlaybackSeekRail.Time(preview.Position), preview.Audio?.Subtitle ?? ""]
                 </AppButton>
             }
+            else if (_pageSearch is not null)
+            {
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_searchStop is not null)" OnClick="FindNarrationAsync">
+                    @L[_searchStop is null ? "ReadingSync_FindAudio" : "ReadingSync_CheckingPassage"]
+                </AppButton>
+            }
             @if (_undoCfi is not null)
             {
                 <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="UndoSwitchAsync">@L["ReadingSync_Undo"]</AppButton>
@@ -978,6 +984,7 @@
         }
 
         _panel = panel;
+        CancelPageSearch();
         var generation = ++_previewGeneration;
         _syncPreview = null;
         _focusSearch = panel == "search";
@@ -992,6 +999,7 @@
 
     private async Task ClosePanelAsync()
     {
+        CancelPageSearch();
         ++_previewGeneration;
         _syncPreview = null;
         _panel = null;
@@ -1426,6 +1434,7 @@
 
         // From here an open that is still in flight must not start a new save timer.
         _disposing = true;
+        CancelPageSearch();
         Orchestrator.OnLibraryItemsRemoved -= OnLibraryItemsRemoved;
 
         if (_saveTimer is { } timer)

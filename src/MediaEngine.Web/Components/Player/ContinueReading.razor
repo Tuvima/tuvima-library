@@ -20,6 +20,18 @@
         </AppButton>
     </div>
 }
+else if (_book is not null && !(_player?.CreateSnapshot() ?? Snapshot).IsPlaying)
+{
+    <div class="reading-preview">
+        <AppButton FullWidth="true" ButtonStyle="AppButtonStyle.Outlined" Disabled="_busy" OnClick="FindAsync">
+            @L[_busy ? "ReadingSync_CheckingPassage" : "ReadingSync_FindBook"]
+        </AppButton>
+        @if (_miss && !_busy)
+        {
+            <p role="status">@L["ReadingSync_NoPassage"]</p>
+        }
+    </div>
+}
 @if (_failed && !_busy)
 {
     <p role="status">@L["ReadingSync_Changed"]</p>
@@ -33,7 +45,9 @@
     [Parameter, EditorRequired] public ReadingSyncTransfer Transfer { get; set; } = null!;
 
     private ReadingSyncMatchDto[] _matches = [];
-    private bool _busy, _failed, _disposed;
+    private bool _busy, _failed, _disposed, _miss;
+    private Guid? _book;
+    private readonly CancellationTokenSource _lifetime = new();
     private PlaybackSessionController? _player;
     private ReadingSyncMatchDto? _displayed;
     private double Position => _player?.CurrentItem?.AssetId == Audio ? _player.CurrentTimeSeconds : Snapshot.CurrentTimeSeconds;
@@ -42,10 +56,48 @@
     protected override async Task OnInitializedAsync()
     {
         _matches = await Api.GetReadingSyncMatchesAsync(Audio);
-        if (!_disposed && _matches.Length > 0 && Services.GetService(typeof(PlaybackSessionController)) is PlaybackSessionController player)
+        try
+        {
+            if (!_disposed) _book = (await Api.GetReadingSyncTargetAsync(Audio, null, _lifetime.Token))?.BookId;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { }
+        if (!_disposed && (_book is not null || _matches.Length > 0) && Services.GetService(typeof(PlaybackSessionController)) is PlaybackSessionController player)
         {
             _player = player;
             player.AudiobookPositionChanged += OnPositionChanged;
+        }
+    }
+
+    private async Task FindAsync()
+    {
+        var shown = _player?.CreateSnapshot() ?? Snapshot;
+        if (_busy || _book is not Guid book || shown.IsPlaying || shown.ProfileId != Profile ||
+            shown.Queue.ElementAtOrDefault(shown.CurrentIndex)?.AssetId != Audio) return;
+        var position = (long)(Position * 1000);
+        _busy = _miss = true;
+        _failed = false;
+        try
+        {
+            // A sample may start with silence or match only after the pause.
+            // Try one earlier bucket, never move the listener forward.
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var at = position - attempt * 8000;
+                if (at < 0 || !await ReadingSyncTransfer.CheckAsync(Api, book, Audio, at, _lifetime.Token) || _disposed) return;
+                var matches = await Api.GetReadingSyncMatchesAsync(Audio, _lifetime.Token);
+                var latest = _player?.CreateSnapshot() ?? Snapshot;
+                if (_disposed || latest.ProfileId != Profile || latest.IsPlaying ||
+                    latest.Queue.ElementAtOrDefault(latest.CurrentIndex)?.AssetId != Audio ||
+                    Math.Abs(Position * 1000 - position) >= 1000) return;
+                _matches = matches;
+                _miss = Current is null;
+                if (!_miss) break;
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { }
+        finally
+        {
+            _busy = false;
         }
     }
 
@@ -99,6 +151,8 @@
     public void Dispose()
     {
         _disposed = true;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
         if (_player is not null) _player.AudiobookPositionChanged -= OnPositionChanged;
     }
 }

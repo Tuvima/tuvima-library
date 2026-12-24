@@ -67,6 +67,7 @@ public sealed class ReadingSyncWorker(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var reconcile = DateTimeOffset.MinValue;
+        var nextGapScan = DateTimeOffset.MinValue;
         await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken).ConfigureAwait(false);
         var delay = TimeSpan.Zero;
         while (!stoppingToken.IsCancellationRequested)
@@ -94,6 +95,18 @@ public sealed class ReadingSyncWorker(
                 bool InWindow() => ReadingSyncSchedule.InWindow(window, TimeOnly.FromDateTime(DateTime.Now));
                 var bulk = InWindow();
                 job = store.Next(sync.MayCheck(bulk), bulk);
+                // Queue the next round even outside maintenance so administration
+                // can show scheduled work. Only run it inside the window.
+                if (job == null && sync.Ready && DateTimeOffset.UtcNow >= nextGapScan)
+                {
+                    var added = await store.ExpandAsync(stoppingToken).ConfigureAwait(false);
+                    if (added && bulk)
+                    {
+                        job = store.Next(true, true);
+                    }
+                    // Do not rescan the full cache on every idle wake.
+                    nextGapScan = DateTimeOffset.UtcNow.AddMinutes(15);
+                }
                 if (job == null)
                 {
                     sync.End();
@@ -107,7 +120,7 @@ public sealed class ReadingSyncWorker(
                     continue;
                 }
                 bool Suspended() => sync.Paused || (job.DurationMs > 0 &&
-                    (!sync.MayCheck(InWindow()) || (job.Priority == 3 && !InWindow())));
+                    (!sync.MayCheck(InWindow()) || (job.Priority >= 3 && !InWindow())));
                 if (Suspended())
                 {
                     continue;
@@ -126,6 +139,7 @@ public sealed class ReadingSyncWorker(
                     }
                 }
                 await work.ConfigureAwait(false);
+                nextGapScan = DateTimeOffset.MinValue;
                 delay = TimeSpan.FromMilliseconds(250);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
