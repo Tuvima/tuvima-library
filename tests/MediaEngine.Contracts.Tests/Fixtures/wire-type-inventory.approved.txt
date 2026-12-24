@@ -11452,6 +11452,8 @@
   MatchedWords: System.Int32 | json=matchedWords | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   WordCheck: System.UInt32 | json=wordCheck | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   IsSentence: System.Boolean | json=isSentence | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ContextBefore: System.Int32 | json=contextBefore | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ContextCheck: System.UInt32? | json=contextCheck | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Playback.ReadingSyncMatchDto
   kind=class | converter=default | number-handling=default | unmapped=default

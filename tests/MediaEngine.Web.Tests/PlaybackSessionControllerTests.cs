@@ -16,6 +16,18 @@ namespace MediaEngine.Web.Tests;
 public sealed class PlaybackSessionControllerTests
 {
     [Fact]
+    public async Task PausingAnAudiobookRetainsTheFractionalPositionBetweenTicks()
+    {
+        var service = new PlaybackSessionController(null!, null!);
+        await service.PlayAudiobookAsync(CreateAudiobookItem("Recording", "stream://recording"));
+        service.UpdateTransportState(currentTimeSeconds: 12, isPlaying: true);
+        service.UpdateTransportState(currentTimeSeconds: 12.4, isPlaying: true);
+        Assert.Equal(12, service.CurrentTimeSeconds);
+        service.UpdateTransportState(currentTimeSeconds: 12.625, isPlaying: false);
+        Assert.Equal(12.625, service.CurrentTimeSeconds);
+    }
+
+    [Fact]
     public async Task AudiobookAdvancesToNextOriginalFileAndChapterSelectionUsesItsAsset()
     {
         var first = Guid.NewGuid(); var second = Guid.NewGuid();

@@ -19311,6 +19311,8 @@
   <data name="Cq_Remove" xml:space="preserve"><value>Revoke for {0}</value></data>
   <data name="Cq_Grant" xml:space="preserve"><value>Allow for {0}</value></data>
   <data name="ReadingSync_Sentence" xml:space="preserve"><value>Listen from this sentence</value></data>
+  <data name="ReadingSync_Refine" xml:space="preserve"><value>Find a closer match</value></data>
+  <data name="ReadingSync_FindSentence" xml:space="preserve"><value>Find this sentence in the audiobook</value></data>
   <data name="ReadingSync_FindBook" xml:space="preserve"><value>Find this passage in the ebook</value></data>
   <data name="ReadingSync_FindAudio" xml:space="preserve"><value>Find this page in the audiobook</value></data>
   <data name="ReadingSync_CheckingPassage" xml:space="preserve"><value>Checking this passage…</value></data>

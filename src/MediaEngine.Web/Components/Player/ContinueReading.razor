@@ -20,13 +20,13 @@
         </AppButton>
     </div>
 }
-else if (_book is not null && !(_player?.CreateSnapshot() ?? Snapshot).IsPlaying)
+@if (_book is not null && _displayed?.Anchor.IsSentence != true && _checkedSecond != (long)Position && !(_player?.CreateSnapshot() ?? Snapshot).IsPlaying)
 {
     <div class="reading-preview">
         <AppButton FullWidth="true" ButtonStyle="AppButtonStyle.Outlined" Disabled="_busy" OnClick="FindAsync">
-            @L[_busy ? "ReadingSync_CheckingPassage" : "ReadingSync_FindBook"]
+            @L[_busy ? "ReadingSync_CheckingPassage" : _displayed is null ? "ReadingSync_FindBook" : "ReadingSync_Refine"]
         </AppButton>
-        @if (_miss && !_busy)
+        @if (_miss && !_busy && _displayed is null)
         {
             <p role="status">@L["ReadingSync_NoPassage"]</p>
         }
@@ -46,6 +46,7 @@ else if (_book is not null && !(_player?.CreateSnapshot() ?? Snapshot).IsPlaying
 
     private ReadingSyncMatchDto[] _matches = [];
     private bool _busy, _failed, _disposed, _miss;
+    private long? _checkedSecond;
     private Guid? _book;
     private readonly CancellationTokenSource _lifetime = new();
     private PlaybackSessionController? _player;
@@ -83,16 +84,20 @@ else if (_book is not null && !(_player?.CreateSnapshot() ?? Snapshot).IsPlaying
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 var at = position - attempt * 8000;
-                if (at < 0 || !await ReadingSyncTransfer.CheckAsync(Api, book, Audio, at, _lifetime.Token) || _disposed) return;
-                var matches = await Api.GetReadingSyncMatchesAsync(Audio, _lifetime.Token);
+                if (at < 0 || _disposed) return;
+                var ready = await ReadingSyncTransfer.CheckAsync(Api, book, Audio, at, _lifetime.Token);
+                if (_disposed) return;
+                var matches = ready ? await Api.GetReadingSyncMatchesAsync(Audio, _lifetime.Token) : _matches;
                 var latest = _player?.CreateSnapshot() ?? Snapshot;
-                if (_disposed || latest.ProfileId != Profile || latest.IsPlaying ||
+                if (_disposed || latest.ProfileId != Profile || latest.IsPlaying || latest.QueueRevision != shown.QueueRevision ||
+                    latest.PlaybackRequestVersion != shown.PlaybackRequestVersion ||
                     latest.Queue.ElementAtOrDefault(latest.CurrentIndex)?.AssetId != Audio ||
                     Math.Abs(Position * 1000 - position) >= 1000) return;
                 _matches = matches;
                 _miss = Current is null;
-                if (!_miss) break;
+                if (Current is { } found && (found.Anchor.IsSentence || position - found.Anchor.StartMs < 1000)) break;
             }
+            if (!_miss) _checkedSecond = position / 1000;
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { }
         finally
