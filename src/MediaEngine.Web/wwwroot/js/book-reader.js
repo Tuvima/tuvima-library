@@ -758,11 +758,6 @@ export async function open(host, url, options, dotNet) {
             }
         }
         if (!restored) await view.init({ lastLocation: null, showTextStart: false });
-        // Closing the phone player changes the reader viewport while Foliate
-        // restores a word. Do not offer a switch against the temporary page.
-        if (restored && document.visibilityState === 'visible') {
-            await settleReadingPosition(state);
-        }
 
         stats.openMs = Math.round(performance.now() - started);
         return {
@@ -1076,21 +1071,6 @@ function notify(state, method, ...args) {
 
 import { locatePassage } from './reading-sync.js';
 
-async function settleReadingPosition(state) {
-    let previous = state.view.lastLocation?.cfi;
-    let stable = 0;
-    for (let frame = 0; frame < 10 && stable < 2; frame++) {
-        await new Promise(resolve => {
-            const timeout = setTimeout(resolve, 80);
-            requestAnimationFrame(() => { clearTimeout(timeout); resolve(); });
-        });
-        if (state.disposed || session !== state) return;
-        const current = state.view.lastLocation?.cfi;
-        stable = current && current === previous ? stable + 1 : 0;
-        previous = current;
-    }
-}
-
 export function syncLocation() {
     const here = session?.view?.lastLocation;
     return here ? { cfi: here.cfi, spine: here.section?.current ?? -1 } : null;
@@ -1099,13 +1079,16 @@ export function syncLocation() {
 export async function syncDestination(anchor, cfi, onPage, selection = null) {
     const state = session;
     const here = state?.view?.lastLocation;
-    if (!here || !cfi || cfi !== here.cfi) return null;
+    // Audio supplies its own verified word anchor. Repagination while closing
+    // the player can change the visible page without changing that destination.
+    // Page and selection requests still require the original visible range.
+    if (!here || !cfi || (onPage && cfi !== here.cfi) || (selection && !onPage)) return null;
     const index = anchor.spineIndex;
     if (onPage && index !== here.section?.current) return null;
     // The live paginator injects styles into the head. Count only in the source
     // document, then resolve its CFI in the displayed document to test visibility.
     const doc = await state.book.sections[index]?.createDocument?.();
-    if (!doc || session !== state || state.disposed || cfi !== state.view.lastLocation?.cfi) return null;
+    if (!doc || session !== state || state.disposed || (onPage && cfi !== state.view.lastLocation?.cfi)) return null;
     const range = locatePassage(doc, anchor);
     if (!range) return null;
     const target = state.view.getCFI(index, range);
