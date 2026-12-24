@@ -120,6 +120,15 @@ struct SongsPane: View {
     @State private var field = "All"
     @State private var sort = SongSort.title
 
+    init(artist: String?, edition: UUID? = nil) {
+        self.artist = artist
+        if let edition {
+            _field = State(initialValue: "Edition")
+            _text = State(initialValue: edition.uuidString)
+            _applied = State(initialValue: edition.uuidString)
+        }
+    }
+
     private var source: String { artist ?? ListenLogic.songsSource }
 
     var body: some View {
@@ -358,7 +367,10 @@ private struct AlbumsPane: View {
                                 if !editions.isEmpty {
                                     Menu("Editions") {
                                         ForEach(Array(editions.enumerated()), id: \.offset) { _, action in
-                                            if let id = action.workId {
+                                            if let url = action.webUrl, url.contains("q=edition%3A"),
+                                               let release = UUID(uuidString: String(url.suffix(36))) {
+                                                NavigationLink(action.label) { SongsPane(artist: nil, edition: release) }
+                                            } else if let id = action.workId {
                                                 NavigationLink(action.label, value: DetailRoute(entityType: "musicAlbum", id: id))
                                             }
                                         }

@@ -29,14 +29,14 @@
             @foreach (var pair in review.Copies)
             {
                 <details>
-                    <summary>@Name(pair.First) · @Name(pair.Second) · @L["MusicTags_" + (pair.Decision ?? "unresolved")]</summary>
-                    <small>@L["MusicTags_" + pair.Evidence]</small>
+                    <summary>@Name(pair.First) · @Name(pair.Second) · @Caption((pair.Decision ?? "unresolved"))</summary>
+                    <small>@Caption(pair.Evidence)</small>
                     @if (review.CanClassify)
                     {
                         <div class="music-tags__actions">
                             @foreach (var action in Choices)
                             {
-                                <AppButton Label="@L["MusicTags_" + action].Value" ButtonStyle="AppButtonStyle.Text"
+                                <AppButton Label="@Caption(action)" ButtonStyle="AppButtonStyle.Text"
                                            Disabled="@(_busy || action == pair.Decision || (action == "clear" && pair.Decision is null))"
                                            OnClick="@(() => Decide(pair, action))" />
                             }
@@ -67,7 +67,7 @@
                     }
                     else if (file.Blocked is { } reason)
                     {
-                        <small>@L["MusicTags_" + reason]</small>
+                        <small>@Caption(reason)</small>
                     }
                     <RecordingCandidates />
                     @if (file.Fields.Count > 0)
@@ -80,7 +80,7 @@
                                     @foreach (var field in file.Fields)
                                     {
                                         <tr>
-                                            <th scope="row">@field.Key.Replace('_', ' ')<small>@L["MusicTags_" + (field.State == "keep" ? "same" : field.State)]</small></th>
+                                            <th scope="row">@field.Key.Replace('_', ' ')<small>@Caption((field.State == "keep" ? "same" : field.State))</small></th>
                                             <td>@(field.Current ?? "—")</td>
                                             <td>@(field.Proposed ?? "—")</td>
                                         </tr>
@@ -105,6 +105,27 @@
 </section>
 
 @code {
+    private string Caption(string? value) => value switch
+    {
+        "keep" => L["MusicTags_keep"].Value,
+        "alternate" => L["MusicTags_alternate"].Value,
+        "ignore" => L["MusicTags_ignore"].Value,
+        "clear" => L["MusicTags_clear"].Value,
+        "recording" => L["MusicTags_recording"].Value,
+        "isrc" => L["MusicTags_isrc"].Value,
+        "protected" => L["MusicTags_protected"].Value,
+        "unavailable" => L["MusicTags_unavailable"].Value,
+        "disabled" => L["MusicTags_disabled"].Value,
+        "unchanged" => L["MusicTags_unchanged"].Value,
+        "locked" => L["MusicTags_locked"].Value,
+        "unsupported" => L["MusicTags_unsupported"].Value,
+        "excluded" => L["MusicTags_excluded"].Value,
+        "conflict" => L["MusicTags_conflict"].Value,
+        "change" => L["MusicTags_change"].Value,
+        "same" => L["MusicTags_same"].Value,
+        _ => L["MusicTags_unresolved"].Value,
+    };
+
     [Parameter, EditorRequired] public Guid WorkId { get; set; }
     [Parameter] public bool Pending { get; set; }
 

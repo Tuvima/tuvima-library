@@ -58,11 +58,13 @@ public sealed class DisplayComposerServiceTests
         Assert.Equal(new[] { 1995, 2024, 0 }, ascending.Timeline!.Select(p => p.Year));
     }
 
-    [Fact]
-    public async Task MusicEditionsKeepSeparateAlbumRoutesWithinOneReleaseGroup()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MusicEditionsKeepSeparateAlbumRoutesWithinOneReleaseGroup(bool sharedRoot)
     {
         var first = Work(Guid.NewGuid(), "Music", "Song", artist: "AC/DC", album: "Live", rootWorkId: Guid.NewGuid());
-        var second = Work(Guid.NewGuid(), "Music", "Song", artist: "AC/DC", album: "Live", rootWorkId: Guid.NewGuid());
+        var second = Work(Guid.NewGuid(), "Music", "Song", artist: "AC/DC", album: "Live", rootWorkId: sharedRoot ? first.RootWorkId : Guid.NewGuid());
         first.ReleaseGroup = second.ReleaseGroup = Guid.NewGuid().ToString();
         first.ReleaseId = Guid.NewGuid().ToString();
         second.ReleaseId = Guid.NewGuid().ToString();
@@ -73,6 +75,11 @@ public sealed class DisplayComposerServiceTests
         Assert.Equal(2, links.Select(link => link.WebUrl).Distinct().Count());
         Assert.Contains(links, link => link.WorkId == first.RootWorkId);
         Assert.Contains(links, link => link.WorkId == second.RootWorkId);
+        if (sharedRoot)
+        {
+            Assert.Contains(links, link => link.WebUrl == $"/listen/music?browse=songs&q=edition%3A{first.ReleaseId}");
+            Assert.Contains(links, link => link.WebUrl == $"/listen/music?browse=songs&q=edition%3A{second.ReleaseId}");
+        }
     }
 
     [Theory]

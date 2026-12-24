@@ -1034,7 +1034,7 @@ public sealed partial class DisplayComposerService
         }
 
         var end = artist.Length;
-        foreach (var separator in new[] { ";", ",", " feat.", " feat ", " ft.", " ft ", " featuring ", " & ", " x ", " with " })
+        foreach (var separator in new[] { ";", " feat.", " feat ", " ft.", " ft ", " featuring ", " x ", " with " })
         {
             var index = artist.IndexOf(separator, StringComparison.OrdinalIgnoreCase);
             if (index > 0 && index < end)
@@ -1247,13 +1247,17 @@ public sealed partial class DisplayComposerService
             .Select(group => group.First()).OrderBy(row => row.Year).ThenBy(row => row.ReleaseId).ToList();
         if (editions.Count > 1)
         {
+            var rootCounts = editions.CountBy(row => row.RootWorkId == Guid.Empty ? row.WorkId : row.RootWorkId)
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
             foreach (var edition in editions)
             {
                 var root = edition.RootWorkId == Guid.Empty ? edition.WorkId : edition.RootWorkId;
+                var editionRoute = rootCounts[root] > 1
+                    ? $"/listen/music?browse=songs&q=edition%3A{Guid.Parse(edition.ReleaseId!):D}"
+                    : $"/details/musicalbum/{root:D}?context=listen";
                 var label = string.Join(" · ", new[] { edition.Year, edition.RecordLabel, edition.ReleaseId![..8] }
                     .Where(value => !string.IsNullOrWhiteSpace(value)));
-                actions.Add(new DisplayActionDto("albumEdition", label, root, edition.AssetId, edition.CollectionId,
-                    $"/details/musicalbum/{root:D}?context=listen"));
+                actions.Add(new DisplayActionDto("albumEdition", label, root, edition.AssetId, edition.CollectionId, editionRoute));
             }
         }
 

@@ -78,7 +78,7 @@ internal fun ListenScreen(
         if (tab == ListenTab.Songs) MusicResumeBar(client)
         when (tab) {
             ListenTab.Songs -> SongsPane(client, play, artist = null)
-            ListenTab.Albums -> AlbumsPane(client, openCard)
+            ListenTab.Albums -> AlbumsPane(client, openCard, play)
             ListenTab.Artists -> ArtistsPane(client, openArtist)
             ListenTab.Audiobooks -> BrowseGrid(client, "listen", LaneTab("Audiobooks", "Audiobooks"), openCard)
             ListenTab.Playlists -> PlaylistsPane(client, openPlaylist)
@@ -179,14 +179,14 @@ internal class SongsController(
 }
 
 @Composable
-internal fun SongsPane(client: TuvimaClient, play: (PlayRequest) -> Unit, artist: String?) {
+internal fun SongsPane(client: TuvimaClient, play: (PlayRequest) -> Unit, artist: String?, edition: String? = null) {
     val scope = rememberCoroutineScope()
     val controller = remember(client, artist) { SongsController(client, scope, artist) }
     val audio = (LocalContext.current.applicationContext as TuvimaMobileApplication).audio
     val source = artist ?: SONGS_SOURCE
     val saved = LocalSavedItems.current
-    var text by remember { mutableStateOf("") }
-    var applied by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(edition.orEmpty()) }
+    var applied by remember { mutableStateOf(edition.orEmpty()) }
     var sort by remember { mutableStateOf(SongSort.Title) }
 
     LaunchedEffect(saved) { saved?.ensureLoaded() }
@@ -197,7 +197,7 @@ internal fun SongsPane(client: TuvimaClient, play: (PlayRequest) -> Unit, artist
             applied = text
         }
     }
-    var field by remember { mutableStateOf("All") }
+    var field by remember { mutableStateOf(if (edition == null) "All" else "Edition") }
     var menu by remember { mutableStateOf(false) }
     LaunchedEffect(controller, applied, sort, field) {
         controller.reload(if (field == "All" || applied.isBlank()) applied else "$field:$applied", sort)
@@ -369,7 +369,15 @@ internal class ShelfController(
 }
 
 @Composable
-private fun AlbumsPane(client: TuvimaClient, openCard: (DisplayCard) -> Unit) {
+private fun AlbumsPane(client: TuvimaClient, openCard: (DisplayCard) -> Unit, play: (PlayRequest) -> Unit) {
+    var release by remember(client) { mutableStateOf<String?>(null) }
+    if (release != null) {
+        Column {
+            TextButton(onClick = { release = null }) { Text("Back to albums") }
+            SongsPane(client, play, null, release)
+        }
+        return
+    }
     val scope = rememberCoroutineScope()
     val shelf = remember(client) { ShelfController(client, scope, ListenLogic.SHELF_ALBUMS) }
     LaunchedEffect(shelf) { shelf.loadMore() }
@@ -399,7 +407,9 @@ private fun AlbumsPane(client: TuvimaClient, openCard: (DisplayCard) -> Unit) {
                             editions.forEach { edition ->
                                 androidx.compose.material3.DropdownMenuItem(text = { Text(edition.label) }, onClick = {
                                     show = false
-                                    openCard(card.copy(id = requireNotNull(edition.workId), workId = edition.workId,
+                                    val filter = edition.webUrl?.substringAfter("q=edition%3A", "")
+                                    if (filter?.length == 36) release = filter
+                                    else openCard(card.copy(id = requireNotNull(edition.workId), workId = edition.workId,
                                         assetId = edition.assetId, collectionId = edition.collectionId,
                                         actions = listOf(edition.copy(type = "playAlbum"))))
                                 })

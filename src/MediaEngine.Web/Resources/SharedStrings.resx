@@ -19482,7 +19482,7 @@
   <data name="MusicTags_None" xml:space="preserve"><value>Clear selection</value></data>
   <data name="SoundTrial_Start" xml:space="preserve"><value>Compare two mixes</value></data>
   <data name="SoundTrial_Unavailable" xml:space="preserve"><value>No distinct mixes are ready for this song yet.</value></data>
-  <data name="SoundTrial_Explain" xml:space="preserve"><value>Listen to both mixes from the same song, then pick a favorite. Playing a mix replaces the queue. Your choice stays in this window.</value></data>
+  <data name="SoundTrial_Explain" xml:space="preserve"><value>Listen to both mixes from the same song, then choose the one you prefer. Playing a mix replaces the queue. Your choice stays in this window.</value></data>
   <data name="SoundTrial_PlayA" xml:space="preserve"><value>Play mix A</value></data>
   <data name="SoundTrial_PlayB" xml:space="preserve"><value>Play mix B</value></data>
   <data name="SoundTrial_PreferA" xml:space="preserve"><value>I prefer A</value></data>
