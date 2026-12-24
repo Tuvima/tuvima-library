@@ -107,7 +107,7 @@ public sealed class ReadingSyncTests
             Assert.Null(sync.Target(background.AudioId, visible, 32000));
             var request = store.Next(true, false)!;
             Assert.Equal(0, request.Priority);
-            Assert.Equal(28000, request.StartMs);
+            Assert.Equal(30000, request.StartMs);
             await store.FinishAsync(request, "[]", ct);
             Assert.False(store.Pending(background.BookId, background.AudioId, 32000));
             Assert.False(await store.RequestAsync(background.BookId, background.AudioId, 32000, ct));
@@ -152,6 +152,22 @@ public sealed class ReadingSyncTests
         Assert.Equal(10300, hit.StartMs);
         Assert.Equal(14300, hit.EndMs);
         Assert.Equal(3203308822u, hit.WordCheck);
+    }
+
+    [Fact]
+    public void FocusedCheckRecoversShortDialogueBeyondARecognitionError()
+    {
+        const string text = "The light by the window had gone out. Suddenly they ran outside. Stay here. Nobody saw them leave.";
+        var index = new ReadingSyncIndex([text]);
+        var words = text.Replace("Suddenly", "Eventually", StringComparison.Ordinal).Split(' ')
+            .Select((word, i) => new TranscriptionSegment { Text = word, StartMs = 250 * i, EndMs = 250 * (i + 1) }).ToArray();
+        var hits = index.Align(words, 10000, focused: true);
+        var dialogue = Assert.Single(hits, hit => hit.FirstWord == 12 && hit.IsSentence);
+        Assert.Equal((13, 13000L, 13500L, 2), (dialogue.LastWord, dialogue.StartMs, dialogue.EndMs, dialogue.ContextBefore));
+        Assert.NotNull(dialogue.ContextCheck);
+        Assert.DoesNotContain(hits, hit => hit.FirstWord <= 8 && hit.LastWord >= 8);
+        Assert.Empty(new ReadingSyncIndex([text, text]).Align(words, 0, focused: true));
+        Assert.Empty(index.Align(words[12..14], 0, focused: true));
     }
 
     [Fact]
@@ -319,7 +335,12 @@ public sealed class ReadingSyncTests
             Assert.Null(store.LatestNarration(Guid.NewGuid(), seed.BookId));
             Visit(seed.BookId, "2026-01-01T12:01:00Z");
             Assert.Null(store.LatestNarration(profile, seed.BookId));
+            Assert.True(await store.RequestAsync(seed.BookId, seed.AudioId, 3000, ct));
+            Assert.True(await store.RequestAsync(seed.BookId, seed.AudioId, 90000, ct));
+            Assert.Equal(0, store.Next(true, false)!.DurationMs);
             await store.SeedAsync(seed, 60000, [new(0, 1), new(32000, 3)], ct);
+            Assert.True(store.Pending(seed.BookId, seed.AudioId, 3000));
+            Assert.False(store.Pending(seed.BookId, seed.AudioId, 90000));
             Assert.Null(store.Next(false, true));
             await store.ReconcileAsync(ct);
             var task = Assert.IsType<SyncTask>(store.Next(true, false));

@@ -1078,7 +1078,7 @@ export function syncLocation() {
 
 // A search hint only. syncDestination must still validate the returned
 // passage against the source document and the current visible page.
-export async function syncPageWord(cfi) {
+export async function syncPageWord(cfi, selection = null) {
     const state = session;
     const here = state?.view?.lastLocation;
     if (!here?.range || here.cfi !== cfi) return -1;
@@ -1086,7 +1086,8 @@ export async function syncPageWord(cfi) {
     // the displayed head that would otherwise shift the count by a page.
     const doc = await state.book.sections[here.section.current]?.createDocument?.();
     if (!doc || session !== state || state.disposed || state.view.lastLocation?.cfi !== cfi) return -1;
-    const page = state.view.resolveCFI(cfi)?.anchor(doc);
+    if (selection && state.selection?.cfi !== selection) return -1;
+    const page = state.view.resolveCFI(selection ?? cfi)?.anchor(doc);
     if (!page) return -1;
     const before = page.cloneRange();
     before.selectNodeContents(doc.documentElement);

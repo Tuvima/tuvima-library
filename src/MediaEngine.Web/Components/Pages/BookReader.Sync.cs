@@ -49,7 +49,7 @@ public partial class BookReader
     private int _previewGeneration;
     private bool _switching;
 
-    private (Guid Audio, long Position, string Cfi)? _pageSearch;
+    private (Guid Audio, long Position, string Cfi, string? Selection)? _pageSearch;
     private CancellationTokenSource? _searchStop;
 
     private void CancelPageSearch()
@@ -71,23 +71,36 @@ public partial class BookReader
         _searchStop = stop;
         try
         {
-            if (profile is null || (await _module.InvokeAsync<PageLocation?>("syncLocation"))?.Cfi != search.Cfi ||
+            if (profile is null || _selection?.Cfi != search.Selection || (await _module.InvokeAsync<PageLocation?>("syncLocation"))?.Cfi != search.Cfi ||
                 stop.IsCancellationRequested)
             {
                 return;
             }
-            var ready = await ReadingSyncTransfer.CheckAsync(Api, AssetId, search.Audio, search.Position, stop.Token);
-            if (stop.IsCancellationRequested || profile != PreferencesAccessor.ActiveProfileId ||
-                (await _module.InvokeAsync<PageLocation?>("syncLocation"))?.Cfi != search.Cfi ||
-                generation != _previewGeneration)
+            for (var attempt = 0; attempt < 2; attempt++)
             {
-                return;
+                var position = search.Position - attempt * 8000;
+                if (position < 0)
+                {
+                    break;
+                }
+                var ready = await ReadingSyncTransfer.CheckAsync(Api, AssetId, search.Audio, position, stop.Token);
+                if (stop.IsCancellationRequested || _selection?.Cfi != search.Selection || profile != PreferencesAccessor.ActiveProfileId ||
+                    (await _module.InvokeAsync<PageLocation?>("syncLocation"))?.Cfi != search.Cfi ||
+                    generation != _previewGeneration)
+                {
+                    return;
+                }
+                if (ready)
+                {
+                    await PreviewSwitchAsync(generation, search.Selection);
+                }
+                if ((search.Selection is null ? _syncPreview : _selectionPreview) is not null)
+                {
+                    break;
+                }
             }
-            if (ready)
-            {
-                await PreviewSwitchAsync(generation);
-            }
-            if (!stop.IsCancellationRequested && _syncPreview is null)
+            if (!stop.IsCancellationRequested && generation == _previewGeneration &&
+                (search.Selection is null ? _syncPreview : _selectionPreview) is null)
             {
                 ShowNotice(L["ReadingSync_NoPassage"]);
             }
@@ -125,7 +138,9 @@ public partial class BookReader
                 return;
             }
             var matches = await Api.GetReadingSyncMatchesAsync(AssetId);
-            var resume = selection is null && here.Cfi == _returnPage && Environment.TickCount64 - _returnedAt < 60000
+            // Closing the player can repaginate the same text. The destination
+            // check below must still locate this exact word on the visible page.
+            var resume = selection is null && Environment.TickCount64 - _returnedAt < 60000
                 ? _returnMatch : null;
             var candidates = requested is null
                 ? matches.Where(m => m.BookId == AssetId && m.Anchor.SpineIndex == here.Spine).Where(m => selection is null || m.Anchor.IsSentence)
@@ -173,6 +188,21 @@ public partial class BookReader
             {
                 return;
             }
+            if (preview is null && requested is null && matches.Length >= 2)
+            {
+                var word = await _module.InvokeAsync<int>("syncPageWord", here.Cfi, selection);
+                var section = matches.Where(m => m.BookId == AssetId && m.Anchor.SpineIndex == here.Spine);
+                if (ReadingSyncTransfer.Estimate(section, word) is { } estimate &&
+                    (await Api.GetReadingSyncTargetAsync(estimate.Audio, null))?.BookId == AssetId &&
+                    StillOpen() && _selection?.Cfi == selection)
+                {
+                    _pageSearch = (estimate.Audio, estimate.Position, here.Cfi, selection);
+                }
+            }
+            if (!StillOpen())
+            {
+                return;
+            }
             if (selection is not null)
             {
                 if (_selection?.Cfi == selection)
@@ -183,15 +213,6 @@ public partial class BookReader
                 return;
             }
             _syncPreview = preview;
-            if (preview is null && requested is null && candidates.Length >= 2)
-            {
-                var word = await _module.InvokeAsync<int>("syncPageWord", here.Cfi);
-                if (ReadingSyncTransfer.Estimate(candidates, word) is { } estimate &&
-                    (await Api.GetReadingSyncTargetAsync(estimate.Audio, null))?.BookId == AssetId && StillOpen())
-                {
-                    _pageSearch = (estimate.Audio, estimate.Position, here.Cfi);
-                }
-            }
             if (requested is not null && preview is null)
             {
                 ShowNotice(L["ReadingSync_Changed"]);
@@ -252,16 +273,18 @@ public partial class BookReader
                 await GoToPlaceAsync(target);
                 if (_module is not null && !_disposed && !_disposing)
                 {
+                    // Reserve the paused time before saving progress. A quick
+                    // return may be requested while that write is still in flight.
+                    _returnMatch = preview.Match;
+                    _returnedAt = Environment.TickCount64;
                     var landed = await _module.InvokeAsync<PageLocation?>("syncLocation");
                     if (landed is not null && await _module.InvokeAsync<string?>("syncDestination",
                         preview.Match.Anchor, landed.Cfi, true) == target)
                     {
-                        _returnMatch = preview.Match;
                         _returnPage = landed.Cfi;
                         _passageCfi = target;
                         _latestCfi = landed.Cfi;
                         await SaveProgressAsync();
-                        _returnedAt = Environment.TickCount64;
                         if (preview.Match.Anchor.IsSentence)
                         {
                             await _module.InvokeVoidAsync("flashSentence", preview.Match.Anchor, landed.Cfi);
@@ -285,6 +308,7 @@ public partial class BookReader
     {
         var cfi = _undoCfi;
         _undoCfi = null;
+        _returnMatch = null;
         await ClosePanelAsync();
         await GoToPlaceAsync(cfi);
     }

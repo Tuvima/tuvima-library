@@ -89,7 +89,7 @@ public sealed class ReadingSyncIndex
     public ReadingSyncAnchorDto? Match(IReadOnlyList<TranscriptionSegment> segments, long start) =>
         Align(segments, start).FirstOrDefault();
 
-    public IReadOnlyList<ReadingSyncAnchorDto> Align(IReadOnlyList<TranscriptionSegment> segments, long start)
+    public IReadOnlyList<ReadingSyncAnchorDto> Align(IReadOnlyList<TranscriptionSegment> segments, long start, bool focused = false)
     {
         var words = segments.SelectMany(s => Words(s.Text).Select(w => (Word: w, Segment: s))).ToArray();
         if (words.Length < 6)
@@ -132,54 +132,90 @@ public sealed class ReadingSyncIndex
             return [];
         }
 
-        // Keep just the longest contiguous chain of matching words. Never bridge gaps or repeated dialogue.
-        var chain = offsetsForBest.Select((v, i) => (v, run: v - i)).GroupBy(x => x.run)
-            .MaxBy(g => g.Count())!;
-        var first = chain.First().v;
-        var last = chain.Last().v + 2;
-        var from = words[first].Segment.StartMs;
-        var to = words[last].Segment.EndMs;
-        if (last - first < 5 || from < 0 || to <= from)
-        {
-            return [];
-        }
-
+        // Background checks keep the longest exact run. A focused check can
+        // also recover independent runs across a name or contraction, but
+        // never joins across a gap or accepts conflicting word placements.
         var result = new List<ReadingSyncAnchorDto>();
-        var sentenceStart = -1;
-        for (var n = first; n <= last; n++)
+        var runs = ranked.Where(x => x.Key == best || (focused && x.Key.Spine == best.Spine && Math.Abs(x.Key.Shift - best.Shift) <= 3))
+            .SelectMany(x => x.Value.Select((v, i) => (v, run: v - i)).GroupBy(p => p.run)
+                .Where(g => g.Count() >= 4)
+                .Select(g => (Left: g.First().v, Right: g.Last().v + 2, x.Key.Shift)))
+            .OrderByDescending(run => run.Right - run.Left)
+            .ToArray();
+        // Preserve the strongest run. One repeated word at a join can
+        // make two runs overlap without invalidating the longer match.
+        var accepted = new List<(int Left, int Right, int Shift)>();
+        foreach (var run in runs.Take(focused ? runs.Length : 1))
         {
-            var word = best.Shift + n;
-            if (word == 0 || _sentenceEnds.Contains((best.Spine, word - 1)))
-            {
-                sentenceStart = n;
-            }
-
-            if (sentenceStart < 0 || !_sentenceEnds.Contains((best.Spine, word)))
+            var (left, right, shift) = run;
+            if (accepted.Any(other =>
+                !(other.Right < left && other.Right + other.Shift < left + shift) &&
+                !(other.Left > right && other.Left + other.Shift > right + shift)))
             {
                 continue;
             }
-
-            // Require a complete sentence with distinct, monotonic word times and
-            // the same minimum evidence as the existing passage verifier.
-            if (n - sentenceStart >= 5 && Timed(sentenceStart, n))
+            var begin = words[left].Segment.StartMs;
+            var end = words[right].Segment.EndMs;
+            if (begin < 0 || end <= begin)
             {
-                result.Add(Anchor(sentenceStart, n, true));
+                continue;
             }
-            sentenceStart = -1;
-        }
-
-        if (!result.Any(a => a.FirstWord == best.Shift + first && a.LastWord == best.Shift + last))
-        {
-            result.Insert(0, Anchor(first, last, false));
+            accepted.Add(run);
+            var insertion = result.Count;
+            for (var i = left; i <= right; i++)
+            {
+                if (i + shift != 0 && !_sentenceEnds.Contains((best.Spine, i + shift - 1)))
+                {
+                    continue;
+                }
+                var j = i;
+                while (j <= right && !_sentenceEnds.Contains((best.Spine, j + shift)))
+                {
+                    j++;
+                }
+                // A verified beginning can still improve the fallback when
+                // the excerpt ends partway through a sentence.
+                // Whisper can assign the initial silence to the first word.
+                // A clipped leading edge needs an earlier check for timing.
+                if (focused && start > 0 && words[i].Segment.StartMs < 100)
+                {
+                    continue;
+                }
+                var complete = j <= right;
+                if (!complete && (!focused || i == left || right - i < 1))
+                {
+                    break;
+                }
+                j = Math.Min(j, right);
+                if ((!focused && j - i < 5) || !Timed(i, j, begin, end))
+                {
+                    continue;
+                }
+                var sentence = Anchor(i, j, complete, shift);
+                if (sentence.MatchedWords < 6)
+                {
+                    var context = Math.Clamp(i - (6 - sentence.MatchedWords) / 2, left, right - 5);
+                    sentence = sentence with
+                    {
+                        ContextBefore = i - context,
+                        ContextCheck = Anchor(context, context + 5, false, shift).WordCheck,
+                    };
+                }
+                result.Add(sentence);
+            }
+            if (result.Count == insertion || result[insertion].FirstWord != left + shift || result[insertion].LastWord != right + shift)
+            {
+                result.Insert(insertion, Anchor(left, right, false, shift));
+            }
         }
         return result;
 
-        bool Timed(int left, int right)
+        bool Timed(int left, int right, long begin, long end)
         {
             for (var i = left; i <= right; i++)
             {
                 var segment = words[i].Segment;
-                if (segment.EndMs <= segment.StartMs || segment.StartMs < from || segment.EndMs > to ||
+                if (segment.EndMs <= segment.StartMs || segment.StartMs < begin || segment.EndMs > end ||
                     (i > 0 && segment.StartMs < words[i - 1].Segment.EndMs) ||
                     (i + 1 < words.Length && segment.EndMs > words[i + 1].Segment.StartMs))
                 {
@@ -189,7 +225,7 @@ public sealed class ReadingSyncIndex
             return true;
         }
 
-        ReadingSyncAnchorDto Anchor(int left, int right, bool sentence)
+        ReadingSyncAnchorDto Anchor(int left, int right, bool sentence, int shift)
         {
             // Same UTF-16 checksum as the reader. Reject offsets that drifted during DOM parsing.
             var check = 2166136261u;
@@ -198,7 +234,7 @@ public sealed class ReadingSyncIndex
                 check = unchecked((check ^ c) * 16777619u);
             }
 
-            return new(best.Spine, best.Shift + left, best.Shift + right, start + words[left].Segment.StartMs,
+            return new(best.Spine, shift + left, shift + right, start + words[left].Segment.StartMs,
                 start + words[right].Segment.EndMs, right - left + 1, check)
             {
                 IsSentence = sentence,

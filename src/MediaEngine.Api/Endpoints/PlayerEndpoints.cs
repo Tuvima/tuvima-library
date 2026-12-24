@@ -81,13 +81,11 @@ public static class PlayerEndpoints
             }
 
             var hits = sync.Read(bookId, audioId).Where(x => x.StartMs <= positionMs && positionMs < x.EndMs).ToArray();
-            if (hits.Length > 0)
+            if (!hits.Any(hit => hit.IsSentence) && await sync.RequestAsync(bookId, audioId, positionMs, ct))
             {
-                return Results.Ok(hits);
+                return Results.Accepted();
             }
-
-            return await sync.RequestAsync(bookId, audioId, positionMs, ct)
-                ? Results.Accepted() : Results.NoContent();
+            return hits.Length > 0 ? Results.Ok(hits) : Results.NoContent();
         })
         .WithName("CheckReadingSyncPosition")
         .WithSummary("Check a file-relative listening position or queue a permitted local check without moving progress.")

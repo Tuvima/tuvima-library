@@ -9,14 +9,22 @@ export function locatePassage(doc, anchor, full = false) {
         }
     }
     const count = anchor.matchedWords;
-    if (count < 6 || count !== anchor.lastWord - anchor.firstWord + 1) return null;
+    if (!Number.isInteger(count) || count < 1 || count !== anchor.lastWord - anchor.firstWord + 1) return null;
+    const before = anchor.contextBefore ?? 0;
+    if (count < 6 && (!Number.isInteger(before) || before < 0 ||
+        before + count > 6 || !Number.isInteger(anchor.contextCheck))) return null;
+    function checksum(start, length) {
+        const text = words.slice(start, start + length).map(w => w.text).join(' ');
+        let check = 2166136261;
+        for (let j = 0; j < text.length; j++) check = Math.imul(check ^ text.charCodeAt(j), 16777619);
+        return check >>> 0;
+    }
     // Small shifts can result from comments and markup. Reject repeated candidates.
     let target = null;
     for (let i = Math.max(0, anchor.firstWord - 32); i <= Math.min(words.length - count, anchor.firstWord + 32); i++) {
-        const text = words.slice(i, i + count).map(w => w.text).join(' ');
-        let check = 2166136261;
-        for (let j = 0; j < text.length; j++) check = Math.imul(check ^ text.charCodeAt(j), 16777619);
-        if ((check >>> 0) !== anchor.wordCheck) continue;
+        if (checksum(i, count) !== anchor.wordCheck) continue;
+        if (count < 6 && (i < before || i - before + 6 > words.length ||
+            checksum(i - before, 6) !== anchor.contextCheck)) continue;
         if (target || !doc.body?.contains(words[i].node) || words[i].node.parentElement.closest('script,style,[hidden]')) return null;
         target = { ...words[i], last: words[i + count - 1] };
     }

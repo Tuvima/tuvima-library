@@ -212,6 +212,12 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
                 return;
             }
 
+            // A listener can arrive while the first probe is still queued.
+            // Drop impossible pre-probe samples before scheduling the decoder.
+            db.Execute("""
+                DELETE FROM reading_sync_windows
+                WHERE book_id=@BookId AND audio_id=@AudioId AND start_ms>=@duration
+                """, new { task.BookId, task.AudioId, duration }, tx);
             db.Execute("""
                 INSERT OR IGNORE INTO reading_sync_windows(book_id,audio_id,start_ms,priority)
                 VALUES (@BookId,@AudioId,@StartMs,@Priority)
@@ -289,7 +295,9 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
             """, new { book, audio }).AsList();
     }
 
-    private static long WindowStart(long position) => Math.Max(0, position / 8000 * 8000 - 4000);
+    // Start 2–6 seconds before the request. An overlapping second check
+    // eight seconds earlier gives long sentences 10–14 seconds of lead-in.
+    private static long WindowStart(long position) => Math.Max(0, position / 4000 * 4000 - 2000);
 
     public bool Pending(Guid book, Guid audio, long position)
     {
@@ -307,7 +315,7 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
             var queued = db.Execute("""
                 INSERT INTO reading_sync_windows(book_id,audio_id,start_ms,priority)
                 SELECT book_id,audio_id,@start,0 FROM reading_sync_pairs
-                WHERE book_id=@book AND audio_id=@audio AND @position>=0 AND @position<duration_ms
+                WHERE book_id=@book AND audio_id=@audio AND @position>=0 AND (duration_ms=0 OR @position<duration_ms)
                   AND (SELECT count(*) FROM reading_sync_windows WHERE book_id=@book AND audio_id=@audio AND priority=0 AND result_json IS NULL)<8
                 ON CONFLICT(book_id,audio_id,start_ms) DO UPDATE SET priority=0,retry_at=CASE WHEN priority=0 THEN retry_at ELSE 0 END WHERE result_json IS NULL
                 """, new { book, audio, position, start }, tx) != 0;
