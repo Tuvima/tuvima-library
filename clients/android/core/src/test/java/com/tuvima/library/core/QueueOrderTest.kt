@@ -8,6 +8,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QueueOrderTest {
+    @Test
+    fun shuffledStartOnSecondCopyKeepsTheFirstCopyInItsOwnPlace() {
+        val same = track(1)
+        val request = PlayQueueRequest(listOf(same, track(2), same, track(3)), startIndex = 2, shuffle = true)
+        val (arranged, positions) = QueueShuffle.arrangedWithPositions(request, Random(7))
+        assertEquals(2, positions.first())
+        assertEquals(listOf(0, 1, 3), positions.drop(1).sorted())
+        assertEquals(positions.map { request.tracks[it] }, arranged.tracks)
+        assertEquals(listOf("s1", "s2", "s3"), positions.drop(1).sorted().map { request.tracks[it].assetId })
+    }
+
     private fun ids(count: Int) = (1..count).map { "s$it" }
 
     private fun track(n: Int) = QueueTrack("s$n", "Song $n")

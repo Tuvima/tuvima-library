@@ -53,7 +53,6 @@ import com.tuvima.library.core.RepeatCycle
 import com.tuvima.library.core.SongSort
 import com.tuvima.library.core.TvRepeatMode
 import com.tuvima.library.core.TuvimaClient
-import com.tuvima.library.core.ListenQueue
 import com.tuvima.library.core.LockAction
 import com.tuvima.library.core.LockScreen
 import com.tuvima.library.core.NowPlayingLogic
@@ -113,7 +112,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
     private var videoJob: Job? = null
 
     // The music and audiobook players (spec native-apps WP10c). The session shows the player through [AudioCardPlayer], so the lock screen's
-    // buttons are the contract's; [audioInfo] says what each queued file is, [originalOrder] is what Shuffle off returns to.
+    // buttons are the contract's; [audioInfo] says what each queued file is.
     private lateinit var sessionPlayer: AudioCardPlayer
     // The item the screens were last told about; an End of chapter timer is dropped only when this changes (see publishNow).
     private var publishedAssetId: String? = null
@@ -123,13 +122,6 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
     private class QueuePosition(val ordinal: Int)
     private fun MediaItem.positionInQueue() = (localConfiguration?.tag as? QueuePosition)?.ordinal ?: Int.MAX_VALUE
     private fun MediaItem.atPosition(ordinal: Int) = buildUpon().setTag(QueuePosition(ordinal)).build()
-
-    // Distinct occurrences of the same recording must return to their own places.
-    private fun originalPositions(tracks: List<QueueTrack>): List<Int> {
-        val indices = mutableMapOf<String, ArrayDeque<Int>>()
-        originalOrder.forEachIndexed { i, id -> indices.getOrPut(id) { ArrayDeque() }.addLast(i) }
-        return tracks.map { indices[it.assetId]?.removeFirstOrNull() ?: Int.MAX_VALUE }
-    }
 
     private class PendingSong(val ordinal: Int, val track: QueueTrack?, val ready: MediaItem? = null)
 
@@ -196,7 +188,6 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         }
     }
     private var audioTickJob: Job? = null
-    private var originalOrder: List<String> = emptyList()
     private val audioInfo = mutableMapOf<String, AudioNow>()
     private val artCache = LinkedHashMap<String, ByteArray>()
     private var shownChapter: String? = null
@@ -647,15 +638,13 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         audioInfo.clear()
         queueJob?.cancel()
         queueJob = scope.launch {
-            val arranged = QueueShuffle.arranged(request, kotlin.random.Random.Default)
-            originalOrder = ListenQueue.originalIds(request)
+            val (arranged, positions) = QueueShuffle.arrangedWithPositions(request, kotlin.random.Random.Default)
             AudioBridge.shuffle.value = request.shuffle
             AudioBridge.sleepTimer.value = SleepTimer.Off
             AudioBridge.problem.value = null
             player.setAudioAttributes(mediaAudioAttributes(C.AUDIO_CONTENT_TYPE_MUSIC), true)
             player.setPlaybackSpeed(1f)
             val tracks = arranged.tracks
-            val positions = originalPositions(tracks)
             val start = arranged.startIndex.coerceIn(0, (tracks.size - 1).coerceAtLeast(0))
             val order = (start until tracks.size) + (start - 1 downTo 0)
             for ((position, index) in order.withIndex()) {
@@ -1035,15 +1024,13 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         val generation = app.queueGeneration
         fun stillCurrent() = owner == client?.profileBinding() && generation == app.queueGeneration
         audioInfo.clear()
-        val arranged = QueueShuffle.arranged(request, kotlin.random.Random.Default)
-        originalOrder = ListenQueue.originalIds(request)
+        val (arranged, positions) = QueueShuffle.arrangedWithPositions(request, kotlin.random.Random.Default)
         AudioBridge.shuffle.value = request.shuffle
         AudioBridge.sleepTimer.value = SleepTimer.Off
         AudioBridge.problem.value = null
         player.setAudioAttributes(mediaAudioAttributes(C.AUDIO_CONTENT_TYPE_MUSIC), true)
         player.setPlaybackSpeed(1f)
         val tracks = arranged.tracks
-        val positions = originalPositions(tracks)
         val start = arranged.startIndex.coerceIn(0, (tracks.size - 1).coerceAtLeast(0))
         val order = (start until tracks.size) + (start - 1 downTo 0)
         var first: MediaItem? = null
