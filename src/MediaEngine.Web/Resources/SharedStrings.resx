@@ -19348,4 +19348,52 @@
   <data name="SyncAdmin_State_scheduled" xml:space="preserve"><value>Waiting for the maintenance window · {0} server time</value></data>
   <data name="SyncAdmin_State_retry" xml:space="preserve"><value>Some files will be retried automatically</value></data>
   <data name="SyncAdmin_State_queued" xml:space="preserve"><value>Waiting for the next check</value></data>
+  <data name="WorldGuide_Title" xml:space="preserve"><value>Private world</value></data>
+  <data name="WorldGuide_Build" xml:space="preserve"><value>Build world</value></data>
+  <data name="WorldGuide_Explore" xml:space="preserve"><value>Explore world</value></data>
+  <data name="WorldGuide_Close" xml:space="preserve"><value>Close world</value></data>
+  <data name="WorldGuide_Audience" xml:space="preserve"><value>Just this title · Only me</value></data>
+  <data name="WorldGuide_Review" xml:space="preserve"><value>Review changes</value></data>
+  <data name="WorldGuide_UndoQuestion" xml:space="preserve"><value>Undo this connection?</value></data>
+  <data name="WorldGuide_New" xml:space="preserve"><value>New</value></data>
+  <data name="WorldGuide_Existing" xml:space="preserve"><value>Existing</value></data>
+  <data name="WorldGuide_PersonChange" xml:space="preserve"><value>Character · {0} · {1}</value></data>
+  <data name="WorldGuide_CraftChange" xml:space="preserve"><value>{0} · {1} · {2}</value></data>
+  <data name="WorldGuide_Fact" xml:space="preserve"><value>{0} → {1} aboard {2}</value></data>
+  <data name="WorldGuide_Evidence" xml:space="preserve"><value>How we know · {0}</value></data>
+  <data name="WorldGuide_Intro" xml:space="preserve"><value>Safe from the beginning</value></data>
+  <data name="WorldGuide_Reveal" xml:space="preserve"><value>Show at {0}% in this file</value></data>
+  <data name="WorldGuide_Only" xml:space="preserve"><value>Only your guide changes. Your files and shared titles stay the same.</value></data>
+  <data name="WorldGuide_Back" xml:space="preserve"><value>Back</value></data>
+  <data name="WorldGuide_Save" xml:space="preserve"><value>Save for me</value></data>
+  <data name="WorldGuide_ConfirmUndo" xml:space="preserve"><value>Confirm undo</value></data>
+  <data name="WorldGuide_CrewOf" xml:space="preserve"><value>Crew member of</value></data>
+  <data name="WorldGuide_Person" xml:space="preserve"><value>Character</value></data>
+  <data name="WorldGuide_NewPerson" xml:space="preserve"><value>New character</value></data>
+  <data name="WorldGuide_PersonName" xml:space="preserve"><value>Character name</value></data>
+  <data name="WorldGuide_Craft" xml:space="preserve"><value>Craft</value></data>
+  <data name="WorldGuide_NewCraft" xml:space="preserve"><value>New craft</value></data>
+  <data name="WorldGuide_CraftName" xml:space="preserve"><value>Craft name</value></data>
+  <data name="WorldGuide_Kind" xml:space="preserve"><value>Object type</value></data>
+  <data name="WorldGuide_Choose" xml:space="preserve"><value>Choose a type</value></data>
+  <data name="WorldGuide_Space" xml:space="preserve"><value>Spacecraft</value></data>
+  <data name="WorldGuide_Boat" xml:space="preserve"><value>Sailboat</value></data>
+  <data name="WorldGuide_Role" xml:space="preserve"><value>Role</value></data>
+  <data name="WorldGuide_Crew" xml:space="preserve"><value>Crew</value></data>
+  <data name="WorldGuide_Captain" xml:space="preserve"><value>Captain</value></data>
+  <data name="WorldGuide_Officer" xml:space="preserve"><value>Executive officer</value></data>
+  <data name="WorldGuide_Engineer" xml:space="preserve"><value>Chief engineer</value></data>
+  <data name="WorldGuide_How" xml:space="preserve"><value>How we know</value></data>
+  <data name="WorldGuide_Source" xml:space="preserve"><value>Chapter or scene in this file</value></data>
+  <data name="WorldGuide_Position" xml:space="preserve"><value>Show at this file’s progress (%)</value></data>
+  <data name="WorldGuide_Confirm" xml:space="preserve"><value>I checked both entries and the source</value></data>
+  <data name="WorldGuide_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="WorldGuide_All" xml:space="preserve"><value>All entries</value></data>
+  <data name="WorldGuide_Add" xml:space="preserve"><value>Add crew connection</value></data>
+  <data name="WorldGuide_History" xml:space="preserve"><value>History · Active changes</value></data>
+  <data name="WorldGuide_Undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="WorldGuide_Empty" xml:space="preserve"><value>No connections to show at this position.</value></data>
+  <data name="WorldGuide_Unavailable" xml:space="preserve"><value>This title is unavailable.</value></data>
+  <data name="WorldGuide_Saved" xml:space="preserve"><value>Saved for you.</value></data>
+  <data name="WorldGuide_Unknown" xml:space="preserve"><value>Save unconfirmed. Retry this change or reopen to check.</value></data>
 </root>

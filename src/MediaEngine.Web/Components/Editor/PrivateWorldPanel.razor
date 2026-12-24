@@ -1,0 +1,249 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.Ui
+@using MediaEngine.Web.Services.Theming
+@using MediaEngine.Web.Services.Editing
+@inject IServiceProvider Services
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+@if (_view != null && (Author || _view.Guide != null))
+{
+    <AppButton Label="@Heading" OnClick="Open" />
+}
+@if (_open)
+{
+    <AppDialogFrame Open="true" Title="@L["WorldGuide_Title"].Value" Class="tl-editor-dialog" DialogOptions="Options" OnCancel="Close">
+        <EditorWindowChrome Title="@Heading" CloseName="@L["WorldGuide_Close"].Value" Phone="Phone" ShowTabs="false" ShowFooter="false" OnClose="Close">
+            <Body>
+                <div class="world-body">
+                    <strong>@L["WorldGuide_Audience"]</strong>
+                    @if (_notice != null) { <p role="status">@_notice</p> }
+                    @if (_view != null)
+                    {
+                        @if (_review != null)
+                        {
+                            <h3>@(_review.Undo == null ? L["WorldGuide_Review"].Value : L["WorldGuide_UndoQuestion"].Value)</h3>
+                            <p>@L["WorldGuide_PersonChange", _personId == null ? L["WorldGuide_New"] : L["WorldGuide_Existing"], _name!]</p>
+                            <p>@L["WorldGuide_CraftChange", _kind, _craftId == null ? L["WorldGuide_New"] : L["WorldGuide_Existing"], _vessel!]</p>
+                            <p>@L["WorldGuide_Fact", _name!, _role.Replace('_',' '), _vessel!]</p>
+                            <p>@L["WorldGuide_Evidence", _source!]</p>
+                            @if (_review.Undo == null)
+                            {
+                                <p>@(_intro ? L["WorldGuide_Intro"].Value : L["WorldGuide_Reveal", _reveal!].Value)</p>
+                            }
+                            <p>@L["WorldGuide_Only"]</p>
+                            <AppButton Label="@L["WorldGuide_Back"].Value" Disabled="_busy" OnClick="Back" />
+                            <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Label="@(_review.Undo == null ? L["WorldGuide_Save"].Value : L["WorldGuide_ConfirmUndo"].Value)" Disabled="_busy" OnClick="Save" />
+                        }
+                        else if (_editing)
+                        {
+                            <h3>@L["WorldGuide_CrewOf"]</h3>
+                            @if (People.Any())
+                            {
+                                <AppSelect Label="@L["WorldGuide_Person"].Value" Value="@_personId?.ToString()" ValueChanged="ChoosePerson" Options="Characters" />
+                            }
+                            @if (_personId == null) { <AppTextField Label="@L["WorldGuide_PersonName"].Value" @bind-Value="_name" /> }
+                            @if (Craft.Any())
+                            {
+                                <AppSelect Label="@L["WorldGuide_Craft"].Value" Value="@_craftId?.ToString()" ValueChanged="ChooseCraft" Options="Vessels" />
+                            }
+                            @if (_craftId == null)
+                            {
+                                <AppTextField Label="@L["WorldGuide_CraftName"].Value" @bind-Value="_vessel" />
+                                <AppSelect Label="@L["WorldGuide_Kind"].Value" Value="@_kind" ValueChanged="@(value => _kind = value ?? string.Empty)" Options="Kinds" />
+                            }
+                            <AppSelect Label="@L["WorldGuide_Role"].Value" Value="@_role" ValueChanged="@(value => _role = value ?? string.Empty)" Options="Roles" />
+                            <AppTextField Label="@L["WorldGuide_How"].Value" Placeholder="@L["WorldGuide_Source"].Value" @bind-Value="_source" />
+                            <AppCheckbox Label="@L["WorldGuide_Intro"].Value" @bind-Value="_intro" />
+                            @if (!_intro)
+                            {
+                                <AppNumericField Label="@L["WorldGuide_Position"].Value" Min="1" Max="100" Value="@(_reveal ?? 0)" ValueChanged="@(v => _reveal = v)" />
+                            }
+                            <AppCheckbox Label="@L["WorldGuide_Confirm"].Value" @bind-Value="_checked" />
+                            <div>
+                                <AppButton Label="@L["WorldGuide_Cancel"].Value" OnClick="Reset" />
+                                <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Label="@L["WorldGuide_Review"].Value" Disabled="@(!Ready)" OnClick="Review" />
+                            </div>
+                        }
+                        else
+                        {
+                            @if (_view.Guide == null) { <p>@L["WorldGuide_Empty"]</p> }
+                            @if (_selected != null) { <AppButton Label="@L["WorldGuide_All"].Value" OnClick="@(() => _selected = null)" /> }
+                            @foreach (var entry in _view.Links.Where(x => _selected == null || x.From == _selected).GroupBy(x => x.From))
+                            {
+                                <section>
+                                    <h3><span aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(entry.First().Name)</span> @entry.First().Name</h3>
+                                    <small>@(entry.First().Type == "individual" ? L["WorldGuide_Person"].Value : entry.First().Type)</small>
+                                    @foreach (var link in entry.GroupBy(x => (x.To,x.Label)))
+                                    {
+                                        <div>@link.Key.Label <AppButton Label="@link.First().Target" OnClick="@(() => _selected = link.Key.To)" /></div>
+                                        <details><summary>@L["WorldGuide_How"]</summary>
+                                            @foreach (var evidence in link) { <p>@evidence.Reference</p> }
+                                        </details>
+                                    }
+                                </section>
+                            }
+                            @if (Author)
+                            {
+                                <AppButton Label="@L["WorldGuide_Add"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="@(() => _editing = true)" />
+                                @if (_view.Guide != null)
+                                {
+                                    <details><summary>@L["WorldGuide_History"]</summary>
+                                        @foreach (var link in _view.Links.Where(x => x.Type == "individual").Reverse())
+                                        {
+                                            <p>@link.Name · @link.Label @link.Target · @link.Reference · @link.Accepted[..10]
+                                                <AppButton Label="@L["WorldGuide_Undo"].Value" OnClick="@(() => Undo(link))" />
+                                            </p>
+                                        }
+                                    </details>
+                                }
+                            }
+                        }
+                    }
+                </div>
+            </Body>
+        </EditorWindowChrome>
+    </AppDialogFrame>
+}
+
+@code {
+    [Parameter] public Guid TitleId { get; set; }
+    [Parameter] public bool Author { get; set; }
+    [Parameter] public bool Phone { get; set; }
+    private static readonly AppDialogOptions Options = new() { NoHeader = true, BackdropClick = false, CloseOnEscapeKey = true };
+    private PrivateWorld? _view;
+    private CrewEdit? _review;
+    private bool _open, _editing, _busy, _intro, _checked;
+    private int? _reveal;
+    private string? _name, _vessel, _source, _notice;
+    private string _kind = "", _role = "crew";
+    private Guid? _personId, _craftId, _selected;
+    private string Heading => Author ? L["WorldGuide_Build"].Value : L["WorldGuide_Explore"].Value;
+    private bool Ready => _checked && _kind.Length > 0 && !string.IsNullOrWhiteSpace(_name) &&
+        !string.IsNullOrWhiteSpace(_vessel) && !string.IsNullOrWhiteSpace(_source) && (_intro || _reveal is >= 1 and <= 100);
+    private IEnumerable<WorldLink> People => _view!.Links.Where(x => x.Type == "individual").DistinctBy(x => x.From);
+    private IEnumerable<WorldLink> Craft => _view!.Links.Where(x => x.Type != "individual").DistinctBy(x => x.From);
+
+    private IReadOnlyList<AppSelectOption> Characters =>
+        [new("", L["WorldGuide_NewPerson"]), .. People.Select(x => new AppSelectOption(x.From.ToString(), x.Name))];
+    private IReadOnlyList<AppSelectOption> Vessels =>
+        [new("", L["WorldGuide_NewCraft"]), .. Craft.Select(x => new AppSelectOption(x.From.ToString(), $"{x.Name} · {x.Type}"))];
+    private IReadOnlyList<AppSelectOption> Kinds =>
+        [new("", L["WorldGuide_Choose"]), new("spacecraft", L["WorldGuide_Space"]), new("sailboat", L["WorldGuide_Boat"])];
+    private IReadOnlyList<AppSelectOption> Roles =>
+        [new("crew", L["WorldGuide_Crew"]), new("captain", L["WorldGuide_Captain"]),
+         new("executive_officer", L["WorldGuide_Officer"]), new("chief_engineer", L["WorldGuide_Engineer"])];
+
+    private IEngineApiClient Api => Services.GetRequiredService<IEngineApiClient>();
+    private EditorHost? _host;
+    protected override async Task OnInitializedAsync()
+    {
+        if (Services.GetService<IEngineApiClient>() == null) return;
+        _host = Services.GetService<EditorHost>();
+        if (!Author && _host != null) _host.PrivateWorldChanged += Refresh;
+        _view = await Api.ReadWorldAsync(TitleId);
+    }
+    private void Refresh(Guid titleId)
+    {
+        if (titleId != TitleId) return;
+        _ = InvokeAsync(async () =>
+        {
+            _view = await Api.ReadWorldAsync(TitleId);
+            StateHasChanged();
+        });
+    }
+    public void Dispose()
+    {
+        if (_host != null) _host.PrivateWorldChanged -= Refresh;
+    }
+    private async Task Open()
+    {
+        Reset();
+        _view = await Api.ReadWorldAsync(TitleId);
+        _open = true;
+        if (_view == null) _notice = L["WorldGuide_Unavailable"].Value;
+        else if (_view.Error != null) _notice = _view.Error;
+        else _editing = Author && _view.Guide == null;
+    }
+    private void Close()
+    {
+        if (_busy) return;
+        _open = false;
+        Reset();
+    }
+    private void Reset()
+    {
+        _personId = _craftId = _selected = null;
+        _name = _vessel = _source = _notice = null;
+        _kind = "";
+        _role = "crew";
+        _checked = _editing = _intro = false;
+        _reveal = null;
+        _review = null;
+    }
+    private void ChoosePerson(string? selected)
+    {
+        var p = People.FirstOrDefault(x => x.From.ToString() == selected);
+        _personId = p?.From;
+        _name = p?.Name;
+    }
+    private void ChooseCraft(string? selected)
+    {
+        var c = Craft.FirstOrDefault(x => x.From.ToString() == selected);
+        _craftId = c?.From;
+        _vessel = c?.Name;
+        _kind = c?.Type ?? "";
+    }
+    private void Back()
+    {
+        if (_review?.Undo != null) Reset();
+        else _review = null;
+    }
+    private void Undo(WorldLink link)
+    {
+        _name = link.Name;
+        _vessel = link.Target;
+        _personId = link.From;
+        _craftId = link.To;
+        _role = link.Label.Replace(" aboard", "");
+        _kind = Craft.First(x => x.From == link.To).Type;
+        _source = link.Reference;
+        _review = new(_view!.Version, Guid.NewGuid(), link.Id);
+    }
+    private void Review() => _review = new(_view!.Version, Guid.NewGuid(), null, _personId, _name, _craftId,
+        _vessel, _kind, _role, _source, _checked, _intro, _intro ? null : _reveal);
+    private async Task Save()
+    {
+        if (_busy || _review == null) return;
+        _busy = true;
+        try
+        {
+            var saved = await Api.SaveWorldAsync(TitleId, _review);
+            if (saved == null)
+            {
+                _notice = L["WorldGuide_Unknown"].Value;
+                return;
+            }
+            if (saved.Error != null)
+            {
+                _notice = saved.Error;
+                if (saved.Version != _view!.Version)
+                {
+                    Reset();
+                    _view = await Api.ReadWorldAsync(TitleId);
+                    _notice = saved.Error;
+                }
+                else Back();
+                return;
+            }
+            _view = saved;
+            _host?.RefreshPrivateWorld(TitleId);
+            Reset();
+            _notice = L["WorldGuide_Saved"].Value;
+        }
+        finally { _busy = false; }
+    }
+}

@@ -580,6 +580,8 @@ Added for dropping big files on a library page (Library setup spec D44). The bro
 | POST | `/ai/cloud/companion` | Change only the named profile’s grant with its current revision | Administrator |
 | GET | `/api/v1/me/ai/companion` | Active profile’s eligible routes and confirmation preference | Eligible human profile |
 | POST | `/api/v1/me/ai/companion` | Save a preference for future assisted questions. No model dispatch | Eligible human profile |
+| GET | `/api/v1/me/worlds/{title:guid}` | Read visible private connections for an owned book or movie | Active human administrator with title access |
+| POST | `/api/v1/me/worlds/{title:guid}` | Confirm or undo one private crew citation | Same active author and current version |
 | GET | `/ai/cloud/` | Shared models, spending and recent requests without keys | Administrator |
 | POST | `/ai/cloud/` | Manage shared credentials, sample, limits, pause, resume and holds | Administrator |
 | GET | `/api/v1/me/ai/` | Personal connections and spending | Eligible active profile |

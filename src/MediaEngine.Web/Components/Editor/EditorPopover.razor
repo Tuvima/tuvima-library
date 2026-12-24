@@ -104,7 +104,13 @@
                 }
                 else if (tool == EditTool.Details)
                 {
-                    <EditorDetailsPanel Mode="mode" Session="flow.Session" Flow="flow" Phone="Phone">@binding?.DetailsExtra</EditorDetailsPanel>
+                    <EditorDetailsPanel Mode="mode" Session="flow.Session" Flow="flow" Phone="Phone">
+                        @binding?.DetailsExtra
+                        @if (mode.CanEdit && mode.Fields.MediaType is "Books" or "Movies" or "Book" or "Movie")
+                        {
+                            <PrivateWorldPanel @key="mode.Fields.EntityId" TitleId="@mode.Fields.EntityId" Author="true" Phone="@Phone" />
+                        }
+                    </EditorDetailsPanel>
                 }
                 else if (tool == EditTool.Match && mode.Fields.SubjectKind == MediaEngine.Contracts.Editing.EditorSubjectKinds.Person)
                 {

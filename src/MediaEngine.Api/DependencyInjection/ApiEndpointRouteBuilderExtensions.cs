@@ -45,6 +45,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapBookmarkFrameEndpoints();
         app.MapEditorBookmarkEndpoints();
         app.MapCompanionEndpoints();
+        app.MapPrivateWorldEndpoints();
         app.MapWatchTogetherEndpoints();
         app.MapWatchTogetherChatEndpoints();
         app.MapWatchTogetherAnnouncementEndpoints();
