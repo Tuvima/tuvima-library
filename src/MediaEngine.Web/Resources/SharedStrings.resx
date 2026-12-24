@@ -19355,7 +19355,7 @@
   <data name="WorldGuide_Title" xml:space="preserve"><value>Private world</value></data>
   <data name="WorldGuide_Build" xml:space="preserve"><value>Build world</value></data>
   <data name="WorldGuide_Explore" xml:space="preserve"><value>Explore world</value></data>
-  <data name="WorldGuide_Close" xml:space="preserve"><value>Close world</value></data>
+  <data name="WorldGuide_Close" xml:space="preserve"><value>world</value></data>
   <data name="WorldGuide_Audience" xml:space="preserve"><value>Just this title · Only me</value></data>
   <data name="WorldGuide_Review" xml:space="preserve"><value>Review changes</value></data>
   <data name="WorldGuide_UndoQuestion" xml:space="preserve"><value>Undo this connection?</value></data>
@@ -19386,6 +19386,7 @@
   <data name="WorldGuide_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="WorldGuide_All" xml:space="preserve"><value>All entries</value></data>
   <data name="WorldGuide_Add" xml:space="preserve"><value>Add connection</value></data>
+  <data name="WorldGuide_SavedOn" xml:space="preserve"><value>Saved on {0}</value></data>
   <data name="WorldGuide_History" xml:space="preserve"><value>History · Active changes</value></data>
   <data name="WorldGuide_Undo" xml:space="preserve"><value>Undo</value></data>
   <data name="WorldGuide_Empty" xml:space="preserve"><value>No connections to show at this position.</value></data>
@@ -19421,7 +19422,11 @@
   <data name="DraftWorld_Entries" xml:space="preserve"><value>Include missing entries with their connections</value></data>
   <data name="DraftWorld_Cost" xml:space="preserve"><value>Simulated hosted request · Maximum USD {0} · Remaining USD {1}</value></data>
   <data name="DraftWorld_Local" xml:space="preserve"><value>No hosted charge</value></data>
-  <data name="DraftWorld_Payload" xml:space="preserve"><value>Review information being sent</value></data>
+  <data name="DraftWorld_Payload" xml:space="preserve"><value>Advanced · Exact request details</value></data>
+  <data name="DraftWorld_Sharing" xml:space="preserve"><value>What the simulation uses</value></data>
+  <data name="DraftWorld_Data" xml:space="preserve"><value>Selected statements about this title, including names, roles and connections. The media file and your profile stay out of the request.</value></data>
+  <data name="DraftWorld_UnderCent" xml:space="preserve"><value>Simulated cost under 1 US cent</value></data>
+  <data name="DraftWorld_Maximum" xml:space="preserve"><value>Simulated cost up to USD {0}</value></data>
   <data name="DraftWorld_Send" xml:space="preserve"><value>Approve and simulate</value></data>
   <data name="DraftWorld_Preview" xml:space="preserve"><value>Preview request</value></data>
   <data name="DraftWorld_Count" xml:space="preserve"><value>Pending suggestions · {0}</value></data>

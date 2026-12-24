@@ -33,12 +33,21 @@
                 <AppCheckbox Value="_entries" ValueChanged="Entries" Label="@L["DraftWorld_Entries"].Value" Disabled="_busy" />
                 @if(v.Stage=="Preview")
                 {
-                    @if(v.Ceiling>0)
-                    {
-                        <p>@L["DraftWorld_Cost",Money(v.Ceiling),Money(v.Remaining)]</p>
-                    }
-                    else { <span>@L["DraftWorld_Local"]</span> }
-                    <details><summary>@L["DraftWorld_Payload"]</summary><pre>@v.Preview</pre></details>
+                    <div class="draft-summary">
+                        <strong>@L["DraftWorld_Sharing"]</strong>
+                        <span>@L["DraftWorld_Data"]</span>
+                        <strong>@(v.Ceiling <= 0 ? L["DraftWorld_Local"].Value
+                            : v.Ceiling < 10_000 ? L["DraftWorld_UnderCent"].Value
+                            : L["DraftWorld_Maximum", Maximum(v.Ceiling)].Value)</strong>
+                    </div>
+                    <details>
+                        <summary>@L["DraftWorld_Payload"]</summary>
+                        @if (v.Ceiling > 0)
+                        {
+                            <p>@L["DraftWorld_Cost",Money(v.Ceiling),Money(v.Remaining)]</p>
+                        }
+                        <pre>@v.Preview</pre>
+                    </details>
                     <AppButton Label="@L["DraftWorld_Send"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Disabled="_busy" OnClick="Send" />
                 }
                 else { <AppButton Label="@L["DraftWorld_Preview"].Value" Disabled="_busy" OnClick="Preview" /> }
@@ -145,6 +154,10 @@
     private string _from="",_to="",_target="";
     private WorldDraftRow[] Rows=>_view?.Rows??[];
     private IReadOnlyList<AppSelectOption> Connections => [new("",L["DraftWorld_Default",_view!.Connection??_view.Default??""]),.. (_view.Routes??[]).Select(x=>new AppSelectOption(x.Id,x.Label))];
+    // Never display a rounded maximum below the approved ceiling.
+    private static string Maximum(long micros) =>
+        (decimal.Ceiling(micros / 10_000m) / 100m).ToString("0.00", System.Globalization.CultureInfo.CurrentCulture);
+
     private static string Money(long micros)=> (micros/1000000m).ToString("0.000000",System.Globalization.CultureInfo.InvariantCulture);
     private static string NameOf(WorldDraftRow row,string id,string fallback)=>row.Matches.FirstOrDefault(x=>x.Id.ToString()==id)?.Name??fallback;
     private IReadOnlyList<AppSelectOption> Choices(WorldDraftRow row,string type,string name)

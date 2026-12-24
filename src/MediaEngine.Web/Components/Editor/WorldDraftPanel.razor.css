@@ -1,5 +1,6 @@
 .draft-panel,.draft-claim { display:grid; gap:.75rem; min-width:0; grid-template-columns:minmax(0,1fr); }
 .draft-claim { padding:1rem; border:1px solid var(--tl-border-default); border-radius:var(--tl-radius-lg); }
+.draft-summary { display:grid; gap:.5rem; }
 .draft-panel pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .draft-panel summary { padding:.75rem 0; cursor:pointer; }
 
