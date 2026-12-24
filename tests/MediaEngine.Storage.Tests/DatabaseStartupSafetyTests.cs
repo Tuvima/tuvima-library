@@ -638,6 +638,7 @@ public sealed class DatabaseStartupSafetyTests
             ("private_world_changes", "profile_id"),
             ("private_world_changes", "reverses"),
             ("private_world_changes", "work_id"),
+            ("private_world_drafts", "profile_id"),
             ("profile_admin_protections", "profile_id"),
             ("profile_admin_unlocks", "session_id"),
             ("profile_admin_unlocks", "profile_id"),

@@ -582,6 +582,7 @@ Added for dropping big files on a library page (Library setup spec D44). The bro
 | POST | `/api/v1/me/ai/companion` | Save a preference for future assisted questions. No model dispatch | Eligible human profile |
 | GET | `/api/v1/me/worlds/` | List visible personal guides | Active human administrator with title access |
 | GET | `/api/v1/me/worlds/{title:guid}` | Read visible private connections for owned media | Active human administrator with title access |
+| POST | `/api/v1/me/worlds/{title:guid}/draft` | Personal simulated draft settings by library ID, preview and review by authorized asset ID. Unavailable without the test transport. | Human administrator, active profile and scoped grant |
 | POST | `/api/v1/me/worlds/{title:guid}` | Confirm, correct, combine or reverse private evidence | Same active author and current version |
 | GET | `/ai/cloud/` | Shared models, spending and recent requests without keys | Administrator |
 | POST | `/ai/cloud/` | Manage shared credentials, sample, limits, pause, resume and holds | Administrator |

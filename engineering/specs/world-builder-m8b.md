@@ -2,6 +2,8 @@
 
 **Checkpoint A in review.** [Cross-media walkthrough](../design/mockups/manual-worlds.html) · [First five-screen study](../design/mockups/private-world.html) · [Implemented scope and evidence](#checkpoint-a-implementation) · B5 remains off. Audited Library main at [1ce15b5](https://github.com/Tuvima/tuvima-library/commit/1ce15b5f2d3929ceee661a853e1f27fd9e47401c) against [World Builder v17](universe-detail-and-phone-companion.md), [M8A](world-drafts-m8a.md), [F1–F4](world-foundations.md), [continuity rules](world-scope-and-continuity.md) and [AI connections](library-ai-connections.md). [Code audit](#what-actually-exists) · [Build sequence](#technical-work-packages) · [Proof required](#verification-and-stop-points)
 
+**Next review · B5 and B6 together.** [Linked product walkthrough and work packages](world-draft-review.md) · [Eight-screen prototype](../design/mockups/world-draft-review.html) · [Simulated-provider matrix](world-draft-verification.md). The combined proposal defines the first private save unit and takes precedence over illustrative draft actions below. No implementation or live qualification has started.
+
 ## Product walkthrough
 
 ### Manual review today · AI off

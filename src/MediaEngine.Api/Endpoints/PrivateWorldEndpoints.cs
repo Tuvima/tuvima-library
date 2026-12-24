@@ -16,8 +16,33 @@ internal static class PrivateWorldEndpoints
             HandleAsync(http, null, null, ct)).WithName("ListPrivateWorlds").Produces<PrivateWorld>();
         group.MapGet("/{title:guid}", (Guid title, HttpContext http, CancellationToken ct) =>
             HandleAsync(http, title, null, ct)).WithName("ReadPrivateWorld").Produces<PrivateWorld>();
+        group.MapPost("/{title:guid}/draft", (Guid title, WorldDraftCommand command, HttpContext http, CancellationToken ct) =>
+            DraftAsync(http, title, command, ct)).WithName("PrivateWorldDraft").Produces<WorldDraftView>();
         group.MapPost("/{title:guid}", (Guid title, CrewEdit edit, HttpContext http, CancellationToken ct) =>
             HandleAsync(http, title, edit, ct)).WithName("SavePrivateWorld").Produces<PrivateWorld>();
+    }
+
+    internal static async Task<IResult> DraftAsync(HttpContext http, Guid title, WorldDraftCommand command, CancellationToken ct)
+    {
+        http.Response.Headers.CacheControl = "private, no-store";
+        var services = http.RequestServices;
+        if (services.GetService<IWorldDraftSimulation>() is not { } simulation)
+        {
+            return Results.Ok(new WorldDraftView("Unavailable"));
+        }
+        var resolver = services.GetRequiredService<IRequestAuthorityResolver>();
+        var resources = services.GetRequiredService<CatalogueResourceAuthorizationService>();
+        RequestAuthority? actor = null;
+        async Task<Guid?> Owner()
+        {
+            actor = await resolver.ResolveAsync(http, ct);
+            return actor.PrincipalKind == PrincipalKind.Human && actor.IsEffectiveAdministrator ? actor.ActiveProfileId : null;
+        }
+        async Task<bool> CanEdit(Guid asset) => actor != null &&
+            await resources.EvaluateAssetAsync(actor, asset, ApplicationPermissionIds.MetadataWrite, ct) == CatalogueResourceAccess.Allowed;
+        var service = ActivatorUtilities.CreateInstance<WorldDraftService>(services, simulation, services.GetService<TimeProvider>() ?? TimeProvider.System);
+        var result = await service.ExecuteAsync(title, command, Owner, CanEdit, ct);
+        return result == null ? ApiErrors.NotFound("Title unavailable.") : Results.Ok(result);
     }
 
     internal static async Task<IResult> HandleAsync(HttpContext http, Guid? title, CrewEdit? edit, CancellationToken ct)

@@ -177,6 +177,10 @@
                     {
                         <LibraryVaultLookupTab Library="@Library" ReadOnly="@ReadOnly" Changed="ChangedAsync" />
                     }
+                    else if (tab.Slug == LookupTab && LibraryLookupRules.WorldSource(Library))
+                    {
+                        <WorldDraftSettings @key="Library.Id" LibraryId="@Library.Id" ReadOnly="ReadOnly" />
+                    }
                     else if (tab.Slug == LookupTab)
                     {
                         <LibraryLookupTab Library="@Library" ReadOnly="@ReadOnly" />
@@ -260,7 +264,7 @@
             };
             // The files the Engine could not match are not a tab here: they sit in Needs Review beside the items it is unsure about, and the
             // strip above links there filtered to this library (universal editor v3 D9).
-            if (LibraryLookupRules.HasLookupTab(Library, Kinds.Find(Library.KindKey)))
+            if (LibraryLookupRules.HasLookupTab(Library, Kinds.Find(Library.KindKey)) || LibraryLookupRules.WorldSource(Library))
             {
                 tabs.Add(new(LookupTab, "Lookup", AppMaterialIcons.Outlined.ManageSearch));
             }

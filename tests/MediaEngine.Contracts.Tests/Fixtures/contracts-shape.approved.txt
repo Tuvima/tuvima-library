@@ -3259,6 +3259,62 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.UniverseLinkViewMode
   SeriesCount: System.Int32 | nullability=not-null | accessors=get,init
   WorkCount: System.Int32 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldDraftChoice
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Type: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldDraftCommand
+  Action: System.String | nullability=not-null | accessors=get,init
+  Version: System.String | nullability=not-null | accessors=get,init
+  Connection: System.String | nullability=nullable | accessors=get,init
+  Enabled: System.Boolean | nullability=not-null | accessors=get,init
+  NewEntries: System.Boolean | nullability=not-null | accessors=get,init
+  Index: System.Int32 | nullability=not-null | accessors=get,init
+  From: System.Guid? | nullability=nullable | accessors=get,init
+  To: System.Guid? | nullability=nullable | accessors=get,init
+  Name: System.String | nullability=nullable | accessors=get,init
+  Target: System.String | nullability=nullable | accessors=get,init
+  Reveal: System.Int32? | nullability=nullable | accessors=get,init
+  Confirmed: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldDraftRoute
+  Id: System.String | nullability=not-null | accessors=get,init
+  Label: System.String | nullability=not-null | accessors=get,init
+  Destination: System.String | nullability=not-null | accessors=get,init
+  Model: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldDraftRow
+  Index: System.Int32 | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Subject: System.String | nullability=not-null | accessors=get,init
+  Relation: System.String | nullability=not-null | accessors=get,init
+  Label: System.String | nullability=not-null | accessors=get,init
+  Target: System.String | nullability=not-null | accessors=get,init
+  Type: System.String | nullability=not-null | accessors=get,init
+  Reference: System.String | nullability=not-null | accessors=get,init
+  Reveal: System.Int32? | nullability=nullable | accessors=get,init
+  Dismissed: System.Boolean | nullability=not-null | accessors=get,init
+  Matches: MediaEngine.Contracts.Details.WorldDraftChoice[] | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldDraftView
+  Stage: System.String | nullability=not-null | accessors=get,init
+  Version: System.String | nullability=not-null | accessors=get,init
+  Enabled: System.Boolean | nullability=not-null | accessors=get,init
+  Connection: System.String | nullability=nullable | accessors=get,init
+  Default: System.String | nullability=nullable | accessors=get,init
+  Routes: MediaEngine.Contracts.Details.WorldDraftRoute[] | nullability=nullable | accessors=get,init
+  Route: MediaEngine.Contracts.Details.WorldDraftRoute | nullability=nullable | accessors=get,init
+  Preview: System.String | nullability=nullable | accessors=get,init
+  Ceiling: System.Int64 | nullability=not-null | accessors=get,init
+  Remaining: System.Int64 | nullability=not-null | accessors=get,init
+  Rows: MediaEngine.Contracts.Details.WorldDraftRow[] | nullability=nullable | accessors=get,init
+  Excluded: System.Int32 | nullability=not-null | accessors=get,init
+  Error: System.String | nullability=nullable | accessors=get,init
+  Receipt: System.Guid? | nullability=nullable | accessors=get,init
+  NewEntries: System.Boolean | nullability=not-null | accessors=get,init
+  Expires: System.Int64? | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldJoin
   Id: System.Guid | nullability=not-null | accessors=get,init
   Alias: System.Guid | nullability=not-null | accessors=get,init
@@ -3283,6 +3339,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldLink
   Role: System.String | nullability=nullable | accessors=get,init
   Reveal: System.Int32? | nullability=nullable | accessors=get,init
   Picture: System.String | nullability=nullable | accessors=get,init
+  Origin: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldRule
   Relation: System.String | nullability=not-null | accessors=get,init

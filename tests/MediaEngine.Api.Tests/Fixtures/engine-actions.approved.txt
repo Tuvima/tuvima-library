@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1256 actions
+# 1257 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -708,6 +708,7 @@ POST	/api/v1/household-messages/{id:guid}/dismiss	policy authenticated_user	-
 POST	/api/v1/me/ai/	policy human_self_service	-
 POST	/api/v1/me/ai/companion	policy human_self_service	-
 POST	/api/v1/me/worlds/{title:guid}	policy administrator	-
+POST	/api/v1/me/worlds/{title:guid}/draft	policy administrator	-
 POST	/api/v1/music/analysis/rebuild	policy authenticated_user + policy administrator	-
 POST	/api/v1/music/radio/	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/music/radio/{sessionId:guid}/next	policy authenticated_user + policy authenticated_user	-

@@ -9,6 +9,10 @@ namespace MediaEngine.AI.Connections;
 /// <summary>Direct, stateless LM Studio requests only. No model loading, tools, redirects or SDK retries.</summary>
 public sealed class LmStudioClient
 {
+    private readonly Func<HttpMessageHandler>? _transport;
+    public LmStudioClient() { }
+    internal LmStudioClient(Func<HttpMessageHandler> transport) => _transport = transport;
+
     private static bool Private(IPAddress address)
     {
         if (IPAddress.IsLoopback(address))
@@ -66,9 +70,9 @@ public sealed class LmStudioClient
         }
     }
 
-    private static async Task<JsonElement> SendAsync(string origin, string? key, object? body, CancellationToken ct, bool direct = false)
+    private async Task<JsonElement> SendAsync(string origin, string? key, object? body, CancellationToken ct, bool direct = false)
     {
-        using var client = new HttpClient(new SocketsHttpHandler
+        using var client = new HttpClient(_transport?.Invoke() ?? new SocketsHttpHandler
         {
             ConnectCallback = Connect,
             UseCookies = false,
