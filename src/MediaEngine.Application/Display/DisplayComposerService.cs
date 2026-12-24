@@ -961,34 +961,45 @@ public sealed partial class DisplayComposerService
             Catalog: includeCatalog ? catalog : []);
     }
 
-    private IReadOnlyList<DisplayCardDto> BuildMusicAlbumCards(IReadOnlyList<DisplayWorkRow> works) =>
-        works
-            .Where(work => !string.IsNullOrWhiteSpace(work.Album))
+    private IReadOnlyList<DisplayCardDto> BuildMusicAlbumCards(IReadOnlyList<DisplayWorkRow> works)
+    {
+        var albums = works.Where(work => !string.IsNullOrWhiteSpace(work.Album))
             .GroupBy(work => AlbumGroupKey(work), StringComparer.OrdinalIgnoreCase)
             .Select(group => group.ToList())
-            .Aggregate(new List<List<DisplayWorkRow>>(), MergeAlbumGroup)
-            .Select(group => ToMusicAlbumCard(group))
+            .ToList();
+
+        // Treat an ampersand as a guest credit only when another track explicitly names
+        // a featured artist under the same lead on this album. Preserve the displayed credit.
+        var leads = albums.SelectMany(group => group)
+            .Where(row => string.IsNullOrWhiteSpace(row.AlbumArtist) && string.IsNullOrWhiteSpace(row.ReleaseGroup)
+                && !string.Equals(row.Artist?.Trim(), LeadArtist(row.Artist), StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(row.Artist))
+            .Select(AlbumIdentity)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        string Identity(DisplayWorkRow row)
+        {
+            var identity = AlbumIdentity(row);
+            var split = row.Artist?.IndexOf(" & ", StringComparison.Ordinal) ?? -1;
+            if (string.IsNullOrWhiteSpace(row.AlbumArtist) && string.IsNullOrWhiteSpace(row.ReleaseGroup)
+                && row.Artist is { } artist && !artist.Contains(',') && split > 0)
+            {
+                var lead = $"{row.Album?.Trim()}|{artist[..split].Trim()}";
+                if (leads.Contains(lead))
+                {
+                    return lead;
+                }
+            }
+
+            return identity;
+        }
+
+        return albums.GroupBy(group => Identity(group[0]), StringComparer.OrdinalIgnoreCase)
+            .Select(group => ToMusicAlbumCard(group.SelectMany(rows => rows).ToList()))
             .Where(card => card is not null)
             .Cast<DisplayCardDto>()
             .OrderByDescending(card => card.SortTimestamp)
             .ToList();
-
-    // Songs of one album can arrive under different keys (some matched to the album work, some not yet, or credited
-    // to a featured artist). Groups that name the same album by the same lead artist are one album: one card.
-    private static List<List<DisplayWorkRow>> MergeAlbumGroup(List<List<DisplayWorkRow>> groups, List<DisplayWorkRow> next)
-    {
-        var identity = AlbumIdentity(next[0]);
-        var existing = groups.FirstOrDefault(group => string.Equals(AlbumIdentity(group[0]), identity, StringComparison.OrdinalIgnoreCase));
-        if (existing is null)
-        {
-            groups.Add(next);
-        }
-        else
-        {
-            existing.AddRange(next);
-        }
-
-        return groups;
     }
 
     private static Func<DisplayWorkRow, bool>? MusicSearch(string? search)

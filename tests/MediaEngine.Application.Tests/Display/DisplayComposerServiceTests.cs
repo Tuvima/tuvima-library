@@ -59,6 +59,18 @@ public sealed class DisplayComposerServiceTests
     }
 
     [Theory]
+    [InlineData("Earth, Wind & Fire", "Earth")]
+    [InlineData("Hall & Oates", "Hall")]
+    public async Task BandPunctuationAloneDoesNotMergeUnrelatedAlbums(string band, string solo)
+    {
+        var first = Work(Guid.NewGuid(), "Music", "Song", artist: band, album: "Live");
+        var second = Work(Guid.NewGuid(), "Music", "Song", artist: solo, album: "Live");
+        var service = CreateComposer(new StubDisplayProjectionRepository([first, second], []));
+        var result = await service.BuildHomeAsync();
+        Assert.Equal(2, result.Shelves.Single(shelf => shelf.Key == "listen-next").Items.Count);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task MusicEditionsKeepSeparateAlbumRoutesWithinOneReleaseGroup(bool sharedRoot)
