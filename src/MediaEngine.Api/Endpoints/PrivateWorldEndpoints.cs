@@ -1,6 +1,8 @@
+using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services;
+using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Contracts.Details;
+using MediaEngine.Domain.Authorization;
 
 namespace MediaEngine.Api.Endpoints;
 
@@ -11,8 +13,28 @@ internal static class PrivateWorldEndpoints
         var group = app.MapGroup("/api/v1/me/worlds").WithTags("Private Worlds")
             .AddEndpointFilter(new PersonalUiSettingsFilter()).RequireEffectiveAdministrator();
         group.MapGet("/{title:guid}", (Guid title, HttpContext http, CancellationToken ct) =>
-            PrivateWorldService.HandleAsync(http, title, null, ct)).WithName("ReadPrivateWorld").Produces<PrivateWorld>();
+            HandleAsync(http, title, null, ct)).WithName("ReadPrivateWorld").Produces<PrivateWorld>();
         group.MapPost("/{title:guid}", (Guid title, CrewEdit edit, HttpContext http, CancellationToken ct) =>
-            PrivateWorldService.HandleAsync(http, title, edit, ct)).WithName("SavePrivateWorld").Produces<PrivateWorld>();
+            HandleAsync(http, title, edit, ct)).WithName("SavePrivateWorld").Produces<PrivateWorld>();
+    }
+
+    internal static async Task<IResult> HandleAsync(HttpContext http, Guid title, CrewEdit? edit, CancellationToken ct)
+    {
+        http.Response.Headers.CacheControl = "private, no-store";
+        var services = http.RequestServices;
+        var service = ActivatorUtilities.CreateInstance<PrivateWorldService>(services);
+        var resolver = services.GetRequiredService<IRequestAuthorityResolver>();
+        var resources = services.GetRequiredService<CatalogueResourceAuthorizationService>();
+        RequestAuthority? actor = null;
+        async Task<Guid?> Owner()
+        {
+            actor = await resolver.ResolveAsync(http, ct);
+            return actor.PrincipalKind == PrincipalKind.Human && actor.IsEffectiveAdministrator ? actor.ActiveProfileId : null;
+        }
+        async Task<bool> CanEdit(Guid asset) => actor != null &&
+            await resources.EvaluateAssetAsync(actor, asset, ApplicationPermissionIds.MetadataWrite, ct) == CatalogueResourceAccess.Allowed;
+
+        var result = await service.ExecuteAsync(title, edit, Owner, CanEdit, ct);
+        return result == null ? ApiErrors.NotFound("Title unavailable.") : Results.Ok(result);
     }
 }

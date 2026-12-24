@@ -1,32 +1,24 @@
 using System.Collections.Frozen;
 using System.Security.Cryptography;
 using System.Text.Json;
-using MediaEngine.Api.Http;
-using MediaEngine.Api.Security;
-using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Contracts.Details;
-using MediaEngine.Domain.Authorization;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 
-namespace MediaEngine.Api.Services;
+namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
-internal static class PrivateWorldService
+internal sealed class PrivateWorldService(IDatabaseConnection database)
 {
-    internal static async Task<IResult> HandleAsync(HttpContext http, Guid title, CrewEdit? edit, CancellationToken ct)
+    internal async Task<PrivateWorld?> ExecuteAsync(Guid title, CrewEdit? edit,
+        Func<Task<Guid?>> resolveOwner, Func<Guid, Task<bool>> canEdit, CancellationToken ct)
     {
-        http.Response.Headers.CacheControl = "private, no-store";
-        var services = http.RequestServices;
-        using var store = new PrivateWorldStore(services.GetRequiredService<IDatabaseConnection>());
+        using var store = new PrivateWorldStore(database);
         store.Observe();
-        var actor = await services.GetRequiredService<IRequestAuthorityResolver>().ResolveAsync(http, ct);
-        if (actor.PrincipalKind != PrincipalKind.Human || !actor.IsEffectiveAdministrator || actor.ActiveProfileId is not Guid owner || store.Resolve(title, owner) is not { } file ||
+        if (await resolveOwner() is not Guid owner || store.Resolve(title, owner) is not { } file ||
             !Guid.TryParse(file.Library, out var library) || library == Guid.Empty ||
-            await services.GetRequiredService<CatalogueResourceAuthorizationService>()
-                .EvaluateAssetAsync(actor, file.Asset, ApplicationPermissionIds.MetadataWrite, ct) != CatalogueResourceAccess.Allowed ||
-            await IngestionAvailability.IsUpdatingAsync(services.GetRequiredService<IDatabaseConnection>(), file.Work, ct))
+            !await canEdit(file.Asset) || await IngestionAvailability.IsUpdatingAsync(database, file.Work, ct))
         {
-            return ApiErrors.NotFound("Title unavailable.");
+            return null;
         }
 
         var rows = store.Read(file, owner);
@@ -34,9 +26,9 @@ internal static class PrivateWorldService
         var result = Prepare(scope, file, rows, edit, DateTimeOffset.UtcNow, out var change);
         if (change is null ? !store.Unchanged : !await store.AppendAsync(file, owner, change, ct))
         {
-            return Results.Ok(new PrivateWorld("", null, [], Error: "Refresh the title and compare your changes."));
+            return new PrivateWorld("", null, [], Error: "Refresh the title and compare your changes.");
         }
-        return Results.Ok(result);
+        return result;
     }
 
     private static string Digest<T>(T value) =>

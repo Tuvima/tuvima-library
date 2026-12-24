@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Dapper;
+using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
@@ -53,7 +53,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
                 .AddSingleton(CreateResourceService(context))
                 .BuildServiceProvider();
             context.RequestServices = services;
-            var result = await PrivateWorldService.HandleAsync(context, title, edit, default);
+            var result = await PrivateWorldEndpoints.HandleAsync(context, title, edit, default);
             Assert.Equal("private, no-store", context.Response.Headers.CacheControl.ToString());
             return (result as IValueHttpResult)?.Value as PrivateWorld;
         }
