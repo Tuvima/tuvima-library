@@ -128,8 +128,8 @@ class PlaylistsLogicTest {
     }
 
     @Test
-    fun theEmptyWordsSayWhereAPlaylistIsMadeAndLibraryOnlyPlaysIt() {
-        // Playlists are not made or changed here, and the empty states say where that happens (the app-name guardrail scans these strings).
+    fun theEmptyWordsExplainWhereEditingIsAvailable() {
+        assertTrue(PlaylistsLogic.EMPTY_PLAYLIST.contains("editing access"))
         assertTrue(PlaylistsLogic.EMPTY_PLAYLIST.contains("Library"))
         assertTrue(PlaylistsLogic.EMPTY_LIST.contains("Dashboard"))
         assertTrue(PlaylistsLogic.EMPTY_PLAYLIST.contains("Dashboard"))

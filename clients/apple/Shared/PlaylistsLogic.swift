@@ -44,7 +44,7 @@ public enum PlaylistsLogic {
     public static let smart = "Smart playlist"
     public static let downloadAll = "Download all"
     public static let emptyList = "No playlists yet. Playlists you create here or on the Dashboard appear here."
-    public static let emptyPlaylist = "This playlist has no songs yet. Add songs with editing access or on the Dashboard."
+    public static let emptyPlaylist = "This playlist has no songs yet. Add songs in Library with editing access or on the Dashboard."
     public static let offlineList = "You are offline. Playlists need a connection to open, but songs you downloaded play from Downloads."
     public static let offlinePlaylist = "You are offline. Only the songs downloaded to this phone play right now."
     public static let offlineNothingHeld = "You are offline and none of this playlist's songs are downloaded to this phone."
