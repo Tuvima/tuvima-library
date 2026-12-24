@@ -17,6 +17,10 @@ import com.tuvima.library.core.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+// Detail pages are overlays. Refresh the grid beneath them when an edit is committed.
+internal var playlistRevision by mutableIntStateOf(0)
+    private set
+
 @Composable
 internal fun PlaylistActions(client: TuvimaClient, id: String? = null, saved: (PlaylistDraft) -> Unit) {
     val app = LocalContext.current.applicationContext as TuvimaMobileApplication
@@ -38,9 +42,14 @@ internal fun PlaylistActions(client: TuvimaClient, id: String? = null, saved: (P
     action?.let { initial ->
         val draft = remember { PlaylistDraft(id = id ?: java.util.UUID.randomUUID().toString(),
             rules = if (initial == "smart") listOf(PlaylistCondition()) else emptyList()) }
-        val assets = remember { if (initial == "queue") app.audio.queue.map { it.assetId } else emptyList() }
+        val assets = remember {
+            // The player may have resolved only its current window of a long queue.
+            if (initial == "queue") (MusicResume.snapshot?.invoke()?.tracks ?: app.audio.queue).map { it.assetId }
+            else emptyList()
+        }
         PlaylistEditor(client, binding, draft, initial, assets, close = { action = null }) {
             action = null
+            playlistRevision++
             saved(it)
         }
     }

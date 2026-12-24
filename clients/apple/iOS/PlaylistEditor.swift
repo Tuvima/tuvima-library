@@ -12,6 +12,7 @@ private struct EditSession: Identifiable {
     let initial: String
     let draft: PlaylistDraft
     let assets: [UUID]
+    let namespace: String?
 }
 
 struct PlaylistActions: View {
@@ -77,7 +78,7 @@ struct PlaylistActions: View {
         guard let api = environment.api, let binding else { return }
         session = EditSession(binding: binding, api: api, initial: action,
                               draft: PlaylistDraft(id: id ?? UUID(), smart: action == "smart"),
-                              assets: action == "queue" ? environment.playback.queue.map(\.assetID) : [])
+                              assets: action == "queue" ? environment.playback.queue.map(\.assetID) : [], namespace: namespace)
     }
 }
 
@@ -135,7 +136,10 @@ private struct PlaylistEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(draft.deleted ? "Done" : "Cancel") {
-                        if draft.deleted { saved() } else { dismiss() }
+                        if draft.deleted {
+                            if let key = session.namespace { PlaylistSync.set(false, id: draft.id, namespace: key) }
+                            saved()
+                        } else { dismiss() }
                     }.disabled(busy)
                 }
                 ToolbarItemGroup(placement: .confirmationAction) {

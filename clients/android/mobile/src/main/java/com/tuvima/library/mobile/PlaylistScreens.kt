@@ -130,10 +130,9 @@ internal class PlaylistsController(private val client: TuvimaClient, private val
 @Composable
 internal fun PlaylistsPane(client: TuvimaClient, openPlaylist: (Playlist) -> Unit) {
     val scope = rememberCoroutineScope()
-    var refresh by remember(client) { mutableStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        PlaylistActions(client) { refresh++ }
-        androidx.compose.runtime.key(refresh) { PlaylistGrid(client, openPlaylist, scope) }
+        PlaylistActions(client) {}
+        androidx.compose.runtime.key(playlistRevision) { PlaylistGrid(client, openPlaylist, scope) }
     }
 }
 
@@ -331,7 +330,7 @@ internal fun PlaylistScreen(
     val downloadable = remember(songs.size, controller.complete) { PlaylistsLogic.downloadChildren(songs.toList()) }
 
     fun playFrom(pressed: PlaylistSong?) {
-        val request = PlaylistsLogic.playFrom(songs.toList(), pressed, name, playable)
+        val request = PlaylistsLogic.playFrom(songs.toList(), pressed, title, playable)
         if (request == null) {
             note = if (online) PlaylistsLogic.NO_FILE else PlaylistsLogic.OFFLINE_NOTHING_HELD
         } else {
@@ -364,7 +363,7 @@ internal fun PlaylistScreen(
                 Button(onClick = { playFrom(null) }, modifier = Modifier.heightIn(min = TuvimaTokens.tapTarget)) { Text(PlaylistsLogic.PLAY_LABEL) }
                 OutlinedButton(
                     onClick = {
-                        val request = PlaylistsLogic.shuffled(songs.toList(), name, playable, kotlin.random.Random.Default)
+                        val request = PlaylistsLogic.shuffled(songs.toList(), title, playable, kotlin.random.Random.Default)
                         if (request == null) {
                             note = if (online) PlaylistsLogic.NO_FILE else PlaylistsLogic.OFFLINE_NOTHING_HELD
                         } else {
@@ -380,7 +379,7 @@ internal fun PlaylistScreen(
                             note = "Starting the downloads…"
                             scope.launch {
                                 // Queuing writes one record per file to disk, so it is done off the main thread.
-                                val outcome = withContext(Dispatchers.IO) { application.offline.enqueueBatch(name, null, downloadable) }
+                                val outcome = withContext(Dispatchers.IO) { application.offline.enqueueBatch(title, null, downloadable) }
                                 note = if (outcome.notPaired) {
                                     enqueueMessage(EnqueueResult.NotPaired)
                                 } else {
