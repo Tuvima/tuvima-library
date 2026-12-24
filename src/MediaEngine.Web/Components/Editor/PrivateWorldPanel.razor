@@ -1,0 +1,262 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.Ui
+@using MediaEngine.Web.Services.Theming
+@using MediaEngine.Web.Services.Editing
+@inject IEngineApiClient Api
+@inject IServiceProvider Services
+@implements IDisposable
+
+@if (_view != null && (Author || _view.Guide != null))
+{
+    <AppButton Label="@(Author ? "Build world" : "Explore world")" OnClick="Open" />
+}
+@if (_open)
+{
+    <AppDialogFrame Open="true" Title="Private world" Class="tl-editor-dialog" DialogOptions="Options" OnCancel="Close">
+        <EditorWindowChrome Title="@Heading" CloseName="Close world" Phone="Phone" ShowTabs="false" ShowFooter="false" OnClose="Close">
+            <Body>
+                <div class="world-body">
+                    <strong>Just this title · Only me</strong>
+                    @if (_notice != null) { <p role="status">@_notice</p> }
+                    @if (_view != null)
+                    {
+                        @if (_review != null)
+                        {
+                            <h3>@(_review.Undo == null ? "Review changes" : "Undo this connection?")</h3>
+                            <p>Character · @(_personId == null ? "New" : "Existing") · @_name</p>
+                            <p>@_kind · @(_craftId == null ? "New" : "Existing") · @_vessel</p>
+                            <p>@_name → @_role.Replace('_',' ') aboard @_vessel</p>
+                            <p>How we know · @_source</p>
+                            @if (_review.Undo == null)
+                            {
+                                <p>@(_intro ? "Safe from the beginning" : $"Show at {_reveal}% in this file")</p>
+                            }
+                            <p>Only your guide changes. Your files and shared catalog stay the same.</p>
+                            <AppButton Label="Back" Disabled="_busy" OnClick="Back" />
+                            <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Label="@(_review.Undo == null ? "Save for me" : "Confirm undo")" Disabled="_busy" OnClick="Save" />
+                        }
+                        else if (_editing)
+                        {
+                            <h3>Crew member of</h3>
+                            @if (People.Any())
+                            {
+                                <label>Character
+                                    <AppNativeSelect Value="@_personId" OnChange="ChoosePerson">
+                                        <option value="">New character</option>
+                                        @foreach (var p in People) { <option value="@p.From">@p.Name</option> }
+                                    </AppNativeSelect>
+                                </label>
+                            }
+                            @if (_personId == null) { <AppTextField Label="Character name" @bind-Value="_name" /> }
+                            @if (Craft.Any())
+                            {
+                                <label>Craft
+                                    <AppNativeSelect Value="@_craftId" OnChange="ChooseCraft">
+                                        <option value="">New craft</option>
+                                        @foreach (var c in Craft) { <option value="@c.From">@c.Name · @c.Type</option> }
+                                    </AppNativeSelect>
+                                </label>
+                            }
+                            @if (_craftId == null)
+                            {
+                                <AppTextField Label="Craft name" @bind-Value="_vessel" />
+                                <label>Object type
+                                    <AppNativeSelect Value="@_kind" OnChange="@(e => _kind = e.Value?.ToString() ?? string.Empty)">
+                                        <option value="">Choose a type</option>
+                                        <option value="spacecraft">Spacecraft</option>
+                                        <option value="sailboat">Sailboat</option>
+                                    </AppNativeSelect>
+                                </label>
+                            }
+                            <label>Role
+                                <AppNativeSelect Value="@_role" OnChange="@(e => _role = e.Value?.ToString() ?? string.Empty)">
+                                    <option value="crew">Crew</option>
+                                    <option value="captain">Captain</option>
+                                    <option value="executive_officer">Executive officer</option>
+                                    <option value="chief_engineer">Chief engineer</option>
+                                </AppNativeSelect>
+                            </label>
+                            <AppTextField Label="How we know" Placeholder="Chapter or scene in this file" @bind-Value="_source" />
+                            <AppCheckbox Label="Safe from the beginning" @bind-Value="_intro" />
+                            @if (!_intro)
+                            {
+                                <label>Show at this file’s progress (%)
+                                    <input type="number" min="1" max="100" @bind="_reveal" />
+                                </label>
+                            }
+                            <AppCheckbox Label="I checked both entries and the source" @bind-Value="_checked" />
+                            <div>
+                                <AppButton Label="Cancel" OnClick="Reset" />
+                                <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Label="Review changes" Disabled="@(!Ready)" OnClick="Review" />
+                            </div>
+                        }
+                        else
+                        {
+                            @if (_view.Guide == null) { <p>No connections to show at this position.</p> }
+                            @if (_selected != null) { <AppButton Label="All entries" OnClick="@(() => _selected = null)" /> }
+                            @foreach (var entry in _view.Links.Where(x => _selected == null || x.From == _selected).GroupBy(x => x.From))
+                            {
+                                <section>
+                                    <h3><span aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(entry.First().Name)</span> @entry.First().Name</h3>
+                                    <small>@(entry.First().Type == "individual" ? "Character" : entry.First().Type)</small>
+                                    @foreach (var link in entry.GroupBy(x => (x.To,x.Label)))
+                                    {
+                                        <div>@link.Key.Label <AppButton Label="@link.First().Target" OnClick="@(() => _selected = link.Key.To)" /></div>
+                                        <details><summary>How we know</summary>
+                                            @foreach (var evidence in link) { <p>@evidence.Reference</p> }
+                                        </details>
+                                    }
+                                </section>
+                            }
+                            @if (Author)
+                            {
+                                <AppButton Label="Add crew connection" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="@(() => _editing = true)" />
+                                @if (_view.Guide != null)
+                                {
+                                    <details><summary>History · Active changes</summary>
+                                        @foreach (var link in _view.Links.Where(x => x.Type == "individual").Reverse())
+                                        {
+                                            <p>@link.Name · @link.Label @link.Target · @link.Reference · @link.Accepted[..10]
+                                                <AppButton Label="Undo" OnClick="@(() => Undo(link))" />
+                                            </p>
+                                        }
+                                    </details>
+                                }
+                            }
+                        }
+                    }
+                </div>
+            </Body>
+        </EditorWindowChrome>
+    </AppDialogFrame>
+}
+
+@code {
+    [Parameter] public Guid TitleId { get; set; }
+    [Parameter] public bool Author { get; set; }
+    [Parameter] public bool Phone { get; set; }
+    private static readonly AppDialogOptions Options = new() { NoHeader = true, BackdropClick = false, CloseOnEscapeKey = true };
+    private PrivateWorld? _view;
+    private CrewEdit? _review;
+    private bool _open, _editing, _busy, _intro, _checked;
+    private int? _reveal;
+    private string? _name, _vessel, _source, _notice;
+    private string _kind = "", _role = "crew";
+    private Guid? _personId, _craftId, _selected;
+    private string Heading => Author ? "Build world" : "Explore world";
+    private bool Ready => _checked && _kind.Length > 0 && !string.IsNullOrWhiteSpace(_name) &&
+        !string.IsNullOrWhiteSpace(_vessel) && !string.IsNullOrWhiteSpace(_source) && (_intro || _reveal is >= 1 and <= 100);
+    private IEnumerable<WorldLink> People => _view!.Links.Where(x => x.Type == "individual").DistinctBy(x => x.From);
+    private IEnumerable<WorldLink> Craft => _view!.Links.Where(x => x.Type != "individual").DistinctBy(x => x.From);
+
+    private EditorHost? _host;
+    protected override async Task OnInitializedAsync()
+    {
+        _host = Services.GetService<EditorHost>();
+        if (!Author && _host != null) _host.PrivateWorldChanged += Refresh;
+        _view = await Api.ReadWorldAsync(TitleId);
+    }
+    private void Refresh(Guid titleId)
+    {
+        if (titleId != TitleId) return;
+        _ = InvokeAsync(async () =>
+        {
+            _view = await Api.ReadWorldAsync(TitleId);
+            StateHasChanged();
+        });
+    }
+    public void Dispose()
+    {
+        if (_host != null) _host.PrivateWorldChanged -= Refresh;
+    }
+    private async Task Open()
+    {
+        Reset();
+        _view = await Api.ReadWorldAsync(TitleId);
+        _open = true;
+        if (_view == null) _notice = "This title is unavailable.";
+        else if (_view.Error != null) _notice = _view.Error;
+        else _editing = Author && _view.Guide == null;
+    }
+    private void Close()
+    {
+        if (_busy) return;
+        _open = false;
+        Reset();
+    }
+    private void Reset()
+    {
+        _personId = _craftId = _selected = null;
+        _name = _vessel = _source = _notice = null;
+        _kind = "";
+        _role = "crew";
+        _checked = _editing = _intro = false;
+        _reveal = null;
+        _review = null;
+    }
+    private void ChoosePerson(ChangeEventArgs args)
+    {
+        var p = People.FirstOrDefault(x => x.From.ToString() == args.Value?.ToString());
+        _personId = p?.From;
+        _name = p?.Name;
+    }
+    private void ChooseCraft(ChangeEventArgs args)
+    {
+        var c = Craft.FirstOrDefault(x => x.From.ToString() == args.Value?.ToString());
+        _craftId = c?.From;
+        _vessel = c?.Name;
+        _kind = c?.Type ?? "";
+    }
+    private void Back()
+    {
+        if (_review?.Undo != null) Reset();
+        else _review = null;
+    }
+    private void Undo(WorldLink link)
+    {
+        _name = link.Name;
+        _vessel = link.Target;
+        _personId = link.From;
+        _craftId = link.To;
+        _role = link.Label.Replace(" aboard", "");
+        _kind = Craft.First(x => x.From == link.To).Type;
+        _source = link.Reference;
+        _review = new(_view!.Version, Guid.NewGuid(), link.Id);
+    }
+    private void Review() => _review = new(_view!.Version, Guid.NewGuid(), null, _personId, _name, _craftId,
+        _vessel, _kind, _role, _source, _checked, _intro, _intro ? null : _reveal);
+    private async Task Save()
+    {
+        if (_busy || _review == null) return;
+        _busy = true;
+        try
+        {
+            var saved = await Api.SaveWorldAsync(TitleId, _review);
+            if (saved == null)
+            {
+                _notice = "Save unconfirmed. Retry this change or reopen to check.";
+                return;
+            }
+            if (saved.Error != null)
+            {
+                _notice = saved.Error;
+                if (saved.Version != _view!.Version)
+                {
+                    Reset();
+                    _view = await Api.ReadWorldAsync(TitleId);
+                    _notice = saved.Error;
+                }
+                else Back();
+                return;
+            }
+            _view = saved;
+            _host?.RefreshPrivateWorld(TitleId);
+            Reset();
+            _notice = "Saved for you.";
+        }
+        finally { _busy = false; }
+    }
+}

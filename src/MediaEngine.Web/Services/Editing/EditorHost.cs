@@ -391,6 +391,9 @@ public sealed class EditorHost : IDisposable
     /// <summary>Raised whenever the pop-over's content may need to be drawn again.</summary>
     public event Action? Changed;
 
+    internal event Action<Guid>? PrivateWorldChanged;
+    internal void RefreshPrivateWorld(Guid titleId) => PrivateWorldChanged?.Invoke(titleId);
+
     /// <summary>
     /// Raised once each time the pop-over closes, whatever opened it (a list row's Edit, Fix, a page). A list subscribes while it is on
     /// screen and refreshes the rows named in the event when something changed, so the person is never taken away from it.
