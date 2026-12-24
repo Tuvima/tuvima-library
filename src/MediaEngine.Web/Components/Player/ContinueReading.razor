@@ -4,11 +4,15 @@
 @using MediaEngine.Web.Services.Playback
 @using MediaEngine.Web.Services.Integration
 @inject IEngineApiClient Api
+@inject IServiceProvider Services
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedStrings> L
 @implements IDisposable
 
-@if (Current is { } match)
+@{
+    _displayed = Current;
+}
+@if (_displayed is { } match)
 {
     <div class="reading-preview">
         <AppButton FullWidth="true" ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Primary" Disabled="_busy" OnClick="@(() => PreviewAsync(match))">
@@ -30,14 +34,39 @@
 
     private ReadingSyncMatchDto[] _matches = [];
     private bool _busy, _failed, _disposed;
-    private ReadingSyncMatchDto? Current => ReadingSyncTransfer.Near(_matches, Audio, Snapshot.CurrentTimeSeconds);
+    private PlaybackSessionController? _player;
+    private ReadingSyncMatchDto? _displayed;
+    private double Position => _player?.CurrentItem?.AssetId == Audio ? _player.CurrentTimeSeconds : Snapshot.CurrentTimeSeconds;
+    private ReadingSyncMatchDto? Current => ReadingSyncTransfer.Near(_matches, Audio, Position);
 
-    protected override async Task OnInitializedAsync() => _matches = await Api.GetReadingSyncMatchesAsync(Audio);
+    protected override async Task OnInitializedAsync()
+    {
+        _matches = await Api.GetReadingSyncMatchesAsync(Audio);
+        if (!_disposed && _matches.Length > 0 && Services.GetService(typeof(PlaybackSessionController)) is PlaybackSessionController player)
+        {
+            _player = player;
+            player.AudiobookPositionChanged += OnPositionChanged;
+        }
+    }
+
+    // The desktop host suppresses ticks between chapter changes. Redraw only
+    // this action when a seek or normal playback crosses a passage boundary.
+    private void OnPositionChanged()
+    {
+        if (!_disposed)
+        {
+            _ = InvokeAsync(() =>
+            {
+                if (!_disposed && Current != _displayed) StateHasChanged();
+            });
+        }
+    }
 
     private async Task PreviewAsync(ReadingSyncMatchDto match)
     {
         if (_busy || match != Current) return;
-        var shown = Snapshot;
+        var shown = _player?.CreateSnapshot() ?? Snapshot;
+        if (shown.ProfileId != Profile || shown.Queue.ElementAtOrDefault(shown.CurrentIndex)?.AssetId != Audio) return;
         _busy = true;
         _failed = true;
         try
@@ -47,8 +76,13 @@
                 var result = await Commands.SendAsync(shown, new() { Action = ListenPlaybackCommandActions.Pause });
                 if (result?.Outcome != AudiobookBookmarkOperationOutcomes.Success) return;
             }
-            if (_disposed || Snapshot.PlaybackRequestVersion != shown.PlaybackRequestVersion || Current != match) return;
-            Transfer.Offer(Profile, match, Snapshot.CurrentTimeSeconds);
+            // Our own pause reserves one request. The render carrying it may still be queued.
+            var latest = _player?.CreateSnapshot() ?? Snapshot;
+            var delta = latest.PlaybackRequestVersion - shown.PlaybackRequestVersion;
+            if (_disposed || (delta != 0 && !(shown.IsPlaying && delta == 1 && !latest.IsPlaying)) ||
+                latest.ProfileId != Profile || latest.QueueRevision != shown.QueueRevision ||
+                latest.Queue.ElementAtOrDefault(latest.CurrentIndex)?.AssetId != Audio || Current != match) return;
+            Transfer.Offer(Profile, match, latest.CurrentTimeSeconds);
             _failed = false;
             Navigation.NavigateTo($"/read/{match.BookId:D}");
         }
@@ -62,5 +96,9 @@
         }
     }
 
-    public void Dispose() => _disposed = true;
+    public void Dispose()
+    {
+        _disposed = true;
+        if (_player is not null) _player.AudiobookPositionChanged -= OnPositionChanged;
+    }
 }

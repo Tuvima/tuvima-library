@@ -15,6 +15,33 @@ public partial class BookReader
     private double? _pausedSeconds;
     private ReadingSyncMatchDto? _returnMatch;
     private string? _returnPage;
+    private string? _passageCfi;
+
+    // Progress normally records a page range. Keep the exact word while it is
+    // still on that page, even when the next device paginates differently.
+    private string? ReadingPlace => _latestCfi == _returnPage && _passageCfi is not null
+        ? _passageCfi : _latestCfi;
+
+    private async Task OfferNarrationAsync(Guid profile, Guid book)
+    {
+        var progress = await Api.GetNarrationProgressAsync(book);
+        if (progress?.UserId != profile || !progress.ExtendedProperties.TryGetValue("position_seconds", out var value) ||
+            !double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds) ||
+            !double.IsFinite(seconds) || seconds < 0 || _disposed || _disposing || _latestCfi is not null)
+        {
+            return;
+        }
+        var matches = await Api.GetReadingSyncMatchesAsync(progress.AssetId);
+        var match = ReadingSyncTransfer.Near(matches.Where(m => m.BookId == book), progress.AssetId, seconds);
+        if (match is null || _disposed || _disposing || AssetId != book || PreferencesAccessor.ActiveProfileId != profile ||
+            _latestCfi is not null || _selection is not null)
+        {
+            return;
+        }
+        _requested = match;
+        _pausedSeconds = seconds;
+        await TogglePanel("contents");
+    }
     private long _returnedAt;
     private Preview? _syncPreview;
     private ReadingSyncMatchDto? _requested;
@@ -144,6 +171,8 @@ public partial class BookReader
 
             if (preview.Audio is { } item)
             {
+                _passageCfi = target;
+                _returnPage = preview.From.Cfi;
                 await SyncServices.GetRequiredService<PlaybackSessionController>().StartAudiobookAsync(
                     new(item, AudiobookStartKinds.Chapter, preview.Position, item.ChapterIndex, item.Title));
                 await ExitReader();
@@ -161,6 +190,9 @@ public partial class BookReader
                     {
                         _returnMatch = preview.Match;
                         _returnPage = landed.Cfi;
+                        _passageCfi = target;
+                        _latestCfi = landed.Cfi;
+                        await SaveProgressAsync();
                         _returnedAt = Environment.TickCount64;
                         if (preview.Match.Anchor.IsSentence)
                         {

@@ -142,6 +142,7 @@ public sealed partial class PlaybackSessionController
 
     public event Action<PlaybackChangeKind>? Changed;
     public event Action? PlaybackRequestChanged;
+    internal event Action? AudiobookPositionChanged;
     public event Func<PlaybackTransportCommand, Task>? TransportCommandRequested;
     public event Func<AudiobookSleepTimerStateDto, Task<bool>>? SleepTimerNativeArmRequested;
     public event Func<AudiobookSleepTimerStateDto, Task<bool>>? SleepTimerPauseRequested;
@@ -1522,6 +1523,13 @@ public sealed partial class PlaybackSessionController
             && CurrentTimeSeconds >= SleepTimerState.TargetEndSeconds)
         {
             _ = ExpireSleepTimerAsync(SleepTimerState.TimerGeneration, SleepTimerState.BoundAssetId, PlaybackRequestVersion, nativeAlreadyPaused: false);
+        }
+
+        // A seek may be the last position report while paused. A sentence boundary
+        // cannot wait for the next throttled transport repaint.
+        if (positionChanged && IsAudiobookMode)
+        {
+            AudiobookPositionChanged?.Invoke();
         }
 
         if (structuralChanged || positionChanged && now - _lastTransportUiNotificationAt >= TimeSpan.FromMilliseconds(_clientSettings.TransportUiUpdateIntervalMilliseconds))

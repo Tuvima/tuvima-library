@@ -1031,6 +1031,22 @@ public sealed partial class EngineApiClient
         }
     }
 
+    public async Task<UserStateResponse?> GetNarrationProgressAsync(Guid assetId, CancellationToken ct = default)
+    {
+        try
+        {
+            using var response = await _http.GetAsync($"/api/v1/progress/{assetId:D}/narration", ct);
+            if (response.StatusCode == HttpStatusCode.NoContent) return null;
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<UserStateResponse>(ct);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException)
+        {
+            _logger.LogDebug(ex, "Could not read the listening position for this book.");
+            return null;
+        }
+    }
+
     public Task<ReadingSyncMatchDto[]> GetReadingSyncMatchesAsync(Guid assetId, CancellationToken ct = default) =>
         GetAsync<ReadingSyncMatchDto[]>("GET /player/reading-sync/{assetId}", $"/api/v1/player/reading-sync/{assetId:D}", () => [], ct: ct);
 
