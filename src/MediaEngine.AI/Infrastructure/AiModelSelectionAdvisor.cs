@@ -68,7 +68,7 @@ public sealed class AiModelSelectionAdvisor
         var definition = _settings.Models.GetByRole(role);
         var catalog = _settings.GetCatalogEntryForRole(role);
         var plan = GetExecutionPlan();
-        var isAudio = role == AiModelRole.Audio;
+        var isAudio = role is AiModelRole.Audio or AiModelRole.AudioEnglish;
         var enabled = !isAudio || plan.AudioPackEnabled;
         var warnings = new List<string>();
         if (isAudio && !plan.AudioPackEnabled)

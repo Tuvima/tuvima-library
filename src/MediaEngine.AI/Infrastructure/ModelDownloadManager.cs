@@ -152,7 +152,7 @@ public sealed class ModelDownloadManager : IModelDownloadManager, IAsyncDisposab
             return new AiModelStatus
             {
                 Role = role,
-                ModelType = role == AiModelRole.Audio ? AiModelType.Audio : AiModelType.Text,
+                ModelType = role is AiModelRole.Audio or AiModelRole.AudioEnglish ? AiModelType.Audio : AiModelType.Text,
                 State = _inventory.GetState(role),
                 ModelFile = definition.File,
                 SizeMB = definition.SizeMB,
@@ -167,7 +167,7 @@ public sealed class ModelDownloadManager : IModelDownloadManager, IAsyncDisposab
 
     public IReadOnlyList<AiModelStatus> GetAllStatuses() =>
         (_liveSettings.AudioPackEnabled
-            ? new[] { AiModelRole.TextQuality, AiModelRole.Audio }
+            ? new[] { AiModelRole.TextQuality, AiModelRole.Audio, AiModelRole.AudioEnglish }
             : new[] { AiModelRole.TextQuality })
         .Select(GetStatus)
         .ToList();

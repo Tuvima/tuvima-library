@@ -3,9 +3,6 @@ namespace MediaEngine.AI.Configuration;
 /// <summary>Supported launch catalogue only. Every entry has a wired local runtime.</summary>
 public static class AiModelCatalogDefaults
 {
-    private const string AudioFile = "ggml-medium.bin";
-    private const string AudioDownloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin";
-
     public static Dictionary<string, AiModelCatalogEntry> CreateCatalog() =>
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -27,42 +24,46 @@ public static class AiModelCatalogDefaults
                 "https://huggingface.co/Qwen/Qwen3-4B-GGUF",
                 "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
                 2500, 4096, "Q4_K_M", 16384),
-            [AiResourceProfileCatalog.AudioCatalogKey] = new AiModelCatalogEntry
+            [AiResourceProfileCatalog.EnglishAudioKey] = Whisper(AiResourceProfileCatalog.EnglishAudio(), true),
+            [AiResourceProfileCatalog.AudioCatalogKey] = Whisper(new AiModelDefinitions().Audio, false),
+        };
+
+    private static AiModelCatalogEntry Whisper(AiModelDefinition model, bool english) =>
+        new AiModelCatalogEntry
+        {
+            DisplayName = english ? "Whisper Base English" : "Whisper Medium",
+            Family = "Whisper",
+            Provider = "OpenAI / whisper.cpp",
+            License = "MIT",
+            Runtime = "Whisper.net/whisper.cpp",
+            Status = "supported",
+            SelectionTier = "optional-audio-pack",
+            IntendedRoles = [english ? "audio_english" : "audio"],
+            File = model.File,
+            DownloadUrl = model.DownloadUrl,
+            SourceUrl = "https://huggingface.co/ggerganov/whisper.cpp",
+            Sha256 = model.Sha256,
+            SizeMB = english ? model.SizeMB : 1500,
+            MemoryEnvelopeMB = english ? 1024 : 2048,
+            Quantization = "F16",
+            Capabilities = new AiModelCapabilities
             {
-                DisplayName = "Whisper Medium",
-                Family = "Whisper",
-                Provider = "OpenAI / whisper.cpp",
-                License = "MIT",
-                Runtime = "Whisper.net/whisper.cpp",
-                Status = "supported",
-                SelectionTier = "optional-audio-pack",
-                IntendedRoles = ["audio"],
-                File = AudioFile,
-                DownloadUrl = AudioDownloadUrl,
-                SourceUrl = "https://huggingface.co/ggerganov/whisper.cpp",
-                Sha256 = "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208",
-                SizeMB = 1500,
-                MemoryEnvelopeMB = 2048,
-                Quantization = "F16",
-                Capabilities = new AiModelCapabilities
-                {
-                    AudioInput = true,
-                    TextOutput = true,
-                    TimestampSegments = true,
-                    SyncGrade = true,
-                    Multilingual = true,
-                },
-                Compatibility = ReadyCompatibility("Whisper.net"),
-                Readiness = DefinitionReadiness(AudioFile, AudioDownloadUrl),
-                Validation = new AiModelValidationProfile
-                {
-                    BenchmarkSuite = "audio_sync",
-                    MinTaskPassRate = 0.95,
-                    MaxWer = 0.12,
-                    MaxTimestampDriftMs = 250,
-                },
-                SelectionRationale = "The single supported optional audio feature-pack artifact.",
+                AudioInput = true,
+                TextOutput = true,
+                TimestampSegments = true,
+                SyncGrade = true,
+                Multilingual = !english,
             },
+            Compatibility = ReadyCompatibility("Whisper.net"),
+            Readiness = DefinitionReadiness(model.File, model.DownloadUrl),
+            Validation = new AiModelValidationProfile
+            {
+                BenchmarkSuite = "audio_sync",
+                MinTaskPassRate = 0.95,
+                MaxWer = 0.12,
+                MaxTimestampDriftMs = 250,
+            },
+            SelectionRationale = english ? "English audiobook alignment." : "Multilingual speech and language detection.",
         };
 
     public static Dictionary<string, AiRoleRequirement> CreateRoleRequirements() =>
@@ -72,6 +73,15 @@ public static class AiModelCatalogDefaults
             ["text_quality"] = Requirement("Ingestion and scheduled text", "text_ingestion"),
             ["text_scholar"] = Requirement("Description intelligence", "text_enrichment"),
             ["text_cjk"] = Requirement("Multilingual text", "text_multilingual"),
+            ["audio_english"] = new AiRoleRequirement
+            {
+                Description = "English audiobook alignment",
+                RequiredCapabilities = ["audio_input", "text_output", "timestamp_segments"],
+                PreferredCatalogKeys = [AiResourceProfileCatalog.EnglishAudioKey],
+                BenchmarkSuite = "audio_sync",
+                MaxDefaultSizeMB = 160,
+                MemoryEnvelopeMB = 1024,
+            },
             ["audio"] = new AiRoleRequirement
             {
                 Description = "Optional transcription and alignment",

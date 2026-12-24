@@ -102,7 +102,7 @@ internal sealed class WhisperExecutionBackend(AiSettings settings) : IWhisperExe
         AiModelRole role,
         CancellationToken cancellationToken)
     {
-        if (role != AiModelRole.Audio)
+        if (role is not (AiModelRole.Audio or AiModelRole.AudioEnglish))
         {
             return;
         }

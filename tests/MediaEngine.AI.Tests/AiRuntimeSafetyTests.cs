@@ -359,6 +359,31 @@ public sealed class AiRuntimeSafetyTests
     }
 
     [Fact]
+    public async Task EnglishAudiobooksPreferBaseWhenInstalledAndReleaseItBeforeMedium()
+    {
+        using var directory = new TemporaryDirectory();
+        var settings = CreateSettings(directory.Path);
+        var inventory = CreateInventory(settings);
+        inventory.SetState(AiModelRole.Audio, AiModelState.Ready);
+        await using var lifecycle = CreateLifecycle(settings, inventory);
+        var backend = new StubWhisperBackend();
+        await using var whisper = new WhisperInferenceService(
+            settings, lifecycle, inventory, NullLogger<WhisperInferenceService>.Instance, backend);
+        var path = Path.Combine(directory.Path, "sample.wav");
+        await File.WriteAllBytesAsync(path, [1, 2, 3]);
+
+        await whisper.AlignAudiobookAsync(path, true);
+        Assert.Equal(AiModelRole.Audio, lifecycle.CurrentlyLoadedRole);
+        inventory.SetState(AiModelRole.AudioEnglish, AiModelState.Ready);
+        await whisper.AlignAudiobookAsync(path, true);
+        Assert.Equal(AiModelRole.AudioEnglish, lifecycle.CurrentlyLoadedRole);
+        Assert.EndsWith(Path.Combine("whisper", "ggml-base.en.bin"), inventory.GetModelPath(AiModelRole.AudioEnglish));
+        await whisper.AlignAudiobookAsync(path, false);
+        Assert.Equal(AiModelRole.Audio, lifecycle.CurrentlyLoadedRole);
+        Assert.Equal([AiModelRole.Audio, AiModelRole.AudioEnglish], backend.DisposedModelRoles);
+    }
+
+    [Fact]
     public async Task WhisperInference_HoldsLeaseAndDisposesNativeFactoryOnLifecycleUnload()
     {
         using var directory = new TemporaryDirectory();

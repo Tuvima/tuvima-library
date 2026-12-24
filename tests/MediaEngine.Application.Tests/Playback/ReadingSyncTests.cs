@@ -14,6 +14,28 @@ namespace MediaEngine.Application.Tests;
 
 public sealed class ReadingSyncTests
 {
+    [Theory]
+    [InlineData("English", null, null, null, true)]
+    [InlineData(null, "ENG", null, null, true)]
+    [InlineData("und", null, "en_GB", null, true)]
+    [InlineData(null, "und", "", "en-US", true)]
+    [InlineData("fr", null, "en", null, false)]
+    [InlineData(null, "spa", null, "en", false)]
+    [InlineData(null, "unknown", null, null, false)]
+    [InlineData(null, null, null, "de-DE", false)]
+    public void EnglishAlignmentPrefersAudioThenBook(string? audio, string? stream, string? book, string? epub, bool expected)
+    {
+        var job = new SyncTask
+        {
+            BookPath = "",
+            AudioPath = "",
+            Revision = "",
+            AudioLanguage = audio,
+            BookLanguage = book,
+        };
+        Assert.Equal(expected, ReadingSyncProcessor.IsEnglish(job, stream, epub));
+    }
+
     [Fact]
     public async Task BookTurnsSurviveRestartsAndProgressiveChecksYieldToDemand()
     {
