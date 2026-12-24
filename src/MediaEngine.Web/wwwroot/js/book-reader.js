@@ -1079,13 +1079,16 @@ export function syncLocation() {
 export async function syncDestination(anchor, cfi, onPage, selection = null) {
     const state = session;
     const here = state?.view?.lastLocation;
-    if (!here || !cfi || cfi !== here.cfi) return null;
+    // Audio supplies its own verified word anchor. Repagination while closing
+    // the player can change the visible page without changing that destination.
+    // Page and selection requests still require the original visible range.
+    if (!here || !cfi || (onPage && cfi !== here.cfi) || (selection && !onPage)) return null;
     const index = anchor.spineIndex;
     if (onPage && index !== here.section?.current) return null;
     // The live paginator injects styles into the head. Count only in the source
     // document, then resolve its CFI in the displayed document to test visibility.
     const doc = await state.book.sections[index]?.createDocument?.();
-    if (!doc || session !== state || state.disposed || cfi !== state.view.lastLocation?.cfi) return null;
+    if (!doc || session !== state || state.disposed || (onPage && cfi !== state.view.lastLocation?.cfi)) return null;
     const range = locatePassage(doc, anchor);
     if (!range) return null;
     const target = state.view.getCFI(index, range);

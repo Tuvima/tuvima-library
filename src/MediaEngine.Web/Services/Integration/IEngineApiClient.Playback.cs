@@ -164,6 +164,9 @@ public partial interface IEngineApiClient
     /// Pass collectionId to filter server-side to assets belonging to a specific collection.</summary>
     Task<List<JourneyItemViewModel>> GetJourneyAsync(Guid? userId = null, int limit = 5, Guid? collectionId = null, CancellationToken ct = default);
 
+    /// <summary>Latest linked audio progress if it is newer than the reading position.</summary>
+    Task<UserStateResponse?> GetNarrationProgressAsync(Guid assetId, CancellationToken ct = default);
+
     /// <summary>GET /progress/{assetId} - current progress for an asset.</summary>
     Task<UserStateResponse?> GetProgressAsync(Guid assetId, CancellationToken ct = default);
     /// <summary>PUT /progress/{assetId} — upsert progress for a media asset.</summary>

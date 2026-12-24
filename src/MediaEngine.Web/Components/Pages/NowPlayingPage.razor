@@ -6,6 +6,7 @@
 @using MediaEngine.Web.Services.Navigation
 @using MediaEngine.Web.Services.Playback
 @implements IDisposable
+@inject IServiceProvider Services
 @inject PlaybackSessionController Playback
 @inject ListenContextSidebarState AudioSidebar
 @inject IPlaybackCommandSink Commands
@@ -104,6 +105,11 @@
                             break;
                         default:
                             <div class="np__about" data-now-playing-about>
+                                @if (IsBook && !HasChapters && item.AssetId is Guid audio && snapshot.ProfileId is Guid profile &&
+                                    Services.GetService(typeof(ReadingSyncTransfer)) is ReadingSyncTransfer transfer)
+                                {
+                                    <ContinueReading @key="(profile, audio)" Audio="audio" Profile="profile" Snapshot="snapshot" Commands="Commands" Transfer="transfer" />
+                                }
                                 @if (!string.IsNullOrWhiteSpace(item.Synopsis))
                                 {
                                     <p class="np__synopsis">@item.Synopsis</p>

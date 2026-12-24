@@ -178,9 +178,25 @@ public sealed class ReadingSyncTests
             var first = Add(audioFirst, "Q123");
             await store.ReconcileAsync(ct);
             Assert.Null(store.Next(true, true));
-            Add(!audioFirst, null);
+            var second = Add(!audioFirst, null);
+            var recording = audioFirst ? first : second;
+            db.Execute("""
+                INSERT INTO canonical_values(entity_id,key,value,last_scored_at)
+                  SELECT entity_id,@key,value,last_scored_at FROM canonical_values WHERE entity_id=@recording AND key='title';
+                UPDATE canonical_values SET value='Chapter 30' WHERE entity_id=@recording AND key='title';
+                """, new { recording, key = audioFirst ? "book_title" : "album" });
             await store.ReconcileAsync(ct);
             var seed = Assert.IsType<SyncTask>(store.Next(false, false));
+            var profile = Guid.NewGuid();
+            void Visit(Guid asset, string at) => db.Execute("""
+                INSERT INTO user_states(user_id,asset_id,content_hash,last_accessed)
+                SELECT @profile,id,content_hash,@at FROM media_assets WHERE id=@asset
+                """, new { profile, asset, at });
+            Visit(recording, "2026-01-01T12:00:00Z");
+            Assert.Equal(recording, store.LatestNarration(profile, seed.BookId));
+            Assert.Null(store.LatestNarration(Guid.NewGuid(), seed.BookId));
+            Visit(seed.BookId, "2026-01-01T12:01:00Z");
+            Assert.Null(store.LatestNarration(profile, seed.BookId));
             await store.SeedAsync(seed, 60000, [new(0, 1), new(32000, 3)], ct);
             Assert.Null(store.Next(false, true));
             await store.ReconcileAsync(ct);

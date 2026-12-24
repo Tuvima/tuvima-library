@@ -1630,6 +1630,10 @@
 [method] GetMusicRadioSettingsAsync
   response | shape=90fb43aa88aa6fd8576c94650eb4a553337a4e4ad57517c6d592cb56b209295d
 
+[method] GetNarrationProgressAsync
+  input assetId | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
+  response | shape=3843335ad9bb63a2ac497a912b353a1327f39832d09cb2e05316a71c0c5fe4df
+
 [method] GetNeedsReviewListAsync
   input libraryId | default=required | shape=5f8e496050a6b44f36ce0029250d28a6669af25673d426cd41838f3f7808990c
   input skip | default=required | shape=a55c372cd3166c75252ed2c89a97613bcbf070662810c6de8de63bebabf716c4
