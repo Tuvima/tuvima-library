@@ -12,11 +12,19 @@ def match(score, number):
 
 class IdentityTests(unittest.TestCase):
     def test_close_scores_and_weak_matches_need_review(self):
-        for matches in [[match(.97, 1), match(.95, 2)], [match(.62, 1)]]:
+        for matches in [[match(.99, 1), match(.95, 2)], [match(.62, 1)]]:
             self.assertEqual(audio.candidates(matches)["review"], "ambiguous")
 
+    def test_malformed_result_cannot_promote_another_match(self):
+        for value in (True, False, -1, 2, "1", None, float("nan"), float("inf")):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                audio.candidates([match(.99, 1), match(value, 2)])
+        for invalid in (match(.99, 0), {}, {"score": 1, "recordings": [{}]}):
+            with self.assertRaises(ValueError):
+                audio.candidates([invalid, match(.99, 1)])
+
     def test_same_recording_is_one_candidate_and_never_a_release(self):
-        result = audio.candidates([match(.77, 1), match(.93, 1)])
+        result = audio.candidates([match(.77, 1), match(.99, 1)])
         self.assertEqual(result["review"], "strong candidate")
         self.assertEqual(len(result["recordings"]), 1)
         self.assertEqual(set(result["recordings"][0]), {"recording_id", "score", "title"})
