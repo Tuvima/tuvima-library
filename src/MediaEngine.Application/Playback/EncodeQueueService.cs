@@ -498,7 +498,7 @@ public sealed class EncodeQueueService : BackgroundService
         {
             "audio-small" => $"-y -i {input} -map 0:a:0 -vn -ac 2 -c:a aac -b:a 64k -movie_timescale {AudioMovieTimescale(probe?.SampleRate)} {output}",
             "audio-lossless" => $"-y -i {input} -map 0:a:0 -vn -c:a flac {output}",
-            "audio-mobile" => $"-y -i {input} -vn -c:a aac -b:a 96k -movie_timescale {AudioMovieTimescale(probe?.SampleRate)} {output}",
+            "audio-mobile" => $"-y -i {input} -vn -c:a aac -b:a 96k -movie_timescale {AudioMovieTimescale(probe?.AudioStreams is { Count: > 1 } ? null : probe?.SampleRate)} {output}",
             "tv-adaptive-hls" => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, null, 23, 6000)} -c:a aac -b:a 192k -f hls -hls_time 6 -hls_playlist_type vod {output}",
             _ => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, 720, 26, 2500)} -c:a aac -b:a 160k -movflags +faststart {output}",
         };

@@ -66,6 +66,20 @@ public sealed class EncodeQueueArgumentsTests
     }
 
     [Theory]
+    [InlineData("audio-mobile", 28224000)]
+    [InlineData("audio-small", 44100)]
+    public void MultipleTracksOnlyUseTheFirstRateWhenExplicitlyMapped(string profile, int clock)
+    {
+        var probe = new MediaProbeResult
+        {
+            SampleRate = 44100,
+            AudioStreams = [new(0, "aac", "en", false), new(1, "aac", "es", true)],
+        };
+        var args = EncodeQueueService.BuildArguments("in.mkv", "out.m4a", profile, probe);
+        Assert.Contains($"-movie_timescale {clock} ", args);
+    }
+
+    [Theory]
     [InlineData("audio-lossless")]
     [InlineData("mobile")]
     [InlineData("tv-adaptive-hls")]
