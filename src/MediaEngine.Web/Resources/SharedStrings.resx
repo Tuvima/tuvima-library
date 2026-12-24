@@ -19357,9 +19357,6 @@
   <data name="WorldGuide_UndoQuestion" xml:space="preserve"><value>Undo this connection?</value></data>
   <data name="WorldGuide_New" xml:space="preserve"><value>New</value></data>
   <data name="WorldGuide_Existing" xml:space="preserve"><value>Existing</value></data>
-  <data name="WorldGuide_PersonChange" xml:space="preserve"><value>Character · {0} · {1}</value></data>
-  <data name="WorldGuide_CraftChange" xml:space="preserve"><value>{0} · {1} · {2}</value></data>
-  <data name="WorldGuide_Fact" xml:space="preserve"><value>{0} → {1} aboard {2}</value></data>
   <data name="WorldGuide_Evidence" xml:space="preserve"><value>How we know · {0}</value></data>
   <data name="WorldGuide_Intro" xml:space="preserve"><value>Safe from the beginning</value></data>
   <data name="WorldGuide_Reveal" xml:space="preserve"><value>Show at {0}% in this file</value></data>
@@ -19367,17 +19364,12 @@
   <data name="WorldGuide_Back" xml:space="preserve"><value>Back</value></data>
   <data name="WorldGuide_Save" xml:space="preserve"><value>Save for me</value></data>
   <data name="WorldGuide_ConfirmUndo" xml:space="preserve"><value>Confirm undo</value></data>
-  <data name="WorldGuide_CrewOf" xml:space="preserve"><value>Crew member of</value></data>
   <data name="WorldGuide_Person" xml:space="preserve"><value>From</value></data>
-  <data name="WorldGuide_NewPerson" xml:space="preserve"><value>New character</value></data>
   <data name="WorldGuide_PersonName" xml:space="preserve"><value>First name or title</value></data>
   <data name="WorldGuide_Craft" xml:space="preserve"><value>To</value></data>
-  <data name="WorldGuide_NewCraft" xml:space="preserve"><value>New craft</value></data>
   <data name="WorldGuide_CraftName" xml:space="preserve"><value>Second name or title</value></data>
   <data name="WorldGuide_Kind" xml:space="preserve"><value>Second entry type</value></data>
   <data name="WorldGuide_Choose" xml:space="preserve"><value>Choose a type</value></data>
-  <data name="WorldGuide_Space" xml:space="preserve"><value>Spacecraft</value></data>
-  <data name="WorldGuide_Boat" xml:space="preserve"><value>Sailboat</value></data>
   <data name="WorldGuide_Role" xml:space="preserve"><value>Role</value></data>
   <data name="WorldGuide_Crew" xml:space="preserve"><value>Crew</value></data>
   <data name="WorldGuide_Captain" xml:space="preserve"><value>Captain</value></data>

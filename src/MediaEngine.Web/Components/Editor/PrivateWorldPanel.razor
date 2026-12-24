@@ -2,6 +2,7 @@
 @using MediaEngine.Contracts.Details
 @using MediaEngine.Web.Components.Shared
 @using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.MediaTiles
 @using MediaEngine.Web.Services.Ui
 @using MediaEngine.Web.Services.Theming
 @using MediaEngine.Web.Services.Editing
@@ -16,8 +17,7 @@
 @if (_open)
 {
     <AppDialogFrame Open="true" Title="@L["WorldGuide_Title"].Value" Class="tl-editor-dialog" DialogOptions="Options" OnCancel="Close">
-        <div class="private-world-window">
-        <EditorWindowChrome Title="@Heading" CloseName="@L["WorldGuide_Close"].Value" Phone="Phone" ShowTabs="false" ShowFooter="false" OnClose="Close">
+        <EditorWindowChrome Compact="true" Title="@Heading" CloseName="@L["WorldGuide_Close"].Value" Phone="Phone" ShowTabs="false" ShowFooter="false" OnClose="Close">
             <Body>
                 <div class="world-body">
                     <strong>@L["WorldGuide_Audience"]</strong>
@@ -90,7 +90,7 @@
                             {
                                 <details><summary>@L["WorldManual_Picture"]</summary>
                                     <label>@L["WorldManual_Upload"]
-                                        <InputFile OnChange="Upload" accept="image/jpeg,image/png" />
+                                        <InputFile class="tl-full-width" OnChange="Upload" accept="image/jpeg,image/png" />
                                     </label>
                                     @if (_picture != null) { <AppButton Label="@L["WorldManual_Clear"].Value" OnClick="@(()=>_picture=null)" /> }
                                 </details>
@@ -128,7 +128,8 @@
                                     <h3>
                                         @if (entry.First().Picture is string picture)
                                         {
-                                            <img src="@($"data:image/png;base64,{picture}")" alt="" width="48" height="48" />
+                                            var thumbnail = $"data:image/png;base64,{picture}";
+                                            <img src="@MediaTileArtworkUrl.ForDrawnSize(thumbnail, 48)" alt="" width="48" height="48" />
                                         }
                                         else { <span aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(entry.First().Name)</span> } @entry.First().Name</h3>
                                     <small>@(entry.First().Type)</small>
@@ -173,7 +174,6 @@
                 </div>
             </Body>
         </EditorWindowChrome>
-        </div>
     </AppDialogFrame>
 }
 

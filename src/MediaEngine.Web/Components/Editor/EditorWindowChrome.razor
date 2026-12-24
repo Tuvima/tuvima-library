@@ -6,6 +6,7 @@
    text, the unsaved count, Discard and Save changes (primary last), always in the same places. It knows nothing about what is being edited, so the library editor (EditorPanelHost) and the
    View editor (photos, videos, documents, galleries) draw exactly the same window and a guardrail can insist that nothing draws its own. *@
 <div class="@RootClass"
+     data-compact="@(Compact ? "true" : null)"
      data-tool="@ActiveKey.ToLowerInvariant()"
      data-phone="@(IsPhone ? "true" : null)">
     @if (Framed)
@@ -156,6 +157,7 @@
     [Parameter] public EventCallback OnSave { get; set; }
 
     /// <summary>The phone arrangement (v6 D19 to D22, section 4a): a full-screen sheet whose footer holds the write-back line and then Discard and Save changes side by side. Delete is not in the footer then; the header's "..." holds it.</summary>
+    [Parameter] public bool Compact { get; set; }
     [Parameter] public bool Phone { get; set; }
 
     /// <summary>The arrangement the window is drawn in (cascaded from the editor window); the <c>Phone</c> parameter still works on its own.</summary>
