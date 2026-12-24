@@ -48,6 +48,7 @@ struct ShellView: View {
             openPendingDetail()
             // The person is paired by now: load their downloads and bring the Engine's list up to date.
             await environment.downloads.activate()
+            await PlaylistSync.refreshAll(environment)
         }
         .task(id: environment.sessionRevision) { await model.loadProfiles(api: environment.api) }
         .modifier(DownloadNoticeModifier(manager: environment.downloads, isActive: !model.searchOpen))
@@ -62,7 +63,12 @@ struct ShellView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.loadProfiles(api: environment.api) } }
+            if phase == .active {
+                Task {
+                    await model.loadProfiles(api: environment.api)
+                    await PlaylistSync.refreshAll(environment)
+                }
+            }
         }
     }
 

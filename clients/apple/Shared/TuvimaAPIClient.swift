@@ -97,6 +97,7 @@ public actor TuvimaAPIClient {
             "device_name": deviceName,
             "device_class": deviceClass,
             "scope": scopes,
+            "request_playlist_editing": deviceClass == "mobile",
             "capabilities": capabilities,
         ], authenticated: false)
     }

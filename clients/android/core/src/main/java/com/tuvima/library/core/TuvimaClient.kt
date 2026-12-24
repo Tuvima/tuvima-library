@@ -211,6 +211,7 @@ class TuvimaClient(
             .put("device_name", deviceName)
             .put("device_class", deviceClass)
             .put("scope", scopes)
+            .put("request_playlist_editing", deviceClass == "mobile")
             .put("capabilities", capabilities.toJson())
         val json = requestJson("POST", endpoints.deviceAuthorizationEndpoint, body, authenticated = false)
         return PairingSession(
@@ -801,6 +802,19 @@ class TuvimaClient(
     }
 
     fun currentProfileId(): String? = session.current()?.profileId
+
+    fun currentDeviceId(): String? = session.current()?.deviceId
+
+    fun canEditPlaylists() = session.current()?.scope?.split(' ')?.contains("playlists.write") == true
+
+    suspend fun editPlaylist(binding: ProfileBinding, action: String, draft: PlaylistDraft,
+        search: String = "", assets: List<String> = emptyList()): PlaylistDraft {
+        if (profileBinding() != binding) throw ProfileChangedException()
+        val payload = draft.request(binding.profileId, action, search, assets)
+        val response = requestJson("POST", "/api/v1/playlists/edit", payload)
+        if (profileBinding() != binding) throw ProfileChangedException()
+        return PlaylistDraft.parse(response)
+    }
 
     /** The signed-in profile plus a change counter; background work binds to this (see [SyncGuard]) and compares it later. */
     fun profileBinding(): ProfileBinding? = session.binding()

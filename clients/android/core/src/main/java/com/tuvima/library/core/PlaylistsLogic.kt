@@ -104,8 +104,8 @@ object PlaylistsLogic {
     const val SHUFFLE_LABEL = PlayQueue.SHUFFLE_LABEL
     const val DOWNLOAD_ALL = "Download all"
 
-    const val EMPTY_LIST = "No playlists yet. Playlists are created and changed on the Dashboard; the ones you make there show up here to play."
-    const val EMPTY_PLAYLIST = "This playlist has no songs yet. Playlists are changed on the Dashboard; Library only plays them."
+    const val EMPTY_LIST = "No playlists yet. Playlists you create here or on the Dashboard appear here."
+    const val EMPTY_PLAYLIST = "This playlist has no songs yet. Add songs here with editing access or on the Dashboard."
     const val OFFLINE_LIST = "You are offline. Playlists need a connection to open, but songs you downloaded play from Downloads."
     const val OFFLINE_PLAYLIST = "You are offline. Only the songs downloaded to this phone play right now."
     const val OFFLINE_NOTHING_HELD = "You are offline and none of this playlist's songs are downloaded to this phone."

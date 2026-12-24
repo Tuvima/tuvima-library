@@ -127,3 +127,23 @@ public struct DisplayShelfPage: Decodable, Sendable {
     public let nextCursor: String?
     public let hasMore: Bool?
 }
+
+extension TuvimaAPIClient {
+    public func editPlaylist(_ draft: PlaylistDraft, action: String, binding: ProfileBinding,
+                             search: String = "", assets: [UUID] = []) async throws -> PlaylistDraft {
+        guard binding == profileBinding else { throw TuvimaClientError.profileChanged }
+        var body: [String: Any] = [
+            "profile_id": binding.profileID.uuidString, "id": draft.id.uuidString,
+            "action": action, "revision": draft.revision, "search": search,
+            "asset_ids": assets.map(\.uuidString)
+        ]
+        if action == "save" || action == "create" {
+            body["name"] = draft.name
+            body["work_ids"] = draft.songs.map { $0.id.uuidString }
+            body["rules"] = draft.rules.map { ["field": $0.field, "op": $0.op, "value": $0.value] }
+        }
+        let result: PlaylistDraft = try await post("/api/v1/playlists/edit", json: body)
+        guard binding == profileBinding else { throw TuvimaClientError.profileChanged }
+        return result
+    }
+}

@@ -10,6 +10,7 @@ public static class ClientApiScopes
     public static readonly string ProgressRead = ApplicationPermissionIds.ProgressRead.Value;
     public static readonly string ProgressWrite = ApplicationPermissionIds.ProgressWrite.Value;
     public static readonly string QueueRead = ApplicationPermissionIds.QueueRead.Value;
+    public static readonly string PlaylistsWrite = ApplicationPermissionIds.PlaylistsWrite.Value;
     public static readonly string QueueWrite = ApplicationPermissionIds.QueueWrite.Value;
     public static readonly string PlaybackRead = ApplicationPermissionIds.PlaybackRead.Value;
     public static readonly string PlaybackWrite = ApplicationPermissionIds.PlaybackWrite.Value;
@@ -30,7 +31,7 @@ public static class ClientApiScopes
 
     /// <summary>Every scope a paired app may request: the player scopes, then the opt-in <see cref="Photos"/> scopes.</summary>
     public static readonly IReadOnlyList<string> Consumer = Array.AsReadOnly(
-        ApplicationPermissionIds.NativeClient.Concat(ApplicationPermissionIds.NativeClientPhotos).Append(ApplicationPermissionIds.ViewUpload).Select(id => id.Value).ToArray());
+        ApplicationPermissionIds.NativeClient.Concat(ApplicationPermissionIds.NativeClientPhotos).Append(ApplicationPermissionIds.ViewUpload).Append(ApplicationPermissionIds.PlaylistsWrite).Select(id => id.Value).ToArray());
 
     public static readonly IReadOnlyList<string> Default = Array.AsReadOnly<string>(
     [
@@ -47,6 +48,7 @@ public static class ClientApiScopes
 
 public sealed class DeviceAuthorizationRequest
 {
+    [JsonPropertyName("request_playlist_editing")] public bool RequestPlaylistEditing { get; init; }
     [JsonPropertyName("client_id")] public string ClientId { get; init; } = string.Empty;
     [JsonPropertyName("client_name")] public string ClientName { get; init; } = string.Empty;
     [JsonPropertyName("client_version")] public string ClientVersion { get; init; } = string.Empty;

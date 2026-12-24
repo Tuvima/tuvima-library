@@ -129,7 +129,7 @@ public sealed class PermissionRegistry : IPermissionRegistry
         "providers" => "Providers",
         "ingestion" => "Ingestion",
         "review" => "Review",
-        "collections" => "Collections",
+        "collections" or "playlists" => "Collections",
         "view" => "View",
         "identity" => "Identity",
         "plugins" => "Plugins",
@@ -193,6 +193,7 @@ public sealed class PermissionRegistry : IPermissionRegistry
     }
 
     private static bool RequiresUserContext(ApplicationPermissionId id) =>
+        id == ApplicationPermissionIds.PlaylistsWrite ||
         id.Value.StartsWith("view.personal", StringComparison.Ordinal) ||
         id == ApplicationPermissionIds.ViewOriginalsRead || id == ApplicationPermissionIds.ViewUpload ||
         id.Value.StartsWith("view.galleries", StringComparison.Ordinal);

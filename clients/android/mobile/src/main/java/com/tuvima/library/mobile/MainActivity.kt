@@ -36,12 +36,15 @@ import com.tuvima.library.core.PairingSession
 import com.tuvima.library.core.PhotoScopes
 import com.tuvima.library.core.PlaybackRouting
 import com.tuvima.library.core.TuvimaClient
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
+        val app = application as TuvimaMobileApplication
+        app.client?.let { lifecycleScope.launch { syncKeptPlaylists(app, it) } }
         val backup = (application as TuvimaMobileApplication).cameraBackup
         backup.policy.value?.let { backup.checkNow(it, foreground = false) }
     }
@@ -155,6 +158,7 @@ private fun MobileRoot(
         MobileStage.Ready -> {
             val signedIn = client
             if (signedIn != null) {
+                LaunchedEffect(signedIn) { syncKeptPlaylists(application, signedIn) }
                 MobileShell(
                     application = application,
                     client = signedIn,

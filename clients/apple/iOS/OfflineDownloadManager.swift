@@ -129,6 +129,7 @@ final class OfflineDownloadManager: NSObject, ObservableObject, URLSessionDownlo
 
     fileprivate var api: TuvimaAPIClient?
     fileprivate var activeProfile: UUID?
+    func hasActiveProfile(_ id: UUID) -> Bool { activeProfile == id }
     fileprivate var states: [UUID: OfflineState] = [:]
     fileprivate var preparing: [UUID: Task<Void, Never>] = [:]
     fileprivate var photoQueue: Task<Void, Never>?
