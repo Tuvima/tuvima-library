@@ -389,7 +389,24 @@ private fun AlbumsPane(client: TuvimaClient, openCard: (DisplayCard) -> Unit) {
                 if (index >= shelf.cards.size - 6) {
                     LaunchedEffect(shelf.cards.size) { shelf.loadMore() }
                 }
-                PosterTile(client, card, Modifier.fillMaxWidth(), square = true) { openCard(card) }
+                Column {
+                    PosterTile(client, card, Modifier.fillMaxWidth(), square = true) { openCard(card) }
+                    val editions = card.actions.filter { it.type == "albumEdition" && it.workId != null }
+                    if (editions.isNotEmpty()) {
+                        var show by remember(card.id) { mutableStateOf(false) }
+                        TextButton(onClick = { show = true }) { Text("Editions") }
+                        androidx.compose.material3.DropdownMenu(expanded = show, onDismissRequest = { show = false }) {
+                            editions.forEach { edition ->
+                                androidx.compose.material3.DropdownMenuItem(text = { Text(edition.label) }, onClick = {
+                                    show = false
+                                    openCard(card.copy(id = requireNotNull(edition.workId), workId = edition.workId,
+                                        assetId = edition.assetId, collectionId = edition.collectionId,
+                                        actions = listOf(edition.copy(type = "playAlbum"))))
+                                })
+                            }
+                        }
+                    }
+                }
             }
             if (shelf.loading || failure != null) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -471,6 +488,10 @@ private fun FavoritesPane(client: TuvimaClient, play: (PlayRequest) -> Unit) {
             LazyColumn(Modifier.fillMaxSize()) {
                 if (saved?.changeFailed == true) {
                     item { Text(ListenLogic.COULD_NOT_CHANGE, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp)) }
+                }
+                item {
+                    val app = LocalContext.current.applicationContext as TuvimaMobileApplication
+                    client.profileBinding()?.let { PlaylistSyncToggle(app, client, it, "favorites") }
                 }
                 itemsIndexed(songs) { _, card ->
                     SongRow(client, card) { ListenPlay.fromCards(songs, card, FAVORITES_SOURCE)?.let { audio.playQueue(it) } }

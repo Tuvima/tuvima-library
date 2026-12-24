@@ -480,6 +480,28 @@
     }
     else
     {
+        @if (IsMusicAlbumsGrouping)
+        {
+            <details>
+                <summary style="min-height:44px;cursor:pointer">Album editions</summary>
+                @if (_editionTotal is null || _albumEditions.Count < _editionTotal)
+                {
+                    <AppButton Label="Show editions" Disabled="_loadingEditions" OnClick="ShowAlbumEditionsAsync" />
+                }
+                @if (_editionTotal == 0)
+                {
+                    <p>No albums with multiple identified releases in this view.</p>
+                }
+                @foreach (var album in _albumEditions)
+                {
+                    <h3>@album.Title</h3>
+                    @foreach (var edition in album.Actions.Where(action => action.Type == "albumEdition"))
+                    {
+                        <a href="@edition.WebUrl" style="display:block;min-height:44px">@edition.Label</a>
+                    }
+                }
+            </details>
+        }
         <CascadingValue Value="@AlbumSelectionOffer" IsFixed="true">
             @if (ShowVideoFolderRows)
             {

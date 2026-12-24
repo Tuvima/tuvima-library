@@ -27,6 +27,8 @@ public sealed class NativeApiForwarderTests
     [InlineData("GET", "collections", true, NativeApiForwardDecision.Forward)]
     [InlineData("GET", "collections/playlists", true, NativeApiForwardDecision.Forward)]
     [InlineData("POST", "playlists/edit", true, NativeApiForwardDecision.Forward)]
+    [InlineData("POST", "music/radio", true, NativeApiForwardDecision.Forward)]
+    [InlineData("POST", "music/radio", false, NativeApiForwardDecision.Unauthorized)]
     [InlineData("POST", "playlists/edit", false, NativeApiForwardDecision.Unauthorized)]
     [InlineData("GET", "playlists/edit", true, NativeApiForwardDecision.NotFound)]
     [InlineData("GET", "collections/6f0c2a3e-0000-0000-0000-000000000000", true, NativeApiForwardDecision.Forward)]

@@ -29,7 +29,7 @@ struct PlaylistActions: View {
     var body: some View {
         VStack {
             HStack {
-                if canEdit {
+                if canEdit && id != PlaylistSync.favorites {
                     if id == nil {
                         Menu("New playlist") {
                             Button("Choose songs") { begin("new") }

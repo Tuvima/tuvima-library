@@ -469,6 +469,18 @@ public sealed partial class DisplayComposerService
         }
         var totalCount = filteredWorks.Count;
 
+        if (string.Equals(grouping, "albumEditions", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(mediaType, "Music", StringComparison.OrdinalIgnoreCase))
+        {
+            var albums = BuildMusicAlbumCards(filteredWorks)
+                .Where(card => card.Actions.Any(action => action.Type == "albumEdition")).ToList();
+            var page = albums.Skip(Math.Max(0, offset)).Take(Math.Clamp(limit, 1, 200)).ToList();
+            return new DisplayPageDto("album-editions", "Album editions", null, null, [], includeCatalog ? page : [])
+            {
+                TotalCount = albums.Count,
+            };
+        }
+
         if (isTimeline && DisplayMediaRules.NormalizeMediaType(mediaType ?? string.Empty) is "Music" or "TV")
         {
             var aggregated = DisplayMediaRules.NormalizeMediaType(mediaType!) == "Music"
@@ -1229,6 +1241,21 @@ public sealed partial class DisplayComposerService
             : representative.WorkId;
         var route = $"/details/musicalbum/{albumDetailId:D}?context=listen";
         var action = new DisplayActionDto("playAlbum", "Play Album", representative.WorkId, representative.AssetId, representative.CollectionId, route);
+        var actions = new List<DisplayActionDto> { action };
+        var editions = works.Where(row => Guid.TryParse(row.ReleaseId, out _))
+            .GroupBy(row => row.ReleaseId!, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First()).OrderBy(row => row.Year).ThenBy(row => row.ReleaseId).ToList();
+        if (editions.Count > 1)
+        {
+            foreach (var edition in editions)
+            {
+                var root = edition.RootWorkId == Guid.Empty ? edition.WorkId : edition.RootWorkId;
+                var label = string.Join(" · ", new[] { edition.Year, edition.RecordLabel, edition.ReleaseId![..8] }
+                    .Where(value => !string.IsNullOrWhiteSpace(value)));
+                actions.Add(new DisplayActionDto("albumEdition", label, root, edition.AssetId, edition.CollectionId,
+                    $"/details/musicalbum/{root:D}?context=listen"));
+            }
+        }
 
         return new DisplayCardDto(
             Id: albumDetailId,
@@ -1246,7 +1273,7 @@ public sealed partial class DisplayComposerService
             TileTextMode: "caption",
             PreviewPlacement: "smart",
             Progress: null,
-            Actions: [action],
+            Actions: actions,
             Flags: new DisplayCardFlagsDto(true, false, true, false),
             SortTimestamp: works.Max(work => work.CreatedAt))
         {

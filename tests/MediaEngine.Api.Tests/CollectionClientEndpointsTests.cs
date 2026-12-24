@@ -8,6 +8,7 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Collections;
 using MediaEngine.Application.Display;
+using MediaEngine.Application.Music;
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Security;
@@ -21,6 +22,7 @@ using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Display;
+using MediaEngine.Storage.Music;
 using MediaEngine.TestSupport;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -45,6 +47,14 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed partial class CollectionClientEndpointsTests : IDisposable
 {
+    private sealed class NoAudioAnalysis : ISongSoundAnalyser
+    {
+        public bool IsAvailable => false;
+        public string Name => "tags-only";
+        public Task<float[]?> AnalyseAsync(Guid assetId, CancellationToken ct) =>
+            throw new InvalidOperationException("Browsing collections must never decode a file.");
+    }
+
     private const string UniverseQid = "Q4242";
     private static readonly Guid OtherProfile = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
 
@@ -1250,6 +1260,14 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
         builder.Services.AddSingleton<UniverseLinkCache>();
         builder.Services.AddSingleton<DisplayShelfBuilder>();
         builder.Services.AddSingleton<CollectionPresentationRepository>();
+        builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+        builder.Services.AddSingleton<SongFingerprintRepository>();
+        builder.Services.AddSingleton<SongFactsReadRepository>();
+        builder.Services.AddSingleton<ISongSoundAnalyser>(new NoAudioAnalysis());
+        builder.Services.AddSingleton<SongFingerprintIndex>();
+        builder.Services.AddSingleton<SongAnalysisService>();
+        builder.Services.AddSingleton(new MusicRadioConfigurationProvider((Func<string?>)(() => null)));
+        builder.Services.AddSingleton<SimilarSongsService>();
         builder.Services.AddScoped<DisplayComposerService>();
         var app = builder.Build();
         app.UseAuthentication();

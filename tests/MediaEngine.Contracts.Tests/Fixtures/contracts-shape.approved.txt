@@ -2460,7 +2460,7 @@ MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.ParentCollec
   createdAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
   universeStatus: System.String | nullability=not-null | accessors=get,init
 
-MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.PlaylistChoice
+MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.PlaylistClientChoice
   Id: System.Guid | nullability=not-null | accessors=get,init
   Label: System.String | nullability=not-null | accessors=get,init
 
@@ -2485,7 +2485,7 @@ MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.PlaylistEdit
   Name: System.String | nullability=not-null | accessors=get,init
   Revision: System.String | nullability=not-null | accessors=get,init
   Deleted: System.Boolean | nullability=not-null | accessors=get,init
-  Songs: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Collections.PlaylistChoice> | nullability=not-null | accessors=get,init
+  Songs: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Collections.PlaylistClientChoice> | nullability=not-null | accessors=get,init
   Rules: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Collections.PlaylistCondition> | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.PlaylistM3uImportRequest

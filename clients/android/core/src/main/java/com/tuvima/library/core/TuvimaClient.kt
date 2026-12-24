@@ -421,6 +421,18 @@ class TuvimaClient(
     suspend fun heartbeat(payload: JSONObject): JSONObject =
         requestJson("POST", "/api/v1/player/heartbeat", payload)
 
+    suspend fun albumRadio(id: String): PlayQueueRequest? {
+        val batch = requestJson("POST", "/api/v1/music/radio", JSONObject().put("kind", "album").put("id", id))
+        val songs = batch.getJSONArray("items")
+        val queue = (0 until songs.length()).mapNotNull { index ->
+            val row = songs.getJSONObject(index)
+            val asset = row.optionalString("asset_id") ?: return@mapNotNull null
+            QueueTrack(asset, row.getString("title"), row.optionalString("artist"), row.optionalString("album"),
+                workId = row.getString("work_id"))
+        }
+        return PlayQueue.playAll(queue, false, "Album radio")
+    }
+
     suspend fun playerState(): JSONObject = requestJson("GET", "/api/v1/player/state")
 
     suspend fun replaceQueue(payload: JSONObject): JSONObject =

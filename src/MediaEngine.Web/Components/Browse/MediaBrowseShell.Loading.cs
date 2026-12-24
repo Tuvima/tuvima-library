@@ -27,9 +27,59 @@ namespace MediaEngine.Web.Components.Browse;
 
 public partial class MediaBrowseShell
 {
+    private readonly List<DisplayCardDto> _albumEditions = [];
+    private int? _editionTotal;
+    private bool _loadingEditions;
+
+    private async Task ShowAlbumEditionsAsync()
+    {
+        if (_loadingEditions)
+        {
+            return;
+        }
+        _loadingEditions = true;
+        var query = BuildCurrentQueryKey();
+        try
+        {
+            var page = await ApiClient.GetDisplayBrowseAsync(
+                mediaType: CurrentTab.MediaType,
+                grouping: "albumEditions",
+                search: string.IsNullOrWhiteSpace(_searchText) ? null : _searchText,
+                offset: _albumEditions.Count,
+                limit: PageSize,
+                genres: _selectedGenres.Count == 0 ? null : string.Join(',', _selectedGenres),
+                creator: _selectedCreators.Count == 0 ? null : string.Join(',', _selectedCreators),
+                status: string.IsNullOrWhiteSpace(_status) ? null : _status,
+                year: _selectedYears.Count == 0 ? null : string.Join(',', _selectedYears),
+                vibes: _selectedVibes.Count == 0 ? null : string.Join(',', _selectedVibes),
+                themes: _selectedThemes.Count == 0 ? null : string.Join(',', _selectedThemes),
+                profileId: _activeProfileId,
+                sort: _sortBy,
+                libraryId: ActiveLibraryId,
+                unmatched: _unmatched ? true : null,
+                folder: ActiveFolderId,
+                ct: CancellationToken.None);
+            if (page is not null && query == BuildCurrentQueryKey() && IsMusicAlbumsGrouping)
+            {
+                _albumEditions.AddRange(page.Catalog);
+                _editionTotal = page.TotalCount;
+            }
+        }
+        finally
+        {
+            _loadingEditions = false;
+        }
+    }
+
+
     private async Task LoadBrowseContentAsync(bool append = false)
     {
         _loadFailed = false;
+        if (!append)
+        {
+            _albumEditions.Clear();
+            _editionTotal = null;
+        }
         _loadError = null;
         _loading = true;
         var loadVersion = ++_browseLoadVersion;

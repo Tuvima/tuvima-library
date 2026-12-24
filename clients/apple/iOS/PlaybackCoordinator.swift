@@ -183,11 +183,11 @@ final class PlaybackCoordinator: ObservableObject {
     }
 
     func rememberMusic() {
-        guard recordable != nil, current?.kind == .music, playQueue.canRestoreMusic,
+        guard recordable?.assetID == current?.assetID, current?.kind == .music, playQueue.canRestoreMusic,
               let owner = profileID, let url = musicFile(owner), let api else { return }
         let seconds = player.currentTime().seconds
         guard seconds.isFinite else { return }
-        let snapshot = MusicCheckpoint(queue: playQueue, seconds: max(0, seconds), origin: api.origin.absoluteString, profile: owner)
+        let snapshot = MusicCheckpoint(queue: playQueue.localCheckpoint, seconds: max(0, seconds), origin: api.origin.absoluteString, profile: owner)
         musicWrites.async {
             do {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

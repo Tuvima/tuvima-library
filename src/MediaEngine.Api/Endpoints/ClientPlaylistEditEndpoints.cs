@@ -63,7 +63,7 @@ public static class ClientPlaylistEditEndpoints
             {
                 return ApiErrors.NotFound("The playlist or song is unavailable.");
             }
-            var tracks = assets.Select(asset => new PlaylistChoice(byAsset[asset], songs[byAsset[asset]])).ToArray();
+            var tracks = assets.Select(asset => new PlaylistClientChoice(byAsset[asset], songs[byAsset[asset]])).ToArray();
             return Results.Ok(new PlaylistEditResponse(request.Id, "Saved queue", "", false, tracks, []));
         }
         if (request.Action == "search")
@@ -71,7 +71,7 @@ public static class ClientPlaylistEditEndpoints
             var term = request.Search?.Trim() ?? "";
             var results = songs.Where(pair => pair.Value.Length > 0 && pair.Value.Contains(term, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(pair => pair.Value, StringComparer.OrdinalIgnoreCase)
-                .Take(40).Select(pair => new PlaylistChoice(pair.Key, pair.Value)).ToArray();
+                .Take(40).Select(pair => new PlaylistClientChoice(pair.Key, pair.Value)).ToArray();
             return Results.Ok(new PlaylistEditResponse(request.Id, "", "", false, results, []));
         }
 
@@ -106,6 +106,6 @@ public static class ClientPlaylistEditEndpoints
         }
 
         return Results.Ok(new PlaylistEditResponse(request.Id, state.Name, result.Revision!, result.Deleted,
-            state.WorkIds.Select(id => new PlaylistChoice(id, songs[id])).ToArray(), conditions));
+            state.WorkIds.Select(id => new PlaylistClientChoice(id, songs[id])).ToArray(), conditions));
     }
 }

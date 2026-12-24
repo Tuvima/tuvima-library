@@ -96,8 +96,10 @@ public sealed class MusicDiscoveryTests(ITestOutputHelper output)
         var recent = Guid.NewGuid();
         var stats = new Dictionary<Guid, MusicPlayStat>
         {
-            [older] = new(2, now.AddDays(-90)), [ranked] = new(3, now.AddDays(-45)),
-            [recent] = new(1, now.AddDays(-3)), [Guid.NewGuid()] = new(9, now.AddDays(-100)),
+            [older] = new(2, now.AddDays(-90)),
+            [ranked] = new(3, now.AddDays(-45)),
+            [recent] = new(1, now.AddDays(-3)),
+            [Guid.NewGuid()] = new(9, now.AddDays(-100)),
         };
         var ids = DisplayComposerService.ForgottenFavorites(new HashSet<Guid> { older, ranked, recent }, stats, now, [ranked]);
         Assert.Equal([ranked, older], ids.ToArray());

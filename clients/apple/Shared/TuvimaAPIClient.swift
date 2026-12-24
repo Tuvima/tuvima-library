@@ -261,6 +261,24 @@ public actor TuvimaAPIClient {
         try await get("/api/v1/playback/\(assetID.uuidString)/manifest?connectionPath=\(connectionPath)")
     }
 
+    public func albumRadio(_ id: UUID) async throws -> [PlaybackQueueEntry] {
+        struct Song: Decodable {
+            let asset_id: UUID?
+            let work_id: UUID
+            let title: String
+            let artist: String
+            let album: String?
+        }
+        struct Batch: Decodable { let items: [Song] }
+        let batch: Batch = try await post("/api/v1/music/radio", json: ["kind": "album", "id": id.uuidString])
+        return batch.items.compactMap { song in
+            guard let asset = song.asset_id else { return nil }
+            return PlaybackQueueEntry(assetID: asset, title: song.title, subtitle: song.artist, artworkPath: nil,
+                                      kind: .music, durationSeconds: nil, workID: song.work_id,
+                                      artist: song.artist, album: song.album)
+        }
+    }
+
     public func requestOfflineVariant(assetID: UUID, profileKey: String = OfflineLogic.qualityMobile) async throws {
         let _: EncodeJobResponse = try await post(
             ClientRoutes.encodeJob(assetID),

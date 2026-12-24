@@ -37,18 +37,26 @@ internal suspend fun syncKeptPlaylists(app: TuvimaMobileApplication, client: Tuv
 internal suspend fun syncPlaylist(app: TuvimaMobileApplication, client: TuvimaClient, binding: ProfileBinding, id: String): String {
     // Reconcile additions only. Removing a song may leave another playlist or a manual download relying on its file.
     return try {
-        val songs = mutableListOf<PlaylistSong>()
-        val cursors = mutableSetOf<String>()
-        var cursor: String? = null
-        do {
-            if (!app.keepPlaylist(client, binding, id)) return ""
-            val page = client.playlistSongsPage(id, cursor)
-            songs.addAll(page.items)
-            cursor = PlaylistsLogic.cursorFor(page)
-            if (page.hasMore && (cursor == null || !cursors.add(cursor) || cursors.size >= PlaylistsLogic.MAX_SONG_PAGES))
-                return "Playlist incomplete. Try again later."
-        } while (cursor != null)
-        val children = PlaylistsLogic.downloadChildren(songs)
+        val children = if (id == "favorites") {
+            withContext(BoundProfile(binding)) { client.favoriteSongs() }.mapNotNull { card ->
+                val track = PlayQueue.trackOf(card) ?: return@mapNotNull null
+                DetailChild(track.workId, track.assetId, track.title, track.artist, track.artworkUrl,
+                    "musicTrack", null, "favorites", "Favorites")
+            }
+        } else {
+            val songs = mutableListOf<PlaylistSong>()
+            val cursors = mutableSetOf<String>()
+            var cursor: String? = null
+            do {
+                if (!app.keepPlaylist(client, binding, id)) return ""
+                val page = withContext(BoundProfile(binding)) { client.playlistSongsPage(id, cursor) }
+                songs.addAll(page.items)
+                cursor = PlaylistsLogic.cursorFor(page)
+                if (page.hasMore && (cursor == null || !cursors.add(cursor) || cursors.size >= PlaylistsLogic.MAX_SONG_PAGES))
+                    return "Playlist incomplete. Try again later."
+            } while (cursor != null)
+            PlaylistsLogic.downloadChildren(songs)
+        }
         val outcome = withContext(Dispatchers.IO) {
             if (!app.keepPlaylist(client, binding, id)) null
             else app.offline.enqueueBatch(null, null, children, binding.profileId)

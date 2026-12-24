@@ -47,6 +47,15 @@ public struct PlayQueue: Equatable, Sendable, Codable {
         self.init(items, startIndex: startIndex, shuffled: false, using: &random)
     }
 
+    /// Keep display metadata but never persist a signed artwork URL with a checkpoint.
+    public var localCheckpoint: PlayQueue {
+        var result = self
+        result.entries = entries.map {
+            $0.with(title: $0.title, subtitle: $0.subtitle, artworkPath: nil, kind: $0.kind, showID: $0.showID)
+        }
+        return result
+    }
+
     public var current: PlaybackQueueEntry? { entries.indices.contains(index) ? entries[index] : nil }
     public var upcoming: [PlaybackQueueEntry] { index + 1 < entries.count ? Array(entries[(index + 1)...]) : [] }
     /// What already played, most recent first.

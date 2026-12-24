@@ -22,6 +22,33 @@ public static class PortableMusicText
     public static IEnumerable<string> Keys(TagLib.Tag tag) =>
         tag is TagLib.Ogg.XiphComment ? Shared.Concat(Xiph) : Shared;
 
+    // Read-only fields have no new write entitlement. Picard uses a freeform name on Apple and a
+    // user-text description for the album type in ID3. Multi-value credits stay intact.
+    public static IEnumerable<(string Key, string Value)> BrowseFields(TagLib.Tag tag)
+    {
+        foreach (var (key, frame, appleName, comment) in new[]
+        {
+            ("mood", "TMOO", "MOOD", "MOOD"),
+            ("release_type", "MusicBrainz Album Type", "MusicBrainz Album Type", "RELEASETYPE"),
+            ("record_label", "TPUB", "LABEL", "LABEL"),
+        })
+        {
+            IEnumerable<string> values = tag switch
+            {
+                TagLib.Id3v2.Tag id3 when frame.Length == 4 =>
+                    id3.GetFrames<TagLib.Id3v2.TextInformationFrame>(frame).SelectMany(item => item.Text),
+                TagLib.Id3v2.Tag id3 => TagLib.Id3v2.UserTextInformationFrame.Get(id3, frame, false)?.Text ?? [],
+                TagLib.Mpeg4.AppleTag apple => apple.GetDashBoxes("com.apple.iTunes", appleName) ?? [],
+                TagLib.Ogg.XiphComment xiph when !Comments.ContainsKey(key) => xiph.GetField(comment) ?? [],
+                _ => [],
+            };
+            foreach (var value in values.Where(v => !string.IsNullOrWhiteSpace(v)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                yield return (key, value.Trim());
+            }
+        }
+    }
+
     public static string[] Read(TagLib.Tag tag, string key) => key switch
     {
         "title_sort" => [tag.TitleSort ?? ""],

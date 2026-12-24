@@ -7,7 +7,7 @@ public sealed record PlaylistCondition(
     [property: JsonPropertyName("op")] string Op,
     [property: JsonPropertyName("value")] string Value);
 
-public sealed record PlaylistChoice(
+public sealed record PlaylistClientChoice(
     [property: JsonPropertyName("id")] Guid Id,
     [property: JsonPropertyName("label")] string Label);
 
@@ -28,5 +28,5 @@ public sealed record PlaylistEditResponse(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("revision")] string Revision,
     [property: JsonPropertyName("deleted")] bool Deleted,
-    [property: JsonPropertyName("songs")] IReadOnlyList<PlaylistChoice> Songs,
+    [property: JsonPropertyName("songs")] IReadOnlyList<PlaylistClientChoice> Songs,
     [property: JsonPropertyName("rules")] IReadOnlyList<PlaylistCondition> Rules);

@@ -351,8 +351,20 @@ private struct AlbumsPane: View {
                 ScrollView {
                     LazyVGrid(columns: posterColumns, spacing: 16) {
                         ForEach(model.items) { card in
-                            PosterTile(card: card, square: true)
-                                .onAppear { if card.id == model.items.suffix(6).first?.id { model.loadMore(fetch) } }
+                            VStack {
+                                PosterTile(card: card, square: true)
+                                    .onAppear { if card.id == model.items.suffix(6).first?.id { model.loadMore(fetch) } }
+                                let editions = card.actions.filter { $0.type == "albumEdition" }
+                                if !editions.isEmpty {
+                                    Menu("Editions") {
+                                        ForEach(Array(editions.enumerated()), id: \.offset) { _, action in
+                                            if let id = action.workId {
+                                                NavigationLink(action.label, value: DetailRoute(entityType: "musicAlbum", id: id))
+                                            }
+                                        }
+                                    }.frame(minHeight: 44)
+                                }
+                            }
                         }
                     }
                     .padding()
@@ -421,7 +433,8 @@ private struct FavoritesPane: View {
     @State private var state: LoadState<[DisplayCard]> = .loading
 
     var body: some View {
-        Group {
+        VStack {
+            PlaylistActions(id: PlaylistSync.favorites)
             switch state {
             case .loading:
                 ProgressView()
