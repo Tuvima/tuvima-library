@@ -43,6 +43,7 @@ public static class PlayerEndpoints
         .WithName("PredictReadingSyncPosition")
         .WithSummary("Prepare a local match for a settled page or playing file without changing progress.")
         .Produces<bool>()
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackWrite, deniedAsNotFound: true)
         .RequireClientScope(ClientApiScopes.PlaybackWrite);
 
         group.MapGet("/reading-sync/{assetId:guid}/target", async (
