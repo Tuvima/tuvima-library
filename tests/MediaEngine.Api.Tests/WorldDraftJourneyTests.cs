@@ -24,7 +24,7 @@ public sealed class WorldDraftJourneyTests : IClassFixture<WorldDraftJourneyTest
         public void Dispose()
         {
             Db.Dispose();
-            SqliteConnection.ClearAllPools();
+            TestTemp.ReleaseSqlitePool(_path);
             foreach (var suffix in new[] { "", "-wal", "-shm" })
             {
                 File.Delete(_path + suffix);

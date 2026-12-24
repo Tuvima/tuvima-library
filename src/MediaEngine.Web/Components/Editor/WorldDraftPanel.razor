@@ -86,7 +86,7 @@
                             <AppCheckbox Label="@L["WorldGuide_Confirm"].Value" @bind-Value="_confirmed" />
                             <AppButton Label="@L["DraftWorld_Accept"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary"
                                 Disabled="@(_busy||!_confirmed||_from==""||_to==""||string.IsNullOrWhiteSpace(_target))" OnClick="@(()=>Accept(item))" />
-                            <AppButton Label="@L["WorldGuide_Back"].Value" Disabled="_busy" OnClick="@(()=>_index=-1)" />
+                            <AppButton Label="@L["WorldGuide_Back"].Value" Disabled="_busy" OnClick="BackToSuggestions" />
                         }
                         else
                         {
@@ -114,11 +114,15 @@
 @code {
     [Parameter] public Guid Asset { get; set; }
     [Parameter] public EventCallback<bool> ActiveChanged {get;set;}
+    private void BackToSuggestions()
+    {
+        _index=-1;
+        _focus=true;
+    }
     private async Task Later()
     {
-        _focus=true;
+        BackToSuggestions();
         _show=false;
-        _index=-1;
         await ActiveChanged.InvokeAsync(false);
     }
     [Parameter] public EventCallback Saved { get; set; }
@@ -172,6 +176,7 @@
     private Task Decide(WorldDraftRow row,string action)=>Run(new(action,_view!.Version,Index:row.Index));
     private async Task Send()
     {
+        _focus=true;
         _sending=true;
         try {await Run(new("Send",_view!.Version));}
         finally {_sending=false;}
