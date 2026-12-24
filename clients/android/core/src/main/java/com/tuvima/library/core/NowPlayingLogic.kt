@@ -19,6 +19,8 @@ data class AudioNow(
     val artworkUrl: String? = null,
     val sourceName: String? = null,
     val chapters: List<Chapter> = emptyList(),
+    val trackGainDb: Double? = null,
+    val albumGainDb: Double? = null,
     /** True when the file is a downloaded copy on this phone (a bookmark made with no connection waits on the phone). */
     val isDownload: Boolean = false,
 ) {
@@ -44,6 +46,16 @@ sealed interface TransportStep {
 }
 
 object NowPlayingLogic {
+    /** Never boost above unity. Album mode leaves untagged tracks alone to preserve their dynamics. */
+    fun gainVolume(mode: String?, track: Double?, album: Double?): Float {
+        val db = when (mode) {
+            "track" -> track
+            "album" -> album
+            else -> null
+        } ?: return 1f
+        return if (db in -60.0..0.0) Math.pow(10.0, db / 20).toFloat() else 1f
+    }
+
     /** The Engine's media type for the file (or the Details entity type) decides the kind: an audiobook, otherwise music. */
     fun kindOf(mediaType: String?, entityType: String? = null): TvMediaKind {
         val text = (mediaType.orEmpty() + " " + entityType.orEmpty()).lowercase()
@@ -82,10 +94,10 @@ object NowPlayingLogic {
      * (or Repeat all). An audiobook: both need timed chapters.
      */
     fun canPrevious(kind: TvMediaKind, positionSeconds: Double, hasPreviousItem: Boolean, chapters: List<Chapter>): Boolean =
-        if (kind == TvMediaKind.Audiobook) TvChapters.hasPrevious(chapters, positionSeconds) else MusicPrevious.canAct(positionSeconds, hasPreviousItem)
+        if (kind == TvMediaKind.Audiobook) TvChapters.hasPrevious(chapters, positionSeconds) else MusicPrevious.canAct(positionSeconds, hasPreviousItem) || (chapters.size > 1 && TvChapters.hasPrevious(chapters, positionSeconds))
 
     fun canNext(kind: TvMediaKind, positionSeconds: Double, hasNextItem: Boolean, chapters: List<Chapter>): Boolean =
-        if (kind == TvMediaKind.Audiobook) TvChapters.hasNext(chapters, positionSeconds) else hasNextItem
+        if (kind == TvMediaKind.Audiobook) TvChapters.hasNext(chapters, positionSeconds) else hasNextItem || (chapters.size > 1 && TvChapters.hasNext(chapters, positionSeconds))
 
     /** True when a song follows the one in play: a later song, or any song with Repeat all on. */
     fun hasNextSong(index: Int, count: Int, repeat: TvRepeatMode): Boolean = count > 0 && (index < count - 1 || (repeat == TvRepeatMode.All && count > 1))
@@ -101,6 +113,9 @@ object NowPlayingLogic {
         if (kind == TvMediaKind.Audiobook) {
             return TvChapters.previousStart(chapters, positionSeconds)?.let { TransportStep.SeekTo(it) } ?: TransportStep.Nothing
         }
+        if (kind == TvMediaKind.Music && chapters.size > 1 && TvChapters.hasPrevious(chapters, positionSeconds)) {
+            TvChapters.previousStart(chapters, positionSeconds)?.let { return TransportStep.SeekTo(it) }
+        }
         return when (MusicPrevious.decide(positionSeconds, hasPreviousItem)) {
             PreviousAction.Restart -> TransportStep.SeekTo(0.0)
             PreviousAction.GoToPrevious -> TransportStep.PreviousItem
@@ -110,6 +125,9 @@ object NowPlayingLogic {
     fun next(kind: TvMediaKind, positionSeconds: Double, hasNextItem: Boolean, chapters: List<Chapter>): TransportStep {
         if (kind == TvMediaKind.Audiobook) {
             return TvChapters.nextStart(chapters, positionSeconds)?.let { TransportStep.SeekTo(it) } ?: TransportStep.Nothing
+        }
+        if (kind == TvMediaKind.Music && chapters.size > 1) {
+            TvChapters.nextStart(chapters, positionSeconds)?.let { return TransportStep.SeekTo(it) }
         }
         return if (hasNextItem) TransportStep.NextItem else TransportStep.Nothing
     }

@@ -49,12 +49,14 @@ object OfflineStorageLogic {
      * downloader checks the real size once the Engine has said it. A music track is small, an audiobook part large, a video is about
      * what the one mobile size of a two hour film weighs.
      */
-    fun estimateBytes(entityType: String): Long {
+    fun estimateBytes(entityType: String, audioProfile: String = OfflineLogic.QUALITY_AUDIO): Long {
         val kind = OfflineLogic.downloadKindFor(entityType)
-        return when {
-            kind == DownloadKind.Audio && entityType.contains("audiobook", ignoreCase = true) -> 150L * MB
-            kind == DownloadKind.Audio -> 8L * MB
-            else -> 700L * MB
+        if (kind != DownloadKind.Audio) return 700L * MB
+        val balanced = if (entityType.contains("audiobook", ignoreCase = true)) 150L * MB else 8L * MB
+        return when (audioProfile) {
+            OfflineLogic.QUALITY_SMALL -> balanced * 2 / 3
+            OfflineLogic.QUALITY_LOSSLESS -> balanced * 8
+            else -> balanced
         }
     }
 

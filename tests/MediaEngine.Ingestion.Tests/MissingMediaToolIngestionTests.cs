@@ -208,6 +208,28 @@ public sealed class MissingMediaToolIngestionTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sidecar_can_be_added_or_removed_without_reprobing_the_same_audio()
+    {
+        var run = await ScanAsync(FakeFFmpegMode.Available, new SeedFile("Album.flac", MediaType.Music));
+        var asset = await run.LoadAssetAsync(run.Files.Single());
+        var writer = run.CreateWriter();
+        var calls = run.Ffmpeg.ProbedPaths.Count;
+        var cue = Path.ChangeExtension(asset.FilePathRoot, ".cue");
+        await File.WriteAllTextAsync(cue, """
+            FILE "Album.flac" WAVE
+              TRACK 01 AUDIO
+                INDEX 01 00:00:00
+              TRACK 02 AUDIO
+                INDEX 01 00:50:37
+            """);
+        Assert.Equal(PlaybackInspectionOutcome.Inspected, await writer.InspectAsync(asset, default));
+        Assert.Equal(PlaybackInspectionOutcome.AlreadyInspected, await writer.InspectAsync(asset, default));
+        File.Delete(cue);
+        Assert.Equal(PlaybackInspectionOutcome.Inspected, await writer.InspectAsync(asset, default));
+        Assert.Equal(calls, run.Ffmpeg.ProbedPaths.Count);
+    }
+
+    [Fact]
     public async Task Rereading_a_file_while_the_media_tool_is_missing_succeeds_and_keeps_it_waiting()
     {
         var run = await ScanAsync(FakeFFmpegMode.Unavailable, new SeedFile("Dune.2021.mkv", MediaType.Movies));

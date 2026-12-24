@@ -340,6 +340,21 @@ public sealed partial class AudioProcessor : IMediaProcessor
 
         if (tagFile?.Tag is { } tag && container != AudioContainer.M4b && string.IsNullOrWhiteSpace(narrator))
         {
+            // The scalar claims above carry the display values. Preserve
+            // additional physical entries without parsing punctuation in names.
+            foreach (var (key, entries, confidence) in new[]
+            {
+                ("artist", tag.Performers, 0.7),
+                ("album_artist", tag.AlbumArtists, 0.8),
+                ("genre", tag.Genres, 0.7),
+            })
+            {
+                foreach (var entry in entries.Skip(1).Where(value => !string.IsNullOrWhiteSpace(value)))
+                {
+                    claims.Add(Claim(key, entry, confidence));
+                }
+            }
+
             if (tag.Disc > 0)
             {
                 claims.Add(Claim(MetadataFieldConstants.DiscNumber, tag.Disc.ToString(System.Globalization.CultureInfo.InvariantCulture), 0.9));
@@ -359,6 +374,28 @@ public sealed partial class AudioProcessor : IMediaProcessor
             AddMusicId(BridgeIdKeys.MusicBrainzReleaseId, tag.MusicBrainzReleaseId);
             AddMusicId(BridgeIdKeys.MusicBrainzReleaseGroupId, tag.MusicBrainzReleaseGroupId);
             AddMusicId(BridgeIdKeys.MusicBrainzRecordingId, tag.MusicBrainzTrackId);
+
+            if (PicardIdentifiers.PhysicalTag(tagFile) is { } physical)
+            {
+                foreach (var key in new[] { PicardIdentifiers.ReleaseTrack, PicardIdentifiers.Artists, PicardIdentifiers.AlbumArtists })
+                {
+                    var ids = PicardIdentifiers.Read(physical, key);
+                    if (ids.Length > 0 && (key != PicardIdentifiers.ReleaseTrack || ids.Length == 1)
+                        && ids.All(value => Guid.TryParseExact(value, "D", out var id) && id != Guid.Empty))
+                    {
+                        claims.Add(Claim(key, string.Join(";", ids), 0.98));
+                    }
+                }
+                if (!string.IsNullOrWhiteSpace(physical.ISRC))
+                {
+                    claims.Add(Claim(BridgeIdKeys.Isrc, physical.ISRC, 0.9));
+                }
+                if (physical.TrackCount > 0)
+                {
+                    // TRCK/total is the current disc's total, not the whole box set.
+                    claims.Add(Claim("disc_track_count", physical.TrackCount.ToString(System.Globalization.CultureInfo.InvariantCulture), 0.9));
+                }
+            }
 
             void AddMusicId(string key, string? text)
             {

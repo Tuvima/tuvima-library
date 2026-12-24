@@ -328,6 +328,9 @@ public struct PlaybackManifest: Decodable, Sendable {
     public let hlsStatus: String?
     public let hlsExpiresAt: String?
     public let resume: PlaybackResume?
+    public var trackGainDb: Double?
+    public var albumGainDb: Double?
+    public var chapters: [PlayerChapter]?
     public let offlineVariants: [OfflineVariant]
     public let warnings: [String]
 }
@@ -340,6 +343,8 @@ public struct PlaybackResume: Decodable, Sendable {
 }
 
 public struct OfflineVariant: Decodable, Sendable {
+    public var container: String?
+    public var audioCodec: String?
     public let id: UUID
     public let assetId: UUID
     public let status: String

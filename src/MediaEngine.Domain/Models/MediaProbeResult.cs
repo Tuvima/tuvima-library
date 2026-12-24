@@ -34,6 +34,8 @@ public sealed record MediaProbeResult
     // ── Audio stream ─────────────────────────────────────────────────────────
 
     public IReadOnlyList<MediaProbeAudioStream> AudioStreams { get; init; } = [];
+    public double? TrackGainDb { get; init; }
+    public double? AlbumGainDb { get; init; }
     public string? AudioCodec { get; init; }
     public string? AudioLanguage { get; init; }
     public int? AudioBitrate { get; init; }   // kbps

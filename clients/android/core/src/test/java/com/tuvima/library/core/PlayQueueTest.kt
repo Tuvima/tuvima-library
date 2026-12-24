@@ -45,10 +45,10 @@ class PlayQueueTest {
     }
 
     @Test
-    fun aLongListIsCutToTheLimitAroundTheStart() {
-        val cleaned = PlayQueue.normalise(PlayQueueRequest(tracks(150), startIndex = 120))
+    fun aLongListKeepsEveryTrackAndTheSelectedIndex() {
+        val cleaned = PlayQueue.normalise(PlayQueueRequest(tracks(1001), startIndex = 120))
 
-        assertEquals(PlayQueue.MAX_TRACKS, cleaned.tracks.size)
+        assertEquals(1001, cleaned.tracks.size)
         assertEquals("asset-121", cleaned.tracks[cleaned.startIndex].assetId)
     }
 

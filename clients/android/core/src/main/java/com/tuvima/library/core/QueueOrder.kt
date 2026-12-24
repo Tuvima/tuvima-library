@@ -89,7 +89,7 @@ object ListenQueue {
 
 object ListenPlay {
     /**
-     * What a press in a Songs, Artist or Favorites list plays: the songs shown (up to [PlayQueue.MAX_TRACKS] around the start), from the song that
+     * What a press in a Songs, Artist or Favorites list plays: the songs shown, from the song that
      * was pressed or from the first, in order. Null when none of the cards names a file.
      */
     fun fromCards(cards: List<DisplayCard>, pressed: DisplayCard?, source: String?): PlayQueueRequest? {

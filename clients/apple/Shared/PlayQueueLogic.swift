@@ -17,9 +17,6 @@ public enum QueueRowAction: CaseIterable, Sendable {
 }
 
 public struct PlayQueue: Equatable, Sendable {
-    /// The longest queue one press hands over (the Android app's limit).
-    public static let maximumItems = 100
-
     public private(set) var entries: [PlaybackQueueEntry]
     public private(set) var index: Int
     public private(set) var isShuffled: Bool
@@ -33,8 +30,7 @@ public struct PlayQueue: Equatable, Sendable {
         original = []
     }
 
-    /// A queue from `startIndex`. A shuffled start plays the whole list in a random order from its first item. A very
-    /// long list is cut to `maximumItems` around the start.
+    /// Keep the entire order. The player resolves each stream as playback reaches it.
     public init<R: RandomNumberGenerator>(
         _ items: [PlaybackQueueEntry], startIndex: Int = 0, shuffled: Bool = false, using random: inout R
     ) {
@@ -45,16 +41,10 @@ public struct PlayQueue: Equatable, Sendable {
         if shuffled {
             list.shuffle(using: &random)
         }
-        if list.count > Self.maximumItems {
-            let from = min(start, list.count - Self.maximumItems)
-            list = Array(list[from..<(from + Self.maximumItems)])
-            start -= from
-        }
         entries = list
         index = start
         isShuffled = shuffled
-        let kept = Set(list.map(\.assetID))
-        original = items.map(\.assetID).filter { kept.contains($0) }
+        original = items.map(\.assetID)
     }
 
     public init(_ items: [PlaybackQueueEntry], startIndex: Int = 0) {

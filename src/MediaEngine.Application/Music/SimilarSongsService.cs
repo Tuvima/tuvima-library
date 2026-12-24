@@ -52,7 +52,7 @@ public sealed class SimilarSongsService(
 
         var take = Math.Clamp(count ?? DefaultCount, 1, MaxCount);
         var settings = configuration.Current.Similarity;
-        var scorer = new SongSimilarityScorer(settings);
+        var scorer = new SongSimilarityScorer(settings, analysis.SoundEnabled);
         var all = await index.GetAllAsync(ct).ConfigureAwait(false);
         var ranked = all
             .Where(candidate => candidate.WorkId != workId && (allowedWorkIds is null || allowedWorkIds.Contains(candidate.WorkId)))
@@ -67,7 +67,9 @@ public sealed class SimilarSongsService(
         var progress = allowedWorkIds is null
             ? await analysis.GetProgressAsync(ct).ConfigureAwait(false)
             : await analysis.GetProgressAsync(allowedWorkIds, ct).ConfigureAwait(false);
-        return new SimilarSongsResult(items, !progress.SoundAnalysisAvailable || !seed.Fingerprint.HasSound, progress);
+        var usedSound = progress.SoundAnalysisAvailable && settings.SoundWeight > 0 &&
+            ranked.Any(pair => SongSimilarityScorer.CosineSound(seed, pair.Candidate) is not null);
+        return new SimilarSongsResult(items, !usedSound, progress);
     }
 
     internal async Task<PreparedFingerprint?> ResolveSeedAsync(Guid workId, CancellationToken ct)

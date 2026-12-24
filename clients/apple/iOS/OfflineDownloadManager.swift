@@ -371,7 +371,9 @@ extension OfflineDownloadManager {
             artworkPath: request.artworkPath,
             entityType: request.entityType,
             showId: request.showID,
-            profileKey: request.profileKey
+            profileKey: request.profileKey == OfflineLogic.qualityAudio
+                ? OfflineLogic.audioProfile(UserDefaults.standard.string(forKey: "tuvima.audioDownloadProfile"))
+                : request.profileKey
         )
         mutate(profile) { $0.records.append(added) }
         startPreparing(profile: profile, assetID: request.assetID)
@@ -656,7 +658,7 @@ extension OfflineDownloadManager {
         do {
             await saveArtwork(api: api, profile: profile, assetID: assetID)
             guard var current = record(profile, assetID) else { return }
-            var variant = try await readyVariant(api: api, assetID: assetID, held: current)
+            var variant = try await readyVariant(api: api, profile: profile, assetID: assetID, held: current)
             if variant == nil, current.variantId != nil {
                 // The copy this download was using is no longer ready on the Engine: start over with a new one.
                 removeFiles(profile, current)
@@ -679,12 +681,15 @@ extension OfflineDownloadManager {
                 for _ in 0..<90 {
                     try await Task.sleep(for: .seconds(2))
                     guard let live = record(profile, assetID), live.isActive else { return }
-                    variant = try await readyVariant(api: api, assetID: assetID, held: current)
+                    variant = try await readyVariant(api: api, profile: profile, assetID: assetID, held: current)
                     if variant != nil { break }
                 }
             }
             guard let ready = variant else {
-                fail(profile, assetID, "The server is still preparing this copy. Tap Resume to try again.")
+                let selectedAudio = current.profileKey == "audio-small" || current.profileKey == "audio-lossless"
+                fail(profile, assetID, selectedAudio
+                    ? "No compatible audio copy is ready. Retry, update the server or choose Balanced."
+                    : "The server is still preparing this copy. Tap Resume to try again.")
                 return
             }
             guard let latest = record(profile, assetID), latest.isActive else { return }
@@ -729,9 +734,18 @@ extension OfflineDownloadManager {
         }
     }
 
-    fileprivate func readyVariant(api: TuvimaAPIClient, assetID: UUID, held: DownloadRecord) async throws -> OfflineVariant? {
+    fileprivate func readyVariant(api: TuvimaAPIClient, profile: UUID, assetID: UUID, held: DownloadRecord) async throws -> OfflineVariant? {
         let manifest = try await api.playbackManifest(assetID: assetID)
-        return OfflineLogic.chooseReadyVariant(manifest.offlineVariants, profileKey: held.profileKey, knownVariantId: held.variantId)
+        let variant = OfflineLogic.chooseReadyVariant(manifest.offlineVariants, profileKey: held.profileKey, knownVariantId: held.variantId)
+        if variant != nil, manifest.assetId == assetID, record(profile, assetID)?.isActive == true,
+           OfflineLogic.audioChoices.contains(where: { $0.key == held.profileKey }) {
+            update(profile, assetID) {
+                $0.chapters = manifest.chapters
+                $0.trackGainDb = manifest.trackGainDb
+                $0.albumGainDb = manifest.albumGainDb
+            }
+        }
+        return variant
     }
 
     /// Keeps the artwork on the device so the list still shows it without a connection.
@@ -758,6 +772,11 @@ extension OfflineDownloadManager {
             return session.downloadTask(withResumeData: data)
         }
         var request = try await api.authorizedRequest(path: ClientRoutes.offlineFile(assetID, variantID))
+        if let held = record(profile, assetID), OfflineLogic.audioChoices.contains(where: { $0.key == held.profileKey }),
+           UserDefaults.standard.bool(forKey: "tuvima.audioWifiOnly") {
+            request.allowsCellularAccess = false
+            request.allowsExpensiveNetworkAccess = false
+        }
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
         return session.downloadTask(with: request)
     }

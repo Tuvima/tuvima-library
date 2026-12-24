@@ -138,12 +138,12 @@ class QueueOrderTest {
     }
 
     @Test
-    fun aLongListIsCutAroundTheSongThatWasPressed() {
+    fun aLongListKeepsEverySongAndTheSongThatWasPressed() {
         val cards = (1..250).map { song(it) }
 
         val request = ListenPlay.fromCards(cards, pressed = cards[200], source = "Songs")!!
 
-        assertEquals(PlayQueue.MAX_TRACKS, request.tracks.size)
+        assertEquals(cards.size, request.tracks.size)
         assertEquals("s201", request.tracks[request.startIndex].assetId)
     }
 

@@ -65,6 +65,8 @@ public sealed class MusicRadioEndpointTests : IDisposable
         await using var app = await StartAsync();
         var song = SeedSong("One", "Artist");
 
+        using var cue = await app.Anonymous.GetAsync($"/api/v1/music/songs/{song:D}/cue");
+        Assert.Equal(HttpStatusCode.Unauthorized, cue.StatusCode);
         using var similar = await app.Anonymous.GetAsync($"/api/v1/music/songs/{song:D}/similar");
         using var radio = await app.Anonymous.PostAsJsonAsync("/api/v1/music/radio", new StartRadioRequest { Kind = "song", Id = song });
         using var internet = await app.Anonymous.GetAsync("/api/v1/internet-radio");
@@ -233,7 +235,38 @@ public sealed class MusicRadioEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    private Guid SeedSong(string title, string artist, Guid? library = null)
+    [Fact]
+    public async Task CueBoundariesKeepFramePrecisionAndRespectLibraryVisibility()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var file = Path.Combine(folder.FullName, "album.flac");
+            await File.WriteAllBytesAsync(file, [0]);
+            await File.WriteAllTextAsync(Path.ChangeExtension(file, ".cue"), """
+                FILE "album.flac" WAVE
+                  TRACK 01 AUDIO
+                    INDEX 01 00:00:00
+                  TRACK 02 AUDIO
+                    INDEX 01 00:05:01
+                """);
+            var song = SeedSong("Album", "Artist", file: file);
+            var hidden = SeedSong("Hidden", "Artist", _vaultLibrary, file);
+            await using var app = await StartAsync();
+            var answer = await app.Signed.GetFromJsonAsync<CueTracksResponse>($"/api/v1/music/songs/{song:D}/cue", MediaEngineJson.Web);
+            Assert.NotNull(answer);
+            Assert.Equal(5 + 1d / 75, answer.Tracks[1].StartSeconds, 10);
+            Assert.Equal(answer.Tracks[0].DurationSeconds, answer.Tracks[1].StartSeconds);
+            using var denied = await app.Signed.GetAsync($"/api/v1/music/songs/{hidden:D}/cue");
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    private Guid SeedSong(string title, string artist, Guid? library = null, string? file = null)
     {
         var album = Guid.NewGuid();
         var track = Guid.NewGuid();
@@ -255,7 +288,7 @@ public sealed class MusicRadioEndpointTests : IDisposable
             editionId,
             assetId,
             hash = Guid.NewGuid().ToString("N"),
-            path = $"C:/library/{assetId:N}.flac",
+            path = file ?? $"C:/library/{assetId:N}.flac",
             library = (library ?? _library).ToString("D"),
             title,
             artist,

@@ -383,7 +383,7 @@ Singleton MediaEngine.Application.Metadata.VideoFrameArtworkService -> MediaEngi
 Scoped    MediaEngine.Application.Metadata.WikidataAliasService -> MediaEngine.Application.Metadata.WikidataAliasService
 Singleton MediaEngine.Application.Music.CueSheetService -> MediaEngine.Application.Music.CueSheetService
 Singleton MediaEngine.Application.Music.IInternetRadioDirectory -> MediaEngine.Application.Music.RadioBrowserDirectory
-Singleton MediaEngine.Application.Music.ISongSoundAnalyser -> MediaEngine.Application.Music.NoSongSoundAnalyser
+Singleton MediaEngine.Application.Music.ISongSoundAnalyser -> MediaEngine.Application.Music.LocalSongSoundAnalyser
 Singleton MediaEngine.Application.Music.InternetRadioService -> MediaEngine.Application.Music.InternetRadioService
 Singleton MediaEngine.Application.Music.MusicRadioConfigurationProvider -> MediaEngine.Application.Music.MusicRadioConfigurationProvider
 Singleton MediaEngine.Application.Music.RadioService -> MediaEngine.Application.Music.RadioService

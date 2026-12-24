@@ -135,6 +135,8 @@ data class PlaybackManifest(
     val audioTracks: List<AudioTrack> = emptyList(),
     val subtitleTracks: List<SubtitleTrack> = emptyList(),
     val chapters: List<Chapter> = emptyList(),
+    val trackGainDb: Double? = null,
+    val albumGainDb: Double? = null,
     val segments: List<PlaybackSegment> = emptyList(),
     val sourceExtension: String? = null,
     val conversionReason: String? = null,
@@ -205,6 +207,8 @@ data class OfflineVariant(
     val fileSizeBytes: Long?,
     val profileKey: String? = null,
     val expiresAtMs: Long? = null,
+    val container: String? = null,
+    val audioCodec: String? = null,
 )
 
 sealed interface PairingPollResult {

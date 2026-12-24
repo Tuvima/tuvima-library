@@ -360,10 +360,15 @@ public enum OfflineBatchLogic {
     }
 
     /// A rough size, only to plan how many of a batch fit under the storage limit before any of them is on disk.
-    public static func estimateBytes(entityType: String) -> Int64 {
+    public static func estimateBytes(entityType: String, audioProfile: String = OfflineLogic.qualityAudio) -> Int64 {
         let megabyte: Int64 = 1_048_576
         if OfflineLogic.downloadKind(forEntityType: entityType) == .audio {
-            return (entityType.lowercased().contains("audiobook") ? 150 : 8) * megabyte
+            let balanced = (entityType.lowercased().contains("audiobook") ? 150 : 8) * megabyte
+            switch audioProfile {
+            case "audio-small": return balanced * 2 / 3
+            case "audio-lossless": return balanced * 8
+            default: return balanced
+            }
         }
         return 700 * megabyte
     }

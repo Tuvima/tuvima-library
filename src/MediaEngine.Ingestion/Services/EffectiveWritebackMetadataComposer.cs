@@ -1,6 +1,8 @@
+using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Enums;
 
 namespace MediaEngine.Ingestion.Services;
 
@@ -31,6 +33,16 @@ public static class EffectiveWritebackMetadataComposer
                 continue;
             }
 
+            if (lineage.MediaType == MediaType.Music
+                && key.Equals(BridgeIdKeys.MusicBrainzReleaseId, StringComparison.OrdinalIgnoreCase))
+            {
+                if (AlignedReleaseId(lineage, valuesByEntity) is { } release)
+                {
+                    result[BridgeIdKeys.MusicBrainzReleaseId] = release.ToString("D");
+                }
+                continue;
+            }
+
             var ownerId = ClaimScopeCatalog.GetScope(key, lineage.MediaType) switch
             {
                 ClaimScope.Parent => lineage.TargetForParentScope,
@@ -58,5 +70,39 @@ public static class EffectiveWritebackMetadataComposer
         }
 
         return result;
+    }
+
+    // The catalog groups releases on an album parent. That grouping alone
+    // cannot identify the pressing of a particular file. Require specific
+    // evidence and skip this field if any part of the lineage disagrees.
+    private static Guid? AlignedReleaseId(
+        WorkLineage lineage,
+        IReadOnlyDictionary<Guid, IReadOnlyList<CanonicalValue>> valuesByEntity)
+    {
+        Guid? releaseId = null;
+        var hasLocalEvidence = false;
+        foreach (var entityId in new[] { lineage.AssetId, lineage.EditionId, lineage.WorkId, lineage.TargetForParentScope }.Distinct())
+        {
+            if (entityId == Guid.Empty || !valuesByEntity.TryGetValue(entityId, out var claims))
+            {
+                continue;
+            }
+            foreach (var claim in claims)
+            {
+                if (!string.Equals(claim.Key, BridgeIdKeys.MusicBrainzReleaseId, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                if (claim.IsConflicted || claim.NeedsReview
+                    || !Guid.TryParseExact(claim.Value, "D", out var id) || id == Guid.Empty
+                    || (releaseId.HasValue && id != releaseId.Value))
+                {
+                    return null;
+                }
+                releaseId = id;
+                hasLocalEvidence |= entityId == lineage.AssetId || entityId == lineage.EditionId;
+            }
+        }
+        return hasLocalEvidence ? releaseId : null;
     }
 }

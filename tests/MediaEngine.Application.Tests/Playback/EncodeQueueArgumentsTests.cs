@@ -7,6 +7,18 @@ namespace MediaEngine.Application.Tests;
 /// <summary>Every offline copy is 8-bit H.264 with normal colour, however the source was mastered (issue 1490); a film copy is one small mobile or high version (mobile versions spec WP2).</summary>
 public sealed class EncodeQueueArgumentsTests
 {
+    [Theory]
+    [InlineData("audio-small", "-c:a aac -b:a 64k")]
+    [InlineData("audio-mobile", "-c:a aac -b:a 96k")]
+    [InlineData("audio-lossless", "-c:a flac")]
+    public void AudioDownloadsRespectQuality(string profile, string encoder)
+    {
+        var args = EncodeQueueService.BuildArguments("in.flac", "out", profile);
+        Assert.Contains(encoder, args);
+        Assert.Contains("-vn", args);
+        Assert.DoesNotContain("-c:v", args);
+    }
+
     private static MediaProbeResult Source(string? transfer, string pixelFormat = "yuv420p10le", int height = 2160) => new()
     {
         Height = height,

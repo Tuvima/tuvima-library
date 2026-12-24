@@ -1,4 +1,4 @@
-using System.Text;
+using MediaEngine.Ingestion.Services;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Music;
 
@@ -17,10 +17,6 @@ public sealed record CueTracksResult(Guid WorkId, Guid AssetId, string? AlbumTit
 /// </summary>
 public sealed class CueSheetService(SongFactsReadRepository facts)
 {
-    private const long MaxSheetBytes = 1024 * 1024;
-
-    private static readonly HashSet<string> OneFileAlbumExtensions = new(StringComparer.OrdinalIgnoreCase) { ".flac", ".ape", ".wv" };
-
     /// <summary>Null when the song is not one the caller may see, its file has no CUE sheet, or the sheet lists no usable track.</summary>
     public async Task<CueTracksResult?> ReadAsync(Guid workId, IReadOnlySet<Guid>? allowedWorkIds, CancellationToken ct)
     {
@@ -36,12 +32,12 @@ public sealed class CueSheetService(SongFactsReadRepository facts)
         }
 
         var audioPath = await facts.GetAssetFilePathAsync(assetId, ct).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(audioPath) || !OneFileAlbumExtensions.Contains(Path.GetExtension(audioPath)))
+        if (string.IsNullOrWhiteSpace(audioPath) || !CueSidecar.Supports(audioPath))
         {
             return null;
         }
 
-        var sheet = await FindSheetAsync(audioPath, ct).ConfigureAwait(false);
+        var sheet = await CueSidecar.FindSheetAsync(audioPath, ct).ConfigureAwait(false);
         if (sheet is null)
         {
             return null;
@@ -54,62 +50,9 @@ public sealed class CueSheetService(SongFactsReadRepository facts)
                 track.Number,
                 track.Title,
                 ArtistCreditParser.FormatDisplay(ArtistCreditParser.Parse(track.Performer)),
-                Math.Round(track.StartSeconds, 3),
-                track.DurationSeconds is { } duration ? Math.Round(duration, 3) : null))
+                track.StartSeconds,
+                track.DurationSeconds))
             .ToList();
         return tracks.Count == 0 ? null : new CueTracksResult(workId, assetId, sheet.AlbumTitle, sheet.Year, tracks);
-    }
-
-    /// <summary>The sheet that goes with an audio file: one with the same name, or any sheet in the folder that names the file.</summary>
-    internal static async Task<CueSheet?> FindSheetAsync(string audioPath, CancellationToken ct)
-    {
-        var folder = Path.GetDirectoryName(audioPath);
-        if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
-        {
-            return null;
-        }
-
-        var audioName = Path.GetFileName(audioPath);
-        var sameName = new[] { Path.ChangeExtension(audioPath, ".cue"), audioPath + ".cue" };
-        var others = Directory.EnumerateFiles(folder, "*.cue").Where(path => !sameName.Contains(path, StringComparer.OrdinalIgnoreCase));
-        foreach (var path in sameName.Where(File.Exists).Concat(others))
-        {
-            ct.ThrowIfCancellationRequested();
-            var text = await ReadTextAsync(path, ct).ConfigureAwait(false);
-            if (text is not null && CueSheetParser.Parse(text) is { } sheet
-                && sheet.Files.Any(file => string.Equals(Path.GetFileName(file), audioName, StringComparison.OrdinalIgnoreCase)))
-            {
-                return sheet;
-            }
-        }
-
-        return null;
-    }
-
-    private static async Task<string?> ReadTextAsync(string path, CancellationToken ct)
-    {
-        try
-        {
-            if (new FileInfo(path).Length > MaxSheetBytes)
-            {
-                return null;
-            }
-
-            var bytes = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
-            try
-            {
-                // Strict UTF-8 first (with or without a byte order mark); older sheets are Latin-1.
-                return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes);
-            }
-            catch (DecoderFallbackException)
-            {
-                return Encoding.Latin1.GetString(bytes);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // A sheet that cannot be read is the same as no sheet: the album simply stays one file.
-            return null;
-        }
     }
 }

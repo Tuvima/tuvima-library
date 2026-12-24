@@ -76,6 +76,9 @@ final class ProfileSwitchModel: ObservableObject {
 struct SettingsView: View {
     @EnvironmentObject private var environment: AppEnvironment
     @StateObject private var model = ProfileSwitchModel()
+    @AppStorage("tuvima.audioWifiOnly") private var audioWifiOnly = false
+    @AppStorage("tuvima.gainMode") private var gainMode = "off"
+    @AppStorage("tuvima.audioDownloadProfile") private var audioProfile = OfflineLogic.qualityAudio
     @AppStorage("tuvima.downloadCapGB") private var downloadCapGB = 10
     @State private var pin = ""
     @State private var showingPin = false
@@ -109,6 +112,17 @@ struct SettingsView: View {
                     Text("Photo access is chosen when this device is paired. To change it, sign out, tick Allow access to my photos and videos on the connect screen, and pair again.")
                 }
                 Section {
+                    Picker("Music ReplayGain", selection: $gainMode) {
+                        Text("Off").tag("off")
+                        Text("Track · reduce only").tag("track")
+                        Text("Album · reduce only").tag("album")
+                    }
+                    Toggle("Wi-Fi only for new audio downloads", isOn: $audioWifiOnly)
+                    Picker("New audio downloads", selection: $audioProfile) {
+                        ForEach(OfflineLogic.audioChoices) { choice in
+                            Text(choice.label).tag(choice.key)
+                        }
+                    }
                     Picker("Storage limit", selection: $downloadCapGB) {
                         ForEach(OfflineLogic.capOptionsGB, id: \.self) { gigabytes in
                             Text("\(gigabytes) GB").tag(gigabytes)

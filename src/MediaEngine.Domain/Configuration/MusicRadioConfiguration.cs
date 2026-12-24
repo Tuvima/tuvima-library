@@ -60,6 +60,9 @@ public sealed class SongSimilarityWeights
 /// <summary>How the background fingerprint job paces itself.</summary>
 public sealed class SongAnalysisConfiguration
 {
+    [JsonPropertyName("local_sound")]
+    public bool LocalSound { get; set; }
+
     [JsonPropertyName("batch_size")]
     public int BatchSize { get; set; } = 25;
 

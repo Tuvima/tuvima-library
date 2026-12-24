@@ -62,6 +62,8 @@ data class DownloadRecord(
     /** The Engine's work id (the Details page id), kept so bookmarks of a downloaded title can be read and saved offline. Null when not known. */
     val workId: String? = null,
     val chapters: List<Chapter> = emptyList(),
+    val trackGainDb: Double? = null,
+    val albumGainDb: Double? = null,
     val subtitles: List<OfflineSubtitle> = emptyList(),
 ) {
     val isComplete: Boolean get() = state == DownloadState.Complete
@@ -203,9 +205,21 @@ object OfflineLogic {
     private const val DAY_MS = 24L * 60L * 60L * 1000L
     private const val HOUR_MS = 60L * 60L * 1000L
 
+    const val QUALITY_SMALL = "audio-small"
+    const val QUALITY_LOSSLESS = "audio-lossless"
+    val audioChoices = listOf(
+        QualityChoice(QUALITY_AUDIO, "Balanced · about 43 MB/hour"),
+        QualityChoice(QUALITY_SMALL, "Small · about 29 MB/hour"),
+        QualityChoice(QUALITY_LOSSLESS, "Lossless FLAC · size varies"),
+    )
+
+    fun audioProfile(key: String?): String = audioChoices.firstOrNull { it.key == key }?.key ?: QUALITY_AUDIO
+
     private val allQualities = listOf(
         QualityChoice(QUALITY_MOBILE, "Mobile"),
         QualityChoice(QUALITY_AUDIO, "Audio (96 kbps)"),
+        QualityChoice(QUALITY_SMALL, "Small (64 kbps)"),
+        QualityChoice(QUALITY_LOSSLESS, "FLAC"),
     )
 
     // ---- Storage cap ----
@@ -458,7 +472,7 @@ object OfflineLogic {
         else -> false
     }
 
-    /** The profile key a download of this kind asks the Engine for: there is no quality choice, only the audio copy or the one mobile size. */
+    /** Default profile before the phone applies its audio download preference. */
     fun profileKeyFor(kind: DownloadKind): String = if (kind == DownloadKind.Audio) QUALITY_AUDIO else QUALITY_MOBILE
 
     fun qualityLabel(profileKey: String): String =
@@ -470,7 +484,13 @@ object OfflineLogic {
      * (the one that lives longest). Null while the Engine is still preparing it.
      */
     fun chooseReadyVariant(variants: List<OfflineVariant>, profileKey: String, knownVariantId: String?): OfflineVariant? {
-        val ready = variants.filter { it.status == "ready" }
+        val ready = variants.filter {
+            it.status == "ready" && when (profileKey) {
+                QUALITY_LOSSLESS -> it.profileKey == profileKey && it.container == "flac" && it.audioCodec == "flac"
+                QUALITY_SMALL -> it.profileKey == profileKey && it.container == "m4a" && it.audioCodec == "aac"
+                else -> true
+            }
+        }
         if (knownVariantId != null) return ready.firstOrNull { it.id == knownVariantId }
         val matching = ready.filter { it.profileKey == profileKey }.ifEmpty { ready.filter { it.profileKey == null } }
         return matching.maxByOrNull { it.expiresAtMs ?: 0L }

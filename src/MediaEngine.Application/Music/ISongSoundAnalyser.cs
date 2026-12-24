@@ -1,10 +1,7 @@
 namespace MediaEngine.Application.Music;
 
 /// <summary>
-/// The seam for a local sound analyser (spec music-similar-songs-and-radio D1, Q1 A). An analyser turns a song's audio into a small vector
-/// that is stored with the song's tags and compared by cosine. It runs on this computer only. No analyser ships yet: a model or library
-/// may be added only after its licence is checked (AGPLv3-compatible only), so <see cref="NoSongSoundAnalyser"/> is the one registered
-/// implementation and similar songs use tags alone. A real analyser replaces that registration and changes nothing else.
+/// A local analyser supplies comparable sound vectors. Missing or unsupported audio falls back to tags.
 /// </summary>
 public interface ISongSoundAnalyser
 {

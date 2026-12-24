@@ -292,7 +292,12 @@ final class PlaybackCoordinator: ObservableObject {
             kindIsKnown = true
             manifest = answer
             isDownload = file != nil
-            chapters = entry.kind == .music ? [] : (answer?.chapters ?? [])
+            player.volume = entry.kind == .music ? TransportRules.volume(
+                mode: UserDefaults.standard.string(forKey: "tuvima.gainMode"),
+                track: answer?.trackGainDb ?? (file == nil ? nil : record?.trackGainDb),
+                album: answer?.albumGainDb ?? (file == nil ? nil : record?.albumGainDb)
+            ) : 1
+            chapters = answer?.chapters ?? (file == nil ? nil : record?.chapters) ?? []
             present(for: entry.kind, startedByPerson: startedByPerson)
             repeatChoice = device.repeatChoice ?? .off
             speed = PlayerSettingsRules.startSpeed(entry.kind, preferences, device)

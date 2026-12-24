@@ -237,7 +237,7 @@ public sealed class RadioService(
                 && (allowed is null || allowed.Contains(fp.WorkId)))
             .ToList();
 
-        var scorer = new SongSimilarityScorer(settingsNow.Similarity);
+        var scorer = new SongSimilarityScorer(settingsNow.Similarity, analysis.SoundEnabled);
         var last = session.Last.Count > 0 && byWork.TryGetValue(session.Last[^1], out var lastPrint) ? lastPrint : null;
         var steerLiked = SessionReactions(reactions, ProfileReactionKind.Like, session, byWork);
         var steerDisliked = SessionReactions(reactions, ProfileReactionKind.Dislike, session, byWork);

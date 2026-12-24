@@ -245,6 +245,13 @@ final class OfflineLogicTests: XCTestCase {
 
     // MARK: Quality and kinds
 
+    func testAudioDownloadProfiles() {
+        XCTAssertEqual(OfflineLogic.audioProfile(nil), "audio-mobile")
+        XCTAssertEqual(OfflineLogic.audioProfile("high"), "audio-mobile")
+        XCTAssertEqual(OfflineLogic.fileExtension(forProfileKey: OfflineLogic.audioProfile("audio-lossless")), "flac")
+        XCTAssertEqual(OfflineLogic.fileExtension(forProfileKey: OfflineLogic.audioProfile("audio-small")), "m4a")
+    }
+
     func testKindsAndQualityChoices() {
         XCTAssertEqual(OfflineLogic.downloadKind(forEntityType: "movie"), .video)
         XCTAssertEqual(OfflineLogic.downloadKind(forEntityType: "tvEpisode"), .video)
@@ -281,6 +288,10 @@ final class OfflineLogicTests: XCTestCase {
         XCTAssertEqual(OfflineLogic.chooseReadyVariant(variants, profileKey: "mobile", knownVariantId: nil)?.id, variantB)
         XCTAssertEqual(OfflineLogic.chooseReadyVariant(variants, profileKey: "mobile", knownVariantId: variantA)?.id, variantA)
         XCTAssertNil(OfflineLogic.chooseReadyVariant(variants, profileKey: "high", knownVariantId: nil))
+        XCTAssertNil(OfflineLogic.chooseReadyVariant(variants, profileKey: "audio-small", knownVariantId: variantA))
+        let wrong = json.replacingOccurrences(of: "mobile", with: "audio-lossless")
+        let unverified = try JSONDecoder().decode([OfflineVariant].self, from: Data(wrong.utf8))
+        XCTAssertNil(OfflineLogic.chooseReadyVariant(unverified, profileKey: "audio-lossless", knownVariantId: nil))
     }
 
     // MARK: Words and times

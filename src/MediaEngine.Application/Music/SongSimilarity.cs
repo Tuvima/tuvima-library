@@ -48,7 +48,7 @@ public sealed record SongSimilarityResult(double Score, IReadOnlyList<string> Re
 /// credited artists, nearby years and the same album, each weighted from <c>config/music-radio.json</c>. When both songs carry a sound vector
 /// from the same analyser, the sound similarity takes its configured share of the score. Everything is computed on this machine.
 /// </summary>
-public sealed class SongSimilarityScorer(SongSimilarityConfiguration configuration)
+public sealed class SongSimilarityScorer(SongSimilarityConfiguration configuration, bool useSound = true)
 {
     private const int EraWindowYears = 10;
 
@@ -72,9 +72,11 @@ public sealed class SongSimilarityScorer(SongSimilarityConfiguration configurati
         tagScore /= Math.Max(weights.Total, double.Epsilon);
 
         var score = tagScore;
-        if (CosineSound(seed, other) is { } cosine)
+        if (useSound && configuration.SoundWeight > 0 && CosineSound(seed, other) is { } cosine)
         {
-            var sound = Math.Clamp((cosine + 1) / 2, 0, 1);
+            var sound = seed.Fingerprint.SoundAnalyser == LocalSongSoundAnalyser.Recipe
+                ? Math.Clamp(cosine, 0, 1)
+                : Math.Clamp((cosine + 1) / 2, 0, 1);
             score = (1 - configuration.SoundWeight) * tagScore + configuration.SoundWeight * sound;
             if (cosine >= 0.8)
             {
@@ -122,7 +124,7 @@ public sealed class SongSimilarityScorer(SongSimilarityConfiguration configurati
         return distance >= EraWindowYears ? 0 : 1 - (double)distance / EraWindowYears;
     }
 
-    private static double? CosineSound(PreparedFingerprint a, PreparedFingerprint b)
+    internal static double? CosineSound(PreparedFingerprint a, PreparedFingerprint b)
     {
         if (a.Fingerprint.Sound is not { Length: > 0 } x || b.Fingerprint.Sound is not { Length: > 0 } y
             || x.Length != y.Length || a.SoundNorm <= 0 || b.SoundNorm <= 0

@@ -240,7 +240,7 @@ public sealed class EncodeQueueService : BackgroundService
             if (tracked is not null)
             {
                 tracked.WaitingForSlot = false;
-                tracked.Step = job.ProfileKey.Equals("audio-mobile", StringComparison.OrdinalIgnoreCase) ? PlayingNowSteps.ConvertingAudio : PlayingNowSteps.EncodingPicture;
+                tracked.Step = IsAudioProfile(job.ProfileKey) ? PlayingNowSteps.ConvertingAudio : PlayingNowSteps.EncodingPicture;
                 tracked.Heaviness = null;
             }
 
@@ -369,6 +369,8 @@ public sealed class EncodeQueueService : BackgroundService
         EncodeProfiles.Mobile => "Mobile",
         EncodeProfiles.High => "High",
         "audio-mobile" => "Audio",
+        "audio-small" => "Small audio",
+        "audio-lossless" => "Lossless audio",
         "tv-adaptive-hls" => "TV",
         _ => profileKey,
     };
@@ -389,11 +391,14 @@ public sealed class EncodeQueueService : BackgroundService
                 : Path.Combine(root, transcoding.VariantCachePath);
     }
 
+    private static bool IsAudioProfile(string key) =>
+        EncodeProfiles.Normalize(key) is "audio-mobile" or "audio-small" or "audio-lossless";
+
     private string BuildOutputPath(LeasedEncodeJob job, string sourcePath)
     {
         var profile = SanitizeSegment(job.ProfileKey);
-        var extension = job.ProfileKey.Equals("audio-mobile", StringComparison.OrdinalIgnoreCase)
-            ? ".m4a"
+        var extension = EncodeProfiles.Normalize(job.ProfileKey) == "audio-lossless" ? ".flac"
+            : IsAudioProfile(job.ProfileKey) ? ".m4a"
             : job.ProfileKey.Equals("tv-adaptive-hls", StringComparison.OrdinalIgnoreCase)
                 ? ".m3u8"
                 : ".mp4";
@@ -453,6 +458,8 @@ public sealed class EncodeQueueService : BackgroundService
 
         return key switch
         {
+            "audio-small" => $"-y -i {input} -map 0:a:0 -vn -ac 2 -c:a aac -b:a 64k {output}",
+            "audio-lossless" => $"-y -i {input} -map 0:a:0 -vn -c:a flac {output}",
             "audio-mobile" => $"-y -i {input} -vn -c:a aac -b:a 96k {output}",
             "tv-adaptive-hls" => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, null, 23, 6000)} -c:a aac -b:a 192k -f hls -hls_time 6 -hls_playlist_type vod {output}",
             _ => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, 720, 26, 2500)} -c:a aac -b:a 160k -movflags +faststart {output}",
@@ -554,6 +561,8 @@ public sealed class EncodeQueueService : BackgroundService
     {
         EncodeProfiles.Mobile => new("Mobile", "mp4", "h264", "aac", null, MobileProfile.Height, null),
         EncodeProfiles.High => new("High", "mp4", "h264", "aac", null, HighProfile.Height, null),
+        "audio-small" => new("Small audio", "m4a", null, "aac", null, null, 64),
+        "audio-lossless" => new("Lossless audio", "flac", null, "flac", null, null, null),
         "audio-mobile" => new("Audio mobile", "m4a", null, "aac", null, null, 96),
         "tv-adaptive-hls" => new("TV adaptive HLS", "hls", "h264", "aac", null, null, null),
         _ => new(profileKey, Path.GetExtension(outputPath).TrimStart('.'), "h264", "aac", null, null, null),

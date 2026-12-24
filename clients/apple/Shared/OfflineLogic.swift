@@ -33,9 +33,21 @@ public enum OfflineLogic {
     private static let positionTolerance = 0.5
     private static let percentTolerance = 0.5
 
+    public static let audioChoices = [
+        QualityChoice(key: qualityAudio, label: "Balanced · about 43 MB/hour"),
+        QualityChoice(key: "audio-small", label: "Small · about 29 MB/hour"),
+        QualityChoice(key: "audio-lossless", label: "Lossless FLAC · size varies"),
+    ]
+
+    public static func audioProfile(_ key: String?) -> String {
+        audioChoices.first { $0.key == key }?.key ?? qualityAudio
+    }
+
     private static let allQualities: [QualityChoice] = [
         QualityChoice(key: qualityMobile, label: "Mobile"),
         QualityChoice(key: qualityAudio, label: "Audio (96 kbps)"),
+        QualityChoice(key: "audio-small", label: "Small (64 kbps)"),
+        QualityChoice(key: "audio-lossless", label: "FLAC"),
     ]
 
     // MARK: Storage cap
@@ -360,7 +372,7 @@ public enum OfflineLogic {
         ["tvshow", "show", "tv_show", "tv-show"].contains(entityType.lowercased())
     }
 
-    /// The profile key a download of this kind asks the Engine for: there is no quality choice, only the audio copy or the one mobile size.
+    /// Default profile before the phone applies its audio download preference.
     public static func profileKey(for kind: DownloadKind) -> String {
         kind == .audio ? qualityAudio : qualityMobile
     }
@@ -372,13 +384,26 @@ public enum OfflineLogic {
 
     /// The file extension a downloaded copy is saved with: the player needs a real one to recognise the container.
     public static func fileExtension(forProfileKey profileKey: String) -> String {
-        profileKey == qualityAudio ? "m4a" : "mp4"
+        switch profileKey {
+        case "audio-lossless": "flac"
+        case qualityAudio, "audio-small": "m4a"
+        default: "mp4"
+        }
     }
 
     /// The offline variant to download: the known one when resuming, otherwise the best ready variant for the profile
     /// (the one that lives longest). Nil while the Engine is still preparing it.
     public static func chooseReadyVariant(_ variants: [OfflineVariant], profileKey: String, knownVariantId: UUID?) -> OfflineVariant? {
-        let ready = variants.filter { $0.status == "ready" }
+        let ready = variants.filter { variant in
+            guard variant.status == "ready" else { return false }
+            switch profileKey {
+            case "audio-lossless":
+                return variant.profileKey == profileKey && variant.container == "flac" && variant.audioCodec == "flac"
+            case "audio-small":
+                return variant.profileKey == profileKey && variant.container == "m4a" && variant.audioCodec == "aac"
+            default: return true
+            }
+        }
         if let knownVariantId { return ready.first { $0.id == knownVariantId } }
         var matching = ready.filter { $0.profileKey == profileKey }
         if matching.isEmpty { matching = ready.filter { $0.profileKey == nil } }

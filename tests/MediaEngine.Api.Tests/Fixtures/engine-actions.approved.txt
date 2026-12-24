@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1253 actions
+# 1256 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -184,6 +184,7 @@ GET	/api/v1/me/worlds/	policy administrator	-
 GET	/api/v1/me/worlds/{title:guid}	policy administrator	-
 GET	/api/v1/music/analysis	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/music/radio/settings	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/music/songs/{workId:guid}/cue	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/music/songs/{workId:guid}/similar	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/nsfw/status	policy human_self_service	-
 GET	/api/v1/pairing/review/{userCode}	policy dashboard_interactive	-
@@ -296,6 +297,7 @@ GET	/collections/{id:guid}/artwork/{slot}	policy authenticated_user	-
 GET	/collections/{id:guid}/children	policy authenticated_user	-
 GET	/collections/{id:guid}/items	policy authenticated_user	-
 GET	/collections/{id:guid}/list	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+GET	/collections/{id:guid}/m3u	policy authenticated_user	-
 GET	/collections/{id:guid}/pack-file	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 GET	/collections/{id:guid}/parent	policy authenticated_user	-
 GET	/collections/{id:guid}/personal-media	policy authenticated_user	-
@@ -813,6 +815,7 @@ POST	/collections/{id:guid}/duplicate	DenyAnonymousAuthorization + Administrator
 POST	/collections/{id:guid}/items	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 POST	/collections/{id:guid}/list	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 POST	/collections/{id:guid}/list/refresh	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/{id:guid}/m3u	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 POST	/collections/{id:guid}/personal-media	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 POST	/entity-editor/universes/{qid}/artwork/{assetType}/upload	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/entity-editor/universes/{qid}/entities/{id:guid}/artwork/{assetType}/upload	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-

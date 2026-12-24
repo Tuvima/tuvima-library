@@ -126,6 +126,10 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
         }
         val ready = variant
         if (ready == null) {
+            if (manifest.offlineVariants.any { it.status == "ready" && it.profileKey == current.profileKey } &&
+                current.profileKey in listOf(OfflineLogic.QUALITY_LOSSLESS, OfflineLogic.QUALITY_SMALL)) {
+                return fail(store, assetId, "This server returned a different format. Update the server or choose Balanced.")
+            }
             if (runAttemptCount >= MAX_WAIT_ATTEMPTS) {
                 return fail(store, assetId, "The Engine did not finish preparing the offline copy.")
             }
@@ -133,7 +137,11 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
             return Result.retry()
         }
 
-        val extension = if (current.profileKey == OfflineLogic.QUALITY_AUDIO) "m4a" else "mp4"
+        val extension = when (current.profileKey) {
+            OfflineLogic.QUALITY_LOSSLESS -> "flac"
+            OfflineLogic.QUALITY_AUDIO, OfflineLogic.QUALITY_SMALL -> "m4a"
+            else -> "mp4"
+        }
         val file = store.mediaFile(ready.id, extension)
         file.parentFile?.mkdirs()
         val expected = ready.fileSizeBytes ?: 0L
@@ -194,7 +202,7 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
 
         // Use the same manifest that offered this copy. Keep normalized chapter times, never stream URLs.
         val matches = manifest.assetId.equals(assetId, ignoreCase = true)
-        val chapters = if (matches && current.profileKey == OfflineLogic.QUALITY_AUDIO) {
+        val chapters = if (matches && OfflineLogic.audioChoices.any { it.key == current.profileKey }) {
             manifest.chapters.filter { chapter ->
                 chapter.startSeconds.isFinite() && chapter.startSeconds >= 0 &&
                     (chapter.endSeconds?.let { it.isFinite() && it > chapter.startSeconds } ?: true)
@@ -213,6 +221,8 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
             if (it.state != DownloadState.Downloading || it.variantId != ready.id || it.queuedAtMs != start.queuedAtMs) return@update it
             it.copy(
                 chapters = chapters,
+                trackGainDb = manifest.trackGainDb.takeIf { matches },
+                albumGainDb = manifest.albumGainDb.takeIf { matches },
                 subtitles = store.saveSubtitles(it, captions, app.storageCapBytes()),
                 state = DownloadState.Complete,
                 bytesDone = length,

@@ -221,7 +221,7 @@ internal class AudioPlayerHost(private val app: TuvimaMobileApplication) {
             app,
             Intent(app, TuvimaMediaLibraryService::class.java)
                 .setAction(TuvimaMediaLibraryService.ACTION_PLAY_QUEUE)
-                .putExtra(TuvimaMediaLibraryService.EXTRA_QUEUE, PlayQueue.toJson(cleaned)),
+                .putExtra(TuvimaMediaLibraryService.EXTRA_QUEUE, app.offerQueue(cleaned)),
         )
     }
 
@@ -312,6 +312,7 @@ internal class AudioPlayerHost(private val app: TuvimaMobileApplication) {
 
     /** Clear removes the songs still to come and never stops the one playing. */
     fun clearUpcoming() {
+        app.stopFillingQueue()
         val c = controller ?: return
         val from = c.currentMediaItemIndex + 1
         if (from < c.mediaItemCount) c.removeMediaItems(from, c.mediaItemCount)

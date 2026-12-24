@@ -56,7 +56,9 @@ public struct PlayerManifest: Decodable, Sendable {
     public let audioTracks: [PlayerAudioTrack]?
     public let subtitleTracks: [PlayerSubtitleTrack]?
     public let subtitlesPreparing: Bool?
-    public let chapters: [PlayerChapter]?
+    public var trackGainDb: Double?
+    public var albumGainDb: Double?
+    public var chapters: [PlayerChapter]?
     public let segments: [PlayerSegment]?
     public let technical: Technical?
     public let playbackPath: PlaybackPath?
@@ -200,7 +202,21 @@ public extension ClientRoutes {
     }
 }
 
+private struct AlbumTrackList: Decodable {
+    let assetId: UUID
+    let tracks: [PlayerChapter]
+}
+
 public extension TuvimaAPIClient {
+    /// Older inspections may predate CUE support. Never apply another edition's track times.
+    func albumTracks(workID: UUID, assetID: UUID) async throws -> [PlayerChapter] {
+        let sheet: AlbumTrackList = try await get("/api/v1/music/songs/\(workID.uuidString)/cue", keys: .convertFromSnakeCase)
+        guard sheet.assetId == assetID, sheet.tracks.count > 1,
+              zip(sheet.tracks, sheet.tracks.dropFirst()).allSatisfy({ $0.0.startSeconds < $0.1.startSeconds })
+        else { return [] }
+        return sheet.tracks
+    }
+
     /// `delivery: "hls"` asks for the converted stream, which another device (AirPlay) can fetch by itself.
     func playerManifest(assetID: UUID, delivery: String? = nil) async throws -> PlayerManifest {
         try await get(ClientRoutes.playbackManifest(assetID, delivery: delivery))

@@ -386,6 +386,88 @@ public sealed class PlaylistActionEndpointTests : IDisposable
         Assert.Equal(songs, items!.OrderBy(item => item.SortOrder).Select(item => item.WorkId));
     }
 
+    [Theory]
+    [InlineData("m3u")]
+    [InlineData("m3u8")]
+    public async Task M3uRoundTrip_PreservesSongOrderAndExcludesOtherMedia(string format)
+    {
+        var tracks = new[] { SeedMusicTrack("Björk"), SeedMusicTrack("Song two") };
+        var source = SeedPlaylist("Source", tracks[1], SeedSong("Movie"), tracks[0]);
+        var target = SeedPlaylist("Target");
+        await using var app = await StartAsync();
+
+        using var export = await app.Client.GetAsync($"/collections/{source:D}/m3u?format={format}");
+        await AssertStatusAsync(HttpStatusCode.OK, export);
+        Assert.EndsWith("." + format, export.Content.Headers.ContentDisposition!.FileName!.Trim('"'));
+        var text = await export.Content.ReadAsStringAsync();
+        Assert.StartsWith("#EXTM3U\n", text);
+        Assert.DoesNotContain("C:/library/", text);
+        Assert.DoesNotContain("Movie", text);
+        Assert.Contains($"tuvima://work/{tracks[1]:D}", text);
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var result = await app.Client.PostAsync($"/collections/{target:D}/m3u",
+                new StringContent(text, System.Text.Encoding.UTF8, "audio/x-mpegurl"));
+            await AssertStatusAsync(HttpStatusCode.OK, result);
+            var counts = await result.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.Equal(attempt == 0 ? 2 : 0, counts.GetProperty("added").GetInt32());
+            Assert.Equal(attempt == 0 ? 0 : 2, counts.GetProperty("already_there").GetInt32());
+            Assert.Equal([tracks[1], tracks[0]], WorkIdsInOrder(target));
+        }
+    }
+
+    [Fact]
+    public async Task M3uImport_ReportsUnresolvedLinesWithoutDisclosingPathsOrGuessingEditions()
+    {
+        var first = SeedMusicTrack("First");
+        var second = SeedMusicTrack("Second");
+        SeedMusicTrack("Ambiguous");
+        SeedMusicTrack("Ambiguous");
+        var playlist = SeedPlaylist("Mix");
+        await using var app = await StartAsync();
+        var file = $"\uFEFF#EXTM3U\r\ntuvima://work/{first:D}\r\n#EXTINF:-1,Second\r\nAlbum/song.flac\r\n"
+            + $"tuvima://work/{first:D}\nhttps://example.invalid/private\n../First.flac\n"
+            + $"tuvima://work/{Guid.NewGuid():D}\nAmbiguous.flac\n";
+        using var result = await app.Client.PostAsync($"/collections/{playlist:D}/m3u",
+            new StringContent(file, System.Text.Encoding.UTF8, "application/vnd.apple.mpegurl"));
+        await AssertStatusAsync(HttpStatusCode.OK, result);
+        var report = await result.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(1, report.GetProperty("repeated").GetInt32());
+        Assert.Equal([6, 7, 8, 9], report.GetProperty("unresolved_lines").EnumerateArray().Select(entry => entry.GetInt32()));
+        Assert.DoesNotContain("private", report.ToString());
+        Assert.Equal([first, second], WorkIdsInOrder(playlist));
+    }
+
+    [Fact]
+    public async Task M3uImport_InvalidEncodingRejectsWholeFile()
+    {
+        var playlist = SeedPlaylist("Mix");
+        await using var app = await StartAsync();
+        using var body = new ByteArrayContent([0xff, 0xfe, 0x61]);
+        body.Headers.ContentType = new("audio/x-mpegurl");
+        using var response = await app.Client.PostAsync($"/collections/{playlist:D}/m3u", body);
+        await AssertStatusAsync(HttpStatusCode.BadRequest, response);
+        Assert.Empty(WorkIdsInOrder(playlist));
+    }
+
+    [Fact]
+    public async Task M3uTransfer_ExcludesVaultWorksAndTreatsReferencesAsUnresolved()
+    {
+        var track = SeedMusicTrack("Private");
+        var source = SeedPlaylist("Source", track);
+        var destination = SeedPlaylist("Destination");
+        await using var app = await StartAsync(vaultLibrary: true);
+        var exported = await app.Client.GetStringAsync($"/collections/{source:D}/m3u");
+        Assert.Equal("#EXTM3U\n", exported);
+        using var result = await app.Client.PostAsync($"/collections/{destination:D}/m3u",
+            new StringContent($"tuvima://work/{track:D}", System.Text.Encoding.UTF8, "audio/x-mpegurl"));
+        await AssertStatusAsync(HttpStatusCode.OK, result);
+        var report = await result.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal(1, report.GetProperty("unresolved_lines")[0].GetInt32());
+        Assert.Empty(WorkIdsInOrder(destination));
+    }
+
     private Guid SeedMusicTrack(string title, Guid? albumId = null)
     {
         var album = albumId ?? Guid.NewGuid();
@@ -502,7 +584,7 @@ public sealed class PlaylistActionEndpointTests : IDisposable
         return connection.ExecuteScalar<T>(sql, parameters)!;
     }
 
-    private async Task<TestApplication> StartAsync()
+    private async Task<TestApplication> StartAsync(bool vaultLibrary = false)
     {
         var authority = new RequestAuthority(
             PrincipalKind.ServiceApplication,
@@ -533,7 +615,8 @@ public sealed class PlaylistActionEndpointTests : IDisposable
         builder.Services.AddSingleton<IDatabaseConnection>(_database);
         builder.Services.AddTuvimaStorage();
         builder.Services.AddTuvimaDisplay();
-        builder.Services.AddSingleton<IVaultLibraryRepository>(new FixedVaultLibraries());
+        builder.Services.AddSingleton<IVaultLibraryRepository>(vaultLibrary
+            ? new FixedVaultLibraries(_library.ToString("D")) : new FixedVaultLibraries());
         builder.Services.AddSingleton<IHouseholdLibraryAccessRepository, TestLibraryVisibility.NoHouseholdLibraries>();
         builder.Services.AddSingleton<LibraryVisibilityRule>();
         // Who is calling, and what they may do, is faked; the playlist rules under test are real.

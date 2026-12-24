@@ -19,6 +19,10 @@ public sealed class SongAnalysisService(
     SongFingerprintIndex index,
     TimeProvider clock)
 {
+    internal bool SoundEnabled => sound.IsAvailable;
+
+    private int RecipeVersion => sound.IsAvailable ? 2 : SongFingerprintBuilder.CurrentVersion;
+
     // The playable songs and their state, kept for a short while so a busy radio does not read them for every batch.
     private static readonly TimeSpan StatesFreshFor = TimeSpan.FromSeconds(30);
     private (DateTimeOffset At, IReadOnlyList<SongFingerprintState> States)? _states;
@@ -26,7 +30,7 @@ public sealed class SongAnalysisService(
     /// <summary>The whole Library's progress (the background job's own view).</summary>
     public async Task<SongAnalysisProgress> GetProgressAsync(CancellationToken ct)
     {
-        var progress = await fingerprints.GetProgressAsync(SongFingerprintBuilder.CurrentVersion, ct).ConfigureAwait(false);
+        var progress = await fingerprints.GetProgressAsync(RecipeVersion, ct).ConfigureAwait(false);
         return new SongAnalysisProgress(progress.TotalSongs, progress.Analysed, sound.IsAvailable);
     }
 
@@ -46,7 +50,7 @@ public sealed class SongAnalysisService(
             return cached.States;
         }
 
-        var states = await fingerprints.ListStatesAsync(SongFingerprintBuilder.CurrentVersion, ct).ConfigureAwait(false);
+        var states = await fingerprints.ListStatesAsync(RecipeVersion, ct).ConfigureAwait(false);
         _states = (now, states);
         return states;
     }
@@ -54,7 +58,9 @@ public sealed class SongAnalysisService(
     /// <summary>Fingerprints up to <paramref name="batchSize"/> songs that have none (or an old one). Returns how many were saved.</summary>
     public async Task<int> RunBatchAsync(int batchSize, CancellationToken ct)
     {
-        var pending = await fingerprints.ListNeedingFingerprintAsync(SongFingerprintBuilder.CurrentVersion, Math.Max(1, batchSize), ct).ConfigureAwait(false);
+        var version = RecipeVersion;
+        var pending = await fingerprints.ListNeedingFingerprintAsync(
+            version, Math.Max(1, batchSize), clock.GetUtcNow().AddDays(-1), ct).ConfigureAwait(false);
         if (pending.Count == 0)
         {
             return 0;
@@ -66,13 +72,20 @@ public sealed class SongAnalysisService(
         {
             ct.ThrowIfCancellationRequested();
             float[]? vector = null;
+            if (sound.IsAvailable && saved > 0 &&
+                await fingerprints.IsAnyoneListeningAsync(clock.GetUtcNow(), TimeSpan.FromSeconds(90), ct).ConfigureAwait(false))
+            {
+                return saved;
+            }
+
             if (sound.IsAvailable && song.AssetId is { } assetId)
             {
                 vector = await sound.AnalyseAsync(assetId, ct).ConfigureAwait(false);
             }
 
             var fingerprint = SongFingerprintBuilder.Build(song, vector, sound.Name);
-            await fingerprints.SaveAsync(SongFingerprintBuilder.ToRow(fingerprint, clock.GetUtcNow()), ct).ConfigureAwait(false);
+            await fingerprints.SaveAsync(SongFingerprintBuilder.ToRow(fingerprint, clock.GetUtcNow()) with { FingerprintVersion = version }, ct).ConfigureAwait(false);
+            index.Invalidate();
             saved++;
         }
 
@@ -81,7 +94,7 @@ public sealed class SongAnalysisService(
         foreach (var missing in pending.Except(songs.Select(song => song.WorkId)))
         {
             var empty = new SongFingerprint(missing, new SongTags([], [], [], [], null, null), null, null);
-            await fingerprints.SaveAsync(SongFingerprintBuilder.ToRow(empty, clock.GetUtcNow()), ct).ConfigureAwait(false);
+            await fingerprints.SaveAsync(SongFingerprintBuilder.ToRow(empty, clock.GetUtcNow()) with { FingerprintVersion = version }, ct).ConfigureAwait(false);
         }
 
         return saved;
