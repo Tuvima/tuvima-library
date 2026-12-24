@@ -3312,6 +3312,8 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldDraftRoute
   Label: System.String | nullability=not-null | accessors=get,init
   Destination: System.String | nullability=not-null | accessors=get,init
   Model: System.String | nullability=not-null | accessors=get,init
+  Availability: System.String | nullability=nullable | accessors=get,init
+  Context: System.Int32? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldDraftRow
   Index: System.Int32 | nullability=not-null | accessors=get,init
@@ -3343,6 +3345,8 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldDraftView
   Receipt: System.Guid? | nullability=nullable | accessors=get,init
   NewEntries: System.Boolean | nullability=not-null | accessors=get,init
   Expires: System.Int64? | nullability=nullable | accessors=get,init
+  Reason: System.String | nullability=nullable | accessors=get,init
+  Statements: System.String[] | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldJoin
   Id: System.Guid | nullability=not-null | accessors=get,init
