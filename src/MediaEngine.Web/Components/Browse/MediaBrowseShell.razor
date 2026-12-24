@@ -109,11 +109,10 @@
             <div class="browse-shell__filter-surface">
                 @if (IsMusicTab)
                 {
-                    <details>
-                        <summary style="min-height:44px;cursor:pointer">Search music by field</summary>
-                        <p>Start the search with a field and a colon. For example, <code>composer:Earth, Wind &amp; Fire</code>.</p>
-                        <p>Genre, Mood, Year, Composer, Label, Release type, Primary, Appearances or Edition (MusicBrainz release ID).</p>
-                    </details>
+                    <AppDisclosure Label="@L["MusicBrowse_Fields"].Value">
+                        <p>@L["MusicBrowse_Example"]</p>
+                        <p>@L["MusicBrowse_Choices"]</p>
+                    </AppDisclosure>
                 }
                 @if (!UsePhoneSongsHeader)
                 {
@@ -482,25 +481,24 @@
     {
         @if (IsMusicAlbumsGrouping)
         {
-            <details>
-                <summary style="min-height:44px;cursor:pointer">Album editions</summary>
+            <AppDisclosure Label="@L["MusicBrowse_Editions"].Value">
                 @if (_editionTotal is null || _albumEditions.Count < _editionTotal)
                 {
-                    <AppButton Label="Show editions" Disabled="_loadingEditions" OnClick="ShowAlbumEditionsAsync" />
+                    <AppButton Label="@L["MusicBrowse_Show"].Value" Disabled="_loadingEditions" OnClick="ShowAlbumEditionsAsync" />
                 }
                 @if (_editionTotal == 0)
                 {
-                    <p>No albums with multiple identified releases in this view.</p>
+                    <p>@L["MusicBrowse_Empty"]</p>
                 }
                 @foreach (var album in _albumEditions)
                 {
                     <h3>@album.Title</h3>
                     @foreach (var edition in album.Actions.Where(action => action.Type == "albumEdition"))
                     {
-                        <a href="@edition.WebUrl" style="display:block;min-height:44px">@edition.Label</a>
+                        <AppButton Href="@edition.WebUrl" Label="@edition.Label" FullWidth="true" />
                     }
                 }
-            </details>
+            </AppDisclosure>
         }
         <CascadingValue Value="@AlbumSelectionOffer" IsFixed="true">
             @if (ShowVideoFolderRows)

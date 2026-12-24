@@ -1724,14 +1724,20 @@ window.playbackTools = window.playbackTools || {
         }
         update();
         if (warm) {
-            warm.removeAttribute('src');
-            warm.load();
+            warm.abort();
             warm = null;
         }
         if (music && /^\/engine-stream\/[0-9a-f-]{36}$/i.test(next) && !navigator.connection?.saveData) {
-            warm = new Audio();
-            warm.preload = 'auto';
-            warm.src = next;
+            warm = new AbortController();
+            const request = warm;
+            fetch(next, {
+                signal: request.signal, credentials: 'same-origin', redirect: 'error', priority: 'low',
+                headers: { Range: 'bytes=0-262143' }
+            }).then(response => {
+                // Never download the whole track if the origin ignores byte ranges.
+                if (response.status !== 206) return response.body?.cancel();
+                return response.arrayBuffer();
+            }).catch(() => {});
         }
     };
     function show(panel) {
@@ -1742,7 +1748,7 @@ window.playbackTools = window.playbackTools || {
         });
     }
     async function change(event) {
-        const control = event.target;
+        const control = event.target.closest?.('[data-music-reset]') ?? event.target;
         const panel = control.closest?.('[data-music-sound]');
         if (!panel || !state.music || !state.element) return;
         const status = panel.querySelector('[data-music-status]');
@@ -1771,14 +1777,14 @@ window.playbackTools = window.playbackTools || {
             if (bands.includes(control.dataset.musicBand)) settings[control.dataset.musicBand] = Number(control.value);
             update();
             show(panel);
-            status.textContent = 'Device output unknown · EQ ' + bands.map(k => settings[k]).join(' / ') + ' dB';
+            status.textContent = panel.dataset.unknown + ' · EQ ' + bands.map(k => settings[k]).join(' / ') + ' dB';
         } catch {
-            status.textContent = 'Sound controls unavailable in this browser.';
+            status.textContent = panel.dataset.unavailable;
         }
     }
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('input', change);
-        document.addEventListener('click', e => { if (e.target.hasAttribute?.('data-music-reset')) change(e); });
+        document.addEventListener('click', e => { if (e.target.closest?.('[data-music-reset]')) change(e); });
         document.addEventListener('focusin', e => {
             const panel = e.target.closest?.('[data-music-sound]');
             if (panel) show(panel);

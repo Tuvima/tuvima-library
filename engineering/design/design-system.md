@@ -427,6 +427,8 @@ Every part in `src/MediaEngine.Web/Components/Shared/` (the folder and its `Prov
 - `AppNativeInput` - the bare input used by `AppTagInput` and `AppDiscoveryFilterBar`; `AppTextField` and `AppNumericField` draw their own; use it only where a field has no label or frame of its own.
 - `AppNativeSelect` - a thin wrapper that draws `AppSelect` in its native form; use it only where the framed `AppSelect` does not fit.
 - `AppFileUpload` - the choose-a-file control with a selected-file readout; use it for every upload.
+- `AppBrowserSound` - use inside playback information to adjust ReplayGain and three frequency bands on the current browser audio session.
+- `AppDisclosure` - use to reveal optional help or an additional set of actions in place with the keyboard or a tap.
 - `AppRangeSlider` - the slider with a track, ticks and an optional value readout; use it for a bounded number on a scale. Given a Label, HelpText or ShowBounds it is a labelled field with the minimum, current and maximum under it.
 - `AppFormRow` - the general aligned row of fields (and a button) with a shared message line under it, with Columns, Wrap and StackBelow options; use it for any ordinary form row, including a search form.
 - `PinPad` - the number pad for a PIN, with dots that fill and a shake when wrong; used wherever a PIN is typed.

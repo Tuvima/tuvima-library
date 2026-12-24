@@ -325,21 +325,21 @@ test('music preloads one local successor, releases the previous source and respe
     const sources = [];
     const navigator = { connection: { saveData: false } };
     const window = { listenPlayback: {} };
-    class Audio {
-        constructor() { sources.push(this); }
-        removeAttribute() { this.src = null; }
-        load() {}
-    }
+    const fetch = async (src, options) => {
+        sources.push({src, options});
+        return {status: 206, arrayBuffer: async () => new ArrayBuffer(0)};
+    };
     const start = playbackJs.indexOf('// The browser owns decoding');
     assert.ok(start > 0);
-    vm.runInNewContext(playbackJs.slice(start), { window, navigator, Audio });
+    vm.runInNewContext(playbackJs.slice(start), { window, navigator, fetch, AbortController });
     const sound = window.listenPlayback.musicSound;
     const path = '/engine-stream/12345678-1234-1234-1234-123456789abc';
     const owner = {};
     sound(owner, true, -6, -3, true, path);
     assert.equal(sources[0].src, path);
     sound(owner, true, null, null, false, 'https://external.invalid' + path);
-    assert.equal(sources[0].src, null);
+    assert.equal(sources[0].options.signal.aborted, true);
+    assert.equal(sources[0].options.headers.Range, 'bytes=0-262143');
     navigator.connection.saveData = true;
     sound(owner, true, null, null, false, path);
     assert.equal(sources.length, 1);

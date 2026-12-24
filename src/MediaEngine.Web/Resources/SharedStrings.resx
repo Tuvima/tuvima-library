@@ -19491,4 +19491,22 @@
   <data name="SoundTrial_TieResult" xml:space="preserve"><value>No preference recorded.</value></data>
   <data name="SoundTrial_SoundResult" xml:space="preserve"><value>You preferred the mix that used sound and tags.</value></data>
   <data name="SoundTrial_TagResult" xml:space="preserve"><value>You preferred the mix based on tags alone.</value></data>
+  <data name="MusicBrowse_Fields" xml:space="preserve"><value>Search music by field</value></data>
+  <data name="MusicBrowse_Editions" xml:space="preserve"><value>Album editions</value></data>
+  <data name="MusicBrowse_Example" xml:space="preserve"><value>Enter a field followed by a colon, for example composer:Earth, Wind &amp; Fire.</value></data>
+  <data name="MusicBrowse_Choices" xml:space="preserve"><value>Genre, Mood, Year, Composer, Label, Release type, Primary, Appearances or Edition (MusicBrainz release ID).</value></data>
+  <data name="MusicBrowse_Show" xml:space="preserve"><value>Show editions</value></data>
+  <data name="MusicBrowse_Empty" xml:space="preserve"><value>No albums with multiple identified releases in this view.</value></data>
+  <data name="MusicSound_Reset" xml:space="preserve"><value>Reset sound</value></data>
+  <data name="MusicSound_Title" xml:space="preserve"><value>Sound on this browser</value></data>
+  <data name="MusicSound_Gain" xml:space="preserve"><value>ReplayGain</value></data>
+  <data name="MusicSound_Off" xml:space="preserve"><value>Off</value></data>
+  <data name="MusicSound_Auto" xml:space="preserve"><value>Automatic by queue</value></data>
+  <data name="MusicSound_Album" xml:space="preserve"><value>Album</value></data>
+  <data name="MusicSound_Track" xml:space="preserve"><value>Track</value></data>
+  <data name="MusicSound_Unknown" xml:space="preserve"><value>Device output unknown</value></data>
+  <data name="MusicSound_Error" xml:space="preserve"><value>Sound controls unavailable in this browser.</value></data>
+  <data name="MusicSound_Bass" xml:space="preserve"><value>Bass</value></data>
+  <data name="MusicSound_Middle" xml:space="preserve"><value>Middle</value></data>
+  <data name="MusicSound_Treble" xml:space="preserve"><value>Treble</value></data>
 </root>
