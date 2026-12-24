@@ -25,7 +25,8 @@ public sealed class ReadingSyncIndex
         {
             ct.ThrowIfCancellationRequested();
             return WebUtility.HtmlDecode(Tags.Replace(section.Content ?? "", " "));
-        })) { Language = book.Schema?.Package?.Metadata?.Languages?.FirstOrDefault() };
+        }))
+        { Language = book.Schema?.Package?.Metadata?.Languages?.FirstOrDefault() };
     }
 
     private static string[] Words(string text) =>

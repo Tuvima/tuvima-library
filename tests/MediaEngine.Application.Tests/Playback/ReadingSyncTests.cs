@@ -27,7 +27,11 @@ public sealed class ReadingSyncTests
     {
         var job = new SyncTask
         {
-            BookPath = "", AudioPath = "", Revision = "", AudioLanguage = audio, BookLanguage = book,
+            BookPath = "",
+            AudioPath = "",
+            Revision = "",
+            AudioLanguage = audio,
+            BookLanguage = book,
         };
         Assert.Equal(expected, ReadingSyncProcessor.IsEnglish(job, stream, epub));
     }
