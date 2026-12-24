@@ -20,7 +20,7 @@ namespace MediaEngine.Ingestion.Services;
 /// </summary>
 public sealed partial class WriteBackService : IWriteBackOutcomeService
 {
-    private readonly IMetadataClaimRepository? _claims;
+    private readonly IMetadataClaimRepository _claims;
     private readonly IMediaAssetRepository _assetRepo;
     private readonly ICanonicalValueRepository _canonicalRepo;
     private readonly IWorkRepository _workRepo;
@@ -43,13 +43,13 @@ public sealed partial class WriteBackService : IWriteBackOutcomeService
         IEnumerable<IMetadataTagger> taggers,
         ISystemActivityRepository activityRepo,
         ILogger<WriteBackService> logger,
+        IMetadataClaimRepository claims,
         WritebackConfigState? hashState = null,
         IEnrichmentConcurrencyLimiter? concurrencyLimiter = null,
         ILibraryFolderResolver? libraryResolver = null,
         ISourceMutationPolicyGate? sourceMutationGate = null,
         IAssetHasher? assetHasher = null,
-        IFileHashCacheRepository? fileHashCache = null,
-        IMetadataClaimRepository? claims = null)
+        IFileHashCacheRepository? fileHashCache = null)
     {
         _claims = claims;
         _assetRepo = assetRepo;

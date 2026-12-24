@@ -31,7 +31,7 @@ public sealed partial class WriteBackService
             return Block("unavailable");
         }
         var tagger = _taggers.OfType<AudioMetadataTagger>().FirstOrDefault(candidate => candidate.CanHandle(path));
-        if (tagger is null || _claims is null)
+        if (tagger is null)
         {
             return Block("unsupported");
         }
