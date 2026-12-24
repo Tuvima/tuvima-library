@@ -81,8 +81,15 @@ public sealed partial class WorldDraftJourneyTests
         Assert.DoesNotContain(_asset.ToString(), preview.Preview, StringComparison.Ordinal);
         var result = await Call(new("Send", preview.Version));
         Assert.Equal(empty ? "Empty" : "Review", result.Stage);
-        if (empty) Assert.Empty(result.Rows!);
-        else Assert.Equal(name, Assert.Single(result.Rows!).Name);
+        if (empty)
+        {
+            Assert.Empty(result.Rows!);
+        }
+        else
+        {
+            Assert.Equal(name, Assert.Single(result.Rows!).Name);
+        }
+
         Assert.Equal(1, _fake.Calls);
         Assert.Equal(preview.Remaining, result.Remaining);
     }
@@ -97,7 +104,9 @@ public sealed partial class WorldDraftJourneyTests
         Seed();
         var grants = Enumerable.Range(1, count).Select(i => _grant with
         {
-            Source = Guid.NewGuid(), Reference = $"Chapter {i}", Statement = $"Example {i}."
+            Source = Guid.NewGuid(),
+            Reference = $"Chapter {i}",
+            Statement = $"Example {i}."
         }).ToArray();
         _fake = new(new(_fixture with { LocalOnly = true, Evidence = grants }));
         await Call(new("Configure", Enabled: true));

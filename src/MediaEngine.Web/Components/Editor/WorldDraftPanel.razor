@@ -31,7 +31,7 @@
             <strong>@L["DraftWorld_Only"]</strong>
             @if(v.Route!=null)
             {
-                <span>@v.Route.Label · @v.Route.Model · @L["WorldCheck_" + v.Route.Destination]</span>
+                <span>@v.Route.Label · @v.Route.Model · @L[WorldDraftWording.Key(v.Route.Destination)]</span>
                 @if (v.Route.Destination == "Lan" && v.Stage == "Preview")
                 {
                     <small>@L["WorldCheck_LanNotice"]</small>
@@ -40,7 +40,7 @@
             @if(v.Stage is "Ready" or "Preview")
             {
                 <AppSelect Label="@L["WorldCheck_Once"].Value" Options="Connections" Value="@(_route??"")" ValueChanged="ChooseRoute" Disabled="_busy" />
-                @if (v.Reason != null) { <p role="status">@L["WorldCheck_" + v.Reason]</p> }
+                @if (v.Reason != null) { <p role="status">@L[WorldDraftWording.Key(v.Reason)]</p> }
                 <AppCheckbox Value="_entries" ValueChanged="Entries" Label="@L["DraftWorld_Entries"].Value" Disabled="_busy" />
                 @if(v.Stage=="Preview")
                 {
@@ -122,7 +122,7 @@
             }
             else
             {
-                <p role="status">@L[v.Reason != null ? "WorldCheck_" + v.Reason : v.Stage=="Empty"?"DraftWorld_Empty":v.Stage=="Failed"?"DraftWorld_Failed":"DraftWorld_Changed"]</p>
+                <p role="status">@L[v.Reason != null ? WorldDraftWording.Key(v.Reason) : v.Stage=="Empty"?"DraftWorld_Empty":v.Stage=="Failed"?"DraftWorld_Failed":"DraftWorld_Changed"]</p>
             }
             <div class="draft-actions">
                 <AppButton Label="@L["DraftWorld_Later"].Value" Disabled="_busy" OnClick="Later" />

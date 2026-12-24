@@ -10,21 +10,31 @@ internal sealed class WorldDraftFlight
     {
         lock (_sync)
         {
-            if (_active != null) return null;
+            if (_active != null)
+            {
+                return null;
+            }
+
             return _active = new Lease(this, attempt, CancellationTokenSource.CreateLinkedTokenSource(token));
         }
     }
 
     internal bool Owns(Guid attempt)
     {
-        lock (_sync) return _active?.Attempt == attempt;
+        lock (_sync)
+        {
+            return _active?.Attempt == attempt;
+        }
     }
 
     internal void Cancel(Guid attempt)
     {
         lock (_sync)
         {
-            if (_active?.Attempt == attempt) _ = _active.Source.CancelAsync();
+            if (_active?.Attempt == attempt)
+            {
+                _ = _active.Source.CancelAsync();
+            }
         }
     }
 
@@ -38,7 +48,11 @@ internal sealed class WorldDraftFlight
         {
             lock (owner._sync)
             {
-                if (owner._active == this) owner._active = null;
+                if (owner._active == this)
+                {
+                    owner._active = null;
+                }
+
                 source.Dispose();
             }
         }

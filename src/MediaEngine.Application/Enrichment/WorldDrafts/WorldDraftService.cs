@@ -134,7 +134,11 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                 return Conflict;
             }
 
-            if (state.Stage == "Running") Flight.Cancel(state.Attempt);
+            if (state.Stage == "Running")
+            {
+                Flight.Cancel(state.Attempt);
+            }
+
             return await ExecuteAsync(id, new("Read"), resolve, canEdit, ct);
         }
         if (state?.Stage == "Ready" || state?.Stage == "Saved" && command.Action == "Read")
@@ -180,7 +184,11 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
             if (preview && state?.Stage == "Preview")
             {
                 var invalidated = Slot(draftKey, new State("Ready", "", "", "", true, 0, Guid.Empty, [], []), timestamp);
-                if (!await store.CommitAsync(owner, timestamp, [invalidated], ct)) return Conflict;
+                if (!await store.CommitAsync(owner, timestamp, [invalidated], ct))
+                {
+                    return Conflict;
+                }
+
                 baseline = baseline with { Version = invalidated.Version };
             }
             return baseline with

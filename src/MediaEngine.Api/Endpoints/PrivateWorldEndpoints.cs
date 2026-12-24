@@ -44,9 +44,16 @@ internal static class PrivateWorldEndpoints
         if (command.Action is "Capabilities" or "Sample")
         {
             if (title != Guid.Empty || simulation is not WorldDraftSimulation fixture || await Owner() is not Guid profile)
+            {
                 return ApiErrors.NotFound("Unavailable.");
+            }
+
             var report = fixture.Inspect(profile, clock.GetUtcNow());
-            if (report == null) return Results.Ok(new WorldDraftView("Unavailable"));
+            if (report == null)
+            {
+                return Results.Ok(new WorldDraftView("Unavailable"));
+            }
+
             if (command.Action == "Sample")
             {
                 var ok = command.Confirmed && command.Connection != null &&

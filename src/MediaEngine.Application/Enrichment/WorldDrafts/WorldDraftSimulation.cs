@@ -74,7 +74,9 @@ internal sealed class WorldDraftSimulation : IWorldDraftSimulation
         var capability = access?.Capabilities.SingleOrDefault(x => x.Binding.Connection == route);
         if (capability == null || !LocalRoutes.Contains(route) ||
             WorldDraftService.Describe(capability, access!, owner, now).Availability != "Ready")
+        {
             return false;
+        }
 
         // A compatibility probe cannot promote an unknown model or read the user's evidence.
         var input = JsonSerializer.SerializeToElement(new
@@ -109,8 +111,16 @@ internal sealed class WorldDraftSimulation : IWorldDraftSimulation
         }
 
         await Task.Delay(Math.Clamp(_fixture.DelayMs, 0, 95_000), ct);
-        if (_fixture.Failure == "Unknown") throw new TimeoutException();
-        if (_fixture.Failure == "Invalid") return new(JsonSerializer.SerializeToElement(new { invalid = true }), 0, 0);
+        if (_fixture.Failure == "Unknown")
+        {
+            throw new TimeoutException();
+        }
+
+        if (_fixture.Failure == "Invalid")
+        {
+            return new(JsonSerializer.SerializeToElement(new { invalid = true }), 0, 0);
+        }
+
         var candidates = delivery.Input.GetProperty("sources").EnumerateArray()
             .Where(x => !x.GetProperty("statement").GetString()!.StartsWith("[empty]", StringComparison.Ordinal))
             .Select(x => new

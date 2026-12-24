@@ -13,8 +13,8 @@
         {
             <div class="ai-row" @key="route.Id">
                 <div>
-                    <strong>@route.Label</strong> · @L["WorldCheck_" + route.Availability]
-                    <p>@route.Model · @L["WorldCheck_" + route.Destination]</p>
+                    <strong>@route.Label</strong> · @L[WorldDraftWording.Key(route.Availability)]
+                    <p>@route.Model · @L[WorldDraftWording.Key(route.Destination)]</p>
                     <details>
                         <summary>@L["WorldCheck_Inspect"]</summary>
                         <p>@L["WorldCheck_Context", route.Context ?? 0]</p>
@@ -24,7 +24,7 @@
                             <AppButton Label="@L["WorldCheck_Test"].Value" Disabled="_busy" OnClick="@(() => Check(route))" />
                             @if (_selected == route.Id)
                             {
-                                <p role="status">@L["WorldCheck_" + _result]</p>
+                                <p role="status">@L[WorldDraftWording.Key(_result)]</p>
                             }
                         }
                     </details>
