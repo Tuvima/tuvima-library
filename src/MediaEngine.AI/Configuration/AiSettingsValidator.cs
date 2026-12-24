@@ -263,7 +263,7 @@ public static partial class AiSettingsValidator
             {
                 Role = role,
                 Definition = models.GetByRole(role),
-                Artifact = $"{(role == AiModelRole.Audio ? "whisper" : "llama")}/{models.GetByRole(role).File}",
+                Artifact = $"{(role is AiModelRole.Audio or AiModelRole.AudioEnglish ? "whisper" : "llama")}/{models.GetByRole(role).File}",
             })
             .GroupBy(item => item.Artifact, StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() > 1);

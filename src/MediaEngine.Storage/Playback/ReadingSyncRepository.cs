@@ -14,6 +14,8 @@ public sealed class SyncTask
     public required string BookPath { get; init; }
     public required string AudioPath { get; init; }
     public string? Inspection { get; init; }
+    public string? AudioLanguage { get; init; }
+    public string? BookLanguage { get; init; }
     public long DurationMs { get; init; }
     public long StartMs { get; init; }
     public int Priority { get; init; }
@@ -23,6 +25,18 @@ public sealed class SyncTask
 /// <summary>Only the Engine worker consumes pending windows. A missing result is its durable checkpoint.</summary>
 public sealed class ReadingSyncRepository(IDatabaseConnection database)
 {
+    public static string? LanguageKey(string? value)
+    {
+        var code = value?.Trim().ToLowerInvariant();
+        return code switch
+        {
+            null or "" or "und" or "unknown" => null,
+            "en" or "eng" or "english" => "en",
+            _ when code.StartsWith("en-", StringComparison.Ordinal) || code.StartsWith("en_", StringComparison.Ordinal) => "en",
+            _ => code
+        };
+    }
+
     private sealed class Source
     {
         public Guid Id { get; set; }
@@ -73,8 +87,9 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
                 ? byId[audio.Identity]
                 : byTitle[title].Where(b => !string.IsNullOrWhiteSpace(title) &&
                     (audio.Identity is null || b.Identity is null));
-            var matches = choices.Where(b => b.Language == null || audio.Language == null ||
-                string.Equals(b.Language, audio.Language, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+            var language = LanguageKey(audio.Language);
+            var matches = choices.Where(b => language == null || LanguageKey(b.Language) is not string other ||
+                other == language).Take(2).ToList();
             if (matches.Count != 1)
             {
                 continue;
@@ -142,7 +157,9 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
             )
             SELECT p.book_id BookId, p.audio_id AudioId, p.revision Revision, p.duration_ms DurationMs,
                    b.file_path_root BookPath, a.file_path_root AudioPath,
-                   CASE WHEN p.duration_ms=0 THEN i.metadata_json END Inspection,
+                   i.metadata_json Inspection,
+                   (SELECT value FROM canonical_values WHERE entity_id=a.id AND key='language') AudioLanguage,
+                   (SELECT value FROM canonical_values WHERE entity_id=b.id AND key='language') BookLanguage,
                    COALESCE(w.start_ms,0) StartMs, COALESCE(w.priority,1) Priority
             FROM reading_sync_pairs p
             JOIN media_assets b ON b.id=p.book_id JOIN media_assets a ON a.id=p.audio_id

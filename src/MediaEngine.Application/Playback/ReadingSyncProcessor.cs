@@ -11,6 +11,13 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
 {
     private ReadingSyncIndex? _index;
     private string? _revision;
+    private readonly Dictionary<Guid, (string Revision, string? Language)> _languages = [];
+
+    internal static bool IsEnglish(SyncTask job, string? stream, string? epub) =>
+        (ReadingSyncRepository.LanguageKey(job.AudioLanguage) ??
+         ReadingSyncRepository.LanguageKey(stream) ??
+         ReadingSyncRepository.LanguageKey(job.BookLanguage) ??
+         ReadingSyncRepository.LanguageKey(epub)) == "en";
 
     public void ReleaseIndex() => _index = null;
 
@@ -23,7 +30,7 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
             _revision = revision;
         }
 
-        if (job.DurationMs == 0)
+        if (!_languages.TryGetValue(job.AudioId, out var audio) || audio.Revision != job.Revision || job.DurationMs == 0)
         {
             var probe = job.Inspection == null ? null : JsonSerializer.Deserialize<MediaProbeResult>(job.Inspection);
             if (probe == null || probe.Duration <= TimeSpan.Zero)
@@ -36,10 +43,21 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
                 throw new InvalidDataException("Missing audio duration");
             }
 
-            var duration = (long)probe.Duration.TotalMilliseconds;
-            var windows = Plan(_index, duration, probe.Chapters);
-            await store.SeedAsync(job, duration, windows, ct).ConfigureAwait(false);
-            return;
+            // The decoder takes 0:a:0. Keep its tag across book turns and
+            // re-read it once after a restart, never once per excerpt.
+            if (_languages.Count >= 4096)
+            {
+                _languages.Clear();
+            }
+            audio = (job.Revision, probe.AudioStreams.FirstOrDefault()?.Language ?? probe.AudioLanguage);
+            _languages[job.AudioId] = audio;
+            if (job.DurationMs == 0)
+            {
+                var duration = (long)probe.Duration.TotalMilliseconds;
+                var windows = Plan(_index, duration, probe.Chapters);
+                await store.SeedAsync(job, duration, windows, ct).ConfigureAwait(false);
+                return;
+            }
         }
 
         var path = Path.Combine(Path.GetTempPath(), $"tuvima-reading-{Guid.NewGuid():N}.wav");
@@ -56,7 +74,7 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
                 throw new InvalidDataException("Audio excerpt unavailable");
             }
 
-            var segments = await speech.TranscribeWordsAsync(path, ct).ConfigureAwait(false);
+            var segments = await speech.AlignAudiobookAsync(path, IsEnglish(job, audio.Language, _index.Language), ct).ConfigureAwait(false);
             var result = JsonSerializer.Serialize(_index.Align(segments, job.StartMs));
             await store.FinishAsync(job, result, ct).ConfigureAwait(false);
         }

@@ -21,4 +21,7 @@ public enum AiModelRole
 
     /// <summary>Multilingual CJK model (Qwen 2.5) for Chinese, Japanese, and Korean content analysis. Optional — only auto-downloads when CJK languages are configured.</summary>
     TextCjk = 5,
+
+    /// <summary>English-only Whisper alignment for paired audiobooks.</summary>
+    AudioEnglish = 6,
 }

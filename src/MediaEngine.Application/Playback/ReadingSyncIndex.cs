@@ -16,6 +16,8 @@ public sealed class ReadingSyncIndex
     private static readonly Regex Tags = new("<[^>]+>", RegexOptions.NonBacktracking);
     private static readonly Regex Tokens = new(@"[\p{L}\p{Nd}]+", RegexOptions.NonBacktracking);
 
+    public string? Language { get; private init; }
+
     public static async Task<ReadingSyncIndex> LoadAsync(string path, CancellationToken ct)
     {
         var book = await EpubReader.ReadBookAsync(path).ConfigureAwait(false);
@@ -23,7 +25,8 @@ public sealed class ReadingSyncIndex
         {
             ct.ThrowIfCancellationRequested();
             return WebUtility.HtmlDecode(Tags.Replace(section.Content ?? "", " "));
-        }));
+        }))
+        { Language = book.Schema?.Package?.Metadata?.Languages?.FirstOrDefault() };
     }
 
     private static string[] Words(string text) =>

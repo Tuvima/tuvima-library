@@ -5601,7 +5601,7 @@
     <value>Optional Whisper feature pack</value>
   </data>
   <data name="ModelsTab_WhisperIsNotDownloadedDuring" xml:space="preserve">
-    <value>Whisper is not downloaded during basic setup. Enable this only when audio transcription or alignment is needed.</value>
+    <value>Enable local speech to download Whisper Base English for English audiobooks and Whisper Medium for other languages and language detection.</value>
   </data>
   <data name="ModelsTab_CurrentMachineBenchmark" xml:space="preserve">
     <value>Current-machine benchmark</value>

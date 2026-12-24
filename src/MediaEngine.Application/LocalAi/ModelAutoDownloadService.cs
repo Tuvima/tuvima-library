@@ -62,6 +62,7 @@ public sealed class ModelAutoDownloadService : BackgroundService
             if (_settings.AudioPackEnabled)
             {
                 await DownloadIfNeededAsync(AiModelRole.Audio, stoppingToken).ConfigureAwait(false);
+                await DownloadIfNeededAsync(AiModelRole.AudioEnglish, stoppingToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
