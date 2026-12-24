@@ -50,3 +50,26 @@ class ConcertTests(unittest.TestCase):
         row = [.81, [["000002", .99], ["000003", .89]]]
         self.assertEqual(classify("000001", row, False), "wrong")
         self.assertEqual(classify("000001", row, True), "wrong")
+
+
+class ConcertHoldoutTests(unittest.TestCase):
+    def test_frozen_concert_results_through_production_classifier(self):
+        import json
+        from pathlib import Path
+        from audio_concert import PAIRS, report
+
+        fixture = Path(__file__).parent / "fixtures/audio-concert.json"
+        data = json.loads(fixture.read_text(encoding="utf-8"))
+        result = report(data)
+        self.assertEqual(result["tracks"], 311)
+        for name in ("full", "excerpt"):
+            self.assertEqual(result["results"][name + " indexed"]["correct"], 311)
+            self.assertEqual(result["results"][name + " absent"]["wrong"], 0)
+        self.assertEqual(result["results"]["full absent"]["ambiguous"], 306)
+        self.assertEqual(result["results"]["excerpt absent"]["ambiguous"], 311)
+        self.assertAlmostEqual(result["highest_other_score"]["full"], .2221590877)
+        self.assertAlmostEqual(result["highest_other_score"]["excerpt"], .275)
+        self.assertEqual(len(PAIRS), 6)
+        for a, b in PAIRS:
+            for key in (a + "/" + b, b + "/" + a):
+                self.assertEqual(result["performance_pairs"][key], 0)
