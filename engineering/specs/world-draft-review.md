@@ -29,6 +29,16 @@ Try the numbered selector and title switcher above the mockup. They belong to th
 - Keep drafts beside the title, outside Needs Review, Collections, search, Companion, exports and shared history. Only accepted visible facts join the existing personal discovery path. No publication, Tuvima+ request, model download, generated art or tool execution.
 - Use the existing Library editor chrome, native App controls, localized labels, keyboard focus restoration, reduced motion and phone scrolling. Reuse only visible authorized thumbnails at their drawn size. An unconfirmed match gets initials unless its own art is cleared. Never infer a picture from a cast credit, alias or adaptation.
 
+### Checkpoint B implementation for review
+
+In a disposable **Debug** Engine running in Development, opt in with `TUVIMA_WORLD_DRAFT_SIMULATION=1` and an isolated `world-draft.simulated.json` in its test configuration directory. Use only synthetic profiles, assets, statements and funding. The [fixture](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldDraftSimulation.cs) supplies one administrator, one library, a simulated default, six transport doubles, a synthetic allowance and dated, claim-specific grants. Other libraries cannot use that fixture. A normal installation keeps manual editing and reports drafting unavailable. No real connection or credential is read by the drafting service.
+
+1. Open **Settings → Libraries → the library → Lookup** and enable **Allow personal drafts**. Leave the simulated default selected or choose a library override. Neither action requests suggestions.
+2. Open **Build world** in the title editor. Select the exact owned file if asked. Choose **Draft missing details**, review the destination, permitted statements and ceiling, and approve one simulation. A temporary override affects only that request. A preview is valid for up to two minutes.
+3. Review one proposed connection at a time. Resolve a matching entry explicitly, check the citation and visibility, then **Accept for me**. Unresolved changes can be dismissed, restored or left until later. A draft expires within seven days and can become unavailable sooner if its capability, file, permissions or progress changes. After accepting, use the ordinary guide and its history to follow or undo the link.
+
+The [journey suite](../../tests/MediaEngine.Api.Tests/WorldDraftJourneyTests.cs) exercises the [checkpoint matrix](world-draft-verification.md). The [service](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldDraftService.cs) stores decisions and simulated holds separately from accepted history. Simulated balances and preferences stay on this machine. The [packet](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldDraftPacket.cs) selects among permitted claims, so model responses cannot create new evidence. Arbitrary new facts or distinct names outside the supplied evidence still require the manual editor. Production grants, live connection qualification, real billing and automated runs remain outside this checkpoint.
+
 ### Examples and boundaries
 
 | Source | Eligible example if specifically cleared | Hard boundary |

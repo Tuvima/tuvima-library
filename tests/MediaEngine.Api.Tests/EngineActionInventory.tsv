@@ -105,6 +105,7 @@ GET	/api/v1/me/worlds/	dashboard
 GET	/api/v1/me/worlds/{title:guid}	dashboard
 POST	/api/v1/me/ai/companion	dashboard
 POST	/api/v1/me/worlds/{title:guid}	dashboard
+POST	/api/v1/me/worlds/{title:guid}/draft	dashboard
 GET	/ai/status	dashboard
 GET	/ai/usage	dashboard
 DELETE	/api/v1/activity/	dashboard

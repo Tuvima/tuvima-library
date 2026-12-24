@@ -42,6 +42,20 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         Services.AddNativeUiServices();
         var api = EngineApiClientStub.Create(stub =>
         {
+            stub.SetHandler(nameof(IEngineApiClient.WorldDraftAsync), args =>
+            {
+                var command = (WorldDraftCommand)args![1]!;
+                _draftCalls.Add(command);
+                WorldDraftView result = command.Action switch
+                {
+                    "Read" => new("Ready", Routes: [], Default: "builtin"),
+                    "Preview" => new("Preview", "quote", Default: "builtin", Routes: [], Preview: "Synthetic claims"),
+                    "Send" => new("Review", "draft", Rows: [new(0, "Iria", "individual", "Protects", "Protects", "Ember", "dragon", "Scene one", null, false, [])]),
+                    "Accept" => new("Saved", Receipt: Guid.NewGuid()),
+                    _ => throw new InvalidOperationException()
+                };
+                return Task.FromResult<WorldDraftView?>(result);
+            });
             stub.SetHandler(nameof(IEngineApiClient.ReadWorldAsync), _ => Task.FromResult<PrivateWorld?>(_world));
             stub.SetHandler(nameof(IEngineApiClient.SaveWorldAsync), args =>
             {
@@ -146,6 +160,35 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
 
     private PrivateWorld? _world;
     private readonly List<CrewEdit> _worldWrites = [];
+
+    private readonly List<WorldDraftCommand> _draftCalls = [];
+
+    [Fact]
+    public async Task PersonalDraftRequiresBothApprovalAndReview()
+    {
+        _world = new("1", null, [], Sources: [new(Guid.NewGuid(), "Glass Vale", false)],
+            Rules: [new("Crew", "Crew member of", ["individual"], ["spacecraft"]), new("Protects", "Protects", ["individual"], ["dragon"])]);
+        await StartEditingAsync();
+        _editor.WaitForAssertion(() => Assert.Contains("Build world", _editor.Markup, StringComparison.Ordinal));
+        var panel = _editor.FindComponent<PrivateWorldPanel>();
+        void Click(string label) => panel.FindAll("button").Single(b => b.TextContent.Trim() == label).Click();
+        Click("Build world");
+        Click("Draft missing details");
+        Assert.Contains("Synthetic claims", panel.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(_draftCalls, x => x.Action == "Send");
+        Click("Approve and simulate");
+        Assert.Equal("quote", Assert.Single(_draftCalls, x => x.Action == "Send").Version);
+        Click("Review changes");
+        Assert.DoesNotContain(_draftCalls, x => x.Action == "Accept");
+        Assert.True(panel.FindAll("button").Single(b => b.TextContent.Trim() == "Accept for me").HasAttribute("disabled"));
+        var check = panel.FindComponents<AppCheckbox>().Last();
+        await panel.InvokeAsync(() => check.Instance.ValueChanged.InvokeAsync(true));
+        Click("Accept for me");
+        var accepted = Assert.Single(_draftCalls, x => x.Action == "Accept");
+        Assert.True(accepted.Confirmed);
+        Assert.Equal("draft", accepted.Version);
+        Assert.Empty(_worldWrites);
+    }
 
     [Fact]
     public async Task PrivateWorldStartsInTheEditorAndOnlyWritesAfterReview()

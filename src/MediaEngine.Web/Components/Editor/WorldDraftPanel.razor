@@ -1,0 +1,229 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.Theming
+@using MediaEngine.Web.Services.Ui
+@inject IStringLocalizer<SharedStrings> L
+@inject IEngineApiClient Api
+
+@if (_view is {Stage:not ("Unavailable" or "Off")} v)
+{
+    <section class="draft-panel" @ref="_panel" tabindex="-1" aria-label="@L["DraftWorld_Settings"].Value">
+        @if (_message!=null) { <p role="status">@_message</p> }
+        @if (_sending || v.Stage=="Running")
+        {
+            <strong role="status">@L["DraftWorld_Wait"]</strong>
+            <AppButton Label="@L["WorldGuide_Cancel"].Value" OnClick="Cancel" />
+        }
+        else if (!_show)
+        {
+            <AppButton Label="@L[v.Stage=="Ready"?"DraftWorld_Start":"DraftWorld_Resume"].Value" Disabled="_busy" OnClick="Show" />
+        }
+        else
+        {
+            <strong>@L["DraftWorld_Only"]</strong>
+            @if(v.Route!=null)
+            {
+                <span>@v.Route.Label · @v.Route.Model · @v.Route.Destination</span>
+            }
+            @if(v.Stage is "Ready" or "Preview")
+            {
+                <AppSelect Label="@L["DraftWorld_Connection"].Value" Options="Connections" Value="@(_route??"")" ValueChanged="ChooseRoute" Disabled="_busy" />
+                <AppCheckbox Value="_entries" ValueChanged="Entries" Label="@L["DraftWorld_Entries"].Value" Disabled="_busy" />
+                @if(v.Stage=="Preview")
+                {
+                    @if(v.Ceiling>0)
+                    {
+                        <p>@L["DraftWorld_Cost",Money(v.Ceiling),Money(v.Remaining)]</p>
+                    }
+                    else { <span>@L["DraftWorld_Local"]</span> }
+                    <details><summary>@L["DraftWorld_Payload"]</summary><pre>@v.Preview</pre></details>
+                    <AppButton Label="@L["DraftWorld_Send"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Disabled="_busy" OnClick="Send" />
+                }
+                else { <AppButton Label="@L["DraftWorld_Preview"].Value" Disabled="_busy" OnClick="Preview" /> }
+            }
+            else if(v.Stage=="Review")
+            {
+                <h3>@L["DraftWorld_Count",Rows.Count(x=>!x.Dismissed)]</h3>
+                @if(v.Excluded>0){<small>@L["DraftWorld_Excluded",v.Excluded]</small>}
+                @foreach(var item in Rows)
+                {
+                    <div class="draft-claim" @key="item.Index">
+                        <div class="draft-pair">
+                            <span aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(item.Name)</span>
+                            <strong>@item.Name · @item.Label @item.Target</strong>
+                            <span aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(item.Target)</span>
+                        </div>
+                        <small>@item.Subject → @item.Type · @item.Reference</small>
+                        @if(item.Matches.Length>0){<small>@L["DraftWorld_Match"]</small>}
+                        <details><summary>@L["WorldGuide_How"]</summary><p>@item.Reference · @v.Route?.Label · @v.Route?.Model</p></details>
+                        @if(item.Dismissed)
+                        {
+                            <AppButton Label="@L["DraftWorld_Restore"].Value" Disabled="_busy" OnClick="@(()=>Decide(item,"Restore"))" />
+                        }
+                        else if(_index==item.Index)
+                        {
+                            @if(item.Matches.Length>0)
+                            {
+                                <p>@L["DraftWorld_Match"]</p>
+                            }
+                            <AppSelect Label="@L["WorldGuide_Person"].Value" Value="@_from" ValueChanged="From" Options="@Choices(item,item.Subject,item.Name)" />
+                            <AppSelect Label="@L["WorldGuide_Craft"].Value" Value="@_to" ValueChanged="To" Options="@Choices(item,item.Type,item.Target)" />
+                            @if (_to=="new")
+                            {
+                                <AppTextField Label="@L["WorldGuide_CraftName"].Value" Value="@_target" ValueChanged="Rename" />
+                            }
+                            @if(item.Reveal==null)
+                            {
+                                <AppCheckbox Label="@L["WorldGuide_Intro"].Value" Value="_intro" ValueChanged="@(x=>{_intro=x;_confirmed=false;})" />
+                            }
+                            @if(!_intro)
+                            {
+                                <AppNumericField Label="@L["WorldGuide_Position"].Value" Min="@(item.Reveal??1)" Max="100" Value="_position" ValueChanged="@(x=>{_position=x;_confirmed=false;})" />
+                            }
+                            <p>@NameOf(item,_from,item.Name) → @item.Label @NameOf(item,_to,_target)</p>
+                            <AppCheckbox Label="@L["WorldGuide_Confirm"].Value" @bind-Value="_confirmed" />
+                            <AppButton Label="@L["DraftWorld_Accept"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary"
+                                Disabled="@(_busy||!_confirmed||_from==""||_to==""||string.IsNullOrWhiteSpace(_target))" OnClick="@(()=>Accept(item))" />
+                            <AppButton Label="@L["WorldGuide_Back"].Value" Disabled="_busy" OnClick="BackToSuggestions" />
+                        }
+                        else
+                        {
+                            <AppButton Label="@L["WorldGuide_Review"].Value" Disabled="_busy" OnClick="@(()=>Review(item))" />
+                            <AppButton Label="@L["DraftWorld_Dismiss"].Value" Disabled="_busy" OnClick="@(()=>Decide(item,"Dismiss"))" />
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <p role="status">@L[v.Stage=="Empty"?"DraftWorld_Empty":v.Stage=="Failed"?"DraftWorld_Failed":"DraftWorld_Changed"]</p>
+            }
+            <div class="draft-actions">
+                <AppButton Label="@L["DraftWorld_Later"].Value" Disabled="_busy" OnClick="Later" />
+                @if(v.Stage!="Ready")
+                {
+                    <AppButton Label="@L["DraftWorld_Discard"].Value" Disabled="_busy" OnClick="Discard" />
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Asset { get; set; }
+    [Parameter] public EventCallback<bool> ActiveChanged {get;set;}
+    private void BackToSuggestions()
+    {
+        _index=-1;
+        _focus=true;
+    }
+    private async Task Later()
+    {
+        BackToSuggestions();
+        _show=false;
+        await ActiveChanged.InvokeAsync(false);
+    }
+    [Parameter] public EventCallback Saved { get; set; }
+    private ElementReference _panel;
+    private bool _focus;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if(!_focus)return;
+        _focus=false;
+        if(_view is {Stage:not ("Unavailable" or "Off")})
+        {
+            try {await _panel.FocusAsync();}
+            catch(JSDisconnectedException) { }
+        }
+    }
+    private WorldDraftView? _view;
+    private string? _message,_route;
+    private bool _show,_busy,_sending,_entries=true,_intro,_confirmed;
+    private int _index=-1,_position=1;
+    private string _from="",_to="",_target="";
+    private WorldDraftRow[] Rows=>_view?.Rows??[];
+    private IReadOnlyList<AppSelectOption> Connections => [new("",L["DraftWorld_Default",_view!.Connection??_view.Default??""]),.. (_view.Routes??[]).Select(x=>new AppSelectOption(x.Id,x.Label))];
+    private static string Money(long micros)=> (micros/1000000m).ToString("0.000000",System.Globalization.CultureInfo.InvariantCulture);
+    private static string NameOf(WorldDraftRow row,string id,string fallback)=>row.Matches.FirstOrDefault(x=>x.Id.ToString()==id)?.Name??fallback;
+    private IReadOnlyList<AppSelectOption> Choices(WorldDraftRow row,string type,string name)
+    {
+        var choices=new List<AppSelectOption>{new("",L["DraftWorld_Choose"])};
+        if(_view!.NewEntries)choices.Add(new("new",L["DraftWorld_New",name]));
+        choices.AddRange(row.Matches.Where(x=>x.Type==type).Select(x=>new AppSelectOption(x.Id.ToString(),L["DraftWorld_Use",x.Name])));
+        return choices;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _view=await Api.WorldDraftAsync(Asset,new("Read"));
+        _entries=_view?.NewEntries??true;
+        if(_view?.Stage=="Running")await ActiveChanged.InvokeAsync(true);
+        if(_view?.Stage=="Preview")_route=_view.Route?.Id;
+    }
+    private async Task Show()
+    {
+        await Run(new("Read"));
+        _show=_view!=null;
+        await ActiveChanged.InvokeAsync(_show);
+        if(_view?.Stage=="Ready")await Preview();
+    }
+    private Task ChooseRoute(string? route){_route=string.IsNullOrEmpty(route)?null:route;return Preview();}
+    private Task Entries(bool value){_entries=value;return Preview();}
+    private Task Preview()=>Run(new("Preview",_view!.Version,_route,NewEntries:_entries));
+    private Task Discard()=>Run(new("Discard",_view!.Version));
+    private Task Decide(WorldDraftRow row,string action)=>Run(new(action,_view!.Version,Index:row.Index));
+    private async Task Send()
+    {
+        _focus=true;
+        _sending=true;
+        try {await Run(new("Send",_view!.Version));}
+        finally {_sending=false;}
+    }
+    private async Task Cancel()
+    {
+        var current=await Api.WorldDraftAsync(Asset,new("Read"));
+        if(current?.Stage is "Running" or "Preview")_view=await Api.WorldDraftAsync(Asset,new("Discard",current.Version));
+        _message=L["DraftWorld_Cancelled"];
+        await Later();
+    }
+    private async Task Run(WorldDraftCommand command)
+    {
+        if(_busy)return;
+        _busy=true;
+        try
+        {
+            var response=await Api.WorldDraftAsync(Asset,command);
+            _focus=true;
+            _message=response?.Error;
+            if(response?.Stage=="Invalid")return;
+            _index=-1;
+            if(response?.Stage=="Saved")
+            {
+                await Saved.InvokeAsync();
+                response=await Api.WorldDraftAsync(Asset,new("Read"));
+            }
+            if(response?.Stage=="Stale")response=await Api.WorldDraftAsync(Asset,new("Read"));
+            _view=response;
+            if(response==null||response.Stage is "Off" or "Unavailable" || response.Stage=="Ready"&&response.Error==null)await Later();
+        }
+        finally {_busy=false;}
+    }
+    private void Review(WorldDraftRow row)
+    {
+        _focus=true;
+        _index=row.Index;_target=row.Target;
+        _from=row.Matches.Any(x=>x.Type==row.Subject)?"":"new";
+        _to=row.Matches.Any(x=>x.Type==row.Type)?"":"new";
+        _confirmed=false;
+        _intro=row.Reveal==null;
+        _position=row.Reveal??1;
+    }
+    private void From(string? id){_from=id??"";_confirmed=false;}
+    private void To(string? id){_to=id??"";_confirmed=false;}
+    private void Rename(string? value){_target=value??"";_confirmed=false;}
+    private Task Accept(WorldDraftRow row)=>Run(new("Accept",_view!.Version,Index:row.Index,
+        From:Guid.TryParse(_from,out var a)?a:null,To:Guid.TryParse(_to,out var b)?b:null,
+        Target:NameOf(row,_to,_target),Reveal:_intro?null:_position,Confirmed:_confirmed));
+}

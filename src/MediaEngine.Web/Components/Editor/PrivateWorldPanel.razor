@@ -25,6 +25,12 @@
                     @if (_view != null)
                     {
                         @if (_view.Sources is { Length: 1 }) { <small>@_view.Sources[0].Label</small> }
+                        @if (Author && _review==null && _view.Sources is {Length:1} && _view.Error==null)
+                        {
+                            <WorldDraftPanel @key="_asset" Asset="_asset" Saved="DraftSaved" ActiveChanged="@(value=>_drafting=value)" />
+                        }
+                        @if (!_drafting)
+                        {
                         @if (_view.Sources is { Length: > 1 })
                         {
                             <h3>@L["WorldManual_Source"]</h3>
@@ -162,6 +168,7 @@
                                         @foreach (var link in _view.Links.Where(x => x.Forward).OrderByDescending(x=>x.Accepted))
                                         {
                                             <p>@link.Name · @link.Label @link.Target · @link.Reference · @link.Accepted[..10]
+                                                @if (link.Origin != null) { <small>@link.Origin</small> }
                                                 <AppButton Label="@L["WorldManual_Correct"].Value" OnClick="@(()=>Correct(link))" />
                                                 <AppButton Label="@L["WorldGuide_Undo"].Value" OnClick="@(() => Undo(link))" />
                                             </p>
@@ -169,6 +176,7 @@
                                     </details>
                                 }
                             }
+                        }
                         }
                     }
                 </div>
@@ -184,6 +192,7 @@
     [Parameter] public bool Phone { get; set; }
     private static readonly AppDialogOptions Options = new() { NoHeader = true, BackdropClick = false, CloseOnEscapeKey = true };
     private PrivateWorld? _view;
+    private bool _drafting;
     private CrewEdit? _review;
     private bool _open, _editing, _busy, _intro, _checked;
     private int? _reveal;
@@ -349,10 +358,18 @@
         else if (_view.Error != null) _notice = _view.Error;
         else _editing = Author && _view.Guide == null && _view.Sources is not { Length: > 1 };
     }
+    private async Task DraftSaved()
+    {
+        Reset();
+        _view=await Api.ReadWorldAsync(_asset);
+        _host?.RefreshPrivateWorld(TitleId);
+        _notice=L[_view==null?"WorldGuide_Unavailable":"WorldGuide_Saved"].Value;
+    }
     private void Close()
     {
         if (_busy) return;
         _open = false;
+        _drafting=false;
         Reset();
     }
     private void Reset()

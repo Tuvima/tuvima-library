@@ -77,7 +77,7 @@ internal sealed class PrivateWorldService(IDatabaseConnection database)
     private static MediaEngine.Contracts.Details.WorldSource Source(WorldFile file, bool visible) =>
         new(file.Asset, file.Label, visible);
 
-    private static readonly Dictionary<string, EntryClass> Types = WorldVocabulary.Sample.Current.ToDictionary(x => x.Type!);
+    internal static readonly Dictionary<string, EntryClass> Types = WorldVocabulary.Sample.Current.ToDictionary(x => x.Type!);
 
     private static readonly WorldRule[] Rules = (from relation in Enum.GetValues<Relation>()
                                                  from a in Types.Values
@@ -293,7 +293,7 @@ internal sealed class PrivateWorldService(IDatabaseConnection database)
                     links.Add(new(source.Source, entry.Id, entry.Name, link.Label, link.To, entries[link.To].Name,
                         entry.Class.Type!, source.Reference, row.Accepted,
                         ids.Resolve(row.Character!.Value) == entry.Id, row.Relation, link.Fact.Role, row.Reveal,
-                        pictures.GetValueOrDefault(entry.Id)));
+                        pictures.GetValueOrDefault(entry.Id), row.Origin));
                 }
             }
         }

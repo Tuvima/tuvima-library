@@ -1,0 +1,44 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Integration
+@inject IStringLocalizer<SharedStrings> L
+@inject IEngineApiClient Api
+
+<section class="library-lookup">
+    <h3>@L["DraftWorld_Settings"]</h3>
+    @if (_view?.Stage == "Settings")
+    {
+        <AppQuietNote>@L["DraftWorld_Only"]</AppQuietNote>
+        <AppCheckbox Label="@L["DraftWorld_Allow"].Value" Value="_view.Enabled" Disabled="@(ReadOnly || _busy)" ValueChanged="Enable" />
+        @if (_view.Enabled)
+        {
+            <AppSelect Label="@L["DraftWorld_Connection"].Value" Options="Choices" Value="@(_view.Connection??"")" Disabled="@(ReadOnly || _busy)" ValueChanged="Choose" />
+        }
+    }
+    else
+    {
+        <AppQuietNote>@L["DraftWorld_Off"]</AppQuietNote>
+    }
+</section>
+
+@code {
+    [Parameter] public string LibraryId { get; set; } = "";
+    [Parameter] public bool ReadOnly { get; set; }
+    private WorldDraftView? _view;
+    private bool _busy;
+    private IReadOnlyList<AppSelectOption> Choices => [new("",L["DraftWorld_Default",_view!.Default??""]), .. (_view.Routes??[]).Select(x=>new AppSelectOption(x.Id,$"{x.Label} · {x.Model}"))];
+    protected override async Task OnInitializedAsync()
+    {
+        if(Guid.TryParse(LibraryId,out var id)) _view=await Api.WorldDraftAsync(id,new("Settings"));
+    }
+    private Task Enable(bool enabled)=>Save(enabled,_view!.Connection);
+    private Task Choose(string? id)=>Save(true,string.IsNullOrEmpty(id)?null:id);
+    private async Task Save(bool enabled,string? route)
+    {
+        if(ReadOnly||_busy||_view==null)return;
+        _busy=true;
+        try { _view=await Api.WorldDraftAsync(Guid.Parse(LibraryId),new("Configure",_view.Version,route,enabled)); }
+        finally { _busy=false; }
+    }
+}
