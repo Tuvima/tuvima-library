@@ -16,6 +16,8 @@ public sealed record WorldFile
     public double? Position { get; init; }
 }
 
+public sealed record WorldSlot(string Slot, string Version, string State, long? Expires = null);
+
 public sealed record WorldChange
 {
     public Guid Guide { get; init; }
@@ -34,6 +36,7 @@ public sealed record WorldChange
     public string Subject { get; init; } = "individual";
     public string Relation { get; init; } = "Crew";
     public string? Illustration { get; init; }
+    public string? Origin { get; init; }
     public string? Replaces { get; init; }
     public int? Reveal { get; init; }
 }
@@ -76,12 +79,46 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
                    accepted_at Accepted, reverses Reverses, character_id Character, craft_id Craft,
                    character_name Person, craft_name Vessel, craft_type Kind, crew_role Role,
                    citation Citation, reveal_pct Reveal, subject_type Subject, relation Relation,
-                   illustration Illustration, replaces_operation Replaces
+                   illustration Illustration, replaces_operation Replaces, draft_origin Origin
             FROM private_world_changes WHERE profile_id=@owner AND work_id=@Work
               AND asset_id=@Asset AND source_hash=@Hash ORDER BY revision
             """, new { owner, file.Work, file.Asset, file.Hash }).AsList();
 
     public bool Unchanged => Version == _version;
+
+    public WorldSlot? GetSlot(Guid owner, string slot) =>
+        _observer.QueryFirstOrDefault<WorldSlot>("""
+            SELECT slot Slot,version Version,state State,expires Expires FROM private_world_drafts
+            WHERE profile_id=@owner AND slot=@slot
+            """, new { owner, slot });
+
+    // The observer spans policy resolution, authorization and the final compare and write.
+    // A failed assertion insert rolls back the decision and receipt together.
+    public Task<bool> CommitAsync(Guid owner, long now, WorldSlot[] slots, CancellationToken ct, WorldFile? file = null, WorldChange? row = null) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            if (!Unchanged)
+            {
+                return false;
+            }
+
+            if (file != null && row != null && !Insert(connection, transaction, owner, file, row))
+            {
+                return false;
+            }
+
+            connection.Execute("DELETE FROM private_world_drafts WHERE profile_id=@owner AND expires<=@now", new { owner, now }, transaction);
+            foreach (var slot in slots)
+            {
+                connection.Execute("""
+                    INSERT INTO private_world_drafts(profile_id,slot,version,state,expires)
+                    VALUES(@owner,@Slot,@Version,@State,@Expires)
+                    ON CONFLICT(profile_id,slot) DO UPDATE SET version=excluded.version,state=excluded.state,expires=excluded.expires
+                    """, new { owner, slot.Slot, slot.Version, slot.State, slot.Expires }, transaction);
+            }
+            return true;
+        }, ct);
 
     public Task<bool> AppendAsync(WorldFile file, Guid owner, WorldChange row, CancellationToken ct) =>
         database.ExecuteWriteAsync((connection, transaction, token) =>
@@ -92,16 +129,20 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
                 return false;
             }
 
-            return connection.Execute("""
+            return Insert(connection, transaction, owner, file, row);
+        }, ct);
+
+    private static bool Insert(SqliteConnection connection, SqliteTransaction transaction, Guid owner, WorldFile file, WorldChange row) =>
+            connection.Execute("""
                 INSERT INTO private_world_changes
                 (profile_id,work_id,asset_id,source_hash,guide_id,operation_id,request_hash,revision,accepted_at,
                  reverses,character_id,craft_id,character_name,craft_name,craft_type,crew_role,citation,reveal_pct,
-                 subject_type,relation,illustration,replaces_operation)
+                 subject_type,relation,illustration,replaces_operation,draft_origin)
                 SELECT @owner,@Work,@Asset,@Hash,@Guide,@Operation,@Fingerprint,
                        1+(SELECT coalesce(max(revision),0) FROM private_world_changes
                           WHERE profile_id=@owner AND work_id=@Work),@Accepted,
                        @Reverses,@Character,@Craft,@Person,@Vessel,@Kind,@Role,@Citation,@Reveal,
-                       @Subject,@Relation,@Illustration,@Replaces
+                       @Subject,@Relation,@Illustration,@Replaces,@Origin
                 WHERE @Revision=1+(SELECT coalesce(max(revision),0) FROM private_world_changes
                                    WHERE profile_id=@owner AND work_id=@Work AND asset_id=@Asset AND source_hash=@Hash)
                 """, new
@@ -127,7 +168,7 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
                 row.Subject,
                 row.Relation,
                 row.Illustration,
-                row.Replaces
+                row.Replaces,
+                row.Origin
             }, transaction) == 1;
-        }, ct);
 }

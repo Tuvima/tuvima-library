@@ -178,6 +178,7 @@ builder.Services.AddMediaEngineIngestion(config, configLoader);
 builder.Services.AddSingleton<DevHarnessResetService>();
 builder.Services.AddSingleton<DevelopmentTestService>();
 builder.Services.AddSingleton<ViewPhotoHarnessService>();
+builder.AddWorldDraftSimulation(configDirectory);
 // Ingestion baseline only (--run-baseline sets the variables): record every outside answer, or replay a recording.
 if (builder.Environment.IsDevelopment() && ProviderAnswerStore.FromEnvironment(configDirectory) is { } providerAnswers)
 {

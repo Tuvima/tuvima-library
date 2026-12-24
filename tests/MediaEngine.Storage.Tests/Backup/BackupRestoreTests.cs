@@ -48,6 +48,7 @@ public sealed class BackupRestoreTests : IDisposable
             Vessel = "Private craft",
             Role = "captain",
             Kind = "sailboat",
+            Origin = "Simulated · Reviewed",
             Citation = "Private source"
         };
         using (var store = new PrivateWorldStore(source.Database))
@@ -55,10 +56,11 @@ public sealed class BackupRestoreTests : IDisposable
             store.Observe();
             var file = store.Resolve(GuidSql.FromDb(movie.Work), profile);
             Assert.NotNull(file);
-            Assert.True(await store.AppendAsync(file, profile, row, default));
+            Assert.True(await store.CommitAsync(profile, 1, [new WorldSlot("asset/test", "version", "DRAFT-CANARY")], default, file, row));
         }
 
         Import(source, target);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM private_world_drafts"));
         Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM private_world_changes"));
         Assert.DoesNotContain("Private", target.Text("SELECT group_concat(titles_json, '') FROM waiting_personal_state"), StringComparison.Ordinal);
         var returned = target.AddMovie("Solo", "2000", null, null, "ab123456", 900, libraryId: library);

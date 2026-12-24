@@ -54,6 +54,10 @@ public static class LibraryLookupRules
     public static bool HasLookupTab(LibraryFolderDto library, LibraryTypeOption? kind) =>
         HasLookupTab(library.KindKey) || HasVaultSwitch(library, kind);
 
+    public static bool WorldSource(LibraryFolderDto library) =>
+        !library.IsVault && library.KindKey is not ("personal" or "youtube" or "adult") &&
+        library.MediaTypes.Any(x => x is "Movies" or "TV" or "Books" or "Comics" or "Music" or "Audiobooks");
+
     /// <summary>True for a Vault library whose content type looks details up online, so the per-library switch applies.</summary>
     public static bool HasVaultSwitch(LibraryFolderDto library, LibraryTypeOption? kind) =>
         IsVaultLibrary(library)
