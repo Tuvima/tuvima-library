@@ -496,13 +496,20 @@ public sealed class EncodeQueueService : BackgroundService
 
         return key switch
         {
-            "audio-small" => $"-y -i {input} -map 0:a:0 -vn -ac 2 -c:a aac -b:a 64k {output}",
+            "audio-small" => $"-y -i {input} -map 0:a:0 -vn -ac 2 -c:a aac -b:a 64k -movie_timescale {AudioMovieTimescale(probe?.SampleRate)} {output}",
             "audio-lossless" => $"-y -i {input} -map 0:a:0 -vn -c:a flac {output}",
-            "audio-mobile" => $"-y -i {input} -vn -c:a aac -b:a 96k {output}",
+            "audio-mobile" => $"-y -i {input} -vn -c:a aac -b:a 96k -movie_timescale {AudioMovieTimescale(probe?.SampleRate)} {output}",
             "tv-adaptive-hls" => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, null, 23, 6000)} -c:a aac -b:a 192k -f hls -hls_time 6 -hls_playlist_type vod {output}",
             _ => $"-y -i {input} -map 0:v:0? -map 0:a:0? {VideoArguments(encoder, probe, 720, 26, 2500)} -c:a aac -b:a 160k -movflags +faststart {output}",
         };
     }
+
+    // M4A edit lists use the movie clock. A millisecond clock rounds track boundaries between samples.
+    // If FFmpeg chooses the rate, use the least common multiple of all its AAC sample rates.
+    private static int AudioMovieTimescale(int? sampleRate) =>
+        sampleRate is 96000 or 88200 or 64000 or 48000 or 44100 or 32000 or 24000 or 22050 or 16000 or 12000 or 11025 or 8000 or 7350
+            ? sampleRate.Value
+            : 28_224_000;
 
     /// <summary>
     /// The ffmpeg arguments for one piece of a film copy (mobile versions spec D9): <paramref name="lengthSeconds"/> of the film from
