@@ -758,6 +758,11 @@ export async function open(host, url, options, dotNet) {
             }
         }
         if (!restored) await view.init({ lastLocation: null, showTextStart: false });
+        // Closing the phone player changes the reader viewport while Foliate
+        // restores a word. Do not offer a switch against the temporary page.
+        if (restored && document.visibilityState === 'visible') {
+            await settleReadingPosition(state);
+        }
 
         stats.openMs = Math.round(performance.now() - started);
         return {
@@ -1070,6 +1075,21 @@ function notify(state, method, ...args) {
 // ---------------------------------------------------------------------------
 
 import { locatePassage } from './reading-sync.js';
+
+async function settleReadingPosition(state) {
+    let previous = state.view.lastLocation?.cfi;
+    let stable = 0;
+    for (let frame = 0; frame < 10 && stable < 2; frame++) {
+        await new Promise(resolve => {
+            const timeout = setTimeout(resolve, 80);
+            requestAnimationFrame(() => { clearTimeout(timeout); resolve(); });
+        });
+        if (state.disposed || session !== state) return;
+        const current = state.view.lastLocation?.cfi;
+        stable = current && current === previous ? stable + 1 : 0;
+        previous = current;
+    }
+}
 
 export function syncLocation() {
     const here = session?.view?.lastLocation;

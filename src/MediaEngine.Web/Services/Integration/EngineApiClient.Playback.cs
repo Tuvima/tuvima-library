@@ -996,17 +996,24 @@ public sealed partial class EngineApiClient
 
     // -- EPUB Reader (/read, /reader) ----------------------------------
 
-    public async Task<UserStateResponse?> GetProgressAsync(Guid assetId, CancellationToken ct = default)
+    public Task<UserStateResponse?> GetProgressAsync(Guid assetId, CancellationToken ct = default) =>
+        ReadProgressAsync(assetId, narration: false, ct);
+
+    public Task<UserStateResponse?> GetNarrationProgressAsync(Guid assetId, CancellationToken ct = default) =>
+        ReadProgressAsync(assetId, narration: true, ct);
+
+    private async Task<UserStateResponse?> ReadProgressAsync(Guid assetId, bool narration, CancellationToken ct)
     {
         var profile = _progressProfile?.ProfileId;
         try
         {
             // Use GetAsync + manual deserialization so that 404 (no progress recorded)
             // returns null cleanly without throwing HttpRequestException.
-            var resp = await _http.GetAsync($"/api/v1/progress/{assetId}", ct);
-            if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
+            var path = $"/api/v1/progress/{assetId}" + (narration ? "/narration" : "");
+            using var resp = await _http.GetAsync(path, ct);
+            if (resp.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NoContent)
             {
-                if (profile is { } missingProfileId && _progressProfile?.ProfileId == missingProfileId)
+                if (!narration && profile is { } missingProfileId && _progressProfile?.ProfileId == missingProfileId)
                 {
                     _progressRevisions.TryRemove((missingProfileId, assetId), out _);
                 }
@@ -1015,7 +1022,7 @@ public sealed partial class EngineApiClient
 
             resp.EnsureSuccessStatusCode();
             var state = await resp.Content.ReadFromJsonAsync<UserStateResponse>(ct);
-            if (state is not null && profile is { } profileId && profileId != Guid.Empty
+            if (!narration && state is not null && profile is { } profileId && profileId != Guid.Empty
                 && state.UserId == profileId && state.AssetId == assetId && _progressProfile?.ProfileId == profileId)
             {
                 _progressRevisions[(profileId, assetId)] = state.Revision;
@@ -1027,22 +1034,6 @@ public sealed partial class EngineApiClient
         {
             _logger.LogWarning(ex, "GET /progress/{AssetId} failed", assetId);
             LastError = ex.Message;
-            return null;
-        }
-    }
-
-    public async Task<UserStateResponse?> GetNarrationProgressAsync(Guid assetId, CancellationToken ct = default)
-    {
-        try
-        {
-            using var response = await _http.GetAsync($"/api/v1/progress/{assetId:D}/narration", ct);
-            if (response.StatusCode == HttpStatusCode.NoContent) return null;
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadFromJsonAsync<UserStateResponse>(ct);
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException)
-        {
-            _logger.LogDebug(ex, "Could not read the listening position for this book.");
             return null;
         }
     }

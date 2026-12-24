@@ -20,7 +20,7 @@
         </AppButton>
     </div>
 }
-@if (_failed)
+@if (_failed && !_busy)
 {
     <p role="status">@L["ReadingSync_Changed"]</p>
 }
