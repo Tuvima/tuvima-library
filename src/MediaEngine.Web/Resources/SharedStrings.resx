@@ -19405,4 +19405,34 @@
   <data name="WorldManual_Into" xml:space="preserve"><value>merges into</value></data>
   <data name="WorldManual_Aboard" xml:space="preserve"><value>{0} aboard</value></data>
   <data name="WorldManual_None" xml:space="preserve"><value>No visible path found within six steps.</value></data>
+  <data name="DraftWorld_Settings" xml:space="preserve"><value>World enrichment</value></data>
+  <data name="DraftWorld_Only" xml:space="preserve"><value>Simulated drafts · Only you. No external request or actual charge.</value></data>
+  <data name="DraftWorld_Allow" xml:space="preserve"><value>Allow personal drafts</value></data>
+  <data name="DraftWorld_Connection" xml:space="preserve"><value>AI connection</value></data>
+  <data name="DraftWorld_Default" xml:space="preserve"><value>Use default · {0}</value></data>
+  <data name="DraftWorld_Off" xml:space="preserve"><value>Personal drafts are off. No qualified drafting connection is available.</value></data>
+  <data name="DraftWorld_Wait" xml:space="preserve"><value>Checking proposed connections…</value></data>
+  <data name="DraftWorld_Start" xml:space="preserve"><value>Draft missing details</value></data>
+  <data name="DraftWorld_Resume" xml:space="preserve"><value>Resume draft</value></data>
+  <data name="DraftWorld_Entries" xml:space="preserve"><value>Include missing entries with their connections</value></data>
+  <data name="DraftWorld_Cost" xml:space="preserve"><value>Simulated hosted request · Maximum USD {0} · Remaining USD {1}</value></data>
+  <data name="DraftWorld_Local" xml:space="preserve"><value>No hosted charge</value></data>
+  <data name="DraftWorld_Payload" xml:space="preserve"><value>Review information being sent</value></data>
+  <data name="DraftWorld_Send" xml:space="preserve"><value>Approve and simulate</value></data>
+  <data name="DraftWorld_Preview" xml:space="preserve"><value>Preview request</value></data>
+  <data name="DraftWorld_Count" xml:space="preserve"><value>Pending suggestions · {0}</value></data>
+  <data name="DraftWorld_Excluded" xml:space="preserve"><value>Unsupported claims excluded · {0}</value></data>
+  <data name="DraftWorld_Restore" xml:space="preserve"><value>Undo dismissal</value></data>
+  <data name="DraftWorld_Match" xml:space="preserve"><value>Check matching entries before accepting. No automatic merge.</value></data>
+  <data name="DraftWorld_Accept" xml:space="preserve"><value>Accept for me</value></data>
+  <data name="DraftWorld_Dismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="DraftWorld_Empty" xml:space="preserve"><value>No supported connections were found.</value></data>
+  <data name="DraftWorld_Failed" xml:space="preserve"><value>The simulation returned no usable result. An uncertain delivery keeps its reservation.</value></data>
+  <data name="DraftWorld_Changed" xml:space="preserve"><value>This draft is no longer current. Start with a fresh preview.</value></data>
+  <data name="DraftWorld_Later" xml:space="preserve"><value>Decide later</value></data>
+  <data name="DraftWorld_Discard" xml:space="preserve"><value>Discard draft</value></data>
+  <data name="DraftWorld_Choose" xml:space="preserve"><value>Choose an entry</value></data>
+  <data name="DraftWorld_New" xml:space="preserve"><value>New · {0}</value></data>
+  <data name="DraftWorld_Use" xml:space="preserve"><value>Use existing · {0}</value></data>
+  <data name="DraftWorld_Cancelled" xml:space="preserve"><value>Cancelled. Delivered usage may still count.</value></data>
 </root>

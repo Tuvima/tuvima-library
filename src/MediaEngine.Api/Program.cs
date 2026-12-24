@@ -178,6 +178,12 @@ builder.Services.AddMediaEngineIngestion(config, configLoader);
 builder.Services.AddSingleton<DevHarnessResetService>();
 builder.Services.AddSingleton<DevelopmentTestService>();
 builder.Services.AddSingleton<ViewPhotoHarnessService>();
+if (builder.Environment.IsDevelopment() && Environment.GetEnvironmentVariable("TUVIMA_WORLD_DRAFT_SIMULATION") == "1")
+{
+    builder.Services.AddSingleton<MediaEngine.Application.Enrichment.WorldDrafts.IWorldDraftSimulation>(
+        MediaEngine.Application.Enrichment.WorldDrafts.WorldDraftSimulation.Load(
+            Path.Combine(configDirectory, "world-draft.simulated.json")));
+}
 // Ingestion baseline only (--run-baseline sets the variables): record every outside answer, or replay a recording.
 if (builder.Environment.IsDevelopment() && ProviderAnswerStore.FromEnvironment(configDirectory) is { } providerAnswers)
 {

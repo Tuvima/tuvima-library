@@ -7,7 +7,7 @@ public sealed record WorldRule(string Relation, string Label, string[] Subjects,
 public sealed record WorldJoin(Guid Id, Guid Alias, string Name, Guid Into, string Target, string Reason, string Accepted);
 public sealed record WorldLink(Guid Id, Guid From, string Name, string Label, Guid To, string Target,
     string Type, string Reference, string Accepted, bool Forward = true, string Relation = "Crew", string? Role = null,
-    int? Reveal = null, string? Picture = null);
+    int? Reveal = null, string? Picture = null, string? Origin = null);
 public sealed record CrewEdit(string Version, Guid Operation, Guid? Undo = null,
     Guid? Character = null, string? Name = null, Guid? Craft = null, string? Vessel = null,
     string? Type = null, string? Role = null, string? Reference = null,
