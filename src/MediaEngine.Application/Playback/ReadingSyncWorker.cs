@@ -77,6 +77,9 @@ public sealed class ReadingSyncWorker(
             delay = TimeSpan.FromSeconds(10);
             SyncTask? job = null;
             var reserved = false;
+            ReadingSyncService.Prediction? prediction = null;
+            var started = 0L;
+            var predicted = false;
             try
             {
                 if (DateTimeOffset.UtcNow >= reconcile)
@@ -95,6 +98,22 @@ public sealed class ReadingSyncWorker(
                 bool InWindow() => ReadingSyncSchedule.InWindow(window, TimeOnly.FromDateTime(DateTime.Now));
                 var bulk = InWindow();
                 job = store.Next(sync.MayCheck(bulk), bulk);
+                // Explicit requests and initial file preparation always go first.
+                if (sync.WaitingPrediction is { } hint && !hint.Completed.Task.IsCompleted &&
+                    (job == null || (job.DurationMs > 0 && job.Priority > 0)))
+                {
+                    if (!hint.Token.IsCancellationRequested && sync.MayPredict(bulk) && hls.PictureEncodes.Length == 0 &&
+                        store.Prediction(hint.Pair, hint.Position) is { } candidate)
+                    {
+                        prediction = hint;
+                        started = Environment.TickCount64;
+                        job = candidate;
+                    }
+                    else
+                    {
+                        hint.Completed.TrySetResult(false);
+                    }
+                }
                 // Queue the next round even outside maintenance so administration
                 // can show scheduled work. Only run it inside the window.
                 if (job == null && sync.Ready && DateTimeOffset.UtcNow >= nextGapScan)
@@ -119,7 +138,9 @@ public sealed class ReadingSyncWorker(
                     delay = TimeSpan.FromMilliseconds(500);
                     continue;
                 }
-                bool Suspended() => sync.Paused || (job.DurationMs > 0 &&
+                bool Suspended() => sync.Paused ||
+                    (prediction != null && (prediction.Token.IsCancellationRequested || !sync.MayPredict(InWindow()) || hls.PictureEncodes.Length > 0)) ||
+                    (job.DurationMs > 0 &&
                     (!sync.MayCheck(InWindow()) || (job.Priority >= 3 && !InWindow())));
                 if (Suspended())
                 {
@@ -128,7 +149,7 @@ public sealed class ReadingSyncWorker(
 
                 sync.MarkChecking(job.DurationMs > 0);
                 using var stop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-                var work = processor.ProcessAsync(job, stop.Token);
+                var work = processor.ProcessAsync(job, prediction != null, stop.Token);
                 while (!work.IsCompleted)
                 {
                     await Task.WhenAny(work, Task.Delay(1000, stoppingToken)).ConfigureAwait(false);
@@ -139,6 +160,7 @@ public sealed class ReadingSyncWorker(
                     }
                 }
                 await work.ConfigureAwait(false);
+                predicted = prediction != null;
                 nextGapScan = DateTimeOffset.MinValue;
                 delay = TimeSpan.FromMilliseconds(250);
             }
@@ -147,7 +169,7 @@ public sealed class ReadingSyncWorker(
             catch (Exception ex)
             {
                 logger.LogWarning("Reading sync deferred after {Reason}", ex.GetType().Name);
-                if (job != null)
+                if (job != null && prediction == null)
                 {
                     try { await store.FinishAsync(job, null, stoppingToken).ConfigureAwait(false); }
                     catch (Exception error) when (!stoppingToken.IsCancellationRequested)
@@ -158,6 +180,10 @@ public sealed class ReadingSyncWorker(
             }
             finally
             {
+                if (prediction != null)
+                {
+                    sync.EndPrediction(prediction, started, predicted);
+                }
                 if (reserved)
                 {
                     sync.End();

@@ -8,6 +8,9 @@ public sealed class ReadingSyncTransfer
 {
     private (Guid Profile, ReadingSyncMatchDto Match, double? Seconds, long At)? _pending;
 
+    internal event Action<Guid, Guid>? Prepared;
+    internal void NotifyPrepared(Guid profile, Guid audio) => Prepared?.Invoke(profile, audio);
+
     public void Offer(Guid profile, ReadingSyncMatchDto match, double? seconds = null) =>
         _pending = (profile, match, seconds, Environment.TickCount64);
 
@@ -31,25 +34,8 @@ public sealed class ReadingSyncTransfer
         return p.Match;
     }
 
-    // Only interpolate between verified passages in a single file. The estimate
-    // selects an excerpt for Whisper and is never itself a playback destination.
-    public static (Guid Audio, long Position)? Estimate(IEnumerable<ReadingSyncMatchDto> matches, int word)
-    {
-        var groups = matches.GroupBy(m => m.AudioId).ToArray();
-        if (groups.Length != 1 || word < 0 || groups[0].Select(m => m.Anchor.SpineIndex).Distinct().Count() != 1)
-        {
-            return null;
-        }
-        var anchors = groups[0].Select(m => m.Anchor).OrderBy(a => a.FirstWord).ToArray();
-        var left = anchors.LastOrDefault(a => a.FirstWord <= word);
-        var right = anchors.FirstOrDefault(a => a.FirstWord > word);
-        if (left == null || right == null || left.StartMs >= right.StartMs)
-        {
-            return null;
-        }
-        var fraction = (double)(word - left.FirstWord) / (right.FirstWord - left.FirstWord);
-        return (groups[0].Key, left.StartMs + (long)((right.StartMs - left.StartMs) * fraction));
-    }
+    public static (Guid Audio, long Position)? Estimate(IEnumerable<ReadingSyncMatchDto> matches, int word) =>
+        ReadingSyncHint.Estimate(matches, word);
 
     public static async Task<bool> CheckAsync(IEngineApiClient api, Guid book, Guid audio, long position, CancellationToken ct)
     {

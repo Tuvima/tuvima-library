@@ -180,6 +180,7 @@ public partial interface IEngineApiClient
 
     Task<ReadingSyncTargetDto?> GetReadingSyncTargetAsync(Guid audio, long? positionMs, CancellationToken ct = default);
     Task<bool> CheckReadingSyncAsync(Guid book, Guid audio, long positionMs, CancellationToken ct = default);
+    Task<bool> PredictReadingSyncAsync(Guid assetId, ReadingSyncHint hint, CancellationToken ct = default);
     Task<ReadingSyncMatchDto[]> GetReadingSyncMatchesAsync(Guid assetId, CancellationToken ct = default);
 
     /// <summary>GET /read/{assetId}/format  -  which reader opens the title: "epub", "comic", "pdf" or "unsupported"; plus the title lines for the top line; null when the Engine cannot say.</summary>

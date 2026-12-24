@@ -1050,6 +1050,12 @@ public sealed partial class EngineApiClient
         return response.StatusCode is HttpStatusCode.Accepted or HttpStatusCode.OK;
     }
 
+    public async Task<bool> PredictReadingSyncAsync(Guid assetId, ReadingSyncHint hint, CancellationToken ct = default)
+    {
+        using var response = await _http.PostAsJsonAsync($"/api/v1/player/reading-sync/{assetId:D}/predict", hint, ct);
+        return response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<bool>(ct);
+    }
+
     public Task<ReadingSyncMatchDto[]> GetReadingSyncMatchesAsync(Guid assetId, CancellationToken ct = default) =>
         GetAsync<ReadingSyncMatchDto[]>("GET /player/reading-sync/{assetId}", $"/api/v1/player/reading-sync/{assetId:D}", () => [], ct: ct);
 

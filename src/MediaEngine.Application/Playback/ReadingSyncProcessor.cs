@@ -21,7 +21,9 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
 
     public void ReleaseIndex() => _index = null;
 
-    public async Task ProcessAsync(SyncTask job, CancellationToken ct)
+    public Task ProcessAsync(SyncTask job, CancellationToken ct) => ProcessAsync(job, false, ct);
+
+    public async Task ProcessAsync(SyncTask job, bool prediction, CancellationToken ct)
     {
         var revision = job.Revision[..job.Revision.LastIndexOf(':')];
         if (_index == null || _revision != revision)
@@ -76,7 +78,14 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
 
             var segments = await speech.AlignAudiobookAsync(path, IsEnglish(job, audio.Language, _index.Language), ct).ConfigureAwait(false);
             var result = JsonSerializer.Serialize(_index.Align(segments, job.StartMs, focused: job.Priority == 0));
-            await store.FinishAsync(job, result, ct).ConfigureAwait(false);
+            if (prediction)
+            {
+                await store.SavePredictionAsync(job, result, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await store.FinishAsync(job, result, ct).ConfigureAwait(false);
+            }
         }
         finally
         {

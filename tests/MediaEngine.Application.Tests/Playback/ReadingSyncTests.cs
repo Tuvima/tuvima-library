@@ -4,6 +4,7 @@ using MediaEngine.AI.Infrastructure;
 using MediaEngine.AI.Whisper;
 using MediaEngine.Application.LocalAi;
 using MediaEngine.Application.Playback;
+using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
@@ -204,6 +205,20 @@ public sealed class ReadingSyncTests
     }
 
     [Fact]
+    public void PredictionNeedsTwoOrderedMatchesInOneRecordingAndSection()
+    {
+        var audio = Guid.NewGuid();
+        var left = new ReadingSyncMatchDto(Guid.NewGuid(), audio, Guid.NewGuid(), new(3, 20, 28, 4000, 6400, 9, 42));
+        var right = left with { Anchor = new(3, 100, 110, 28000, 30000, 11, 12) };
+        Assert.Equal((audio, 16000L), ReadingSyncHint.Estimate([right, left], 60));
+        Assert.Null(ReadingSyncHint.Estimate([left, right], 10));
+        Assert.Null(ReadingSyncHint.Estimate([left, right], 120));
+        Assert.Null(ReadingSyncHint.Estimate([left, right with { AudioId = Guid.NewGuid() }], 60));
+        Assert.Null(ReadingSyncHint.Estimate([left, right with { Anchor = right.Anchor with { SpineIndex = 4 } }], 60));
+        Assert.Null(ReadingSyncHint.Estimate([left, right with { Anchor = right.Anchor with { StartMs = 200 } }], 60));
+    }
+
+    [Fact]
     public void MemoryHeadroomAppliesOnlyOneReserve()
     {
         const long gib = 1024L * 1024 * 1024;
@@ -251,8 +266,16 @@ public sealed class ReadingSyncTests
             Assert.False(sync.Ready);
             Assert.True(await sync.ChangeAsync("enable", ai.ChangeReadingSync, signals, default));
             Assert.True(sync.MayCheck(false));
+            Assert.True(sync.MayPredict(false));
+            Assert.True(await sync.ChangeAsync("manual", ai.ChangeReadingSync, signals, default));
+            Assert.False(sync.MayPredict(false));
+            Assert.True(sync.MayCheck(false));
+            Assert.False(loader.LoadAi<AiSettings>()!.ReadingSyncPredictionEnabled);
+            Assert.True(await sync.ChangeAsync("predict", ai.ChangeReadingSync, signals, default));
             Assert.True(await sync.ChangeAsync("maintenance", ai.ChangeReadingSync, signals, default));
             Assert.False(sync.MayCheck(false));
+            Assert.False(sync.MayPredict(false));
+            Assert.True(sync.MayPredict(true));
             Assert.True(sync.MayCheck(true));
             Assert.True(sync.TryBegin());
             Assert.True(await sync.ChangeAsync("pause", ai.ChangeReadingSync, signals, default));
@@ -369,11 +392,45 @@ public sealed class ReadingSyncTests
             await reopened.SeedAsync(reopened.Next(false, true)!, 60000, [new(0, 1)], ct);
             await reopened.FinishAsync(task, "[{}]", ct);
             Assert.Single(reopened.Results(task.BookId, task.AudioId));
+            var settings = new AiSettings { AudioPackEnabled = true, ReadingSyncSpeechEnabled = true };
+            var inventory = new ModelInventory(settings, NullLogger<ModelInventory>.Instance);
+            inventory.SetState(AiModelRole.Audio, AiModelState.Ready);
+            var predictive = new ReadingSyncService(reopened, settings, inventory);
+            var signals = new WorkSignal();
+            var hint = new ReadingSyncHint(profile, 12000, null, null);
+            var access = new HashSet<Guid> { task.AudioId };
+            Task<bool> Predict() => predictive.PredictAsync(task.AudioId, hint, access, true, signals, ct);
+            Assert.False(await Predict());
+            access.Add(task.BookId);
+            using (var canceled = new CancellationTokenSource())
+            {
+                var pending = predictive.PredictAsync(task.AudioId, hint, access, true, signals, canceled.Token);
+                Assert.NotNull(predictive.WaitingPrediction);
+                Assert.False(await Predict());
+                canceled.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+                Assert.Null(predictive.WaitingPrediction);
+                Assert.Null(reopened.Next(true, true));
+            }
+            var request = Predict();
+            var next = Assert.IsType<ReadingSyncService.Prediction>(predictive.WaitingPrediction);
+            var excerpt = Assert.IsType<SyncTask>(reopened.Prediction(next.Pair, next.Position));
+            Assert.False(reopened.Pending(task.BookId, task.AudioId, next.Position));
+            Assert.True(await reopened.RequestAsync(task.BookId, task.AudioId, next.Position, ct));
+            await reopened.SavePredictionAsync(excerpt, "[]", ct);
+            predictive.EndPrediction(next, Environment.TickCount64, true);
+            Assert.True(await request);
+            Assert.Null(reopened.Prediction(next.Pair, next.Position));
+            Assert.Null(reopened.Next(true, true));
+            hint = hint with { PositionMs = 42000 };
+            Assert.False(await Predict()); // cooldown
             db.Execute("UPDATE media_assets SET content_hash='replacement' WHERE id=@first", new { first });
             Assert.Empty(reopened.Results(task.BookId, task.AudioId));
             await reopened.ReconcileAsync(ct);
             await reopened.SeedAsync(reopened.Next(false, true)!, 60000, [new(0, 1)], ct);
             await reopened.FinishAsync(task, "[{}]", ct);
+            Assert.Empty(reopened.Results(task.BookId, task.AudioId));
+            await reopened.SavePredictionAsync(excerpt, "[{}]", ct);
             Assert.Empty(reopened.Results(task.BookId, task.AudioId));
             var identified = Add(false, "Q123");
             await reopened.ReconcileAsync(ct);

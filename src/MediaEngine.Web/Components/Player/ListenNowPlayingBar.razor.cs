@@ -224,6 +224,7 @@ public partial class ListenNowPlayingBar
         SavedItems.Changed -= SavedItemsChanged;
         TimelineScope.Changed -= TimelineScopeChanged;
         _disposed = true;
+        _audioPrediction?.Cancel();
         Playback.SetTransportHostNotReady();
         Playback.Changed -= HandlePlaybackChanged;
         AudioSidebar.Changed -= HandleAudioPanelChanged;

@@ -78,6 +78,9 @@ public sealed class AiSettings
     [JsonPropertyName("reading_sync_speech_enabled")]
     public bool ReadingSyncSpeechEnabled { get; set; }
 
+    [JsonPropertyName("reading_sync_prediction_enabled")]
+    public bool ReadingSyncPredictionEnabled { get; set; } = true;
+
     [JsonPropertyName("reading_sync_paused")]
     public bool ReadingSyncPaused { get; set; }
 
