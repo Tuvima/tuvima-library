@@ -30,13 +30,11 @@ public static class PlayerEndpoints
             await scope.RequireProfileAsync(null, ct);
             await scope.RequireAssetAsync(assetId, ct);
             var visible = (await scope.AssetsAsync(ct)).Select(row => row.AssetId).ToHashSet();
-            return sync.Target(assetId, visible, positionMs) is { } target
-                ? Results.Ok(target) : Results.NoContent();
+            return Results.Ok(sync.Target(assetId, visible, positionMs) ?? new ReadingSyncTargetDto(null, false));
         })
         .WithName("GetReadingSyncTarget")
         .WithSummary("Check whether a paired book is available and a requested passage is still pending.")
         .Produces<ReadingSyncTargetDto>()
-        .Produces(StatusCodes.Status204NoContent)
         .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
         .RequireClientScope(ClientApiScopes.PlaybackRead);
 

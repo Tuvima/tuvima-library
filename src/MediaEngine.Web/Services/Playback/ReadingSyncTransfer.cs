@@ -43,19 +43,31 @@ public sealed class ReadingSyncTransfer
         var anchors = groups[0].Select(m => m.Anchor).OrderBy(a => a.FirstWord).ToArray();
         var left = anchors.LastOrDefault(a => a.FirstWord <= word);
         var right = anchors.FirstOrDefault(a => a.FirstWord > word);
-        if (left == null || right == null || left.StartMs >= right.StartMs) return null;
+        if (left == null || right == null || left.StartMs >= right.StartMs)
+        {
+            return null;
+        }
         var fraction = (double)(word - left.FirstWord) / (right.FirstWord - left.FirstWord);
         return (groups[0].Key, left.StartMs + (long)((right.StartMs - left.StartMs) * fraction));
     }
 
     public static async Task<bool> CheckAsync(IEngineApiClient api, Guid book, Guid audio, long position, CancellationToken ct)
     {
-        if (!await api.CheckReadingSyncAsync(book, audio, position, ct)) return false;
+        if (!await api.CheckReadingSyncAsync(book, audio, position, ct))
+        {
+            return false;
+        }
         for (var poll = 0; poll < 40; poll++)
         {
             var target = await api.GetReadingSyncTargetAsync(audio, position, ct);
-            if (target?.BookId != book) return false;
-            if (!target.Pending) return true;
+            if (target?.BookId != book)
+            {
+                return false;
+            }
+            if (!target.Pending)
+            {
+                return true;
+            }
             await Task.Delay(TimeSpan.FromSeconds(3), ct);
         }
         return false;

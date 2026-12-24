@@ -61,7 +61,10 @@ public partial class BookReader
 
     private async Task FindNarrationAsync()
     {
-        if (_pageSearch is not { } search || _searchStop is not null || _module is null) return;
+        if (_pageSearch is not { } search || _searchStop is not null || _module is null)
+        {
+            return;
+        }
         var profile = PreferencesAccessor.ActiveProfileId;
         var generation = _previewGeneration;
         using var stop = new CancellationTokenSource();
@@ -69,21 +72,39 @@ public partial class BookReader
         try
         {
             if (profile is null || (await _module.InvokeAsync<PageLocation?>("syncLocation"))?.Cfi != search.Cfi ||
-                stop.IsCancellationRequested) return;
+                stop.IsCancellationRequested)
+            {
+                return;
+            }
             var ready = await ReadingSyncTransfer.CheckAsync(Api, AssetId, search.Audio, search.Position, stop.Token);
             if (stop.IsCancellationRequested || profile != PreferencesAccessor.ActiveProfileId ||
                 (await _module.InvokeAsync<PageLocation?>("syncLocation"))?.Cfi != search.Cfi ||
-                generation != _previewGeneration) return;
-            if (ready) await PreviewSwitchAsync(generation);
-            if (!stop.IsCancellationRequested && _syncPreview is null) ShowNotice(L["ReadingSync_NoPassage"]);
+                generation != _previewGeneration)
+            {
+                return;
+            }
+            if (ready)
+            {
+                await PreviewSwitchAsync(generation);
+            }
+            if (!stop.IsCancellationRequested && _syncPreview is null)
+            {
+                ShowNotice(L["ReadingSync_NoPassage"]);
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JSException)
         {
-            if (!stop.IsCancellationRequested) ShowNotice(L["ReadingSync_NoPassage"]);
+            if (!stop.IsCancellationRequested)
+            {
+                ShowNotice(L["ReadingSync_NoPassage"]);
+            }
         }
         finally
         {
-            if (_searchStop == stop) _searchStop = null;
+            if (_searchStop == stop)
+            {
+                _searchStop = null;
+            }
         }
     }
 

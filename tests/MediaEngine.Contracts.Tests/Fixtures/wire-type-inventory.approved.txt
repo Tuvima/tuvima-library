@@ -11462,7 +11462,7 @@
 
 [contracts] MediaEngine.Contracts.Playback.ReadingSyncTargetDto
   kind=class | converter=default | number-handling=default | unmapped=default
-  BookId: System.Guid | json=bookId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  BookId: System.Guid? | json=bookId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Pending: System.Boolean | json=pending | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Playback.RefreshTextTracksResponse

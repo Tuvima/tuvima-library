@@ -1990,7 +1990,7 @@
 [method] GetReadingSyncTargetAsync
   input audio | default=required | shape=23c91dbfe78898b3bcd60f3f3d70fe800646117006a807de3b3d788e8a1d7981
   input positionMs | default=required | shape=70f95875cf8a2fce242b5edb8ca2b2236d25c4f300e756df3c165a50b6b98351
-  response | shape=b6c6b0631bc1524cb6446404d3c02ccc0dc84a1f377c72541040274ba844f294
+  response | shape=88e69c336fffb67a19cf1ce1897d9c79546a38d07c6292dae5abd26a3097d47b
 
 [method] GetRecentActivityAsync
   input limit | default=50 | shape=a55c372cd3166c75252ed2c89a97613bcbf070662810c6de8de63bebabf716c4
@@ -13605,6 +13605,11 @@ property=waiting_for | nullability=nullable | accessors=get,set | required=no | 
 property=needs | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=a9af7611927f2cc2f3ce6177875d62065b2a12ede0761b7a1545236e52471b7d
 property=needed_by | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=723b0ddfccf549babe04758071502ed20335b88389d011c8d6189a408c2018b3
 
+[shape] 88e69c336fffb67a19cf1ce1897d9c79546a38d07c6292dae5abd26a3097d47b
+direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
+property=bookId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=fa732800436bb922fdef0649716c5800f2bfab6b8effb0646ed72920974345d7
+property=pending | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5799371b53eca3a30e5c58a05a5fc21ebcff4b2ea3a11a74d123b45ada034677
+
 [shape] 88f19fe7c4581fb0da0b958a509a31c8a16071214160637cf0d9f37fc90e1c78
 direction=read | kind=array | item=d71bb4f59e0847a0ee90aa933a348ce6c4e20971312977396f6e88524163fb2e
 
@@ -16487,11 +16492,6 @@ direction=read | kind=array | item=9a526fff070709594b258ed7630e05a75a144e54b461d
 direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
 property=media_type | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=b7f71ed495bd93896e800be27ce47fe57bc5e91c260a23941824ad675096d219
 property=count | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=93c6d9f28f7116163568013f64369967efe3cb96553b6b53d0423de262dd06cd
-
-[shape] b6c6b0631bc1524cb6446404d3c02ccc0dc84a1f377c72541040274ba844f294
-direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none
-property=bookId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=c053966c6e811a8ce84683726714ab2f84f40fd250c6cd58763ff6b03e191115
-property=pending | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no | shape=5799371b53eca3a30e5c58a05a5fc21ebcff4b2ea3a11a74d123b45ada034677
 
 [shape] b6d279fcc687fa6ae3211e877a4aa6abc872c037e4a2caa4e7de29d89ab55799
 direction=read | kind=object | converter=default | number-handling=default | unmapped=default | polymorphism=none

@@ -98,7 +98,10 @@ public sealed class ReadingSyncTests
                 {
                     await store.FinishAsync(job, "[]", ct);
                 }
-                if (!await store.ExpandAsync(ct)) break;
+                if (!await store.ExpandAsync(ct))
+                {
+                    break;
+                }
             }
             Assert.Null(store.Next(true, true));
             Assert.False(await store.ExpandAsync(ct));
