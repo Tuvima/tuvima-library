@@ -128,8 +128,8 @@ class PlaylistsLogicTest {
     }
 
     @Test
-    fun theEmptyWordsSayWhereAPlaylistIsMadeAndLibraryOnlyPlaysIt() {
-        // Playlists are not made or changed here, and the empty states say where that happens (the app-name guardrail scans these strings).
+    fun theEmptyWordsExplainWhereEditingIsAvailable() {
+        assertTrue(PlaylistsLogic.EMPTY_PLAYLIST.contains("editing access"))
         assertTrue(PlaylistsLogic.EMPTY_PLAYLIST.contains("Library"))
         assertTrue(PlaylistsLogic.EMPTY_LIST.contains("Dashboard"))
         assertTrue(PlaylistsLogic.EMPTY_PLAYLIST.contains("Dashboard"))
@@ -258,11 +258,11 @@ class PlaylistsLogicTest {
 
     @Test
     fun aLongPlaylistKeepsTheQueueTheSizeTheServiceHoldsAroundTheSongPressed() {
-        val list = songs(230)
+        val list = songs(1001)
 
         val request = PlaylistsLogic.playFrom(list, list[150], "Long", held = null)!!
 
-        assertEquals(PlayQueue.MAX_TRACKS, request.tracks.size)
+        assertEquals(list.size, request.tracks.size)
         assertEquals("asset-150", request.tracks[request.startIndex].assetId)
         // The press plays on from the song, in the playlist's order.
         assertEquals("asset-151", request.tracks[request.startIndex + 1].assetId)
@@ -315,13 +315,13 @@ class PlaylistsLogicTest {
     }
 
     @Test
-    fun shuffleOfALongPlaylistTakesARandomHundredKeptInPlaylistOrderWithNoRepeats() {
-        val list = songs(230)
+    fun shuffleOfALongPlaylistKeepsTheFullSourceOrderWithNoRepeats() {
+        val list = songs(1001)
 
         val request = PlaylistsLogic.shuffled(list, "Long", null, Random(3))!!
 
-        assertEquals(PlayQueue.MAX_TRACKS, request.tracks.size)
-        assertEquals(PlayQueue.MAX_TRACKS, request.tracks.map { it.assetId }.toSet().size)
+        assertEquals(list.size, request.tracks.size)
+        assertEquals(list.size, request.tracks.map { it.assetId }.toSet().size)
         val order = request.tracks.map { it.assetId.removePrefix("asset-").toInt() }
         assertEquals(order.sorted(), order)
         assertTrue(request.shuffle)

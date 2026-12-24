@@ -35,6 +35,12 @@ public struct DownloadRecord: Codable, Identifiable, Equatable, Sendable {
     public var hasLocalArtwork: Bool
     public var entityType: String
     public var showId: UUID?
+    public var trackGainDb: Double?
+    public var albumGainDb: Double?
+    public var lyricsText: String?
+    public var deliveryFormat: String?
+    public var sourceHash: String?
+    public var chapters: [PlayerChapter]?
     public var profileKey: String
     public var state: DownloadState
     public var bytesDone: Int64

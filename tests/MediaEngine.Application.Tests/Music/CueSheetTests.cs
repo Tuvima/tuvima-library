@@ -1,4 +1,6 @@
 using MediaEngine.Application.Music;
+using MediaEngine.Domain.Models;
+using MediaEngine.Ingestion.Services;
 
 namespace MediaEngine.Application.Tests.Music;
 
@@ -95,6 +97,12 @@ public sealed class CueSheetTests
         await File.WriteAllTextAsync(Path.Combine(folder, "discovery.cue"), Sheet);
         var song = world.AddSong("Discovery (whole album)", path: audio);
         var before = File.GetLastWriteTimeUtc(audio);
+        var inspection = await CueSidecar.WithTracksAsync(audio, new MediaProbeResult { Duration = TimeSpan.FromMinutes(12) }, default);
+        Assert.Equal(3, inspection.Chapters.Count);
+        Assert.Equal(320 + 37d / 75, inspection.Chapters[1].StartSeconds, 10);
+        Assert.Equal(inspection.Chapters[1].StartSeconds, inspection.Chapters[0].EndSeconds);
+        Assert.Equal(720d, inspection.Chapters[^1].EndSeconds);
+        Assert.Same(inspection, await CueSidecar.WithTracksAsync(audio, inspection, default));
 
         var result = (await new CueSheetService(world.Facts).ReadAsync(song, null, default))!;
 

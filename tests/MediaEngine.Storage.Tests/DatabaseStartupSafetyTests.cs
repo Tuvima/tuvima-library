@@ -600,6 +600,9 @@ public sealed class DatabaseStartupSafetyTests
             ("subtitle_lines", "track_id"),
             ("subtitle_name_tags", "track_id"),
             ("subtitle_name_tags", "entity_id"),
+            ("music_copy_reviews", "profile_id"),
+            ("music_copy_reviews", "first_asset_id"),
+            ("music_copy_reviews", "second_asset_id"),
             ("music_play_active_segments", "profile_id"),
             ("music_play_active_segments", "work_id"),
             ("music_play_active_segments", "asset_id"),
@@ -1510,7 +1513,8 @@ public sealed class DatabaseStartupSafetyTests
         using var conn = fixture.Database.CreateConnection();
         Assert.Equal("1", Scalar(conn, "SELECT COUNT(*) FROM applications WHERE id=X'00000000000000000000000000000004';"));
         Assert.Equal("1", Scalar(conn, "SELECT COUNT(*) FROM application_permission_grants WHERE application_id=X'00000000000000000000000000000004' AND permission_id='view.upload';"));
-        Assert.Equal("14", Scalar(conn, "SELECT COUNT(*) FROM application_permission_grants WHERE application_id=X'00000000000000000000000000000004';"));
+        Assert.Equal("1", Scalar(conn, "SELECT COUNT(*) FROM application_permission_grants WHERE application_id=X'00000000000000000000000000000004' AND permission_id='playlists.write';"));
+        Assert.Equal("15", Scalar(conn, "SELECT COUNT(*) FROM application_permission_grants WHERE application_id=X'00000000000000000000000000000004';"));
         Assert.Equal("4", Scalar(conn, "SELECT COUNT(*) FROM application_client_bindings WHERE application_id=X'00000000000000000000000000000004';"));
         Assert.Equal("0", Scalar(conn, "SELECT COUNT(*) FROM storage_metadata WHERE key LIKE 'access_native_%';"));
     }

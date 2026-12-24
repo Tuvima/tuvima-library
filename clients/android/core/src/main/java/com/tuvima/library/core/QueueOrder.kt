@@ -53,18 +53,18 @@ object QueueShuffle {
         return working
     }
 
-    /**
-     * What a request with Shuffle on plays: the song it points at first, then every other song in a random order. The request comes back with
-     * Shuffle still on and the start at the first song; [ListenQueue.originalIds] of the request as it came is what the service keeps to put the
-     * order back.
-     */
-    fun arranged(request: PlayQueueRequest, random: Random): PlayQueueRequest {
-        if (!request.shuffle || request.tracks.size < 2) return request
-        val start = request.startIndex.coerceIn(0, request.tracks.size - 1)
-        val first = request.tracks[start]
-        val rest = request.tracks.filterIndexed { i, _ -> i != start }.shuffled(random)
-        return request.copy(tracks = listOf(first) + rest, startIndex = 0)
+    /** Carry source positions even if the exact same track object appears more than once. */
+    fun arrangedWithPositions(request: PlayQueueRequest, random: Random): Pair<PlayQueueRequest, List<Int>> {
+        val indices = request.tracks.indices
+        request.savedPositions?.takeIf { it.size == request.tracks.size }?.let { return request to it }
+        if (!request.shuffle || request.tracks.size < 2) return request to indices.toList()
+        val start = request.startIndex.coerceIn(indices)
+        val positions = listOf(start) + indices.filter { it != start }.shuffled(random)
+        return request.copy(tracks = positions.map { request.tracks[it] }, startIndex = 0) to positions
     }
+
+    fun arranged(request: PlayQueueRequest, random: Random): PlayQueueRequest =
+        arrangedWithPositions(request, random).first
 
     /** The Shuffle header: a random song starts, so a press never begins with the first song of the list every time. */
     fun forShuffleHeader(request: PlayQueueRequest, random: Random): PlayQueueRequest =
@@ -89,7 +89,7 @@ object ListenQueue {
 
 object ListenPlay {
     /**
-     * What a press in a Songs, Artist or Favorites list plays: the songs shown (up to [PlayQueue.MAX_TRACKS] around the start), from the song that
+     * What a press in a Songs, Artist or Favorites list plays: the songs shown, from the song that
      * was pressed or from the first, in order. Null when none of the cards names a file.
      */
     fun fromCards(cards: List<DisplayCard>, pressed: DisplayCard?, source: String?): PlayQueueRequest? {

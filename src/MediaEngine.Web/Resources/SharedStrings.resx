@@ -19435,4 +19435,78 @@
   <data name="DraftWorld_New" xml:space="preserve"><value>New · {0}</value></data>
   <data name="DraftWorld_Use" xml:space="preserve"><value>Use existing · {0}</value></data>
   <data name="DraftWorld_Cancelled" xml:space="preserve"><value>Cancelled. Delivered usage may still count.</value></data>
+  <data name="MusicTags_Identify" xml:space="preserve"><value>Review recording matches</value></data>
+  <data name="MusicTags_FingerprintHelp" xml:space="preserve"><value>Run tools/audio_identity.py locally. Only --send-fingerprint-to-acoustid sends a fingerprint, duration and application key to AcoustID. Paste the resulting candidate report here. Keep the local fingerprint private.</value></data>
+  <data name="MusicTags_Report" xml:space="preserve"><value>Recording report (JSON)</value></data>
+  <data name="MusicTags_NoCandidates" xml:space="preserve"><value>No usable recording matches in this report.</value></data>
+  <data name="MusicTags_CheckRecording" xml:space="preserve"><value>Compare credits and duration before copying a recording ID. Verify the edition separately. This report changes no tags.</value></data>
+  <data name="MusicTags_Title" xml:space="preserve"><value>Music files and tags</value></data>
+  <data name="MusicTags_Intro" xml:space="preserve"><value>Review saved album metadata against the files you can access. Opening the preview leaves the files unchanged.</value></data>
+  <data name="MusicTags_Pending" xml:space="preserve"><value>Save or discard pending edits before reviewing the files.</value></data>
+  <data name="MusicTags_Review" xml:space="preserve"><value>Preview album tags</value></data>
+  <data name="MusicTags_Close" xml:space="preserve"><value>Close preview</value></data>
+  <data name="MusicTags_Copies" xml:space="preserve"><value>Possible duplicate recordings</value></data>
+  <data name="MusicTags_NoDelete" xml:space="preserve"><value>Link alternate copies for your profile or mark files as distinct. Every choice keeps both files and their original editions.</value></data>
+  <data name="MusicTags_keep" xml:space="preserve"><value>Keep both</value></data>
+  <data name="MusicTags_alternate" xml:space="preserve"><value>Link as alternate</value></data>
+  <data name="MusicTags_ignore" xml:space="preserve"><value>Ignore</value></data>
+  <data name="MusicTags_clear" xml:space="preserve"><value>Undo decision</value></data>
+  <data name="MusicTags_unresolved" xml:space="preserve"><value>Needs review</value></data>
+  <data name="MusicTags_recording" xml:space="preserve"><value>Same MusicBrainz recording ID</value></data>
+  <data name="MusicTags_isrc" xml:space="preserve"><value>Same ISRC</value></data>
+  <data name="MusicTags_Files" xml:space="preserve"><value>Select files to update</value></data>
+  <data name="MusicTags_Explain" xml:space="preserve"><value>Only fields marked Change will be queued for the next file write. The first original is kept beside each updated file. Review again if the tags change.</value></data>
+  <data name="MusicTags_queued" xml:space="preserve"><value>Queued for the next write</value></data>
+  <data name="MusicTags_protected" xml:space="preserve"><value>Source is protected or has a pending recovery copy.</value></data>
+  <data name="MusicTags_unavailable" xml:space="preserve"><value>File unavailable.</value></data>
+  <data name="MusicTags_disabled" xml:space="preserve"><value>File writes are turned off.</value></data>
+  <data name="MusicTags_unchanged" xml:space="preserve"><value>No eligible changes.</value></data>
+  <data name="MusicTags_Diff" xml:space="preserve"><value>Compare tags ({0} changes)</value></data>
+  <data name="MusicTags_Field" xml:space="preserve"><value>Field</value></data>
+  <data name="MusicTags_Current" xml:space="preserve"><value>In file</value></data>
+  <data name="MusicTags_Next" xml:space="preserve"><value>In Library</value></data>
+  <data name="MusicTags_locked" xml:space="preserve"><value>Locked</value></data>
+  <data name="MusicTags_unsupported" xml:space="preserve"><value>Unsupported</value></data>
+  <data name="MusicTags_excluded" xml:space="preserve"><value>Excluded</value></data>
+  <data name="MusicTags_conflict" xml:space="preserve"><value>Check identity or conflicting values</value></data>
+  <data name="MusicTags_change" xml:space="preserve"><value>Change</value></data>
+  <data name="MusicTags_All" xml:space="preserve"><value>Select all eligible files</value></data>
+  <data name="MusicTags_Approve" xml:space="preserve"><value>Queue updates ({0})</value></data>
+  <data name="MusicTags_Empty" xml:space="preserve"><value>No music files available for this selection.</value></data>
+  <data name="MusicTags_Failed" xml:space="preserve"><value>Could not confirm this review. Refresh the preview and try again.</value></data>
+  <data name="MusicTags_Saved" xml:space="preserve"><value>Copy decision saved.</value></data>
+  <data name="MusicTags_Working" xml:space="preserve"><value>Checking files…</value></data>
+  <data name="MusicTags_Done" xml:space="preserve"><value>Queued {0} files.</value></data>
+  <data name="MusicTags_Partial" xml:space="preserve"><value>Queued {0} of {1} files. Check for pending writes or changed files, then refresh the preview.</value></data>
+  <data name="MusicTags_same" xml:space="preserve"><value>Keep original</value></data>
+  <data name="MusicTags_None" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="SoundTrial_Start" xml:space="preserve"><value>Compare two mixes</value></data>
+  <data name="SoundTrial_Unavailable" xml:space="preserve"><value>No distinct mixes are ready for this song yet.</value></data>
+  <data name="SoundTrial_Explain" xml:space="preserve"><value>Listen to both mixes from the same song, then choose the one you prefer. Playing a mix replaces the queue. Your choice stays in this window.</value></data>
+  <data name="SoundTrial_PlayA" xml:space="preserve"><value>Play mix A</value></data>
+  <data name="SoundTrial_PlayB" xml:space="preserve"><value>Play mix B</value></data>
+  <data name="SoundTrial_PreferA" xml:space="preserve"><value>I prefer A</value></data>
+  <data name="SoundTrial_PreferB" xml:space="preserve"><value>I prefer B</value></data>
+  <data name="SoundTrial_Tie" xml:space="preserve"><value>No preference</value></data>
+  <data name="SoundTrial_TieResult" xml:space="preserve"><value>No preference recorded.</value></data>
+  <data name="SoundTrial_SoundResult" xml:space="preserve"><value>You preferred the mix that used sound and tags.</value></data>
+  <data name="SoundTrial_TagResult" xml:space="preserve"><value>You preferred the mix based on tags alone.</value></data>
+  <data name="MusicBrowse_Fields" xml:space="preserve"><value>Search music by field</value></data>
+  <data name="MusicBrowse_Editions" xml:space="preserve"><value>Album editions</value></data>
+  <data name="MusicBrowse_Example" xml:space="preserve"><value>Enter a field followed by a colon, for example composer:Earth, Wind &amp; Fire.</value></data>
+  <data name="MusicBrowse_Choices" xml:space="preserve"><value>Genre, Mood, Year, Composer, Label, Release type, Primary, Appearances or Edition (MusicBrainz release ID).</value></data>
+  <data name="MusicBrowse_Show" xml:space="preserve"><value>Show editions</value></data>
+  <data name="MusicBrowse_Empty" xml:space="preserve"><value>No albums with multiple identified releases in this view.</value></data>
+  <data name="MusicSound_Reset" xml:space="preserve"><value>Reset sound</value></data>
+  <data name="MusicSound_Title" xml:space="preserve"><value>Sound on this browser</value></data>
+  <data name="MusicSound_Gain" xml:space="preserve"><value>ReplayGain</value></data>
+  <data name="MusicSound_Off" xml:space="preserve"><value>Off</value></data>
+  <data name="MusicSound_Auto" xml:space="preserve"><value>Automatic by queue</value></data>
+  <data name="MusicSound_Album" xml:space="preserve"><value>Album</value></data>
+  <data name="MusicSound_Track" xml:space="preserve"><value>Track</value></data>
+  <data name="MusicSound_Unknown" xml:space="preserve"><value>Device output unknown</value></data>
+  <data name="MusicSound_Error" xml:space="preserve"><value>Sound controls unavailable in this browser.</value></data>
+  <data name="MusicSound_Bass" xml:space="preserve"><value>Bass</value></data>
+  <data name="MusicSound_Middle" xml:space="preserve"><value>Middle</value></data>
+  <data name="MusicSound_Treble" xml:space="preserve"><value>Treble</value></data>
 </root>

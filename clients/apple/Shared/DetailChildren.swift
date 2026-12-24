@@ -17,6 +17,7 @@ public struct DetailChild: Hashable, Sendable {
     public let groupKey: String
     public let groupTitle: String
     public let showID: UUID?
+    public let workID: UUID?
 
     public init(
         assetID: UUID,
@@ -27,7 +28,8 @@ public struct DetailChild: Hashable, Sendable {
         trackNumber: String? = nil,
         groupKey: String,
         groupTitle: String,
-        showID: UUID? = nil
+        showID: UUID? = nil,
+        workID: UUID? = nil
     ) {
         self.assetID = assetID
         self.title = title
@@ -38,6 +40,7 @@ public struct DetailChild: Hashable, Sendable {
         self.groupKey = groupKey
         self.groupTitle = groupTitle
         self.showID = showID
+        self.workID = workID
     }
 }
 
@@ -89,6 +92,7 @@ public struct DetailListing: Decodable, Sendable {
     }
 
     private struct Item: Decodable {
+        let id: String?
         let entityType: EntityType?
         let title: String?
         let subtitle: String?
@@ -153,7 +157,8 @@ public struct DetailListing: Decodable, Sendable {
                     entityType: type,
                     trackNumber: item.trackNumber,
                     groupKey: key,
-                    groupTitle: title
+                    groupTitle: title,
+                    workID: item.id.flatMap(UUID.init(uuidString:))
                 )
             })
         }
@@ -229,6 +234,7 @@ public enum DetailPlayTarget: Equatable, Sendable {
                 subtitle: line.isEmpty ? nil : line,
                 artworkPath: child.artworkPath ?? artworkPath,
                 kind: .music,
+                workID: child.workID,
                 artist: child.subtitle ?? artist,
                 album: title
             )
@@ -360,10 +366,15 @@ public enum OfflineBatchLogic {
     }
 
     /// A rough size, only to plan how many of a batch fit under the storage limit before any of them is on disk.
-    public static func estimateBytes(entityType: String) -> Int64 {
+    public static func estimateBytes(entityType: String, audioProfile: String = OfflineLogic.qualityAudio) -> Int64 {
         let megabyte: Int64 = 1_048_576
         if OfflineLogic.downloadKind(forEntityType: entityType) == .audio {
-            return (entityType.lowercased().contains("audiobook") ? 150 : 8) * megabyte
+            let balanced = (entityType.lowercased().contains("audiobook") ? 150 : 8) * megabyte
+            switch audioProfile {
+            case "audio-small": return balanced * 2 / 3
+            case "audio-original", "audio-lossless": return balanced * 8
+            default: return balanced
+            }
         }
         return 700 * megabyte
     }

@@ -1,3 +1,4 @@
+using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Music;
 
@@ -30,14 +31,20 @@ public sealed class SimilarSongsService(
     SongFingerprintIndex index,
     SongFactsReadRepository facts,
     SongAnalysisService analysis,
-    MusicRadioConfigurationProvider configuration)
+    MusicRadioConfigurationProvider configuration) : ISongRanking
 {
     public const int DefaultCount = 20;
     public const int MaxCount = 50;
 
+    public async Task<IReadOnlyList<Guid>> RankAsync(Guid seed, int count, IReadOnlySet<Guid> allowed, CancellationToken ct)
+    {
+        var result = await GetAsync(seed, count, allowed, ct).ConfigureAwait(false);
+        return result?.Items.Select(item => item.WorkId).ToList() ?? [];
+    }
+
     /// <summary>Null when the seed is not a song the caller may see.</summary>
     public async Task<SimilarSongsResult?> GetAsync(
-        Guid workId, int? count, IReadOnlySet<Guid>? allowedWorkIds, CancellationToken ct)
+        Guid workId, int? count, IReadOnlySet<Guid>? allowedWorkIds, CancellationToken ct, bool? comparisonSound = null)
     {
         if (allowedWorkIds is not null && !allowedWorkIds.Contains(workId))
         {
@@ -52,7 +59,9 @@ public sealed class SimilarSongsService(
 
         var take = Math.Clamp(count ?? DefaultCount, 1, MaxCount);
         var settings = configuration.Current.Similarity;
-        var scorer = new SongSimilarityScorer(settings);
+        var useSound = analysis.SoundAvailable && (comparisonSound ?? analysis.SoundEnabled);
+        var scorer = new SongSimilarityScorer(settings, useSound);
+        var tags = new SongSimilarityScorer(settings, false);
         var all = await index.GetAllAsync(ct).ConfigureAwait(false);
         var ranked = all
             .Where(candidate => candidate.WorkId != workId && (allowedWorkIds is null || allowedWorkIds.Contains(candidate.WorkId)))
@@ -67,7 +76,9 @@ public sealed class SimilarSongsService(
         var progress = allowedWorkIds is null
             ? await analysis.GetProgressAsync(ct).ConfigureAwait(false)
             : await analysis.GetProgressAsync(allowedWorkIds, ct).ConfigureAwait(false);
-        return new SimilarSongsResult(items, !progress.SoundAnalysisAvailable || !seed.Fingerprint.HasSound, progress);
+        var usedSound = useSound && progress.SoundAnalysisAvailable && settings.SoundWeight > 0 &&
+            ranked.Any(pair => Math.Abs(tags.Compare(seed, pair.Candidate).Score - pair.Result.Score) > 0.000001);
+        return new SimilarSongsResult(items, !usedSound, progress);
     }
 
     internal async Task<PreparedFingerprint?> ResolveSeedAsync(Guid workId, CancellationToken ct)

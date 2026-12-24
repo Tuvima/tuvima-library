@@ -57,6 +57,16 @@ public sealed class ClientAuthorizationService(
             request.Scope.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             useDefaultsWhenEmpty: true);
         var deviceClass = NormalizeDeviceClass(request.DeviceClass);
+        // Older Engines ignore the optional request flag. A new grant never changes an existing pairing.
+        if (request.RequestPlaylistEditing || scopes.Contains(ClientApiScopes.PlaylistsWrite))
+        {
+            scopes = scopes.Where(scope => scope != ClientApiScopes.PlaylistsWrite).ToArray();
+            if (deviceClass == "mobile" && scopes.Contains(ClientApiScopes.LibraryRead)
+                && await HasEffectivePermissionsAsync(application, [ClientApiScopes.PlaylistsWrite], ct).ConfigureAwait(false))
+            {
+                scopes = [.. scopes, ClientApiScopes.PlaylistsWrite];
+            }
+        }
         var capabilities = NormalizeCapabilities(request.Capabilities);
 
         await repository.InsertPairingAsync(new DevicePairingRequest
@@ -179,6 +189,12 @@ public sealed class ClientAuthorizationService(
 
             // Photo access needs the Application to hold the photo permissions too; otherwise the device would show as paired
             // and then fail at token exchange.
+            if (approved.Contains(ClientApiScopes.PlaylistsWrite)
+                && (pairing.DeviceClass != "mobile" || !approved.Contains(ClientApiScopes.LibraryRead)
+                    || !await HasEffectivePermissionsAsync(boundApplication, [ClientApiScopes.PlaylistsWrite], ct).ConfigureAwait(false)))
+            {
+                throw new ArgumentException("Playlist editing needs an authorized phone and library access.");
+            }
             if (approved.Contains(ClientApiScopes.ViewUpload) && pairing.DeviceClass != "mobile")
             {
                 throw new ArgumentException("Only a phone may request camera backup.");

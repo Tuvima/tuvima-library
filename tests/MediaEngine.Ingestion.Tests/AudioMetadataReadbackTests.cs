@@ -129,6 +129,125 @@ public sealed class AudioMetadataReadbackTests
         Assert.False(result.IsVerified);
     }
 
+    [Theory]
+    [InlineData(".mp3", 3)]
+    [InlineData(".mp3", 4)]
+    [InlineData(".flac", 0)]
+    [InlineData(".ogg", 0)]
+    [InlineData(".opus", 0)]
+    [InlineData(".m4a", 0)]
+    public async Task PortableMusicTags_RoundTripDistinctIdentitiesAndCredits(string extension, int version)
+    {
+        var path = version > 0 ? await CreateDisposableMp3Async()
+            : Path.Combine(Path.GetTempPath(), $"portable_{Guid.NewGuid():N}{extension}");
+        try
+        {
+            if (version > 0)
+            {
+                using var mp3 = TagLib.File.Create(path);
+                var id3 = (TagLib.Id3v2.Tag)mp3.GetTag(TagLib.TagTypes.Id3v2, true);
+                id3.Version = (byte)version;
+                id3.Title = "Existing";
+                mp3.Save();
+            }
+            else
+            {
+                var suffix = extension == ".opus" ? "-opus.ogg" : extension;
+                File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "metadata-readback" + suffix), path);
+            }
+            var tagger = new AudioMetadataTagger(NullLogger<AudioMetadataTagger>.Instance, new MediaTypeExtensionCatalog());
+            var tags = new Dictionary<string, string>
+            {
+                ["musicbrainz_recording_id"] = Guid.NewGuid().ToString(),
+                ["musicbrainz_release_track_id"] = Guid.NewGuid().ToString(),
+                ["musicbrainz_release_id"] = Guid.NewGuid().ToString(),
+                ["musicbrainz_release_group_id"] = Guid.NewGuid().ToString(),
+                ["musicbrainz_track_artist_ids"] = version == 3 ? Guid.NewGuid().ToString() : $"{Guid.NewGuid()};{Guid.NewGuid()}",
+                ["musicbrainz_album_artist_ids"] = Guid.NewGuid().ToString(),
+                ["album_artist"] = "Earth, Wind & Fire",
+                ["composer"] = "Score Composer",
+                ["isrc"] = "USAAA0000001",
+                ["disc_number"] = "02",
+                ["disc_count"] = "3",
+                ["track_number"] = "1",
+                ["disc_track_count"] = "8",
+            };
+            await tagger.WriteTagsAsync(path, tags);
+            var readback = await tagger.VerifyTagsAsync(path, tags);
+            Assert.True(readback.IsVerified, readback.Reason);
+            var result = await new MediaEngine.Processors.Processors.AudioProcessor().ProcessAsync(path);
+            foreach (var (key, value) in tags)
+            {
+                Assert.Contains(result.Claims, claim => claim.Key == key && claim.Value == (value == "02" ? "2" : value));
+            }
+        }
+        finally { DeleteFixture(path); }
+    }
+
+    [Fact]
+    public async Task RejectsGenericIdentifiersInRecordingFieldBeforeBackup()
+    {
+        var path = await CreateDisposableMp3Async();
+        try
+        {
+            var tagger = new AudioMetadataTagger(NullLogger<AudioMetadataTagger>.Instance, new MediaTypeExtensionCatalog());
+            await Assert.ThrowsAsync<FormatException>(() => tagger.WriteTagsAsync(path,
+                new Dictionary<string, string> { ["musicbrainz_recording_id"] = "Q42" }));
+            Assert.False(File.Exists(path + BackedUpMetadataTagger.BackupSuffix));
+        }
+        finally { DeleteFixture(path); }
+    }
+
+    [Fact]
+    public async Task PortableWrite_PreservesUnknownTagsAndMultipleCreditsAndRejectsFlattening()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"portable_{Guid.NewGuid():N}.flac");
+        try
+        {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "metadata-readback.flac"), path);
+            using (var original = TagLib.File.Create(path))
+            {
+                var xiph = (TagLib.Ogg.XiphComment)original.GetTag(TagLib.TagTypes.Xiph, true);
+                xiph.Performers = ["AC/DC", "Earth, Wind & Fire"];
+                xiph.Genres = ["Rock", "Soul"];
+                xiph.SetField("COLLECTOR_NOTE", "untouched");
+                original.Save();
+            }
+            var tagger = new AudioMetadataTagger(NullLogger<AudioMetadataTagger>.Instance, new MediaTypeExtensionCatalog());
+            var fields = new Dictionary<string, string>
+            {
+                ["artist"] = "AC/DC",
+                ["author"] = "AC/DC",
+                ["genre"] = "Rock",
+                ["musicbrainz_release_id"] = Guid.NewGuid().ToString(),
+                ["musicbrainz_id"] = Guid.NewGuid().ToString(),
+                ["wikidata_qid"] = "Q42",
+            };
+            var originalBytes = await File.ReadAllBytesAsync(path);
+            await tagger.WriteTagsAsync(path, fields);
+            await tagger.WriteTagsAsync(path, fields);
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(path + AudioMetadataTagger.PortableOriginalSuffix));
+            Assert.False(File.Exists(path + BackedUpMetadataTagger.BackupSuffix));
+            using (var reopened = TagLib.File.Create(path))
+            {
+                var xiph = (TagLib.Ogg.XiphComment)reopened.GetTag(TagLib.TagTypes.Xiph, false);
+                Assert.Equal(["AC/DC", "Earth, Wind & Fire"], xiph.Performers);
+                Assert.Equal(["Rock", "Soul"], xiph.Genres);
+                Assert.Equal("untouched", Assert.Single(xiph.GetField("COLLECTOR_NOTE")));
+                Assert.Equal(fields["musicbrainz_release_id"], Assert.Single(xiph.GetField("MUSICBRAINZ_ALBUMID")));
+                Assert.Empty(xiph.GetField("MUSICBRAINZ_TRACKID"));
+            }
+            var result = await new MediaEngine.Processors.Processors.AudioProcessor().ProcessAsync(path);
+            Assert.Contains(result.Claims, row => row.Key == "artist" && row.Value == "Earth, Wind & Fire");
+            Assert.Contains(result.Claims, row => row.Key == "genre" && row.Value == "Soul");
+            var before = await File.ReadAllBytesAsync(path);
+            fields["author"] = fields["artist"] = "Only one";
+            await Assert.ThrowsAsync<NotSupportedException>(() => tagger.WriteTagsAsync(path, fields));
+            Assert.Equal(before, await File.ReadAllBytesAsync(path));
+        }
+        finally { DeleteFixture(path); }
+    }
+
     private static async Task<string> CreateDisposableMp3Async()
     {
         var path = Path.Combine(Path.GetTempPath(), $"tuvima_readback_{Guid.NewGuid():N}.mp3");
@@ -143,6 +262,7 @@ public sealed class AudioMetadataReadbackTests
 
     private static void DeleteFixture(string path)
     {
+        File.Delete(path + AudioMetadataTagger.PortableOriginalSuffix);
         if (File.Exists(path))
         {
             File.Delete(path);

@@ -75,6 +75,30 @@ public sealed class SongAnalysisTests
     }
 
     [Fact]
+    public async Task ChangedAudioIsReanalysedAndMissingVectorsRetryAfterOneDay()
+    {
+        var analyser = new FakeSoundAnalyser();
+        using var world = new MusicWorld(analyser);
+        var song = world.AddSong("Different audio");
+        var asset = world.AssetOf(song);
+        Assert.Equal(1, await world.Analysis.RunBatchAsync(1, default));
+        Assert.Equal(0, await world.Analysis.RunBatchAsync(1, default));
+        world.Clock.Advance(TimeSpan.FromHours(25));
+        analyser.Vectors[asset] = [1, 2];
+        Assert.Equal(1, await world.Analysis.RunBatchAsync(1, default));
+        Assert.Equal(0, await world.Analysis.RunBatchAsync(1, default));
+        using (var connection = world.Database.CreateConnection())
+        {
+            connection.Execute("UPDATE media_assets SET content_hash = 'replacement' WHERE id = @asset;", new { asset });
+        }
+
+        analyser.Vectors[asset] = [2, 1];
+        Assert.Equal(1, await world.Analysis.RunBatchAsync(1, default));
+        var replacement = await world.Index.FindAsync(song, default);
+        Assert.Equal([2f, 1f], replacement!.Fingerprint.Sound!);
+    }
+
+    [Fact]
     public async Task WithASoundAnalyser_EachFingerprintAlsoHoldsTheSoundVector_AndWithoutOneItDoesNot()
     {
         var analyser = new FakeSoundAnalyser();

@@ -1,0 +1,4 @@
+.sound { display: grid; gap: 0.5rem; }
+.sound label { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.sound input, .sound select { min-height: 44px; min-width: 0; max-width: 65%; }
+.sound-heading { margin: 0; }

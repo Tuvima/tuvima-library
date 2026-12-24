@@ -108,8 +108,10 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
     }
 
     /** Queues a download unless it is already held or the storage cap is reached. */
-    fun enqueue(request: DownloadRequest): EnqueueResult {
+    fun enqueue(request: DownloadRequest, expectedProfileId: String? = null): EnqueueResult {
+        val selectedProfile = if (request.profileKey == OfflineLogic.QUALITY_AUDIO) app.audioDownloadProfile else request.profileKey
         val profileId = activeProfileId() ?: return EnqueueResult.NotPaired
+        if (expectedProfileId != null && expectedProfileId != profileId) return EnqueueResult.NotPaired
         if (OfflineLogic.downloadKindFor(request.entityType) == DownloadKind.Excluded) return EnqueueResult.NotOffered
         val store = storeFor(profileId)
         val now = System.currentTimeMillis()
@@ -137,7 +139,7 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
                     artworkPath = null,
                     entityType = request.entityType,
                     showId = request.showId,
-                    profileKey = request.profileKey,
+                    profileKey = selectedProfile,
                     state = DownloadState.Queued,
                     bytesDone = 0L,
                     totalBytes = 0L,
@@ -152,7 +154,7 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
                 ),
             )
         }
-        scheduleDownload(profileId, request.assetId, request.profileKey, ExistingWorkPolicy.REPLACE)
+        scheduleDownload(profileId, request.assetId, selectedProfile, ExistingWorkPolicy.REPLACE)
         return EnqueueResult.Queued
     }
 
@@ -161,9 +163,9 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
      * already held are skipped, and it stops at the storage limit or the Engine's list limit; the files queued one by one go through
      * [enqueue], so each keeps the same rules and its own resumable work. A video asks for the one mobile size, audio for the audio copy.
      */
-    fun enqueueBatch(parentTitle: String?, showId: String?, children: List<DetailChild>): BatchOutcome {
+    fun enqueueBatch(parentTitle: String?, showId: String?, children: List<DetailChild>, expectedProfileId: String? = null): BatchOutcome {
         val profileId = activeProfileId()
-        if (profileId == null) {
+        if (profileId == null || (expectedProfileId != null && profileId != expectedProfileId)) {
             return BatchOutcome(BatchPlan(emptyList(), 0, children.size, BatchStop.None), notPaired = true)
         }
         val store = storeFor(profileId)
@@ -179,7 +181,7 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
                 committedBytes = OfflineLogic.committedBytes(snapshot),
                 capBytes = app.storageCapBytes(),
                 listedCount = OfflineLogic.effectiveListedCount(snapshot.size, knownEngineListCount),
-                estimateFor = { OfflineStorageLogic.estimateBytes(it.entityType) },
+                estimateFor = { OfflineStorageLogic.estimateBytes(it.entityType, app.audioDownloadProfile) },
             )
         }
         val started = mutableListOf<DetailChild>()
@@ -198,6 +200,7 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
                     profileKey = OfflineLogic.profileKeyFor(OfflineLogic.downloadKindFor(child.entityType)),
                     workId = child.workId,
                 ),
+                expectedProfileId = profileId,
             )
             when (result) {
                 is EnqueueResult.Queued -> started.add(child)
@@ -576,7 +579,7 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
                     OfflineDownloadWorker.KEY_PROFILE_ID to profileId,
                 ),
             )
-            .setConstraints(connected())
+            .setConstraints(connected(app.chargeForAudio && OfflineLogic.audioChoices.any { it.key == profileKey }))
             .setBackoffCriteria(BackoffPolicy.LINEAR, 30L, TimeUnit.SECONDS)
             .addTag(TAG)
             .build()
@@ -594,7 +597,7 @@ internal class OfflineDownloads(private val app: TuvimaMobileApplication) {
     }
 
     /** What a transfer waits for: any connection, or only an unmetered one when the person chose Wi-Fi only. */
-    private fun connected(): Constraints = Constraints.Builder().setRequiredNetworkType(
+    private fun connected(charging: Boolean = false): Constraints = Constraints.Builder().setRequiresCharging(charging).setRequiredNetworkType(
         when (OfflineStorageLogic.networkFor(app.wifiOnlyDownloads())) {
             DownloadNetwork.UnmeteredOnly -> NetworkType.UNMETERED
             DownloadNetwork.AnyConnection -> NetworkType.CONNECTED

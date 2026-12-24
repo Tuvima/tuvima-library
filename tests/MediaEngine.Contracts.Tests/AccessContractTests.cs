@@ -10,7 +10,7 @@ public sealed class AccessContractTests
     [Fact]
     public void NativeClientScopesAddExplicitEventConsentWithoutChangingDefaultPlaybackConsent()
     {
-        var expected = ApplicationPermissionIds.NativeClient.Concat(ApplicationPermissionIds.NativeClientPhotos).Append(ApplicationPermissionIds.ViewUpload)
+        var expected = ApplicationPermissionIds.NativeClient.Concat(ApplicationPermissionIds.NativeClientPhotos).Append(ApplicationPermissionIds.ViewUpload).Append(ApplicationPermissionIds.PlaylistsWrite)
             .Select(id => id.Value).ToArray();
 
         Assert.Equal(expected, ClientApiScopes.Consumer);
@@ -18,10 +18,11 @@ public sealed class AccessContractTests
         {
             "library.read", "artwork.read", "library.changes.read", "progress.read", "progress.write", "queue.read",
             "queue.write", "playback.read", "playback.write", "downloads.read", "downloads.write", "events.subscribe",
-            "view.personal.read", "view.originals.read", "view.galleries.read", "view.upload",
+            "view.personal.read", "view.originals.read", "view.galleries.read", "view.upload", "playlists.write",
         }, ClientApiScopes.Consumer);
         Assert.Equal(new[] { "view.personal.read", "view.originals.read", "view.galleries.read" }, ClientApiScopes.Photos);
         // Photo access is opt-in on the pairing screen: never a default scope.
+        Assert.DoesNotContain(ClientApiScopes.PlaylistsWrite, ClientApiScopes.Default);
         Assert.DoesNotContain(ClientApiScopes.ViewUpload, ClientApiScopes.Default);
         Assert.DoesNotContain(ClientApiScopes.ViewUpload, ClientApiScopes.Photos);
         Assert.Empty(ClientApiScopes.Default.Intersect(ClientApiScopes.Photos));

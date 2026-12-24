@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1254 actions
+# 1261 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -184,6 +184,7 @@ GET	/api/v1/me/worlds/	policy administrator	-
 GET	/api/v1/me/worlds/{title:guid}	policy administrator	-
 GET	/api/v1/music/analysis	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/music/radio/settings	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/music/songs/{workId:guid}/cue	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/music/songs/{workId:guid}/similar	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/nsfw/status	policy human_self_service	-
 GET	/api/v1/pairing/review/{userCode}	policy dashboard_interactive	-
@@ -296,6 +297,7 @@ GET	/collections/{id:guid}/artwork/{slot}	policy authenticated_user	-
 GET	/collections/{id:guid}/children	policy authenticated_user	-
 GET	/collections/{id:guid}/items	policy authenticated_user	-
 GET	/collections/{id:guid}/list	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+GET	/collections/{id:guid}/m3u	policy authenticated_user	-
 GET	/collections/{id:guid}/pack-file	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 GET	/collections/{id:guid}/parent	policy authenticated_user	-
 GET	/collections/{id:guid}/personal-media	policy authenticated_user	-
@@ -384,6 +386,7 @@ GET	/metadata/canonical/{entityId:guid}	DenyAnonymousAuthorization + Administrat
 GET	/metadata/claims/{entityId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
 GET	/metadata/conflicts	policy administrator	-
 GET	/metadata/editor-config	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
+GET	/metadata/music-tags/{entityId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
 GET	/metadata/{entityId:guid}/artwork	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
 GET	/metadata/{entityId:guid}/artwork/search	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
 GET	/metadata/{entityId:guid}/artwork/{scopeId}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
@@ -730,6 +733,7 @@ POST	/api/v1/player/queue/order	policy authenticated_user	-
 POST	/api/v1/player/queue/replace	policy authenticated_user	-
 POST	/api/v1/player/reading-sync/{bookId:guid}/{audioId:guid}	policy authenticated_user	-
 POST	/api/v1/player/session/takeover	policy authenticated_user	-
+POST	/api/v1/playlists/edit	policy authenticated_user	-
 POST	/api/v1/profile-state/favorites/songs/{entityId:guid}/move	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/profile-state/saved/remove	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/profile-state/saved/restore	policy authenticated_user + policy authenticated_user	-
@@ -814,6 +818,7 @@ POST	/collections/{id:guid}/duplicate	DenyAnonymousAuthorization + Administrator
 POST	/collections/{id:guid}/items	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 POST	/collections/{id:guid}/list	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 POST	/collections/{id:guid}/list/refresh	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
+POST	/collections/{id:guid}/m3u	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=True, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 POST	/collections/{id:guid}/personal-media	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=collections.write)	-
 POST	/entity-editor/universes/{qid}/artwork/{assetType}/upload	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/entity-editor/universes/{qid}/entities/{id:guid}/artwork/{assetType}/upload	policy authenticated_user + DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
@@ -880,6 +885,8 @@ POST	/maintenance/retag-sweep/retry/{assetId:guid}	DenyAnonymousAuthorization + 
 POST	/maintenance/retag-sweep/run-now	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/metadata/artwork-writeback/statuses	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.read)	-
 POST	/metadata/assets/{assetId:guid}/artwork-writeback/retry	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/assets/{assetId:guid}/music-copy	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
+POST	/metadata/assets/{assetId:guid}/music-tags	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/metadata/hydrate/{entityId:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.enrichment.run)	-
 POST	/metadata/search	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-
 POST	/metadata/search-all	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.match)	-

@@ -8,7 +8,7 @@ namespace MediaEngine.Storage;
 /// SQLite implementation of <see cref="IPlaylistRepository"/> (spec listen-playlists WP1). Every action works on the whole
 /// playlist inside SQL, so a playlist of any size behaves the same; nothing here reads the items through a capped list.
 /// </summary>
-public sealed class PlaylistRepository : IPlaylistRepository
+public sealed partial class PlaylistRepository : IPlaylistRepository
 {
     private readonly IDatabaseConnection _db;
 

@@ -53,7 +53,6 @@ import com.tuvima.library.core.RepeatCycle
 import com.tuvima.library.core.SongSort
 import com.tuvima.library.core.TvRepeatMode
 import com.tuvima.library.core.TuvimaClient
-import com.tuvima.library.core.ListenQueue
 import com.tuvima.library.core.LockAction
 import com.tuvima.library.core.LockScreen
 import com.tuvima.library.core.NowPlayingLogic
@@ -113,13 +112,118 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
     private var videoJob: Job? = null
 
     // The music and audiobook players (spec native-apps WP10c). The session shows the player through [AudioCardPlayer], so the lock screen's
-    // buttons are the contract's; [audioInfo] says what each queued file is, [originalOrder] is what Shuffle off returns to.
+    // buttons are the contract's; [audioInfo] says what each queued file is.
     private lateinit var sessionPlayer: AudioCardPlayer
     // The item the screens were last told about; an End of chapter timer is dropped only when this changes (see publishNow).
     private var publishedAssetId: String? = null
     private var queueJob: Job? = null
+    private var replacementJob: Job? = null
+    private val equalizer = MusicEqualizer()
+    private var albumQueue = false
+
+    // Called only after the first replacement has a playable source. Until then the existing window
+    // continues to fill, so a failed switch cannot lose the unresolved portion of a long queue.
+    private fun acceptReplacement(id: String, queue: PlayQueueRequest? = null) {
+        MusicResume.save(client)
+        MusicResume.snapshot = null
+        queueJob?.cancel()
+        audioInfo.keys.retainAll(setOf(id))
+        albumQueue = queue != null && NowPlayingLogic.gainMode("auto", queue.tracks, false) == "album"
+        AudioBridge.shuffle.value = queue?.shuffle == true
+        AudioBridge.sleepTimer.value = SleepTimer.Off
+        activeAssetId = id
+        if (queue != null) {
+            player.setAudioAttributes(mediaAudioAttributes(C.AUDIO_CONTENT_TYPE_MUSIC), true)
+            player.setPlaybackSpeed(1f)
+        }
+    }
+    private var reorderPending: ((Boolean) -> Boolean)? = null
+
+    private class QueuePosition(val ordinal: Int)
+    private fun MediaItem.positionInQueue() = (localConfiguration?.tag as? QueuePosition)?.ordinal ?: Int.MAX_VALUE
+    private fun MediaItem.atPosition(ordinal: Int) = buildUpon().setTag(QueuePosition(ordinal)).build()
+
+    private class PendingSong(val ordinal: Int, val track: QueueTrack?, val ready: MediaItem? = null)
+
+    // The car and phone share the same window. Resolve earlier songs nearest first,
+    // so Previous works even when playback begins near the end of a long album.
+    private suspend fun fillQueue(
+        tracks: List<QueueTrack>, positions: List<Int>, rest: List<Int>, start: Int, source: String?, current: () -> Boolean,
+    ) {
+        if (!current()) return
+        val ahead = ArrayDeque<PendingSong>()
+        val behind = ArrayDeque<PendingSong>()
+        for (index in rest) {
+            val track = tracks[index]
+            (if (index > start) ahead else behind).addLast(PendingSong(positions[index], track))
+        }
+        val reorder: (Boolean) -> Boolean = reorder@{ on ->
+            if (!current() || ahead.isEmpty()) return@reorder false
+            val from = player.currentMediaItemIndex + 1
+            val count = player.mediaItemCount
+            val all = (from until count).map { index ->
+                val item = player.getMediaItemAt(index)
+                PendingSong(item.positionInQueue(), null, item)
+            } + ahead
+            ahead.clear()
+            ahead.addAll(if (on) all.shuffled() else all.sortedBy { it.ordinal })
+            if (from < count) player.removeMediaItems(from, count)
+            true
+        }
+        // The prefix sits before a still-unresolved middle. Repeat All wraps to
+        // the actual first track, then fills the middle as playback advances.
+        var prefix = 0
+        val byOrdinal = positions.zip(tracks).toMap()
+        val server = client?.serverOrigin
+        val profile = client?.profileBinding()
+        MusicResume.snapshot = snapshot@{
+            if (server != client?.serverOrigin || profile == null || profile != client?.profileBinding()) return@snapshot null
+            val loaded = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).positionInQueue() }
+            val at = player.currentMediaItemIndex
+            if (at !in loaded.indices || byOrdinal[loaded[at]]?.assetId != player.currentMediaItem?.mediaId) return@snapshot null
+            val more = current()
+            val history = if (more) behind.reversed().map { it.ordinal } else emptyList()
+            val order = loaded.take(prefix) + history + loaded.drop(prefix) + if (more) ahead.map { it.ordinal } else emptyList()
+            val rows = order.map { ordinal -> byOrdinal[ordinal]?.copy(artworkUrl = null) ?: return@snapshot null }
+            PlayQueueRequest(rows, at + if (at >= prefix) history.size else 0, AudioBridge.shuffle.value, source,
+                player.currentPosition.coerceAtLeast(0), order)
+        }
+        MusicResume.save(client)
+        reorderPending = reorder
+        try {
+            while (current() && (ahead.isNotEmpty() || behind.isNotEmpty())) {
+                val index = player.currentMediaItemIndex
+                val wrap = behind.isNotEmpty() && if (index < prefix) {
+                    prefix - index <= 12
+                } else {
+                    player.repeatMode == Player.REPEAT_MODE_ALL && player.mediaItemCount - index + prefix <= 12 && ahead.isEmpty()
+                }
+                val pending = when {
+                    wrap -> behind
+                    ahead.isNotEmpty() && player.mediaItemCount - index <= 12 -> ahead
+                    behind.isNotEmpty() && index >= prefix && index - prefix < 12 -> behind
+                    else -> {
+                        delay(250L)
+                        continue
+                    }
+                }
+                val song = if (wrap) pending.last() else pending.first()
+                val item = song.ready ?: song.track?.let { queueItem(it, source, pending === behind || ahead.size > 1)?.atPosition(song.ordinal) }
+                if (!current()) return
+                // A shuffle while the manifest was in flight may have moved this occurrence.
+                if (!wrap && pending.firstOrNull() !== song) continue
+                if (wrap) pending.removeLast() else pending.removeFirst()
+                if (item == null) continue
+                if (pending === behind) {
+                    player.addMediaItem(prefix, item)
+                    if (wrap) prefix++
+                } else player.addMediaItem(item)
+            }
+        } finally {
+            if (reorderPending === reorder) reorderPending = null
+        }
+    }
     private var audioTickJob: Job? = null
-    private var originalOrder: List<String> = emptyList()
     private val audioInfo = mutableMapOf<String, AudioNow>()
     private val artCache = LinkedHashMap<String, ByteArray>()
     private var shownChapter: String? = null
@@ -179,8 +283,17 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             .setAudioAttributes(mediaAudioAttributes(C.AUDIO_CONTENT_TYPE_MUSIC), true)
             .setHandleAudioBecomingNoisy(true)
             .build()
+        // Let ExoPlayer preload the first five seconds of the next source and trim encoder delay/padding
+        // through its native audio sink. CUE chapters remain positions in the same uninterrupted source.
+        player.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(5_000_000L))
+        equalizer.bind(this)
         player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                equalizer.attach(if (AudioBridge.now.value.kind == TvMediaKind.Music) audioSessionId else 0)
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) MusicResume.save(client)
                 if (isPlaying) {
                     startProgressLoop()
                     startHeartbeatLoop()
@@ -334,25 +447,25 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         // An audiobook goes by chapter; a song keeps the player's own rule (a restart after 3 seconds, otherwise the song before).
         override fun seekToPrevious() {
             val now = audio()
-            if (now == null || !now.isAudiobook) return super.seekToPrevious()
+            if (now == null || (!now.isAudiobook && (now.chapters.size < 2 || !NowPlayingLogic.canPrevious(now.kind, positionSeconds(), false, now.chapters)))) return super.seekToPrevious()
             stepAudio(NowPlayingLogic.previous(now.kind, positionSeconds(), false, now.chapters))
         }
 
         override fun seekToPreviousMediaItem() {
             val now = audio()
-            if (now == null || !now.isAudiobook) return super.seekToPreviousMediaItem()
+            if (now == null || (!now.isAudiobook && (now.chapters.size < 2 || !NowPlayingLogic.canPrevious(now.kind, positionSeconds(), false, now.chapters)))) return super.seekToPreviousMediaItem()
             stepAudio(NowPlayingLogic.previous(now.kind, positionSeconds(), false, now.chapters))
         }
 
         override fun seekToNext() {
             val now = audio()
-            if (now == null || !now.isAudiobook) return super.seekToNext()
+            if (now == null || (!now.isAudiobook && !NowPlayingLogic.canNext(now.kind, positionSeconds(), false, now.chapters))) return super.seekToNext()
             stepAudio(NowPlayingLogic.next(now.kind, positionSeconds(), false, now.chapters))
         }
 
         override fun seekToNextMediaItem() {
             val now = audio()
-            if (now == null || !now.isAudiobook) return super.seekToNextMediaItem()
+            if (now == null || (!now.isAudiobook && !NowPlayingLogic.canNext(now.kind, positionSeconds(), false, now.chapters))) return super.seekToNextMediaItem()
             stepAudio(NowPlayingLogic.next(now.kind, positionSeconds(), false, now.chapters))
         }
 
@@ -371,6 +484,12 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
      */
     private fun publishNow(item: MediaItem?) {
         val info = if (item == null || isVideoItem(item)) null else audioInfo[item.mediaId]
+        player.volume = if (info?.kind == TvMediaKind.Music) {
+            val mode = (application as TuvimaMobileApplication).gainMode
+            val effective = if (mode != "auto") mode else if (albumQueue && !AudioBridge.shuffle.value) "album" else "track"
+            NowPlayingLogic.gainVolume(effective, info.trackGainDb, info.albumGainDb)
+        } else 1f
+        equalizer.attach(if (info?.kind == TvMediaKind.Music) player.audioSessionId else 0)
         AudioBridge.now.value = info?.copy(isDownload = isLocalItem(item)) ?: AudioNow.None
         shownChapter = null
         AudioBridge.sleepTimer.value = NowPlayingLogic.timerAfterItemChange(AudioBridge.sleepTimer.value, publishedAssetId, item?.mediaId)
@@ -467,14 +586,13 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
     /** Shuffle on mixes the songs after the one in play; off puts them back as the queue started. Only moves are used, so the song in play never stops. */
     private fun setShuffle(on: Boolean) {
         val count = player.mediaItemCount
-        if (count > 1) {
-            val ids = (0 until count).map { player.getMediaItemAt(it).mediaId }
-            // While the queue is still filling the list is partial; the request's full order (kept when it started) is what Shuffle off returns to.
-            if (on && !AudioBridge.shuffle.value && queueJob?.isActive != true) originalOrder = ids
+        if (reorderPending?.invoke(on) != true && count > 1) {
+            val ids = (0 until count).map { it.toString() }
             val target = if (on) {
                 QueueShuffle.shuffledOrder(ids, player.currentMediaItemIndex, kotlin.random.Random.Default)
             } else {
-                QueueShuffle.restoredOrder(ids, player.currentMediaItemIndex, originalOrder)
+                val keep = (player.currentMediaItemIndex + 1).coerceIn(0, count)
+                ids.take(keep) + ids.drop(keep).sortedBy { player.getMediaItemAt(it.toInt()).positionInQueue() }
             }
             QueueShuffle.moves(ids, target).forEach { player.moveMediaItem(it.from, it.to) }
         }
@@ -534,11 +652,18 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             sourceName = source,
         )
         val metadata = audioMetadata(now, 0.0, hasNext)
-        audioInfo[track.assetId] = now
-        localItem(track.assetId)?.let { return it.buildUpon().setMediaMetadata(metadata).build() }
+        localItem(track.assetId)?.let {
+            val held = offline.store().record(track.assetId)
+            audioInfo[track.assetId] = now.copy(chapters = held?.chapters.orEmpty(), trackGainDb = held?.trackGainDb, albumGainDb = held?.albumGainDb)
+            return it.buildUpon().setMediaMetadata(metadata).build()
+        }
         val api = client ?: return null
         val path: String? = try {
-            api.playbackManifest(track.assetId, "local").playablePath()
+            val owner = api.profileBinding() ?: return null
+            val manifest = api.playbackManifest(track.assetId, "local")
+            if (api !== client || owner != api.profileBinding()) return null
+            audioInfo[track.assetId] = now.copy(chapters = manifest.chapters, trackGainDb = manifest.trackGainDb, albumGainDb = manifest.albumGainDb)
+            manifest.playablePath()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -554,37 +679,32 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
      * Engine prepares them, so a long list never makes the first song wait.
      */
     private fun startQueue(request: PlayQueueRequest) {
-        queueJob?.cancel()
-        queueJob = scope.launch {
-            val arranged = QueueShuffle.arranged(request, kotlin.random.Random.Default)
-            originalOrder = ListenQueue.originalIds(request)
-            AudioBridge.shuffle.value = request.shuffle
-            AudioBridge.sleepTimer.value = SleepTimer.Off
+        val owner = client?.profileBinding() ?: return
+        val app = application as TuvimaMobileApplication
+        MusicResume.directory = noBackupFilesDir
+        val generation = app.queueGeneration
+        fun stillCurrent() = owner == client?.profileBinding() && generation == app.queueGeneration
+        replacementJob?.cancel()
+        replacementJob = scope.launch {
+            val (arranged, positions) = QueueShuffle.arrangedWithPositions(request, kotlin.random.Random.Default)
             AudioBridge.problem.value = null
-            player.setAudioAttributes(mediaAudioAttributes(C.AUDIO_CONTENT_TYPE_MUSIC), true)
-            player.setPlaybackSpeed(1f)
             val tracks = arranged.tracks
             val start = arranged.startIndex.coerceIn(0, (tracks.size - 1).coerceAtLeast(0))
-            val order = (start until tracks.size) + (0 until start)
-            var started = false
-            var before = 0
-            for (index in order) {
-                val item = queueItem(tracks[index], request.sourceName, hasNext = index < tracks.size - 1) ?: continue
-                if (!started) {
-                    started = true
-                    activeAssetId = item.mediaId
-                    player.setMediaItem(item, 0L)
-                    player.prepare()
-                    player.play()
-                } else if (index > start) {
-                    player.addMediaItem(item)
-                } else {
-                    // A song before the picked one goes in front of it, in its own order.
-                    player.addMediaItem(before, item)
-                    before += 1
+            val order = (start until tracks.size) + (start - 1 downTo 0)
+            for ((position, index) in order.withIndex()) {
+                if (!stillCurrent()) return@launch
+                val item = queueItem(tracks[index], request.sourceName, hasNext = index < tracks.size - 1)?.atPosition(positions[index]) ?: continue
+                if (!stillCurrent()) return@launch
+                acceptReplacement(item.mediaId, request)
+                player.setMediaItem(item, if (index == start) request.resumeMs else 0L)
+                player.prepare()
+                player.play()
+                queueJob = scope.launch {
+                    fillQueue(tracks, positions, order.drop(position + 1), start, request.sourceName, ::stillCurrent)
                 }
+                return@launch
             }
-            if (!started) AudioBridge.problem.value = SONG_NOT_READY
+            AudioBridge.problem.value = SONG_NOT_READY
         }
     }
 
@@ -607,10 +727,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
      * here): the card, the chapters, the speed and skip seconds. Null when the Engine would not give a stream (the screens are told).
      */
     private suspend fun prepareAudioAsset(assetId: String, title: String?, subtitle: String?, workId: String?, entityType: String?, artworkUrl: String?): PreparedAudio? {
-        AudioBridge.shuffle.value = false
-        AudioBridge.sleepTimer.value = SleepTimer.Off
         AudioBridge.problem.value = null
-        activeAssetId = assetId
         val api = client
         val binding = api?.profileBinding()
         val store = offline.store()
@@ -641,8 +758,9 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             workId = workId ?: download?.workId,
             artworkUrl = artworkUrl ?: download?.artworkUrl,
             chapters = manifest?.chapters ?: download?.chapters.orEmpty(),
+            trackGainDb = manifest?.trackGainDb ?: download?.trackGainDb,
+            albumGainDb = manifest?.albumGainDb ?: download?.albumGainDb,
         )
-        audioInfo[assetId] = now
         val resumeMs = if (local != null) OfflineLogic.resumeStartMs(store.progress(assetId)) else 0L
         val metadata = audioMetadata(now, resumeMs / 1000.0, hasNext = false)
         val item: MediaItem
@@ -662,6 +780,9 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         // Speed and skip seconds belong to this phone and this person (the profile's preferences have no write route for apps).
         val prefs = kotlinx.coroutines.withTimeoutOrNull(PREFS_WAIT_MS) { api?.playbackPreferences() }
         if (local != null && (store !== offline.store() || binding != client?.profileBinding())) return null
+        if (api !== client || binding != client?.profileBinding()) return null
+        acceptReplacement(assetId)
+        audioInfo[assetId] = now
         val device = (application as TuvimaMobileApplication).playerChoices.load(api?.currentProfileId())
         AudioBridge.skip.value = PhonePlayerLogic.skip(prefs, device, audio = true)
         player.setAudioAttributes(mediaAudioAttributes(C.AUDIO_CONTENT_TYPE_MUSIC), true)
@@ -723,8 +844,8 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
                 val workId = intent.getStringExtra(EXTRA_WORK_ID)
                 val entityType = intent.getStringExtra(EXTRA_ENTITY_TYPE)
                 val art = intent.getStringExtra(EXTRA_ARTWORK_URL)
-                queueJob?.cancel()
-                queueJob = scope.launch {
+                replacementJob?.cancel()
+                replacementJob = scope.launch {
                     try {
                         startAudioAsset(assetId, title, subtitle, workId, entityType, art)
                     } catch (cancelled: CancellationException) {
@@ -737,7 +858,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             }
         }
         if (intent?.action == ACTION_PLAY_QUEUE) {
-            PlayQueue.fromJson(intent.getStringExtra(EXTRA_QUEUE))?.let { request -> startQueue(request) }
+            (application as TuvimaMobileApplication).takeQueue(intent.getStringExtra(EXTRA_QUEUE))?.let { request -> startQueue(request) }
         }
         return result
     }
@@ -891,7 +1012,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             is CarNode.Hit -> planForHit(api, node)
             else -> planForSpeech(api, item.requestMetadata.searchQuery)
         } ?: return null
-        queueJob?.cancel()
+        replacementJob?.cancel()
         return when (plan) {
             is CarPlan.Songs -> startCarQueue(plan.request)?.let { MediaSession.MediaItemsWithStartPosition(listOf(it), 0, 0L) }
             is CarPlan.Book -> {
@@ -943,20 +1064,22 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
      * queue is added behind and in front of it as the Engine prepares each one, the same way the phone's Play does.
      */
     private suspend fun startCarQueue(request: PlayQueueRequest): MediaItem? {
-        val arranged = QueueShuffle.arranged(request, kotlin.random.Random.Default)
-        originalOrder = ListenQueue.originalIds(request)
-        AudioBridge.shuffle.value = request.shuffle
-        AudioBridge.sleepTimer.value = SleepTimer.Off
+        val owner = client?.profileBinding() ?: return null
+        val app = application as TuvimaMobileApplication
+        MusicResume.directory = noBackupFilesDir
+        val generation = app.queueGeneration
+        fun stillCurrent() = owner == client?.profileBinding() && generation == app.queueGeneration
+        val (arranged, positions) = QueueShuffle.arrangedWithPositions(request, kotlin.random.Random.Default)
         AudioBridge.problem.value = null
-        player.setAudioAttributes(mediaAudioAttributes(C.AUDIO_CONTENT_TYPE_MUSIC), true)
-        player.setPlaybackSpeed(1f)
         val tracks = arranged.tracks
         val start = arranged.startIndex.coerceIn(0, (tracks.size - 1).coerceAtLeast(0))
-        val order = (start until tracks.size) + (0 until start)
+        val order = (start until tracks.size) + (start - 1 downTo 0)
         var first: MediaItem? = null
         var firstAt = -1
         for ((position, index) in order.withIndex()) {
-            val item = queueItem(tracks[index], request.sourceName, hasNext = index < tracks.size - 1) ?: continue
+            if (!stillCurrent()) return null
+            val item = queueItem(tracks[index], request.sourceName, hasNext = index < tracks.size - 1)?.atPosition(positions[index]) ?: continue
+            if (!stillCurrent()) return null
             first = item
             firstAt = position
             break
@@ -965,7 +1088,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             AudioBridge.problem.value = SONG_NOT_READY
             return null
         }
-        activeAssetId = first.mediaId
+        acceptReplacement(first.mediaId, request)
         val firstId = first.mediaId
         val rest = order.drop(firstAt + 1)
         val setAtStart = sessionItemsSet
@@ -978,16 +1101,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
                 waited += 1
             }
             if (!CarQueueFill.canAddRest(setAtStart, sessionItemsSet, player.currentMediaItem?.mediaId, firstId)) return@launch
-            var before = 0
-            for (index in rest) {
-                val item = queueItem(tracks[index], request.sourceName, hasNext = index < tracks.size - 1) ?: continue
-                if (index > start) {
-                    player.addMediaItem(item)
-                } else {
-                    player.addMediaItem(before, item)
-                    before += 1
-                }
-            }
+            fillQueue(tracks, positions, rest, start, request.sourceName, ::stillCurrent)
         }
         return first
     }
@@ -1319,6 +1433,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         progressJob = scope.launch {
             while (true) {
                 delay(PROGRESS_SAVE_MS)
+                MusicResume.save(client)
                 saveLocalProgress(ended = false, sync = false)
             }
         }
@@ -1402,6 +1517,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
 
     private suspend fun startVideo(assetId: String, title: String?, subtitle: String?, previousEnded: Boolean) {
         // A song queue still filling in must not add songs behind a video that is starting.
+        replacementJob?.cancel()
         queueJob?.cancel()
         leavePreviousVideo(assetId, previousEnded)
         // Video is film audio, not music, for the system's mixing and focus rules; clearVideo puts the music setting back.
@@ -1572,6 +1688,8 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         .build()
 
     override fun onDestroy() {
+        MusicResume.save(client)
+        MusicResume.snapshot = null
         progressJob?.cancel()
         heartbeatJob?.cancel()
         videoJob?.cancel()
@@ -1582,6 +1700,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         if (player.isPlaying) saveLocalProgress(ended = false, sync = true)
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
         session.release()
+        equalizer.close()
         player.release()
         scope.cancel()
         super.onDestroy()
@@ -1590,7 +1709,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
     companion object {
         const val ACTION_PLAY_ASSET = "com.tuvima.library.PLAY_ASSET"
 
-        /** Starts a queue of songs (extra: [EXTRA_QUEUE], a `PlayQueue.toJson` text). */
+        /** Starts a queue of songs (extra: [EXTRA_QUEUE], a single-use in-process token). */
         const val ACTION_PLAY_QUEUE = "com.tuvima.library.PLAY_QUEUE"
         const val EXTRA_QUEUE = "queue"
         const val EXTRA_WORK_ID = "work_id"

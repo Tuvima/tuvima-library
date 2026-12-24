@@ -107,6 +107,13 @@
             }
 
             <div class="browse-shell__filter-surface">
+                @if (IsMusicTab)
+                {
+                    <AppDisclosure Label="@L["MusicBrowse_Fields"].Value">
+                        <p>@L["MusicBrowse_Example"]</p>
+                        <p>@L["MusicBrowse_Choices"]</p>
+                    </AppDisclosure>
+                }
                 @if (!UsePhoneSongsHeader)
                 {
                     @* The phone Songs list has its own search in the Songs header (music table spec D21). *@
@@ -472,6 +479,27 @@
     }
     else
     {
+        @if (IsMusicAlbumsGrouping)
+        {
+            <AppDisclosure Label="@L["MusicBrowse_Editions"].Value">
+                @if (_editionTotal is null || _albumEditions.Count < _editionTotal)
+                {
+                    <AppButton Label="@L["MusicBrowse_Show"].Value" Disabled="_loadingEditions" OnClick="ShowAlbumEditionsAsync" />
+                }
+                @if (_editionTotal == 0)
+                {
+                    <p>@L["MusicBrowse_Empty"]</p>
+                }
+                @foreach (var album in _albumEditions)
+                {
+                    <h3>@album.Title</h3>
+                    @foreach (var edition in album.Actions.Where(action => action.Type == "albumEdition"))
+                    {
+                        <AppButton Href="@edition.WebUrl" Label="@edition.Label" FullWidth="true" />
+                    }
+                }
+            </AppDisclosure>
+        }
         <CascadingValue Value="@AlbumSelectionOffer" IsFixed="true">
             @if (ShowVideoFolderRows)
             {

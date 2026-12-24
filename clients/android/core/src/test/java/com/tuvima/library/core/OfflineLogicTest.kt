@@ -8,6 +8,26 @@ import org.junit.Test
 
 /** Checks the pure offline rules: server-won detection, replay order, the storage cap, expiry and report results. */
 class OfflineLogicTest {
+    @Test fun qualityRequiresTheExpectedFormatEvenOnResume() {
+        val old = OfflineVariant("old", "a", "ready", null, null, "audio-lossless", container = "mp4", audioCodec = "aac")
+        val valid = old.copy(id = "new", container = "flac", audioCodec = "flac")
+        val copies = listOf(old, valid, valid.copy(profileKey = null))
+        assertNull(OfflineLogic.chooseReadyVariant(copies, "audio-lossless", "old"))
+        assertNull(OfflineLogic.chooseReadyVariant(copies, "audio-small", null))
+        assertEquals(valid, OfflineLogic.chooseReadyVariant(copies, "audio-lossless", null))
+        val original = valid.copy(profileKey = "audio-original")
+        assertEquals(original, OfflineLogic.chooseReadyVariant(listOf(original), "audio-original", null))
+        assertNull(OfflineLogic.chooseReadyVariant(listOf(original.copy(container = "mp3")), "audio-original", null))
+        assertNull(OfflineLogic.chooseReadyVariant(copies, "audio-original", valid.id))
+    }
+
+    @Test fun audioDownloadProfiles() {
+        assertEquals("audio-mobile", OfflineLogic.audioProfile(null))
+        assertEquals("audio-mobile", OfflineLogic.audioProfile("high"))
+        assertEquals("audio-small", OfflineLogic.audioProfile("audio-small"))
+        assertEquals("audio-lossless", OfflineLogic.audioProfile("audio-lossless"))
+    }
+
     private val now = 1_900_000_000_000L
 
     private fun record(

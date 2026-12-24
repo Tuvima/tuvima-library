@@ -7,6 +7,42 @@ namespace MediaEngine.Application.Tests;
 /// <summary>Every offline copy is 8-bit H.264 with normal colour, however the source was mastered (issue 1490); a film copy is one small mobile or high version (mobile versions spec WP2).</summary>
 public sealed class EncodeQueueArgumentsTests
 {
+    [Fact]
+    public async Task OriginalRequiresCompatibleAudioAndCopiesEveryByte()
+    {
+        var facts = new MediaProbeResult { AudioCodec = "flac", Channels = 2 };
+        Assert.True(EncodeQueueService.SupportsOriginal("album.FLAC", facts));
+        Assert.False(EncodeQueueService.SupportsOriginal("album.mp3", facts));
+        Assert.False(EncodeQueueService.SupportsOriginal("album.flac", facts with { VideoCodec = "h264" }));
+        Assert.False(EncodeQueueService.SupportsOriginal("album.flac", facts with { Channels = 6 }));
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var input = Path.Combine(dir.FullName, "source.bin");
+            var output = Path.Combine(dir.FullName, "copy.bin");
+            var bytes = Enumerable.Range(0, 130001).Select(i => (byte)(i % 251)).ToArray();
+            await File.WriteAllBytesAsync(input, bytes);
+            await EncodeQueueService.CopyOriginalAsync(input, output, CancellationToken.None);
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(output));
+        }
+        finally
+        {
+            dir.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData("audio-small", "-c:a aac -b:a 64k")]
+    [InlineData("audio-mobile", "-c:a aac -b:a 96k")]
+    [InlineData("audio-lossless", "-c:a flac")]
+    public void AudioDownloadsRespectQuality(string profile, string encoder)
+    {
+        var args = EncodeQueueService.BuildArguments("in.flac", "out", profile);
+        Assert.Contains(encoder, args);
+        Assert.Contains("-vn", args);
+        Assert.DoesNotContain("-c:v", args);
+    }
+
     private static MediaProbeResult Source(string? transfer, string pixelFormat = "yuv420p10le", int height = 2160) => new()
     {
         Height = height,

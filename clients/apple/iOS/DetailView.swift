@@ -289,6 +289,20 @@ private struct DetailPageView: View {
                     Label(ListPlay.shuffle, systemImage: "shuffle")
                 }
                 .buttonStyle(.bordered)
+                Button("Radio") {
+                    Task {
+                        guard let api = environment.api, let binding = await api.profileBinding else { return }
+                        let tracks = try? await ProfileScope.$bound.withValue(binding) {
+                            try await api.albumRadio(route.id)
+                        }
+                        guard !Task.isCancelled, environment.api === api, await api.profileBinding == binding else { return }
+                        if let tracks, let request = ListPlay.request(tracks, source: "Album radio") {
+                            playback.play(request)
+                        } else {
+                            note = "No radio songs available for this album."
+                        }
+                    }
+                }.buttonStyle(.bordered)
             }
             if let asset = route.assetID {
                 // On a film's page Download is one more icon in the icon row; its sheet carries the state and the Download button.

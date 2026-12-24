@@ -511,6 +511,7 @@ internal fun NowPlayingScreen(host: AudioPlayerHost, client: TuvimaClient, onCol
                             }
                         }
                     }
+                    if (!now.isAudiobook) MusicEqualizerButton()
                     if (android.os.Build.VERSION.SDK_INT >= 34) {
                         IconButton(onClick = {
                             if (!android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher()) {

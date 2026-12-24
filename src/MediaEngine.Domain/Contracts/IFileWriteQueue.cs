@@ -8,6 +8,10 @@ namespace MediaEngine.Domain.Contracts;
 /// </summary>
 public interface IFileWriteQueue
 {
+    /// <summary>A reviewed set of tags cannot replace another pending operation.</summary>
+    Task<bool> TryQueueMusicReviewAsync(Guid assetId, string revision, CancellationToken ct) =>
+        Task.FromResult(false);
+
     /// <summary>Puts one media file on the list. An id that is not a media file is ignored.</summary>
     Task EnqueueAssetAsync(Guid assetId, string trigger, CancellationToken ct = default);
 

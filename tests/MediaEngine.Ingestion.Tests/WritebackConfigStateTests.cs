@@ -1,4 +1,6 @@
+using System.Text.Json;
 using MediaEngine.Domain.Configuration;
+using MediaEngine.Domain.Services;
 using MediaEngine.Ingestion.Services;
 using MediaEngine.Ingestion.Tests.Helpers;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -16,6 +18,25 @@ public sealed class WritebackConfigStateTests : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(_configDirectory, recursive: true); } catch { }
+    }
+
+    [Fact]
+    public void PortableMusicFields_KeepShippedWritebackHashUntilOptIn()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "config", "writeback-fields.json");
+        var config = JsonSerializer.Deserialize<WritebackFieldsConfiguration>(File.ReadAllText(path))!;
+        var loader = CreateLoader([]);
+        loader.WritebackFields = config;
+        using var defaults = new WritebackConfigState(loader, NullLogger<WritebackConfigState>.Instance);
+        Assert.DoesNotContain("musicbrainz_release_id", config.Music);
+        var legacy = string.Join(",", config.Music.Order(StringComparer.Ordinal));
+        Assert.Equal(Hashing.Sha256Hex($"5|{legacy}"), defaults.CurrentHashes["Music"]);
+
+        config.Music.Add("musicbrainz_release_id");
+        using var enabled = new WritebackConfigState(loader, NullLogger<WritebackConfigState>.Instance);
+        var fields = string.Join(",", config.Music.Order(StringComparer.Ordinal));
+        Assert.Equal(Hashing.Sha256Hex($"{AudioMetadataTagger.Version}|{fields}"), enabled.CurrentHashes["Music"]);
+        Assert.Equal(defaults.CurrentHashes["Audiobooks"], enabled.CurrentHashes["Audiobooks"]);
     }
 
     [Fact]

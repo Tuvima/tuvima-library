@@ -9,6 +9,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NowPlayingLogicTest {
+    @Test fun gainRespectsAlbumDynamicsAndNeverBoosts() {
+        assertEquals(1f, NowPlayingLogic.gainVolume("off", -5.0, -8.0))
+        assertEquals(1f, NowPlayingLogic.gainVolume("track", 2.0, -8.0))
+        assertEquals(0.5f, NowPlayingLogic.gainVolume("album", -2.0, -6.02), 0.001f)
+        assertEquals(0.5f, NowPlayingLogic.gainVolume("album", -9.0, -6.02), 0.001f)
+    }
+
+    @Test fun musicStepsInsideContinuousAlbumBeforeLeavingIt() {
+        assertEquals(TransportStep.SeekTo(600.0), NowPlayingLogic.next(TvMediaKind.Music, 10.0, true, chapters))
+        assertEquals(TransportStep.SeekTo(600.0), NowPlayingLogic.previous(TvMediaKind.Music, 700.0, true, chapters))
+        assertEquals(TransportStep.NextItem, NowPlayingLogic.next(TvMediaKind.Music, 1600.0, true, chapters))
+    }
+
     private val chapters = listOf(
         Chapter(0, "Opening", 0.0, 600.0),
         Chapter(1, "", 600.0, 1_500.0),

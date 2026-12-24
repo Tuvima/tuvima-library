@@ -31,6 +31,7 @@ public sealed partial class DisplayComposerService
         IDisplayProjectionReadService readService,
         DisplayCardBuilder cards,
         DisplayShelfBuilder shelves,
+        ISongRanking similarSongs,
         MusicPlayStatsRepository? musicStats = null,
         DisplayFormatReader? formats = null,
         DisplayGridPersonalReader? personal = null,
@@ -46,6 +47,7 @@ public sealed partial class DisplayComposerService
             heroSettings, heroOrderer, heroPluginSlides, folderScope)
     {
         _presentation = presentation;
+        _similarSongs = similarSongs;
     }
 
     // Isolated projection tests can compose cards without a profile store.
@@ -377,7 +379,13 @@ public sealed partial class DisplayComposerService
             };
         }
 
-        if (!string.IsNullOrWhiteSpace(search))
+        // Scope first, filter the full set, then build facets and page. Preserve punctuation inside a credit.
+        if (string.Equals(mediaType, "Music", StringComparison.OrdinalIgnoreCase) &&
+            MusicSearch(search) is { } matchMusic)
+        {
+            filtered = filtered.Where(matchMusic);
+        }
+        else if (!string.IsNullOrWhiteSpace(search))
         {
             filtered = filtered.Where(work =>
                 Contains(work.Title, search) ||
@@ -460,6 +468,18 @@ public sealed partial class DisplayComposerService
                 .ThenBy(work => work.WorkId).ToList();
         }
         var totalCount = filteredWorks.Count;
+
+        if (string.Equals(grouping, "albumEditions", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(mediaType, "Music", StringComparison.OrdinalIgnoreCase))
+        {
+            var albums = BuildMusicAlbumCards(filteredWorks)
+                .Where(card => card.Actions.Any(action => action.Type == "albumEdition")).ToList();
+            var page = albums.Skip(Math.Max(0, offset)).Take(Math.Clamp(limit, 1, 200)).ToList();
+            return new DisplayPageDto("album-editions", "Album editions", null, null, [], includeCatalog ? page : [])
+            {
+                TotalCount = albums.Count,
+            };
+        }
 
         if (isTimeline && DisplayMediaRules.NormalizeMediaType(mediaType ?? string.Empty) is "Music" or "TV")
         {
@@ -830,6 +850,13 @@ public sealed partial class DisplayComposerService
             _ => [new DisplayShelfDto("results", "Results", null, catalog, null)],
         };
 
+        if (lane == "listen" && profileId is { } listener && _similarSongs is not null)
+        {
+            var discovery = await MusicDiscoveryAsync(laneWorks, laneJourney, catalog,
+                await _readService.LoadFavoriteWorkIdsAsync(profileId, ct), listener, shelfLimit, ct);
+            shelves = [.. shelves, .. discovery];
+        }
+
         var heroCard = string.Equals(lane, "listen", StringComparison.OrdinalIgnoreCase)
             ? shelves.SelectMany(shelf => shelf.Items).FirstOrDefault()
             : laneJourney.FirstOrDefault() is { } journeyHero
@@ -916,6 +943,11 @@ public sealed partial class DisplayComposerService
         DisplayShelfBuilder.AddShelf(shelves, "artists", "Artists", "Artist-led listening built from your library",
             BuildMusicArtistCards(works).Take(Math.Max(1, shelfLimit)).ToList(), "/listen/music?browse=artists");
 
+        if (profileId is { } listener && _similarSongs is not null)
+        {
+            shelves.AddRange(await MusicDiscoveryAsync(works, journey, catalog, favoriteWorkIds, listener, shelfLimit, ct));
+        }
+
         var heroCard = BuildMusicJourneyAlbumCards(works, journey).FirstOrDefault()
             ?? BuildMusicAlbumCards(works).FirstOrDefault()
             ?? catalog.FirstOrDefault();
@@ -929,37 +961,80 @@ public sealed partial class DisplayComposerService
             Catalog: includeCatalog ? catalog : []);
     }
 
-    private IReadOnlyList<DisplayCardDto> BuildMusicAlbumCards(IReadOnlyList<DisplayWorkRow> works) =>
-        works
-            .Where(work => !string.IsNullOrWhiteSpace(work.Album))
+    private IReadOnlyList<DisplayCardDto> BuildMusicAlbumCards(IReadOnlyList<DisplayWorkRow> works)
+    {
+        var albums = works.Where(work => !string.IsNullOrWhiteSpace(work.Album))
             .GroupBy(work => AlbumGroupKey(work), StringComparer.OrdinalIgnoreCase)
             .Select(group => group.ToList())
-            .Aggregate(new List<List<DisplayWorkRow>>(), MergeAlbumGroup)
-            .Select(group => ToMusicAlbumCard(group))
+            .ToList();
+
+        // Treat an ampersand as a guest credit only when another track explicitly names
+        // a featured artist under the same lead on this album. Preserve the displayed credit.
+        var leads = albums.SelectMany(group => group)
+            .Where(row => string.IsNullOrWhiteSpace(row.AlbumArtist) && string.IsNullOrWhiteSpace(row.ReleaseGroup)
+                && !string.Equals(row.Artist?.Trim(), LeadArtist(row.Artist), StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(row.Artist))
+            .Select(AlbumIdentity)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        string Identity(DisplayWorkRow row)
+        {
+            var identity = AlbumIdentity(row);
+            var split = row.Artist?.IndexOf(" & ", StringComparison.Ordinal) ?? -1;
+            if (string.IsNullOrWhiteSpace(row.AlbumArtist) && string.IsNullOrWhiteSpace(row.ReleaseGroup)
+                && row.Artist is { } artist && !artist.Contains(',') && split > 0)
+            {
+                var lead = $"{row.Album?.Trim()}|{artist[..split].Trim()}";
+                if (leads.Contains(lead))
+                {
+                    return lead;
+                }
+            }
+
+            return identity;
+        }
+
+        return albums.GroupBy(group => Identity(group[0]), StringComparer.OrdinalIgnoreCase)
+            .Select(group => ToMusicAlbumCard(group.SelectMany(rows => rows).ToList()))
             .Where(card => card is not null)
             .Cast<DisplayCardDto>()
             .OrderByDescending(card => card.SortTimestamp)
             .ToList();
+    }
 
-    // Songs of one album can arrive under different keys (some matched to the album work, some not yet, or credited
-    // to a featured artist). Groups that name the same album by the same lead artist are one album: one card.
-    private static List<List<DisplayWorkRow>> MergeAlbumGroup(List<List<DisplayWorkRow>> groups, List<DisplayWorkRow> next)
+    private static Func<DisplayWorkRow, bool>? MusicSearch(string? search)
     {
-        var identity = AlbumIdentity(next[0]);
-        var existing = groups.FirstOrDefault(group => string.Equals(AlbumIdentity(group[0]), identity, StringComparison.OrdinalIgnoreCase));
-        if (existing is null)
+        if (search is null || search.IndexOf(':') is not (> 0 and <= 16))
         {
-            groups.Add(next);
-        }
-        else
-        {
-            existing.AddRange(next);
+            return null;
         }
 
-        return groups;
+        var separator = search.IndexOf(':');
+        var value = search[(separator + 1)..].Trim();
+        if (value.Length == 0)
+        {
+            return null;
+        }
+
+        return search[..separator].Trim().ToLowerInvariant() switch
+        {
+            "genre" => row => Contains(row.Genre, value),
+            "mood" => row => Contains(row.MusicMood, value) || Contains(row.Vibe, value),
+            "year" => row => row.Year == value,
+            "composer" => row => Contains(row.Composer, value),
+            "label" => row => Contains(row.RecordLabel, value),
+            "release type" => row => Contains(row.ReleaseType, value),
+            "edition" => row => string.Equals(row.ReleaseId, value, StringComparison.OrdinalIgnoreCase),
+            "appearances" => row => Contains(row.Artist, value) &&
+                !string.IsNullOrWhiteSpace(row.AlbumArtist) && !Contains(row.AlbumArtist, value),
+            "primary" => row => Contains(StringHelpers.FirstNonBlank(row.AlbumArtist, row.Artist), value),
+            _ => null,
+        };
     }
 
     private static string AlbumIdentity(DisplayWorkRow work) =>
+        !string.IsNullOrWhiteSpace(work.ReleaseGroup) ? $"group|{work.ReleaseGroup}" :
+        !string.IsNullOrWhiteSpace(work.AlbumArtist) ? $"{work.Album?.Trim()}|{work.AlbumArtist.Trim()}" :
         $"{work.Album?.Trim()}|{LeadArtist(StringHelpers.FirstNonBlank(work.Artist, work.Author))}";
 
     private static string LeadArtist(string? artist)
@@ -970,7 +1045,7 @@ public sealed partial class DisplayComposerService
         }
 
         var end = artist.Length;
-        foreach (var separator in new[] { ";", ",", " feat.", " feat ", " ft.", " ft ", " featuring ", " & ", " x ", " with " })
+        foreach (var separator in new[] { ";", " feat.", " feat ", " ft.", " ft ", " featuring ", " x ", " with " })
         {
             var index = artist.IndexOf(separator, StringComparison.OrdinalIgnoreCase);
             if (index > 0 && index < end)
@@ -1177,6 +1252,25 @@ public sealed partial class DisplayComposerService
             : representative.WorkId;
         var route = $"/details/musicalbum/{albumDetailId:D}?context=listen";
         var action = new DisplayActionDto("playAlbum", "Play Album", representative.WorkId, representative.AssetId, representative.CollectionId, route);
+        var actions = new List<DisplayActionDto> { action };
+        var editions = works.Where(row => Guid.TryParse(row.ReleaseId, out _))
+            .GroupBy(row => row.ReleaseId!, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First()).OrderBy(row => row.Year).ThenBy(row => row.ReleaseId).ToList();
+        if (editions.Count > 1)
+        {
+            var rootCounts = editions.CountBy(row => row.RootWorkId == Guid.Empty ? row.WorkId : row.RootWorkId)
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
+            foreach (var edition in editions)
+            {
+                var root = edition.RootWorkId == Guid.Empty ? edition.WorkId : edition.RootWorkId;
+                var editionRoute = rootCounts[root] > 1
+                    ? $"/listen/music?browse=songs&q=edition%3A{Guid.Parse(edition.ReleaseId!):D}"
+                    : $"/details/musicalbum/{root:D}?context=listen";
+                var label = string.Join(" · ", new[] { edition.Year, edition.RecordLabel, edition.ReleaseId![..8] }
+                    .Where(value => !string.IsNullOrWhiteSpace(value)));
+                actions.Add(new DisplayActionDto("albumEdition", label, root, edition.AssetId, edition.CollectionId, editionRoute));
+            }
+        }
 
         return new DisplayCardDto(
             Id: albumDetailId,
@@ -1194,7 +1288,7 @@ public sealed partial class DisplayComposerService
             TileTextMode: "caption",
             PreviewPlacement: "smart",
             Progress: null,
-            Actions: [action],
+            Actions: actions,
             Flags: new DisplayCardFlagsDto(true, false, true, false),
             SortTimestamp: works.Max(work => work.CreatedAt))
         {

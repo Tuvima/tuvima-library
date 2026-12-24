@@ -13,6 +13,18 @@ public sealed class ProbeHdrAndSurroundTests
         return Assert.IsType<MediaProbeResult>(parser!.Invoke(null, [json, "movie.mkv"]));
     }
 
+    [Fact]
+    public void ReplayGainComesFromTheContainerOrFirstAudioStream()
+    {
+        var result = Parse("""
+            {"format":{"size":"4096","tags":{"REPLAYGAIN_TRACK_GAIN":"-6.25 dB"}},
+             "streams":[{"codec_type":"audio","codec_name":"flac","tags":{"replaygain_album_gain":"+1.50 db"}}]}
+            """);
+        Assert.Equal(-6.25, result.TrackGainDb);
+        Assert.Equal(1.5, result.AlbumGainDb);
+        Assert.Null(Parse("""{"format":{"size":"4096","tags":{"REPLAYGAIN_TRACK_GAIN":"NaN"}}}""").TrackGainDb);
+    }
+
     private static string Video(string transfer, string sideData = "") => $$"""
         {
           "format": { "duration": "60", "size": "4096" },

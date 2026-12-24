@@ -22,6 +22,13 @@
     "year", "genre",
     "apple_music_id", "apple_music_collection_id", "apple_artist_id", "musicbrainz_id", "wikidata_qid"
   ],
+  "MusicReview": [
+    "album_artist", "composer", "conductor", "disc_number", "disc_count", "disc_track_count",
+    "isrc", "musicbrainz_release_id", "musicbrainz_recording_id", "musicbrainz_release_group_id",
+    "musicbrainz_release_track_id", "musicbrainz_track_artist_ids", "musicbrainz_album_artist_ids",
+    "title_sort", "album_sort", "artist_sort", "album_artist_sort", "composer_sort",
+    "barcode", "catalog_number", "record_label", "original_date", "release_date", "compilation", "version"
+  ],
   "Comics": [
     "title", "series", "year", "publisher", "illustrator",
     "wikidata_qid"

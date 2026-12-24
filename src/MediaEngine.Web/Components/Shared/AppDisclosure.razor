@@ -1,0 +1,11 @@
+@namespace MediaEngine.Web.Components.Shared
+
+<details>
+    <summary>@Label</summary>
+    @ChildContent
+</details>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

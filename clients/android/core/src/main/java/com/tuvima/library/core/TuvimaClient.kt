@@ -211,6 +211,7 @@ class TuvimaClient(
             .put("device_name", deviceName)
             .put("device_class", deviceClass)
             .put("scope", scopes)
+            .put("request_playlist_editing", deviceClass == "mobile")
             .put("capabilities", capabilities.toJson())
         val json = requestJson("POST", endpoints.deviceAuthorizationEndpoint, body, authenticated = false)
         return PairingSession(
@@ -320,12 +321,17 @@ class TuvimaClient(
                     downloadUrl = absolute(variant.optionalString("downloadUrl")),
                     fileSizeBytes = variant.optLong("fileSizeBytes").takeIf { it > 0 },
                     profileKey = variant.optionalString("profileKey"),
+                    container = variant.optionalString("container"),
+                    sourceHash = variant.optionalString("sourceHash"),
+                    audioCodec = variant.optionalString("audioCodec"),
                     expiresAtMs = OfflineLogic.parseIsoMillis(variant.optionalString("expiresAt")),
                 )
             }.orEmpty(),
             warnings = json.optJSONArray("warnings")?.strings().orEmpty(),
             audioTracks = parseAudioTracks(json.optJSONArray("audioTracks")),
             subtitleTracks = parseSubtitleTracks(json.optJSONArray("subtitleTracks"), ::absolute),
+            trackGainDb = json.optDouble("trackGainDb").takeIf { it.isFinite() },
+            albumGainDb = json.optDouble("albumGainDb").takeIf { it.isFinite() },
             chapters = parseChapters(json.optJSONArray("chapters")),
             segments = parsePlaybackSegments(json.optJSONArray("segments")),
             sourceExtension = json.optionalString("sourceExtension")?.takeIf(String::isNotBlank),
@@ -414,6 +420,18 @@ class TuvimaClient(
 
     suspend fun heartbeat(payload: JSONObject): JSONObject =
         requestJson("POST", "/api/v1/player/heartbeat", payload)
+
+    suspend fun albumRadio(id: String): PlayQueueRequest? {
+        val batch = requestJson("POST", "/api/v1/music/radio", JSONObject().put("kind", "album").put("id", id))
+        val songs = batch.getJSONArray("items")
+        val queue = (0 until songs.length()).mapNotNull { index ->
+            val row = songs.getJSONObject(index)
+            val asset = row.optionalString("asset_id") ?: return@mapNotNull null
+            QueueTrack(asset, row.getString("title"), row.optionalString("artist"), row.optionalString("album"),
+                workId = row.getString("work_id"))
+        }
+        return PlayQueue.playAll(queue, false, "Album radio")
+    }
 
     suspend fun playerState(): JSONObject = requestJson("GET", "/api/v1/player/state")
 
@@ -796,6 +814,19 @@ class TuvimaClient(
     }
 
     fun currentProfileId(): String? = session.current()?.profileId
+
+    fun currentDeviceId(): String? = session.current()?.deviceId
+
+    fun canEditPlaylists() = session.current()?.scope?.split(' ')?.contains("playlists.write") == true
+
+    suspend fun editPlaylist(binding: ProfileBinding, action: String, draft: PlaylistDraft,
+        search: String = "", assets: List<String> = emptyList()): PlaylistDraft {
+        if (profileBinding() != binding) throw ProfileChangedException()
+        val payload = draft.request(binding.profileId, action, search, assets)
+        val response = requestJson("POST", "/api/v1/playlists/edit", payload)
+        if (profileBinding() != binding) throw ProfileChangedException()
+        return PlaylistDraft.parse(response)
+    }
 
     /** The signed-in profile plus a change counter; background work binds to this (see [SyncGuard]) and compares it later. */
     fun profileBinding(): ProfileBinding? = session.binding()

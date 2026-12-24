@@ -20,6 +20,8 @@ public partial class ListenNowPlayingBar
 {
     // The native audio element: keeping it in step with the session (source, volume, mute, rate, position, play and pause) and reading its events back.
 
+    private (Guid? Current, Guid? Next, bool IsAlbum, double? TrackGain, double? AlbumGain) _lastSound;
+
     private async Task SyncAudioAsync()
     {
         var browserStreamUrl = Playback.CurrentBrowserStreamUrl;
@@ -37,6 +39,20 @@ public partial class ListenNowPlayingBar
         }
 
         await PrepareAudioSourceAsync();
+
+        var current = Playback.IsMusicMode ? Playback.CurrentItem : null;
+        var next = current is null ? null : Playback.UpcomingQueue.FirstOrDefault();
+        var manifest = current?.Manifest;
+        var album = current?.AlbumWorkId is { } id && !Playback.ShuffleEnabled &&
+            Playback.Queue.Count > 1 && Playback.Queue.All(item => item.AlbumWorkId == id);
+        var sound = (current?.AssetId, next?.AssetId, album, manifest?.TrackGainDb, manifest?.AlbumGainDb);
+        if (sound != _lastSound || startVersionChanged)
+        {
+            await JS.InvokeVoidAsync("listenPlayback.musicSound", _audioRef, current is not null,
+                manifest?.TrackGainDb, manifest?.AlbumGainDb, album,
+                next?.AssetId is { } asset && asset != current?.AssetId ? $"/engine-stream/{asset:D}" : null);
+            _lastSound = sound;
+        }
 
         if (_lastAppliedVolume != Playback.Volume)
         {

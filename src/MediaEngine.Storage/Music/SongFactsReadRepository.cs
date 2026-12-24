@@ -18,7 +18,8 @@ public sealed record SongFacts(
     IReadOnlyList<string> Genres,
     IReadOnlyList<string> Moods,
     int? Year,
-    string? CoverUrl);
+    string? CoverUrl,
+    string? ContentHash = null);
 
 /// <summary>Reads the facts about songs for the fingerprint builder and for the lists that show similar songs and radio.</summary>
 public sealed class SongFactsReadRepository(IDatabaseConnection database)
@@ -87,7 +88,9 @@ public sealed class SongFactsReadRepository(IDatabaseConnection database)
             $"""
             SELECT w.id AS WorkId, p.id AS AlbumWorkId, COALESCE(gp.id, p.id, w.id) AS RootWorkId,
                    (SELECT ma.id FROM editions e INNER JOIN media_assets ma ON ma.edition_id = e.id
-                     WHERE e.work_id = w.id AND {VaultSql.NotVaultAsset("ma.id")} ORDER BY ma.id LIMIT 1) AS AssetId
+                     WHERE e.work_id = w.id AND {VaultSql.NotVaultAsset("ma.id")} ORDER BY ma.id LIMIT 1) AS AssetId,
+                   (SELECT ma.content_hash FROM editions e INNER JOIN media_assets ma ON ma.edition_id = e.id
+                     WHERE e.work_id = w.id AND {VaultSql.NotVaultAsset("ma.id")} ORDER BY ma.id LIMIT 1) AS ContentHash
             FROM works w
             LEFT JOIN works p ON p.id = w.parent_work_id
             LEFT JOIN works gp ON gp.id = p.parent_work_id
@@ -192,7 +195,8 @@ public sealed class SongFactsReadRepository(IDatabaseConnection database)
             Array(MetadataFieldConstants.Genre),
             moods,
             ParseYear(YearKeys.Select(Scalar)),
-            cover);
+            cover,
+            row.ContentHash);
     }
 
     /// <summary>The first four-digit year (1000 to 2999) found in the given texts, or null.</summary>
@@ -221,5 +225,6 @@ public sealed class SongFactsReadRepository(IDatabaseConnection database)
         public Guid? AlbumWorkId { get; init; }
         public Guid RootWorkId { get; init; }
         public Guid? AssetId { get; init; }
+        public string? ContentHash { get; init; }
     }
 }
