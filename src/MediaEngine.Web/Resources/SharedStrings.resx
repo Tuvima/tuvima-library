@@ -19416,6 +19416,30 @@
   <data name="WorldManual_None" xml:space="preserve"><value>No visible path found within six steps.</value></data>
   <data name="DraftWorld_Settings" xml:space="preserve"><value>World enrichment</value></data>
   <data name="DraftWorld_Only" xml:space="preserve"><value>Simulated drafts · Only you. No external request or actual charge.</value></data>
+  <data name="WorldCheck_Device" xml:space="preserve"><value>This computer</value></data>
+  <data name="WorldCheck_Lan" xml:space="preserve"><value>Another computer on your local network</value></data>
+  <data name="WorldCheck_Hosted" xml:space="preserve"><value>Hosted simulation</value></data>
+  <data name="WorldCheck_Ready" xml:space="preserve"><value>Ready for World drafts</value></data>
+  <data name="WorldCheck_Check" xml:space="preserve"><value>Check required</value></data>
+  <data name="WorldCheck_Unsupported" xml:space="preserve"><value>Insufficient model context</value></data>
+  <data name="WorldCheck_Passed" xml:space="preserve"><value>Sample passed. Model qualification is unchanged.</value></data>
+  <data name="WorldCheck_Capabilities" xml:space="preserve"><value>World drafts · Simulated connections</value></data>
+  <data name="WorldCheck_Test" xml:space="preserve"><value>Run sample</value></data>
+  <data name="WorldCheck_Probe" xml:space="preserve"><value>Use the invented statement “Ari protects Pip.” No Library information or live model is used.</value></data>
+  <data name="WorldCheck_Inspect" xml:space="preserve"><value>Model compatibility</value></data>
+  <data name="WorldCheck_Context" xml:space="preserve"><value>{0} context tokens · Structured connections v2</value></data>
+  <data name="WorldCheck_Evidence" xml:space="preserve"><value>No eligible statements for this selection. Nothing was sent. Try a different scope or add a connection manually.</value></data>
+  <data name="WorldCheck_Model" xml:space="preserve"><value>This connection cannot draft Worlds. Check compatibility in Connections or choose another model.</value></data>
+  <data name="WorldCheck_Busy" xml:space="preserve"><value>Another draft is running. Wait for it to finish, then review your request.</value></data>
+  <data name="WorldCheck_Unknown" xml:space="preserve"><value>Delivery is uncertain. Library will not resend this request. Check the result before starting a new draft.</value></data>
+  <data name="WorldCheck_Invalid" xml:space="preserve"><value>Library could not validate the response. No connections were saved.</value></data>
+  <data name="WorldCheck_Expired" xml:space="preserve"><value>This preview expired or its source changed. Review a new preview before sending.</value></data>
+  <data name="WorldCheck_Acknowledge" xml:space="preserve"><value>Close unresolved attempt</value></data>
+  <data name="WorldCheck_Refresh" xml:space="preserve"><value>Check status</value></data>
+  <data name="WorldCheck_Once" xml:space="preserve"><value>AI connection for this request</value></data>
+  <data name="WorldCheck_CancelNote" xml:space="preserve"><value>Cancel stops waiting and discards late results. Processing may already have started.</value></data>
+  <data name="WorldCheck_ReviewAgain" xml:space="preserve"><value>Review a new preview</value></data>
+  <data name="WorldCheck_LanNotice" xml:space="preserve"><value>This selection requires permission to send the statements to another computer. This simulation sends nothing externally.</value></data>
   <data name="DraftWorld_Allow" xml:space="preserve"><value>Allow personal drafts</value></data>
   <data name="DraftWorld_Connection" xml:space="preserve"><value>AI connection</value></data>
   <data name="DraftWorld_Default" xml:space="preserve"><value>Use default · {0}</value></data>

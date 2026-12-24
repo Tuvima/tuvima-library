@@ -1,0 +1,4 @@
+.world-compatibility { display:grid; gap:1rem; margin-block:1rem; }
+.world-compatibility .ai-row { padding-bottom:.75rem; border-bottom:1px solid var(--tl-border-default); }
+.world-compatibility p { margin:.4rem 0; }
+.world-compatibility summary { cursor:pointer; padding-block:.6rem; }

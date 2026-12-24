@@ -49,7 +49,7 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
                 WorldDraftView result = command.Action switch
                 {
                     "Read" => new("Ready", Routes: [], Default: "builtin"),
-                    "Preview" => new("Preview", "quote", Default: "builtin", Routes: [], Preview: "Synthetic claims", Ceiling: _ceiling, Remaining: 4_720_000),
+                    "Preview" => new("Preview", "quote", Default: "builtin", Routes: [], Route: new("LM Studio", "LM Studio", "Lan", "simulated-text"), Statements: ["Iria protects Ember."], Preview: "Synthetic claims", Ceiling: _ceiling, Remaining: 4_720_000),
                     "Send" => new("Review", "draft", Rows: [new(0, "Iria", "individual", "Protects", "Protects", "Ember", "dragon", "Scene one", null, false, [])]),
                     "Accept" => new("Saved", Receipt: Guid.NewGuid()),
                     _ => throw new InvalidOperationException()
@@ -205,6 +205,9 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         Assert.Equal(ceiling > 0, details.TextContent.Contains("4.720000", StringComparison.Ordinal));
         var preview = panel.Find(".draft-summary").TextContent;
         Assert.Contains("Selected statements", preview, StringComparison.Ordinal);
+        Assert.Contains("Iria protects Ember.", preview, StringComparison.Ordinal);
+        Assert.Contains("Another computer on your local network", panel.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Synthetic claims", preview, StringComparison.Ordinal);
         Assert.Contains(summary, preview, StringComparison.Ordinal);
         Assert.DoesNotContain(_draftCalls, x => x.Action == "Send");
         Click("Approve and simulate");

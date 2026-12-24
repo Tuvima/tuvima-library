@@ -1,5 +1,8 @@
 .draft-panel,.draft-claim { display:grid; gap:.75rem; min-width:0; grid-template-columns:minmax(0,1fr); }
 .draft-claim { padding:1rem; border:1px solid var(--tl-border-default); border-radius:var(--tl-radius-lg); }
+.draft-summary blockquote { margin:.25rem 0; padding:.25rem .8rem; border-inline-start:3px solid var(--tl-border-default); }
+.draft-panel progress { width:100%; height:.4rem; }
+@media (prefers-reduced-motion:reduce) { .draft-panel progress { display:none; } }
 .draft-summary { display:grid; gap:.5rem; }
 .draft-panel pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .draft-panel summary { padding:.75rem 0; cursor:pointer; }
