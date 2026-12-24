@@ -52,9 +52,15 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
             LEFT JOIN user_states s ON s.asset_id=a.id AND s.user_id=@owner
             WHERE (w.id=@title OR a.id=@title) AND w.media_type IN ('Books','Movies')
               AND w.ownership='Owned' AND w.is_catalog_only=0 AND a.status='Normal'
-              AND a.is_orphaned=0 AND a.library_id IS NOT NULL
-            ORDER BY EXISTS (SELECT 1 FROM private_world_changes c
-                    WHERE c.profile_id=@owner AND c.work_id=w.id AND c.asset_id=a.id) DESC, a.id LIMIT 1
+              AND a.is_orphaned=0 AND a.library_id IS NOT NULL AND a.rendition_purpose='Original'
+              AND (a.id=@title OR a.id=(
+                    SELECT c.asset_id FROM private_world_changes c
+                    WHERE c.profile_id=@owner AND c.work_id=w.id ORDER BY revision DESC LIMIT 1)
+                  OR NOT EXISTS (
+                    SELECT 1 FROM editions other JOIN media_assets candidate ON candidate.edition_id=other.id
+                    WHERE other.work_id=w.id AND candidate.id<>a.id AND candidate.rendition_purpose='Original'
+                      AND candidate.status='Normal' AND candidate.is_orphaned=0))
+            LIMIT 1
             """, new { title, owner });
 
     public IReadOnlyList<WorldChange> Read(WorldFile file, Guid owner) =>
@@ -82,10 +88,12 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
                 INSERT INTO private_world_changes
                 (profile_id,work_id,asset_id,source_hash,guide_id,operation_id,request_hash,revision,accepted_at,
                  reverses,character_id,craft_id,character_name,craft_name,craft_type,crew_role,citation,reveal_pct)
-                SELECT @owner,@Work,@Asset,@Hash,@Guide,@Operation,@Fingerprint,@Revision,@Accepted,
+                SELECT @owner,@Work,@Asset,@Hash,@Guide,@Operation,@Fingerprint,
+                       1+(SELECT coalesce(max(revision),0) FROM private_world_changes
+                          WHERE profile_id=@owner AND work_id=@Work),@Accepted,
                        @Reverses,@Character,@Craft,@Person,@Vessel,@Kind,@Role,@Citation,@Reveal
                 WHERE @Revision=1+(SELECT coalesce(max(revision),0) FROM private_world_changes
-                                   WHERE profile_id=@owner AND work_id=@Work)
+                                   WHERE profile_id=@owner AND work_id=@Work AND asset_id=@Asset)
                 """, new
             {
                 owner,

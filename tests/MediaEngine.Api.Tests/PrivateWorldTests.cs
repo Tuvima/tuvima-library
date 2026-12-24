@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Dapper;
-using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Services;
 using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Storage;
@@ -16,12 +16,12 @@ public sealed class PrivateWorldTests
     private readonly Guid _library = Guid.NewGuid();
     private StoryAccount Scope => new(_owner, _library, _work, _work);
     private PrivateWorld Read(WorldFile file, params WorldChange[] rows) =>
-        PrivateWorldEndpoints.Prepare(Scope, file, rows, null, DateTimeOffset.UtcNow, out _);
+        PrivateWorldService.Prepare(Scope, file, rows, null, DateTimeOffset.UtcNow, out _);
     private static CrewEdit Example(string version) => new(version, Guid.NewGuid(), Name: "James Holden",
         Vessel: "Canterbury", Type: "spacecraft", Role: "executive_officer", Reference: "Chapter one",
         Confirmed: true, Introduction: true);
     private PrivateWorld Save(WorldFile file, WorldChange[] rows, CrewEdit edit, out WorldChange? row) =>
-        PrivateWorldEndpoints.Prepare(Scope, file, rows, edit, DateTimeOffset.UtcNow, out row);
+        PrivateWorldService.Prepare(Scope, file, rows, edit, DateTimeOffset.UtcNow, out row);
 
     [Theory]
     [InlineData("Books")]

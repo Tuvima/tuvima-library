@@ -5,7 +5,6 @@
 @using MediaEngine.Web.Services.Ui
 @using MediaEngine.Web.Services.Theming
 @using MediaEngine.Web.Services.Editing
-@inject IEngineApiClient Api
 @inject IServiceProvider Services
 @implements IDisposable
 
@@ -83,9 +82,7 @@
                             <AppCheckbox Label="Safe from the beginning" @bind-Value="_intro" />
                             @if (!_intro)
                             {
-                                <label>Show at this file’s progress (%)
-                                    <input type="number" min="1" max="100" @bind="_reveal" />
-                                </label>
+                                <AppNumericField Label="Show at this file’s progress (%)" Min="1" Max="100" Value="@(_reveal ?? 0)" ValueChanged="@(v => _reveal = v)" />
                             }
                             <AppCheckbox Label="I checked both entries and the source" @bind-Value="_checked" />
                             <div>
@@ -152,9 +149,11 @@
     private IEnumerable<WorldLink> People => _view!.Links.Where(x => x.Type == "individual").DistinctBy(x => x.From);
     private IEnumerable<WorldLink> Craft => _view!.Links.Where(x => x.Type != "individual").DistinctBy(x => x.From);
 
+    private IEngineApiClient Api => Services.GetRequiredService<IEngineApiClient>();
     private EditorHost? _host;
     protected override async Task OnInitializedAsync()
     {
+        if (Services.GetService<IEngineApiClient>() == null) return;
         _host = Services.GetService<EditorHost>();
         if (!Author && _host != null) _host.PrivateWorldChanged += Refresh;
         _view = await Api.ReadWorldAsync(TitleId);
