@@ -35,7 +35,10 @@ public sealed class PlaybackInspectionWriter(
     ILogger<PlaybackInspectionWriter> logger)
 {
     private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
-    { ".mp3", ".m4a", ".m4b", ".aac", ".flac", ".ogg", ".wav", ".mp4", ".m4v", ".mkv", ".webm", ".avi", ".wma", ".opus", ".mov" };
+    { ".mp3", ".m4a", ".m4b", ".aac", ".flac", ".ape", ".wv", ".ogg", ".wav", ".mp4", ".m4v", ".mkv", ".webm", ".avi", ".wma", ".opus", ".mov" };
+
+    private static readonly HashSet<string> AudioExtensions = new(StringComparer.OrdinalIgnoreCase)
+    { ".mp3", ".m4a", ".m4b", ".aac", ".flac", ".ape", ".wv", ".ogg", ".wav", ".wma", ".opus" };
 
     /// <summary>
     /// Records the file's technical facts. A missing tool is a state, not an error: the file is held and the outcome is
@@ -48,10 +51,44 @@ public sealed class PlaybackInspectionWriter(
         {
             return PlaybackInspectionOutcome.NotApplicable;
         }
-        if (await repository.GetInspectionMetadataAsync(asset.Id, asset.ContentHash, ct) is not null)
+        var audio = AudioExtensions.Contains(Path.GetExtension(asset.FilePathRoot));
+        var cached = await repository.GetInspectionMetadataAsync(asset.Id, asset.ContentHash, ct);
+        if (cached is not null)
         {
-            await holds.DeleteAsync(asset.Id, ct);
-            return PlaybackInspectionOutcome.AlreadyInspected;
+            if (!audio || !ffmpeg.IsAvailable)
+            {
+                await holds.DeleteAsync(asset.Id, ct);
+                return PlaybackInspectionOutcome.AlreadyInspected;
+            }
+
+            // CUE sidecars can change independently of the audio hash. Reuse embedded facts,
+            // replacing only chapter lists derived from the previous sidecar.
+            try
+            {
+                using var document = JsonDocument.Parse(cached);
+                if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                    document.RootElement.TryGetProperty("AudioInspectionVersion", out var version) &&
+                    version.ValueKind == JsonValueKind.Number && version.TryGetInt32(out var number) && number == 1 &&
+                    document.RootElement.Deserialize<MediaProbeResult>() is { } previous)
+                {
+                    var fromCue = document.RootElement.TryGetProperty("ChaptersFromCue", out var marker)
+                        && marker.ValueKind == JsonValueKind.True;
+                    var embedded = fromCue ? previous with { Chapters = [] } : previous;
+                    var refreshed = await CueSidecar.WithTracksAsync(asset.FilePathRoot, embedded, ct);
+                    if (refreshed.Chapters.SequenceEqual(previous.Chapters))
+                    {
+                        await holds.DeleteAsync(asset.Id, ct);
+                        return PlaybackInspectionOutcome.AlreadyInspected;
+                    }
+
+                    await StoreAsync(asset, refreshed, audio, !ReferenceEquals(embedded, refreshed), ct);
+                    return PlaybackInspectionOutcome.Inspected;
+                }
+            }
+            catch (JsonException)
+            {
+                // Rebuild a damaged cache entry from the source.
+            }
         }
         if (!ffmpeg.IsAvailable)
         {
@@ -76,10 +113,23 @@ public sealed class PlaybackInspectionWriter(
             return PlaybackInspectionOutcome.Failed;
         }
 
+        var inspected = await CueSidecar.WithTracksAsync(asset.FilePathRoot, probe, ct);
+        await StoreAsync(asset, inspected, audio, !ReferenceEquals(probe, inspected), ct);
+        return PlaybackInspectionOutcome.Inspected;
+    }
+
+    private async Task StoreAsync(MediaAsset asset, MediaProbeResult probe, bool audio, bool fromCue, CancellationToken ct)
+    {
+        var metadata = JsonSerializer.SerializeToNode(probe)!.AsObject();
+        if (audio)
+        {
+            metadata["AudioInspectionVersion"] = 1;
+            metadata["ChaptersFromCue"] = fromCue;
+        }
+
         await repository.StoreInspectionAsync(asset.Id, asset.ContentHash, probe.FileSizeBytes,
             probe.Duration.TotalSeconds, Path.GetExtension(asset.FilePathRoot).TrimStart('.'),
-            JsonSerializer.Serialize(probe), ct);
+            metadata.ToJsonString(), ct);
         await holds.DeleteAsync(asset.Id, ct);
-        return PlaybackInspectionOutcome.Inspected;
     }
 }

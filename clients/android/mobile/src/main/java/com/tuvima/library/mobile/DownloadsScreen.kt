@@ -82,6 +82,9 @@ internal fun DownloadsScreen(
     var confirmRemoveAll by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var wifiOnly by remember { mutableStateOf(application.wifiOnlyDownloads()) }
+    var charging by remember { mutableStateOf(application.chargeForAudio) }
+    var gainMode by remember { mutableStateOf(application.gainMode) }
+    var audioProfile by remember { mutableStateOf(application.audioDownloadProfile) }
     var capBytes by remember { mutableStateOf(application.storageCapBytes()) }
     val now = System.currentTimeMillis()
 
@@ -143,6 +146,16 @@ internal fun DownloadsScreen(
         if (!limited) {
             item {
                 DownloadSettings(
+                    charging = charging,
+                    onCharging = {
+                        charging = it
+                        application.chargeForAudio = it
+                        offline.onNetworkChoiceChanged()
+                    },
+                    gainMode = gainMode,
+                    onGain = { gainMode = it; application.gainMode = it },
+                    audioProfile = audioProfile,
+                    onAudio = { audioProfile = it; application.audioDownloadProfile = it },
                     wifiOnly = wifiOnly,
                     capBytes = capBytes,
                     onWifiOnly = { value ->
@@ -268,6 +281,12 @@ internal fun DownloadsScreen(
 /** Wi-Fi only and the storage limit, kept on the Downloads page so a person changes them where they see what they hold. */
 @Composable
 private fun DownloadSettings(
+    charging: Boolean,
+    onCharging: (Boolean) -> Unit,
+    gainMode: String?,
+    onGain: (String) -> Unit,
+    audioProfile: String,
+    onAudio: (String) -> Unit,
     wifiOnly: Boolean,
     capBytes: Long,
     onWifiOnly: (Boolean) -> Unit,
@@ -283,6 +302,24 @@ private fun DownloadSettings(
                 Text("Wait for Wi-Fi instead of using mobile data.", style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = wifiOnly, onCheckedChange = onWifiOnly)
+        }
+        Text("Music ReplayGain · reduce loud tracks only", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Off", "Auto", "Track", "Album").forEach { label ->
+                FilterChip(selected = gainMode == label.lowercase(), onClick = { onGain(label.lowercase()) }, label = { Text(label) })
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Download audio only while charging", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Switch(checked = charging, onCheckedChange = onCharging)
+        }
+        Text("New audio downloads", style = MaterialTheme.typography.titleSmall)
+        OfflineLogic.audioChoices.forEach { choice ->
+            FilterChip(
+                selected = audioProfile == choice.key,
+                onClick = { onAudio(choice.key) },
+                label = { Text(choice.label) },
+            )
         }
         Text("Storage limit", style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -332,6 +369,7 @@ private fun DownloadRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (record.isComplete) record.deliveryFormat?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Text(DownloadsPageLogic.statusLine(record, nowMs, wifiOnly), style = MaterialTheme.typography.bodySmall)
                 if (!record.isComplete) {
                     val fraction = record.fraction()

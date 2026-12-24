@@ -88,7 +88,7 @@ public static class ClientApiEdgeEndpoints
             var form = await context.Request.ReadFormAsync(ct);
             var code = form["user_code"].ToString();
             var approved = string.Equals(form["decision"], "approve", StringComparison.Ordinal);
-            var scopes = ApprovedScopes(form["scope"], form["photos"], form["backup"]);
+            var scopes = ApprovedScopes(form["scope"], form["photos"], form["backup"], form["playlists"]);
 
             // Approving with nothing ticked would pair a device that can do nothing, so it is refused here, before the Engine
             // is asked, and the person is shown the screen again. This is the authority; the screen's warning is only a hint.
@@ -537,10 +537,10 @@ public static class ClientApiEdgeEndpoints
     /// photo item was ticked. A photo scope posted as an ordinary <c>scope</c> field is dropped, so photo access can only
     /// come from that one explicit tick.
     /// </summary>
-    internal static string[] ApprovedScopes(IEnumerable<string?> ticked, string? photosTick, string? backupTick = null)
+    internal static string[] ApprovedScopes(IEnumerable<string?> ticked, string? photosTick, string? backupTick = null, string? playlistsTick = null)
     {
         var scopes = ticked.Select(value => value?.Trim())
-            .Where(value => !string.IsNullOrWhiteSpace(value) && value != ClientApiScopes.ViewUpload && !ClientApiScopes.Photos.Contains(value, StringComparer.Ordinal))
+            .Where(value => !string.IsNullOrWhiteSpace(value) && value != ClientApiScopes.PlaylistsWrite && value != ClientApiScopes.ViewUpload && !ClientApiScopes.Photos.Contains(value, StringComparer.Ordinal))
             .Select(value => value!)
             .ToList();
         if (string.Equals(photosTick, "allow", StringComparison.Ordinal))
@@ -551,6 +551,10 @@ public static class ClientApiEdgeEndpoints
         if (string.Equals(backupTick, "allow", StringComparison.Ordinal))
         {
             scopes.Add(ClientApiScopes.ViewUpload);
+        }
+        if (string.Equals(playlistsTick, "allow", StringComparison.Ordinal))
+        {
+            scopes.Add(ClientApiScopes.PlaylistsWrite);
         }
         return [.. scopes];
     }
@@ -586,8 +590,9 @@ public static class ClientApiEdgeEndpoints
                 <form method="post">
                   <input type="hidden" name="__RequestVerificationToken" value="{html.Encode(antiforgeryToken ?? string.Empty)}">
                   <input type="hidden" name="user_code" value="{html.Encode(code)}">
-                  <ul>{string.Join(string.Empty, review.RequestedScopes.Where(scope => scope != ClientApiScopes.ViewUpload && !ClientApiScopes.Photos.Contains(scope, StringComparer.Ordinal)).Select(scope => $"<li><label><input type=checkbox name=scope value=\"{html.Encode(scope)}\" checked> {html.Encode(scope)}</label></li>"))}</ul>
+                  <ul>{string.Join(string.Empty, review.RequestedScopes.Where(scope => scope != ClientApiScopes.PlaylistsWrite && scope != ClientApiScopes.ViewUpload && !ClientApiScopes.Photos.Contains(scope, StringComparer.Ordinal)).Select(scope => $"<li><label><input type=checkbox name=scope value=\"{html.Encode(scope)}\" checked> {html.Encode(scope)}</label></li>"))}</ul>
                   {photoItem}
+                  {(review.RequestedScopes.Contains(ClientApiScopes.PlaylistsWrite) ? "<div class=photos><label><input type=checkbox name=playlists value=allow> Let this phone edit my private playlists</label><p>Adult profiles can create, reorder, change and delete their own playlists. Requires library access.</p></div>" : "")}
                   {(review.OffersBackup && review.RequestedScopes.Contains(ClientApiScopes.ViewUpload) ? "<div class=photos><label><input type=checkbox name=backup value=allow> Allow this phone to upload photos and videos</label><p>Choose the backup profile and turn on backup on your phone.</p></div>" : "")}
                   <p class="note" id="approve-hint">{html.Encode(NothingTickedMessage)} Approving with nothing ticked is refused.</p>
                   <button name="decision" value="approve" aria-describedby="approve-hint">Approve device</button>

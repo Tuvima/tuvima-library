@@ -384,6 +384,8 @@ public sealed class PlaybackCapabilitiesService
             SubtitleIssue = probe is null ? "InspectionPending"
                 : !subtitlesPreparing && probe.SubtitleStreams.Count > subtitleTracks.Count ? "ExtractionFailed" : null,
             Chapters = chapters,
+            TrackGainDb = probe?.TrackGainDb,
+            AlbumGainDb = probe?.AlbumGainDb,
             OfflineVariants = variants,
             Resume = resume,
             Segments = (await _segments.ListByAssetAsync(assetId, ct)).Select(ToSegmentDto).ToList(),

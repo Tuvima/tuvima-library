@@ -13,6 +13,14 @@ public sealed class FileWriteQueue(
     IConfigurationLoader configuration,
     ILogger<FileWriteQueue> logger) : IFileWriteQueue
 {
+    public Task<bool> TryQueueMusicReviewAsync(Guid assetId, string revision, CancellationToken ct)
+    {
+        var trigger = WriteBackConfiguration.MusicReviewPrefix + revision;
+        return revision.Length == 64 && revision.All(char.IsAsciiHexDigit) && Allowed(trigger)
+            ? intents.TryQueueMusicReviewAsync(assetId, trigger, ct)
+            : Task.FromResult(false);
+    }
+
     public Task EnqueueAssetAsync(Guid assetId, string trigger, CancellationToken ct = default) =>
         EnqueueAssetsAsync([assetId], trigger, ct);
 

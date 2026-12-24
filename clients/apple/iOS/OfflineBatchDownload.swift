@@ -12,7 +12,7 @@ extension OfflineDownloadManager {
     /// Queues many files (a season, an album, a playlist), stopping at the storage limit and the server's list limit,
     /// and says in words what began.
     func downloadBatch(_ children: [DetailChild], parentTitle: String?, showID: UUID?) -> String {
-        // A video asks for the one mobile size, audio for the audio copy.
+        let audioProfile = OfflineLogic.audioProfile(UserDefaults.standard.string(forKey: "tuvima.audioDownloadProfile"))
         func profileKey(_ child: DetailChild) -> String {
             OfflineLogic.profileKey(for: OfflineLogic.downloadKind(forEntityType: child.entityType))
         }
@@ -23,7 +23,7 @@ extension OfflineDownloadManager {
             committedBytes: usedBytes,
             capBytes: Self.capBytes,
             listedCount: records.count,
-            estimate: { OfflineBatchLogic.estimateBytes(entityType: $0.entityType) }
+            estimate: { OfflineBatchLogic.estimateBytes(entityType: $0.entityType, audioProfile: audioProfile) }
         )
         let parts = children.filter { $0.entityType == "audiobook" }.map(\.assetID)
         var started: [DetailChild] = []

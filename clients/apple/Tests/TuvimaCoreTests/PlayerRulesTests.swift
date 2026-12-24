@@ -122,6 +122,20 @@ final class PlayerRulesTests: XCTestCase {
         XCTAssertFalse(TransportRules.canPrevious(kind: .music, position: 1, hasPreviousItem: false, chapters: []))
     }
 
+    func testReplayGainDoesNotBoostOrChangeTheAlbumMix() {
+        XCTAssertEqual(TransportRules.volume(mode: "album", track: -2, album: -6.02), 0.5, accuracy: 0.001)
+        XCTAssertEqual(TransportRules.volume(mode: "album", track: -9, album: -6.02), 0.5, accuracy: 0.001)
+        XCTAssertEqual(TransportRules.volume(mode: "off", track: -9, album: -6.02), 1)
+        XCTAssertEqual(TransportRules.volume(mode: "track", track: 2, album: -6.02), 1)
+    }
+
+    func testContinuousAlbumSeeksWithinTheSourceBeforeLeavingIt() {
+        let tracks = [PlayerChapter(title: "One", startSeconds: 0), PlayerChapter(title: "Two", startSeconds: 100)]
+        XCTAssertEqual(TransportRules.next(kind: .music, position: 10, hasNextItem: true, chapters: tracks), .seek(100))
+        XCTAssertEqual(TransportRules.previous(kind: .music, position: 150, hasPreviousItem: true, chapters: tracks), .seek(100))
+        XCTAssertEqual(TransportRules.next(kind: .music, position: 150, hasNextItem: true, chapters: tracks), .nextItem)
+    }
+
     func testAudiobookPreviousAndNextGoByChapter() {
         let chapters = [PlayerChapter(title: "One", startSeconds: 0), PlayerChapter(title: "", startSeconds: 100)]
         XCTAssertEqual(TransportRules.previous(kind: .audiobook, position: 150, hasPreviousItem: false, chapters: chapters), .seek(100))
@@ -154,15 +168,32 @@ final class PlayerRulesTests: XCTestCase {
         XCTAssertEqual(queue.entries, items)
     }
 
-    func testAShuffledStartPlaysTheWholeListAndLongListsAreCut() {
+    func testMusicQueueRestoresShuffledOccurrencesAndRefusesBooks() throws {
+        let repeated = entry(.music)
+        let entries = [entry(.music), repeated, entry(.music), repeated] + (4..<1001).map { entry(.music, title: "\($0)") }
+        var queue = PlayQueue(entries)
+        queue.setShuffle(true)
+        var restored = try JSONDecoder().decode(PlayQueue.self, from: JSONEncoder().encode(queue))
+        XCTAssertEqual(restored, queue)
+        XCTAssertTrue(restored.canRestoreMusic)
+        let signed = repeated.with(title: "Track", subtitle: nil, artworkPath: "/cover?token=secret", kind: .music, showID: nil)
+        XCTAssertNil(PlayQueue([signed]).localCheckpoint.current?.artworkPath)
+        XCTAssertEqual(restored.localCheckpoint.index, restored.index)
+        restored.setShuffle(false)
+        XCTAssertEqual(restored.entries, entries)
+        XCTAssertFalse(PlayQueue([entry(.audiobook)]).canRestoreMusic)
+        XCTAssertFalse(PlayQueue().canRestoreMusic)
+    }
+
+    func testAShuffledStartKeepsTheWholeLongList() {
         var random = Counter()
-        let items = (0..<150).map { entry(.music, title: "\($0)") }
+        let items = (0..<1001).map { entry(.music, title: "\($0)") }
         let shuffled = PlayQueue(items, startIndex: 40, shuffled: true, using: &random)
         XCTAssertEqual(shuffled.index, 0)
-        XCTAssertEqual(shuffled.entries.count, PlayQueue.maximumItems)
+        XCTAssertEqual(shuffled.entries.count, items.count)
         let plain = PlayQueue(items, startIndex: 120)
         XCTAssertEqual(plain.current, items[120])
-        XCTAssertEqual(plain.entries.count, PlayQueue.maximumItems)
+        XCTAssertEqual(plain.entries.count, items.count)
     }
 
     func testQueueRowActionsAndClear() {

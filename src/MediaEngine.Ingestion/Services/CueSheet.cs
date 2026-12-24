@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace MediaEngine.Application.Music;
+namespace MediaEngine.Ingestion.Services;
 
 /// <summary>One track of a CUE sheet: where it starts in the audio file, and where it ends (null for the last track of a file, which runs to the end).</summary>
 public sealed record CueTrack(int Number, string Title, string? Performer, string FileName, double StartSeconds, double? EndSeconds)
@@ -125,7 +125,7 @@ public static class CueSheetParser
         return new CueSheet(albumTitle, albumPerformer, genre, year, files, result);
     }
 
-    internal static bool TryParseTime(string text, out double seconds)
+    public static bool TryParseTime(string text, out double seconds)
     {
         seconds = 0;
         var parts = text.Split(':');

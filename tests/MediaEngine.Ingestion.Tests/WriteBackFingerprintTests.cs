@@ -37,6 +37,7 @@ public sealed class WriteBackFingerprintTests : IDisposable
             [new AppendingTagger(readBackProvedIt)],
             _harness.Activity,
             NullLogger<WriteBackService>.Instance,
+            new MetadataClaimRepository(_harness.Db.Connection),
             libraryResolver: new LibraryFolderResolver(new OptionsMonitorStub<IngestionOptions>(_harness.Options)),
             assetHasher: _harness.Hasher,
             fileHashCache: cache);

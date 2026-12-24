@@ -11,6 +11,10 @@
    manifest for what is playing, the view asks for it ("Loading details…") instead of staying blank. The buffer and the browser's own name come from the
    browser (playback-information.js); the buffer is read once a second while the view is open. *@
 <div class="piv" data-playback-information>
+    @if (!Video && string.Equals(EffectiveManifest?.MediaType, "Music", StringComparison.OrdinalIgnoreCase))
+    {
+        <AppBrowserSound />
+    }
     @if (_sections.Count == 0)
     {
         <p class="piv__empty" role="status" data-info-empty="@(_loading ? "loading" : "none")">@(_loading ? L["PlaybackInformation_Loading"] : L["PlaybackInformation_None"])</p>

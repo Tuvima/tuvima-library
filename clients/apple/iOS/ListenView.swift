@@ -3,11 +3,20 @@ import TuvimaCore
 
 /// Listen: Songs, Albums, Artists, Audiobooks, Playlists and Favorites, as chips that wrap rather than scroll.
 struct ListenView: View {
+    @EnvironmentObject private var playback: PlaybackCoordinator
     @State private var tab = ListenTab.songs
 
     var body: some View {
         VStack(spacing: 0) {
             WrappingChips(items: ListenTab.allCases, selected: tab, label: \.rawValue) { tab = $0 }
+            if tab == .songs {
+                HStack {
+                    Button("Resume music") { Task { await playback.transferMusic(local: true) } }
+                    Spacer()
+                    Button("From Library") { Task { await playback.transferMusic() } }
+                }.frame(minHeight: 44).padding(.horizontal)
+                if let message = playback.queueNotice { Text(message).font(.caption) }
+            }
             pane.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -108,13 +117,31 @@ struct SongsPane: View {
     @StateObject private var model = SongsModel()
     @State private var text = ""
     @State private var applied = ""
+    @State private var field = "All"
     @State private var sort = SongSort.title
+
+    init(artist: String?, edition: UUID? = nil) {
+        self.artist = artist
+        if let edition {
+            _field = State(initialValue: "Edition")
+            _text = State(initialValue: edition.uuidString)
+            _applied = State(initialValue: edition.uuidString)
+        }
+    }
 
     private var source: String { artist ?? ListenLogic.songsSource }
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField(ListenLogic.searchSongs, text: $text)
+            HStack {
+                Menu {
+                    Picker("Search field", selection: $field) {
+                        ForEach(["All", "Genre", "Mood", "Year", "Composer", "Label", "Release type", "Primary", "Appearances", "Edition"], id: \.self) { Text($0) }
+                    }
+                } label: {
+                    Label(field, systemImage: "line.3.horizontal.decrease.circle")
+                }.frame(minHeight: 44).padding(.leading)
+                TextField(ListenLogic.searchSongs, text: $text)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .onSubmit { applied = text }
@@ -122,6 +149,7 @@ struct SongsPane: View {
                 .frame(minHeight: TuvimaTokens.controlHeight)
                 .background(TuvimaTokens.bgSurface, in: RoundedRectangle(cornerRadius: TuvimaTokens.controlRadius))
                 .padding(.horizontal, TuvimaTokens.pageMarginCompact)
+            }
             WrappingChips(items: SongSort.allCases, selected: sort, label: \.label) { sort = $0 }
             let count = ListenLogic.songCountText(model.total)
             if !count.isEmpty {
@@ -146,9 +174,9 @@ struct SongsPane: View {
             try? await Task.sleep(for: .milliseconds(350))
             if !Task.isCancelled { applied = text }
         }
-        .task(id: "\(sort.rawValue)|\(applied)") {
+        .task(id: "\(sort.rawValue)|\(field)|\(applied)") {
             environment.saved.ensureLoaded()
-            model.load(api: environment.api, search: applied, sort: sort, artist: artist)
+            model.load(api: environment.api, search: field == "All" || applied.isEmpty ? applied : "\(field):\(applied)", sort: sort, artist: artist)
         }
     }
 
@@ -332,8 +360,23 @@ private struct AlbumsPane: View {
                 ScrollView {
                     LazyVGrid(columns: posterColumns, spacing: 16) {
                         ForEach(model.items) { card in
-                            PosterTile(card: card, square: true)
-                                .onAppear { if card.id == model.items.suffix(6).first?.id { model.loadMore(fetch) } }
+                            VStack {
+                                PosterTile(card: card, square: true)
+                                    .onAppear { if card.id == model.items.suffix(6).first?.id { model.loadMore(fetch) } }
+                                let editions = card.actions.filter { $0.type == "albumEdition" }
+                                if !editions.isEmpty {
+                                    Menu("Editions") {
+                                        ForEach(Array(editions.enumerated()), id: \.offset) { _, action in
+                                            if let url = action.webUrl, url.contains("q=edition%3A"),
+                                               let release = UUID(uuidString: String(url.suffix(36))) {
+                                                NavigationLink(action.label) { SongsPane(artist: nil, edition: release) }
+                                            } else if let id = action.workId {
+                                                NavigationLink(action.label, value: DetailRoute(entityType: "musicAlbum", id: id))
+                                            }
+                                        }
+                                    }.frame(minHeight: 44)
+                                }
+                            }
                         }
                     }
                     .padding()
@@ -402,7 +445,8 @@ private struct FavoritesPane: View {
     @State private var state: LoadState<[DisplayCard]> = .loading
 
     var body: some View {
-        Group {
+        VStack {
+            PlaylistActions(id: PlaylistSync.favorites)
             switch state {
             case .loading:
                 ProgressView()

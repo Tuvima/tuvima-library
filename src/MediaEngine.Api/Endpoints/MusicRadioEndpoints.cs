@@ -31,15 +31,46 @@ public static class MusicRadioEndpoints
     {
         var group = app.MapGroup("/api/v1/music").WithTags("Music").RequireAuthorization(AuthPolicies.Authenticated);
 
+        group.MapGet("/songs/{workId:guid}/cue", async (
+            Guid workId,
+            [FromServices] CueSheetService sheets,
+            [FromServices] IDisplayProjectionReadService display,
+            CancellationToken ct) =>
+        {
+            var allowed = await display.LoadVisibleWorkIdsAsync(ct).ConfigureAwait(false);
+            var sheet = await sheets.ReadAsync(workId, allowed, ct).ConfigureAwait(false);
+            return sheet is null ? ApiErrors.NotFound("No track list was found.") : Results.Ok(new CueTracksResponse
+            {
+                WorkId = sheet.WorkId,
+                AssetId = sheet.AssetId,
+                AlbumTitle = sheet.AlbumTitle,
+                Year = sheet.Year,
+                Tracks = sheet.Tracks.Select(track => new CueTrackDto
+                {
+                    Number = track.Number,
+                    Title = track.Title,
+                    Artist = track.Artist,
+                    StartSeconds = track.StartSeconds,
+                    DurationSeconds = track.DurationSeconds,
+                }).ToList(),
+            });
+        })
+        .WithName("GetSongCueTracks")
+        .WithSummary("Lists the track boundaries in a one-file album without exposing file paths.")
+        .Produces<CueTracksResponse>()
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .RequireClientScope(ClientApiScopes.LibraryRead);
+
         group.MapGet("/songs/{workId:guid}/similar", async (
             Guid workId,
             int? count,
+            bool? comparisonSound,
             [FromServices] SimilarSongsService service,
             [FromServices] IDisplayProjectionReadService display,
             CancellationToken ct) =>
         {
             var allowed = await display.LoadVisibleWorkIdsAsync(ct).ConfigureAwait(false);
-            var result = await service.GetAsync(workId, count, allowed, ct).ConfigureAwait(false);
+            var result = await service.GetAsync(workId, count, allowed, ct, comparisonSound).ConfigureAwait(false);
             return result is null ? ApiErrors.NotFound("That song was not found.") : Results.Ok(ToDto(result));
         })
         .WithName("GetSimilarSongs")

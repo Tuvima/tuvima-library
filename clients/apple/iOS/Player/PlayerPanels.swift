@@ -82,12 +82,20 @@ private extension View {
 // MARK: Queue
 
 struct QueuePanel: View {
+    @State private var confirmShare = false
     @EnvironmentObject private var playback: PlaybackCoordinator
     @State private var history = false
 
     var body: some View {
         let queue = playback.playQueue
         List {
+            if queue.current?.kind == .music {
+                Button("Save to Library queue") { confirmShare = true }
+                    .confirmationDialog("Replace the queue on your other devices?", isPresented: $confirmShare) {
+                        Button("Replace Library queue") { Task { await playback.transferMusic(send: true) } }
+                    }
+                if let message = playback.queueNotice { Text(message).font(.caption) }
+            }
             Picker("List", selection: $history) {
                 Text(queue.upNextLabel).tag(false)
                 Text(QueueWords.history).tag(true)

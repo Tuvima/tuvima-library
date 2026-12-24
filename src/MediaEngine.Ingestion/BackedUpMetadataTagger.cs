@@ -59,7 +59,8 @@ public abstract class BackedUpMetadataTagger
     protected void WithBackup(
         string filePath,
         Action mutate,
-        Action<Exception> onFailure)
+        Action<Exception> onFailure,
+        Func<bool>? originalUntouched = null)
     {
         var backupPath = filePath + BackupSuffix;
         var backupCreated = false;
@@ -76,7 +77,13 @@ public abstract class BackedUpMetadataTagger
         catch (Exception ex)
         {
             onFailure(ex);
-            if (backupCreated)
+            if (backupCreated && originalUntouched?.Invoke() == true)
+            {
+                // The unpublished sibling was the only write target. Restoring it here could
+                // clobber an edit that another process made while the sibling was being checked.
+                File.Delete(backupPath);
+            }
+            else if (backupCreated)
             {
                 RestoreBackup(sourceBackupPath: backupPath, destinationOriginalPath: filePath);
             }

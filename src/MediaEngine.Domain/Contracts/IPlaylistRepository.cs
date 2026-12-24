@@ -1,5 +1,9 @@
 namespace MediaEngine.Domain.Contracts;
 
+public sealed record PersonalPlaylist(string Name, string? RuleJson, string? RuleHash, IReadOnlyList<Guid> WorkIds);
+public sealed record PersonalPlaylistResult(PersonalPlaylist? State = null, string? Revision = null,
+    bool Deleted = false, bool Conflict = false);
+
 /// <summary>What one batch add did: how many songs joined the playlist and how many were already in it.</summary>
 public sealed record PlaylistAddResult(int Added, int AlreadyThere);
 
@@ -10,6 +14,10 @@ public sealed record PlaylistAddResult(int Added, int AlreadyThere);
 /// </summary>
 public interface IPlaylistRepository
 {
+    /// <summary>Compare and apply a complete personal playlist in one transaction. A null state hides unavailable lists.</summary>
+    Task<PersonalPlaylistResult> EditPersonalAsync(Guid profileId, Guid id, string action, string? revision,
+        PersonalPlaylist? desired, IReadOnlyDictionary<Guid, string> songs, CancellationToken ct = default);
+
     /// <summary>
     /// Moves one item of a playlist to <paramref name="position"/> (1 is the top; a number past the end means the bottom) and
     /// renumbers <c>sort_order</c> to 1..N in one transaction. Returns <c>false</c> when the item is not in the playlist.

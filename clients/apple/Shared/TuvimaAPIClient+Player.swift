@@ -56,7 +56,9 @@ public struct PlayerManifest: Decodable, Sendable {
     public let audioTracks: [PlayerAudioTrack]?
     public let subtitleTracks: [PlayerSubtitleTrack]?
     public let subtitlesPreparing: Bool?
-    public let chapters: [PlayerChapter]?
+    public var trackGainDb: Double?
+    public var albumGainDb: Double?
+    public var chapters: [PlayerChapter]?
     public let segments: [PlayerSegment]?
     public let technical: Technical?
     public let playbackPath: PlaybackPath?
@@ -200,7 +202,21 @@ public extension ClientRoutes {
     }
 }
 
+private struct AlbumTrackList: Decodable {
+    let assetId: UUID
+    let tracks: [PlayerChapter]
+}
+
 public extension TuvimaAPIClient {
+    /// Older inspections may predate CUE support. Never apply another edition's track times.
+    func albumTracks(workID: UUID, assetID: UUID) async throws -> [PlayerChapter] {
+        let sheet: AlbumTrackList = try await get("/api/v1/music/songs/\(workID.uuidString)/cue", keys: .convertFromSnakeCase)
+        guard sheet.assetId == assetID, sheet.tracks.count > 1,
+              zip(sheet.tracks, sheet.tracks.dropFirst()).allSatisfy({ $0.0.startSeconds < $0.1.startSeconds })
+        else { return [] }
+        return sheet.tracks
+    }
+
     /// `delivery: "hls"` asks for the converted stream, which another device (AirPlay) can fetch by itself.
     func playerManifest(assetID: UUID, delivery: String? = nil) async throws -> PlayerManifest {
         try await get(ClientRoutes.playbackManifest(assetID, delivery: delivery))
@@ -298,5 +314,59 @@ public extension TuvimaAPIClient {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         return request
+    }
+}
+
+/// The server owns occurrence IDs. Restore by queueItemId even when the asset appears twice.
+private struct SharedMusicState: Decodable, Sendable {
+    struct Row: Decodable, Sendable {
+        let queueItemId: UUID
+        let assetId: UUID?
+        let workId: UUID
+        let title: String
+        let mediaType: String
+        let artist: String?
+        let album: String?
+    }
+    let profileId: UUID
+    let currentQueueItemId: UUID?
+    let positionSeconds: Double
+    let stateVersion: Int64
+    let queue: [Row]
+}
+
+public extension TuvimaAPIClient {
+    func receiveMusicQueue() async throws -> (PlayQueue, Double) {
+        guard let owner = profileBinding else { throw TuvimaClientError.notPaired }
+        let state: SharedMusicState = try await get("/api/v1/player/state")
+        guard owner == profileBinding, state.profileId == owner.profileID,
+              let index = state.queue.firstIndex(where: { $0.queueItemId == state.currentQueueItemId }),
+              state.queue.allSatisfy({ $0.mediaType.lowercased() == "music" && $0.assetId != nil })
+        else { throw TuvimaClientError.noPlayableDelivery }
+        let entries = state.queue.compactMap { row -> PlaybackQueueEntry? in
+            guard let asset = row.assetId else { return nil }
+            return PlaybackQueueEntry(assetID: asset, title: row.title, subtitle: row.artist, kind: .music,
+                                      workID: row.workId, artist: row.artist, album: row.album)
+        }
+        return (PlayQueue(entries, startIndex: index), max(0, state.positionSeconds))
+    }
+
+    func shareMusicQueue(_ queue: PlayQueue, seconds: Double) async throws {
+        guard let owner = profileBinding, queue.canRestoreMusic, seconds.isFinite else {
+            throw TuvimaClientError.noPlayableDelivery
+        }
+        let before: SharedMusicState = try await get("/api/v1/player/state")
+        guard before.profileId == owner.profileID, profileBinding == owner else { throw TuvimaClientError.profileChanged }
+        let items = try queue.entries.enumerated().map { i, entry -> [String: Any] in
+            guard let work = entry.workID else { throw TuvimaClientError.noPlayableDelivery }
+            return ["workId": work.uuidString, "assetId": entry.assetID.uuidString,
+                    "positionSeconds": i == queue.index ? max(0, seconds) : 0]
+        }
+        let result: SharedMusicState = try await post("/api/v1/player/queue/replace", json: [
+            "profileId": owner.profileID.uuidString, "client": "ios", "items": items, "startIndex": queue.index, "expectedStateVersion": before.stateVersion
+        ])
+        guard profileBinding == owner, result.profileId == owner.profileID, result.queue.count == items.count else {
+            throw TuvimaClientError.noPlayableDelivery
+        }
     }
 }

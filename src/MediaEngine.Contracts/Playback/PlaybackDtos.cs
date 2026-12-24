@@ -31,6 +31,10 @@ public sealed record PlaybackManifestDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SubtitleIssue { get; init; }
     public IReadOnlyList<PlaybackChapterDto> Chapters { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? TrackGainDb { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? AlbumGainDb { get; init; }
     public IReadOnlyList<OfflineVariantDto> OfflineVariants { get; init; } = [];
     public PlaybackResumeDto? Resume { get; init; }
     public IReadOnlyList<PlaybackSegmentDto> Segments { get; init; } = [];

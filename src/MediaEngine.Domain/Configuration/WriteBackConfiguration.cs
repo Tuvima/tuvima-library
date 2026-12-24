@@ -71,6 +71,9 @@ public sealed class WriteBackConfiguration
     public TimeSpan RunInterval =>
         TimeSpan.FromMinutes(Math.Clamp(RunIntervalMinutes, MinRunIntervalMinutes, MaxRunIntervalMinutes));
 
+    /// <summary>The suffix identifies the approved file and tag snapshot. It carries no paths or values.</summary>
+    public const string MusicReviewPrefix = "music_review/";
+
     /// <summary>
     /// Whether a change made for <paramref name="trigger"/> may be written into a file. The one place that maps a trigger to its
     /// switch: queueing a write and writing it both ask here. The <c>config_change</c> trigger is the automatic re-tag sweep and
@@ -80,6 +83,7 @@ public sealed class WriteBackConfiguration
     {
         "auto_match" => WriteOnAutoMatch,
         "manual_override" => WriteOnManualOverride,
+        _ when trigger.StartsWith(MusicReviewPrefix, StringComparison.Ordinal) => WriteOnManualOverride,
         "universe_enrichment" => WriteOnUniverseEnrichment,
         "config_change" => WriteOnAutoMatch,
         _ => true,

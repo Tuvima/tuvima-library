@@ -56,8 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// Playlists on the phone (spec native-apps WP19): the Listen section's Playlists tab and one playlist's page. Read only: playlists are made,
-// renamed and changed on the Dashboard, and the Engine alone decides which songs a profile may see (a Kids limit applies).
+// The Engine controls song visibility. Playlist editing requires separate pairing consent.
 
 /** The profile's playlists read a page at a time, with each tile's cover taken lazily from the first songs' covers (the list has no artwork). */
 @Stable
@@ -131,6 +130,14 @@ internal class PlaylistsController(private val client: TuvimaClient, private val
 @Composable
 internal fun PlaylistsPane(client: TuvimaClient, openPlaylist: (Playlist) -> Unit) {
     val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize()) {
+        PlaylistActions(client) {}
+        androidx.compose.runtime.key(playlistRevision) { PlaylistGrid(client, openPlaylist, scope) }
+    }
+}
+
+@Composable
+private fun PlaylistGrid(client: TuvimaClient, openPlaylist: (Playlist) -> Unit, scope: CoroutineScope) {
     val controller = remember(client) { PlaylistsController(client, scope) }
     val online by rememberIsOnline()
     LaunchedEffect(controller) { controller.loadMore() }
@@ -307,7 +314,9 @@ internal fun PlaylistScreen(
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val controller = remember(client, playlistId) { PlaylistSongsController(client, scope, playlistId) }
+    var refresh by remember(playlistId) { mutableStateOf(0) }
+    var title by remember(playlistId) { mutableStateOf(name) }
+    val controller = remember(client, playlistId, refresh) { PlaylistSongsController(client, scope, playlistId) }
     val online by rememberIsOnline()
     val held = LocalDownloadedAssets.current
     // Online every song with a file plays; offline only the downloaded ones do (null means no restriction).
@@ -321,7 +330,7 @@ internal fun PlaylistScreen(
     val downloadable = remember(songs.size, controller.complete) { PlaylistsLogic.downloadChildren(songs.toList()) }
 
     fun playFrom(pressed: PlaylistSong?) {
-        val request = PlaylistsLogic.playFrom(songs.toList(), pressed, name, playable)
+        val request = PlaylistsLogic.playFrom(songs.toList(), pressed, title, playable)
         if (request == null) {
             note = if (online) PlaylistsLogic.NO_FILE else PlaylistsLogic.OFFLINE_NOTHING_HELD
         } else {
@@ -333,7 +342,13 @@ internal fun PlaylistScreen(
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, modifier = Modifier.heightIn(min = TuvimaTokens.tapTarget)) { Text("Back") }
-            Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        }
+        PlaylistActions(client, playlistId) { saved ->
+            if (saved.deleted) onBack() else if (saved.id.equals(playlistId, true)) {
+                title = saved.name
+                refresh++
+            } else onBack()
         }
         val line = PlaylistsLogic.headerLine(controller.total, songs.toList(), controller.complete, smart)
         if (line.isNotEmpty()) {
@@ -348,7 +363,7 @@ internal fun PlaylistScreen(
                 Button(onClick = { playFrom(null) }, modifier = Modifier.heightIn(min = TuvimaTokens.tapTarget)) { Text(PlaylistsLogic.PLAY_LABEL) }
                 OutlinedButton(
                     onClick = {
-                        val request = PlaylistsLogic.shuffled(songs.toList(), name, playable, kotlin.random.Random.Default)
+                        val request = PlaylistsLogic.shuffled(songs.toList(), title, playable, kotlin.random.Random.Default)
                         if (request == null) {
                             note = if (online) PlaylistsLogic.NO_FILE else PlaylistsLogic.OFFLINE_NOTHING_HELD
                         } else {
@@ -364,7 +379,7 @@ internal fun PlaylistScreen(
                             note = "Starting the downloads…"
                             scope.launch {
                                 // Queuing writes one record per file to disk, so it is done off the main thread.
-                                val outcome = withContext(Dispatchers.IO) { application.offline.enqueueBatch(name, null, downloadable) }
+                                val outcome = withContext(Dispatchers.IO) { application.offline.enqueueBatch(title, null, downloadable) }
                                 note = if (outcome.notPaired) {
                                     enqueueMessage(EnqueueResult.NotPaired)
                                 } else {

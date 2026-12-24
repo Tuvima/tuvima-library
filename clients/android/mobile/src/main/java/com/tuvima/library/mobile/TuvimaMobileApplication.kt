@@ -92,6 +92,26 @@ class TuvimaMobileApplication : Application() {
     fun storageCapBytes(): Long =
         getSharedPreferences("tuvima_mobile", MODE_PRIVATE).getLong("storage_cap_bytes", StorageCap.DEFAULT_BYTES)
 
+    var chargeForAudio: Boolean
+        get() = getSharedPreferences("tuvima_mobile", MODE_PRIVATE).getBoolean("audio_charging", false)
+        set(value) {
+            getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putBoolean("audio_charging", value).apply()
+        }
+
+    var gainMode: String?
+        get() = getSharedPreferences("tuvima_mobile", MODE_PRIVATE).getString("music_gain", "off")
+        set(value) {
+            getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putString("music_gain", value).apply()
+        }
+
+    var audioDownloadProfile: String
+        get() = com.tuvima.library.core.OfflineLogic.audioProfile(
+            getSharedPreferences("tuvima_mobile", MODE_PRIVATE).getString("downloads_audio", null),
+        )
+        set(value) {
+            getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putString("downloads_audio", value).apply()
+        }
+
     fun setStorageCapBytes(bytes: Long) {
         getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putLong("storage_cap_bytes", bytes).apply()
     }
@@ -102,6 +122,35 @@ class TuvimaMobileApplication : Application() {
 
     fun setWifiOnlyDownloads(value: Boolean) {
         getSharedPreferences("tuvima_mobile", MODE_PRIVATE).edit().putBoolean("downloads_wifi_only", value).apply()
+    }
+
+    // The service runs in this process. Pass a single-use token across Binder, never a large playlist.
+    private data class PendingQueue(
+        val token: String,
+        val binding: com.tuvima.library.core.ProfileBinding?,
+        val request: com.tuvima.library.core.PlayQueueRequest,
+    )
+    private var pendingQueue: PendingQueue? = null
+    @Volatile internal var queueGeneration = 0L
+        private set
+
+    @Synchronized internal fun stopFillingQueue() {
+        pendingQueue = null
+        queueGeneration++
+    }
+
+    @Synchronized internal fun offerQueue(request: com.tuvima.library.core.PlayQueueRequest): String {
+        val token = java.util.UUID.randomUUID().toString()
+        // A pending request must not truncate the playing queue or its checkpoint.
+        pendingQueue = PendingQueue(token, client?.profileBinding(), request)
+        return token
+    }
+
+    @Synchronized internal fun takeQueue(token: String?): com.tuvima.library.core.PlayQueueRequest? {
+        val pending = pendingQueue ?: return null
+        if (token != pending.token) return null
+        pendingQueue = null
+        return pending.request.takeIf { pending.binding != null && pending.binding == client?.profileBinding() }
     }
 
     /** Offline downloads: the queue, the local files and the reports back to the Engine. */

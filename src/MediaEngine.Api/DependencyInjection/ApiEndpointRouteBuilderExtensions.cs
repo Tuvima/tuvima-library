@@ -87,6 +87,7 @@ public static class ApiEndpointRouteBuilderExtensions
         app.MapDisplayGridPreferenceEndpoints();
         app.MapDisplayLanePreferenceEndpoints();
         app.MapCollectionClientEndpoints();
+        app.MapClientPlaylistEditEndpoints();
         app.MapDetailEndpoints();
         app.MapExtrasEndpoints();
         app.MapSupportingFileEndpoints();

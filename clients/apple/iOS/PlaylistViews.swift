@@ -1,9 +1,20 @@
 import SwiftUI
 import TuvimaCore
 
-/// Listen's Playlists tab: the profile's own playlists as tiles, pinned first. Playlists are made and changed on the
-/// Dashboard; the app only plays and downloads them.
+/// Listen's Playlists tab shows the profile's own playlists, pinned first.
 struct PlaylistsPane: View {
+    @State private var refresh = UUID()
+
+    var body: some View {
+        VStack {
+            PlaylistActions()
+            PlaylistGrid().id(refresh)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .personalPlaylistChanged)) { _ in refresh = UUID() }
+    }
+}
+
+private struct PlaylistGrid: View {
     @EnvironmentObject private var environment: AppEnvironment
     @StateObject private var model = CursorListModel<Playlist>()
     @StateObject private var connection = ConnectivityWatch()
@@ -157,6 +168,7 @@ struct PlaylistView: View {
 private struct PlaylistPage: View {
     @EnvironmentObject private var environment: AppEnvironment
     @EnvironmentObject private var playback: PlaybackCoordinator
+    @Environment(\.dismiss) private var dismiss
     let route: PlaylistRoute
     @ObservedObject var downloads: OfflineDownloadManager
     @StateObject private var model = PlaylistSongsModel()
@@ -168,6 +180,7 @@ private struct PlaylistPage: View {
         // Online every song with a file plays; offline only the downloaded ones (nil means no restriction).
         let playable: Set<UUID>? = connection.isOnline ? nil : held
         VStack(spacing: 0) {
+            PlaylistActions(id: route.id) { dismiss() }
             header(held: held, playable: playable)
             content(held: held, playable: playable).frame(maxWidth: .infinity, maxHeight: .infinity)
         }

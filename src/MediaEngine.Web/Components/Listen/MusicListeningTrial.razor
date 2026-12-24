@@ -1,0 +1,98 @@
+@namespace MediaEngine.Web.Components.Listen
+@using MediaEngine.Contracts.Music
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.Playback
+@inject IEngineApiClient Api
+@inject PlaybackSessionController Playback
+@inject IStringLocalizer<SharedStrings> L
+
+@if (_trial is null)
+{
+    <AppButton Label="@L["SoundTrial_Start"].Value" ButtonStyle="AppButtonStyle.Outlined" OnClick="Start" Disabled="_busy" />
+    @if (_unavailable)
+    {
+        <p role="status">@L["SoundTrial_Unavailable"]</p>
+    }
+}
+else
+{
+    <p>@L["SoundTrial_Explain"]</p>
+    <AppButton Label="@L["SoundTrial_PlayA"].Value" OnClick="@(() => Play(true))" Disabled="_busy" />
+    <AppButton Label="@L["SoundTrial_PlayB"].Value" OnClick="@(() => Play(false))" Disabled="_busy" />
+    @if (_vote is not null)
+    {
+        <p role="status">@_vote</p>
+    }
+    else if (_heardA && _heardB)
+    {
+        <AppButton Label="@L["SoundTrial_PreferA"].Value" OnClick="@(() => Vote(true))" Disabled="_busy" />
+        <AppButton Label="@L["SoundTrial_PreferB"].Value" OnClick="@(() => Vote(false))" Disabled="_busy" />
+        <AppButton Label="@L["SoundTrial_Tie"].Value" OnClick="@(() => Vote(null))" Disabled="_busy" />
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid WorkId { get; set; }
+    [Parameter] public EventCallback<bool> ComparingChanged { get; set; }
+    private sealed record Trial(List<MusicSongDto> A, List<MusicSongDto> B, bool SoundFirst);
+    private Trial? _trial;
+    private bool _busy;
+    private bool _unavailable;
+    private bool _heardA;
+    private bool _heardB;
+    private string? _vote;
+
+    private async Task Start()
+    {
+        _busy = true;
+        try
+        {
+            var tags = await Api.GetListeningTrialAsync(WorkId, false);
+            var sound = await Api.GetListeningTrialAsync(WorkId, true);
+            if (tags is not { Items.Count: > 0 } || sound is not { TagsOnly: false, Items.Count: > 0 })
+            {
+                _unavailable = true;
+                return;
+            }
+            var length = Math.Min(tags.Items.Count, sound.Items.Count);
+            var left = tags.Items.Take(length).ToList();
+            var right = sound.Items.Take(length).ToList();
+            if (left.Select(item => item.WorkId).SequenceEqual(right.Select(item => item.WorkId)))
+            {
+                _unavailable = true;
+                return;
+            }
+            _trial = Random.Shared.Next(2) == 0 ? new Trial(left, right, false) : new Trial(right, left, true);
+            await ComparingChanged.InvokeAsync(true);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Play(bool first)
+    {
+        _busy = true;
+        try
+        {
+            var songs = first ? _trial!.A : _trial!.B;
+            await Playback.ReplaceQueueItemsAsync(songs.Select(MusicRadioSession.ToQueueItem), 0,
+                L[first ? "SoundTrial_PlayA" : "SoundTrial_PlayB"].Value, shuffle: false);
+            _heardA |= first;
+            _heardB |= !first;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Vote(bool? first)
+    {
+        _vote = L[first is null ? "SoundTrial_TieResult"
+            : first == _trial!.SoundFirst ? "SoundTrial_SoundResult" : "SoundTrial_TagResult"].Value;
+        await ComparingChanged.InvokeAsync(false);
+    }
+}

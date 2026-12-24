@@ -642,6 +642,8 @@ public sealed class FFmpegService : IFFmpegService
                 return null;
             }
 
+            var trackGain = ReadGain(Tag("REPLAYGAIN_TRACK_GAIN"));
+            var albumGain = ReadGain(Tag("REPLAYGAIN_ALBUM_GAIN"));
             var captureText = Tag("com.apple.quicktime.creationdate") ?? Tag("creation_time");
             var capturedAt = DateTimeOffset.TryParse(
                 captureText,
@@ -700,6 +702,8 @@ public sealed class FFmpegService : IFFmpegService
                         if (stream.TryGetProperty("tags", out var audioTags))
                         {
                             audioLanguage = TryReadLanguage(audioTags);
+                            trackGain ??= ReadGain(TryReadTag(audioTags, "REPLAYGAIN_TRACK_GAIN"));
+                            albumGain ??= ReadGain(TryReadTag(audioTags, "REPLAYGAIN_ALBUM_GAIN"));
                         }
                         if (stream.TryGetProperty("bit_rate", out var br) &&
                             int.TryParse(br.GetString(), out var brv))
@@ -877,6 +881,8 @@ public sealed class FFmpegService : IFFmpegService
                 IsLivePhoto = string.Equals(Tag("com.apple.quicktime.live-photo.auto"), "1", StringComparison.OrdinalIgnoreCase),
                 AudioStreams = audioStreams,
                 AudioLanguage = audioLanguage,
+                TrackGainDb = trackGain,
+                AlbumGainDb = albumGain,
                 AudioCodec = audioCodec,
                 AudioBitrate = bitrate,
                 SampleRate = sampleRate,
@@ -1117,6 +1123,23 @@ public sealed class FFmpegService : IFFmpegService
         }
 
         return null;
+    }
+
+    private static double? ReadGain(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var text = value.Trim();
+        if (text.EndsWith("dB", StringComparison.OrdinalIgnoreCase))
+        {
+            text = text[..^2].TrimEnd();
+        }
+
+        return double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+            out var gain) && gain is >= -60 and <= 60 ? gain : null;
     }
 
     private static string? TryReadTag(JsonElement tags, string key)

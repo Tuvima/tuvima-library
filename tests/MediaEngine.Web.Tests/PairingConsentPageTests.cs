@@ -22,6 +22,13 @@ public sealed class PairingConsentPageTests
     private static readonly string[] PhotoScopes = ["view.personal.read", "view.originals.read", "view.galleries.read"];
 
     [Fact]
+    public void PlaylistsRequireSeparateConsent()
+    {
+        Assert.DoesNotContain("playlists.write", ClientApiEdgeEndpoints.ApprovedScopes(["playlists.write"], null));
+        Assert.Contains("playlists.write", ClientApiEdgeEndpoints.ApprovedScopes(["library.read"], null, playlistsTick: "allow"));
+    }
+
+    [Fact]
     public void CameraUploadRequiresItsOwnTick()
     {
         Assert.DoesNotContain("view.upload", ClientApiEdgeEndpoints.ApprovedScopes([" view.upload ", "view.upload"], "allow"));

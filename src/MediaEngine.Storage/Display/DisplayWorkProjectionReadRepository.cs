@@ -564,6 +564,13 @@ public static class DisplayWorkProjectionReadRepository
                  LIMIT 1)
                 """),
             From("Album", workRootAsset, "album"),
+            From("Composer", workRootAsset, "composer"),
+            From("MusicMood", workRootAsset, "mood"),
+            From("RecordLabel", workRootAsset, "record_label", "label", "publisher"),
+            From("ReleaseType", workRootAsset, "release_type", "album_type", "musicbrainz_album_type"),
+            From("ReleaseGroup", workRootAsset, "musicbrainz_release_group_id"),
+            From("ReleaseId", workRootAsset, "musicbrainz_release_id"),
+            From("AlbumArtist", workRootAsset, "album_artist"),
             Column("Year", r => MediaDateSql.DisplayOriginalYearFromPivots(
                 "MediaType",
                 r.Year,

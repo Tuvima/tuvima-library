@@ -1,0 +1,23 @@
+@namespace MediaEngine.Web.Components.Shared
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="sound" data-music-sound data-unknown="@L["MusicSound_Unknown"].Value"
+         data-unavailable="@L["MusicSound_Error"].Value">
+    <h3 class="sound-heading">@L["MusicSound_Title"]</h3>
+    <label>@L["MusicSound_Gain"]
+        <select data-music-mode>
+            <option value="off">@L["MusicSound_Off"]</option>
+            <option value="auto">@L["MusicSound_Auto"]</option>
+            <option value="album">@L["MusicSound_Album"]</option>
+            <option value="track">@L["MusicSound_Track"]</option>
+        </select>
+    </label>
+    @foreach (var band in new[] { ("Bass", L["MusicSound_Bass"].Value), ("Middle", L["MusicSound_Middle"].Value), ("Treble", L["MusicSound_Treble"].Value) })
+    {
+        <label class="sound-row">@band.Item2
+            <input type="range" min="-6" max="6" step="1" value="0" data-music-band="@band.Item1" />
+        </label>
+    }
+    <AppButton Label="@L["MusicSound_Reset"].Value" data-music-reset="true" />
+    <p role="status" data-music-status>@L["MusicSound_Unknown"]</p>
+</section>

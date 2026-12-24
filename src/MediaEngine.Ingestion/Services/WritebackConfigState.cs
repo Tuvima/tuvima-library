@@ -165,11 +165,12 @@ public sealed class WritebackConfigState : IDisposable
     /// SHA-256 of: <c>{taggerVersion}|{sortedField1,sortedField2,…}</c>.
     /// The tagger version is the manually-bumped <c>public const int Version</c>
     /// constant on whichever tagger handles this media type. Bumping that
-    /// constant rotates the hash for every file of that type.
+    /// constant rotates the hash for every file of that type. Audio uses the
+    /// version applicable to the enabled fields to avoid an unsolicited sweep.
     /// </summary>
     private static string ComputeSliceHash(string mediaType, IReadOnlyList<string> slice)
     {
-        var version = TaggerVersionFor(mediaType);
+        var version = TaggerVersionFor(mediaType, slice);
         var sorted = slice.OrderBy(f => f, StringComparer.Ordinal).ToArray();
         var payload = $"{version}|{string.Join(",", sorted)}";
 
@@ -184,13 +185,12 @@ public sealed class WritebackConfigState : IDisposable
     /// Hard-coded — there are only four taggers, and the mapping is the same
     /// shape as the file-format → tagger mapping that the runtime uses today.
     /// </summary>
-    private static int TaggerVersionFor(string mediaType) => mediaType switch
+    private static int TaggerVersionFor(string mediaType, IReadOnlyList<string> slice) => mediaType switch
     {
         "Movies" => VideoMetadataTagger.Version,
         "Videos" => VideoMetadataTagger.Version,
         "TV" => VideoMetadataTagger.Version,
-        "Music" => AudioMetadataTagger.Version,
-        "Audiobooks" => AudioMetadataTagger.Version,
+        "Music" or "Audiobooks" => AudioMetadataTagger.WritebackVersion(slice),
         "Books" => EpubMetadataTagger.Version,
         "Comics" => ComicMetadataTagger.Version,
         _ => 0,

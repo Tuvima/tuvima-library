@@ -2,6 +2,16 @@ using System.Text.Json.Serialization;
 
 namespace MediaEngine.Contracts.Collections;
 
+/// <summary>UTF-8 M3U or M3U8 file bytes, encoded as base64 by the JSON serializer.</summary>
+public sealed record PlaylistM3uImportRequest(
+    [property: JsonPropertyName("content")] byte[]? Content);
+
+public sealed record PlaylistM3uImportResponse(
+    [property: JsonPropertyName("added")] int Added,
+    [property: JsonPropertyName("already_there")] int AlreadyThere,
+    [property: JsonPropertyName("repeated")] int Repeated,
+    [property: JsonPropertyName("unresolved_lines")] List<int> UnresolvedLines);
+
 public sealed class CollectionItemDto
 {
     [JsonPropertyName("id")]
