@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Private World drafts · Library design review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101115;color:#f1f2f5;font:15px/1.48 "Segoe UI",system-ui,sans-serif;color-scheme:dark;--edge:#33363f;--muted:#b9bcc9;--accent:#bba5ff;--panel:#1b1c22}button,select,input,textarea{font:inherit;color:inherit}button,select,textarea,input[type=text],input[type=number]{background:#21232b;border:1px solid #484c59;border-radius:9px;padding:9px 14px;min-height:44px;cursor:pointer;font-weight:550;max-width:100%}button:hover:not(:disabled),select:hover{background:#30313c;border-color:#9985d9}button:disabled{opacity:.5;cursor:default}input,textarea{accent-color:#8556ed}input[type=checkbox]{width:19px;height:19px;flex:none}textarea,input[type=text]{width:100%;cursor:text}button.main{background:#7644d5;border-color:#885fe1;color:white}button.main:hover:not(:disabled){background:#8654ef}button.link{padding:4px 8px;background:none;border:0;color:var(--accent)}:focus-visible{outline:3px solid #c0a2ff;outline-offset:3px}h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:-.55px}h2{font-size:20px}h3{font-size:16px}small,.muted,summary{color:var(--muted)}small{font-size:13px}b,strong{font-weight:650}label{display:grid;gap:6px;font-size:14px;font-weight:550}a{color:var(--accent)}.row,.bar,header,footer,.tabs,.pair,.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row>*{min-width:0}.bar,header{justify-content:space-between}.stack{display:grid;gap:16px}.grow{flex:1;min-width:0}.tools{background:#242333;padding:11px 3vw;gap:10px;border-bottom:1px solid #433c5a}.tools b{letter-spacing:1.4px;font-size:11px;color:#d5c8ff}.tools select{font-size:14px;min-height:40px;padding:6px 10px}.tools button{font-size:14px;min-height:40px}.brand{font-size:20px;font-weight:750;letter-spacing:-.75px}.brand i{color:var(--accent);font-style:normal}.nav{padding:15px 4vw;border-bottom:1px solid #292a31;gap:30px;color:var(--muted);font-weight:550}.nav strong{color:white}.nav small{margin-left:auto}.layout{display:grid;grid-template-columns:215px 1fr;max-width:1250px;margin:36px auto;padding:0 3vw;gap:44px}aside{display:grid;gap:3px;align-content:start;color:var(--muted)}aside div{padding:12px 15px}aside .active{background:#312843;border-radius:9px;color:#e2d4ff}.tabs{gap:24px;padding-bottom:10px;border-bottom:1px solid var(--edge);color:var(--muted)}.tabs strong{color:white;border-bottom:3px solid #a077ff;padding:12px 0;margin-bottom:-11px}.scene{padding:24px 16px 40px;background:radial-gradient(ellipse at 50% 15%,#292534 0%,#111217 65%);min-height:calc(100svh - 135px)}article{margin:auto;max-width:768px;background:var(--panel);border:1px solid #393b45;border-radius:10px;box-shadow:0 15px 42px #0005;overflow:hidden}header{border-bottom:1px solid var(--edge);padding:10px 18px}header button.link{font-size:24px;color:var(--muted);width:44px}section{padding:20px 28px;overflow-wrap:anywhere}footer{justify-content:flex-end;padding:16px 24px;border-top:1px solid var(--edge)}.well{background:#22242c;border:1px solid var(--edge);border-radius:12px;padding:17px}.rule{border-top:1px solid var(--edge);padding-top:16px}.accent{color:var(--accent)}.ok{color:#92dabc}.warn{color:#ffce93}.pair{flex-wrap:nowrap;gap:15px}.art{display:grid;place-items:center;width:54px;height:54px;border-radius:12px;background-color:#392c56;color:#dfd1ff;font-size:22px;font-weight:650;flex:none}.face{border-radius:50%}.i,.d,.p,.o{background-image:url(glass-vale-study.png);background-size:200%}.d{background-position:100% 0}.p{background-position:0 100%}.o{background-position:100% 100%}.line{margin:-12px 0;padding:10px 0 10px 39px;border-left:2px solid #9173cc;margin-left:26px;color:#cfbcff;font-weight:600}.tag{font-size:12px;background:#332b46;color:#deccff;border-radius:20px;padding:5px 10px}.check{display:flex;align-items:center;gap:10px;min-height:44px}.checks{display:grid;gap:2px}.choice{width:100%;text-align:left;padding:14px}.choice.active{border-color:#ae8cef;background:#302841}summary{cursor:pointer;min-height:40px;padding:8px 0;font-weight:600}details p,details pre{padding:9px 0}pre{font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}.track{height:5px;background:#383945;border-radius:6px}.track div{height:100%;background:#a977ff;border-radius:6px}.foot{max-width:768px;margin:15px auto;color:#a7a9b8;font-size:13px}.hero{margin:80px auto;max-width:720px;padding:25px}.switch{appearance:none;cursor:pointer!important;position:relative;border-radius:30px;background:#535766;width:46px!important;height:26px!important}.switch:checked{background:#8051e0}.switch:after{content:"";position:absolute;left:4px;top:4px;background:white;width:18px;height:18px;border-radius:100%}.switch:checked:after{left:24px}main{min-width:0}h1:focus,h2:focus{outline:0}
+@media(max-width:720px){.nav{gap:12px;font-size:13px}.nav .wide,.wide,aside{display:none}.tools{padding:10px;display:grid;grid-template-columns:minmax(0,1fr) auto}.tools select{width:100%;min-width:0}.tools b{grid-column:1/-1}.tools select:first-of-type{grid-column:1/-1}.scene{padding:0;background:var(--panel)}article{border:none;border-radius:0;box-shadow:none}section{padding:18px}footer{padding:16px;gap:8px}footer button{width:100%}footer .main{order:-1}.foot{padding:15px;margin:0}.layout{display:block;margin:20px 0;padding:0 16px}.tabs{gap:12px;font-size:13px}.well{padding:13px}h1{font-size:22px}.nav small{font-size:12px}.bar select{width:100%}.brand{font-size:17px}.pair{gap:10px}.line{padding-left:30px}.row{gap:9px}.hero{margin:0}}
+</style>
+<body>
+<div class="tools" role="navigation" aria-label="Design review controls">
+<b>DESIGN REVIEW · SIMULATED</b>
+<select id="story" aria-label="Example title"></select>
+<select id="step" aria-label="Screen"></select>
+<button onclick="reset()">Reset</button>
+</div>
+<div id="screen"></div>
+<script>
+const stories=[
+['Books','Read','Leviathan Wakes','EPUB · Novel','James Holden','Individual','Executive officer aboard','Canterbury','Spacecraft','The Canterbury','Chapter 1','A departure time','Crew · executive officer'],
+['Movies','Watch','Ferrari','Film · 2023','Enzo Ferrari','Character in the film','Member of','Scuderia Ferrari','Organization','Scuderia','Approved character guide','A historical appointment','Member'],
+['Movies','Watch','The Shawshank Redemption','Film · 1994','Andy Dufresne','Character','Lives in','Shawshank State Penitentiary','Place','Shawshank','Setting reference','An escape date','Home to'],
+['Audiobooks','Listen','The Glass Vale','Recording · Narrated edition','Iria','Individual','Protects','Ember','Dragon','The red dragon','Verified chapter reference','A transformation','Protected by'],
+['TV Shows','Watch','The Expanse','TV adaptation · Selected episode','Naomi Nagata','Character','Crew member of','Rocinante','Spacecraft','The Roci','Episode guide','A fact from the novels','Crew'],
+['Comics','Read','Spider-Man','Comic · Earth-616','Peter Parker','Character','Lives in','New York City','Place','New York','Issue setting guide','A film appearance','Home to'],
+['Music','Listen','The Crossing','Story album · Track 2','The crossing','Event','Takes place at','Glass Vale','Valley','The valley','Approved album guide','An exact event time','Event'],
+['Music','Listen','Piano Studies','Album · Track 1','','','','','','','Track listing','','']
+]
+const steps=['Settings','Empty World','Existing World','Request preview','Generation','Review suggestions','Resolve identity','Accepted World']
+const $=id=>document.getElementById(id)
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const button=(label,action,style='',disabled=false)=>'<button class="'+style+'" '+(disabled?'disabled':'')+' onclick="'+esc(action)+'">'+label+'</button>'
+const opts=(values,v)=>values.map((x,i)=>'<option value="'+i+'" '+(i===v?'selected':'')+'>'+x+'</option>').join('')
+const hint=s=>'<p class="muted">'+s+'</p>'
+const routes=['Use Library default · My Unsloth Server','Built-in AI','OpenAI','Claude','Gemini','Unavailable model']
+let idx=0,n=1,on=false,route=0,empty=false,matched=false,editing=false,custom='',accepted=false,dismissed=false,paused=false,closed=false,phase=0,delay=0,types=[true,true,false,false],notice='',selected=false
+$('story').innerHTML=opts(stories.map(x=>x[0]+' · '+x[2]),0)
+$('step').innerHTML=opts(steps.map((x,i)=>(i+1)+'  '+x),0)
+$('story').onchange=()=>{idx=+$('story').value;go(n)}
+$('step').onchange=()=>go(+$('step').value)
+function reset(){idx=0;route=0;on=false;go(1)}
+function go(k){unlocked=false;undo=selectedBack=false;empty=k===2;matched=k===8;accepted=k===8;selected=editing=dismissed=paused=closed=false;custom='';phase=delay=0;types=[true,true,false,false];notice='';on=k>1;if(k>4&&route===5)route=0;nav(k)}
+function nav(k){n=k;closed=false;history.replaceState(null,'','#'+['','settings','empty','existing','preview','generation','review','identity','accepted'][n]+'-'+idx);draw();document.querySelector('h1,h2')?.focus();scrollTo(0,0)}
+function changeRoute(v){route=+v;draw()}
+function send(){unlocked=false;phase=0;delay=0;custom='';editing=selected=selectedBack=false;matched=false;dismissed=false;notice='';nav(5)}
+function decide(v){matched=true;notice=v?'A separate identity will be created when you accept.':'Existing entry selected. No merge or rename.';selected=v;nav(6)}
+function edit(){custom=$('replacement').value.trim();editing=false;notice='Changed by you · Check the evidence before accepting.';draw()}
+function draw(){
+$('step').value=n-1;$('story').value=idx
+const [lib,lane,title,edition,a,ak,verb,b,bk,alias,ref,unsupported,inverse]=stories[idx]
+const none=!a,cloud=route>=2&&route<=4,blocked=route===5,where=cloud?'Hosted':route===0?'Local network':'This server',dest=route?routes[route]:'My Unsloth Server'
+const art=(name,kind,which)=>'<div class="pair"><span aria-hidden="true" class="art '+(which===0?'face ':'')+(idx===3&&(!which||name===b)?(which===0?'i':'d'):'')+'">'+(idx===3&&(!which||name===b)?'':esc(name[0]||''))+'</span><div><strong>'+esc(name)+'</strong><br><small>'+esc(kind)+'</small></div></div>'
+const target=custom||(selected||n===6&&!matched&&!empty&&types[0]?alias:b)
+const fact=(back=false)=>'<div class="stack">'+(back?art(target,bk,1):art(a,ak,0))+'<div class="line">'+(back?inverse:verb)+'</div>'+(back?art(a,ak,0):art(target,bk,1))+'</div>'
+const chooser='<label>AI connection<select onchange="changeRoute(this.value)">'+opts(routes,route)+'</select></label>'
+const heading='<div><small>Just this title · Only me</small><h1 tabindex="-1">'+title+'</h1><small>'+edition+'</small></div>'
+const source='<details><summary>How we know</summary><p>'+ref+' · '+edition+'</p>'+hint(''+esc(a)+' · '+esc(verb)+' · '+esc(b)+'. Sample evidence for this edition only. This reference does not establish a reveal time.')+'</details>'
+const ai=button('Draft missing details',"notice='';nav(4)",'main')
+const manual=button('Add connection',"notice='The existing manual editor stays available. This study covers drafting only.';draw()")
+const label=['','Settings','Build world','Build world','Draft missing details','Creating suggestions','Review suggestions','Match an entry','Explore world'][n]
+let html='<div class="row nav"><strong class="brand"><i>tuvima</i> Library</strong><span class="wide">Home</span><span class="wide">For Me</span><span class="wide">Read</span><span class="wide">Watch</span><span class="wide">Listen</span><span class="wide">Collections</span><small>'+(n===1?'Settings':lane+' / '+lib)+'</small></div>'
+let body='',actions=''
+if(n===1){
+html+='<div class="layout"><aside><div>General</div><div class="active">Libraries</div><div>Profiles</div><div>Connections</div><div>AI</div><div>Activity</div></aside><main class="stack"><small>Libraries　/　'+lane+'　/　'+lib+'</small><h1 tabindex="-1">'+lib+'</h1><div class="tabs"><span>Folders</span><span>File handling</span><span>Activity</span><strong>Lookup</strong></div><h2>World enrichment</h2><div class="bar"><div class="grow"><strong>Allow personal drafts</strong>'+hint('Only you can request and review these suggestions. Nothing runs in the background.')+'</div><label class="check">'+(on?'On':'Off')+'<input type="checkbox" aria-label="Allow personal drafts" class="switch" '+(on?'checked':'')+' onchange="on=this.checked;draw()"></label></div>'+(on?chooser+'<small>'+where+' · '+(blocked?'This model cannot create World drafts.':'Uses your own connection and limits.')+'</small><details><summary>Privacy and limits</summary>'+hint('Connections manages credentials. AI manages your default, hardware and spending limits. Each request needs your approval.')+'</details>':'')+'<div class="row rule">'+button('Open '+title,'empty=true;nav(2)','main')+'</div></main></div>'
+}else if(closed){
+html+='<div class="hero stack">'+heading+hint(paused?'Your private draft is still here.':'Your place in Library stays the same.')+'<div class="row">'+button(accepted?'Explore world':paused?'Review suggestions':'Build world','nav(accepted?8:paused?6:empty?2:3)','main')+'</div></div>'
+}else{
+if(n===2||n===3){
+empty=n===2
+body=empty||none?'<div class="well stack"><h2>Start a private guide</h2>'+hint('Connect two entries and add a reference. Your files and shared titles stay the same.')+'</div>':'<div class="bar"><h2>Your entries</h2><small>2 entries</small></div>'+art(a,ak,0)+'<div class="rule">'+art(b,bk,1)+'</div>'+hint('No connection between these entries yet.')
+if(!on)body+=hint('Personal drafts are off for '+lib+'.')+button('Open Lookup','nav(1)','link')
+if(paused)body+='<div class="well">Unfinished private draft '+button('Resume','nav(6)','link')+'</div>'
+actions=manual+(on&&!paused?ai:'')
+}
+if(n===4){
+const scope=['Missing entries','Connections','Short descriptions','Events and timeline']
+const available=!blocked&&types.some(Boolean)
+body='<h2>What needs attention?</h2><div class="checks">'+scope.map((t,i)=>'<label class="check"><input type="checkbox" '+(types[i]?'checked':'')+(i>=2?' disabled':'')+' onchange="types['+i+']=this.checked;draw()">'+t+'</label>').join('')+'</div><small>Descriptions and timeline need separate evidence and editor support.</small>'+chooser
+if(blocked)body+='<div class="well warn">This model has not passed the World draft check. Choose another connection or continue manually.</div>'
+else{
+const payload={work:'work1',version:'continuity1',language:'en',request:scope.filter((_,i)=>types[i]),evidence:[{id:'s1',source:ref,statement:none?'Track titles only. No narrative claims.':a+' · '+verb+' · '+b+' ('+bk+')'}]}
+body+='<div class="well stack"><div class="bar"><strong>'+dest+'</strong><span class="tag">'+where+'</span></div>'+hint(cloud?'The selected source statements will leave your server for '+dest+'.':'Only selected statements go to '+(route===0?'your local server.':'the built-in model.'))+(cloud?'<div class="bar"><span>Maximum for this request</span><strong>$0.03</strong></div><div class="bar"><span>Monthly allowance left</span><strong>$4.72</strong></div><small>Illustrative amounts · Your account</small>':'<strong class="ok">No hosted API charge</strong>')+'<details><summary>Review information being sent</summary><small>Illustrative request content · No files, private notes, progress or images</small><pre>'+esc(JSON.stringify(payload,null,2))+'</pre></details></div>'
+}
+actions=button('Back','nav(empty?2:3)')+button(cloud?'Approve and send':'Create draft','send()','main',!available)
+}
+if(n===5){
+const stages=['Checking permissions','Preparing selected evidence','Waiting for the model','Checking sources and matches']
+const outcome=['Normal response','No supporting evidence','Connection unavailable','Receipt delayed','Invalid response']
+body='<div class="bar"><strong>'+dest+'</strong><small>'+where+'</small></div><div class="track"><div style="width:'+((phase+1)*25)+'%"></div></div>'
+if(phase<4){
+body+=stages.map((s,i)=>'<div class="'+(i<phase?'ok':i===phase?'accent':'muted')+'">'+(i<phase?'✓　':i===phase?'●　':'○　')+s+'</div>').join('')+'<small>Review controls · Advance the simulation manually</small><label>Simulated response<select onchange="delay=+this.value;draw()">'+opts(outcome,delay)+'</select></label>'
+actions=button('Cancel',"notice=phase<2?'Cancelled before sending.':'Cancelled. A delivered request may still count toward usage.';nav(empty?2:3)")+button('Advance simulation','phase++;draw()','main')
+}else{
+const msg=['Draft ready','No supported suggestions','Connection unavailable','Waiting for a usage receipt','Unable to read this response']
+const reason=['Check the proposed change before saving.','This source does not establish a story connection.','Library did not switch providers. You can keep editing manually.','No automatic retry. Any reserved allowance stays on hold until the receipt is reconciled.','No partial changes were saved. Review the connection before trying again.']
+const result=blocked?2:none&&!delay?1:delay
+body+='<h2>'+msg[result]+'</h2>'+hint(reason[result])
+actions=result?button('Return to editor','nav(empty?2:3)'):button('Review suggestions','nav(6)','main')
+}}
+if(n>=6&&none){
+body='<h2>No supported suggestions</h2>'+hint('A track list does not establish characters, events or places. Nothing changed.')
+actions=button('Return to editor','nav(2)')
+}else if(n===6){
+paused=true
+const needMatch=!matched&&!empty&&types[0]&&types[1]
+const entryOnly=types[0]&&!types[1]
+body='<div class="bar"><h2>'+(dismissed?'No pending suggestions':needMatch?'Check one match':'1 suggestion')+'</h2><small>'+dest+' · Private draft</small></div>'
+if(!dismissed){
+body+='<div class="well stack">'+(entryOnly?art(alias,bk,1):fact())+'<small>'+(entryOnly?'Possible new entry':empty?'Creates both entries and one connection together.':selected?'Creates a separate entry and one connection.':'Reuses existing entries if confirmed.')+'</small>'+source+'</div>'
+if(needMatch)body+=button('Is “'+alias+'” the same as “'+b+'”?','nav(7)','choice active')
+if(!types[0]&&empty)body+='<p class="warn">This guide has no entries to connect. Include missing entries in a new request.</p>'
+else if(entryOnly)body+=hint('An entry without a supported connection stays a draft in this first release.')
+else if(editing)body+='<label>Separate entry name<input type="text" id="replacement" maxlength="80" value="'+esc(target)+'"></label>'+hint('A different identity needs a new evidence check. This rehearsal only previews wording.')+button('Review edit','edit()')
+else body+='<label>Visibility<select onchange="unlocked=this.value===\'later\';draw()"><option value="now">Safe from the beginning</option><option value="later" '+(unlocked?'selected':'')+'>Show after 65% of this file</option></select></label><small>'+ (unlocked?'This example is at 72%. Rewinding below 65% hides the connection.':'Sample introduction cleared independently of the AI. You can choose a later position.')+'</small>'
+body+='<details><summary>Excluded from this draft · 1</summary>'+hint(unsupported+' is not established by the selected source. No change is available.')+'</details>'
+}
+if(dismissed){body+=hint('No accepted entries changed.');actions=button('Undo dismissal','dismissed=false;draw()')+button('Done','paused=false;nav(empty?2:3)','main')}
+else actions=button('Later','nav(empty?2:3)')+button('Dismiss','dismissed=true;draw()')+(!entryOnly?button('Edit','editing=!editing;draw()'):'')+(needMatch?button('Resolve match','nav(7)','main'):button('Accept for me','accepted=true;paused=false;notice="Saved for you.";nav(8)','main',editing||entryOnly||!types[0]&&empty||!!custom&&custom!==b&&custom!==alias))
+if(custom&&custom!==b&&custom!==alias)body+=hint('The name changed. Supply supporting evidence in the manual editor or restore the original name to continue.')+button('Restore name','custom="";draw()','link')
+}
+else if(n===7){
+body='<h2>Is this the same entry?</h2>'+hint('Compare within '+edition+'. Names alone cannot confirm a match.')+'<div class="well stack"><small>Already in your guide</small>'+art(b,bk,1)+'<div class="rule"><small>Suggested name</small></div>'+art(alias,bk,1)+source+'</div>'+hint(idx===5?'Earth-616 only. Film characters stay separate.':idx===1?'The portrayal stays separate from the actor and the historical person.':'Using an existing entry preserves its name, artwork and history.')
+actions=button('Decide later','nav(6)')+button('Keep separate','decide(true)')+button('Use existing entry','decide(false)','main')
+}
+else if(n===8){
+body='<div class="bar"><h2>Connections</h2><span class="tag">Only me</span></div>'+fact(selectedBack)+'<div class="row">'+button('Open '+esc(selectedBack?a:target),'selectedBack=!selectedBack;draw()','link')+'</div>'+source+'<details class="rule"><summary>History · Active changes</summary><div class="stack"><small>Suggested by '+dest+' · '+(custom?'Edited and accepted by you':'Accepted by you')+'</small>'+button('Undo this connection','undo=true;draw()')+'</div></details>'
+if(unlocked)body+='<small>Visible after 65% of this file · Current position 72%</small>'
+if(undo)body+='<div class="well stack"><strong>Undo this connection?</strong>'+hint('Remove only this acceptance. Independent references stay.')+'<div class="row">'+button('Back','undo=false;draw()')+button('Confirm undo','accepted=false;undo=false;notice="Undone. Your previous guide is restored.";nav(empty?2:3)','main')+'</div></div>'
+actions=button('Close','closed=true;draw()')
+}
+html+='<div class="scene"><article><header><h2 tabindex="-1">'+label+'</h2>'+button('×','closePanel()','link')+'</header><section class="stack">'+heading+(notice?'<p role="status" class="ok">'+esc(notice)+'</p>':'')+body+'</section><footer>'+actions+'</footer></article></div>'
+}
+$('screen').innerHTML=html+'<div class="foot">Design study · Sample evidence only. No network calls, charges or saved changes. Use the two selectors to compare any title and screen.</div>'
+document.querySelector('header button')?.setAttribute('aria-label','Close')
+}
+let selectedBack=false,undo=false,unlocked=false
+function closePanel(){if(n===5&&phase<4){notice='Simulation paused. No request was sent.';nav(empty?2:3);return}closed=true;draw()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&n!==1&&!closed)closePanel()})
+function load(){const [key,v]=location.hash.slice(1).split('-');idx=stories[+v]?+v:0;go(['','settings','empty','existing','preview','generation','review','identity','accepted'].indexOf(key)>0?['','settings','empty','existing','preview','generation','review','identity','accepted'].indexOf(key):1)}
+window.onhashchange=load;load()
+</script></body></html>
