@@ -9850,6 +9850,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncAnchorD
   MatchedWords: System.Int32 | nullability=not-null | accessors=get,init
   WordCheck: System.UInt32 | nullability=not-null | accessors=get,init
   IsSentence: System.Boolean | nullability=not-null | accessors=get,init
+  ContextBefore: System.Int32 | nullability=not-null | accessors=get,init
+  ContextCheck: System.UInt32? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncMatchDto
   BookId: System.Guid | nullability=not-null | accessors=get,init

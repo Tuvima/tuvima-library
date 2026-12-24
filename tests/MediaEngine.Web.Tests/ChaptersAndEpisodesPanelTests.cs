@@ -61,6 +61,37 @@ public sealed class ChaptersAndEpisodesPanelTests : AsyncBunitContext
         Assert.Null(ReadingSyncTransfer.Estimate([match, end with { Anchor = end.Anchor with { StartMs = 1000 } }], 60));
     }
 
+    [Fact]
+    public void PausedListenerCanRefineAnExistingPassageWithoutMovingPlayback()
+    {
+        var shown = Book() with { IsPlaying = false };
+        var audio = shown.Queue[0].AssetId!.Value;
+        var at = (long)(shown.CurrentTimeSeconds * 1000);
+        var broad = new ReadingSyncMatchDto(Guid.NewGuid(), audio, Guid.NewGuid(), new(1, 10, 35, at - 6000, at + 1000, 26, 123));
+        var sentence = broad with { Anchor = new(1, 22, 30, at - 1200, at + 500, 9, 456) { IsSentence = true } };
+        var checks = new List<long>();
+        Services.AddSingleton(new ReadingSyncTransfer());
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncMatchesAsync),
+                _ => Task.FromResult<ReadingSyncMatchDto[]>(checks.Count < 2 ? [broad] : [broad, sentence]));
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncTargetAsync),
+                _ => Task.FromResult(new ReadingSyncTargetDto(broad.BookId, false)));
+            stub.SetHandler(nameof(IEngineApiClient.CheckReadingSyncAsync), args =>
+            {
+                checks.Add(Assert.IsType<long>(args![2]));
+                return Task.FromResult(true);
+            });
+        }));
+        var sink = new RecordingPlaybackSink();
+        var cut = Render<ChaptersPanel>(p => p.Add(x => x.Snapshot, shown).Add(x => x.Commands, sink));
+        cut.FindAll("button").Single(b => b.TextContent.Contains("Find a closer match")).Click();
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Find a closer match", cut.Markup));
+        Assert.Contains("Continue reading", cut.Markup);
+        Assert.Equal([at, at - 8000], checks);
+        Assert.Empty(sink.Commands);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

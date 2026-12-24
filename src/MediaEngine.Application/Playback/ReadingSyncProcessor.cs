@@ -66,7 +66,7 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
             var seconds = (job.StartMs / 1000d).ToString("F3", CultureInfo.InvariantCulture);
             var decoded = await ffmpeg.RunBackgroundAsync(new string[]
             {
-                "-nostdin", "-v", "error", "-ss", seconds, "-i", job.AudioPath, "-t", "16",
+                "-nostdin", "-v", "error", "-ss", seconds, "-i", job.AudioPath, "-t", job.Priority == 0 ? "24" : "16",
                 "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-n", path
             }, ct).ConfigureAwait(false);
             if (decoded.ExitCode != 0)
@@ -75,7 +75,7 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
             }
 
             var segments = await speech.AlignAudiobookAsync(path, IsEnglish(job, audio.Language, _index.Language), ct).ConfigureAwait(false);
-            var result = JsonSerializer.Serialize(_index.Align(segments, job.StartMs));
+            var result = JsonSerializer.Serialize(_index.Align(segments, job.StartMs, focused: job.Priority == 0));
             await store.FinishAsync(job, result, ct).ConfigureAwait(false);
         }
         finally

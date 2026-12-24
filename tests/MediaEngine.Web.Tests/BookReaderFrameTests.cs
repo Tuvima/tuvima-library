@@ -52,6 +52,8 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
             stub.SetHandler(nameof(IEngineApiClient.GetDetailPageAsync), _ => Task.FromResult(_audio));
             stub.SetHandler(nameof(IEngineApiClient.GetNarrationProgressAsync), _ => Task.FromResult(_narration));
             stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncMatchesAsync), _ => Task.FromResult(_matches));
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncTargetAsync),
+                _ => Task.FromResult(new ReadingSyncTargetDto(Asset, false)));
             stub.SetHandler(nameof(IEngineApiClient.GetBookmarksAsync), _ => Task.FromResult(_stored.ToList()));
             stub.SetHandler(nameof(IEngineApiClient.GetHighlightsAsync), _ => Task.FromResult(_highlights.ToList()));
             stub.SetHandler(nameof(IEngineApiClient.CreateBookmarkAsync), args =>
@@ -148,6 +150,25 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
         Assert.Null(position);
     }
 
+    [Fact]
+    public async Task SelectionBetweenPassagesOffersOnlyASearchUntilVerified()
+    {
+        var audio = Guid.NewGuid();
+        var work = Guid.NewGuid();
+        _matches = [
+            new(Asset, audio, work, new(1, 10, 17, 10000, 13000, 8, 123)),
+            new(Asset, audio, work, new(1, 70, 79, 36000, 39000, 10, 456))
+        ];
+        _module.Setup<BookReader.PageLocation>("syncLocation").SetResult(new(Cfi, 1));
+        _module.Setup<int>("syncPageWord", _ => true).SetResult(35);
+        var cut = Open();
+        await cut.InvokeAsync(() => cut.Instance.OnSelection(Cfi, "selected words", 100, 120, 60, 20));
+        Assert.Contains("Find this sentence in the audiobook", cut.Markup);
+        Assert.DoesNotContain("Listen from this sentence", cut.Markup);
+        await cut.InvokeAsync(() => cut.Instance.OnSelectionCleared());
+        Assert.DoesNotContain("Find this sentence in the audiobook", cut.Markup);
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -191,6 +212,8 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
         if (returning)
         {
             cut.FindAll("button").Single(b => b.TextContent.Contains("Open passage from")).Click();
+            // Repagination changed the page range but the same anchor is visible.
+            await cut.InvokeAsync(() => cut.Instance.OnRelocated("new-page", 0.1, "Chapter 2"));
         }
         cut.Find(".rf-tools button[aria-label='Contents']").Click();
         Assert.Contains(returning ? "Continue listening · 1:38 · Chapter 2" : "Continue listening · 1:32 · Chapter 2", cut.Markup);

@@ -255,6 +255,10 @@
                     {
                         <AppIconButton Icon="@AppMaterialIcons.Outlined.Headphones" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => ConfirmSwitchAsync(sentence))" Tooltip="@L["ReadingSync_Sentence"].Value" AriaLabel="@L["ReadingSync_Sentence"].Value" />
                     }
+                    else if (_pageSearch?.Selection == selected.Cfi)
+                    {
+                        <AppIconButton Icon="@AppMaterialIcons.Outlined.Headphones" ButtonStyle="AppButtonStyle.Text" Disabled="@(_searchStop is not null)" OnClick="FindNarrationAsync" Tooltip="@L["ReadingSync_FindSentence"].Value" AriaLabel="@L["ReadingSync_FindSentence"].Value" />
+                    }
                     <AppIconButton Icon="@AppMaterialIcons.Outlined.EditNote" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => CreateHighlightAsync(HighlightColor.Yellow, true))" Tooltip="@L["BookReader_HighlightAndAddANote"].Value" AriaLabel="@L["BookReader_HighlightAndAddANote"].Value" />
                 </div>
             </AppCssElement>
@@ -621,7 +625,6 @@
 
         if (_returnPage != cfi)
         {
-            _returnMatch = null;
             _passageCfi = null;
         }
         _latestCfi = cfi;
@@ -711,6 +714,7 @@
             return Task.CompletedTask;
         }
 
+        CancelPageSearch();
         _selection = new PendingSelection(cfi, text, new Anchor(x, y, w, h));
         _selectionPreview = null;
         StateHasChanged();
@@ -722,6 +726,7 @@
     {
         if (_selection is not null)
         {
+            CancelPageSearch();
             _selection = null;
             StateHasChanged();
         }

@@ -1443,7 +1443,10 @@ public sealed partial class PlaybackSessionController
         if (currentTimeSeconds.HasValue)
         {
             var next = Math.Max(0, currentTimeSeconds.Value);
-            if (Math.Abs(CurrentTimeSeconds - next) >= 1)
+            // Throttle playing ticks, but retain the browser's fractional
+            // pause position when switching from an audiobook to its EPUB.
+            if (Math.Abs(CurrentTimeSeconds - next) >= 1 ||
+                (IsAudiobookMode && isPlaying == false && double.IsFinite(next) && next != CurrentTimeSeconds))
             {
                 CurrentTimeSeconds = next;
                 positionChanged = true;

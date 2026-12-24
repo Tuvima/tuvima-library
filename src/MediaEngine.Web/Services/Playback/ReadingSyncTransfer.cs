@@ -35,7 +35,7 @@ public sealed class ReadingSyncTransfer
     // selects an excerpt for Whisper and is never itself a playback destination.
     public static (Guid Audio, long Position)? Estimate(IEnumerable<ReadingSyncMatchDto> matches, int word)
     {
-        var groups = matches.Where(m => !m.Anchor.IsSentence).GroupBy(m => m.AudioId).ToArray();
+        var groups = matches.GroupBy(m => m.AudioId).ToArray();
         if (groups.Length != 1 || word < 0 || groups[0].Select(m => m.Anchor.SpineIndex).Distinct().Count() != 1)
         {
             return null;
@@ -57,7 +57,7 @@ public sealed class ReadingSyncTransfer
         {
             return false;
         }
-        for (var poll = 0; poll < 40; poll++)
+        for (var poll = 0; poll < 72; poll++)
         {
             var target = await api.GetReadingSyncTargetAsync(audio, position, ct);
             if (target?.BookId != book)
@@ -68,7 +68,7 @@ public sealed class ReadingSyncTransfer
             {
                 return true;
             }
-            await Task.Delay(TimeSpan.FromSeconds(3), ct);
+            await Task.Delay(poll < 32 ? 250 : 2800, ct);
         }
         return false;
     }
@@ -79,5 +79,6 @@ public sealed class ReadingSyncTransfer
                 seconds * 1000 - m.Anchor.StartMs <= 60000 &&
                 (!m.Anchor.IsSentence || seconds * 1000 < m.Anchor.EndMs))
             .OrderByDescending(m => m.Anchor.IsSentence)
+            .ThenByDescending(m => seconds * 1000 < m.Anchor.EndMs)
             .ThenByDescending(m => m.Anchor.StartMs).FirstOrDefault();
 }
