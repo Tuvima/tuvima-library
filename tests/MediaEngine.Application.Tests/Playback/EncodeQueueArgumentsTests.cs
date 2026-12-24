@@ -43,6 +43,52 @@ public sealed class EncodeQueueArgumentsTests
         Assert.DoesNotContain("-c:v", args);
     }
 
+    [Theory]
+    [InlineData("audio-small")]
+    [InlineData("audio-mobile")]
+    public void AacDownloadsUseASampleAccurateMovieClock(string profile)
+    {
+        int[] rates = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+        var fallback = EncodeQueueService.BuildArguments("in.flac", "out.m4a", profile);
+        Assert.Contains("-movie_timescale 28224000 ", fallback);
+        foreach (var rate in rates)
+        {
+            var args = EncodeQueueService.BuildArguments("in.flac", "out.m4a", profile, new MediaProbeResult { SampleRate = rate });
+            Assert.Contains($"-movie_timescale {rate} ", args);
+            Assert.Equal(0, 28_224_000 % rate);
+        }
+
+        foreach (var rate in new int?[] { null, 0, -1, 12345, 192000 })
+        {
+            var args = EncodeQueueService.BuildArguments("in.flac", "out.m4a", profile, new MediaProbeResult { SampleRate = rate });
+            Assert.Equal(fallback, args);
+        }
+    }
+
+    [Theory]
+    [InlineData("audio-mobile", 28224000)]
+    [InlineData("audio-small", 44100)]
+    public void MultipleTracksOnlyUseTheFirstRateWhenExplicitlyMapped(string profile, int clock)
+    {
+        var probe = new MediaProbeResult
+        {
+            SampleRate = 44100,
+            AudioStreams = [new(0, "aac", "en", false), new(1, "aac", "es", true)],
+        };
+        var args = EncodeQueueService.BuildArguments("in.mkv", "out.m4a", profile, probe);
+        Assert.Contains($"-movie_timescale {clock} ", args);
+    }
+
+    [Theory]
+    [InlineData("audio-lossless")]
+    [InlineData("mobile")]
+    [InlineData("tv-adaptive-hls")]
+    public void OtherCopiesLeaveTheMovieClockAlone(string profile)
+    {
+        var args = EncodeQueueService.BuildArguments("in.mkv", "out", profile, new MediaProbeResult { SampleRate = 44100 });
+        Assert.DoesNotContain("-movie_timescale", args);
+    }
+
     private static MediaProbeResult Source(string? transfer, string pixelFormat = "yuv420p10le", int height = 2160) => new()
     {
         Height = height,
