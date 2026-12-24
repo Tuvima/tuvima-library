@@ -363,7 +363,7 @@ public extension TuvimaAPIClient {
                     "positionSeconds": i == queue.index ? max(0, seconds) : 0]
         }
         let result: SharedMusicState = try await post("/api/v1/player/queue/replace", json: [
-            "client": "ios", "items": items, "startIndex": queue.index, "expectedStateVersion": before.stateVersion
+            "profileId": owner.profileID.uuidString, "client": "ios", "items": items, "startIndex": queue.index, "expectedStateVersion": before.stateVersion
         ])
         guard profileBinding == owner, result.profileId == owner.profileID, result.queue.count == items.count else {
             throw TuvimaClientError.noPlayableDelivery

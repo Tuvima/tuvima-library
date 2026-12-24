@@ -58,7 +58,7 @@ internal object MusicResume {
                         items.put(JSONObject().put("assetId", track.assetId).put("workId", requireNotNull(track.workId))
                             .put("positionSeconds", if (i == source.startIndex) source.resumeMs / 1000.0 else 0.0))
                     }
-                    val result = client.replaceQueue(JSONObject().put("client", "android").put("items", items)
+                    val result = client.replaceQueue(JSONObject().put("profileId", owner.profileId).put("client", "android").put("items", items)
                         .put("startIndex", source.startIndex).put("expectedStateVersion", state.getLong("stateVersion")))
                     require(result.getJSONArray("queue").length() == items.length())
                     return@withContext null

@@ -36,3 +36,12 @@ class IdentityTests(unittest.TestCase):
         request = opener.return_value.open.call_args.args[0]
         self.assertEqual(request.full_url, audio.LOOKUP_URL)
         self.assertEqual(set(parse_qs(request.data.decode())), {"client", "fingerprint", "duration", "meta"})
+
+    def test_evaluator_counts_false_positive_for_a_different_live_recording(self):
+        from audio_calibration import measure
+        reports = [dict(kind=kind, recording_id=str(UUID(int=expected)), report=audio.candidates([match(score, 1)]))
+                   for kind, expected, score in [("known", 1, .98), ("reencoded", 1, .85), ("live", 2, .98)]]
+        scores = measure(reports)
+        self.assertEqual(scores["known"]["strong_correct"], 1)
+        self.assertEqual(scores["reencoded"]["review"], 1)
+        self.assertEqual(scores["live"]["strong_wrong"], 1)

@@ -17,6 +17,7 @@ public struct DetailChild: Hashable, Sendable {
     public let groupKey: String
     public let groupTitle: String
     public let showID: UUID?
+    public let workID: UUID?
 
     public init(
         assetID: UUID,
@@ -27,7 +28,8 @@ public struct DetailChild: Hashable, Sendable {
         trackNumber: String? = nil,
         groupKey: String,
         groupTitle: String,
-        showID: UUID? = nil
+        showID: UUID? = nil,
+        workID: UUID? = nil
     ) {
         self.assetID = assetID
         self.title = title
@@ -38,6 +40,7 @@ public struct DetailChild: Hashable, Sendable {
         self.groupKey = groupKey
         self.groupTitle = groupTitle
         self.showID = showID
+        self.workID = workID
     }
 }
 
@@ -89,6 +92,7 @@ public struct DetailListing: Decodable, Sendable {
     }
 
     private struct Item: Decodable {
+        let id: String?
         let entityType: EntityType?
         let title: String?
         let subtitle: String?
@@ -153,7 +157,8 @@ public struct DetailListing: Decodable, Sendable {
                     entityType: type,
                     trackNumber: item.trackNumber,
                     groupKey: key,
-                    groupTitle: title
+                    groupTitle: title,
+                    workID: item.id.flatMap(UUID.init(uuidString:))
                 )
             })
         }
@@ -229,6 +234,7 @@ public enum DetailPlayTarget: Equatable, Sendable {
                 subtitle: line.isEmpty ? nil : line,
                 artworkPath: child.artworkPath ?? artworkPath,
                 kind: .music,
+                workID: child.workID,
                 artist: child.subtitle ?? artist,
                 album: title
             )
