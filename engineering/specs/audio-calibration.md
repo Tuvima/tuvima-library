@@ -13,7 +13,7 @@ The original cutoff of 0.90 accepted ten of ten changed endings in the holdout a
 | Indexed alternate takes | 10 | 10 | 0 | 10 | 0 |
 | Absent takes, changed endings and tied IDs | 30 | 0 | 10 | 0 | 0 |
 
-The 85 holdout cases produced 48 strong correct suggestions, 29 reviews and eight empty results. The cases share source recordings and are correlated. These counts cannot predict a population error rate. The test uses separate spoken takes as controls for alternate performances. The legacy `live` bucket includes these controls, edits and ambiguous IDs. It contains no labelled live concert recordings. The upstream fingerprints test the same reference against WMA at 160 and 32 kbps and Vorbis at 64 kbps. All three re-encodings remain visible for review at the new cutoff.
+The 85 holdout cases produced 48 strong correct suggestions, 29 reviews and eight empty results. The cases share source recordings and are correlated. These counts cannot predict a population error rate. The test uses separate spoken takes as controls for alternate performances. The legacy `live` bucket includes these controls, edits and ambiguous IDs. A [separate holdout of 311 labelled concert tracks](audio-concert-validation.md) tests the fixed policy on real live recordings. The upstream fingerprints test the same reference against WMA at 160 and 32 kbps and Vorbis at 64 kbps. All three re-encodings remain visible for review at the new cutoff.
 
 The evaluator tried 20 score and lead combinations on 160 training cases, minimizing wrong strong matches before maximizing correct ones. It kept the closest original policy on ties. Score 0.95 still made two training errors. Score 0.98 made none and retained 96 correct strong matches. Multiple leads tied, so the existing 0.10 lead stays. The holdout contains the final two speakers and all upstream cases. No speaker or reference recording is shared with training.
 
@@ -39,7 +39,7 @@ python3 tools/audio_calibration.py --fit local-reports.json
 
 ## Validate a separate library
 
-Use independently labelled reports from authorized lookups. Include real studio and concert versions, compilations and cases where the correct recording is absent. Keep related versions together and reserve an untouched test split. Each row needs `kind`, the ground-truth `recording_id` or null if no match should be accepted, and the returned `report`. For fitting also include `split` (train or test) and a stable source `group`. Never commit private reports. The evaluator ignores supplied review labels, checks the expected IDs and counts false strong suggestions. It cannot change runtime thresholds or write tags.
+For service-level testing, use independently labelled reports from authorized lookups. Include real studio and concert versions, compilations and cases where the correct recording is absent. Keep related versions together and reserve an untouched test split. Each row needs `kind`, the ground-truth `recording_id` or null if no match should be accepted, and the returned `report`. For fitting also include `split` (train or test) and a stable source `group`. Never commit private reports. The evaluator ignores supplied review labels, checks the expected IDs and counts false strong suggestions. It cannot change runtime thresholds or write tags.
 
 ## Separate local pressure check
 
