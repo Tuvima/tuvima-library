@@ -7,6 +7,8 @@
 .world-body summary { cursor:pointer; padding:.75rem 0; }
 .world-body strong,.world-body small { opacity:.8; }
 
+.world-change { display:grid; gap:.35rem; padding-block:.75rem; border-top:1px solid var(--tl-border-default); }
+.world-change > div { display:flex; flex-wrap:wrap; gap:.5rem; }
 .world-body label { grid-template-columns:minmax(0,1fr); }
 .world-body img { border-radius:var(--tl-radius-lg); object-fit:contain; vertical-align:middle; }
 .world-body ol { margin:0; padding-inline-start:1.5rem; }

@@ -49,7 +49,7 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
                 WorldDraftView result = command.Action switch
                 {
                     "Read" => new("Ready", Routes: [], Default: "builtin"),
-                    "Preview" => new("Preview", "quote", Default: "builtin", Routes: [], Preview: "Synthetic claims"),
+                    "Preview" => new("Preview", "quote", Default: "builtin", Routes: [], Preview: "Synthetic claims", Ceiling: _ceiling, Remaining: 4_720_000),
                     "Send" => new("Review", "draft", Rows: [new(0, "Iria", "individual", "Protects", "Protects", "Ember", "dragon", "Scene one", null, false, [])]),
                     "Accept" => new("Saved", Receipt: Guid.NewGuid()),
                     _ => throw new InvalidOperationException()
@@ -158,14 +158,38 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         },
     };
 
+    private long _ceiling;
     private PrivateWorld? _world;
     private readonly List<CrewEdit> _worldWrites = [];
 
     private readonly List<WorldDraftCommand> _draftCalls = [];
 
     [Fact]
-    public async Task PersonalDraftRequiresBothApprovalAndReview()
+    public async Task HistoryKeepsTheCitationAndProviderWithoutTheSourceKey()
     {
+        var source = Guid.NewGuid();
+        _world = new("1", Guid.NewGuid(), [
+            new(Guid.NewGuid(), Guid.NewGuid(), "Holden", "aboard", Guid.NewGuid(), "Canterbury",
+                "individual", "Chapter one", "2026-12-01", Origin: $"Simulated · OpenAI · model · Accepted · {source:D}/12")
+        ], Sources: [new(Guid.NewGuid(), "Leviathan Wakes", true)]);
+        await StartEditingAsync();
+        var panel = _editor.FindComponent<PrivateWorldPanel>();
+        panel.Find("button").Click();
+        var history = panel.Find(".world-change");
+        Assert.Contains("Chapter one", history.TextContent, StringComparison.Ordinal);
+        Assert.Equal("Saved on 2026-12-01", history.QuerySelector("small")!.TextContent);
+        Assert.Equal("Simulated · OpenAI · model · Accepted", history.QuerySelectorAll("small").Last().TextContent);
+        Assert.DoesNotContain(source.ToString(), panel.Markup, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0, "No hosted charge")]
+    [InlineData(6097, "Simulated cost under 1 US cent")]
+    [InlineData(10000, "Simulated cost up to USD 0.01")]
+    [InlineData(10001, "Simulated cost up to USD 0.02")]
+    public async Task PersonalDraftRequiresBothApprovalAndReview(long ceiling, string summary)
+    {
+        _ceiling = ceiling;
         _world = new("1", null, [], Sources: [new(Guid.NewGuid(), "Glass Vale", false)],
             Rules: [new("Crew", "Crew member of", ["individual"], ["spacecraft"]), new("Protects", "Protects", ["individual"], ["dragon"])]);
         await StartEditingAsync();
@@ -174,7 +198,14 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         void Click(string label) => panel.FindAll("button").Single(b => b.TextContent.Trim() == label).Click();
         Click("Build world");
         Click("Draft missing details");
-        Assert.Contains("Synthetic claims", panel.Markup, StringComparison.Ordinal);
+        Assert.Single(panel.FindAll("button[aria-label='Close world']"));
+        var details = panel.Find(".draft-panel details");
+        Assert.False(details.HasAttribute("open"));
+        Assert.Contains("Synthetic claims", details.TextContent, StringComparison.Ordinal);
+        Assert.Equal(ceiling > 0, details.TextContent.Contains("4.720000", StringComparison.Ordinal));
+        var preview = panel.Find(".draft-summary").TextContent;
+        Assert.Contains("Selected statements", preview, StringComparison.Ordinal);
+        Assert.Contains(summary, preview, StringComparison.Ordinal);
         Assert.DoesNotContain(_draftCalls, x => x.Action == "Send");
         Click("Approve and simulate");
         Assert.Equal("quote", Assert.Single(_draftCalls, x => x.Action == "Send").Version);
