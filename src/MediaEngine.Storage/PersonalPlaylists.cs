@@ -40,7 +40,9 @@ public sealed partial class PlaylistRepository
                 """, new { id, profileId }, tx);
             if (header is null && (action != "create" || desired is null ||
                 conn.ExecuteScalar<bool>("SELECT EXISTS(SELECT 1 FROM collections WHERE id=@id)", new { id }, tx)))
+            {
                 return new PersonalPlaylistResult();
+            }
 
             var entries = conn.Query<Entry>(
                 "SELECT id AS Id, work_id AS WorkId FROM collection_items WHERE collection_id=@id ORDER BY sort_order, rowid",
@@ -48,7 +50,9 @@ public sealed partial class PlaylistRepository
             // Never replace a list based on a partial view of its contents.
             if (entries.Any(entry => !songs.ContainsKey(entry.WorkId)) ||
                 (desired is not null && desired.WorkIds.Any(work => !songs.ContainsKey(work))))
+            {
                 return new PersonalPlaylistResult();
+            }
 
             string Version(PersonalPlaylist list, string? modified, bool deleted) =>
                 Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { id, profileId, list, modified, deleted })));
@@ -63,17 +67,25 @@ public sealed partial class PlaylistRepository
                 {
                     // Delete keeps the old timestamp so a lost response can be replayed using its exact precondition.
                     if (action == "delete" && revision == Version(current, header.Modified, false))
+                    {
                         return result;
+                    }
                     if (action != "restore" || revision != version)
+                    {
                         return new PersonalPlaylistResult();
+                    }
                 }
                 else if (action == "load" || action == "restore" ||
                     (desired is not null && desired.Name == current.Name && desired.RuleJson == current.RuleJson &&
                      desired.WorkIds.SequenceEqual(current.WorkIds)))
+                {
                     return result;
+                }
 
                 if (revision != version || action == "create")
+                {
                     return new PersonalPlaylistResult(Conflict: true);
+                }
                 if (action is "delete" or "restore")
                 {
                     var deleted = action == "delete";
@@ -83,7 +95,9 @@ public sealed partial class PlaylistRepository
                     return new PersonalPlaylistResult(current, Version(current, modified, deleted), deleted);
                 }
                 if (action != "save" || desired is null || (current.RuleJson is null) != (desired.RuleJson is null))
+                {
                     return new PersonalPlaylistResult();
+                }
                 conn.Execute(
                     """
                     UPDATE collections SET display_name=@Name, modified_at=@now, rule_json=@RuleJson,
@@ -99,8 +113,17 @@ public sealed partial class PlaylistRepository
                         primary_area,owner_kind,audience,is_enabled,rule_json,resolution,rule_hash,created_at,modified_at)
                     VALUES (@id,@Name,'Playlist','user',@profileId,@mode,'Listen','Profile','Private',1,
                         @RuleJson,@resolution,@RuleHash,@now,@now)
-                    """, new { id, desired.Name, profileId, mode = smart ? "Smart" : "Manual", desired.RuleJson,
-                        resolution = smart ? "query" : "materialized", desired.RuleHash, now }, tx);
+                    """, new
+                    {
+                        id,
+                        desired.Name,
+                        profileId,
+                        mode = smart ? "Smart" : "Manual",
+                        desired.RuleJson,
+                        resolution = smart ? "query" : "materialized",
+                        desired.RuleHash,
+                        now
+                    }, tx);
             }
 
             // Match repeated works in order. Moves retain the existing row, progress and date added.
@@ -122,10 +145,14 @@ public sealed partial class PlaylistRepository
                     SELECT @entryId,@id,@work,@position,'not_started',@now WHERE {VaultSql.NotVaultEntity("@work")}
                     """, new { entryId = Guid.NewGuid(), id, work, position, now }, tx);
                 if (inserted != 1)
+                {
                     throw new InvalidOperationException("The playlist membership changed during this edit.");
+                }
             }
             foreach (var entry in remaining.Values.SelectMany(queue => queue))
+            {
                 conn.Execute("DELETE FROM collection_items WHERE id=@Id", new { entry.Id }, tx);
+            }
 
             return new PersonalPlaylistResult(desired, Version(desired, now, false));
         }, ct);

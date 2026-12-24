@@ -1101,6 +1101,7 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Dashbo
   CreatedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.DeviceAuthorizationRequest
+  RequestPlaylistEditing: System.Boolean | nullability=not-null | accessors=get,init
   ClientId: System.String | nullability=not-null | accessors=get,init
   ClientName: System.String | nullability=not-null | accessors=get,init
   ClientVersion: System.String | nullability=not-null | accessors=get,init
@@ -2458,6 +2459,34 @@ MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.ParentCollec
   displayName: System.String | nullability=nullable | accessors=get,init
   createdAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
   universeStatus: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.PlaylistChoice
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Label: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.PlaylistCondition
+  Field: System.String | nullability=not-null | accessors=get,init
+  Op: System.String | nullability=not-null | accessors=get,init
+  Value: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.PlaylistEditRequest
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  Action: System.String | nullability=not-null | accessors=get,init
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Revision: System.String | nullability=nullable | accessors=get,init
+  Name: System.String | nullability=nullable | accessors=get,init
+  WorkIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=nullable | accessors=get,init
+  Rules: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Collections.PlaylistCondition> | nullability=nullable | accessors=get,init
+  AssetIds: System.Collections.Generic.IReadOnlyList<System.Guid> | nullability=nullable | accessors=get,init
+  Search: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.PlaylistEditResponse
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Revision: System.String | nullability=not-null | accessors=get,init
+  Deleted: System.Boolean | nullability=not-null | accessors=get,init
+  Songs: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Collections.PlaylistChoice> | nullability=not-null | accessors=get,init
+  Rules: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Collections.PlaylistCondition> | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.PlaylistM3uImportRequest
   Content: System.Byte[] | nullability=nullable | accessors=get,init
@@ -7830,6 +7859,40 @@ MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MetadataSearchResu
   ThumbnailUrl: System.String | nullability=nullable | accessors=get,set
   ProviderItemId: System.String | nullability=nullable | accessors=get,set
   Confidence: System.Double | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MusicCopyChoiceDto
+  OtherAssetId: System.Guid | nullability=not-null | accessors=get,init
+  Decision: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MusicCopyDto
+  First: System.Guid | nullability=not-null | accessors=get,init
+  Second: System.Guid | nullability=not-null | accessors=get,init
+  Evidence: System.String | nullability=not-null | accessors=get,init
+  Decision: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MusicTagApprovalDto
+  Revision: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MusicTagFieldDto
+  Key: System.String | nullability=not-null | accessors=get,init
+  Current: System.String | nullability=nullable | accessors=get,init
+  Proposed: System.String | nullability=nullable | accessors=get,init
+  State: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MusicTagFileDto
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  FileName: System.String | nullability=not-null | accessors=get,init
+  Revision: System.String | nullability=nullable | accessors=get,init
+  Blocked: System.String | nullability=nullable | accessors=get,init
+  Fields: System.Collections.Generic.List<MediaEngine.Contracts.Metadata.MusicTagFieldDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MusicTagResultDto
+  Accepted: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.MusicTagReviewDto
+  Files: System.Collections.Generic.List<MediaEngine.Contracts.Metadata.MusicTagFileDto> | nullability=not-null | accessors=get,init
+  Copies: System.Collections.Generic.List<MediaEngine.Contracts.Metadata.MusicCopyDto> | nullability=not-null | accessors=get,init
+  CanClassify: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Metadata.MediaEngine.Contracts.Metadata.ProviderArtworkRefreshDto
   Provider: System.String | nullability=not-null | accessors=get,set

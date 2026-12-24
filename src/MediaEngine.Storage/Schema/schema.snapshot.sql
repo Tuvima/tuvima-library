@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0132 music_copy_reviews).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0133 playlists_consent).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 

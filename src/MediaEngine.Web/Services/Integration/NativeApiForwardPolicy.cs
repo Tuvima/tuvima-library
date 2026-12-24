@@ -80,6 +80,7 @@ public static class NativeApiForwardPolicy
         // Collections and Universes: the catalogue page, one collection and its item pages, and one Universe by QID. Read only.
         // collections/playlists is the paired profile's own playlist list (the Engine takes the profile from the token).
         Of(Read, $"collections(?:/playlists|/{Guid}(?:/items)?)?"),
+        Of(["POST"], "playlists/edit"),
         Of(Read, "universe/Q[0-9]{1,15}"),
         // Blocked paths match on "any single segment", not GUID shape, so a dash-less or braced ID can't slip by.
         Of(Read, "persons/(?![^/]+/editor$).*"),

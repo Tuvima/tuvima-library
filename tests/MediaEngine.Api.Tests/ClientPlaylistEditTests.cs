@@ -88,7 +88,8 @@ public sealed partial class CollectionClientEndpointsTests
         Assert.Equal(create.Rules, (await reload.Content.ReadFromJsonAsync<PlaylistEditResponse>())!.Rules);
         using var invalid = await app.Client.PostAsJsonAsync(EditPath, create with
         {
-            Id = Guid.NewGuid(), Rules = [new PlaylistCondition("library_id", "eq", "private")],
+            Id = Guid.NewGuid(),
+            Rules = [new PlaylistCondition("library_id", "eq", "private")],
         });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
