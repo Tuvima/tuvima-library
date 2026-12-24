@@ -110,6 +110,11 @@ public sealed class MusicRadioEndpointTests : IDisposable
         using var response = await app.Signed.GetAsync($"/api/v1/music/songs/{hidden:D}/similar");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        foreach (var sound in new[] { "false", "true" })
+        {
+            using var trial = await app.Signed.GetAsync($"/api/v1/music/songs/{hidden:D}/similar?comparisonSound={sound}");
+            Assert.Equal(HttpStatusCode.NotFound, trial.StatusCode);
+        }
     }
 
     [Fact]

@@ -37,7 +37,7 @@ public sealed class SimilarSongsService(
 
     /// <summary>Null when the seed is not a song the caller may see.</summary>
     public async Task<SimilarSongsResult?> GetAsync(
-        Guid workId, int? count, IReadOnlySet<Guid>? allowedWorkIds, CancellationToken ct)
+        Guid workId, int? count, IReadOnlySet<Guid>? allowedWorkIds, CancellationToken ct, bool? comparisonSound = null)
     {
         if (allowedWorkIds is not null && !allowedWorkIds.Contains(workId))
         {
@@ -52,7 +52,9 @@ public sealed class SimilarSongsService(
 
         var take = Math.Clamp(count ?? DefaultCount, 1, MaxCount);
         var settings = configuration.Current.Similarity;
-        var scorer = new SongSimilarityScorer(settings, analysis.SoundEnabled);
+        var useSound = analysis.SoundAvailable && (comparisonSound ?? analysis.SoundEnabled);
+        var scorer = new SongSimilarityScorer(settings, useSound);
+        var tags = new SongSimilarityScorer(settings, false);
         var all = await index.GetAllAsync(ct).ConfigureAwait(false);
         var ranked = all
             .Where(candidate => candidate.WorkId != workId && (allowedWorkIds is null || allowedWorkIds.Contains(candidate.WorkId)))
@@ -67,8 +69,8 @@ public sealed class SimilarSongsService(
         var progress = allowedWorkIds is null
             ? await analysis.GetProgressAsync(ct).ConfigureAwait(false)
             : await analysis.GetProgressAsync(allowedWorkIds, ct).ConfigureAwait(false);
-        var usedSound = progress.SoundAnalysisAvailable && settings.SoundWeight > 0 &&
-            ranked.Any(pair => SongSimilarityScorer.CosineSound(seed, pair.Candidate) is not null);
+        var usedSound = useSound && progress.SoundAnalysisAvailable && settings.SoundWeight > 0 &&
+            ranked.Any(pair => Math.Abs(tags.Compare(seed, pair.Candidate).Score - pair.Result.Score) > 0.000001);
         return new SimilarSongsResult(items, !usedSound, progress);
     }
 

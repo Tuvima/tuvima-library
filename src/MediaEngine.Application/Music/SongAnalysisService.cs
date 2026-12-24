@@ -19,7 +19,8 @@ public sealed class SongAnalysisService(
     SongFingerprintIndex index,
     TimeProvider clock)
 {
-    internal bool SoundEnabled => sound.IsAvailable;
+    internal bool SoundAvailable => sound.IsAvailable;
+    internal bool SoundEnabled => sound.IsAvailable && sound is not LocalSongSoundAnalyser { Promoted: false };
 
     private int RecipeVersion => sound.IsAvailable ? 2 : SongFingerprintBuilder.CurrentVersion;
 
@@ -60,7 +61,7 @@ public sealed class SongAnalysisService(
     {
         var version = RecipeVersion;
         var pending = await fingerprints.ListNeedingFingerprintAsync(
-            version, Math.Max(1, batchSize), clock.GetUtcNow().AddDays(-1), ct).ConfigureAwait(false);
+            version, Math.Max(1, batchSize), clock.GetUtcNow().AddDays(-1), ct, sound.Name).ConfigureAwait(false);
         if (pending.Count == 0)
         {
             return 0;
@@ -72,7 +73,7 @@ public sealed class SongAnalysisService(
         {
             ct.ThrowIfCancellationRequested();
             float[]? vector = null;
-            if (sound.IsAvailable && saved > 0 &&
+            if (sound.IsAvailable &&
                 await fingerprints.IsAnyoneListeningAsync(clock.GetUtcNow(), TimeSpan.FromSeconds(90), ct).ConfigureAwait(false))
             {
                 return saved;
@@ -80,7 +81,36 @@ public sealed class SongAnalysisService(
 
             if (sound.IsAvailable && song.AssetId is { } assetId)
             {
-                vector = await sound.AnalyseAsync(assetId, ct).ConfigureAwait(false);
+                using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var work = sound.AnalyseAsync(assetId, budget.Token);
+                while (!work.IsCompleted)
+                {
+                    var delay = Task.Delay(TimeSpan.FromSeconds(1), ct);
+                    if (await Task.WhenAny(work, delay).ConfigureAwait(false) == work)
+                    {
+                        break;
+                    }
+                    if (!sound.IsAvailable || await fingerprints.IsAnyoneListeningAsync(
+                        clock.GetUtcNow(), TimeSpan.FromSeconds(90), ct).ConfigureAwait(false))
+                    {
+                        await budget.CancelAsync().ConfigureAwait(false);
+                        try
+                        {
+                            await work.ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                        {
+                            // Playback started. Leave this work pending, without recording a failed attempt.
+                        }
+                        return saved;
+                    }
+                }
+                vector = await work.ConfigureAwait(false);
+                var current = (await facts.GetAsync([song.WorkId], ct).ConfigureAwait(false)).SingleOrDefault();
+                if (current?.AssetId != assetId || current.ContentHash != song.ContentHash)
+                {
+                    continue;
+                }
             }
 
             var fingerprint = SongFingerprintBuilder.Build(song, vector, sound.Name);

@@ -31,6 +31,7 @@ public sealed partial class DisplayComposerService
         IDisplayProjectionReadService readService,
         DisplayCardBuilder cards,
         DisplayShelfBuilder shelves,
+        MediaEngine.Application.Music.SimilarSongsService similarSongs,
         MusicPlayStatsRepository? musicStats = null,
         DisplayFormatReader? formats = null,
         DisplayGridPersonalReader? personal = null,
@@ -46,6 +47,7 @@ public sealed partial class DisplayComposerService
             heroSettings, heroOrderer, heroPluginSlides, folderScope)
     {
         _presentation = presentation;
+        _similarSongs = similarSongs;
     }
 
     // Isolated projection tests can compose cards without a profile store.
@@ -836,6 +838,13 @@ public sealed partial class DisplayComposerService
             _ => [new DisplayShelfDto("results", "Results", null, catalog, null)],
         };
 
+        if (lane == "listen" && profileId is { } listener && _similarSongs is not null)
+        {
+            var discovery = await MusicDiscoveryAsync(laneWorks, laneJourney, catalog,
+                await _readService.LoadFavoriteWorkIdsAsync(profileId, ct), listener, shelfLimit, ct);
+            shelves = [.. shelves, .. discovery];
+        }
+
         var heroCard = string.Equals(lane, "listen", StringComparison.OrdinalIgnoreCase)
             ? shelves.SelectMany(shelf => shelf.Items).FirstOrDefault()
             : laneJourney.FirstOrDefault() is { } journeyHero
@@ -921,6 +930,11 @@ public sealed partial class DisplayComposerService
             BuildMusicAlbumCards(works).Take(Math.Max(1, shelfLimit)).ToList(), DisplayGridCatalog.RouteFor("listen", "albums"));
         DisplayShelfBuilder.AddShelf(shelves, "artists", "Artists", "Artist-led listening built from your library",
             BuildMusicArtistCards(works).Take(Math.Max(1, shelfLimit)).ToList(), "/listen/music?browse=artists");
+
+        if (profileId is { } listener && _similarSongs is not null)
+        {
+            shelves.AddRange(await MusicDiscoveryAsync(works, journey, catalog, favoriteWorkIds, listener, shelfLimit, ct));
+        }
 
         var heroCard = BuildMusicJourneyAlbumCards(works, journey).FirstOrDefault()
             ?? BuildMusicAlbumCards(works).FirstOrDefault()

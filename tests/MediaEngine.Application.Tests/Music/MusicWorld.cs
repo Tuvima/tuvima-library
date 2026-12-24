@@ -60,8 +60,8 @@ internal sealed class MusicWorld : IDisposable
         Configuration = new MusicRadioConfigurationProvider(() => config);
         Fingerprints = new SongFingerprintRepository(Database);
         Facts = new SongFactsReadRepository(Database);
-        Index = new SongFingerprintIndex(Fingerprints);
         Sound = sound ?? new NoSongSoundAnalyser();
+        Index = new SongFingerprintIndex(Fingerprints, Sound);
         Analysis = new SongAnalysisService(Fingerprints, Facts, Sound, Index, Clock);
         Similar = new SimilarSongsService(Index, Facts, Analysis, Configuration);
         RadioSettings = new RadioSettingsRepository(Database);

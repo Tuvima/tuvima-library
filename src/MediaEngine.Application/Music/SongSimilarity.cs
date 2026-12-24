@@ -78,7 +78,7 @@ public sealed class SongSimilarityScorer(SongSimilarityConfiguration configurati
                 ? Math.Clamp(cosine, 0, 1)
                 : Math.Clamp((cosine + 1) / 2, 0, 1);
             score = (1 - configuration.SoundWeight) * tagScore + configuration.SoundWeight * sound;
-            if (cosine >= 0.8)
+            if (cosine >= 0.8 && score > tagScore + 0.000001)
             {
                 parts.Add((SimilarityReasons.SimilarSound, configuration.SoundWeight * sound));
             }
@@ -139,6 +139,7 @@ public sealed class SongSimilarityScorer(SongSimilarityConfiguration configurati
             dot += (double)x[i] * y[i];
         }
 
-        return dot / (a.SoundNorm * b.SoundNorm);
+        var similarity = dot / (a.SoundNorm * b.SoundNorm);
+        return double.IsFinite(similarity) ? similarity : null;
     }
 }

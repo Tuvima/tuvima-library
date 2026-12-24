@@ -25,7 +25,7 @@ public sealed record SongFingerprintState(Guid WorkId, bool Analysed);
 public sealed class SongFingerprintRepository(IDatabaseConnection database)
 {
     /// <summary>The songs a fingerprint still has to be made (or remade after a recipe change) for, oldest work first.</summary>
-    public Task<IReadOnlyList<Guid>> ListNeedingFingerprintAsync(int currentVersion, int limit, DateTimeOffset? retryBefore, CancellationToken ct = default)
+    public Task<IReadOnlyList<Guid>> ListNeedingFingerprintAsync(int currentVersion, int limit, DateTimeOffset? retryBefore, CancellationToken ct = default, string? recipe = null)
     {
         ct.ThrowIfCancellationRequested();
         using var connection = database.CreateConnection();
@@ -38,6 +38,7 @@ public sealed class SongFingerprintRepository(IDatabaseConnection database)
               AND (f.work_id IS NULL OR f.fingerprint_version < @currentVersion
                    OR (@currentVersion > 1 AND (
                        (f.sound_vector IS NULL AND f.analysed_at < @retryBefore)
+                       OR (f.sound_vector IS NOT NULL AND @recipe IS NOT NULL AND f.sound_analyser IS NOT @recipe)
                        OR CASE WHEN json_valid(f.tags_json) THEN json_extract(f.tags_json, '$.contentHash') END IS NOT (
                          SELECT ma.content_hash FROM editions e JOIN media_assets ma ON ma.edition_id = e.id
                          WHERE e.work_id = w.id AND {VaultSql.NotVaultAsset("ma.id")} ORDER BY ma.id LIMIT 1
@@ -45,8 +46,24 @@ public sealed class SongFingerprintRepository(IDatabaseConnection database)
             ORDER BY w.id
             LIMIT @limit;
             """,
-            new { currentVersion, limit, retryBefore = retryBefore?.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture) }, cancellationToken: ct));
+            new { currentVersion, limit, recipe, retryBefore = retryBefore?.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture) }, cancellationToken: ct));
         return Task.FromResult<IReadOnlyList<Guid>>([.. ids]);
+    }
+
+    // A replacement invalidates cached sound immediately, even if the background job
+    // is paused during playback. Keep the tag component until the next batch.
+    public IReadOnlySet<Guid> FindStaleSound(Guid? workId, CancellationToken ct)
+    {
+        using var connection = database.CreateConnection();
+        return connection.Query<Guid>(new CommandDefinition(
+            $"""
+            SELECT f.work_id FROM song_fingerprints f
+            WHERE f.sound_vector IS NOT NULL AND (@workId IS NULL OR f.work_id = @workId)
+              AND CASE WHEN json_valid(f.tags_json) THEN json_extract(f.tags_json, '$.contentHash') END IS NOT (
+                  SELECT ma.content_hash FROM editions e JOIN media_assets ma ON ma.edition_id = e.id
+                  WHERE e.work_id = f.work_id AND {VaultSql.NotVaultAsset("ma.id")} ORDER BY ma.id LIMIT 1
+              );
+            """, new { workId }, cancellationToken: ct)).ToHashSet();
     }
 
     public Task<SongFingerprintProgress> GetProgressAsync(int currentVersion, CancellationToken ct = default)

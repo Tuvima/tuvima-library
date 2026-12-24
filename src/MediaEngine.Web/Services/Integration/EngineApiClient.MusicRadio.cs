@@ -18,6 +18,11 @@ public sealed partial class EngineApiClient
         return answer;
     }
 
+    public Task<SimilarSongsResponse?> GetListeningTrialAsync(Guid workId, bool sound, CancellationToken ct = default) =>
+        GetAsync<SimilarSongsResponse>("Music ranking comparison", $"/api/v1/music/songs/{workId:D}/similar",
+            new Dictionary<string, string?> { ["count"] = "5", ["comparisonSound"] = sound ? "true" : "false" },
+            logAsWarning: false, ct: ct);
+
     public async Task<RadioBatchResponse?> StartMusicRadioAsync(StartRadioRequest request, CancellationToken ct = default)
     {
         var answer = await PostAsync<StartRadioRequest, RadioBatchResponse>(

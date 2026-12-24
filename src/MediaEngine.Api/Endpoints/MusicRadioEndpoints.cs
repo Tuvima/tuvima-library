@@ -64,12 +64,13 @@ public static class MusicRadioEndpoints
         group.MapGet("/songs/{workId:guid}/similar", async (
             Guid workId,
             int? count,
+            bool? comparisonSound,
             [FromServices] SimilarSongsService service,
             [FromServices] IDisplayProjectionReadService display,
             CancellationToken ct) =>
         {
             var allowed = await display.LoadVisibleWorkIdsAsync(ct).ConfigureAwait(false);
-            var result = await service.GetAsync(workId, count, allowed, ct).ConfigureAwait(false);
+            var result = await service.GetAsync(workId, count, allowed, ct, comparisonSound).ConfigureAwait(false);
             return result is null ? ApiErrors.NotFound("That song was not found.") : Results.Ok(ToDto(result));
         })
         .WithName("GetSimilarSongs")

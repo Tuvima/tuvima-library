@@ -7,6 +7,9 @@ public partial interface IEngineApiClient
     /// <summary>GET /api/v1/music/songs/{id}/similar - up to <paramref name="count"/> songs from this Library that fit the song, each with why. Null when the song is not found or the Engine could not be reached.</summary>
     Task<SimilarSongsResponse?> GetSimilarSongsAsync(Guid workId, int? count = null, CancellationToken ct = default);
 
+    Task<SimilarSongsResponse?> GetListeningTrialAsync(Guid workId, bool sound, CancellationToken ct = default) =>
+        Task.FromResult<SimilarSongsResponse?>(null);
+
     /// <summary>POST /api/v1/music/radio - starts a radio from a song, album, artist, playlist, genre or mood and returns the first songs. Null when there is nothing to start from.</summary>
     Task<RadioBatchResponse?> StartMusicRadioAsync(StartRadioRequest request, CancellationToken ct = default);
 

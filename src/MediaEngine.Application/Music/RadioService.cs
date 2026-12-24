@@ -89,6 +89,10 @@ public sealed class RadioService(
         await session.Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            if (allowed is not null && session.Seeds.Any(seed => seed.WorkId != Guid.Empty && !allowed.Contains(seed.WorkId)))
+            {
+                return null;
+            }
             session.Touch(clock.GetUtcNow());
             var take = Math.Clamp(count ?? configuration.Current.Radio.BatchSize, 1, 50);
             var picks = await PickAsync(session, take, allowed, ct).ConfigureAwait(false);
@@ -228,7 +232,10 @@ public sealed class RadioService(
             .ToList();
         var disliked = reactions.Where(reaction => reaction.Reaction == ProfileReactionKind.Dislike).Select(reaction => reaction.EntityId).ToHashSet();
         var liked = reactions.Where(reaction => reaction.Reaction == ProfileReactionKind.Like).Select(reaction => reaction.EntityId).ToHashSet();
-        var byWork = all.ToDictionary(fp => fp.WorkId);
+        var byWork = all.Where(song => allowed is null || allowed.Contains(song.WorkId)).ToDictionary(fp => fp.WorkId);
+        // A long-running radio can outlive a file replacement or an analyser update.
+        var seeds = session.Seeds.Select(seed => byWork.GetValueOrDefault(seed.WorkId)
+            ?? new PreparedFingerprint(seed.Fingerprint with { Sound = null, SoundAnalyser = null })).ToList();
 
         var chosen = new List<Guid>();
 
@@ -243,7 +250,7 @@ public sealed class RadioService(
         var steerDisliked = SessionReactions(reactions, ProfileReactionKind.Dislike, session, byWork);
         var variety = await settings.GetVarietyAsync(session.ProfileId, ct).ConfigureAwait(false);
 
-        var picked = await ChooseAsync(session, Candidates(), count, scorer, last, steerLiked, steerDisliked, liked, variety, ct).ConfigureAwait(false);
+        var picked = await ChooseAsync(session, seeds, Candidates(), count, scorer, last, steerLiked, steerDisliked, liked, variety, ct).ConfigureAwait(false);
         chosen.AddRange(picked);
         foreach (var id in picked)
         {
@@ -254,7 +261,7 @@ public sealed class RadioService(
         {
             // The whole library has been played through: start over, but never repeat the latest songs (nor any chosen just now).
             session.ForgetOlderThanLast(settingsNow.Radio.NeverRepeatLast);
-            var more = await ChooseAsync(session, Candidates(), count - chosen.Count, scorer, last, steerLiked, steerDisliked, liked, variety, ct).ConfigureAwait(false);
+            var more = await ChooseAsync(session, seeds, Candidates(), count - chosen.Count, scorer, last, steerLiked, steerDisliked, liked, variety, ct).ConfigureAwait(false);
             chosen.AddRange(more);
             foreach (var id in more)
             {
@@ -267,6 +274,7 @@ public sealed class RadioService(
 
     private async Task<List<Guid>> ChooseAsync(
         RadioSession session,
+        IReadOnlyList<PreparedFingerprint> seeds,
         List<PreparedFingerprint> candidates,
         int count,
         SongSimilarityScorer scorer,
@@ -301,7 +309,7 @@ public sealed class RadioService(
         // First pass: closeness to the seed and to what just played, for every candidate.
         var scored = candidates.Select(candidate =>
         {
-            var seedScore = SeedScore(scorer, session.Seeds, candidate);
+            var seedScore = SeedScore(scorer, seeds, candidate);
             var flow = last is null ? seedScore : scorer.Compare(last, candidate).Score;
             return (Candidate: candidate, Base: 0.7 * seedScore + FlowWeight * flow);
         }).OrderByDescending(item => item.Base).ThenBy(item => item.Candidate.WorkId).ToList();

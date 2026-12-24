@@ -19480,4 +19480,15 @@
   <data name="MusicTags_Partial" xml:space="preserve"><value>Queued {0} of {1} files. Check for pending writes or changed files, then refresh the preview.</value></data>
   <data name="MusicTags_same" xml:space="preserve"><value>Keep original</value></data>
   <data name="MusicTags_None" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="SoundTrial_Start" xml:space="preserve"><value>Compare two mixes</value></data>
+  <data name="SoundTrial_Unavailable" xml:space="preserve"><value>No distinct mixes are ready for this song yet.</value></data>
+  <data name="SoundTrial_Explain" xml:space="preserve"><value>Listen to both mixes from the same song, then pick a favorite. Playing a mix replaces the queue. Your choice stays in this window.</value></data>
+  <data name="SoundTrial_PlayA" xml:space="preserve"><value>Play mix A</value></data>
+  <data name="SoundTrial_PlayB" xml:space="preserve"><value>Play mix B</value></data>
+  <data name="SoundTrial_PreferA" xml:space="preserve"><value>I prefer A</value></data>
+  <data name="SoundTrial_PreferB" xml:space="preserve"><value>I prefer B</value></data>
+  <data name="SoundTrial_Tie" xml:space="preserve"><value>No preference</value></data>
+  <data name="SoundTrial_TieResult" xml:space="preserve"><value>No preference recorded.</value></data>
+  <data name="SoundTrial_SoundResult" xml:space="preserve"><value>You preferred the mix that used sound and tags.</value></data>
+  <data name="SoundTrial_TagResult" xml:space="preserve"><value>You preferred the mix based on tags alone.</value></data>
 </root>

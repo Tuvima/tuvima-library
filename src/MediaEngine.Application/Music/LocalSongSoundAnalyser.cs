@@ -12,6 +12,7 @@ public sealed class LocalSongSoundAnalyser(
 {
     public const string Recipe = "spectral-histogram-v1";
     public string Name => Recipe;
+    internal bool Promoted => configuration.Current.Analysis.PromoteSound;
     public bool IsAvailable => configuration.Current.Analysis.LocalSound && ffmpeg.IsAvailable;
 
     public async Task<float[]?> AnalyseAsync(Guid assetId, CancellationToken ct)
@@ -35,7 +36,7 @@ public sealed class LocalSongSoundAnalyser(
             var result = await ffmpeg.RunBackgroundAsync(new[]
             {
                 "-nostdin", "-v", "error", "-threads", "1", "-filter_threads", "1", "-protocol_whitelist", "file",
-                "-t", "30", "-i", path, "-map", "0:a:0", "-vn", "-af",
+                "-readrate", "4", "-t", "30", "-i", path, "-map", "0:a:0", "-vn", "-af",
                 "aformat=sample_rates=16000:channel_layouts=mono,aspectralstats=win_size=1024:overlap=0,ametadata=print:file=-",
                 "-f", "null", "-",
             }, budget.Token).ConfigureAwait(false);
