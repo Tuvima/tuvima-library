@@ -8,15 +8,15 @@ namespace MediaEngine.Application.Music;
 public sealed class LocalSongSoundAnalyser(
     SongFactsReadRepository facts,
     MusicRadioConfigurationProvider configuration,
-    IFFmpegService? ffmpeg = null) : ISongSoundAnalyser
+    IFFmpegService ffmpeg) : ISongSoundAnalyser
 {
     public const string Recipe = "spectral-histogram-v1";
     public string Name => Recipe;
-    public bool IsAvailable => configuration.Current.Analysis.LocalSound && ffmpeg?.IsAvailable == true;
+    public bool IsAvailable => configuration.Current.Analysis.LocalSound && ffmpeg.IsAvailable;
 
     public async Task<float[]?> AnalyseAsync(Guid assetId, CancellationToken ct)
     {
-        if (ffmpeg is null || !IsAvailable)
+        if (!IsAvailable)
         {
             return null;
         }

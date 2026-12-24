@@ -330,6 +330,7 @@ public sealed class MusicRadioEndpointTests : IDisposable
         builder.Services.AddTuvimaStorage();
         builder.Services.AddTuvimaDisplay();
         builder.Services.AddSingleton<MediaEngine.Storage.Playback.MusicPlayStatsRepository>();
+        builder.Services.AddSingleton<ISongSoundAnalyser>(new TagsOnly());
         builder.Services.AddTuvimaMusicRadio();
         // The built-in values stand in for config/music-radio.json.
         builder.Services.AddSingleton(new MusicRadioConfigurationProvider((Func<string?>)(() => null)));
@@ -377,6 +378,14 @@ public sealed class MusicRadioEndpointTests : IDisposable
         TestTemp.ReleaseSqlitePool(_databasePath);
         try { _database.Dispose(); } catch (ObjectDisposedException) { /* Already closed by the pool sweep. */ }
         try { File.Delete(_databasePath); } catch (IOException) { /* The OS temp sweep removes a handle SQLite releases late. */ }
+    }
+
+    private sealed class TagsOnly : ISongSoundAnalyser
+    {
+        public bool IsAvailable => false;
+        public string Name => "tags-only";
+        public Task<float[]?> AnalyseAsync(Guid assetId, CancellationToken ct) =>
+            throw new InvalidOperationException("Tag-only requests must not decode audio.");
     }
 
     private sealed class FixedAuthorityResolver(RequestAuthority authority) : IRequestAuthorityResolver

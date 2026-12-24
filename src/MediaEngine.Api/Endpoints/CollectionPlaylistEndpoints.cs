@@ -240,6 +240,7 @@ public static class CollectionPlaylistEndpoints
                 $"playlist-{id:D}.{extension}");
         })
         .WithName("ExportPlaylistM3u")
+        .Produces<string>(StatusCodes.Status200OK, "audio/x-mpegurl", "application/vnd.apple.mpegurl")
         .WithSummary("Exports visible songs in order using local work identifiers, without file paths or credentials.")
         .RequireClientScope(ClientApiScopes.LibraryRead)
         .RequireCatalogueEntityAccess(ApplicationPermissionIds.LibraryRead, "Collection", "id");
