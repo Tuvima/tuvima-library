@@ -7,4 +7,7 @@ public sealed record ReadingSyncAnchorDto(
     public bool IsSentence { get; init; }
 }
 
+/// <summary>Availability of a position check. No transcript or profile progress.</summary>
+public sealed record ReadingSyncTargetDto(Guid BookId, bool Pending);
+
 public sealed record ReadingSyncMatchDto(Guid BookId, Guid AudioId, Guid AudioWorkId, ReadingSyncAnchorDto Anchor);

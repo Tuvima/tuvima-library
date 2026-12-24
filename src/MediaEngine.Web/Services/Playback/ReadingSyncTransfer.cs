@@ -1,4 +1,5 @@
 using MediaEngine.Contracts.Playback;
+using MediaEngine.Web.Services.Integration;
 
 namespace MediaEngine.Web.Services.Playback;
 
@@ -28,6 +29,36 @@ public sealed class ReadingSyncTransfer
             seconds = position;
         }
         return p.Match;
+    }
+
+    // Only interpolate between verified passages in a single file. The estimate
+    // selects an excerpt for Whisper and is never itself a playback destination.
+    public static (Guid Audio, long Position)? Estimate(IEnumerable<ReadingSyncMatchDto> matches, int word)
+    {
+        var groups = matches.Where(m => !m.Anchor.IsSentence).GroupBy(m => m.AudioId).ToArray();
+        if (groups.Length != 1 || word < 0 || groups[0].Select(m => m.Anchor.SpineIndex).Distinct().Count() != 1)
+        {
+            return null;
+        }
+        var anchors = groups[0].Select(m => m.Anchor).OrderBy(a => a.FirstWord).ToArray();
+        var left = anchors.LastOrDefault(a => a.FirstWord <= word);
+        var right = anchors.FirstOrDefault(a => a.FirstWord > word);
+        if (left == null || right == null || left.StartMs >= right.StartMs) return null;
+        var fraction = (double)(word - left.FirstWord) / (right.FirstWord - left.FirstWord);
+        return (groups[0].Key, left.StartMs + (long)((right.StartMs - left.StartMs) * fraction));
+    }
+
+    public static async Task<bool> CheckAsync(IEngineApiClient api, Guid book, Guid audio, long position, CancellationToken ct)
+    {
+        if (!await api.CheckReadingSyncAsync(book, audio, position, ct)) return false;
+        for (var poll = 0; poll < 40; poll++)
+        {
+            var target = await api.GetReadingSyncTargetAsync(audio, position, ct);
+            if (target?.BookId != book) return false;
+            if (!target.Pending) return true;
+            await Task.Delay(TimeSpan.FromSeconds(3), ct);
+        }
+        return false;
     }
 
     // Never skip ahead of the listener or send them back more than a minute.

@@ -114,6 +114,18 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
     public ReadingSyncAnchorDto[] Read(Guid book, Guid audio) =>
         store.Results(book, audio).SelectMany(json => JsonSerializer.Deserialize<ReadingSyncAnchorDto[]>(json) ?? []).ToArray();
 
+    public ReadingSyncTargetDto? Target(Guid audio, IReadOnlySet<Guid> visible, long? position)
+    {
+        if (!Ready || !visible.Contains(audio) || position < 0)
+        {
+            return null;
+        }
+        var pairs = store.PairsFor(audio).Where(p => p.AudioId == audio && visible.Contains(p.BookId)).ToArray();
+        return pairs.Length == 1
+            ? new(pairs[0].BookId, position is long at && store.Pending(pairs[0].BookId, audio, at))
+            : null;
+    }
+
     public async Task<bool> RequestAsync(Guid book, Guid audio, long position, CancellationToken ct)
     {
         if (!Ready || position < 0)

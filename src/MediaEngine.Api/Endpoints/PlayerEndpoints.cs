@@ -23,6 +23,23 @@ public static class PlayerEndpoints
             .WithTags("Player")
             .AddEndpointFilter(new PlayerResourceFailureFilter());
 
+        group.MapGet("/reading-sync/{assetId:guid}/target", async (
+            Guid assetId, long? positionMs, PlayerCatalogueScope scope,
+            [Microsoft.AspNetCore.Mvc.FromServices] ReadingSyncService sync, CancellationToken ct) =>
+        {
+            await scope.RequireProfileAsync(null, ct);
+            await scope.RequireAssetAsync(assetId, ct);
+            var visible = (await scope.AssetsAsync(ct)).Select(row => row.AssetId).ToHashSet();
+            return sync.Target(assetId, visible, positionMs) is { } target
+                ? Results.Ok(target) : Results.NoContent();
+        })
+        .WithName("GetReadingSyncTarget")
+        .WithSummary("Check whether a paired book is available and a requested passage is still pending.")
+        .Produces<ReadingSyncTargetDto>()
+        .Produces(StatusCodes.Status204NoContent)
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
+        .RequireClientScope(ClientApiScopes.PlaybackRead);
+
         group.MapGet("/reading-sync/{assetId:guid}", async (
             Guid assetId, PlayerCatalogueScope scope,
             [Microsoft.AspNetCore.Mvc.FromServices] ReadingSyncService sync, CancellationToken ct) =>

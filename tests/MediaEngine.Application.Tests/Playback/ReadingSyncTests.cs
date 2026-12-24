@@ -14,6 +14,103 @@ namespace MediaEngine.Application.Tests;
 
 public sealed class ReadingSyncTests
 {
+    [Fact]
+    public async Task BookTurnsSurviveRestartsAndProgressiveChecksYieldToDemand()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"sync-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var database = new DatabaseConnection(path);
+            database.InitializeSchema();
+            using var db = database.CreateConnection();
+            var ct = CancellationToken.None;
+            var store = new ReadingSyncRepository(database);
+            Guid Asset(bool audio)
+            {
+                var id = Guid.NewGuid();
+                db.Execute("""
+                    INSERT INTO works(id,media_type,work_kind,ownership) VALUES(@work,@kind,'standalone','Owned');
+                    INSERT INTO editions(id,work_id) VALUES(@edition,@work);
+                    INSERT INTO media_assets(id,edition_id,content_hash,file_path_root) VALUES(@id,@edition,@hash,@file);
+                    """, new
+                {
+                    work = Guid.NewGuid(),
+                    edition = Guid.NewGuid(),
+                    id,
+                    hash = id.ToString("N"),
+                    kind = audio ? "Audiobooks" : "Books",
+                    file = id + (audio ? ".m4b" : ".epub")
+                });
+                return id;
+            }
+            var multi = Asset(false);
+            var single = Asset(false);
+            foreach (var book in new[] { multi, multi, multi, single })
+            {
+                var audio = Asset(true);
+                db.Execute("INSERT INTO reading_sync_pairs(book_id,audio_id,revision) VALUES(@book,@audio,'2:test')", new { book, audio });
+            }
+            while (store.Next(false, false) is { } file)
+            {
+                await store.SeedAsync(file, file.BookId == multi ? 120000 : 240000, [new(0, 1)], ct);
+            }
+
+            var first = store.Next(true, false)!;
+            await store.FinishAsync(first, "[{}]", ct);
+            store = new ReadingSyncRepository(database);
+            Assert.NotEqual(first.BookId, store.Next(true, false)!.BookId);
+            while (store.Next(true, false) is { } opening)
+            {
+                await store.FinishAsync(opening, "[{}]", ct);
+            }
+            Assert.True(await store.ExpandAsync(ct));
+            Assert.False(await store.ExpandAsync(ct));
+            Assert.Null(store.Next(true, false));
+            var background = store.Next(true, true)!;
+            Assert.Equal(4, background.Priority);
+            Assert.Equal(background.DurationMs / 2, background.StartMs);
+            await store.FinishAsync(background, null, ct);
+            Assert.True(await store.RequestAsync(background.BookId, background.AudioId, 32000, ct));
+            Assert.True(store.Pending(background.BookId, background.AudioId, 32000));
+            var settings = new AiSettings { AudioPackEnabled = true, ReadingSyncSpeechEnabled = true };
+            var inventory = new ModelInventory(settings, NullLogger<ModelInventory>.Instance);
+            inventory.SetState(AiModelRole.Audio, AiModelState.Ready);
+            var sync = new ReadingSyncService(store, settings, inventory);
+            var visible = new HashSet<Guid> { background.AudioId };
+            Assert.Null(sync.Target(background.AudioId, visible, 32000));
+            visible.Add(background.BookId);
+            Assert.True(sync.Target(background.AudioId, visible, 32000)?.Pending);
+            Assert.False(sync.Target(background.AudioId, visible, 50000)?.Pending);
+            settings.ReadingSyncPaused = true;
+            Assert.Null(sync.Target(background.AudioId, visible, 32000));
+            var request = store.Next(true, false)!;
+            Assert.Equal(0, request.Priority);
+            Assert.Equal(28000, request.StartMs);
+            await store.FinishAsync(request, "[]", ct);
+            Assert.False(store.Pending(background.BookId, background.AudioId, 32000));
+            Assert.False(await store.RequestAsync(background.BookId, background.AudioId, 32000, ct));
+            Assert.Null(store.Next(false, true));
+
+            db.Execute("UPDATE reading_sync_windows SET retry_at=0");
+            for (var round = 0; round < 12; round++)
+            {
+                while (store.Next(true, true) is { } job)
+                {
+                    await store.FinishAsync(job, "[]", ct);
+                }
+                if (!await store.ExpandAsync(ct)) break;
+            }
+            Assert.Null(store.Next(true, true));
+            Assert.False(await store.ExpandAsync(ct));
+            using var pool = new Microsoft.Data.Sqlite.SqliteConnection(db.ConnectionString);
+            Microsoft.Data.Sqlite.SqliteConnection.ClearPool(pool);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private const string Passage = "The light by the window had gone out";
 
     [Fact]

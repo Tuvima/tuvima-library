@@ -50,6 +50,45 @@ public sealed class ChaptersAndEpisodesPanelTests : AsyncBunitContext
         Assert.Null(transfer.Take(shown.ProfileId, match.BookId));
     }
 
+    [Fact]
+    public void EstimateRequiresTwoOrderedAnchorsInOneRecording()
+    {
+        var match = new ReadingSyncMatchDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new(1, 10, 17, 5000, 9000, 8, 123));
+        var end = match with { Anchor = match.Anchor with { FirstWord = 110, StartMs = 45000 } };
+        Assert.Equal((match.AudioId, 25000L), ReadingSyncTransfer.Estimate([end, match], 60));
+        Assert.Null(ReadingSyncTransfer.Estimate([match, end], 120));
+        Assert.Null(ReadingSyncTransfer.Estimate([match, end with { AudioId = Guid.NewGuid() }], 60));
+        Assert.Null(ReadingSyncTransfer.Estimate([match, end with { Anchor = end.Anchor with { StartMs = 1000 } }], 60));
+    }
+
+    [Fact]
+    public void PausedListenerCanFindFirstPassageWithoutChangingPlayback()
+    {
+        var shown = Book() with { IsPlaying = false };
+        var audio = shown.Queue[0].AssetId!.Value;
+        var start = (long)(shown.CurrentTimeSeconds * 1000);
+        var match = new ReadingSyncMatchDto(Guid.NewGuid(), audio, Guid.NewGuid(), new(1, 10, 17, start, start + 5000, 8, 123));
+        var asked = false;
+        Services.AddSingleton(new ReadingSyncTransfer());
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncMatchesAsync),
+                _ => Task.FromResult(asked ? new[] { match } : Array.Empty<ReadingSyncMatchDto>()));
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncTargetAsync),
+                _ => Task.FromResult(new ReadingSyncTargetDto(match.BookId, false)));
+            stub.SetHandler(nameof(IEngineApiClient.CheckReadingSyncAsync), args =>
+            {
+                asked = Equals(args![0], match.BookId) && Equals(args[1], audio) && Equals(args[2], start);
+                return Task.FromResult(asked);
+            });
+        }));
+        var sink = new RecordingPlaybackSink();
+        var cut = Render<ChaptersPanel>(p => p.Add(x => x.Snapshot, shown).Add(x => x.Commands, sink));
+        cut.FindAll("button").Single(b => b.TextContent.Contains("Find this passage")).Click();
+        cut.WaitForAssertion(() => Assert.Contains("Continue reading", cut.Markup));
+        Assert.Empty(sink.Commands);
+    }
+
     // ---- Chapters ----
 
     // Twenty-four chapters of 30:40 each; the listener is 12:08 into chapter 8, so 18:32 remain in it and about 30% of the book is done.
