@@ -56,7 +56,7 @@ public static class ClientPlaylistEditEndpoints
                 .GroupBy(row => row.AssetId).ToDictionary(group => group.Key, group => group.First().WorkId);
             if (assets.Any(asset => !byAsset.ContainsKey(asset)))
                 return Results.NotFound();
-            var tracks = assets.Select(asset => new PlaylistChoice(byAsset[asset], songs[byAsset[asset]])).ToArray();
+            var tracks = assets.Select(asset => new PlaylistSongChoice(byAsset[asset], songs[byAsset[asset]])).ToArray();
             return Results.Ok(new PlaylistEditResponse(request.Id, "Saved queue", "", false, tracks, []));
         }
         if (request.Action == "search")
@@ -64,7 +64,7 @@ public static class ClientPlaylistEditEndpoints
             var term = request.Search?.Trim() ?? "";
             var results = songs.Where(pair => pair.Value.Length > 0 && pair.Value.Contains(term, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(pair => pair.Value, StringComparer.OrdinalIgnoreCase)
-                .Take(40).Select(pair => new PlaylistChoice(pair.Key, pair.Value)).ToArray();
+                .Take(40).Select(pair => new PlaylistSongChoice(pair.Key, pair.Value)).ToArray();
             return Results.Ok(new PlaylistEditResponse(request.Id, "", "", false, results, []));
         }
 
@@ -91,7 +91,7 @@ public static class ClientPlaylistEditEndpoints
             return Results.UnprocessableEntity();
 
         return Results.Ok(new PlaylistEditResponse(request.Id, state.Name, result.Revision!, result.Deleted,
-            state.WorkIds.Select(id => new PlaylistChoice(id, songs[id])).ToArray(), conditions));
+            state.WorkIds.Select(id => new PlaylistSongChoice(id, songs[id])).ToArray(), conditions));
     }
 
     private static bool Valid(PlaylistCondition? rule) =>

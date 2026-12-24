@@ -19435,6 +19435,11 @@
   <data name="DraftWorld_New" xml:space="preserve"><value>New · {0}</value></data>
   <data name="DraftWorld_Use" xml:space="preserve"><value>Use existing · {0}</value></data>
   <data name="DraftWorld_Cancelled" xml:space="preserve"><value>Cancelled. Delivered usage may still count.</value></data>
+  <data name="MusicTags_Identify" xml:space="preserve"><value>Review recording matches</value></data>
+  <data name="MusicTags_FingerprintHelp" xml:space="preserve"><value>Run tools/audio_identity.py locally. Only --send-fingerprint-to-acoustid sends a fingerprint, duration and application key to AcoustID. Paste the resulting candidate report here. Keep the local fingerprint private.</value></data>
+  <data name="MusicTags_Report" xml:space="preserve"><value>Recording report (JSON)</value></data>
+  <data name="MusicTags_NoCandidates" xml:space="preserve"><value>No usable recording matches in this report.</value></data>
+  <data name="MusicTags_CheckRecording" xml:space="preserve"><value>Compare credits and duration before copying a recording ID. Verify the edition separately. This report changes no tags.</value></data>
   <data name="MusicTags_Title" xml:space="preserve"><value>Music files and tags</value></data>
   <data name="MusicTags_Intro" xml:space="preserve"><value>Review saved album metadata against the files you can access. Opening the preview leaves the files unchanged.</value></data>
   <data name="MusicTags_Pending" xml:space="preserve"><value>Save or discard pending edits before reviewing the files.</value></data>

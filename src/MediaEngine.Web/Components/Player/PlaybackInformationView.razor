@@ -11,6 +11,28 @@
    manifest for what is playing, the view asks for it ("Loading details…") instead of staying blank. The buffer and the browser's own name come from the
    browser (playback-information.js); the buffer is read once a second while the view is open. *@
 <div class="piv" data-playback-information>
+    @if (!Video && string.Equals(EffectiveManifest?.MediaType, "Music", StringComparison.OrdinalIgnoreCase))
+    {
+        <section class="piv__section" data-music-sound>
+            <h3 class="piv__heading">Sound on this browser</h3>
+            <label>ReplayGain
+                <select data-music-mode style="min-height:44px">
+                    <option value="off">Off</option>
+                    <option value="auto">Automatic by queue</option>
+                    <option value="album">Album</option>
+                    <option value="track">Track</option>
+                </select>
+            </label>
+            @foreach (var band in new[] { "Bass", "Middle", "Treble" })
+            {
+                <label class="piv__row">@band
+                    <input type="range" min="-6" max="6" step="1" value="0" data-music-band="@band" style="min-height:44px" />
+                </label>
+            }
+            <button type="button" data-music-reset style="min-height:44px">Reset sound</button>
+            <p role="status" data-music-status>Device output unknown</p>
+        </section>
+    }
     @if (_sections.Count == 0)
     {
         <p class="piv__empty" role="status" data-info-empty="@(_loading ? "loading" : "none")">@(_loading ? L["PlaybackInformation_Loading"] : L["PlaybackInformation_None"])</p>

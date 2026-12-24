@@ -1,0 +1,62 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Web.Components.Shared
+@using System.Text.Json
+@inject IStringLocalizer<SharedStrings> L
+
+<details>
+    <summary>@L["MusicTags_Identify"]</summary>
+    <small>@L["MusicTags_FingerprintHelp"]</small>
+    <AppTextField Label="@L["MusicTags_Report"].Value" Value="@_report" ValueChanged="ReadReport" MaxLength="20000" />
+    @if (_report.Length > 0)
+    {
+        <p role="status">@L[_matches.Count == 0 ? "MusicTags_NoCandidates" : "MusicTags_CheckRecording"]</p>
+        @foreach (var match in _matches)
+        {
+            <p>@match.Title · @match.Score.ToString("P1") <code>@match.Id</code></p>
+        }
+    }
+</details>
+
+@code {
+    private string _report = string.Empty;
+    private readonly List<(Guid Id, string Title, double Score)> _matches = [];
+
+    private void ReadReport(string? report)
+    {
+        _matches.Clear();
+        _report = report?.Trim() ?? string.Empty;
+        if (_report.Length is 0 or > 20000)
+        {
+            return;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(_report, new JsonDocumentOptions { MaxDepth = 6 });
+            if (document.RootElement.ValueKind != JsonValueKind.Object ||
+                !document.RootElement.TryGetProperty("recordings", out var candidates) ||
+                candidates.ValueKind != JsonValueKind.Array || candidates.GetArrayLength() > 10)
+            {
+                return;
+            }
+
+            foreach (var item in candidates.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.Object &&
+                    item.TryGetProperty("recording_id", out var key) && key.ValueKind == JsonValueKind.String &&
+                    key.TryGetGuid(out var id) && id != Guid.Empty &&
+                    item.TryGetProperty("title", out var name) && name.ValueKind == JsonValueKind.String &&
+                    name.GetString() is { Length: <= 256 } title &&
+                    item.TryGetProperty("score", out var confidence) && confidence.ValueKind == JsonValueKind.Number &&
+                    confidence.TryGetDouble(out var score) && score is >= 0 and <= 1)
+                {
+                    _matches.Add((id, title, score));
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            _matches.Clear();
+        }
+    }
+}

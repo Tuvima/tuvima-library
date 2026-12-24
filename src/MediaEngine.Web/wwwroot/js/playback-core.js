@@ -1695,3 +1695,93 @@ window.playbackTools = window.playbackTools || {
         });
     }
 };
+
+// The browser owns decoding and encoder padding. Warm one authenticated successor, never overlap songs.
+(function (player) {
+    const bands = ['Bass', 'Middle', 'Treble'];
+    const flat = () => ({ mode: 'off', Bass: 0, Middle: 0, Treble: 0 });
+    let settings = flat();
+    let state = {};
+    let warm;
+    let graph;
+    function update() {
+        if (!graph) return;
+        const album = settings.mode === 'album' || (settings.mode === 'auto' && state.album);
+        const db = settings.mode === 'off' ? 0 : (album ? state.albumGain ?? state.trackGain : state.trackGain);
+        // Reserve headroom for boosts. Never amplify an unmeasured peak for ReplayGain.
+        const headroom = bands.reduce((sum, key) => sum + Math.max(0, settings[key]), 0);
+        const gain = Math.max(-60, Math.min(0, Number.isFinite(db) ? db : 0) - headroom);
+        const now = graph.context.currentTime;
+        graph.trim.gain.setTargetAtTime(state.music ? Math.pow(10, gain / 20) : 1, now, .015);
+        graph.filters.forEach((filter, index) => filter.gain.setTargetAtTime(state.music ? settings[bands[index]] : 0, now, .015));
+    }
+    player.musicSound = function (element, music, trackGain, albumGain, album, next) {
+        state = { element, music, trackGain, albumGain, album };
+        if (graph && graph.element !== element) {
+            graph.context.close().catch(() => {});
+            graph = null;
+            settings = flat();
+        }
+        update();
+        if (warm) {
+            warm.removeAttribute('src');
+            warm.load();
+            warm = null;
+        }
+        if (music && /^\/engine-stream\/[0-9a-f-]{36}$/i.test(next) && !navigator.connection?.saveData) {
+            warm = new Audio();
+            warm.preload = 'auto';
+            warm.src = next;
+        }
+    };
+    function show(panel) {
+        panel.querySelector('[data-music-mode]').value = settings.mode;
+        panel.querySelectorAll('[data-music-band]').forEach(input => {
+            input.value = settings[input.dataset.musicBand];
+            input.setAttribute('aria-valuetext', input.value + ' dB');
+        });
+    }
+    async function change(event) {
+        const control = event.target;
+        const panel = control.closest?.('[data-music-sound]');
+        if (!panel || !state.music || !state.element) return;
+        const status = panel.querySelector('[data-music-status]');
+        try {
+            if (!graph) {
+                const context = new AudioContext();
+                const element = state.element;
+                await context.resume();
+                if (graph || element !== state.element || context.state !== 'running') {
+                    await context.close();
+                    return;
+                }
+                const trim = context.createGain();
+                const filters = bands.map((_, i) => {
+                    const filter = context.createBiquadFilter();
+                    filter.type = ['lowshelf', 'peaking', 'highshelf'][i];
+                    filter.frequency.value = [120, 1000, 6000][i];
+                    return filter;
+                });
+                filters.reduce((node, filter) => node.connect(filter), trim).connect(context.destination);
+                context.createMediaElementSource(element).connect(trim);
+                graph = { context, element, trim, filters };
+            }
+            if (control.hasAttribute('data-music-reset')) settings = flat();
+            if (control.hasAttribute('data-music-mode')) settings.mode = control.value;
+            if (bands.includes(control.dataset.musicBand)) settings[control.dataset.musicBand] = Number(control.value);
+            update();
+            show(panel);
+            status.textContent = 'Device output unknown · EQ ' + bands.map(k => settings[k]).join(' / ') + ' dB';
+        } catch {
+            status.textContent = 'Sound controls unavailable in this browser.';
+        }
+    }
+    if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('input', change);
+        document.addEventListener('click', e => { if (e.target.hasAttribute?.('data-music-reset')) change(e); });
+        document.addEventListener('focusin', e => {
+            const panel = e.target.closest?.('[data-music-sound]');
+            if (panel) show(panel);
+        });
+    }
+})(window.listenPlayback);
