@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Private World · Five Library journeys</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111117;color:#faf9ff;font:16px/1.5 system-ui}nav,header,footer{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 4%}nav{background:#1d1b25}strong,a{color:#ceb7ff}a{text-decoration:none}nav b{margin-right:auto}
+main{max-width:980px;margin:6vh auto;padding:16px}article{background:#22212b;border:1px solid #ffffff21;border-radius:18px;overflow:hidden}header,footer{background:#ffffff06}header b,footer span{margin-right:auto}section{padding:4%;min-height:310px}section:first-child{background:linear-gradient(90deg,#13121a 26%,transparent),linear-gradient(0deg,#15131d,transparent),radial-gradient(ellipse at top right,#826442,#332f42 55%);padding-top:16%}
+h1{font-size:clamp(30px,5vw,56px);letter-spacing:-.04em;line-height:1.1;margin:18px 0}small,span,p{color:#c3bfce}.action{display:inline-block;background:#7444ce;border-radius:9px;color:white;font-weight:600;padding:10px 18px;margin:6px 0}label{display:block;margin:14px 0}em{display:block;background:#16151d;padding:10px;border-radius:7px;font-style:normal;margin-top:4px;border:1px solid #ffffff24}aside{display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid #ffffff18}i{background:#49375d;color:#e8ddff;padding:15px;border-radius:50%;font-style:normal}aside div{flex:1}aside span{display:block}article[hidden]{display:none}a[aria-current]{border-bottom:2px solid #ae88f8}
+</style>
+<nav><b>tuvima · Library</b><a href="#1">Title</a><a href="#2">Entries</a><a href="#3">Evidence</a><a href="#4">Review</a><a href="#5">Explore</a></nav>
+<main>
+<article><section><small>READ　 /　 BOOKS</small><h1>Leviathan Wakes</h1>James S. A. Corey　 ·　 2011<p>Book 1 of The Expanse</p><b class="action">Read</b>　 <a href="#2">Edit → Build world</a></section><footer>Overview　 <span>Details</span></footer></article>
+<article><header><b>Edit · Leviathan Wakes</b>Only me</header><section><strong>Build world</strong><h2>Just this title</h2><p>Start empty. This guide stays separate from the TV series.</p><label>Character<em>James Holden</em></label><label>Spacecraft<em>Canterbury</em></label>☑ I checked the ship and its identity.</section><footer><span>Private guide</span><a class="action" href="#3">Add connection</a></footer></article>
+<article><header><b>Build world · Leviathan Wakes</b>Only me</header><section><h2>James Holden → Canterbury</h2><strong>Crew member of</strong><label>Role<em>Executive officer</em></label><label>How we know · reference in this edition<em>Chapter 1 · Holden</em></label>☑ Safe from the beginning</section><footer><a href="#2">Back</a><span></span><a class="action" href="#4">Review changes</a></footer></article>
+<article><header><b>Review changes</b>Only me</header><section><h2>Leviathan Wakes</h2><aside>＋ Character　 James Holden</aside><aside>＋ Spacecraft　 Canterbury</aside><aside>＋ Crew member of　 ·　 Executive officer</aside><p>Chapter 1 · Holden　 /　 Introduction</p><small>Your title, files and shared guide stay unchanged.</small></section><footer><a href="#3">Back</a><span></span><a class="action" href="#5">Save for me</a></footer></article>
+<article><header><b>Explore world · Leviathan Wakes</b>Only me</header><section><small>SPACECRAFT</small><h1>Canterbury</h1><strong>Crew</strong><aside><i>JH</i><div>James Holden<span>Executive officer</span></div>→</aside><details open><summary>How we know</summary>Leviathan Wakes · Chapter 1 · Holden</details></section><footer><a href="#1">Back to title</a><span></span><details><summary>History</summary>Added crew link · Undo</details></footer></article>
+<p>Design study · Sample references for review · No connection required</p></main>
+<script>
+function show(){
+const step=Number(location.hash.slice(1))||1
+document.querySelectorAll('article').forEach((item,i)=>item.hidden=i+1!==step)
+document.querySelectorAll('nav a').forEach((item,i)=>item.toggleAttribute('aria-current',i+1===step))
+}
+onhashchange=show
+show()
+</script></html>

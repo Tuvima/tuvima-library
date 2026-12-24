@@ -2528,6 +2528,21 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.CreditGroupViewModel
   IsInitiallyExpanded: System.Boolean | nullability=not-null | accessors=get,init
   InitialVisibleCount: System.Int32 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.CrewEdit
+  Version: System.String | nullability=not-null | accessors=get,init
+  Operation: System.Guid | nullability=not-null | accessors=get,init
+  Undo: System.Guid? | nullability=nullable | accessors=get,init
+  Character: System.Guid? | nullability=nullable | accessors=get,init
+  Name: System.String | nullability=nullable | accessors=get,init
+  Craft: System.Guid? | nullability=nullable | accessors=get,init
+  Vessel: System.String | nullability=nullable | accessors=get,init
+  Type: System.String | nullability=nullable | accessors=get,init
+  Role: System.String | nullability=nullable | accessors=get,init
+  Reference: System.String | nullability=nullable | accessors=get,init
+  Confirmed: System.Boolean | nullability=not-null | accessors=get,init
+  Introduction: System.Boolean | nullability=not-null | accessors=get,init
+  Reveal: System.Int32? | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.DescriptionAttributionViewModel
   SourceName: System.String | nullability=not-null | accessors=get,init
   SourceTitle: System.String | nullability=nullable | accessors=get,init
@@ -2942,6 +2957,13 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.PersonRelatedLink
   ImageUrl: System.String | nullability=nullable | accessors=get,init
   Route: System.String | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.PrivateWorld
+  Version: System.String | nullability=not-null | accessors=get,init
+  Guide: System.Guid? | nullability=nullable | accessors=get,init
+  Links: MediaEngine.Contracts.Details.WorldLink[] | nullability=not-null | accessors=get,init
+  Receipt: System.Guid? | nullability=nullable | accessors=get,init
+  Error: System.String | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ProgressViewModel
   Percent: System.Double | nullability=not-null | accessors=get,init
   Kind: MediaEngine.Contracts.Details.DetailProgressKind | nullability=not-null | accessors=get,init
@@ -3220,6 +3242,17 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.UniverseLinkViewMode
   Name: System.String | nullability=not-null | accessors=get,init
   SeriesCount: System.Int32 | nullability=not-null | accessors=get,init
   WorkCount: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldLink
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  From: System.Guid | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Label: System.String | nullability=not-null | accessors=get,init
+  To: System.Guid | nullability=not-null | accessors=get,init
+  Target: System.String | nullability=not-null | accessors=get,init
+  Type: System.String | nullability=not-null | accessors=get,init
+  Reference: System.String | nullability=not-null | accessors=get,init
+  Accepted: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Development.MediaEngine.Contracts.Development.DebugBridgeHint
   Key: System.String | nullability=not-null | accessors=get,init

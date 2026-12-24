@@ -129,6 +129,8 @@ Current UI entry points:
 
 Treat stale references to old all-in-one workspace components, retired CSS prefixes, broad management workbenches, or removed-workspace docs as cleanup candidates.
 
+[Private Worlds](engineering/specs/world-builder-m8b.md) use the active human administrator’s profile and one authorized source file. Keep manual changes out of shared catalog edits, automated enrichment and Companion answers. Preserve source checks on both save and read, including undo.
+
 Reading & Listening Sync uses verified local passages in EPUB Contents and audiobook Chapters. Preserve profile access to both files, file-relative times, explicit confirmation and independent progress. Server administrators control speech and scheduling in AI → Models and hardware. Keep the server-wide cache clear action behind pause, idle and confirmation. See [local alignment](engineering/design/mockups/worlds-social/alignment-and-demand.md#engineering-handoff).
 
 ## Quality Gates and Regression Rules
