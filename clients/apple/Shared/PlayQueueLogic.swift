@@ -54,6 +54,20 @@ public struct PlayQueue: Equatable, Sendable, Codable {
         entries.indices.prefix(max(0, index)).reversed().map { ($0, entries[$0]) }
     }
 
+    public func gainMode(_ selected: String?) -> String? {
+        guard selected == "auto" else { return selected }
+        guard !isShuffled, entries.count > 1, let album = current?.album, !album.isEmpty,
+              entries.allSatisfy({ $0.album == album }) else { return "track" }
+        return "album"
+    }
+
+    /// A CUE chapter change is a position change inside one item, never a new player item.
+    public func preloadIndex(repeatChoice: RepeatChoice) -> Int? {
+        guard current?.kind == .music, let next = indexAfterEnd(repeatChoice: repeatChoice),
+              next != index, entries[next].kind == .music else { return nil }
+        return next
+    }
+
     /// The item a manual Next goes to (Repeat all wraps), or nil.
     public func nextIndex(repeatChoice: RepeatChoice) -> Int? {
         if index + 1 < entries.count { return index + 1 }

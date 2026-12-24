@@ -8,6 +8,15 @@ import org.junit.Test
 
 class PlayQueueTest {
     @Test
+    fun autoGainFollowsAlbumPlaybackAndMixedQueues() {
+        assertEquals("album", NowPlayingLogic.gainMode("auto", tracks(3), false))
+        assertEquals("track", NowPlayingLogic.gainMode("auto", tracks(3), true))
+        assertEquals("track", NowPlayingLogic.gainMode("auto", tracks(3) + track(4).copy(album = "Other"), false))
+        assertEquals("track", NowPlayingLogic.gainMode("auto", listOf(track(1)), false))
+        assertEquals("off", NowPlayingLogic.gainMode("off", tracks(2), false))
+    }
+
+    @Test
     fun checkpointPreservesShuffledOccurrencesAndPosition() {
         val list = tracks(1000) + track(1)
         val order = list.indices.reversed().toList()

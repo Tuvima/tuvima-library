@@ -64,7 +64,9 @@ final class PlaybackCoordinator: ObservableObject {
     @Published var device = PlayerDeviceChoices()
     @Published var speed: Double = 1
     @Published var repeatChoice: RepeatChoice = .off
-    @Published var sleepTimer: SleepTimer = .off
+    @Published var sleepTimer: SleepTimer = .off {
+        didSet { if oldValue != sleepTimer && recordable != nil { preloadMusic() } }
+    }
 
     // MARK: Panels' facts (filled by the extensions)
 
@@ -86,7 +88,11 @@ final class PlaybackCoordinator: ObservableObject {
     @Published private(set) var together: TogetherLink?
 
     let clock = PlayerClock()
-    let player = AVPlayer()
+    let player = AVQueuePlayer(items: [])
+    private var preloadTask: Task<Void, Never>?
+    private var staged: (index: Int, item: AVPlayerItem, manifest: PlayerManifest?, local: Bool)?
+    @Published private(set) var equalizer = UserDefaults.standard.string(forKey: "tuvima.musicEQ") ?? "Off"
+    @Published private(set) var equalizerUnavailable = false
 
     var api: TuvimaAPIClient?
     var offline: OfflineDownloadManager?
@@ -284,7 +290,8 @@ final class PlaybackCoordinator: ObservableObject {
         recordable = nil
         itemObservers = []
         player.pause()
-        player.replaceCurrentItem(with: nil)
+        cancelPreload()
+        player.removeAllItems()
         resetItemState()
         isPlaying = false
         sleepTimer = SleepTimerRules.afterItemChange(sleepTimer, from: previousAsset, to: entry.assetID)
@@ -358,7 +365,7 @@ final class PlaybackCoordinator: ObservableObject {
             manifest = answer
             isDownload = file != nil
             player.volume = entry.kind == .music ? TransportRules.volume(
-                mode: UserDefaults.standard.string(forKey: "tuvima.gainMode"),
+                mode: playQueue.gainMode(UserDefaults.standard.string(forKey: "tuvima.gainMode")),
                 track: answer?.trackGainDb ?? (file == nil ? nil : record?.trackGainDb),
                 album: answer?.albumGainDb ?? (file == nil ? nil : record?.albumGainDb)
             ) : 1
@@ -375,6 +382,7 @@ final class PlaybackCoordinator: ObservableObject {
                 item = try await streamItem(answer)
             }
             item.audioTimePitchAlgorithm = .timeDomain
+            if entry.kind == .music { await applyEqualizer(item) }
             try activateAudioSession(for: entry.kind)
             guard wanted == generation else { return }
             install(item)
@@ -393,6 +401,7 @@ final class PlaybackCoordinator: ObservableObject {
             isPlaying = true
             if item.status == .failed { return streamFailed() }
             updateNowPlaying()
+            preloadMusic()
             extrasTask = Task { [weak self] in await self?.loadExtras(generation: wanted, item: item) }
         } catch {
             guard wanted == generation, !isCancellation(error) else { return }
@@ -454,7 +463,7 @@ final class PlaybackCoordinator: ObservableObject {
         return AVPlayerItem(asset: AVURLAsset(url: url, options: options))
     }
 
-    private func install(_ item: AVPlayerItem) {
+    private func install(_ item: AVPlayerItem, advanced: Bool = false) {
         itemObservers = []
         NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: item)
             .receive(on: DispatchQueue.main)
@@ -473,7 +482,11 @@ final class PlaybackCoordinator: ObservableObject {
                 }
             }
             .store(in: &itemObservers)
-        player.replaceCurrentItem(with: item)
+        if !advanced {
+            cancelPreload()
+            player.removeAllItems()
+            player.insert(item, after: nil)
+        }
     }
 
     private func fail(_ message: String, error failure: Error) {
@@ -643,6 +656,7 @@ final class PlaybackCoordinator: ObservableObject {
 
     func setShuffle(_ on: Bool) {
         playQueue.setShuffle(on)
+        preloadMusic()
         updateNowPlaying()
     }
 
@@ -650,17 +664,20 @@ final class PlaybackCoordinator: ObservableObject {
 
     func setRepeat(_ choice: RepeatChoice) {
         repeatChoice = choice
+        preloadMusic()
         updateDevice { $0.repeatChoice = choice }
         updateNowPlaying()
     }
 
     func perform(_ action: QueueRowAction, at row: Int) {
         playQueue.perform(action, at: row)
+        preloadMusic()
         updateNowPlaying()
     }
 
     func clearUpcoming() {
         playQueue.clearUpcoming()
+        preloadMusic()
         updateNowPlaying()
     }
 
@@ -677,12 +694,113 @@ final class PlaybackCoordinator: ObservableObject {
 
     // MARK: Ending and leaving
 
+    func selectEqualizer(_ preset: String) {
+        equalizer = preset
+        UserDefaults.standard.set(preset, forKey: "tuvima.musicEQ")
+        guard current?.kind == .music, let item = player.currentItem else { return }
+        Task { await applyEqualizer(item) }
+        preloadMusic()
+    }
+
+    private func applyEqualizer(_ item: AVPlayerItem, preview: Bool = false) async {
+        let selection = equalizer
+        var mix: AVAudioMix?
+        if selection != "Off", let asset = item.asset as? AVURLAsset,
+           asset.url.pathExtension.lowercased() != "m3u8",
+           let tracks = try? await asset.loadTracks(withMediaType: .audio), let track = tracks.first {
+            mix = TVMusicMix(track, selection)
+        }
+        guard selection == equalizer, !Task.isCancelled else { return }
+        item.audioMix = mix
+        if !preview { equalizerUnavailable = selection != "Off" && mix == nil }
+    }
+
+    private func cancelPreload() {
+        preloadTask?.cancel()
+        preloadTask = nil
+        player.actionAtItemEnd = .pause
+        if let staged, player.currentItem !== staged.item { player.remove(staged.item) }
+        staged = nil
+    }
+
+    /// AVQueuePlayer owns the boundary and uses the container's priming and remainder metadata.
+    /// A failed preload leaves ordinary end handling available, without pausing the current track.
+    private func preloadMusic() {
+        cancelPreload()
+        guard let playing = player.currentItem, recordable != nil, sleepTimer == .off,
+              let index = playQueue.preloadIndex(repeatChoice: repeatChoice) else { return }
+        let wanted = generation
+        let entry = queue[index]
+        preloadTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let local = preferLocal ? offline?.playableLocalFile(assetID: entry.assetID) : nil
+                let item: AVPlayerItem
+                var answer: PlayerManifest?
+                if let local {
+                    item = AVPlayerItem(url: local)
+                } else {
+                    let manifest = try await playableManifest(entry.assetID, generation: wanted)
+                    try Task.checkCancellation()
+                    answer = manifest
+                    item = try await streamItem(manifest)
+                }
+                item.audioTimePitchAlgorithm = .timeDomain
+                item.preferredForwardBufferDuration = 5
+                await applyEqualizer(item, preview: true)
+                guard !Task.isCancelled, wanted == generation, player.currentItem === playing, !ended,
+                      playQueue.preloadIndex(repeatChoice: repeatChoice) == index, queue[index] == entry,
+                      player.canInsert(item, after: playing) else { return }
+                staged = (index, item, answer, local != nil)
+                player.insert(item, after: playing)
+                player.actionAtItemEnd = .advance
+            } catch {
+                // The normal playback path retries and reports a failure when this song is actually requested.
+            }
+        }
+    }
+
+    private func adoptNextSong() -> Bool {
+        guard let next = staged, player.currentItem === next.item, next.item.status != .failed,
+              playQueue.preloadIndex(repeatChoice: repeatChoice) == next.index else { return false }
+        staged = nil
+        player.actionAtItemEnd = .pause
+        generation += 1
+        let wanted = generation
+        extrasTask?.cancel()
+        resetItemState()
+        playQueue.jump(to: next.index)
+        let original = queue[next.index]
+        let record = next.local ? offline?.record(for: original.assetID) : nil
+        let entry = resolved(original, manifest: next.manifest, record: record)
+        playQueue.replace(at: next.index, with: entry)
+        title = entry.title
+        kindIsKnown = true
+        manifest = next.manifest
+        isDownload = next.local
+        chapters = manifest?.chapters ?? record?.chapters ?? []
+        recordable = (entry.assetID, next.local)
+        clock.duration = manifest?.durationSeconds ?? entry.durationSeconds
+        loadState = .ready
+        isPlaying = player.timeControlStatus != .paused
+        player.volume = TransportRules.volume(
+            mode: playQueue.gainMode(UserDefaults.standard.string(forKey: "tuvima.gainMode")),
+            track: manifest?.trackGainDb ?? record?.trackGainDb, album: manifest?.albumGainDb ?? record?.albumGainDb)
+        equalizerUnavailable = equalizer != "Off" && next.item.audioMix == nil
+        install(next.item, advanced: true)
+        updateNowPlaying()
+        extrasTask = Task { [weak self] in await self?.loadExtras(generation: wanted, item: next.item) }
+        preloadMusic()
+        return true
+    }
+
     private func itemEnded() {
         guard let current, !ended else { return }
         ended = true
         isPlaying = false
         if let duration = clock.duration { clock.position = duration }
         report(finished: true)
+        if adoptNextSong() { return }
         if current.kind.isVideo {
             if current.kind == .film && !playQueue.upcoming.isEmpty {
                 // A queue of films simply moves on.
@@ -722,10 +840,12 @@ final class PlaybackCoordinator: ObservableObject {
 
     private func report(finished: Bool, leaving: Bool = false, tellServer: Bool = true) {
         guard let recordable else { return }
-        let raw = player.currentTime().seconds
+        // AVQueuePlayer can already be on the next item by the time the previous item's end arrives.
+        let advanced = finished && staged != nil && player.currentItem === staged?.item
+        let raw = advanced ? (clock.duration ?? clock.position) : player.currentTime().seconds
         // The very start is not worth recording, and a failed item reads as zero.
         guard raw.isFinite, finished || raw >= 1 else { return }
-        let duration = knownDuration
+        let duration = advanced ? clock.duration : knownDuration
         if recordable.isLocal {
             offline?.recordProgress(assetID: recordable.assetID, position: raw, duration: duration, finished: finished)
             offline?.scheduleSync()
@@ -760,7 +880,8 @@ final class PlaybackCoordinator: ObservableObject {
         itemObservers = []
         pictureInPicture.stop()
         player.pause()
-        player.replaceCurrentItem(with: nil)
+        cancelPreload()
+        player.removeAllItems()
         resetItemState()
         playQueue = PlayQueue()
         queueSource = nil
@@ -816,7 +937,7 @@ final class PlaybackCoordinator: ObservableObject {
     }
 
     private func positionChanged() {
-        guard recordable != nil, !ended else { return }
+        guard recordable != nil, !ended, staged == nil || player.currentItem !== staged?.item else { return }
         let seconds = player.currentTime().seconds
         guard seconds.isFinite else { return }
         clock.position = seconds
@@ -912,6 +1033,7 @@ final class PlaybackCoordinator: ObservableObject {
                 self.isPlaying = play
                 if play { self.player.play() }
                 if item.status == .failed { return self.streamFailed() }
+                self.preloadMusic()
                 await self.loadAudioChoices(item: item, generation: wanted)
             } catch {
                 guard wanted == self.generation, !isCancellation(error) else { return }

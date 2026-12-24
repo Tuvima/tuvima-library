@@ -114,6 +114,7 @@ struct SettingsView: View {
                 Section {
                     Picker("Music ReplayGain", selection: $gainMode) {
                         Text("Off").tag("off")
+                        Text("Auto · album or track").tag("auto")
                         Text("Track · reduce only").tag("track")
                         Text("Album · reduce only").tag("album")
                     }

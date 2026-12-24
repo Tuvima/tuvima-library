@@ -46,6 +46,13 @@ sealed interface TransportStep {
 }
 
 object NowPlayingLogic {
+    fun gainMode(mode: String?, tracks: List<QueueTrack>, shuffled: Boolean): String? {
+        if (mode != "auto") return mode
+        val album = tracks.firstOrNull()?.album
+        return if (!shuffled && tracks.size > 1 && !album.isNullOrBlank() && tracks.all { it.album == album })
+            "album" else "track"
+    }
+
     /** Never boost above unity. Album mode leaves untagged tracks alone to preserve their dynamics. */
     fun gainVolume(mode: String?, track: Double?, album: Double?): Float {
         val db = when (mode) {

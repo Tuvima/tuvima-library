@@ -141,7 +141,7 @@ class TuvimaMobileApplication : Application() {
 
     @Synchronized internal fun offerQueue(request: com.tuvima.library.core.PlayQueueRequest): String {
         val token = java.util.UUID.randomUUID().toString()
-        stopFillingQueue()
+        // A pending request must not truncate the playing queue or its checkpoint.
         pendingQueue = PendingQueue(token, client?.profileBinding(), request)
         return token
     }

@@ -127,6 +127,17 @@ struct NowPlayingView: View {
                     HStack {
                         Image(systemName: "speaker.fill").accessibilityHidden(true)
                         SystemVolume().frame(height: 32)
+                        Menu {
+                            ForEach(["Off", "Warm", "Bright", "Vocals"], id: \.self) { choice in
+                                Button(choice == playback.equalizer ? "✓ " + choice : choice) {
+                                    playback.selectEqualizer(choice)
+                                }
+                            }
+                            if playback.equalizerUnavailable { Text("Unavailable for this stream") }
+                        } label: {
+                            Text(playback.equalizerUnavailable ? "EQ !" : "EQ").frame(minWidth: 44, minHeight: 44)
+                        }
+                        .accessibilityLabel("Equalizer")
                         Image(systemName: "speaker.wave.3.fill").accessibilityHidden(true)
                     }
                     .font(.caption)

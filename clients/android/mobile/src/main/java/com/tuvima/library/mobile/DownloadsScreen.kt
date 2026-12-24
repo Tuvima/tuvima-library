@@ -305,7 +305,7 @@ private fun DownloadSettings(
         }
         Text("Music ReplayGain · reduce loud tracks only", style = MaterialTheme.typography.titleSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Off", "Track", "Album").forEach { label ->
+            listOf("Off", "Auto", "Track", "Album").forEach { label ->
                 FilterChip(selected = gainMode == label.lowercase(), onClick = { onGain(label.lowercase()) }, label = { Text(label) })
             }
         }
