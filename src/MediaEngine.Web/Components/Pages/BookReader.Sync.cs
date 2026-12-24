@@ -72,7 +72,10 @@ public partial class BookReader
         {
             await Task.Delay(2500, stop.Token);
             if (_selection != null || _panel != null || _module is not { } module ||
-                await module.InvokeAsync<PageLocation?>("syncLocation", stop.Token) is not { } here) return;
+                await module.InvokeAsync<PageLocation?>("syncLocation", stop.Token) is not { } here)
+            {
+                return;
+            }
             var word = await module.InvokeAsync<int>("syncPageWord", stop.Token, new object?[] { here.Cfi });
             if (word >= 0 && !stop.IsCancellationRequested && PreferencesAccessor.ActiveProfileId == profile && book == AssetId)
             {
@@ -83,14 +86,20 @@ public partial class BookReader
                     search.Selection == _selection?.Cfi && (search.Selection != null || _panel == "contents"))
                 {
                     await PreviewSwitchAsync(++_previewGeneration, search.Selection);
-                    if (!stop.IsCancellationRequested) StateHasChanged();
+                    if (!stop.IsCancellationRequested)
+                    {
+                        StateHasChanged();
+                    }
                 }
             }
         }
         catch (Exception ex) when (ex is JSException or HttpRequestException or OperationCanceledException or InvalidOperationException) { }
         finally
         {
-            if (_pagePrediction == stop) _pagePrediction = null;
+            if (_pagePrediction == stop)
+            {
+                _pagePrediction = null;
+            }
         }
     }
 
