@@ -159,12 +159,12 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         Click("Build world");
         Snapshot("start", panel.Markup);
         var inputs = panel.FindComponents<AppTextField>();
-        var selects = panel.FindComponents<AppNativeSelect>();
+        var selects = panel.FindComponents<AppSelect>();
         var checks = panel.FindComponents<AppCheckbox>();
         await panel.InvokeAsync(() => inputs[0].Instance.ValueChanged.InvokeAsync("James Holden"));
         await panel.InvokeAsync(() => inputs[1].Instance.ValueChanged.InvokeAsync("Canterbury"));
-        await panel.InvokeAsync(() => selects[0].Instance.OnChange.InvokeAsync(new() { Value = "spacecraft" }));
-        await panel.InvokeAsync(() => selects[1].Instance.OnChange.InvokeAsync(new() { Value = "executive_officer" }));
+        await panel.InvokeAsync(() => selects[0].Instance.ValueChanged.InvokeAsync("spacecraft"));
+        await panel.InvokeAsync(() => selects[1].Instance.ValueChanged.InvokeAsync("executive_officer"));
         await panel.InvokeAsync(() => inputs[2].Instance.ValueChanged.InvokeAsync("Chapter one"));
         foreach (var check in checks)
         {

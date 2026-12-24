@@ -2,7 +2,7 @@
 .world-body > * { min-width:0; }
 .world-body label { display:grid; gap:.45rem; }
 .world-body h3,.world-body p { margin:0; }
-.world-body section { padding:1rem 0; border-bottom:1px solid #8885; }
-.world-body h3 span { background:#7541ac55; border-radius:50%; display:inline-grid; place-items:center; width:2.5rem; height:2.5rem; }
+.world-body section { padding:1rem 0; border-bottom:1px solid var(--tl-border-default); }
+.world-body h3 span { background:rgba(var(--tl-accent-primary-rgb), .22); border-radius:50%; display:inline-grid; place-items:center; width:2.5rem; height:2.5rem; }
 .world-body summary { cursor:pointer; padding:.75rem 0; }
 .world-body strong,.world-body small { opacity:.8; }
