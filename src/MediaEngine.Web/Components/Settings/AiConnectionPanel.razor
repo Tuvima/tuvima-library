@@ -11,6 +11,7 @@
     {
         @if (Mode == "connections")
         {
+            <WorldDraftCompatibility />
             @foreach (var service in state.Services.Where(s => !IsCloud(s)))
             {
                 var id = service.Id.ToString();

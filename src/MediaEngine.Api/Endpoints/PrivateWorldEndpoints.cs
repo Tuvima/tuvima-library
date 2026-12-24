@@ -40,7 +40,29 @@ internal static class PrivateWorldEndpoints
         }
         async Task<bool> CanEdit(Guid asset) => actor != null &&
             await resources.EvaluateAssetAsync(actor, asset, ApplicationPermissionIds.MetadataWrite, ct) == CatalogueResourceAccess.Allowed;
-        var service = ActivatorUtilities.CreateInstance<WorldDraftService>(services, simulation, services.GetService<TimeProvider>() ?? TimeProvider.System);
+        var clock = services.GetService<TimeProvider>() ?? TimeProvider.System;
+        if (command.Action is "Capabilities" or "Sample")
+        {
+            if (title != Guid.Empty || simulation is not WorldDraftSimulation fixture || await Owner() is not Guid profile)
+            {
+                return ApiErrors.NotFound("Unavailable.");
+            }
+
+            var report = fixture.Inspect(profile, clock.GetUtcNow());
+            if (report == null)
+            {
+                return Results.Ok(new WorldDraftView("Unavailable"));
+            }
+
+            if (command.Action == "Sample")
+            {
+                var ok = command.Confirmed && command.Connection != null &&
+                    await fixture.CheckAsync(profile, command.Connection, clock.GetUtcNow(), ct);
+                report = report with { Reason = ok ? "Passed" : "Check" };
+            }
+            return Results.Ok(report);
+        }
+        var service = ActivatorUtilities.CreateInstance<WorldDraftService>(services, simulation, clock);
         var result = await service.ExecuteAsync(title, command, Owner, CanEdit, ct);
         return result == null ? ApiErrors.NotFound("Title unavailable.") : Results.Ok(result);
     }
