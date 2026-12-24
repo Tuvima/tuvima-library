@@ -465,6 +465,7 @@ public static partial class MetadataEndpoints
         MapEditorHeaderEndpoints(group);
         MapEditorWikidataEndpoints(group);
         MapFileSortingEndpoints(group);
+        MapMusicTagReview(group);
         MapArtworkWritebackEndpoints(group);
         MapArtworkWritebackStatusesEndpoint(group);
         return app;

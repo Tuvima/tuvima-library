@@ -1,0 +1,241 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Metadata
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Integration
+@implements IDisposable
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="music-tags" aria-label="@L["MusicTags_Title"].Value">
+    <strong>@L["MusicTags_Title"]</strong>
+    <small>@L[Pending ? "MusicTags_Pending" : "MusicTags_Intro"]</small>
+    <div class="music-tags__actions">
+        <AppButton Label="@L["MusicTags_Review"].Value" OnClick="Load" Disabled="@(_busy || Pending)" />
+        @if (_review is not null)
+        {
+            <AppButton Label="@L["MusicTags_Close"].Value" ButtonStyle="AppButtonStyle.Text" OnClick="Close" Disabled="_busy" />
+        }
+    </div>
+    @if (_message is not null)
+    {
+        <span role="status">@_message</span>
+    }
+    @if (_review is { } review)
+    {
+        @if (review.Copies.Count > 0)
+        {
+            <strong>@L["MusicTags_Copies"]</strong>
+            <small>@L["MusicTags_NoDelete"]</small>
+            @foreach (var pair in review.Copies)
+            {
+                <details>
+                    <summary>@Name(pair.First) · @Name(pair.Second) · @L["MusicTags_" + (pair.Decision ?? "unresolved")]</summary>
+                    <small>@L["MusicTags_" + pair.Evidence]</small>
+                    @if (review.CanClassify)
+                    {
+                        <div class="music-tags__actions">
+                            @foreach (var action in Choices)
+                            {
+                                <AppButton Label="@L["MusicTags_" + action].Value" ButtonStyle="AppButtonStyle.Text"
+                                           Disabled="@(_busy || action == pair.Decision || (action == "clear" && pair.Decision is null))"
+                                           OnClick="@(() => Decide(pair, action))" />
+                            }
+                        </div>
+                    }
+                </details>
+            }
+        }
+        @if (review.Files.Count > 0)
+        {
+            <strong>@L["MusicTags_Files"]</strong>
+            <small>@L["MusicTags_Explain"]</small>
+            @foreach (var file in review.Files)
+            {
+                <div class="music-tags__file" @key="file.AssetId">
+                    @if (file.Revision is not null && !_queued.Contains(file.AssetId))
+                    {
+                        <AppCheckbox Value="_selected.Contains(file.AssetId)" ValueChanged="@(value => Select(file.AssetId, value))"
+                                     Label="@file.FileName" Disabled="_busy" />
+                    }
+                    else
+                    {
+                        <strong>@file.FileName</strong>
+                    }
+                    @if (_queued.Contains(file.AssetId))
+                    {
+                        <small>@L["MusicTags_queued"]</small>
+                    }
+                    else if (file.Blocked is { } reason)
+                    {
+                        <small>@L["MusicTags_" + reason]</small>
+                    }
+                    @if (file.Fields.Count > 0)
+                    {
+                        <details>
+                            <summary>@string.Format(L["MusicTags_Diff"].Value, file.Fields.Count(f => f.State == "change"))</summary>
+                            <table>
+                                <thead><tr><th>@L["MusicTags_Field"]</th><th>@L["MusicTags_Current"]</th><th>@L["MusicTags_Next"]</th></tr></thead>
+                                <tbody>
+                                    @foreach (var field in file.Fields)
+                                    {
+                                        <tr>
+                                            <th scope="row">@field.Key.Replace('_', ' ')<small>@L["MusicTags_" + (field.State == "keep" ? "same" : field.State)]</small></th>
+                                            <td>@(field.Current ?? "—")</td>
+                                            <td>@(field.Proposed ?? "—")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </details>
+                    }
+                </div>
+            }
+            <div class="music-tags__actions">
+                <AppButton Label="@L[_selected.Count > 0 ? "MusicTags_None" : "MusicTags_All"].Value" ButtonStyle="AppButtonStyle.Text" OnClick="ToggleAll" Disabled="_busy" />
+                <AppButton Label="@string.Format(L["MusicTags_Approve"].Value, _selected.Count)" OnClick="Approve"
+                           Disabled="@(_busy || Pending || _selected.Count == 0)" />
+            </div>
+        }
+        else
+        {
+            <small>@L["MusicTags_Empty"]</small>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid WorkId { get; set; }
+    [Parameter] public bool Pending { get; set; }
+
+    private static readonly string[] Choices = ["keep", "alternate", "ignore", "clear"];
+    private readonly CancellationTokenSource _stop = new();
+    private readonly HashSet<Guid> _selected = [];
+    private readonly HashSet<Guid> _queued = [];
+    private MusicTagReviewDto? _review;
+    private string? _message;
+    private bool _busy;
+
+    protected override void OnParametersSet()
+    {
+        if (Pending)
+        {
+            Close();
+        }
+    }
+
+    private string Name(Guid id) => _review!.Files.First(f => f.AssetId == id).FileName;
+
+    private void Close()
+    {
+        _review = null;
+        _message = null;
+        _selected.Clear();
+        _queued.Clear();
+    }
+
+    private void Select(Guid id, bool selected)
+    {
+        if (selected)
+        {
+            _selected.Add(id);
+        }
+        else
+        {
+            _selected.Remove(id);
+        }
+    }
+
+    private void ToggleAll()
+    {
+        if (_selected.Count > 0)
+        {
+            _selected.Clear();
+        }
+        else if (_review is not null)
+        {
+            _selected.UnionWith(_review.Files.Where(f => f.Revision is not null && !_queued.Contains(f.AssetId)).Select(f => f.AssetId));
+        }
+    }
+
+    private async Task Load()
+    {
+        Close();
+        await Run(async ct =>
+        {
+            var response = await Api.PreviewMusicTagsAsync(WorkId, ct);
+            if (!Pending)
+            {
+                _review = response;
+                _message = response is null ? L["MusicTags_Failed"].Value : null;
+            }
+        });
+    }
+
+    private Task Decide(MusicCopyDto pair, string decision) => Run(async ct =>
+    {
+        var response = await Api.ClassifyMusicCopyAsync(pair.First, pair.Second, decision, ct);
+        if (response?.Accepted == true && _review is { } review)
+        {
+            var index = review.Copies.IndexOf(pair);
+            review.Copies[index] = pair with { Decision = decision == "clear" ? null : decision };
+            _message = L["MusicTags_Saved"];
+        }
+        else
+        {
+            _message = L["MusicTags_Failed"];
+        }
+    });
+
+    private Task Approve() => Run(async ct =>
+    {
+        if (_review is null || Pending)
+        {
+            return;
+        }
+        var count = 0;
+        var requested = _selected.Count;
+        foreach (var file in _review.Files.Where(f => _selected.Contains(f.AssetId)))
+        {
+            if (Pending || ct.IsCancellationRequested)
+            {
+                break;
+            }
+            var result = await Api.ApproveMusicTagsAsync(file.AssetId, file.Revision!, ct);
+            if (result?.Accepted == true)
+            {
+                _queued.Add(file.AssetId);
+                _selected.Remove(file.AssetId);
+                count++;
+            }
+        }
+        _message = string.Format(L[count == requested ? "MusicTags_Done" : "MusicTags_Partial"].Value, count, requested);
+    });
+
+    private async Task Run(Func<CancellationToken, Task> action)
+    {
+        if (_busy || Pending)
+        {
+            return;
+        }
+        _busy = true;
+        _message = L["MusicTags_Working"];
+        try
+        {
+            await action(_stop.Token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException)
+        {
+            _message = L["MusicTags_Failed"];
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _stop.Dispose();
+    }
+}

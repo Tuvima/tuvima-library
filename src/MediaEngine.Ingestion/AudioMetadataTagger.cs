@@ -15,7 +15,7 @@ namespace MediaEngine.Ingestion;
 ///
 /// Safety: backup-before-modify pattern, implemented once by <see cref="BackedUpMetadataTagger"/>.
 /// </summary>
-public sealed class AudioMetadataTagger : BackedUpMetadataTagger, IMetadataTagger
+public sealed partial class AudioMetadataTagger : BackedUpMetadataTagger, IMetadataTagger
 {
     /// <summary>
     /// Bumped manually whenever this tagger gains a new write or changes the
@@ -60,6 +60,8 @@ public sealed class AudioMetadataTagger : BackedUpMetadataTagger, IMetadataTagge
     [
         "album_artist", "disc_number", "disc_count", "disc_track_count", "composer", "isrc",
         .. PicardIdentifiers.Keys,
+        .. PortableMusicText.Shared,
+        .. PortableMusicText.Xiph,
     ];
 
     private static readonly string[] StandardKeys =
@@ -148,7 +150,8 @@ public sealed class AudioMetadataTagger : BackedUpMetadataTagger, IMetadataTagge
         return new MetadataTaggerCapabilities(
             extension,
             CustomTagExtensions.Contains(extension)
-                ? StandardKeys.Concat(CustomIdKeys).Concat(PortableKeys)
+                ? StandardKeys.Concat(CustomIdKeys).Concat(extension.ToLowerInvariant() is ".flac" or ".ogg" or ".opus"
+                    ? PortableKeys : PortableKeys.Except(PortableMusicText.Xiph))
                 : StandardKeys,
             ArtworkEmbeddingSupport.CanEmbed(filePath), Version,
             unsignedFields: ["year", "track_number", "series_position", "disc_number", "disc_count", "disc_track_count"]);
@@ -161,7 +164,13 @@ public sealed class AudioMetadataTagger : BackedUpMetadataTagger, IMetadataTagge
     public Task WriteTagsAsync(
         string filePath,
         IReadOnlyDictionary<string, string> tags,
-        CancellationToken ct = default)
+        CancellationToken ct = default) => WriteMusicTagsAsync(filePath, tags, null, ct);
+
+    internal Task WriteMusicTagsAsync(
+        string filePath,
+        IReadOnlyDictionary<string, string> tags,
+        string? approvedFileHash,
+        CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
 
@@ -178,11 +187,20 @@ public sealed class AudioMetadataTagger : BackedUpMetadataTagger, IMetadataTagge
         }
         var portable = tags.Where(pair => PortableKeys.Contains(pair.Key)).ToDictionary();
 
+        var originalUntouched = approvedFileHash is not null;
         WithBackup(
             filePath,
             () =>
         {
-            using var staged = portable.Count > 0 ? new StagedAudio(filePath) : null;
+            using var staged = portable.Count > 0 || approvedFileHash is not null ? new StagedAudio(filePath) : null;
+            if (approvedFileHash is not null)
+            {
+                using var input = staged!.ReadStream;
+                if (MediaEngine.Domain.Services.Hashing.Sha256Hex(input) != approvedFileHash)
+                {
+                    throw new InvalidDataException("The file has changed since review.");
+                }
+            }
             using (var file = staged is null ? TagLib.File.Create(filePath) : TagLib.File.Create(staged))
             {
 
@@ -209,7 +227,16 @@ public sealed class AudioMetadataTagger : BackedUpMetadataTagger, IMetadataTagge
                             case "disc_count": physical.DiscCount = uint.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
                             case "disc_track_count": physical.TrackCount = uint.Parse(value, System.Globalization.CultureInfo.InvariantCulture); break;
                             case "isrc": physical.ISRC = value; break;
-                            default: PicardIdentifiers.Write(physical, key, value); break;
+                            default:
+                                if (PicardIdentifiers.Keys.Contains(key))
+                                {
+                                    PicardIdentifiers.Write(physical, key, value);
+                                }
+                                else
+                                {
+                                    PortableMusicText.Write(physical, key, value);
+                                }
+                                break;
                         }
                     }
                 }
@@ -277,7 +304,7 @@ public sealed class AudioMetadataTagger : BackedUpMetadataTagger, IMetadataTagge
                     file.Tag.Comment = desc;
                 }
 
-                if (tags.TryGetValue("year", out var yearStr) && uint.TryParse(yearStr, out var year))
+                if (!tags.ContainsKey("release_date") && tags.TryGetValue("year", out var yearStr) && uint.TryParse(yearStr, out var year))
                 {
                     file.Tag.Year = year;
                 }
@@ -313,7 +340,16 @@ public sealed class AudioMetadataTagger : BackedUpMetadataTagger, IMetadataTagge
             }
 
             ct.ThrowIfCancellationRequested();
+            if (approvedFileHash is not null)
+            {
+                using var original = File.OpenRead(filePath);
+                if (MediaEngine.Domain.Services.Hashing.Sha256Hex(original) != approvedFileHash)
+                {
+                    throw new InvalidDataException("The file changed during review.");
+                }
+            }
             staged?.Publish();
+            originalUntouched = false;
 
             var backupPath = filePath + BackupSuffix;
             var originalPath = filePath + PortableOriginalSuffix;
@@ -329,7 +365,8 @@ public sealed class AudioMetadataTagger : BackedUpMetadataTagger, IMetadataTagge
             _logger.LogInformation("AudioTagger: wrote {Count} tags to {Path}",
                 tags.Count, filePath);
         },
-            onFailure: ex => _logger.LogError(ex, "AudioTagger: failed to write tags to {Path} — restoring backup", filePath));
+            onFailure: ex => _logger.LogError(ex, "AudioTagger: failed to write tags to {Path}", filePath),
+            originalUntouched: () => originalUntouched);
 
         return Task.CompletedTask;
     }
@@ -471,7 +508,8 @@ public sealed class AudioMetadataTagger : BackedUpMetadataTagger, IMetadataTagge
                     "disc_count" => physical.DiscCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     "disc_track_count" => physical.TrackCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     "isrc" => physical.ISRC,
-                    _ => string.Join(";", PicardIdentifiers.Read(physical, key)),
+                    _ when PicardIdentifiers.Keys.Contains(key) => string.Join(";", PicardIdentifiers.Read(physical, key)),
+                    _ => PortableMusicText.Read(physical, key).SingleOrDefault(),
                 } : xiphAudio ? key switch
                 {
                     _ when CustomIdKeys.Contains(key) => xiph!.GetField("TUVIMA:" + key.ToUpperInvariant())?.FirstOrDefault(),

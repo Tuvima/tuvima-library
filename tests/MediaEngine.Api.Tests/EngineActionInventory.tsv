@@ -665,11 +665,14 @@ DELETE	/metadata/artwork/{variantId:guid}	dashboard
 PUT	/metadata/artwork/{variantId:guid}/preferred	dashboard
 GET	/metadata/assets/{assetId:guid}/artwork-writeback	dashboard
 POST	/metadata/assets/{assetId:guid}/artwork-writeback/retry	dashboard
+POST	/metadata/assets/{assetId:guid}/music-copy	dashboard
+POST	/metadata/assets/{assetId:guid}/music-tags	dashboard
 GET	/metadata/assets/{assetId:guid}/file-write	dashboard
 GET	/metadata/canonical/{entityId:guid}	dashboard
 GET	/metadata/claims/{entityId:guid}	dashboard
 GET	/metadata/conflicts	dashboard
 GET	/metadata/editor-config	dashboard
+GET	/metadata/music-tags/{entityId:guid}	dashboard
 POST	/metadata/hydrate/{entityId:guid}	dashboard
 PATCH	/metadata/lock-claim	dashboard
 POST	/metadata/search	dashboard

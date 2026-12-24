@@ -377,6 +377,13 @@ public sealed partial class AudioProcessor : IMediaProcessor
 
             if (PicardIdentifiers.PhysicalTag(tagFile) is { } physical)
             {
+                foreach (var field in PortableMusicText.Keys(physical))
+                {
+                    foreach (var value in PortableMusicText.Read(physical, field).Where(value => !string.IsNullOrWhiteSpace(value)))
+                    {
+                        claims.Add(Claim(field, value, 0.9));
+                    }
+                }
                 foreach (var key in new[] { PicardIdentifiers.ReleaseTrack, PicardIdentifiers.Artists, PicardIdentifiers.AlbumArtists })
                 {
                     var ids = PicardIdentifiers.Read(physical, key);

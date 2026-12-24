@@ -16,6 +16,13 @@ namespace MediaEngine.Domain.Contracts;
 /// </summary>
 public interface IMediaAssetRepository
 {
+    /// <summary>Only read a choice for a pair the caller is still allowed to see, with the same recording evidence.</summary>
+    Task<string?> GetMusicCopyDecisionAsync(Guid profileId, Guid first, Guid second, string recordingKey, CancellationToken ct) =>
+        Task.FromResult<string?>(null);
+
+    Task SetMusicCopyDecisionAsync(Guid profileId, Guid first, Guid second, string recordingKey, string decision, CancellationToken ct) =>
+        throw new NotSupportedException();
+
     /// <summary>
     /// Returns the asset whose <c>content_hash</c> matches <paramref name="contentHash"/>,
     /// or <see langword="null"/> if no such asset exists.

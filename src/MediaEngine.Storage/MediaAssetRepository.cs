@@ -13,7 +13,7 @@ namespace MediaEngine.Storage;
 /// Spec: Phase 4 – Hash Dominance (content_hash UNIQUE + INSERT OR IGNORE);
 ///       Phase 7 – Asset lifecycle status transitions.
 /// </summary>
-public sealed class MediaAssetRepository : IMediaAssetRepository
+public sealed partial class MediaAssetRepository : IMediaAssetRepository
 {
     private readonly IDatabaseConnection _db;
 

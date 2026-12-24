@@ -161,6 +161,19 @@ public sealed class MediaFileWriteIntentRepository(IDatabaseConnection database,
         return changed;
     }
 
+    /// <summary>Do not supersede a pending edit or an in-flight move with a one-time music tag review.</summary>
+    public Task<bool> TryQueueMusicReviewAsync(Guid assetId, string trigger, CancellationToken ct) =>
+        database.ExecuteWriteAsync((connection, transaction, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            var busy = connection.ExecuteScalar<int>("""
+                SELECT EXISTS(SELECT 1 FROM media_file_write_intents
+                    WHERE asset_id = @assetId AND (status IN ('pending', 'writing') OR move_step IS NOT NULL));
+                """, new { assetId }, transaction);
+            return busy == 0 && UpsertAsset(connection, transaction, assetId, trigger,
+                Guid.NewGuid().ToString("N"), _clock.GetUtcNow());
+        }, ct);
+
     /// <summary>Puts media assets on the list. Returns how many are now waiting because of this call.</summary>
     public Task<int> EnqueueAssetsAsync(IReadOnlyCollection<Guid> assetIds, string trigger, CancellationToken ct = default) =>
         database.ExecuteWriteAsync((connection, transaction, token) =>

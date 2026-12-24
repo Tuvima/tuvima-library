@@ -93,6 +93,13 @@ public sealed class MediaAssetFileWriter(
             outcome = WriteBackOutcome.Failed(ex.Message);
         }
 
+        // A music review approves only the displayed tags. Never piggyback
+        // other changes on that approval, including when it has expired.
+        if (intent.Trigger.StartsWith(WriteBackConfiguration.MusicReviewPrefix, StringComparison.Ordinal))
+        {
+            return outcome;
+        }
+
         outcome = await WriteNfoAsync(intent, outcome, ct);
 
         if (!settings.Enabled || !settings.ArtworkEnabled || !IsArtworkMediaType(intent.MediaType))

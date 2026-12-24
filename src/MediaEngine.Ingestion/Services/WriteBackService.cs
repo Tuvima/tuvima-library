@@ -18,8 +18,9 @@ namespace MediaEngine.Ingestion.Services;
 /// and delegates the write operation. Respects the write-back configuration
 /// (enabled toggle, trigger-specific flags, field filtering).
 /// </summary>
-public sealed class WriteBackService : IWriteBackOutcomeService
+public sealed partial class WriteBackService : IWriteBackOutcomeService
 {
+    private readonly IMetadataClaimRepository? _claims;
     private readonly IMediaAssetRepository _assetRepo;
     private readonly ICanonicalValueRepository _canonicalRepo;
     private readonly IWorkRepository _workRepo;
@@ -47,8 +48,10 @@ public sealed class WriteBackService : IWriteBackOutcomeService
         ILibraryFolderResolver? libraryResolver = null,
         ISourceMutationPolicyGate? sourceMutationGate = null,
         IAssetHasher? assetHasher = null,
-        IFileHashCacheRepository? fileHashCache = null)
+        IFileHashCacheRepository? fileHashCache = null,
+        IMetadataClaimRepository? claims = null)
     {
+        _claims = claims;
         _assetRepo = assetRepo;
         _canonicalRepo = canonicalRepo;
         _workRepo = workRepo;
@@ -187,6 +190,19 @@ public sealed class WriteBackService : IWriteBackOutcomeService
         var tags = EffectiveWritebackMetadataComposer.Compose(
             lineage, canonicalValues, allowedFields, excludeFields);
 
+        Inspection? approved = null;
+        if (trigger.StartsWith(WriteBackConfiguration.MusicReviewPrefix, StringComparison.Ordinal))
+        {
+            approved = await InspectMusicFileAsync(assetId, ct);
+            if (approved?.Review.Revision is null || tagger is not AudioMetadataTagger
+                || trigger != WriteBackConfiguration.MusicReviewPrefix + approved.Review.Revision)
+            {
+                return WriteBackOutcome.Blocked("Music tags or the file changed. Review this file again.");
+            }
+            tags = approved.Review.Fields.Where(field => field.State == "change")
+                .ToDictionary(field => field.Key, field => field.Proposed!, StringComparer.OrdinalIgnoreCase);
+        }
+
         if (tags.Count == 0)
         {
             _logger.LogDebug("WriteBack: no writable fields after filtering — skipping {AssetId}", assetId);
@@ -201,7 +217,14 @@ public sealed class WriteBackService : IWriteBackOutcomeService
         {
             var capabilities = tagger.GetCapabilities(asset.FilePathRoot);
             capabilities.ValidateTags(tags);
-            await tagger.WriteTagsAsync(asset.FilePathRoot, tags, ct);
+            if (approved is not null && tagger is AudioMetadataTagger audio)
+            {
+                await audio.WriteMusicTagsAsync(asset.FilePathRoot, tags, approved.ContentHash!, ct);
+            }
+            else
+            {
+                await tagger.WriteTagsAsync(asset.FilePathRoot, tags, ct);
+            }
             var readback = await tagger.VerifyTagsAsync(asset.FilePathRoot, tags, ct);
 
             // A physical mutation changes the asset's reconciliation fingerprint,
@@ -227,7 +250,7 @@ public sealed class WriteBackService : IWriteBackOutcomeService
             // The applied hash is evidence of a complete physical read-back.
             // Unverified attempts retain their distinct marker so a sweep
             // cannot repeatedly select the same file in one pass.
-            if (_hashState?.CurrentHashes.TryGetValue(mediaType, out var hash) == true
+            if (approved is null && _hashState?.CurrentHashes.TryGetValue(mediaType, out var hash) == true
                 && !string.IsNullOrEmpty(hash))
             {
                 if (readback.IsVerified)
@@ -249,7 +272,7 @@ public sealed class WriteBackService : IWriteBackOutcomeService
             {
                 ActionType = Domain.Constants.SystemActionType.MetadataWrittenToFile,
                 EntityId = assetId,
-                Detail = $"Write-back ({trigger}): {tags.Count} field(s) "
+                Detail = $"Write-back ({(approved is null ? trigger : "music review")}): {tags.Count} field(s) "
                     + (readback.IsVerified ? "verified by physical read-back" : "attempted; physical read-back unverified")
                     + $" on {Path.GetFileName(asset.FilePathRoot)}.",
             }, ct);
@@ -259,7 +282,7 @@ public sealed class WriteBackService : IWriteBackOutcomeService
         }
         catch (Exception ex) when (trigger != "config_change" && (ex is NotSupportedException or FormatException))
         {
-            if (_hashState?.CurrentHashes.TryGetValue(mediaType, out var hash) == true
+            if (approved is null && _hashState?.CurrentHashes.TryGetValue(mediaType, out var hash) == true
                 && !string.IsNullOrEmpty(hash))
             {
                 await _assetRepo.MarkWritebackUnsupportedAsync(assetId, hash, ex.Message, ct);
