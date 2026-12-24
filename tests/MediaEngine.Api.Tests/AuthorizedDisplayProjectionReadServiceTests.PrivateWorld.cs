@@ -44,7 +44,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         await CreateHumanAsync(restricted, features, new HashSet<Guid>(), false, child);
         var film = await InsertOwnedWorkWithIdAsync(library, "Solo", "Movies");
         var adaptation = await InsertOwnedWorkWithIdAsync(Guid.NewGuid(), "Another version", "Movies");
-        async Task<PrivateWorld?> Request(Guid account, Guid profile, Guid title, CrewEdit? edit = null)
+        async Task<PrivateWorld?> Request(Guid account, Guid profile, Guid? title, CrewEdit? edit = null)
         {
             var context = HumanContext(account, profile);
             await using var services = new ServiceCollection()
@@ -64,6 +64,9 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             Type: "sailboat", Role: "captain", Reference: "Opening", Confirmed: true, Introduction: true);
         var saved = Assert.IsType<PrivateWorld>(await Request(owner, author, film.WorkId, edit));
         Assert.Equal(2, saved.Links.Length);
+        Assert.Equal(film.AssetId, Assert.Single((await Request(owner, author, null))!.Sources!).Asset);
+        Assert.Empty((await Request(other, second.Id, null))!.Sources!);
+        Assert.Null(await Request(restricted, child.Id, null));
         Assert.Null(await Request(restricted, child.Id, film.WorkId));
         Assert.Null(await Request(other, second.Id, saved.Guide!.Value));
         var own = Assert.IsType<PrivateWorld>(await Request(other, second.Id, film.WorkId, edit));
@@ -71,6 +74,22 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.DoesNotContain("Private marker", JsonSerializer.Serialize(own), StringComparison.Ordinal);
         Assert.Empty(Assert.IsType<PrivateWorld>(await Request(owner, author, adaptation.WorkId)).Links);
         using var connection = _database.CreateConnection();
+        var alternate = Guid.NewGuid();
+        connection.Execute("""
+            INSERT INTO media_assets (id,edition_id,library_id,content_hash,file_path_root)
+            SELECT @alternate,edition_id,library_id,'alternate','synthetic-second' FROM media_assets WHERE id=@AssetId
+            """, new { alternate, film.AssetId });
+        var chooser = (await Request(owner, author, film.WorkId))!;
+        Assert.Equal(2, chooser.Sources!.Length);
+        Assert.Single(chooser.Sources, x => x.Visible);
+        Assert.Empty(chooser.Links);
+        Assert.Null(await Request(owner, author, film.WorkId, edit));
+        var alternateView = (await Request(owner, author, alternate))!;
+        Assert.Empty(alternateView.Links);
+        var separate = (await Request(owner, author, alternate, edit with { Version = alternateView.Version, Operation = Guid.NewGuid() }))!;
+        Assert.NotEqual(saved.Guide, separate.Guide);
+        Assert.Equal(saved.Guide, (await Request(owner, author, film.AssetId))!.Guide);
+        connection.Execute("UPDATE media_assets SET is_orphaned=1 WHERE id=@alternate", new { alternate });
         connection.Execute("UPDATE media_assets SET is_orphaned=1 WHERE id=@AssetId", new { film.AssetId });
         Assert.Null(await Request(owner, author, film.WorkId));
         Assert.Null(await Request(owner, author, film.WorkId, edit));

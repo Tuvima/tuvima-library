@@ -19357,9 +19357,6 @@
   <data name="WorldGuide_UndoQuestion" xml:space="preserve"><value>Undo this connection?</value></data>
   <data name="WorldGuide_New" xml:space="preserve"><value>New</value></data>
   <data name="WorldGuide_Existing" xml:space="preserve"><value>Existing</value></data>
-  <data name="WorldGuide_PersonChange" xml:space="preserve"><value>Character · {0} · {1}</value></data>
-  <data name="WorldGuide_CraftChange" xml:space="preserve"><value>{0} · {1} · {2}</value></data>
-  <data name="WorldGuide_Fact" xml:space="preserve"><value>{0} → {1} aboard {2}</value></data>
   <data name="WorldGuide_Evidence" xml:space="preserve"><value>How we know · {0}</value></data>
   <data name="WorldGuide_Intro" xml:space="preserve"><value>Safe from the beginning</value></data>
   <data name="WorldGuide_Reveal" xml:space="preserve"><value>Show at {0}% in this file</value></data>
@@ -19367,17 +19364,12 @@
   <data name="WorldGuide_Back" xml:space="preserve"><value>Back</value></data>
   <data name="WorldGuide_Save" xml:space="preserve"><value>Save for me</value></data>
   <data name="WorldGuide_ConfirmUndo" xml:space="preserve"><value>Confirm undo</value></data>
-  <data name="WorldGuide_CrewOf" xml:space="preserve"><value>Crew member of</value></data>
-  <data name="WorldGuide_Person" xml:space="preserve"><value>Character</value></data>
-  <data name="WorldGuide_NewPerson" xml:space="preserve"><value>New character</value></data>
-  <data name="WorldGuide_PersonName" xml:space="preserve"><value>Character name</value></data>
-  <data name="WorldGuide_Craft" xml:space="preserve"><value>Craft</value></data>
-  <data name="WorldGuide_NewCraft" xml:space="preserve"><value>New craft</value></data>
-  <data name="WorldGuide_CraftName" xml:space="preserve"><value>Craft name</value></data>
-  <data name="WorldGuide_Kind" xml:space="preserve"><value>Object type</value></data>
+  <data name="WorldGuide_Person" xml:space="preserve"><value>From</value></data>
+  <data name="WorldGuide_PersonName" xml:space="preserve"><value>First name or title</value></data>
+  <data name="WorldGuide_Craft" xml:space="preserve"><value>To</value></data>
+  <data name="WorldGuide_CraftName" xml:space="preserve"><value>Second name or title</value></data>
+  <data name="WorldGuide_Kind" xml:space="preserve"><value>Second entry type</value></data>
   <data name="WorldGuide_Choose" xml:space="preserve"><value>Choose a type</value></data>
-  <data name="WorldGuide_Space" xml:space="preserve"><value>Spacecraft</value></data>
-  <data name="WorldGuide_Boat" xml:space="preserve"><value>Sailboat</value></data>
   <data name="WorldGuide_Role" xml:space="preserve"><value>Role</value></data>
   <data name="WorldGuide_Crew" xml:space="preserve"><value>Crew</value></data>
   <data name="WorldGuide_Captain" xml:space="preserve"><value>Captain</value></data>
@@ -19389,11 +19381,28 @@
   <data name="WorldGuide_Confirm" xml:space="preserve"><value>I checked both entries and the source</value></data>
   <data name="WorldGuide_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="WorldGuide_All" xml:space="preserve"><value>All entries</value></data>
-  <data name="WorldGuide_Add" xml:space="preserve"><value>Add crew connection</value></data>
+  <data name="WorldGuide_Add" xml:space="preserve"><value>Add connection</value></data>
   <data name="WorldGuide_History" xml:space="preserve"><value>History · Active changes</value></data>
   <data name="WorldGuide_Undo" xml:space="preserve"><value>Undo</value></data>
   <data name="WorldGuide_Empty" xml:space="preserve"><value>No connections to show at this position.</value></data>
   <data name="WorldGuide_Unavailable" xml:space="preserve"><value>This title is unavailable.</value></data>
   <data name="WorldGuide_Saved" xml:space="preserve"><value>Saved for you.</value></data>
   <data name="WorldGuide_Unknown" xml:space="preserve"><value>Save unconfirmed. Retry this change or reopen to check.</value></data>
+  <data name="WorldManual_Shelf" xml:space="preserve"><value>My private worlds</value></data>
+  <data name="WorldManual_Source" xml:space="preserve"><value>Choose a source for this guide</value></data>
+  <data name="WorldManual_Previous" xml:space="preserve"><value>Previously</value></data>
+  <data name="WorldManual_Attached" xml:space="preserve"><value>Illustration for the first entry</value></data>
+  <data name="WorldManual_Join" xml:space="preserve"><value>Merge duplicate entries</value></data>
+  <data name="WorldManual_Keep" xml:space="preserve"><value>Choose the duplicate first. The second entry keeps its name. Each reference stays with its original entry when separated.</value></data>
+  <data name="WorldManual_Relation" xml:space="preserve"><value>Connection</value></data>
+  <data name="WorldManual_Type" xml:space="preserve"><value>First entry type</value></data>
+  <data name="WorldManual_Picture" xml:space="preserve"><value>Optional illustration</value></data>
+  <data name="WorldManual_Upload" xml:space="preserve"><value>First entry · JPEG or PNG up to 1 MB</value></data>
+  <data name="WorldManual_Clear" xml:space="preserve"><value>Remove illustration</value></data>
+  <data name="WorldManual_Path" xml:space="preserve"><value>Find a path to</value></data>
+  <data name="WorldManual_Split" xml:space="preserve"><value>Separate</value></data>
+  <data name="WorldManual_Correct" xml:space="preserve"><value>Correct</value></data>
+  <data name="WorldManual_Into" xml:space="preserve"><value>merges into</value></data>
+  <data name="WorldManual_Aboard" xml:space="preserve"><value>{0} aboard</value></data>
+  <data name="WorldManual_None" xml:space="preserve"><value>No visible path found within six steps.</value></data>
 </root>

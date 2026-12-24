@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0129 private_world_changes).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0130 manual_worlds).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -2522,7 +2522,7 @@ CREATE TABLE private_world_changes (
     craft_type TEXT,
     crew_role TEXT,
     citation TEXT,
-    reveal_pct INTEGER CHECK (reveal_pct BETWEEN 1 AND 100),
+    reveal_pct INTEGER CHECK (reveal_pct BETWEEN 1 AND 100), subject_type TEXT NOT NULL DEFAULT 'individual', relation TEXT NOT NULL DEFAULT 'Crew', illustration TEXT, replaces_operation TEXT,
     PRIMARY KEY (profile_id, work_id, operation_id),
     UNIQUE (profile_id, work_id, revision),
     UNIQUE (profile_id, work_id, reverses),

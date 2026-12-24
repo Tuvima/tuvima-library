@@ -4,23 +4,66 @@ using System.Text.Json;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using SkiaSharp;
 
 namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 internal sealed class PrivateWorldService(IDatabaseConnection database)
 {
-    internal async Task<PrivateWorld?> ExecuteAsync(Guid title, CrewEdit? edit,
+    internal async Task<PrivateWorld?> ExecuteAsync(Guid? title, CrewEdit? edit,
         Func<Task<Guid?>> resolveOwner, Func<Guid, Task<bool>> canEdit, CancellationToken ct)
     {
         using var store = new PrivateWorldStore(database);
         store.Observe();
-        if (await resolveOwner() is not Guid owner || store.Resolve(title, owner) is not { } file ||
-            !Guid.TryParse(file.Library, out var library) || library == Guid.Empty ||
-            !await canEdit(file.Asset) || await IngestionAvailability.IsUpdatingAsync(database, file.Work, ct))
+        if (await resolveOwner() is not Guid owner || title == null && edit != null)
         {
             return null;
         }
 
+        var candidates = store.Candidates(title, owner);
+        var allowed = new List<WorldFile>();
+        foreach (var candidate in candidates)
+        {
+            if (Guid.TryParse(candidate.Library, out var libraryId) && libraryId != Guid.Empty &&
+                await canEdit(candidate.Asset) && !await IngestionAvailability.IsUpdatingAsync(database, candidate.Work, ct))
+            {
+                allowed.Add(candidate);
+            }
+        }
+
+        if (title == null || allowed.Count > 1)
+        {
+            if (edit != null)
+            {
+                return null;
+            }
+
+            var sources = new List<MediaEngine.Contracts.Details.WorldSource>();
+            foreach (var source in allowed)
+            {
+                var account = new StoryAccount(owner, Guid.Parse(source.Library), source.Work, source.Work);
+                var visible = Project(account, source, store.Read(source, owner), DateTimeOffset.UtcNow).Guide != null;
+                if (visible || title != null)
+                {
+                    sources.Add(Source(source, visible));
+                }
+            }
+            var repeats = sources.GroupBy(x => x.Label).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+            for (var i = 0; i < sources.Count; i++)
+            {
+                if (repeats.Contains(sources[i].Label))
+                {
+                    sources[i] = sources[i] with { Label = $"{sources[i].Label} · {sources[i].Asset.ToString("N")[..6]}" };
+                }
+            }
+            return store.Unchanged ? new PrivateWorld("", null, [], Sources: sources.ToArray()) : null;
+        }
+        if (allowed.SingleOrDefault() is not { } file)
+        {
+            return null;
+        }
+
+        var library = Guid.Parse(file.Library);
         var rows = store.Read(file, owner);
         var scope = new StoryAccount(owner, library, file.Work, file.Work);
         var result = Prepare(scope, file, rows, edit, DateTimeOffset.UtcNow, out var change);
@@ -28,7 +71,61 @@ internal sealed class PrivateWorldService(IDatabaseConnection database)
         {
             return new PrivateWorld("", null, [], Error: "Refresh the title and compare your changes.");
         }
-        return result;
+        return result with { Sources = [Source(file, result.Guide != null)], Rules = Rules };
+    }
+
+    private static MediaEngine.Contracts.Details.WorldSource Source(WorldFile file, bool visible) =>
+        new(file.Asset, file.Label, visible);
+
+    private static readonly Dictionary<string, EntryClass> Types = WorldVocabulary.Sample.Current.ToDictionary(x => x.Type!);
+
+    private static readonly WorldRule[] Rules = (from relation in Enum.GetValues<Relation>()
+                                                 from a in Types.Values
+                                                 from b in Types.Values
+                                                 let label = WorldConnections.Describe(a, b, new(Guid.Empty, relation, Guid.Empty, relation == Relation.Crew ? "crew" : null))
+                                                 where label != null
+                                                 group (a, b) by (relation, label.Value.Item1) into pairs
+                                                 select new WorldRule(pairs.Key.relation.ToString(), pairs.Key.Item2,
+                                                     pairs.Select(x => x.a.Type!).Distinct().ToArray(), pairs.Select(x => x.b.Type!).Distinct().ToArray())).ToArray();
+
+    // Decode only bounded user-supplied stills. Persist one metadata-free 2x thumbnail for a 48px slot.
+    private static string? Thumbnail(string value)
+    {
+        if (value.Length > 1400000)
+        {
+            return null;
+        }
+
+        var buffer = new byte[1048576];
+        if (!Convert.TryFromBase64String(value, buffer, out var length))
+        {
+            return null;
+        }
+
+        using var stream = new MemoryStream(buffer, 0, length);
+        using var codec = SKCodec.Create(stream);
+        if (codec == null || codec.EncodedFormat is not (SKEncodedImageFormat.Png or SKEncodedImageFormat.Jpeg)
+            || codec.Info.Width is < 1 or > 4096 || codec.Info.Height is < 1 or > 4096
+            || codec.Info.Width * codec.Info.Height > 8000000)
+        {
+            return null;
+        }
+
+        using var image = SKBitmap.Decode(codec);
+        if (image == null)
+        {
+            return null;
+        }
+
+        using var tile = new SKBitmap(96, 96);
+        using var canvas = new SKCanvas(tile);
+        var scale = 96f / Math.Max(image.Width, image.Height);
+        var dx = (96 - image.Width * scale) / 2;
+        var dy = (96 - image.Height * scale) / 2;
+        canvas.Clear(SKColors.Transparent);
+        canvas.DrawBitmap(image, new SKRect(dx, dy, 96 - dx, 96 - dy), new SKSamplingOptions(SKFilterMode.Linear));
+        using var data = tile.Encode(SKEncodedImageFormat.Png, 90);
+        return data == null ? null : Convert.ToBase64String(data.ToArray());
     }
 
     private static string Digest<T>(T value) =>
@@ -67,27 +164,38 @@ internal sealed class PrivateWorldService(IDatabaseConnection database)
         };
         if (edit.Undo is Guid undo)
         {
-            if (!view.Links.Any(x => x.Id == undo))
+            if (!view.Links.Any(x => x.Id == undo) && view.Joins?.Any(x => x.Id == undo) != true)
             {
                 return view with { Error = "Change unavailable." };
             }
         }
         else
         {
-            if (!edit.Confirmed || edit.Type is not ("spacecraft" or "sailboat") ||
-                edit.Role is not ("crew" or "captain" or "executive_officer" or "chief_engineer") ||
-                !Valid(edit.Name, 80) || !Valid(edit.Vessel, 80) || !Valid(edit.Reference, 160) ||
-                !(edit.Introduction ? edit.Reveal == null : edit.Reveal is >= 1 and <= 100))
+            var join = edit.Relation == "Merge";
+            if (!edit.Confirmed || !Valid(edit.Name, 80) || !Valid(edit.Vessel, 80) || !Valid(edit.Reference, 160) ||
+                edit.Type == null || edit.Subject == null || !Types.TryGetValue(edit.Subject, out var a) ||
+                !Types.TryGetValue(edit.Type, out var b) || !(edit.Introduction ? edit.Reveal == null : edit.Reveal is >= 1 and <= 100) ||
+                edit.Character != null && edit.Character == edit.Craft ||
+                (join ? edit.Character == null || edit.Craft == null || a != b || edit.Replace != null ||
+                        edit.Illustration != null || view.Links.Any(x => x.From == edit.Character && x.To == edit.Craft) ||
+                        view.Joins!.Any(x => x.Into == edit.Character || x.Into == edit.Craft)
+                    : !Enum.TryParse<Relation>(edit.Relation, out var relation) || relation.ToString() != edit.Relation ||
+                        WorldConnections.Describe(a, b, new(Guid.Empty, relation, Guid.Empty, edit.Role)) == null))
             {
-                return view with { Error = "Confirm both entries, a role, a source and when this is safe to show." };
+                return view with { Error = "Check the entry types, connection, source and visibility." };
             }
 
-            var from = view.Links.Where(x => x.Type == "individual").ToArray();
-            var to = view.Links.Where(x => x.Type != "individual").ToArray();
-            if (!Matches(from, edit.Character, edit.Name!, "individual") ||
-                !Matches(to, edit.Craft, edit.Vessel!, edit.Type))
+            if (!Matches(view.Links, edit.Character, edit.Name!, edit.Subject) ||
+                !Matches(view.Links, edit.Craft, edit.Vessel!, edit.Type) ||
+                edit.Character == null && edit.Craft == null && edit.Name!.Trim().Equals(edit.Vessel!.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                edit.Replace is Guid replace && !view.Links.Any(x => x.Id == replace))
             {
-                return view with { Error = "Review matching entries and select an existing identity or use a distinct name." };
+                return view with { Error = "Select the existing entry or use a distinct name. Check the change is still available." };
+            }
+            var picture = edit.Illustration == null ? null : Thumbnail(edit.Illustration);
+            if (edit.Illustration != null && picture == null)
+            {
+                return view with { Error = "Choose a smaller PNG or JPEG illustration." };
             }
 
             row = row with
@@ -96,13 +204,17 @@ internal sealed class PrivateWorldService(IDatabaseConnection database)
                 Craft = edit.Craft ?? Guid.NewGuid(),
                 Person = edit.Name!.Trim(),
                 Vessel = edit.Vessel!.Trim(),
-                Role = edit.Role,
+                Role = edit.Role ?? "",
+                Subject = edit.Subject,
+                Relation = edit.Relation,
+                Illustration = picture,
+                Replaces = edit.Replace?.ToString(),
                 Kind = edit.Type,
                 Citation = edit.Reference!.Trim(),
                 Reveal = edit.Reveal
             };
-            if (rows.Any(x => x.Character == row.Character && x.Craft == row.Craft &&
-                x.Role == row.Role && x.Citation == row.Citation && !rows.Any(y => y.Reverses == x.Operation)))
+            if (view.Links.Any(x => x.From == row.Character && x.To == row.Craft && x.Id != edit.Replace &&
+                (x.Forward || x.Relation == "Sibling") && x.Relation == edit.Relation && x.Role == edit.Role && x.Reference == row.Citation))
             {
                 return view with { Error = "This connection already has that reference." };
             }
@@ -121,16 +233,52 @@ internal sealed class PrivateWorldService(IDatabaseConnection database)
     private static PrivateWorld Project(StoryAccount scope, WorldFile file, IReadOnlyList<WorldChange> rows, DateTimeOffset now)
     {
         var reversed = rows.Where(x => x.Reverses.HasValue).Select(x => x.Reverses).ToHashSet();
-        var live = rows.Where(x => x.Reverses == null && !reversed.Contains(x.Operation)).ToArray();
+        // Walk backwards so undoing a correction restores the evidence it replaced.
+        var current = new List<WorldChange>();
+        foreach (var row in rows.Reverse())
+        {
+            if (row.Reverses != null || reversed.Contains(row.Operation))
+            {
+                continue;
+            }
+
+            if (Guid.TryParse(row.Replaces, out var old))
+            {
+                reversed.Add(old);
+            }
+
+            if (row.Reveal == null || file.Position is >= 0 and <= 100 && file.Position >= row.Reveal)
+            {
+                current.Add(row);
+            }
+        }
+        current.Reverse();
+        var live = current.Where(x => x.Relation != "Merge").ToArray();
         var entries = live.SelectMany(x => new[]
         {
-            new GuideEntry(x.Character!.Value, scope, new("characters","individual"), x.Person!),
-            new GuideEntry(x.Craft!.Value, scope, new("objects",x.Kind), x.Vessel!)
+            new GuideEntry(x.Character!.Value, scope, Types[x.Subject], x.Person!),
+            new GuideEntry(x.Craft!.Value, scope, Types[x.Kind!], x.Vessel!)
         }).DistinctBy(x => x.Id).ToDictionary(x => x.Id);
         var position = file.Position is >= 0 and <= 100 ? (long?)file.Position : null;
         var reader = new ReaderView(scope, file.Edition, position, now, entries.Keys.ToFrozenSet());
-        var graph = new WorldConnections(new(scope, entries.Values), reader, live.Select(x =>
-            new Assertion(scope, new(x.Character!.Value, Relation.Crew, x.Craft!.Value, x.Role),
+        var ids = new WorldIdentities(scope, entries.Values);
+        var joins = new List<WorldJoin>();
+        foreach (var row in current.Where(x => x.Relation == "Merge"))
+        {
+            var from = row.Character!.Value;
+            var into = row.Craft!.Value;
+            if (ids.Merge(from, into, ids.Revision) is not { } merged)
+            {
+                continue;
+            }
+
+            ids = merged;
+            joins.Add(new(row.Operation, from, entries[from].Name, into, entries[into].Name, row.Citation!, row.Accepted));
+        }
+        var pictures = live.Where(x => x.Illustration != null).GroupBy(x => x.Character!.Value)
+            .ToDictionary(x => x.Key, x => x.Last().Illustration);
+        var graph = new WorldConnections(ids, reader, live.Select(x =>
+            new Assertion(scope, new(x.Character!.Value, Enum.Parse<Relation>(x.Relation), x.Craft!.Value, x.Role == "" ? null : x.Role),
                 [new(x.Operation, x.Revision, x.Citation!, DateTimeOffset.MaxValue)], true,
                 file.Edition, x.Reveal, x.Reveal == null)));
         var links = new List<WorldLink>();
@@ -141,13 +289,16 @@ internal sealed class PrivateWorldService(IDatabaseConnection database)
             {
                 foreach (var source in link.Sources)
                 {
+                    var row = byId[source.Source];
                     links.Add(new(source.Source, entry.Id, entry.Name, link.Label, link.To, entries[link.To].Name,
-                        entry.Class.Type!, source.Reference, byId[source.Source].Accepted));
+                        entry.Class.Type!, source.Reference, row.Accepted,
+                        ids.Resolve(row.Character!.Value) == entry.Id, row.Relation, link.Fact.Role, row.Reveal,
+                        pictures.GetValueOrDefault(entry.Id)));
                 }
             }
         }
 
         var version = Digest(new { scope, file, last = rows.LastOrDefault()?.Operation });
-        return new(version, links.Count == 0 ? null : rows[0].Guide, links.ToArray());
+        return new(version, links.Count == 0 ? null : rows[0].Guide, links.ToArray(), Joins: joins.ToArray());
     }
 }
