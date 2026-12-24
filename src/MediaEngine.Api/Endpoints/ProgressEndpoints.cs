@@ -42,6 +42,25 @@ public static class ProgressEndpoints
         .RequireCatalogueAssetAccess(ApplicationPermissionIds.ProgressRead)
         .RequireClientScope(ClientApiScopes.ProgressRead);
 
+        group.MapGet("/{assetId:guid}/narration", async (
+            Guid assetId, PlayerCatalogueScope scope, IUserStateStore states,
+            [Microsoft.AspNetCore.Mvc.FromServices] MediaEngine.Storage.Playback.ReadingSyncRepository pairs,
+            CancellationToken ct) =>
+        {
+            var profile = await scope.RequireProfileAsync(null, ct);
+            if (pairs.LatestNarration(profile, assetId) is not Guid audio)
+            {
+                return Results.NoContent();
+            }
+            await scope.RequireAssetAsync(audio, ct);
+            var state = await states.GetAsync(profile, audio, ct);
+            return state is null ? Results.NoContent() : Results.Ok(MapStateResponse(state));
+        })
+        .Produces<UserStateResponse>()
+        .Produces(StatusCodes.Status204NoContent)
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.ProgressRead)
+        .RequireClientScope(ClientApiScopes.ProgressRead);
+
         group.MapPut("/{assetId:guid}", async (
             Guid assetId,
             ProgressUpdateRequest body,

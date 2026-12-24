@@ -38,6 +38,25 @@ public sealed class NowPlayingPageTests : AsyncBunitContext
         Services.AddNativeUiServices();
     }
 
+    [Fact]
+    public async Task ChapterlessRecordingOffersReadingOnlyWhileInsideTheMatchedPassage()
+    {
+        var audio = Guid.NewGuid();
+        var playback = AddServices(Book("One file", audio, 10) with { Chapters = [] },
+            audiobook: true, position: 10, duration: 240);
+        var match = new ReadingSyncMatchDto(Guid.NewGuid(), audio, Guid.NewGuid(),
+            new(1, 10, 16, 90000, 96000, 7, 123) { IsSentence = true });
+        Services.AddSingleton(new ReadingSyncTransfer());
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncMatchesAsync), _ => Task.FromResult(new[] { match }))));
+        var cut = Render<NowPlayingPage>();
+        Assert.Empty(cut.FindAll(".reading-preview"));
+        await cut.InvokeAsync(() => playback.UpdateTransportState(currentTimeSeconds: 92));
+        cut.WaitForAssertion(() => Assert.Contains("Continue reading", cut.Find(".reading-preview").TextContent));
+        await cut.InvokeAsync(() => playback.UpdateTransportState(currentTimeSeconds: 98));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".reading-preview")));
+    }
+
     // ---- The pages ----
 
     [Fact]

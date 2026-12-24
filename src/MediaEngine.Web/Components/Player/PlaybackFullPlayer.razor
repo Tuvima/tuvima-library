@@ -93,6 +93,11 @@
                 }
             </div>
         }
+        @if (IsBook && _inline is null && item.AssetId is Guid audio && Snapshot.ProfileId is Guid profile &&
+            Services.GetService<ReadingSyncTransfer>() is { } transfer)
+        {
+            <ContinueReading @key="(profile, audio)" Audio="audio" Profile="profile" Snapshot="Snapshot" Commands="Commands" Transfer="transfer" />
+        }
         <div class="playback-full__timeline" data-playback-full-timeline aria-label="@L["PlaybackFullPlayer_PlaybackProgress"].Value">@TimelineContent</div>
         @if (IsBook && Snapshot.DurationSeconds > 0 && State.PlaybackRate > 0)
         {

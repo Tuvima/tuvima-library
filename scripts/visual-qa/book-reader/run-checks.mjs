@@ -140,6 +140,8 @@ for (const device of [desktop, phone]) {
                 return here.spine === 2 &&
                     await reader.syncDestination(anchor, here.cfi, true) === target &&
                     await reader.syncDestination(anchor, initial.cfi, true) === null &&
+                    await reader.syncDestination(anchor, initial.cfi, false) === target &&
+                    await reader.syncDestination({ ...anchor, wordCheck: 0 }, initial.cfi, false) === null &&
                     await reader.syncDestination({ ...anchor, wordCheck: 0 }, here.cfi, true) === null;
             });
             assert(verified, 'the page must accept only the current, verified passage');

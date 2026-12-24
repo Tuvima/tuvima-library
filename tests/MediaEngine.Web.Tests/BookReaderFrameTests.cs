@@ -34,6 +34,7 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
     private readonly List<Guid> _deleted = [];
     private readonly List<ReaderHighlightDto> _highlights = [];
     private ReadingSyncMatchDto[] _matches = [];
+    private MediaEngine.Contracts.Progress.UserStateResponse? _narration;
     private MediaEngine.Contracts.Details.DetailPageViewModel? _audio;
     private readonly IEngineApiClient _api;
     private readonly DeviceContextService _device;
@@ -49,6 +50,7 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
         _api = EngineApiClientStub.Create(stub =>
         {
             stub.SetHandler(nameof(IEngineApiClient.GetDetailPageAsync), _ => Task.FromResult(_audio));
+            stub.SetHandler(nameof(IEngineApiClient.GetNarrationProgressAsync), _ => Task.FromResult(_narration));
             stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncMatchesAsync), _ => Task.FromResult(_matches));
             stub.SetHandler(nameof(IEngineApiClient.GetBookmarksAsync), _ => Task.FromResult(_stored.ToList()));
             stub.SetHandler(nameof(IEngineApiClient.GetHighlightsAsync), _ => Task.FromResult(_highlights.ToList()));
@@ -77,6 +79,23 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
         _module.Setup<BookReaderOpenResult>("open", _ => true)
             .SetResult(new BookReaderOpenResult { Ok = true, Title = "Dune", Author = "Frank Herbert", Layout = "reflowable" });
         _module.Setup<List<BookReaderTocItem>>("getToc").SetResult([]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FreshDeviceOnlyOffersTheActiveProfilesVerifiedPassage(bool sameProfile)
+    {
+        var audio = Guid.NewGuid();
+        _matches = [new(Asset, audio, Guid.NewGuid(), new(2, 10, 17, 92000, 99000, 8, 123))];
+        _narration = new(sameProfile ? ActiveId : Guid.NewGuid(), audio, "hash", 10, DateTime.UtcNow,
+            new() { ["position_seconds"] = "93.25" });
+        Services.AddSingleton(new ReadingSyncTransfer());
+        _module.Setup<BookReader.PageLocation>("syncLocation").SetResult(new(Cfi, 1));
+        _module.Setup<string>("syncDestination", _ => true).SetResult("epubcfi(/6/6!/4/2:0)");
+        var cut = Open();
+        Assert.Equal(sameProfile, cut.FindAll("button").Any(b => b.TextContent.Contains("Open passage from 1:32")));
+        Assert.DoesNotContain(_module.Invocations, call => call.Identifier == "goTo");
     }
 
     [Theory]

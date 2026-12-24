@@ -484,6 +484,7 @@
             var highlightsTask = Api.GetHighlightsAsync(AssetId);
 
             // A book that was never read has no saved position (the Engine answers 404, which comes back as null here).
+            var openingProfile = PreferencesAccessor.ActiveProfileId;
             var progress = Restart ? null : await Api.GetProgressAsync(AssetId);
             string? lastLocation = null;
             if (progress is not null)
@@ -545,11 +546,22 @@
             await LoadContentsAndHighlightsAsync();
             _state = "ready";
             _reading.Restart();
+            if (lastLocation is not null && progress?.ExtendedProperties.GetValueOrDefault("reading_sync") == "1" &&
+                await _module.InvokeAsync<PageLocation?>("syncLocation") is { } restored)
+            {
+                _returnPage = restored.Cfi;
+                _passageCfi = lastLocation;
+            }
             if (SyncServices.GetService<ReadingSyncTransfer>()?.Take(PreferencesAccessor.ActiveProfileId, AssetId, out var pausedSeconds) is { } requested)
             {
                 _requested = requested;
                 _pausedSeconds = pausedSeconds;
                 await TogglePanel("contents");
+            }
+            else if (!Restart && openingProfile is Guid profile && profile == PreferencesAccessor.ActiveProfileId &&
+                SyncServices.GetService<ReadingSyncTransfer>() is not null)
+            {
+                await OfferNarrationAsync(profile, AssetId);
             }
             if (_disposing || _disposed)
             {
@@ -604,6 +616,7 @@
         if (_returnPage != cfi)
         {
             _returnMatch = null;
+            _passageCfi = null;
         }
         _latestCfi = cfi;
         _fraction = fraction;
@@ -736,7 +749,7 @@
 
     private async Task FlushIfDirtyAsync()
     {
-        if (!_disposed && _latestCfi is not null && _latestCfi != _savedCfi)
+        if (!_disposed && _latestCfi is not null && ReadingPlace != _savedCfi)
         {
             await SaveProgressAsync();
         }
@@ -744,8 +757,9 @@
 
     private async Task SaveProgressAsync()
     {
-        var cfi = _latestCfi;
-        if (_removed || string.IsNullOrWhiteSpace(cfi))
+        var cfi = ReadingPlace;
+        // An unconfirmed offer must not overwrite the place saved on another device.
+        if (_removed || _syncPreview is { Audio: null } || string.IsNullOrWhiteSpace(cfi))
         {
             return;
         }
@@ -759,6 +773,7 @@
                 ["reader_session_id"] = _readerSessionId,
                 ["reader"] = "foliate",
                 ["cfi"] = cfi,
+                ["reading_sync"] = cfi == _passageCfi ? "1" : "0",
                 ["position_seconds"] = Math.Max(0, _baseReadingSeconds + _reading.Elapsed.TotalSeconds).ToString("0", System.Globalization.CultureInfo.InvariantCulture),
                 ["media_kind"] = "reading",
             };

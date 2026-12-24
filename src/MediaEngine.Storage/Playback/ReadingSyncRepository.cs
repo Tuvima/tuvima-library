@@ -30,8 +30,13 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
         public required string Kind { get; set; }
         public string? Qid { get; set; }
         public string? Title { get; set; }
+        public string? BookTitle { get; set; }
+        public string? Album { get; set; }
         public string? Language { get; set; }
-        public string? Key => Title?.Split(':')[0].Trim().ToUpperInvariant();
+        public string? Key => Normalize(Title);
+        public string? BookKey => Normalize(BookTitle);
+        public string? AlbumKey => Normalize(Album);
+        private static string? Normalize(string? value) => value?.Split(':')[0].Trim().ToUpperInvariant();
         public string? Identity => Qid is { Length: > 1 } && Qid[0] == 'Q' && Qid.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0 ? Qid : null;
     }
 
@@ -42,9 +47,11 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
         using var connection = database.CreateConnection();
         var sources = connection.Query<Source>("""
             SELECT m.id Id, m.content_hash Hash, w.media_type Kind, w.wikidata_qid Qid,
+                   (SELECT value FROM canonical_values WHERE entity_id = m.id AND key = 'book_title') BookTitle,
                    COALESCE((SELECT value FROM canonical_values WHERE entity_id = m.id AND key = 'title'),
                             (SELECT value FROM canonical_values WHERE entity_id = w.id AND key = 'title')) Title,
-                   (SELECT value FROM canonical_values WHERE entity_id = m.id AND key = 'language') Language
+                   (SELECT value FROM canonical_values WHERE entity_id = m.id AND key = 'language') Language,
+                   (SELECT value FROM canonical_values WHERE entity_id = m.id AND key = 'album') Album
             FROM media_assets m JOIN editions e ON m.edition_id = e.id JOIN works w ON e.work_id = w.id
             WHERE m.status = 'Normal' AND m.is_orphaned = 0 AND m.rendition_purpose = 'Original'
               AND w.is_catalog_only = 0 AND w.work_kind IN ('standalone','child')
@@ -58,9 +65,13 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
         foreach (var audio in sources.Where(x => x.Kind == "Audiobooks"))
         {
             ct.ThrowIfCancellationRequested();
+            // A chapter can have its own title. Book/album tags can also contain
+            // series numbers, so keep the canonical title as a candidate.
+            var title = new[] { audio.BookKey, audio.Key, audio.AlbumKey }
+                .FirstOrDefault(key => !string.IsNullOrWhiteSpace(key) && byTitle.Contains(key));
             var choices = audio.Identity != null && byId.Contains(audio.Identity)
                 ? byId[audio.Identity]
-                : byTitle[audio.Key].Where(b => !string.IsNullOrWhiteSpace(audio.Key) &&
+                : byTitle[title].Where(b => !string.IsNullOrWhiteSpace(title) &&
                     (audio.Identity is null || b.Identity is null));
             var matches = choices.Where(b => b.Language == null || audio.Language == null ||
                 string.Equals(b.Language, audio.Language, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
@@ -184,6 +195,23 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
                     """, task, tx);
             }
         }, ct);
+
+    // Compare the profile's last read with all parts in one query. Never fall back to
+    // an older chapter if the newest recording is inaccessible or has no verified match.
+    public Guid? LatestNarration(Guid profile, Guid book)
+    {
+        using var db = database.CreateConnection();
+        return db.QueryFirstOrDefault<Guid?>("""
+            SELECT p.audio_id
+            FROM reading_sync_pairs p
+            JOIN user_states a ON a.asset_id=p.audio_id AND a.user_id=@profile
+            JOIN media_assets m ON m.id=a.asset_id AND m.content_hash=a.content_hash
+            LEFT JOIN user_states b ON b.asset_id=p.book_id AND b.user_id=@profile
+            WHERE p.book_id=@book AND p.revision LIKE '2:%'
+              AND (b.last_accessed IS NULL OR a.last_accessed>b.last_accessed)
+            ORDER BY a.last_accessed DESC, p.audio_id LIMIT 1
+            """, new { profile, book });
+    }
 
     public IReadOnlyList<SyncPair> PairsFor(Guid asset)
     {

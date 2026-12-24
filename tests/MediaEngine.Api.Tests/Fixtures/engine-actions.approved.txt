@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1251 actions
+# 1252 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -211,6 +211,7 @@ GET	/api/v1/progress/journey	policy authenticated_user + policy authenticated_us
 GET	/api/v1/progress/status/{entityType}/{targetId:guid}	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/progress/status/{entityType}/{targetId:guid}/history	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/progress/{assetId:guid}	policy authenticated_user + policy authenticated_user	-
+GET	/api/v1/progress/{assetId:guid}/narration	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/supporting-files/titles/{titleId:guid}	policy authenticated_user	-
 GET	/api/v1/taste/	policy authenticated_user	-
 GET	/api/v1/theme-music/{titleId:guid}	policy authenticated_user	-
