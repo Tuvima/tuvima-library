@@ -120,19 +120,30 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
     private var queueJob: Job? = null
     private var reorderPending: ((Boolean) -> Boolean)? = null
 
-    private class PendingSong(val id: String, val track: QueueTrack?, val ready: MediaItem? = null)
+    private class QueuePosition(val ordinal: Int)
+    private fun MediaItem.positionInQueue() = (localConfiguration?.tag as? QueuePosition)?.ordinal ?: Int.MAX_VALUE
+    private fun MediaItem.atPosition(ordinal: Int) = buildUpon().setTag(QueuePosition(ordinal)).build()
+
+    // Distinct occurrences of the same recording must return to their own places.
+    private fun originalPositions(tracks: List<QueueTrack>): List<Int> {
+        val indices = mutableMapOf<String, ArrayDeque<Int>>()
+        originalOrder.forEachIndexed { i, id -> indices.getOrPut(id) { ArrayDeque() }.addLast(i) }
+        return tracks.map { indices[it.assetId]?.removeFirstOrNull() ?: Int.MAX_VALUE }
+    }
+
+    private class PendingSong(val ordinal: Int, val track: QueueTrack?, val ready: MediaItem? = null)
 
     // The car and phone share the same window. Resolve earlier songs nearest first,
     // so Previous works even when playback begins near the end of a long album.
     private suspend fun fillQueue(
-        tracks: List<QueueTrack>, rest: List<Int>, start: Int, source: String?, current: () -> Boolean,
+        tracks: List<QueueTrack>, positions: List<Int>, rest: List<Int>, start: Int, source: String?, current: () -> Boolean,
     ) {
         if (!current()) return
         val ahead = ArrayDeque<PendingSong>()
         val behind = ArrayDeque<PendingSong>()
         for (index in rest) {
             val track = tracks[index]
-            (if (index > start) ahead else behind).addLast(PendingSong(track.assetId, track))
+            (if (index > start) ahead else behind).addLast(PendingSong(positions[index], track))
         }
         val reorder: (Boolean) -> Boolean = reorder@{ on ->
             if (!current() || ahead.isEmpty()) return@reorder false
@@ -140,35 +151,45 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             val count = player.mediaItemCount
             val all = (from until count).map { index ->
                 val item = player.getMediaItemAt(index)
-                PendingSong(item.mediaId, null, item)
+                PendingSong(item.positionInQueue(), null, item)
             } + ahead
-            val rank = mutableMapOf<String, Int>()
-            originalOrder.forEachIndexed { index, id -> rank.putIfAbsent(id, index) }
             ahead.clear()
-            ahead.addAll(if (on) all.shuffled() else all.sortedBy { rank[it.id] ?: Int.MAX_VALUE })
+            ahead.addAll(if (on) all.shuffled() else all.sortedBy { it.ordinal })
             if (from < count) player.removeMediaItems(from, count)
             true
         }
+        // The prefix sits before a still-unresolved middle. Repeat All wraps to
+        // the actual first track, then fills the middle as playback advances.
+        var prefix = 0
         reorderPending = reorder
         try {
             while (current() && (ahead.isNotEmpty() || behind.isNotEmpty())) {
                 val index = player.currentMediaItemIndex
+                val wrap = behind.isNotEmpty() && if (index < prefix) {
+                    prefix - index <= 12
+                } else {
+                    player.repeatMode == Player.REPEAT_MODE_ALL && player.mediaItemCount - index + prefix <= 12 && ahead.isEmpty()
+                }
                 val pending = when {
+                    wrap -> behind
                     ahead.isNotEmpty() && player.mediaItemCount - index <= 12 -> ahead
-                    behind.isNotEmpty() && index < 12 -> behind
+                    behind.isNotEmpty() && index >= prefix && index - prefix < 12 -> behind
                     else -> {
                         delay(250L)
                         continue
                     }
                 }
-                val song = pending.first()
-                val item = song.ready ?: song.track?.let { queueItem(it, source, pending === behind || ahead.size > 1) }
+                val song = if (wrap) pending.last() else pending.first()
+                val item = song.ready ?: song.track?.let { queueItem(it, source, pending === behind || ahead.size > 1)?.atPosition(song.ordinal) }
                 if (!current()) return
                 // A shuffle while the manifest was in flight may have moved this occurrence.
-                if (pending.firstOrNull() !== song) continue
-                pending.removeFirst()
+                if (!wrap && pending.firstOrNull() !== song) continue
+                if (wrap) pending.removeLast() else pending.removeFirst()
                 if (item == null) continue
-                if (pending === behind) player.addMediaItem(0, item) else player.addMediaItem(item)
+                if (pending === behind) {
+                    player.addMediaItem(prefix, item)
+                    if (wrap) prefix++
+                } else player.addMediaItem(item)
             }
         } finally {
             if (reorderPending === reorder) reorderPending = null
@@ -527,13 +548,12 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
     private fun setShuffle(on: Boolean) {
         val count = player.mediaItemCount
         if (reorderPending?.invoke(on) != true && count > 1) {
-            val ids = (0 until count).map { player.getMediaItemAt(it).mediaId }
-            // While the queue is still filling the list is partial; the request's full order (kept when it started) is what Shuffle off returns to.
-            if (on && !AudioBridge.shuffle.value && queueJob?.isActive != true) originalOrder = ids
+            val ids = (0 until count).map { it.toString() }
             val target = if (on) {
                 QueueShuffle.shuffledOrder(ids, player.currentMediaItemIndex, kotlin.random.Random.Default)
             } else {
-                QueueShuffle.restoredOrder(ids, player.currentMediaItemIndex, originalOrder)
+                val keep = (player.currentMediaItemIndex + 1).coerceIn(0, count)
+                ids.take(keep) + ids.drop(keep).sortedBy { player.getMediaItemAt(it.toInt()).positionInQueue() }
             }
             QueueShuffle.moves(ids, target).forEach { player.moveMediaItem(it.from, it.to) }
         }
@@ -635,17 +655,18 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             player.setAudioAttributes(mediaAudioAttributes(C.AUDIO_CONTENT_TYPE_MUSIC), true)
             player.setPlaybackSpeed(1f)
             val tracks = arranged.tracks
+            val positions = originalPositions(tracks)
             val start = arranged.startIndex.coerceIn(0, (tracks.size - 1).coerceAtLeast(0))
             val order = (start until tracks.size) + (start - 1 downTo 0)
             for ((position, index) in order.withIndex()) {
                 if (!stillCurrent()) return@launch
-                val item = queueItem(tracks[index], request.sourceName, hasNext = index < tracks.size - 1) ?: continue
+                val item = queueItem(tracks[index], request.sourceName, hasNext = index < tracks.size - 1)?.atPosition(positions[index]) ?: continue
                 if (!stillCurrent()) return@launch
                 activeAssetId = item.mediaId
                 player.setMediaItem(item, 0L)
                 player.prepare()
                 player.play()
-                fillQueue(tracks, order.drop(position + 1), start, request.sourceName, ::stillCurrent)
+                fillQueue(tracks, positions, order.drop(position + 1), start, request.sourceName, ::stillCurrent)
                 return@launch
             }
             AudioBridge.problem.value = SONG_NOT_READY
@@ -1022,13 +1043,14 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         player.setAudioAttributes(mediaAudioAttributes(C.AUDIO_CONTENT_TYPE_MUSIC), true)
         player.setPlaybackSpeed(1f)
         val tracks = arranged.tracks
+        val positions = originalPositions(tracks)
         val start = arranged.startIndex.coerceIn(0, (tracks.size - 1).coerceAtLeast(0))
         val order = (start until tracks.size) + (start - 1 downTo 0)
         var first: MediaItem? = null
         var firstAt = -1
         for ((position, index) in order.withIndex()) {
             if (!stillCurrent()) return null
-            val item = queueItem(tracks[index], request.sourceName, hasNext = index < tracks.size - 1) ?: continue
+            val item = queueItem(tracks[index], request.sourceName, hasNext = index < tracks.size - 1)?.atPosition(positions[index]) ?: continue
             if (!stillCurrent()) return null
             first = item
             firstAt = position
@@ -1051,7 +1073,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
                 waited += 1
             }
             if (!CarQueueFill.canAddRest(setAtStart, sessionItemsSet, player.currentMediaItem?.mediaId, firstId)) return@launch
-            fillQueue(tracks, rest, start, request.sourceName, ::stillCurrent)
+            fillQueue(tracks, positions, rest, start, request.sourceName, ::stillCurrent)
         }
         return first
     }
