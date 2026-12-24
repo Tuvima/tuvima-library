@@ -50,8 +50,12 @@ public sealed class WhisperInferenceService : IAudioTranscriptionService, IAsync
     public Task<IReadOnlyList<TranscriptionSegment>> TranscribeWordsAsync(string wavFilePath, CancellationToken ct) =>
         TranscribeCoreAsync(wavFilePath, true, ct);
 
+    public Task<IReadOnlyList<TranscriptionSegment>> AlignAudiobookAsync(
+        string wavFilePath, bool english, CancellationToken ct = default) =>
+        TranscribeCoreAsync(wavFilePath, true, ct, english);
+
     private async Task<IReadOnlyList<TranscriptionSegment>> TranscribeCoreAsync(
-        string wavFilePath, bool wordTiming, CancellationToken ct)
+        string wavFilePath, bool wordTiming, CancellationToken ct, bool english = false)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         if (!File.Exists(wavFilePath))
@@ -60,22 +64,22 @@ public sealed class WhisperInferenceService : IAudioTranscriptionService, IAsync
             return [];
         }
 
-        var language = string.IsNullOrWhiteSpace(_audioDefinition.Language)
-            ? "auto"
-            : _audioDefinition.Language;
-        await using var lease = await _runtimeCoordinator
-            .AcquireInferenceLeaseAsync(AiModelRole.Audio, ct)
-            .ConfigureAwait(false);
+        // Existing Medium-only installations continue to work during pack upgrades.
+        var role = english && _inventory.GetState(AiModelRole.AudioEnglish) is AiModelState.Ready or AiModelState.Loaded
+            ? AiModelRole.AudioEnglish : AiModelRole.Audio;
+        var definition = role == AiModelRole.Audio ? _audioDefinition : _inventory.GetDefinition(role);
+        var language = string.IsNullOrWhiteSpace(definition.Language) ? "auto" : definition.Language;
+        await using var lease = await _runtimeCoordinator.AcquireInferenceLeaseAsync(role, ct).ConfigureAwait(false);
         var segments = await _backend.TranscribeAsync(
-            _inventory.GetModelPath(AiModelRole.Audio),
+            _inventory.GetModelPath(role),
             language,
-            _audioDefinition.Translate,
+            definition.Translate,
             wordTiming,
             wavFilePath,
             ct).ConfigureAwait(false);
 
         _logger.LogInformation(
-            "Transcription complete: {Count} segments", segments.Count);
+            "Transcription complete: {Count} segments with {Role}", segments.Count, role);
         return segments;
     }
 

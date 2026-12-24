@@ -614,6 +614,7 @@ public sealed partial class ToolRequirementsService : IToolRequirementsService
         public static (string Name, string Feature) ModelNames(AiModelRole role) => role switch
         {
             AiModelRole.Audio => ("Local AI audio model", "Audio transcription"),
+            AiModelRole.AudioEnglish => ("Whisper Base English", "English audiobook alignment"),
             AiModelRole.TextScholar => ("Local AI deep text model", "Deep description analysis"),
             AiModelRole.TextCjk => ("Local AI East Asian text model", "Chinese, Japanese and Korean text analysis"),
             _ => ("Local AI text model", "Smart text analysis"),

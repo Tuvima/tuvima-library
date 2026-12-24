@@ -110,7 +110,10 @@
         _config.AudioPackEnabled = enabled;
         var saved = await Orchestrator.SaveAiConfigAsync(_config);
         if (saved && enabled)
+        {
             await Orchestrator.StartAiModelDownloadAsync("audio");
+            await Orchestrator.StartAiModelDownloadAsync("audio_english");
+        }
         _messageSeverity = saved ? AppSeverity.Success : AppSeverity.Error;
         _message = saved ? (enabled ? "Whisper feature pack enabled." : "Whisper feature pack disabled.") : "Audio feature-pack setting could not be saved.";
         await RefreshAsync();

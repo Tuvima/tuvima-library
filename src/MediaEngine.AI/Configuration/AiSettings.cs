@@ -231,6 +231,9 @@ public sealed class AiModelDefinitions
         Language = "auto",
     };
 
+    [JsonIgnore]
+    public AiModelDefinition AudioEnglish { get; } = AiResourceProfileCatalog.EnglishAudio();
+
     [JsonPropertyName("text_cjk")]
     public AiModelDefinition TextCjk { get; set; } = new()
     {
@@ -252,6 +255,7 @@ public sealed class AiModelDefinitions
         Domain.Enums.AiModelRole.TextQuality => TextQuality,
         Domain.Enums.AiModelRole.TextScholar => TextScholar,
         Domain.Enums.AiModelRole.Audio => Audio,
+        Domain.Enums.AiModelRole.AudioEnglish => AudioEnglish,
         Domain.Enums.AiModelRole.TextCjk => TextCjk,
         _ => throw new ArgumentOutOfRangeException(nameof(role)),
     };
@@ -262,6 +266,7 @@ public sealed class AiModelDefinitions
         Domain.Enums.AiModelRole.TextQuality => "text_quality",
         Domain.Enums.AiModelRole.TextScholar => "text_scholar",
         Domain.Enums.AiModelRole.Audio => "audio",
+        Domain.Enums.AiModelRole.AudioEnglish => "audio_english",
         Domain.Enums.AiModelRole.TextCjk => "text_cjk",
         _ => role.ToString(),
     };

@@ -18,6 +18,22 @@ public static class AiResourceProfileCatalog
     public const string EssentialCatalogKey = "qwen3_0_6b_q8";
     public const string StandardCatalogKey = "qwen3_1_7b_q5";
     public const string AdvancedCatalogKey = "qwen3_4b_q4";
+    public const string EnglishAudioKey = "whisper_base_en";
+
+    public static AiModelDefinition EnglishAudio() => new()
+    {
+        CatalogKey = EnglishAudioKey,
+        Description = "English audiobook alignment",
+        File = "ggml-base.en.bin",
+        DownloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
+        Sha256 = "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+        SizeMB = 142,
+        ContextLength = 2048,
+        MaxTokens = 256,
+        Threads = 2,
+        Language = "en",
+    };
+
     public const string AudioCatalogKey = "whisper_medium";
 
     public static AiModelDefinitions CreateDefinitions(string? profile)

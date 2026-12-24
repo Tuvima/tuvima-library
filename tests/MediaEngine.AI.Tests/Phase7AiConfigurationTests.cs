@@ -52,7 +52,7 @@ public sealed class Phase7AiConfigurationTests
     {
         var catalog = AiModelCatalogDefaults.CreateCatalog();
 
-        Assert.Equal(4, catalog.Count);
+        Assert.Equal(5, catalog.Count);
         Assert.Equal(
             new[]
             {
@@ -60,6 +60,7 @@ public sealed class Phase7AiConfigurationTests
                 AiResourceProfileCatalog.EssentialCatalogKey,
                 AiResourceProfileCatalog.StandardCatalogKey,
                 AiResourceProfileCatalog.AudioCatalogKey,
+                AiResourceProfileCatalog.EnglishAudioKey,
             }.Order(),
             catalog.Keys.Order());
         Assert.All(catalog.Values, entry =>
