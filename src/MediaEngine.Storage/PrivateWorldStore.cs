@@ -12,6 +12,7 @@ public sealed record WorldFile
     public string Library { get; init; } = "";
     public string Hash { get; init; } = "";
     public string Media { get; init; } = "";
+    public string Label { get; init; } = "";
     public double? Position { get; init; }
 }
 
@@ -30,6 +31,10 @@ public sealed record WorldChange
     public string? Kind { get; init; }
     public string? Role { get; init; }
     public string? Citation { get; init; }
+    public string Subject { get; init; } = "individual";
+    public string Relation { get; init; } = "Crew";
+    public string? Illustration { get; init; }
+    public string? Replaces { get; init; }
     public int? Reveal { get; init; }
 }
 
@@ -45,30 +50,33 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
     public void Dispose() => _observer.Dispose();
 
     public WorldFile? Resolve(Guid title, Guid owner) =>
-        _observer.QueryFirstOrDefault<WorldFile>("""
+        Candidates(title, owner).SingleOrDefault();
+
+    public IReadOnlyList<WorldFile> Candidates(Guid? title, Guid owner) =>
+        _observer.Query<WorldFile>("""
             SELECT w.id Work, a.id Asset, e.id Edition, a.library_id Library,
-                   a.content_hash Hash, w.media_type Media, s.progress_pct Position
+                   a.content_hash Hash, w.media_type Media, s.progress_pct Position,
+                   COALESCE((SELECT value FROM canonical_values WHERE entity_id=a.id AND key='title'),
+                            (SELECT value FROM canonical_values WHERE entity_id=w.id AND key='title'),w.media_type)
+                   || ' · ' || COALESCE(NULLIF(e.format_label,''),w.media_type) Label
             FROM works w JOIN editions e ON e.work_id=w.id JOIN media_assets a ON a.edition_id=e.id
             LEFT JOIN user_states s ON s.asset_id=a.id AND s.user_id=@owner
-            WHERE (w.id=@title OR a.id=@title) AND w.media_type IN ('Books','Movies')
+            WHERE (w.id=@title OR a.id=@title OR (@title IS NULL AND EXISTS (
+                   SELECT 1 FROM private_world_changes c WHERE c.profile_id=@owner AND c.work_id=w.id
+                   AND c.asset_id=a.id AND c.source_hash=a.content_hash)))
+              AND w.media_type IN ('Books','Movies','Comics','Audiobooks','Music','TV')
               AND w.ownership='Owned' AND w.is_catalog_only=0 AND a.status='Normal'
               AND a.is_orphaned=0 AND a.library_id IS NOT NULL AND a.rendition_purpose='Original'
-              AND (a.id=@title OR a.id=(
-                    SELECT c.asset_id FROM private_world_changes c
-                    WHERE c.profile_id=@owner AND c.work_id=w.id ORDER BY revision DESC LIMIT 1)
-                  OR NOT EXISTS (
-                    SELECT 1 FROM editions other JOIN media_assets candidate ON candidate.edition_id=other.id
-                    WHERE other.work_id=w.id AND candidate.id<>a.id AND candidate.rendition_purpose='Original'
-                      AND candidate.status='Normal' AND candidate.is_orphaned=0))
-            LIMIT 1
-            """, new { title, owner });
+            ORDER BY Label, a.id
+            """, new { title, owner }).AsList();
 
     public IReadOnlyList<WorldChange> Read(WorldFile file, Guid owner) =>
         _observer.Query<WorldChange>("""
             SELECT guide_id Guide, operation_id Operation, request_hash Fingerprint, revision Revision,
                    accepted_at Accepted, reverses Reverses, character_id Character, craft_id Craft,
                    character_name Person, craft_name Vessel, craft_type Kind, crew_role Role,
-                   citation Citation, reveal_pct Reveal
+                   citation Citation, reveal_pct Reveal, subject_type Subject, relation Relation,
+                   illustration Illustration, replaces_operation Replaces
             FROM private_world_changes WHERE profile_id=@owner AND work_id=@Work
               AND asset_id=@Asset AND source_hash=@Hash ORDER BY revision
             """, new { owner, file.Work, file.Asset, file.Hash }).AsList();
@@ -87,13 +95,15 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
             return connection.Execute("""
                 INSERT INTO private_world_changes
                 (profile_id,work_id,asset_id,source_hash,guide_id,operation_id,request_hash,revision,accepted_at,
-                 reverses,character_id,craft_id,character_name,craft_name,craft_type,crew_role,citation,reveal_pct)
+                 reverses,character_id,craft_id,character_name,craft_name,craft_type,crew_role,citation,reveal_pct,
+                 subject_type,relation,illustration,replaces_operation)
                 SELECT @owner,@Work,@Asset,@Hash,@Guide,@Operation,@Fingerprint,
                        1+(SELECT coalesce(max(revision),0) FROM private_world_changes
                           WHERE profile_id=@owner AND work_id=@Work),@Accepted,
-                       @Reverses,@Character,@Craft,@Person,@Vessel,@Kind,@Role,@Citation,@Reveal
+                       @Reverses,@Character,@Craft,@Person,@Vessel,@Kind,@Role,@Citation,@Reveal,
+                       @Subject,@Relation,@Illustration,@Replaces
                 WHERE @Revision=1+(SELECT coalesce(max(revision),0) FROM private_world_changes
-                                   WHERE profile_id=@owner AND work_id=@Work AND asset_id=@Asset)
+                                   WHERE profile_id=@owner AND work_id=@Work AND asset_id=@Asset AND source_hash=@Hash)
                 """, new
             {
                 owner,
@@ -113,7 +123,11 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
                 row.Kind,
                 row.Role,
                 row.Citation,
-                row.Reveal
+                row.Reveal,
+                row.Subject,
+                row.Relation,
+                row.Illustration,
+                row.Replaces
             }, transaction) == 1;
         }, ct);
 }

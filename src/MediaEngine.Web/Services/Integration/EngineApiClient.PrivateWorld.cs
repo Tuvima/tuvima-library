@@ -4,12 +4,16 @@ namespace MediaEngine.Web.Services.Integration;
 
 public partial interface IEngineApiClient
 {
+    Task<PrivateWorld?> ListWorldsAsync();
     Task<PrivateWorld?> ReadWorldAsync(Guid title);
     Task<PrivateWorld?> SaveWorldAsync(Guid title, CrewEdit edit);
 }
 
 public sealed partial class EngineApiClient
 {
+    public Task<PrivateWorld?> ListWorldsAsync() =>
+        GetAsync<PrivateWorld>("GET /api/v1/me/worlds/", "/api/v1/me/worlds/", logAsWarning: false);
+
     public Task<PrivateWorld?> ReadWorldAsync(Guid title) =>
         GetAsync<PrivateWorld>("GET /api/v1/me/worlds/{title}", $"/api/v1/me/worlds/{title:D}", logAsWarning: false);
 

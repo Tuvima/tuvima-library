@@ -106,7 +106,8 @@
                 {
                     <EditorDetailsPanel Mode="mode" Session="flow.Session" Flow="flow" Phone="Phone">
                         @binding?.DetailsExtra
-                        @if (mode.CanEdit && mode.Fields.MediaType is "Books" or "Movies" or "Book" or "Movie")
+                        @if (mode.CanEdit && mode.Fields.MediaType is "Books" or "Movies" or "Book" or "Movie"
+                            or "TV" or "TvEpisode" or "Audiobooks" or "Audiobook" or "Comics" or "ComicIssue" or "Music" or "MusicAlbum")
                         {
                             <PrivateWorldPanel @key="mode.Fields.EntityId" TitleId="@mode.Fields.EntityId" Author="true" Phone="@Phone" />
                         }

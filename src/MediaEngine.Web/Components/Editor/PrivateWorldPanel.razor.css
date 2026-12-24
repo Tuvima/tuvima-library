@@ -6,3 +6,9 @@
 .world-body h3 span { background:rgba(var(--tl-accent-primary-rgb), .22); border-radius:50%; display:inline-grid; place-items:center; width:2.5rem; height:2.5rem; }
 .world-body summary { cursor:pointer; padding:.75rem 0; }
 .world-body strong,.world-body small { opacity:.8; }
+
+.private-world-window ::deep .tl-editor-panel { max-width:min(100%,48rem); max-height:100%; }
+.world-body ::deep input[type=file] { max-width:100%; min-width:0; width:100%; }
+.world-body label { grid-template-columns:minmax(0,1fr); }
+.world-body img { border-radius:var(--tl-radius-lg); object-fit:contain; vertical-align:middle; }
+.world-body ol { margin:0; padding-inline-start:1.5rem; }

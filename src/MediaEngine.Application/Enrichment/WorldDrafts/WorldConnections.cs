@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 
 namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
-internal enum Relation { Protects, WatchesOver, LivesIn, Species, Depicts, Crew, Member, TakesPlace, Sibling, Parent }
+internal enum Relation { Protects, WatchesOver, LivesIn, Species, Depicts, Crew, Member, TakesPlace, Sibling, Parent, Uses }
 internal sealed record Connection(Guid From, Relation Relation, Guid To, string? Role = null, string? Period = null);
 internal sealed record Citation(Guid Source, long Revision, string Reference, DateTimeOffset Expires, bool Permitted = true);
 internal sealed record Assertion(StoryAccount Account, Connection Fact, Citation[] Sources, bool Reviewed = false,
@@ -117,6 +117,11 @@ internal sealed class WorldConnections
     {
         var a = _ids.Entries[fact.From].Class;
         var b = _ids.Entries[fact.To].Class;
+        return Describe(a, b, fact);
+    }
+
+    internal static (string, string)? Describe(EntryClass a, EntryClass b, Connection fact)
+    {
         if (fact.Relation != Relation.Crew && fact.Role != null)
         {
             return null;
@@ -129,6 +134,7 @@ internal sealed class WorldConnections
             ("characters", Relation.LivesIn, "places") => ("Lives in", "Home to"),
             ("characters", Relation.Species, "species") => ("Belongs to", "Known individual"),
             ("objects", Relation.Depicts, "characters" or "species") => ("Depicts", "Depicted in"),
+            ("characters", Relation.Uses, "concepts" or "objects") => ("Uses", "Used by"),
             ("characters", Relation.Member, "factions") => ("Member of", "Member"),
             ("events", Relation.TakesPlace, "places" or "objects") => ("Takes place at", "Event"),
             ("characters", Relation.Parent, "characters") => ("Parent of", "Child of"),

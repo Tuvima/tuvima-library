@@ -68,6 +68,7 @@
         else if (_activeSection == CollectionsSectionConfiguration.Overview)
         {
             <div class="collections-overview">
+                <MediaEngine.Web.Components.Editor.PrivateWorldShelf />
                 @if (UniverseTiles.Count > 0)
                 {
                     @* Universes sit in their own row at the top, so a whole world is in front of you without touching a filter. *@

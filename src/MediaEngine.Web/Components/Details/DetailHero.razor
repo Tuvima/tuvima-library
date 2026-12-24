@@ -240,7 +240,8 @@
                                ExtraActions="ExtraActions"
                                ActionAttributes="ActionAttributes"
                                OnActionSelected="HandleHeroActionAsync" />
-                @if (Model.EntityType is DetailEntityType.Book or DetailEntityType.Movie &&
+                @if (Model.EntityType is DetailEntityType.Book or DetailEntityType.Movie or DetailEntityType.Audiobook
+                    or DetailEntityType.ComicIssue or DetailEntityType.TvEpisode or DetailEntityType.MusicAlbum &&
                     Guid.TryParse(Model.EditorTarget?.EntityId ?? Model.Id, out var worldTitle))
                 {
                     <MediaEngine.Web.Components.Editor.PrivateWorldPanel @key="worldTitle" TitleId="worldTitle" />

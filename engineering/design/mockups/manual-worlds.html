@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual Worlds · Tuvima Library</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui;background:#121319;color:#fcfcfe}body>header,nav,footer,.link{display:flex;gap:14px;align-items:center;flex-wrap:wrap}body>header{padding:18px 5%;background:#1c1d25}header strong{margin-right:auto}main{margin:30px auto;max-width:940px;padding:0 18px}article{background:#1b1c23;border-radius:16px;overflow:hidden;border:1px solid #363844}section,footer,article header{padding:18px 5%}footer,article header{background:#21232c}button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none}button{border:1px solid #535562;border-radius:10px;padding:10px 14px;background:transparent}button:hover,:focus-visible{outline:2px solid #cab1ff}.primary,[aria-current=true]{background:#7544db;border-color:transparent}nav{margin:18px 0;gap:6px}small,p,label{color:#bdc4d8}small{letter-spacing:.08em}h1,h2,h3{line-height:1.1;margin:.4em 0}h1{font-size:clamp(26px,4vw,42px)}label{display:block;margin:12px 0}em{display:block;margin-top:4px;border:1px solid #4d5261;border-radius:8px;color:#fff;font-style:normal;padding:10px}.link{padding:12px 0;border-bottom:1px solid #ffffff1f}.link div,footer span{flex:1}.link span{display:block;color:#c8b1fa}.art{height:72px;width:72px;display:grid;place-items:center;flex:none;background:#544277;border-radius:14px;font-size:26px}.i,.d,.p,.o{background-image:url(glass-vale-study.png);background-size:200%}.d{background-position:100% 0}.p{background-position:0 100%}.o{background-position:100% 100%}details{padding:14px 0}summary{cursor:pointer}aside{padding:12px;background:#34284d;border-radius:10px}button{min-height:42px}@media(max-width:540px){body>header{font-size:14px}main{margin:12px auto;padding:0 8px}nav button{font-size:14px;padding:6px 9px}.link{gap:8px}.art{width:52px;height:52px}.link button{font-size:14px}footer{gap:6px}}
+</style>
+<header><strong>tuvima　Library</strong>Read　 Watch　 Listen　 Collections</header>
+<main><small>DESIGN STUDY　 /　 PRIVATE GUIDES</small><nav id="tabs"></nav><article id="screen"></article><p>Sample relationships for design review. These screens never contact a provider or save your work.</p></main>
+<script>
+const screens=['Collections','Source','Connect','Compare','Explore','Correct','History']
+const field=(label,value)=>'<label>'+label+'<em>'+value+'</em></label>'
+const link=(art,name,role,next,text='Open')=>'<div class="link"><b class="art '+art+'">'+(art?'':name[0])+'</b><div>'+name+'<span>'+role+'</span></div><button onclick="go('+next+')">'+text+'</button></div>'
+const pairs=[['Movie · Ferrari','Enzo Ferrari (film)','Member of','Scuderia Ferrari','Organization'],['Movie · The Shawshank Redemption','Andy Dufresne','Lives in','Shawshank','Place'],['Book · The Expanse','James Holden','Crew member of','Canterbury','Spacecraft'],['Audiobook · The Glass Vale','Iria','Protects','Ember','Dragon'],['TV · The Expanse','Naomi Nagata','Crew member of','Rocinante','Spacecraft'],['Comic · Marvel','Peter Parker','Lives in','New York','Place'],['Music · Story album','The crossing','Takes place at','Glass Vale','Valley']]
+let choice=3
+function go(n){location.hash=n;draw()}
+function draw(){
+const n=Number(location.hash.slice(1))||0
+tabs.innerHTML=screens.map((s,i)=>'<button aria-current="'+(n===i)+'" onclick="go('+i+')">'+s+'</button>').join('')
+let [title,a,r,b,t]=pairs[choice]
+let body=[
+'<h1>My worlds</h1><p>Only me · Open an overview</p>'+link('p','The Glass Vale','Audiobook · Unabridged',1)+link('','Marvel','Comic · Issue 1',2)+link('','The Expanse','TV · S1 E1',2),
+'<h1>The Glass Vale</h1><p>Choose a source. Each version keeps its own references, pictures and progress.</p>'+link('','Book','EPUB · 18%',4)+link('','Audiobook','Unabridged · 62%',4)+'<aside>A TV adaptation opens from its own title.</aside>',
+'<nav>'+pairs.map((row,i)=>'<button aria-current="'+(i===choice)+'" onclick="choice='+i+';draw()">'+row[0].split(' · ')[0]+'</button>').join('')+'</nav><h2>'+title+'</h2>'+field('From',a)+field('Connection',r)+field(t,b)+(r.startsWith('Crew')?field('Role','Crew'):'')+'<details><summary>Picture and visibility</summary>Choose a private illustration · Show at 55% in this file</details>'+field('How we know','Reference in this source'),
+'<h2>Review changes</h2><p>'+title+'</p>'+link('',a,r,2,'Edit')+link('',b,t,2,'Edit')+'<p>One reference · Only this source</p><aside>Other versions and shared information stay unchanged.</aside>',
+'<h1>The Glass Vale</h1><p>Find a connection · Audiobook</p>'+link('i','Iria','Protects ↓',4)+link('d','Ember','Depicted in ↓',4)+link('o','Amber figurine','Object',4)+'<details open><summary>How we know</summary>Reference in this recording · Show from 55%</details><details><summary>Earlier in this version</summary>Only eligible introductions remain. Later steps and their images disappear.</details>',
+'<h2>Same character?</h2><p>Compare two entries in this guide. A shared name is only a clue.</p>'+link('i','Iria','Character · Opening',6,'Keep')+link('','The guardian','Character · Chapter four',6,'Combine')+'<aside>Keep the original references. Separate them again from History.</aside>',
+'<h2>History</h2>'+link('','The guardian → Iria','Combined entries',5,'Separate')+link('d','Iria protects Ember','Recording · 55%',2,'Correct')+link('o','Figurine depicts Ember','A separate reference',3,'Undo')
+][n]
+document.getElementById("screen").innerHTML='<header><strong>'+screens[n]+'</strong>　 ·　 Only me</header><section>'+body+'</section><footer><button onclick="go('+Math.max(0,n-1)+')">Back</button><span></span><button class="primary" onclick="go('+((n+1)%7)+')">'+['Choose source','Build world','Review changes','Save for me','Compare entries','Review history','Collections'][n]+'</button></footer>'
+}
+onhashchange=draw;draw()
+</script></html>
