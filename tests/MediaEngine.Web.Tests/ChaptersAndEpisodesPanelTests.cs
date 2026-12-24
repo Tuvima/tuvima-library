@@ -61,31 +61,37 @@ public sealed class ChaptersAndEpisodesPanelTests : AsyncBunitContext
         Assert.Null(ReadingSyncTransfer.Estimate([match, end with { Anchor = end.Anchor with { StartMs = 1000 } }], 60));
     }
 
-    [Fact]
-    public void PausedListenerCanFindFirstPassageWithoutChangingPlayback()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PausedListenerCanFindFirstPassageWithoutChangingPlayback(bool forwardOnly)
     {
         var shown = Book() with { IsPlaying = false };
         var audio = shown.Queue[0].AssetId!.Value;
         var start = (long)(shown.CurrentTimeSeconds * 1000);
         var match = new ReadingSyncMatchDto(Guid.NewGuid(), audio, Guid.NewGuid(), new(1, 10, 17, start, start + 5000, 8, 123));
-        var asked = false;
+        var positions = new List<long>();
         Services.AddSingleton(new ReadingSyncTransfer());
         Services.AddSingleton(EngineApiClientStub.Create(stub =>
         {
             stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncMatchesAsync),
-                _ => Task.FromResult(asked ? new[] { match } : Array.Empty<ReadingSyncMatchDto>()));
+                _ => Task.FromResult(positions.Count == 0 ? Array.Empty<ReadingSyncMatchDto>() :
+                    forwardOnly && positions.Count == 1 ? [match with { Anchor = match.Anchor with { StartMs = start + 2000 } }] : [match]));
             stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncTargetAsync),
                 _ => Task.FromResult(new ReadingSyncTargetDto(match.BookId, false)));
             stub.SetHandler(nameof(IEngineApiClient.CheckReadingSyncAsync), args =>
             {
-                asked = Equals(args![0], match.BookId) && Equals(args[1], audio) && Equals(args[2], start);
-                return Task.FromResult(asked);
+                Assert.Equal(match.BookId, args![0]);
+                Assert.Equal(audio, args[1]);
+                positions.Add(Assert.IsType<long>(args[2]));
+                return Task.FromResult(true);
             });
         }));
         var sink = new RecordingPlaybackSink();
         var cut = Render<ChaptersPanel>(p => p.Add(x => x.Snapshot, shown).Add(x => x.Commands, sink));
         cut.FindAll("button").Single(b => b.TextContent.Contains("Find this passage")).Click();
         cut.WaitForAssertion(() => Assert.Contains("Continue reading", cut.Markup));
+        Assert.Equal(forwardOnly ? new[] { start, start - 8000 } : [start], positions);
         Assert.Empty(sink.Commands);
     }
 

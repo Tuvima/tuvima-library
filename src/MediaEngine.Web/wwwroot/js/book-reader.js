@@ -1078,14 +1078,21 @@ export function syncLocation() {
 
 // A search hint only. syncDestination must still validate the returned
 // passage against the source document and the current visible page.
-export function syncPageWord(cfi) {
-    const here = session?.view?.lastLocation;
+export async function syncPageWord(cfi) {
+    const state = session;
+    const here = state?.view?.lastLocation;
     if (!here?.range || here.cfi !== cfi) return -1;
-    const before = here.range.cloneRange();
-    before.selectNodeContents(here.range.startContainer.ownerDocument.documentElement);
-    before.setEnd(here.range.startContainer, here.range.startOffset);
+    // Resolve the page in the original XHTML. Pagination injects styles into
+    // the displayed head that would otherwise shift the count by a page.
+    const doc = await state.book.sections[here.section.current]?.createDocument?.();
+    if (!doc || session !== state || state.disposed || state.view.lastLocation?.cfi !== cfi) return -1;
+    const page = state.view.resolveCFI(cfi)?.anchor(doc);
+    if (!page) return -1;
+    const before = page.cloneRange();
+    before.selectNodeContents(doc.documentElement);
+    before.setEnd(page.startContainer, page.startOffset);
     const count = range => range.toString().replace(/['’]/g, '').match(/[\p{L}\p{Nd}]+/gu)?.length ?? 0;
-    return count(before) + Math.floor(count(here.range) / 2);
+    return count(before) + Math.floor(count(page) / 2);
 }
 
 export async function syncDestination(anchor, cfi, onPage, selection = null) {

@@ -78,11 +78,21 @@ else if (_book is not null && !(_player?.CreateSnapshot() ?? Snapshot).IsPlaying
         _failed = false;
         try
         {
-            if (!await ReadingSyncTransfer.CheckAsync(Api, book, Audio, position, _lifetime.Token) || _disposed) return;
-            var matches = await Api.GetReadingSyncMatchesAsync(Audio, _lifetime.Token);
-            if (_disposed || (_player?.CreateSnapshot() ?? Snapshot).ProfileId != Profile) return;
-            _matches = matches;
-            _miss = Current is null;
+            // A sample may start with silence or match only after the pause.
+            // Try one earlier bucket, never move the listener forward.
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var at = position - attempt * 8000;
+                if (at < 0 || !await ReadingSyncTransfer.CheckAsync(Api, book, Audio, at, _lifetime.Token) || _disposed) return;
+                var matches = await Api.GetReadingSyncMatchesAsync(Audio, _lifetime.Token);
+                var latest = _player?.CreateSnapshot() ?? Snapshot;
+                if (_disposed || latest.ProfileId != Profile || latest.IsPlaying ||
+                    latest.Queue.ElementAtOrDefault(latest.CurrentIndex)?.AssetId != Audio ||
+                    Math.Abs(Position * 1000 - position) >= 1000) return;
+                _matches = matches;
+                _miss = Current is null;
+                if (!_miss) break;
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { }
         finally
