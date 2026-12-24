@@ -35,7 +35,7 @@
                                 <p>@(_intro ? L["WorldGuide_Intro"].Value : L["WorldGuide_Reveal", _reveal!].Value)</p>
                             }
                             <p>@L["WorldGuide_Only"]</p>
-                            <AppButton Label="@L["WorldGuide_Back"].Value" Disabled="_busy" OnClick=L["WorldGuide_Back"].Value />
+                            <AppButton Label="@L["WorldGuide_Back"].Value" Disabled="_busy" OnClick="Back" />
                             <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Label="@(_review.Undo == null ? L["WorldGuide_Save"].Value : L["WorldGuide_ConfirmUndo"].Value)" Disabled="_busy" OnClick="Save" />
                         }
                         else if (_editing)
