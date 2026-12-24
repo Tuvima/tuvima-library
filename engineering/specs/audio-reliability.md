@@ -30,7 +30,7 @@ Run `python3 tools/playlist_m3u.py --help` for importing and exporting authorize
 
 Local similarity is optional. Enable `analysis.local_sound` in `config/music-radio.json` for trials with FFmpeg spectral analysis. Turn it off to use tags alone. A trial analyzes at most 30 seconds per track with a 15 second time budget. Check CPU, IO and playback stalls before expanding the pilot.
 
-Run `python3 tools/audio_identity.py FILE` with a local Chromaprint-capable FFmpeg installation to inspect a fingerprint locally. With an authorized application key in `ACOUSTID_CLIENT_KEY`, the explicit `--send-fingerprint-to-acoustid` option sends the fingerprint, duration and key to AcoustID. The score and margin thresholds are provisional. Inspect candidates manually. No album assignment or tag write follows a match.
+Run `python3 tools/audio_identity.py FILE` with a local Chromaprint-capable FFmpeg installation to inspect a fingerprint locally. With an authorized application key in `ACOUSTID_CLIENT_KEY`, the explicit `--send-fingerprint-to-acoustid` option sends the fingerprint, duration and key to AcoustID. The [offline calibration](audio-calibration.md) sets a minimum score of 0.98 and a 0.10 lead over the next recording. Inspect candidates manually. No album assignment or tag write follows a match.
 
 ## Using the preview
 
