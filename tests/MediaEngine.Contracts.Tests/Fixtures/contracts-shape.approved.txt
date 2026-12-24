@@ -9857,6 +9857,10 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncMatchDt
   AudioWorkId: System.Guid | nullability=not-null | accessors=get,init
   Anchor: MediaEngine.Contracts.Playback.ReadingSyncAnchorDto | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncTargetDto
+  BookId: System.Guid? | nullability=nullable | accessors=get,init
+  Pending: System.Boolean | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.RefreshTextTracksResponse
   operation_id: System.Guid? | nullability=nullable | accessors=get,init
   asset_id: System.Guid | nullability=not-null | accessors=get,init

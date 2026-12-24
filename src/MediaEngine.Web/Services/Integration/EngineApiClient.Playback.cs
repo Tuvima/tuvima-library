@@ -1038,6 +1038,18 @@ public sealed partial class EngineApiClient
         }
     }
 
+    public Task<ReadingSyncTargetDto?> GetReadingSyncTargetAsync(Guid audio, long? positionMs, CancellationToken ct = default) =>
+        GetAsync<ReadingSyncTargetDto>("GET /player/reading-sync/{assetId}/target",
+            $"/api/v1/player/reading-sync/{audio:D}/target",
+            query: positionMs is long ms ? new Dictionary<string, string?> { ["positionMs"] = ms.ToString(System.Globalization.CultureInfo.InvariantCulture) } : null,
+            ct: ct);
+
+    public async Task<bool> CheckReadingSyncAsync(Guid book, Guid audio, long positionMs, CancellationToken ct = default)
+    {
+        using var response = await _http.PostAsync($"/api/v1/player/reading-sync/{book:D}/{audio:D}?positionMs={positionMs}", null, ct);
+        return response.StatusCode is HttpStatusCode.Accepted or HttpStatusCode.OK;
+    }
+
     public Task<ReadingSyncMatchDto[]> GetReadingSyncMatchesAsync(Guid assetId, CancellationToken ct = default) =>
         GetAsync<ReadingSyncMatchDto[]>("GET /player/reading-sync/{assetId}", $"/api/v1/player/reading-sync/{assetId:D}", () => [], ct: ct);
 

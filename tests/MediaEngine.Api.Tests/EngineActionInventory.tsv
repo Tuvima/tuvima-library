@@ -246,9 +246,10 @@ POST	/api/v1/player/queue/order	dashboard
 PUT	/api/v1/player/queue/order	dashboard
 POST	/api/v1/player/queue/replace	dashboard,apps
 POST	/api/v1/player/session/takeover	dashboard
-GET	/api/v1/player/reading-sync/{assetId:guid}	tool
+GET	/api/v1/player/reading-sync/{assetId:guid}	dashboard,tool
+GET	/api/v1/player/reading-sync/{assetId:guid}/target	dashboard
 GET	/api/v1/player/reading-sync/{bookId:guid}/{audioId:guid}	tool
-POST	/api/v1/player/reading-sync/{bookId:guid}/{audioId:guid}	tool
+POST	/api/v1/player/reading-sync/{bookId:guid}/{audioId:guid}	dashboard,tool
 GET	/api/v1/player/state	dashboard,apps
 POST	/api/v1/playlists/edit	apps
 POST	/api/v1/profile-state/favorites/songs/{entityId:guid}/move	dashboard
