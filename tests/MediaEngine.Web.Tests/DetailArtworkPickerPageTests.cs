@@ -52,8 +52,8 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
                 _world = edit.Undo != null ? new("3", null, [], edit.Operation) :
                     new("2", Guid.NewGuid(), [
                         new(edit.Operation, person, edit.Name!, "executive officer aboard", ship, edit.Vessel!, "individual", edit.Reference!, "2026-12-01"),
-                        new(edit.Operation, ship, edit.Vessel!, "Crew · executive officer", person, edit.Name!, edit.Type!, edit.Reference!, "2026-12-01")
-                    ], edit.Operation);
+                        new(edit.Operation, ship, edit.Vessel!, "Crew · executive officer", person, edit.Name!, edit.Type!, edit.Reference!, "2026-12-01", Forward: false)
+                    ], edit.Operation, Rules: _world!.Rules, Joins: []);
                 return Task.FromResult<PrivateWorld?>(_world);
             });
             stub.SetHandler(nameof(IEngineApiClient.GetMediaEditorContextAsync), _ => Task.FromResult<MediaEditorContextDto?>(_context));
@@ -150,7 +150,7 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
     [Fact]
     public async Task PrivateWorldStartsInTheEditorAndOnlyWritesAfterReview()
     {
-        _world = new("1", null, []);
+        _world = new("1", null, [], Rules: [new("Crew", "Crew member of", ["individual"], ["spacecraft", "sailboat"])]);
         var title = await StartEditingAsync();
         Assert.DoesNotContain("Explore world", title.Markup, StringComparison.Ordinal);
         _editor.WaitForAssertion(() => Assert.Contains("Build world", _editor.Markup, StringComparison.Ordinal));
@@ -163,8 +163,8 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         var checks = panel.FindComponents<AppCheckbox>();
         await panel.InvokeAsync(() => inputs[0].Instance.ValueChanged.InvokeAsync("James Holden"));
         await panel.InvokeAsync(() => inputs[1].Instance.ValueChanged.InvokeAsync("Canterbury"));
-        await panel.InvokeAsync(() => selects[0].Instance.ValueChanged.InvokeAsync("spacecraft"));
-        await panel.InvokeAsync(() => selects[1].Instance.ValueChanged.InvokeAsync("executive_officer"));
+        await panel.InvokeAsync(() => selects[1].Instance.ValueChanged.InvokeAsync("spacecraft"));
+        await panel.InvokeAsync(() => selects[2].Instance.ValueChanged.InvokeAsync("executive_officer"));
         await panel.InvokeAsync(() => inputs[2].Instance.ValueChanged.InvokeAsync("Chapter one"));
         foreach (var check in checks)
         {

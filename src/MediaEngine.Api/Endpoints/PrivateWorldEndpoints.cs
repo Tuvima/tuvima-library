@@ -12,13 +12,15 @@ internal static class PrivateWorldEndpoints
     {
         var group = app.MapGroup("/api/v1/me/worlds").WithTags("Private Worlds")
             .AddEndpointFilter(new PersonalUiSettingsFilter()).RequireEffectiveAdministrator();
+        group.MapGet("/", (HttpContext http, CancellationToken ct) =>
+            HandleAsync(http, null, null, ct)).WithName("ListPrivateWorlds").Produces<PrivateWorld>();
         group.MapGet("/{title:guid}", (Guid title, HttpContext http, CancellationToken ct) =>
             HandleAsync(http, title, null, ct)).WithName("ReadPrivateWorld").Produces<PrivateWorld>();
         group.MapPost("/{title:guid}", (Guid title, CrewEdit edit, HttpContext http, CancellationToken ct) =>
             HandleAsync(http, title, edit, ct)).WithName("SavePrivateWorld").Produces<PrivateWorld>();
     }
 
-    internal static async Task<IResult> HandleAsync(HttpContext http, Guid title, CrewEdit? edit, CancellationToken ct)
+    internal static async Task<IResult> HandleAsync(HttpContext http, Guid? title, CrewEdit? edit, CancellationToken ct)
     {
         http.Response.Headers.CacheControl = "private, no-store";
         var services = http.RequestServices;

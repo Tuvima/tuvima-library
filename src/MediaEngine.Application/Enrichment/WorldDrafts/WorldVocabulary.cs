@@ -20,6 +20,11 @@ internal sealed class WorldVocabulary
         new("dragon","characters","Dragon","Dragon","individual"),
         new("organization","factions","Organization","Organisation"),
         new("guild","factions","Guild","Guilde","organization"),
+        new("place","places","Place","Lieu"),
+        new("event","events","Event","Événement"),
+        new("object","objects","Object","Objet"),
+        new("species","species","Species","Espèce"),
+        new("idea","concepts","Idea","Idée"),
         new("valley","places","Valley","Vallée"),
         new("voyage","events","Voyage","Voyage"),
         new("vehicle","objects","Vehicle","Véhicule"),
@@ -32,6 +37,9 @@ internal sealed class WorldVocabulary
         new("mythical","species","Mythical creature","Créature mythique"),
         new("spell","concepts","Spell","Sort")
     ]);
+
+    public IEnumerable<EntryClass> Current => _types.Values.Where(t => t.Successor == null)
+        .OrderBy(t => t.Code).Select(t => new EntryClass(t.Group, t.Code));
 
     private readonly FrozenDictionary<string, EntryType> _types;
     public WorldVocabulary(IEnumerable<EntryType> definitions)

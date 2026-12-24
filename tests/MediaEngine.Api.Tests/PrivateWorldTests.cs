@@ -25,6 +25,10 @@ public sealed class PrivateWorldTests
     [Theory]
     [InlineData("Books")]
     [InlineData("Movies")]
+    [InlineData("Audiobooks")]
+    [InlineData("Comics")]
+    [InlineData("TV")]
+    [InlineData("Music")]
     public async Task OfflineSaveRestartRollbackRaceAndUndo(string media)
     {
         DapperConfiguration.Configure();
@@ -125,6 +129,87 @@ public sealed class PrivateWorldTests
                 }
             }
         }
+    }
+
+    [Fact]
+    public void CorrectionsAndIdentityChangesReplayAgainstVisibleEvidenceOnly()
+    {
+        var file = new WorldFile { Work = _work, Edition = Guid.NewGuid(), Position = 70 };
+        var edit = Example(Read(file).Version) with
+        {
+            Name = "Ember",
+            Subject = "dragon",
+            Relation = "LivesIn",
+            Type = "valley",
+            Vessel = "Glass Vale",
+            Role = null
+        };
+        var one = Save(file, [], edit, out var first);
+        var two = Save(file, [first!], edit with
+        {
+            Operation = Guid.NewGuid(),
+            Version = one.Version,
+            Name = "Red dragon",
+            Vessel = "South",
+            Introduction = false,
+            Reveal = 65
+        }, out var second);
+        WorldChange[] rows = [first!, second!];
+        var combine = edit with
+        {
+            Version = two.Version,
+            Operation = Guid.NewGuid(),
+            Relation = "Merge",
+            Name = second!.Person,
+            Character = second.Character,
+            Craft = first!.Character,
+            Vessel = first.Person,
+            Type = "dragon",
+            Reference = "Alias revealed"
+        };
+        var merged = Save(file, rows, combine, out var join);
+        Assert.Single(merged.Joins!);
+        Assert.Equal(2, merged.Links.Count(x => x.From == first.Character));
+        var early = Read(file with { Position = 64 }, [.. rows, join!]);
+        Assert.Empty(early.Joins!);
+        Assert.Equal(one.Links, early.Links);
+        Assert.DoesNotContain("Red dragon", JsonSerializer.Serialize(early), StringComparison.Ordinal);
+        var split = Save(file, [.. rows, join!], new(merged.Version, Guid.NewGuid(), join!.Operation), out var separate);
+        Assert.Equal(two.Links, split.Links);
+        var correction = edit with
+        {
+            Version = split.Version,
+            Operation = Guid.NewGuid(),
+            Character = first.Character,
+            Craft = first.Craft,
+            Replace = first.Operation,
+            Reference = "Updated"
+        };
+        var changed = Save(file, [.. rows, join, separate!], correction, out var corrected);
+        Assert.Equal(4, changed.Links.Length);
+        Assert.Contains(changed.Links, x => x.Reference == "Updated");
+        Assert.DoesNotContain(changed.Links, x => x.Id == first.Operation);
+        var restored = Save(file, [.. rows, join, separate!, corrected!], new(changed.Version, Guid.NewGuid(), corrected!.Operation), out _);
+        Assert.Equal(two.Links, restored.Links);
+    }
+
+    [Theory]
+    [InlineData("individual", "Member", "organization")]
+    [InlineData("individual", "LivesIn", "place")]
+    [InlineData("individual", "Protects", "dragon")]
+    [InlineData("event", "TakesPlace", "valley")]
+    [InlineData("dragon", "Species", "mythical")]
+    [InlineData("individual", "Uses", "spell")]
+    [InlineData("figurine", "Depicts", "individual")]
+    public void EntryRulesApplyToBothDirections(string subject, string relation, string target)
+    {
+        var file = new WorldFile { Work = _work, Edition = Guid.NewGuid() };
+        var edit = Example(Read(file).Version) with { Subject = subject, Relation = relation, Type = target, Role = null };
+        var result = Save(file, [], edit, out _);
+        Assert.Single(result.Links, x => x.Forward);
+        Assert.Single(result.Links, x => !x.Forward);
+        Assert.NotNull(Save(file, [], edit with { Type = "idea", Subject = "idea" }, out _).Error);
+        Assert.NotNull(Save(file, [], edit with { Illustration = "invalid" }, out _).Error);
     }
 
     [Fact]
