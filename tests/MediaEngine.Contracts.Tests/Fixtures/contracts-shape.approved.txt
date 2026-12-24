@@ -2459,6 +2459,15 @@ MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.ParentCollec
   createdAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
   universeStatus: System.String | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.PlaylistM3uImportRequest
+  Content: System.Byte[] | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.PlaylistM3uImportResponse
+  Added: System.Int32 | nullability=not-null | accessors=get,init
+  AlreadyThere: System.Int32 | nullability=not-null | accessors=get,init
+  Repeated: System.Int32 | nullability=not-null | accessors=get,init
+  UnresolvedLines: System.Collections.Generic.List<System.Int32> | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Collections.MediaEngine.Contracts.Collections.RelatedCollectionsResponse
   SectionTitle: System.String | nullability=not-null | accessors=get,init
   Reason: System.String | nullability=not-null | accessors=get,init
@@ -9316,6 +9325,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackManifestDt
   SubtitlesPreparing: System.Boolean | nullability=not-null | accessors=get,init
   SubtitleIssue: System.String | nullability=nullable | accessors=get,init
   Chapters: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.PlaybackChapterDto> | nullability=not-null | accessors=get,init
+  TrackGainDb: System.Double? | nullability=nullable | accessors=get,init
+  AlbumGainDb: System.Double? | nullability=nullable | accessors=get,init
   OfflineVariants: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.OfflineVariantDto> | nullability=not-null | accessors=get,init
   Resume: MediaEngine.Contracts.Playback.PlaybackResumeDto | nullability=nullable | accessors=get,init
   Segments: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.PlaybackSegmentDto> | nullability=not-null | accessors=get,init

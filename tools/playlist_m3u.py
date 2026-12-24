@@ -7,7 +7,9 @@ prints a JSON report with unresolved line numbers. The exported work URIs
 identify tracks on this engine and do not grant playback access.
 """
 import argparse
+import base64
 import http.client
+import json
 import os
 from pathlib import Path
 import sys
@@ -48,8 +50,9 @@ def main():
                 data = source.read(4 * 1024 * 1024 + 1)
             if len(data) > 4 * 1024 * 1024:
                 parser.error("Import is limited to 4 MiB.")
-            headers["Content-Type"] = "audio/x-mpegurl"
-            connection.request("POST", route, body=data, headers=headers)
+            headers["Content-Type"] = "application/json"
+            body = json.dumps({"content": base64.b64encode(data).decode("ascii")}).encode("ascii")
+            connection.request("POST", route, body=body, headers=headers)
         response = connection.getresponse()
         if response.status != 200:
             parser.error(f"Engine returned HTTP {response.status}.")

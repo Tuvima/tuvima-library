@@ -1,6 +1,5 @@
 using System.Text;
-using MediaEngine.Application.Display;
-using MediaEngine.Domain.Contracts;
+using MediaEngine.Storage.Display;
 
 namespace MediaEngine.Application.Collections;
 
@@ -15,26 +14,22 @@ public static class PlaylistM3u
     private const int MaxEntries = 10000;
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
-    public sealed record ImportResult(int added, int already_there, int repeated, List<int> unresolved_lines);
     public sealed record Matches(List<Guid> WorkIds, int Repeated, List<int> UnresolvedLines);
 
-    public static async Task<string> ReadAsync(Stream stream, CancellationToken ct)
+    public static string Decode(byte[]? data)
     {
-        using var data = new MemoryStream();
-        var buffer = new byte[16384];
-        int count;
-        while ((count = await stream.ReadAsync(buffer, ct)) > 0)
+        if (data is null || data.Length == 0)
         {
-            if (data.Length + count > MaxBytes)
-            {
-                throw new InvalidDataException("Playlist exceeds 4 MiB.");
-            }
-            data.Write(buffer, 0, count);
+            throw new InvalidDataException("Choose a UTF-8 playlist.");
+        }
+        if (data.Length > MaxBytes)
+        {
+            throw new InvalidDataException("Playlist exceeds 4 MiB.");
         }
 
         try
         {
-            var text = Utf8.GetString(data.GetBuffer(), 0, (int)data.Length).TrimStart('\uFEFF');
+            var text = Utf8.GetString(data).TrimStart('\uFEFF');
             if (text.Contains('\0'))
             {
                 throw new InvalidDataException("Expected a UTF-8 playlist.");
@@ -47,14 +42,12 @@ public static class PlaylistM3u
         }
     }
 
-    public static async Task<Dictionary<Guid, string>> SongsAsync(
-        IDisplayProjectionReadService display,
-        IVaultLibraryRepository vault,
-        CancellationToken ct)
+    public static Dictionary<Guid, string> Songs(
+        IReadOnlyList<DisplayWorkRow> visibleWorks,
+        IReadOnlySet<string> vaultIds)
     {
-        var vaultIds = await vault.GetIdsAsync(ct);
         var songs = new Dictionary<Guid, string>();
-        foreach (var row in await display.LoadWorksAsync(ct))
+        foreach (var row in visibleWorks)
         {
             if (row.MediaType != "Music" || row.WorkKind == "parent"
                 || string.IsNullOrWhiteSpace(row.LibraryId) || vaultIds.Contains(row.LibraryId))

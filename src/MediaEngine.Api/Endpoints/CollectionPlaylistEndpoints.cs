@@ -232,7 +232,7 @@ public static class CollectionPlaylistEndpoints
                 return ApiErrors.BadRequest("Choose m3u or m3u8.");
             }
 
-            var songs = await PlaylistM3u.SongsAsync(display, vault, ct);
+            var songs = PlaylistM3u.Songs(await display.LoadWorksAsync(ct), await vault.GetIdsAsync(ct));
             var members = await collections.GetCollectionItemsAsync(id, int.MaxValue, ct);
             var bytes = PlaylistM3u.Export(members.OrderBy(item => item.SortOrder).Select(item => item.WorkId), songs);
             httpContext.Response.Headers.CacheControl = "private, no-store";
@@ -246,7 +246,7 @@ public static class CollectionPlaylistEndpoints
         .RequireCatalogueEntityAccess(ApplicationPermissionIds.LibraryRead, "Collection", "id");
 
         group.MapPost("/{id:guid}/m3u", async (
-            Guid id, Guid? profileId, HttpContext httpContext,
+            PlaylistM3uImportRequest body, Guid id, Guid? profileId, HttpContext httpContext,
             IProfileRepository profiles, ICollectionRepository collections,
             IDisplayProjectionReadService display, IVaultLibraryRepository vault, CollectionItemService items, CancellationToken ct) =>
         {
@@ -266,18 +266,12 @@ public static class CollectionPlaylistEndpoints
                 return ApiErrors.BadRequest("Choose a manual playlist.");
             }
 
-            var mediaType = httpContext.Request.ContentType?.Split(';', 2)[0].Trim().ToLowerInvariant();
-            if (mediaType is not ("audio/x-mpegurl" or "audio/mpegurl" or "application/vnd.apple.mpegurl"
-                or "application/x-mpegurl" or "application/octet-stream"))
-            {
-                return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
-            }
-
             PlaylistM3u.Matches matches;
             try
             {
-                var text = await PlaylistM3u.ReadAsync(httpContext.Request.Body, ct);
-                matches = PlaylistM3u.Resolve(text, await PlaylistM3u.SongsAsync(display, vault, ct));
+                var text = PlaylistM3u.Decode(body.Content);
+                var songs = PlaylistM3u.Songs(await display.LoadWorksAsync(ct), await vault.GetIdsAsync(ct));
+                matches = PlaylistM3u.Resolve(text, songs);
             }
             catch (InvalidDataException ex)
             {
@@ -294,11 +288,12 @@ public static class CollectionPlaylistEndpoints
                 }
                 added = result.Value;
             }
-            return Results.Ok(new PlaylistM3u.ImportResult(added.added, added.already_there, matches.Repeated, matches.UnresolvedLines));
+            return Results.Ok(new PlaylistM3uImportResponse(added.added, added.already_there, matches.Repeated, matches.UnresolvedLines));
         })
         .WithName("ImportPlaylistM3u")
+        .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(6 * 1024 * 1024))
         .WithSummary("Appends matches from UTF-8 M3U or M3U8 and reports unresolved one-based line numbers.")
-        .Produces<PlaylistM3u.ImportResult>()
+        .Produces<PlaylistM3uImportResponse>()
         .RequireAdministratorOrAdultProfile(ApplicationPermissionIds.CollectionsWrite)
         .RequireCatalogueEntityAccess(ApplicationPermissionIds.CollectionsWrite, "Collection", "id");
 

@@ -407,8 +407,8 @@ public sealed class PlaylistActionEndpointTests : IDisposable
 
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            using var result = await app.Client.PostAsync($"/collections/{target:D}/m3u",
-                new StringContent(text, System.Text.Encoding.UTF8, "audio/x-mpegurl"));
+            using var result = await app.Client.PostAsJsonAsync($"/collections/{target:D}/m3u",
+                new { content = System.Text.Encoding.UTF8.GetBytes(text) });
             await AssertStatusAsync(HttpStatusCode.OK, result);
             var counts = await result.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
             Assert.Equal(attempt == 0 ? 2 : 0, counts.GetProperty("added").GetInt32());
@@ -429,8 +429,8 @@ public sealed class PlaylistActionEndpointTests : IDisposable
         var file = $"\uFEFF#EXTM3U\r\ntuvima://work/{first:D}\r\n#EXTINF:-1,Second\r\nAlbum/song.flac\r\n"
             + $"tuvima://work/{first:D}\nhttps://example.invalid/private\n../First.flac\n"
             + $"tuvima://work/{Guid.NewGuid():D}\nAmbiguous.flac\n";
-        using var result = await app.Client.PostAsync($"/collections/{playlist:D}/m3u",
-            new StringContent(file, System.Text.Encoding.UTF8, "application/vnd.apple.mpegurl"));
+        using var result = await app.Client.PostAsJsonAsync($"/collections/{playlist:D}/m3u",
+            new { content = System.Text.Encoding.UTF8.GetBytes(file) });
         await AssertStatusAsync(HttpStatusCode.OK, result);
         var report = await result.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
         Assert.Equal(1, report.GetProperty("repeated").GetInt32());
@@ -440,13 +440,26 @@ public sealed class PlaylistActionEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task M3uImport_RejectsOversizeContentAndRawRequests()
+    {
+        var playlist = SeedPlaylist("Mix");
+        await using var app = await StartAsync();
+        using var oversized = await app.Client.PostAsJsonAsync($"/collections/{playlist:D}/m3u",
+            new { content = new byte[4 * 1024 * 1024 + 1] });
+        await AssertStatusAsync(HttpStatusCode.BadRequest, oversized);
+        using var raw = await app.Client.PostAsync($"/collections/{playlist:D}/m3u",
+            new StringContent("#EXTM3U", System.Text.Encoding.UTF8, "audio/x-mpegurl"));
+        await AssertStatusAsync(HttpStatusCode.UnsupportedMediaType, raw);
+        Assert.Empty(WorkIdsInOrder(playlist));
+    }
+
+    [Fact]
     public async Task M3uImport_InvalidEncodingRejectsWholeFile()
     {
         var playlist = SeedPlaylist("Mix");
         await using var app = await StartAsync();
-        using var body = new ByteArrayContent([0xff, 0xfe, 0x61]);
-        body.Headers.ContentType = new("audio/x-mpegurl");
-        using var response = await app.Client.PostAsync($"/collections/{playlist:D}/m3u", body);
+        using var response = await app.Client.PostAsJsonAsync($"/collections/{playlist:D}/m3u",
+            new { content = new byte[] { 0xff, 0xfe, 0x61 } });
         await AssertStatusAsync(HttpStatusCode.BadRequest, response);
         Assert.Empty(WorkIdsInOrder(playlist));
     }
@@ -460,8 +473,8 @@ public sealed class PlaylistActionEndpointTests : IDisposable
         await using var app = await StartAsync(vaultLibrary: true);
         var exported = await app.Client.GetStringAsync($"/collections/{source:D}/m3u");
         Assert.Equal("#EXTM3U\n", exported);
-        using var result = await app.Client.PostAsync($"/collections/{destination:D}/m3u",
-            new StringContent($"tuvima://work/{track:D}", System.Text.Encoding.UTF8, "audio/x-mpegurl"));
+        using var result = await app.Client.PostAsJsonAsync($"/collections/{destination:D}/m3u",
+            new { content = System.Text.Encoding.UTF8.GetBytes($"tuvima://work/{track:D}") });
         await AssertStatusAsync(HttpStatusCode.OK, result);
         var report = await result.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
         Assert.Equal(1, report.GetProperty("unresolved_lines")[0].GetInt32());
