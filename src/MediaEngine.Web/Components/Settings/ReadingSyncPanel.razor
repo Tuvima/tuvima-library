@@ -43,6 +43,8 @@
                 <AppSwitchRow Value="status.SpeechEnabled" Disabled="@(_saving || (!status.AudioPackEnabled && !status.SpeechEnabled))"
                               ValueChanged="SetSpeechAsync" Label="@L["SyncAdmin_Speech"].Value"
                               Description="@L[status.AudioPackEnabled ? "SyncAdmin_Privacy" : "SyncAdmin_PackFirst"].Value" />
+                <AppSwitchRow Value="status.PredictionEnabled" Disabled="@(_saving || !status.SpeechEnabled)" ValueChanged="SetPredictionAsync"
+                              Label="@L["SyncAdmin_Predict"].Value" Description="@L["SyncAdmin_PredictHelp"].Value" />
                 <AppSwitchRow Value="status.MaintenanceOnly" Disabled="_saving" ValueChanged="SetScheduleAsync"
                               Label="@L["SyncAdmin_Schedule", status.MaintenanceWindow].Value" Description="@L["SyncAdmin_Priority"].Value" />
             }
@@ -147,6 +149,7 @@ else if (!SummaryOnly && _loaded)
     };
 
     private Task SetSpeechAsync(bool enabled) => ChangeAsync(enabled ? "enable" : "disable");
+    private Task SetPredictionAsync(bool enabled) => ChangeAsync(enabled ? "predict" : "manual");
     private Task SetScheduleAsync(bool scheduled) => ChangeAsync(scheduled ? "maintenance" : "automatic");
     private Task TogglePauseAsync() => ChangeAsync(_status?.Paused == true ? "resume" : "pause");
     private Task ClearAsync() => _confirm ? ChangeAsync("clear") : Task.CompletedTask;

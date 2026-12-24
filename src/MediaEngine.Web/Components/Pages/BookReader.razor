@@ -555,6 +555,7 @@
                 .OrderBy(mark => mark.CreatedAt).ToList();
             await LoadContentsAndHighlightsAsync();
             _state = "ready";
+            PredictPage();
             _reading.Restart();
             if (lastLocation is not null && progress?.ExtendedProperties.GetValueOrDefault("reading_sync") == "1" &&
                 await _module.InvokeAsync<PageLocation?>("syncLocation") is { } restored)
@@ -628,6 +629,7 @@
             _passageCfi = null;
         }
         _latestCfi = cfi;
+        PredictPage();
         _fraction = fraction;
         _sectionLabel = label ?? string.Empty;
         // The page moved under any floating tool.
@@ -1439,6 +1441,7 @@
 
         // From here an open that is still in flight must not start a new save timer.
         _disposing = true;
+        _pagePrediction?.Cancel();
         CancelPageSearch();
         Orchestrator.OnLibraryItemsRemoved -= OnLibraryItemsRemoved;
 

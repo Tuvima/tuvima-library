@@ -134,7 +134,60 @@ public partial class ListenNowPlayingBar
             isMuted: state.Muted,
             playbackRate: state.PlaybackRate,
             expectedPlaybackRateSelectionVersion: expectedRateSelectionVersion);
+        ObserveNarration(state);
         await Playback.ReportHeartbeatAsync();
+    }
+
+    private CancellationTokenSource? _audioPrediction;
+    private (Guid Audio, Guid Profile, double Seconds, long At)? _lastSample;
+    private long _nextSample;
+
+    private void ObserveNarration(AudioMetrics state)
+    {
+        if (_disposed || !Playback.IsAudiobookMode || Playback.CurrentItem?.AssetId is not Guid audio ||
+            PlaybackPreferences.ActiveProfileId is not Guid profile || !double.IsFinite(state.CurrentTime) || state.CurrentTime < 0)
+        {
+            _audioPrediction?.Cancel();
+            _lastSample = null;
+            return;
+        }
+
+        var now = Environment.TickCount64;
+        var previous = _lastSample;
+        _lastSample = (audio, profile, state.CurrentTime, now);
+        if (previous is not { } last || audio != last.Audio || profile != last.Profile ||
+            Math.Abs(state.CurrentTime - last.Seconds - (now - last.At) * state.PlaybackRate / 1000) > 3)
+        {
+            _audioPrediction?.Cancel();
+            _nextSample = now + 1800;
+            return;
+        }
+        if (state.Paused || state.CurrentTime <= last.Seconds || now < _nextSample || _audioPrediction != null ||
+            Services.GetService<IEngineApiClient>() is not { } api)
+        {
+            return;
+        }
+        _nextSample = now + 12000;
+        _ = PrepareNarrationAsync(api, audio, profile, (long)(state.CurrentTime * 1000));
+    }
+
+    private async Task PrepareNarrationAsync(IEngineApiClient api, Guid audio, Guid profile, long position)
+    {
+        using var stop = new CancellationTokenSource();
+        _audioPrediction = stop;
+        try
+        {
+            if (await api.PredictReadingSyncAsync(audio, new(profile, position, null, null), stop.Token) &&
+                !stop.IsCancellationRequested && !_disposed)
+            {
+                Services.GetService<ReadingSyncTransfer>()?.NotifyPrepared(profile, audio);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException) { }
+        finally
+        {
+            _audioPrediction = null;
+        }
     }
 
     private async Task PrepareAudioSourceAsync()

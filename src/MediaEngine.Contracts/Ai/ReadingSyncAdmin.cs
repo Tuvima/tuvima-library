@@ -6,4 +6,7 @@ public sealed record ReadingSyncChange(string Action);
 public sealed record ReadingSyncStatus(
     bool SpeechEnabled, bool AudioPackEnabled, bool Paused, bool MaintenanceOnly,
     string MaintenanceWindow, string State, int Files, int Unprepared, int Total,
-    int Checked, int Matched, int Deferred, bool Running);
+    int Checked, int Matched, int Deferred, bool Running)
+{
+    public bool PredictionEnabled { get; init; }
+}

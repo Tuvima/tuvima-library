@@ -51,6 +51,35 @@ public sealed class ChaptersAndEpisodesPanelTests : AsyncBunitContext
     }
 
     [Fact]
+    public void PreparedMatchRefreshesOnlyTheCurrentProfileAndFileWithoutStartingPlayback()
+    {
+        var shown = Book() with { IsPlaying = false };
+        var audio = shown.Queue[0].AssetId!.Value;
+        var profile = shown.ProfileId!.Value;
+        var at = (long)(shown.CurrentTimeSeconds * 1000);
+        var match = new ReadingSyncMatchDto(Guid.NewGuid(), audio, Guid.NewGuid(), new(2, 20, 28, at, at + 4000, 9, 42));
+        var transfer = new ReadingSyncTransfer();
+        var reads = 0;
+        Services.AddSingleton(transfer);
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncMatchesAsync),
+                _ => Task.FromResult<ReadingSyncMatchDto[]>(++reads == 1 ? [] : [match]));
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncTargetAsync),
+                _ => Task.FromResult(new ReadingSyncTargetDto(match.BookId, false)));
+        }));
+        var sink = new RecordingPlaybackSink();
+        var cut = Render<ChaptersPanel>(p => p.Add(x => x.Snapshot, shown).Add(x => x.Commands, sink));
+        transfer.NotifyPrepared(Guid.NewGuid(), audio);
+        transfer.NotifyPrepared(profile, Guid.NewGuid());
+        Assert.DoesNotContain("Continue reading", cut.Markup);
+        transfer.NotifyPrepared(profile, audio);
+        cut.WaitForAssertion(() => Assert.Contains("Continue reading", cut.Markup));
+        Assert.Equal(2, reads);
+        Assert.Empty(sink.Commands);
+    }
+
+    [Fact]
     public void EstimateRequiresTwoOrderedAnchorsInOneRecording()
     {
         var match = new ReadingSyncMatchDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new(1, 10, 17, 5000, 9000, 8, 123));

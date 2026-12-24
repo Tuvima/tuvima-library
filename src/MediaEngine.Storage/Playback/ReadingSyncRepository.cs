@@ -146,6 +146,28 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
             db.Execute("UPDATE reading_sync_pairs SET duration_ms=0, retry_at=0", transaction: tx);
         }, ct);
 
+    // Predictions are ephemeral. Do not create a durable job or retry if a
+    // reader moves away, the host restarts or the resource budget changes.
+    public SyncTask? Prediction(SyncPair pair, long position)
+    {
+        using var db = database.CreateConnection();
+        return db.QuerySingleOrDefault<SyncTask>("""
+            SELECT p.book_id BookId, p.audio_id AudioId, p.revision Revision, p.duration_ms DurationMs,
+                   b.file_path_root BookPath, a.file_path_root AudioPath,
+                   i.metadata_json Inspection,
+                   (SELECT value FROM canonical_values WHERE entity_id=a.id AND key='language') AudioLanguage,
+                   (SELECT value FROM canonical_values WHERE entity_id=b.id AND key='language') BookLanguage,
+                   @start StartMs, 0 Priority
+            FROM reading_sync_pairs p
+            JOIN media_assets b ON b.id=p.book_id JOIN media_assets a ON a.id=p.audio_id
+            LEFT JOIN playback_inspection_cache i ON i.asset_id=a.id AND i.source_hash=a.content_hash
+            WHERE p.book_id=@BookId AND p.audio_id=@AudioId AND p.revision=@Revision
+              AND p.retry_at<=unixepoch() AND @position>=0 AND @position<p.duration_ms
+              AND NOT EXISTS (SELECT 1 FROM reading_sync_windows WHERE book_id=@BookId
+                  AND audio_id=@AudioId AND start_ms=@start)
+            """, new { pair.BookId, pair.AudioId, pair.Revision, position, start = WindowStart(position) });
+    }
+
     public SyncTask? Next(bool speech, bool bulk)
     {
         using var db = database.CreateConnection();
@@ -222,6 +244,18 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
                 INSERT OR IGNORE INTO reading_sync_windows(book_id,audio_id,start_ms,priority)
                 VALUES (@BookId,@AudioId,@StartMs,@Priority)
                 """, windows.Select(x => new { task.BookId, task.AudioId, x.StartMs, x.Priority }), tx);
+        }, ct);
+
+    public Task SavePredictionAsync(SyncTask task, string result, CancellationToken ct) =>
+        database.ExecuteWriteAsync((db, tx, _) =>
+        {
+            // An explicit check may have joined the same window during inference.
+            db.Execute("""
+                INSERT INTO reading_sync_windows(book_id,audio_id,start_ms,priority,result_json)
+                SELECT book_id,audio_id,@StartMs,0,@result FROM reading_sync_pairs
+                WHERE book_id=@BookId AND audio_id=@AudioId AND revision=@Revision
+                ON CONFLICT(book_id,audio_id,start_ms) DO UPDATE SET result_json=@result WHERE result_json IS NULL
+                """, new { task.BookId, task.AudioId, task.StartMs, task.Revision, result }, tx);
         }, ct);
 
     public Task FinishAsync(SyncTask task, string? result, CancellationToken ct) =>

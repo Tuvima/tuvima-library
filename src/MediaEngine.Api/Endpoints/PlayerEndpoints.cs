@@ -23,6 +23,28 @@ public static class PlayerEndpoints
             .WithTags("Player")
             .AddEndpointFilter(new PlayerResourceFailureFilter());
 
+        group.MapPost("/reading-sync/{assetId:guid}/predict", async (
+            Guid assetId, ReadingSyncHint hint, PlayerCatalogueScope scope,
+            [Microsoft.AspNetCore.Mvc.FromServices] ReadingSyncService sync,
+            [Microsoft.AspNetCore.Mvc.FromServices] MediaEngine.Storage.WorkSignal signals,
+            [Microsoft.AspNetCore.Mvc.FromServices] IConfigurationLoader configuration, CancellationToken ct) =>
+        {
+            await scope.RequireProfileAsync(hint.ProfileId, ct);
+            if (!sync.AcceptingHints)
+            {
+                return Results.Ok(false);
+            }
+            await scope.RequireAssetAsync(assetId, ct);
+            var inWindow = ReadingSyncSchedule.InWindow(configuration.LoadTranscoding().MaintenanceWindow,
+                TimeOnly.FromDateTime(DateTime.Now));
+            var visible = await scope.AssetIdsAsync(ct);
+            return Results.Ok(await sync.PredictAsync(assetId, hint, visible, inWindow, signals, ct));
+        })
+        .WithName("PredictReadingSyncPosition")
+        .WithSummary("Prepare a local match for a settled page or playing file without changing progress.")
+        .Produces<bool>()
+        .RequireClientScope(ClientApiScopes.PlaybackWrite);
+
         group.MapGet("/reading-sync/{assetId:guid}/target", async (
             Guid assetId, long? positionMs, PlayerCatalogueScope scope,
             [Microsoft.AspNetCore.Mvc.FromServices] ReadingSyncService sync, CancellationToken ct) =>

@@ -33,6 +33,7 @@ public sealed class AiConfigurationService
             persisted.ReadingSyncSpeechEnabled = _current.ReadingSyncSpeechEnabled;
             persisted.ReadingSyncMaintenanceOnly = _current.ReadingSyncMaintenanceOnly;
             persisted.ReadingSyncPaused = _current.ReadingSyncPaused;
+            persisted.ReadingSyncPredictionEnabled = _current.ReadingSyncPredictionEnabled;
             switch (action)
             {
                 case "enable" when _current.AudioPackEnabled:
@@ -40,6 +41,10 @@ public sealed class AiConfigurationService
                     break;
                 case "disable":
                     persisted.ReadingSyncSpeechEnabled = false;
+                    break;
+                case "predict":
+                case "manual":
+                    persisted.ReadingSyncPredictionEnabled = action == "predict";
                     break;
                 case "pause":
                 case "resume":
@@ -57,6 +62,7 @@ public sealed class AiConfigurationService
             _current.ReadingSyncSpeechEnabled = persisted.ReadingSyncSpeechEnabled;
             _current.ReadingSyncMaintenanceOnly = persisted.ReadingSyncMaintenanceOnly;
             _current.ReadingSyncPaused = persisted.ReadingSyncPaused;
+            _current.ReadingSyncPredictionEnabled = persisted.ReadingSyncPredictionEnabled;
             return true;
         }
     }

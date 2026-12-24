@@ -21,6 +21,93 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
 
     internal bool MayCheck(bool inWindow) => Ready && (!settings.ReadingSyncMaintenanceOnly || inWindow);
 
+    // Only one speculative excerpt can be outstanding across the server.
+    // No user activity is persisted in the alignment queue.
+    internal sealed record Prediction(SyncPair Pair, long Position, CancellationToken Token)
+    {
+        internal TaskCompletionSource<bool> Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    private Prediction? _hint;
+    private long _nextHint;
+
+    internal bool MayPredict(bool inWindow) => settings.ReadingSyncPredictionEnabled && MayCheck(inWindow);
+
+    // Avoid materializing the caller's entire catalogue for a disabled or busy worker.
+    public bool AcceptingHints => settings.ReadingSyncPredictionEnabled && Ready &&
+        Volatile.Read(ref _hint) == null && Environment.TickCount64 >= Volatile.Read(ref _nextHint);
+
+    public async Task<bool> PredictAsync(Guid asset, ReadingSyncHint hint, IReadOnlySet<Guid> visible,
+        bool inWindow, WorkSignal signals, CancellationToken ct)
+    {
+        if (!AcceptingHints || !MayPredict(inWindow) || !visible.Contains(asset))
+        {
+            return false;
+        }
+
+        var pairs = store.PairsFor(asset).Where(p => visible.Contains(p.BookId) && visible.Contains(p.AudioId)).ToArray();
+        SyncPair? pair;
+        long position;
+        if (hint is { PositionMs: >= 0, SpineIndex: null, Word: null })
+        {
+            pair = pairs.Length == 1 && pairs[0].AudioId == asset ? pairs[0] : null;
+            position = hint.PositionMs.Value;
+        }
+        else if (hint is { PositionMs: null, SpineIndex: >= 0, Word: >= 0 })
+        {
+            var section = pairs.Where(p => p.BookId == asset)
+                .SelectMany(p => Read(asset, p.AudioId)
+                    .Where(a => a.SpineIndex == hint.SpineIndex)
+                    .Select(a => new ReadingSyncMatchDto(asset, p.AudioId, Guid.Empty, a))).ToArray();
+            if (section.Any(m => m.Anchor.IsSentence && m.Anchor.FirstWord <= hint.Word && m.Anchor.LastWord >= hint.Word)
+                || ReadingSyncHint.Estimate(section, hint.Word.Value) is not { } estimate)
+            {
+                return false;
+            }
+            pair = pairs.Single(p => p.AudioId == estimate.Audio);
+            position = estimate.Position;
+        }
+        else
+        {
+            return false;
+        }
+        if (pair == null || store.Prediction(pair, position) == null)
+        {
+            return false;
+        }
+
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        lifetime.CancelAfter(TimeSpan.FromSeconds(25));
+        var request = new Prediction(pair, position, lifetime.Token);
+        if (Interlocked.CompareExchange(ref _hint, request, null) != null)
+        {
+            return false;
+        }
+        try
+        {
+            signals.Raise(WorkSignalKeys.ReadingSync);
+            return await request.Completed.Task.WaitAsync(lifetime.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return false;
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _hint, null, request);
+        }
+    }
+
+    internal Prediction? WaitingPrediction => Volatile.Read(ref _hint);
+
+    internal void EndPrediction(Prediction request, long started, bool success)
+    {
+        // Slow hardware gets a proportionally longer rest between predictions.
+        var now = Environment.TickCount64;
+        Volatile.Write(ref _nextHint, now + Math.Max(5000, (now - started) * 2));
+        request.Completed.TrySetResult(success);
+    }
+
     // Reserve before selection so an old worker cannot repopulate a cleared cache.
     internal bool TryBegin() => Interlocked.CompareExchange(ref _busy, 1, 0) == 0;
 
@@ -58,6 +145,10 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
                 return false;
             }
 
+            if (!Ready || !settings.ReadingSyncPredictionEnabled)
+            {
+                WaitingPrediction?.Completed.TrySetResult(false);
+            }
             signals.Raise(WorkSignalKeys.ReadingSync);
             return true;
         }
@@ -92,7 +183,10 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
         };
         return new(settings.ReadingSyncSpeechEnabled, settings.AudioPackEnabled, Paused,
             settings.ReadingSyncMaintenanceOnly, window, state, progress.Files, progress.Unprepared,
-            progress.Total, progress.Checked, progress.Matched, progress.Deferred, running);
+            progress.Total, progress.Checked, progress.Matched, progress.Deferred, running)
+        {
+            PredictionEnabled = settings.ReadingSyncPredictionEnabled,
+        };
     }
 
     public IEnumerable<ReadingSyncMatchDto> Matches(Guid asset, IReadOnlyDictionary<Guid, Guid> visible)

@@ -56,6 +56,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Transfer.Prepared += OnPrepared;
         _matches = await Api.GetReadingSyncMatchesAsync(Audio);
         try
         {
@@ -67,6 +68,23 @@
             _player = player;
             player.AudiobookPositionChanged += OnPositionChanged;
         }
+    }
+
+    private void OnPrepared(Guid profile, Guid audio)
+    {
+        if (_disposed || profile != Profile || audio != Audio) return;
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                var matches = await Api.GetReadingSyncMatchesAsync(audio, _lifetime.Token);
+                if (_disposed || _busy || profile != Profile || audio != Audio) return;
+                _matches = matches;
+                _checkedSecond = null;
+                StateHasChanged();
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException) { }
+        });
     }
 
     private async Task FindAsync()
@@ -155,6 +173,7 @@
 
     public void Dispose()
     {
+        Transfer.Prepared -= OnPrepared;
         _disposed = true;
         _lifetime.Cancel();
         _lifetime.Dispose();
