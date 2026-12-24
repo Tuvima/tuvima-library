@@ -1,0 +1,35 @@
+.music-tags, .music-tags__file {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--tl-space-2);
+    overflow-wrap: anywhere;
+    padding-block: var(--tl-space-3);
+    border-block-start: 1px solid currentColor;
+}
+.music-tags__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tl-space-2);
+}
+.music-tags summary {
+    cursor: pointer;
+    padding-block: var(--tl-space-2);
+    min-height: 44px;
+}
+.music-tags table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    text-align: start;
+}
+.music-tags th, .music-tags td {
+    padding: var(--tl-space-2);
+    vertical-align: top;
+    text-align: start;
+}
+.music-tags small {
+    display: block;
+    font-weight: normal;
+    font-size: var(--tl-type-label-size);
+}

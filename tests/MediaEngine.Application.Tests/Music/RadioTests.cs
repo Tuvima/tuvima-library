@@ -184,6 +184,8 @@ public sealed class RadioTests
 
         Assert.All(first.Items.Concat(next.Items), item => Assert.Contains(item.WorkId, allowed));
         Assert.Null(await world.Radio.StartAsync(profile, Song(songs[20]), allowed, default));
+        allowed.Remove(songs[0]);
+        Assert.Null(await world.Radio.NextAsync(profile, first.SessionId, 10, allowed, default));
     }
 
     [Fact]

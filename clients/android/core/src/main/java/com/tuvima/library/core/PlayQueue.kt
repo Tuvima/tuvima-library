@@ -25,12 +25,11 @@ data class PlayQueueRequest(
     val startIndex: Int = 0,
     val shuffle: Boolean = false,
     val sourceName: String? = null,
+    val resumeMs: Long = 0,
+    val savedPositions: List<Int>? = null,
 )
 
 object PlayQueue {
-    /** The longest queue one press hands over. The service resolves each song's stream, so a very long list is cut off at the end. */
-    const val MAX_TRACKS = 100
-
     private const val F_ASSET = "a"
     private const val F_TITLE = "t"
     private const val F_ARTIST = "r"
@@ -43,19 +42,12 @@ object PlayQueue {
     private const val F_SHUFFLE = "shuffle"
     private const val F_SOURCE = "source"
 
-    /**
-     * A request cleaned for the service: songs without a file are dropped (the start index follows the song it pointed at), the list is cut at
-     * [MAX_TRACKS] around the start, and a start index outside the list becomes the first song.
-     */
+    /** Preserve every playable occurrence, including an intentional repeat of the same object. */
     fun normalise(request: PlayQueueRequest): PlayQueueRequest {
-        val pointed = request.tracks.getOrNull(request.startIndex)
-        val kept = request.tracks.filter { it.assetId.isNotBlank() }
-        if (kept.isEmpty()) return request.copy(tracks = emptyList(), startIndex = 0)
-        val at = (if (pointed != null) kept.indexOfFirst { it === pointed }.takeIf { it >= 0 } else null) ?: 0
-        if (kept.size <= MAX_TRACKS) return request.copy(tracks = kept, startIndex = at)
-        // Keep a window that holds the start: from the start onward first, then what comes before it.
-        val from = at.coerceAtMost(kept.size - MAX_TRACKS)
-        return request.copy(tracks = kept.subList(from, from + MAX_TRACKS), startIndex = at - from)
+        val start = request.startIndex
+        val at = if (request.tracks.getOrNull(start)?.assetId.isNullOrBlank()) 0
+            else request.tracks.subList(0, start).count { it.assetId.isNotBlank() }
+        return request.copy(tracks = request.tracks.filter { it.assetId.isNotBlank() }, startIndex = at)
     }
 
     /** The request as text for an Intent extra. */
@@ -72,6 +64,8 @@ object PlayQueue {
         }
         val json = JSONObject().put(F_TRACKS, tracks).put(F_START, request.startIndex).put(F_SHUFFLE, request.shuffle)
         request.sourceName?.let { json.put(F_SOURCE, it) }
+        if (request.resumeMs > 0) json.put("resume", request.resumeMs)
+        request.savedPositions?.let { json.put("order", JSONArray(it)) }
         return json.toString()
     }
 
@@ -94,7 +88,14 @@ object PlayQueue {
                     workId = item.optionalString(F_WORK),
                 )
             }
-            PlayQueueRequest(tracks, json.optInt(F_START, 0).coerceIn(0, (tracks.size - 1).coerceAtLeast(0)), json.optBoolean(F_SHUFFLE), json.optionalString(F_SOURCE))
+            val positions = json.optJSONArray("order")?.let { order ->
+                if (order.length() != tracks.size) return null
+                List(order.length()) { order.getInt(it) }.also {
+                    if (it.any { n -> n < 0 } || it.distinct().size != it.size) return null
+                }
+            }
+            PlayQueueRequest(tracks, json.optInt(F_START, 0).coerceIn(0, (tracks.size - 1).coerceAtLeast(0)),
+                json.optBoolean(F_SHUFFLE), json.optionalString(F_SOURCE), json.optLong("resume", 0).coerceAtLeast(0), positions)
         } catch (error: org.json.JSONException) {
             null
         }

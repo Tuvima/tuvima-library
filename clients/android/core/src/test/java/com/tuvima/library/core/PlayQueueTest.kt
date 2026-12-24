@@ -7,6 +7,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayQueueTest {
+    @Test
+    fun autoGainFollowsAlbumPlaybackAndMixedQueues() {
+        assertEquals("album", NowPlayingLogic.gainMode("auto", tracks(3), false))
+        assertEquals("track", NowPlayingLogic.gainMode("auto", tracks(3), true))
+        assertEquals("track", NowPlayingLogic.gainMode("auto", tracks(3) + track(4).copy(album = "Other"), false))
+        assertEquals("track", NowPlayingLogic.gainMode("auto", listOf(track(1)), false))
+        assertEquals("off", NowPlayingLogic.gainMode("off", tracks(2), false))
+    }
+
+    @Test
+    fun checkpointPreservesShuffledOccurrencesAndPosition() {
+        val list = tracks(1000) + track(1)
+        val order = list.indices.reversed().toList()
+        val original = PlayQueueRequest(list, 1000, true, "Album", 12345, order)
+        val restored = requireNotNull(PlayQueue.fromJson(PlayQueue.toJson(original)))
+        assertEquals(original, restored)
+        assertEquals(restored to order, QueueShuffle.arrangedWithPositions(restored, kotlin.random.Random(5)))
+        assertNull(PlayQueue.fromJson(PlayQueue.toJson(original.copy(savedPositions = listOf(0)))))
+    }
+
     private fun track(n: Int) = QueueTrack("asset-$n", "Song $n", artist = "Maya Ellis", album = "Northern Lights", artworkUrl = "/art/$n")
 
     private fun tracks(count: Int) = (1..count).map(::track)
@@ -45,10 +65,10 @@ class PlayQueueTest {
     }
 
     @Test
-    fun aLongListIsCutToTheLimitAroundTheStart() {
-        val cleaned = PlayQueue.normalise(PlayQueueRequest(tracks(150), startIndex = 120))
+    fun aLongListKeepsEveryTrackAndTheSelectedIndex() {
+        val cleaned = PlayQueue.normalise(PlayQueueRequest(tracks(1001), startIndex = 120))
 
-        assertEquals(PlayQueue.MAX_TRACKS, cleaned.tracks.size)
+        assertEquals(1001, cleaned.tracks.size)
         assertEquals("asset-121", cleaned.tracks[cleaned.startIndex].assetId)
     }
 

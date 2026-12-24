@@ -58,6 +58,69 @@ public sealed class DisplayComposerServiceTests
         Assert.Equal(new[] { 1995, 2024, 0 }, ascending.Timeline!.Select(p => p.Year));
     }
 
+    [Theory]
+    [InlineData("Earth, Wind & Fire", "Earth")]
+    [InlineData("Hall & Oates", "Hall")]
+    public async Task BandPunctuationAloneDoesNotMergeUnrelatedAlbums(string band, string solo)
+    {
+        var first = Work(Guid.NewGuid(), "Music", "Song", artist: band, album: "Live");
+        var second = Work(Guid.NewGuid(), "Music", "Song", artist: solo, album: "Live");
+        var service = CreateComposer(new StubDisplayProjectionRepository([first, second], []));
+        var result = await service.BuildHomeAsync();
+        Assert.Equal(2, result.Shelves.Single(shelf => shelf.Key == "listen-next").Items.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MusicEditionsKeepSeparateAlbumRoutesWithinOneReleaseGroup(bool sharedRoot)
+    {
+        var first = Work(Guid.NewGuid(), "Music", "Song", artist: "AC/DC", album: "Live", rootWorkId: Guid.NewGuid());
+        var second = Work(Guid.NewGuid(), "Music", "Song", artist: "AC/DC", album: "Live", rootWorkId: sharedRoot ? first.RootWorkId : Guid.NewGuid());
+        first.ReleaseGroup = second.ReleaseGroup = Guid.NewGuid().ToString();
+        first.ReleaseId = Guid.NewGuid().ToString();
+        second.ReleaseId = Guid.NewGuid().ToString();
+        var service = CreateComposer(new StubDisplayProjectionRepository([first, second], []));
+        var result = await service.BuildBrowseAsync("listen", "Music", "albumEditions", null, 0, 1);
+        var album = Assert.Single(result.Catalog);
+        var links = album.Actions.Where(action => action.Type == "albumEdition").ToArray();
+        Assert.Equal(2, links.Select(link => link.WebUrl).Distinct().Count());
+        Assert.Contains(links, link => link.WorkId == first.RootWorkId);
+        Assert.Contains(links, link => link.WorkId == second.RootWorkId);
+        if (sharedRoot)
+        {
+            Assert.Contains(links, link => link.WebUrl == $"/listen/music?browse=songs&q=edition%3A{first.ReleaseId}");
+            Assert.Contains(links, link => link.WebUrl == $"/listen/music?browse=songs&q=edition%3A{second.ReleaseId}");
+        }
+    }
+
+    [Theory]
+    [InlineData("genre:Jazz")]
+    [InlineData("mood:Upbeat")]
+    [InlineData("year:1998")]
+    [InlineData("composer:Earth, Wind & Fire")]
+    [InlineData("label:Blue")]
+    [InlineData("release type:EP")]
+    [InlineData("appearances:AC/DC")]
+    [InlineData("primary:Various Artists")]
+    [InlineData("edition:edition-one")]
+    public async Task MusicFieldSearchAppliesBeforePaging(string query)
+    {
+        var song = Work(Guid.NewGuid(), "Music", "Z", artist: "AC/DC", year: "1998");
+        song.Genre = "Jazz";
+        song.MusicMood = "Upbeat";
+        song.Composer = "Earth, Wind & Fire";
+        song.RecordLabel = "Blue";
+        song.ReleaseType = "EP";
+        song.AlbumArtist = "Various Artists";
+        song.ReleaseId = "edition-one";
+        var service = CreateComposer(new StubDisplayProjectionRepository([
+            Work(Guid.NewGuid(), "Music", "A", year: "2010"), song], []));
+        var result = await service.BuildBrowseAsync("listen", "Music", "songs", query, 0, 1);
+        Assert.Equal(1, result.TotalCount);
+        Assert.Equal("Z", Assert.Single(result.Catalog).Title);
+    }
+
     [Fact]
     public async Task Timeline_CountsAlbumsAndShowsRatherThanTracksAndEpisodes()
     {

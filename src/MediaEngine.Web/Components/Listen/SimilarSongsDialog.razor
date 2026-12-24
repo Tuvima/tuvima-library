@@ -25,58 +25,65 @@
         else
         {
             <p class="similar-songs__hint">@L["MusicRadio_SimilarHint"]</p>
-            @if (_answer!.TagsOnly)
+            @if (_answer!.Analysis?.SoundAnalysisAvailable == true)
             {
-                <p class="similar-songs__note" data-similar-tags-only>@L["MusicRadio_TagsOnly"]</p>
+                <MusicListeningTrial WorkId="WorkId" ComparingChanged="@(value => _comparing = value)" />
             }
-            @if (_answer.Analysis is { IsComplete: false, TotalSongs: > 0 } analysis)
+            @if (!_comparing)
             {
-                <p class="similar-songs__note" data-similar-analysing>@L["MusicRadio_Analysing", analysis.Analysed.ToString("N0"), analysis.TotalSongs.ToString("N0")]</p>
-            }
-            @if (_answer.Items.Count == 0)
-            {
-                <p class="similar-songs__hint" data-similar-none>@L["MusicRadio_SimilarNone"]</p>
-            }
-            else
-            {
-                <ul class="similar-songs__list" aria-label="@L["MusicRadio_SimilarSongs"].Value">
-                    @for (var index = 0; index < _answer.Items.Count; index++)
-                    {
-                        var position = index;
-                        var song = _answer.Items[index];
-                        <li class="similar-songs__row" @key="song.WorkId" data-similar-row="@song.WorkId">
-                            <span class="similar-songs__art">
-                                @if (!string.IsNullOrWhiteSpace(song.CoverUrl))
-                                {
-                                    <img src="@MediaTileArtworkUrl.ForDrawnSize(song.CoverUrl, 40)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(song.CoverUrl, 40)" alt="" loading="lazy" decoding="async" />
-                                }
-                            </span>
-                            <span class="similar-songs__text">
-                                <span class="similar-songs__title">@song.Title</span>
-                                <span class="similar-songs__sub">@song.Artist</span>
-                                @if (song.Reasons.Count > 0)
-                                {
-                                    <span class="similar-songs__reasons">
-                                        @foreach (var reason in song.Reasons)
-                                        {
-                                            <AppChip Text="@ReasonText(reason)" data-similar-reason="@reason" />
-                                        }
-                                    </span>
-                                }
-                            </span>
-                            <AppButton ButtonStyle="AppButtonStyle.Outlined"
-                                       Size="AppControlSize.Compact"
-                                       Label="@L["Common_Play"].Value"
-                                       data-similar-play="@song.WorkId"
-                                       OnClick="@(() => PlayAsync(position))" />
-                            <AppButton ButtonStyle="AppButtonStyle.Outlined"
-                                       Size="AppControlSize.Compact"
-                                       Label="@L["Common_AddToQueue"].Value"
-                                       data-similar-queue="@song.WorkId"
-                                       OnClick="@(() => QueueAsync(song))" />
-                        </li>
-                    }
-                </ul>
+                @if (_answer.TagsOnly)
+                {
+                    <p class="similar-songs__note" data-similar-tags-only>@L["MusicRadio_TagsOnly"]</p>
+                }
+                @if (_answer.Analysis is { IsComplete: false, TotalSongs: > 0 } analysis)
+                {
+                    <p class="similar-songs__note" data-similar-analysing>@L["MusicRadio_Analysing", analysis.Analysed.ToString("N0"), analysis.TotalSongs.ToString("N0")]</p>
+                }
+                @if (_answer.Items.Count == 0)
+                {
+                    <p class="similar-songs__hint" data-similar-none>@L["MusicRadio_SimilarNone"]</p>
+                }
+                else
+                {
+                    <ul class="similar-songs__list" aria-label="@L["MusicRadio_SimilarSongs"].Value">
+                        @for (var index = 0; index < _answer.Items.Count; index++)
+                        {
+                            var position = index;
+                            var song = _answer.Items[index];
+                            <li class="similar-songs__row" @key="song.WorkId" data-similar-row="@song.WorkId">
+                                <span class="similar-songs__art">
+                                    @if (!string.IsNullOrWhiteSpace(song.CoverUrl))
+                                    {
+                                        <img src="@MediaTileArtworkUrl.ForDrawnSize(song.CoverUrl, 40)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(song.CoverUrl, 40)" alt="" loading="lazy" decoding="async" />
+                                    }
+                                </span>
+                                <span class="similar-songs__text">
+                                    <span class="similar-songs__title">@song.Title</span>
+                                    <span class="similar-songs__sub">@song.Artist</span>
+                                    @if (song.Reasons.Count > 0)
+                                    {
+                                        <span class="similar-songs__reasons">
+                                            @foreach (var reason in song.Reasons)
+                                            {
+                                                <AppChip Text="@ReasonText(reason)" data-similar-reason="@reason" />
+                                            }
+                                        </span>
+                                    }
+                                </span>
+                                <AppButton ButtonStyle="AppButtonStyle.Outlined"
+                                           Size="AppControlSize.Compact"
+                                           Label="@L["Common_Play"].Value"
+                                           data-similar-play="@song.WorkId"
+                                           OnClick="@(() => PlayAsync(position))" />
+                                <AppButton ButtonStyle="AppButtonStyle.Outlined"
+                                           Size="AppControlSize.Compact"
+                                           Label="@L["Common_AddToQueue"].Value"
+                                           data-similar-queue="@song.WorkId"
+                                           OnClick="@(() => QueueAsync(song))" />
+                            </li>
+                        }
+                    </ul>
+                }
             }
         }
     </ChildContent>
@@ -98,6 +105,7 @@
     private SimilarSongsResponse? _answer;
     private bool _loading = true;
     private bool _failed;
+    private bool _comparing;
 
     protected override async Task OnInitializedAsync()
     {

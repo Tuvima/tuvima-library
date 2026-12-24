@@ -28,7 +28,8 @@ public static class SongFingerprintBuilder
             Clean(ArtistCreditParser.Names(credits)),
             Clean(ArtistCreditParser.Names(albumArtistCredits)),
             string.IsNullOrWhiteSpace(facts.Album) ? null : facts.Album.Trim(),
-            facts.Year);
+            facts.Year,
+            facts.ContentHash);
         return new SongFingerprint(facts.WorkId, tags, sound is { Length: > 0 } ? sound : null, sound is { Length: > 0 } ? analyser : null);
     }
 

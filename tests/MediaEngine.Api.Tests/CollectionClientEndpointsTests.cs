@@ -8,6 +8,7 @@ using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Collections;
 using MediaEngine.Application.Display;
+using MediaEngine.Application.Music;
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Security;
@@ -21,6 +22,7 @@ using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Display;
+using MediaEngine.Storage.Music;
 using MediaEngine.TestSupport;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -45,6 +47,14 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed partial class CollectionClientEndpointsTests : IDisposable
 {
+    private sealed class NoAudioAnalysis : ISongSoundAnalyser
+    {
+        public bool IsAvailable => false;
+        public string Name => "tags-only";
+        public Task<float[]?> AnalyseAsync(Guid assetId, CancellationToken ct) =>
+            throw new InvalidOperationException("Browsing collections must never decode a file.");
+    }
+
     private const string UniverseQid = "Q4242";
     private static readonly Guid OtherProfile = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
 
@@ -1177,7 +1187,7 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
 
     // Host -------------------------------------------------------------------------------------------------------
 
-    private async Task<TestApplication> StartAsync(bool mapGraphActions = false)
+    private async Task<TestApplication> StartAsync(bool mapGraphActions = false, string? denyScope = null)
     {
         var authority = new RequestAuthority(
             PrincipalKind.DelegatedUserClient,
@@ -1203,7 +1213,7 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
         builder.Services.AddSingleton<IDatabaseConnection>(_database);
         builder.Services.AddSingleton<IRequestAuthorityResolver>(new FixedAuthorityResolver(authority));
         builder.Services.AddSingleton<IAccountAccessDecisionService>(new LibraryAccess(_library));
-        builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IAuthorizationEvaluator, AllowAuthorizationEvaluator>();
+        builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IAuthorizationEvaluator>(new AllowAuthorizationEvaluator(denyScope));
         builder.Services.AddScoped<CatalogueResourceAuthorizationService>();
         builder.Services.AddSingleton<IAccountRepository, AccountRepository>();
         builder.Services.AddSingleton<IProfileAccessRepository, ProfileAccessRepository>();
@@ -1250,11 +1260,20 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
         builder.Services.AddSingleton<UniverseLinkCache>();
         builder.Services.AddSingleton<DisplayShelfBuilder>();
         builder.Services.AddSingleton<CollectionPresentationRepository>();
+        builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+        builder.Services.AddSingleton<SongFingerprintRepository>();
+        builder.Services.AddSingleton<SongFactsReadRepository>();
+        builder.Services.AddSingleton<ISongSoundAnalyser>(new NoAudioAnalysis());
+        builder.Services.AddSingleton<SongFingerprintIndex>();
+        builder.Services.AddSingleton<SongAnalysisService>();
+        builder.Services.AddSingleton(new MusicRadioConfigurationProvider((Func<string?>)(() => null)));
+        builder.Services.AddSingleton<ISongRanking, SimilarSongsService>();
         builder.Services.AddScoped<DisplayComposerService>();
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapCollectionClientEndpoints();
+        app.MapClientPlaylistEditEndpoints();
         // The shelf's see-all action calls exactly this read (DisplayEndpoints "GetDisplayGroup").
         app.MapGet("/api/v1/display/groups/{groupId:guid}", async (Guid groupId, DisplayComposerService display, CancellationToken ct) =>
             await display.BuildGroupAsync(groupId, includeCatalog: false, profileId: null, ct) is { } page
@@ -1339,14 +1358,16 @@ public sealed partial class CollectionClientEndpointsTests : IDisposable
             ValueTask.FromResult(AuthorizationDecision.Deny(AuthorizationDenialReason.AdministratorRequired));
     }
 
-    private sealed class AllowAuthorizationEvaluator : MediaEngine.Domain.Contracts.IAuthorizationEvaluator
+    private sealed class AllowAuthorizationEvaluator(string? denyScope) : MediaEngine.Domain.Contracts.IAuthorizationEvaluator
     {
         public ValueTask<AuthorizationDecision> EvaluateAsync(
             RequestAuthority authority,
             AuthorizationRequirement requirement,
             ResourceAuthorizationContext? resource,
             CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult(AuthorizationDecision.Allow());
+            ValueTask.FromResult(denyScope is not null && requirement.ApplicationPermission?.Value == denyScope
+                ? AuthorizationDecision.Deny(AuthorizationDenialReason.DisabledPrincipal)
+                : AuthorizationDecision.Allow());
     }
 
     private sealed class TestAuthenticationHandler(

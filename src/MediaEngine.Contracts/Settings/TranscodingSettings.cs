@@ -31,6 +31,9 @@ public sealed class TranscodingSettings
         new() { Name = "mobile", Resolution = "480p", Codec = "h264", AudioCodec = "aac", Container = "mp4", Bitrate = "700k", SizeGuidance = "About 0.36 GB an hour (about 0.7 GB for a 2-hour film)" },
         new() { Name = "high", Resolution = "1080p", Codec = "h264", AudioCodec = "aac", Container = "mp4", Bitrate = "5400k", SizeGuidance = "About 2.5 GB an hour" },
         new() { Name = "tv-adaptive-hls", Resolution = "adaptive", Codec = "h264", AudioCodec = "aac", Container = "hls", Bitrate = "adaptive", SizeGuidance = "Source-aware HLS ladder for compatible native players" },
+        new() { Name = "audio-small", Resolution = "audio", Codec = "none", AudioCodec = "aac", Container = "m4a", Bitrate = "64k", SizeGuidance = "About 29 MB an hour" },
+        new() { Name = "audio-lossless", Resolution = "audio", Codec = "none", AudioCodec = "flac", Container = "flac", Bitrate = "variable", SizeGuidance = "FLAC, size varies with source" },
+        new() { Name = "audio-original", Resolution = "audio", Codec = "none", AudioCodec = "source", Container = "source", Bitrate = "variable", SizeGuidance = "Original MP3, FLAC, AAC in M4A or PCM WAV" },
         new() { Name = "audio-mobile", Resolution = "audio", Codec = "none", AudioCodec = "aac", Container = "m4a", Bitrate = "96k", SizeGuidance = "Lower bitrate audiobook/music option" },
     ];
 

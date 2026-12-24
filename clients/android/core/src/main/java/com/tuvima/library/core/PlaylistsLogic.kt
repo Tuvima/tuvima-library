@@ -104,8 +104,8 @@ object PlaylistsLogic {
     const val SHUFFLE_LABEL = PlayQueue.SHUFFLE_LABEL
     const val DOWNLOAD_ALL = "Download all"
 
-    const val EMPTY_LIST = "No playlists yet. Playlists are created and changed on the Dashboard; the ones you make there show up here to play."
-    const val EMPTY_PLAYLIST = "This playlist has no songs yet. Playlists are changed on the Dashboard; Library only plays them."
+    const val EMPTY_LIST = "No playlists yet. Playlists you create here or on the Dashboard appear here."
+    const val EMPTY_PLAYLIST = "This playlist has no songs yet. Add songs in Library with editing access or on the Dashboard."
     const val OFFLINE_LIST = "You are offline. Playlists need a connection to open, but songs you downloaded play from Downloads."
     const val OFFLINE_PLAYLIST = "You are offline. Only the songs downloaded to this phone play right now."
     const val OFFLINE_NOTHING_HELD = "You are offline and none of this playlist's songs are downloaded to this phone."
@@ -244,7 +244,7 @@ object PlaylistsLogic {
 
     /**
      * What a press on a song (or Play, with [pressed] null) starts: the playlist's songs from there in the playlist's order, the way the
-     * Songs list does it (up to [PlayQueue.MAX_TRACKS] around the start). Null when no song can play.
+     * Songs list does it. Null when no song can play.
      */
     fun playFrom(songs: List<PlaylistSong>, pressed: PlaylistSong?, source: String?, held: Set<String>?): PlayQueueRequest? {
         val playable = playableSongs(songs, held)
@@ -254,19 +254,11 @@ object PlaylistsLogic {
         return PlayQueue.normalise(PlayQueueRequest(tracks, start, shuffle = false, sourceName = clean(source)))
     }
 
-    /**
-     * The Shuffle button: a playlist longer than one queue holds is cut to a random [PlayQueue.MAX_TRACKS] of its songs (kept in playlist
-     * order, so turning Shuffle off goes back to it), then a random song starts with Shuffle on.
-     */
+    /** Keep the whole playlist in source order so Shuffle can be turned off. */
     fun shuffled(songs: List<PlaylistSong>, source: String?, held: Set<String>?, random: Random): PlayQueueRequest? {
         val tracks = playableSongs(songs, held).mapNotNull(::trackOf)
         if (tracks.isEmpty()) return null
-        val picked = if (tracks.size <= PlayQueue.MAX_TRACKS) {
-            tracks
-        } else {
-            tracks.indices.shuffled(random).take(PlayQueue.MAX_TRACKS).sorted().map { tracks[it] }
-        }
-        return QueueShuffle.forShuffleHeader(PlayQueue.normalise(PlayQueueRequest(picked, 0, shuffle = false, sourceName = clean(source))), random)
+        return QueueShuffle.forShuffleHeader(PlayQueue.normalise(PlayQueueRequest(tracks, 0, shuffle = false, sourceName = clean(source))), random)
     }
 
     /** The playlist's songs as the files "Download all" can queue (the same shape a Details page's songs have). */

@@ -14,6 +14,7 @@ public static class ApplicationPermissionIds
     public static readonly ApplicationPermissionId PlaybackRead = new("playback.read");
     public static readonly ApplicationPermissionId PlaybackWrite = new("playback.write");
     public static readonly ApplicationPermissionId QueueRead = new("queue.read");
+    public static readonly ApplicationPermissionId PlaylistsWrite = new("playlists.write");
     public static readonly ApplicationPermissionId QueueWrite = new("queue.write");
     public static readonly ApplicationPermissionId ProgressRead = new("progress.read");
     public static readonly ApplicationPermissionId ProgressWrite = new("progress.write");

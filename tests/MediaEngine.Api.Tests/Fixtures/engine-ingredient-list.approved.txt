@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1421 registrations
+# 1422 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -383,7 +383,7 @@ Singleton MediaEngine.Application.Metadata.VideoFrameArtworkService -> MediaEngi
 Scoped    MediaEngine.Application.Metadata.WikidataAliasService -> MediaEngine.Application.Metadata.WikidataAliasService
 Singleton MediaEngine.Application.Music.CueSheetService -> MediaEngine.Application.Music.CueSheetService
 Singleton MediaEngine.Application.Music.IInternetRadioDirectory -> MediaEngine.Application.Music.RadioBrowserDirectory
-Singleton MediaEngine.Application.Music.ISongSoundAnalyser -> MediaEngine.Application.Music.NoSongSoundAnalyser
+Singleton MediaEngine.Application.Music.ISongSoundAnalyser -> MediaEngine.Application.Music.LocalSongSoundAnalyser
 Singleton MediaEngine.Application.Music.InternetRadioService -> MediaEngine.Application.Music.InternetRadioService
 Singleton MediaEngine.Application.Music.MusicRadioConfigurationProvider -> MediaEngine.Application.Music.MusicRadioConfigurationProvider
 Singleton MediaEngine.Application.Music.RadioService -> MediaEngine.Application.Music.RadioService
@@ -924,6 +924,7 @@ Singleton MediaEngine.Domain.Contracts.ISeriesAligner -> MediaEngine.AI.Features
 Singleton MediaEngine.Domain.Contracts.ISeriesManifestRepository -> MediaEngine.Storage.SeriesManifestRepository
 Singleton MediaEngine.Domain.Contracts.ISeriesPlacementRepository -> MediaEngine.Storage.SeriesPlacementRepository
 Singleton MediaEngine.Domain.Contracts.ISmartLabeler -> MediaEngine.AI.Features.SmartLabeler
+Singleton MediaEngine.Domain.Contracts.ISongRanking -> factory in MediaEngine.Application.DependencyInjection.TuvimaMusicRadioServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IStashBoxSettings -> MediaEngine.Providers.Services.StashBox.StashBoxSettings
 Singleton MediaEngine.Domain.Contracts.IStorageMaintenanceService -> MediaEngine.Application.Upkeep.StorageMaintenanceService
 Singleton MediaEngine.Domain.Contracts.ISubtitleIndexRepository -> MediaEngine.Storage.SubtitleIndexRepository

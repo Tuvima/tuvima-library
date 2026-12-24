@@ -66,7 +66,15 @@ extension PlaybackCoordinator {
         // Beside the rest: a picture that is slow to come holds nothing up.
         Task { await loadArtworkImage(generation: wanted) }
         guard wanted == generation, let entry = current else { return }
-        if entry.kind == .music { await loadSongState(generation: wanted) }
+        if entry.kind == .music {
+            await loadSongState(generation: wanted)
+            if wanted == generation, chapters.isEmpty, let work = entry.workID,
+               let container = manifest?.technical?.container?.lowercased(), ["flac", "ape", "wv"].contains(container),
+               let tracks = await briefly({ [api] in try await api?.albumTracks(workID: work, assetID: entry.assetID) }),
+               wanted == generation {
+                chapters = tracks
+            }
+        }
         if entry.kind.isVideo {
             await loadAudioChoices(item: item, generation: wanted)
             await loadShow(generation: wanted)
@@ -83,7 +91,7 @@ extension PlaybackCoordinator {
         await loadPreferences(fetch: true)
         guard wanted == generation else { return }
         manifest = answer
-        if entry.kind != .music { chapters = answer?.chapters ?? [] }
+        if let fresh = answer?.chapters, !fresh.isEmpty { chapters = fresh }
         setSpeed(PlayerSettingsRules.startSpeed(entry.kind, preferences, device), remember: false)
         updateNowPlaying()
     }

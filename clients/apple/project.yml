@@ -28,9 +28,11 @@ targets:
     sources: [iOS]
     dependencies:
       - target: TuvimaCore
+      - sdk: MediaToolbox.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tuvima.library.Tuvima
+        SWIFT_OBJC_BRIDGING_HEADER: iOS/Player/MusicEqualizer.h
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         # The simulator uses the CarPlay entitlement as written. A distribution build can only sign it once Apple has

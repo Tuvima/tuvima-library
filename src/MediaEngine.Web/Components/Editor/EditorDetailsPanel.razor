@@ -91,6 +91,12 @@ else if (Mode is { IsOn: true } mode && Session is { IsActive: true } session &&
             <EditorLyricsSection WorkId="@song.EntityId" Title="@song.Title" />
         }
 
+        @if (canEdit && fields.MediaType.Equals("Music", StringComparison.OrdinalIgnoreCase)
+            && fields.Header?.Root.Id is { } root && root != Guid.Empty && fields.SupportingFile is null)
+        {
+            <EditorMusicTags @key="root" WorkId="root" Pending="session.HasUnsavedWork" />
+        }
+
         @ChildContent
     </div>
     <EditorQuickFacts Fields="fields" Phone="Phone" />

@@ -107,6 +107,7 @@ public static partial class BackupTableClassification
         // ---------------------------------------------------------------------------------------------------------
         Personal("reader_highlights", "user_id", "Highlights and notes a person made in a book.", refs: [Asset("asset_id")]),
         Personal("reader_statistics", "user_id", "A person's reading time and speed per book.", refs: [Asset("asset_id")]),
+        Personal("music_copy_reviews", "profile_id", "A person's decisions to keep, link or ignore two recordings.", refs: [Asset("first_asset_id"), Asset("second_asset_id")]),
         Personal("audiobook_bookmarks", "profile_id", "Bookmarks a person placed in a film, episode, audiobook or book (Global ones are shared).", refs: [Work("work_id"), Asset("asset_id")]),
         Personal("audiobook_listen_history", "profile_id", "What a person listened to in audiobooks.", refs: [Work("work_id"), Asset("asset_id")]),
         Personal("internet_radio_favourites", "profile_id", "A person's favourite internet radio stations, kept as the directory described them.", refs: []),

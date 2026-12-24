@@ -207,6 +207,14 @@ public enum TransportStep: Equatable, Sendable {
 }
 
 public enum TransportRules {
+    /// Reduce loud material without boosting a stream above unity or switching gain within an album.
+    public static func volume(mode: String?, track: Double?, album: Double?) -> Float {
+        let gain = mode == "album" ? album : (mode == "track" ? track : nil)
+        guard let gain, gain.isFinite, (-60...0).contains(gain) else { return 1 }
+        return Float(pow(10, gain / 20))
+    }
+
+
     /// Music restarts a song after 3 seconds of play, otherwise goes to the one before; at the start of the queue it
     /// restarts. An audiobook goes by chapter. Video goes to the item before.
     public static func previous(kind: PlaybackKind, position: Double, hasPreviousItem: Bool, chapters: [PlayerChapter]) -> TransportStep {
@@ -214,6 +222,8 @@ public enum TransportRules {
         case .audiobook:
             return Chapters.previousStart(chapters, position: position).map { .seek($0) } ?? .nothing
         case .music:
+            if chapters.count > 1, Chapters.hasPrevious(chapters, position: position),
+               let start = Chapters.previousStart(chapters, position: position) { return .seek(start) }
             if position > PlayerControls.musicRestartSeconds { return .seek(0) }
             return hasPreviousItem ? .previousItem : .seek(0)
         default:
@@ -225,19 +235,21 @@ public enum TransportRules {
         if kind == .audiobook {
             return Chapters.nextStart(chapters, position: position).map { .seek($0) } ?? .nothing
         }
+        if kind == .music, chapters.count > 1,
+           let start = Chapters.nextStart(chapters, position: position) { return .seek(start) }
         return hasNextItem ? .nextItem : .nothing
     }
 
     public static func canPrevious(kind: PlaybackKind, position: Double, hasPreviousItem: Bool, chapters: [PlayerChapter]) -> Bool {
         switch kind {
         case .audiobook: Chapters.hasPrevious(chapters, position: position)
-        case .music: hasPreviousItem || position > PlayerControls.musicRestartSeconds
+        case .music: hasPreviousItem || position > PlayerControls.musicRestartSeconds || Chapters.hasPrevious(chapters, position: position)
         default: hasPreviousItem
         }
     }
 
     public static func canNext(kind: PlaybackKind, position: Double, hasNextItem: Bool, chapters: [PlayerChapter]) -> Bool {
-        kind == .audiobook ? Chapters.nextStart(chapters, position: position) != nil : hasNextItem
+        next(kind: kind, position: position, hasNextItem: hasNextItem, chapters: chapters) != .nothing
     }
 
     /// A skip kept inside the file (negative goes back).
@@ -427,7 +439,7 @@ public enum PlayerText {
 // MARK: Chapters
 
 /// A timed chapter from the playback manifest.
-public struct PlayerChapter: Decodable, Equatable, Sendable {
+public struct PlayerChapter: Codable, Equatable, Sendable {
     public let title: String?
     public let startSeconds: Double
     public let endSeconds: Double?

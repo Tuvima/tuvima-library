@@ -16,7 +16,7 @@ public sealed class AuthorizationFoundationTests
         "metadata.enrichment.read", "metadata.enrichment.run", "metadata.match", "metadata.read", "metadata.write",
         "network.config.write", "network.status.read",
         "playback.history.read", "playback.read", "playback.sessions.control", "playback.sessions.read", "playback.write",
-        "plugins.jobs.read", "plugins.jobs.run", "plugins.manage", "plugins.read",
+        "playlists.write", "plugins.jobs.read", "plugins.jobs.run", "plugins.manage", "plugins.read",
         "progress.read", "progress.write", "providers.config.read", "providers.config.write", "providers.status.read",
         "queue.read", "queue.write", "review.read", "review.resolve",
         "storage.config.write", "storage.status.read",

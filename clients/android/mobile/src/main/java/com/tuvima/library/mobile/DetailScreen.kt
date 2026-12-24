@@ -350,6 +350,22 @@ internal fun DetailScreen(
                                         DetailPlay.request(target, shuffle = true, random = kotlin.random.Random.Default)?.let { application.audio.playQueue(it) }
                                     },
                                 ) { Text(PlayQueue.SHUFFLE_LABEL) }
+                                OutlinedButton(onClick = {
+                                    val binding = client.profileBinding() ?: return@OutlinedButton
+                                    scope.launch {
+                                        val request = try {
+                                            kotlinx.coroutines.withContext(com.tuvima.library.core.BoundProfile(binding)) {
+                                                client.albumRadio(id)
+                                            }
+                                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) { null }
+                                        if (client === application.client && client.profileBinding() == binding) {
+                                            if (request != null) application.audio.playQueue(request)
+                                            else downloadNote = "No radio songs available for this album."
+                                        }
+                                    }
+                                }) { Text("Radio") }
                             }
                             if (assetId != null && kind != DownloadKind.Excluded) {
                                 OutlinedButton(

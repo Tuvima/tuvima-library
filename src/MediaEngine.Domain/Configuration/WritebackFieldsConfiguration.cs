@@ -24,6 +24,10 @@ public sealed class WritebackFieldsConfiguration
     [JsonPropertyName("Music")]
     public List<string> Music { get; set; } = [];
 
+    /// <summary>Extra fields offered only for a file-specific review, never included in automatic sweeps.</summary>
+    [JsonPropertyName("MusicReview")]
+    public List<string> MusicReview { get; set; } = [];
+
     [JsonPropertyName("Comics")]
     public List<string> Comics { get; set; } = [];
 

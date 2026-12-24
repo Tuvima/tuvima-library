@@ -157,6 +157,16 @@ struct LyricsPanel: View {
         defer { if !Task.isCancelled { updating = false } }
         phase = .loading
         following = true
+        if playback.isDownload, let asset = playback.current?.assetID {
+            guard playback.offline?.playableLocalFile(assetID: asset) != nil,
+                  let text = playback.offline?.record(for: asset)?.lyricsText else {
+                phase = .none
+                return
+            }
+            let lyrics = Lyrics.parse(text)
+            phase = lyrics.lines.isEmpty ? .none : .ready(lyrics, source: nil)
+            return
+        }
         guard let asset = playback.current?.assetID, let api = playback.api else {
             phase = .failed
             return

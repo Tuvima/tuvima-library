@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0131 world_drafts).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0133 playlists_consent).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -1988,6 +1988,16 @@ CREATE TABLE metadata_providers (
     name       TEXT    NOT NULL UNIQUE,
     version    TEXT    NOT NULL,
     is_enabled INTEGER NOT NULL DEFAULT 1     -- BOOLEAN: 1=true, 0=false
+);
+
+CREATE TABLE music_copy_reviews (
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    first_asset_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    second_asset_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    recording_key TEXT NOT NULL,
+    decision TEXT NOT NULL CHECK (decision IN ('keep', 'alternate', 'ignore')),
+    CHECK (first_asset_id <> second_asset_id),
+    PRIMARY KEY (profile_id, first_asset_id, second_asset_id)
 );
 
 CREATE TABLE music_play_active_segments (
@@ -4185,6 +4195,10 @@ CREATE INDEX idx_metadata_claims_entity_id
 
 CREATE INDEX idx_metadata_claims_provider_id
     ON metadata_claims (provider_id);
+
+CREATE INDEX idx_music_copy_reviews_first ON music_copy_reviews(first_asset_id);
+
+CREATE INDEX idx_music_copy_reviews_second ON music_copy_reviews(second_asset_id);
 
 CREATE INDEX idx_music_play_stats_profile_recent
     ON music_play_stats(profile_id, last_played_at DESC);

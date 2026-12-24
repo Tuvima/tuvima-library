@@ -7,7 +7,8 @@ public sealed record SongTags(
     IReadOnlyList<string> Artists,
     IReadOnlyList<string> AlbumArtists,
     string? Album,
-    int? Year);
+    int? Year,
+    string? ContentHash = null);
 
 /// <summary>
 /// A song's fingerprint (spec music-similar-songs-and-radio D1): its tags, and, when a local sound analyser has run, a small vector of its

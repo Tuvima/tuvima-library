@@ -1,5 +1,6 @@
 using MediaEngine.Application.Collections;
 using MediaEngine.Application.Music;
+using MediaEngine.Domain.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -16,13 +17,14 @@ public static class TuvimaMusicRadioServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<MusicRadioConfigurationProvider>();
 
-        // No sound analyser ships yet: a model or library needs its licence checked first (AGPLv3-compatible only). A real analyser replaces this line.
-        services.TryAddSingleton<ISongSoundAnalyser, NoSongSoundAnalyser>();
+        // Spectral analysis is opt-in and uses only the existing local FFmpeg installation.
+        services.TryAddSingleton<ISongSoundAnalyser, LocalSongSoundAnalyser>();
         services.AddSingleton<SongFingerprintIndex>();
         services.AddSingleton<SongAnalysisService>();
         services.AddHostedService<SongAnalysisHostedService>();
 
         services.AddSingleton<SimilarSongsService>();
+        services.AddSingleton<ISongRanking>(provider => provider.GetRequiredService<SimilarSongsService>());
         services.AddSingleton<RunningRadios>();
         services.AddSingleton<RadioService>();
         services.AddSingleton<CueSheetService>();
