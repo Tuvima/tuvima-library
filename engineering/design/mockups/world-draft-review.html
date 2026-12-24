@@ -49,7 +49,7 @@ $('step').value=n-1;$('story').value=idx
 const [lib,lane,title,edition,a,ak,verb,b,bk,alias,ref,unsupported,inverse]=stories[idx]
 const none=!a,cloud=route>=2&&route<=4,blocked=route===5,where=cloud?'Hosted':route===0?'Local network':'This server',dest=route?routes[route]:'My Unsloth Server'
 const art=(name,kind,which)=>'<div class="pair"><span aria-hidden="true" class="art '+(which===0?'face ':'')+(idx===3&&(!which||name===b)?(which===0?'i':'d'):'')+'">'+(idx===3&&(!which||name===b)?'':esc(name[0]||''))+'</span><div><strong>'+esc(name)+'</strong><br><small>'+esc(kind)+'</small></div></div>'
-const target=custom||(selected||n===6&&!matched&&!empty&&types[0]?alias:b)
+const target=custom===alias?alias:custom===b?b:(selected||n===6&&!matched&&!empty&&types[0]?alias:b)
 const fact=(back=false)=>'<div class="stack">'+(back?art(target,bk,1):art(a,ak,0))+'<div class="line">'+(back?inverse:verb)+'</div>'+(back?art(a,ak,0):art(target,bk,1))+'</div>'
 const chooser='<label>AI connection<select onchange="changeRoute(this.value)">'+opts(routes,route)+'</select></label>'
 const heading='<div><small>Just this title · Only me</small><h1 tabindex="-1">'+title+'</h1><small>'+edition+'</small></div>'
@@ -109,13 +109,13 @@ body+='<div class="well stack">'+(entryOnly?art(alias,bk,1):fact())+'<small>'+(e
 if(needMatch)body+=button('Is “'+alias+'” the same as “'+b+'”?','nav(7)','choice active')
 if(!types[0]&&empty)body+='<p class="warn">This guide has no entries to connect. Include missing entries in a new request.</p>'
 else if(entryOnly)body+=hint('An entry without a supported connection stays a draft in this first release.')
-else if(editing)body+='<label>Separate entry name<input type="text" id="replacement" maxlength="80" value="'+esc(target)+'"></label>'+hint('A different identity needs a new evidence check. This rehearsal only previews wording.')+button('Review edit','edit()')
+else if(editing)body+='<label>Separate entry name<input type="text" id="replacement" maxlength="80"></label>'+hint('A different identity needs a new evidence check. This rehearsal only previews wording.')+button('Review edit','edit()')
 else body+='<label>Visibility<select onchange="unlocked=this.value===\'later\';draw()"><option value="now">Safe from the beginning</option><option value="later" '+(unlocked?'selected':'')+'>Show after 65% of this file</option></select></label><small>'+ (unlocked?'This example is at 72%. Rewinding below 65% hides the connection.':'Sample introduction cleared independently of the AI. You can choose a later position.')+'</small>'
 body+='<details><summary>Excluded from this draft · 1</summary>'+hint(unsupported+' is not established by the selected source. No change is available.')+'</details>'
 }
 if(dismissed){body+=hint('No accepted entries changed.');actions=button('Undo dismissal','dismissed=false;draw()')+button('Done','paused=false;nav(empty?2:3)','main')}
 else actions=button('Later','nav(empty?2:3)')+button('Dismiss','dismissed=true;draw()')+(!entryOnly?button('Edit','editing=!editing;draw()'):'')+(needMatch?button('Resolve match','nav(7)','main'):button('Accept for me','accepted=true;paused=false;notice="Saved for you.";nav(8)','main',editing||entryOnly||!types[0]&&empty||!!custom&&custom!==b&&custom!==alias))
-if(custom&&custom!==b&&custom!==alias)body+=hint('The name changed. Supply supporting evidence in the manual editor or restore the original name to continue.')+button('Restore name','custom="";draw()','link')
+if(custom&&custom!==b&&custom!==alias)body+='<strong id="changedName"></strong>'+hint('The name changed. Supply supporting evidence in the manual editor or restore the original name to continue.')+button('Restore name','custom="";draw()','link')
 }
 else if(n===7){
 body='<h2>Is this the same entry?</h2>'+hint('Compare within '+edition+'. Names alone cannot confirm a match.')+'<div class="well stack"><small>Already in your guide</small>'+art(b,bk,1)+'<div class="rule"><small>Suggested name</small></div>'+art(alias,bk,1)+source+'</div>'+hint(idx===5?'Earth-616 only. Film characters stay separate.':idx===1?'The portrayal stays separate from the actor and the historical person.':'Using an existing entry preserves its name, artwork and history.')
@@ -130,6 +130,8 @@ actions=button('Close','closed=true;draw()')
 html+='<div class="scene"><article><header><h2 tabindex="-1">'+label+'</h2>'+button('×','closePanel()','link')+'</header><section class="stack">'+heading+(notice?'<p role="status" class="ok">'+esc(notice)+'</p>':'')+body+'</section><footer>'+actions+'</footer></article></div>'
 }
 $('screen').innerHTML=html+'<div class="foot">Design study · Sample evidence only. No network calls, charges or saved changes. Use the two selectors to compare any title and screen.</div>'
+if($('replacement'))$('replacement').value=custom||target
+if($('changedName'))$('changedName').textContent='Proposed name · '+custom
 document.querySelector('header button')?.setAttribute('aria-label','Close')
 }
 let selectedBack=false,undo=false,unlocked=false
