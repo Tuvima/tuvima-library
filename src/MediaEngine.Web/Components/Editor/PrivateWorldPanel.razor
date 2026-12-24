@@ -167,11 +167,16 @@
                                         @* Active evidence only *@
                                         @foreach (var link in _view.Links.Where(x => x.Forward).OrderByDescending(x=>x.Accepted))
                                         {
-                                            <p>@link.Name · @link.Label @link.Target · @link.Reference · @link.Accepted[..10]
-                                                @if (link.Origin != null) { <small>@link.Origin</small> }
+                                            <div class="world-change">
+                                                <strong>@link.Name · @link.Label @link.Target</strong>
+                                                <span>@link.Reference</span>
+                                                <small>@L["WorldGuide_SavedOn", link.Accepted[..10]]</small>
+                                                @if (link.Origin != null) { <small>@DisplayOrigin(link.Origin)</small> }
+                                                <div>
                                                 <AppButton Label="@L["WorldManual_Correct"].Value" OnClick="@(()=>Correct(link))" />
                                                 <AppButton Label="@L["WorldGuide_Undo"].Value" OnClick="@(() => Undo(link))" />
-                                            </p>
+                                                </div>
+                                            </div>
                                         }
                                     </details>
                                 }
@@ -190,6 +195,17 @@
     [Parameter] public Guid TitleId { get; set; }
     [Parameter] public bool Author { get; set; }
     [Parameter] public bool Phone { get; set; }
+    // Keep the stored evidence key for auditing, but show the citation above instead.
+    private static string DisplayOrigin(string origin)
+    {
+        const string separator = " · ";
+        var last = origin.LastIndexOf(separator, StringComparison.Ordinal);
+        if (last < 0) return origin;
+        var key = origin.AsSpan(last + separator.Length);
+        return key.Length > 37 && key[36] == '/' && Guid.TryParseExact(key[..36], "D", out _)
+            && long.TryParse(key[37..], out _) ? origin[..last] : origin;
+    }
+
     private static readonly AppDialogOptions Options = new() { NoHeader = true, BackdropClick = false, CloseOnEscapeKey = true };
     private PrivateWorld? _view;
     private bool _drafting;
