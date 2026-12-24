@@ -5,7 +5,9 @@ using MediaEngine.Api.Security;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Authorization;
+using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
+using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +27,20 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var library = Guid.NewGuid();
         var features = new HashSet<AccountFeatureId> { AccountFeatureId.Watch };
         await CreateHumanAsync(owner, features, new HashSet<Guid>(), true);
-        await CreateHumanAsync(other, features, new HashSet<Guid>(), true, second);
+        var household = await new ProfileAccessRepository(_database).GetDefaultHouseholdIdAsync();
+        await _accounts.CreateAccountAsync(
+            new Account
+            {
+                Id = other,
+                SignInName = "other@example.com",
+                NormalizedSignInName = "OTHER@EXAMPLE.COM",
+                IsEnabled = true,
+                AuthorizationVersion = 1,
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            },
+            new TestGrant(other, second.Id, AdminEnabled: true),
+            newProfile: second, householdId: household);
         await CreateHumanAsync(restricted, features, new HashSet<Guid>(), false, child);
         var film = await InsertOwnedWorkWithIdAsync(library, "Solo", "Movies");
         var adaptation = await InsertOwnedWorkWithIdAsync(Guid.NewGuid(), "Another version", "Movies");
