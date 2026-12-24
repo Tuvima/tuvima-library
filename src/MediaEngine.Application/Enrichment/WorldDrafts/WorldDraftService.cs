@@ -17,7 +17,24 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
     private static WorldSlot Slot(string key, object state, long? until = null) => new(key, Key(), JsonSerializer.Serialize(state), until);
     private static T? Read<T>(WorldSlot? slot) => slot == null ? default : JsonSerializer.Deserialize<T>(slot.State);
     private static readonly WorldDraftView Conflict = new("Stale", Error: "Refresh this title and compare changes.");
-    private static WorldDraftRoute Route(DraftBinding b) => new(b.Connection, b.Provider ?? b.Connection, b.Destination.ToString(), b.Model);
+    internal static WorldDraftRoute Describe(DraftCapability capability, DraftAccess access, Guid owner, DateTimeOffset now)
+    {
+        var b = capability.Binding;
+        var status = b.Context < 8192 ? "Unsupported" :
+            b.Owner != owner.ToString() || b.Version != WorldDraftPacket.Version ||
+            b.Generation != access.Generation || b.Adapter != b.Connection ||
+            !capability.Current(b, now) ? "Check" : "Ready";
+        var destination = b.Connection switch
+        {
+            "builtin" or "Unsloth" => "Device",
+            "LM Studio" => "Lan",
+            _ => "Hosted"
+        };
+        return new(b.Connection, b.Provider ?? b.Connection, destination, b.Model, status, b.Context);
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IDatabaseConnection, WorldDraftFlight> Flights = new();
+    private WorldDraftFlight Flight => Flights.GetValue(database, _ => new());
 
     public async Task<WorldDraftView?> ExecuteAsync(Guid id, WorldDraftCommand command, Func<Task<Guid?>> resolve,
         Func<Guid, Task<bool>> canEdit, CancellationToken ct)
@@ -49,13 +66,13 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
             return null;
         }
 
-        var routes = access.Capabilities.Where(x => x.Binding.Owner == owner.ToString() && x.Binding.Version == WorldDraftPacket.Version &&
-            x.Binding.Context >= 8192 && x.Current(x.Binding, now)).ToArray();
+        var described = access.Capabilities.Select(x => Describe(x, access, owner, now)).ToArray();
+        var routes = access.Capabilities.Where((_, i) => described[i].Availability == "Ready").ToArray();
         var prefKey = "lookup/" + library;
         var prefSlot = store.GetSlot(owner, prefKey);
         var pref = Read<Preference>(prefSlot) ?? new(false, null);
         var options = new WorldDraftView("Settings", prefSlot?.Version ?? "", pref.Enabled, pref.Connection, access.Default,
-            routes.Select(x => Route(x.Binding)).ToArray());
+            described.Where(x => x.Availability == "Ready").ToArray());
         if (settings)
         {
             if (command.Action == "Settings")
@@ -97,15 +114,28 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
         }
 
         long remaining = Math.Max(0, access.MonthlyMicros - budget.Used - budget.Held.Values.Sum(x => x.Amount));
-        if (command.Action == "Discard")
+        // A crashed process cannot vouch for delivery. A new approval must never replace it implicitly.
+        var uncertain = state?.Stage == "Unknown" || state?.Stage == "Running" && !Flight.Owns(state.Attempt);
+        if (uncertain && command.Action != "Acknowledge")
+        {
+            return baseline with { Stage = "Unknown", Reason = "Unknown" };
+        }
+
+        if (command.Action == "Discard" || command.Action == "Acknowledge" && uncertain && command.Confirmed)
         {
             if (version != command.Version || state == null)
             {
                 return Conflict;
             }
 
-            return await store.CommitAsync(owner, timestamp, [Slot(draftKey, new State("Ready", "", "", "", true, 0, Guid.Empty, [], []), timestamp)], ct)
-                ? await ExecuteAsync(id, new("Read"), resolve, canEdit, ct) : Conflict;
+            var cleared = Slot(draftKey, new State("Ready", "", "", "", true, 0, Guid.Empty, [], []), timestamp);
+            if (!await store.CommitAsync(owner, timestamp, [cleared], ct))
+            {
+                return Conflict;
+            }
+
+            if (state.Stage == "Running") Flight.Cancel(state.Attempt);
+            return await ExecuteAsync(id, new("Read"), resolve, canEdit, ct);
         }
         if (state?.Stage == "Ready" || state?.Stage == "Saved" && command.Action == "Read")
         {
@@ -140,16 +170,28 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
         var choice = preview ? command.Connection ?? pref.Connection ?? access.Default : state!.Route;
         var capability = routes.SingleOrDefault(x => x.Binding.Connection == choice);
         var entries = preview ? command.NewEntries : state!.Entries;
+        if (state?.Stage == "Running" && (preview || command.Action != "Read"))
+        {
+            return Conflict;
+        }
         var packet = capability == null ? null : WorldDraftPacket.Build(simulation, file, owner, view, capability, access, prefSlot!.Version, entries, now);
         if (packet == null || !preview && (state!.Binding != packet.Fingerprint || state.Base != view.Version || timestamp >= state.Until))
         {
+            if (preview && state?.Stage == "Preview")
+            {
+                var invalidated = Slot(draftKey, new State("Ready", "", "", "", true, 0, Guid.Empty, [], []), timestamp);
+                if (!await store.CommitAsync(owner, timestamp, [invalidated], ct)) return Conflict;
+                baseline = baseline with { Version = invalidated.Version };
+            }
             return baseline with
             {
                 Stage = preview ? "Ready" : "Expired",
-                Error = preview ? "No eligible evidence or verified model. Continue manually." : "The source, access or approval changed. Start a fresh preview."
+                Reason = capability == null ? "Model" : preview ? "Evidence" : "Expired",
+                NewEntries = entries,
+                Connection = preview ? choice : pref.Connection
             };
         }
-        var route = Route(packet.Binding);
+        var route = Describe(capability!, access, owner, now);
         var result = baseline with { Route = route, Remaining = remaining, Ceiling = packet.Ceiling, NewEntries = entries };
         if (preview)
         {
@@ -180,7 +222,19 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
             }
 
             var attempt = state.Attempt;
-            var running = Slot(draftKey, state with { Stage = "Running" }, state.Until);
+            using var lease = Flight.Begin(attempt, ct);
+            if (lease == null)
+            {
+                return result with
+                {
+                    Stage = "Preview",
+                    Reason = "Busy",
+                    Statements = packet.Grants.Select(g => g.Statement).ToArray(),
+                    Expires = state.Until,
+                    Preview = packet.Delivery.Input.GetRawText()
+                };
+            }
+            var running = Slot(draftKey, state with { Stage = "Running", Until = packet.Until });
             var reserve = new List<WorldSlot> { running };
             if (packet.Ceiling > 0)
             {
@@ -199,7 +253,7 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
             // Re-authorize after reserving. No automatic replay after an ambiguous dispatch.
             HostedReply? reply = null;
             bool dispatched = false;
-            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lease.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(90));
             try
             {
@@ -248,10 +302,13 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                 var g = packet.Grants[i];
                 return (g.Name, g.Subject, g.Relation, g.Target, g.Type, g.Role, g.Reference);
             }).ToArray() ?? [];
-            var end = accepted == null ? "Failed" : indices.Length == 0 ? "Empty" : "Review";
+            var end = dispatched && reply == null && packet.Ceiling == 0 ? "Unknown" :
+                accepted == null || accepted.Length == 0 && excluded > 0 ? "Failed" :
+                indices.Length == 0 ? "Empty" : "Review";
             var completed = state with { Stage = end, Indices = indices, Excluded = excluded, Until = Math.Min(timestamp + 604800, packet.Until) };
+            var terminal = Slot(draftKey, completed, end == "Unknown" ? null : completed.Until);
             if (store.GetSlot(owner, draftKey)?.Version != running.Version ||
-                !await store.CommitAsync(owner, timestamp, [Slot(draftKey, completed, completed.Until)], CancellationToken.None))
+                !await store.CommitAsync(owner, timestamp, [terminal], CancellationToken.None))
             {
                 return Conflict;
             }
@@ -362,6 +419,8 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
             Rows = proposals,
             Excluded = state.Excluded,
             Expires = state.Until,
+            Reason = state.Stage == "Failed" ? "Invalid" : null,
+            Statements = state.Stage == "Preview" ? packet.Grants.Select(g => g.Statement).ToArray() : null,
             Preview = state.Stage == "Preview" ? packet.Delivery.Input.GetRawText() : null
         };
     }

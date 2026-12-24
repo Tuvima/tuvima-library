@@ -1,16 +1,19 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using MediaEngine.AI.Connections;
+using MediaEngine.Contracts.Details;
 using MediaEngine.Storage;
 
 namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 /// <summary>Development fixture for Checkpoint B. No sockets, model runtime or secret store.
-/// Bind exactly one test author and library to an operator-provided, synthetic evidence set.</summary>
+/// Bind one test author and explicitly listed libraries to an operator-provided, synthetic evidence set.</summary>
 internal sealed class WorldDraftSimulation : IWorldDraftSimulation
 {
     internal sealed record Fixture(Guid Author, Guid Library, string Default, long MonthlyMicros, DateTimeOffset Tested,
-        GrantedConnection[] Evidence, long Generation = 1);
+        GrantedConnection[] Evidence, long Generation = 1, bool LocalOnly = false, bool Enabled = true,
+        string? Unverified = null, string? SmallContext = null, int DelayMs = 0, string? Failure = null,
+        Guid[]? AdditionalLibraries = null);
     private readonly Fixture _fixture;
     internal static readonly string[] Connections = ["builtin", "Unsloth", "LM Studio", "OpenAI", "Claude", "Gemini"];
 
@@ -31,32 +34,83 @@ internal sealed class WorldDraftSimulation : IWorldDraftSimulation
             throw new InvalidDataException("Invalid World simulation scope.");
         }
 
-        return new(config);
+        // The signed-in harness cannot enable the earlier hosted accounting doubles.
+        return new(config with { LocalOnly = true });
     }
 
     public DraftAccess? Access(Guid owner, Guid library)
     {
-        if (owner != _fixture.Author || library != _fixture.Library)
+        if (!_fixture.Enabled || owner != _fixture.Author || library == Guid.Empty ||
+            library != _fixture.Library && _fixture.AdditionalLibraries?.Contains(library) != true)
         {
             return null;
         }
 
-        var capabilities = Connections.Select(id =>
+        var capabilities = Connections.Where(id => !_fixture.LocalOnly || LocalRoutes.Contains(id)).Select(id =>
         {
             var tariff = HostedTariff.Catalog.FirstOrDefault(x => x.Provider == id);
             var destination = tariff != null ? Destination.Hosted : id == "builtin" ? Destination.BuiltIn : Destination.LocalServer;
             var binding = new DraftBinding(destination, id, tariff?.Model ?? "simulated-text", id, _fixture.Generation,
-                16384, tariff?.Provider, owner.ToString(), WorldDraftPacket.Version);
-            return new DraftCapability(binding, _fixture.Tested, null);
+                id == _fixture.SmallContext ? 4096 : 16384, tariff?.Provider, owner.ToString(), WorldDraftPacket.Version);
+            return new DraftCapability(binding, _fixture.Tested, id == _fixture.Unverified ? "Unverified" : null);
         }).ToArray();
         return new(_fixture.Default, _fixture.Generation, _fixture.MonthlyMicros, capabilities);
     }
 
+    internal static readonly string[] LocalRoutes = ["builtin", "Unsloth", "LM Studio"];
+
     public IReadOnlyList<GrantedConnection> Evidence(WorldFile file) => _fixture.Evidence.Where(g => g.Asset == file.Asset).ToArray();
+
+    internal WorldDraftView? Inspect(Guid owner, DateTimeOffset now)
+    {
+        var access = Access(owner, _fixture.Library);
+        return access == null ? null : new("Capabilities", Default: access.Default,
+            Routes: access.Capabilities.Select(x => WorldDraftService.Describe(x, access, owner, now)).ToArray());
+    }
+
+    internal async Task<bool> CheckAsync(Guid owner, string route, DateTimeOffset now, CancellationToken ct)
+    {
+        var access = Access(owner, _fixture.Library);
+        var capability = access?.Capabilities.SingleOrDefault(x => x.Binding.Connection == route);
+        if (capability == null || !LocalRoutes.Contains(route) ||
+            WorldDraftService.Describe(capability, access!, owner, now).Availability != "Ready")
+            return false;
+
+        // A compatibility probe cannot promote an unknown model or read the user's evidence.
+        var input = JsonSerializer.SerializeToElement(new
+        {
+            version = WorldDraftPacket.Version,
+            work = "work1",
+            continuity = "continuity1",
+            newEntries = true,
+            sources = new[] { new { evidence = "s1", statement = "Ari protects Pip.", subject = "individual", relation = "Protects", target = "dragon", role = "none" } }
+        });
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(90));
+        try
+        {
+            var reply = await SimulateAsync(capability.Binding, Guid.NewGuid(), new(input, null), timeout.Token);
+            return reply.Value is JsonElement result && result.TryGetProperty("rows", out var rows) &&
+                rows.GetArrayLength() == 1 && rows[0].GetProperty("evidence").GetString() == "s1" &&
+                rows[0].GetProperty("relation").GetString() == "Protects";
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or InvalidOperationException or JsonException or KeyNotFoundException)
+        {
+            return false;
+        }
+    }
 
     public async Task<HostedReply> SimulateAsync(DraftBinding binding, Guid attempt, DraftDelivery delivery, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (_fixture.LocalOnly && (!LocalRoutes.Contains(binding.Connection) || delivery.Prepared != null))
+        {
+            throw new InvalidOperationException();
+        }
+
+        await Task.Delay(Math.Clamp(_fixture.DelayMs, 0, 95_000), ct);
+        if (_fixture.Failure == "Unknown") throw new TimeoutException();
+        if (_fixture.Failure == "Invalid") return new(JsonSerializer.SerializeToElement(new { invalid = true }), 0, 0);
         var candidates = delivery.Input.GetProperty("sources").EnumerateArray()
             .Where(x => !x.GetProperty("statement").GetString()!.StartsWith("[empty]", StringComparison.Ordinal))
             .Select(x => new

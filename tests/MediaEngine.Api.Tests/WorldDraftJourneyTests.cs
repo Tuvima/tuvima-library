@@ -9,7 +9,7 @@ using Microsoft.Data.Sqlite;
 
 namespace MediaEngine.Api.Tests;
 
-public sealed class WorldDraftJourneyTests : IClassFixture<WorldDraftJourneyTests.Library>
+public sealed partial class WorldDraftJourneyTests : IClassFixture<WorldDraftJourneyTests.Library>
 {
     public sealed class Library : IDisposable
     {
@@ -254,7 +254,7 @@ public sealed class WorldDraftJourneyTests : IClassFixture<WorldDraftJourneyTest
         if (mode == "revoked") { Assert.Null(response); _allowed = true; }
         else
         {
-            Assert.Equal(mode == "unsupported" ? "Empty" : "Failed", response!.Stage);
+            Assert.Equal("Failed", response!.Stage);
             Assert.Empty(response.Rows!);
             Assert.True(response.Remaining < preview.Remaining);
             Assert.Equal(mode == "lost", preview.Remaining - response.Remaining == preview.Ceiling);

@@ -8,10 +8,18 @@ namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 // No production registration until qualification. This boundary supplies server-owned
 // grants and a simulated final transport only. No endpoint or API key crosses it.
-internal interface IWorldDraftSimulation
+internal interface IWorldDraftAccess
 {
     DraftAccess? Access(Guid owner, Guid library);
+}
+
+internal interface IWorldDraftEvidence
+{
     IReadOnlyList<GrantedConnection> Evidence(WorldFile file);
+}
+
+internal interface IWorldDraftSimulation : IWorldDraftAccess, IWorldDraftEvidence
+{
     Task<HostedReply> SimulateAsync(DraftBinding binding, Guid attempt, DraftDelivery delivery, CancellationToken ct);
 }
 
@@ -66,7 +74,7 @@ internal sealed record WorldDraftPacket(DraftBinding Binding, GrantedConnection[
             WorldConnections.Describe(a, b, new(Guid.Empty, rel, Guid.Empty, g.Role)) != null;
     }
 
-    public static WorldDraftPacket? Build(IWorldDraftSimulation simulation, WorldFile file, Guid owner,
+    public static WorldDraftPacket? Build(IWorldDraftEvidence evidence, WorldFile file, Guid owner,
         PrivateWorld view, DraftCapability capability, DraftAccess access, string settingsVersion, bool newEntries, DateTimeOffset now)
     {
         var binding = capability.Binding;
@@ -86,7 +94,7 @@ internal sealed record WorldDraftPacket(DraftBinding Binding, GrantedConnection[
             return null;
         }
 
-        var grants = simulation.Evidence(file).Where(g => Eligible(g, file, binding.Destination, now))
+        var grants = evidence.Evidence(file).Where(g => Eligible(g, file, binding.Destination, now))
             .Where(g => newEntries || view.Links.Any(x => x.Name == g.Name && x.Type == g.Subject) &&
                 view.Links.Any(x => x.Name == g.Target && x.Type == g.Type))
             .OrderBy(g => g.Source).Take(17).ToArray();

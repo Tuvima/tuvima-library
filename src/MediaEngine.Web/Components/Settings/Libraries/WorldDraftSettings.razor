@@ -14,6 +14,14 @@
         @if (_view.Enabled)
         {
             <AppSelect Label="@L["DraftWorld_Connection"].Value" Options="Choices" Value="@(_view.Connection??"")" Disabled="@(ReadOnly || _busy)" ValueChanged="Choose" />
+            var effective = _view.Routes?.FirstOrDefault(x => x.Id == (_view.Connection ?? _view.Default));
+            <p role="status">
+                @L["WorldCheck_" + (effective?.Availability ?? "Check")]
+                @if (effective is not null)
+                {
+                    <span> · @effective.Model · @L["WorldCheck_" + effective.Destination]</span>
+                }
+            </p>
         }
     }
     else
@@ -27,7 +35,7 @@
     [Parameter] public bool ReadOnly { get; set; }
     private WorldDraftView? _view;
     private bool _busy;
-    private IReadOnlyList<AppSelectOption> Choices => [new("",L["DraftWorld_Default",_view!.Default??""]), .. (_view.Routes??[]).Select(x=>new AppSelectOption(x.Id,$"{x.Label} · {x.Model}"))];
+    private IReadOnlyList<AppSelectOption> Choices => [new("",L["DraftWorld_Default",_view!.Default??""]), .. (_view.Routes??[]).Select(x=>new AppSelectOption(x.Id,$"{x.Label} · {x.Model}", Disabled: x.Availability is "Check" or "Unsupported"))];
     protected override async Task OnInitializedAsync()
     {
         if(Guid.TryParse(LibraryId,out var id)) _view=await Api.WorldDraftAsync(id,new("Settings"));

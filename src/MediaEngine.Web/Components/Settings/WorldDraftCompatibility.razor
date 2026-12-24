@@ -1,0 +1,58 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+@if (_report is { Stage: "Capabilities", Routes.Length: > 0 })
+{
+    <section class="world-compatibility">
+        <h3>@L["WorldCheck_Capabilities"]</h3>
+        @foreach (var route in _report.Routes)
+        {
+            <div class="ai-row" @key="route.Id">
+                <div>
+                    <strong>@route.Label</strong> · @L["WorldCheck_" + route.Availability]
+                    <p>@route.Model · @L["WorldCheck_" + route.Destination]</p>
+                    <details>
+                        <summary>@L["WorldCheck_Inspect"]</summary>
+                        <p>@L["WorldCheck_Context", route.Context ?? 0]</p>
+                        @if (route.Availability == "Ready")
+                        {
+                            <p>@L["WorldCheck_Probe"]</p>
+                            <AppButton Label="@L["WorldCheck_Test"].Value" Disabled="_busy" OnClick="@(() => Check(route))" />
+                            @if (_selected == route.Id)
+                            {
+                                <p role="status">@L["WorldCheck_" + _result]</p>
+                            }
+                        }
+                    </details>
+                </div>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private WorldDraftView? _report;
+    private bool _busy;
+    private string? _selected, _result;
+
+    protected override async Task OnInitializedAsync() =>
+        _report = await Api.WorldDraftAsync(Guid.Empty, new("Capabilities"));
+
+    private async Task Check(WorldDraftRoute route)
+    {
+        if (_busy) return;
+        _busy = true;
+        _selected = route.Id;
+        _result = "Check";
+        try
+        {
+            var result = await Api.WorldDraftAsync(Guid.Empty, new("Sample", Connection: route.Id, Confirmed: true));
+            _result = result?.Reason == "Passed" ? "Passed" : "Check";
+        }
+        finally { _busy = false; }
+    }
+}
