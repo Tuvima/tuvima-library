@@ -52,6 +52,57 @@ public partial class BookReader
     private (Guid Audio, long Position, string Cfi, string? Selection)? _pageSearch;
     private CancellationTokenSource? _searchStop;
 
+    private CancellationTokenSource? _pagePrediction;
+
+    private void PredictPage()
+    {
+        _pagePrediction?.Cancel();
+        if (!_disposing && !_disposed && _state == "ready" && PreferencesAccessor.ActiveProfileId is Guid profile &&
+            SyncServices.GetService<ReadingSyncTransfer>() != null)
+        {
+            _ = PreparePageAsync(profile, AssetId);
+        }
+    }
+
+    private async Task PreparePageAsync(Guid profile, Guid book)
+    {
+        using var stop = new CancellationTokenSource();
+        _pagePrediction = stop;
+        try
+        {
+            await Task.Delay(2500, stop.Token);
+            if (_selection != null || _panel != null || _module is not { } module ||
+                await module.InvokeAsync<PageLocation?>("syncLocation", stop.Token) is not { } here)
+            {
+                return;
+            }
+            var word = await module.InvokeAsync<int>("syncPageWord", stop.Token, new object?[] { here.Cfi });
+            if (word >= 0 && !stop.IsCancellationRequested && PreferencesAccessor.ActiveProfileId == profile && book == AssetId)
+            {
+                var prepared = await Api.PredictReadingSyncAsync(book, new(profile, null, here.Spine, word), stop.Token);
+                // The reader may have opened Contents or selected a word while Whisper was working.
+                if (prepared && !stop.IsCancellationRequested && profile == PreferencesAccessor.ActiveProfileId &&
+                    book == AssetId && _searchStop == null && _pageSearch is { } search && search.Cfi == here.Cfi &&
+                    search.Selection == _selection?.Cfi && (search.Selection != null || _panel == "contents"))
+                {
+                    await PreviewSwitchAsync(++_previewGeneration, search.Selection);
+                    if (!stop.IsCancellationRequested)
+                    {
+                        StateHasChanged();
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is JSException or HttpRequestException or OperationCanceledException or InvalidOperationException) { }
+        finally
+        {
+            if (_pagePrediction == stop)
+            {
+                _pagePrediction = null;
+            }
+        }
+    }
+
     private void CancelPageSearch()
     {
         _pageSearch = null;

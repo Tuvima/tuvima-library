@@ -71,13 +71,24 @@ public sealed class ReadingSyncPanelTests : AsyncBunitContext
     }
 
     [Fact]
+    public void PredictionCanBeDisabledWithoutChangingSpeechOrSchedule()
+    {
+        _status = _status with { PredictionEnabled = true };
+        var cut = Render<ReadingSyncPanel>();
+        Assert.Contains("Prepare matches as you read or listen", cut.Markup);
+        cut.FindAll("input")[1].Change(false);
+        Assert.Equal(["manual"], _changes);
+    }
+
+    [Fact]
     public void SpeechRequiresThePackAndSchedulingIsSeparate()
     {
         _status = _status with { State = "off", AudioPackEnabled = false, SpeechEnabled = false };
         var cut = Render<ReadingSyncPanel>();
         var switches = cut.FindAll("input");
         Assert.True(switches[0].HasAttribute("disabled"));
-        switches[1].Change(false);
+        Assert.True(switches[1].HasAttribute("disabled"));
+        switches[2].Change(false);
         Assert.Equal(["automatic"], _changes);
     }
 }

@@ -4,6 +4,7 @@
   "resource_profile": "standard",
   "audio_pack_enabled": false,
   "reading_sync_speech_enabled": false,
+  "reading_sync_prediction_enabled": true,
   "reading_sync_paused": false,
   "reading_sync_maintenance_only": false,
   "idle_unload_seconds": 300,

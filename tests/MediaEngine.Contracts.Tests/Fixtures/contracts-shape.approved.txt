@@ -432,6 +432,7 @@ MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.ReadingSyncStatus
   Matched: System.Int32 | nullability=not-null | accessors=get,init
   Deferred: System.Int32 | nullability=not-null | accessors=get,init
   Running: System.Boolean | nullability=not-null | accessors=get,init
+  PredictionEnabled: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.ResourceSnapshotDto
   TotalRamMb: System.Int64 | nullability=not-null | accessors=get,set
@@ -9852,6 +9853,12 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncAnchorD
   IsSentence: System.Boolean | nullability=not-null | accessors=get,init
   ContextBefore: System.Int32 | nullability=not-null | accessors=get,init
   ContextCheck: System.UInt32? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncHint
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  PositionMs: System.Int64? | nullability=nullable | accessors=get,init
+  SpineIndex: System.Int32? | nullability=nullable | accessors=get,init
+  Word: System.Int32? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ReadingSyncMatchDto
   BookId: System.Guid | nullability=not-null | accessors=get,init
