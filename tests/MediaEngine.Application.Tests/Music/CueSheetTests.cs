@@ -1,6 +1,6 @@
 using MediaEngine.Application.Music;
-using MediaEngine.Ingestion.Services;
 using MediaEngine.Domain.Models;
+using MediaEngine.Ingestion.Services;
 
 namespace MediaEngine.Application.Tests.Music;
 
