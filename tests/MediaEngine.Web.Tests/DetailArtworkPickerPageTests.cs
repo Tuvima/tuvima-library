@@ -42,6 +42,20 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         Services.AddNativeUiServices();
         var api = EngineApiClientStub.Create(stub =>
         {
+            stub.SetHandler(nameof(IEngineApiClient.ReadWorldAsync), _ => Task.FromResult<PrivateWorld?>(_world));
+            stub.SetHandler(nameof(IEngineApiClient.SaveWorldAsync), args =>
+            {
+                var edit = (CrewEdit)args![1]!;
+                _worldWrites.Add(edit);
+                var person = Guid.NewGuid();
+                var ship = Guid.NewGuid();
+                _world = edit.Undo != null ? new("3", null, [], edit.Operation) :
+                    new("2", Guid.NewGuid(), [
+                        new(edit.Operation, person, edit.Name!, "executive officer aboard", ship, edit.Vessel!, "individual", edit.Reference!, "2026-12-01"),
+                        new(edit.Operation, ship, edit.Vessel!, "Crew · executive officer", person, edit.Name!, edit.Type!, edit.Reference!, "2026-12-01")
+                    ], edit.Operation);
+                return Task.FromResult<PrivateWorld?>(_world);
+            });
             stub.SetHandler(nameof(IEngineApiClient.GetMediaEditorContextAsync), _ => Task.FromResult<MediaEditorContextDto?>(_context));
             stub.SetHandler(nameof(IEngineApiClient.GetEntityArtworkAsync), _ => Task.FromResult<ArtworkEntityWorkspaceDto?>(Workspace()));
             foreach (var write in new[]
@@ -129,6 +143,62 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
             },
         },
     };
+
+    private PrivateWorld? _world;
+    private readonly List<CrewEdit> _worldWrites = [];
+
+    [Fact]
+    public async Task PrivateWorldStartsInTheEditorAndOnlyWritesAfterReview()
+    {
+        _world = new("1", null, []);
+        var title = await StartEditingAsync();
+        Assert.DoesNotContain("Explore world", title.Markup, StringComparison.Ordinal);
+        _editor.WaitForAssertion(() => Assert.Contains("Build world", _editor.Markup, StringComparison.Ordinal));
+        var panel = _editor.FindComponent<PrivateWorldPanel>();
+        void Click(string label) => panel.FindAll("button").Single(b => b.TextContent.Trim() == label).Click();
+        Click("Build world");
+        Snapshot("start", panel.Markup);
+        var inputs = panel.FindComponents<AppTextField>();
+        var selects = panel.FindComponents<AppSelect>();
+        var checks = panel.FindComponents<AppCheckbox>();
+        await panel.InvokeAsync(() => inputs[0].Instance.ValueChanged.InvokeAsync("James Holden"));
+        await panel.InvokeAsync(() => inputs[1].Instance.ValueChanged.InvokeAsync("Canterbury"));
+        await panel.InvokeAsync(() => selects[0].Instance.ValueChanged.InvokeAsync("spacecraft"));
+        await panel.InvokeAsync(() => selects[1].Instance.ValueChanged.InvokeAsync("executive_officer"));
+        await panel.InvokeAsync(() => inputs[2].Instance.ValueChanged.InvokeAsync("Chapter one"));
+        foreach (var check in checks)
+        {
+            await panel.InvokeAsync(() => check.Instance.ValueChanged.InvokeAsync(true));
+        }
+
+        Snapshot("entries", panel.Markup);
+        Click("Review changes");
+        Assert.Empty(_worldWrites);
+        Snapshot("review", panel.Markup);
+        Click("Save for me");
+        Assert.Equal("executive_officer", Assert.Single(_worldWrites).Role);
+        Snapshot("history", panel.Markup);
+        title.WaitForAssertion(() => Assert.Contains("Explore world", title.Markup, StringComparison.Ordinal));
+        var reader = title.FindComponent<PrivateWorldPanel>();
+        reader.Find("button").Click();
+        reader.FindAll("button").Single(b => b.TextContent.Trim() == "Canterbury").Click();
+        Assert.Contains("Crew · executive officer", reader.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Undo", reader.Markup, StringComparison.Ordinal);
+        Snapshot("explore", reader.Markup);
+        Click("Undo");
+        Click("Confirm undo");
+        Assert.Equal(_worldWrites[0].Operation, _worldWrites[1].Undo);
+        Assert.Empty(_writes);
+    }
+
+    private static void Snapshot(string name, string markup)
+    {
+        if (Environment.GetEnvironmentVariable("TUVIMA_WORLD_FIXTURES") is { Length: > 0 } folder)
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, name + ".html"), markup);
+        }
+    }
 
     private async Task<IRenderedComponent<DetailPage>> StartEditingAsync()
     {

@@ -28,6 +28,49 @@ public sealed class BackupRestoreTests : IDisposable
     // ---------------------------------------------------------------------------------------------------------
 
     [Fact]
+    public async Task PrivateWorld_WaitsForItsFileAndRetainsTheOriginalReceipt()
+    {
+        var source = NewStore();
+        var target = NewStore();
+        var profile = GuidSql.FromDb(source.AddProfile("Author"));
+        var library = Guid.NewGuid().ToString();
+        var movie = source.AddMovie("Solo", "2000", null, null, "ab123456", 900, libraryId: library);
+        var row = new WorldChange
+        {
+            Guide = Guid.NewGuid(),
+            Operation = Guid.NewGuid(),
+            Revision = 1,
+            Accepted = RestoredAt.ToString("O"),
+            Fingerprint = "synthetic",
+            Character = Guid.NewGuid(),
+            Craft = Guid.NewGuid(),
+            Person = "Private character",
+            Vessel = "Private craft",
+            Role = "captain",
+            Kind = "sailboat",
+            Citation = "Private source"
+        };
+        using (var store = new PrivateWorldStore(source.Database))
+        {
+            store.Observe();
+            var file = store.Resolve(GuidSql.FromDb(movie.Work), profile);
+            Assert.NotNull(file);
+            Assert.True(await store.AppendAsync(file, profile, row, default));
+        }
+
+        Import(source, target);
+        Assert.Equal(0, target.Scalar("SELECT COUNT(*) FROM private_world_changes"));
+        Assert.DoesNotContain("Private", target.Text("SELECT group_concat(titles_json, '') FROM waiting_personal_state"), StringComparison.Ordinal);
+        var returned = target.AddMovie("Solo", "2000", null, null, "ab123456", 900, libraryId: library);
+        var pass = new WaitingPersonalStateRepository(target.Database).RunPass(RestoredAt.AddMinutes(1), 100, 90);
+        Assert.Equal(1, pass.Attached);
+        using var restored = new PrivateWorldStore(target.Database);
+        var attached = restored.Resolve(GuidSql.FromDb(returned.Work), profile);
+        Assert.NotNull(attached);
+        Assert.Equal(row, Assert.Single(restored.Read(attached, profile)));
+    }
+
+    [Fact]
     public void Import_PutsSettingsBackAndParksTitleStateUntilTheTitleReturns()
     {
         var source = NewStore();

@@ -101,7 +101,9 @@ POST	/ai/cloud/companion	dashboard
 GET	/api/v1/me/ai/	dashboard
 POST	/api/v1/me/ai/	dashboard
 GET	/api/v1/me/ai/companion	dashboard
+GET	/api/v1/me/worlds/{title:guid}	dashboard
 POST	/api/v1/me/ai/companion	dashboard
+POST	/api/v1/me/worlds/{title:guid}	dashboard
 GET	/ai/status	dashboard
 GET	/ai/usage	dashboard
 DELETE	/api/v1/activity/	dashboard

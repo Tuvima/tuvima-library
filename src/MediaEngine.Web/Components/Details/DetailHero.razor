@@ -240,6 +240,11 @@
                                ExtraActions="ExtraActions"
                                ActionAttributes="ActionAttributes"
                                OnActionSelected="HandleHeroActionAsync" />
+                @if (Model.EntityType is DetailEntityType.Book or DetailEntityType.Movie &&
+                    Guid.TryParse(Model.EditorTarget?.EntityId ?? Model.Id, out var worldTitle))
+                {
+                    <MediaEngine.Web.Components.Editor.PrivateWorldPanel @key="worldTitle" TitleId="worldTitle" />
+                }
             </ActionContent>
             <SynopsisTrailingContent>
                 @if (Presentation.HeroCopyHasMore && FullHeroCopy != Presentation.HeroCopy)

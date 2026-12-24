@@ -33,6 +33,7 @@ internal static class WorkPersonalStateMerge
         "player_queue_items",
         "profile_show_playback_choices",
         "profile_work_preferences",
+        "private_world_changes",
         // Handled by the move itself.
         "editions",
         "series_manifest_items",
@@ -61,6 +62,20 @@ internal static class WorkPersonalStateMerge
     internal static void Carry(IDbConnection connection, IDbTransaction transaction, Guid source, Guid target)
     {
         var args = new { source, target };
+
+        // Keep references bound to their own file. A move never merges guide or entry identities.
+        // Allocate a disjoint revision range when both titles already had personal edits.
+        connection.Execute(
+            """
+            WITH previous AS MATERIALIZED (
+                SELECT profile_id, MAX(revision) AS last_revision
+                FROM private_world_changes WHERE work_id = @target GROUP BY profile_id
+            )
+            UPDATE private_world_changes
+            SET work_id = @target, revision = revision + COALESCE(
+                (SELECT last_revision FROM previous WHERE previous.profile_id = private_world_changes.profile_id), 0)
+            WHERE work_id = @source
+            """, args, transaction);
 
         // Saved: kept if either title had it (a row the target already has simply stays).
         connection.Execute(
