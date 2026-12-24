@@ -1,5 +1,6 @@
 """Inspect recording candidates without modifying files or selecting an album edition."""
 import argparse
+from decimal import Decimal
 import json
 import math
 import os
@@ -13,6 +14,9 @@ import uuid
 
 LOOKUP_URL = "https://api.acoustid.org/v2/lookup"
 LIMIT = 1024 * 1024
+# Offline review calibration, see engineering/specs/audio-calibration.md.
+MIN_SCORE = 0.98
+MIN_MARGIN = 0.10
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -57,26 +61,42 @@ def lookup(duration, value, key):
     return candidates(payload.get("results", []))
 
 
+def score_margin(ordered):
+    if len(ordered) < 2:
+        return None
+    # Compare the decimal scores as reported. Binary 0.90 - 0.80 falls just below 0.10.
+    return Decimal(str(ordered[0]["score"])) - Decimal(str(ordered[1]["score"]))
+
+
+def strong_match(ordered, min_score=MIN_SCORE, min_margin=MIN_MARGIN):
+    if not ordered or ordered[0]["score"] < min_score:
+        return False
+    margin = score_margin(ordered)
+    return margin is None or margin >= Decimal(str(min_margin))
+
+
 def candidates(results):
     # Collapse repeated matches for the same recording. No result is an edition decision.
     found = {}
+    if not isinstance(results, list):
+        raise ValueError("Expected a list of matches")
     for match in results:
-        score = float(match.get("score", 0))
-        if not 0 <= score <= 1:
-            continue
+        if not isinstance(match, dict) or not isinstance(match.get("recordings", []), list):
+            raise ValueError("Invalid recording match")
+        score = match.get("score")
+        if type(score) not in (int, float) or not 0 <= score <= 1:
+            raise ValueError("Invalid recording score")
         for recording in match.get("recordings", []):
-            try:
-                identity = uuid.UUID(str(recording.get("id")))
-            except ValueError:
-                continue
+            if not isinstance(recording, dict) or not isinstance(recording.get("id"), str):
+                raise ValueError("Missing recording ID")
+            identity = uuid.UUID(recording["id"])
             if not identity.int:
-                continue
+                raise ValueError("Empty recording ID")
             key = str(identity)
             if key not in found or score > found[key]["score"]:
                 found[key] = {"recording_id": key, "score": score, "title": str(recording.get("title") or "")[:256]}
     ordered = sorted(found.values(), key=lambda item: (-item["score"], item["recording_id"]))
-    strong = bool(ordered and ordered[0]["score"] >= 0.90 and
-                  (len(ordered) == 1 or ordered[0]["score"] - ordered[1]["score"] >= 0.10))
+    strong = strong_match(ordered)
     return {"review": "strong candidate" if strong else "ambiguous" if ordered else "no match",
             "recordings": ordered[:10]}
 

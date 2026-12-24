@@ -100,6 +100,10 @@ jobs:
         if: steps.scope.outputs.code == 'true'
         run: node --test tests/build/*.test.mjs
 
+      - name: Check offline audio tools and fingerprint calibration
+        if: steps.scope.outputs.code == 'true'
+        run: python3 -m unittest discover -s tools -p 'test_*audio*.py'
+
       - name: Run Dashboard script tests
         if: steps.scope.outputs.code == 'true'
         run: node --test tests/MediaEngine.Web.Tests/JavaScript/*.test.mjs
