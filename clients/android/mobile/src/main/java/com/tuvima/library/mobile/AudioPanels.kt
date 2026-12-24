@@ -186,7 +186,8 @@ internal fun LyricsSheet(
     onClose: () -> Unit,
 ) {
     var reload by remember { mutableIntStateOf(0) }
-    var view by remember { mutableStateOf(LyricsView.loading()) }
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as TuvimaMobileApplication
+    var view by remember(assetId) { mutableStateOf(LyricsView.loading()) }
     var canFind by remember { mutableStateOf(false) }
     var findState by remember { mutableStateOf<FindAnotherState?>(null) }
     var findModel by remember { mutableStateOf<FindAnotherModel?>(null) }
@@ -194,6 +195,13 @@ internal fun LyricsSheet(
 
     LaunchedEffect(assetId, reload) {
         view = if (reload > 0) LyricsView.loading(LyricsFollow.UPDATING) else LyricsView.loading()
+        if (isDownload) {
+            val text = app.offline.store().record(assetId)?.takeIf {
+                it.isComplete && !com.tuvima.library.core.OfflineLogic.isExpired(it, System.currentTimeMillis())
+            }?.lyricsText
+            view = if (text == null) LyricsView.None else LyricsView.ready(LyricsFollow.parse(text))
+            return@LaunchedEffect
+        }
         view = try {
             val api = client ?: throw java.io.IOException("No connection")
             val tracks: List<LyricsTrackInfo> = api.lyricsTracks(assetId)

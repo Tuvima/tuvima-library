@@ -207,6 +207,7 @@ data class OfflineVariant(
     val fileSizeBytes: Long?,
     val profileKey: String? = null,
     val expiresAtMs: Long? = null,
+    val sourceHash: String? = null,
     val container: String? = null,
     val audioCodec: String? = null,
 )

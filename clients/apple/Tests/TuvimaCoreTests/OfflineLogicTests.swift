@@ -289,6 +289,12 @@ final class OfflineLogicTests: XCTestCase {
         XCTAssertEqual(OfflineLogic.chooseReadyVariant(variants, profileKey: "mobile", knownVariantId: variantA)?.id, variantA)
         XCTAssertNil(OfflineLogic.chooseReadyVariant(variants, profileKey: "high", knownVariantId: nil))
         XCTAssertNil(OfflineLogic.chooseReadyVariant(variants, profileKey: "audio-small", knownVariantId: variantA))
+        let original = json.replacingOccurrences(of: "mobile", with: "audio-original")
+        var originals = try JSONDecoder().decode([OfflineVariant].self, from: Data(original.utf8))
+        XCTAssertNil(OfflineLogic.chooseReadyVariant(originals, profileKey: "audio-original", knownVariantId: variantA))
+        originals[0].container = "mp3"
+        originals[0].audioCodec = "mp3"
+        XCTAssertEqual(OfflineLogic.chooseReadyVariant(originals, profileKey: "audio-original", knownVariantId: nil)?.id, variantA)
         let wrong = json.replacingOccurrences(of: "mobile", with: "audio-lossless")
         let unverified = try JSONDecoder().decode([OfflineVariant].self, from: Data(wrong.utf8))
         XCTAssertNil(OfflineLogic.chooseReadyVariant(unverified, profileKey: "audio-lossless", knownVariantId: nil))

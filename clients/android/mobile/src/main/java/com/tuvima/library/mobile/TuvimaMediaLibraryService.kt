@@ -153,6 +153,22 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         // The prefix sits before a still-unresolved middle. Repeat All wraps to
         // the actual first track, then fills the middle as playback advances.
         var prefix = 0
+        val byOrdinal = positions.zip(tracks).toMap()
+        val server = client?.serverOrigin
+        val profile = client?.profileBinding()
+        MusicResume.snapshot = snapshot@{
+            if (server != client?.serverOrigin || profile == null || profile != client?.profileBinding()) return@snapshot null
+            val loaded = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).positionInQueue() }
+            val at = player.currentMediaItemIndex
+            if (at !in loaded.indices || byOrdinal[loaded[at]]?.assetId != player.currentMediaItem?.mediaId) return@snapshot null
+            val more = current()
+            val history = if (more) behind.reversed().map { it.ordinal } else emptyList()
+            val order = loaded.take(prefix) + history + loaded.drop(prefix) + if (more) ahead.map { it.ordinal } else emptyList()
+            val rows = order.map { ordinal -> byOrdinal[ordinal]?.copy(artworkUrl = null) ?: return@snapshot null }
+            PlayQueueRequest(rows, at + if (at >= prefix) history.size else 0, AudioBridge.shuffle.value, source,
+                player.currentPosition.coerceAtLeast(0), order)
+        }
+        MusicResume.save(client)
         reorderPending = reorder
         try {
             while (current() && (ahead.isNotEmpty() || behind.isNotEmpty())) {
@@ -249,6 +265,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
             .build()
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) MusicResume.save(client)
                 if (isPlaying) {
                     startProgressLoop()
                     startHeartbeatLoop()
@@ -633,6 +650,9 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
     private fun startQueue(request: PlayQueueRequest) {
         val owner = client?.profileBinding() ?: return
         val app = application as TuvimaMobileApplication
+        MusicResume.save(client)
+        MusicResume.snapshot = null
+        MusicResume.directory = noBackupFilesDir
         val generation = app.queueGeneration
         fun stillCurrent() = owner == client?.profileBinding() && generation == app.queueGeneration
         audioInfo.clear()
@@ -652,7 +672,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
                 val item = queueItem(tracks[index], request.sourceName, hasNext = index < tracks.size - 1)?.atPosition(positions[index]) ?: continue
                 if (!stillCurrent()) return@launch
                 activeAssetId = item.mediaId
-                player.setMediaItem(item, 0L)
+                player.setMediaItem(item, if (index == start) request.resumeMs else 0L)
                 player.prepare()
                 player.play()
                 fillQueue(tracks, positions, order.drop(position + 1), start, request.sourceName, ::stillCurrent)
@@ -793,6 +813,8 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val result = super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_PLAY_ASSET) {
+            MusicResume.save(client)
+            MusicResume.snapshot = null
             intent.getStringExtra(EXTRA_ASSET_ID)?.let { assetId ->
                 val title = intent.getStringExtra(EXTRA_TITLE)
                 val subtitle = intent.getStringExtra(EXTRA_SUBTITLE)
@@ -1021,6 +1043,9 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
     private suspend fun startCarQueue(request: PlayQueueRequest): MediaItem? {
         val owner = client?.profileBinding() ?: return null
         val app = application as TuvimaMobileApplication
+        MusicResume.save(client)
+        MusicResume.snapshot = null
+        MusicResume.directory = noBackupFilesDir
         val generation = app.queueGeneration
         fun stillCurrent() = owner == client?.profileBinding() && generation == app.queueGeneration
         audioInfo.clear()
@@ -1392,6 +1417,7 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         progressJob = scope.launch {
             while (true) {
                 delay(PROGRESS_SAVE_MS)
+                MusicResume.save(client)
                 saveLocalProgress(ended = false, sync = false)
             }
         }
@@ -1645,6 +1671,8 @@ class TuvimaMediaLibraryService : MediaLibraryService() {
         .build()
 
     override fun onDestroy() {
+        MusicResume.save(client)
+        MusicResume.snapshot = null
         progressJob?.cancel()
         heartbeatJob?.cancel()
         videoJob?.cancel()

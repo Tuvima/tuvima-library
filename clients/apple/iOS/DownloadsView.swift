@@ -105,6 +105,7 @@ private struct DownloadRow: View {
                     if let subtitle = held.subtitle, !subtitle.isEmpty {
                         Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
+                    if held.isComplete, let format = held.deliveryFormat { Text(format).font(.caption) }
                     Text(OfflineLogic.statusText(held, bytesDone: manager.displayBytes(for: held), now: Date()))
                         .font(.caption)
                         .foregroundStyle(held.state == .failed ? Color.red : Color.secondary)

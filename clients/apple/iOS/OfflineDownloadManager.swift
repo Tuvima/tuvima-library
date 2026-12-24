@@ -686,7 +686,7 @@ extension OfflineDownloadManager {
                 }
             }
             guard let ready = variant else {
-                let selectedAudio = current.profileKey == "audio-small" || current.profileKey == "audio-lossless"
+                let selectedAudio = current.profileKey == "audio-small" || current.profileKey == "audio-lossless" || current.profileKey == "audio-original"
                 fail(profile, assetID, selectedAudio
                     ? "No compatible audio copy is ready. Retry, update the server or choose Balanced."
                     : "The server is still preparing this copy. Tap Resume to try again.")
@@ -704,7 +704,7 @@ extension OfflineDownloadManager {
                 fail(profile, assetID, "Storage limit reached. Delete a download or raise the limit in Settings.")
                 return
             }
-            let fileExtension = OfflineLogic.fileExtension(forProfileKey: latest.profileKey)
+            let fileExtension = latest.profileKey == "audio-original" ? (ready.container ?? "") : OfflineLogic.fileExtension(forProfileKey: latest.profileKey)
             let fileName = "\(ready.id.uuidString.lowercased()).\(fileExtension)"
             update(profile, assetID) { started in
                 started.variantId = ready.id
@@ -739,7 +739,19 @@ extension OfflineDownloadManager {
         let variant = OfflineLogic.chooseReadyVariant(manifest.offlineVariants, profileKey: held.profileKey, knownVariantId: held.variantId)
         if variant != nil, manifest.assetId == assetID, record(profile, assetID)?.isActive == true,
            OfflineLogic.audioChoices.contains(where: { $0.key == held.profileKey }) {
+            var words: String?
+            if let tracks = try? await api.textTracks(assetID: assetID),
+               let track = PlayerTextTrack.lyrics(in: tracks),
+               let text = try? await api.textFile(path: ClientRoutes.textTrackFile(assetID: assetID, trackID: track.id)),
+               text.utf8.count <= 131072 {
+                words = text
+            }
+            try Task.checkCancellation()
             update(profile, assetID) {
+                $0.lyricsText = words
+                $0.sourceHash = variant?.sourceHash
+                let format = [variant?.container, variant?.audioCodec].compactMap { $0 }
+                $0.deliveryFormat = format.isEmpty ? nil : (Set(format).count == 1 ? format[0] : format.joined(separator: " · ")).uppercased()
                 $0.chapters = manifest.chapters
                 $0.trackGainDb = manifest.trackGainDb
                 $0.albumGainDb = manifest.albumGainDb

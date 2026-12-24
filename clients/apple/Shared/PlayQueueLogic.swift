@@ -16,12 +16,12 @@ public enum QueueRowAction: CaseIterable, Sendable {
     }
 }
 
-public struct PlayQueue: Equatable, Sendable {
+public struct PlayQueue: Equatable, Sendable, Codable {
     public private(set) var entries: [PlaybackQueueEntry]
     public private(set) var index: Int
     public private(set) var isShuffled: Bool
     /// The order the queue started in, which Shuffle off returns to.
-    private var original: [UUID]
+    private var original: [Int]
 
     public init() {
         entries = []
@@ -34,17 +34,12 @@ public struct PlayQueue: Equatable, Sendable {
     public init<R: RandomNumberGenerator>(
         _ items: [PlaybackQueueEntry], startIndex: Int = 0, shuffled: Bool = false, using random: inout R
     ) {
-        var list = items
-        var start = items.indices.contains(startIndex) ? startIndex : 0
-        if shuffled { start = 0 }
-        original = []
-        if shuffled {
-            list.shuffle(using: &random)
-        }
-        entries = list
-        index = start
+        var positions = Array(items.indices)
+        if shuffled { positions.shuffle(using: &random) }
+        entries = positions.map { items[$0] }
+        index = !shuffled && items.indices.contains(startIndex) ? startIndex : 0
         isShuffled = shuffled
-        original = items.map(\.assetID)
+        original = positions
     }
 
     public init(_ items: [PlaybackQueueEntry], startIndex: Int = 0) {
@@ -92,19 +87,16 @@ public struct PlayQueue: Equatable, Sendable {
         guard on != isShuffled else { return }
         isShuffled = on
         let keep = min(max(index + 1, 0), entries.count)
-        var rest = Array(entries[keep...])
+        guard entries.count == original.count else { return }
+        var order = Array(entries.indices.dropFirst(keep))
         if on {
-            original = entries.map(\.assetID)
-            rest.shuffle(using: &random)
+            original = Array(entries.indices)
+            order.shuffle(using: &random)
         } else {
-            let rank = Dictionary(original.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
-            // Items the starting order does not know keep their present order, after the known ones.
-            rest = rest.enumerated().sorted {
-                let a = rank[$0.element.assetID] ?? Int.max, b = rank[$1.element.assetID] ?? Int.max
-                return a == b ? $0.offset < $1.offset : a < b
-            }.map(\.element)
+            order.sort { original[$0] < original[$1] }
         }
-        entries = Array(entries[..<keep]) + rest
+        entries = Array(entries.prefix(keep)) + order.map { entries[$0] }
+        original = Array(original.prefix(keep)) + order.map { original[$0] }
     }
 
     public mutating func setShuffle(_ on: Bool) {
@@ -125,18 +117,31 @@ public struct PlayQueue: Equatable, Sendable {
 
     public mutating func perform(_ action: QueueRowAction, at row: Int) {
         guard actions(at: row).contains(action) else { return }
+        guard entries.count == original.count else { return }
         let item = entries.remove(at: row)
+        let position = original.remove(at: row)
+        let target: Int
         switch action {
-        case .playNext: entries.insert(item, at: index + 1)
-        case .moveUp: entries.insert(item, at: row - 1)
-        case .moveDown: entries.insert(item, at: row + 1)
-        case .remove: break
+        case .playNext: target = index + 1
+        case .moveUp: target = row - 1
+        case .moveDown: target = row + 1
+        case .remove: return
         }
+        entries.insert(item, at: target)
+        original.insert(position, at: target)
     }
 
     /// Removes the upcoming items and never stops the current one.
     public mutating func clearUpcoming() {
-        if index + 1 < entries.count { entries.removeSubrange((index + 1)...) }
+        if index + 1 < entries.count {
+            entries.removeSubrange((index + 1)...)
+            original = Array(original.prefix(entries.count))
+        }
+    }
+
+    public var canRestoreMusic: Bool {
+        entries.indices.contains(index) && entries.count == original.count &&
+            Set(original).count == original.count && entries.allSatisfy { $0.kind == .music }
     }
 
     public var upNextLabel: String { "Up next · \(upcoming.count)" }

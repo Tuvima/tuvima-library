@@ -397,6 +397,9 @@ internal class OfflineStore(val root: File) {
             kind = OfflineKind.fromWire(json.readString("kind")),
             workId = json.readString("work_id"),
             trackGainDb = json.optDouble("track_gain").takeIf { it.isFinite() },
+            lyricsText = json.readString("lyrics_text"),
+            deliveryFormat = json.readString("delivery_format"),
+            sourceHash = json.readString("source_hash"),
             albumGainDb = json.optDouble("album_gain").takeIf { it.isFinite() },
             chapters = json.optJSONArray("chapters")?.let { list ->
                 List(list.length()) { list.optJSONObject(it) }.mapNotNull { row ->
@@ -535,6 +538,9 @@ internal class OfflineStore(val root: File) {
         .putOpt("work_id", record.workId)
         .put("track_gain", record.trackGainDb)
         .put("album_gain", record.albumGainDb)
+        .put("lyrics_text", record.lyricsText)
+        .put("delivery_format", record.deliveryFormat)
+        .put("source_hash", record.sourceHash)
         .put("chapters", JSONArray().also { array ->
             record.chapters.forEach {
                 array.put(JSONObject().put("index", it.index).put("title", it.title)

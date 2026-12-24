@@ -25,6 +25,8 @@ data class PlayQueueRequest(
     val startIndex: Int = 0,
     val shuffle: Boolean = false,
     val sourceName: String? = null,
+    val resumeMs: Long = 0,
+    val savedPositions: List<Int>? = null,
 )
 
 object PlayQueue {
@@ -62,6 +64,8 @@ object PlayQueue {
         }
         val json = JSONObject().put(F_TRACKS, tracks).put(F_START, request.startIndex).put(F_SHUFFLE, request.shuffle)
         request.sourceName?.let { json.put(F_SOURCE, it) }
+        if (request.resumeMs > 0) json.put("resume", request.resumeMs)
+        request.savedPositions?.let { json.put("order", JSONArray(it)) }
         return json.toString()
     }
 
@@ -84,7 +88,14 @@ object PlayQueue {
                     workId = item.optionalString(F_WORK),
                 )
             }
-            PlayQueueRequest(tracks, json.optInt(F_START, 0).coerceIn(0, (tracks.size - 1).coerceAtLeast(0)), json.optBoolean(F_SHUFFLE), json.optionalString(F_SOURCE))
+            val positions = json.optJSONArray("order")?.let { order ->
+                if (order.length() != tracks.size) return null
+                List(order.length()) { order.getInt(it) }.also {
+                    if (it.any { n -> n < 0 } || it.distinct().size != it.size) return null
+                }
+            }
+            PlayQueueRequest(tracks, json.optInt(F_START, 0).coerceIn(0, (tracks.size - 1).coerceAtLeast(0)),
+                json.optBoolean(F_SHUFFLE), json.optionalString(F_SOURCE), json.optLong("resume", 0).coerceAtLeast(0), positions)
         } catch (error: org.json.JSONException) {
             null
         }

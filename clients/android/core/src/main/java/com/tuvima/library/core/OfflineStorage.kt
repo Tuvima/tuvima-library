@@ -55,7 +55,7 @@ object OfflineStorageLogic {
         val balanced = if (entityType.contains("audiobook", ignoreCase = true)) 150L * MB else 8L * MB
         return when (audioProfile) {
             OfflineLogic.QUALITY_SMALL -> balanced * 2 / 3
-            OfflineLogic.QUALITY_LOSSLESS -> balanced * 8
+            OfflineLogic.QUALITY_ORIGINAL, OfflineLogic.QUALITY_LOSSLESS -> balanced * 8
             else -> balanced
         }
     }

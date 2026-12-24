@@ -127,17 +127,19 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
         val ready = variant
         if (ready == null) {
             if (manifest.offlineVariants.any { it.status == "ready" && it.profileKey == current.profileKey } &&
-                current.profileKey in listOf(OfflineLogic.QUALITY_LOSSLESS, OfflineLogic.QUALITY_SMALL)) {
+                current.profileKey in listOf(OfflineLogic.QUALITY_ORIGINAL, OfflineLogic.QUALITY_LOSSLESS, OfflineLogic.QUALITY_SMALL)) {
                 return fail(store, assetId, "This server returned a different format. Update the server or choose Balanced.")
             }
             if (runAttemptCount >= MAX_WAIT_ATTEMPTS) {
-                return fail(store, assetId, "The Engine did not finish preparing the offline copy.")
+                return fail(store, assetId, if (current.profileKey == OfflineLogic.QUALITY_ORIGINAL)
+                    "No compatible original is ready. Choose Balanced or FLAC." else "The Engine did not finish preparing the offline copy.")
             }
             store.update(assetId) { it.copy(state = DownloadState.Queued, error = "The Engine is still preparing this copy.") }
             return Result.retry()
         }
 
         val extension = when (current.profileKey) {
+            OfflineLogic.QUALITY_ORIGINAL -> requireNotNull(ready.container)
             OfflineLogic.QUALITY_LOSSLESS -> "flac"
             OfflineLogic.QUALITY_AUDIO, OfflineLogic.QUALITY_SMALL -> "m4a"
             else -> "mp4"
@@ -208,6 +210,12 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
                     (chapter.endSeconds?.let { it.isFinite() && it > chapter.startSeconds } ?: true)
             }
         } else emptyList()
+        val words = if (matches && OfflineLogic.audioChoices.any { it.key == current.profileKey }) {
+            tryOrNull {
+                val track = com.tuvima.library.core.LyricsFollow.pickTrack(client.lyricsTracks(assetId))
+                track?.let { client.textTrackText(assetId, it.id) }?.takeIf { it.toByteArray().size <= 131072 }
+            }
+        } else null
         val captions = if (matches && current.profileKey == OfflineLogic.QUALITY_MOBILE) {
             OfflineSubtitles.candidates(manifest.subtitleTracks).mapNotNull { track ->
                 val url = track.deliveryUrl ?: return@mapNotNull null
@@ -221,6 +229,9 @@ class OfflineDownloadWorker(context: Context, parameters: WorkerParameters) : Co
             if (it.state != DownloadState.Downloading || it.variantId != ready.id || it.queuedAtMs != start.queuedAtMs) return@update it
             it.copy(
                 chapters = chapters,
+                lyricsText = words,
+                sourceHash = ready.sourceHash,
+                deliveryFormat = listOfNotNull(ready.container, ready.audioCodec).distinct().joinToString(" · ").uppercase().ifBlank { null },
                 trackGainDb = manifest.trackGainDb.takeIf { matches },
                 albumGainDb = manifest.albumGainDb.takeIf { matches },
                 subtitles = store.saveSubtitles(it, captions, app.storageCapBytes()),

@@ -366,7 +366,7 @@ public enum OfflineBatchLogic {
             let balanced = (entityType.lowercased().contains("audiobook") ? 150 : 8) * megabyte
             switch audioProfile {
             case "audio-small": return balanced * 2 / 3
-            case "audio-lossless": return balanced * 8
+            case "audio-original", "audio-lossless": return balanced * 8
             default: return balanced
             }
         }

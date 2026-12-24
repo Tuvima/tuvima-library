@@ -369,6 +369,7 @@ private fun DownloadRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (record.isComplete) record.deliveryFormat?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Text(DownloadsPageLogic.statusLine(record, nowMs, wifiOnly), style = MaterialTheme.typography.bodySmall)
                 if (!record.isComplete) {
                     val fraction = record.fraction()

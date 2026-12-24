@@ -48,6 +48,7 @@
     { "name": "tv-adaptive-hls", "resolution": "adaptive", "codec": "h264", "audio_codec": "aac", "container": "hls", "bitrate": "adaptive", "size_guidance": "Source-aware HLS ladder for compatible native players" },
     { "name": "audio-small", "resolution": "audio", "codec": "none", "audio_codec": "aac", "container": "m4a", "bitrate": "64k", "size_guidance": "About 29 MB an hour" },
     { "name": "audio-lossless", "resolution": "audio", "codec": "none", "audio_codec": "flac", "container": "flac", "bitrate": "variable", "size_guidance": "FLAC, size varies with source" },
+    { "name": "audio-original", "resolution": "audio", "codec": "none", "audio_codec": "source", "container": "source", "bitrate": "variable", "size_guidance": "Original MP3, FLAC, AAC in M4A or PCM WAV" },
     { "name": "audio-mobile", "resolution": "audio", "codec": "none", "audio_codec": "aac", "container": "m4a", "bitrate": "96k", "size_guidance": "Lower bitrate audiobook/music option" }
   ]
 }

@@ -3,11 +3,20 @@ import TuvimaCore
 
 /// Listen: Songs, Albums, Artists, Audiobooks, Playlists and Favorites, as chips that wrap rather than scroll.
 struct ListenView: View {
+    @EnvironmentObject private var playback: PlaybackCoordinator
     @State private var tab = ListenTab.songs
 
     var body: some View {
         VStack(spacing: 0) {
             WrappingChips(items: ListenTab.allCases, selected: tab, label: \.rawValue) { tab = $0 }
+            if tab == .songs {
+                HStack {
+                    Button("Resume music") { Task { await playback.transferMusic(local: true) } }
+                    Spacer()
+                    Button("From Library") { Task { await playback.transferMusic() } }
+                }.frame(minHeight: 44).padding(.horizontal)
+                if let message = playback.queueNotice { Text(message).font(.caption) }
+            }
             pane.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

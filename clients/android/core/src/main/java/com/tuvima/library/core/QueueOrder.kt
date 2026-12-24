@@ -56,6 +56,7 @@ object QueueShuffle {
     /** Carry source positions even if the exact same track object appears more than once. */
     fun arrangedWithPositions(request: PlayQueueRequest, random: Random): Pair<PlayQueueRequest, List<Int>> {
         val indices = request.tracks.indices
+        request.savedPositions?.takeIf { it.size == request.tracks.size }?.let { return request to it }
         if (!request.shuffle || request.tracks.size < 2) return request to indices.toList()
         val start = request.startIndex.coerceIn(indices)
         val positions = listOf(start) + indices.filter { it != start }.shuffled(random)

@@ -168,6 +168,20 @@ final class PlayerRulesTests: XCTestCase {
         XCTAssertEqual(queue.entries, items)
     }
 
+    func testMusicQueueRestoresShuffledOccurrencesAndRefusesBooks() throws {
+        let repeated = entry(.music)
+        let entries = [entry(.music), repeated, entry(.music), repeated] + (4..<1001).map { entry(.music, title: "\($0)") }
+        var queue = PlayQueue(entries)
+        queue.setShuffle(true)
+        var restored = try JSONDecoder().decode(PlayQueue.self, from: JSONEncoder().encode(queue))
+        XCTAssertEqual(restored, queue)
+        XCTAssertTrue(restored.canRestoreMusic)
+        restored.setShuffle(false)
+        XCTAssertEqual(restored.entries, entries)
+        XCTAssertFalse(PlayQueue([entry(.audiobook)]).canRestoreMusic)
+        XCTAssertFalse(PlayQueue().canRestoreMusic)
+    }
+
     func testAShuffledStartKeepsTheWholeLongList() {
         var random = Counter()
         let items = (0..<1001).map { entry(.music, title: "\($0)") }

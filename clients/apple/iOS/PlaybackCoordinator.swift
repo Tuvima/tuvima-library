@@ -161,6 +161,71 @@ final class PlaybackCoordinator: ObservableObject {
         }
     }
 
+    @Published var queueNotice: String?
+    private var resumePoint: (generation: Int, seconds: Double)?
+    private let musicWrites = DispatchQueue(label: "com.tuvima.library.music-checkpoint")
+    private struct MusicCheckpoint: Codable, Sendable {
+        let queue: PlayQueue
+        let seconds: Double
+        let origin: String
+        let profile: UUID
+    }
+
+    private func musicFile(_ id: UUID) -> URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("music-\(id.uuidString).json")
+    }
+
+    func rememberMusic() {
+        guard recordable != nil, current?.kind == .music, playQueue.canRestoreMusic,
+              let owner = profileID, let url = musicFile(owner), let api else { return }
+        let seconds = player.currentTime().seconds
+        guard seconds.isFinite else { return }
+        let snapshot = MusicCheckpoint(queue: playQueue, seconds: max(0, seconds), origin: api.origin.absoluteString, profile: owner)
+        musicWrites.async {
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try JSONEncoder().encode(snapshot).write(to: url, options: [.atomic, .completeFileProtectionUnlessOpen])
+            } catch { return }
+        }
+    }
+
+    func transferMusic(send: Bool = false, local: Bool = false) async {
+        guard let api, let owner = await api.profileBinding, self.api === api else { return }
+        let wanted = generation
+        do {
+            if send {
+                guard profileID == owner.profileID else { throw TuvimaClientError.profileChanged }
+                let queue = playQueue, seconds = clock.position
+                try await ProfileScope.$bound.withValue(owner) { try await api.shareMusicQueue(queue, seconds: seconds) }
+                if generation == wanted { queueNotice = "Queue saved to Library." }
+                return
+            }
+            let restored: (PlayQueue, Double)
+            if local {
+                guard let file = musicFile(owner.profileID) else { return }
+                let data: Data = try await withCheckedThrowingContinuation { reply in
+                    musicWrites.async { reply.resume(with: Result { try Data(contentsOf: file) }) }
+                }
+                let saved = try JSONDecoder().decode(MusicCheckpoint.self, from: data)
+                guard saved.origin == api.origin.absoluteString, saved.profile == owner.profileID,
+                      saved.queue.canRestoreMusic, saved.seconds.isFinite else { throw TuvimaClientError.noPlayableDelivery }
+                restored = (saved.queue, max(0, saved.seconds))
+            } else {
+                restored = try await ProfileScope.$bound.withValue(owner) { try await api.receiveMusicQueue() }
+            }
+            guard await api.profileBinding == owner, self.api === api, generation == wanted else { return }
+            queueNotice = nil
+            start(restored.0, source: local ? "This phone" : "Library queue", preferLocal: true, unresolved: [])
+            resumePoint = (generation, restored.1)
+        } catch {
+            if generation == wanted {
+                queueNotice = local ? "No saved music on this phone for this profile." :
+                    (send ? "Could not save the queue. Check your connection, permissions and latest queue." : "No playable Library music queue was available.")
+            }
+        }
+    }
+
     // MARK: Starting
 
     /// Plays an asset. With `preferLocal`, a finished download on this device plays from its file (no connection
@@ -313,7 +378,9 @@ final class PlaybackCoordinator: ObservableObject {
             try activateAudioSession(for: entry.kind)
             guard wanted == generation else { return }
             install(item)
-            let start = startSeconds(entry, manifest: answer, isLocal: file != nil, record: record)
+            let start = resumePoint?.generation == wanted ? (resumePoint?.seconds ?? 0)
+                : startSeconds(entry, manifest: answer, isLocal: file != nil, record: record)
+            resumePoint = nil
             if start > 0 { await player.seek(to: Self.time(start), toleranceBefore: .zero, toleranceAfter: .zero) }
             guard wanted == generation else { return }
             clock.position = start
@@ -640,12 +707,14 @@ final class PlaybackCoordinator: ObservableObject {
     /// watched (the person moved on from the end card). Without `tellServer` only a download's place is kept: after a
     /// sign-out or profile switch a heartbeat would land on the wrong person.
     func leaveCurrentItem(finished: Bool = false, tellServer: Bool = true) {
+        if tellServer && !ended { rememberMusic() }
         if !ended { report(finished: finished, leaving: true, tellServer: tellServer) }
         recordable = nil
     }
 
     /// On pause: a download keeps its place and asks for a sync; a stream tells the Engine.
     func persistPosition() {
+        rememberMusic()
         // At the very end the finished report follows; a "paused here" sent beside it could overtake it.
         guard !ended, knownDuration.map({ player.currentTime().seconds < $0 - 0.5 }) ?? true else { return }
         report(finished: false)
@@ -773,6 +842,7 @@ final class PlaybackCoordinator: ObservableObject {
                 guard let self, !Task.isCancelled else { return }
                 seconds += 1
                 if self.isPlaying, let recordable = self.recordable {
+                    if seconds % 10 == 0 { self.rememberMusic() }
                     if recordable.isLocal && seconds % 10 == 0 {
                         self.offline?.recordProgress(
                             assetID: recordable.assetID, position: self.player.currentTime().seconds, duration: self.knownDuration

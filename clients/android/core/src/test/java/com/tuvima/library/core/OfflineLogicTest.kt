@@ -15,6 +15,10 @@ class OfflineLogicTest {
         assertNull(OfflineLogic.chooseReadyVariant(copies, "audio-lossless", "old"))
         assertNull(OfflineLogic.chooseReadyVariant(copies, "audio-small", null))
         assertEquals(valid, OfflineLogic.chooseReadyVariant(copies, "audio-lossless", null))
+        val original = valid.copy(profileKey = "audio-original")
+        assertEquals(original, OfflineLogic.chooseReadyVariant(listOf(original), "audio-original", null))
+        assertNull(OfflineLogic.chooseReadyVariant(listOf(original.copy(container = "mp3")), "audio-original", null))
+        assertNull(OfflineLogic.chooseReadyVariant(copies, "audio-original", valid.id))
     }
 
     @Test fun audioDownloadProfiles() {

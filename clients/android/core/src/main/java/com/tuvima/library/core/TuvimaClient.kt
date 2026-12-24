@@ -321,6 +321,7 @@ class TuvimaClient(
                     fileSizeBytes = variant.optLong("fileSizeBytes").takeIf { it > 0 },
                     profileKey = variant.optionalString("profileKey"),
                     container = variant.optionalString("container"),
+                    sourceHash = variant.optionalString("sourceHash"),
                     audioCodec = variant.optionalString("audioCodec"),
                     expiresAtMs = OfflineLogic.parseIsoMillis(variant.optionalString("expiresAt")),
                 )

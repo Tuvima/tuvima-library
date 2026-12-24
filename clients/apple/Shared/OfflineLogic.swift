@@ -37,6 +37,7 @@ public enum OfflineLogic {
         QualityChoice(key: qualityAudio, label: "Balanced · about 43 MB/hour"),
         QualityChoice(key: "audio-small", label: "Small · about 29 MB/hour"),
         QualityChoice(key: "audio-lossless", label: "Lossless FLAC · size varies"),
+        QualityChoice(key: "audio-original", label: "Original · compatible files only"),
     ]
 
     public static func audioProfile(_ key: String?) -> String {
@@ -48,6 +49,7 @@ public enum OfflineLogic {
         QualityChoice(key: qualityAudio, label: "Audio (96 kbps)"),
         QualityChoice(key: "audio-small", label: "Small (64 kbps)"),
         QualityChoice(key: "audio-lossless", label: "FLAC"),
+        QualityChoice(key: "audio-original", label: "Original"),
     ]
 
     // MARK: Storage cap
@@ -397,6 +399,12 @@ public enum OfflineLogic {
         let ready = variants.filter { variant in
             guard variant.status == "ready" else { return false }
             switch profileKey {
+            case "audio-original":
+                guard variant.profileKey == profileKey, let container = variant.container, let codec = variant.audioCodec else { return false }
+                switch (container, codec) {
+                case ("mp3", "mp3"), ("flac", "flac"), ("wav", "pcm_s16le"), ("aac", "aac"), ("m4a", "aac"): return true
+                default: return false
+                }
             case "audio-lossless":
                 return variant.profileKey == profileKey && variant.container == "flac" && variant.audioCodec == "flac"
             case "audio-small":

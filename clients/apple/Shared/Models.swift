@@ -343,6 +343,7 @@ public struct PlaybackResume: Decodable, Sendable {
 }
 
 public struct OfflineVariant: Decodable, Sendable {
+    public var sourceHash: String?
     public var container: String?
     public var audioCodec: String?
     public let id: UUID

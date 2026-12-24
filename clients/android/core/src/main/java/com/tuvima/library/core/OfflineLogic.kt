@@ -64,6 +64,9 @@ data class DownloadRecord(
     val chapters: List<Chapter> = emptyList(),
     val trackGainDb: Double? = null,
     val albumGainDb: Double? = null,
+    val lyricsText: String? = null,
+    val deliveryFormat: String? = null,
+    val sourceHash: String? = null,
     val subtitles: List<OfflineSubtitle> = emptyList(),
 ) {
     val isComplete: Boolean get() = state == DownloadState.Complete
@@ -206,11 +209,13 @@ object OfflineLogic {
     private const val HOUR_MS = 60L * 60L * 1000L
 
     const val QUALITY_SMALL = "audio-small"
+    const val QUALITY_ORIGINAL = "audio-original"
     const val QUALITY_LOSSLESS = "audio-lossless"
     val audioChoices = listOf(
         QualityChoice(QUALITY_AUDIO, "Balanced · about 43 MB/hour"),
         QualityChoice(QUALITY_SMALL, "Small · about 29 MB/hour"),
         QualityChoice(QUALITY_LOSSLESS, "Lossless FLAC · size varies"),
+        QualityChoice(QUALITY_ORIGINAL, "Original · compatible files only"),
     )
 
     fun audioProfile(key: String?): String = audioChoices.firstOrNull { it.key == key }?.key ?: QUALITY_AUDIO
@@ -220,6 +225,7 @@ object OfflineLogic {
         QualityChoice(QUALITY_AUDIO, "Audio (96 kbps)"),
         QualityChoice(QUALITY_SMALL, "Small (64 kbps)"),
         QualityChoice(QUALITY_LOSSLESS, "FLAC"),
+        QualityChoice(QUALITY_ORIGINAL, "Original"),
     )
 
     // ---- Storage cap ----
@@ -486,6 +492,12 @@ object OfflineLogic {
     fun chooseReadyVariant(variants: List<OfflineVariant>, profileKey: String, knownVariantId: String?): OfflineVariant? {
         val ready = variants.filter {
             it.status == "ready" && when (profileKey) {
+                QUALITY_ORIGINAL -> it.profileKey == profileKey && when (it.container) {
+                    "mp3", "flac" -> it.audioCodec == it.container
+                    "wav" -> it.audioCodec == "pcm_s16le"
+                    "aac", "m4a" -> it.audioCodec == "aac"
+                    else -> false
+                }
                 QUALITY_LOSSLESS -> it.profileKey == profileKey && it.container == "flac" && it.audioCodec == "flac"
                 QUALITY_SMALL -> it.profileKey == profileKey && it.container == "m4a" && it.audioCodec == "aac"
                 else -> true

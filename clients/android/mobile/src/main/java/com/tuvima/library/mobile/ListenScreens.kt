@@ -75,6 +75,7 @@ internal fun ListenScreen(
     var tab by remember { mutableStateOf(ListenTab.Songs) }
     Column(Modifier.fillMaxSize()) {
         TabChipRows(ListenLogic.tabs(), tab, { it.label }, { tab = it }, perRow = 3)
+        if (tab == ListenTab.Songs) MusicResumeBar(client)
         when (tab) {
             ListenTab.Songs -> SongsPane(client, play, artist = null)
             ListenTab.Albums -> AlbumsPane(client, openCard)

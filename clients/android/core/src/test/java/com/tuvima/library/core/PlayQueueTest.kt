@@ -7,6 +7,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayQueueTest {
+    @Test
+    fun checkpointPreservesShuffledOccurrencesAndPosition() {
+        val list = tracks(1000) + track(1)
+        val order = list.indices.reversed().toList()
+        val original = PlayQueueRequest(list, 1000, true, "Album", 12345, order)
+        val restored = requireNotNull(PlayQueue.fromJson(PlayQueue.toJson(original)))
+        assertEquals(original, restored)
+        assertEquals(restored to order, QueueShuffle.arrangedWithPositions(restored, kotlin.random.Random(5)))
+        assertNull(PlayQueue.fromJson(PlayQueue.toJson(original.copy(savedPositions = listOf(0)))))
+    }
+
     private fun track(n: Int) = QueueTrack("asset-$n", "Song $n", artist = "Maya Ellis", album = "Northern Lights", artworkUrl = "/art/$n")
 
     private fun tracks(count: Int) = (1..count).map(::track)

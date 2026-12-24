@@ -198,7 +198,8 @@ public sealed class EncodeQueueService : BackgroundService
 
     private async Task RunClaimedJobAsync(LeasedEncodeJob job, CancellationToken leaseLost, CancellationToken ct)
     {
-        if (!_ffmpeg.IsAvailable)
+        var original = EncodeProfiles.Normalize(job.ProfileKey) == "audio-original";
+        if (!original && !_ffmpeg.IsAvailable)
         {
             await _state.FailEncodeJobAsync(job.Id, "FFmpeg is not available on this Engine.", ct, _leaseOwner);
             return;
@@ -211,12 +212,16 @@ public sealed class EncodeQueueService : BackgroundService
             return;
         }
 
+        var probe = await LoadProbeAsync(asset.Id, asset.ContentHash, asset.FilePathRoot, ct);
+        if (original && !SupportsOriginal(asset.FilePathRoot, probe))
+        {
+            await _state.FailEncodeJobAsync(job.Id, "This source cannot be played unchanged on both phones. Choose Balanced or FLAC.", ct, _leaseOwner);
+            return;
+        }
         var outputPath = BuildOutputPath(job, asset.FilePathRoot);
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-
-        var probe = await LoadProbeAsync(asset.Id, asset.ContentHash, asset.FilePathRoot, ct);
-        var languages = await _languages.ForAsync(job.AssetId, job.OwnerProfileId, ct);
-        var args = BuildArguments(asset.FilePathRoot, outputPath, job.ProfileKey, probe, languages: languages);
+        var args = original ? string.Empty : BuildArguments(asset.FilePathRoot, outputPath, job.ProfileKey, probe,
+            languages: await _languages.ForAsync(job.AssetId, job.OwnerProfileId, ct));
         _logger.LogInformation("Starting encode job {JobId} for asset {AssetId} with profile {ProfileKey}", job.Id, job.AssetId, job.ProfileKey);
 
         // Stop in Playing now cancels this one job; it goes back to "cancelled" and can be requested again (playing-now spec WP1, D8).
@@ -244,15 +249,27 @@ public sealed class EncodeQueueService : BackgroundService
                 tracked.Heaviness = null;
             }
 
-            var result = await _ffmpeg.RunAsync(args, stopSource.Token);
+            string? failure = null;
+            if (original)
+            {
+                await CopyOriginalAsync(asset.FilePathRoot, outputPath, stopSource.Token);
+            }
+            else
+            {
+                var result = await _ffmpeg.RunAsync(args, stopSource.Token);
+                if (result.ExitCode != 0)
+                {
+                    failure = string.IsNullOrWhiteSpace(result.Error) ? "FFmpeg failed." : result.Error;
+                }
+            }
             if (leaseLost.IsCancellationRequested)
             {
                 throw new OperationCanceledException(leaseLost);
             }
 
-            if (result.ExitCode != 0 || !File.Exists(outputPath))
+            if (failure is not null || !File.Exists(outputPath))
             {
-                await _state.FailEncodeJobAsync(job.Id, string.IsNullOrWhiteSpace(result.Error) ? "FFmpeg failed." : result.Error, ct, _leaseOwner);
+                await _state.FailEncodeJobAsync(job.Id, failure ?? "No output was produced.", ct, _leaseOwner);
                 DeleteJobFolder(job, outputPath);
                 NoteFailure();
                 return;
@@ -260,7 +277,9 @@ public sealed class EncodeQueueService : BackgroundService
 
             Interlocked.Exchange(ref _failuresInARow, 0);
 
-            var metadata = MetadataFor(job.ProfileKey, outputPath);
+            var metadata = original
+                ? new EncodeOutputMetadata("Original audio", Path.GetExtension(outputPath)[1..], null, probe!.AudioCodec, null, null, probe.AudioBitrate)
+                : MetadataFor(job.ProfileKey, outputPath);
             var completed = await _state.CompleteEncodeJobAsync(
                 job,
                 outputPath,
@@ -371,6 +390,7 @@ public sealed class EncodeQueueService : BackgroundService
         "audio-mobile" => "Audio",
         "audio-small" => "Small audio",
         "audio-lossless" => "Lossless audio",
+        "audio-original" => "Original audio",
         "tv-adaptive-hls" => "TV",
         _ => profileKey,
     };
@@ -392,12 +412,30 @@ public sealed class EncodeQueueService : BackgroundService
     }
 
     private static bool IsAudioProfile(string key) =>
-        EncodeProfiles.Normalize(key) is "audio-mobile" or "audio-small" or "audio-lossless";
+        EncodeProfiles.Normalize(key) is "audio-mobile" or "audio-small" or "audio-lossless" or "audio-original";
+
+    internal static bool SupportsOriginal(string path, MediaProbeResult? facts) =>
+        facts is { VideoCodec: null, Channels: 1 or 2 } &&
+        (Path.GetExtension(path).ToLowerInvariant(), facts.AudioCodec) is
+            (".mp3", "mp3") or (".flac", "flac") or (".aac", "aac") or (".m4a", "aac") or (".wav", "pcm_s16le");
+
+    internal static async Task CopyOriginalAsync(string source, string destination, CancellationToken ct)
+    {
+        await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
+        await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true);
+        var length = input.Length;
+        await input.CopyToAsync(output, ct);
+        if (length == 0 || output.Length != length || input.Length != length)
+        {
+            throw new IOException("Source changed while preparing the original.");
+        }
+    }
 
     private string BuildOutputPath(LeasedEncodeJob job, string sourcePath)
     {
         var profile = SanitizeSegment(job.ProfileKey);
-        var extension = EncodeProfiles.Normalize(job.ProfileKey) == "audio-lossless" ? ".flac"
+        var extension = EncodeProfiles.Normalize(job.ProfileKey) == "audio-original" ? Path.GetExtension(sourcePath).ToLowerInvariant()
+            : EncodeProfiles.Normalize(job.ProfileKey) == "audio-lossless" ? ".flac"
             : IsAudioProfile(job.ProfileKey) ? ".m4a"
             : job.ProfileKey.Equals("tv-adaptive-hls", StringComparison.OrdinalIgnoreCase)
                 ? ".m3u8"
