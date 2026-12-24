@@ -85,7 +85,7 @@ internal sealed class PrivateWorldService(IDatabaseConnection database)
                                                  let label = WorldConnections.Describe(a, b, new(Guid.Empty, relation, Guid.Empty, relation == Relation.Crew ? "crew" : null))
                                                  where label != null
                                                  group (a, b) by (relation, label.Value.Item1) into pairs
-                                                 select new WorldRule(pairs.Key.relation.ToString(), pairs.Key.relation == Relation.Crew ? "Crew member of" : pairs.Key.Item2,
+                                                 select new WorldRule(pairs.Key.relation.ToString(), pairs.Key.Item2,
                                                      pairs.Select(x => x.a.Type!).Distinct().ToArray(), pairs.Select(x => x.b.Type!).Distinct().ToArray())).ToArray();
 
     // Decode only bounded user-supplied stills. Persist one metadata-free 2x thumbnail for a 48px slot.

@@ -317,7 +317,9 @@
         if (titleId != TitleId) return;
         _ = InvokeAsync(async () =>
         {
-            _view = await Api.ReadWorldAsync(TitleId);
+            _view = await Api.ReadWorldAsync(_open ? _asset : TitleId);
+            if (_view == null) Close();
+            else All();
             StateHasChanged();
         });
     }
@@ -327,10 +329,16 @@
     }
     private async Task Open()
     {
+        if (_busy) return;
         Reset();
-        _view=null;
-        _open=true;
-        await SelectSource(TitleId);
+        _busy = true;
+        try
+        {
+            // Keep the trigger mounted while revalidating so Escape can return focus.
+            await SelectSource(TitleId);
+            _open = true;
+        }
+        finally { _busy = false; }
     }
     private async Task SelectSource(Guid id)
     {
@@ -367,6 +375,7 @@
         var p = People.FirstOrDefault(x => x.From.ToString() == selected);
         _personId = p?.From;
         _name = p?.Name;
+        _picture=null;
         _subject=p?.Type??(_relation=="Merge"?"":DefaultSubject);
         if (_relation=="Merge" || _craftId!=null && _craftId==_personId) ChooseCraft(null);
     }

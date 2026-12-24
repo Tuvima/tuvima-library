@@ -139,6 +139,8 @@ internal sealed class WorldConnections
             ("events", Relation.TakesPlace, "places" or "objects") => ("Takes place at", "Event"),
             ("characters", Relation.Parent, "characters") => ("Parent of", "Child of"),
             ("characters", Relation.Sibling, "characters") => ("Sibling", "Sibling"),
+            ("characters", Relation.Crew, _) when WorldVocabulary.Sample.CanHaveCrew(b) && fact.Role == "crew"
+                => ("Crew member of", "Crew"),
             ("characters", Relation.Crew, _) when WorldVocabulary.Sample.CanHaveCrew(b) &&
                 fact.Role is "executive_officer" or "chief_engineer" or "crew" or "captain"
                 => (fact.Role.Replace('_', ' ') + " aboard", "Crew · " + fact.Role.Replace('_', ' ')),
