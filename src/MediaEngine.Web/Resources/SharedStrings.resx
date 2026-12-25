@@ -19317,6 +19317,7 @@
   <data name="ReadingSync_FindAudio" xml:space="preserve"><value>Find this page in the audiobook</value></data>
   <data name="ReadingSync_CheckingPassage" xml:space="preserve"><value>Checking this passage…</value></data>
   <data name="ReadingSync_NoPassage" xml:space="preserve"><value>No verified passage here yet. Try again later.</value></data>
+  <data name="ReadingSync_Earlier" xml:space="preserve"><value>Earlier passage · Preview {0}</value></data>
   <data name="ReadingSync_Read" xml:space="preserve"><value>Continue reading · Preview {0}</value></data>
   <data name="ReadingSync_Open" xml:space="preserve"><value>Open passage from {0}</value></data>
   <data name="ReadingSync_Listen" xml:space="preserve"><value>Continue listening · {0} · {1}</value></data>

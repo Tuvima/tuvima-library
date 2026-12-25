@@ -16,11 +16,11 @@
 {
     <div class="reading-preview">
         <AppButton FullWidth="true" ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Primary" Disabled="_busy" OnClick="@(() => PreviewAsync(match))">
-            @L["ReadingSync_Read", PlaybackSeekRail.Time(match.Anchor.StartMs / 1000d)]
+            @L[match.Anchor.EndMs <= Position * 1000 ? "ReadingSync_Earlier" : "ReadingSync_Read", PlaybackSeekRail.Time(match.Anchor.StartMs / 1000d)]
         </AppButton>
     </div>
 }
-@if (_book is not null && _displayed?.Anchor.IsSentence != true && _checkedSecond != (long)Position && !(_player?.CreateSnapshot() ?? Snapshot).IsPlaying)
+@if (_book is not null && !HasCurrentSentence && _checkedSecond != (long)Position && !(_player?.CreateSnapshot() ?? Snapshot).IsPlaying)
 {
     <div class="reading-preview">
         <AppButton FullWidth="true" ButtonStyle="AppButtonStyle.Outlined" Disabled="_busy" OnClick="FindAsync">
@@ -87,6 +87,8 @@
         });
     }
 
+    private bool HasCurrentSentence => Current is { Anchor.IsSentence: true } match && Position * 1000 < match.Anchor.EndMs;
+
     private async Task FindAsync()
     {
         var shown = _player?.CreateSnapshot() ?? Snapshot;
@@ -97,12 +99,9 @@
         _failed = false;
         try
         {
-            // A sample may start with silence or match only after the pause.
-            // Try one earlier bucket, never move the listener forward.
-            for (var attempt = 0; attempt < 2; attempt++)
+            foreach (var at in ReadingSyncTransfer.ListeningChecks(position, shown.DurationSeconds))
             {
-                var at = position - attempt * 8000;
-                if (at < 0 || _disposed) return;
+                if (_disposed || (position - at > 8000 && Current != null)) break;
                 var ready = await ReadingSyncTransfer.CheckAsync(Api, book, Audio, at, _lifetime.Token);
                 if (_disposed) return;
                 var matches = ready ? await Api.GetReadingSyncMatchesAsync(Audio, _lifetime.Token) : _matches;
@@ -113,7 +112,7 @@
                     Math.Abs(Position * 1000 - position) >= 1000) return;
                 _matches = matches;
                 _miss = Current is null;
-                if (Current is { } found && (found.Anchor.IsSentence || position - found.Anchor.StartMs < 1000)) break;
+                if (HasCurrentSentence || (Current is { } found && position - found.Anchor.StartMs < 1000)) break;
             }
             if (!_miss) _checkedSecond = position / 1000;
         }
