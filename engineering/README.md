@@ -1,6 +1,6 @@
 # Tuvima documentation index
 
-> **Status:** Current · **Last updated:** 2026-12-16 · Maintained by Claude Code: update this file whenever a doc is added, moved, or changes status.
+> **Status:** Current · **Last updated:** 2026-12-25 · Maintained by Claude Code: update this file whenever a doc is added, moved, or changes status.
 
 Every documentation file in the repository, one line each, with its status. Two homes:
 
@@ -13,7 +13,10 @@ Every documentation file in the repository, one line each, with its status. Two 
 
 | Doc | Status |
 |---|---|
-| [Audio reliability and discovery](specs/audio-reliability.md) | In progress |
+| [Audio reliability and discovery](specs/archive/audio-reliability.md) | Built · Physical and listener checks in [shared acceptance](validation/device-and-listening.md) |
+| [Recording fingerprint calibration](specs/audio-calibration.md) | Current |
+| [Concert fingerprint validation](specs/audio-concert-validation.md) | Current |
+| [Shared device and listening acceptance](validation/device-and-listening.md) | Current · Pending physical and listener evidence |
 | [Spec: Settings alignment (one home for every option, no breadcrumb, one save rule, graphics card on Tools, households on one tab, one paired-devices list, one email setup, wording bugs fixed, every Settings page on a phone)](specs/archive/settings-alignment.md) | Built, awaiting your Local checks (v1, built 2026-11-20 in PRs 1220, 1222, 1224, 1225 and the Developer Tools phone PR, docs PR tuvima-docs 188; WP1 to WP8; Local checks L1 to L6 are rows in validation/batch.md) |
 | [Spec: Review mock-ups of 2026-11-18 (Tools capacity, video Artwork, Activity list, group and Continue tiles, shared lookup dialog, home network)](specs/review-mockups-2026-11-18.md) | Built, awaiting your Local checks (v1, Locked 2026-11-18; PRs 1143, 1145, 1146, 1147, 1148, 1149, 1150, 1151; Local checks L1 to L7 in validation/batch.md) |
 | [Tuvima Library — product overview](product/overview.md) | Current |

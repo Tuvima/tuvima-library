@@ -1,6 +1,12 @@
 # Audio reliability and discovery
 
-Status: In progress
+Status: Built
+
+Version: 1 · Last updated: 2026-12-25 · Related docs: [Calibration](../audio-calibration.md) and [concert validation](../audio-concert-validation.md)
+
+Implementation closed 2026-12-25. The [shared acceptance guide](../../validation/device-and-listening.md) covers the remaining physical playback, storage and listener checks. These checks are pending. Closing implementation does not certify a device or enable sound ranking by default.
+
+[Implementation #1713](https://github.com/Tuvima/tuvima-library/pull/1713), [calibration #1718](https://github.com/Tuvima/tuvima-library/pull/1718), [AAC timing #1719](https://github.com/Tuvima/tuvima-library/pull/1719) and [concert validation #1722](https://github.com/Tuvima/tuvima-library/pull/1722) merged. Keep the 0.98 score and 0.10 lead for manual recording review. The [concert report](../audio-concert-validation.md) covers 311 labelled tracks. No fingerprint authorizes a tag write or determines an edition.
 
 ## Product walkthrough
 
@@ -30,7 +36,7 @@ Run `python3 tools/playlist_m3u.py --help` for importing and exporting authorize
 
 Local similarity is optional. Enable `analysis.local_sound` in `config/music-radio.json` for trials with FFmpeg spectral analysis. Turn it off to use tags alone. A trial analyzes at most 30 seconds per track with a 15 second time budget. Check CPU, IO and playback stalls before expanding the pilot.
 
-Run `python3 tools/audio_identity.py FILE` with a local Chromaprint-capable FFmpeg installation to inspect a fingerprint locally. With an authorized application key in `ACOUSTID_CLIENT_KEY`, the explicit `--send-fingerprint-to-acoustid` option sends the fingerprint, duration and key to AcoustID. The [offline calibration](audio-calibration.md) sets a minimum score of 0.98 and a 0.10 lead over the next recording. Inspect candidates manually. No album assignment or tag write follows a match.
+Run `python3 tools/audio_identity.py FILE` with a local Chromaprint-capable FFmpeg installation to inspect a fingerprint locally. With an authorized application key in `ACOUSTID_CLIENT_KEY`, the explicit `--send-fingerprint-to-acoustid` option sends the fingerprint, duration and key to AcoustID. The [offline calibration](../audio-calibration.md) sets a minimum score of 0.98 and a 0.10 lead over the next recording. Inspect candidates manually. No album assignment or tag write follows a match.
 
 ## Using the preview
 
