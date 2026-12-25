@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
+#if DEBUG
 using MediaEngine.Api.DevSupport;
+#endif
 using MediaEngine.Api.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -14,6 +16,7 @@ namespace MediaEngine.Api.Tests;
 /// </summary>
 public sealed class DevelopmentRouteAccessGuardrailTests
 {
+#if DEBUG
     [Fact]
     public void DevelopmentGroup_RequiresAnUnlockedAdministrator_ForEveryAction()
     {
@@ -38,6 +41,8 @@ public sealed class DevelopmentRouteAccessGuardrailTests
             Assert.Equal(AuthPolicies.Administrator, Assert.Single(endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()).Policy);
         });
     }
+
+#endif
 
     [Fact]
     public void DevelopmentActions_AreGroupedOnlyThroughTheAdministratorHelper()

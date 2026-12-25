@@ -1110,4 +1110,16 @@
   <data name="ViewDiscovery_AreaSummary" xml:space="preserve"><value>{0:N0} Fotos und Videos</value></data>
   <data name="ViewDiscovery_NotReady" xml:space="preserve"><value>Warte, bis die Karte geladen ist, und suche erneut.</value></data>
   <data name="ViewDiscovery_TooMany" xml:space="preserve"><value>Verkürze die Suche oder wähle weniger Tags, um die Filter zu speichern.</value></data>
+  <data name="WorldCheck_Unsent" xml:space="preserve"><value>Nichts gesendet. Prüfe Modell und Berechtigungen vor einer neuen Vorschau.</value></data>
+  <data name="WorldCheck_Rejected" xml:space="preserve"><value>Der Server hat die Anfrage abgelehnt. Keine Vorschläge gespeichert.</value></data>
+  <data name="WorldCheck_Invalid" xml:space="preserve"><value>Die Antwort war unvollständig oder ungültig. Keine Vorschläge gespeichert.</value></data>
+  <data name="WorldCheck_Unknown" xml:space="preserve"><value>Zustellung ungewiss. Die Anfrage wird nicht erneut gesendet. Schließe diesen Versuch vor dem nächsten.</value></data>
+  <data name="WorldCheck_Expired" xml:space="preserve"><value>Diese Vorschau ist abgelaufen. Prüfe vor dem Senden die neue Vorschau.</value></data>
+  <data name="WorldCheck_Acknowledge" xml:space="preserve"><value>Versuch schließen</value></data>
+  <data name="WorldCheck_ReviewAgain" xml:space="preserve"><value>Neue Vorschau</value></data>
+  <data name="DraftWorld_Send" xml:space="preserve"><value>Simulation bestätigen</value></data>
+  <data name="DraftWorld_Discard" xml:space="preserve"><value>Entwurf verwerfen</value></data>
+  <data name="DraftWorld_Later" xml:space="preserve"><value>Später entscheiden</value></data>
+  <data name="WorldGuide_Review" xml:space="preserve"><value>Änderungen prüfen</value></data>
+  <data name="WorldGuide_Cancel" xml:space="preserve"><value>Abbrechen</value></data>
 </root>

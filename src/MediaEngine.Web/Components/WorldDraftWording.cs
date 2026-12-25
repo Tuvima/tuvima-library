@@ -14,6 +14,8 @@ internal static class WorldDraftWording
         "Model" => "WorldCheck_Model",
         "Busy" => "WorldCheck_Busy",
         "Unknown" => "WorldCheck_Unknown",
+        "Unsent" => "WorldCheck_Unsent",
+        "Rejected" => "WorldCheck_Rejected",
         "Invalid" => "WorldCheck_Invalid",
         "Expired" => "WorldCheck_Expired",
         _ => "WorldCheck_Check"
