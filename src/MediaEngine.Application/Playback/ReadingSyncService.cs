@@ -25,6 +25,7 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
     // No user activity is persisted in the alignment queue.
     internal sealed record Prediction(SyncPair Pair, long Position, CancellationToken Token)
     {
+        internal volatile bool Released;
         internal TaskCompletionSource<bool> Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
@@ -35,7 +36,7 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
 
     // Avoid materializing the caller's entire catalogue for a disabled or busy worker.
     public bool AcceptingHints => settings.ReadingSyncPredictionEnabled && Ready &&
-        Volatile.Read(ref _hint) == null && Environment.TickCount64 >= Volatile.Read(ref _nextHint);
+        Volatile.Read(ref _hint) == null && Volatile.Read(ref _nextHint) - Environment.TickCount64 <= 8000;
 
     public async Task<bool> PredictAsync(Guid asset, ReadingSyncHint hint, IReadOnlySet<Guid> visible,
         bool inWindow, WorkSignal signals, CancellationToken ct)
@@ -85,6 +86,23 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
         }
         try
         {
+            // A settled page sends one hint. Reserve the single slot through a short
+            // cooldown, but never expose it to a worker waking for unrelated work.
+            var remaining = Volatile.Read(ref _nextHint) - Environment.TickCount64;
+            if (remaining > 0)
+            {
+                if (remaining > 8000)
+                {
+                    return false;
+                }
+                await Task.WhenAny(request.Completed.Task, Task.Delay((int)remaining, lifetime.Token)).ConfigureAwait(false);
+                lifetime.Token.ThrowIfCancellationRequested();
+                if (request.Completed.Task.IsCompleted || !MayPredict(inWindow))
+                {
+                    return false;
+                }
+            }
+            request.Released = true;
             signals.Raise(WorkSignalKeys.ReadingSync);
             return await request.Completed.Task.WaitAsync(lifetime.Token).ConfigureAwait(false);
         }
@@ -98,7 +116,7 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
         }
     }
 
-    internal Prediction? WaitingPrediction => Volatile.Read(ref _hint);
+    internal Prediction? WaitingPrediction => Volatile.Read(ref _hint) is { Released: true } request ? request : null;
 
     internal void EndPrediction(Prediction request, long started, bool success)
     {
@@ -147,7 +165,7 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
 
             if (!Ready || !settings.ReadingSyncPredictionEnabled)
             {
-                WaitingPrediction?.Completed.TrySetResult(false);
+                Volatile.Read(ref _hint)?.Completed.TrySetResult(false);
             }
             signals.Raise(WorkSignalKeys.ReadingSync);
             return true;
