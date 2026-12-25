@@ -134,7 +134,7 @@ internal sealed class WorldDraftSimulation : IWorldDraftSimulation
         var response = JsonSerializer.SerializeToElement(new { version = WorldDraftPacket.Version, work = "work1", continuity = "continuity1", rows = candidates });
         if (binding.Destination == Destination.LocalServer)
         {
-            var local = new LmStudioClient(() => new OfflineReply(binding, response.GetRawText()));
+            var local = new LmStudioClient(() => new OfflineReply(binding, response.GetRawText(), _fixture.Failure));
             var parsed = await local.GenerateAsync("http://127.0.0.1", null, binding.Model, binding.Connection == "Unsloth",
                 WorldDraftPacket.Instruction, delivery.Input, WorldDraftPacket.Schema, () => Task.FromResult(true), ct, DraftContract.MaxOutput);
             return new(parsed, 32, 5);
@@ -148,16 +148,19 @@ internal sealed class WorldDraftSimulation : IWorldDraftSimulation
         return await client.GenerateAsync(delivery.Prepared, "fixture-only", ct);
     }
 
-    private sealed class OfflineReply(DraftBinding binding, string text) : HttpMessageHandler
+    private sealed class OfflineReply(DraftBinding binding, string text, string? failure = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var model = binding.Model;
+            var model = failure == "Unloaded" ? "another-model" : binding.Model;
             var usage = new { input_tokens = 32, output_tokens = 5 };
             object envelope = binding.Destination == Destination.LocalServer ? request.RequestUri!.AbsolutePath switch
             {
                 "/api/v1/models" => new { models = new[] { new { type = "llm", loaded_instances = new[] { new { id = model } } } } },
                 "/v1/models" => new { data = new[] { new { id = model, owned_by = "llamacpp" } } },
+                "/v1/chat/completions" when failure == "MissingChoices" => new { model },
+                "/v1/chat/completions" when failure == "MissingContent" => new { model, choices = new[] { new { finish_reason = "stop", message = new { } } } },
+                "/v1/chat/completions" when failure == "Refused" => new { model, choices = new[] { new { finish_reason = "stop", message = new { refusal = "Denied" } } } },
                 "/v1/chat/completions" => new { model, choices = new[] { new { finish_reason = "stop", message = new { content = text } } } },
                 _ => throw new InvalidOperationException()
             } : binding.Provider switch

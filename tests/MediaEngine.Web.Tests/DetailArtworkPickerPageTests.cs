@@ -50,6 +50,7 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
                 {
                     "Read" => new("Ready", Routes: [], Default: "builtin"),
                     "Preview" => new("Preview", "quote", Default: "builtin", Routes: [], Route: new("LM Studio", "LM Studio", "Lan", "simulated-text"), Statements: ["Iria protects Ember."], Preview: "Synthetic claims", Ceiling: _ceiling, Remaining: 4_720_000),
+                    "Send" when _draftFailure != null => new(_draftFailure == "Unknown" ? "Unknown" : "Failed", "attempt", Reason: _draftFailure),
                     "Send" => new("Review", "draft", Rows: [new(0, "Iria", "individual", "Protects", "Protects", "Ember", "dragon", "Scene one", null, false, [])]),
                     "Accept" => new("Saved", Receipt: Guid.NewGuid()),
                     _ => throw new InvalidOperationException()
@@ -163,6 +164,33 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
     private readonly List<CrewEdit> _worldWrites = [];
 
     private readonly List<WorldDraftCommand> _draftCalls = [];
+    private string? _draftFailure;
+
+    [Theory]
+    [InlineData("Unsent", "Nothing was sent.")]
+    [InlineData("Rejected", "The server declined")]
+    [InlineData("Invalid", "incomplete or invalid")]
+    [InlineData("Unknown", "Delivery is uncertain")]
+    public async Task DraftRecoveryOffersOnlyTheSafeAction(string reason, string message)
+    {
+        _draftFailure = reason;
+        _world = new("1", null, [], Sources: [new(Guid.NewGuid(), "Glass Vale", false)],
+            Rules: [new("Crew", "Crew member of", ["individual"], ["spacecraft"])]);
+        await StartEditingAsync();
+        _editor.WaitForAssertion(() => Assert.Contains("Build world", _editor.Markup, StringComparison.Ordinal));
+        var panel = _editor.FindComponent<PrivateWorldPanel>();
+        void Click(string label) => panel.FindAll("button").Single(b => b.TextContent.Trim() == label).Click();
+        Click("Build world");
+        Click("Draft missing details");
+        Click("Approve simulation");
+        Assert.Contains(message, Assert.Single(panel.FindAll(".draft-panel [role=status]")).TextContent, StringComparison.Ordinal);
+        var actions = panel.FindAll(".draft-panel button").Select(x => x.TextContent.Trim()).ToArray();
+        Assert.Equal(reason == "Unknown", actions.Contains("Close attempt"));
+        Assert.Equal(reason != "Unknown", actions.Contains("New preview"));
+        Assert.DoesNotContain("Approve simulation", actions);
+        Assert.Single(_draftCalls, x => x.Action == "Send");
+        Assert.Empty(_worldWrites);
+    }
 
     [Fact]
     public async Task HistoryKeepsTheCitationAndProviderWithoutTheSourceKey()
@@ -210,7 +238,7 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         Assert.DoesNotContain("Synthetic claims", preview, StringComparison.Ordinal);
         Assert.Contains(summary, preview, StringComparison.Ordinal);
         Assert.DoesNotContain(_draftCalls, x => x.Action == "Send");
-        Click("Approve and simulate");
+        Click("Approve simulation");
         Assert.Equal("quote", Assert.Single(_draftCalls, x => x.Action == "Send").Version);
         Click("Review changes");
         Assert.DoesNotContain(_draftCalls, x => x.Action == "Accept");
