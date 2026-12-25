@@ -1,6 +1,6 @@
-using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Display;
 using MediaEngine.Storage.Playback;
 
@@ -17,7 +17,7 @@ public sealed class StoryMomentReader(AudiobookBookmarkRepository bookmarks, Rea
     {
         var files = allowed.ToLookup(r => r.AssetId);
         string? Kind(Guid id, Guid work) => files[id].FirstOrDefault(r => r.WorkId == work) is { } row
-            ? DisplayMediaRules.NormalizeDisplayKind(row.MediaType) : null;
+            ? MediaTypeClassifier.GetDisplayLabel(row.MediaType) : null;
         var kind = Kind(asset, request.WorkId);
         if (kind is not ("TV" or "Audiobook"))
         {

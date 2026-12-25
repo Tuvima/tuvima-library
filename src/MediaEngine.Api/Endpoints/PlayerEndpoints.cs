@@ -2,7 +2,6 @@ using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Playback;
-using MediaEngine.Application.Display;
 using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Paging;
@@ -56,7 +55,7 @@ public static class PlayerEndpoints
                 var mark = await bookmarks.GetByIdAsync(id, ct);
                 return mark != null && mark.ProfileId == profile && !mark.IsGlobal &&
                     allowed.Any(r => r.AssetId == mark.AssetId && r.WorkId == mark.WorkId &&
-                        DisplayMediaRules.NormalizeDisplayKind(r.MediaType) == kind) ? mark.AssetId : null;
+                        MediaTypeClassifier.GetDisplayLabel(r.MediaType) == kind) ? mark.AssetId : null;
             }
 
             var scene = await Asset(request.Scene, "TV");
