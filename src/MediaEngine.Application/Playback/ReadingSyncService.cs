@@ -1,4 +1,3 @@
-using System.Text.Json;
 using MediaEngine.AI.Configuration;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.Contracts.Ai;
@@ -23,14 +22,16 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
 
     // Only one speculative excerpt can be outstanding across the server.
     // No user activity is persisted in the alignment queue.
-    internal sealed record Prediction(SyncPair Pair, long Position, CancellationToken Token)
+    internal sealed record Prediction(SyncPair Pair, long Position, long? Target, CancellationToken Token)
     {
         internal volatile bool Released;
         internal TaskCompletionSource<bool> Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
+    internal ReadingSyncVisits Visits { get; } = new();
     private Prediction? _hint;
     private long _nextHint;
+    private long _nextIdle;
     private int _speechMs;
 
     // Single writer (the alignment worker). Smooth brief spikes, including
@@ -65,10 +66,18 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
         var pairs = store.PairsFor(asset).Where(p => visible.Contains(p.BookId) && visible.Contains(p.AudioId)).ToArray();
         SyncPair? pair;
         long position;
+        long? target = null;
         if (hint is { PositionMs: >= 0, SpineIndex: null, Word: null })
         {
             pair = pairs.Length == 1 && pairs[0].AudioId == asset ? pairs[0] : null;
             position = hint.PositionMs.Value;
+            if (pair == null || position > long.MaxValue - 8000)
+            {
+                return false;
+            }
+            // The player leaves eight seconds before the projected playhead.
+            target = position + 8000;
+            Visits.Visit(pair, target.Value, Environment.TickCount64);
         }
         else if (hint is { PositionMs: null, SpineIndex: >= 0, Word: >= 0 })
         {
@@ -76,26 +85,36 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
                 .SelectMany(p => Read(asset, p.AudioId)
                     .Where(a => a.SpineIndex == hint.SpineIndex)
                     .Select(a => new ReadingSyncMatchDto(asset, p.AudioId, Guid.Empty, a))).ToArray();
-            if (section.Any(m => m.Anchor.IsSentence && m.Anchor.FirstWord <= hint.Word && m.Anchor.LastWord >= hint.Word)
-                || ReadingSyncHint.Estimate(section, hint.Word.Value) is not { } estimate)
+            var covered = section.FirstOrDefault(m => m.Anchor.IsSentence &&
+                m.Anchor.FirstWord <= hint.Word && m.Anchor.LastWord >= hint.Word);
+            if (covered != null)
+            {
+                if (section.All(m => m.AudioId == covered.AudioId))
+                {
+                    Visits.Visit(pairs.Single(p => p.AudioId == covered.AudioId), covered.Anchor.StartMs, Environment.TickCount64);
+                }
+                return false;
+            }
+            if (ReadingSyncHint.Estimate(section, hint.Word.Value) is not { } estimate)
             {
                 return false;
             }
             pair = pairs.Single(p => p.AudioId == estimate.Audio);
             position = estimate.Position;
+            Visits.Visit(pair, position, Environment.TickCount64);
         }
         else
         {
             return false;
         }
-        if (pair == null || store.Prediction(pair, position) == null)
+        if (pair == null || Candidate(pair, position, target) == null)
         {
             return false;
         }
 
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
         lifetime.CancelAfter(TimeSpan.FromSeconds(25));
-        var request = new Prediction(pair, position, lifetime.Token);
+        var request = new Prediction(pair, position, target, lifetime.Token);
         if (Interlocked.CompareExchange(ref _hint, request, null) != null)
         {
             return false;
@@ -130,6 +149,41 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
         {
             Interlocked.CompareExchange(ref _hint, null, request);
         }
+    }
+
+    internal SyncTask? Candidate(SyncPair pair, long position, long? target)
+    {
+        var task = store.Prediction(pair, position);
+        // Never suppress a page search on the strength of an interpolated time.
+        if (task == null || target == null)
+        {
+            return task;
+        }
+        var at = Math.Min(target.Value, task.DurationMs - 1);
+        return ReadingSyncCoverage.Read(store.Nearby(pair, at))
+            .Any(a => a.IsSentence && a.StartMs <= at && at < a.EndMs) ? null : task;
+    }
+
+    internal bool HintPending => Volatile.Read(ref _hint) != null;
+
+    internal SyncTask? IdleCheck(long now)
+    {
+        if (!MayPredict(true) || HintPending || now < _nextIdle || now < Volatile.Read(ref _nextHint) ||
+            Visits.Take(now) is not { } visit)
+        {
+            return null;
+        }
+        foreach (var offset in new[] { 0, 16000, -16000 })
+        {
+            var target = visit.Center + offset;
+            if (target >= 0 && Candidate(visit.Pair, Math.Max(0, target - 8000), target) is { } job &&
+                target < job.DurationMs)
+            {
+                _nextIdle = now + 60000;
+                return job;
+            }
+        }
+        return null;
     }
 
     internal Prediction? WaitingPrediction => Volatile.Read(ref _hint) is { Released: true } request ? request : null;
@@ -181,6 +235,7 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
 
             if (!Ready || !settings.ReadingSyncPredictionEnabled)
             {
+                Visits.Clear();
                 Volatile.Read(ref _hint)?.Completed.TrySetResult(false);
             }
             signals.Raise(WorkSignalKeys.ReadingSync);
@@ -240,7 +295,7 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
     }
 
     public ReadingSyncAnchorDto[] Read(Guid book, Guid audio) =>
-        store.Results(book, audio).SelectMany(json => JsonSerializer.Deserialize<ReadingSyncAnchorDto[]>(json) ?? []).ToArray();
+        ReadingSyncCoverage.Read(store.Results(book, audio));
 
     public ReadingSyncTargetDto? Target(Guid audio, IReadOnlySet<Guid> visible, long? position)
     {

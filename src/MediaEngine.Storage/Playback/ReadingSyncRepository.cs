@@ -320,6 +320,20 @@ public sealed class ReadingSyncRepository(IDatabaseConnection database)
             """, new { asset }).AsList();
     }
 
+    // A focused check lasts at most 24 seconds. Include one second either
+    // side for the overlap reconciliation tolerance.
+    public IReadOnlyList<string> Nearby(SyncPair pair, long target)
+    {
+        using var db = database.CreateConnection();
+        return db.Query<string>("""
+            SELECT w.result_json FROM reading_sync_windows w
+            JOIN reading_sync_pairs p USING(book_id,audio_id)
+            WHERE w.book_id=@BookId AND w.audio_id=@AudioId AND p.revision=@Revision
+              AND w.start_ms BETWEEN @target-25000 AND @target+1000
+              AND w.result_json IS NOT NULL AND w.result_json <> '[]' ORDER BY w.start_ms
+            """, new { pair.BookId, pair.AudioId, pair.Revision, target }).AsList();
+    }
+
     public IReadOnlyList<string> Results(Guid book, Guid audio)
     {
         using var db = database.CreateConnection();
