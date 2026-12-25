@@ -87,7 +87,8 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
                 sync.RecordSpeechTime(Environment.TickCount64 - started);
             }
             var limit = Math.Min(excerptSeconds * 1000L, job.DurationMs - job.StartMs);
-            var result = JsonSerializer.Serialize(_index.Align(WithinExcerpt(segments, limit), job.StartMs, focused: job.Priority == 0));
+            var result = JsonSerializer.Serialize(_index.Align(WithinExcerpt(segments, limit), job.StartMs,
+                focused: job.Priority == 0, previous: () => ReadingSyncCoverage.Read(store.Nearby(job.Pair, job.StartMs))));
             if (prediction)
             {
                 await store.SavePredictionAsync(job, result, ct).ConfigureAwait(false);

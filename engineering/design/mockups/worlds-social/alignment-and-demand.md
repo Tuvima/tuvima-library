@@ -57,6 +57,10 @@ Search normally uses two overlapping 24-second excerpts under the existing speec
 
 Once a distinctive six-word run establishes a location, exact neighboring words can complete the sentence even when the intervening phrases are too common to locate it independently. A compound word can share a single timing interval. An isolated interior word with zero duration is valid only at a shared boundary between two timed neighbors. Neither case licenses a guess at the sentence edges. Timing beyond the excerpt cannot authorize playback.
 
+**Recovering a sentence.** A misheard name inside a long sentence used to split it into two passages. A focused check now looks for one consistent placement around an independently established six-word run. Sentences of at least 12 words can tolerate two separated interior substitutions with three matching words on either side of each error. The check recognizes common abbreviated titles, simple grouped thousands and a repeated two-word name heard as one word. Repeated joins must agree and cannot mix with arbitrary substitutions. The reader verifies the full printed sentence against its EPUB checksum. The matched time comes from the observed audio edges. This is evidence for a sentence location, not a verbatim transcription.
+
+When a complete exact run begins in the first 100 milliseconds of a noninitial excerpt, a positive onset can qualify if a previously checked sentence in the same recording and section ends on the immediately preceding word within one second, before the excerpt. Missing or conflicting evidence keeps the original fallback. Existing completed windows remain cached. These rules apply to newly processed excerpts and do not schedule additional speech work.
+
 The worker prioritizes pending requests even during initial file preparation. The 16-second background checks remain unchanged. English audiobooks prefer Whisper Base English when available. Other languages and unknown language use Whisper Medium.
 
 #### Administration
