@@ -1110,4 +1110,16 @@
   <data name="ViewDiscovery_AreaSummary" xml:space="preserve"><value>{0:N0} photos et vidéos</value></data>
   <data name="ViewDiscovery_NotReady" xml:space="preserve"><value>Attendez le chargement de la carte et relancez la recherche.</value></data>
   <data name="ViewDiscovery_TooMany" xml:space="preserve"><value>Raccourcissez la recherche ou sélectionnez moins d’étiquettes pour enregistrer ces filtres.</value></data>
+  <data name="WorldCheck_Unsent" xml:space="preserve"><value>Aucun envoi. Vérifiez le modèle et les autorisations avant de créer un nouvel aperçu.</value></data>
+  <data name="WorldCheck_Rejected" xml:space="preserve"><value>Le serveur a refusé la demande. Aucune suggestion enregistrée.</value></data>
+  <data name="WorldCheck_Invalid" xml:space="preserve"><value>Réponse incomplète ou invalide. Aucune suggestion enregistrée.</value></data>
+  <data name="WorldCheck_Unknown" xml:space="preserve"><value>Envoi incertain. La demande ne sera pas renvoyée. Fermez cet essai avant de recommencer.</value></data>
+  <data name="WorldCheck_Expired" xml:space="preserve"><value>Cet aperçu a expiré. Vérifiez le nouvel aperçu avant l’envoi.</value></data>
+  <data name="WorldCheck_Acknowledge" xml:space="preserve"><value>Fermer cet essai</value></data>
+  <data name="WorldCheck_ReviewAgain" xml:space="preserve"><value>Nouvel aperçu</value></data>
+  <data name="DraftWorld_Send" xml:space="preserve"><value>Valider la simulation</value></data>
+  <data name="DraftWorld_Discard" xml:space="preserve"><value>Supprimer le brouillon</value></data>
+  <data name="DraftWorld_Later" xml:space="preserve"><value>Décider plus tard</value></data>
+  <data name="WorldGuide_Review" xml:space="preserve"><value>Vérifier les changements</value></data>
+  <data name="WorldGuide_Cancel" xml:space="preserve"><value>Annuler</value></data>
 </root>

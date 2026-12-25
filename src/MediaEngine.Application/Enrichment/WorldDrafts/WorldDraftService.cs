@@ -8,9 +8,12 @@ namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraftSimulation simulation, TimeProvider clock)
 {
+    // A preview is consent for this Engine lifetime only. Reviews and receipts survive a restart.
+    private static readonly Guid EngineRun = Guid.NewGuid();
     private sealed record Preference(bool Enabled, string? Connection);
     private sealed record State(string Stage, string Binding, string Base, string Route, bool Entries,
-        long Until, Guid Attempt, int[] Indices, int[] Dismissed, int Excluded = 0, Guid? Receipt = null, string? Previous = null);
+        long Until, Guid Attempt, int[] Indices, int[] Dismissed, int Excluded = 0, Guid? Receipt = null, string? Previous = null,
+        Guid PreviewRun = default, string? Failure = null);
     private sealed record Reservation(long Amount, Guid Asset, string Provider, long Deadline, bool Dispatched = false);
     private sealed record Budget(long Used, Dictionary<Guid, Reservation> Held);
     private static string Key() => Guid.NewGuid().ToString("N");
@@ -171,6 +174,11 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
             return Conflict;
         }
 
+        if (!preview && state is { Stage: "Preview" } && state.PreviewRun != EngineRun)
+        {
+            return baseline with { Stage = "Expired", Reason = "Expired" };
+        }
+
         var choice = preview ? command.Connection ?? pref.Connection ?? access.Default : state!.Route;
         var capability = routes.SingleOrDefault(x => x.Binding.Connection == choice);
         var entries = preview ? command.NewEntries : state!.Entries;
@@ -213,7 +221,7 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                 return result with { Error = "Insufficient simulated allowance." };
             }
 
-            state = new("Preview", packet.Fingerprint, view.Version, choice, entries, Math.Min(packet.Until, timestamp + 120), Guid.NewGuid(), [], []);
+            state = new("Preview", packet.Fingerprint, view.Version, choice, entries, Math.Min(packet.Until, timestamp + 120), Guid.NewGuid(), [], [], PreviewRun: EngineRun);
             var next = Slot(draftKey, state, state.Until);
             if (!await store.CommitAsync(owner, timestamp, [next], ct))
             {
@@ -261,6 +269,7 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
             // Re-authorize after reserving. No automatic replay after an ambiguous dispatch.
             HostedReply? reply = null;
             bool dispatched = false;
+            string? failure = null;
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lease.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(90));
             try
@@ -286,9 +295,23 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                     reply = await simulation.SimulateAsync(packet.Binding, attempt, packet.Delivery, deadline.Token).WaitAsync(deadline.Token);
                 }
             }
-            catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or HttpRequestException or InvalidOperationException or JsonException)
+            catch (LocalGenerationNotSentException)
             {
-                // Failure details can contain user text. Never return transport diagnostics.
+                dispatched = false;
+                failure = "Unsent";
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or HttpRequestException or
+                InvalidOperationException or JsonException or KeyNotFoundException)
+            {
+                // Never persist or display provider text. A lost response remains unresolved.
+                failure = ex switch
+                {
+                    LocalGenerationRejectedException => "Rejected",
+                    HttpRequestException { StatusCode: { } code } when (int)code is >= 300 and < 500 && (int)code != 408 => "Rejected",
+                    HttpRequestException { HttpRequestError: HttpRequestError.ConfigurationLimitExceeded } => "Invalid",
+                    JsonException or KeyNotFoundException => "Invalid",
+                    _ => null
+                };
             }
             if (packet.Ceiling > 0)
             {
@@ -310,10 +333,10 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                 var g = packet.Grants[i];
                 return (g.Name, g.Subject, g.Relation, g.Target, g.Type, g.Role, g.Reference);
             }).ToArray() ?? [];
-            var end = dispatched && reply == null && packet.Ceiling == 0 ? "Unknown" :
+            var end = dispatched && reply == null && failure == null && packet.Ceiling == 0 ? "Unknown" :
                 accepted == null || accepted.Length == 0 && excluded > 0 ? "Failed" :
                 indices.Length == 0 ? "Empty" : "Review";
-            var completed = state with { Stage = end, Indices = indices, Excluded = excluded, Until = Math.Min(timestamp + 604800, packet.Until) };
+            var completed = state with { Stage = end, Failure = failure, Indices = indices, Excluded = excluded, Until = Math.Min(timestamp + 604800, packet.Until) };
             var terminal = Slot(draftKey, completed, end == "Unknown" ? null : completed.Until);
             if (store.GetSlot(owner, draftKey)?.Version != running.Version ||
                 !await store.CommitAsync(owner, timestamp, [terminal], CancellationToken.None))
@@ -427,7 +450,7 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
             Rows = proposals,
             Excluded = state.Excluded,
             Expires = state.Until,
-            Reason = state.Stage == "Failed" ? "Invalid" : null,
+            Reason = state.Stage == "Failed" ? state.Failure ?? "Invalid" : null,
             Statements = state.Stage == "Preview" ? packet.Grants.Select(g => g.Statement).ToArray() : null,
             Preview = state.Stage == "Preview" ? packet.Delivery.Input.GetRawText() : null
         };

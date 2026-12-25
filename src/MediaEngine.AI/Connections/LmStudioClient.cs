@@ -6,6 +6,10 @@ using System.Text.Json;
 
 namespace MediaEngine.AI.Connections;
 
+// Preserve the distinction between a failed preflight and an ambiguous POST.
+internal sealed class LocalGenerationNotSentException : InvalidOperationException;
+internal sealed class LocalGenerationRejectedException : JsonException;
+
 /// <summary>Direct, stateless LM Studio requests only. No model loading, tools, redirects or SDK retries.</summary>
 public sealed class LmStudioClient
 {
@@ -164,9 +168,23 @@ public sealed class LmStudioClient
         {
             throw new ArgumentOutOfRangeException(nameof(outputLimit));
         }
-        if (!(await ModelsAsync(origin, key, ct, direct)).Contains(model, StringComparer.Ordinal) || !await admit())
+        bool allowed;
+        try
         {
-            throw new InvalidOperationException("Request no longer allowed.");
+            allowed = (await ModelsAsync(origin, key, ct, direct)).Contains(model, StringComparer.Ordinal) && await admit();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException or OperationCanceledException)
+        {
+            throw new LocalGenerationNotSentException();
+        }
+        ct.ThrowIfCancellationRequested();
+        if (!allowed)
+        {
+            throw new LocalGenerationNotSentException();
         }
 
         var result = await SendAsync(origin, key, new
@@ -186,21 +204,27 @@ public sealed class LmStudioClient
 
     private static JsonElement Content(JsonElement result, string model)
     {
-        var choices = result.GetProperty("choices");
-        if (result.GetProperty("model").GetString() != model || choices.GetArrayLength() != 1 ||
-            choices[0].GetProperty("finish_reason").GetString() != "stop")
+        if (result.ValueKind != JsonValueKind.Object ||
+            !result.TryGetProperty("model", out var returned) || returned.ValueKind != JsonValueKind.String || !returned.ValueEquals(model) ||
+            !result.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array ||
+            choices.GetArrayLength() != 1 || choices[0].ValueKind != JsonValueKind.Object ||
+            !choices[0].TryGetProperty("finish_reason", out var finish) || finish.ValueKind != JsonValueKind.String || !finish.ValueEquals("stop") ||
+            !choices[0].TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object)
         {
             throw new JsonException();
         }
 
-        var message = choices[0].GetProperty("message");
+        if (message.TryGetProperty("refusal", out var refusal) && refusal.ValueKind != JsonValueKind.Null)
+        {
+            throw new LocalGenerationRejectedException();
+        }
         if (message.TryGetProperty("tool_calls", out _) || message.TryGetProperty("function_call", out _) ||
-            message.TryGetProperty("refusal", out var refusal) && refusal.ValueKind != JsonValueKind.Null)
+            !message.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.String)
         {
             throw new JsonException();
         }
 
-        using var doc = JsonDocument.Parse(message.GetProperty("content").GetString() ?? "");
+        using var doc = JsonDocument.Parse(content.GetString()!);
         return doc.RootElement.Clone();
     }
 
