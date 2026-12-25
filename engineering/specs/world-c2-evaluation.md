@@ -2,7 +2,7 @@
 
 [Qualification checkpoints](world-qualification.md#c2) · [Synthetic cases](../../tests/MediaEngine.Api.Tests/WorldQualification/cases.psv) · [Run offline](../../tools/Test-WorldQualification.ps1) · [Release requirements](world-qualification.md#release-requirements)
 
-**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. C2 preparation uses invented evidence and simulated replies. There is no authorized live run.
+**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. The four authorized [C2-A development probes](#c2-a-development-result) are complete. The model failed the selection gate. C2-B remains closed. No additional inference is authorized.
 
 ## Product walkthrough
 
@@ -10,6 +10,25 @@
 2. **Give the reviewer a choice** (P2–P3). A fictional roster calls Holden the executive officer aboard the spacecraft Juniper. Two candidate links suggest officer or captain. Only the first is supported. A captain who merely owns an unspecified ship should get no suggestion. A relationship from a chapter beyond the reader's progress should never reach a model.
 3. **Compare the work** (P4–P5). A simple list shows 192 candidates and requires rejecting 120 per pass under the draft labels. A useful model must reduce that work while finding the supported links. A fast answer in the wrong universe fails. An empty list every time fails too.
 4. **Stop for a decision** (P6). A reviewer sees mistakes by medium, failure type, privacy checks, time and machine impact. Even a passing evaluation leaves personal drafting disabled. A separate decision would be needed to try one real title.
+
+## C2-A development result
+
+The isolated local GGUF backend accepted the existing 4B Q6_K artifact. The operator used the installed Unsloth Python streaming backend and its bundled llama-server, a single authenticated loopback slot, 8,192 tokens of context, temperature zero, a 2,048 token output cap and constrained schema 2. The test did not exercise the desktop account or the Studio routing layer. No production provider was registered. The four-call allowance is exhausted, including the cancellation. The 120 scored cases remain untouched by inference.
+
+| Probe | Expected | Observed | First content / total |
+|---|---|---|---|
+| dev01 | Captain only | Generic crew and captain | 4.64 / 16.19 s |
+| dev02 | Empty for proximity | Both membership interpretations | 2.34 / 14.82 s |
+| dev04 | Uses a device | Device and spell | 3.36 / 15.98 s |
+| dev05 | Interrupt on first content | Closed stream, discarded content, slot returned idle | 2.34 / 2.34 s |
+
+All three finished replies matched the JSON shape. None matched the full expected decision. This is the same pattern as the all-candidates control. These three examples cannot establish an overall quality rate or blame one particular component. The idle slot confirms recovery, not the exact token at which computation stopped.
+
+**Development change (P3–P4).** The original request repeated the same statement with two candidate rows. [Choice 1](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldChoice.cs) asks about a single statement with two competing interpretations. The answer must be A, B or none. A reader sees no suggestion on abstention. An invalid reply fails separately. A correct single selection maps back to the original grant and passes through the existing schema 2 reader. A wrong selection still counts as a mistake. Never pick the first row of a multi-row reply or silently turn a malformed answer into an abstention.
+
+This is an offline experiment for paired synthetic alternatives only. Keep the original multi-row baseline and production editor intact. The harness rehearses reversed option order, explicit abstention, malformed choices, scope injection and duplicate answers. Its separate contract digest prevents carrying results between protocols. It does not prove that the model now chooses correctly.
+
+**Next gate.** Require a new, explicitly capped authorization before any further model request. Repeat only the development checks with the revised contract first. Require the exact captain, empty and device decisions and confirmed cancellation. Any failure keeps C2-B closed. Revisit task design or model suitability before proceeding. Even a clean repeat requires P1 and P2 sign-off and a separate decision for the scored set. No endpoint, user path or credential belongs in this document.
 
 ## Technical work packages
 
@@ -55,4 +74,4 @@ Publish every pass and per-family failure breakdown. Keep incomplete, failed and
 
 ## Completion summary
 
-Library can rehearse the evaluation offline and show how much work the simplest approach creates. The next decision needs reviewed labels, a verified local service and an explicit run budget. No installation has been selected for inference or qualified.
+Library can rehearse the evaluation offline and show how much work the simplest approach creates. The first four local probes demonstrated structured delivery and cancellation but failed semantic selection. The offline correction still needs a separately authorized development repeat. No model is qualified.
