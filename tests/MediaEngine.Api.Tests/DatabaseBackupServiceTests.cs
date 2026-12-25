@@ -24,6 +24,49 @@ public sealed class DatabaseBackupServiceTests : IDisposable
     public DatabaseBackupServiceTests() => Directory.CreateDirectory(_root);
 
     [Fact]
+    public async Task SimulatorEvidence_IsExcludedFromNewBackupsAndIgnoredEvenIfAlreadyStaged()
+    {
+        const string file = "world-draft.simulated.json";
+        const string evidence = "private-statement-742";
+        var config = Directory.CreateDirectory(Path.Combine(_root, "config")).FullName;
+        var dbPath = Path.Combine(_root, "library.db");
+        var local = Path.Combine(config, file);
+        var setting = Path.Combine(config, "core.json");
+        File.WriteAllText(local, evidence);
+        File.WriteAllText(setting, "{}");
+        using (var database = BackupTestKit.OpenStore(dbPath))
+        {
+            var service = BackupTestKit.Service(database, config);
+            var path = await service.CreateAsync(CancellationToken.None);
+            using (var archive = ZipFile.Open(path, ZipArchiveMode.Update))
+            {
+                Assert.Null(archive.GetEntry("config/" + file));
+                foreach (var entry in archive.Entries)
+                {
+                    using var reader = new StreamReader(entry.Open());
+                    Assert.DoesNotContain(evidence, reader.ReadToEnd());
+                }
+
+                // Reproduce a backup created before the exclusion.
+                using var writer = new StreamWriter(archive.CreateEntry("config/" + file.ToUpperInvariant()).Open());
+                writer.Write(evidence);
+            }
+
+            Assert.True(service.ScheduleRestore(Path.GetFileName(path)).Scheduled);
+            var pending = Assert.Single(Directory.GetDirectories(service.BackupDirectory, "pending-*"));
+            var staged = Path.Combine(pending, "config");
+            Assert.False(File.Exists(Path.Combine(staged, file.ToUpperInvariant())));
+            File.WriteAllText(Path.Combine(staged, file), evidence);
+        }
+
+        File.WriteAllText(local, "local-only");
+        File.WriteAllText(setting, "changed");
+        DatabaseBackupService.ApplyPendingRestore(config, dbPath);
+        Assert.Equal("local-only", File.ReadAllText(local));
+        Assert.Equal("{}", File.ReadAllText(setting));
+    }
+
+    [Fact]
     public async Task CreateAsync_UsesExplicitBackupDirectory()
     {
         var config = Path.Combine(_root, "config-explicit");
