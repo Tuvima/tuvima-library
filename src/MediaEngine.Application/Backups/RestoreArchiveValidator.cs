@@ -90,7 +90,7 @@ internal static class RestoreArchiveValidator
         return manifest with
         {
             EntryCount = archive.Entries.Count,
-            ConfigurationFileCount = archive.Entries.Count(entry => entry.FullName.StartsWith("config/", StringComparison.Ordinal) && !string.IsNullOrEmpty(entry.Name)),
+            ConfigurationFileCount = archive.Entries.Count(entry => entry.FullName.StartsWith("config/", StringComparison.Ordinal) && !string.IsNullOrEmpty(entry.Name) && !IsSimulatorFile(entry.FullName)),
             UncompressedBytes = uncompressed,
             IncludesKeys = SealedKeysBundle.Exists(archive),
         };
@@ -135,6 +135,11 @@ internal static class RestoreArchiveValidator
 
         return uncompressed;
     }
+
+    // Older archives may carry raw simulator evidence. Ignore that file without losing the rest of the backup.
+    internal static bool IsSimulatorFile(string path) =>
+        Path.GetFileName(path.Replace('\\', '/')).TrimEnd(' ', '.')
+            .Equals("world-draft.simulated.json", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsForbiddenEntry(string relative) =>
         relative.StartsWith("config/secrets/", StringComparison.OrdinalIgnoreCase)

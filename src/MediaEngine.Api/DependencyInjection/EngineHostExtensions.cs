@@ -85,10 +85,14 @@ public static class EngineHostExtensions
 
     public static IHostBuilder UseEngineLogging(this IHostBuilder host, string logDirectory)
     {
+        var hostingDiagnostics = Serilog.Filters.Matching.FromSource("Microsoft.AspNetCore.Hosting.Diagnostics");
         return host.UseSerilog((context, services, loggerConfig) => loggerConfig
             .ReadFrom.Configuration(context.Configuration)
             .ReadFrom.Services(services)
             .Enrich.FromLogContext()
+            // Framework request diagnostics include the full query string. Filter before every sink.
+            .Filter.ByExcluding(logEvent => logEvent.Level < Serilog.Events.LogEventLevel.Warning
+                && hostingDiagnostics(logEvent))
             // A cast grant is a secret that sits in the URL path: no log event that spells a cast address is ever written anywhere.
             .Filter.ByExcluding(logEvent => logEvent.RenderMessage().Contains("/cast/v1/", StringComparison.Ordinal))
             // Nothing that spells the name or place of a file in the Vault is ever written to the console or the log files (Videos spec D17, D33).

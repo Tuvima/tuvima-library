@@ -20,6 +20,10 @@ public sealed record DashboardNetwork(
 /// </summary>
 public static class DashboardNetworkingExtensions
 {
+    // Hosting diagnostics include the raw query string in request start and finish messages.
+    public static ILoggingBuilder ProtectRequestQueries(this ILoggingBuilder logging) =>
+        logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+
     public static DashboardNetwork AddDashboardNetworking(this WebApplicationBuilder builder)
     {
         var collection = builder.Services;
