@@ -204,6 +204,75 @@ public sealed class ReadingSyncTests
 
     private const string Passage = "The light by the window had gone out";
 
+    private static TranscriptionSegment[] Narrate(string text) =>
+        text.Split(' ').Select((word, i) => new TranscriptionSegment
+        {
+            Text = word,
+            StartMs = 200 + i * 300,
+            EndMs = 500 + i * 300,
+        }).ToArray();
+
+    [Fact]
+    public void FocusedRepairRetainsBookChecksumAndRealEdgesWithoutChangingExactPassages()
+    {
+        const string printed = "Doctor Clark carried a heavy lantern past Mira and walked down the old road to the empty station.";
+        const string spoken = "Dr Clark carried a heavy lantern past Meera and walked down the old road to the empty station.";
+        var index = new ReadingSyncIndex([printed]);
+        var exact = Assert.Single(index.Align(Narrate(printed), 5000, true), a => a.IsSentence);
+        var hits = index.Align(Narrate(spoken), 5000, true);
+        Assert.Equal(exact, Assert.Single(hits, a => a.IsSentence));
+        Assert.DoesNotContain(hits, a => !a.IsSentence && a.FirstWord <= 7 && a.LastWord >= 7);
+        Assert.DoesNotContain(index.Align(Narrate(spoken), 5000), a => a.IsSentence);
+        Assert.Empty(new ReadingSyncIndex([printed, printed]).Align(Narrate(spoken), 5000, true));
+        var bad = Narrate(spoken);
+        bad[0] = new() { Text = "Dr", StartMs = 0, EndMs = 500 };
+        Assert.DoesNotContain(index.Align(bad, 5000, true), a => a.IsSentence);
+    }
+
+    [Theory]
+    [InlineData("She took the letter from Maya and carried it past Rowan to the other end of the empty hall.", true)]
+    [InlineData("He took the letter from Maya and carried it past Rowan to the other end of the empty hall.", false)]
+    [InlineData("She took the letter from Maya and carried it past Rowan to the other end of the empty wall.", false)]
+    [InlineData("She took the letter from Maya then carried it past Rowan to the other end of the empty hall.", false)]
+    [InlineData("She took the letter from Maya and carried it past Rowan to the other side of the empty hall.", false)]
+    public void InteriorErrorsRequireStableEdgesAndAnExactRun(string speech, bool recovered)
+    {
+        var index = new ReadingSyncIndex(["She took the letter from Maia and carried it past Roan to the other end of the empty hall."]);
+        Assert.Equal(recovered, index.Align(Narrate(speech), 1000, true).Any(a => a.IsSentence));
+    }
+
+    [Fact]
+    public void RepeatedJoinedNameNeedsTheSameMappingAndEquivalentNumber()
+    {
+        const string text = "We left the Red Cliff station shortly after two thousand travelers boarded the final train to Red Cliff station. Then the light by the window had gone out.";
+        const string speech = "We left the Redclif station shortly after 2,000 travelers boarded the final train to Redclif station. Then the light by the window had gone out.";
+        var index = new ReadingSyncIndex([text]);
+        bool First(string words) => index.Align(Narrate(words), 0, true).Any(a => a.IsSentence && a.FirstWord == 0);
+        Assert.True(First(speech));
+        Assert.False(First(speech.Replace("2,000", "3,000", StringComparison.Ordinal)));
+        Assert.False(First(speech.Replace("to Redclif", "to Redford", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void NearClippedOnsetRequiresAdjacentSentenceInEarlierWindow()
+    {
+        var index = new ReadingSyncIndex(["Behind them. The light by the window had gone out."]);
+        var words = Narrate(Passage);
+        var preceding = new ReadingSyncAnchorDto(0, 0, 1, 8000, 9500, 2, 42) { IsSentence = true };
+        bool IsTimed(ReadingSyncAnchorDto earlier, long onset = 30)
+        {
+            words[0] = new() { Text = "The", StartMs = onset, EndMs = 500 };
+            return index.Align(words, 10000, true, () => [earlier]).Any(a => a.IsSentence);
+        }
+        Assert.True(IsTimed(preceding));
+        Assert.False(IsTimed(preceding, 0));
+        Assert.False(IsTimed(preceding with { SpineIndex = 1 }));
+        Assert.False(IsTimed(preceding with { LastWord = 0 }));
+        Assert.False(IsTimed(preceding with { EndMs = 8900 }));
+        Assert.False(IsTimed(preceding with { IsSentence = false }));
+        Assert.DoesNotContain(index.Align(words, 10000, true), a => a.IsSentence);
+    }
+
     [Fact]
     public void OnlyUniqueOrderedSpeechYieldsCoordinates()
     {

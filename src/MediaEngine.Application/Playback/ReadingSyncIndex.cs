@@ -10,6 +10,7 @@ namespace MediaEngine.Application.Playback;
 public sealed class ReadingSyncIndex
 {
     // Dictionary ids preserve exact word equality without retaining one string per occurrence.
+    private readonly List<string> _terms = [];
     private readonly Dictionary<string, int> _vocabulary = new(StringComparer.Ordinal);
     private readonly Dictionary<(int, int, int), (int Spine, int Word)> _first = [];
     private readonly Dictionary<(int, int, int), List<(int Spine, int Word)>> _repeated = [];
@@ -52,7 +53,8 @@ public sealed class ReadingSyncIndex
                 if (!vocabulary.TryGetValue(word, out var id))
                 {
                     id = _vocabulary.Count;
-                    _vocabulary.Add(word.ToString(), id);
+                    _terms.Add(word.ToString());
+                    _vocabulary.Add(_terms[id], id);
                 }
                 words[n] = id;
                 more = tokens.MoveNext();
@@ -114,7 +116,8 @@ public sealed class ReadingSyncIndex
     public ReadingSyncAnchorDto? Match(IReadOnlyList<TranscriptionSegment> segments, long start) =>
         Align(segments, start).FirstOrDefault();
 
-    public IReadOnlyList<ReadingSyncAnchorDto> Align(IReadOnlyList<TranscriptionSegment> segments, long start, bool focused = false)
+    public IReadOnlyList<ReadingSyncAnchorDto> Align(IReadOnlyList<TranscriptionSegment> segments, long start,
+        bool focused = false, Func<IReadOnlyList<ReadingSyncAnchorDto>>? previous = null)
     {
         var words = segments.SelectMany(s => Words(s.Text).Select(w => (Word: w, Id: _vocabulary.GetValueOrDefault(w, -1), Segment: s))).ToArray();
         if (words.Length < 6)
@@ -169,8 +172,8 @@ public sealed class ReadingSyncIndex
         }
 
         // Background checks keep the longest exact run. A focused check can
-        // also recover independent runs across a name or contraction, but
-        // never joins across a gap or accepts conflicting word placements.
+        // also recover independent runs across a name or contraction and
+        // retains each exact run as separate evidence.
         var result = new List<ReadingSyncAnchorDto>();
         var runs = ranked.Where(x => x.Key == best || (focused && x.Key.Spine == best.Spine && Math.Abs(x.Key.Shift - best.Shift) <= 3))
             .SelectMany(x => x.Value.Select((v, i) => (v, run: v - i)).GroupBy(p => p.run)
@@ -182,6 +185,7 @@ public sealed class ReadingSyncIndex
         // Preserve the strongest run. One repeated word at a join can
         // make two runs overlap without invalidating the longer match.
         var accepted = new List<(int Left, int Right, int Shift)>();
+        IReadOnlyList<ReadingSyncAnchorDto>? earlier = null;
         foreach (var run in runs.Take(focused ? runs.Length : 1))
         {
             var (left, right, shift) = run;
@@ -212,13 +216,24 @@ public sealed class ReadingSyncIndex
                 }
                 // A verified beginning can still improve the fallback when
                 // the excerpt ends partway through a sentence.
-                // Whisper can assign the initial silence to the first word.
-                // A clipped leading edge needs an earlier check for timing.
-                if (focused && start > 0 && words[i].Segment.StartMs < 100)
-                {
-                    continue;
-                }
                 var complete = j <= right;
+                // A leading word may include silence. Require a positive onset,
+                // a full exact run and an independently timed preceding sentence.
+                var onset = words[i].Segment.StartMs;
+                if (focused && start > 0 && onset < 100)
+                {
+                    if (onset <= 0 || !complete || j - i < 5 || previous == null)
+                    {
+                        continue;
+                    }
+                    earlier ??= previous();
+                    if (!earlier.Any(a => a.IsSentence && a.SpineIndex == best.Spine &&
+                            a.LastWord == i + shift - 1 && a.EndMs < start &&
+                            start + onset - a.EndMs <= 1000))
+                    {
+                        continue;
+                    }
+                }
                 if (!complete && (!focused || i == left || right - i < 1))
                 {
                     break;
@@ -245,7 +260,136 @@ public sealed class ReadingSyncIndex
                 result.Insert(insertion, Anchor(left, right, false, shift));
             }
         }
+        if (focused && accepted.Count != 0)
+        {
+            RecoverSentences();
+        }
         return result;
+
+        // Exact runs establish location first. A recognition error inside a long
+        // sentence need not discard its observed boundaries. Never change the
+        // exact passages or let a correction vote for a different location.
+        void RecoverSentences()
+        {
+            var section = _sections[best.Spine];
+            var first = Math.Max(0, best.Shift - 3);
+            var last = Math.Min(section.Length - 1, best.Shift + words.Length + 2);
+            for (var left = first; left <= last; left++)
+            {
+                if (left > 0 && !_sentenceEnds.Contains((best.Spine, left - 1)))
+                {
+                    continue;
+                }
+                var right = left;
+                while (right <= last && !_sentenceEnds.Contains((best.Spine, right)))
+                {
+                    right++;
+                }
+                if (right > last)
+                {
+                    break;
+                }
+                var length = right - left + 1;
+                if (length < 12 || result.Any(a => a.IsSentence && a.FirstWord == left))
+                {
+                    continue;
+                }
+                // Require a single placement consistent with the established
+                // runs. The same words may occur twice in the excerpt.
+                ReadingSyncAnchorDto? candidate = null;
+                for (var shift = best.Shift - 3; shift <= best.Shift + 3; shift++)
+                {
+                    var i = left - shift;
+                    if (i < 0 || i + length - 3 >= words.Length ||
+                        start > 0 && words[i].Segment.StartMs < 100 ||
+                        !TrySpan(left, right, i, out var j) ||
+                        !Timed(i, j, words[i].Segment.StartMs, words[j].Segment.EndMs))
+                    {
+                        continue;
+                    }
+                    if (accepted.Any(run => (run.Right >= i && run.Left <= j ||
+                            run.Right + run.Shift >= left && run.Left + run.Shift <= right) &&
+                        (run.Shift < shift || run.Shift > right - j)))
+                    {
+                        continue;
+                    }
+                    if (candidate != null)
+                    {
+                        candidate = null;
+                        break;
+                    }
+                    candidate = new(best.Spine, left, right, start + words[i].Segment.StartMs,
+                        start + words[j].Segment.EndMs, length,
+                        Check(Enumerable.Range(left, length).Select(n => _terms[section[n]])))
+                    { IsSentence = true };
+                }
+                if (candidate != null)
+                {
+                    result.Add(candidate);
+                }
+            }
+        }
+
+        bool TrySpan(int left, int right, int i, out int end)
+        {
+            var section = _sections[best.Spine];
+            end = -1;
+            var errors = 0;
+            var consecutive = 0;
+            var anchored = false;
+            (int First, int Second, string Spoken)? join = null;
+            var joins = 0;
+            for (var n = left; n <= right; n++, i++)
+            {
+                if (i >= words.Length)
+                {
+                    return false;
+                }
+                var spoken = words[i].Word;
+                if (section[n] == words[i].Id || IsExpansion(spoken, _terms[section[n]]))
+                {
+                    consecutive++;
+                    anchored |= consecutive >= 6 && accepted.Any(run =>
+                        run.Shift == n - i && run.Left <= i - 5 && run.Right >= i);
+                    continue;
+                }
+                if (consecutive < 3 || n == right)
+                {
+                    return false;
+                }
+                consecutive = 0;
+                var term = _terms[section[n]];
+                var next = _terms[section[n + 1]];
+                if (i + 1 < words.Length && ReferenceEquals(words[i].Segment, words[i + 1].Segment) &&
+                    IsThousands(term, next, spoken, words[i + 1].Word))
+                {
+                    i++;
+                    n++;
+                }
+                else if (term.Length >= 3 && spoken.Length >= term.Length + 2 &&
+                         spoken.StartsWith(term, StringComparison.Ordinal) && n + 1 < right)
+                {
+                    // A name split into two tokens in print can sound like one.
+                    // Only accept the same collapse twice in this sentence.
+                    var pair = (section[n], section[n + 1], spoken);
+                    join ??= pair;
+                    if (join != pair || ++joins > 2)
+                    {
+                        return false;
+                    }
+                    n++;
+                }
+                else if (++errors > 2 || right - n < 3)
+                {
+                    return false;
+                }
+            }
+            var last = i - 1;
+            end = last;
+            return anchored && (joins == 0 || joins == 2 && errors == 0) &&
+                (consecutive >= 3 || joins == 2 && consecutive >= 1 &&
+                    accepted.Any(run => run.Shift == right - last && run.Left <= last && run.Right >= last + 2));
+        }
 
         // Common triples cannot vote for a location. Once six consecutive
         // words establish one, verify its edges against the actual EPUB, so
@@ -304,12 +448,7 @@ public sealed class ReadingSyncIndex
         ReadingSyncAnchorDto Anchor(int left, int right, bool sentence, int shift)
         {
             // Same UTF-16 checksum as the reader. Reject offsets that drifted during DOM parsing.
-            var check = 2166136261u;
-            foreach (var c in string.Join(" ", words[left..(right + 1)].Select(w => w.Word)))
-            {
-                check = unchecked((check ^ c) * 16777619u);
-            }
-
+            var check = Check(words[left..(right + 1)].Select(w => w.Word));
             return new(best.Spine, shift + left, shift + right, start + words[left].Segment.StartMs,
                 start + words[right].Segment.EndMs, right - left + 1, check)
             {
@@ -317,4 +456,23 @@ public sealed class ReadingSyncIndex
             };
         }
     }
+
+    private static uint Check(IEnumerable<string> words)
+    {
+        var check = 2166136261u;
+        foreach (var c in string.Join(" ", words))
+        {
+            check = unchecked((check ^ c) * 16777619u);
+        }
+        return check;
+    }
+
+    private static bool IsExpansion(string spoken, string printed) => (spoken, printed) is
+        ("dr", "doctor") or ("mr", "mister") or ("prof", "professor") or ("capt", "captain");
+
+    private static bool IsThousands(string term, string next, string digit, string group) =>
+        next == "thousand" && group == "000" && digit.Length == 1 && digit[0] is >= '1' and <= '9' &&
+        Thousands[digit[0] - '1'] == term;
+
+    private static readonly string[] Thousands = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 }
