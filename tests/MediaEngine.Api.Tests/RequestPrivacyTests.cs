@@ -35,7 +35,9 @@ public sealed class RequestPrivacyTests
         finally
         {
             foreach (var file in logs.GetFiles())
+            {
                 file.Delete();
+            }
             logs.Delete();
         }
     }
