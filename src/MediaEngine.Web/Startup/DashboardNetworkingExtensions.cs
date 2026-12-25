@@ -26,6 +26,7 @@ public static class DashboardNetworkingExtensions
 
     public static DashboardNetwork AddDashboardNetworking(this WebApplicationBuilder builder)
     {
+        builder.Logging.ProtectRequestQueries();
         var collection = builder.Services;
         // Resolve Dashboard config the same way the Engine does so UI palette tokens
         // stay aligned with config/ui/palette.json in local, service, and Docker runs.
