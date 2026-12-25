@@ -10,7 +10,7 @@ namespace MediaEngine.Application.Playback;
 public sealed class ReadingSyncIndex
 {
     private readonly Dictionary<(string, string, string), List<(int Spine, int Word)>> _triples = [];
-    private readonly int[] _lengths;
+    private readonly List<string[]> _sections = [];
     private readonly HashSet<(int Spine, int Word)> _sentenceEnds = [];
     private static readonly Regex SentenceEnd = new(@"[.!?…]+[”’""')\]]*(?:\s+|$)", RegexOptions.NonBacktracking);
     private static readonly Regex Tags = new("<[^>]+>", RegexOptions.NonBacktracking);
@@ -34,7 +34,6 @@ public sealed class ReadingSyncIndex
 
     public ReadingSyncIndex(IEnumerable<string> sections)
     {
-        var lengths = new List<int>();
         foreach (var section in sections)
         {
             var normalized = section.Replace("’", "").Replace("'", "").ToLowerInvariant();
@@ -49,7 +48,7 @@ public sealed class ReadingSyncIndex
                     words[n] is not ("mr" or "mrs" or "ms" or "dr" or "prof" or "capt" or "st") &&
                     !(words[n].Length == 1 && char.IsLetter(words[n][0])))
                 {
-                    _sentenceEnds.Add((lengths.Count, n));
+                    _sentenceEnds.Add((_sections.Count, n));
                 }
             }
             for (var i = 0; i + 2 < words.Length; i++)
@@ -62,21 +61,21 @@ public sealed class ReadingSyncIndex
 
                 if (hits.Count < 9)
                 {
-                    hits.Add((lengths.Count, i));
+                    hits.Add((_sections.Count, i));
                 }
             }
-            lengths.Add(words.Length);
+            _sections.Add(words);
         }
-        _lengths = lengths.ToArray();
     }
 
     // Word counts only nominate search windows. They are never returned as matches.
     public IEnumerable<long> EstimateStarts(long duration)
     {
-        var total = _lengths.Sum();
+        var total = _sections.Sum(words => words.Length);
         var offset = 0;
-        foreach (var length in _lengths)
+        foreach (var section in _sections)
         {
+            var length = section.Length;
             if (length >= 250)
             {
                 yield return Math.Max(0, (long)(duration * (double)offset / total) - 4000);
@@ -139,7 +138,8 @@ public sealed class ReadingSyncIndex
         var runs = ranked.Where(x => x.Key == best || (focused && x.Key.Spine == best.Spine && Math.Abs(x.Key.Shift - best.Shift) <= 3))
             .SelectMany(x => x.Value.Select((v, i) => (v, run: v - i)).GroupBy(p => p.run)
                 .Where(g => g.Count() >= 4)
-                .Select(g => (Left: g.First().v, Right: g.Last().v + 2, x.Key.Shift)))
+                .Select(g => Extend(g.First().v, g.Last().v + 2, x.Key.Shift)))
+            .Distinct()
             .OrderByDescending(run => run.Right - run.Left)
             .ToArray();
         // Preserve the strongest run. One repeated word at a join can
@@ -210,14 +210,53 @@ public sealed class ReadingSyncIndex
         }
         return result;
 
+        // Common triples cannot vote for a location. Once six consecutive
+        // words establish one, verify its edges against the actual EPUB, so
+        // a phrase like "on the other side of the" cannot split a sentence.
+        (int Left, int Right, int Shift) Extend(int left, int right, int shift)
+        {
+            var section = _sections[best.Spine];
+            while (left > 0 && left + shift > 0 && words[left - 1].Word == section[left + shift - 1])
+            {
+                left--;
+            }
+            while (right + 1 < words.Length && right + shift + 1 < section.Length &&
+                   words[right + 1].Word == section[right + shift + 1])
+            {
+                right++;
+            }
+            return (left, right, shift);
+        }
+
         bool Timed(int left, int right, long begin, long end)
         {
+            if (left != right && ReferenceEquals(words[left].Segment, words[right].Segment))
+            {
+                return false;
+            }
             for (var i = left; i <= right; i++)
             {
                 var segment = words[i].Segment;
-                if (segment.EndMs <= segment.StartMs || segment.StartMs < begin || segment.EndMs > end ||
-                    (i > 0 && segment.StartMs < words[i - 1].Segment.EndMs) ||
-                    (i + 1 < words.Length && segment.EndMs > words[i + 1].Segment.StartMs))
+                // Whisper sometimes collapses a single interior token to a point.
+                // We only seek to sentence boundaries. Keep both edges strictly timed
+                // and require the point to be shared by two real, adjacent words.
+                if (segment.EndMs == segment.StartMs &&
+                    (i == left || i == right ||
+                     words[i - 1].Segment.EndMs != segment.StartMs ||
+                     words[i + 1].Segment.StartMs != segment.EndMs ||
+                     words[i - 1].Segment.StartMs >= segment.StartMs ||
+                     words[i + 1].Segment.EndMs <= segment.EndMs))
+                {
+                    return false;
+                }
+                // A hyphenated word can occupy two EPUB tokens but has
+                // one Whisper time span. Never split that span at a boundary.
+                if (segment.EndMs < segment.StartMs || segment.StartMs < begin || segment.EndMs > end ||
+                    (i > left && ReferenceEquals(segment, words[i - 1].Segment) && segment.Text.Any(char.IsWhiteSpace)) ||
+                    (i > 0 && segment.StartMs < words[i - 1].Segment.EndMs &&
+                     (i == left || !ReferenceEquals(segment, words[i - 1].Segment))) ||
+                    (i + 1 < words.Length && segment.EndMs > words[i + 1].Segment.StartMs &&
+                     (i == right || !ReferenceEquals(segment, words[i + 1].Segment))))
                 {
                     return false;
                 }

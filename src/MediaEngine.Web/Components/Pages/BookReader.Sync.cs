@@ -127,12 +127,14 @@ public partial class BookReader
             {
                 return;
             }
-            for (var attempt = 0; attempt < 2; attempt++)
+            // For a selected word, try the intervening bucket only after both
+            // usual checks miss. This also repairs misses in pre-upgrade caches.
+            foreach (var offset in search.Selection is null ? new[] { 0, 8000 } : new[] { 0, 8000, 4000 })
             {
-                var position = search.Position - attempt * 8000;
+                var position = search.Position - offset;
                 if (position < 0)
                 {
-                    break;
+                    continue;
                 }
                 var ready = await ReadingSyncTransfer.CheckAsync(Api, AssetId, search.Audio, position, stop.Token);
                 if (stop.IsCancellationRequested || _selection?.Cfi != search.Selection || profile != PreferencesAccessor.ActiveProfileId ||

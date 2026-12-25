@@ -65,10 +65,11 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
         var path = Path.Combine(Path.GetTempPath(), $"tuvima-reading-{Guid.NewGuid():N}.wav");
         try
         {
+            var excerptSeconds = job.Priority == 0 ? 24 : 16;
             var seconds = (job.StartMs / 1000d).ToString("F3", CultureInfo.InvariantCulture);
             var decoded = await ffmpeg.RunBackgroundAsync(new string[]
             {
-                "-nostdin", "-v", "error", "-ss", seconds, "-i", job.AudioPath, "-t", job.Priority == 0 ? "24" : "16",
+                "-nostdin", "-v", "error", "-ss", seconds, "-i", job.AudioPath, "-t", excerptSeconds.ToString(CultureInfo.InvariantCulture),
                 "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-n", path
             }, ct).ConfigureAwait(false);
             if (decoded.ExitCode != 0)
@@ -77,7 +78,8 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
             }
 
             var segments = await speech.AlignAudiobookAsync(path, IsEnglish(job, audio.Language, _index.Language), ct).ConfigureAwait(false);
-            var result = JsonSerializer.Serialize(_index.Align(segments, job.StartMs, focused: job.Priority == 0));
+            var limit = Math.Min(excerptSeconds * 1000L, job.DurationMs - job.StartMs);
+            var result = JsonSerializer.Serialize(_index.Align(WithinExcerpt(segments, limit), job.StartMs, focused: job.Priority == 0));
             if (prediction)
             {
                 await store.SavePredictionAsync(job, result, ct).ConfigureAwait(false);
@@ -91,6 +93,32 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
         {
             File.Delete(path);
         }
+    }
+
+    // Decoder padding can put timestamps beyond the audio we actually supplied.
+    // Allow a small rounding overrun on the final word, never a seek past the clip.
+    internal static IReadOnlyList<TranscriptionSegment> WithinExcerpt(IReadOnlyList<TranscriptionSegment> segments, long limit)
+    {
+        for (var i = 0; i < segments.Count; i++)
+        {
+            var segment = segments[i];
+            if (segment.StartMs >= limit || segment.EndMs > limit)
+            {
+                var prefix = segments.Take(i).ToList();
+                if (segment.StartMs < limit && segment.EndMs - limit <= 100)
+                {
+                    prefix.Add(new TranscriptionSegment
+                    {
+                        Text = segment.Text,
+                        StartMs = segment.StartMs,
+                        EndMs = limit,
+                        Confidence = segment.Confidence,
+                    });
+                }
+                return prefix;
+            }
+        }
+        return segments;
     }
 
     public static IReadOnlyList<SyncWindow> Plan(ReadingSyncIndex index, long duration, IReadOnlyList<MediaProbeChapter> chapters)

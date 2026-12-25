@@ -211,11 +211,11 @@ public sealed class BookReaderFrameTests : AsyncBunitContext
         }
         if (returning)
         {
-            cut.FindAll("button").Single(b => b.TextContent.Contains("Open passage from")).Click();
+            await cut.FindAll("button").Single(b => b.TextContent.Contains("Open passage from")).ClickAsync();
             // Repagination changed the page range but the same anchor is visible.
             await cut.InvokeAsync(() => cut.Instance.OnRelocated("new-page", 0.1, "Chapter 2"));
         }
-        cut.Find(".rf-tools button[aria-label='Contents']").Click();
+        await cut.Find(".rf-tools button[aria-label='Contents']").ClickAsync();
         Assert.Contains(returning ? "Continue listening · 1:38 · Chapter 2" : "Continue listening · 1:32 · Chapter 2", cut.Markup);
         if (!returning)
         {
