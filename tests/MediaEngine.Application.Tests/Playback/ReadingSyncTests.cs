@@ -20,10 +20,15 @@ public sealed class ReadingSyncTests
     {
         var sync = new ReadingSyncService(null!, null!, null!);
         Assert.Equal(8000, sync.PredictionLeadMs);
-        sync.RecordSpeechTime(3500);
-        Assert.Equal(15000, sync.PredictionLeadMs);
+        sync.RecordSpeechTime(2500);
+        Assert.Equal(8000, sync.PredictionLeadMs);
         sync.RecordSpeechTime(5500);
-        Assert.Equal(17000, sync.PredictionLeadMs);
+        Assert.Equal(16000, sync.PredictionLeadMs);
+        sync.RecordSpeechTime(5500);
+        Assert.Equal(16000, sync.PredictionLeadMs);
+        sync.RecordSpeechTime(7500);
+        sync.RecordSpeechTime(7500);
+        Assert.Equal(24000, sync.PredictionLeadMs);
         for (var i = 0; i < 20; i++)
         {
             sync.RecordSpeechTime(long.MaxValue);

@@ -43,9 +43,10 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
     }
 
     // Budget inference, twice that time for rest, and one more inference
-    // interval for scheduling jitter. Round to seconds to avoid tiny shifts.
+    // interval for scheduling jitter. At normal speed, snapping to the eight-second
+    // spacing of the two manual checks lets quick switches reuse their clips.
     public int PredictionLeadMs =>
-        Math.Clamp((4 * Volatile.Read(ref _speechMs) + 1500) / 1000, 8, 30) * 1000;
+        Math.Clamp((4 * Volatile.Read(ref _speechMs) + 1000 + 4000) / 8000 * 8000, 8000, 30000);
 
     internal bool MayPredict(bool inWindow) => settings.ReadingSyncPredictionEnabled && MayCheck(inWindow);
 
