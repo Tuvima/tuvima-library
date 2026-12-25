@@ -480,7 +480,29 @@ public sealed class ReadingSyncTests
             Assert.Null(reopened.Prediction(next.Pair, next.Position));
             Assert.Null(reopened.Next(true, true));
             hint = hint with { PositionMs = 42000 };
-            Assert.False(await Predict()); // cooldown
+            using (var moved = new CancellationTokenSource())
+            {
+                var delayed = predictive.PredictAsync(task.AudioId, hint, access, true, signals, moved.Token);
+                Assert.False(delayed.IsCompleted);
+                Assert.Null(predictive.WaitingPrediction);
+                Assert.False(await Predict());
+                moved.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => delayed);
+            }
+            var settled = Predict();
+            Assert.False(settled.IsCompleted);
+            Assert.Null(predictive.WaitingPrediction);
+            using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+            {
+                while (predictive.WaitingPrediction == null)
+                {
+                    await Task.Delay(25, deadline.Token);
+                }
+            }
+            var released = Assert.IsType<ReadingSyncService.Prediction>(predictive.WaitingPrediction);
+            Assert.Equal(42000, released.Position);
+            predictive.EndPrediction(released, Environment.TickCount64, true);
+            Assert.True(await settled);
             db.Execute("UPDATE media_assets SET content_hash='replacement' WHERE id=@first", new { first });
             Assert.Empty(reopened.Results(task.BookId, task.AudioId));
             await reopened.ReconcileAsync(ct);

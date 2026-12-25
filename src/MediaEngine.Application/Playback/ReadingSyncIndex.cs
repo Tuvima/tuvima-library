@@ -9,8 +9,11 @@ namespace MediaEngine.Application.Playback;
 /// <summary>One revision in memory. Only matched coordinates survive a restart.</summary>
 public sealed class ReadingSyncIndex
 {
-    private readonly Dictionary<(string, string, string), List<(int Spine, int Word)>> _triples = [];
-    private readonly List<string[]> _sections = [];
+    // Dictionary ids preserve exact word equality without retaining one string per occurrence.
+    private readonly Dictionary<string, int> _vocabulary = new(StringComparer.Ordinal);
+    private readonly Dictionary<(int, int, int), (int Spine, int Word)> _first = [];
+    private readonly Dictionary<(int, int, int), List<(int Spine, int Word)>> _repeated = [];
+    private readonly List<int[]> _sections = [];
     private readonly HashSet<(int Spine, int Word)> _sentenceEnds = [];
     private static readonly Regex SentenceEnd = new(@"[.!?…]+[”’""')\]]*(?:\s+|$)", RegexOptions.NonBacktracking);
     private static readonly Regex Tags = new("<[^>]+>", RegexOptions.NonBacktracking);
@@ -37,34 +40,57 @@ public sealed class ReadingSyncIndex
         foreach (var section in sections)
         {
             var normalized = section.Replace("’", "").Replace("'", "").ToLowerInvariant();
-            var tokens = Tokens.Matches(normalized);
-            var words = tokens.Select(m => m.Value).ToArray();
-            for (var n = 0; n < words.Length; n++)
+            var vocabulary = _vocabulary.GetAlternateLookup<ReadOnlySpan<char>>();
+            var words = new int[Tokens.Count(normalized)];
+            var n = 0;
+            var tokens = Tokens.EnumerateMatches(normalized);
+            var more = tokens.MoveNext();
+            while (more)
             {
-                var position = tokens[n].Index + tokens[n].Length;
-                var limit = n + 1 < words.Length ? tokens[n + 1].Index : normalized.Length;
-                if ((n + 1 == words.Length || normalized.AsSpan(position, limit - position).ContainsAny(" \t\r\n")) &&
-                    SentenceEnd.IsMatch(normalized.AsSpan(position, limit - position)) &&
-                    words[n] is not ("mr" or "mrs" or "ms" or "dr" or "prof" or "capt" or "st") &&
-                    !(words[n].Length == 1 && char.IsLetter(words[n][0])))
+                var token = tokens.Current;
+                var word = normalized.AsSpan(token.Index, token.Length);
+                if (!vocabulary.TryGetValue(word, out var id))
+                {
+                    id = _vocabulary.Count;
+                    _vocabulary.Add(word.ToString(), id);
+                }
+                words[n] = id;
+                more = tokens.MoveNext();
+                var end = token.Index + token.Length;
+                var gap = normalized.AsSpan(end, (more ? tokens.Current.Index : normalized.Length) - end);
+                if ((!more || gap.ContainsAny(" \t\r\n")) && SentenceEnd.IsMatch(gap) &&
+                    word is not ("mr" or "mrs" or "ms" or "dr" or "prof" or "capt" or "st") &&
+                    !(word.Length == 1 && char.IsLetter(word[0])))
                 {
                     _sentenceEnds.Add((_sections.Count, n));
                 }
+                n++;
             }
+            _sections.Add(words);
+        }
+
+        // Most triples occur once. Keep only their coordinates inline and allocate
+        // a list on the second occurrence. The ninth hit disqualifies a triple.
+        _first.EnsureCapacity(_sections.Sum(words => Math.Max(0, words.Length - 2)));
+        for (var spine = 0; spine < _sections.Count; spine++)
+        {
+            var words = _sections[spine];
             for (var i = 0; i + 2 < words.Length; i++)
             {
                 var key = (words[i], words[i + 1], words[i + 2]);
-                if (!_triples.TryGetValue(key, out var hits))
+                if (_first.TryAdd(key, (spine, i)))
                 {
-                    _triples[key] = hits = [];
+                    continue;
                 }
-
+                if (!_repeated.TryGetValue(key, out var hits))
+                {
+                    _repeated[key] = hits = [_first[key]];
+                }
                 if (hits.Count < 9)
                 {
-                    hits.Add((_sections.Count, i));
+                    hits.Add((spine, i));
                 }
             }
-            _sections.Add(words);
         }
     }
 
@@ -90,7 +116,7 @@ public sealed class ReadingSyncIndex
 
     public IReadOnlyList<ReadingSyncAnchorDto> Align(IReadOnlyList<TranscriptionSegment> segments, long start, bool focused = false)
     {
-        var words = segments.SelectMany(s => Words(s.Text).Select(w => (Word: w, Segment: s))).ToArray();
+        var words = segments.SelectMany(s => Words(s.Text).Select(w => (Word: w, Id: _vocabulary.GetValueOrDefault(w, -1), Segment: s))).ToArray();
         if (words.Length < 6)
         {
             return [];
@@ -99,13 +125,24 @@ public sealed class ReadingSyncIndex
         var votes = new Dictionary<(int Spine, int Shift), List<int>>();
         for (var i = 0; i + 2 < words.Length; i++)
         {
-            if (!_triples.TryGetValue((words[i].Word, words[i + 1].Word, words[i + 2].Word), out var hits)
-                || hits.Count > 8)
+            var triple = (words[i].Id, words[i + 1].Id, words[i + 2].Id);
+            if (!_first.TryGetValue(triple, out var first))
             {
                 continue;
             }
+            if (!_repeated.TryGetValue(triple, out var hits))
+            {
+                Vote(first.Spine, first.Word);
+            }
+            else if (hits.Count <= 8)
+            {
+                foreach (var (spine, word) in hits)
+                {
+                    Vote(spine, word);
+                }
+            }
 
-            foreach (var (spine, word) in hits)
+            void Vote(int spine, int word)
             {
                 var key = (spine, word - i);
                 if (!votes.TryGetValue(key, out var offsets))
@@ -216,12 +253,12 @@ public sealed class ReadingSyncIndex
         (int Left, int Right, int Shift) Extend(int left, int right, int shift)
         {
             var section = _sections[best.Spine];
-            while (left > 0 && left + shift > 0 && words[left - 1].Word == section[left + shift - 1])
+            while (left > 0 && left + shift > 0 && words[left - 1].Id == section[left + shift - 1])
             {
                 left--;
             }
             while (right + 1 < words.Length && right + shift + 1 < section.Length &&
-                   words[right + 1].Word == section[right + shift + 1])
+                   words[right + 1].Id == section[right + shift + 1])
             {
                 right++;
             }
