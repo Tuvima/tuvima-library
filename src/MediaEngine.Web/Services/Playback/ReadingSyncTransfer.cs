@@ -27,7 +27,7 @@ public sealed class ReadingSyncTransfer
             return null;
         }
 
-        if (p.Seconds is double position && Near([p.Match], p.Match.AudioId, position) != null)
+        if (p.Seconds is double position && position * 1000 - p.Match.Anchor.StartMs is >= 0 and <= 60000)
         {
             seconds = position;
         }
@@ -59,12 +59,49 @@ public sealed class ReadingSyncTransfer
         return false;
     }
 
+    // A closing credit or a publisher preview may have no corresponding text.
+    // One bounded look behind the two overlapping checks can recover the final dialogue.
+    public static IEnumerable<long> ListeningChecks(long position, double durationSeconds)
+    {
+        if (position < 0)
+        {
+            yield break;
+        }
+        yield return position;
+        if (position >= 8000)
+        {
+            yield return position - 8000;
+        }
+        if (position >= 48000 && durationSeconds * 1000 - position is >= 0 and <= 120000)
+        {
+            yield return position - 48000;
+        }
+    }
+
     // Never skip ahead of the listener or send them back more than a minute.
-    public static ReadingSyncMatchDto? Near(IEnumerable<ReadingSyncMatchDto> matches, Guid audio, double seconds) =>
-        matches.Where(m => m.AudioId == audio && m.Anchor.StartMs <= seconds * 1000 &&
-                seconds * 1000 - m.Anchor.StartMs <= 60000 &&
-                (!m.Anchor.IsSentence || seconds * 1000 < m.Anchor.EndMs))
+    public static ReadingSyncMatchDto? Near(IEnumerable<ReadingSyncMatchDto> matches, Guid audio, double seconds)
+    {
+        var at = seconds * 1000;
+        var recent = matches.Where(m => m.AudioId == audio && at - m.Anchor.StartMs is >= 0 and <= 60000).ToArray();
+        var current = recent.Where(m => at < m.Anchor.EndMs)
             .OrderByDescending(m => m.Anchor.IsSentence)
-            .ThenByDescending(m => seconds * 1000 < m.Anchor.EndMs)
             .ThenByDescending(m => m.Anchor.StartMs).FirstOrDefault();
+        if (current != null)
+        {
+            return current;
+        }
+
+        // An expired sentence alone never offers a handoff. If we already
+        // have a nearby passage, prefer its last verified sentence.
+        var passage = recent.Where(m => !m.Anchor.IsSentence).MaxBy(m => m.Anchor.StartMs);
+        if (passage == null)
+        {
+            return null;
+        }
+        return recent.Where(m => m.BookId == passage.BookId && m.Anchor.IsSentence &&
+                m.Anchor.StartMs >= passage.Anchor.StartMs && m.Anchor.EndMs <= passage.Anchor.EndMs &&
+                m.Anchor.FirstWord >= passage.Anchor.FirstWord && m.Anchor.LastWord <= passage.Anchor.LastWord &&
+                m.Anchor.SpineIndex == passage.Anchor.SpineIndex)
+            .MaxBy(m => m.Anchor.StartMs) ?? passage;
+    }
 }

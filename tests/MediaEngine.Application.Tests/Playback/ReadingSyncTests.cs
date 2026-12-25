@@ -172,6 +172,63 @@ public sealed class ReadingSyncTests
     }
 
     [Fact]
+    public void InteriorPointTimingPreservesOnlyASentenceWithRealEdges()
+    {
+        var index = new ReadingSyncIndex([Passage + "."]);
+        var segments = Passage.Split(' ').Select((text, i) =>
+            new TranscriptionSegment { Text = text, StartMs = 200 + i * 300, EndMs = 500 + i * 300 }).ToArray();
+        var point = segments[3].StartMs;
+        segments[3] = new() { Text = segments[3].Text, StartMs = point, EndMs = point };
+        Assert.DoesNotContain(index.Align(segments, 0), a => a.IsSentence);
+        segments[4] = new() { Text = segments[4].Text, StartMs = point, EndMs = segments[4].EndMs };
+        var sentence = Assert.Single(index.Align(segments, 0), a => a.IsSentence);
+        Assert.Equal((200L, 2600L, 3203308822u), (sentence.StartMs, sentence.EndMs, sentence.WordCheck));
+        segments[4] = new() { Text = segments[4].Text, StartMs = point, EndMs = point };
+        segments[5] = new() { Text = segments[5].Text, StartMs = point, EndMs = segments[5].EndMs };
+        Assert.DoesNotContain(index.Align(segments, 0), a => a.IsSentence);
+    }
+
+    [Fact]
+    public void CompoundWordUsesOneIntervalWithoutSplittingASentenceBoundary()
+    {
+        const string text = "Her hand-made compass pointed to the river.";
+        var segments = text.Split(' ').Select((word, i) =>
+            new TranscriptionSegment { Text = word, StartMs = i * 300, EndMs = (i + 1) * 300 }).ToArray();
+        var sentence = Assert.Single(new ReadingSyncIndex([text]).Align(segments, 0), a => a.IsSentence);
+        Assert.Equal(8, sentence.MatchedWords);
+        Assert.DoesNotContain(new ReadingSyncIndex(["Her hand. Made compass pointed to the river."])
+            .Align(segments, 0, true), a => a.IsSentence);
+        segments[1] = new() { Text = "hand made", StartMs = 300, EndMs = 600 };
+        Assert.DoesNotContain(new ReadingSyncIndex([text]).Align(segments, 0), a => a.IsSentence);
+    }
+
+    [Fact]
+    public void CommonTriplesExtendOnlyAnEstablishedExactRun()
+    {
+        const string common = "On the far side of the";
+        const string unique = "orchard a lantern flickered between two yellow trees.";
+        var index = new ReadingSyncIndex(Enumerable.Repeat(common, 10).Append(common + " " + unique));
+        var segments = (common + " " + unique).Split(' ').Select((word, i) =>
+            new TranscriptionSegment { Text = word, StartMs = i * 300, EndMs = (i + 1) * 300 }).ToArray();
+        Assert.Empty(index.Align(segments[..6], 0));
+        Assert.Equal(0, Assert.Single(index.Align(segments, 0), a => a.IsSentence).FirstWord);
+        segments[2] = new() { Text = "near", StartMs = 600, EndMs = 900 };
+        Assert.DoesNotContain(index.Align(segments, 0), a => a.IsSentence);
+    }
+
+    [Fact]
+    public void DecoderPaddingCannotAuthorizeASeekPastTheExcerpt()
+    {
+        TranscriptionSegment[] words = [
+            new() { Text = "end", StartMs = 23500, EndMs = 24040 },
+            new() { Text = "extra", StartMs = 24040, EndMs = 24800 }
+        ];
+        Assert.Equal(24000, Assert.Single(ReadingSyncProcessor.WithinExcerpt(words, 24000)).EndMs);
+        Assert.Empty(ReadingSyncProcessor.WithinExcerpt(words, 23500));
+        Assert.Empty(ReadingSyncProcessor.WithinExcerpt(words, 23600));
+    }
+
+    [Fact]
     public void OnlyCompleteTimedSentencesGainTheirOwnStart()
     {
         const string text = "At noon the door closed. The light by the window had gone out. Nobody had seen it.";

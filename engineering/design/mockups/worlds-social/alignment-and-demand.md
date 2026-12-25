@@ -41,7 +41,11 @@ The Dashboard sends a file time or a section and word number to the local Engine
 
 **On-demand matching.** Pause an audiobook and choose **Find this passage in the ebook** or **Find a closer match** in Chapters. A cached passage stays available. To go the other way, select words in the reader and use **Find this sentence in the audiobook** when verified anchors bracket the selection in one recording. The page search in Contents uses the same evidence rule. An estimate can nominate audio for a check but cannot start playback. Confirm the verified destination separately. Opening either list alone leaves both positions unchanged.
 
-Each search requests up to two overlapping 24-second excerpts, subject to the existing speech, scheduling and resource controls. The first starts two to six seconds before the requested time, clipped at zero. The second starts eight seconds earlier. The worker prioritizes pending requests even during initial file preparation. The 16-second background checks remain unchanged. English audiobooks prefer Whisper Base English when available. Other languages and unknown language use Whisper Medium.
+Search normally uses two overlapping 24-second excerpts under the existing speech, scheduling and resource controls. The first starts two to six seconds before the requested time, clipped at zero. The second starts eight seconds earlier. After two misses, a selected word can request one final excerpt halfway between those starts. This gives older cached misses another chance without rebuilding the library. If the last two minutes of a recording have no match, the player can instead check 48 seconds back for closing dialogue. **Earlier passage** labels text that ends before the pause. A direct match takes precedence and the player never offers text starting more than a minute back.
+
+Once a distinctive six-word run establishes a location, exact neighboring words can complete the sentence even when the intervening phrases are too common to locate it independently. A compound word can share a single timing interval. An isolated interior word with zero duration is valid only at a shared boundary between two timed neighbors. Neither case licenses a guess at the sentence edges. Timing beyond the excerpt cannot authorize playback.
+
+The worker prioritizes pending requests even during initial file preparation. The 16-second background checks remain unchanged. English audiobooks prefer Whisper Base English when available. Other languages and unknown language use Whisper Medium.
 
 #### Administration
 

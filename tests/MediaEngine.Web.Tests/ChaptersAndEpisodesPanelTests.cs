@@ -155,6 +155,40 @@ public sealed class ChaptersAndEpisodesPanelTests : AsyncBunitContext
         Assert.Empty(sink.Commands);
     }
 
+    [Fact]
+    public void UnmatchedClosingAudioOffersAnExplicitEarlierPassageWithoutMovingPlayback()
+    {
+        var shown = Book() with { CurrentTimeSeconds = 900, DurationSeconds = 980, IsPlaying = false };
+        var audio = shown.Queue[0].AssetId!.Value;
+        var earlier = new ReadingSyncMatchDto(Guid.NewGuid(), audio, Guid.NewGuid(),
+            new(1, 10, 17, 865000, 868000, 8, 123) { IsSentence = true });
+        var passage = earlier with { Anchor = new(1, 4, 17, 862000, 868000, 14, 456) };
+        Assert.Null(ReadingSyncTransfer.Near([earlier], audio, 900));
+        Assert.Equal(earlier, ReadingSyncTransfer.Near([passage, earlier], audio, 900));
+        var positions = new List<long>();
+        Services.AddSingleton(new ReadingSyncTransfer());
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+        {
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncMatchesAsync),
+                _ => Task.FromResult<ReadingSyncMatchDto[]>(positions.Count == 3 ? [passage, earlier] : []));
+            stub.SetHandler(nameof(IEngineApiClient.GetReadingSyncTargetAsync),
+                _ => Task.FromResult(new ReadingSyncTargetDto(earlier.BookId, false)));
+            stub.SetHandler(nameof(IEngineApiClient.CheckReadingSyncAsync), args =>
+            {
+                positions.Add(Assert.IsType<long>(args![2]));
+                return Task.FromResult(true);
+            });
+        }));
+        var sink = new RecordingPlaybackSink();
+        var cut = Render<ChaptersPanel>(p => p.Add(x => x.Snapshot, shown).Add(x => x.Commands, sink));
+        cut.FindAll("button").Single(b => b.TextContent.Contains("Find this passage")).Click();
+        cut.WaitForAssertion(() => Assert.Contains("Earlier passage", cut.Markup));
+        Assert.Equal([900000L, 892000L, 852000L], positions);
+        Assert.Empty(sink.Commands);
+        Assert.Null(ReadingSyncTransfer.Near([earlier], audio, 926));
+        Assert.Equal([900000L, 892000L], ReadingSyncTransfer.ListeningChecks(900000, 1200));
+    }
+
     // ---- Chapters ----
 
     // Twenty-four chapters of 30:40 each; the listener is 12:08 into chapter 8, so 18:32 remain in it and about 30% of the book is done.
