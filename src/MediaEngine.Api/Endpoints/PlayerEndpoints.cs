@@ -24,7 +24,7 @@ public static class PlayerEndpoints
             .AddEndpointFilter(new PlayerResourceFailureFilter());
 
         group.MapPost("/reading-sync/{assetId:guid}/predict", async (
-            Guid assetId, ReadingSyncHint hint, PlayerCatalogueScope scope,
+            Guid assetId, ReadingSyncHint hint, PlayerCatalogueScope scope, HttpResponse response,
             [Microsoft.AspNetCore.Mvc.FromServices] ReadingSyncService sync,
             [Microsoft.AspNetCore.Mvc.FromServices] MediaEngine.Storage.WorkSignal signals,
             [Microsoft.AspNetCore.Mvc.FromServices] IConfigurationLoader configuration, CancellationToken ct) =>
@@ -38,7 +38,12 @@ public static class PlayerEndpoints
             var inWindow = ReadingSyncSchedule.InWindow(configuration.LoadTranscoding().MaintenanceWindow,
                 TimeOnly.FromDateTime(DateTime.Now));
             var visible = await scope.AssetIdsAsync(ct);
-            return Results.Ok(await sync.PredictAsync(assetId, hint, visible, inWindow, signals, ct));
+            var prepared = await sync.PredictAsync(assetId, hint, visible, inWindow, signals, ct);
+            if (hint.PositionMs.HasValue)
+            {
+                response.Headers[ReadingSyncHint.LeadHeader] = sync.PredictionLeadMs.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            return Results.Ok(prepared);
         })
         .WithName("PredictReadingSyncPosition")
         .WithSummary("Prepare a local match for a settled page or playing file without changing progress.")

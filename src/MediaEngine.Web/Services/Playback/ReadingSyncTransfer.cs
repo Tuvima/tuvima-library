@@ -59,6 +59,19 @@ public sealed class ReadingSyncTransfer
         return false;
     }
 
+    // WindowStart rounds down to four seconds and backs up two more.
+    // Aim eight seconds before the projected playhead to retain sentence context.
+    internal static long PredictionPosition(long currentMs, double durationSeconds, double rate, int leadMs)
+    {
+        if (!double.IsFinite(durationSeconds) || durationSeconds <= 0 || !double.IsFinite(rate) || rate <= 0)
+        {
+            return currentMs;
+        }
+        var advance = Math.Clamp(leadMs * rate - 8000, 0, 30000);
+        var remaining = Math.Max(0, durationSeconds * 1000 - currentMs - 8000);
+        return currentMs + (long)Math.Min(advance, remaining);
+    }
+
     // A closing credit or a publisher preview may have no corresponding text.
     // One bounded look behind the two overlapping checks can recover the final dialogue.
     public static IEnumerable<long> ListeningChecks(long position, double durationSeconds)

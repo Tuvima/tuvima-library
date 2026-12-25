@@ -1050,9 +1050,16 @@ public sealed partial class EngineApiClient
         return response.StatusCode is HttpStatusCode.Accepted or HttpStatusCode.OK;
     }
 
+    public int ReadingSyncLeadMs { get; private set; } = 8000;
+
     public async Task<bool> PredictReadingSyncAsync(Guid assetId, ReadingSyncHint hint, CancellationToken ct = default)
     {
         using var response = await _http.PostAsJsonAsync($"/api/v1/player/reading-sync/{assetId:D}/predict", hint, ct);
+        if (response.IsSuccessStatusCode && hint.PositionMs.HasValue && response.Headers.TryGetValues(ReadingSyncHint.LeadHeader, out var values) &&
+            int.TryParse(values.FirstOrDefault(), out var lead) && lead is >= 8000 and <= 30000 && !ct.IsCancellationRequested)
+        {
+            ReadingSyncLeadMs = lead;
+        }
         return response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<bool>(ct);
     }
 

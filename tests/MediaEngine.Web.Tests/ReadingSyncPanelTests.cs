@@ -1,15 +1,61 @@
 using Bunit;
 using MediaEngine.Contracts.Ai;
+using MediaEngine.Contracts.Playback;
 using MediaEngine.Web.Components.Settings;
 using MediaEngine.Web.Services.Integration;
+using MediaEngine.Web.Services.Playback;
 using MediaEngine.Web.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 
 namespace MediaEngine.Web.Tests;
 
 public sealed class ReadingSyncPanelTests : AsyncBunitContext
 {
+    [Theory]
+    [InlineData(8000, 1, 200, 50000)]
+    [InlineData(15000, 1, 200, 57000)]
+    [InlineData(15000, 1.5, 200, 64500)]
+    [InlineData(15000, 0.5, 200, 50000)]
+    [InlineData(30000, 2, 200, 80000)]
+    [InlineData(30000, 1, 62, 54000)]
+    [InlineData(30000, 1, 53, 50000)]
+    [InlineData(30000, double.NaN, 200, 50000)]
+    [InlineData(30000, 1, double.PositiveInfinity, 50000)]
+    public void PredictionKeepsSentenceContextAndStaysInsideTheRecording(int lead, double rate, double duration, long expected)
+    {
+        Assert.Equal(expected, ReadingSyncTransfer.PredictionPosition(50000, duration, rate, lead));
+    }
+
+    private sealed class PredictionHandler(string? header) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = new HttpResponseMessage { Content = new StringContent("true") };
+            if (header != null)
+            {
+                response.Headers.Add(ReadingSyncHint.LeadHeader, header);
+            }
+            return Task.FromResult(response);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, 8000)]
+    [InlineData("invalid", 8000)]
+    [InlineData("32000", 8000)]
+    [InlineData("15000", 15000)]
+    public async Task LeadIsOptionalAndOnlyAppliesToAudio(string? header, int expected)
+    {
+        using var http = new HttpClient(new PredictionHandler(header)) { BaseAddress = new Uri("http://localhost") };
+        using var api = new EngineApiClient(http, NullLogger<EngineApiClient>.Instance);
+        Assert.True(await api.PredictReadingSyncAsync(Guid.NewGuid(), new(Guid.NewGuid(), null, 3, 4)));
+        Assert.Equal(8000, api.ReadingSyncLeadMs);
+        Assert.True(await api.PredictReadingSyncAsync(Guid.NewGuid(), new(Guid.NewGuid(), 50000, null, null)));
+        Assert.Equal(expected, api.ReadingSyncLeadMs);
+    }
+
     private readonly List<string> _changes = [];
     private ReadingSyncStatus _status = new(true, true, false, true, "01:00-05:00", "scheduled", 36, 0, 336, 325, 305, 0, false);
 

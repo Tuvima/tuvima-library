@@ -31,6 +31,22 @@ public sealed class ReadingSyncService(ReadingSyncRepository store, AiSettings s
 
     private Prediction? _hint;
     private long _nextHint;
+    private int _speechMs;
+
+    // Single writer (the alignment worker). Smooth brief spikes, including
+    // cold model loads. No identifiers or timing history survive a restart.
+    internal void RecordSpeechTime(long elapsedMs)
+    {
+        var sample = (int)Math.Clamp(elapsedMs, 1, 7500);
+        var prior = _speechMs;
+        Volatile.Write(ref _speechMs, prior == 0 ? sample : (3 * prior + sample) / 4);
+    }
+
+    // Budget inference, twice that time for rest, and one more inference
+    // interval for scheduling jitter. At normal speed, snapping to the eight-second
+    // spacing of the two manual checks lets quick switches reuse their clips.
+    public int PredictionLeadMs =>
+        Math.Clamp((4 * Volatile.Read(ref _speechMs) + 1000 + 4000) / 8000 * 8000, 8000, 30000);
 
     internal bool MayPredict(bool inWindow) => settings.ReadingSyncPredictionEnabled && MayCheck(inWindow);
 
