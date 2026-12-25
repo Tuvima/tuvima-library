@@ -45,6 +45,7 @@ public static class TuvimaPlaybackServiceCollectionExtensions
         services.AddSingleton<AudiobookListenHistoryRepository>();
         services.AddSingleton<MusicPlayStatsRepository>();
         services.AddSingleton<AudiobookBookmarkRepository>();
+        services.AddSingleton<StoryMomentReader>();
         services.AddSingleton<BookmarkRecognitionRepository>();
         services.AddTuvimaReadingArea();
         services.AddScoped<MediaEngine.Api.Services.Reading.IReaderNextIssueService, MediaEngine.Api.Services.Reading.ReaderNextIssueService>();

@@ -19549,4 +19549,33 @@
   <data name="MusicSound_Treble" xml:space="preserve"><value>Treble</value></data>
   <data name="WorldCheck_Unsent" xml:space="preserve"><value>Nothing was sent. Check the model and permissions before starting a new preview.</value></data>
   <data name="WorldCheck_Rejected" xml:space="preserve"><value>The server declined the request. No suggestions were saved.</value></data>
+  <data name="Story_Title" xml:space="preserve"><value>Story bookmarks</value></data>
+  <data name="Story_SaveHere" xml:space="preserve"><value>Bookmark this moment</value></data>
+  <data name="Story_Load" xml:space="preserve"><value>Show recent bookmarks</value></data>
+  <data name="Story_Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Story_Search" xml:space="preserve"><value>Find a name or phrase</value></data>
+  <data name="Story_Hint" xml:space="preserve"><value>Search ebook sentences matched to audio you’ve heard. Suggestions are repeated capitalized words. A mention doesn’t confirm someone is present.</value></data>
+  <data name="Story_Go" xml:space="preserve"><value>Find mentions</value></data>
+  <data name="Story_Empty" xml:space="preserve"><value>No verified mentions found here yet. Some passages may still be unmatched.</value></data>
+  <data name="Story_Read" xml:space="preserve"><value>Preview in ebook</value></data>
+  <data name="Story_Save" xml:space="preserve"><value>Save bookmark</value></data>
+  <data name="Story_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Story_Label" xml:space="preserve"><value>Bookmark name</value></data>
+  <data name="Story_Privacy" xml:space="preserve"><value>This uses your normal bookmark visibility. Only your profile sees the connection.</value></data>
+  <data name="Story_Compare" xml:space="preserve"><value>Compare versions</value></data>
+  <data name="Story_ConnectTV" xml:space="preserve"><value>Link an episode bookmark</value></data>
+  <data name="Story_ConnectBook" xml:space="preserve"><value>Link an audiobook bookmark</value></data>
+  <data name="Story_Remove" xml:space="preserve"><value>Unlink</value></data>
+  <data name="Story_Choices" xml:space="preserve"><value>Choose a saved moment. Titles and labels may reveal later events.</value></data>
+  <data name="Story_None" xml:space="preserve"><value>No available bookmarks. Save a moment in the other version first.</value></data>
+  <data name="Story_Error" xml:space="preserve"><value>Couldn’t complete that action. Refresh and try again.</value></data>
+  <data name="Story_NoMarks" xml:space="preserve"><value>No personal bookmarks through this point.</value></data>
+  <data name="Story_Now" xml:space="preserve"><value>Current sentence</value></data>
+  <data name="Story_Add" xml:space="preserve"><value>Bookmark</value></data>
+  <data name="Story_Saved" xml:space="preserve"><value>Bookmark saved</value></data>
+  <data name="Story_Changed" xml:space="preserve"><value>Connection updated</value></data>
+  <data name="Story_More" xml:space="preserve"><value>Recent moments through this point</value></data>
+  <data name="Story_Pick" xml:space="preserve"><value>Recent bookmarks from other titles may contain spoilers.</value></data>
+  <data name="Story_Working" xml:space="preserve"><value>Checking your library…</value></data>
+  <data name="Story_Suggest" xml:space="preserve"><value>Suggest moments</value></data>
 </root>

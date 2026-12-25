@@ -1,0 +1,226 @@
+@namespace MediaEngine.Web.Components.Companion
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Services.Playback
+@inject IEngineApiClient Api
+@inject NavigationManager Navigation
+@inject ReadingSyncTransfer Transfer
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+<section class="story" aria-label="@L["Story_Title"]">
+    <h2>@L["Story_Title"]</h2>
+    <div class="row-actions">
+        <AppButton Label="@L["Story_SaveHere"].Value" OnClick="@(() => Draft(Seconds, null))" Disabled="_busy" />
+        <AppButton Label="@L[_data == null ? "Story_Load" : "Story_Refresh"].Value" ButtonStyle="AppButtonStyle.Outlined" OnClick="Refresh" Disabled="_busy" />
+    </div>
+    @if (_at is double captured)
+    {
+        <strong>@Stamp(captured)</strong>
+        <AppTextField Label="@L["Story_Label"].Value" @bind-Value="_label" MaxLength="80" />
+        <small>@L["Story_Privacy"]</small>
+        <div class="row-actions">
+            <AppButton Label="@L["Story_Save"].Value" OnClick="Save" Disabled="@(_busy || string.IsNullOrWhiteSpace(_label))" />
+            <AppButton Label="@L["Story_Cancel"].Value" OnClick="@(() => _at = null)" Disabled="_busy" ButtonStyle="AppButtonStyle.Outlined" />
+        </div>
+    }
+    <p role="status">@(_busy ? L["Story_Working"].Value : _message)</p>
+    @if (Audio)
+    {
+        <details>
+            <summary>@L["Story_Search"]</summary>
+            <p>@L["Story_Hint"]</p>
+            <AppButton Label="@L["Story_Suggest"].Value" OnClick="@(() => Run(() => Load(term: _term = "", suggest: true)))" Disabled="_busy" ButtonStyle="AppButtonStyle.Outlined" />
+            <AppTextField Label="@L["Story_Search"].Value" @bind-Value="_term" MaxLength="80" autocomplete="off" />
+            <div class="row-actions">
+                <AppButton Label="@L["Story_Go"].Value" OnClick="@(() => Search(_term))" Disabled="@(_busy || string.IsNullOrWhiteSpace(_term))" />
+                @foreach (var c in Context.WhosHere.Characters.Where(c => c.Visibility == CompanionCharacterVisibility.Shown && c.Name.Length is > 0 and <= 80).Take(3))
+                {
+                    <AppButton Label="@c.Name" ButtonStyle="AppButtonStyle.Outlined" OnClick="@(() => Search(c.Name))" Disabled="_busy" />
+                }
+            </div>
+            @if (_searched != null && _searched == _term && _data != null)
+            {
+                @if (_data.Mentions.Length == 0)
+                {
+                    <p>@L["Story_Empty"]</p>
+                }
+                @foreach (var mention in _data.Mentions)
+                {
+                    var start = mention.Passage.Anchor.StartMs / 1000d;
+                    <div class="row-actions">
+                        <strong>@mention.Term · @Stamp(start)</strong>
+                        @if (_searched == "")
+                        {
+                            <AppButton Label="@L["Story_Go"].Value" OnClick="@(() => Search(mention.Term))" Disabled="_busy" ButtonStyle="AppButtonStyle.Outlined" />
+                        }
+                        <AppButton Label="@L["Story_Add"].Value" OnClick="@(() => Draft(start, mention.Term))" Disabled="_busy" />
+                        @Preview(mention.Passage)
+                    </div>
+                }
+            }
+        </details>
+    }
+    @if (_data != null)
+    {
+        @if (_data.Current is { } here && here.Anchor.StartMs <= Seconds * 1000 && Seconds * 1000 < here.Anchor.EndMs)
+        {
+            <div class="row-actions">@L["Story_Now"] @Preview(here)</div>
+        }
+        <small>@L[_data.Saved.Length == 0 ? "Story_NoMarks" : "Story_More"]</small>
+        @foreach (var saved in _data.Saved)
+        {
+            var mark = saved.Mark;
+            <div class="moment" @key="mark.Id">
+                <strong>@Stamp(mark.Seconds) · @mark.Label</strong>
+                @if (Audio && saved.Passage != null)
+                {
+                    @Preview(saved.Passage)
+                }
+                @if (saved.Related.Length > 0)
+                {
+                    <details>
+                        <summary>@L["Story_Compare"] (@saved.Related.Length)</summary>
+                        @foreach (var other in saved.Related)
+                        {
+                            <div class="row-actions">
+                                <span>@Describe(other)</span>
+                                @if (!Audio && saved.Passage != null)
+                                {
+                                    @Preview(saved.Passage)
+                                }
+                                <AppButton Label="@L["Story_Remove"].Value" OnClick="@(() => Link(mark, other, true))" Disabled="_busy" ButtonStyle="AppButtonStyle.Outlined" />
+                            </div>
+                        }
+                    </details>
+                }
+                @if (_picking == mark.Id)
+                {
+                    <small>@L[_data.Choices.Length == 0 ? "Story_None" : "Story_Choices"]</small>
+                    @foreach (var other in _data.Choices)
+                    {
+                        <AppButton Label="@Describe(other)" OnClick="@(() => Link(mark, other, false))" Disabled="_busy" ButtonStyle="AppButtonStyle.Outlined" />
+                    }
+                    <AppButton Label="@L["Story_Cancel"].Value" OnClick="@(() => _picking = null)" Disabled="_busy" />
+                }
+                else if (Audio || saved.Related.Length == 0)
+                {
+                    <small>@L["Story_Pick"]</small>
+                    <AppButton Label="@L[Audio ? "Story_ConnectTV" : "Story_ConnectBook"].Value" OnClick="@(() => Run(() => Load(mark.Id)))" Disabled="_busy" ButtonStyle="AppButtonStyle.Outlined" />
+                }
+            </div>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid Profile { get; set; }
+    [Parameter, EditorRequired] public Guid Asset { get; set; }
+    [Parameter, EditorRequired] public CompanionContextDto Context { get; set; } = default!;
+    [Parameter, EditorRequired] public double Seconds { get; set; }
+
+    private readonly CancellationTokenSource _life = new();
+    private StoryMoments? _data;
+    private bool _busy;
+    private double? _at;
+    private Guid? _picking;
+    private string? _label, _term, _searched, _message;
+    private bool Audio => Context.Kind == CompanionKinds.Audiobook;
+    private static string Stamp(double s) => $"{(long)s / 3600}:{(int)(s / 60 % 60):00}:{(int)(s % 60):00}";
+    private static string Describe(StoryMark m) => $"{m.Title} · {Stamp(m.Seconds)} · {m.Label}";
+
+    private RenderFragment Preview(ReadingSyncMatchDto match) =>
+        @<AppButton Label="@L["Story_Read"].Value" OnClick="@(() => Run(() => Open(match)))" Disabled="_busy" ButtonStyle="AppButtonStyle.Outlined" />;
+
+    private async Task Open(ReadingSyncMatchDto match)
+    {
+        var matches = await Api.GetReadingSyncMatchesAsync(match.AudioId, _life.Token);
+        if (_life.IsCancellationRequested || !matches.Contains(match))
+        {
+            _message = L["Story_Error"];
+            return;
+        }
+        Transfer.Offer(Profile, match);
+        Navigation.NavigateTo($"/read/{match.BookId:D}");
+    }
+
+    private void Draft(double position, string? label)
+    {
+        _at = position;
+        _label = label;
+        _message = null;
+    }
+
+    private Task Refresh() => Run(() => Load());
+    private Task Search(string? text) => Run(() => Load(term: _term = text?.Trim()));
+
+    private async Task Load(Guid? picking = null, string? term = null, bool suggest = false)
+    {
+        _searched = term;
+        _picking = picking;
+        _data = await Api.GetStoryMomentsAsync(Asset, new(Profile, Context.WorkId, Seconds, picking != null, term, suggest), _life.Token);
+        if (_data == null)
+        {
+            _message = L["Story_Error"];
+        }
+    }
+
+    private Task Save() => Run(async () =>
+    {
+        if (_at is not double seconds || string.IsNullOrWhiteSpace(_label))
+        {
+            return;
+        }
+        var saved = await Api.CreateAudiobookBookmarkWithOutcomeAsync(Context.WorkId, new()
+        {
+            AssetId = Asset, ProfileId = Profile, PositionSeconds = seconds, Label = _label.Trim(),
+        }, Profile, _life.Token);
+        if (saved.Value == null)
+        {
+            _message = L["Story_Error"];
+            return;
+        }
+        _at = null;
+        _message = L["Story_Saved"];
+        if (!_life.IsCancellationRequested)
+        {
+            await Load();
+        }
+    });
+
+    private Task Link(StoryMark mark, StoryMark other, bool remove) => Run(async () =>
+    {
+        var narration = Audio ? mark.Id : other.Id;
+        var request = new StoryBookmarkLink(Profile, Audio ? other.Id : mark.Id,
+            remove ? null : narration, remove ? narration : null);
+        _message = L[await Api.LinkStoryBookmarksAsync(request, _life.Token) ? "Story_Changed" : "Story_Error"];
+        if (!_life.IsCancellationRequested)
+        {
+            await Load();
+        }
+    });
+
+    private async Task Run(Func<Task> action)
+    {
+        if (_busy || _life.IsCancellationRequested)
+        {
+            return;
+        }
+        _busy = true;
+        _message = null;
+        try
+        {
+            await action();
+        }
+        catch (OperationCanceledException) when (_life.IsCancellationRequested) { }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _life.Cancel();
+        _life.Dispose();
+    }
+}

@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1422 registrations
+# 1423 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -487,6 +487,7 @@ Singleton MediaEngine.Application.Playback.ScrubPreviewCache -> MediaEngine.Appl
 Singleton MediaEngine.Application.Playback.ScrubPreviewGenerator -> MediaEngine.Application.Playback.ScrubPreviewGenerator
 Singleton MediaEngine.Application.Playback.ScrubPreviewQueue -> MediaEngine.Application.Playback.ScrubPreviewQueue
 Singleton MediaEngine.Application.Playback.ScrubPreviewSettingsService -> MediaEngine.Application.Playback.ScrubPreviewSettingsService
+Singleton MediaEngine.Application.Playback.StoryMomentReader -> MediaEngine.Application.Playback.StoryMomentReader
 Singleton MediaEngine.Application.Playback.VideoOptionsService -> MediaEngine.Application.Playback.VideoOptionsService
 Scoped    MediaEngine.Application.PlayerConveniences.IPlaybackShowResolver -> MediaEngine.Application.PlayerConveniences.PlaybackShowResolver
 Scoped    MediaEngine.Application.PlayerConveniences.ISubtitleCueSource -> MediaEngine.Api.Http.SubtitleCueSource

@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0133 playlists_consent).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0134 story_bookmarks).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -399,7 +399,7 @@ CREATE TABLE audiobook_bookmarks (
     label                  TEXT,
     note                   TEXT,
     created_at             TEXT NOT NULL
-, description TEXT, is_global INTEGER NOT NULL DEFAULT 0 CHECK (is_global IN (0, 1)), end_seconds REAL CHECK (end_seconds IS NULL OR end_seconds > position_seconds), position_kind TEXT NOT NULL DEFAULT 'time' CHECK (position_kind IN ('time', 'text', 'page')), locator TEXT);
+, description TEXT, is_global INTEGER NOT NULL DEFAULT 0 CHECK (is_global IN (0, 1)), end_seconds REAL CHECK (end_seconds IS NULL OR end_seconds > position_seconds), position_kind TEXT NOT NULL DEFAULT 'time' CHECK (position_kind IN ('time', 'text', 'page')), locator TEXT, story_audio_id BLOB);
 
 CREATE TABLE audiobook_chapter_title_overrides (
     work_id                BLOB NOT NULL REFERENCES works(id) ON DELETE CASCADE,
@@ -4612,6 +4612,9 @@ CREATE INDEX ix_reading_sync_pending ON reading_sync_windows(priority, retry_at)
 
 CREATE INDEX ix_scheduled_task_runs_task_started ON scheduled_task_runs(task_key, started_at DESC);
 
+CREATE INDEX ix_story_audio ON audiobook_bookmarks(profile_id, story_audio_id)
+    WHERE story_audio_id IS NOT NULL;
+
 CREATE INDEX ix_tv_episode_credits_show ON tv_episode_credits(show_work_id, season, episode);
 
 CREATE INDEX ix_unmatched_assets_due ON unmatched_assets (next_retry_at) WHERE kept_as_is = 0;
@@ -4750,6 +4753,25 @@ WHEN OLD.content_hash <> NEW.content_hash OR OLD.edition_id <> NEW.edition_id
      OR NEW.status <> 'Normal' OR NEW.is_orphaned <> 0
 BEGIN
     DELETE FROM reading_sync_pairs WHERE book_id = NEW.id OR audio_id = NEW.id;
+END;
+
+CREATE TRIGGER story_bookmark_deleted AFTER DELETE ON audiobook_bookmarks
+BEGIN
+    UPDATE audiobook_bookmarks SET story_audio_id = NULL WHERE story_audio_id = OLD.id;
+END;
+
+CREATE TRIGGER story_bookmark_moved AFTER UPDATE OF asset_id, position_seconds, profile_id, is_global, position_kind ON audiobook_bookmarks
+WHEN NEW.asset_id <> OLD.asset_id OR NEW.position_seconds <> OLD.position_seconds OR NEW.profile_id <> OLD.profile_id
+    OR NEW.is_global <> OLD.is_global OR NEW.position_kind <> OLD.position_kind
+BEGIN
+    UPDATE audiobook_bookmarks SET story_audio_id = NULL WHERE id = OLD.id OR story_audio_id = OLD.id;
+END;
+
+CREATE TRIGGER story_recording_replaced AFTER UPDATE OF content_hash, edition_id ON media_assets
+WHEN NEW.content_hash IS NOT OLD.content_hash OR NEW.edition_id <> OLD.edition_id
+BEGIN
+    UPDATE audiobook_bookmarks SET story_audio_id = NULL WHERE story_audio_id IS NOT NULL
+        AND (asset_id = NEW.id OR story_audio_id IN (SELECT id FROM audiobook_bookmarks WHERE asset_id = NEW.id));
 END;
 
 CREATE TRIGGER trg_application_events_no_vault

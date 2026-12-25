@@ -7,7 +7,7 @@ using VersOne.Epub;
 namespace MediaEngine.Application.Playback;
 
 /// <summary>One revision in memory. Only matched coordinates survive a restart.</summary>
-public sealed class ReadingSyncIndex
+public sealed partial class ReadingSyncIndex
 {
     // Dictionary ids preserve exact word equality without retaining one string per occurrence.
     private readonly List<string> _terms = [];

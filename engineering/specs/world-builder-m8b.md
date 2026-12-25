@@ -63,6 +63,16 @@ Automatic filling requires two independent, permitted upstream authorities suppo
 
 ## What actually exists
 
+### Personal story bookmarks in Companion
+
+While following an audiobook on the same profile, open **Story bookmarks → Find a name or phrase**. For *Leviathan Wakes*, try **Suggest moments** or search for **Canterbury**. Choose a timestamp to preview the verified sentence in the ebook or save a normal timed bookmark. The preview opens on the phone and leaves the followed device alone. **Bookmark this moment** captures the reported playhead before you start typing. **Show recent bookmarks** and **Refresh** read the latest six personal marks through that position.
+
+While following an owned episode, save a scene and choose **Link an audiobook bookmark**. Select your named passage. **Compare versions** exposes the corresponding title, label, time and available ebook preview. You can also start from the audio bookmark. Each episode bookmark has one narration link. Several scenes may point to the same narration. Unlinking leaves both bookmarks intact. The chooser shows up to 30 recent eligible opposite-format bookmarks and can reveal labels from later in the story.
+
+[StoryMomentReader](../../src/MediaEngine.Application/Playback/StoryMomentReader.cs) derives ebook positions from the current permitted alignment pair. An ambiguous edition or missing sentence leaves the timed bookmark usable. On explicit lookup [mention search](../../src/MediaEngine.Application/Playback/ReadingSyncIndex.Mentions.cs) checks words against the EPUB, including short-sentence context, and excludes unfinished sentences. Suggestions rank repeated capitalized words inside different sentences. A name can be mentioned in dialogue without the person appearing. Results depend on cached coverage and script capitalization. No AI call, transcript storage, remote lookup or automatic TV extrapolation occurs here.
+
+Labels follow existing bookmark visibility. Links are profile-specific and require continuing access to the referenced files. They stay separate from private World facts, shared canon and Companion answers. The earlier audit below describes the starting point.
+
 **Evidence boundary.** “Present” means a checked-in path on the audited commit. “Rehearsed” means an isolated component or fixture without an end-user path. “Missing” means the specified integration was not established by the source and tests reviewed. A page mockup, class name or passing fixture alone does not establish readiness. The separate shared checkout has in-progress Universe identity, artwork, enrichment and read changes. Reconcile these before assigning overlapping work. They were neither modified nor counted as shipped.
 
 | Area | Verified starting point | Missing for M8B |

@@ -6,7 +6,7 @@
 
 @* The phone companion for one Work at one position (U-WP13, spec 4A.3): a title and your place, a small "Up to here" /
    "Everything" switch (the same Spoilers preference as Settings), "Who's here", "Where you've seen them", "Previously" and a
-   way back to the Universe. It is read-only and invents nothing: a part the Library has no data for says so. The position
+   way back to the Universe. The story panel can save and connect personal bookmarks: a part the Library has no data for says so. The position
    comes from a followed device or from the person's own pick; this component only shows it. *@
 <article class="companion" data-kind="@Context.Kind" data-mode="@Mode" aria-labelledby="@_headingId">
     <header class="companion__header">
@@ -66,6 +66,11 @@
 
     @if (Viewer is { } profile)
     {
+        @if (Mode == CompanionModes.Follow && FollowedAsset is Guid asset && Seconds is double at &&
+            at >= 0 && double.IsFinite(at) && Context.Kind is CompanionKinds.Audiobook or CompanionKinds.Episode)
+        {
+            <StoryBookmarks @key="(profile,asset,Context.WorkId,Boundary)" Profile="profile" Asset="asset" Context="Context" Seconds="at" />
+        }
         <CompanionQuestions @key="(profile,Context.WorkId,Context.ChapterIndex,Context.SpoilerLevel,Boundary)" ProfileId="profile" Context="Context" />
     }
 
@@ -172,6 +177,8 @@
 
 @code {
     [Parameter] public Guid? Viewer { get; set; }
+    [Parameter] public Guid? FollowedAsset { get; set; }
+    [Parameter] public double? Seconds { get; set; }
     [Parameter] public long Boundary { get; set; }
     private static readonly IReadOnlyList<AppSelectOption> SpoilerOptions =
     [

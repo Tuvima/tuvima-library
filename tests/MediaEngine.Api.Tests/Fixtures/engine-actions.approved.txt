@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1263 actions
+# 1265 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -735,6 +735,7 @@ POST	/api/v1/player/queue/replace	policy authenticated_user	-
 POST	/api/v1/player/reading-sync/{assetId:guid}/predict	policy authenticated_user	-
 POST	/api/v1/player/reading-sync/{bookId:guid}/{audioId:guid}	policy authenticated_user	-
 POST	/api/v1/player/session/takeover	policy authenticated_user	-
+POST	/api/v1/player/story-moments/{assetId:guid}	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/playlists/edit	policy authenticated_user	-
 POST	/api/v1/profile-state/favorites/songs/{entityId:guid}/move	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/profile-state/saved/remove	policy authenticated_user + policy authenticated_user	-
@@ -1132,6 +1133,7 @@ PUT	/api/v1/playback/{assetId:guid}/conveniences/subtitle-offset	policy authenti
 PUT	/api/v1/playback/{assetId:guid}/conveniences/track-name	policy authenticated_user	-
 PUT	/api/v1/player/audiobooks/bookmarks/{bookmarkId:guid}	policy authenticated_user	-
 PUT	/api/v1/player/queue/order	policy authenticated_user	-
+PUT	/api/v1/player/story-moments	policy authenticated_user	-
 PUT	/api/v1/profile-state/reactions/{entityKind}/{entityId:guid}/{reaction}	policy authenticated_user + policy authenticated_user	-
 PUT	/api/v1/profile-state/saved/{entityKind}/{entityId:guid}	policy authenticated_user + policy authenticated_user	-
 PUT	/api/v1/profiles/{profileId:guid}/nsfw-access	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-

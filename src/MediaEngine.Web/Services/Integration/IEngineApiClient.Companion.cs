@@ -4,6 +4,8 @@ namespace MediaEngine.Web.Services.Integration;
 
 public partial interface IEngineApiClient
 {
+    Task<StoryMoments?> GetStoryMomentsAsync(Guid asset, StoryMomentRequest request, CancellationToken ct = default);
+    Task<bool> LinkStoryBookmarksAsync(StoryBookmarkLink request, CancellationToken ct = default);
     /// <summary>GET /api/v1/companion/devices - the active profile's own devices that are playing or paused right now. Null when the Engine could not be reached.</summary>
     Task<CompanionDeviceListDto?> GetCompanionDevicesAsync(Guid? profileId = null, CancellationToken ct = default);
 

@@ -9,7 +9,7 @@ namespace MediaEngine.Storage.Playback;
 /// stored data is unchanged; a row works for any playable file. A personal bookmark belongs to the profile that made it;
 /// a global one (<c>is_global</c>) is in the title's Everyone list and changed only in the editor by a server administrator.
 /// </summary>
-public sealed class AudiobookBookmarkRepository
+public sealed partial class AudiobookBookmarkRepository
 {
     private readonly IDatabaseConnection _db;
 

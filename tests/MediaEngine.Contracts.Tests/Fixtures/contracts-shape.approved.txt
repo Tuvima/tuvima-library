@@ -9942,6 +9942,43 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ShowPlaybackChoice
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StopUnwatchedResultDto
   Stopped: System.Int32 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryBookmarkLink
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  Scene: System.Guid | nullability=not-null | accessors=get,init
+  Narration: System.Guid? | nullability=nullable | accessors=get,init
+  RemoveNarration: System.Guid? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMark
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Asset: System.Guid | nullability=not-null | accessors=get,init
+  Work: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Label: System.String | nullability=nullable | accessors=get,init
+  Seconds: System.Double | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMention
+  Term: System.String | nullability=not-null | accessors=get,init
+  Passage: MediaEngine.Contracts.Playback.ReadingSyncMatchDto | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMoment
+  Mark: MediaEngine.Contracts.Playback.StoryMark | nullability=not-null | accessors=get,init
+  Related: MediaEngine.Contracts.Playback.StoryMark[] | nullability=not-null | accessors=get,init
+  Passage: MediaEngine.Contracts.Playback.ReadingSyncMatchDto | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMomentRequest
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid | nullability=not-null | accessors=get,init
+  PositionSeconds: System.Double | nullability=not-null | accessors=get,init
+  IncludeChoices: System.Boolean | nullability=not-null | accessors=get,init
+  Search: System.String | nullability=nullable | accessors=get,init
+  Suggest: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMoments
+  Saved: MediaEngine.Contracts.Playback.StoryMoment[] | nullability=not-null | accessors=get,init
+  Choices: MediaEngine.Contracts.Playback.StoryMark[] | nullability=not-null | accessors=get,init
+  Current: MediaEngine.Contracts.Playback.ReadingSyncMatchDto | nullability=nullable | accessors=get,init
+  Mentions: MediaEngine.Contracts.Playback.StoryMention[] | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleLanguageSettingsDto
   DefaultSubtitleLanguage: System.String | nullability=not-null | accessors=get,set
   AlternateSubtitleLanguages: System.Collections.Generic.List<System.String> | nullability=not-null | accessors=get,set

@@ -1,0 +1,8 @@
+.story, .moment {display:grid;gap:.65rem;min-width:0;overflow-wrap:anywhere}
+.story :is(p,h2) {margin:0}
+.story h2 {font-size:var(--tl-type-subheading-size)}
+.story summary {cursor:pointer;min-height:44px;line-height:44px}
+.story [role=status]:empty {display:none}
+.row-actions {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-block:.25rem}
+.moment {border-top:1px solid currentColor;padding-block:.75rem}
+.moment ::deep button {min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}

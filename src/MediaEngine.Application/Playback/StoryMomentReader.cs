@@ -1,0 +1,91 @@
+using MediaEngine.Application.Display;
+using MediaEngine.Contracts.Playback;
+using MediaEngine.Domain.Contracts;
+using MediaEngine.Storage.Display;
+using MediaEngine.Storage.Playback;
+
+namespace MediaEngine.Application.Playback;
+
+public sealed class StoryMomentReader(AudiobookBookmarkRepository bookmarks, ReadingSyncRepository cache,
+    IMediaAssetRepository assets)
+{
+    // Reading a full EPUB is opt-in. Never load multiple books concurrently on small servers.
+    private readonly SemaphoreSlim _lookup = new(1, 1);
+
+    public async Task<StoryMoments?> ReadAsync(Guid asset, StoryMomentRequest request,
+        IReadOnlyList<DisplayWorkRow> allowed, CancellationToken ct)
+    {
+        var files = allowed.ToLookup(r => r.AssetId);
+        string? Kind(Guid id, Guid work) => files[id].FirstOrDefault(r => r.WorkId == work) is { } row
+            ? DisplayMediaRules.NormalizeDisplayKind(row.MediaType) : null;
+        var kind = Kind(asset, request.WorkId);
+        if (kind is not ("TV" or "Audiobook"))
+        {
+            return null;
+        }
+
+        var own = bookmarks.StoryMarks(request.ProfileId, asset, request.WorkId, request.PositionSeconds, request.IncludeChoices)
+            .Where(m => Kind(m.Asset, m.Work) is "TV" or "Audiobook").ToArray();
+        var other = own.Where(m => Kind(m.Asset, m.Work) != kind).ToArray();
+        var saved = new List<StoryMoment>();
+        foreach (var mark in own.Where(m => m.Asset == asset && m.Work == request.WorkId && m.Seconds <= request.PositionSeconds)
+                     .OrderByDescending(m => m.Seconds))
+        {
+            var links = other.Where(m => kind == "TV" ? mark.Narration == m.Id : m.Narration == mark.Id)
+                .Select(m => m.ToMark()).ToArray();
+            var audio = kind == "TV" ? links.SingleOrDefault() : mark.ToMark();
+            saved.Add(new(mark.ToMark(), links, audio == null ? null : At(audio.Asset, audio.Seconds)));
+        }
+
+        var current = kind == "Audiobook" ? At(asset, request.PositionSeconds) : null;
+        StoryMention[] mentions = [];
+        if (kind == "Audiobook" && (request.Suggest || !string.IsNullOrWhiteSpace(request.Search)) && Pair(asset) is { } pair &&
+            await assets.FindByIdAsync(pair.BookId, ct).ConfigureAwait(false) is { } file)
+        {
+            if (!await _lookup.WaitAsync(0, ct).ConfigureAwait(false))
+            {
+                return null;
+            }
+            try
+            {
+                var matches = ReadingSyncCoverage.Read(cache.Results(pair.BookId, asset))
+                    .Select(a => new ReadingSyncMatchDto(pair.BookId, asset, files[asset].First().RootWorkId, a));
+                mentions = await ReadingSyncIndex.MentionsAsync(file.FilePathRoot, request.Search?.Trim() ?? "", matches,
+                    (long)(request.PositionSeconds * 1000), ct, request.Suggest).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException ||
+                ex.GetType().Namespace?.StartsWith("VersOne.Epub", StringComparison.Ordinal) == true)
+            {
+                return null;
+            }
+            finally
+            {
+                _lookup.Release();
+            }
+            if (Pair(asset) != pair)
+            {
+                return null;
+            }
+        }
+        return new(saved.ToArray(), request.IncludeChoices ? other.Where(m => kind == "TV" || m.Narration == null).Take(30).Select(m => m.ToMark()).ToArray() : [],
+            current, mentions);
+
+        SyncPair? Pair(Guid audio)
+        {
+            var pairs = cache.PairsFor(audio).Where(p => p.AudioId == audio && files.Contains(p.BookId)).Take(2).ToArray();
+            return pairs.Length == 1 ? pairs[0] : null;
+        }
+
+        ReadingSyncMatchDto? At(Guid audio, double seconds)
+        {
+            if (Pair(audio) is not { } pair)
+            {
+                return null;
+            }
+            var ms = (long)Math.Round(seconds * 1000);
+            var hits = ReadingSyncCoverage.Read(cache.Nearby(pair, ms)).Where(a => a.IsSentence &&
+                a.StartMs <= ms && ms < a.EndMs).Take(2).ToArray();
+            return hits.Length == 1 ? new(pair.BookId, audio, files[audio].First().RootWorkId, hits[0]) : null;
+        }
+    }
+}
