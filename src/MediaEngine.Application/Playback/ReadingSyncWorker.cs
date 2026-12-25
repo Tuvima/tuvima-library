@@ -80,6 +80,7 @@ public sealed class ReadingSyncWorker(
             ReadingSyncService.Prediction? prediction = null;
             var started = 0L;
             var predicted = false;
+            var idle = false;
             try
             {
                 if (DateTimeOffset.UtcNow >= reconcile)
@@ -103,7 +104,7 @@ public sealed class ReadingSyncWorker(
                     (job == null || (job.DurationMs > 0 && job.Priority > 0)))
                 {
                     if (!hint.Token.IsCancellationRequested && sync.MayPredict(bulk) && hls.PictureEncodes.Length == 0 &&
-                        store.Prediction(hint.Pair, hint.Position) is { } candidate)
+                        sync.Candidate(hint.Pair, hint.Position, hint.Target) is { } candidate)
                     {
                         prediction = hint;
                         started = Environment.TickCount64;
@@ -113,6 +114,13 @@ public sealed class ReadingSyncWorker(
                     {
                         hint.Completed.TrySetResult(false);
                     }
+                }
+                // At most one local gap per return, ahead of bulk scans only.
+                if (bulk && sync.MayPredict(bulk) && hls.PictureEncodes.Length == 0 &&
+                    (job == null || job.Priority >= 3) && sync.IdleCheck(Environment.TickCount64) is { } gap)
+                {
+                    job = gap;
+                    idle = true;
                 }
                 // Queue the next round even outside maintenance so administration
                 // can show scheduled work. Only run it inside the window.
@@ -139,6 +147,8 @@ public sealed class ReadingSyncWorker(
                     continue;
                 }
                 bool Suspended() => sync.Paused ||
+                    (idle && (sync.HintPending || !InWindow() || !sync.MayPredict(true) ||
+                        hls.PictureEncodes.Length > 0)) ||
                     (prediction != null && (prediction.Token.IsCancellationRequested || !sync.MayPredict(InWindow()) || hls.PictureEncodes.Length > 0)) ||
                     (job.DurationMs > 0 &&
                     (!sync.MayCheck(InWindow()) || (job.Priority >= 3 && !InWindow())));
@@ -149,15 +159,21 @@ public sealed class ReadingSyncWorker(
 
                 sync.MarkChecking(job.DurationMs > 0);
                 using var stop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-                var work = processor.ProcessAsync(job, prediction != null, stop.Token);
-                while (!work.IsCompleted)
+                var work = processor.ProcessAsync(job, idle || prediction != null, stop.Token);
+                // A new request or import interrupts speculative maintenance.
+                // Avoid reranking every book each second while Whisper runs.
+                Task activity = idle ? Task.WhenAny(work, watch.WaitAsync(TimeSpan.FromMinutes(1), stop.Token)) : work;
+                while (!activity.IsCompleted)
                 {
-                    await Task.WhenAny(work, Task.Delay(1000, stoppingToken)).ConfigureAwait(false);
+                    await Task.WhenAny(activity, Task.Delay(1000, stoppingToken)).ConfigureAwait(false);
                     if (!work.IsCompleted && (stoppingToken.IsCancellationRequested || !Allowed() || Suspended()))
                     {
-                        await stop.CancelAsync().ConfigureAwait(false);
                         break;
                     }
+                }
+                if (idle || !work.IsCompleted)
+                {
+                    await stop.CancelAsync().ConfigureAwait(false);
                 }
                 await work.ConfigureAwait(false);
                 predicted = prediction != null;
@@ -169,7 +185,7 @@ public sealed class ReadingSyncWorker(
             catch (Exception ex)
             {
                 logger.LogWarning("Reading sync deferred after {Reason}", ex.GetType().Name);
-                if (job != null && prediction == null)
+                if (job != null && !idle && prediction == null)
                 {
                     try { await store.FinishAsync(job, null, stoppingToken).ConfigureAwait(false); }
                     catch (Exception error) when (!stoppingToken.IsCancellationRequested)

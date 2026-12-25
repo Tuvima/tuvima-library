@@ -16,6 +16,45 @@ namespace MediaEngine.Application.Tests;
 public sealed class ReadingSyncTests
 {
     [Fact]
+    public void OverlapUsesOneObservedTimingAndPreservesOtherEvidence()
+    {
+        var middle = new ReadingSyncAnchorDto(0, 2, 7, 1300, 3500, 6, 42) { IsSentence = true };
+        var first = middle with { StartMs = 1000, EndMs = 3200 };
+        var last = middle with { StartMs = 1500, EndMs = 3800 };
+        var repeated = middle with { StartMs = 5000, EndMs = 7500 };
+        var passage = first with { IsSentence = false };
+        var conflict = first with { WordCheck = 52 };
+        var section = first with { SpineIndex = 1 };
+        var hits = ReadingSyncCoverage.Reconcile([last, repeated, passage, conflict, middle, first, section]);
+        Assert.Equal([passage, conflict, section, middle, repeated], hits);
+        Assert.Equal([first], ReadingSyncCoverage.Reconcile([last, first]));
+        Assert.Equal([first, last with { EndMs = 5000 }],
+            ReadingSyncCoverage.Reconcile([first, last with { EndMs = 5000 }]));
+    }
+
+    [Fact]
+    public void IdleOpportunityRequiresReturnAndQuietPeriodAndIsConsumedOnce()
+    {
+        var visits = new ReadingSyncVisits();
+        var pair = new SyncPair(Guid.NewGuid(), Guid.NewGuid(), "r");
+        visits.Visit(pair, 1000, 0);
+        visits.Visit(pair, 13000, 12000);
+        visits.Visit(pair with { Revision = "next" }, 1000, 50000);
+        Assert.Null(visits.Take(120000));
+        visits.Visit(pair, 1200, 130000);
+        Assert.Null(visits.Take(189999));
+        Assert.Equal((pair, 12000L), visits.Take(190000)!.Value);
+        Assert.Null(visits.Take(190000));
+        visits.Visit(pair, 1200, 200000);
+        visits.Visit(pair, 1200, 250000);
+        Assert.Null(visits.Take(90000000));
+        visits.Visit(pair, 1200, 90000001);
+        visits.Visit(pair, 1200, 90100001);
+        visits.Clear();
+        Assert.Null(visits.Take(90200001));
+    }
+
+    [Fact]
     public void SpeechTimingStartsConservativelyAndSmoothsAndBoundsTheLead()
     {
         var sync = new ReadingSyncService(null!, null!, null!);
@@ -529,6 +568,35 @@ public sealed class ReadingSyncTests
             Assert.Equal(42000, released.Position);
             predictive.EndPrediction(released, Environment.TickCount64, true);
             Assert.True(await settled);
+
+            var cached = Assert.IsType<SyncTask>(reopened.Prediction(task.Pair, 24000));
+            var sentence = new ReadingSyncAnchorDto(0, 1, 6, 30000, 33000, 6, 42) { IsSentence = true };
+            var passage = sentence with { IsSentence = false, StartMs = 24000, EndMs = 40000 };
+            await reopened.SavePredictionAsync(cached, System.Text.Json.JsonSerializer.Serialize(new[] { sentence, passage }), ct);
+            Assert.Null(predictive.Candidate(task.Pair, 23000, 31000));
+            Assert.NotNull(predictive.Candidate(task.Pair, 23000, null));
+            Assert.NotNull(predictive.Candidate(task.Pair, 28000, 36000));
+            Assert.NotNull(predictive.Candidate(task.Pair, 22000, 33000));
+            Assert.Empty(reopened.Nearby(task.Pair with { Revision = "old" }, 31000));
+
+            // A different hint start would ordinarily admit another clip. The
+            // verified sentence at the projected point avoids that work.
+            hint = hint with { PositionMs = 23000 };
+            Assert.False(await Predict());
+            Assert.Null(predictive.WaitingPrediction);
+            var idle = new ReadingSyncService(reopened, settings, inventory);
+            idle.Visits.Visit(task.Pair, 29000, 0);
+            idle.Visits.Visit(task.Pair, 30000, 40000);
+            Assert.Null(idle.IdleCheck(99000));
+            var gap = Assert.IsType<SyncTask>(idle.IdleCheck(100000));
+            Assert.Equal(26000, gap.StartMs);
+            Assert.Null(reopened.Next(true, true));
+            Assert.Null(idle.IdleCheck(200000));
+            idle.Visits.Visit(task.Pair, 29000, 210000);
+            idle.Visits.Visit(task.Pair, 29000, 250000);
+            settings.ReadingSyncPredictionEnabled = false;
+            Assert.Null(idle.IdleCheck(320000));
+            settings.ReadingSyncPredictionEnabled = true;
             db.Execute("UPDATE media_assets SET content_hash='replacement' WHERE id=@first", new { first });
             Assert.Empty(reopened.Results(task.BookId, task.AudioId));
             await reopened.ReconcileAsync(ct);
