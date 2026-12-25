@@ -7,7 +7,8 @@ using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Application.Playback;
 
-public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegService ffmpeg, IAudioTranscriptionService speech)
+public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegService ffmpeg, IAudioTranscriptionService speech,
+    ReadingSyncService sync)
 {
     private ReadingSyncIndex? _index;
     private string? _revision;
@@ -77,7 +78,14 @@ public sealed class ReadingSyncProcessor(ReadingSyncRepository store, IFFmpegSer
                 throw new InvalidDataException("Audio excerpt unavailable");
             }
 
+            var started = Environment.TickCount64;
             var segments = await speech.AlignAudiobookAsync(path, IsEnglish(job, audio.Language, _index.Language), ct).ConfigureAwait(false);
+            // Learn only from complete focused clips. A short tail, a canceled job
+            // or a 16-second background sample would bias the next playback hint.
+            if (job.Priority == 0 && job.DurationMs - job.StartMs >= excerptSeconds * 1000L && !ct.IsCancellationRequested)
+            {
+                sync.RecordSpeechTime(Environment.TickCount64 - started);
+            }
             var limit = Math.Min(excerptSeconds * 1000L, job.DurationMs - job.StartMs);
             var result = JsonSerializer.Serialize(_index.Align(WithinExcerpt(segments, limit), job.StartMs, focused: job.Priority == 0));
             if (prediction)

@@ -15,6 +15,32 @@ namespace MediaEngine.Application.Tests;
 
 public sealed class ReadingSyncTests
 {
+    [Fact]
+    public void SpeechTimingStartsConservativelyAndSmoothsAndBoundsTheLead()
+    {
+        var sync = new ReadingSyncService(null!, null!, null!);
+        Assert.Equal(8000, sync.PredictionLeadMs);
+        sync.RecordSpeechTime(2500);
+        Assert.Equal(8000, sync.PredictionLeadMs);
+        sync.RecordSpeechTime(5500);
+        Assert.Equal(16000, sync.PredictionLeadMs);
+        sync.RecordSpeechTime(5500);
+        Assert.Equal(16000, sync.PredictionLeadMs);
+        sync.RecordSpeechTime(7500);
+        sync.RecordSpeechTime(7500);
+        Assert.Equal(24000, sync.PredictionLeadMs);
+        for (var i = 0; i < 20; i++)
+        {
+            sync.RecordSpeechTime(long.MaxValue);
+        }
+        Assert.Equal(30000, sync.PredictionLeadMs);
+        for (var i = 0; i < 20; i++)
+        {
+            sync.RecordSpeechTime(500);
+        }
+        Assert.Equal(8000, sync.PredictionLeadMs);
+    }
+
     [Theory]
     [InlineData("English", null, null, null, true)]
     [InlineData(null, "ENG", null, null, true)]

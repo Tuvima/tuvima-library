@@ -18,6 +18,8 @@ public sealed record ReadingSyncTargetDto(Guid? BookId, bool Pending);
 /// <summary>A file time or a word in a single EPUB section. Never carries book text.</summary>
 public sealed record ReadingSyncHint(Guid ProfileId, long? PositionMs, int? SpineIndex, int? Word)
 {
+    public const string LeadHeader = "X-Tuvima-Reading-Sync-Lead-Ms";
+
     // Only interpolate between verified passages in a single file. The estimate
     // selects an excerpt for Whisper and is never itself a playback destination.
     public static (Guid Audio, long Position)? Estimate(IEnumerable<ReadingSyncMatchDto> matches, int word)
