@@ -672,6 +672,7 @@ public sealed class DatabaseStartupSafetyTests
             ("audiobook_bookmarks", "profile_id"),
             ("audiobook_bookmarks", "work_id"),
             ("audiobook_bookmarks", "asset_id"),
+            ("audiobook_bookmarks", "story_audio_id"),
             ("audiobook_chapter_title_overrides", "work_id"),
             ("audiobook_chapter_title_overrides", "asset_id"),
             ("playback_segments", "id"),

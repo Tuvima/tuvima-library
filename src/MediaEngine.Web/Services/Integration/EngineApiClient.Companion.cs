@@ -5,6 +5,12 @@ namespace MediaEngine.Web.Services.Integration;
 
 public sealed partial class EngineApiClient
 {
+    public Task<StoryMoments?> GetStoryMomentsAsync(Guid asset, StoryMomentRequest request, CancellationToken ct = default) =>
+        PostAsync<StoryMomentRequest, StoryMoments>("POST /api/v1/player/story-moments/{assetId}",
+            $"/api/v1/player/story-moments/{asset:D}", request, ct: ct);
+
+    public Task<bool> LinkStoryBookmarksAsync(StoryBookmarkLink request, CancellationToken ct = default) =>
+        PutAsync("PUT /api/v1/player/story-moments", "/api/v1/player/story-moments", request, ct: ct);
     // -- Phone companion (/api/v1/companion) ------------------------------------
 
     public Task<CompanionDeviceListDto?> GetCompanionDevicesAsync(Guid? profileId = null, CancellationToken ct = default) =>

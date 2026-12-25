@@ -23,6 +23,57 @@ public static class PlayerEndpoints
             .WithTags("Player")
             .AddEndpointFilter(new PlayerResourceFailureFilter());
 
+        group.MapPost("/story-moments/{assetId:guid}", async (Guid assetId, StoryMomentRequest request,
+            PlayerCatalogueScope scope, [Microsoft.AspNetCore.Mvc.FromServices] StoryMomentReader reader, CancellationToken ct) =>
+        {
+            await scope.RequireProfileAsync(request.ProfileId, ct);
+            await scope.RequireAssetAsync(assetId, ct, request.WorkId);
+            if (!double.IsFinite(request.PositionSeconds) || request.PositionSeconds is < 0 or > 2147483647 ||
+                request.Search?.Length > 80)
+            {
+                return ApiErrors.BadRequest("Choose a valid position and a short search term.");
+            }
+            var result = await reader.ReadAsync(assetId, request, await scope.AssetsAsync(ct), ct);
+            return result == null ? ApiErrors.NotFound("Story moments are unavailable for this selection.") : Results.Ok(result);
+        })
+        .WithName("ReadStoryMoments")
+        .WithSummary("Find personal story bookmarks and verified passages through the selected position.")
+        .Produces<StoryMoments>()
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
+        .RequireClientScope(ClientApiScopes.PlaybackRead)
+        .RequireClientScope(ClientApiScopes.ProgressRead);
+
+        group.MapPut("/story-moments", async (StoryBookmarkLink request, PlayerCatalogueScope scope,
+            [Microsoft.AspNetCore.Mvc.FromServices] AudiobookBookmarkRepository bookmarks, CancellationToken ct) =>
+        {
+            var profile = await scope.RequireProfileAsync(request.ProfileId, ct);
+            var allowed = await scope.AssetsAsync(ct);
+            async Task<Guid?> Asset(Guid id, string kind)
+            {
+                var mark = await bookmarks.GetByIdAsync(id, ct);
+                return mark != null && mark.ProfileId == profile && !mark.IsGlobal &&
+                    allowed.Any(r => r.AssetId == mark.AssetId && r.WorkId == mark.WorkId &&
+                        MediaTypeClassifier.GetDisplayLabel(r.MediaType) == kind) ? mark.AssetId : null;
+            }
+
+            var scene = await Asset(request.Scene, "TV");
+            var target = request.Narration ?? request.RemoveNarration;
+            var audio = target is Guid id ? await Asset(id, "Audiobook") : null;
+            if (scene == null || audio == null || (request.Narration != null && request.RemoveNarration != null))
+            {
+                return ApiErrors.NotFound("The story bookmark or connection is unavailable.");
+            }
+            return await bookmarks.LinkStoryAsync(profile, request.Scene, scene.Value, request.Narration, audio, ct, request.RemoveNarration)
+                ? Results.NoContent() : ApiErrors.NotFound("The story bookmark or connection is unavailable.");
+        })
+        .WithName("LinkStoryBookmarks")
+        .Produces(StatusCodes.Status204NoContent)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .WithSummary("Link or unlink the active profile's episode bookmark and audiobook bookmark.")
+        .RequireClientScope(ClientApiScopes.ProgressWrite);
+
         group.MapPost("/reading-sync/{assetId:guid}/predict", async (
             Guid assetId, ReadingSyncHint hint, PlayerCatalogueScope scope, HttpResponse response,
             [Microsoft.AspNetCore.Mvc.FromServices] ReadingSyncService sync,

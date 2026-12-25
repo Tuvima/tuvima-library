@@ -42,6 +42,7 @@ public sealed class CompanionPageTests : AsyncBunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddLocalization();
+        Services.AddScoped<MediaEngine.Web.Services.Playback.ReadingSyncTransfer>();
         Services.AddLogging();
         var accessor = new ActiveProfileAccessor();
         accessor.SetProfile(Profile);

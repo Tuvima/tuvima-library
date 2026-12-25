@@ -246,6 +246,8 @@ POST	/api/v1/player/queue/order	dashboard
 PUT	/api/v1/player/queue/order	dashboard
 POST	/api/v1/player/queue/replace	dashboard,apps
 POST	/api/v1/player/session/takeover	dashboard
+PUT	/api/v1/player/story-moments	dashboard
+POST	/api/v1/player/story-moments/{assetId:guid}	dashboard
 GET	/api/v1/player/reading-sync/{assetId:guid}	dashboard,tool
 GET	/api/v1/player/reading-sync/{assetId:guid}/target	dashboard
 GET	/api/v1/player/reading-sync/{bookId:guid}/{audioId:guid}	tool
