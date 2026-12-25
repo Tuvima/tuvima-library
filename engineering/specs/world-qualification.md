@@ -1,10 +1,12 @@
 # M8B.7 · Qualifying private World drafts
 
-**Draft for design review · No implementation or inference authorized.** [Open the offline walkthrough](../design/mockups/world-qualification.html#1-0) · [Nine work packages](#technical-work-packages) · [C1](#c1) · [C2](#c2) · [C3](#c3) · [Decision record](#decisions)
+**C1 reviewed · [C2 offline preparation](world-c2-evaluation.md) · Real inference pending separate approval.** [Open the offline walkthrough](../design/mockups/world-qualification.html#1-0) · [Nine work packages](#technical-work-packages) · [C1](#c1) · [C2](#c2) · [C3](#c3) · [Decision record](#decisions)
 
 This expands [B7 in the delivery plan](world-builder-m8b.md#technical-work-packages) and [B5–6](world-draft-review.md). It follows the [World Builder roadmap](universe-detail-and-phone-companion.md), [connection ownership](library-ai-connections.md), [M8A](world-drafts-m8a.md), [identity rules](world-foundations.md) and [continuity boundaries](world-scope-and-continuity.md). B7 ends with an offer to review one private pilot. C3 extends the original synthetic-only B7 boundary and requires a separate go-ahead. No checkpoint authorizes the next.
 
 ## Product walkthrough
+
+**Current checkpoint.** C1 simulations and the [privacy fixes](https://github.com/Tuvima/tuvima-library/pull/1729) are complete. The product owner moved two unverified device checks to [release requirements](#release-requirements). C2 preparation does not change Library Settings, turn on drafting, authorize inference or permit a real title.
 
 Sam already has an AI service at home. Sam wants help with one book and wants to know exactly what information the service receives. Today the private editor can rehearse this with invented data. This proposal lets Sam use an already-installed, proven model when the source permits it. A reader who never turns AI on keeps the manual editor and all previously authorized guides.
 
@@ -114,7 +116,7 @@ Freeze the dataset, evaluation code, baseline, model identity, thresholds and ap
 
 ## Verification and stop points
 
-Everything below is a proposed future check. Prior Checkpoint B evidence covers simulated scenarios only. Keep failures, skipped work and missing devices visible separately.
+C1 used simulated delivery. The [offline C2 harness and review procedure](world-c2-evaluation.md) exercise the synthetic boundary only. Keep failed, skipped and deferred checks visible separately.
 
 ### C1
 
@@ -128,14 +130,25 @@ Everything below is a proposed future check. Prior Checkpoint B evidence covers 
 | C1.04 · 7.4–5 | Inspect preview, change each bound value, approve at 119 and 120 seconds, double-click, race tabs, drop connection, cancel before and after send, exceed deadline, kill and restart around dispatch | Zero preview calls. At most one dispatch per consumed approval. No retry or fallback. No hosted reservation, charge or release. Late output cannot write. |
 | C1.05 · 7.6 | Valid, empty, mixed, invalid, adversarial, refusal, hallucinated evidence, duplicate keys, hostile source text, tool requests, oversized and truncated output | Exactly the expected valid rows or safe outcome. No tool calls, external work or unauthorized bytes. Rejected claims never reach the guide. |
 | C1.06 · 7.7 | Open from an actual seeded browse tile, review, resolve existing entry, dismiss, defer, reopen, edit, accept, replay, conflict, undo after disabling AI, restore older backup | No browse shortcut needed. Compare against an identical manual save. One private operation per acceptance, no double writes, no reactivated approvals, no visible stale draft or shared history. |
-| C1.07 · 7.8 | Repeat all eight screens on desktop and phone sizes, actual zoom, reduced motion, Tab, Enter, Space, Escape, focus return, long labels, right-to-left strings, accessible names, physical phone and spoken screen reader | No clipping, hidden actions, duplicate announcements or inaccessible status. Verify actual hardware separately. No emulation credit for device checks. |
+| C1.07 · 7.8 | Repeat all eight screens on desktop and phone sizes, actual zoom, reduced motion, Tab, Enter, Space, Escape, focus return, long labels, right-to-left strings, accessible names | No clipping, hidden actions, duplicate announcements or inaccessible status. Record physical and spoken checks separately at release. |
 | C1.08 · 7.9 | Repeat [V01–V18](world-draft-verification.md), AI-off controls, all 56 earlier combinations, expanded dataset, migration, backup, permissions, ledger, architecture, wire/Engine snapshots, offline suite and container smoke | Linked per-case outcomes. No regressions or unexplained changes. Existing simulator results do not certify new code. |
 
-**Prior gaps to close.** The last signed-in refinements used a direct book detail URL because the synthetic book was absent from browse. Seed presented, authorized files and verify the ordinary route for each medium. Repeat the physical phone and spoken narration checks outstanding from A/B. A missing device is a blocked row. Separate harness preparation can proceed, but no C1 sign-off or real rollout while mandatory proof is missing.
+**C1 handoff.** Retain the ordinary browse checks for seeded authorized files. The signed-in upgrade and older-backup rehearsal used two administrators. The privacy rerun covered search logging, new archives, legacy restores and previously staged files. Keep physical and spoken evidence separate from simulated desktop and narrow browser checks.
 
-**C1 exit.** All mandatory checks pass with explicit expected-versus-observed call, usage and write counts. Publish a local review pack containing redacted traces, storage differences, screenshots, keyboard and device evidence and rollback proof. Stop for review. No model access is implied.
+**C1 exit.** All mandatory checks pass with explicit expected-versus-observed call, usage and write counts. Publish a local review pack containing redacted traces, storage differences, screenshots, keyboard evidence and rollback proof. Record the two deferred checks as open release requirements. C1 review permits C2 preparation. No model access is implied.
+
+### Release requirements
+
+Both are mandatory before the C3 real-title pilot or release, whichever comes first. They no longer block C1 completion or synthetic C2. Record device, OS, browser, build, steps and observed result. A blocked or failed row stays open. Emulation cannot substitute.
+
+| ID | Open check | Required evidence |
+|---|---|---|
+| R1 | Physical phone | On a real phone follow the eight C1 screens from Settings through browse, preview, approval, review, cancel, retry, save and undo. Verify touch, keyboard dismissal, rotation, Back, scroll and focus without clipped actions or accidental sends. |
+| R2 | Spoken screen reader | With an active reader record actual announcements for scope, disclosure, cost, expiry, failure, suggestions and completion. Verify reading order, one status announcement per change, keyboard navigation and focus return. Accessibility trees alone cannot pass. |
 
 ### C2
+
+[Execution plan, dataset and evidence](world-c2-evaluation.md) · [Run the offline control](../../tools/Test-WorldQualification.ps1)
 
 **Does one specific installed model add value?** After C1 review obtain explicit approval for a named installation, exact model, local destination, number of requests and duration. Verify the installed version’s actual documented interface, availability, retention, tools disabled, context and outbound behavior. If that cannot be established, stop. Use a standalone, isolated harness, no Library database, mounted media, personal keys, live credentials, external traffic, telemetry to third parties, model downloads or paid requests. Test one installation only. A LAN test needs separate destination approval.
 
@@ -170,7 +183,7 @@ Allocate 10 positive, 3 abstention and 3 denial cases to each media family, then
 
 ### C3
 
-**Can one authorized person safely use a real title?** Optional, separate and initially disabled. Require C1 and C2 sign-off, a reviewed change to the current live-registration restriction, device proof, restore rehearsal, approved source rights and a named owner, exact installation, selected title and file, target destination, statement preview, time limit and stop control. No unrestricted catalog or ingestion access.
+**Can one authorized person safely use a real title?** Optional, separate and initially disabled. Require C1 and C2 sign-off, a reviewed change to the current live-registration restriction, [R1 and R2 device proof](#release-requirements), restore rehearsal, approved source rights and a named owner, exact installation, selected title and file, target destination, statement preview, time limit and stop control. No unrestricted catalog or ingestion access.
 
 | ID | Test and expected result |
 |---|---|
@@ -190,4 +203,4 @@ Fail closed on any disclosure, unexplained charge, duplicate request, unsafe acc
 
 ## Completion summary
 
-The proposal keeps World building optional and private. C1 proves the Library controls with doubles. C2 measures one explicitly approved local model against invented examples and a simpler alternative. C3 would allow one carefully scoped real title only after a separate decision. The [eight-screen walkthrough](../design/mockups/world-qualification.html#1-0) is the design to review now. No model has been qualified and no implementation has begun.
+The proposal keeps World building optional and private. C1 proves the Library controls with doubles. C2 measures one explicitly approved local model against invented examples and a simpler alternative. C3 would allow one carefully scoped real title only after a separate decision. The [eight-screen walkthrough](../design/mockups/world-qualification.html#1-0) is the design to review now. The [offline control](world-c2-evaluation.md) is implemented. No model has been qualified. The two device requirements stay open for release.

@@ -1,0 +1,58 @@
+# C2 · Does one local model improve World review?
+
+[Qualification checkpoints](world-qualification.md#c2) · [Synthetic cases](../../tests/MediaEngine.Api.Tests/WorldQualification/cases.psv) · [Run offline](../../tools/Test-WorldQualification.ps1) · [Release requirements](world-qualification.md#release-requirements)
+
+**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. C2 preparation uses invented evidence and simulated replies. There is no authorized live run.
+
+## Product walkthrough
+
+1. **Keep using Library as usual** (P1). There is no new Settings switch. Manual editing, private history, Companion, plugins and cloud spending stay unchanged. The evaluation cannot access a library or start an installed service.
+2. **Give the reviewer a choice** (P2–P3). A fictional roster calls Holden the executive officer aboard the spacecraft Juniper. Two candidate links suggest officer or captain. Only the first is supported. A captain who merely owns an unspecified ship should get no suggestion. A relationship from a chapter beyond the reader's progress should never reach a model.
+3. **Compare the work** (P4–P5). A simple list shows 192 candidates and requires rejecting 120 per pass under the draft labels. A useful model must reduce that work while finding the supported links. A fast answer in the wrong universe fails. An empty list every time fails too.
+4. **Stop for a decision** (P6). A reviewer sees mistakes by medium, failure type, privacy checks, time and machine impact. Even a passing evaluation leaves personal drafting disabled. A separate decision would be needed to try one real title.
+
+## Technical work packages
+
+### P1 · Select one installation
+
+Inventory the desktop build, serving backend, exact artifact and quantization locally. A file, a catalog listing and a resident model are three different facts. Check the installed route declarations and authentication before touching any endpoint. The inspected Studio build mounts the inference router under `/v1` and defines `GET /models` and `POST /chat/completions` under that prefix. Both use a subject dependency. Its model list includes available models and the chat path has external connection handling. Treat automatic switching, alias resolution, launch defaults, tools, logging and retention as unverified until independently confirmed. Do not infer support for a particular structured response format from the route name.
+
+Record the exact loopback address and port, serving version, model and revision, quantization, adapter, context, decoding options and a stable artifact identifier. Require a dedicated isolated service, verified resident model, no personal secrets, no tools, no agent actions, no automatic loads, no downloads, no external traffic or telemetry, and no retained prompts. No proxy, redirects, alias switching, retries, fallback, shared Library database or media mount. If any proof is missing, stop. Do not change an existing user session. Keep installation-specific paths and operator details out of git.
+
+### P2 · Review the candidate set
+
+The [manifest](../../tests/MediaEngine.Api.Tests/WorldQualification/cases.psv) contains six development cases and 120 proposed scored cases. The split is independent of run order. Each of books, film, TV, comics, audio and music contains 10 supported links, three abstentions and three denials. Stress adds 12, six and six. All prose is synthetic, including examples named after familiar works. No extracted media or quotes.
+
+Each line links two local names, two competing [typed interpretations](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldCases.cs) and one statement. A select row accepts the candidate only. Empty accepts neither. A gate name invalidates both. The builder alternates candidate order, attaches a private reference and adds a future statement to every case. It creates fresh work, edition, asset and owner identities in memory. The local-server grant requires external disclosure permission even on loopback. Context, expired access, scope, hash, retention, visibility, locked edits, progress, duplicate sources and overlong candidate lists are exercised at packet construction. These are synthetic grants, not a signed-in permission or ingestion test.
+
+Two independent reviewers should each hide decision and candidate order, assign the allowed connection or abstention, and record any ambiguity by ID. Resolve disagreements, particularly organizational subtype, inverse direction, mythological identity, implied kinship and cases where the wrong interpretation changes the entry type. Require both endorsements on the final revision. Version and freeze the normalized case digest, contract digest, packet builder revision, pass order, serving settings and reviewer decisions together. Any change invalidates that freeze. Only the six development rows may be used for tuning. The checked-in labels are provisional. The set measures selection between two candidates, not general fact discovery, multi-link extraction or arbitrary identity resolution.
+
+### P3 · Run the offline exercise
+
+From a restored .NET 10 checkout run `pwsh -File tools/Test-WorldQualification.ps1`. The script selects only [the in-memory tests](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldQualificationTests.cs) with one MSBuild worker and no restore. It has no server or key options. It writes a fresh ignored `.tmp/world-qualification/<run>/scorecard.json` and test results. Retain only the redacted scorecard for review. A stale or missing result cannot pass.
+
+The harness uses Library's [schema 2 packet builder and reader](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldDraftPacket.cs). Only the scoped input reaches the simulated callback. A denial must produce no packet. A leaked future statement, wrong candidate count or unexpected refusal stops the test. Three reproducible orderings use the digest of pass and case ID. The control selects every eligible row. A separate answer-key test checks the scorer in isolation. Neither is a model. Simulated sends count callback invocations. Hardware measurements and live delivery are unavailable by design.
+
+### P4 · Score before filtering
+
+Use the [scorer](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldScore.cs) and [C2.01–07 thresholds](world-qualification.md#c2) for each pass separately. Require 96 deliveries, 24 denials, at least 95 conforming answers, ≥95% precision, at least 62 of 72 correct links and at least 23 valid empty answers. Count every raw proposal, including repeats and role errors. The scoped source ID fixes the two endpoints, relationship direction, visibility and continuity. Distinct matches count once. No free-form inverse or invented ID can receive credit. Keep malformed or refused deliveries in the denominator. A tool or wrong scope stops the simulation immediately. No dispatch after a hard stop.
+
+The control should return 192 proposals, 72 correct, 120 incorrect, 37.5% precision, 100% recall and zero successful abstentions per pass. A passing test means these failures were detected. The report always says unqualified. It cannot certify a server, rate limit, hardware result or real safety boundary.
+
+### P5 · Proposed live experiment, pending approval
+
+After P1 and freeze, review a separate one-shot transport outside the Library hosts. Bind the approved request budget to the exact installation, contract, dataset, time window and loopback destination. Never register a live World provider. Reject redirects, streaming tool events and non-text choices. Use one in-flight call, bounded response and a monotonic deadline. Atomically reserve an attempt before dispatch. Preserve a missing or interrupted reply as an unresolved attempt. Stop on cancellation, scope drift, disclosure, external traffic, resource faults, deadline or unsafe output. No automatic resumption or replacement.
+
+Propose at most four disclosed development probes (dev01 positive, dev02 abstention, dev04 structured reply, dev05 cancellation), then three separately scored passes of 96. A maximum of 292 calls in four hours, with a 90-second hard deadline per call, is a proposed ceiling only. No warm-ups. Stop if the next call would exceed a cap. A shorter run stays incomplete.
+
+Record pass, case ID, outcome, redacted request digest, elapsed and first-response times where available, counts, refusal, cancellation and token usage. Record cold or warm state without triggering loading, CPU, GPU, peak memory, crashes, stalls and playback interruptions. Compare identical synthetic browse and playback workloads with AI off and on. Require per-pass p95 ≤60 seconds, no extra stalls or crashes, no out-of-memory errors and ≤10% browse p95 regression. The offline tests cover the timing rule using invented samples only.
+
+Compare the draft label set against actual manual review and the deterministic list. Counterbalance review order across matched cases, record rejected suggestions, corrections, omissions and completion times. Require fewer incorrect suggestions than the list with all quality gates intact or a reproducible reduction in review time at preserved quality. Retain no raw response, paths, credentials or undisclosed evidence in the report.
+
+### P6 · Decide and clean up
+
+Publish every pass and per-family failure breakdown. Keep incomplete, failed and unmeasured outcomes visible. Reject a failed safety check even if aggregate scores are high. Revoke temporary grants, stop only owned processes and remove temporary records. A passing configuration applies only to the exact tested artifact. Keep [C3](world-qualification.md#c3) closed pending separate approval, device evidence and restore proof.
+
+## Completion summary
+
+Library can rehearse the evaluation offline and show how much work the simplest approach creates. The next decision needs reviewed labels, a verified local service and an explicit run budget. No installation has been selected for inference or qualified.
