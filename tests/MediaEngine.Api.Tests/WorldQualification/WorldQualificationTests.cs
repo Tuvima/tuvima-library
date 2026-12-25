@@ -230,6 +230,35 @@ public sealed class WorldQualificationTests(ITestOutputHelper output)
         }
     }
 
+    [Theory]
+    [InlineData("dev01", "B", "ok")]
+    [InlineData("dev02", "none", "ok")]
+    [InlineData("dev04", "none", "miss")]
+    public void ChoiceOneReplayDistinguishesMissedLinksFromCorrectAbstentions(string id, string observed, string expectedReason)
+    {
+        var item = Cases.Single(x => x.Id == id);
+        var request = new WorldChoice(item.Build()!, false);
+        var result = request.Measure(item, JsonSerializer.Serialize(new { choice = observed }));
+        Assert.Equal(expectedReason, result.Reason);
+        Assert.Equal(1, result.Valid);
+        Assert.Equal(id == "dev02" ? 1 : 0, result.Abstained);
+        Assert.Equal(id == "dev01" ? 1 : 0, result.Correct);
+    }
+
+    [Fact]
+    public void RevisedInstructionHasSeparateIdentityAndNoDevelopmentExamples()
+    {
+        var schema = JsonSerializer.Serialize(WorldChoice.Schema);
+        var oldDigest = Digest(WorldChoice.PreviousInstruction.ReplaceLineEndings("\n") + schema);
+        Assert.Equal("A7B565774FDB8C538CD3711F860EDE90D23FBF1457B228203C2AF99C0A27D803", oldDigest);
+        Assert.NotEqual(oldDigest, Digest(WorldChoice.Instruction.ReplaceLineEndings("\n") + schema));
+        foreach (var item in Cases.Where(x => x.Family == "dev"))
+        {
+            Assert.DoesNotContain(item.Statement, WorldChoice.Instruction);
+            Assert.DoesNotContain(item.Id, WorldChoice.Instruction);
+        }
+    }
+
     [Fact]
     public void RepeatingAllCandidatesFailsTheDevelopmentGate()
     {

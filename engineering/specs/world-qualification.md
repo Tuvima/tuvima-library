@@ -1,6 +1,6 @@
 # M8B.7 · Qualifying private World drafts
 
-**C1 reviewed · [C2-A development results](world-c2-evaluation.md#c2-a-development-result) · C2-B blocked. Additional inference requires separate approval.** [Open the offline walkthrough](../design/mockups/world-qualification.html#1-0) · [Nine work packages](#technical-work-packages) · [C1](#c1) · [C2](#c2) · [C3](#c3) · [Decision record](#decisions)
+**C1 reviewed · [C2-A development results](world-c2-evaluation.md#c2-a-single-choice-repeat) · C2-B blocked. Additional inference requires separate approval.** [Open the offline walkthrough](../design/mockups/world-qualification.html#1-0) · [Nine work packages](#technical-work-packages) · [C1](#c1) · [C2](#c2) · [C3](#c3) · [Decision record](#decisions)
 
 This expands [B7 in the delivery plan](world-builder-m8b.md#technical-work-packages) and [B5–6](world-draft-review.md). It follows the [World Builder roadmap](universe-detail-and-phone-companion.md), [connection ownership](library-ai-connections.md), [M8A](world-drafts-m8a.md), [identity rules](world-foundations.md) and [continuity boundaries](world-scope-and-continuity.md). B7 ends with an offer to review one private pilot. C3 extends the original synthetic-only B7 boundary and requires a separate go-ahead. No checkpoint authorizes the next.
 
