@@ -98,7 +98,9 @@
                     <small>@L[_data.Choices.Length == 0 ? "Story_None" : "Story_Choices"]</small>
                     @foreach (var other in _data.Choices)
                     {
-                        <AppButton Label="@Describe(other)" OnClick="@(() => Link(mark, other, false))" Disabled="_busy" ButtonStyle="AppButtonStyle.Outlined" />
+                        <AppButton OnClick="@(() => Link(mark, other, false))" Disabled="_busy" ButtonStyle="AppButtonStyle.Outlined">
+                            <span class="choice">@Describe(other)</span>
+                        </AppButton>
                     }
                     <AppButton Label="@L["Story_Cancel"].Value" OnClick="@(() => _picking = null)" Disabled="_busy" />
                 }

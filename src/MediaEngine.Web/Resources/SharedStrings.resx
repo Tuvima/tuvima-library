@@ -19554,7 +19554,7 @@
   <data name="Story_Load" xml:space="preserve"><value>Show recent bookmarks</value></data>
   <data name="Story_Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Story_Search" xml:space="preserve"><value>Find a name or phrase</value></data>
-  <data name="Story_Hint" xml:space="preserve"><value>Search ebook sentences matched to audio you’ve heard. Suggestions are repeated capitalized words. A mention doesn’t confirm someone is present.</value></data>
+  <data name="Story_Hint" xml:space="preserve"><value>Search ebook sentences matched to audio you’ve heard. Suggestions are repeated words that start with a capital letter. A mention doesn’t confirm someone is present.</value></data>
   <data name="Story_Go" xml:space="preserve"><value>Find mentions</value></data>
   <data name="Story_Empty" xml:space="preserve"><value>No verified mentions found here yet. Some passages may still be unmatched.</value></data>
   <data name="Story_Read" xml:space="preserve"><value>Preview in ebook</value></data>

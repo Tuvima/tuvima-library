@@ -35,11 +35,13 @@ public static class PlayerEndpoints
                 return ApiErrors.BadRequest("Choose a valid position and a short search term.");
             }
             var result = await reader.ReadAsync(assetId, request, await scope.AssetsAsync(ct), ct);
-            return result == null ? Results.NotFound() : Results.Ok(result);
+            return result == null ? ApiErrors.NotFound("Story moments are unavailable for this selection.") : Results.Ok(result);
         })
         .WithName("ReadStoryMoments")
         .WithSummary("Find personal story bookmarks and verified passages through the selected position.")
         .Produces<StoryMoments>()
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status404NotFound)
         .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
         .RequireClientScope(ClientApiScopes.PlaybackRead)
         .RequireClientScope(ClientApiScopes.ProgressRead);
@@ -62,12 +64,14 @@ public static class PlayerEndpoints
             var audio = target is Guid id ? await Asset(id, "Audiobook") : null;
             if (scene == null || audio == null || (request.Narration != null && request.RemoveNarration != null))
             {
-                return Results.NotFound();
+                return ApiErrors.NotFound("The story bookmark or connection is unavailable.");
             }
             return await bookmarks.LinkStoryAsync(profile, request.Scene, scene.Value, request.Narration, audio, ct, request.RemoveNarration)
-                ? Results.NoContent() : Results.NotFound();
+                ? Results.NoContent() : ApiErrors.NotFound("The story bookmark or connection is unavailable.");
         })
         .WithName("LinkStoryBookmarks")
+        .Produces(StatusCodes.Status204NoContent)
+        .ProducesProblem(StatusCodes.Status404NotFound)
         .WithSummary("Link or unlink the active profile's episode bookmark and audiobook bookmark.")
         .RequireClientScope(ClientApiScopes.ProgressWrite);
 

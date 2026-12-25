@@ -5,4 +5,4 @@
 .story [role=status]:empty {display:none}
 .row-actions {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-block:.25rem}
 .moment {border-top:1px solid currentColor;padding-block:.75rem}
-.moment ::deep button {min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.choice {display:block;white-space:normal;overflow-wrap:anywhere}

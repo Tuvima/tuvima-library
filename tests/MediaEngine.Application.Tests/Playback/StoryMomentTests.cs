@@ -15,7 +15,7 @@ public sealed class StoryMomentTests
     {
         const string text = "A sailor saw the Canterbury leave the dock before the lights came on.";
         var words = text.Split(' ').Select((w, i) => new TranscriptionSegment
-            { StartMs = i * 250, EndMs = (i + 1) * 250, Text = w }).ToArray();
+        { StartMs = i * 250, EndMs = (i + 1) * 250, Text = w }).ToArray();
         var a = Assert.Single(new ReadingSyncIndex([text]).Align(words, 0, true), hit => hit.IsSentence);
         var match = new ReadingSyncMatchDto(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), a);
         var matches = Enumerable.Range(0, 22).Select(i => match with
@@ -55,8 +55,13 @@ public sealed class StoryMomentTests
                 new { profile, second });
             DisplayWorkRow FileRow(string kind, string file)
             {
-                var row = new DisplayWorkRow { AssetId = Guid.NewGuid(), WorkId = Guid.NewGuid(),
-                    EditionId = Guid.NewGuid(), MediaType = kind };
+                var row = new DisplayWorkRow
+                {
+                    AssetId = Guid.NewGuid(),
+                    WorkId = Guid.NewGuid(),
+                    EditionId = Guid.NewGuid(),
+                    MediaType = kind
+                };
                 db.Execute("""
                     INSERT INTO works(id,media_type,work_kind,ownership) VALUES(@WorkId,@kind,'standalone','Owned');
                     INSERT INTO editions(id,work_id) VALUES(@EditionId,@WorkId);
