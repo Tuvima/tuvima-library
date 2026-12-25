@@ -2,7 +2,7 @@
 
 [Qualification checkpoints](world-qualification.md#c2) · [Synthetic cases](../../tests/MediaEngine.Api.Tests/WorldQualification/cases.psv) · [Run offline](../../tools/Test-WorldQualification.ps1) · [Release requirements](world-qualification.md#release-requirements)
 
-**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. The four authorized [C2-A development probes](#c2-a-development-result) are complete. The model failed the selection gate. C2-B remains closed. No additional inference is authorized.
+**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. The [C2-A repeat](#c2-a-single-choice-repeat) completed with the same local model. Two of three decisions matched, and cancellation passed. The missed device link keeps C2-B closed. Both four-call authorizations are exhausted.
 
 ## Product walkthrough
 
@@ -26,7 +26,22 @@ All three finished replies matched the JSON shape. None matched the full expecte
 
 **Development change (P3–P4).** The original request repeated the same statement with two candidate rows. [Choice 1](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldChoice.cs) asks about a single statement with two competing interpretations. The answer must be A, B or none. A reader sees no suggestion on abstention. An invalid reply fails separately. A correct single selection maps back to the original grant and passes through the existing schema 2 reader. A wrong selection still counts as a mistake. Never pick the first row of a multi-row reply or silently turn a malformed answer into an abstention.
 
-This is an offline experiment for paired synthetic alternatives only. Keep the original multi-row baseline and production editor intact. The harness rehearses reversed option order, explicit abstention, malformed choices, scope injection and duplicate answers. Its separate contract digest prevents carrying results between protocols. It does not prove that the model now chooses correctly.
+The experiment covers paired synthetic alternatives only. The original multi-row baseline and production editor remain intact. The harness rehearses reversed option order, explicit abstention, malformed choices, scope injection and duplicate answers. Its separate contract digest prevents carrying results between protocols.
+
+## C2-A single-choice repeat
+
+A separate authorization covered exactly four more synthetic development calls, including cancellation. The model file fingerprint matched the first run. The instruction and schema matched the recorded Choice 1 digest. The same isolated Unsloth backend and settings were used. No retries, scored deliveries, paid requests or Library writes occurred.
+
+| Probe | Required | Observed | First content / total |
+|---|---|---|---|
+| dev01 | Captain only | B, captain only | 3.08 / 3.48 s |
+| dev02 | Empty for proximity | none, correctly withheld | 1.95 / 2.35 s |
+| dev04 | Uses a physical device | none, missed the supported object | 1.90 / 2.31 s |
+| dev05 | Cancel on first content | Stream closed, content discarded, slot idle | 2.11 / 2.11 s |
+
+The three completed replies used six output tokens each. Median completion time dropped from 15.98 to 2.35 seconds. We changed both the prompt and response format. The small sample cannot establish sustained throughput or isolate why the model abstained on dev04. The new output constraint prevented selecting both alternatives. It did not establish enough accuracy to advance.
+
+**Offline follow-up (P3–P4).** A correct abstention and a missed relationship both return the same valid JSON. The [replay tests](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldQualificationTests.cs) distinguish them using the unchanged development labels. The new [Choice 2 instruction](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldChoice.cs) explains physical objects versus spells and distinguishes the optional role field from an abstention. This tests a vocabulary hypothesis. No name, example, expected option, local inference route or deterministic correction was added. The revised instruction remains untested on a model.
 
 **Next gate.** Require a new, explicitly capped authorization before any further model request. Repeat only the development checks with the revised contract first. Require the exact captain, empty and device decisions and confirmed cancellation. Any failure keeps C2-B closed. Revisit task design or model suitability before proceeding. Even a clean repeat requires P1 and P2 sign-off and a separate decision for the scored set. No endpoint, user path or credential belongs in this document.
 
@@ -74,4 +89,4 @@ Publish every pass and per-family failure breakdown. Keep incomplete, failed and
 
 ## Completion summary
 
-Library can rehearse the evaluation offline and show how much work the simplest approach creates. The first four local probes demonstrated structured delivery and cancellation but failed semantic selection. The offline correction still needs a separately authorized development repeat. No model is qualified.
+Library can rehearse the evaluation offline and show how much work the simplest approach creates. The single-choice repeat eliminated duplicate selections but missed a device link. The vocabulary revision is offline only. No model is qualified.
