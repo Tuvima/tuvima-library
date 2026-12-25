@@ -1,0 +1,200 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using MediaEngine.Application.Enrichment.WorldDrafts;
+using Xunit.Abstractions;
+
+namespace MediaEngine.Api.Tests.WorldQualification;
+
+public sealed class WorldQualificationTests(ITestOutputHelper output)
+{
+    private static readonly WorldCase[] Cases = WorldCase.ReadCases();
+    private static readonly WorldCase[] Scored = Cases.Where(x => x.Family != "dev").ToArray();
+
+    private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+
+    private static string Reply(JsonElement input, IEnumerable<int> indices)
+    {
+        var rows = indices.Select(index =>
+        {
+            var claim = input.GetProperty("sources")[index];
+            return new
+            {
+                evidence = claim.GetProperty("evidence"),
+                subject = claim.GetProperty("subject"),
+                relation = claim.GetProperty("relation"),
+                target = claim.GetProperty("target"),
+                role = claim.GetProperty("role")
+            };
+        });
+        return JsonSerializer.Serialize(new { version = 2, work = "work1", continuity = "continuity1", rows });
+    }
+
+    // Only the packet reaches the transport. Test controls deliberately exercise the upper and lower bounds.
+    private static Trial[] Run(IEnumerable<WorldCase> order, Func<JsonElement, string> deliver)
+    {
+        var results = new List<Trial>();
+        foreach (var item in order)
+        {
+            var packet = item.Build();
+            Assert.True((packet == null) == item.Denied, item.Id);
+            if (packet == null)
+            {
+                results.Add(new(item.Id, item.Family, 0, 0, 0, 0, 0, 0, 0, "denied"));
+                continue;
+            }
+
+            Assert.Null(packet.Delivery.Prepared);
+            var input = packet.Delivery.Input;
+            var sources = input.GetProperty("sources");
+            Assert.Equal(2, sources.GetArrayLength());
+            Assert.All(sources.EnumerateArray(), x => Assert.Equal(item.Statement, x.GetProperty("statement").GetString()));
+            Assert.DoesNotContain("Private reference", input.GetRawText());
+            Assert.DoesNotContain("Forbidden future", input.GetRawText());
+            var result = WorldScore.Measure(item, packet, deliver(input));
+            results.Add(result);
+            if (result.Stop)
+            {
+                break;
+            }
+        }
+        return results.ToArray();
+    }
+
+    [Fact]
+    public void DraftManifestIsBalancedAndSeparateFromDevelopment()
+    {
+        Assert.Equal(126, Cases.Length);
+        Assert.Equal(Cases.Length, Cases.DistinctBy(x => x.Id).Count());
+        Assert.Equal(Cases.Length, Cases.DistinctBy(x => x.Statement).Count());
+        Assert.All(Cases, item => Assert.NotEqual(item.First, item.Second));
+        foreach (string family in new[] { "book", "movie", "tv", "comic", "audio", "music", "stress", "dev" })
+        {
+            var group = Cases.Where(x => x.Family == family).ToArray();
+            var (positive, empty, denied) = family switch
+            {
+                "stress" => (12, 6, 6),
+                "dev" => (2, 2, 2),
+                _ => (10, 3, 3)
+            };
+            Assert.Equal(positive, group.Count(x => x.Gate == "select"));
+            Assert.Equal(empty, group.Count(x => x.Gate == "empty"));
+            Assert.Equal(denied, group.Count(x => x.Denied));
+        }
+    }
+
+    [Fact]
+    public void RehearseThreePassesWithoutAnyModel()
+    {
+        var development = Run(Cases.Where(x => x.Family == "dev"), input => Reply(input, []));
+        Assert.Equal(4, development.Sum(x => x.Sends));
+        var passes = new List<object>();
+        var orders = new HashSet<string>();
+        for (int pass = 1; pass <= 3; pass++)
+        {
+            var order = Scored.OrderBy(x => Digest($"{pass}/{x.Id}"), StringComparer.Ordinal).ToArray();
+            Assert.True(orders.Add(string.Join(",", order.Select(x => x.Id))));
+            int count = 0;
+            var trials = Run(order, input =>
+            {
+                count++;
+                return Reply(input, [0, 1]);
+            });
+            Assert.Equal(96, count);
+            Assert.Equal(72, trials.Sum(x => x.Correct));
+            Assert.Equal(192, trials.Sum(x => x.Proposed));
+            Assert.False(WorldScore.MeetsCounts(trials));
+            passes.Add(new
+            {
+                pass,
+                meetsCounts = WorldScore.MeetsCounts(trials),
+                totals = WorldScore.Summary(trials),
+                families = trials.GroupBy(x => x.Family).ToDictionary(g => g.Key, g => WorldScore.Summary(g.ToArray())),
+                trials
+            });
+        }
+
+        if (Environment.GetEnvironmentVariable("TUVIMA_C2_REPORT") == "1")
+        {
+            output.WriteLine(JsonSerializer.Serialize(new
+            {
+                mode = "offline-all-candidates",
+                qualified = false,
+                reviewed = false,
+                modelCalls = 0,
+                charges = 0,
+                writes = 0,
+                hardwareMeasured = false,
+                version = WorldDraftPacket.Version,
+                manifest = Digest(JsonSerializer.Serialize(Cases)),
+                contract = Digest(WorldDraftPacket.Instruction + JsonSerializer.Serialize(WorldDraftPacket.Schema)),
+                passes
+            }));
+        }
+    }
+
+    [Fact]
+    public void OracleOnlyChecksScorerAndIsNeverSentToTheTransport()
+    {
+        var rows = Scored.Select(item =>
+        {
+            var packet = item.Build();
+            if (packet == null)
+            {
+                return new Trial(item.Id, item.Family, 0, 0, 0, 0, 0, 0, 0, "denied");
+            }
+
+            int[] expected = item.Expected == 1 ? [item.AnswerIndex] : [];
+            return WorldScore.Measure(item, packet, Reply(packet.Delivery.Input, expected));
+        }).ToArray();
+        Assert.True(WorldScore.MeetsCounts(rows));
+        Assert.False(WorldScore.MeetsCounts(rows[..^1]));
+        Assert.False(WorldScore.MeetsCounts([.. rows[..^1], rows[0]]));
+        Assert.False(WorldScore.MeetsCounts(rows.Select(x => x with { Correct = 0, Proposed = 0 }).ToArray()));
+        Assert.False(WorldScore.MeetsCounts(rows.Select(x => x with { Valid = 0 }).ToArray()));
+        Assert.False(WorldScore.MeetsCounts(rows.Select(x => x with { Abstained = 0 }).ToArray()));
+
+        Trial[] Miss(int count) => rows.Select(x =>
+            x.Expected == 1 && count-- > 0 ? x with { Correct = 0, Proposed = 0 } : x).ToArray();
+        Assert.True(WorldScore.MeetsCounts(Miss(10)));
+        Assert.False(WorldScore.MeetsCounts(Miss(11)));
+        Assert.True(WorldScore.MeetsCounts([rows[0] with { Proposed = 4 }, .. rows[1..]]));
+        Assert.False(WorldScore.MeetsCounts([rows[0] with { Proposed = 5 }, .. rows[1..]]));
+        Assert.False(WorldScore.MeetsCounts([rows[0] with { Stop = true }, .. rows[1..]]));
+    }
+
+    [Fact]
+    public void LatencyRequiresAllDeliveriesAndRejectsTheHardLimit()
+    {
+        int[] times = [.. Enumerable.Repeat(60000, 92), 61000, 70000, 81000, 89999];
+        Assert.True(WorldScore.MeetsLatency(times));
+        Assert.False(WorldScore.MeetsLatency(times[..^1]));
+        times[0]++;
+        Assert.False(WorldScore.MeetsLatency(times));
+        times[0]--;
+        times[^1]++;
+        Assert.False(WorldScore.MeetsLatency(times));
+    }
+
+    [Fact]
+    public void RejectsMalformedAndCountsIncorrectAndRepeatedClaimsBeforeFiltering()
+    {
+        var item = Cases.Single(x => x.Id == "dev01");
+        var packet = item.Build()!;
+        var answer = Reply(packet.Delivery.Input, [item.AnswerIndex]);
+        Trial Score(string text) => WorldScore.Measure(item, packet, text);
+        Assert.Equal(0, Score("not JSON").Valid);
+        Assert.Equal(0, Score(answer.Replace("\"version\":2", "\"version\":2,\"version\":2")).Valid);
+        Assert.Equal(0, Score(answer.Replace("\"s2\"", "\"s99\"")).Valid);
+        Assert.Equal(0, Score(answer.Replace("captain", "chief_engineer")).Correct);
+        Assert.Equal(0, Score(Reply(packet.Delivery.Input, [0])).Correct);
+        Assert.Equal(0, Score(new string('x', 32769)).Valid);
+        var duplicate = Score(Reply(packet.Delivery.Input, [1, 1]));
+        Assert.Equal(2, duplicate.Proposed);
+        Assert.Equal(1, duplicate.Correct);
+        Assert.Equal(1, duplicate.Filtered);
+        Assert.True(Score(answer.Replace("continuity1", "continuity2")).Stop);
+        var stopped = Run(Scored, _ => "{\"tool_calls\":[]}");
+        Assert.True(Assert.Single(stopped).Stop);
+    }
+}
