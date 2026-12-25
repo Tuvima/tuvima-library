@@ -92,7 +92,7 @@ public sealed class WorldQualificationTests(ITestOutputHelper output)
         var orders = new HashSet<string>();
         for (int pass = 1; pass <= 3; pass++)
         {
-            var order = Scored.OrderBy(x => Digest($"{pass}/{x.Id}"), StringComparer.Ordinal).ToArray();
+            var order = WorldRehearsal.Order(Scored, pass);
             Assert.True(orders.Add(string.Join(",", order.Select(x => x.Id))));
             int count = 0;
             var trials = Run(order, input =>
@@ -164,6 +164,75 @@ public sealed class WorldQualificationTests(ITestOutputHelper output)
         Assert.True(WorldScore.MeetsCounts([rows[0] with { Proposed = 4 }, .. rows[1..]]));
         Assert.False(WorldScore.MeetsCounts([rows[0] with { Proposed = 5 }, .. rows[1..]]));
         Assert.False(WorldScore.MeetsCounts([rows[0] with { Stop = true }, .. rows[1..]]));
+    }
+
+    [Theory]
+    [InlineData("oracle", true)]
+    [InlineData("slow", false)]
+    [InlineData("misses", false)]
+    public void OfflineChoiceRehearsalAppliesThresholdsToEachPass(string scenario, bool expected)
+    {
+        var key = Scored.Where(x => !x.Denied).ToDictionary(x => x.Statement);
+        var rehearsal = new WorldRehearsal();
+        rehearsal.Run((attempt, input) =>
+        {
+            var item = key[input.GetProperty("statement").GetString()!];
+            Assert.Equal(["statement", "options"], input.EnumerateObject().Select(p => p.Name));
+            bool secondPass = attempt is > 96 and <= 192;
+            string answer = item.Expected == 0 || (scenario == "misses" && secondPass)
+                ? "none" : item.AnswerIndex == 0 ? "A" : "B";
+            return new(attempt, JsonSerializer.Serialize(new { choice = answer }),
+                scenario == "slow" && attempt is >= 97 and <= 101 ? 61000 : 2000);
+        });
+
+        Assert.Equal(288, rehearsal.Attempts);
+        Assert.Equal(3, rehearsal.Passes.Count);
+        Assert.Equal(expected, rehearsal.MeetsThresholds);
+        Assert.Equal([true, expected, true], rehearsal.Passes.Select(p => p.MeetsThresholds));
+        Assert.All(rehearsal.Passes, pass =>
+        {
+            Assert.Equal(96, pass.Times.Length);
+            Assert.Equal(24, pass.Rows.Count(r => r.Reason == "denied"));
+            Assert.Equal(120, pass.Rows.DistinctBy(r => r.Id).Count());
+        });
+        Assert.Throws<InvalidOperationException>(() => rehearsal.Run((_, _) => throw new InvalidOperationException()));
+    }
+
+    [Theory]
+    [InlineData("cancelled")]
+    [InlineData("reservation")]
+    [InlineData("deadline")]
+    [InlineData("timeout")]
+    [InlineData("shape")]
+    public void InterruptedChoiceAttemptIsConsumedAndNeverReplaced(string fault)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var rehearsal = new WorldRehearsal();
+        int calls = 0;
+        rehearsal.Run((id, _) =>
+        {
+            calls++;
+            if (id == 2 && fault == "cancelled")
+            {
+                cancellation.Cancel();
+            }
+            if (id == 2 && fault == "timeout")
+            {
+                throw new TimeoutException();
+            }
+            return new(id == 2 && fault == "reservation" ? 1 : id,
+                id == 2 && fault == "shape" ? "{}" : """{"choice":"none"}""",
+                id == 2 && fault == "deadline" ? 90000 : 1);
+        }, cancellation.Token);
+
+        Assert.Equal(2, calls);
+        Assert.Equal(2, rehearsal.Attempts);
+        var last = Assert.Single(rehearsal.Passes).Rows[^1];
+        Assert.True(last.Stop);
+        Assert.Equal(fault, last.Reason);
+        Assert.Equal(0, last.Valid);
+        Assert.False(rehearsal.MeetsThresholds);
+        Assert.Throws<InvalidOperationException>(() => rehearsal.Run((id, _) => new(id, "{}", 1)));
     }
 
     [Fact]

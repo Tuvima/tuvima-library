@@ -7,7 +7,7 @@
 ## Product walkthrough
 
 1. **Keep using Library as usual** (P1). There is no new Settings switch. Manual editing, private history, Companion, plugins and cloud spending stay unchanged. The evaluation cannot access a library or start an installed service.
-2. **Give the reviewer a choice** (P2–P3). A fictional roster calls Holden the executive officer aboard the spacecraft Juniper. Two candidate links suggest officer or captain. Only the first is supported. A captain who merely owns an unspecified ship should get no suggestion. A relationship from a chapter beyond the reader's progress should never reach a model.
+2. **Give the reviewer a choice** (P2–P3). Each reviewer opens a separate [offline worksheet](../../tools/world-review/README.md), saves progress locally and endorses the final decisions independently. A fictional roster calls Holden the executive officer aboard the spacecraft Juniper. Two candidate links suggest officer or captain. Only the first is supported. A captain who merely owns an unspecified ship should get no suggestion. A relationship from a chapter beyond the reader's progress should never reach a model.
 3. **Compare the work** (P4–P5). A simple list shows 192 candidates and requires rejecting 120 per pass under the draft labels. A useful model must reduce that work while finding the supported links. A fast answer in the wrong universe fails. An empty list every time fails too.
 4. **Stop for a decision** (P6). A reviewer sees mistakes by medium, failure type, privacy checks, time and machine impact. Even a passing evaluation leaves personal drafting disabled. A separate decision would be needed to try one real title.
 
@@ -76,11 +76,15 @@ Each line links two local names, two competing [typed interpretations](../../tes
 
 Two independent reviewers should each hide decision and candidate order, assign the allowed connection or abstention, and record any ambiguity by ID. Resolve disagreements, particularly organizational subtype, inverse direction, mythological identity, implied kinship and cases where the wrong interpretation changes the entry type. Require both endorsements on the final revision. Version and freeze the normalized case digest, contract digest, packet builder revision, pass order, serving settings and reviewer decisions together. Any change invalidates that freeze. Only the six development rows may be used for tuning. The checked-in labels are provisional. The set measures selection between two candidates, not general fact discovery, multi-link extraction or arbitrary identity resolution.
 
+The [review tool](../../tools/world-review/README.md) prepares paired worksheets, checks the returned decisions and verifies a label freeze against the current case set, control, serving configuration, source files and reviewer forms. It never confirms the reviewers’ identities or authorizes inference. Old single-sheet exports cannot serve as paired endorsements.
+
 ### P3 · Run the offline exercise
 
 From a restored .NET 10 checkout run `pwsh -File tools/Test-WorldQualification.ps1`. The script selects only [the in-memory tests](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldQualificationTests.cs) with one MSBuild worker and no restore. It has no server or key options. It writes a fresh ignored `.tmp/world-qualification/<run>/scorecard.json` and test results. Retain only the redacted scorecard for review. A stale or missing result cannot pass.
 
 The harness uses Library's [schema 2 packet builder and reader](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldDraftPacket.cs). Only the scoped input reaches the simulated callback. A denial must produce no packet. A leaked future statement, wrong candidate count or unexpected refusal stops the test. Three reproducible orderings use the digest of pass and case ID. The control selects every eligible row. A separate answer-key test checks the scorer in isolation. Neither is a model. Simulated sends count callback invocations. Hardware measurements and live delivery are unavailable by design.
+
+The [Choice 2 rehearsal](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldRehearsal.cs) also exercises three passes in memory. The operator-facing scorecard above remains the all-candidates baseline. Separate tests use an answer key, a slow pass and an inaccurate pass to prove that a successful pass cannot offset a failed one. A local reservation number binds each simulated reply. Cancellation, mismatched reservations, malformed replies and timeouts stop the rehearsal with the attempt consumed. In-memory reservations cannot replace a durable live attempt ledger or a real monotonic deadline.
 
 ### P4 · Score before filtering
 
@@ -104,4 +108,4 @@ Publish every pass and per-family failure breakdown. Keep incomplete, failed and
 
 ## Completion summary
 
-Library can rehearse the evaluation offline and show how much work the simplest approach creates. The clarified instruction passed the four synthetic development probes, including the previously missed device link. The larger comparison and the private pilot remain pending. No model is qualified.
+Library can rehearse the evaluation offline and show how much work the simplest approach creates. The clarified instruction passed the four synthetic development probes, including the previously missed device link. Independent worksheets, label verification and the three-pass simulation are available. Both actual reviews, the larger comparison and the private pilot remain pending. No model is qualified.

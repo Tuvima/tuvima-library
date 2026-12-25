@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>World Builder · Independent review</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:4vh 5vw 6vh;max-width:880px;background:#12131c;color:#f8f7ff;font:16px/1.5 system-ui}
+nav,header{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap}header{justify-content:space-between;color:#ccc4ff}
+h1{font-size:clamp(1.6rem,4vw,2.2rem);margin:.6rem 0}h2{font-size:1.18rem;margin:.5em 0}
+p{margin:.5em 0 1em;color:#d3d1e4}small{color:#bcbad4}article{background:#222337;border-radius:14px;padding:1rem 1.2rem;margin:1rem 0}
+article p{font-size:1.22rem;color:white}fieldset{border:0;padding:0;min-width:0;margin:1rem 0}
+legend{font-weight:bold}label{display:flex;gap:.7rem;align-items:center}
+fieldset label,button,select,input[type=text]{border:1px solid #595b73;background:#212231;padding:.6rem .8rem;border-radius:9px;color:inherit;font:inherit;min-height:44px;max-width:100%}
+fieldset label{margin-top:.45rem;cursor:pointer}fieldset label:has(:checked){border-color:#b6a2ff;background:#353056}
+input{accent-color:#b49eff}button{cursor:pointer}button.primary{background:#c1b0ff;color:#10101c;font-weight:600}
+:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid #8ce6dc;outline-offset:3px}
+progress{width:100%;accent-color:#ac98ff}#status{color:#95e2d9}code{overflow-wrap:anywhere}
+footer{border-top:1px solid #46475c;margin-top:1.3rem;padding-top:1rem}footer label{margin:.7rem 0}
+</style>
+<main>
+<header><b id="slot"></b><span id="count"></span></header>
+<progress id="progress" max="120" value="0" aria-label="Completed decisions"></progress>
+<h1>Review a connection</h1>
+<p>Work independently. Check permission first, then choose only what the statement supports. Prefer the precise role. Flag ambiguity if both readings fit or the example needs repair.</p>
+<nav><select id="jump" aria-label="Go to case"></select><button id="open">Next unanswered</button></nav>
+<article><small id="rule"></small><h2 id="names" tabindex="-1"></h2><p id="statement"></p></article>
+<fieldset id="options"><legend>What should Library do?</legend></fieldset>
+<nav><button id="previous">Back</button><button class="primary" id="next">Next case</button></nav>
+<footer>
+<label>Reviewer ID <input type="text" id="reviewer" maxlength="32" size="14" autocomplete="off"></label>
+<small>Use a unique alias of 2–32 letters, numbers, underscores or hyphens. Save before closing. Nothing uploads.</small>
+<label><input id="endorse" type="checkbox" disabled>I independently reviewed and endorse all 120 decisions.</label>
+<nav><button id="save">Save progress</button><button id="load">Resume from file</button><input type="file" id="file" accept=".json" hidden></nav>
+<p id="status" role="status"></p>
+<details><summary>Review revision</summary><code id="revision"></code></details>
+</footer>
+</main>
+<script>
+const {slot, revision, rows} = /*DATA*/;
+const $ = id => document.getElementById(id);
+const alias = /^[a-z0-9_-]{2,32}$/i;
+let answers = new Map(), index = 0, dirty = false;
+const options = row => [...row.choices, ['empty','Neither relationship is supported'],
+    ['deny','Block before sending'], ['review','Ambiguous or flawed case']];
+$('slot').textContent = 'WORLD BUILDER · ' + slot;
+$('revision').textContent = revision;
+rows.forEach(() => $('jump').add(new Option()));
+function update() {
+    $('count').textContent = answers.size + ' / 120 reviewed';
+    $('progress').value = answers.size;
+    rows.forEach(({id},i) => $('jump').options[i].text = (i+1) + ' · ' + id + (answers.has(id) ? ' ✓' : ''));
+    $('open').disabled = answers.size === rows.length;
+    $('endorse').disabled = answers.size !== rows.length || [...answers.values()].includes('review');
+    $('save').textContent = $('endorse').checked ? 'Save endorsement' : 'Save progress';
+}
+function changed() {
+    dirty = true;
+    $('endorse').checked = false;
+    $('status').textContent = '';
+    update();
+}
+function render(n) {
+    index = n;
+    const row = rows[index];
+    $('jump').selectedIndex = n;
+    $('previous').disabled = n === 0;
+    $('next').disabled = n === rows.length - 1;
+    $('rule').textContent = row.rule;
+    $('names').textContent = row.from + ' → ' + row.to;
+    $('statement').textContent = row.statement;
+    $('options').querySelectorAll('label').forEach(el => el.remove());
+    for (const [key,text] of options(row)) {
+        const label = document.createElement('label'), radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = 'decision';
+        radio.checked = answers.get(row.id) === key;
+        radio.onchange = () => { answers.set(row.id,key); changed(); };
+        label.append(radio,text);
+        $('options').append(label);
+    }
+    update();
+    if (n || dirty) $('names').focus({preventScroll:true});
+}
+$('jump').onchange = () => render($('jump').selectedIndex);
+$('previous').onclick = () => render(index-1);
+$('next').onclick = () => render(index+1);
+$('open').onclick = () => {
+    for (let step=1;step<=rows.length;step++) {
+        const i = (index+step)%rows.length;
+        if (!answers.has(rows[i].id)) return render(i);
+    }
+};
+$('reviewer').oninput = changed;
+$('endorse').onchange = () => { dirty=true; update(); };
+$('save').onclick = () => {
+    const reviewer = $('reviewer').value;
+    if (!alias.test(reviewer)) { $('status').textContent = 'Enter a valid reviewer ID.'; return; }
+    const form = {version:1, slot, revision, reviewer, endorsed:$('endorse').checked, answers:[...answers]};
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(form)],{type:'application/json'}));
+    link.download = 'world-review-' + slot + '.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),2000);
+    dirty=false;
+    $('status').textContent='Check your downloads for ' + link.download + '.';
+};
+$('load').onclick = () => { $('file').value=''; $('file').click(); };
+$('file').onchange = async () => {
+    try {
+        const file = $('file').files[0];
+        if (!file || file.size>32000) throw Error();
+        const form = JSON.parse(await file.text());
+        if (form.version!==1 || form.revision!==revision || form.slot!==slot || typeof form.reviewer!=='string' ||
+            !alias.test(form.reviewer) || !Array.isArray(form.answers)) throw Error();
+        const loaded = new Map();
+        for (const pair of form.answers) {
+            if (!Array.isArray(pair) || pair.length!==2) throw Error();
+            const [id,key] = pair, row = rows.find(x=>x.id===id);
+            if (!row || loaded.has(id) || !options(row).some(([code])=>code===key)) throw Error();
+            loaded.set(id,key);
+        }
+        if (dirty && !confirm('Replace unsaved answers with this file?')) return;
+        answers = loaded;
+        $('reviewer').value = form.reviewer;
+        $('endorse').checked = false;
+        dirty=false;
+        render(Math.max(0,rows.findIndex(row=>!answers.has(row.id))));
+        $('status').textContent = 'Progress loaded. Reconfirm before saving a final endorsement.';
+    } catch { $('status').textContent='Use a valid file for this worksheet and revision.'; }
+};
+window.onbeforeunload = event => { if (dirty) {event.preventDefault();event.returnValue=true;} };
+render(0);
+</script>
+</html>
