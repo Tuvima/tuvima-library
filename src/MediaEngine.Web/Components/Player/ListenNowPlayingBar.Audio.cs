@@ -167,8 +167,12 @@ public partial class ListenNowPlayingBar
         {
             return;
         }
-        _nextSample = now + 12000;
-        _ = PrepareNarrationAsync(api, audio, profile, (long)(state.CurrentTime * 1000));
+        // Slow inference already incurs a proportional rest in the Engine.
+        // Avoid submitting a new hint faster than that budget can serve it.
+        _nextSample = now + Math.Max(12000, api.ReadingSyncLeadMs * 3 / 4);
+        var position = ReadingSyncTransfer.PredictionPosition((long)(state.CurrentTime * 1000),
+            state.Duration, state.PlaybackRate, api.ReadingSyncLeadMs);
+        _ = PrepareNarrationAsync(api, audio, profile, position);
     }
 
     private async Task PrepareNarrationAsync(IEngineApiClient api, Guid audio, Guid profile, long position)
