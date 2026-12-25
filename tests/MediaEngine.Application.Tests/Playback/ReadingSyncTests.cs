@@ -207,7 +207,9 @@ public sealed class ReadingSyncTests
     private static TranscriptionSegment[] Narrate(string text) =>
         text.Split(' ').Select((word, i) => new TranscriptionSegment
         {
-            Text = word, StartMs = 200 + i * 300, EndMs = 500 + i * 300,
+            Text = word,
+            StartMs = 200 + i * 300,
+            EndMs = 500 + i * 300,
         }).ToArray();
 
     [Fact]
