@@ -2,7 +2,7 @@
 
 [Qualification checkpoints](world-qualification.md#c2) · [Synthetic cases](../../tests/MediaEngine.Api.Tests/WorldQualification/cases.psv) · [Run offline](../../tools/Test-WorldQualification.ps1) · [Release requirements](world-qualification.md#release-requirements)
 
-**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. The [C2-A repeat](#c2-a-single-choice-repeat) completed with the same local model. Two of three decisions matched, and cancellation passed. The missed device link keeps C2-B closed. Both four-call authorizations are exhausted.
+**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. [C2-A passed with Choice 2](#c2-a-clarified-instructions). All three decisions and cancellation matched. C2-B still needs installation sign-off, independent label reviews, a frozen protocol and separate approval for scored calls.
 
 ## Product walkthrough
 
@@ -41,9 +41,24 @@ A separate authorization covered exactly four more synthetic development calls, 
 
 The three completed replies used six output tokens each. Median completion time dropped from 15.98 to 2.35 seconds. We changed both the prompt and response format. The small sample cannot establish sustained throughput or isolate why the model abstained on dev04. The new output constraint prevented selecting both alternatives. It did not establish enough accuracy to advance.
 
-**Offline follow-up (P3–P4).** A correct abstention and a missed relationship both return the same valid JSON. The [replay tests](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldQualificationTests.cs) distinguish them using the unchanged development labels. The new [Choice 2 instruction](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldChoice.cs) explains physical objects versus spells and distinguishes the optional role field from an abstention. This tests a vocabulary hypothesis. No name, example, expected option, local inference route or deterministic correction was added. The revised instruction remains untested on a model.
+**Offline follow-up (P3–P4).** A correct abstention and a missed relationship both return the same valid JSON. The [replay tests](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldQualificationTests.cs) distinguish them using the unchanged development labels. The new [Choice 2 instruction](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldChoice.cs) explains physical objects versus spells and distinguishes the optional role field from an abstention. This tests a vocabulary hypothesis. No name, example, expected option, local inference route or deterministic correction was added. The subsequent development run below tests this revision.
 
-**Next gate.** Require a new, explicitly capped authorization before any further model request. Repeat only the development checks with the revised contract first. Require the exact captain, empty and device decisions and confirmed cancellation. Any failure keeps C2-B closed. Revisit task design or model suitability before proceeding. Even a clean repeat requires P1 and P2 sign-off and a separate decision for the scored set. No endpoint, user path or credential belongs in this document.
+## C2-A clarified instructions
+
+The third four-call allowance is exhausted. The same Qwen3 4B Q6_K file and the recorded Choice 2 instruction and schema matched their fingerprints. The installed Unsloth streaming backend used its bundled server with one authenticated loopback slot, context 8,192, temperature zero, thinking off and a 2,048-token cap. There were no retries, desktop account flows, downloads, paid calls, personal titles or Library writes.
+
+| Probe | Observed | First content / total | Input / output tokens |
+|---|---|---|---|
+| dev01 | B, explicit captain role over generic crew | 2.69 / 3.07 s | 256 / 6 |
+| dev02 | none, living nearby does not establish membership | 2.55 / 2.93 s | 254 / 6 |
+| dev04 | A, uses a physical device | 2.52 / 2.91 s | 252 / 6 |
+| dev05 | Closed on first content, nothing accepted, slot idle | 2.54 / 2.54 s | Interrupted |
+
+All three completed replies were valid and exact. Median elapsed time was 2.93 seconds. Cancellation is counted separately and does not measure the exact GPU stop time. The temporary server exited. The isolated Studio database contained none of the five checked prompt markers. These disclosed examples informed the wording, so they cannot establish general accuracy, performance or a benefit to reviewers.
+
+**C2-B preparation.** The [offline tests](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldQualificationTests.cs) replay the completed choices and pin the tested digest. For each of 96 eligible packets they compare all three legal replies in both option orders against direct schema 2 scoring (576 comparisons). The other 24 cases must produce no packet. This tests mapping only. The three-pass all-candidates control remains deliberately unqualified.
+
+**Next gate.** Keep the scored set sealed from inference until P1 and P2 are signed off. Freeze the Choice 2 digest separately from the original packet digest. Preserve the reviewed option order within each case across passes. Review the one-shot transport, resource monitoring and manual comparison before authorizing up to 288 scored deliveries (three passes of 96, no extra development calls). Stop before C3. No endpoint, user path or credential belongs in this document.
 
 ## Technical work packages
 
@@ -89,4 +104,4 @@ Publish every pass and per-family failure breakdown. Keep incomplete, failed and
 
 ## Completion summary
 
-Library can rehearse the evaluation offline and show how much work the simplest approach creates. The single-choice repeat eliminated duplicate selections but missed a device link. The vocabulary revision is offline only. No model is qualified.
+Library can rehearse the evaluation offline and show how much work the simplest approach creates. The clarified instruction passed the four synthetic development probes, including the previously missed device link. The larger comparison and the private pilot remain pending. No model is qualified.

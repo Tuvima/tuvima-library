@@ -246,12 +246,72 @@ public sealed class WorldQualificationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ChoiceTwoReplayMatchesTheThreeCompletedDevelopmentDecisions()
+    {
+        var observed = new[] { ("dev01", "B"), ("dev02", "none"), ("dev04", "A") };
+        foreach (var (id, code) in observed)
+        {
+            var item = Cases.Single(x => x.Id == id);
+            var request = new WorldChoice(item.Build()!, false);
+            var result = request.Measure(item, JsonSerializer.Serialize(new { choice = code }));
+            Assert.Equal("ok", result.Reason);
+            Assert.Equal(item.Expected, result.Correct);
+            Assert.Equal(1 - item.Expected, result.Abstained);
+        }
+    }
+
+    // Exercise every legal response without consulting the answer key or sending a request.
+    [Fact]
+    public void ChoiceScoringMatchesDirectRowsAcrossBothOrdersAndAllEligibleCases()
+    {
+        int eligible = 0;
+        foreach (var item in Scored)
+        {
+            var packet = item.Build();
+            Assert.Equal(item.Denied, packet == null);
+            if (packet == null)
+            {
+                continue;
+            }
+
+            eligible++;
+            foreach (bool reverse in new[] { false, true })
+            {
+                var request = new WorldChoice(packet, reverse);
+                var options = request.Input.GetProperty("options");
+                Assert.Equal(2, options.GetArrayLength());
+                Assert.Equal(item.Statement, request.Input.GetProperty("statement").GetString());
+                foreach (string code in new[] { "A", "B", "none" })
+                {
+                    int position = code == "A" ? 0 : 1;
+                    int index = reverse ? 1 - position : position;
+                    if (code != "none")
+                    {
+                        Assert.Equal(code, options[position].GetProperty("code").GetString());
+                        var source = packet.Delivery.Input.GetProperty("sources")[index];
+                        foreach (string field in new[] { "subject", "relation", "target", "role" })
+                        {
+                            Assert.Equal(source.GetProperty(field).GetString(), options[position].GetProperty(field).GetString());
+                        }
+                    }
+
+                    int[] selected = code == "none" ? [] : [index];
+                    var direct = WorldScore.Measure(item, packet, Reply(packet.Delivery.Input, selected));
+                    Assert.Equal(direct, request.Measure(item, JsonSerializer.Serialize(new { choice = code })));
+                }
+            }
+        }
+
+        Assert.Equal(96, eligible);
+    }
+
+    [Fact]
     public void RevisedInstructionHasSeparateIdentityAndNoDevelopmentExamples()
     {
         var schema = JsonSerializer.Serialize(WorldChoice.Schema);
         var oldDigest = Digest(WorldChoice.PreviousInstruction.ReplaceLineEndings("\n") + schema);
         Assert.Equal("A7B565774FDB8C538CD3711F860EDE90D23FBF1457B228203C2AF99C0A27D803", oldDigest);
-        Assert.NotEqual(oldDigest, Digest(WorldChoice.Instruction.ReplaceLineEndings("\n") + schema));
+        Assert.Equal("6AFDB2A4F7E75E4472752508248AEF148DC5574020B180BF682E8A4E9A6ECAB7", Digest(WorldChoice.Instruction.ReplaceLineEndings("\n") + schema));
         foreach (var item in Cases.Where(x => x.Family == "dev"))
         {
             Assert.DoesNotContain(item.Statement, WorldChoice.Instruction);
