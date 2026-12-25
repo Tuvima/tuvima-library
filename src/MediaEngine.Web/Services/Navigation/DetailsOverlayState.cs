@@ -215,7 +215,7 @@ public sealed class DetailsOverlayState : IDisposable
 
         if (route.Depth > 0)
         {
-            _logger?.LogWarning("The browser history could not be stepped back by {Steps}; going to {Underlay} instead.", route.Depth, route.UnderlayUri);
+            _logger?.LogWarning("The browser history could not be stepped back by {Steps}. Returning to the previous page.", route.Depth);
         }
 
         // Entries are not known (after a reload), or stepping back failed: go to the underlay without adding a step.

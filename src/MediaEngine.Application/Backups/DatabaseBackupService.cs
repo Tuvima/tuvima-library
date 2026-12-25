@@ -508,6 +508,12 @@ public sealed class DatabaseBackupService
             {
                 foreach (var source in Directory.EnumerateFiles(stagedConfig, "*", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal))
                 {
+                    // A previous version may already have extracted the simulator file before restart.
+                    if (RestoreArchiveValidator.IsSimulatorFile(source))
+                    {
+                        continue;
+                    }
+
                     var relative = Path.GetRelativePath(stagedConfig, source);
                     var destination = SafeChildPath(fullConfigDirectory, relative);
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
@@ -630,7 +636,8 @@ public sealed class DatabaseBackupService
             .Where(path =>
             {
                 var relative = Path.GetRelativePath(_configDirectory, path).Replace('\\', '/');
-                return !relative.StartsWith("backups/", StringComparison.OrdinalIgnoreCase)
+                return !RestoreArchiveValidator.IsSimulatorFile(relative)
+                    && !relative.StartsWith("backups/", StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith(TuvimaCloudBackupService.StandInFolderName + "/", StringComparison.OrdinalIgnoreCase)
                     && !relative.EndsWith(TuvimaCloudBackupService.Extension, StringComparison.OrdinalIgnoreCase)
                     && !relative.StartsWith("secrets/", StringComparison.OrdinalIgnoreCase)
@@ -656,7 +663,7 @@ public sealed class DatabaseBackupService
         var stagedConfig = Path.Combine(stagingDirectory, "config");
         foreach (var entry in archive.Entries.Where(entry => entry.FullName.StartsWith("config/", StringComparison.Ordinal)))
         {
-            if (string.IsNullOrEmpty(entry.Name))
+            if (string.IsNullOrEmpty(entry.Name) || RestoreArchiveValidator.IsSimulatorFile(entry.FullName))
             {
                 continue;
             }
