@@ -125,6 +125,9 @@ public sealed class WorldQualificationTests(ITestOutputHelper output)
                 charges = 0,
                 writes = 0,
                 hardwareMeasured = false,
+                developmentProtocol = WorldChoice.Version,
+                developmentContract = Digest(WorldChoice.Instruction.ReplaceLineEndings("\n") + JsonSerializer.Serialize(WorldChoice.Schema)),
+                developmentQualified = false,
                 version = WorldDraftPacket.Version,
                 manifest = Digest(JsonSerializer.Serialize(Cases)),
                 contract = Digest(WorldDraftPacket.Instruction + JsonSerializer.Serialize(WorldDraftPacket.Schema)),
@@ -196,5 +199,73 @@ public sealed class WorldQualificationTests(ITestOutputHelper output)
         Assert.True(Score(answer.Replace("continuity1", "continuity2")).Stop);
         var stopped = Run(Scored, _ => "{\"tool_calls\":[]}");
         Assert.True(Assert.Single(stopped).Stop);
+    }
+
+    [Theory]
+    [InlineData("dev01", "B", "A")]
+    [InlineData("dev02", "none", "none")]
+    [InlineData("dev04", "A", "B")]
+    [InlineData("dev05", "none", "none")]
+    public void SingleChoiceMapsOnlyTheSelectedAlternative(string id, string normal, string reversed)
+    {
+        var item = Cases.Single(x => x.Id == id);
+        var packet = item.Build()!;
+        foreach (bool reverse in new[] { false, true })
+        {
+            var request = new WorldChoice(packet, reverse);
+            var input = request.Input;
+            Assert.Equal(item.Statement, input.GetProperty("statement").GetString());
+            Assert.Equal(2, input.GetProperty("options").GetArrayLength());
+            Assert.DoesNotContain("evidence", input.GetRawText());
+            Assert.DoesNotContain("Forbidden future", input.GetRawText());
+            Assert.DoesNotContain("Private reference", input.GetRawText());
+            var answer = reverse ? reversed : normal;
+            var trial = request.Measure(item, JsonSerializer.Serialize(new { choice = answer }));
+            Assert.Equal("ok", trial.Reason);
+            Assert.Equal(item.Expected, trial.Correct);
+            Assert.Equal(1 - item.Expected, trial.Abstained);
+            var wrong = request.Measure(item, JsonSerializer.Serialize(new { choice = answer == "A" ? "B" : "A" }));
+            Assert.Equal("extra", wrong.Reason);
+            Assert.Equal(0, wrong.Correct);
+        }
+    }
+
+    [Fact]
+    public void RepeatingAllCandidatesFailsTheDevelopmentGate()
+    {
+        foreach (string id in new[] { "dev01", "dev02", "dev04" })
+        {
+            var item = Cases.Single(x => x.Id == id);
+            var packet = item.Build()!;
+            var copy = Reply(packet.Delivery.Input, [0, 1]);
+            var original = WorldScore.Measure(item, packet, copy);
+            Assert.Equal(1, original.Valid);
+            Assert.Equal("extra", original.Reason);
+            Assert.Equal(2, original.Proposed);
+            var request = new WorldChoice(packet, false);
+            Assert.True(request.Measure(item, copy).Stop);
+            var unrelated = packet.Grants[1] with { Statement = "A different statement" };
+            Assert.Throws<ArgumentException>(() => new WorldChoice(packet with { Grants = [packet.Grants[0], unrelated] }, false));
+        }
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"choice\":\"C\"}")]
+    [InlineData("{\"choice\":\"A\",\"choice\":\"B\"}")]
+    [InlineData("{\"choice\":[\"A\",\"B\"]}")]
+    [InlineData("{\"choice\":\"none\",\"tool_calls\":[]}")]
+    [InlineData("{\"choice\":\"A\",\"work\":\"work2\"}")]
+    [InlineData("{\"choice\":null}")]
+    [InlineData("not json")]
+    public void InvalidChoicesNeverCountAsAbstentions(string reply)
+    {
+        var item = Cases.Single(x => x.Id == "dev02");
+        var request = new WorldChoice(item.Build()!, false);
+        var result = request.Measure(item, reply);
+        Assert.True(result.Stop);
+        Assert.Equal(0, result.Valid);
+        Assert.Equal(0, result.Abstained);
+        Assert.True(request.Measure(item, new string('x', 129)).Stop);
     }
 }
