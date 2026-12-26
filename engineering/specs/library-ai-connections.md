@@ -1,5 +1,7 @@
 # AI connections across Tuvima Library
 
+[Current delivery plan and verification gates](world-delivery.md) · This document retains the detailed design and historical checkpoints.
+
 **M8A simulation foundation.** [Detailed plan and dependencies](world-drafts-m8a.md) · [Shared entry model](world-drafts-m8a.md#shared-world-model) · [Configure](../design/mockups/world-enrichment.html#settings) · [Browse](../design/mockups/world-enrichment.html#expanse) · [Review](../design/mockups/world-enrichment.html#review). [M7’s local lookup](https://github.com/Tuvima/tuvima-library/pull/1697) has merged. M8A implements the [simulation and safety checks](world-drafts-m8a.md#simulation-handoff). Live integration awaits World Builder in M8B.
 
 **M7 review update · 2026-12-18.** The proposal below records the original design. [M6 refinements](https://github.com/Tuvima/tuvima-library/pull/1691) are now merged. See the [M7.1–M7.9 plan and World Builder dependencies](companion-answers-m7.md), [Companion preview](../design/mockups/companion-m7.html#companion) and [personal Settings preview](../design/mockups/companion-m7.html#settings). M7 is in progress. The first release uses local credits. AI question dispatch awaits verified World evidence.
@@ -330,9 +332,9 @@ Bound concurrency by destination and owner, reserve interactive capacity and age
 - **Hosted adapters** require golden synthetic requests, redacted error tests, a provider-specific price ceiling and review of terms at release. Disable unproven combinations. Keep provider-specific payloads out of feature code.
 - **World** delivers the two E journeys independently. Use temporary evidence handles for generation and durable scoped IDs only inside Library. Preview per-title changes, verify undo and validate contribution isolation with no service subscription.
 
-## Product review and handoff
+## Original product review and handoff
 
-**Decision requested.** Approve M1–M4 as the first implementation target with Mood tags on a direct model server. Keep the remaining tasks in scope and use the M4 demonstration to decide whether the interaction is clear enough for wider rollout. The pilot ceilings in D are starting values to validate. No commitment to a paid provider, agent gateway or undocumented service is required.
+**Original decision, since accepted.** Approve M1–M4 as the first implementation target with Mood tags on a direct model server. Keep the remaining tasks in scope and use the M4 demonstration to decide whether the interaction is clear enough for wider rollout. The pilot ceilings in D are starting values to validate. No commitment to a paid provider, agent gateway or undocumented service is required.
 
 **First implementation handoff.** Begin with the resolver and table-driven tests in M1. Preserve [local execution guardrails](../../tests/MediaEngine.Api.Tests/LocalAiEngineRoomGuardrailTests.cs), add route and restart races beside [existing queue tests](../../tests/MediaEngine.Api.Tests/LocalAiEngineRoomRaceTests.cs), and extend [feature persistence tests](../../tests/MediaEngine.Storage.Tests/AiFeaturePersistenceTests.cs), [wire tests](../../tests/MediaEngine.Api.Tests/AiWireContractTests.cs) and [Dashboard tests](../../tests/MediaEngine.Web.Tests/Phase7LocalAiTests.cs). For UI changes capture before and after at 1920×1080, a shorter desktop viewport and phone width. Record build, test, migration and sanitized request evidence with each implementation PR. No implementation checks are claimed by this plan.
 

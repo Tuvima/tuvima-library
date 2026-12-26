@@ -1,5 +1,7 @@
 # C2 · Does one local model improve World review?
 
+[Current delivery plan and verification gates](world-delivery.md) · This document retains the detailed design and historical checkpoints.
+
 [Qualification checkpoints](world-qualification.md#c2) · [Synthetic cases](../../tests/MediaEngine.Api.Tests/WorldQualification/cases.psv) · [Run offline](../../tools/Test-WorldQualification.ps1) · [Release requirements](world-qualification.md#release-requirements)
 
 **Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. [C2-A passed with Choice 2](#c2-a-clarified-instructions). All three decisions and cancellation matched. C2-B still needs installation sign-off, independent label reviews, a frozen protocol and separate approval for scored calls.
