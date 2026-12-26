@@ -1,5 +1,7 @@
 # M7 · Companion answers
 
+[Current delivery plan and verification gates](world-delivery.md) · This document retains the detailed design and historical checkpoints.
+
 > **Status:** In progress · **Version:** 2 · **Last updated:** 2026-12-18 · **Related docs:** [Library AI connections](library-ai-connections.md) · [World Builder v18](universe-detail-and-phone-companion.md) · [Reading and listening alignment](../design/mockups/worlds-social/alignment-and-demand.md)
 
 **First increment approved.** [M7 implementation boundary](#first-increment-handoff) · The interactive study includes future World examples. [Try Companion](../design/mockups/companion-m7.html#companion) · [Open Settings](../design/mockups/companion-m7.html#settings) · [Try edge cases](../design/mockups/companion-m7.html#scenarios) · [Build order](#build-order) · [Review choices](#review-choices)
