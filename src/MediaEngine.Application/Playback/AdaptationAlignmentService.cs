@@ -88,7 +88,7 @@ public sealed class LocalAdaptationSpeech(
 
 /// <summary>Caller verifies both assets before every operation. Only position results are persisted.</summary>
 public sealed class AdaptationAlignmentService(
-    AdaptationRepository store, ISubtitleIndexRepository subtitles, IAdaptationSpeech speech, IAiEngineRoom? room = null)
+    AdaptationRepository store, ISubtitleIndexRepository subtitles, IAdaptationSpeech speech, IAiEngineRoom room)
 {
     // Separate from long speech jobs. The caller cannot supply a file, time, duration or encoder arguments.
     private readonly SemaphoreSlim _clips = new(1, 1);
@@ -227,8 +227,7 @@ public sealed class AdaptationAlignmentService(
             var candidates = index.Match(lines, words, ct);
             if (source.LocalAi)
             {
-                candidates = await index.ExpandAsync(lines.Count > 0 ? lines : words, candidates,
-                    room ?? throw new InvalidOperationException("Local AI is unavailable."), ct).ConfigureAwait(false);
+                candidates = await index.ExpandAsync(lines.Count > 0 ? lines : words, candidates, room, ct).ConfigureAwait(false);
             }
             ct.ThrowIfCancellationRequested();
             return await store.SaveAsync(source, candidates, ct).ConfigureAwait(false)

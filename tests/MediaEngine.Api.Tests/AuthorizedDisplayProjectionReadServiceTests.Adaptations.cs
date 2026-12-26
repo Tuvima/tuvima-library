@@ -68,9 +68,11 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     }
 
     [Theory]
-    [InlineData(true, 200)]
-    [InlineData(false, 404)]
-    public async Task AdaptationRoutesRequireAdministratorAndBothVisibleAssets(bool administrator, int expected)
+    [InlineData(true, 200, true)]
+    [InlineData(true, 200, false)]
+    [InlineData(false, 404, true)]
+    [InlineData(false, 404, false)]
+    public async Task AdaptationRoutesRequireAdministratorAndBothVisibleAssets(bool administrator, int expected, bool assisted)
     {
         var shape = await SeedVaultAsync(administrator, false);
         var screen = shape.Normal.AssetId;
@@ -81,7 +83,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var subtitles = new SubtitleIndexRepository(_database);
         var track = new SubtitleTrackSource(Guid.NewGuid(), screen, SubtitleSourceKind.Embedded, null, 1, "eng", "v1", null);
         await subtitles.SaveIndexedTrackAsync(track, [new(1, 100, 200, "test")], [], "", DateTimeOffset.UtcNow);
-        var service = new AdaptationAlignmentService(store, subtitles, null!);
+        var service = new AdaptationAlignmentService(store, subtitles, null!, null!);
         var search = await CompareRouteAsync(shape.Account, screen, new AdaptationSearch(VaultProfile, "Hidden"), service, store);
         Assert.Equal(expected, search.Status);
         if (administrator)
@@ -92,12 +94,12 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         }
         foreach (var id in new[] { book, hidden })
         {
-            var source = store.Resolve(screen, id, null, false)!;
+            var source = store.Resolve(screen, id, null, false, assisted)!;
             Assert.True(await store.SaveAsync(source, [new(0, new(PlacementKind.Time, 100, 200),
                 new(PlacementKind.Passage, 1, 3, 0, 1), AlignmentEvidence.Phrase, 8, 8, .7)], default));
-            var response = await CompareRouteAsync(shape.Account, screen, new AdaptationRequest(VaultProfile, id), service, store);
+            var response = await CompareRouteAsync(shape.Account, screen, new AdaptationRequest(VaultProfile, id, UseLocalAi: assisted), service, store);
             Assert.Equal(id == hidden ? 404 : expected, response.Status);
-            var review = new AdaptationReview(VaultProfile, id, source.Revision, 0, AlignmentDecision.Keep, 0);
+            var review = new AdaptationReview(VaultProfile, id, source.Revision, 0, AlignmentDecision.Keep, 0, UseLocalAi: assisted);
             var invalid = review with { Replacement = new(PlacementKind.Page, 0) };
             var refused = await CompareRouteAsync(shape.Account, screen, invalid, service, store);
             Assert.Equal(administrator && id == book ? 409 : 404, refused.Status);
