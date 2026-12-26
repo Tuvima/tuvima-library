@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1265 actions
+# 1267 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -725,6 +725,7 @@ POST	/api/v1/playback/{assetId:guid}/cast	policy authenticated_user	cast_grants
 POST	/api/v1/playback/{assetId:guid}/conveniences/subtitle-sync	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/encode	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/failure	policy authenticated_user	-
+POST	/api/v1/player/adaptations/{assetId:guid}	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/player/audiobooks/{workId:guid}/bookmarks	policy authenticated_user	-
 POST	/api/v1/player/audiobooks/{workId:guid}/chapter-overrides	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/api/v1/player/command	policy authenticated_user	-
@@ -1131,6 +1132,7 @@ PUT	/api/v1/playback/video-options	policy authenticated_user	-
 PUT	/api/v1/playback/{assetId:guid}/conveniences/show-choice	policy authenticated_user	-
 PUT	/api/v1/playback/{assetId:guid}/conveniences/subtitle-offset	policy authenticated_user	-
 PUT	/api/v1/playback/{assetId:guid}/conveniences/track-name	policy authenticated_user	-
+PUT	/api/v1/player/adaptations/{assetId:guid}/review	policy authenticated_user	-
 PUT	/api/v1/player/audiobooks/bookmarks/{bookmarkId:guid}	policy authenticated_user	-
 PUT	/api/v1/player/queue/order	policy authenticated_user	-
 PUT	/api/v1/player/story-moments	policy authenticated_user	-

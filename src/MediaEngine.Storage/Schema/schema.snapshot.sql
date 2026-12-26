@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0134 story_bookmarks).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0135 adaptation_alignment).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -103,6 +103,26 @@ CREATE TABLE activity_runs (
     ended_at         TEXT,                       -- set when the run completes; the true end is the last item
     item_count       INTEGER NOT NULL DEFAULT 0
 , scan_id BLOB, interrupted INTEGER NOT NULL DEFAULT 0);
+
+CREATE TABLE adaptation_alignments (
+    screen_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    book_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    revision TEXT NOT NULL,
+    positions TEXT NOT NULL,
+    PRIMARY KEY(screen_id, book_id, revision)
+);
+
+CREATE TABLE adaptation_reviews (
+    screen_id BLOB NOT NULL,
+    book_id BLOB NOT NULL,
+    revision TEXT NOT NULL,
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    decisions TEXT NOT NULL,
+    PRIMARY KEY(screen_id, book_id, revision, profile_id),
+    FOREIGN KEY(screen_id, book_id, revision)
+        REFERENCES adaptation_alignments(screen_id, book_id, revision) ON DELETE CASCADE
+);
 
 CREATE TABLE adaptive_hls_packages (
     id              BLOB NOT NULL PRIMARY KEY,
@@ -4747,6 +4767,23 @@ CREATE UNIQUE INDEX ux_works_root_parent_key
     WHERE work_kind = 'parent'
       AND parent_key IS NOT NULL
       AND parent_work_id IS NULL;
+
+CREATE TRIGGER adaptation_source_changed AFTER UPDATE OF content_hash, edition_id, is_orphaned ON media_assets
+WHEN NEW.content_hash IS NOT OLD.content_hash OR NEW.edition_id <> OLD.edition_id OR NEW.is_orphaned <> OLD.is_orphaned
+BEGIN
+    DELETE FROM adaptation_alignments WHERE screen_id = OLD.id OR book_id = OLD.id;
+END;
+
+CREATE TRIGGER adaptation_track_changed AFTER UPDATE OF source_stamp, state, line_count ON subtitle_index_tracks
+WHEN NEW.source_stamp IS NOT OLD.source_stamp OR NEW.state <> OLD.state OR NEW.line_count <> OLD.line_count
+BEGIN
+    DELETE FROM adaptation_alignments WHERE screen_id = OLD.asset_id;
+END;
+
+CREATE TRIGGER adaptation_track_deleted AFTER DELETE ON subtitle_index_tracks
+BEGIN
+    DELETE FROM adaptation_alignments WHERE screen_id = OLD.asset_id;
+END;
 
 CREATE TRIGGER reading_sync_invalidate AFTER UPDATE OF content_hash, edition_id, status, is_orphaned ON media_assets
 WHEN OLD.content_hash <> NEW.content_hash OR OLD.edition_id <> NEW.edition_id

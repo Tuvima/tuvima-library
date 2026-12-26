@@ -23,6 +23,8 @@ public static class PlayerEndpoints
             .WithTags("Player")
             .AddEndpointFilter(new PlayerResourceFailureFilter());
 
+        MapAdaptationEndpoints(group);
+
         group.MapPost("/story-moments/{assetId:guid}", async (Guid assetId, StoryMomentRequest request,
             PlayerCatalogueScope scope, [Microsoft.AspNetCore.Mvc.FromServices] StoryMomentReader reader, CancellationToken ct) =>
         {
@@ -598,5 +600,65 @@ public static class PlayerEndpoints
     {
         var identity = Bind(user, request.ProfileId, request.DeviceId, request.Client);
         return request with { ProfileId = identity.ProfileId, DeviceId = identity.DeviceId, Client = identity.Client };
+    }
+
+    internal static void MapAdaptationEndpoints(RouteGroupBuilder group)
+    {
+        async Task<bool> CanCompareAsync(PlayerCatalogueScope scope, Guid profile, Guid screen, Guid book, CancellationToken ct)
+        {
+            await scope.RequireProfileAsync(profile, ct);
+            if (profile == Guid.Empty || screen == book || !await scope.IsServerAdministratorAsync(ct))
+            {
+                return false;
+            }
+            var rows = await scope.AssetsAsync(ct);
+            return rows.Any(r => r.AssetId == screen && MediaTypeClassifier.Classify(r.MediaType) is MediaEngine.Domain.Enums.MediaType.Movies or MediaEngine.Domain.Enums.MediaType.TV)
+                && rows.Any(r => r.AssetId == book && MediaTypeClassifier.Classify(r.MediaType) == MediaEngine.Domain.Enums.MediaType.Books);
+        }
+
+        group.MapPost("/adaptations/{assetId:guid}", async (Guid assetId, AdaptationRequest request,
+            [Microsoft.AspNetCore.Mvc.FromServices] PlayerCatalogueScope scope, [Microsoft.AspNetCore.Mvc.FromServices] AdaptationAlignmentService alignment, CancellationToken ct) =>
+        {
+            if (!await CanCompareAsync(scope, request.ProfileId, assetId, request.BookAssetId, ct))
+            {
+                return ApiErrors.NotFound("No accessible adaptation pair.");
+            }
+            try
+            {
+                var result = await alignment.MatchAsync(assetId, request, ct);
+                return result == null ? ApiErrors.NotFound("No usable edition or indexed track.") : Results.Ok(result);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException ||
+                ex.GetType().Namespace?.StartsWith("VersOne.Epub", StringComparison.Ordinal) == true)
+            {
+                return ApiErrors.Conflict("Alignment unavailable. Check the files, speech settings and maintenance schedule.");
+            }
+        })
+        .WithName("CompareAdaptation")
+        .WithSummary("Compare an authorized screen edition with a selected EPUB for private administrator review.")
+        .Produces<AdaptationResult>()
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
+        .RequireClientScope(ClientApiScopes.PlaybackRead)
+        .RequireClientScope(ClientApiScopes.ProgressRead);
+
+        group.MapPut("/adaptations/{assetId:guid}/review", async (Guid assetId, AdaptationReview request,
+            [Microsoft.AspNetCore.Mvc.FromServices] PlayerCatalogueScope scope, [Microsoft.AspNetCore.Mvc.FromServices] AdaptationRepository store, CancellationToken ct) =>
+        {
+            if (!await CanCompareAsync(scope, request.ProfileId, assetId, request.BookAssetId, ct))
+            {
+                return ApiErrors.NotFound("No accessible adaptation pair.");
+            }
+            return await store.ReviewAsync(assetId, request, ct)
+                ? Results.NoContent() : ApiErrors.Conflict("Review is stale or invalid. Reload the comparison.");
+        })
+        .WithName("ReviewAdaptation")
+        .WithSummary("Keep, classify or reject a candidate on this profile. Does not publish or seek.")
+        .Produces(StatusCodes.Status204NoContent)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
+        .RequireClientScope(ClientApiScopes.ProgressWrite);
     }
 }
