@@ -31,6 +31,10 @@
     else
     {
         var view = EditorBookmarkProjection.Apply(_loaded, Pending.BookmarkOps(WorkId));
+        @if (_loaded is { HasFrames: true, AssetId: Guid screen })
+        {
+            <EditorAdaptationReview @key="screen" Screen="screen" Phone="Phone" />
+        }
         <header class="tl-bookmarks__state">
             <div class="tl-bookmarks__state-copy">
                 <h3>@L["EditorBookmarks_EveryoneHeading"] <span class="tl-bookmarks__count">@view.Everyone.Count(row => row.Mark != EditorBookmarkRowMark.Removed)</span></h3>

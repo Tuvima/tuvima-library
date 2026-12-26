@@ -4,6 +4,11 @@ namespace MediaEngine.Web.Services.Integration;
 
 public partial interface IEngineApiClient
 {
+    Task<AdaptationBook[]?> FindAdaptationBooksAsync(Guid asset, AdaptationSearch request, CancellationToken ct = default);
+    Task<AdaptationResult?> CompareAdaptationAsync(Guid asset, AdaptationRequest request, CancellationToken ct = default);
+    Task<PassagePreview?> PreviewAdaptationAsync(Guid asset, PassageRequest request, CancellationToken ct = default);
+    Task<bool> ReviewAdaptationAsync(Guid asset, AdaptationReview request, CancellationToken ct = default);
+
     Task<StoryMoments?> GetStoryMomentsAsync(Guid asset, StoryMomentRequest request, CancellationToken ct = default);
     Task<bool> LinkStoryBookmarksAsync(StoryBookmarkLink request, CancellationToken ct = default);
     /// <summary>GET /api/v1/companion/devices - the active profile's own devices that are playing or paused right now. Null when the Engine could not be reached.</summary>

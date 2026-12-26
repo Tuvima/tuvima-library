@@ -1,0 +1,118 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Services.Integration
+@implements IDisposable
+@inject IEngineApiClient Api
+@inject DashboardSessionAccessor Session
+@inject IStringLocalizer<SharedStrings> L
+
+@if (Session.ActiveProfileId is Guid profile && profile == _profile)
+{
+    <section class="adaptation" data-phone="@Phone.ToString().ToLowerInvariant()" aria-label="@T("Title")">
+        <div class="line">
+            <strong>@T("Heading")</strong>
+            <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="_busy" OnClick="Toggle">@T(_open ? "Close" : "Title")</AppButton>
+        </div>
+        @if (_open)
+        {
+            <small>@T("Privacy")</small>
+            @if (_book == null)
+            {
+                <p>@T("Intro")</p>
+                <div class="line search">
+                    <AppTextField Label="@T("Book")" @bind-Value="_query" MaxLength="100" autocomplete="off" />
+                    <AppButton Disabled="@(_busy || _query.Trim().Length < 2)" OnClick="Find">@T("Find")</AppButton>
+                </div>
+                <AppCheckbox Label="@T("Speech")" @bind-Value="_speech" Disabled="_busy" />
+                @if (_speech)
+                {
+                    <small>@T("SpeechHint")</small>
+                }
+                @foreach (var option in _books)
+                {
+                    <div class="book">
+                        <AppButton Disabled="_busy" ButtonStyle="AppButtonStyle.Outlined" OnClick="@(() => Choose(option))">@option.Title</AppButton>
+                        <small>@Caption(option)</small>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="line">
+                    <strong>@_book.Title</strong>
+                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="_busy" OnClick="Clear">@T("Change")</AppButton>
+                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="_busy" OnClick="Load">@T("Reload")</AppButton>
+                </div>
+            }
+            @if (_result is { Candidates.Length: > 0 } result && Current is { } current)
+            {
+                <div class="line">
+                    <strong>@L["Adaptation_Scene", _index + 1, result.Candidates.Length]</strong>
+                    <small>@L["Adaptation_Progress", result.Candidates.Count(c => c.Decision != AlignmentDecision.Pending), result.Candidates.Length]</small>
+                    <AppChip Text="@Status(current.Decision)" Tone="@(current.Decision == AlignmentDecision.Pending ? AppUiTone.Warning : AppUiTone.Primary)" />
+                </div>
+                <div class="pair">
+                    <div>
+                        <small>@T("Subtitle")</small>
+                        <h4>@Stamp(current.Screen.Start)</h4>
+                        @if (_preview is { } evidence)
+                        {
+                            <p>@(string.IsNullOrWhiteSpace(evidence.Subtitle) ? T("NoCue") : evidence.Subtitle)</p>
+                        }
+                        <small>@(current.Corrected ? T("Corrected") : L["Adaptation_" + current.Evidence, current.PhraseLength].Value)</small>
+                    </div>
+                    <div>
+                        <small>@T("Passage")</small>
+                        @if (_preview is { } excerpt)
+                        {
+                            @if (excerpt.Heading != null)
+                            {
+                                <h4>@excerpt.Heading</h4>
+                            }
+                            <p>@excerpt.Text</p>
+                            <small>@L["Adaptation_Section", excerpt.Position.SpineIndex.GetValueOrDefault() + 1, excerpt.Position.Start + 1, excerpt.Position.End.GetValueOrDefault() + 1]</small>
+                            <div class="line">
+                                <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_busy || excerpt.Previous == null)" OnClick="@(() => Browse(excerpt.Previous))">@T("Earlier")</AppButton>
+                                <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_busy || excerpt.Next == null)" OnClick="@(() => Browse(excerpt.Next))">@T("Later")</AppButton>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="line search">
+                    <AppTextField Label="@T("Search")" @bind-Value="_term" MaxLength="100" autocomplete="off" />
+                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_busy || _term.Trim().Length < 2)" OnClick="@(() => Browse(null, _term))">@T("Locate")</AppButton>
+                    @if (Adjusted)
+                    {
+                        <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="_busy" OnClick="@(() => Browse(null))">@T("Original")</AppButton>
+                    }
+                </div>
+                <small>@T(Adjusted ? "Unsaved" : "Guide")</small>
+                <div class="line decisions">
+                    <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Disabled="@(_busy || _preview == null || _stale || (!Adjusted && current.Decision == AlignmentDecision.Keep))" OnClick="@(() => Decide(AlignmentDecision.Keep))">@T(Adjusted ? "KeepChange" : "Keep")</AppButton>
+                    @foreach (var decision in new[] { AlignmentDecision.RelatedOnly, AlignmentDecision.Reject, AlignmentDecision.Pending })
+                    {
+                        <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_busy || _stale || Adjusted || decision == current.Decision)" OnClick="@(() => Decide(decision))">@T(decision == AlignmentDecision.Pending ? "Reset" : decision.ToString())</AppButton>
+                    }
+                </div>
+                <div class="line">
+                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_busy || _index == 0)" OnClick="@(() => Move(-1))">@T("Previous")</AppButton>
+                    <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_busy || _index + 1 == result.Candidates.Length)" OnClick="@(() => Move(1))">@T("Next")</AppButton>
+                </div>
+            }
+            <div class="line" role="status" aria-live="polite">
+                @if (_busy)
+                {
+                    <span>@T(_saving ? "Working" : "Busy")</span>
+                    @if (!_saving)
+                    {
+                        <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="Cancel">@T("Cancel")</AppButton>
+                    }
+                }
+                else if (_notice != null)
+                {
+                    <span>@T(_notice)</span>
+                }
+            </div>
+        }
+    </section>
+}

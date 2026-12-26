@@ -1,5 +1,19 @@
 # Reviewing a screen adaptation against a book
 
+## In the Dashboard
+
+As a server administrator, open a film or individual episode in **Edit → Bookmarks → Compare with a book**. For a show, select an episode in the existing editor first. Search by title or author and choose the EPUB edition. Both the film or episode and the book must be accessible to the current profile. Speech is off unless you select it before choosing a book.
+
+Review the screen time and nearby subtitles alongside the passage. A speech-only result has a timestamp without a stored transcript. Section numbers follow the EPUB reading order, which can include front matter. Word numbers in the editor start at one. Reviewing the whole adaptation can reveal later events.
+
+- **Keep match** confirms the same event. **Related only** records a parallel, reference or recap. **Reject** records a false match.
+- Browse earlier or later passages, or search for a distinctive phrase to preview its first occurrence. **Keep corrected match** saves the displayed book position for that scene. **Undo passage change** returns to the last saved position.
+- **Reset decision** removes the correction and restores the original suggestion. If another device has changed the comparison, reload it before reviewing again.
+
+Decisions save immediately for this profile and edition pair. They do not enter the editor’s shared Save changes list, publish bookmarks, or affect playback. Choose the same edition and speech setting to return to a saved review.
+
+## From PowerShell
+
 Use `Compare-Adaptation.ps1` with an authenticated human administrator session and the active profile. Both assets must be visible. Get the asset IDs from your local catalogue. The example uses PowerShell variables for the session headers and IDs to keep secrets out of shell history.
 
 ```powershell

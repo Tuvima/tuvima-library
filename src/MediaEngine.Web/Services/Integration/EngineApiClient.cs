@@ -1311,11 +1311,12 @@ public sealed partial class EngineApiClient : IEngineApiClient, IDisposable
         string path,
         TReq body,
         bool logAsWarning = true,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        HttpClient? client = null)
     {
         try
         {
-            var response = await _http.PostAsJsonAsync(path, body, ct);
+            using var response = await (client ?? _http).PostAsJsonAsync(path, body, ct);
             if (!response.IsSuccessStatusCode)
             {
                 await RecordHttpFailureAsync(endpointLabel, response, ct, logAsWarning);

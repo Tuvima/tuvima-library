@@ -25,13 +25,20 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         object request, AdaptationAlignmentService alignment, AdaptationRepository store)
     {
         var review = request is AdaptationReview;
+        var suffix = request switch
+        {
+            AdaptationSearch => "/books",
+            PassageRequest => "/passage",
+            AdaptationReview => "/review",
+            _ => ""
+        };
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddAuthorization();
         var app = builder.Build();
         _routeApps.Add(app);
         PlayerEndpoints.MapAdaptationEndpoints(app.MapGroup("/api/v1/player"));
         var endpoint = ((IEndpointRouteBuilder)app).DataSources.SelectMany(s => s.Endpoints)
-            .OfType<RouteEndpoint>().Single(e => e.RoutePattern.RawText!.EndsWith("/review", StringComparison.Ordinal) == review);
+            .OfType<RouteEndpoint>().Single(e => e.RoutePattern.RawText == "/api/v1/player/adaptations/{assetId:guid}" + suffix);
         var context = VaultContext(account, NewVaultSession(account));
         context.RequestServices = new ServiceCollection()
             .AddLogging()
@@ -67,6 +74,14 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var track = new SubtitleTrackSource(Guid.NewGuid(), screen, SubtitleSourceKind.Embedded, null, 1, "eng", "v1", null);
         await subtitles.SaveIndexedTrackAsync(track, [new(1, 100, 200, "test")], [], "", DateTimeOffset.UtcNow);
         var service = new AdaptationAlignmentService(store, subtitles, null!);
+        var search = await CompareRouteAsync(shape.Account, screen, new AdaptationSearch(VaultProfile, "Hidden"), service, store);
+        Assert.Equal(expected, search.Status);
+        if (administrator)
+        {
+            Assert.Empty(JsonSerializer.Deserialize<AdaptationBook[]>(search.Body, JsonSerializerOptions.Web)!);
+            var visible = await CompareRouteAsync(shape.Account, screen, new AdaptationSearch(VaultProfile, "Book"), service, store);
+            Assert.Equal(book, Assert.Single(JsonSerializer.Deserialize<AdaptationBook[]>(visible.Body, JsonSerializerOptions.Web)!).AssetId);
+        }
         foreach (var id in new[] { book, hidden })
         {
             var source = store.Resolve(screen, id, null, false)!;
@@ -75,6 +90,9 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             var response = await CompareRouteAsync(shape.Account, screen, new AdaptationRequest(VaultProfile, id), service, store);
             Assert.Equal(id == hidden ? 404 : expected, response.Status);
             var review = new AdaptationReview(VaultProfile, id, source.Revision, 0, AlignmentDecision.Keep, 0);
+            var invalid = review with { Replacement = new(PlacementKind.Page, 0) };
+            var refused = await CompareRouteAsync(shape.Account, screen, invalid, service, store);
+            Assert.Equal(administrator && id == book ? 409 : 404, refused.Status);
             var saved = await CompareRouteAsync(shape.Account, screen, review, service, store);
             Assert.Equal(administrator && id == book ? 204 : 404, saved.Status);
         }

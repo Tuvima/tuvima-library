@@ -13,6 +13,52 @@ public sealed record AdaptationSource(Guid Screen, Guid Book, Guid? Track, strin
 
 public sealed class AdaptationRepository(IDatabaseConnection database)
 {
+    private sealed class BookRow
+    {
+        public Guid AssetId { get; init; }
+        public required string Title { get; init; }
+        public string? Author { get; init; }
+        public string? Year { get; init; }
+    }
+
+    // The access projection deliberately omits names. Resolve metadata only for the
+    // authorized book assets, keeping alternate EPUB editions separate.
+    public AdaptationBook[] FindBooks(IEnumerable<Guid> authorized, string query, CancellationToken ct)
+    {
+        using var db = database.CreateConnection();
+        var matches = new List<AdaptationBook>();
+        foreach (var ids in authorized.Distinct().Chunk(400))
+        {
+            ct.ThrowIfCancellationRequested();
+            var books = db.Query<BookRow>(new CommandDefinition("""
+                SELECT a.id AssetId, coalesce(wt.value,atitle.value,'') Title,
+                    coalesce(wa.value,aa.value) Author, coalesce(ay.value,wy.value) Year
+                FROM media_assets a JOIN editions e ON e.id=a.edition_id
+                LEFT JOIN canonical_values wt ON wt.entity_id=e.work_id AND wt.key='title'
+                LEFT JOIN canonical_values atitle ON atitle.entity_id=a.id AND atitle.key='title'
+                LEFT JOIN canonical_values wa ON wa.entity_id=e.work_id AND wa.key='author'
+                LEFT JOIN canonical_values aa ON aa.entity_id=a.id AND aa.key='author'
+                LEFT JOIN canonical_values wy ON wy.entity_id=e.work_id AND wy.key='year'
+                LEFT JOIN canonical_values ay ON ay.entity_id=a.id AND ay.key='year'
+                WHERE a.id IN @ids AND a.status='Normal' AND a.is_orphaned=0
+                  AND a.rendition_purpose='Original' AND lower(substr(a.file_path_root,-5))='.epub'
+                """, new { ids = ids.Select(GuidSql.ToBlob).ToArray() }, cancellationToken: ct));
+            matches.AddRange(books.Where(b => !string.IsNullOrWhiteSpace(b.Title) &&
+                (b.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 b.Author?.Contains(query, StringComparison.OrdinalIgnoreCase) == true))
+                .Select(b => new AdaptationBook(b.AssetId, b.Title, b.Author, b.Year)));
+        }
+        return matches.OrderBy(b => b.Title).ThenBy(b => b.AssetId).Take(25).ToArray();
+    }
+
+    private sealed record ReviewState(Dictionary<int, AlignmentDecision> Decisions, Dictionary<int, EditionPosition> Corrections);
+
+    // First-version caches stored only a dictionary of decisions.
+    private static ReviewState Parse(string? json) =>
+        json != null && json.Contains("\"Decisions\"", StringComparison.Ordinal)
+            ? JsonSerializer.Deserialize<ReviewState>(json)!
+            : new(JsonSerializer.Deserialize<Dictionary<int, AlignmentDecision>>(json ?? "{}")!, []);
+
     private sealed class SourceRow
     {
         public required string ScreenHash { get; init; }
@@ -87,15 +133,22 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
             return null;
         }
         var candidates = JsonSerializer.Deserialize<AdaptationCandidate[]>(row.Positions)!;
-        var decisions = JsonSerializer.Deserialize<Dictionary<int, AlignmentDecision>>(row.Decisions ?? "{}")!;
+        var state = Parse(row.Decisions);
         return new(source.Screen, source.Book, source.Track, source.Revision, source.Speech, row.Version,
-            candidates.Select(c => c with { Decision = decisions.GetValueOrDefault(c.Index) }).ToArray());
+            candidates.Select(c => c with
+            {
+                Decision = state.Decisions.GetValueOrDefault(c.Index),
+                Book = state.Corrections.GetValueOrDefault(c.Index) ?? c.Book,
+                Corrected = state.Corrections.ContainsKey(c.Index)
+            }).ToArray());
     }
 
     public Task<bool> ReviewAsync(Guid screen, AdaptationReview edit, CancellationToken ct) =>
         database.ExecuteWriteAsync((db, tx, _) =>
         {
-            if (edit.Index < 0 || !Enum.IsDefined(edit.Decision) || edit.ExpectedVersion < 0)
+            if (edit.Replacement != null && (edit.Decision != AlignmentDecision.Keep ||
+                edit.Replacement.Kind != PlacementKind.Passage || !edit.Replacement.IsValid()) ||
+                edit.Index < 0 || !Enum.IsDefined(edit.Decision) || edit.ExpectedVersion < 0)
             {
                 return false;
             }
@@ -116,8 +169,16 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
             {
                 return false;
             }
-            var changes = JsonSerializer.Deserialize<Dictionary<int, AlignmentDecision>>(current ?? "{}")!;
-            changes[edit.Index] = edit.Decision;
+            var changes = Parse(current);
+            changes.Decisions[edit.Index] = edit.Decision;
+            if (edit.Replacement != null)
+            {
+                changes.Corrections[edit.Index] = edit.Replacement;
+            }
+            else if (edit.Decision == AlignmentDecision.Pending)
+            {
+                changes.Corrections.Remove(edit.Index);
+            }
             return db.Execute("""
                 INSERT INTO adaptation_reviews(screen_id,book_id,revision,profile_id,version,decisions)
                 VALUES(@screen,@BookAssetId,@Revision,@ProfileId,1,@decisions)

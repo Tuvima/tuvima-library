@@ -231,6 +231,22 @@ public sealed class EditorBookmarksTabTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task SceneReviewBelongsToTheVideoTabAndDoesNotStageGlobalBookmarks()
+    {
+        SignIn(administrator: true);
+        var editor = await StartEditorAsync(Movie);
+        var video = RenderPanel(editor);
+        video.WaitForAssertion(() => Assert.Equal(Asset, video.FindComponent<EditorAdaptationReview>().Instance.Screen));
+        video.Find(".adaptation button").Click();
+        Assert.Contains("Book title or author", video.Markup);
+        Assert.Empty(editor.Session.Pending.BookmarkOps(MovieId));
+        _loaded = Titled(video: false, state: EditorBookmarkStates.Pooled);
+        var audio = RenderPanel(editor);
+        audio.WaitForState(() => audio.FindAll("li.tl-bookmarks__row").Count == 3);
+        Assert.Empty(audio.FindComponents<EditorAdaptationReview>());
+    }
+
+    [Fact]
     public async Task AVideoTitle_HasAPictureColumn_AndOtherKindsDoNot()
     {
         var editor = await StartEditorAsync(Movie);

@@ -5,6 +5,33 @@ namespace MediaEngine.Web.Services.Integration;
 
 public sealed partial class EngineApiClient
 {
+    public Task<AdaptationBook[]?> FindAdaptationBooksAsync(Guid asset, AdaptationSearch request, CancellationToken ct = default) =>
+        PostAsync<AdaptationSearch, AdaptationBook[]>("POST /api/v1/player/adaptations/{assetId}/books",
+            $"/api/v1/player/adaptations/{asset:D}/books", request, ct: ct);
+
+    internal Func<HttpClient>? CreateSpeechClient { get; init; }
+
+    public async Task<AdaptationResult?> CompareAdaptationAsync(Guid asset, AdaptationRequest request, CancellationToken ct = default)
+    {
+        // Speech may need several minutes. Keep ordinary requests on their normal deadline
+        // and preserve the circuit's credentials, cancellation and validation handlers.
+        using var client = request.UseSpeech ? CreateSpeechClient?.Invoke() : null;
+        if (client != null)
+        {
+            client.Timeout = TimeSpan.FromHours(2);
+        }
+        return await PostAsync<AdaptationRequest, AdaptationResult>("POST /api/v1/player/adaptations/{assetId}",
+            $"/api/v1/player/adaptations/{asset:D}", request, ct: ct, client: client);
+    }
+
+    public Task<PassagePreview?> PreviewAdaptationAsync(Guid asset, PassageRequest request, CancellationToken ct = default) =>
+        PostAsync<PassageRequest, PassagePreview>("POST /api/v1/player/adaptations/{assetId}/passage",
+            $"/api/v1/player/adaptations/{asset:D}/passage", request, ct: ct);
+
+    public Task<bool> ReviewAdaptationAsync(Guid asset, AdaptationReview request, CancellationToken ct = default) =>
+        PutAsync("PUT /api/v1/player/adaptations/{assetId}/review",
+            $"/api/v1/player/adaptations/{asset:D}/review", request, ct: ct);
+
     public Task<StoryMoments?> GetStoryMomentsAsync(Guid asset, StoryMomentRequest request, CancellationToken ct = default) =>
         PostAsync<StoryMomentRequest, StoryMoments>("POST /api/v1/player/story-moments/{assetId}",
             $"/api/v1/player/story-moments/{asset:D}", request, ct: ct);

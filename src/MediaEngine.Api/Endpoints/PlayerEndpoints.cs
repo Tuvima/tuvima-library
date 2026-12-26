@@ -616,6 +616,53 @@ public static class PlayerEndpoints
                 && rows.Any(r => r.AssetId == book && MediaTypeClassifier.Classify(r.MediaType) == MediaEngine.Domain.Enums.MediaType.Books);
         }
 
+        group.MapPost("/adaptations/{assetId:guid}/books", async (Guid assetId, AdaptationSearch request,
+            [Microsoft.AspNetCore.Mvc.FromServices] PlayerCatalogueScope scope,
+            [Microsoft.AspNetCore.Mvc.FromServices] AdaptationRepository store, CancellationToken ct) =>
+        {
+            await scope.RequireProfileAsync(request.ProfileId, ct);
+            var rows = await scope.AssetsAsync(ct);
+            if (!await scope.IsServerAdministratorAsync(ct) || !rows.Any(r => r.AssetId == assetId &&
+                MediaTypeClassifier.Classify(r.MediaType) is MediaEngine.Domain.Enums.MediaType.Movies or MediaEngine.Domain.Enums.MediaType.TV))
+            {
+                return ApiErrors.NotFound("No accessible screen edition.");
+            }
+            var query = request.Query?.Trim();
+            if (query is not { Length: >= 2 and <= 100 })
+            {
+                return Results.Ok(Array.Empty<AdaptationBook>());
+            }
+            var authorized = rows.Where(r =>
+                MediaTypeClassifier.Classify(r.MediaType) == MediaEngine.Domain.Enums.MediaType.Books);
+            return Results.Ok(store.FindBooks(authorized.Select(r => r.AssetId), query, ct));
+        })
+        .WithName("FindAdaptationBooks")
+        .WithSummary("Find authorized EPUB editions for an adaptation review.")
+        .Produces<AdaptationBook[]>()
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
+        .RequireClientScope(ClientApiScopes.PlaybackRead);
+
+        group.MapPost("/adaptations/{assetId:guid}/passage", async (Guid assetId, PassageRequest request,
+            [Microsoft.AspNetCore.Mvc.FromServices] PlayerCatalogueScope scope,
+            [Microsoft.AspNetCore.Mvc.FromServices] AdaptationAlignmentService alignment, HttpResponse response, CancellationToken ct) =>
+        {
+            response.Headers.CacheControl = "private, no-store";
+            if (request.Pair == null || !await CanCompareAsync(scope, request.Pair.ProfileId, assetId, request.Pair.BookAssetId, ct))
+            {
+                return ApiErrors.NotFound("No accessible adaptation pair.");
+            }
+            var result = await alignment.PreviewAsync(assetId, request, ct);
+            return result == null ? ApiErrors.NotFound("No matching passage.") : Results.Ok(result);
+        })
+        .WithName("PreviewAdaptationPassage")
+        .WithSummary("Read an excerpt for one private comparison without storing the text.")
+        .Produces<PassagePreview>()
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
+        .RequireClientScope(ClientApiScopes.PlaybackRead)
+        .RequireClientScope(ClientApiScopes.ProgressRead);
+
         group.MapPost("/adaptations/{assetId:guid}", async (Guid assetId, AdaptationRequest request,
             [Microsoft.AspNetCore.Mvc.FromServices] PlayerCatalogueScope scope, [Microsoft.AspNetCore.Mvc.FromServices] AdaptationAlignmentService alignment, CancellationToken ct) =>
         {
@@ -644,11 +691,21 @@ public static class PlayerEndpoints
         .RequireClientScope(ClientApiScopes.ProgressRead);
 
         group.MapPut("/adaptations/{assetId:guid}/review", async (Guid assetId, AdaptationReview request,
+            [Microsoft.AspNetCore.Mvc.FromServices] AdaptationAlignmentService alignment,
             [Microsoft.AspNetCore.Mvc.FromServices] PlayerCatalogueScope scope, [Microsoft.AspNetCore.Mvc.FromServices] AdaptationRepository store, CancellationToken ct) =>
         {
             if (!await CanCompareAsync(scope, request.ProfileId, assetId, request.BookAssetId, ct))
             {
                 return ApiErrors.NotFound("No accessible adaptation pair.");
+            }
+            if (request.Replacement != null)
+            {
+                var pair = new AdaptationRequest(request.ProfileId, request.BookAssetId, request.SubtitleTrackId, request.UseSpeech);
+                var check = new PassageRequest(pair, request.Revision, request.Index, request.Replacement);
+                if (await alignment.PreviewAsync(assetId, check, ct) == null)
+                {
+                    return ApiErrors.Conflict("The selected passage has changed.");
+                }
             }
             return await store.ReviewAsync(assetId, request, ct)
                 ? Results.NoContent() : ApiErrors.Conflict("Review is stale or invalid. Reload the comparison.");

@@ -1,0 +1,209 @@
+using MediaEngine.Contracts.Playback;
+using Microsoft.AspNetCore.Components;
+
+namespace MediaEngine.Web.Components.Editor;
+
+public partial class EditorAdaptationReview
+{
+    [Parameter, EditorRequired] public Guid Screen { get; set; }
+    [Parameter] public bool Phone { get; set; }
+
+    private Guid? _profile;
+    private bool _open, _speech, _busy, _saving, _stale;
+    private string _query = "", _term = "";
+    private string? _notice;
+    private AdaptationBook[] _books = [];
+    private AdaptationBook? _book;
+    private AdaptationResult? _result;
+    private PassagePreview? _preview;
+    private CancellationTokenSource? _operation;
+    private int _index;
+    private AdaptationCandidate? Current => _result?.Candidates.ElementAtOrDefault(_index);
+    private bool Adjusted => _preview != null && _preview.Position != Current?.Book;
+    private string T(string key) => L["Adaptation_" + key].Value;
+    private string Status(AlignmentDecision decision) => T(decision switch
+    {
+        AlignmentDecision.Keep => "Kept",
+        AlignmentDecision.Reject => "Rejected",
+        _ => decision.ToString()
+    });
+
+    private static string Stamp(long ms) => TimeSpan.FromMilliseconds(ms).ToString(@"hh\:mm\:ss");
+
+    private string Caption(AdaptationBook option)
+    {
+        var edition = _books.Count(b => b.Title == option.Title) > 1
+            ? L["Adaptation_Edition", Array.IndexOf(_books, option) + 1].Value : null;
+        return string.Join(" · ", new[] { option.Author, option.Year, edition }.Where(s => !string.IsNullOrWhiteSpace(s)));
+    }
+
+    protected override void OnInitialized()
+    {
+        _profile = Session.ActiveProfileId;
+        Session.OnAuthorityChanged += AuthorityChanged;
+    }
+
+    private void AuthorityChanged() => _ = InvokeAsync(() =>
+    {
+        Cancel();
+        _profile = Session.ActiveProfileId;
+        Clear();
+        _books = [];
+        _query = "";
+        _open = _speech = false;
+        StateHasChanged();
+    });
+
+    private void Clear()
+    {
+        _book = null;
+        _result = null;
+        _preview = null;
+        _notice = null;
+        _term = "";
+        _index = 0;
+        _stale = false;
+    }
+
+    private void Toggle()
+    {
+        Clear();
+        _open = !_open;
+    }
+
+    private void Cancel()
+    {
+        _operation?.Cancel();
+        _operation = null;
+        _busy = _saving = false;
+    }
+
+    private async Task Run(Func<CancellationToken, Task> action, bool saving = false)
+    {
+        if (_busy || _profile == null || Session.ActiveProfileId != _profile)
+        {
+            return;
+        }
+        using var source = new CancellationTokenSource();
+        _operation = source;
+        _busy = true;
+        _saving = saving;
+        _notice = null;
+        try
+        {
+            await action(source.Token);
+        }
+        catch (OperationCanceledException) when (source.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            if (!source.IsCancellationRequested)
+            {
+                _notice = "Failed";
+            }
+        }
+        finally
+        {
+            if (_operation == source)
+            {
+                _operation = null;
+                _busy = _saving = false;
+            }
+        }
+    }
+
+    private Task Find() => Run(async ct =>
+    {
+        _books = [];
+        var books = await Api.FindAdaptationBooksAsync(Screen, new(_profile!.Value, _query.Trim()), ct);
+        ct.ThrowIfCancellationRequested();
+        _books = books ?? [];
+        _notice = books == null ? "BookError" : books.Length == 0 ? "NoBooks" : null;
+    });
+
+    private Task Choose(AdaptationBook book)
+    {
+        Clear();
+        _book = book;
+        return Load();
+    }
+
+    private Task Load() => Run(async ct =>
+    {
+        _result = null;
+        _preview = null;
+        var result = await Api.CompareAdaptationAsync(Screen, new(_profile!.Value, _book!.AssetId, UseSpeech: _speech), ct);
+        ct.ThrowIfCancellationRequested();
+        _result = result;
+        _stale = false;
+        _term = "";
+        if (result == null || result.Candidates.Length == 0)
+        {
+            _notice = result == null ? (_speech ? "NoSpeech" : "NoData") : "NoMatches";
+            return;
+        }
+        _index = Math.Min(_index, result.Candidates.Length - 1);
+        await Preview(ct);
+    });
+
+    private Task Move(int offset) => Run(async ct =>
+    {
+        _index += offset;
+        _preview = null;
+        _term = "";
+        await Preview(ct);
+    });
+
+    private Task Browse(EditionPosition? position, string? term = null) => Run(ct => Preview(ct, position, term));
+
+    private async Task Preview(CancellationToken ct, EditionPosition? position = null, string? term = null)
+    {
+        var result = _result!;
+        var pair = new AdaptationRequest(_profile!.Value, result.BookAssetId, result.SubtitleTrackId, result.UsedSpeech);
+        var preview = await Api.PreviewAdaptationAsync(Screen, new(pair, result.Revision, _index, position, term), ct);
+        ct.ThrowIfCancellationRequested();
+        if (preview == null)
+        {
+            _notice = term == null ? "Missing" : "NotFound";
+            return;
+        }
+        _preview = preview;
+    }
+
+    private Task Decide(AlignmentDecision decision) => Run(async ct =>
+    {
+        var result = _result!;
+        var edit = new AdaptationReview(_profile!.Value, result.BookAssetId, result.Revision, _index, decision,
+            result.Version, Adjusted ? _preview!.Position : null, result.SubtitleTrackId, result.UsedSpeech);
+        var success = await Api.ReviewAdaptationAsync(Screen, edit, ct);
+        ct.ThrowIfCancellationRequested();
+        if (!success)
+        {
+            _notice = "Changed";
+            _stale = true;
+            return;
+        }
+
+        var updated = await Api.CompareAdaptationAsync(Screen,
+            new(_profile.Value, result.BookAssetId, result.SubtitleTrackId, result.UsedSpeech), ct);
+        ct.ThrowIfCancellationRequested();
+        if (updated == null || updated.Revision != result.Revision || updated.Version != result.Version + 1)
+        {
+            _notice = "Changed";
+            _stale = true;
+            return;
+        }
+        _result = updated;
+        _notice = "Saved";
+        if (_preview?.Position != Current?.Book)
+        {
+            _preview = null;
+            await Preview(ct);
+        }
+    }, saving: true);
+
+    public void Dispose()
+    {
+        Session.OnAuthorityChanged -= AuthorityChanged;
+        Cancel();
+    }
+}

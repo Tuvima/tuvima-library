@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1267 actions
+# 1269 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -726,6 +726,8 @@ POST	/api/v1/playback/{assetId:guid}/conveniences/subtitle-sync	policy authentic
 POST	/api/v1/playback/{assetId:guid}/encode	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/failure	policy authenticated_user	-
 POST	/api/v1/player/adaptations/{assetId:guid}	policy authenticated_user + policy authenticated_user	-
+POST	/api/v1/player/adaptations/{assetId:guid}/books	policy authenticated_user	-
+POST	/api/v1/player/adaptations/{assetId:guid}/passage	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/player/audiobooks/{workId:guid}/bookmarks	policy authenticated_user	-
 POST	/api/v1/player/audiobooks/{workId:guid}/chapter-overrides	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=metadata.write)	-
 POST	/api/v1/player/command	policy authenticated_user	-
