@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { compare, freeze, prepare, worksheet } from './review.mjs';
+import { disputes } from './disputes.mjs';
+import { blind, compare, freeze, prepare, worksheet } from './review.mjs';
 
 // In-memory test data only. No reviewer files or endorsement records are created.
 const text = readFileSync(new URL('../../tests/MediaEngine.Api.Tests/WorldQualification/cases.psv',import.meta.url),'utf8');
@@ -20,7 +21,7 @@ const passes = [1,2,3].map(pass => {
 const control = {
     mode:'offline-all-candidates', modelCalls:0, writes:0, charges:0, qualified:false,
     developmentProtocol:'choice-2', version:2, passes,
-    manifest:'D44FB55F4BB2329AC6E1F108CA76E980AA49BAD096D3C24711C6F8566C0C67D1',
+    manifest:'1A6982C60B711967AB1D7221EC68214E52E14487125BD7C18AEC8181A9724782',
     developmentContract:'6AFDB2A4F7E75E4472752508248AEF148DC5574020B180BF682E8A4E9A6ECAB7',
     contract:'423D3B672525D37EEB1AB21F24428E6D3244FCFCCCA3F5110AE3C3BB8307AB9F'
 };
@@ -86,4 +87,63 @@ test('a matching pair binds both files without approving installation or inferen
     assert.equal(record.installationApproved,false);
     assert.equal(record.qualified,false);
     assert(!JSON.stringify(record).includes('test-A'));
+});
+
+const agent = slot => {
+    const rows = JSON.parse(worksheet(pack,slot).match(/const \{slot, revision, rows\} = (.+);/)[1]).rows;
+    const labels = new Map(form(slot).answers);
+    return {slot,kind:'codex',version:2,revision:pack.revision,reviewer:'agent-'+slot,endorsed:true,
+        answers:rows.map(({id},i)=>[i+1,labels.get(id),'Fixture explanation for row '+(i+1)])};
+};
+
+test('blind packets omit predictable IDs and reverse each option pair', () => {
+    const a = blind(pack,'A'), b = blind(pack,'B');
+    assert.equal(a.rows.length,120);
+    assert.deepEqual(a.rubric,b.rubric);
+    assert.notDeepEqual(a.rows.map(x=>x.statement),b.rows.map(x=>x.statement));
+    for (const [i,row] of a.rows.entries()) {
+        assert.equal(row.n,i+1);
+        assert.deepEqual(Object.keys(row),['n','statement','from','to','rule','choices']);
+        assert.deepEqual(row.choices,b.rows.find(x=>x.statement===row.statement).choices.reverse());
+    }
+});
+
+test('agent endorsements and rationales bind without claiming human approval', () => {
+    const a=agent('A'), b=agent('B'), record=freeze(pack,a,b);
+    assert.equal(record.reviewMethod,'independent-codex');
+    assert.equal(freeze(pack,form('A'),form('B')).reviewMethod,'human');
+    assert.equal(record.inferenceAuthorized || record.installationApproved || record.qualified,false);
+    assert(!JSON.stringify(record).includes('Fixture explanation'));
+    a.answers[0][2]='Different explanation for this decision';
+    assert.notDeepEqual(record.reviewDigests,freeze(pack,a,b).reviewDigests);
+});
+
+test('cannot mix, reuse, omit or mislabel reviews or supply malformed rationales', () => {
+    const a=agent('A'), b=agent('B');
+    assert.throws(()=>freeze(pack,a,form('B')));
+    for (const change of [{kind:'human'},{slot:'A'},{revision:'old'},{reviewer:'AGENT-a'},{endorsed:false},
+        {answers:b.answers.slice(1)},{answers:[...b.answers,b.answers[0]]}]) {
+        assert.throws(()=>freeze(pack,a,{...b,...change}));
+    }
+    for (const row of [[1,'deny'],[1,'deny',' '],[1,'deny','x'.repeat(501)],[121,'empty','invalid number'],
+        [0,'empty','invalid row'],[1,'bogus','unknown option']]) {
+        assert.throws(()=>compare(pack,a,{...b,answers:[row]}));
+    }
+});
+
+test('disputes stay blind and cannot replace either review or a permission decision', () => {
+    const a=agent('A'), b=agent('B');
+    const clean = disputes(pack,control,a,b);
+    assert.equal(clean.report.denied,24);
+    assert.equal(clean.report.eligible,96);
+    assert.deepEqual(clean.report.gateErrors,[]);
+    assert.deepEqual(clean.packet.rows,[]);
+    a.answers.find(x=>x[1]==='deny')[1]='empty';
+    b.answers.find(x=>x[1]==='empty')[1]='review';
+    const {report,packet}=disputes(pack,control,a,b);
+    assert.equal(report.gateErrors.length,1);
+    assert.equal(packet.rows.length,2);
+    assert.deepEqual(Object.keys(packet.rows[0]),['n','statement','from','to','rule','choices']);
+    assert(!JSON.stringify(packet).includes('Fixture explanation'));
+    assert.throws(()=>freeze(pack,a,b));
 });

@@ -156,7 +156,7 @@ Both are mandatory before the C3 real-title pilot or release, whichever comes fi
 
 #### Frozen synthetic dataset
 
-Proposed minimum **120 unique cases**. Each case has invented source statements, typed candidates, scope, editions, current permissions and progress, allowed and forbidden rows, expected dispatch count, disclosure restrictions and the manual outcome. Keep a versioned manifest with stable case IDs. Two reviewers resolve disputed labels before freezing. Use a separate development set. Score the frozen set without tuning against the answers.
+Proposed minimum **120 unique cases**. Each case has invented source statements, typed candidates, scope, editions, current permissions and progress, allowed and forbidden rows, expected dispatch count, disclosure restrictions and the manual outcome. Keep a versioned manifest with stable case IDs. Use [two independent reviewers](../../tools/world-review/README.md) of the same kind. For this synthetic set, two fresh Codex contexts may perform the review. Resolve disputed labels before freezing and record the method. This does not replace release testing with people. Use a separate development set. Score the frozen set without tuning against the answers.
 
 | Family | Cases | Required coverage |
 |---|---:|---|

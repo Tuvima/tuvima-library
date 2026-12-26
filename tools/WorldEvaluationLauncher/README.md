@@ -13,13 +13,13 @@ The console starts its own temporary scripted server, checks the existing Choice
 
 ## Verify the independent review
 
-Follow [the review procedure](../world-review/README.md) first. Two independent people must complete the 120-case worksheets, resolve disagreements and endorse the same revision. Use their returned files and the resulting frozen record. A different installation, model, option order or instruction requires another review. The console calls the existing review verifier and checks the manifest and contract embedded in the compiled assembly.
+Follow [the review procedure](../world-review/README.md) first. Two independent reviewers (two people or two fresh Codex contexts for the synthetic benchmark) must complete the 120-case worksheets, resolve disagreements and endorse the same revision. Use their returned files and the resulting frozen record. A different installation, model, option order or instruction requires another review. The console calls the existing review verifier and checks the manifest and contract embedded in the compiled assembly.
 
 ```powershell
 dotnet run --no-build --project tools/WorldEvaluationLauncher -- verify .tmp/scorecard.json .tmp/installation.json .tmp/world-review-A.json .tmp/world-review-B.json .tmp/frozen.json
 ```
 
-This mode has no model access. Keep the printed SHA-256 digests of the exact frozen and installation files for the separately approved window. Formatting changes to those files invalidate that approval. A successful check establishes internal consistency. It cannot authenticate two people or confirm an independent review actually happened.
+This mode has no model access. Keep the printed SHA-256 digests of the exact frozen and installation files for the separately approved window. Formatting changes to those files invalidate that approval. A successful check establishes internal consistency. It cannot authenticate the reviewers or confirm an independent review actually happened.
 
 ## Separate scored window
 
