@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Enrichment.WorldDrafts;
+using MediaEngine.Application.LocalAi;
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Authentication;
@@ -146,7 +148,7 @@ public static class CompanionEndpoints
         .RequireClientScope(ClientApiScopes.QueueRead)
         .RequireClientScope(ClientApiScopes.LibraryRead);
 
-        group.MapPost("/lookup", async (CompanionQuestion request, ClaimsPrincipal user,
+        group.MapPost("/lookup", async (CompanionQuestion request, ClaimsPrincipal user, HttpContext http,
             IProfileRepository profiles, CompanionContextReadService context, CancellationToken ct) =>
         {
             if (!Guid.TryParse(user.FindFirstValue(TuvimaClaimTypes.ActiveProfileId), out var id)
@@ -159,7 +161,33 @@ public static class CompanionEndpoints
                 return ApiErrors.BadRequest("Choose a title and enter a short question.");
             }
             var current = await context.GetAsync(request.WorkId, null, null, profile, ct);
-            return current == null ? ApiErrors.NotFound("The requested title is unavailable.") : Results.Ok(CompanionLookup.Answer(current, request.Question));
+            http.Response.Headers.CacheControl = "private, no-store";
+            if (current == null)
+            {
+                return ApiErrors.NotFound("The requested title is unavailable.");
+            }
+            if (request.WorldApproval == null)
+            {
+                return Results.Ok(CompanionLookup.Answer(current, request.Question));
+            }
+
+            var services = http.RequestServices;
+            var device = user.FindFirstValue(TuvimaClaimTypes.DeviceId);
+            if (device != null && services.GetService<WorldCompanionRuntime>() is { Enabled: true } runtime)
+            {
+                var resolver = services.GetRequiredService<IRequestAuthorityResolver>();
+                var permissions = services.GetRequiredService<CompanionPermissions>();
+                var sessions = services.GetRequiredService<ICompanionSessionService>();
+                var answer = await runtime.LookupAsync(request, device,
+                    async token => await permissions.ReadAsync(await resolver.ResolveAsync(http, token), token),
+                    token => sessions.GetSessionAsync(id, device, token),
+                    services.GetService<TimeProvider>() ?? TimeProvider.System, ct);
+                if (answer != null)
+                {
+                    return Results.Ok(new CompanionAnswer(answer.Work, "World", answer.Statement, Source: answer.Citation.Reference));
+                }
+            }
+            return ApiErrors.NotFound("World answers are unavailable.");
         })
         .WithName("LookupCompanionCredit")
         .Produces<CompanionAnswer>()

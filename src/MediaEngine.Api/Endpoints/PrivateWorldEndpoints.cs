@@ -26,7 +26,10 @@ internal static class PrivateWorldEndpoints
     {
         http.Response.Headers.CacheControl = "private, no-store";
         var services = http.RequestServices;
-        if (services.GetService<IWorldDraftSimulation>() is not { } simulation)
+        var simulation = services.GetService<IWorldDraftSimulation>();
+        var production = services.GetService<WorldDraftRuntime>();
+        IWorldDraftAccess? runtime = production == null ? simulation : simulation == null && production.Enabled ? production : null;
+        if (runtime == null)
         {
             return Results.Ok(new WorldDraftView("Unavailable"));
         }
@@ -62,7 +65,7 @@ internal static class PrivateWorldEndpoints
             }
             return Results.Ok(report);
         }
-        var service = ActivatorUtilities.CreateInstance<WorldDraftService>(services, simulation, clock);
+        var service = ActivatorUtilities.CreateInstance<WorldDraftService>(services, runtime, clock);
         var result = await service.ExecuteAsync(title, command, Owner, CanEdit, ct);
         return result == null ? ApiErrors.NotFound("Title unavailable.") : Results.Ok(result);
     }

@@ -1,7 +1,12 @@
+using System.Text.Json.Serialization;
+
 namespace MediaEngine.Contracts.Playback;
 
 public sealed record CompanionQuestion(Guid ProfileId, Guid WorkId, string Question)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? WorldApproval { get; init; }
+
     public override string ToString() => "Private Companion lookup";
 }
 

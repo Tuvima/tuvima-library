@@ -25,6 +25,8 @@ internal sealed class WorldDelivery
     private readonly DiscoveredLink[] _links;
     private readonly DateTimeOffset _expires;
     private int _used;
+    internal WorldDraftPacket Packet => _packet;
+    internal IReadOnlyList<DiscoveredLink> Links => _links;
     internal JsonElement Preview => _packet.Delivery.Input;
     internal DraftBinding Route => _packet.Binding;
     internal string Approval { get; } = Guid.NewGuid().ToString("N");
