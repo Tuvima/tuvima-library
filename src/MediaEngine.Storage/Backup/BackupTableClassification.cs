@@ -142,6 +142,7 @@ public static partial class BackupTableClassification
         Catalogue("media_artwork_writeback", "Artwork write-back state for files."),
         Catalogue("media_inspection_holds", "Inspection holds on files."),
         Catalogue("playback_inspection_cache", "Cached file inspection results."),
+        Catalogue("adaptation_alignments", "Rebuildable screen-to-book suggestions for a specific edition and track revision."),
         Catalogue("reading_sync_pairs", "Local edition pairs rediscovered from available media."),
         Catalogue("reading_sync_windows", "Rebuildable local speech checks and passage locations."),
         Catalogue("playback_segments", "Intro, credits and recap segments found in files."),
@@ -213,6 +214,7 @@ public static partial class BackupTableClassification
         // ---------------------------------------------------------------------------------------------------------
         // Transient: not kept and not rebuilt from files.
         // ---------------------------------------------------------------------------------------------------------
+        Transient("adaptation_reviews", "Private review flags refer to indices in an exact cached comparison. The comparison is absent after restore. Saved bookmarks are separate."),
         Transient("recycle_bin_personal_state", "Progress kept for files waiting in the Recycle bin; the bin itself is not backed up, so these copies have nothing to come back to after a restore."),
         Transient("activity_runs", "The History of imports on the Activity page; rebuilt as new files arrive, so it is not kept in a backup."),
         Transient("activity_run_items", "The items inside each History entry on the Activity page."),

@@ -23,7 +23,7 @@ Compare the indicated scene with the passage before keeping a link. Screen posit
 ./tools/Compare-Adaptation.ps1 @pair -Revision $result.revision -Index 0 -ExpectedVersion $result.version -Decision RelatedOnly
 ```
 
-Choose Pending (0), Keep (1), RelatedOnly (2) or Reject (3). Read again with the same track and speech options for the next version. A stale review returns 409. Replacing the underlying content or reindexing a changed track invalidates the comparison. Reviews never move playback, publish a bookmark, or change another profile.
+Choose Pending (0), Keep (1), RelatedOnly (2) or Reject (3). Read again with the same track and speech options for the next version. A stale review returns 409. Replacing the underlying content or reindexing a changed track invalidates the comparison. Library backups omit the rebuildable comparisons and their revision-specific review flags. Saved bookmarks keep their existing backup rules. Reviews never move playback, publish a bookmark, or change another profile.
 
 ## Shared bookmark boundary
 

@@ -12,6 +12,24 @@ public sealed class AdaptationAlignmentTests
     private const string Scene = "Those seven fishing boats left the harbour before the storm arrived";
     private static readonly SubtitleLine[] Lines = [new(1, 12000, 15000, Scene)];
 
+    private sealed class SampleEncoder : ILocalPassageEncoder
+    {
+        public float[][] Encode(IReadOnlyList<string> windows, CancellationToken ct) =>
+            windows.Select(_ => new float[] { 1, 0 }).ToArray();
+    }
+
+    [Fact]
+    public void SemanticRankingIsExplicitAndStillRequiresMatchingWords()
+    {
+        var lexical = new AdaptationIndex([Scene], default);
+        var semantic = new AdaptationIndex([Scene], default, new SampleEncoder());
+        var baseline = Assert.Single(lexical.Match(Lines, [], default));
+        var enhanced = Assert.Single(semantic.Match(Lines, [], default));
+        Assert.Equal(baseline.Book, enhanced.Book);
+        Assert.True(enhanced.Score > baseline.Score);
+        Assert.Empty(semantic.Match([new(1, 100, 200, "An unrelated passage without shared terms")], [], default));
+    }
+
     [Fact]
     public void NavigationPagesDoNotMatchOrRenumberBookSpines()
     {

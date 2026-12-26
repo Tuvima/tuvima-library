@@ -31,8 +31,8 @@ public sealed class AdaptationIndex
     public static async Task<AdaptationIndex> LoadAsync(string path, CancellationToken ct, ILocalPassageEncoder? encoder = null)
     {
         var epub = await EpubReader.ReadBookAsync(path).ConfigureAwait(false);
-        return new AdaptationIndex(epub.ReadingOrder.Select(section =>
-            SectionText(section.Content ?? "")), ct, encoder);
+        var sections = epub.ReadingOrder.Select(section => SectionText(section.Content ?? ""));
+        return encoder == null ? new AdaptationIndex(sections, ct) : new AdaptationIndex(sections, ct, encoder);
     }
 
     // Keep a slot for navigation documents. Removing the spine entry would shift reader positions.
@@ -42,9 +42,8 @@ public sealed class AdaptationIndex
         return text.Length < 20000 && Contents.IsMatch(html) ? "" : text;
     }
 
-    internal AdaptationIndex(IEnumerable<string> sections, CancellationToken ct, ILocalPassageEncoder? encoder = null)
+    internal AdaptationIndex(IEnumerable<string> sections, CancellationToken ct)
     {
-        _encoder = encoder;
         var spine = -1;
         foreach (var text in sections)
         {
@@ -75,7 +74,14 @@ public sealed class AdaptationIndex
                 }
             }
         }
-        if (_passages.Count > 0 && encoder != null)
+    }
+
+    internal AdaptationIndex(IEnumerable<string> sections, CancellationToken ct, ILocalPassageEncoder encoder)
+        : this(sections, ct)
+    {
+        ArgumentNullException.ThrowIfNull(encoder);
+        _encoder = encoder;
+        if (_passages.Count > 0)
         {
             _vectors = encoder.Encode(_passages.Select(p => string.Join(' ', p.Words)).ToArray(), ct);
         }
