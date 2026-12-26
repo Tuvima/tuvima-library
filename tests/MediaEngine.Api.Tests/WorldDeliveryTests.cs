@@ -22,8 +22,13 @@ public sealed class WorldDeliveryTests
         ], revision: 2);
         var file = new WorldFile
         {
-            Asset = _asset, Work = _account.Work, Edition = _edition, Hash = "content-hash",
-            Media = media, Library = _account.Library.ToString(), Position = 55
+            Asset = _asset,
+            Work = _account.Work,
+            Edition = _edition,
+            Hash = "content-hash",
+            Media = media,
+            Library = _account.Library.ToString(),
+            Position = 55
         };
         var binding = new DraftBinding(Destination.LocalServer, "Unsloth", "synthetic", "Unsloth",
             1, 8192, Owner: _account.Owner.ToString(), Version: 2);
