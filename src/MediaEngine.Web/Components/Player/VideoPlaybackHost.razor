@@ -1585,7 +1585,10 @@
         var identity = VideoPlaybackIdentity.Capture(Playback);
         var max = Playback.DurationSeconds > 0 ? Playback.DurationSeconds : double.MaxValue;
         var next = Math.Clamp(seconds, 0, max);
-        var held = await JS.InvokeAsync<bool>("listenPlayback.seekAudio", _videoRef, next);
+        // While a replacement is preparing, the element still belongs to the old stream.
+        // A second seek must supersede the pending request even if that element can seek.
+        var held = !Playback.IsVideoStreamStarting &&
+            await JS.InvokeAsync<bool>("listenPlayback.seekAudio", _videoRef, next);
         if (identity is not null && !identity.IsCurrent(Playback)) return;
         if (!held)
         {

@@ -3238,6 +3238,7 @@ public sealed partial class PlaybackSessionController
         => StartVideoStreamAtAsync(ct, Math.Max(0, filmSeconds), null, force: true);
 
     private int _videoStreamStarts;
+    private int _videoStreamRequest;
 
     /// <summary>True while a jump, a sound-track change or another restart of the playing video is still being set up.</summary>
     public bool IsVideoStreamStarting => Volatile.Read(ref _videoStreamStarts) > 0;
@@ -3278,14 +3279,22 @@ public sealed partial class PlaybackSessionController
             return false;
         }
 
+        var request = Interlocked.Increment(ref _videoStreamRequest);
+        Interlocked.Increment(ref _preparationWaitVersion);
         var profileId = _preferences is null ? null : (await _preferences.GetAsync(ct))?.ProfileId;
+        if (request != Volatile.Read(ref _videoStreamRequest))
+        {
+            return false;
+        }
+
         var burnChoice = _burnChoices.GetValueOrDefault(assetId, -1);
         var startSeconds = resumeSeconds ?? CurrentTimeSeconds;
         _startedManifestRequest = new(assetId, profileId == Guid.Empty ? null : profileId, true, burnChoice >= 0 ? burnChoice : null, startSeconds);
         var manifest = await _apiClient.GetPlaybackManifestAsync(assetId, _clientContext.Client,
             profileId == Guid.Empty ? null : profileId, ct, ToConnectionContext(), adaptive: true,
             burnSubtitleStream: burnChoice, startSeconds: startSeconds);
-        if (manifest is null || manifest.RecommendedDelivery != PlaybackDeliveryModes.Hls
+        if (request != Volatile.Read(ref _videoStreamRequest)
+            || manifest is null || manifest.RecommendedDelivery != PlaybackDeliveryModes.Hls
             || manifest.HlsStatus is "failed" or "unavailable"
             || index >= _queue.Count || _queue[index].AssetId != assetId)
         {
@@ -3295,9 +3304,20 @@ public sealed partial class PlaybackSessionController
         _adaptiveAudioAssets.Add(assetId);
         _queue[index] = _queue[index] with { Manifest = manifest, StreamUrl = null, InitialPositionSeconds = resumeSeconds is { } at && double.IsFinite(at) && at >= 0 ? at : CurrentTimeSeconds, StartAtExactPosition = true };
         await EnsurePlayableAsync(index, ct);
-        if (index >= _queue.Count || string.IsNullOrWhiteSpace(_queue[index].StreamUrl))
+        if (request != Volatile.Read(ref _videoStreamRequest)
+            || index >= _queue.Count || string.IsNullOrWhiteSpace(_queue[index].StreamUrl))
         {
             return false;
+        }
+
+        // A ready response can supersede a wait without ever entering the polling loop.
+        if (CurrentWaiting is not null)
+        {
+            CurrentWaiting = null;
+            if (!_savedPlaybackRateInvalid)
+            {
+                CurrentError = null;
+            }
         }
 
         // The old media element can still deliver time updates while the new HLS package prepares.
