@@ -38,19 +38,19 @@ Suppose the author attached the TV pilot to Holden’s novel role. A reviewer as
 
 ### 4. Bring the World home without Tuvima+ (W4)
 
-**Proposed starting rule.** One substantive, independently accepted and released contribution to *The Expanse* earns that persona manual downloads of *The Expanse*, including later releases. A useful correction or new supporting evidence can qualify. Joining, submitting a duplicate, changing punctuation, casting votes or accumulating unrelated Social reputation cannot. Show the decision, reason and appeal action under **My contributions**. Review work earns separate recognition. Start with accepted edits for download eligibility.
+**Accepted rule (DEC-501, 502, 504).** Each qualifying acceptance grants the contributing persona three choices of any published Worlds. An accepted Canterbury correction can pay for Tolkien, a racing World and *The Expanse*. The edited World is never picked automatically. Grant once per acceptance for additions, meaningful corrections or new evidence. Duplicates, votes, trivial edits and unrelated reputation earn nothing. Show the decision, reason, appeal, balance and selections. Unused choices accumulate without cap or expiry. Keep them through membership changes.
 
 Choose **Download JSON** on the World. See revision, language, included continuities, size and attribution. Downloads contain text only. Images and image references are excluded. In Library choose **Collections → Import World**, open the file, review the publisher and choose which local works to link. Match the novel and the corresponding audiobook, keep the TV adaptation separate and skip anything uncertain. Keep an existing personal correction. Preview and confirm. The companion can use the imported facts offline. A role does not establish when someone is on screen.
 
-To update, download a newer file and repeat the comparison. Reimporting the same release changes nothing. Local import neither requires a Social login nor enrolls a server in synchronization. A portable file can be copied after download. The eligibility check controls issuance, and the distribution terms must allow offline copies.
+Spend one choice atomically on first selection of a World. Retries and all manual updates to that selection stay free forever, including at zero balance. Include applicable approved bookmarks at no extra cost. Reimporting the same revision changes nothing. Local file import requires no Social login.
 
 ### 5. Connect a Tuvima+ server (W5)
 
-An eligible owner joins Worlds with a persona and sees **Tuvima+ · Connect Library** immediately, even with zero edits. Select a server they administer or link one using the existing ID flow. Confirm the server name on both sides. Enable [lightweight local World AI](../design/mockups/worlds-social/alignment-and-demand.md) for automatic sync, review what matching sends, enable automatic updates and choose whether to include existing titles. The community shows the authorized server privately under **My connections**. Other members see no plan, server or inventory.
+After commercial launch the server owner can link Library through Tuvima ID and enable updates for selected libraries. Show what matching sends. No contribution, Social persona or AI setup is required for managed delivery. Authorized guests use the covered server without personal subscriptions.
 
-Library matches existing and new titles, offers ambiguous matches for confirmation and applies signed revisions while preserving local edits. Local inference is required for sync. Optional contribution review and demand reporting remain separate. After the crew correction, a connected household receives it on refresh. A manual importer can fetch the same revision themselves. Disconnecting, leaving Worlds or losing eligibility ends automated access under the grant rules. Local work and permitted snapshots survive. A subscriber with no accepted contribution still uses direct delivery. The website JSON button follows the contributor rule for everyone.
+Library matches a lightweight index locally. Library Services delivers approved releases and staggered daily changes, preserving local edits. Subscription alone never grants manual choices. Automatic updates spend none. Through eligible seven-day grace continue sync, then retain licensed Worlds and bookmarks, manual selections and unused choices. On renewal fetch missing changes only.
 
-**Acceptance.** Exercise all five journeys. A new member can read and propose but cannot fetch a file by guessing its URL. A contributor can import offline but cannot automate. A subscriber who never edits can connect only an eligible server. Switch personas, try an unrelated World, replay a stale grant, revoke the server, repeat an import and verify the personal correction survives. No paid status influences review.
+**Acceptance.** A guessed URL and pending submission grant no download. Accept one change, select three unrelated Worlds and refresh them at zero balance. A second qualifying change adds three. Test concurrent final-choice requests, persona isolation, offline import, stale grants and owner automation with AI off. No paid status influences review.
 
 ## Engineering work
 
@@ -74,10 +74,10 @@ Build a signed JSON snapshot once per World, locale and approved revision. Inclu
 
 ### W5 — Paid direct access
 
-`tuvima-id` authenticates, evaluates the server owner’s benefit and checks linked-server authority. Give Social only the necessary eligibility result and opaque binding. Social verifies membership and consent and records a revocable connection. Issue a short-lived World delivery grant bound to the authorized server and audience. No user cookies, persona powers, posting rights or moderation scopes on the server. Separate opt-in contribution credentials. Authorize at the Social endpoint, recheck before applying, bound retries and stop on denial. Keep matching requests limited to public work identifiers and known revisions. Revoke on unlink, loss of membership or plan expiry. Test server transfers, reconnects and consent changes.
+Tuvima ID authenticates and verifies owner entitlement and linked-server authority. Library Services validates an audience-bound, short-lived grant for managed distribution. Social handles manual choices independently. No user cookies, persona powers, posting rights or moderation scopes travel with a delivery grant. No inventory upload. Keep automated delivery disabled until launch.
 
-Use a purpose-built first-party World delivery contract. Never expose a general Social replication feed. The World Builder implementation has no dependency on `tuvima-library-services`. Other potential provider services remain outside this plan.
+Use the [World Builder distribution contracts](../specs/universe-detail-and-phone-companion.md#wp20--keep-provider-delivery-separate-from-world-builder-changes-18-and-20). Social publishes signed revisions and withdrawal records. Library Services distributes them to eligible servers. Library keeps specialist provider connections direct.
 
 ## Completion summary
 
-Members build an approved World together in Social. Genuine contributors can take it home manually. Tuvima+ automates matching and maintenance for an authorized Library server. The sample hostname, one-edit threshold and per-World scope are proposed choices.
+Members build Worlds in Social. Each qualifying acceptance earns three choices. Tuvima+ will automate matching and daily maintenance for linked servers. The hostname remains illustrative.

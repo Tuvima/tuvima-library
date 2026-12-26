@@ -11,7 +11,7 @@ Product proposal · Companion to [World Builder WP25](../specs/universe-detail-a
 3. **Bring it home (C3, C4).** A qualifying contributor downloads the JSON and matches their own titles by hand. An eligible Tuvima+ member can instead authorize their linked Library for direct updates without contributing.
 4. **Leave or return (C1–C4).** Withdrawal remains available without payment. Recheck independent support and issue removals where necessary. Explain offline limits before sending. If Tuvima+ ends, stop automatic updates and enforce cache expiry. Preserve independent local work. A prior donation of facts never substitutes for a subscription.
 
-**Pilot passes when** a new member can browse and submit, a qualifying contributor can download only an earned World and a subscriber without edits can connect a permitted server. Test receipt isolation, withdrawal, a paused queue and offline import.
+**Pilot passes when** a qualifying acceptance earns three choices, one unrelated selection leaves two and its manual updates cost nothing. Verify replay protection, receipt isolation, withdrawal, paused intake and offline import. Simulate owner delivery separately with no debit or AI requirement.
 
 ## Technical work and ownership
 
@@ -25,7 +25,7 @@ Product proposal · Companion to [World Builder WP25](../specs/universe-detail-a
 
 Use the Social app, its existing worker and dedicated World tables. Keep app features scoped to the Worlds community. Start with a small set of eligible sources and roles. No standalone service is required.
 
-1. Advertise pilot availability, allowed evidence, terms version and capacity through capabilities. Accept the existing contribution POST with an idempotency key. Start at one work and continuity, ten facts and 32 KiB per batch, five batches per author per day. Reject unexpected fields, private identifiers, prose and media. Reuse the same receipt for identical retries. Reject changed content under a reused key.
+1. Advertise pilot availability, terms, supported evidence and capacity. Use the WP15 submission envelope and idempotency key. Propose one work and continuity, ten facts and 32 KiB per batch, five batches per author per day. Permit reviewed bookmark fields in their own explicit schema. Reject unknown fields, private identifiers, unapproved prose and media. Same retry returns the receipt. Reject changed content under a reused key.
 2. Separate authorization and abuse counters from de-identified review records. Issue a random receipt and separate proof. Store a proof digest. Bind receipt control to the author without granting work access. Do not maintain a browseable account-to-library index. Exclude payloads, receipt proofs and title-bearing URLs from logs. Document possible correlation during authenticated use. Sign-out must isolate the next profile.
 3. Resolve public work, continuity, subject, predicate, object and qualifiers. Collapse exact repeats, retain independent sources and quarantine ambiguous matches. Merge aliases through reviewed redirects. A contradictory role stays pending alongside the previous version. Compare source revisions, scope and applicability. Never count repeated AI answers as evidence.
 4. Reviewers approve, request better evidence, reject or merge. Capture reason, grant, source revision and affected release. Require the [community decision rules](world-community-review.md) for ordinary and disputed changes. Publish signed revisions and removal records only after approval. Test replay of withdrawals after restoring a backup. If the queue exceeds staffed capacity, pause new intake while keeping status and withdrawal open.
@@ -34,9 +34,9 @@ Use the Social app, its existing worker and dedicated World tables. Keep app fea
 
 Allow receipt status, limited reason codes, linked corrections and withdrawal with proof of control. Keep status responses independent of catalog coverage. Never return public mappings, resolved names, source details from other submissions, new relationships, package links or read credentials. A correction starts from the author’s own local copy.
 
-Members browse the approved dataset. Social checks the selected persona’s qualifying contribution at each JSON download. A separate linked-server grant permits direct delivery for Tuvima+. Use [the app contract](world-social-app.md) for both paths.
+Social owns member browsing, persona-bound grants and manual downloads. Each accepted addition, meaningful correction or new evidence that qualifies, including a submitted bookmark, awards three choices of any published Worlds. No cap or expiry. Manual updates to selections stay free forever. Library Services handles managed distribution using a separate linked-server grant. Keep managed delivery disabled until launch. See [the app contract](world-social-app.md).
 
-Test a pending edit, duplicate, qualifying edit, revoked credit and a lapsed plan. Changing persona cannot transfer earned downloads. A subscription supplies automatic alignment independently. Preserve withdrawal after lapse.
+Test a pending edit, duplicate, qualifying edit, replay and lapsed plan. Changing personas never transfers choices. Paid automation neither earns nor consumes them. Keep free manual updates, unused choices and receipt withdrawal after lapse.
 
 ### C4 — Rollout and operations (changes 3 and 4)
 
