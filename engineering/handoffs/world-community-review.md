@@ -4,7 +4,7 @@ Product proposal for [contribution launch](world-contributor-launch.md) and [Wor
 
 ## What people would experience
 
-Members browse and improve the approved dataset in [Worlds inside Social](world-social-app.md). A substantive accepted contribution can earn a JSON snapshot for manual Library import. Tuvima+ automates alignment. Review assignments have separate permissions.
+Members browse and improve the approved dataset in [Worlds inside Social](world-social-app.md). Each qualifying acceptance earns three manual World choices, including unrelated Worlds. Selected Worlds keep free manual updates. Tuvima+ automates alignment. Review assignments have separate permissions.
 
 1. **Propose a change (R1).** Sign in, select or create a persona, join Worlds, find *Leviathan Wakes* by public title or identifier, choose the novel and add a crew relationship. Supply an eligible reference and section. Preview exactly what will be contributed, including the manual download and paid reuse notice. A Library submission reaches the same queue. A browser contributor needs no Library server. A receipt tracks their own proposal.
 2. **Check one fact (R2, R3).** A volunteer interested in The Expanse takes an assignment. See the proposed relationship, the affected field’s previous value if needed, the ship, the version of the story and eligible evidence. Choose **Support**, **Request evidence**, **Object** or **Skip**. Identify the source and reason. No subscription is necessary to participate. Every member can browse the released crew. Pending changes require assignment or authorship.

@@ -1,6 +1,6 @@
 # M7 · Companion answers
 
-> **Status:** In progress · **Version:** 2 · **Last updated:** 2026-12-18 · **Related docs:** [Library AI connections](library-ai-connections.md) · [World Builder v17](universe-detail-and-phone-companion.md) · [Reading and listening alignment](../design/mockups/worlds-social/alignment-and-demand.md)
+> **Status:** In progress · **Version:** 2 · **Last updated:** 2026-12-18 · **Related docs:** [Library AI connections](library-ai-connections.md) · [World Builder v18](universe-detail-and-phone-companion.md) · [Reading and listening alignment](../design/mockups/worlds-social/alignment-and-demand.md)
 
 **First increment approved.** [M7 implementation boundary](#first-increment-handoff) · The interactive study includes future World examples. [Try Companion](../design/mockups/companion-m7.html#companion) · [Open Settings](../design/mockups/companion-m7.html#settings) · [Try edge cases](../design/mockups/companion-m7.html#scenarios) · [Build order](#build-order) · [Review choices](#review-choices)
 
@@ -35,7 +35,7 @@ Choose **Test cases → Credits only**. Ask “Who plays Holden?” A permitted 
 
 Choose **Test cases → Follow the TV**. At 24:36, the example has a completed subtitle mention at 23:48 and a separate approved ship assignment revealed at 23:50. A mention proves only that the name was spoken. The relationship comes from the guide. Neither proves who is on screen. A confirmed scene bookmark could support that claim.
 
-**Check:** inspect the two sources, rewind to 18:12 and watch both later details disappear. **Show spoilers** reveals permitted later guide facts for this session. Turning it off removes them immediately, including from source previews and follow-ups. It never unlocks a restricted title. Switching to **My guide** shows Mira’s attributed note locally, separately from shared facts.
+**Check:** inspect the two sources, rewind to 18:12 and watch both later details disappear. In Strict mode, reveal one authorized detail without unlocking adjacent facts, source previews or follow-ups. Closing the view clears the exception. Repeat in Balanced with a completed related novel and in Unrestricted with a restricted title. It never unlocks a restricted title. Switching to **My guide** shows Mira’s attributed note locally, separately from shared facts.
 
 ### 4. Choose assistance once for your profile · M7.4, M7.5
 
@@ -66,7 +66,7 @@ This milestone does not author World facts, locate scenes by scanning a recordin
 - **D1.** Keep local lookup available with assistance off. Every new profile starts off. Existing users get no automatic grant from an installed model, a default, a plugin or an existing taste approval.
 - **D2.** Keep one personal choice in Preferences, linked from Companion. Connections owns shared credentials, Linked accounts owns personal credentials, and Server → AI owns the shared default and spending. No new plugin, Features tab, duplicate credential form or second budget. This proposal reconciles the older Settings wording in World Builder change 12 with the merged M6 controls.
 - **D3.** Recommend a deliberate request for assisted wording after lookup. Confirm each cloud send by default. The profile may turn confirmation off after reviewing the exact route, payer and allowed data. Each request still requires an explicit action. Changing scope, profile authorization, payer, service or key restores confirmation and requires fresh approval. An external local server receives the submitted question too. Explain that a LAN server can forward information upstream. A failed route never switches models, inference location or payer.
-- **D4.** Keep **Show spoilers** off for each new viewing, title, profile or guide. Reuse current visibility rules as a ceiling. This control cannot elevate access or change the profile’s global setting. Hidden information stays on the Engine.
+- **D4.** Apply the [World Builder WP5 profile policy](universe-detail-and-phone-companion.md#wp5--build-answers-in-evidence-order-changes-13-6-and-1112) across Companion, Tuvima Lens, Beacon and bookmarks. Strict uses current work and progress only and defaults for children. Balanced adds previously encountered related details and defaults for adults. Unrestricted still enforces content permissions. Reveal one authorized detail locally without changing the profile mode. Clear exceptions and stale answers on context changes. Hidden information stays on the Engine.
 - **D5.** Personal guide questions stay local and use the selected guide only. Do not send the note or question to a model. Generated wording cannot become evidence, create a bookmark, change progress or write to a guide.
 
 ## 4. What the person sees
