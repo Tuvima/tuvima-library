@@ -1,0 +1,142 @@
+using System.Globalization;
+using MediaEngine.AI.Configuration;
+using MediaEngine.AI.Infrastructure;
+using MediaEngine.AI.Whisper;
+using MediaEngine.Contracts.Playback;
+using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Models;
+using MediaEngine.Storage.Playback;
+
+namespace MediaEngine.Application.Playback;
+
+public interface IAdaptationSpeech
+{
+    bool CanStart { get; }
+    Task<IReadOnlyList<SubtitleLine>> ReadAsync(string path, CancellationToken ct);
+}
+
+/// <summary>Only called on an explicit administrator speech request. No download or remote fallback.</summary>
+public sealed class LocalAdaptationSpeech(
+    AiSettings settings, ReadingSyncService sync, ResourceMonitorService monitor, AdaptiveHlsService hls,
+    EncodeQueueService encodes, IConfigurationLoader configuration, IFFmpegService ffmpeg,
+    IAudioTranscriptionService speech) : IAdaptationSpeech
+{
+    internal static MediaProbeAudioStream? SelectAudio(IReadOnlyList<MediaProbeAudioStream> streams) =>
+        streams.Where(s => !s.IsCommentary && !s.IsDescriptive)
+            .OrderByDescending(s => ReadingSyncRepository.LanguageKey(s.Language) == "en")
+            .ThenByDescending(s => s.IsDefault).FirstOrDefault();
+
+    public bool CanStart => sync.MayCheck(ReadingSyncSchedule.InWindow(
+        configuration.LoadTranscoding().MaintenanceWindow, TimeOnly.FromDateTime(DateTime.Now)));
+
+    public async Task<IReadOnlyList<SubtitleLine>> ReadAsync(string path, CancellationToken ct)
+    {
+        var probe = await ffmpeg.ProbeAsync(path, ct).ConfigureAwait(false);
+        if (probe == null || probe.Duration <= TimeSpan.Zero || probe.Duration.TotalHours > 8)
+        {
+            throw new InvalidDataException("Missing or unsupported video duration.");
+        }
+        var selected = SelectAudio(probe.AudioStreams);
+        if (selected == null && probe.AudioStreams.Count != 0)
+        {
+            throw new InvalidDataException("Missing programme audio.");
+        }
+        var stream = (selected?.Index ?? 0).ToString(CultureInfo.InvariantCulture);
+        var english = ReadingSyncRepository.LanguageKey(selected == null ? probe.AudioLanguage : selected.Language) == "en";
+        var lines = new List<SubtitleLine>();
+        for (var offset = 0; offset < probe.Duration.TotalSeconds; offset += 30)
+        {
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!settings.AudioPackEnabled || !CanStart)
+                {
+                    throw new InvalidOperationException("Local speech no longer available.");
+                }
+                var resource = monitor.GetSnapshot();
+                var gc = GC.GetGCMemoryInfo();
+                var free = ReadingSyncSchedule.AvailableMb(resource.FreeRamMb, gc.TotalAvailableMemoryBytes, gc.MemoryLoadBytes);
+                if (!sync.HintPending && ReadingSyncSchedule.CanRun(encodes.IsEncoding, hls.PictureEncodes, resource.CpuPressure, free))
+                {
+                    break;
+                }
+                await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+            }
+
+            var clip = Path.Combine(Path.GetTempPath(), $"tuvima-scene-{Guid.NewGuid():N}.wav");
+            try
+            {
+                var decoded = await ffmpeg.RunBackgroundAsync(new[]
+                {
+                    "-nostdin", "-v", "error", "-ss", offset.ToString(CultureInfo.InvariantCulture), "-i", path,
+                    "-t", "30", "-map", "0:a:" + stream, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-n", clip
+                }, ct).ConfigureAwait(false);
+                if (decoded.ExitCode != 0 || !CanStart)
+                {
+                    throw new InvalidDataException("Speech excerpt unavailable.");
+                }
+                var words = await speech.AlignAudiobookAsync(clip, english, ct).ConfigureAwait(false);
+                foreach (var word in words.Where(w => w.StartMs >= 0 && w.EndMs > w.StartMs &&
+                             w.EndMs <= 30000 && w.EndMs - w.StartMs <= 4000))
+                {
+                    lines.Add(new(lines.Count, offset * 1000L + word.StartMs, offset * 1000L + word.EndMs, word.Text));
+                }
+            }
+            finally
+            {
+                File.Delete(clip);
+            }
+        }
+        return lines;
+    }
+}
+
+/// <summary>Caller verifies both assets before every operation. Only position results are persisted.</summary>
+public sealed class AdaptationAlignmentService(
+    AdaptationRepository store, ISubtitleIndexRepository subtitles, IAdaptationSpeech speech)
+{
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public async Task<AdaptationResult?> MatchAsync(Guid screen, AdaptationRequest request, CancellationToken ct)
+    {
+        var source = store.Resolve(screen, request.BookAssetId, request.SubtitleTrackId, request.UseSpeech);
+        if (source == null)
+        {
+            return null;
+        }
+        if (store.Read(source, request.ProfileId) is { } cached)
+        {
+            return cached;
+        }
+
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (store.Read(source, request.ProfileId) is { } loaded)
+            {
+                return loaded;
+            }
+            if (source.Speech && !speech.CanStart)
+            {
+                throw new InvalidOperationException("Local speech unavailable.");
+            }
+            IReadOnlyList<SubtitleLine> lines = source.Track is Guid track
+                ? await subtitles.GetLinesAsync(track, ct).ConfigureAwait(false) : [];
+            IReadOnlyList<SubtitleLine> words = source.Speech
+                ? await speech.ReadAsync(source.ScreenPath, ct).ConfigureAwait(false) : [];
+            if (lines.Count == 0 && words.Count == 0)
+            {
+                return null;
+            }
+            var index = await AdaptationIndex.LoadAsync(source.BookPath, ct).ConfigureAwait(false);
+            var candidates = index.Match(lines, words, ct);
+            ct.ThrowIfCancellationRequested();
+            return await store.SaveAsync(source, candidates, ct).ConfigureAwait(false)
+                ? store.Read(source, request.ProfileId) : null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+}

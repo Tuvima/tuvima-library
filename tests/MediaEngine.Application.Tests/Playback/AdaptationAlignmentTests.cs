@@ -1,0 +1,120 @@
+using Dapper;
+using MediaEngine.Application.Playback;
+using MediaEngine.Contracts.Playback;
+using MediaEngine.Domain.Models;
+using MediaEngine.Storage;
+using MediaEngine.Storage.Playback;
+
+namespace MediaEngine.Application.Tests;
+
+public sealed class AdaptationAlignmentTests
+{
+    private const string Scene = "Those seven fishing boats left the harbour before the storm arrived";
+    private static readonly SubtitleLine[] Lines = [new(1, 12000, 15000, Scene)];
+
+    [Fact]
+    public void NavigationPagesDoNotMatchOrRenumberBookSpines()
+    {
+        var contents = AdaptationIndex.SectionText($"<title>Contents</title><a>{Scene}</a>");
+        var navigation = AdaptationIndex.SectionText($"<nav epub:type='toc'>{Scene}</nav>");
+        var chapter = AdaptationIndex.SectionText($"<p>{Scene}</p>");
+        var index = new AdaptationIndex([contents, navigation, chapter], default);
+        Assert.Equal(2, Assert.Single(index.Match(Lines, [], default)).Book.SpineIndex);
+    }
+
+    [Fact]
+    public void SpeechPrefersEnglishProgrammeAudioEvenWhenTheDubIsDefault()
+    {
+        var dub = new MediaProbeAudioStream(0, null, "por", true);
+        var commentary = new MediaProbeAudioStream(1, null, "eng", true, IsCommentary: true);
+        var programme = new MediaProbeAudioStream(2, null, "en-US", false);
+        Assert.Equal(programme, LocalAdaptationSpeech.SelectAudio([dub, commentary, programme]));
+        Assert.Equal(dub, LocalAdaptationSpeech.SelectAudio([dub, commentary]));
+        Assert.Null(LocalAdaptationSpeech.SelectAudio([commentary]));
+    }
+
+    [Fact]
+    public void MatchesOutOfOrderWithNoChapterRatioOrDialogueInResults()
+    {
+        const string second = "Silence settled over the frozen valley as the lanterns faded away";
+        var index = new AdaptationIndex([Scene, second], default);
+        var matches = index.Match([new(0, 1000, 3000, second), new(1, 51000, 54000, Scene)], [], default);
+        Assert.Equal([1, 0], matches.Select(x => x.Book.SpineIndex!.Value));
+        Assert.All(matches, x =>
+        {
+            Assert.True(x.Screen.IsValid() && x.Book.IsValid());
+            Assert.Equal(AlignmentEvidence.Phrase, x.Evidence);
+            Assert.Equal(AlignmentDecision.Pending, x.Decision);
+        });
+        Assert.DoesNotContain("boats", System.Text.Json.JsonSerializer.Serialize(matches));
+        Assert.Single(index.Match([], Lines, default));
+        Assert.Empty(index.Match([new(1, 2000, 3500, "We are still here on the beach")], [], default));
+        Assert.Empty(index.Match([new(1, 1000, 91000, Scene)], [], default));
+        Assert.Empty(new AdaptationIndex([Scene, Scene], default).Match(Lines, [], default));
+        Assert.Throws<OperationCanceledException>(() => index.Match(Lines, [], new CancellationToken(true)));
+    }
+
+    [Fact]
+    public async Task CacheSurvivesReopenButNeverSharesReviewsOrReusesChangedSources()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"adaptation-{Guid.NewGuid():N}.db");
+        string? connectionString = null;
+        try
+        {
+            using var database = new DatabaseConnection(path);
+            database.InitializeSchema();
+            using var db = database.CreateConnection();
+            connectionString = db.ConnectionString;
+            var profile = Guid.NewGuid();
+            db.Execute("INSERT INTO profiles(id,display_name,created_at) VALUES(@profile,'Reviewer','now')", new { profile });
+            Guid Asset(string kind, string file)
+            {
+                var id = Guid.NewGuid();
+                db.Execute("""
+                    INSERT INTO works(id,media_type,work_kind,ownership) VALUES(@work,@kind,'standalone','Owned');
+                    INSERT INTO editions(id,work_id) VALUES(@edition,@work);
+                    INSERT INTO media_assets(id,edition_id,content_hash,file_path_root) VALUES(@id,@edition,@file,@file);
+                    """, new { id, kind, file, work = Guid.NewGuid(), edition = Guid.NewGuid() });
+                return id;
+            }
+            var screen = Asset("Movies", "video.mkv");
+            var book = Asset("Books", "book.epub");
+            var subtitles = new SubtitleIndexRepository(database);
+            var track = new SubtitleTrackSource(Guid.NewGuid(), screen, SubtitleSourceKind.Embedded,
+                null, 2, "eng", "v1", null);
+            var repo = new AdaptationRepository(database);
+            Assert.Null(repo.Resolve(screen, book, null, false));
+            await subtitles.SaveIndexedTrackAsync(track, Lines, [], "", DateTimeOffset.UtcNow);
+            Assert.Null(repo.Resolve(screen, book, Guid.NewGuid(), false));
+            var source = repo.Resolve(screen, book, null, false)!;
+            var matches = new AdaptationIndex([Scene], default).Match(Lines, [], default);
+            Assert.True(await repo.SaveAsync(source, matches, default));
+            var edit = new AdaptationReview(profile, book, source.Revision, 0, AlignmentDecision.Keep, 0);
+            Assert.False(await repo.ReviewAsync(screen, edit with { Index = 1 }, default));
+            Assert.True(await repo.ReviewAsync(screen, edit, default));
+            Assert.False(await repo.ReviewAsync(screen, edit, default));
+            var reopened = new AdaptationRepository(database);
+            Assert.Equal(AlignmentDecision.Keep, reopened.Read(source, profile)!.Candidates.Single().Decision);
+            Assert.Equal(AlignmentDecision.Pending, reopened.Read(source, Guid.NewGuid())!.Candidates.Single().Decision);
+            Assert.Null(repo.Read(repo.Resolve(screen, book, null, true)!, profile));
+            await subtitles.SaveIndexedTrackAsync(track with { SourceStamp = "v2" }, Lines, [], "", DateTimeOffset.UtcNow);
+            Assert.Null(repo.Read(source, profile));
+            Assert.False(await repo.SaveAsync(source, matches, default));
+            Assert.False(await repo.ReviewAsync(screen, edit with { ExpectedVersion = 1 }, default));
+            var fresh = repo.Resolve(screen, book, null, false)!;
+            Assert.True(await repo.SaveAsync(fresh, matches, default));
+            db.Execute("UPDATE media_assets SET content_hash='replacement' WHERE id=@book", new { book });
+            Assert.Null(repo.Read(fresh, profile));
+            Assert.False(await repo.SaveAsync(fresh, matches, default));
+        }
+        finally
+        {
+            if (connectionString != null)
+            {
+                using var pool = new Microsoft.Data.Sqlite.SqliteConnection(connectionString);
+                Microsoft.Data.Sqlite.SqliteConnection.ClearPool(pool);
+            }
+            File.Delete(path);
+        }
+    }
+}

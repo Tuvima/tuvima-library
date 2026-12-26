@@ -33,7 +33,7 @@ public sealed partial class ReadingSyncIndex
         { Language = book.Schema?.Package?.Metadata?.Languages?.FirstOrDefault() };
     }
 
-    private static string[] Words(string text) =>
+    internal static string[] Words(string text) =>
         Tokens.Matches(text.Replace("’", "").Replace("'", "").ToLowerInvariant()).Select(m => m.Value).ToArray();
 
     public ReadingSyncIndex(IEnumerable<string> sections)
@@ -457,7 +457,7 @@ public sealed partial class ReadingSyncIndex
         }
     }
 
-    private static uint Check(IEnumerable<string> words)
+    internal static uint Check(IEnumerable<string> words)
     {
         var check = 2166136261u;
         foreach (var c in string.Join(" ", words))

@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1790; api=0; web-client=56
+# scopes: contracts=1802; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -10025,10 +10025,60 @@
   Occupation: System.String | json=occupation | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"id":"11111111-2222-3333-4444-555555555555","name":"sample","roles":[],"wikidata_qid":"sample","headshot_url":"sample","has_local_headshot":true,"biography":"sample","occupation":"sample"}
 
+[contracts] MediaEngine.Contracts.Playback.AdaptationCandidate
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Index: System.Int32 | json=index | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Screen: MediaEngine.Contracts.Playback.EditionPosition | json=screen | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Book: MediaEngine.Contracts.Playback.EditionPosition | json=book | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Evidence: MediaEngine.Contracts.Playback.AlignmentEvidence | json=evidence | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SharedWords: System.Int32 | json=sharedWords | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  PhraseLength: System.Int32 | json=phraseLength | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Score: System.Double | json=score | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Decision: MediaEngine.Contracts.Playback.AlignmentDecision | json=decision | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
+[contracts] MediaEngine.Contracts.Playback.AdaptationRequest
+  kind=class | converter=default | number-handling=default | unmapped=default
+  ProfileId: System.Guid | json=profileId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  BookAssetId: System.Guid | json=bookAssetId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SubtitleTrackId: System.Guid? | json=subtitleTrackId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  UseSpeech: System.Boolean | json=useSpeech | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
+[contracts] MediaEngine.Contracts.Playback.AdaptationResult
+  kind=class | converter=default | number-handling=default | unmapped=default
+  ScreenAssetId: System.Guid | json=screenAssetId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  BookAssetId: System.Guid | json=bookAssetId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SubtitleTrackId: System.Guid? | json=subtitleTrackId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Revision: System.String | json=revision | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  UsedSpeech: System.Boolean | json=usedSpeech | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Version: System.Int64 | json=version | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Candidates: MediaEngine.Contracts.Playback.AdaptationCandidate[] | json=candidates | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
+[contracts] MediaEngine.Contracts.Playback.AdaptationReview
+  kind=class | converter=default | number-handling=default | unmapped=default
+  ProfileId: System.Guid | json=profileId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  BookAssetId: System.Guid | json=bookAssetId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Revision: System.String | json=revision | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Index: System.Int32 | json=index | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Decision: MediaEngine.Contracts.Playback.AlignmentDecision | json=decision | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ExpectedVersion: System.Int64 | json=expectedVersion | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
 [contracts] MediaEngine.Contracts.Playback.AddFilmVersionRequest
   kind=class | converter=default | number-handling=default | unmapped=default
   Label: System.String | json=label | nullability=not-null | accessors=get,set | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"label":"sample"}
+
+[contracts] MediaEngine.Contracts.Playback.AlignmentDecision
+  kind=enum | converter=default | number-handling=default | unmapped=default
+  enum Pending=0 | json=0
+  enum Keep=1 | json=1
+  enum RelatedOnly=2 | json=2
+  enum Reject=3 | json=3
+
+[contracts] MediaEngine.Contracts.Playback.AlignmentEvidence
+  kind=enum | converter=default | number-handling=default | unmapped=default
+  enum Phrase=0 | json=0
+  enum Similarity=1 | json=1
+  enum Corroborated=2 | json=2
 
 [contracts] MediaEngine.Contracts.Playback.AudioOutputDeviceDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -10173,6 +10223,25 @@
   Commercials: System.String | json=commercials | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"intro":"sample","credits":"sample","recap":"sample","commercials":"sample"}
 
+[contracts] MediaEngine.Contracts.Playback.BookmarkAudience
+  kind=enum | converter=default | number-handling=default | unmapped=default
+  enum Personal=0 | json=0
+  enum Shared=1 | json=1
+  enum Library=2 | json=2
+  enum World=3 | json=3
+
+[contracts] MediaEngine.Contracts.Playback.BookmarkChange
+  kind=class | converter=default | number-handling=default | unmapped=default
+  SchemaVersion: System.Int32 | json=schemaVersion | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Reference: MediaEngine.Contracts.Playback.BookmarkReference | json=reference | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+
+[contracts] MediaEngine.Contracts.Playback.BookmarkKey
+  kind=struct | converter=default | number-handling=default | unmapped=default
+  Audience: MediaEngine.Contracts.Playback.BookmarkAudience | json=audience | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Origin: System.Guid | json=origin | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Bookmark: System.Guid | json=bookmark | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  sample={"audience":0,"origin":"11111111-2222-3333-4444-555555555555","bookmark":"11111111-2222-3333-4444-555555555555"}
+
 [contracts] MediaEngine.Contracts.Playback.BookmarkPackChapterDto
   kind=class | converter=default | number-handling=default | unmapped=default
   Title: System.String | json=title | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -10185,6 +10254,18 @@
   ContentBase64: System.String | json=contentBase64 | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   BookmarkCount: System.Int32 | json=bookmarkCount | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"fileName":"sample","contentBase64":"sample","bookmarkCount":7}
+
+[contracts] MediaEngine.Contracts.Playback.BookmarkReference
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Audience: MediaEngine.Contracts.Playback.BookmarkAudience | json=audience | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Origin: System.Guid | json=origin | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Bookmark: System.Guid | json=bookmark | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Revision: System.Int64 | json=revision | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  WorkReference: System.String | json=workReference | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  EditionReference: System.String | json=editionReference | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Position: MediaEngine.Contracts.Playback.EditionPosition | json=position | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Withdrawn: System.Boolean | json=withdrawn | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Moment: System.Guid? | json=moment | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Playback.BookmarkSetCompareDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -10511,6 +10592,14 @@
   kind=class | converter=default | number-handling=default | unmapped=default
   Downloads: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.DeviceDownloadDto> | json=downloads | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"downloads":[]}
+
+[contracts] MediaEngine.Contracts.Playback.EditionPosition
+  kind=class | converter=default | number-handling=default | unmapped=default
+  Kind: MediaEngine.Contracts.Playback.PlacementKind | json=kind | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Start: System.Int64 | json=start | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  End: System.Int64? | json=end | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  SpineIndex: System.Int32? | json=spineIndex | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  WordCheck: System.UInt32? | json=wordCheck | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Playback.EditorBookmarkChangeDto
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -10926,6 +11015,13 @@
   ExpiresAt: System.DateTimeOffset? | json=expiresAt | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   SourceHash: System.String | json=sourceHash | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"id":"11111111-2222-3333-4444-555555555555","assetId":"11111111-2222-3333-4444-555555555555","profileKey":"sample","displayName":"sample","status":"sample","downloadUrl":"sample","fileSizeBytes":7,"container":"sample","videoCodec":"sample","audioCodec":"sample","width":7,"height":7,"bitrateKbps":7,"createdAt":"2025-01-02T03:04:05+00:00","expiresAt":"2025-01-02T03:04:05+00:00","sourceHash":"sample"}
+
+[contracts] MediaEngine.Contracts.Playback.PlacementKind
+  kind=enum | converter=default | number-handling=default | unmapped=default
+  enum Time=0 | json=0
+  enum Passage=1 | json=1
+  enum Page=2 | json=2
+  enum Chapter=3 | json=3
 
 [contracts] MediaEngine.Contracts.Playback.PlaybackCapacityDto
   kind=class | converter=default | number-handling=default | unmapped=default

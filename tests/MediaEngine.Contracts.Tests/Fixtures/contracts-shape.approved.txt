@@ -8555,8 +8555,45 @@ MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonSummaryRespons
   Biography: System.String | nullability=nullable | accessors=get,init
   Occupation: System.String | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationCandidate
+  Index: System.Int32 | nullability=not-null | accessors=get,init
+  Screen: MediaEngine.Contracts.Playback.EditionPosition | nullability=not-null | accessors=get,init
+  Book: MediaEngine.Contracts.Playback.EditionPosition | nullability=not-null | accessors=get,init
+  Evidence: MediaEngine.Contracts.Playback.AlignmentEvidence | nullability=not-null | accessors=get,init
+  SharedWords: System.Int32 | nullability=not-null | accessors=get,init
+  PhraseLength: System.Int32 | nullability=not-null | accessors=get,init
+  Score: System.Double | nullability=not-null | accessors=get,init
+  Decision: MediaEngine.Contracts.Playback.AlignmentDecision | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationRequest
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  BookAssetId: System.Guid | nullability=not-null | accessors=get,init
+  SubtitleTrackId: System.Guid? | nullability=nullable | accessors=get,init
+  UseSpeech: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationResult
+  ScreenAssetId: System.Guid | nullability=not-null | accessors=get,init
+  BookAssetId: System.Guid | nullability=not-null | accessors=get,init
+  SubtitleTrackId: System.Guid? | nullability=nullable | accessors=get,init
+  Revision: System.String | nullability=not-null | accessors=get,init
+  UsedSpeech: System.Boolean | nullability=not-null | accessors=get,init
+  Version: System.Int64 | nullability=not-null | accessors=get,init
+  Candidates: MediaEngine.Contracts.Playback.AdaptationCandidate[] | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationReview
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  BookAssetId: System.Guid | nullability=not-null | accessors=get,init
+  Revision: System.String | nullability=not-null | accessors=get,init
+  Index: System.Int32 | nullability=not-null | accessors=get,init
+  Decision: MediaEngine.Contracts.Playback.AlignmentDecision | nullability=not-null | accessors=get,init
+  ExpectedVersion: System.Int64 | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AddFilmVersionRequest
   Label: System.String | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AlignmentDecision
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AlignmentEvidence
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AudioOutputDeviceDto
   DeviceId: System.String | nullability=not-null | accessors=get,init
@@ -8686,7 +8723,18 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AutoSkipModesDto
   Recap: System.String | nullability=not-null | accessors=get,init
   Commercials: System.String | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkAudience
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkChange
+  SchemaVersion: System.Int32 | nullability=not-null | accessors=get,init
+  Reference: MediaEngine.Contracts.Playback.BookmarkReference | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkClosenessLabels
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkKey
+  Audience: MediaEngine.Contracts.Playback.BookmarkAudience | nullability=not-null | accessors=get,init
+  Origin: System.Guid | nullability=not-null | accessors=get,init
+  Bookmark: System.Guid | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkPackChapterDto
   Title: System.String | nullability=not-null | accessors=get,init
@@ -8702,6 +8750,17 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkPackImport
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkPackLimits
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkPackMatchResults
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkReference
+  Audience: MediaEngine.Contracts.Playback.BookmarkAudience | nullability=not-null | accessors=get,init
+  Origin: System.Guid | nullability=not-null | accessors=get,init
+  Bookmark: System.Guid | nullability=not-null | accessors=get,init
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+  WorkReference: System.String | nullability=not-null | accessors=get,init
+  EditionReference: System.String | nullability=not-null | accessors=get,init
+  Position: MediaEngine.Contracts.Playback.EditionPosition | nullability=nullable | accessors=get,init
+  Withdrawn: System.Boolean | nullability=not-null | accessors=get,init
+  Moment: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.BookmarkRowChoices
 
@@ -8981,6 +9040,13 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.DeviceDownloadKind
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.DeviceDownloadListDto
   Downloads: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.DeviceDownloadDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.EditionPosition
+  Kind: MediaEngine.Contracts.Playback.PlacementKind | nullability=not-null | accessors=get,init
+  Start: System.Int64 | nullability=not-null | accessors=get,init
+  End: System.Int64? | nullability=nullable | accessors=get,init
+  SpineIndex: System.Int32? | nullability=nullable | accessors=get,init
+  WordCheck: System.UInt32? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.EditorBookmarkChangeDto
   Ops: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.EditorBookmarkOp> | nullability=not-null | accessors=get,init
@@ -9342,6 +9408,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.OfflineVariantDto
   SourceHash: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.OfflineVariantStatuses
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlacementKind
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlaybackCapacityDto
   StreamsSupported: System.Int32 | nullability=not-null | accessors=get,init

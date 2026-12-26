@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1423 registrations
+# 1426 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -442,6 +442,7 @@ Singleton MediaEngine.Application.Pipeline.IInitialSweepCommandService -> factor
 Singleton MediaEngine.Application.Pipeline.IngestionQueueProgressService -> MediaEngine.Application.Pipeline.IngestionQueueProgressService
 Singleton MediaEngine.Application.Pipeline.InitialSweepCommandService -> MediaEngine.Application.Pipeline.InitialSweepCommandService
 Singleton MediaEngine.Application.Pipeline.LibraryReconciliationService -> MediaEngine.Application.Pipeline.LibraryReconciliationService
+Singleton MediaEngine.Application.Playback.AdaptationAlignmentService -> MediaEngine.Application.Playback.AdaptationAlignmentService
 Singleton MediaEngine.Application.Playback.AdaptiveHlsCleanupService -> MediaEngine.Application.Playback.AdaptiveHlsCleanupService
 Singleton MediaEngine.Application.Playback.AdaptiveHlsService -> MediaEngine.Application.Playback.AdaptiveHlsService
 Singleton MediaEngine.Application.Playback.AudiobookChapterNamingService -> MediaEngine.Application.Playback.AudiobookChapterNamingService
@@ -453,6 +454,7 @@ Singleton MediaEngine.Application.Playback.DeliveryDiagnostics -> MediaEngine.Ap
 Scoped    MediaEngine.Application.Playback.DeviceDownloadService -> MediaEngine.Application.Playback.DeviceDownloadService
 Singleton MediaEngine.Application.Playback.EncodeQueueService -> MediaEngine.Application.Playback.EncodeQueueService
 Singleton MediaEngine.Application.Playback.EncodeSlotGate -> factory in MediaEngine.Application.DependencyInjection.TuvimaPlaybackAreaServiceCollectionExtensions
+Singleton MediaEngine.Application.Playback.IAdaptationSpeech -> MediaEngine.Application.Playback.LocalAdaptationSpeech
 Singleton MediaEngine.Application.Playback.ICompanionSessionService -> MediaEngine.Api.Services.Playback.CompanionSessionService
 Singleton MediaEngine.Application.Playback.IEncodeLanguageSource -> MediaEngine.Application.Playback.EncodeLanguageSource
 Singleton MediaEngine.Application.Playback.IEncodeLoadSampler -> MediaEngine.Application.Playback.FfmpegProcessLoadSampler
@@ -1260,6 +1262,7 @@ Singleton MediaEngine.Storage.Music.SongFingerprintRepository -> MediaEngine.Sto
 Singleton MediaEngine.Storage.MusicPairingCommitRepository -> MediaEngine.Storage.MusicPairingCommitRepository
 Singleton MediaEngine.Storage.OnboardingActivationGate -> MediaEngine.Storage.OnboardingActivationGate
 Singleton MediaEngine.Storage.OnboardingRepository -> MediaEngine.Storage.OnboardingRepository
+Singleton MediaEngine.Storage.Playback.AdaptationRepository -> MediaEngine.Storage.Playback.AdaptationRepository
 Singleton MediaEngine.Storage.Playback.AdaptiveHlsPackageRepository -> MediaEngine.Storage.Playback.AdaptiveHlsPackageRepository
 Singleton MediaEngine.Storage.Playback.AudiobookBookmarkRepository -> MediaEngine.Storage.Playback.AudiobookBookmarkRepository
 Singleton MediaEngine.Storage.Playback.AudiobookChapterTitleOverrideRepository -> MediaEngine.Storage.Playback.AudiobookChapterTitleOverrideRepository
