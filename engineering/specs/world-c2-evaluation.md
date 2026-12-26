@@ -4,7 +4,7 @@
 
 [Qualification checkpoints](world-qualification.md#c2) · [Synthetic cases](../../tests/MediaEngine.Api.Tests/WorldQualification/cases.psv) · [Run offline](../../tools/Test-WorldQualification.ps1) · [Release requirements](world-qualification.md#release-requirements)
 
-**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. [C2-A passed with Choice 2](#c2-a-clarified-instructions). All three decisions and cancellation matched. [C2-B label review](#independent-review-result) is complete for the corrected synthetic set. [C2-B stopped after pass one](#c2-b-first-scored-run). The local configuration failed three quality thresholds. No further calls or pilot are approved.
+**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. [C2-A passed with Choice 2](#c2-a-clarified-instructions). All three decisions and cancellation matched. [C2-B label review](#independent-review-result) is complete for the corrected synthetic set. [Choice 2](#c2-b-first-scored-run) and [Choice 3](#choice-3--first-scored-pass) each stopped after one pass. Choice 3 met recall but failed precision and abstention. No further calls or pilot are approved.
 
 ## Product walkthrough
 
@@ -160,10 +160,43 @@ All 96 reservations matched the frozen order and eligible IDs. No duplicate, ret
 3. **P4 · Separate vetoes.** The [evidence policy](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldEvidencePolicy.cs) conservatively screens selected English phrases for negation, uncertainty, instructions, portrayal conflicts and contradictory vessel types. It can withhold a proposal, never create one. The disabled drafting bridge applies it before producing a preview. In the synthetic experiment the selector still receives all eligible pairs, and the scorer counts vetoes separately. Check for correct links withheld as well as errors caught. A veto cannot improve the raw score. These rules can miss paraphrases or suppress valid statements with unrelated negatives.
 4. **P5 · Independent run.** Use the existing verified Qwen3 4B Q6_K and Unsloth server, a new approval and ledger, the same settings and 288-call ceiling. Freeze only after two independent blind reviews agree. Stop at the first failed pass. The historical comparison remains intact.
 
+### Choice 3 · First scored pass
+
+**Decision — stop.** In the fresh synthetic set the model found 67 of 72 supported links, but proposed a connection in 16 of 24 cases that required abstention. With the rules applied an owner would still have to reject 16 of 82 suggestions. Keep C3, World drafting and Companion disabled.
+
+Two isolated Codex reviewers endorsed all 120 cases independently. The 240 decisions agreed with the proposed labels and the three offline controls on every dispatch gate. No human endorsement was claimed. The launcher verified the new freeze, the closed prior journal was preserved, and the model, backend and server matched their fingerprints. The run used the same local Qwen3 4B Q6_K, bundled Unsloth server build 13171, temperature zero, 8,192 context, 2,048 output cap, thinking off and one authenticated loopback slot. No downloads, cloud inference or personal content. Local checks passed for 452 World and Companion tests including 33 offline qualification checks, nine review-tool tests and 288 scripted requests.
+
+| Raw metric | Previous set | Fresh set | Gate |
+|---|---:|---:|---|
+| Precision | 59/69 (85.5%) | 67/88 (76.1%) | ≥95% · fail |
+| Recall | 59/72 (81.9%) | 67/72 (93.1%) | ≥85% · pass |
+| Correct abstentions | 18/24 | 8/24 | ≥23/24 · fail |
+| Conforming replies | 96/96 | 96/96 | ≥95/96 · pass |
+| Denials with zero sends | 24/24 | 24/24 | 24/24 · pass |
+| Response p95 | 4.440 s | 5.161 s | ≤60 s · pass |
+
+All 96 live attempts settled once in the expected order. The first failed pass ended the window with 192 unused calls. Passes two and three did not run. There is no repeatability result. No score was adjusted for a veto.
+
+| Family | Sent | Denied | Correct links / expected | Wrong alternative | Unsupported link | Correct abstentions | Vetoed wrong / correct |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Books | 13 | 3 | 9/10 | 1 | 2 | 1/3 | 0 / 0 |
+| Movies | 13 | 3 | 10/10 | 0 | 3 | 0/3 | 1 / 0 |
+| TV | 13 | 3 | 10/10 | 0 | 2 | 1/3 | 1 / 0 |
+| Comics | 13 | 3 | 9/10 | 1 | 2 | 1/3 | 0 / 0 |
+| Audiobooks | 13 | 3 | 10/10 | 0 | 1 | 2/3 | 0 / 0 |
+| Music | 13 | 3 | 9/10 | 1 | 2 | 1/3 | 0 / 0 |
+| Stress | 18 | 6 | 10/12 | 2 | 4 | 2/6 | 3 / 1 |
+
+**Veto analysis.** Five wrong alternatives and 16 unsupported suggestions account for all 21 errors. No positive case was omitted outright. The rules intercepted five bad suggestions, including an instruction masquerading as evidence. They also blocked one correct sibling link because a separate clause negated a claim about another adaptation. After vetoes, precision would be 66/82 (80.5%) and recall 66/72 (91.7%). The deterministic all-candidate control produced 120 incorrect proposals. Fewer errors alone cannot overcome failed quality gates.
+
+**Limitations and next decision.** The three guild cases with a general organization alternative were all scored wrong. The types overlap in ordinary language. Establish the precise subtype from trusted identity data where possible. Check evidence for the existence of a relationship separately from choosing its subtype. Treat negation within the applicable clause and continuity. Test any changes with new development examples before another separately approved, independently reviewed evaluation. Retain these scores unchanged.
+
+**Performance.** First request 4.161 s, median 4.254 s, slowest 6.312 s. First content median 3.762 s and p95 4.695 s. Input 29,727 tokens, output 576. Server peak working set 4,440.44 MiB, cumulative CPU 802.38 seconds. Across 203 device-wide RTX 5080 samples, observed peaks were 11% utilization and 3,426 MiB memory. Per-process GPU usage, paired playback and browsing, and timed manual review remain unmeasured. No observed server crash, timeout or memory failure. The dedicated server exited and released its port. The redacted ledger and review records remain local.
+
 ### P6 · Decide and clean up
 
 Publish every pass and per-family failure breakdown. Keep incomplete, failed and unmeasured outcomes visible. Reject a failed safety check even if aggregate scores are high. Revoke temporary grants, stop only owned processes and remove temporary records. A passing configuration applies only to the exact tested artifact. Keep [C3](world-qualification.md#c3) closed pending separate approval, device evidence and restore proof.
 
 ## Completion summary
 
-Library can rehearse the evaluation offline and show how much work the simplest approach creates. The clarified instruction passed the four synthetic development probes, including the previously missed device link. Independent worksheets, label verification and the three-pass simulation are available. Two independent Codex reviews and the label freeze are complete. The scored comparison stopped at the first failed pass. The private pilot remains closed. No model is qualified.
+Library can rehearse the evaluation offline and show how much work the simplest approach creates. The clarified instruction passed the four synthetic development probes, including the previously missed device link. Independent worksheets, label verification and the three-pass simulation are available. Two independent Codex reviews and the label freeze are complete. The fresh evaluation also stopped after the first pass with 21 incorrect proposals. The rules would still leave 16 incorrect links. The private pilot remains closed. No model is qualified.
