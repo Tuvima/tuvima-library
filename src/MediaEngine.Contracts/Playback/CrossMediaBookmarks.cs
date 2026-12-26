@@ -66,7 +66,7 @@ public enum AlignmentDecision { Pending, Keep, RelatedOnly, Reject }
 /// <summary>Approximate cross-adaptation review candidate. Never a verified appearance or playback seek.</summary>
 public sealed record AdaptationCandidate(
     int Index, EditionPosition Screen, EditionPosition Book, AlignmentEvidence Evidence,
-    int SharedWords, int PhraseLength, double Score, AlignmentDecision Decision = AlignmentDecision.Pending)
+    int SharedWords, int PhraseLength, double Score, AlignmentDecision Decision = AlignmentDecision.Pending, bool Corrected = false)
 {
     /// <summary>Create independent private placements for one reviewed moment. No persistence or sharing.</summary>
     public BookmarkReference[] CreatePersonalDraft(Guid origin, string screenWork, string screenEdition,
@@ -91,8 +91,19 @@ public sealed record AdaptationRequest(
     Guid ProfileId, Guid BookAssetId, Guid? SubtitleTrackId = null, bool UseSpeech = false);
 
 public sealed record AdaptationReview(
-    Guid ProfileId, Guid BookAssetId, string Revision, int Index, AlignmentDecision Decision, long ExpectedVersion);
+    Guid ProfileId, Guid BookAssetId, string Revision, int Index, AlignmentDecision Decision, long ExpectedVersion,
+    EditionPosition? Replacement = null, Guid? SubtitleTrackId = null, bool UseSpeech = false);
 
 public sealed record AdaptationResult(
     Guid ScreenAssetId, Guid BookAssetId, Guid? SubtitleTrackId, string Revision, bool UsedSpeech,
     long Version, AdaptationCandidate[] Candidates);
+
+public sealed record AdaptationBook(Guid AssetId, string Title, string? Author, string? Year);
+public sealed record AdaptationSearch(Guid ProfileId, string Query);
+
+public sealed record PassageRequest(AdaptationRequest Pair, string Revision, int Index,
+    EditionPosition? Position = null, string? Search = null);
+
+/// <summary>Transient evidence for the authorized editor. Never saved with the comparison.</summary>
+public sealed record PassagePreview(string? Subtitle, string Text, EditionPosition Position,
+    EditionPosition? Previous, EditionPosition? Next, string? Heading);

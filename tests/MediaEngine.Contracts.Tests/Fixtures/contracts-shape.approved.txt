@@ -8555,6 +8555,12 @@ MediaEngine.Contracts.Persons.MediaEngine.Contracts.Persons.PersonSummaryRespons
   Biography: System.String | nullability=nullable | accessors=get,init
   Occupation: System.String | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationBook
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Author: System.String | nullability=nullable | accessors=get,init
+  Year: System.String | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationCandidate
   Index: System.Int32 | nullability=not-null | accessors=get,init
   Screen: MediaEngine.Contracts.Playback.EditionPosition | nullability=not-null | accessors=get,init
@@ -8564,6 +8570,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationCandidat
   PhraseLength: System.Int32 | nullability=not-null | accessors=get,init
   Score: System.Double | nullability=not-null | accessors=get,init
   Decision: MediaEngine.Contracts.Playback.AlignmentDecision | nullability=not-null | accessors=get,init
+  Corrected: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationRequest
   ProfileId: System.Guid | nullability=not-null | accessors=get,init
@@ -8587,6 +8594,13 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationReview
   Index: System.Int32 | nullability=not-null | accessors=get,init
   Decision: MediaEngine.Contracts.Playback.AlignmentDecision | nullability=not-null | accessors=get,init
   ExpectedVersion: System.Int64 | nullability=not-null | accessors=get,init
+  Replacement: MediaEngine.Contracts.Playback.EditionPosition | nullability=nullable | accessors=get,init
+  SubtitleTrackId: System.Guid? | nullability=nullable | accessors=get,init
+  UseSpeech: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationSearch
+  ProfileId: System.Guid | nullability=not-null | accessors=get,init
+  Query: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AddFilmVersionRequest
   Label: System.String | nullability=not-null | accessors=get,set
@@ -9409,6 +9423,21 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.OfflineVariantDto
   SourceHash: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.OfflineVariantStatuses
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PassagePreview
+  Subtitle: System.String | nullability=nullable | accessors=get,init
+  Text: System.String | nullability=not-null | accessors=get,init
+  Position: MediaEngine.Contracts.Playback.EditionPosition | nullability=not-null | accessors=get,init
+  Previous: MediaEngine.Contracts.Playback.EditionPosition | nullability=nullable | accessors=get,init
+  Next: MediaEngine.Contracts.Playback.EditionPosition | nullability=nullable | accessors=get,init
+  Heading: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PassageRequest
+  Pair: MediaEngine.Contracts.Playback.AdaptationRequest | nullability=not-null | accessors=get,init
+  Revision: System.String | nullability=not-null | accessors=get,init
+  Index: System.Int32 | nullability=not-null | accessors=get,init
+  Position: MediaEngine.Contracts.Playback.EditionPosition | nullability=nullable | accessors=get,init
+  Search: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlacementKind
 

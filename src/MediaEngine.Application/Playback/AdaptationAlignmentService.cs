@@ -91,6 +91,41 @@ public sealed class AdaptationAlignmentService(
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    public async Task<PassagePreview?> PreviewAsync(Guid screen, PassageRequest request, CancellationToken ct)
+    {
+        var pair = request.Pair;
+        var source = store.Resolve(screen, pair.BookAssetId, pair.SubtitleTrackId, pair.UseSpeech);
+        if (source == null || source.Revision != request.Revision)
+        {
+            return null;
+        }
+        var candidate = store.Read(source, pair.ProfileId)?.Candidates.FirstOrDefault(x => x.Index == request.Index);
+        if (candidate == null)
+        {
+            return null;
+        }
+
+        string? subtitle = null;
+        if (source.Track is Guid track)
+        {
+            var cues = await subtitles.GetLinesAsync(track, ct).ConfigureAwait(false);
+            subtitle = string.Join(" ", cues.Where(c => Math.Abs(c.StartMs - candidate.Screen.Start) <= 6500)
+                .OrderBy(c => c.StartMs).Take(8).Select(c => c.Text));
+            subtitle = subtitle[..Math.Min(600, subtitle.Length)];
+        }
+        try
+        {
+            var preview = await AdaptationPreview.ReadAsync(source.BookPath, request.Position ?? candidate.Book,
+                request.Search, subtitle, ct).ConfigureAwait(false);
+            return source == store.Resolve(screen, pair.BookAssetId, source.Track, pair.UseSpeech) ? preview : null;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException ||
+            ex.GetType().Namespace?.StartsWith("VersOne.Epub", StringComparison.Ordinal) == true)
+        {
+            return null;
+        }
+    }
+
     public async Task<AdaptationResult?> MatchAsync(Guid screen, AdaptationRequest request, CancellationToken ct)
     {
         var source = store.Resolve(screen, request.BookAssetId, request.SubtitleTrackId, request.UseSpeech);

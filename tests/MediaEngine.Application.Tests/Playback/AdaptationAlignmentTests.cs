@@ -12,6 +12,25 @@ public sealed class AdaptationAlignmentTests
     private const string Scene = "Those seven fishing boats left the harbour before the storm arrived";
     private static readonly SubtitleLine[] Lines = [new(1, 12000, 15000, Scene)];
 
+    [Fact]
+    public void EvidencePreservesWordingAndChecksCorrectedPositionsAgainstTheEdition()
+    {
+        Assert.Equal("A Very Long Heading with More Than Seven Words & Punctuation",
+            AdaptationPreview.Heading("<title>A Very Long Heading with More Than Seven Words &amp; Punctuation</title>"));
+        Assert.Null(AdaptationPreview.Heading("<p>No chapter title</p>"));
+        string[] sections = ["", "It’s cold. " + Scene + ".", "", "Beyond the ridge the rescue crew waited."];
+        var source = new AdaptationIndex(sections, default).Match(Lines, [], default).Single().Book;
+        var first = AdaptationPreview.Find(sections, source, null, "The boat", default)!;
+        Assert.StartsWith("It’s cold.", first.Text);
+        Assert.Null(first.Previous);
+        Assert.Equal(3, first.Next!.SpineIndex);
+        var replacement = AdaptationPreview.Find(sections, source, "rescue crew", null, default)!;
+        Assert.Equal(first.Next, replacement.Position);
+        Assert.Equal(first.Position, replacement.Previous);
+        Assert.Null(AdaptationPreview.Find(sections, source with { WordCheck = source.WordCheck + 1 }, null, null, default));
+        Assert.Null(AdaptationPreview.Find(sections, source, "not present", null, default));
+    }
+
     private sealed class SampleEncoder : ILocalPassageEncoder
     {
         public float[][] Encode(IReadOnlyList<string> windows, CancellationToken ct) =>
@@ -114,6 +133,14 @@ public sealed class AdaptationAlignmentTests
             var reopened = new AdaptationRepository(database);
             Assert.Equal(AlignmentDecision.Keep, reopened.Read(source, profile)!.Candidates.Single().Decision);
             Assert.Equal(AlignmentDecision.Pending, reopened.Read(source, Guid.NewGuid())!.Candidates.Single().Decision);
+            var correction = new EditionPosition(PlacementKind.Passage, 15, 24, 2, 13);
+            Assert.True(await repo.ReviewAsync(screen, edit with { ExpectedVersion = 1, Replacement = correction }, default));
+            var adjusted = reopened.Read(source, profile)!.Candidates.Single();
+            Assert.True(adjusted.Corrected);
+            Assert.Equal(correction, adjusted.Book);
+            Assert.Equal(matches.Single().Book, reopened.Read(source, Guid.NewGuid())!.Candidates.Single().Book);
+            Assert.True(await repo.ReviewAsync(screen, edit with { ExpectedVersion = 2, Decision = AlignmentDecision.Pending }, default));
+            Assert.Equal(matches.Single(), reopened.Read(source, profile)!.Candidates.Single());
             Assert.Null(repo.Read(repo.Resolve(screen, book, null, true)!, profile));
             await subtitles.SaveIndexedTrackAsync(track with { SourceStamp = "v2" }, Lines, [], "", DateTimeOffset.UtcNow);
             Assert.Null(repo.Read(source, profile));

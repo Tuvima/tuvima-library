@@ -19578,4 +19578,56 @@
   <data name="Story_Pick" xml:space="preserve"><value>Recent bookmarks from other titles may contain spoilers.</value></data>
   <data name="Story_Working" xml:space="preserve"><value>Checking your library…</value></data>
   <data name="Story_Suggest" xml:space="preserve"><value>Suggest moments</value></data>
+  <data name="Adaptation_Title" xml:space="preserve"><value>Compare with a book</value></data>
+  <data name="Adaptation_Intro" xml:space="preserve"><value>Review scenes against an EPUB. Passages may reveal later events.</value></data>
+  <data name="Adaptation_Privacy" xml:space="preserve"><value>Decisions save immediately to this profile. They never publish a bookmark.</value></data>
+  <data name="Adaptation_Book" xml:space="preserve"><value>Book title or author</value></data>
+  <data name="Adaptation_Find" xml:space="preserve"><value>Find books</value></data>
+  <data name="Adaptation_Speech" xml:space="preserve"><value>Use local speech recognition</value></data>
+  <data name="Adaptation_SpeechHint" xml:space="preserve"><value>Optional. Requires the audio pack and Reading Sync speech. Processing can take several minutes.</value></data>
+  <data name="Adaptation_NoBooks" xml:space="preserve"><value>No matching EPUBs. Try another title or author.</value></data>
+  <data name="Adaptation_NoData" xml:space="preserve"><value>No comparison available. Check the EPUB and indexed English subtitles, or enable local speech.</value></data>
+  <data name="Adaptation_NoSpeech" xml:space="preserve"><value>Speech comparison unavailable. Check the audio pack, speech settings and maintenance window.</value></data>
+  <data name="Adaptation_NoMatches" xml:space="preserve"><value>No scenes matched closely enough for review.</value></data>
+  <data name="Adaptation_Change" xml:space="preserve"><value>Change book</value></data>
+  <data name="Adaptation_Reload" xml:space="preserve"><value>Reload comparison</value></data>
+  <data name="Adaptation_Progress" xml:space="preserve"><value>{0} of {1} reviewed</value></data>
+  <data name="Adaptation_Scene" xml:space="preserve"><value>Scene {0} of {1}</value></data>
+  <data name="Adaptation_Subtitle" xml:space="preserve"><value>Screen dialogue</value></data>
+  <data name="Adaptation_NoCue" xml:space="preserve"><value>Speech-only match. Check the video at the indicated time.</value></data>
+  <data name="Adaptation_Passage" xml:space="preserve"><value>Book passage</value></data>
+  <data name="Adaptation_Section" xml:space="preserve"><value>Section {0} · words {1}–{2}</value></data>
+  <data name="Adaptation_Earlier" xml:space="preserve"><value>Earlier passage</value></data>
+  <data name="Adaptation_Later" xml:space="preserve"><value>Later passage</value></data>
+  <data name="Adaptation_Search" xml:space="preserve"><value>Words from the book</value></data>
+  <data name="Adaptation_Locate" xml:space="preserve"><value>Find passage</value></data>
+  <data name="Adaptation_Original" xml:space="preserve"><value>Undo passage change</value></data>
+  <data name="Adaptation_Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="Adaptation_Keep" xml:space="preserve"><value>Keep match</value></data>
+  <data name="Adaptation_RelatedOnly" xml:space="preserve"><value>Related only</value></data>
+  <data name="Adaptation_Reject" xml:space="preserve"><value>Reject</value></data>
+  <data name="Adaptation_Reset" xml:space="preserve"><value>Reset decision</value></data>
+  <data name="Adaptation_Corrected" xml:space="preserve"><value>Corrected passage</value></data>
+  <data name="Adaptation_KeepChange" xml:space="preserve"><value>Keep corrected match</value></data>
+  <data name="Adaptation_Previous" xml:space="preserve"><value>Previous scene</value></data>
+  <data name="Adaptation_Next" xml:space="preserve"><value>Next scene</value></data>
+  <data name="Adaptation_Guide" xml:space="preserve"><value>Keep the same event. Choose Related only for a parallel, recap or reference. Reject a false match.</value></data>
+  <data name="Adaptation_Changed" xml:space="preserve"><value>Review changed or could not be saved. Reload before trying again.</value></data>
+  <data name="Adaptation_Saved" xml:space="preserve"><value>Decision saved to this profile.</value></data>
+  <data name="Adaptation_Missing" xml:space="preserve"><value>Passage unavailable. Reload the comparison to try again.</value></data>
+  <data name="Adaptation_NotFound" xml:space="preserve"><value>No passage found. Try fewer words.</value></data>
+  <data name="Adaptation_Busy" xml:space="preserve"><value>Checking the selected editions…</value></data>
+  <data name="Adaptation_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Adaptation_BookError" xml:space="preserve"><value>Could not load books. Try again.</value></data>
+  <data name="Adaptation_Phrase" xml:space="preserve"><value>Shared phrase · {0} words</value></data>
+  <data name="Adaptation_Similarity" xml:space="preserve"><value>Similar wording</value></data>
+  <data name="Adaptation_Corroborated" xml:space="preserve"><value>Subtitles and speech agree</value></data>
+  <data name="Adaptation_Unsaved" xml:space="preserve"><value>Preview only. Keep the corrected match to save this passage.</value></data>
+  <data name="Adaptation_Close" xml:space="preserve"><value>Close review</value></data>
+  <data name="Adaptation_Failed" xml:space="preserve"><value>Could not complete the request. Try again.</value></data>
+  <data name="Adaptation_Edition" xml:space="preserve"><value>Edition {0}</value></data>
+  <data name="Adaptation_Working" xml:space="preserve"><value>Saving decision…</value></data>
+  <data name="Adaptation_Heading" xml:space="preserve"><value>Scene matches</value></data>
+  <data name="Adaptation_Kept" xml:space="preserve"><value>Kept</value></data>
+  <data name="Adaptation_Rejected" xml:space="preserve"><value>Rejected</value></data>
 </root>

@@ -92,7 +92,10 @@ public static class DashboardEngineClientExtensions
             services.GetRequiredService<IActiveProfileAccessor>(),
             services.GetService<StreamingServiceLogoResolver>(),
             services.GetService<ILoggerFactory>(),
-            services.GetService<EngineApiFailureState>()));
+            services.GetService<EngineApiFailureState>())
+        {
+            CreateSpeechClient = () => services.GetRequiredService<DashboardCircuitHttpClientFactory>().CreateClient("EngineApi")
+        });
         collection.AddScoped<IEngineApiClient>(services => services.GetRequiredService<EngineApiClient>());
         // What this browser measured about the video it can play, told to the Engine once per session and person (playback-path D12).
         collection.AddScoped<MediaEngine.Web.Services.Playback.BrowserPlaybackCapabilityReporter>();

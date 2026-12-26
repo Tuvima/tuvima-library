@@ -1,0 +1,65 @@
+.adaptation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--tl-space-3);
+    padding: var(--tl-space-3);
+    border: 1px solid var(--tl-border-default);
+    border-radius: var(--tl-radius-md);
+    overflow-wrap: anywhere;
+}
+
+.line, .book {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tl-space-2);
+    align-items: center;
+}
+
+.line:first-child {
+    justify-content: space-between;
+}
+
+.pair {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--tl-space-4);
+    padding-block: var(--tl-space-3);
+    border-block: 1px solid var(--tl-border-default);
+}
+
+h4, p {
+    margin-block: var(--tl-space-2);
+    line-height: 1.5;
+}
+
+small {
+    color: var(--tl-text-muted);
+    font-size: var(--tl-font-size-sm);
+}
+
+.line:empty {
+    display: none;
+}
+
+.adaptation[data-phone="true"] .pair {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 640px) {
+    .pair {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.search-input {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.search {
+    align-items: flex-end;
+}
+
+.pair .line {
+    margin-top: var(--tl-space-2);
+}
