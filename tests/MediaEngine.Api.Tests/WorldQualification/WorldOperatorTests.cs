@@ -13,7 +13,7 @@ public sealed class WorldOperatorTests
     {
         var now = DateTimeOffset.UtcNow;
         var approval = new WorldOperator.Approval(Guid.NewGuid(), "operator", "review", "installation",
-            "dotnet-choice-2-sse-v1", 288, now.AddHours(4), true, true, true);
+            "dotnet-choice-3-sse-v1", 288, now.AddHours(4), true, true, true);
         bool Allowed(WorldOperator.Approval value) => WorldOperator.Approved(value, "operator", "review", "installation", now);
         Assert.True(Allowed(approval));
         foreach (var denied in new[]
