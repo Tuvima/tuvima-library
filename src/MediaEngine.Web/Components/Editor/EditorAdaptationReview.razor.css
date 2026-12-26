@@ -6,7 +6,6 @@
     border: 1px solid var(--tl-border-default);
     border-radius: var(--tl-radius-md);
     overflow-wrap: anywhere;
-    container-type: inline-size;
 }
 
 .line, .book {
@@ -46,7 +45,7 @@ small {
     grid-template-columns: minmax(0, 1fr);
 }
 
-@container (max-width: 36rem) {
+@media (max-width: 640px) {
     .pair {
         grid-template-columns: minmax(0, 1fr);
     }
