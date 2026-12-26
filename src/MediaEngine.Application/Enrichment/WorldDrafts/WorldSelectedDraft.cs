@@ -10,6 +10,19 @@ internal sealed class WorldSelectedDraft
     private readonly WorldCursor _scope;
     private readonly WorldExcerpt _excerpt;
 
+    internal IReadOnlyList<DiscoveredLink> Links => _preview.Links;
+    internal WorldDraftPacket Bind(string preferenceVersion) => _preview.Packet with
+    {
+        Fingerprint = WorldDraftPacket.Digest(new
+        {
+            _preview.Packet.Fingerprint,
+            preferenceVersion,
+            _scope.Selection,
+            _scope.Track,
+            _scope.PositionMs,
+            _scope.Aligned
+        })
+    };
     internal JsonElement Preview => _preview.Preview;
     internal string Approval => _preview.Approval;
 

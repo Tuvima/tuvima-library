@@ -6,7 +6,7 @@ using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
-internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraftSimulation simulation, TimeProvider clock)
+internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraftAccess runtime, TimeProvider clock)
 {
     // A preview is consent for this Engine lifetime only. Reviews and receipts survive a restart.
     private static readonly Guid EngineRun = Guid.NewGuid();
@@ -63,7 +63,7 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                 return null;
             }
         }
-        var access = simulation.Access(owner, library);
+        var access = runtime.Access(owner, library);
         if (access == null || library == Guid.Empty)
         {
             return null;
@@ -186,7 +186,26 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
         {
             return Conflict;
         }
-        var packet = capability == null ? null : WorldDraftPacket.Build(simulation, file, owner, view, capability, access, prefSlot!.Version, entries, now);
+        WorldSelectedDraft? selection = null;
+        WorldDraftPacket? packet = null;
+        if (capability != null && runtime is IWorldDraftSimulation simulation)
+        {
+            packet = WorldDraftPacket.Build(simulation, file, owner, view, capability, access, prefSlot!.Version, entries, now);
+        }
+        else if (capability != null && !entries && runtime is WorldDraftRuntime production)
+        {
+            selection = await production.PrepareAsync(scope, file, capability, clock, ct);
+            if (selection != null)
+            {
+                if (!store.Unchanged || await resolve() != owner || !await canEdit(id) || !production.Enabled)
+                {
+                    return Conflict;
+                }
+                now = clock.GetUtcNow();
+                timestamp = now.ToUnixTimeSeconds();
+                packet = selection.Bind(prefSlot!.Version);
+            }
+        }
         if (packet == null || !preview && (state!.Binding != packet.Fingerprint || state.Base != view.Version || timestamp >= state.Until))
         {
             if (preview && state?.Stage == "Preview")
@@ -292,7 +311,13 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                         }
                     }
                     dispatched = true;
-                    reply = await simulation.SimulateAsync(packet.Binding, attempt, packet.Delivery, deadline.Token).WaitAsync(deadline.Token);
+                    var sending = runtime switch
+                    {
+                        IWorldDraftSimulation fixture => fixture.SimulateAsync(packet.Binding, attempt, packet.Delivery, deadline.Token),
+                        WorldDraftRuntime { Enabled: true } live => live.SendAsync(packet.Binding, attempt, packet.Delivery, deadline.Token),
+                        _ => throw new InvalidOperationException()
+                    };
+                    reply = await sending.WaitAsync(deadline.Token);
                 }
             }
             catch (LocalGenerationNotSentException)
@@ -361,7 +386,8 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
             var index = command.Index;
             if (command.Action == "Accept")
             {
-                if (state.Dismissed.Contains(index) || !command.Confirmed)
+                if (state.Dismissed.Contains(index) || !command.Confirmed ||
+                    selection != null && (command.From != selection.Links[index].From || command.To != selection.Links[index].To))
                 {
                     return Conflict;
                 }

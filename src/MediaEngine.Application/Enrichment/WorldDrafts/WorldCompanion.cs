@@ -119,7 +119,7 @@ internal sealed class WorldCompanion
         return answers.Length == 0 ? null : new(state, subject, question, answers);
     }
 
-    private bool Valid(WorldReading? state, DateTimeOffset now)
+    internal bool Valid(WorldReading? state, DateTimeOffset now)
     {
         if (state == null || state.Account != _start.Account || state.Session != _start.Session || state.Playback != _start.Playback ||
             state.Position < _start.Position)
