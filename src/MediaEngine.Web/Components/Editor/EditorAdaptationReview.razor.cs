@@ -20,13 +20,28 @@ public partial class EditorAdaptationReview
     private int _index;
     private AdaptationCandidate? Current => _result?.Candidates.ElementAtOrDefault(_index);
     private bool Adjusted => _preview != null && _preview.Position != Current?.Book;
-    private string T(string key) => L["Adaptation_" + key].Value;
+    private string T(string key) => L[key].Value;
     private string Status(AlignmentDecision decision) => T(decision switch
     {
-        AlignmentDecision.Keep => "Kept",
-        AlignmentDecision.Reject => "Rejected",
-        _ => decision.ToString()
+        AlignmentDecision.Keep => "Adaptation_Kept",
+        AlignmentDecision.Reject => "Adaptation_Rejected",
+        AlignmentDecision.RelatedOnly => "Adaptation_RelatedOnly",
+        _ => "Adaptation_Pending"
     });
+
+    private string DecisionLabel(AlignmentDecision decision) => T(decision switch
+    {
+        AlignmentDecision.RelatedOnly => "Adaptation_RelatedOnly",
+        AlignmentDecision.Reject => "Adaptation_Reject",
+        _ => "Adaptation_Reset"
+    });
+
+    private string Evidence(AdaptationCandidate candidate) => candidate.Evidence switch
+    {
+        AlignmentEvidence.Phrase => L["Adaptation_Phrase", candidate.PhraseLength].Value,
+        AlignmentEvidence.Corroborated => T("Adaptation_Corroborated"),
+        _ => T("Adaptation_Similarity")
+    };
 
     private static string Stamp(long ms) => TimeSpan.FromMilliseconds(ms).ToString(@"hh\:mm\:ss");
 
@@ -98,7 +113,7 @@ public partial class EditorAdaptationReview
         {
             if (!source.IsCancellationRequested)
             {
-                _notice = "Failed";
+                _notice = "Adaptation_Failed";
             }
         }
         finally
@@ -117,7 +132,7 @@ public partial class EditorAdaptationReview
         var books = await Api.FindAdaptationBooksAsync(Screen, new(_profile!.Value, _query.Trim()), ct);
         ct.ThrowIfCancellationRequested();
         _books = books ?? [];
-        _notice = books == null ? "BookError" : books.Length == 0 ? "NoBooks" : null;
+        _notice = books == null ? "Adaptation_BookError" : books.Length == 0 ? "Adaptation_NoBooks" : null;
     });
 
     private Task Choose(AdaptationBook book)
@@ -138,7 +153,7 @@ public partial class EditorAdaptationReview
         _term = "";
         if (result == null || result.Candidates.Length == 0)
         {
-            _notice = result == null ? (_speech ? "NoSpeech" : "NoData") : "NoMatches";
+            _notice = result == null ? (_speech ? "Adaptation_NoSpeech" : "Adaptation_NoData") : "Adaptation_NoMatches";
             return;
         }
         _index = Math.Min(_index, result.Candidates.Length - 1);
@@ -163,7 +178,7 @@ public partial class EditorAdaptationReview
         ct.ThrowIfCancellationRequested();
         if (preview == null)
         {
-            _notice = term == null ? "Missing" : "NotFound";
+            _notice = term == null ? "Adaptation_Missing" : "Adaptation_NotFound";
             return;
         }
         _preview = preview;
@@ -178,7 +193,7 @@ public partial class EditorAdaptationReview
         ct.ThrowIfCancellationRequested();
         if (!success)
         {
-            _notice = "Changed";
+            _notice = "Adaptation_Changed";
             _stale = true;
             return;
         }
@@ -188,12 +203,12 @@ public partial class EditorAdaptationReview
         ct.ThrowIfCancellationRequested();
         if (updated == null || updated.Revision != result.Revision || updated.Version != result.Version + 1)
         {
-            _notice = "Changed";
+            _notice = "Adaptation_Changed";
             _stale = true;
             return;
         }
         _result = updated;
-        _notice = "Saved";
+        _notice = "Adaptation_Saved";
         if (_preview?.Position != Current?.Book)
         {
             _preview = null;
