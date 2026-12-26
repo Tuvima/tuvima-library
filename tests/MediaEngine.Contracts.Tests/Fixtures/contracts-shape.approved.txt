@@ -8953,6 +8953,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CompanionQuestion
   ProfileId: System.Guid | nullability=not-null | accessors=get,init
   WorkId: System.Guid | nullability=not-null | accessors=get,init
   Question: System.String | nullability=not-null | accessors=get,init
+  WorldApproval: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CompanionSessionDto
   ProfileId: System.Guid | nullability=not-null | accessors=get,init
