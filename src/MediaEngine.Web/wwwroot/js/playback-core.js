@@ -106,9 +106,15 @@ window.listenPlayback = (function () {
     function preparedEndOf(element) {
         var hls = element._tuvimaHls;
         var level = hls && hls.levels && hls.levels[hls.currentLevel >= 0 ? hls.currentLevel : 0];
-        var details = level && level.details;
-        if (details && details.live) return Number(details.totalduration) || 0;
-        return Infinity;
+        // A copied picture can finish long before a separately encoded sound track.
+        // Seeking past either playlist leaves the browser waiting for an absent segment.
+        var audio = hls && hls.audioTracks && hls.audioTracks[hls.audioTrack];
+        function endOf(track) {
+            if (!track) return Infinity;
+            if (!track.details) return 0;
+            return track.details.live ? Number(track.details.totalduration) || 0 : Infinity;
+        }
+        return Math.min(endOf(level), endOf(audio));
     }
 
     function readAudioElementState(element) {

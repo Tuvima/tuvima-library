@@ -29,7 +29,11 @@ public sealed partial class EngineApiClient
     {
         using var response = await _http.PostAsJsonAsync($"/api/v1/player/adaptations/{asset:D}/clip", request, ct);
         if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType != "video/mp4" ||
-            response.Content.Headers.ContentLength is not (> 0 and <= 4_000_000)) return null;
+            response.Content.Headers.ContentLength is not (> 0 and <= 4_000_000))
+        {
+            return null;
+        }
+
         return await response.Content.ReadAsByteArrayAsync(ct);
     }
 

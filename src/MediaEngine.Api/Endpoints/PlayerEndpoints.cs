@@ -650,7 +650,10 @@ public static class PlayerEndpoints
         {
             response.Headers.CacheControl = "private, no-store";
             if (request.Pair == null || !await CanCompareAsync(scope, request.Pair.ProfileId, assetId, request.Pair.BookAssetId, ct))
+            {
                 return ApiErrors.NotFound("No accessible adaptation pair.");
+            }
+
             var clip = await alignment.ClipAsync(assetId, request, ffmpeg, ct);
             return clip == null ? ApiErrors.NotFound("No scene preview available.") : Results.Bytes(clip, "video/mp4");
         })
@@ -692,7 +695,11 @@ public static class PlayerEndpoints
             try
             {
                 var result = await alignment.MatchAsync(assetId, request, ct);
-                if (result == null) return ApiErrors.NotFound("No usable edition or indexed track.");
+                if (result == null)
+                {
+                    return ApiErrors.NotFound("No usable edition or indexed track.");
+                }
+
                 return Results.Ok(alignment.Assess(result, await scope.AssetIdsAsync(ct), ct));
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException ||

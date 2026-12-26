@@ -103,7 +103,9 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
                 var sample = db.Query<string>("SELECT text FROM subtitle_lines WHERE track_id=@id ORDER BY line_index LIMIT 80",
                     new { id }, tx);
                 if (LooksEnglish(sample))
+                {
                     return Resolve(db, tx, screen, book, id, false);
+                }
             }
         }
         if (row == null || !row.BookPath.EndsWith(".epub", StringComparison.OrdinalIgnoreCase) ||
@@ -150,12 +152,20 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
             foreach (var speech in new[] { false, true })
             {
                 var source = Resolve(db, null, id, book, null, speech);
-                if (source == null) continue;
+                if (source == null)
+                {
+                    continue;
+                }
+
                 var json = db.QuerySingleOrDefault<string>("""
                     SELECT positions FROM adaptation_alignments
                     WHERE screen_id=@id AND book_id=@book AND revision=@Revision
                     """, new { id, book, source.Revision });
-                if (json == null) continue;
+                if (json == null)
+                {
+                    continue;
+                }
+
                 result.Add(JsonSerializer.Deserialize<AdaptationCandidate[]>(json)!);
                 break;
             }

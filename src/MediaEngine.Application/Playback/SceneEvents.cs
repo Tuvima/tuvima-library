@@ -19,7 +19,9 @@ internal static class SceneEvents
                 (scene.SharedWords >= 6 || scene.PhraseLength >= 7));
             var assessment = SceneAssessment.CheckContext;
             if (scene.SharedWords < 5 && scene.PhraseLength < 7)
+            {
                 assessment = SceneAssessment.WeakEvidence;
+            }
             else if (others.Length > 0)
             {
                 // Prefer longer, better supported occurrences. A collision can also mean
@@ -30,9 +32,14 @@ internal static class SceneEvents
             }
             else if (scene.Screen.Start < 90000 && scenes.Length > 1 &&
                 scenes.Skip(1).All(c => c.Book.SpineIndex < scene.Book.SpineIndex))
+            {
                 assessment = SceneAssessment.PossibleReference;
+            }
             else if (likely)
+            {
                 assessment = SceneAssessment.LikelyEvent;
+            }
+
             return scene with { Assessment = assessment, OtherScreens = others.Length };
         }).ToArray();
     }

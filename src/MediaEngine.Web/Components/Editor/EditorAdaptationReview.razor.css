@@ -16,7 +16,7 @@ tuvima-scene, video:not([hidden]) {
 
 video:not([hidden]) {
     max-height: 36svh;
-    background: black;
+    background: var(--tl-viewer-black);
     border-radius: var(--tl-radius-md);
 }
 
