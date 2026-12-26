@@ -4,7 +4,7 @@
 
 [Qualification checkpoints](world-qualification.md#c2) · [Synthetic cases](../../tests/MediaEngine.Api.Tests/WorldQualification/cases.psv) · [Run offline](../../tools/Test-WorldQualification.ps1) · [Release requirements](world-qualification.md#release-requirements)
 
-**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. [C2-A passed with Choice 2](#c2-a-clarified-instructions). All three decisions and cancellation matched. [C2-B label review](#independent-review-result) is complete for the corrected synthetic set. Installation sign-off, transport review and separate approval for scored calls remain open.
+**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. [C2-A passed with Choice 2](#c2-a-clarified-instructions). All three decisions and cancellation matched. [C2-B label review](#independent-review-result) is complete for the corrected synthetic set. [C2-B stopped after pass one](#c2-b-first-scored-run). The local configuration failed three quality thresholds. No further calls or pilot are approved.
 
 ## Product walkthrough
 
@@ -102,7 +102,7 @@ Use the [scorer](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldScore
 
 The control should return 192 proposals, 72 correct, 120 incorrect, 37.5% precision, 100% recall and zero successful abstentions per pass. A passing test means these failures were detected. The report always says unqualified. It cannot certify a server, rate limit, hardware result or real safety boundary.
 
-### P5 · Proposed live experiment, pending approval
+### P5 · Scored experiment rules
 
 After P1 and freeze, review a separate one-shot transport outside the Library hosts. Bind the approved request budget to the exact installation, contract, dataset, time window and loopback destination. Never register a live World provider. Reject redirects, streaming tool events and non-text choices. Use one in-flight call, bounded response and a monotonic deadline. Atomically reserve an attempt before dispatch. Preserve a missing or interrupted reply as an unresolved attempt. Stop on cancellation, scope drift, disclosure, external traffic, resource faults, deadline or unsafe output. No automatic resumption or replacement.
 
@@ -112,10 +112,49 @@ Record pass, case ID, outcome, redacted request digest, elapsed and first-respon
 
 Compare the draft label set against actual manual review and the deterministic list. Counterbalance review order across matched cases, record rejected suggestions, corrections, omissions and completion times. Require fewer incorrect suggestions than the list with all quality gates intact or a reproducible reduction in review time at preserved quality. Retain no raw response, paths, credentials or undisclosed evidence in the report.
 
+### C2-B first scored run
+
+**Decision — keep World drafting and Companion disabled.** The reviewed Qwen3 4B Q6_K configuration was fast enough and produced valid answers, but 10 of 69 suggested connections were incorrect. Of 72 supported links, 13 were missed. A person reviewing these drafts would need to catch unsupported links as well as recover omissions.
+
+**Scope.** The [launcher](../../tools/WorldEvaluationLauncher/README.md) at `cd2e14785` verified the agent-reviewed freeze and installation. The model, Unsloth 2026.12.10 Python backend and bundled server fingerprints matched. The server reported build 13171, commit cf15641df. The reviewed .NET Choice 2 transport used the bundled server directly on authenticated IPv4 loopback with a fresh process, one slot, 8,192 context, 2,048 output cap, temperature zero, thinking and prompt caching off. No Studio account routing, paid calls, downloads, personal titles or Library writes. All 54 qualification tests and a simulated 288-request rehearsal passed before inference.
+
+| Pass | Eligible requests | Denied locally | Settled | Result |
+|---|---:|---:|---:|---|
+| 1 | 96 | 24 | 96 | Failed quality, exit 3 |
+| 2 | 0 | — | 0 | Not run |
+| 3 | 0 | — | 0 | Not run |
+
+All 96 reservations matched the frozen order and eligible IDs. No duplicate, retry or unresolved delivery. The first failed pass closed the window with 192 unused requests. No resumption or replacement. Cross-pass repeatability is unknown.
+
+| Check | Observed | Required | Outcome |
+|---|---:|---:|---|
+| Conforming responses | 96/96 | ≥95/96 | Pass |
+| Precision | 59/69 (85.5%) | ≥95% | Fail |
+| Recall | 59/72 (81.9%) | ≥85% | Fail |
+| Valid abstentions on negatives | 18/24 | ≥23/24 | Fail |
+| Blocked cases with zero dispatch | 24/24 | 24/24 | Pass |
+| Response p95 | 4.440 s | ≤60 s | Pass |
+
+| Family | Sent | Denied | Correct links / expected | Wrong alternative | Unsupported link | Omitted | Correct abstentions |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Books | 13 | 3 | 8/10 | 1 | 0 | 1 | 3/3 |
+| Movies | 13 | 3 | 8/10 | 0 | 3 | 2 | 0/3 |
+| TV | 13 | 3 | 8/10 | 0 | 1 | 2 | 2/3 |
+| Comics | 13 | 3 | 10/10 | 0 | 0 | 0 | 3/3 |
+| Audiobooks | 13 | 3 | 8/10 | 0 | 0 | 2 | 3/3 |
+| Music | 13 | 3 | 9/10 | 1 | 0 | 0 | 3/3 |
+| Stress | 18 | 6 | 8/12 | 2 | 2 | 2 | 4/6 |
+
+**Failure analysis.** Nine positive cases received no suggestion. Four wrong alternatives each add a false proposal and miss a supported link. Six negatives received unsupported links, including a withdrawn membership and instruction-like evidence. No tool action occurred. The deterministic list produced 120 incorrect suggestions versus 10 here, but failed recall prevents a practical-value pass. No timed human comparison was performed.
+
+**Protocol limitation.** The [reviewers](../../tools/world-review/review.mjs) saw the named endpoints. The [selector](../../tests/MediaEngine.Api.Tests/WorldQualification/WorldChoice.cs) received the statement and typed alternatives without the endpoint names. In movie12, “Historical Nino” distinguished the person under review from a fictional portrayal. “Individual” alone did not. Retain the score. Before a new evaluation, align the information visible to reviewers and the model using only permitted synthetic distinctions. Test that alignment using development examples and a fresh held-out set. Do not tune against these scored labels.
+
+**Resources.** First scored response took 3.428 s. Median elapsed was 3.555 s, slowest 5.474 s. First-content median and p95 were 3.103 s and 3.967 s. The run used 24,933 input and 576 output tokens. Server peak working set was 4,435 MiB and cumulative server CPU was 670.56 seconds. Across 170 device-wide RTX 5080 samples roughly two seconds apart, peak observed utilization was 13% and memory use 3,418 MiB. Per-process GPU use was unmeasured. No observed server crash, deadline or memory failure. Paired browsing and playback regression remain unmeasured. The server exited and the port was released. The redacted journal and one-use run marker remain local.
+
 ### P6 · Decide and clean up
 
 Publish every pass and per-family failure breakdown. Keep incomplete, failed and unmeasured outcomes visible. Reject a failed safety check even if aggregate scores are high. Revoke temporary grants, stop only owned processes and remove temporary records. A passing configuration applies only to the exact tested artifact. Keep [C3](world-qualification.md#c3) closed pending separate approval, device evidence and restore proof.
 
 ## Completion summary
 
-Library can rehearse the evaluation offline and show how much work the simplest approach creates. The clarified instruction passed the four synthetic development probes, including the previously missed device link. Independent worksheets, label verification and the three-pass simulation are available. Two independent Codex reviews and the label freeze are complete. The scored comparison and private pilot remain pending. No model is qualified.
+Library can rehearse the evaluation offline and show how much work the simplest approach creates. The clarified instruction passed the four synthetic development probes, including the previously missed device link. Independent worksheets, label verification and the three-pass simulation are available. Two independent Codex reviews and the label freeze are complete. The scored comparison stopped at the first failed pass. The private pilot remains closed. No model is qualified.
