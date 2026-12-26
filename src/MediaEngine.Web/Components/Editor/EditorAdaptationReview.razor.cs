@@ -113,7 +113,7 @@ public partial class EditorAdaptationReview
         {
             if (!source.IsCancellationRequested)
             {
-                _notice = "Adaptation_Failed";
+                _notice = L["Adaptation_Failed"].Value;
             }
         }
         finally
@@ -132,7 +132,7 @@ public partial class EditorAdaptationReview
         var books = await Api.FindAdaptationBooksAsync(Screen, new(_profile!.Value, _query.Trim()), ct);
         ct.ThrowIfCancellationRequested();
         _books = books ?? [];
-        _notice = books == null ? "Adaptation_BookError" : books.Length == 0 ? "Adaptation_NoBooks" : null;
+        _notice = books == null ? L["Adaptation_BookError"].Value : books.Length == 0 ? L["Adaptation_NoBooks"].Value : null;
     });
 
     private Task Choose(AdaptationBook book)
@@ -153,7 +153,7 @@ public partial class EditorAdaptationReview
         _term = "";
         if (result == null || result.Candidates.Length == 0)
         {
-            _notice = result == null ? (_speech ? "Adaptation_NoSpeech" : "Adaptation_NoData") : "Adaptation_NoMatches";
+            _notice = result == null ? (_speech ? L["Adaptation_NoSpeech"].Value : L["Adaptation_NoData"].Value) : L["Adaptation_NoMatches"].Value;
             return;
         }
         _index = Math.Min(_index, result.Candidates.Length - 1);
@@ -178,7 +178,7 @@ public partial class EditorAdaptationReview
         ct.ThrowIfCancellationRequested();
         if (preview == null)
         {
-            _notice = term == null ? "Adaptation_Missing" : "Adaptation_NotFound";
+            _notice = term == null ? L["Adaptation_Missing"].Value : L["Adaptation_NotFound"].Value;
             return;
         }
         _preview = preview;
@@ -193,7 +193,7 @@ public partial class EditorAdaptationReview
         ct.ThrowIfCancellationRequested();
         if (!success)
         {
-            _notice = "Adaptation_Changed";
+            _notice = L["Adaptation_Changed"].Value;
             _stale = true;
             return;
         }
@@ -203,12 +203,12 @@ public partial class EditorAdaptationReview
         ct.ThrowIfCancellationRequested();
         if (updated == null || updated.Revision != result.Revision || updated.Version != result.Version + 1)
         {
-            _notice = "Adaptation_Changed";
+            _notice = L["Adaptation_Changed"].Value;
             _stale = true;
             return;
         }
         _result = updated;
-        _notice = "Adaptation_Saved";
+        _notice = L["Adaptation_Saved"].Value;
         if (_preview?.Position != Current?.Book)
         {
             _preview = null;
