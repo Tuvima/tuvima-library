@@ -66,11 +66,14 @@ public enum AlignmentDecision { Pending, Keep, RelatedOnly, Reject }
 /// <summary>Review guidance only. Even a likely event requires an explicit decision.</summary>
 public enum SceneAssessment { CheckContext, LikelyEvent, PossibleReference, RepeatedPassage, WeakEvidence }
 
+/// <summary>Possible action, name and focus word from a local comparison. Never a verified identity.</summary>
+public sealed record EventEvidence(string? Action, string? Participant, bool Additional, string Focus);
+
 /// <summary>Approximate cross-adaptation review candidate. Never a verified appearance or playback seek.</summary>
 public sealed record AdaptationCandidate(
     int Index, EditionPosition Screen, EditionPosition Book, AlignmentEvidence Evidence,
     int SharedWords, int PhraseLength, double Score, AlignmentDecision Decision = AlignmentDecision.Pending, bool Corrected = false,
-    SceneAssessment Assessment = SceneAssessment.CheckContext, int OtherScreens = 0, bool ContextAdjusted = false)
+    SceneAssessment Assessment = SceneAssessment.CheckContext, int OtherScreens = 0, bool ContextAdjusted = false, EventEvidence? Event = null)
 {
     /// <summary>Create independent private placements for one reviewed moment. No persistence or sharing.</summary>
     public BookmarkReference[] CreatePersonalDraft(Guid origin, string screenWork, string screenEdition,
@@ -92,11 +95,11 @@ public sealed record AdaptationCandidate(
 }
 
 public sealed record AdaptationRequest(
-    Guid ProfileId, Guid BookAssetId, Guid? SubtitleTrackId = null, bool UseSpeech = false);
+    Guid ProfileId, Guid BookAssetId, Guid? SubtitleTrackId = null, bool UseSpeech = false, bool UseLocalAi = false);
 
 public sealed record AdaptationReview(
     Guid ProfileId, Guid BookAssetId, string Revision, int Index, AlignmentDecision Decision, long ExpectedVersion,
-    EditionPosition? Replacement = null, Guid? SubtitleTrackId = null, bool UseSpeech = false);
+    EditionPosition? Replacement = null, Guid? SubtitleTrackId = null, bool UseSpeech = false, bool UseLocalAi = false);
 
 public sealed record AdaptationResult(
     Guid ScreenAssetId, Guid BookAssetId, Guid? SubtitleTrackId, string Revision, bool UsedSpeech,

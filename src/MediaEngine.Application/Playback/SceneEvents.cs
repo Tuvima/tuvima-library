@@ -15,8 +15,8 @@ internal static class SceneEvents
         {
             var others = peers.Select(set => set.Where(c => Overlap(scene.Book, c.Book)).MaxBy(c => c.Score))
                 .OfType<AdaptationCandidate>().ToArray();
-            var likely = scene.ContextAdjusted || (scene.Score >= .30 &&
-                (scene.SharedWords >= 6 || scene.PhraseLength >= 7));
+            var likely = scene.Event is not { Additional: true } && (scene.ContextAdjusted || (scene.Score >= .30 &&
+                (scene.SharedWords >= 6 || scene.PhraseLength >= 7)));
             var assessment = SceneAssessment.CheckContext;
             if (scene.SharedWords < 5 && scene.PhraseLength < 7)
             {

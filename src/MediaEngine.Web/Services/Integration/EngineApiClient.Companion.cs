@@ -16,7 +16,7 @@ public sealed partial class EngineApiClient
     {
         // Speech may need several minutes. Keep ordinary requests on their normal deadline
         // and preserve the circuit's credentials, cancellation and validation handlers.
-        using var client = request.UseSpeech ? CreateSpeechClient?.Invoke() : null;
+        using var client = request.UseSpeech || request.UseLocalAi ? CreateSpeechClient?.Invoke() : null;
         if (client != null)
         {
             client.Timeout = TimeSpan.FromHours(2);

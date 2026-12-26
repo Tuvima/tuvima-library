@@ -8574,12 +8574,14 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationCandidat
   Assessment: MediaEngine.Contracts.Playback.SceneAssessment | nullability=not-null | accessors=get,init
   OtherScreens: System.Int32 | nullability=not-null | accessors=get,init
   ContextAdjusted: System.Boolean | nullability=not-null | accessors=get,init
+  Event: MediaEngine.Contracts.Playback.EventEvidence | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationRequest
   ProfileId: System.Guid | nullability=not-null | accessors=get,init
   BookAssetId: System.Guid | nullability=not-null | accessors=get,init
   SubtitleTrackId: System.Guid? | nullability=nullable | accessors=get,init
   UseSpeech: System.Boolean | nullability=not-null | accessors=get,init
+  UseLocalAi: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationResult
   ScreenAssetId: System.Guid | nullability=not-null | accessors=get,init
@@ -8600,6 +8602,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationReview
   Replacement: MediaEngine.Contracts.Playback.EditionPosition | nullability=nullable | accessors=get,init
   SubtitleTrackId: System.Guid? | nullability=nullable | accessors=get,init
   UseSpeech: System.Boolean | nullability=not-null | accessors=get,init
+  UseLocalAi: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationSearch
   ProfileId: System.Guid | nullability=not-null | accessors=get,init
@@ -9183,6 +9186,12 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.EncodeJobDto
   ExpiresAt: System.DateTimeOffset? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.EncodeJobStatuses
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.EventEvidence
+  Action: System.String | nullability=nullable | accessors=get,init
+  Participant: System.String | nullability=nullable | accessors=get,init
+  Additional: System.Boolean | nullability=not-null | accessors=get,init
+  Focus: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.FilmVersionDto
   Id: System.Guid | nullability=not-null | accessors=get,set

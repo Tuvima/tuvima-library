@@ -9,7 +9,7 @@ using MediaEngine.Storage.Contracts;
 namespace MediaEngine.Storage.Playback;
 
 public sealed record AdaptationSource(Guid Screen, Guid Book, Guid? Track, string ScreenPath,
-    string BookPath, string Revision, bool Speech);
+    string BookPath, string Revision, bool Speech, bool LocalAi = false);
 
 public sealed class AdaptationRepository(IDatabaseConnection database)
 {
@@ -69,13 +69,13 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
         public string? Stamp { get; init; }
     }
 
-    public AdaptationSource? Resolve(Guid screen, Guid book, Guid? track, bool speech)
+    public AdaptationSource? Resolve(Guid screen, Guid book, Guid? track, bool speech, bool localAi = false)
     {
         using var db = database.CreateConnection();
-        return Resolve(db, null, screen, book, track, speech);
+        return Resolve(db, null, screen, book, track, speech, localAi);
     }
 
-    private static AdaptationSource? Resolve(IDbConnection db, IDbTransaction? tx, Guid screen, Guid book, Guid? track, bool speech)
+    private static AdaptationSource? Resolve(IDbConnection db, IDbTransaction? tx, Guid screen, Guid book, Guid? track, bool speech, bool localAi = false)
     {
         var row = db.QueryFirstOrDefault<SourceRow>("""
             SELECT v.content_hash ScreenHash, b.content_hash BookHash,
@@ -104,7 +104,7 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
                     new { id }, tx);
                 if (LooksEnglish(sample))
                 {
-                    return Resolve(db, tx, screen, book, id, false);
+                    return Resolve(db, tx, screen, book, id, false, localAi);
                 }
             }
         }
@@ -118,6 +118,12 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
             var json = JsonSerializer.Serialize(new { Version = version, row.ScreenHash, row.BookHash, row.Track, row.Stamp, speech });
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
         }
+        // Keep assisted proposals separate. Never replace an existing list or transfer decisions by index.
+        if (localAi)
+        {
+            return new(screen, book, row.Track, row.ScreenPath, row.BookPath, Revision(3), speech, true);
+        }
+
         // An existing decision references an immutable candidate by revision and index.
         // Pin reviewed lists rather than silently moving someone's approved position.
         var previous = Revision(1);
@@ -140,7 +146,7 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
     // Only accessible, current comparisons of this exact book edition may contribute
     // evidence. Never read another profile's decisions or count alternate tracks twice.
     public IReadOnlyList<AdaptationCandidate[]> OtherScreens(Guid screen, Guid book,
-        IReadOnlySet<Guid> allowed, CancellationToken ct)
+        IReadOnlySet<Guid> allowed, CancellationToken ct, bool localAi = false)
     {
         using var db = database.CreateConnection();
         var ids = db.Query<Guid>("SELECT DISTINCT screen_id FROM adaptation_alignments WHERE book_id=@book AND screen_id<>@screen ORDER BY screen_id",
@@ -151,7 +157,7 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
             ct.ThrowIfCancellationRequested();
             foreach (var speech in new[] { false, true })
             {
-                var source = Resolve(db, null, id, book, null, speech);
+                var source = Resolve(db, null, id, book, null, speech, localAi);
                 if (source == null)
                 {
                     continue;
@@ -174,7 +180,7 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
     }
 
     private static bool Current(IDbConnection db, IDbTransaction? tx, AdaptationSource source) =>
-        Resolve(db, tx, source.Screen, source.Book, source.Track, source.Speech) == source;
+        Resolve(db, tx, source.Screen, source.Book, source.Track, source.Speech, source.LocalAi) == source;
 
     public Task<bool> SaveAsync(AdaptationSource source, AdaptationCandidate[] candidates, CancellationToken ct) =>
         database.ExecuteWriteAsync((db, tx, _) =>
@@ -225,6 +231,12 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
             {
                 return false;
             }
+            var source = Resolve(db, tx, screen, edit.BookAssetId, edit.SubtitleTrackId, edit.UseSpeech, edit.UseLocalAi);
+            if (source == null || source.Revision != edit.Revision)
+            {
+                return false;
+            }
+
             var args = new { screen, edit.BookAssetId, edit.Revision, edit.ProfileId };
             var length = db.QuerySingleOrDefault<long>("""
                 SELECT json_array_length(positions) FROM adaptation_alignments

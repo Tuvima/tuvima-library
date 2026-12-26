@@ -10,7 +10,7 @@ public partial class EditorAdaptationReview
     [Parameter] public bool Phone { get; set; }
 
     private Guid? _profile;
-    private bool _open, _speech, _busy, _saving, _stale;
+    private bool _open, _speech, _localAi, _busy, _saving, _stale;
     private string _query = "", _term = "";
     private string? _notice;
     private AdaptationBook[] _books = [];
@@ -34,7 +34,7 @@ public partial class EditorAdaptationReview
     private Task PlayScene() => Run(async ct =>
     {
         var result = _result!;
-        var pair = new AdaptationRequest(_profile!.Value, result.BookAssetId, result.SubtitleTrackId, result.UsedSpeech);
+        var pair = new AdaptationRequest(_profile!.Value, result.BookAssetId, result.SubtitleTrackId, result.UsedSpeech, _localAi);
         var clip = await Api.PreviewSceneAsync(Screen, new(pair, result.Revision, _index), ct);
         ct.ThrowIfCancellationRequested();
         if (clip == null)
@@ -99,7 +99,7 @@ public partial class EditorAdaptationReview
         Clear();
         _books = [];
         _query = "";
-        _open = _speech = false;
+        _open = _speech = _localAi = false;
         StateHasChanged();
     });
 
@@ -180,14 +180,14 @@ public partial class EditorAdaptationReview
     {
         _result = null;
         _preview = null;
-        var result = await Api.CompareAdaptationAsync(Screen, new(_profile!.Value, _book!.AssetId, UseSpeech: _speech), ct);
+        var result = await Api.CompareAdaptationAsync(Screen, new(_profile!.Value, _book!.AssetId, UseSpeech: _speech, UseLocalAi: _localAi), ct);
         ct.ThrowIfCancellationRequested();
         _result = result;
         _stale = false;
         _term = "";
         if (result == null || result.Candidates.Length == 0)
         {
-            _notice = result == null ? (_speech ? L["Adaptation_NoSpeech"].Value : L["Adaptation_NoData"].Value) : L["Adaptation_NoMatches"].Value;
+            _notice = result == null ? (_localAi ? L["Adaptation_NoAi"].Value : _speech ? L["Adaptation_NoSpeech"].Value : L["Adaptation_NoData"].Value) : L["Adaptation_NoMatches"].Value;
             return;
         }
         _index = Math.Min(_index, result.Candidates.Length - 1);
@@ -207,7 +207,7 @@ public partial class EditorAdaptationReview
     private async Task Preview(CancellationToken ct, EditionPosition? position = null, string? term = null)
     {
         var result = _result!;
-        var pair = new AdaptationRequest(_profile!.Value, result.BookAssetId, result.SubtitleTrackId, result.UsedSpeech);
+        var pair = new AdaptationRequest(_profile!.Value, result.BookAssetId, result.SubtitleTrackId, result.UsedSpeech, _localAi);
         var preview = await Api.PreviewAdaptationAsync(Screen, new(pair, result.Revision, _index, position, term), ct);
         ct.ThrowIfCancellationRequested();
         if (preview == null)
@@ -222,7 +222,7 @@ public partial class EditorAdaptationReview
     {
         var result = _result!;
         var edit = new AdaptationReview(_profile!.Value, result.BookAssetId, result.Revision, _index, decision,
-            result.Version, Adjusted ? _preview!.Position : null, result.SubtitleTrackId, result.UsedSpeech);
+            result.Version, Adjusted ? _preview!.Position : null, result.SubtitleTrackId, result.UsedSpeech, _localAi);
         var success = await Api.ReviewAdaptationAsync(Screen, edit, ct);
         ct.ThrowIfCancellationRequested();
         if (!success)
@@ -233,7 +233,7 @@ public partial class EditorAdaptationReview
         }
 
         var updated = await Api.CompareAdaptationAsync(Screen,
-            new(_profile.Value, result.BookAssetId, result.SubtitleTrackId, result.UsedSpeech), ct);
+            new(_profile.Value, result.BookAssetId, result.SubtitleTrackId, result.UsedSpeech, _localAi), ct);
         ct.ThrowIfCancellationRequested();
         if (updated == null || updated.Revision != result.Revision || updated.Version != result.Version + 1)
         {

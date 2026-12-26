@@ -13,7 +13,7 @@ public interface ILocalPassageEncoder
 }
 
 /// <summary>Build once per EPUB revision. Word coordinates use the same normalization as Reading Sync.</summary>
-public sealed class AdaptationIndex
+public sealed partial class AdaptationIndex
 {
     private const int Width = 90;
     private static readonly Regex Tags = new("<[^>]+>", RegexOptions.NonBacktracking);

@@ -12,9 +12,11 @@ namespace MediaEngine.Web.Tests;
 public sealed class EditorAdaptationReviewTests : AsyncBunitContext
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task PrivateReviewStartsWithoutSpeechAndStaleChangesRequireReload(bool phone)
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task PrivateReviewStartsWithoutSpeechAndStaleChangesRequireReload(bool phone, bool assisted)
     {
         var profile = Guid.NewGuid();
         var screen = Guid.NewGuid();
@@ -33,13 +35,13 @@ public sealed class EditorAdaptationReviewTests : AsyncBunitContext
                 Task.FromResult<AdaptationBook[]?>([new(book, "Rescue", "Sky", "2024")]));
             stub.SetHandler(nameof(IEngineApiClient.CompareAdaptationAsync), args =>
             {
-                Assert.Equal(new AdaptationRequest(profile, book), args![1]);
+                Assert.Equal(new AdaptationRequest(profile, book, UseLocalAi: assisted), args![1]);
                 return Task.FromResult<AdaptationResult?>(new(screen, book, null, "revision", false, 3, [scene]));
             });
             stub.SetHandler(nameof(IEngineApiClient.PreviewSceneAsync), args =>
             {
                 Assert.Equal(screen, args![0]);
-                Assert.Equal(new PassageRequest(new(profile, book), "revision", 0), args[1]);
+                Assert.Equal(new PassageRequest(new(profile, book, UseLocalAi: assisted), "revision", 0), args[1]);
                 return Task.FromResult<byte[]?>(null);
             });
             stub.SetHandler(nameof(IEngineApiClient.PreviewAdaptationAsync), args =>
@@ -64,6 +66,12 @@ public sealed class EditorAdaptationReviewTests : AsyncBunitContext
         void Click(string label) => cut.FindAll("button").Single(b => b.TextContent.Trim() == label).Click();
         Click("Compare with a book");
         cut.Find("input:not([type=checkbox])").Input("Rescue");
+        var ai = cut.FindAll("input[type=checkbox]").Last();
+        Assert.False(ai.HasAttribute("checked"));
+        if (assisted)
+        {
+            ai.Change(true);
+        }
         Click("Find books");
         Click("Rescue");
         Assert.Contains("00:02:04", cut.Markup);
@@ -76,7 +84,7 @@ public sealed class EditorAdaptationReviewTests : AsyncBunitContext
         Assert.Contains("A harbour", cut.Markup);
         Assert.Null(sent);
         Click("Keep corrected match");
-        Assert.Equal(new AdaptationReview(profile, book, "revision", 0, AlignmentDecision.Keep, 3, next), sent);
+        Assert.Equal(new AdaptationReview(profile, book, "revision", 0, AlignmentDecision.Keep, 3, next, UseLocalAi: assisted), sent);
         Assert.Contains("Reload before trying again", cut.Markup);
         Assert.All(cut.FindAll(".decisions button"), b => Assert.True(b.HasAttribute("disabled")));
         Click("Reload comparison");

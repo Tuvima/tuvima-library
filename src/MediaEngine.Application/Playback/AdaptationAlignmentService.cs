@@ -1,5 +1,6 @@
 using System.Globalization;
 using MediaEngine.AI.Configuration;
+using MediaEngine.AI.EngineRoom;
 using MediaEngine.AI.Infrastructure;
 using MediaEngine.AI.Whisper;
 using MediaEngine.Contracts.Playback;
@@ -87,7 +88,7 @@ public sealed class LocalAdaptationSpeech(
 
 /// <summary>Caller verifies both assets before every operation. Only position results are persisted.</summary>
 public sealed class AdaptationAlignmentService(
-    AdaptationRepository store, ISubtitleIndexRepository subtitles, IAdaptationSpeech speech)
+    AdaptationRepository store, ISubtitleIndexRepository subtitles, IAdaptationSpeech speech, IAiEngineRoom room)
 {
     // Separate from long speech jobs. The caller cannot supply a file, time, duration or encoder arguments.
     private readonly SemaphoreSlim _clips = new(1, 1);
@@ -95,7 +96,7 @@ public sealed class AdaptationAlignmentService(
     public async Task<byte[]?> ClipAsync(Guid screen, PassageRequest request, IFFmpegService ffmpeg, CancellationToken ct)
     {
         var pair = request.Pair;
-        var source = store.Resolve(screen, pair.BookAssetId, pair.SubtitleTrackId, pair.UseSpeech);
+        var source = store.Resolve(screen, pair.BookAssetId, pair.SubtitleTrackId, pair.UseSpeech, pair.UseLocalAi);
         if (source == null || source.Revision != request.Revision)
         {
             return null;
@@ -131,7 +132,7 @@ public sealed class AdaptationAlignmentService(
                 "-b:a", "96k", "-movflags", "+faststart", "-n", path
             }, deadline.Token).ConfigureAwait(false);
             if (result.ExitCode != 0 || new FileInfo(path).Length is <= 0 or > 4_000_000 ||
-                source != store.Resolve(screen, pair.BookAssetId, source.Track, pair.UseSpeech))
+                source != store.Resolve(screen, pair.BookAssetId, source.Track, pair.UseSpeech, pair.UseLocalAi))
             {
                 return null;
             }
@@ -149,17 +150,17 @@ public sealed class AdaptationAlignmentService(
 
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public AdaptationResult Assess(AdaptationResult result, IReadOnlySet<Guid> allowed, CancellationToken ct) =>
+    public AdaptationResult Assess(AdaptationResult result, IReadOnlySet<Guid> allowed, CancellationToken ct, bool localAi = false) =>
         result with
         {
             Candidates = SceneEvents.Assess(result.Candidates,
-            store.OtherScreens(result.ScreenAssetId, result.BookAssetId, allowed, ct))
+            store.OtherScreens(result.ScreenAssetId, result.BookAssetId, allowed, ct, localAi))
         };
 
     public async Task<PassagePreview?> PreviewAsync(Guid screen, PassageRequest request, CancellationToken ct)
     {
         var pair = request.Pair;
-        var source = store.Resolve(screen, pair.BookAssetId, pair.SubtitleTrackId, pair.UseSpeech);
+        var source = store.Resolve(screen, pair.BookAssetId, pair.SubtitleTrackId, pair.UseSpeech, pair.UseLocalAi);
         if (source == null || source.Revision != request.Revision)
         {
             return null;
@@ -182,7 +183,7 @@ public sealed class AdaptationAlignmentService(
         {
             var preview = await AdaptationPreview.ReadAsync(source.BookPath, request.Position ?? candidate.Book,
                 request.Search, subtitle, ct).ConfigureAwait(false);
-            return source == store.Resolve(screen, pair.BookAssetId, source.Track, pair.UseSpeech) ? preview : null;
+            return source == store.Resolve(screen, pair.BookAssetId, source.Track, pair.UseSpeech, pair.UseLocalAi) ? preview : null;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException ||
             ex.GetType().Namespace?.StartsWith("VersOne.Epub", StringComparison.Ordinal) == true)
@@ -193,7 +194,7 @@ public sealed class AdaptationAlignmentService(
 
     public async Task<AdaptationResult?> MatchAsync(Guid screen, AdaptationRequest request, CancellationToken ct)
     {
-        var source = store.Resolve(screen, request.BookAssetId, request.SubtitleTrackId, request.UseSpeech);
+        var source = store.Resolve(screen, request.BookAssetId, request.SubtitleTrackId, request.UseSpeech, request.UseLocalAi);
         if (source == null)
         {
             return null;
@@ -224,6 +225,10 @@ public sealed class AdaptationAlignmentService(
             }
             var index = await AdaptationIndex.LoadAsync(source.BookPath, ct).ConfigureAwait(false);
             var candidates = index.Match(lines, words, ct);
+            if (source.LocalAi)
+            {
+                candidates = await index.ExpandAsync(lines.Count > 0 ? lines : words, candidates, room, ct).ConfigureAwait(false);
+            }
             ct.ThrowIfCancellationRequested();
             return await store.SaveAsync(source, candidates, ct).ConfigureAwait(false)
                 ? store.Read(source, request.ProfileId) : null;

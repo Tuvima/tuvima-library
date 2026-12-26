@@ -8,6 +8,10 @@ Use **Play scene** to watch up to 16 seconds starting six seconds before the mat
 
 The editor compares overlapping passages in other accessible episodes and films already compared with this edition. Reopen earlier comparisons after working through a season to see updated hints. Repeated dialogue, recaps and weak matches need particular care. Even a likely match needs your decision. Existing reviewed comparisons keep their original positions.
 
+**Check actions and participants with local AI** is off by default. Enable Local AI and install a text profile first. Select the checkbox before choosing the book. The server uses the local text engine for up to eight short comparisons per uncached pair. It reads the indexed dialogue or available local transcript and the matching book windows. No cloud model or media upload is involved. Speech recognition is a separate choice.
+
+The assisted review keeps the standard candidates and can propose additional ones. It stores the positions and short clues in a separate cache for that edition and track. Each mode has its own profile decisions. Switching modes never copies a decision by row number. The model can mistake an object for a character or an ordinary word for an action. Compare both excerpts and play the scene before choosing **Keep match** or **Related only**. There is no automatic approval.
+
 Review the screen time and nearby subtitles alongside the passage. A speech-only result has a timestamp without a stored transcript. Section numbers follow the EPUB reading order, which can include front matter. Word numbers in the editor start at one. Reviewing the whole adaptation can reveal later events.
 
 - **Keep match** confirms the same event. **Related only** records a parallel, reference or recap. **Reject** records a false match.
