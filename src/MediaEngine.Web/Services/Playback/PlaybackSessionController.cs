@@ -3300,6 +3300,8 @@ public sealed partial class PlaybackSessionController
             return false;
         }
 
+        // The old media element can still deliver time updates while the new HLS package prepares.
+        CurrentTimeSeconds = startSeconds;
         MarkPlaybackStart();
         NotifyChanged();
         return true;

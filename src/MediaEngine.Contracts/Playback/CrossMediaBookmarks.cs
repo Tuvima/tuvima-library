@@ -63,10 +63,14 @@ public sealed record BookmarkChange(int SchemaVersion, BookmarkReference Referen
 public enum AlignmentEvidence { Phrase, Similarity, Corroborated }
 public enum AlignmentDecision { Pending, Keep, RelatedOnly, Reject }
 
+/// <summary>Review guidance only. Even a likely event requires an explicit decision.</summary>
+public enum SceneAssessment { CheckContext, LikelyEvent, PossibleReference, RepeatedPassage, WeakEvidence }
+
 /// <summary>Approximate cross-adaptation review candidate. Never a verified appearance or playback seek.</summary>
 public sealed record AdaptationCandidate(
     int Index, EditionPosition Screen, EditionPosition Book, AlignmentEvidence Evidence,
-    int SharedWords, int PhraseLength, double Score, AlignmentDecision Decision = AlignmentDecision.Pending, bool Corrected = false)
+    int SharedWords, int PhraseLength, double Score, AlignmentDecision Decision = AlignmentDecision.Pending, bool Corrected = false,
+    SceneAssessment Assessment = SceneAssessment.CheckContext, int OtherScreens = 0, bool ContextAdjusted = false)
 {
     /// <summary>Create independent private placements for one reviewed moment. No persistence or sharing.</summary>
     public BookmarkReference[] CreatePersonalDraft(Guid origin, string screenWork, string screenEdition,

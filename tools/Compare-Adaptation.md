@@ -4,6 +4,10 @@
 
 As a server administrator, open a film or individual episode in **Edit → Bookmarks → Compare with a book**. For a show, select an episode in the existing editor first. Search by title or author and choose the EPUB edition. Both the film or episode and the book must be accessible to the current profile. Speech is off unless you select it before choosing a book.
 
+Use **Play scene** to watch up to 16 seconds starting six seconds before the match, without moving your regular playback position. The Engine needs FFmpeg for previews. If a preview fails, you can still review the text.
+
+The editor compares overlapping passages in other accessible episodes and films already compared with this edition. Reopen earlier comparisons after working through a season to see updated hints. Repeated dialogue, recaps and weak matches need particular care. Even a likely match needs your decision. Existing reviewed comparisons keep their original positions.
+
 Review the screen time and nearby subtitles alongside the passage. A speech-only result has a timestamp without a stored transcript. Section numbers follow the EPUB reading order, which can include front matter. Word numbers in the editor start at one. Reviewing the whole adaptation can reveal later events.
 
 - **Keep match** confirms the same event. **Related only** records a parallel, reference or recap. **Reject** records a false match.

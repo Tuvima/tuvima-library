@@ -1106,7 +1106,7 @@
         {
             _lastAppliedStreamUrl = streamUrl;
             _lastAppliedPlayingState = null;
-            await JS.InvokeVoidAsync("listenPlayback.ensureAudioSource", _videoRef, streamUrl);
+            await JS.InvokeVoidAsync("listenPlayback.ensureAudioSource", _videoRef, streamUrl, Playback.CurrentItem?.Manifest?.StreamStartSeconds ?? 0);
         }
 
         if (_lastAppliedVolume != Playback.Volume)
@@ -1590,7 +1590,14 @@
         if (!held)
         {
             // The converted stream does not hold that second yet (before where it started, or past what is ready): the Engine starts it there.
-            await Playback.RestartVideoAtAsync(next, _lifetimeCancellation.Token);
+            var resume = Playback.IsPlaying;
+            if (await Playback.RestartVideoAtAsync(next, _lifetimeCancellation.Token)
+                && !_disposed && (identity is null || identity.IsCurrent(Playback)) && resume)
+            {
+                await StartVideoAsync(new PlaybackTransportCommand("start",
+                    StreamUrl: Playback.CurrentBrowserStreamUrl, PositionSeconds: next,
+                    PlaybackRate: Playback.PlaybackRate, RequestId: Playback.PlaybackStartVersion));
+            }
             return;
         }
         Playback.UpdateTransportState(currentTimeSeconds: next);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http.Json;
 using MediaEngine.Contracts.Playback;
 
 namespace MediaEngine.Web.Services.Integration;
@@ -22,6 +23,14 @@ public sealed partial class EngineApiClient
         }
         return await PostAsync<AdaptationRequest, AdaptationResult>("POST /api/v1/player/adaptations/{assetId}",
             $"/api/v1/player/adaptations/{asset:D}", request, ct: ct, client: client);
+    }
+
+    public async Task<byte[]?> PreviewSceneAsync(Guid asset, PassageRequest request, CancellationToken ct = default)
+    {
+        using var response = await _http.PostAsJsonAsync($"/api/v1/player/adaptations/{asset:D}/clip", request, ct);
+        if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType != "video/mp4" ||
+            response.Content.Headers.ContentLength is not (> 0 and <= 4_000_000)) return null;
+        return await response.Content.ReadAsByteArrayAsync(ct);
     }
 
     public Task<PassagePreview?> PreviewAdaptationAsync(Guid asset, PassageRequest request, CancellationToken ct = default) =>

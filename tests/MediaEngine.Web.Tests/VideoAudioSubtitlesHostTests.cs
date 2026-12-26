@@ -306,9 +306,13 @@ public sealed class VideoAudioSubtitlesHostTests : AsyncBunitContext
 
         Assert.True(restarted);
         Assert.Equal([6000d], asked);
+        Assert.Equal(6000, playback.CurrentTimeSeconds, 3);
         Assert.Equal(6000, playback.CurrentItem!.InitialPositionSeconds!.Value, 3);
         Assert.Equal(6000, playback.CurrentItem.Manifest!.StreamStartSeconds);
         Assert.Equal(6700, playback.CurrentItem.Manifest.DurationSeconds);
+        Assert.True(await playback.RestartVideoAtAsync(210));
+        Assert.Equal(210, playback.CurrentTimeSeconds, 3);
+        Assert.Equal(210, playback.CurrentItem.Manifest!.StreamStartSeconds);
     }
 
     [Fact]

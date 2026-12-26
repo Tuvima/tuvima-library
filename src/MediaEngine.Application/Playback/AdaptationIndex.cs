@@ -212,6 +212,63 @@ public sealed class AdaptationIndex
         return result;
     }
 
+    // A vow or quotation can occur in multiple chapters. Only reconsider a book position
+    // between two agreeing anchors, with both a repeated phrase and new participant evidence.
+    // Never change a cue or force a flashback into linear order.
+    internal AdaptationCandidate[] ResolveRepeatedDialogue(AdaptationCandidate[] scenes,
+        IReadOnlyList<SubtitleLine> lines, CancellationToken ct)
+    {
+        var resolved = scenes.ToArray();
+        for (var i = 1; i + 1 < scenes.Length; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var scene = scenes[i];
+            var chapter = scenes[i - 1].Book.SpineIndex;
+            if (chapter == null || chapter == scene.Book.SpineIndex || chapter != scenes[i + 1].Book.SpineIndex ||
+                scene.PhraseLength < 5 || scene.Decision != AlignmentDecision.Pending || scene.Corrected) continue;
+            var old = _passages.FirstOrDefault(p => p.Spine == scene.Book.SpineIndex && p.Offset == scene.Book.Start);
+            if (old == null) continue;
+            var text = string.Join(" ", lines.Where(l => Math.Abs(l.StartMs - scene.Screen.Start) <= 10000)
+                .OrderBy(l => l.StartMs).Take(128).Select(l => l.Text));
+            var words = ReadingSyncIndex.Words(text);
+            var terms = Terms(words);
+            var names = Regex.Matches(text, @"\b\p{Lu}\p{Ll}{3,}\b").Select(m => m.Value.ToLowerInvariant())
+                .Where(t => !old.Terms.Contains(t) && Weight(t) >= 1).ToHashSet(StringComparer.Ordinal);
+            if (names.Count == 0 || words.Length > 512) continue;
+            var options = _passages.Where(p => p.Spine == chapter && p.Terms.Overlaps(names) &&
+                    !scenes.Any(x => x.Book.SpineIndex == chapter && Math.Abs(x.Book.Start - p.Offset) < Width))
+                .Select(p => (Passage: p, Phrase: LongestPhrase(words, p.Words), Shared: p.Terms.Count(terms.Contains)))
+                .Where(x => x.Phrase >= Math.Max(5, scene.PhraseLength - 1) && x.Shared >= 6)
+                .OrderByDescending(x => x.Phrase).ThenByDescending(x => x.Shared).ToArray();
+            if (options.Length == 0) continue;
+            var best = options[0];
+            var p = best.Passage;
+            if (options.Skip(1).Any(x => Math.Abs(x.Passage.Offset - p.Offset) >= Width && x.Phrase == best.Phrase)) continue;
+            var score = p.Terms.Where(terms.Contains).Sum(t => Weight(t) * Weight(t)) /
+                (25 * Math.Sqrt(terms.Count * p.Terms.Count)) + Math.Min(best.Phrase, 12) * .04;
+            resolved[i] = scene with
+            {
+                Book = new(PlacementKind.Passage, p.Offset, p.Offset + p.Words.Length - 1, p.Spine, ReadingSyncIndex.Check(p.Words)),
+                SharedWords = best.Shared, PhraseLength = best.Phrase, Score = Math.Round(score, 4), ContextAdjusted = true
+            };
+        }
+        return resolved;
+    }
+
+    // A rare word elsewhere in the ranking window can inflate a stock sentence.
+    // Check the dialogue the reviewer will actually see. Keep paraphrases supported
+    // by successive windows and longer quotations even if they use common words.
+    internal bool HasLocalEvidence(string[] passage, IEnumerable<SubtitleLine> cues, long time)
+    {
+        var text = string.Join(" ", cues.Where(c => Math.Abs(c.StartMs - time) <= 6500)
+            .OrderBy(c => c.StartMs).Take(8).Select(c => c.Text));
+        var words = Terms(ReadingSyncIndex.Words(text));
+        words.IntersectWith(passage);
+        if (words.Any(t => Weight(t) >= 3.5)) return true;
+        return Regex.Matches(text, @"\b\p{Lu}\p{Ll}{3,}\b").Select(m => m.Value.ToLowerInvariant())
+            .Any(t => words.Contains(t) && Weight(t) >= 3);
+    }
+
     public AdaptationCandidate[] Match(IReadOnlyList<SubtitleLine> subtitles, IReadOnlyList<SubtitleLine> speech, CancellationToken ct)
     {
         var main = Rank(subtitles.Count == 0 ? speech : subtitles, ct);
@@ -259,6 +316,15 @@ public sealed class AdaptationIndex
                 break;
             }
         }
-        return selected.OrderBy(x => x.Screen.Start).Select((x, i) => x with { Index = i }).ToArray();
+        var ordered = selected.OrderBy(x => x.Screen.Start).Select((x, i) => x with { Index = i }).ToArray();
+        var resolved = ResolveRepeatedDialogue(ordered, subtitles.Count == 0 ? speech : subtitles, ct);
+        if (_passages.Count < 50 || subtitles.Count == 0) return resolved;
+        return resolved.Where(c =>
+        {
+            if (c.ContextAdjusted || c.PhraseLength is < 5 or >= 9) return true;
+            var passage = _passages.First(p => p.Spine == c.Book.SpineIndex && p.Offset == c.Book.Start);
+            return (c.SharedWords >= 5 || c.PhraseLength >= 7) &&
+                HasLocalEvidence(passage.Words, subtitles, c.Screen.Start);
+        }).Select((c, i) => c with { Index = i }).ToArray();
     }
 }

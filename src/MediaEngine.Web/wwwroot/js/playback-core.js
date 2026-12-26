@@ -820,8 +820,9 @@ window.listenPlayback = (function () {
         if (element._tuvimaSourceReady) delete element.dataset.playbackSource;
     }
 
-    function ensureAudioSource(element, streamUrl) {
+    function ensureAudioSource(element, streamUrl, offset) {
         if (!element || !streamUrl) return Promise.resolve();
+        if (Number.isFinite(offset)) element._tuvimaStreamOffset = Math.max(0, offset);
 
         try {
             // Retry can return exactly the same URL. A failed element needs load() again, and a fatal HLS session needs replacement.

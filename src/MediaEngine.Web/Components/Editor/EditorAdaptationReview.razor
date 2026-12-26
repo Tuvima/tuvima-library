@@ -3,6 +3,7 @@
 @using MediaEngine.Web.Services.Integration
 @implements IDisposable
 @inject IEngineApiClient Api
+@inject Microsoft.JSInterop.IJSRuntime JS
 @inject DashboardSessionAccessor Session
 @inject IStringLocalizer<SharedStrings> L
 
@@ -53,10 +54,30 @@
                     <small>@L["Adaptation_Progress", result.Candidates.Count(c => c.Decision != AlignmentDecision.Pending), result.Candidates.Length]</small>
                     <AppChip Text="@Status(current.Decision)" Tone="@(current.Decision == AlignmentDecision.Pending ? AppUiTone.Warning : AppUiTone.Primary)" />
                 </div>
+                @if (!current.Corrected)
+                {
+                    <div class="line">
+                        <strong>@Assessment(current.Assessment)</strong>
+                        @if (current.ContextAdjusted)
+                        {
+                            <small>@T("Adaptation_Anchors")</small>
+                        }
+                        @if (current.OtherScreens > 0)
+                        {
+                            <small>@L["Adaptation_Occurrences", current.OtherScreens]</small>
+                        }
+                    </div>
+                }
                 <div class="pair">
                     <div>
                         <small>@T("Adaptation_Subtitle")</small>
-                        <h4>@Stamp(current.Screen.Start)</h4>
+                        <div class="line">
+                            <h4>@Stamp(current.Screen.Start)</h4>
+                            <AppButton Disabled="_busy" OnClick="PlayScene">@T("Adaptation_Play")</AppButton>
+                        </div>
+                        <tuvima-scene @key="current.Screen.Start">
+                            <video hidden controls playsinline preload="none" @ref="_video" aria-label="@T("Adaptation_Play")"></video>
+                        </tuvima-scene>
                         @if (_preview is { } evidence)
                         {
                             <p>@(string.IsNullOrWhiteSpace(evidence.Subtitle) ? T("Adaptation_NoCue") : evidence.Subtitle)</p>

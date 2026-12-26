@@ -1,5 +1,6 @@
 using MediaEngine.Contracts.Playback;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 
 namespace MediaEngine.Web.Components.Editor;
 
@@ -20,6 +21,39 @@ public partial class EditorAdaptationReview
     private int _index;
     private AdaptationCandidate? Current => _result?.Candidates.ElementAtOrDefault(_index);
     private bool Adjusted => _preview != null && _preview.Position != Current?.Book;
+    private ElementReference _video;
+    private string Assessment(SceneAssessment assessment) => T(assessment switch
+    {
+        SceneAssessment.LikelyEvent => "Adaptation_Likely",
+        SceneAssessment.PossibleReference => "Adaptation_Reference",
+        SceneAssessment.RepeatedPassage => "Adaptation_Repeated",
+        SceneAssessment.WeakEvidence => "Adaptation_Weak",
+        _ => "Adaptation_Check"
+    });
+
+    private Task PlayScene() => Run(async ct =>
+    {
+        var result = _result!;
+        var pair = new AdaptationRequest(_profile!.Value, result.BookAssetId, result.SubtitleTrackId, result.UsedSpeech);
+        var clip = await Api.PreviewSceneAsync(Screen, new(pair, result.Revision, _index), ct);
+        ct.ThrowIfCancellationRequested();
+        if (clip == null)
+        {
+            _notice = L["Adaptation_ClipFailed"].Value;
+            return;
+        }
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", ct, "./js/scene-review.js");
+            using var stream = new DotNetStreamReference(new MemoryStream(clip, writable: false));
+            await module.InvokeVoidAsync("play", ct, _video, stream);
+        }
+        catch (JSException) when (!ct.IsCancellationRequested)
+        {
+            _notice = L["Adaptation_ClipFailed"].Value;
+        }
+    });
+
     private string T(string key) => L[key].Value;
     private string Status(AlignmentDecision decision) => T(decision switch
     {

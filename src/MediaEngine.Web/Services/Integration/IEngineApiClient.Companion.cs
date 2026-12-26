@@ -6,6 +6,7 @@ public partial interface IEngineApiClient
 {
     Task<AdaptationBook[]?> FindAdaptationBooksAsync(Guid asset, AdaptationSearch request, CancellationToken ct = default);
     Task<AdaptationResult?> CompareAdaptationAsync(Guid asset, AdaptationRequest request, CancellationToken ct = default);
+    Task<byte[]?> PreviewSceneAsync(Guid asset, PassageRequest request, CancellationToken ct = default);
     Task<PassagePreview?> PreviewAdaptationAsync(Guid asset, PassageRequest request, CancellationToken ct = default);
     Task<bool> ReviewAdaptationAsync(Guid asset, AdaptationReview request, CancellationToken ct = default);
 

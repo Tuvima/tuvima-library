@@ -16,6 +16,14 @@ namespace MediaEngine.Api.Tests;
 
 public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 {
+    [Fact]
+    public void UnknownTracksNeedSustainedEnglishEvidence()
+    {
+        Assert.False(AdaptationRepository.LooksEnglish(["The boat is ready"]));
+        Assert.False(AdaptationRepository.LooksEnglish(Enumerable.Repeat("Ce bateau arrive au port avec deux marins.", 40)));
+        Assert.True(AdaptationRepository.LooksEnglish(Enumerable.Repeat("What have you done with the boat and who was there?", 15)));
+    }
+
     private sealed class RequestBodyFeature : IHttpRequestBodyDetectionFeature
     {
         public bool CanHaveBody => true;

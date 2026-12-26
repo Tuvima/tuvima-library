@@ -8571,6 +8571,9 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationCandidat
   Score: System.Double | nullability=not-null | accessors=get,init
   Decision: MediaEngine.Contracts.Playback.AlignmentDecision | nullability=not-null | accessors=get,init
   Corrected: System.Boolean | nullability=not-null | accessors=get,init
+  Assessment: MediaEngine.Contracts.Playback.SceneAssessment | nullability=not-null | accessors=get,init
+  OtherScreens: System.Int32 | nullability=not-null | accessors=get,init
+  ContextAdjusted: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.AdaptationRequest
   ProfileId: System.Guid | nullability=not-null | accessors=get,init
@@ -9990,6 +9993,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SaveShowPlaybackCh
   AudioLanguage: System.String | nullability=nullable | accessors=get,init
   SubtitleLanguage: System.String | nullability=nullable | accessors=get,init
   Style: MediaEngine.Contracts.Playback.SubtitleStyleDto | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SceneAssessment
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ScrubPreviewIndexDto
   Version: System.Int32 | nullability=not-null | accessors=get,init

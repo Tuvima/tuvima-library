@@ -8,6 +8,18 @@
     overflow-wrap: anywhere;
 }
 
+tuvima-scene, video:not([hidden]) {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+}
+
+video:not([hidden]) {
+    max-height: 36svh;
+    background: black;
+    border-radius: var(--tl-radius-md);
+}
+
 .line, .book {
     display: flex;
     flex-wrap: wrap;

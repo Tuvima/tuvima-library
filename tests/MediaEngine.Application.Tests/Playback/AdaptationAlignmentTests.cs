@@ -9,6 +9,51 @@ namespace MediaEngine.Application.Tests;
 
 public sealed class AdaptationAlignmentTests
 {
+    [Fact]
+    public void CrossScreenEvidenceKeepsSecondaryAppearancesAndNeverChangesReviewState()
+    {
+        var scene = new AdaptationCandidate(0, new(PlacementKind.Time, 150000),
+            new(PlacementKind.Passage, 35, 124, 2, 12), AlignmentEvidence.Phrase, 9, 6, .33);
+        var repeated = scene with { Score = .66, Book = scene.Book with { Start = 70, End = 159 } };
+        var assessed = SceneEvents.Assess([scene], [[repeated], [repeated with { Book = scene.Book with { SpineIndex = 3 } }]]);
+        Assert.Equal(SceneAssessment.PossibleReference, assessed[0].Assessment);
+        Assert.Equal(1, assessed[0].OtherScreens);
+        Assert.Equal(AlignmentDecision.Pending, assessed[0].Decision);
+        Assert.Equal(SceneAssessment.LikelyEvent, SceneEvents.Assess([repeated], [[scene]])[0].Assessment);
+        Assert.Equal(SceneAssessment.RepeatedPassage, SceneEvents.Assess([scene], [[scene]])[0].Assessment);
+    }
+
+    [Fact]
+    public void TwoAnchorsAndANewNameCanResolveRepeatedWordsButNotOverrideACorrection()
+    {
+        const string oath = "will defend the harbour through every storm";
+        var filler = string.Join(" ", Enumerable.Repeat("waves", 125));
+        var index = new AdaptationIndex(["Clara " + oath, filler + " Margo " + oath + " " + filler,
+            .. Enumerable.Repeat("water wind rain boats sail harbour", 18)], default);
+        var anchor = new AdaptationCandidate(0, new(PlacementKind.Time, 1000),
+            new(PlacementKind.Passage, 0, 89, 1, 1), AlignmentEvidence.Phrase, 7, 7, .5);
+        var middle = anchor with { Index = 1, Book = anchor.Book with { SpineIndex = 0 }, Screen = new(PlacementKind.Time, 60000) };
+        var last = anchor with { Index = 2, Book = anchor.Book with { Start = 210, End = 269 } };
+        AdaptationCandidate Resolve(AdaptationCandidate candidate, string name) =>
+            index.ResolveRepeatedDialogue([anchor, candidate, last], [new(0, 60000, 62000, name + " " + oath)], default)[1];
+        Assert.True(Resolve(middle, "Margo").ContextAdjusted);
+        Assert.Equal(1, Resolve(middle, "Margo").Book.SpineIndex);
+        Assert.Equal(middle, Resolve(middle, "Clara"));
+        Assert.False(Resolve(middle with { Corrected = true }, "Margo").ContextAdjusted);
+    }
+
+    [Fact]
+    public void CommonDialogueCannotBorrowAnUnrelatedRareTermFromAnotherCue()
+    {
+        var index = new AdaptationIndex([.. Enumerable.Repeat("we have been there many times before", 80),
+            "we have been there many times before lighthouse"], default);
+        string[] words = ["we", "have", "been", "there", "many", "times", "before", "lighthouse"];
+        SubtitleLine[] lines = [new(0, 0, 900, "We have been there many times before"),
+            new(1, 12000, 13000, "The lighthouse")];
+        Assert.False(index.HasLocalEvidence(words, lines, 0));
+        Assert.True(index.HasLocalEvidence(words, lines, 12000));
+    }
+
     private const string Scene = "Those seven fishing boats left the harbour before the storm arrived";
     private static readonly SubtitleLine[] Lines = [new(1, 12000, 15000, Scene)];
 

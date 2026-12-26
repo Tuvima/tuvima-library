@@ -643,6 +643,25 @@ public static class PlayerEndpoints
         .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
         .RequireClientScope(ClientApiScopes.PlaybackRead);
 
+        group.MapPost("/adaptations/{assetId:guid}/clip", async (Guid assetId, PassageRequest request,
+            [Microsoft.AspNetCore.Mvc.FromServices] PlayerCatalogueScope scope,
+            [Microsoft.AspNetCore.Mvc.FromServices] AdaptationAlignmentService alignment,
+            [Microsoft.AspNetCore.Mvc.FromServices] IFFmpegService ffmpeg, HttpResponse response, CancellationToken ct) =>
+        {
+            response.Headers.CacheControl = "private, no-store";
+            if (request.Pair == null || !await CanCompareAsync(scope, request.Pair.ProfileId, assetId, request.Pair.BookAssetId, ct))
+                return ApiErrors.NotFound("No accessible adaptation pair.");
+            var clip = await alignment.ClipAsync(assetId, request, ffmpeg, ct);
+            return clip == null ? ApiErrors.NotFound("No scene preview available.") : Results.Bytes(clip, "video/mp4");
+        })
+        .WithName("PreviewAdaptationScene")
+        .WithSummary("Play a short private excerpt at a saved comparison cue without changing progress.")
+        .Produces(StatusCodes.Status200OK, contentType: "video/mp4")
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.PlaybackRead, deniedAsNotFound: true)
+        .RequireClientScope(ClientApiScopes.PlaybackRead)
+        .RequireClientScope(ClientApiScopes.ProgressRead);
+
         group.MapPost("/adaptations/{assetId:guid}/passage", async (Guid assetId, PassageRequest request,
             [Microsoft.AspNetCore.Mvc.FromServices] PlayerCatalogueScope scope,
             [Microsoft.AspNetCore.Mvc.FromServices] AdaptationAlignmentService alignment, HttpResponse response, CancellationToken ct) =>
@@ -673,7 +692,8 @@ public static class PlayerEndpoints
             try
             {
                 var result = await alignment.MatchAsync(assetId, request, ct);
-                return result == null ? ApiErrors.NotFound("No usable edition or indexed track.") : Results.Ok(result);
+                if (result == null) return ApiErrors.NotFound("No usable edition or indexed track.");
+                return Results.Ok(alignment.Assess(result, await scope.AssetIdsAsync(ct), ct));
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException ||
                 ex.GetType().Namespace?.StartsWith("VersOne.Epub", StringComparison.Ordinal) == true)
