@@ -19583,6 +19583,13 @@
   <data name="Adaptation_Privacy" xml:space="preserve"><value>Decisions save immediately to this profile. They never publish a bookmark.</value></data>
   <data name="Adaptation_Book" xml:space="preserve"><value>Book title or author</value></data>
   <data name="Adaptation_Find" xml:space="preserve"><value>Find books</value></data>
+  <data name="Adaptation_LocalAi" xml:space="preserve"><value>Check actions and participants with local AI</value></data>
+  <data name="Adaptation_LocalAiHint" xml:space="preserve"><value>Uses the installed text model on this server. Suggestions and decisions are separate from the standard comparison. This may take a few minutes.</value></data>
+  <data name="Adaptation_NoAi" xml:space="preserve"><value>Could not run the assisted comparison. Check the selected editions and Local AI settings, or try again without AI.</value></data>
+  <data name="Adaptation_AiSuggestion" xml:space="preserve"><value>Extra match suggested by local AI</value></data>
+  <data name="Adaptation_AiEvidence" xml:space="preserve"><value>Local AI clue</value></data>
+  <data name="Adaptation_NameClue" xml:space="preserve"><value>Possible name · {0}</value></data>
+  <data name="Adaptation_ActionClue" xml:space="preserve"><value>Possible action · {0}</value></data>
   <data name="Adaptation_Speech" xml:space="preserve"><value>Use local speech recognition</value></data>
   <data name="Adaptation_SpeechHint" xml:space="preserve"><value>Optional. Requires the audio pack and Reading Sync speech. Processing can take several minutes.</value></data>
   <data name="Adaptation_NoBooks" xml:space="preserve"><value>No matching EPUBs. Try another title or author.</value></data>

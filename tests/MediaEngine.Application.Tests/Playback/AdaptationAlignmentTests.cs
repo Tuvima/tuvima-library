@@ -10,6 +10,35 @@ namespace MediaEngine.Application.Tests;
 public sealed class AdaptationAlignmentTests
 {
     [Fact]
+    public void LocalEventHintsRequireSharedEvidenceAndRejectInventedParticipants()
+    {
+        const string screen = "[wheels squeal] Nora wants to protect the harbour";
+        string[] book = ["nora", "protect", "harbour", "squeal"];
+        string[] clues = ["harbour", "squeal"];
+        var finding = new AdaptationIndex.Finding("Nora", "Protect", "harbour", "same");
+        Assert.Equal(new EventEvidence("protect", "Nora", true, "harbour"),
+            AdaptationIndex.Ground(finding, screen, book, clues, true));
+        Assert.Null(AdaptationIndex.Ground(finding with { Focus = "squeal" }, screen, book, clues, true));
+        Assert.Null(AdaptationIndex.Ground(finding with { Focus = "pirate" }, screen, book, clues, true));
+        Assert.Null(AdaptationIndex.Ground(finding with { Match = "different" }, screen, book, clues, true));
+        var unsupported = AdaptationIndex.Ground(finding with { Person = "Dana", Action = "sail" }, screen, book, clues, false);
+        Assert.Null(unsupported!.Action);
+        Assert.Null(unsupported.Participant);
+        Assert.Null(AdaptationIndex.Ground(finding, screen, ["harbour"], clues, true)!.Participant);
+    }
+
+    [Fact]
+    public void ExtraLocalSuggestionsStayPendingEvenWhenTheWordScoreIsHigh()
+    {
+        var extra = new AdaptationCandidate(0, new(PlacementKind.Time, 124000),
+            new(PlacementKind.Passage, 0, 89, 1, 1), AlignmentEvidence.Similarity, 10, 8, .7,
+            Event: new("rescue", "Nora", true, "harbour"));
+        var result = Assert.Single(SceneEvents.Assess([extra], []));
+        Assert.Equal(SceneAssessment.CheckContext, result.Assessment);
+        Assert.Equal(AlignmentDecision.Pending, result.Decision);
+    }
+
+    [Fact]
     public void CrossScreenEvidenceKeepsSecondaryAppearancesAndNeverChangesReviewState()
     {
         var scene = new AdaptationCandidate(0, new(PlacementKind.Time, 150000),
@@ -172,6 +201,13 @@ public sealed class AdaptationAlignmentTests
             var matches = new AdaptationIndex([Scene], default).Match(Lines, [], default);
             Assert.True(await repo.SaveAsync(source, matches, default));
             var edit = new AdaptationReview(profile, book, source.Revision, 0, AlignmentDecision.Keep, 0);
+            var assisted = repo.Resolve(screen, book, null, false, localAi: true)!;
+            Assert.NotEqual(source.Revision, assisted.Revision);
+            Assert.Null(repo.Read(assisted, profile));
+            Assert.True(await repo.SaveAsync(assisted, matches, default));
+            Assert.False(await repo.ReviewAsync(screen, edit with { UseLocalAi = true }, default));
+            Assert.True(await repo.ReviewAsync(screen, edit with { UseLocalAi = true, Revision = assisted.Revision }, default));
+            Assert.Equal(AlignmentDecision.Pending, repo.Read(source, profile)!.Candidates.Single().Decision);
             Assert.False(await repo.ReviewAsync(screen, edit with { Index = 1 }, default));
             Assert.True(await repo.ReviewAsync(screen, edit, default));
             Assert.False(await repo.ReviewAsync(screen, edit, default));

@@ -700,7 +700,7 @@ public static class PlayerEndpoints
                     return ApiErrors.NotFound("No usable edition or indexed track.");
                 }
 
-                return Results.Ok(alignment.Assess(result, await scope.AssetIdsAsync(ct), ct));
+                return Results.Ok(alignment.Assess(result, await scope.AssetIdsAsync(ct), ct, request.UseLocalAi));
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException ||
                 ex.GetType().Namespace?.StartsWith("VersOne.Epub", StringComparison.Ordinal) == true)
@@ -727,7 +727,7 @@ public static class PlayerEndpoints
             }
             if (request.Replacement != null)
             {
-                var pair = new AdaptationRequest(request.ProfileId, request.BookAssetId, request.SubtitleTrackId, request.UseSpeech);
+                var pair = new AdaptationRequest(request.ProfileId, request.BookAssetId, request.SubtitleTrackId, request.UseSpeech, request.UseLocalAi);
                 var check = new PassageRequest(pair, request.Revision, request.Index, request.Replacement);
                 if (await alignment.PreviewAsync(assetId, check, ct) == null)
                 {

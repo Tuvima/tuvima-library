@@ -31,6 +31,11 @@
                 {
                     <small>@T("Adaptation_SpeechHint")</small>
                 }
+                <AppCheckbox Label="@T("Adaptation_LocalAi")" @bind-Value="_localAi" Disabled="_busy" />
+                @if (_localAi)
+                {
+                    <small>@T("Adaptation_LocalAiHint")</small>
+                }
                 @foreach (var option in _books)
                 {
                     <div class="book">
@@ -58,6 +63,19 @@
                 {
                     <div class="line">
                         <strong>@Assessment(current.Assessment)</strong>
+                        @if (current.Event is { } clue)
+                        {
+                            <small>@T(clue.Additional ? "Adaptation_AiSuggestion" : "Adaptation_AiEvidence") · @clue.Focus
+                                @if (clue.Action is { } action && action != clue.Focus)
+                                {
+                                    <span> · @L["Adaptation_ActionClue", action]</span>
+                                }
+                                @if (clue.Participant is { } participant)
+                                {
+                                    <span> · @L["Adaptation_NameClue", participant]</span>
+                                }
+                            </small>
+                        }
                         @if (current.ContextAdjusted)
                         {
                             <small>@T("Adaptation_Anchors")</small>
