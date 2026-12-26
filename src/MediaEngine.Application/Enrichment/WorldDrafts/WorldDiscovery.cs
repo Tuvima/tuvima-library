@@ -41,7 +41,7 @@ internal static class WorldDiscovery
         ("belongs to the species", Relation.Species, null)
     ];
 
-    private static string? Extract(WorldExcerpt excerpt)
+    internal static string? Extract(WorldExcerpt excerpt)
     {
         if (string.IsNullOrWhiteSpace(excerpt.Text) || excerpt.Text.Length > 4096)
         {
@@ -138,7 +138,7 @@ internal static class WorldDiscovery
             string.Equals(x.Alias, name, StringComparison.OrdinalIgnoreCase))
         .Select(x => ids.Resolve(x.Id)).Distinct().Take(2).ToArray();
 
-    private static bool Allowed(WorldFile file, WorldIdentities ids, WorldExcerpt source, Destination route, DateTimeOffset now) =>
+    internal static bool Allowed(WorldFile file, WorldIdentities ids, WorldExcerpt source, Destination route, DateTimeOffset now) =>
         route is Destination.BuiltIn or Destination.LocalServer && file.Asset != Guid.Empty &&
         file.Edition != Guid.Empty && !string.IsNullOrWhiteSpace(file.Hash) && ids.Account.Work == file.Work &&
         Guid.TryParse(file.Library, out var library) && ids.Account.Library == library &&

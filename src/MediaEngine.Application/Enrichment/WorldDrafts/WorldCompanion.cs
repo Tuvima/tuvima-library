@@ -4,9 +4,10 @@ namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 internal sealed record WorldReading(CompanionBoundary Session, StoryAccount Account, Guid Asset,
     Guid Edition, long Position, WorldIdentities Ids, FrozenSet<Guid> Visible, Assertion[] Claims,
-    FrozenSet<(Guid Source, long Revision)> Shareable, bool Authorized);
+    FrozenSet<(Guid Source, long Revision)> Shareable, bool Authorized, WorldPlayback? Playback = null, WorldEncounter[]? Related = null,
+    WorldPlacement[]? Placements = null);
 
-internal sealed record WorldAnswer(string Statement, Citation Citation)
+internal sealed record WorldAnswer(string Statement, Citation Citation, Connection Fact, Guid Work)
 {
     public override string ToString() => "Reviewed World answer";
 }
@@ -30,7 +31,38 @@ internal sealed class WorldCompanion
             start.Position, false, true);
     }
 
+    internal static WorldAnswer? OneDetail(WorldReading state, Guid subject, Connection fact, DateTimeOffset now) =>
+        state.Playback is { AllowDetail: true } ? Current(state, subject, now, true, fact).FirstOrDefault() : null;
+
     private static WorldAnswer[] Project(WorldReading reading, Guid subject, DateTimeOffset now)
+    {
+        var mode = reading.Playback?.Mode ?? WorldSpoilers.Strict;
+        var answers = Current(reading, subject, now, mode == WorldSpoilers.Unrestricted).ToList();
+        if (mode != WorldSpoilers.Strict && reading.Related != null && InScope(reading) &&
+            reading.Visible.Contains(subject) && reading.Ids.Entries.TryGetValue(subject, out var entry) &&
+            entry.Authority is { } authority)
+        {
+            foreach (var prior in reading.Related.Take(12))
+            {
+                var other = prior.Reading;
+                if (!prior.Confirmed || other.Account.Work == reading.Account.Work ||
+                    other.Account != (reading.Account with { Work = other.Account.Work }) ||
+                    !other.Ids.Entries.TryGetValue(prior.Subject, out var match) ||
+                    match.Authority != authority || match.Class != entry.Class)
+                {
+                    continue;
+                }
+                // Keep separate citations and never borrow the current work's position.
+                answers.AddRange(Current(other, prior.Subject, now, mode == WorldSpoilers.Unrestricted)
+                    .Select(x => x with { Statement = "Related work · " + x.Statement }));
+            }
+        }
+        return answers.Where(x => x.Statement.Length <= 350)
+            .GroupBy(x => x.Statement, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() == 1).Select(group => group.Single()).Take(6).ToArray();
+    }
+
+    private static bool InScope(WorldReading reading)
     {
         var session = reading.Session;
         if (!reading.Authorized || session.PrivateGuide || session.Session == Guid.Empty ||
@@ -40,10 +72,20 @@ internal sealed class WorldCompanion
             !Guid.TryParse(session.Guide, out var guide) || guide != reading.Account.Continuity ||
             reading.Position < 0 || session.Revision != reading.Ids.Revision || session.Access <= 0)
         {
+            return false;
+        }
+        return true;
+    }
+
+    private static WorldAnswer[] Current(WorldReading reading, Guid subject, DateTimeOffset now, bool unrestricted, Connection? only = null)
+    {
+        if (!InScope(reading))
+        {
             return [];
         }
+        var sources = reading.Claims.Concat((reading.Placements ?? []).Where(p => p.Applies(reading)).Select(p => p.Claim));
         var graph = new WorldConnections(reading.Ids,
-            new(reading.Account, reading.Edition, reading.Position, now, reading.Visible), reading.Claims);
+            new(reading.Account, reading.Edition, unrestricted ? long.MaxValue : reading.Position, now, reading.Visible), sources);
         if (!graph.Contains(subject))
         {
             return [];
@@ -51,6 +93,10 @@ internal sealed class WorldCompanion
         var answers = new List<WorldAnswer>();
         foreach (var link in graph.Links(subject))
         {
+            if (only != null && link.Fact != only)
+            {
+                continue;
+            }
             var citation = link.Sources.FirstOrDefault(x => reading.Shareable.Contains((x.Source, x.Revision))
                 && x.Reference.Length <= 160 && !x.Reference.Any(char.IsControl));
             if (citation == null)
@@ -60,7 +106,7 @@ internal sealed class WorldCompanion
             string statement = $"{reading.Ids.Entries[subject].Name} · {link.Label} · {reading.Ids.Entries[link.To].Name}";
             if (statement.Length <= 350 && !statement.Any(char.IsControl))
             {
-                answers.Add(new(statement, citation));
+                answers.Add(new(statement, citation, link.Fact, reading.Account.Work));
             }
         }
         return answers.GroupBy(x => x.Statement, StringComparer.OrdinalIgnoreCase)
@@ -75,7 +121,7 @@ internal sealed class WorldCompanion
 
     private bool Valid(WorldReading? state, DateTimeOffset now)
     {
-        if (state == null || state.Account != _start.Account || state.Session != _start.Session ||
+        if (state == null || state.Account != _start.Account || state.Session != _start.Session || state.Playback != _start.Playback ||
             state.Position < _start.Position)
         {
             return false;

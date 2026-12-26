@@ -6,7 +6,7 @@ using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Tests;
 
-public sealed class WorldDeliveryTests
+public sealed partial class WorldDeliveryTests
 {
     private readonly StoryAccount _account = new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
     private readonly Guid _asset = Guid.NewGuid(), _edition = Guid.NewGuid(), _source = Guid.NewGuid();
