@@ -20,20 +20,20 @@ const passes = [1,2,3].map(pass => {
 });
 const control = {
     mode:'offline-all-candidates', modelCalls:0, writes:0, charges:0, qualified:false,
-    developmentProtocol:'choice-2', version:2, passes,
-    manifest:'1A6982C60B711967AB1D7221EC68214E52E14487125BD7C18AEC8181A9724782',
-    developmentContract:'6AFDB2A4F7E75E4472752508248AEF148DC5574020B180BF682E8A4E9A6ECAB7',
+    developmentProtocol:'choice-3', version:2, passes,
+    manifest:'7B1E96362E8598A1826CF73D2D76090B406DC76C02E86CFC5D0A590C602E1179',
+    developmentContract:'EB82C3A666D2F4877373EBA2845F1F2381DA4D30F7CAC83BA2DF949F7F7CE38D',
     contract:'423D3B672525D37EEB1AB21F24428E6D3244FCFCCCA3F5110AE3C3BB8307AB9F'
 };
 const setup = {
-    choiceGitBlob:'943648f54d98538ac2e543a6515ab97f3af6acac', packetGitBlob:'7029c60d3ae95483dc1f903d38eb2bcd81bdb036',
+    choiceGitBlob:'f0e7223cdc445ea5d1939c725d3c4430c0dc78d9', packetGitBlob:'7029c60d3ae95483dc1f903d38eb2bcd81bdb036',
     packetContract:control.contract, choiceContract:control.developmentContract, manifest:control.manifest,
     model:'Qwen_3_4b-Q6_K', adapter:'none', modelSHA256:hash('fixture'), backendSHA256:hash('backend'),
     serverSHA256:hash('server'), loopback:'127.0.0.1:12345 (stopped)', unslothPackage:'fixture', bundledServer:'fixture',
     settings:{max_tokens:2048,temperature:0,cache_prompt:false,deadline_seconds:90,context:8192,slots:1,thinking:false},
     passDigestsSHA256Utf8CommaJoinedCaseIds:passes.map(p=>hash(p.trials.map(t=>t.Id).join(','))),
     optionOrder:'WorldCase.Build with reverse false, subject to independent review', frozen:false,
-    scoredCalls:0, reviewerEndorsements:0, transport:'Unsloth LlamaCppBackend._open_stream, single POST, no retry'
+    scoredCalls:0, reviewerEndorsements:0, transport:'dotnet-choice-3-sse-v1'
 };
 const pack = prepare(control,setup);
 const form = slot => ({ slot, version:1, reviewer:'test-'+slot, revision:pack.revision, endorsed:true,

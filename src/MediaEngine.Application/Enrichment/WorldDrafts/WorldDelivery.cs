@@ -55,6 +55,7 @@ internal sealed class WorldDelivery
         }
 
         var links = WorldDiscovery.Find(file, state.Ids, route.Destination, state.Sources, now)
+            .Where(link => WorldEvidencePolicy.Allows(link.Grant))
             .Where(link => !state.Reviewed.Any(x => x.Account == state.Account && x.Reviewed &&
                 (x.Edition == null || x.Edition == file.Edition) && x.Fact.Relation.ToString() == link.Grant.Relation &&
                 (x.Fact.From == link.From && x.Fact.To == link.To ||

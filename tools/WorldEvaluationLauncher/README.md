@@ -32,7 +32,7 @@ The live invocation is deliberately distinct. The nine positional arguments afte
 | Run | Unique non-empty GUID for this authorization |
 | Operator | Current Windows domain and username joined by a backslash |
 | FreezeSha256 and InstallationSha256 | Exact uppercase digests printed by verify |
-| TransportId | `dotnet-choice-2-sse-v1` |
+| TransportId | `dotnet-choice-3-sse-v1` |
 | Limit | Approved count from 1 through 288. A partial run remains incomplete |
 | Until | ISO-8601 timestamp with offset, at most four hours ahead |
 | InstallationChecked, TransportReviewed, ScoredCalls | Separate affirmative boolean approvals |

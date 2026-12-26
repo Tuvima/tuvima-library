@@ -61,8 +61,10 @@ public sealed class WorldEvaluationTests : IAsyncLifetime
         var messages = request.GetProperty("messages");
         Assert.Equal(WorldChoice.Instruction.ReplaceLineEndings("\n"), messages[0].GetProperty("content").GetString());
         using var input = JsonDocument.Parse(messages[1].GetProperty("content").GetString()!);
-        Assert.Equal(["statement", "options"], input.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["from", "to", "statement", "options"], input.RootElement.EnumerateObject().Select(p => p.Name));
         var item = _key[input.RootElement.GetProperty("statement").GetString()!];
+        Assert.Equal(item.From, input.RootElement.GetProperty("from").GetString());
+        Assert.Equal(item.To, input.RootElement.GetProperty("to").GetString());
         _received.TrySetResult();
         if (_scenario == "wait")
         {

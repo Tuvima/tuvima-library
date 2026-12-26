@@ -41,6 +41,8 @@ const order = (rows, seed) => rows.map(row => ({row, rank:sha(seed + row.Id)}))
     .sort((a,b) => a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0).map(x => x.row);
 const template = source('worksheet.html');
 const files = {
+    policy: source('../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldEvidencePolicy.cs'),
+    transport: source(suite + 'WorldEvaluation.cs'),
     packet: source('../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldDraftPacket.cs'),
     choice: source(suite + 'WorldChoice.cs'), builder: source(suite + 'WorldCases.cs'),
     score: source(suite + 'WorldScore.cs'), rehearsal: source(suite + 'WorldRehearsal.cs'),
@@ -60,8 +62,8 @@ export function prepare(control, setup) {
         'Invalid or unsupported case set.');
     requireThat(control.mode === 'offline-all-candidates' && control.qualified === false &&
         control.modelCalls === 0 && control.writes === 0 && control.charges === 0 &&
-        control.developmentProtocol === 'choice-2' && control.version === 2 &&
-        control.developmentContract === '6AFDB2A4F7E75E4472752508248AEF148DC5574020B180BF682E8A4E9A6ECAB7' &&
+        control.developmentProtocol === 'choice-3' && control.version === 2 &&
+        control.developmentContract === 'EB82C3A666D2F4877373EBA2845F1F2381DA4D30F7CAC83BA2DF949F7F7CE38D' &&
         control.contract === '423D3B672525D37EEB1AB21F24428E6D3244FCFCCCA3F5110AE3C3BB8307AB9F' &&
         control.manifest === digest(cases) &&
         control.manifest === setup.manifest && control.developmentContract === setup.choiceContract &&
@@ -84,13 +86,13 @@ export function prepare(control, setup) {
     requireThat(hashes.every(x => typeof x === 'string' && /^[a-f0-9]{64}$/i.test(x)) &&
         setup.model === 'Qwen_3_4b-Q6_K' && setup.adapter === 'none' && equal(setup.settings,preset) &&
         setup.optionOrder === 'WorldCase.Build with reverse false, subject to independent review' &&
-        setup.transport === 'Unsloth LlamaCppBackend._open_stream, single POST, no retry' &&
+        setup.transport === 'dotnet-choice-3-sse-v1' &&
         typeof setup.loopback === 'string' && /^127\.0\.0\.1:[1-9]\d{0,4} \(stopped\)$/.test(setup.loopback) &&
         parseInt(setup.loopback.split(':')[1],10) <= 65535 && setup.scoredCalls === 0 &&
         setup.frozen === false && setup.reviewerEndorsements === 0 &&
         [setup.unslothPackage,setup.bundledServer].every(v => typeof v === 'string' && v.trim()),
-        'Expected the isolated, stopped Choice 2 configuration.');
-    const binding = { version:1, inputs, manifest:control.manifest, passHashes,
+        'Expected the isolated, stopped Choice 3 configuration.');
+    const binding = { protocol:control.developmentProtocol, version:1, inputs, manifest:control.manifest, passHashes,
         model:setup.model, hashes, settings:preset, installation:digest(setup) };
     return { binding, revision:digest(binding) };
 }

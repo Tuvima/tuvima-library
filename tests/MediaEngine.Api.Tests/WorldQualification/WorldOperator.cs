@@ -12,7 +12,7 @@ namespace MediaEngine.Api.Tests.WorldQualification;
 public static class WorldOperator
 {
     private const string Model = "Qwen_3_4b-Q6_K";
-    private const string Transport = "dotnet-choice-2-sse-v1";
+    private const string Transport = "dotnet-choice-3-sse-v1";
 
     internal sealed record Approval(Guid Run, string Operator, string FreezeSha256, string InstallationSha256,
         string TransportId, int Limit, DateTimeOffset Until, bool InstallationChecked, bool TransportReviewed, bool ScoredCalls);
