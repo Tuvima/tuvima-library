@@ -19627,6 +19627,15 @@
   <data name="Adaptation_Failed" xml:space="preserve"><value>Could not complete the request. Try again.</value></data>
   <data name="Adaptation_Edition" xml:space="preserve"><value>Edition {0}</value></data>
   <data name="Adaptation_Working" xml:space="preserve"><value>Saving decision…</value></data>
+  <data name="Adaptation_Likely" xml:space="preserve"><value>Likely same event</value></data>
+  <data name="Adaptation_Reference" xml:space="preserve"><value>Possible callback or recap</value></data>
+  <data name="Adaptation_Repeated" xml:space="preserve"><value>Repeated passage — compare the events</value></data>
+  <data name="Adaptation_Weak" xml:space="preserve"><value>Few shared details</value></data>
+  <data name="Adaptation_Check" xml:space="preserve"><value>Check the context</value></data>
+  <data name="Adaptation_Anchors" xml:space="preserve"><value>Repeated dialogue matched using nearby scenes and names.</value></data>
+  <data name="Adaptation_Occurrences" xml:space="preserve"><value>Other screen titles pointing to this passage: {0}</value></data>
+  <data name="Adaptation_Play" xml:space="preserve"><value>Play scene</value></data>
+  <data name="Adaptation_ClipFailed" xml:space="preserve"><value>Could not prepare the short preview. Try again.</value></data>
   <data name="Adaptation_Heading" xml:space="preserve"><value>Scene matches</value></data>
   <data name="Adaptation_Kept" xml:space="preserve"><value>Kept</value></data>
   <data name="Adaptation_Rejected" xml:space="preserve"><value>Rejected</value></data>

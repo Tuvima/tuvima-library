@@ -90,14 +90,87 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
               AND (@track IS NULL OR t.id=@track)
             ORDER BY t.line_count DESC,t.id LIMIT 1
             """, new { screen, book, track }, tx);
+        if (row is { Track: null } && track == null && !speech)
+        {
+            // Many rips omit all language tags. Never assume the first unknown track
+            // is English, or infer the spoken language from a subtitle.
+            foreach (var id in db.Query<Guid>("""
+                SELECT id FROM subtitle_index_tracks WHERE asset_id=@screen AND state='Indexed'
+                    AND lower(coalesce(language,'')) IN ('','unknown','und') AND line_count>=20
+                ORDER BY line_count DESC,id LIMIT 8
+                """, new { screen }, tx))
+            {
+                var sample = db.Query<string>("SELECT text FROM subtitle_lines WHERE track_id=@id ORDER BY line_index LIMIT 80",
+                    new { id }, tx);
+                if (LooksEnglish(sample))
+                {
+                    return Resolve(db, tx, screen, book, id, false);
+                }
+            }
+        }
         if (row == null || !row.BookPath.EndsWith(".epub", StringComparison.OrdinalIgnoreCase) ||
             (row.Track == null && !speech))
         {
             return null;
         }
-        var revision = JsonSerializer.Serialize(new { Version = 1, row.ScreenHash, row.BookHash, row.Track, row.Stamp, speech });
-        return new(screen, book, row.Track, row.ScreenPath, row.BookPath,
-            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(revision))), speech);
+        string Revision(int version)
+        {
+            var json = JsonSerializer.Serialize(new { Version = version, row.ScreenHash, row.BookHash, row.Track, row.Stamp, speech });
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
+        }
+        // An existing decision references an immutable candidate by revision and index.
+        // Pin reviewed lists rather than silently moving someone's approved position.
+        var previous = Revision(1);
+        var reviewed = db.ExecuteScalar<int>("""
+            SELECT EXISTS(SELECT 1 FROM adaptation_reviews
+                WHERE screen_id=@screen AND book_id=@book AND revision=@previous)
+            """, new { screen, book, previous }, tx) != 0;
+        return new(screen, book, row.Track, row.ScreenPath, row.BookPath, reviewed ? previous : Revision(2), speech);
+    }
+
+    internal static bool LooksEnglish(IEnumerable<string> sample)
+    {
+        var words = string.Join(" ", sample).ToLowerInvariant().Split(
+            [' ', '\n', '\r', '.', ',', '!', '?', ':', '-', '"'], StringSplitOptions.RemoveEmptyEntries);
+        var markers = words.Where(w => w is "the" or "you" or "your" or "this" or "that" or "they" or "with"
+            or "are" or "and" or "what" or "for" or "have" or "was" or "she" or "but" or "from" or "who").ToArray();
+        return words.Length >= 60 && markers.Distinct().Count() >= 7 && markers.Length * 12 >= words.Length;
+    }
+
+    // Only accessible, current comparisons of this exact book edition may contribute
+    // evidence. Never read another profile's decisions or count alternate tracks twice.
+    public IReadOnlyList<AdaptationCandidate[]> OtherScreens(Guid screen, Guid book,
+        IReadOnlySet<Guid> allowed, CancellationToken ct)
+    {
+        using var db = database.CreateConnection();
+        var ids = db.Query<Guid>("SELECT DISTINCT screen_id FROM adaptation_alignments WHERE book_id=@book AND screen_id<>@screen ORDER BY screen_id",
+            new { screen, book });
+        var result = new List<AdaptationCandidate[]>();
+        foreach (var id in ids.Where(allowed.Contains).Take(256))
+        {
+            ct.ThrowIfCancellationRequested();
+            foreach (var speech in new[] { false, true })
+            {
+                var source = Resolve(db, null, id, book, null, speech);
+                if (source == null)
+                {
+                    continue;
+                }
+
+                var json = db.QuerySingleOrDefault<string>("""
+                    SELECT positions FROM adaptation_alignments
+                    WHERE screen_id=@id AND book_id=@book AND revision=@Revision
+                    """, new { id, book, source.Revision });
+                if (json == null)
+                {
+                    continue;
+                }
+
+                result.Add(JsonSerializer.Deserialize<AdaptationCandidate[]>(json)!);
+                break;
+            }
+        }
+        return result;
     }
 
     private static bool Current(IDbConnection db, IDbTransaction? tx, AdaptationSource source) =>

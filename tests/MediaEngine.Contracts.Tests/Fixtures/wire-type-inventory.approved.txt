@@ -3,7 +3,7 @@
 # Compatibility is enforced separately by wire-compatibility.approved.txt.
 # Serializer: System.Text.Json JsonSerializerDefaults.Web; DefaultIgnoreCondition=Never
 # Regenerate intentionally with TUVIMA_UPDATE_WIRE_SNAPSHOT=1.
-# scopes: contracts=1806; api=0; web-client=56
+# scopes: contracts=1807; api=0; web-client=56
 
 [contracts] MediaEngine.Contracts.Activity.ActivityEntryResponse
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -10043,6 +10043,9 @@
   Score: System.Double | json=score | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Decision: MediaEngine.Contracts.Playback.AlignmentDecision | json=decision | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Corrected: System.Boolean | json=corrected | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  Assessment: MediaEngine.Contracts.Playback.SceneAssessment | json=assessment | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  OtherScreens: System.Int32 | json=otherScreens | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  ContextAdjusted: System.Boolean | json=contextAdjusted | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Playback.AdaptationRequest
   kind=class | converter=default | number-handling=default | unmapped=default
@@ -11633,6 +11636,14 @@
   SubtitleLanguage: System.String | json=subtitle_language | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Style: MediaEngine.Contracts.Playback.SubtitleStyleDto | json=style | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   sample={"audio_language":"sample","subtitle_language":"sample","style":null}
+
+[contracts] MediaEngine.Contracts.Playback.SceneAssessment
+  kind=enum | converter=default | number-handling=default | unmapped=default
+  enum CheckContext=0 | json=0
+  enum LikelyEvent=1 | json=1
+  enum PossibleReference=2 | json=2
+  enum RepeatedPassage=3 | json=3
+  enum WeakEvidence=4 | json=4
 
 [contracts] MediaEngine.Contracts.Playback.ScrubPreviewIndexDto
   kind=class | converter=default | number-handling=default | unmapped=default

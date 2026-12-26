@@ -230,6 +230,7 @@ GET	/api/v1/playback/{assetId:guid}/manifest	dashboard,apps
 GET	/api/v1/playback/{assetId:guid}/offline/{variantId:guid}	apps
 POST	/api/v1/player/adaptations/{assetId:guid}	dashboard,tool
 POST	/api/v1/player/adaptations/{assetId:guid}/books	dashboard
+POST	/api/v1/player/adaptations/{assetId:guid}/clip	dashboard
 POST	/api/v1/player/adaptations/{assetId:guid}/passage	dashboard
 PUT	/api/v1/player/adaptations/{assetId:guid}/review	dashboard,tool
 DELETE	/api/v1/player/audiobooks/bookmarks/{bookmarkId:guid}	dashboard,apps

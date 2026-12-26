@@ -36,6 +36,12 @@ public sealed class EditorAdaptationReviewTests : AsyncBunitContext
                 Assert.Equal(new AdaptationRequest(profile, book), args![1]);
                 return Task.FromResult<AdaptationResult?>(new(screen, book, null, "revision", false, 3, [scene]));
             });
+            stub.SetHandler(nameof(IEngineApiClient.PreviewSceneAsync), args =>
+            {
+                Assert.Equal(screen, args![0]);
+                Assert.Equal(new PassageRequest(new(profile, book), "revision", 0), args[1]);
+                return Task.FromResult<byte[]?>(null);
+            });
             stub.SetHandler(nameof(IEngineApiClient.PreviewAdaptationAsync), args =>
             {
                 var request = Assert.IsType<PassageRequest>(args![1]);
@@ -62,6 +68,10 @@ public sealed class EditorAdaptationReviewTests : AsyncBunitContext
         Click("Rescue");
         Assert.Contains("00:02:04", cut.Markup);
         Assert.Contains("A storm", cut.Markup);
+        Assert.True(cut.Find("video").HasAttribute("playsinline"));
+        Click("Play scene");
+        Assert.Contains("Could not prepare", cut.Markup);
+        Assert.Null(sent);
         Click("Later passage");
         Assert.Contains("A harbour", cut.Markup);
         Assert.Null(sent);

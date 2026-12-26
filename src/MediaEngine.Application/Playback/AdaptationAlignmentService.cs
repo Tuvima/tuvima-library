@@ -89,7 +89,72 @@ public sealed class LocalAdaptationSpeech(
 public sealed class AdaptationAlignmentService(
     AdaptationRepository store, ISubtitleIndexRepository subtitles, IAdaptationSpeech speech)
 {
+    // Separate from long speech jobs. The caller cannot supply a file, time, duration or encoder arguments.
+    private readonly SemaphoreSlim _clips = new(1, 1);
+
+    public async Task<byte[]?> ClipAsync(Guid screen, PassageRequest request, IFFmpegService ffmpeg, CancellationToken ct)
+    {
+        var pair = request.Pair;
+        var source = store.Resolve(screen, pair.BookAssetId, pair.SubtitleTrackId, pair.UseSpeech);
+        if (source == null || source.Revision != request.Revision)
+        {
+            return null;
+        }
+
+        var scene = store.Read(source, pair.ProfileId)?.Candidates.FirstOrDefault(c => c.Index == request.Index);
+        if (scene == null || !await _clips.WaitAsync(0, ct).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        var path = Path.Combine(Path.GetTempPath(), $"tuvima-review-{Guid.NewGuid():N}.mp4");
+        try
+        {
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(TimeSpan.FromSeconds(30));
+            var probe = await ffmpeg.ProbeAsync(source.ScreenPath, deadline.Token).ConfigureAwait(false);
+            if (probe == null || scene.Screen.Start >= probe.Duration.TotalMilliseconds)
+            {
+                return null;
+            }
+
+            var audio = LocalAdaptationSpeech.SelectAudio(probe.AudioStreams);
+            var start = Math.Max(0, scene.Screen.Start - 6000) / 1000d;
+            var result = await ffmpeg.RunBackgroundAsync(new[]
+            {
+                "-nostdin", "-v", "error", "-ss", start.ToString("F3", CultureInfo.InvariantCulture),
+                "-threads", "2", "-i", source.ScreenPath, "-t", "16", "-map", "0:V:0",
+                "-map", $"0:a:{audio?.Index ?? 0}?", "-map_metadata", "-1", "-map_chapters", "-1",
+                "-vf", "scale=640:360:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
+                "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-threads", "2",
+                "-crf", "23", "-maxrate", "1200k", "-bufsize", "1200k", "-c:a", "aac", "-ac", "2",
+                "-b:a", "96k", "-movflags", "+faststart", "-n", path
+            }, deadline.Token).ConfigureAwait(false);
+            if (result.ExitCode != 0 || new FileInfo(path).Length is <= 0 or > 4_000_000 ||
+                source != store.Resolve(screen, pair.BookAssetId, source.Track, pair.UseSpeech))
+            {
+                return null;
+            }
+
+            return await File.ReadAllBytesAsync(path, deadline.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return null; }
+        finally
+        {
+            try { File.Delete(path); }
+            finally { _clips.Release(); }
+        }
+    }
+
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public AdaptationResult Assess(AdaptationResult result, IReadOnlySet<Guid> allowed, CancellationToken ct) =>
+        result with
+        {
+            Candidates = SceneEvents.Assess(result.Candidates,
+            store.OtherScreens(result.ScreenAssetId, result.BookAssetId, allowed, ct))
+        };
 
     public async Task<PassagePreview?> PreviewAsync(Guid screen, PassageRequest request, CancellationToken ct)
     {

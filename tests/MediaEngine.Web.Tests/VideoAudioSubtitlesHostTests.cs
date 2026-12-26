@@ -276,6 +276,7 @@ public sealed class VideoAudioSubtitlesHostTests : AsyncBunitContext
     public async Task AJumpPastThePreparedPart_AsksTheEngineForAStreamStartedAtThatSecond_AndKeepsFilmTime()
     {
         var asset = Guid.NewGuid();
+        var delayed = new TaskCompletionSource<PlaybackManifestDto?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var asked = new List<double?>();
         var playback = Arrange(UserPlaybackSettingsDto.CreateDefaults(Guid.NewGuid()), asset, id => Direct(id) with
         {
@@ -289,6 +290,11 @@ public sealed class VideoAudioSubtitlesHostTests : AsyncBunitContext
         {
             var start = (double?)args![7];
             asked.Add(start);
+            if (start == 4000)
+            {
+                return delayed.Task;
+            }
+
             return Task.FromResult<PlaybackManifestDto?>(Direct(asset) with
             {
                 RecommendedDelivery = PlaybackDeliveryModes.Hls,
@@ -306,9 +312,17 @@ public sealed class VideoAudioSubtitlesHostTests : AsyncBunitContext
 
         Assert.True(restarted);
         Assert.Equal([6000d], asked);
+        Assert.Equal(6000, playback.CurrentTimeSeconds, 3);
         Assert.Equal(6000, playback.CurrentItem!.InitialPositionSeconds!.Value, 3);
         Assert.Equal(6000, playback.CurrentItem.Manifest!.StreamStartSeconds);
         Assert.Equal(6700, playback.CurrentItem.Manifest.DurationSeconds);
+        var older = playback.RestartVideoAtAsync(4000);
+        Assert.False(older.IsCompleted);
+        Assert.True(await playback.RestartVideoAtAsync(210));
+        delayed.SetResult(playback.CurrentItem.Manifest with { StreamStartSeconds = 4000 });
+        Assert.False(await older);
+        Assert.Equal(210, playback.CurrentTimeSeconds, 3);
+        Assert.Equal(210, playback.CurrentItem.Manifest!.StreamStartSeconds);
     }
 
     [Fact]

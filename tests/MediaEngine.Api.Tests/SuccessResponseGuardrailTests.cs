@@ -74,6 +74,7 @@ public sealed partial class SuccessResponseGuardrailTests
         "SetCollectionPinned",
         "RetryMediaOperation",
         "StartAiModelDownload",
+        "PreviewAdaptationScene", // Bounded video/mp4 bytes for inline review.
         "StreamAsset",
         // A film's Mobile or High version is an mp4 file read with byte ranges, like the film itself, not JSON.
         "StreamFilmVersion",

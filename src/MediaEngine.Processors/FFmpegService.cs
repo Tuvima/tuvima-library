@@ -557,6 +557,12 @@ public sealed class FFmpegService : IFFmpegService
             UseShellExecute = false,
             CreateNoWindow = true,
         };
+        // FFmpeg may resolve a relative fMP4 init name against its process directory
+        // on Windows. Isolate each audio/video rendition without exposing an absolute URI.
+        if (arguments.Contains("-hls_fmp4_init_filename") && Path.IsPathFullyQualified(arguments[^1]))
+        {
+            psi.WorkingDirectory = Path.GetDirectoryName(arguments[^1])!;
+        }
         foreach (var argument in arguments)
         {
             psi.ArgumentList.Add(argument);

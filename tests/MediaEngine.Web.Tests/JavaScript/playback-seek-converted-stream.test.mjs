@@ -38,6 +38,17 @@ test("A seek past what is ready is refused so the Engine can start the stream th
     assert.equal(element.currentTime, 0);
 });
 
+test("A copied picture cannot seek ahead of the selected sound track", () => {
+    const { element, seek } = player({ offset: 300, ready: 1200, live: false });
+    element._tuvimaHls.audioTracks = [{ details: { live: false } }, { details: { live: true, totalduration: 60 } }];
+    element._tuvimaHls.audioTrack = 1;
+    assert.equal(seek(350), true);
+    assert.equal(seek(700), false);
+    assert.equal(element.currentTime, 50);
+    element._tuvimaHls.audioTrack = 0;
+    assert.equal(seek(700), true);
+});
+
 test("A seek before the second a stream started at is refused", () => {
     const { seek } = player({ offset: 6000, ready: 120 });
     assert.equal(seek(100), false);
