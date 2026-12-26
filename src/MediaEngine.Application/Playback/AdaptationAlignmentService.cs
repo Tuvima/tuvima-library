@@ -9,12 +9,6 @@ using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Application.Playback;
 
-public interface IAdaptationSpeech
-{
-    bool CanStart { get; }
-    Task<IReadOnlyList<SubtitleLine>> ReadAsync(string path, CancellationToken ct);
-}
-
 /// <summary>Only called on an explicit administrator speech request. No download or remote fallback.</summary>
 public sealed class LocalAdaptationSpeech(
     AiSettings settings, ReadingSyncService sync, ResourceMonitorService monitor, AdaptiveHlsService hls,
