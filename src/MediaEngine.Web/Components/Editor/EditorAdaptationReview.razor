@@ -20,7 +20,9 @@
             {
                 <p>@T("Adaptation_Intro")</p>
                 <div class="line search">
-                    <AppTextField Label="@T("Adaptation_Book")" @bind-Value="_query" MaxLength="100" autocomplete="off" />
+                    <div class="search-input">
+                        <AppTextField Label="@T("Adaptation_Book")" @bind-Value="_query" MaxLength="100" autocomplete="off" />
+                    </div>
                     <AppButton Disabled="@(_busy || _query.Trim().Length < 2)" OnClick="Find">@T("Adaptation_Find")</AppButton>
                 </div>
                 <AppCheckbox Label="@T("Adaptation_Speech")" @bind-Value="_speech" Disabled="_busy" />
@@ -79,7 +81,9 @@
                     </div>
                 </div>
                 <div class="line search">
-                    <AppTextField Label="@T("Adaptation_Search")" @bind-Value="_term" MaxLength="100" autocomplete="off" />
+                    <div class="search-input">
+                        <AppTextField Label="@T("Adaptation_Search")" @bind-Value="_term" MaxLength="100" autocomplete="off" />
+                    </div>
                     <AppButton ButtonStyle="AppButtonStyle.Outlined" Disabled="@(_busy || _term.Trim().Length < 2)" OnClick="@(() => Browse(null, _term))">@T("Adaptation_Locate")</AppButton>
                     @if (Adjusted)
                     {

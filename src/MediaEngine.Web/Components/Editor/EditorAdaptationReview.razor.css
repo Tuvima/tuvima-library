@@ -51,7 +51,7 @@ small {
     }
 }
 
-.search ::deep .app-field {
+.search-input {
     flex: 1 1 14rem;
     min-width: 0;
 }
