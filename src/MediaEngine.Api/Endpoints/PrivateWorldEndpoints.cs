@@ -2,6 +2,7 @@ using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Application.Playback;
+using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Playback;
@@ -9,10 +10,18 @@ using MediaEngine.Domain.Authorization;
 
 namespace MediaEngine.Api.Endpoints;
 
-internal static class PrivateWorldEndpoints
+internal static partial class PrivateWorldEndpoints
 {
     public static void MapPrivateWorldEndpoints(this IEndpointRouteBuilder app)
     {
+        app.MapGet("/api/v1/me/guides/{collection:guid}", (Guid collection, HttpContext http, CancellationToken ct) =>
+            SettingsAsync(collection, null, http, ct))
+            .AddEndpointFilter(new PersonalUiSettingsFilter()).RequireClientScope(ClientApiScopes.LibraryRead)
+            .WithName("ReadPersonalGuide").Produces<GuideSettings>();
+        app.MapPost("/api/v1/me/guides/{collection:guid}", (Guid collection, GuideUpdate update, HttpContext http, CancellationToken ct) =>
+            SettingsAsync(collection, update, http, ct))
+            .AddEndpointFilter(new PersonalUiSettingsFilter()).RequireClientScope(ClientApiScopes.ProgressWrite)
+            .WithName("UpdatePersonalGuide").Produces<GuideSettings>();
         var group = app.MapGroup("/api/v1/me/worlds").WithTags("Private Worlds")
             .AddEndpointFilter(new PersonalUiSettingsFilter()).RequireEffectiveAdministrator();
         app.MapGet("/api/v1/me/lens", BrowseAsync)
@@ -105,6 +114,18 @@ internal static class PrivateWorldEndpoints
         var service = ActivatorUtilities.CreateInstance<PrivateWorldService>(services);
         var result = await service.LensAsync(asset, place, Access,
             () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct), ct);
+        if (result is { Work: var work } && work != Guid.Empty)
+        {
+            // Only performer names from this authorized title, never roles from later episodes.
+            var credits = await services.GetRequiredService<IPersonCreditReadService>().BuildForWorkAsync(work, ct);
+            result = result with
+            {
+                Guides = await service.GuidesAsync(request.Profile, work, id => MembersAsync(services, request.Profile, id, ct), ct),
+                Cast = credits.Select(x => x.Name.Trim()).Where(x => x.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToArray()
+            };
+        }
+
         if (result == null || await Current() is not { } live || live.Seconds < place.Seconds ||
             place.Percent != null && (live.Percent == null || live.Percent < place.Percent))
         {
@@ -128,7 +149,10 @@ internal static class PrivateWorldEndpoints
         }
         var result = await service.LensAsync(asset, request, Access,
             () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct), ct);
-        return result == null ? ApiErrors.NotFound("Title unavailable.") : Results.Ok(result);
+        return result == null ? ApiErrors.NotFound("Title unavailable.") : Results.Ok(result with
+        {
+            Guides = await service.GuidesAsync(request.Profile, result.Work, id => MembersAsync(services, request.Profile, id, ct), ct)
+        });
     }
 
     private static async Task<IResult> CopyAsync(Guid asset, LensCopy copy, HttpContext http, CancellationToken ct)

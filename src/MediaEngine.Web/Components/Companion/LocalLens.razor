@@ -28,6 +28,19 @@
                     </div>
                     <small>@L[view.Mode switch { SpoilerLevels.Strict => "Lens_Strict", SpoilerLevels.Everything => "Lens_Unrestricted", _ => "Lens_Balanced" }]</small>
                     @if (Percent == null && view.Mode != SpoilerLevels.Everything) { <p>@L["Lens_Unknown"]</p> }
+                    @if (view.Guides is { Length: > 0 } guides)
+                    {
+                        <AppSelect Label="@L["Lens_Guides"].Value" Options="GuideOptions(guides)" @bind-Value="_guide" />
+                        @foreach (var link in guides.Where(x => x.Collection.ToString() == _guide))
+                        {
+                            <article>
+                                <strong>@L["Lens_Reason"]</strong>
+                                <p>@link.Note</p>
+                                <PrivateWorldPanel @key="link.Target" TitleId="link.Target" Caption="@link.Title" />
+                            </article>
+                        }
+                        @if (_guide != null) { <AppButton Label="@L["Lens_Return"].Value" OnClick="@(() => _guide = null)" /> }
+                    }
                     @if (_mode == "World")
                     {
                         <WorldExplore Links="view.Links" />
@@ -126,6 +139,9 @@
     private IEngineApiClient Api => Services.GetRequiredService<IEngineApiClient>();
     private LensView? _view;
     private LensRequest? _last;
+    private string? _guide;
+    private IReadOnlyList<AppSelectOption> GuideOptions(PersonalGuide[] guides) =>
+        [new("", L["Lens_TitleOnly"]), ..guides.DistinctBy(x => x.Collection).Select(x => new AppSelectOption(x.Collection.ToString(), x.Name))];
     private string[] _cast = [];
     private Guid _asset;
     private bool _open, _loading;
@@ -187,6 +203,7 @@
                 await Api.GetCompanionContextAsync(view.Work, positionSeconds: request.Seconds, profileId: Profile);
             if (generation != _generation) return;
             if (_view?.Mode != view?.Mode) view = view == null ? null : view with { Detail = null };
+            if (view?.Guides?.Any(x => x.Collection.ToString() == _guide) != true) _guide = null;
             _view = view;
             _cast = context?.SpoilerLevel == view?.Mode && context != null ? context.Cast.Take(6).ToArray() : [];
         }
@@ -216,6 +233,7 @@
     private void Close()
     {
         _generation++;
+        _guide = null;
         _life?.Cancel();
         _life?.Dispose();
         _life = null;

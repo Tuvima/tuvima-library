@@ -102,6 +102,8 @@ GET	/api/v1/me/ai/	dashboard
 POST	/api/v1/me/ai/	dashboard
 GET	/api/v1/me/ai/companion	dashboard
 GET	/api/v1/me/lens	dashboard
+GET	/api/v1/me/guides/{collection:guid}	dashboard
+POST	/api/v1/me/guides/{collection:guid}	dashboard
 POST	/api/v1/me/lens/{asset:guid}/copy	dashboard
 POST	/api/v1/me/lens/{asset:guid}	dashboard
 POST	/api/v1/me/worlds/{asset:guid}/transfer	dashboard

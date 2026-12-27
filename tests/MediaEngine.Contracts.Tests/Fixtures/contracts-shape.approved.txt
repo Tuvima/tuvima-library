@@ -2856,6 +2856,20 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ExtraViewItemDto
   MimeType: System.String | nullability=not-null | accessors=get,init
   IsMissing: System.Boolean | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.GuideChoice
+  Source: System.Guid | nullability=not-null | accessors=get,init
+  Target: System.Guid | nullability=not-null | accessors=get,init
+  Note: System.String | nullability=not-null | accessors=get,init
+  Current: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.GuideSettings
+  Enabled: System.Boolean | nullability=not-null | accessors=get,init
+  Choices: MediaEngine.Contracts.Details.GuideChoice[] | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.GuideUpdate
+  Enabled: System.Boolean | nullability=not-null | accessors=get,init
+  Change: MediaEngine.Contracts.Details.GuideChoice | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.HeroArtworkMode
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.HeroArtworkViewModel
@@ -2902,6 +2916,8 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensView
   Detail: MediaEngine.Contracts.Details.WorldLink | nullability=nullable | accessors=get,init
   Marks: MediaEngine.Contracts.Details.LensMark[] | nullability=nullable | accessors=get,init
   Work: System.Guid | nullability=not-null | accessors=get,init
+  Cast: System.String[] | nullability=nullable | accessors=get,init
+  Guides: MediaEngine.Contracts.Details.PersonalGuide[] | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LibraryProgressState
 
@@ -3034,6 +3050,14 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.PersonRelatedLink
   Subtitle: System.String | nullability=nullable | accessors=get,init
   ImageUrl: System.String | nullability=nullable | accessors=get,init
   Route: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.PersonalGuide
+  Collection: System.Guid | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Source: System.Guid | nullability=not-null | accessors=get,init
+  Target: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Note: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.PortableWorldFact
   Name: System.String | nullability=not-null | accessors=get,init
@@ -3496,6 +3520,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldSource
   Label: System.String | nullability=not-null | accessors=get,init
   Visible: System.Boolean | nullability=not-null | accessors=get,init
   CopyKey: System.String | nullability=nullable | accessors=get,init
+  Work: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldTransfer
   Version: System.String | nullability=not-null | accessors=get,init

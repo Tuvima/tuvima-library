@@ -31,6 +31,7 @@ internal static class WorkPersonalStateMerge
         "music_play_stats",
         "player_device_states",
         "player_queue_items",
+        "profile_collection_guides",
         "profile_show_playback_choices",
         "profile_work_preferences",
         "private_world_changes",
@@ -157,6 +158,10 @@ internal static class WorkPersonalStateMerge
         // Hand-picked collections that held the title now hold the target, once.
         connection.Execute(
             """
+            -- Carry both directions. Keep an existing recommendation on collision and drop self-links.
+            UPDATE OR IGNORE profile_collection_guides SET source_work_id = @target WHERE source_work_id = @source;
+            UPDATE OR IGNORE profile_collection_guides SET target_work_id = @target WHERE target_work_id = @source;
+            DELETE FROM profile_collection_guides WHERE source_work_id = @source OR target_work_id = @source;
             DELETE FROM collection_items
             WHERE work_id = @source AND collection_id IN (SELECT collection_id FROM collection_items WHERE work_id = @target);
             UPDATE collection_items SET work_id = @target WHERE work_id = @source;

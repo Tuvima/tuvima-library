@@ -128,7 +128,7 @@ internal sealed partial class PrivateWorldService
 
         // A one-off reveal never joins the graph or changes its paths, names, or pictures.
         var hidden = Active(personal).Concat(household).Where(x => x.Relation != "Merge" &&
-            x.Reveal.HasValue && !(position >= x.Reveal)).ToArray();
+            x.Reveal.HasValue && !(position >= x.Reveal)).OrderBy(x => x.Reveal).ThenBy(x => x.Operation).Take(1).ToArray();
         var selected = hidden.FirstOrDefault(x => x.Operation == request.Reveal);
         var detail = selected == null ? null :
             selected.Relation == "Article" ? new WorldLink(selected.Operation, selected.Character!.Value,

@@ -76,7 +76,7 @@ internal sealed partial class PrivateWorldService(IDatabaseConnection database,
     }
 
     private static MediaEngine.Contracts.Details.WorldSource Source(WorldFile file, bool visible) =>
-        new(file.Asset, file.Label, visible);
+        new(file.Asset, file.Label, visible, Work: file.Work);
 
     internal static readonly Dictionary<string, EntryClass> Types = WorldVocabulary.Sample.Current.ToDictionary(x => x.Type!);
 

@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0136 household_worlds).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0137 profile_collection_guides).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -2610,6 +2610,17 @@ CREATE TABLE profile_admin_unlocks (
     method TEXT NOT NULL,
     granted_at TEXT NOT NULL,
     expires_at TEXT
+);
+
+CREATE TABLE profile_collection_guides (
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    collection_id BLOB NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    source_work_id BLOB NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+    target_work_id BLOB NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+    note TEXT NOT NULL CHECK(length(note) BETWEEN 1 AND 500),
+    enabled INTEGER NOT NULL CHECK(enabled IN (0, 1)),
+    CHECK(source_work_id <> target_work_id),
+    PRIMARY KEY(profile_id, collection_id, source_work_id, target_work_id)
 );
 
 CREATE TABLE profile_credentials (

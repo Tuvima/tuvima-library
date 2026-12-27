@@ -374,6 +374,21 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
     }
 
     [Fact]
+    public async Task WorldsShelfGroupsCopiesAndSearchesBeyondThePreview()
+    {
+        _world = new("1", null, [], Sources: [
+            new(Guid.NewGuid(), "A", true), new(Guid.NewGuid(), "B", true), new(Guid.NewGuid(), "C", true),
+            new(Guid.NewGuid(), "Leviathan Wakes", true, Work: MovieId),
+            new(Guid.NewGuid(), "Leviathan Wakes", true, Work: MovieId)]);
+        var shelf = Render<PrivateWorldShelf>();
+        Assert.Equal(3, shelf.FindComponents<PrivateWorldPanel>().Count(x => !x.Instance.Author));
+        shelf.FindAll("button").Single(x => x.TextContent.Trim() == "See all").Click();
+        var search = shelf.FindComponent<AppTextField>();
+        await shelf.InvokeAsync(() => search.Instance.ValueChanged.InvokeAsync("wakes"));
+        Assert.Equal(MovieId, Assert.Single(shelf.FindComponents<PrivateWorldPanel>(), x => !x.Instance.Author).Instance.TitleId);
+    }
+
+    [Fact]
     public async Task CollectionMemberOpensItsWorldAndFindsHoldenByAlias()
     {
         var person = Guid.NewGuid();
