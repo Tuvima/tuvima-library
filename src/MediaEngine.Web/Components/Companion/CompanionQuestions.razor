@@ -25,6 +25,16 @@
         else if (_answer is {} answer)
         {
             <p>@Message(answer)</p>
+            @if (answer.WorldPreview is { } preview)
+            {
+                <details>
+                    <summary>@L["Cq_ReviewWorld", preview.Connection, preview.Model]</summary>
+                    <p>@L["Cq_LocalModel"]</p>
+                    <p>@preview.Question</p>
+                    <ul>@foreach(var fact in preview.Facts){<li>@fact</li>}</ul>
+                    <AppButton Label="@L["Cq_SendOnce"].Value" OnClick="@(()=>Ask(preview.Question,preview.Approval))" />
+                </details>
+            }
             @if (answer.Choices is { Count: > 0 } names)
             {
                 <p>@string.Join(", ", names)</p>
@@ -54,6 +64,7 @@
     private Task Submit() => _busy || string.IsNullOrWhiteSpace(_text) ? Task.CompletedTask : Ask(_text.Trim());
     private string Message(CompanionAnswer answer) => answer.Kind switch
     {
+        "World" => $"{answer.Subject} · {answer.Source}",
         "credit" => L["Cq_Role",answer.Performer!,answer.Subject!],
         "actor" => L["Cq_Actor",answer.Subject!],
         "character" => L["Cq_Character",answer.Subject!],
@@ -64,7 +75,7 @@
         "cast" => L["Cq_Credits"],
         _ => L["Cq_Missing"]
     };
-    private async Task Ask(string question)
+    private async Task Ask(string question, Guid? approval = null)
     {
         Clear();
         using var request = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -72,10 +83,17 @@
         _busy=true;
         try
         {
-            var answer=await Api.LookupCompanionAsync(new(ProfileId,Context.WorkId,question),request.Token);
+            var answer=await Api.LookupCompanionAsync(new(ProfileId,Context.WorkId,question) { WorldApproval = approval },request.Token);
             if (_pending==request && !request.IsCancellationRequested && answer?.WorkId==Context.WorkId)
             {
                 _answer=answer;
+                if (answer.WorldPreview != null || answer.Kind == "World")
+                {
+                    var seconds = answer.WorldPreview == null ? 60 :
+                        Math.Clamp(answer.WorldPreview.Expires - DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 0, 60);
+                    _expiry = new CancellationTokenSource();
+                    _ = ExpireAsync(answer, seconds, _expiry.Token);
+                }
             }
         }
         catch(OperationCanceledException) when(request.IsCancellationRequested) { }
@@ -89,8 +107,28 @@
             }
         }
     }
+    private CancellationTokenSource? _expiry;
+    private async Task ExpireAsync(CompanionAnswer shown, long seconds, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(seconds), token);
+            await InvokeAsync(() =>
+            {
+                if (!token.IsCancellationRequested && ReferenceEquals(shown, _answer))
+                {
+                    _answer = shown.Kind == "World" ? null : shown with { WorldPreview = null };
+                    StateHasChanged();
+                }
+            });
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
     private void Clear()
     {
+        _expiry?.Cancel();
+        _expiry?.Dispose();
+        _expiry=null;
         var pending=_pending;
         _pending=null;
         pending?.Cancel();

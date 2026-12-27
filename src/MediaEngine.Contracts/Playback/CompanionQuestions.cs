@@ -11,4 +11,10 @@ public sealed record CompanionQuestion(Guid ProfileId, Guid WorkId, string Quest
 }
 
 public sealed record CompanionAnswer(Guid WorkId, string Kind, string? Subject = null, string? Performer = null,
-    string? Source = null, IReadOnlyList<string>? Choices = null);
+    string? Source = null, IReadOnlyList<string>? Choices = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CompanionPreview? WorldPreview { get; init; }
+}
+
+public sealed record CompanionPreview(Guid Approval, string Connection, string Model, string Question, string[] Facts, long Expires);

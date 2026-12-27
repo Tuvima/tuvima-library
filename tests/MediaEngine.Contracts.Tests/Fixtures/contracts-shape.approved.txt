@@ -3348,6 +3348,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldDraftView
   Expires: System.Int64? | nullability=nullable | accessors=get,init
   Reason: System.String | nullability=nullable | accessors=get,init
   Statements: System.String[] | nullability=nullable | accessors=get,init
+  LocalAttempts: System.Int32? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldJoin
   Id: System.Guid | nullability=not-null | accessors=get,init
@@ -8882,6 +8883,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CompanionAnswer
   Performer: System.String | nullability=nullable | accessors=get,init
   Source: System.String | nullability=nullable | accessors=get,init
   Choices: System.Collections.Generic.IReadOnlyList<System.String> | nullability=nullable | accessors=get,init
+  WorldPreview: MediaEngine.Contracts.Playback.CompanionPreview | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CompanionCharacterDto
   Qid: System.String | nullability=not-null | accessors=get,init
@@ -8962,6 +8964,14 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CompanionPickerDto
   Choices: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Playback.CompanionPickerChoiceDto> | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CompanionPickerKinds
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CompanionPreview
+  Approval: System.Guid | nullability=not-null | accessors=get,init
+  Connection: System.String | nullability=not-null | accessors=get,init
+  Model: System.String | nullability=not-null | accessors=get,init
+  Question: System.String | nullability=not-null | accessors=get,init
+  Facts: System.String[] | nullability=not-null | accessors=get,init
+  Expires: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.CompanionPreviouslyDto
   WorkId: System.Guid | nullability=not-null | accessors=get,init

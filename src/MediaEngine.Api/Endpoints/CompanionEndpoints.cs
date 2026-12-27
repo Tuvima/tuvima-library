@@ -166,18 +166,28 @@ public static class CompanionEndpoints
             {
                 return ApiErrors.NotFound("The requested title is unavailable.");
             }
-            if (request.WorldApproval == null)
+            var services = http.RequestServices;
+            var device = user.FindFirstValue(TuvimaClaimTypes.DeviceId);
+            var host = services.GetService<WorldRuntimeHost>();
+            var attached = device != null && host?.Attached(request, device) == true;
+            if (request.WorldApproval == null && !attached)
             {
                 return Results.Ok(CompanionLookup.Answer(current, request.Question));
             }
 
-            var services = http.RequestServices;
-            var device = user.FindFirstValue(TuvimaClaimTypes.DeviceId);
-            if (device != null && services.GetService<WorldCompanionRuntime>() is { Enabled: true } runtime)
+            var selected = services.GetService<WorldCompanionRuntime>() ?? (attached ? host!.Questions() : null);
+            if (device != null && selected is { Enabled: true } runtime)
             {
                 var resolver = services.GetRequiredService<IRequestAuthorityResolver>();
                 var permissions = services.GetRequiredService<CompanionPermissions>();
                 var sessions = services.GetRequiredService<ICompanionSessionService>();
+                if (request.WorldApproval == null)
+                {
+                    var local = CompanionLookup.Answer(current, request.Question);
+                    var view = await permissions.ReadAsync(await resolver.ResolveAsync(http, ct), ct);
+                    var session = await sessions.GetSessionAsync(id, device, ct);
+                    return Results.Ok(local with { WorldPreview = host!.Preview(request, device, view, session) });
+                }
                 var answer = await runtime.LookupAsync(request, device,
                     async token => await permissions.ReadAsync(await resolver.ResolveAsync(http, token), token),
                     token => sessions.GetSessionAsync(id, device, token),

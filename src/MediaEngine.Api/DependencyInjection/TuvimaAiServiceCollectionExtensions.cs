@@ -52,6 +52,7 @@ public static class TuvimaAiServiceCollectionExtensions
         services.AddSingleton<HostedAiClient>();
         services.AddSingleton<CloudInference>();
         services.AddSingleton<AiRoutingService>();
+        services.AddSingleton<MediaEngine.Application.Enrichment.WorldDrafts.WorldRuntimeHost>();
         services.AddScoped<CompanionPermissions>();
         services.AddSingleton<ConnectedMoodRunner>();
         services.AddSingleton<ConnectedTasks>();

@@ -28,9 +28,12 @@ internal sealed class WorldVocabulary
         new("valley","places","Valley","Vallée"),
         new("voyage","events","Voyage","Voyage"),
         new("vehicle","objects","Vehicle","Véhicule"),
-        new("watercraft","objects","Watercraft","Embarcation","vehicle"),
+        new("vessel","objects","Vessel","Vaisseau","vehicle"),
+        new("watercraft","objects","Watercraft","Embarcation","vessel"),
+        new("submarine","objects","Submarine","Sous-marin","watercraft",Crewed:true),
+        new("airship","objects","Airship","Dirigeable","vessel",Crewed:true),
         new("sailboat","objects","Sailboat","Voilier","watercraft",Crewed:true),
-        new("spacecraft","objects","Spacecraft","Vaisseau spatial","vehicle",Crewed:true),
+        new("spacecraft","objects","Spacecraft","Vaisseau spatial","vessel",Crewed:true),
         new("starship","objects","Starship","Vaisseau",Successor:"spacecraft"),
         new("container","objects","Container","Contenant"),
         new("figurine","objects","Figurine","Figurine"),
@@ -126,6 +129,9 @@ internal sealed class WorldVocabulary
             yield return key;
         }
     }
+
+    // Keep the reviewed leaf. A parent is a compatibility constraint, not a competing label.
+    public bool IsA(EntryClass value, string required) => Ancestors(value).Contains(required, StringComparer.Ordinal);
 
     public bool CanHaveCrew(EntryClass value) => Ancestors(value).Any(code => _types[code].Crewed);
 }

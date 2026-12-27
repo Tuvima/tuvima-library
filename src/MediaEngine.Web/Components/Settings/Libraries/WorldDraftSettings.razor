@@ -9,9 +9,13 @@
     <h3>@L["DraftWorld_Settings"]</h3>
     @if (_view?.Stage == "Settings")
     {
-        <AppQuietNote>@L["DraftWorld_Only"]</AppQuietNote>
+        @if (_view.LocalAttempts is int count)
+        {
+            <AppQuietNote>@L["DraftWorld_Private"] @L["DraftWorld_Usage",count]</AppQuietNote>
+        }
+        else { <AppQuietNote>@L["DraftWorld_Only"]</AppQuietNote> }
         <AppCheckbox Label="@L["DraftWorld_Allow"].Value" Value="_view.Enabled" Disabled="@(ReadOnly || _busy)" ValueChanged="Enable" />
-        @if (_view.Enabled)
+        @if (_view.Enabled || _view.LocalAttempts != null)
         {
             <AppSelect Label="@L["DraftWorld_Connection"].Value" Options="Choices" Value="@(_view.Connection??"")" Disabled="@(ReadOnly || _busy)" ValueChanged="Choose" />
             var effective = _view.Routes?.FirstOrDefault(x => x.Id == (_view.Connection ?? _view.Default));
@@ -35,13 +39,13 @@
     [Parameter] public bool ReadOnly { get; set; }
     private WorldDraftView? _view;
     private bool _busy;
-    private IReadOnlyList<AppSelectOption> Choices => [new("",L["DraftWorld_Default",_view!.Default??""]), .. (_view.Routes??[]).Select(x=>new AppSelectOption(x.Id,$"{x.Label} · {x.Model}", Disabled: x.Availability is "Check" or "Unsupported"))];
+    private IReadOnlyList<AppSelectOption> Choices => [new("",L["DraftWorld_Default",_view!.Routes?.FirstOrDefault(x=>x.Id==_view.Default)?.Label??L["DraftWorld_Unavailable"].Value]), .. (_view.Routes??[]).Select(x=>new AppSelectOption(x.Id,$"{x.Label} · {x.Model}", Disabled: x.Availability is "Check" or "Unsupported"))];
     protected override async Task OnInitializedAsync()
     {
         if(Guid.TryParse(LibraryId,out var id)) _view=await Api.WorldDraftAsync(id,new("Settings"));
     }
     private Task Enable(bool enabled)=>Save(enabled,_view!.Connection);
-    private Task Choose(string? id)=>Save(true,string.IsNullOrEmpty(id)?null:id);
+    private Task Choose(string? id)=>Save(_view!.Enabled,string.IsNullOrEmpty(id)?null:id);
     private async Task Save(bool enabled,string? route)
     {
         if(ReadOnly||_busy||_view==null)return;
