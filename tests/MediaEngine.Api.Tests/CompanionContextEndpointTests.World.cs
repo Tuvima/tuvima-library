@@ -115,6 +115,9 @@ public sealed partial class CompanionContextEndpointTests
             return;
         }
         Assert.NotNull(preview);
+        using var forged = await _client.PostAsJsonAsync(path, request with { WorldApproval = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.NotFound, forged.StatusCode);
+        Assert.Equal(0, _wire.Posts);
         var confirmed = request with { WorldApproval = preview.Approval };
         if (revoke == "listed")
         {

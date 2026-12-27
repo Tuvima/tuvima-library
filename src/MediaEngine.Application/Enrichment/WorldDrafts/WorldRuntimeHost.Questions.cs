@@ -49,9 +49,28 @@ internal sealed partial class WorldRuntimeHost
         _pending.TryRemove(screen, out _);
     }
 
-    internal bool Attached(CompanionQuestion request, string device) =>
-        _screens.TryGetValue(new(request.ProfileId, device, request.WorkId), out var screen) &&
-        screen.Permit.Trial?.Available == true && Current(screen.Permit);
+    // Select the workflow from the current publication and its pending approval.
+    // Consume repeats the checks and removes the exact approval atomically.
+    internal bool TryResolveLookup(CompanionQuestion request, string device, out WorldCompanionRuntime? confirmation)
+    {
+        confirmation = null;
+        var key = new Screen(request.ProfileId, device, request.WorkId);
+        if (!_screens.TryGetValue(key, out var screen) || screen.Permit.Trial?.Available != true || !Current(screen.Permit))
+        {
+            return false;
+        }
+        if (request.WorldApproval == null)
+        {
+            return true;
+        }
+        if (!_pending.TryGetValue(key, out var item) || item.Token != request.WorldApproval ||
+            item.Grant.Until <= Clock.GetUtcNow() || !ReferenceEquals(screen, item.Source))
+        {
+            return false;
+        }
+        confirmation = Questions();
+        return true;
+    }
 
     internal CompanionPreview? Preview(CompanionQuestion request, string device, CompanionPreferences? preferences,
         CompanionSessionDto session)

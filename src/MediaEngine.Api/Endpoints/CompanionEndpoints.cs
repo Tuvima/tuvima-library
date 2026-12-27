@@ -170,14 +170,7 @@ public static class CompanionEndpoints
             var services = http.RequestServices;
             var device = user.FindFirstValue(TuvimaClaimTypes.DeviceId);
             var host = services.GetService<WorldRuntimeHost>();
-            var attached = device != null && host?.Attached(request, device) == true;
-            if (request.WorldApproval == null && !attached)
-            {
-                return Results.Ok(CompanionLookup.Answer(current, request.Question));
-            }
-
-            var selected = services.GetService<WorldCompanionRuntime>() ?? (attached ? host!.Questions() : null);
-            if (device != null && selected is { Enabled: true } runtime)
+            if (device != null && host != null && host.TryResolveLookup(request, device, out var runtime))
             {
                 var resolver = services.GetRequiredService<IRequestAuthorityResolver>();
                 var permissions = services.GetRequiredService<CompanionPermissions>();
@@ -209,12 +202,12 @@ public static class CompanionEndpoints
                     }
                     return true;
                 }
-                if (request.WorldApproval == null)
+                if (runtime == null)
                 {
-                    var local = CompanionLookup.Answer(current, request.Question);
                     var view = await permissions.ReadAsync(await resolver.ResolveAsync(http, ct), ct);
+                    var local = CompanionLookup.Answer(current, request.Question);
                     Task<CompanionSessionDto> Session(CancellationToken token) => sessions.GetSessionAsync(id, device, token);
-                    return Results.Ok(local with { WorldPreview = await host!.AuthorizedPreviewAsync(request, device, view, Session, Allowed, ct) });
+                    return Results.Ok(local with { WorldPreview = await host.AuthorizedPreviewAsync(request, device, view, Session, Allowed, ct) });
                 }
                 var answer = await runtime.LookupAsync(request, device,
                     async token => await permissions.ReadAsync(await resolver.ResolveAsync(http, token), token),
@@ -224,6 +217,10 @@ public static class CompanionEndpoints
                 {
                     return Results.Ok(new CompanionAnswer(answer.Work, "World", answer.Statement, Source: answer.Citation.Reference));
                 }
+            }
+            else if (request.WorldApproval == null)
+            {
+                return Results.Ok(CompanionLookup.Answer(current, request.Question));
             }
             return ApiErrors.NotFound("World answers are unavailable.");
         })
