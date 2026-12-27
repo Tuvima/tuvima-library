@@ -7,10 +7,42 @@ using MediaEngine.Storage.Playback;
 namespace MediaEngine.Application.Playback;
 
 public sealed class StoryMomentReader(AudiobookBookmarkRepository bookmarks, ReadingSyncRepository cache,
-    IMediaAssetRepository assets)
+    IMediaAssetRepository assets, AdaptationRepository adaptations)
 {
     // Reading a full EPUB is opt-in. Never load multiple books concurrently on small servers.
     private readonly SemaphoreSlim _lookup = new(1, 1);
+
+    private async Task<KeptScenePassage?> RevealAsync(Guid asset, StoryMomentRequest request,
+        IReadOnlySet<Guid> books, CancellationToken ct)
+    {
+        var at = (long)(request.PositionSeconds * 1000);
+        await _lookup.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var match = adaptations.KeptScene(asset, request.ProfileId, books, at, ct);
+            if (match is not { } scene ||
+                adaptations.FindBooks([scene.Source.Book], "", ct).SingleOrDefault() is not { } book)
+            {
+                return null;
+            }
+            var preview = await AdaptationPreview.ReadAsync(scene.Source.BookPath, scene.Book, null, null, ct)
+                .ConfigureAwait(false);
+            if (preview == null || adaptations.KeptScene(asset, request.ProfileId, books, at, ct) != match)
+            {
+                return null;
+            }
+            return new(book.Title, scene.Start, preview.Heading, preview.Text);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException ||
+            ex.GetType().Namespace?.StartsWith("VersOne.Epub", StringComparison.Ordinal) == true)
+        {
+            return null;
+        }
+        finally
+        {
+            _lookup.Release();
+        }
+    }
 
     public async Task<StoryMoments?> ReadAsync(Guid asset, StoryMomentRequest request,
         IReadOnlyList<DisplayWorkRow> allowed, CancellationToken ct)
@@ -18,6 +50,18 @@ public sealed class StoryMomentReader(AudiobookBookmarkRepository bookmarks, Rea
         var files = allowed.ToLookup(r => r.AssetId);
         string? Kind(Guid id, Guid work) => files[id].FirstOrDefault(r => r.WorkId == work) is { } row
             ? MediaTypeClassifier.GetDisplayLabel(row.MediaType) : null;
+        if (request.RevealKeptScene)
+        {
+            if (!files[asset].Any(r => r.WorkId == request.WorkId && MediaTypeClassifier.Classify(r.MediaType)
+                is MediaEngine.Domain.Enums.MediaType.Movies or MediaEngine.Domain.Enums.MediaType.TV))
+            {
+                return null;
+            }
+            var books = allowed.Where(r => MediaTypeClassifier.Classify(r.MediaType) == MediaEngine.Domain.Enums.MediaType.Books)
+                .Select(r => r.AssetId).ToHashSet();
+            var passage = await RevealAsync(asset, request, books, ct).ConfigureAwait(false);
+            return new([], [], null, [], passage);
+        }
         var kind = Kind(asset, request.WorkId);
         if (kind is not ("TV" or "Audiobook"))
         {

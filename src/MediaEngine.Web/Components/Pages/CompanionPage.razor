@@ -7,6 +7,7 @@
 @using MediaEngine.Web.Services.Theming
 @implements IDisposable
 @inject CompanionState Companion
+@inject MediaEngine.Web.Services.Integration.DashboardSessionAccessor Session
 @inject DeviceContextService DeviceContext
 @inject IAppDialogService Dialogs
 @inject ILogger<CompanionPage> Logger
@@ -91,7 +92,7 @@
                     <p class="companion-page__notice" data-note="stopped">@L["CompanionPage_PlaybackStoppedThisIsWhere"]</p>
                 }
 
-                <CompanionScreen Context="context" Viewer="@(_followedStopped || _spoilerBusy || _holding ? null : Companion.ProfileId)" Boundary="_boundary"
+                <CompanionScreen Context="context" CanReview="@(Session.Authority?.EffectiveAdministrator == true)" Viewer="@(_followedStopped || _spoilerBusy || _holding ? null : Companion.ProfileId)" Boundary="_boundary"
                                  Mode="@(_place?.Mode ?? CompanionModes.Manual)"
                                  FollowedAsset="@_source?.Asset" Seconds="@(_place?.WorkId == context.WorkId ? _place?.PositionSeconds : null)"
                                  DeviceLabel="@_place?.DeviceLabel"

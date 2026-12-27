@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Dapper;
 using MediaEngine.AI.Whisper;
 using MediaEngine.Application.Playback;
@@ -36,6 +37,96 @@ public sealed class StoryMomentTests
         Assert.Equal(match, Assert.Single(Search("THE canterbury", a.EndMs)).Passage);
         Assert.Equal([210000L, 180000, 150000, 120000, 90000],
             Search("Canterbury", long.MaxValue).Select(m => m.Passage.Anchor.StartMs));
+    }
+
+    [Theory]
+    [InlineData("Movies")]
+    [InlineData("TV")]
+    public async Task KeptPassageCanOnlyBeRevealedByItsReviewerOnTheCurrentEdition(string kind)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"kept-{Guid.NewGuid():N}");
+        var epub = path + ".epub";
+        string? connectionString = null;
+        try
+        {
+            using (var zip = ZipFile.Open(epub, ZipArchiveMode.Create))
+            {
+                void Add(string name, string text)
+                {
+                    using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                    writer.Write(text);
+                }
+                Add("mimetype", "application/epub+zip");
+                Add("META-INF/container.xml", """
+                    <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                    <rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>
+                    """);
+                Add("book.opf", """
+                    <package version="3.0" xmlns="http://www.idpf.org/2007/opf" unique-identifier="id">
+                    <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>At sea</dc:title>
+                    <dc:identifier id="id">island</dc:identifier><dc:language>en</dc:language></metadata>
+                    <manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/>
+                    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest>
+                    <spine><itemref idref="one"/></spine></package>
+                    """);
+                Add("nav.xhtml", """
+                    <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head>
+                    <body><nav epub:type="toc"><ol><li><a href="one.xhtml">At sea</a></li></ol></nav></body></html>
+                    """);
+                Add("one.xhtml", """
+                    <html xmlns="http://www.w3.org/1999/xhtml"><head><title>At sea</title></head>
+                    <body><p>The crew watched a ship appear in the harbour.</p></body></html>
+                    """);
+            }
+
+            using var database = new DatabaseConnection(path);
+            database.InitializeSchema();
+            using var db = database.CreateConnection();
+            connectionString = db.ConnectionString;
+            var profile = Guid.NewGuid();
+            db.Execute("INSERT INTO profiles(id,display_name,created_at) VALUES(@profile,'A','now')", new { profile });
+            DisplayWorkRow Insert(string type, string file)
+            {
+                var row = new DisplayWorkRow { AssetId = Guid.NewGuid(), EditionId = Guid.NewGuid(), WorkId = Guid.NewGuid(), MediaType = type };
+                db.Execute("""
+                    INSERT INTO works(id,media_type,work_kind,ownership) VALUES(@WorkId,@type,'standalone','Owned');
+                    INSERT INTO editions(id,work_id) VALUES(@EditionId,@WorkId);
+                    INSERT INTO media_assets(id,edition_id,content_hash,file_path_root) VALUES(@AssetId,@EditionId,@file,@file);
+                    INSERT INTO canonical_values(entity_id,key,value,last_scored_at) VALUES(@WorkId,'title','At sea',datetime('now'));
+                    """, new { row.WorkId, row.EditionId, row.AssetId, type, file });
+                return row;
+            }
+
+            var film = Insert(kind, "test.mkv");
+            var book = Insert("Books", epub);
+            var repo = new AdaptationRepository(database);
+            var source = repo.Resolve(film.AssetId, book.AssetId, null, true)!;
+            var position = AdaptationPreview.Find(["At sea The crew watched a ship appear in the harbour."],
+                new(PlacementKind.Passage, 0, 8, 0, 1), "crew", null, default)!.Position;
+            Assert.True(await repo.SaveAsync(source, [new(0, new(PlacementKind.Time, 10000, 12000), position,
+                AlignmentEvidence.Phrase, 9, 8, .5)], default));
+            Assert.True(await repo.ReviewAsync(film.AssetId, new(profile, book.AssetId, source.Revision,
+                0, AlignmentDecision.Keep, 0, UseSpeech: true), default));
+            var service = new StoryMomentReader(new(database), new(database), null!, repo);
+            var request = new StoryMomentRequest(profile, film.WorkId, 10, RevealKeptScene: true);
+            Assert.Null((await service.ReadAsync(film.AssetId, request, [film], default))!.KeptScene);
+            var visible = new[] { film, book };
+            Assert.Null((await service.ReadAsync(film.AssetId, request with { ProfileId = Guid.NewGuid() }, visible, default))!.KeptScene);
+            var result = await service.ReadAsync(film.AssetId, request, visible, default);
+            Assert.Contains("ship appear", result!.KeptScene!.Text);
+            db.Execute("UPDATE media_assets SET content_hash='changed' WHERE id=@id", new { id = book.AssetId });
+            Assert.Null((await service.ReadAsync(film.AssetId, request, visible, default))!.KeptScene);
+        }
+        finally
+        {
+            if (connectionString != null)
+            {
+                using var pool = new Microsoft.Data.Sqlite.SqliteConnection(connectionString);
+                Microsoft.Data.Sqlite.SqliteConnection.ClearPool(pool);
+            }
+            File.Delete(epub);
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -84,7 +175,7 @@ public sealed class StoryMomentTests
             var moment = Add(audio, profile, 24);
             var foreign = Add(audio, second, 21);
             var repo = new AudiobookBookmarkRepository(database);
-            var service = new StoryMomentReader(repo, new ReadingSyncRepository(database), null!);
+            var service = new StoryMomentReader(repo, new ReadingSyncRepository(database), null!, new AdaptationRepository(database));
             Task<bool> Connect(Guid target) => repo.LinkStoryAsync(profile, scene, episode.AssetId, target, audio.AssetId, default);
             async Task<StoryMoment> Read(DisplayWorkRow row, params DisplayWorkRow[] allowed) =>
                 Assert.Single((await service.ReadAsync(row.AssetId, new(profile, row.WorkId, 30), allowed, default))!.Saved);

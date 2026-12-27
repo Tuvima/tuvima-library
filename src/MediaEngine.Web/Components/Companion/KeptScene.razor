@@ -1,0 +1,95 @@
+@namespace MediaEngine.Web.Components.Companion
+@using MediaEngine.Contracts.Playback
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+<section class="companion__section" aria-label="@L["KeptScene_Title"]">
+    <h2 class="companion__section-title">@L["KeptScene_Title"]</h2>
+    <p class="companion__text">@L["KeptScene_Hint"]</p>
+    <AppButton Label="@L[_passage == null ? "KeptScene_Reveal" : "KeptScene_Hide"].Value"
+               ButtonStyle="AppButtonStyle.Outlined" Disabled="_busy" OnClick="Toggle" />
+    @if (_passage is { } passage)
+    {
+        <strong>@passage.Title</strong>
+        @if (!string.IsNullOrWhiteSpace(passage.Heading))
+        {
+            <p class="companion__text">@passage.Heading</p>
+        }
+        <p class="companion__text">@passage.Text</p>
+    }
+    <p role="status">@_message</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid Profile { get; set; }
+    [Parameter, EditorRequired] public Guid Work { get; set; }
+    [Parameter, EditorRequired] public Guid Asset { get; set; }
+    [Parameter, EditorRequired] public double Seconds { get; set; }
+
+    private readonly CancellationTokenSource _life = new();
+    private KeptScenePassage? _passage;
+    private string? _message;
+    private bool _busy;
+    private double _requested;
+
+    protected override void OnParametersSet()
+    {
+        if (Seconds < _requested || Seconds - _requested >= 45 ||
+            (_passage != null && !Near(_passage)))
+        {
+            _passage = null;
+            _message = null;
+        }
+    }
+
+    private bool Near(KeptScenePassage scene) => Seconds * 1000 - scene.StartMs is >= 0 and < 45000;
+
+    private async Task Toggle()
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _message = null;
+        if (_passage != null)
+        {
+            _passage = null;
+            return;
+        }
+        _requested = Seconds;
+        _busy = true;
+        try
+        {
+            var result = await Api.GetStoryMomentsAsync(Asset,
+                new(Profile, Work, _requested, RevealKeptScene: true), _life.Token);
+            if (_life.IsCancellationRequested || Seconds < _requested || Seconds - _requested >= 45)
+            {
+                return;
+            }
+            if (result?.KeptScene is { } passage && Near(passage))
+            {
+                _passage = passage;
+            }
+            else
+            {
+                _message = L[result == null ? "Story_Error" : "KeptScene_Empty"].Value;
+            }
+        }
+        catch (OperationCanceledException) when (_life.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _message = L["Story_Error"].Value;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _life.Cancel();
+        _life.Dispose();
+    }
+}

@@ -75,6 +75,12 @@ While following an owned episode, save a scene and choose **Link an audiobook bo
 
 Labels follow existing bookmark visibility. Links are profile-specific and require continuing access to the referenced files. They stay separate from private World facts, shared canon and Companion answers. The earlier audit below describes the starting point.
 
+### Local adaptation review and Companion
+
+An administrator can open **Edit → Bookmarks → Compare with a book** on a movie or episode. With AI off, the Engine compares indexed subtitles and an owned EPUB. Speech and local action and participant checks are separate opt-ins. Play a scene inline, inspect the text, correct the passage if needed and choose **Keep match**, **Related only** or **Reject**. Only an explicit keep qualifies for Companion. Model clues alone never qualify.
+
+On a phone following the same profile and file, **Compare with the book → Reveal kept passage** shows the most recent unambiguous kept link from the preceding 45 seconds. The excerpt is temporary and may contain spoilers. Playback and reading progress stay untouched. The [comparison guide](../../tools/Compare-Adaptation.md) lists edition, cache and review behavior. This completes the local review-to-phone path. It does not enable scheduled World generation, sharing, rewards or managed distribution.
+
 **Evidence boundary.** “Present” means a checked-in path on the audited commit. “Rehearsed” means an isolated component or fixture without an end-user path. “Missing” means the specified integration was not established by the source and tests reviewed. A page mockup, class name or passing fixture alone does not establish readiness. The separate shared checkout has in-progress Universe identity, artwork, enrichment and read changes. Reconcile these before assigning overlapping work. They were neither modified nor counted as shipped.
 
 | Area | Verified starting point | Missing for M8B |

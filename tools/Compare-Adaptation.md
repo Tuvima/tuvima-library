@@ -47,6 +47,12 @@ Compare the indicated scene with the passage before keeping a link. Screen posit
 
 Choose Pending (0), Keep (1), RelatedOnly (2) or Reject (3). Read again with the same track and speech options for the next version. A stale review returns 409. Replacing the underlying content or reindexing a changed track invalidates the comparison. Library backups omit the rebuildable comparisons and their revision-specific review flags. Saved bookmarks keep their existing backup rules. Reviews never move playback, publish a bookmark, or change another profile.
 
+## On the phone
+
+After **Keep match**, open Companion under the same administrator profile and follow the exact episode or movie. Choose **Reveal kept passage** during the 45 seconds starting at the reviewed cue. This is a one-time spoiler reveal. It never changes playback or reading progress. **Hide passage**, rewinding or moving outside the window clears the excerpt. Companion reads the latest eligible cue from the current default-track comparisons, including the optional speech and local AI modes. A corrected passage replaces the proposed one. Conflicting destinations at the same cue require a decision in the editor. Mark the unwanted one **Related only** or reset it.
+
+This is a private view of review decisions. It does not create a durable bookmark, publish World data or require hosted services. A replaced edition or missing comparison makes the excerpt unavailable.
+
 ## Shared bookmark boundary
 
 A version 1 BookmarkChange carries a BookmarkReference. Identify records by audience, issuing origin and bookmark ID. Apply changes only to the correct recipient's authorized state after authenticating the origin and resolving work and edition references. Retain the newest revision, including a withdrawal. Changing editions requires a separate placement. Coordinates alone never establish identity or authorize delivery.
