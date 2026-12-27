@@ -248,6 +248,21 @@ class TuvimaClient(
         }
     }
 
+    suspend fun beaconDevices(): List<BeaconDevice> {
+        val binding = profileBinding() ?: throw ProfileChangedException()
+        val response = requestJson("GET", "/api/v1/companion/devices")
+        if (binding != profileBinding() || !binding.profileId.equals(response.getString("profileId"), true))
+            throw ProfileChangedException()
+        return BeaconDevice.read(binding, response.getJSONArray("devices"))
+    }
+
+    suspend fun beaconLens(device: BeaconDevice, reveal: String?): JSONObject {
+        if (device.binding != profileBinding()) throw ProfileChangedException()
+        val result = requestJson("POST", "/api/v1/companion/lens/" + java.util.UUID.fromString(device.asset), device.request(reveal))
+        if (device.binding != profileBinding()) throw ProfileChangedException()
+        return result
+    }
+
     suspend fun home(): DisplayPage = parseDisplayPage(requestJson("GET", "/api/v1/display/home"))
 
     suspend fun continuePage(lane: String): DisplayPage =

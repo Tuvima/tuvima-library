@@ -373,6 +373,50 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         Snapshot("map", panel.Markup);
     }
 
+    [Fact]
+    public async Task CollectionMemberOpensItsWorldAndFindsHoldenByAlias()
+    {
+        var person = Guid.NewGuid();
+        var ship = Guid.NewGuid();
+        var article = new WorldArticle(Guid.NewGuid(), "Officer on the Canterbury.", "Jim", "Opening", null, "2026-12-01");
+        var link = new WorldLink(Guid.NewGuid(), person, "James Holden", "Aboard", ship, "Canterbury",
+            "individual", "Opening", "2026-12-01", Reveal: 35, Article: article);
+        _world = new("1", Guid.NewGuid(), [link, link with { From = ship, To = person, Name = "Canterbury",
+            Target = "James Holden", Type = "spacecraft", Forward = false, Article = null }],
+            Sources: [new(Other, "Leviathan Wakes", true, new string('A', 64))]);
+        var collection = Render<MediaEngine.Web.Components.Collections.CollectionWorlds>(p =>
+            p.Add(x => x.Members, new CollectionEditorSeedItem[] { new(MovieId, "Leviathan Wakes") }));
+        var select = collection.FindComponent<AppSelect>();
+        await collection.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync(MovieId.ToString()));
+        var panel = collection.FindComponents<PrivateWorldPanel>().Single(x => x.Instance.Author);
+        void Click(string label) => panel.FindAll("button").Single(b => b.TextContent.Trim() == label).Click();
+        Click("Build world");
+        Assert.Equal(6, panel.FindAll(".world-sections button").Count);
+        var search = panel.FindComponent<WorldExplore>().FindComponent<AppTextField>();
+        await panel.InvokeAsync(() => search.Instance.ValueChanged.InvokeAsync("Jim"));
+        Click("James Holden");
+        Assert.Contains(article.Introduction, panel.Markup, StringComparison.Ordinal);
+        var pick = panel.FindComponent<WorldBiography>().FindComponent<AppSelect>();
+        await panel.InvokeAsync(() => pick.Instance.ValueChanged.InvokeAsync(person.ToString()));
+        Snapshot("biography", panel.Markup);
+        Click("Stories");
+        panel.Find("input[type=checkbox]").Change(true);
+        var href = panel.Find("a[download]").GetAttribute("href")!;
+        var file = System.Text.Json.JsonSerializer.Deserialize<WorldFileExchange>(Convert.FromBase64String(href.Split(',')[1]))!;
+        Assert.Equal(2, file.Format);
+        Assert.Equal(35, Assert.Single(file.Facts).Reveal);
+        Assert.DoesNotContain(person.ToString(), System.Text.Json.JsonSerializer.Serialize(file), StringComparison.Ordinal);
+        Snapshot("story", panel.Markup);
+        Click("Media");
+        Assert.Contains("Leviathan Wakes", panel.Markup, StringComparison.Ordinal);
+        Click("Sources");
+        Assert.Contains("Opening", panel.Markup, StringComparison.Ordinal);
+        Click("Overview");
+        Assert.Contains("Canterbury", panel.Markup, StringComparison.Ordinal);
+        Assert.Empty(_worldWrites);
+        Assert.All(_draftCalls, command => Assert.Equal("Read", command.Action));
+    }
+
     private static void Snapshot(string name, string markup)
     {
         if (Environment.GetEnvironmentVariable("TUVIMA_WORLD_FIXTURES") is { Length: > 0 } folder)

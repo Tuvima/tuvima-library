@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Dapper;
+using MediaEngine.Api.Endpoints;
 using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Contracts.Details;
+using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using MediaEngine.TestSupport;
@@ -22,6 +24,95 @@ public sealed class PrivateWorldTests
         Confirmed: true, Introduction: true);
     private PrivateWorld Save(WorldFile file, WorldChange[] rows, CrewEdit edit, out WorldChange? row) =>
         PrivateWorldService.Prepare(Scope, file, rows, edit, DateTimeOffset.UtcNow, out row);
+
+    [Fact]
+    public void BeaconFollowsOnlyTheSelectedProfileDeviceAndExactCopy()
+    {
+        var asset = Guid.NewGuid();
+        var device = new CompanionLiveDeviceDto { DeviceId = "screen", AssetId = asset, PositionSeconds = 40, DurationSeconds = 200 };
+        var request = new BeaconRequest(_owner, "screen");
+        LensRequest? ReadDevice(params CompanionLiveDeviceDto[] devices) => PrivateWorldEndpoints.LivePosition(
+            new() { ProfileId = _owner, Devices = devices }, asset, request);
+        Assert.Equal(20, ReadDevice(device)!.Percent);
+        Assert.Equal(1, ReadDevice(device with { PositionSeconds = 2 })!.Percent);
+        Assert.Null(ReadDevice(device with { DurationSeconds = null })!.Percent);
+        Assert.Null(ReadDevice(device with { AssetId = Guid.NewGuid() }));
+        Assert.Null(ReadDevice(device with { PlaybackState = "stopped" }));
+        Assert.Null(ReadDevice(device with { DeviceId = "second" }));
+        Assert.Null(ReadDevice(device, device));
+        Assert.Null(ReadDevice());
+        Assert.Null(PrivateWorldEndpoints.LivePosition(new() { ProfileId = Guid.NewGuid(), Devices = [device] }, asset, request));
+    }
+
+    [Fact]
+    public void BiographyIsIndependentReversibleEvidenceAndCannotCreateAGraphNode()
+    {
+        var file = new WorldFile { Work = _work, Edition = Guid.NewGuid(), Position = 100 };
+        var view = Save(file, [], Example(Read(file).Version), out var crew);
+        var id = crew!.Character!.Value;
+        var now = DateTimeOffset.UtcNow;
+        var edit = new WorldArticleEdit(id, "Answers the distress call.", "Jim Holden", "Chapter two", false, 45);
+        WorldChange? Write(WorldArticleEdit input) => PrivateWorldService.WriteArticle(view, [crew], input, now);
+        Assert.Null(Write(edit with { Entry = Guid.NewGuid() }));
+        Assert.Null(Write(edit with { Reference = " " }));
+        Assert.Null(Write(edit with { SafeFromStart = true }));
+        var article = Write(edit)!;
+        var rows = new[] { crew, article };
+        var visible = Read(file, rows);
+        Assert.Equal(2, visible.Links.Length);
+        Assert.Equal("Jim Holden", visible.Links.Single(x => x.From == id).Article?.Aliases);
+        Assert.All(Read(file with { Position = 44 }, rows).Links, x => Assert.Null(x.Article));
+        var reveal = PrivateWorldService.Lens(Scope, file, rows, [], SpoilerLevel.Strict, new(_owner, 10, article.Operation));
+        Assert.Equal(edit.Introduction, reveal.Detail?.Target);
+        Assert.All(reveal.Links, x => Assert.Null(x.Article));
+        Assert.Null(PrivateWorldService.WriteArticle(visible, rows, edit, now));
+        var replacement = PrivateWorldService.WriteArticle(visible, rows, edit with
+        {
+            Replace = article.Operation,
+            Introduction = "A correction."
+        }, now)!;
+        var revised = Read(file, crew, article, replacement);
+        var restored = Save(file, [crew, article, replacement], new(revised.Version, Guid.NewGuid(), Undo: replacement.Operation), out _);
+        Assert.Equal(edit.Introduction, restored.Links.Single(x => x.From == id).Article?.Introduction);
+    }
+
+    [Fact]
+    public void PortablePositionsRejectWrongKindsAndTextExcerpts()
+    {
+        Assert.True(PrivateWorldService.ValidPlacement(new("time", 4.5), "TV"));
+        Assert.True(PrivateWorldService.ValidPlacement(new("page", 14), "Comics"));
+        Assert.True(PrivateWorldService.ValidPlacement(new("text", 0, "epubcfi(/6/14!/4/2/6/1:20)"), "Books"));
+        Assert.False(PrivateWorldService.ValidPlacement(new("text", 0, "epubcfi(/6/14!/4/2/6/1:20[private])"), "Books"));
+        Assert.False(PrivateWorldService.ValidPlacement(new("page", 2.5), "Books"));
+        Assert.False(PrivateWorldService.ValidPlacement(new("time", 10), "Comics"));
+        Assert.False(PrivateWorldService.ValidPlacement(new("time", double.PositiveInfinity), "Movies"));
+    }
+
+    [Fact]
+    public void PortableStoryRequiresTheReviewedCopyAndPreservesOrderWithoutLocalIds()
+    {
+        var file = new WorldFile { Work = _work, Edition = Guid.NewGuid(), Hash = "copy-one", Media = "Books", Position = 5 };
+        var now = DateTimeOffset.UtcNow;
+        var package = new WorldFileExchange(2, [
+            new("Holden", "individual", "Crew", "executive_officer", "Canterbury", "spacecraft", "Opening", null),
+            new("Distress call", "event", "TakesPlace", null, "Canterbury", "spacecraft", "Chapter two", 40),
+            new("Holden", "individual", "Participates", null, "Distress call", "event", "Chapter two", 40)
+        ], PrivateWorldService.PlacementKey(file));
+        List<WorldChange>? Import(WorldFile destination, WorldFileExchange contents) =>
+            PrivateWorldService.ImportStory(Scope, destination, [], contents, now);
+        Assert.Null(Import(file with { Hash = "other-cut" }, package));
+        Assert.Null(Import(file with { Hash = "" }, package with { CopyKey = null }));
+        Assert.Null(Import(file, package with { Facts = [.. package.Facts, package.Facts[0]] }));
+        var first = Import(file, package)!;
+        var second = Import(file with { Edition = Guid.NewGuid() }, package)!;
+        Assert.NotEqual(first[0].Craft, second[0].Craft);
+        Assert.Equal(first[0].Craft, first[1].Craft);
+        Assert.Equal(first[1].Character, first[2].Craft);
+        Assert.Null(PrivateWorldService.ImportStory(Scope, file, first, package, now));
+        Assert.Equal(2, Read(file, [.. first]).Links.Length);
+        Assert.Equal(package.Facts.Select(x => x.Name), Read(file with { Position = 40 }, [.. first])
+            .Links.Where(x => x.Forward).Select(x => x.Name));
+    }
 
     [Fact]
     public void CanterburyRoundTripUsesOneShipAndOnlyVerifiedCurrentReveals()
@@ -104,7 +195,12 @@ public sealed class PrivateWorldTests
             var member = saved!.Links.Single(x => x.Forward);
             var moment = new WorldEventEdit(mark, "Distress signal", member.To, [member.From], "Chapter one", 35);
             Assert.NotNull(await service.TransferAsync(asset, new(saved.Version, Event: moment), Owner, default));
-            var early = await service.LensAsync(asset, new(_owner, 34), Allow, () => Task.FromResult(SpoilerLevel.Strict), default);
+            var atPoint = await service.LensAsync(asset, new(_owner, 35, Seconds: 30), Allow,
+                () => Task.FromResult(SpoilerLevel.Strict), default);
+            var point = atPoint!.Links.Single(x => x.Forward && x.Relation == "TakesPlace").Placement;
+            Assert.Equal(new PortableWorldPlacement("time", 30), point);
+            Assert.Contains(atPoint.Marks!, x => x.Category == "World" && x.Label == "Distress signal");
+            var early = await service.LensAsync(asset, new(_owner, 34, Seconds: 30), Allow, () => Task.FromResult(SpoilerLevel.Strict), default);
             Assert.DoesNotContain("Distress signal", JsonSerializer.Serialize(early), StringComparison.Ordinal);
             var reached = await service.LensAsync(asset, new(_owner, 35), Allow, () => Task.FromResult(SpoilerLevel.Strict), default);
             Assert.Equal(2, reached!.Links.Count(x => x.Name == "Distress signal"));

@@ -2551,6 +2551,11 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkSet
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ArtworkSource
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.BeaconRequest
+  Profile: System.Guid | nullability=not-null | accessors=get,init
+  Device: System.String | nullability=not-null | accessors=get,init
+  Reveal: System.Guid? | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.CanonicalIdentityStatus
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.CharacterAppearance
@@ -3039,6 +3044,12 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.PortableWorldFact
   Type: System.String | nullability=not-null | accessors=get,init
   Reference: System.String | nullability=not-null | accessors=get,init
   Reveal: System.Int32? | nullability=nullable | accessors=get,init
+  Placement: MediaEngine.Contracts.Details.PortableWorldPlacement | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.PortableWorldPlacement
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Position: System.Double | nullability=not-null | accessors=get,init
+  Locator: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.PrivateWorld
   Version: System.String | nullability=not-null | accessors=get,init
@@ -3329,6 +3340,23 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.UniverseLinkViewMode
   SeriesCount: System.Int32 | nullability=not-null | accessors=get,init
   WorkCount: System.Int32 | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldArticle
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Introduction: System.String | nullability=not-null | accessors=get,init
+  Aliases: System.String | nullability=not-null | accessors=get,init
+  Reference: System.String | nullability=not-null | accessors=get,init
+  Reveal: System.Int32? | nullability=nullable | accessors=get,init
+  Accepted: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldArticleEdit
+  Entry: System.Guid | nullability=not-null | accessors=get,init
+  Introduction: System.String | nullability=not-null | accessors=get,init
+  Aliases: System.String | nullability=not-null | accessors=get,init
+  Reference: System.String | nullability=not-null | accessors=get,init
+  SafeFromStart: System.Boolean | nullability=not-null | accessors=get,init
+  Reveal: System.Int32? | nullability=nullable | accessors=get,init
+  Replace: System.Guid? | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldDraftChoice
   Id: System.Guid | nullability=not-null | accessors=get,init
   Name: System.String | nullability=not-null | accessors=get,init
@@ -3401,6 +3429,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldEventEdit
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldFileExchange
   Format: System.Int32 | nullability=not-null | accessors=get,init
   Facts: MediaEngine.Contracts.Details.PortableWorldFact[] | nullability=not-null | accessors=get,init
+  CopyKey: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldJoin
   Id: System.Guid | nullability=not-null | accessors=get,init
@@ -3427,6 +3456,8 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldLink
   Reveal: System.Int32? | nullability=nullable | accessors=get,init
   Picture: System.String | nullability=nullable | accessors=get,init
   Origin: System.String | nullability=nullable | accessors=get,init
+  Article: MediaEngine.Contracts.Details.WorldArticle | nullability=nullable | accessors=get,init
+  Placement: MediaEngine.Contracts.Details.PortableWorldPlacement | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldRule
   Relation: System.String | nullability=not-null | accessors=get,init
@@ -3438,6 +3469,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldSource
   Asset: System.Guid | nullability=not-null | accessors=get,init
   Label: System.String | nullability=not-null | accessors=get,init
   Visible: System.Boolean | nullability=not-null | accessors=get,init
+  CopyKey: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldTransfer
   Version: System.String | nullability=not-null | accessors=get,init
@@ -3446,6 +3478,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldTransfer
   Revision: System.String | nullability=nullable | accessors=get,init
   Import: MediaEngine.Contracts.Details.WorldFileExchange | nullability=nullable | accessors=get,init
   Event: MediaEngine.Contracts.Details.WorldEventEdit | nullability=nullable | accessors=get,init
+  Article: MediaEngine.Contracts.Details.WorldArticleEdit | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Development.MediaEngine.Contracts.Development.DebugBridgeHint
   Key: System.String | nullability=not-null | accessors=get,init

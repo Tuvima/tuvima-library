@@ -97,6 +97,10 @@ public partial class CollectionEditorShell
 
     private bool IsPlaylist => string.Equals(_collectionType, CollectionTypeNames.Playlist, StringComparison.OrdinalIgnoreCase);
     private string PersistenceVisibility => string.Equals(_audience, "Everyone", StringComparison.OrdinalIgnoreCase) ? "shared" : "private";
+    private IReadOnlyList<CollectionEditorSeedItem> WorldMembers => SupportsManualItems
+        ? _manualItems.Select(x => new CollectionEditorSeedItem(x.WorkId, x.Title, x.MediaType)).ToArray()
+        : _previewResult?.Items.Select(x => new CollectionEditorSeedItem(x.EntityId, x.Title, x.MediaType)).ToArray() ?? [];
+
     private bool SupportsManualItems => !_rulesEnabled;
 
     // A manually curated collection (Custom with stored members) is never allowed to be empty: the Engine refuses

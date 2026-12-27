@@ -12,3 +12,5 @@
 .world-body label { grid-template-columns:minmax(0,1fr); }
 .world-body img { border-radius:var(--tl-radius-lg); object-fit:contain; vertical-align:middle; }
 .world-body ol { margin:0; padding-inline-start:1.5rem; }
+
+.world-sections { display:flex; flex-wrap:wrap; gap:.35rem; }

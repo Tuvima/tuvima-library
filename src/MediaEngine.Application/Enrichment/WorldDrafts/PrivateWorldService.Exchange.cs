@@ -66,7 +66,18 @@ internal sealed partial class PrivateWorldService
         var result = Lens(scope, file, store.Read(file, request.Profile), shared ?? [], level, request);
         var marks = store.Marks(file, request.Profile, request.Seconds is >= 0 ? request.Seconds : null,
             request.Page is > 0 ? request.Page : null, request.Locator);
-        return store.Unchanged ? result with { Work = file.Work, Marks = marks.Select(x => new LensMark(x.Category, x.Label, x.Personal)).ToArray() } : null;
+        var events = result.Links.Where(x => x.Forward && x.Placement is { } p && (p.Kind switch
+        {
+            "time" => p.Position <= request.Seconds && p.Position > request.Seconds - 45,
+            "page" => p.Position == request.Page,
+            "text" => p.Locator != null && p.Locator == request.Locator,
+            _ => false
+        })).Select(x => new LensMark("World", x.Name, null));
+        return store.Unchanged ? result with
+        {
+            Work = file.Work,
+            Marks = marks.Select(x => new LensMark(x.Category, x.Label, x.Personal)).Concat(events).ToArray()
+        } : null;
     }
 
     internal async Task<bool> CopyAsync(Guid asset, LensCopy copy, Func<Task<bool>> access, CancellationToken ct)
@@ -107,7 +118,7 @@ internal sealed partial class PrivateWorldService
             var to = ids[link.To];
             if (!overrides.Contains(link.Forward ? (from, link.Relation, to) : (to, link.Relation, from)))
             {
-                links.Add(link with { From = from, To = to });
+                links.Add(link with { From = from, To = to, Article = own.Links.FirstOrDefault(x => x.From == from)?.Article ?? link.Article });
             }
         }
 
@@ -115,7 +126,10 @@ internal sealed partial class PrivateWorldService
         var hidden = Active(personal).Concat(household).Where(x => x.Relation != "Merge" &&
             x.Reveal.HasValue && !(position >= x.Reveal)).ToArray();
         var selected = hidden.FirstOrDefault(x => x.Operation == request.Reveal);
-        var detail = selected == null ? null : Project(scope, file with { Position = 100 },
+        var detail = selected == null ? null :
+            selected.Relation == "Article" ? new WorldLink(selected.Operation, selected.Character!.Value,
+                selected.Person!, "·", selected.Character.Value, selected.Vessel!, selected.Subject,
+                selected.Citation!, selected.Accepted, Relation: "Article", Article: Article(selected)) : Project(scope, file with { Position = 100 },
             [selected with { Illustration = null, Origin = null }], now).Links.FirstOrDefault(x => x.Forward);
         return new(file.Label, SpoilerLevels.ToWire(level), links.ToArray(), hidden.Select(x => x.Operation).ToArray(), detail);
     }
@@ -141,10 +155,22 @@ internal sealed partial class PrivateWorldService
             return null;
         }
 
+        if (transfer.Article is { } article)
+        {
+            if (transfer.Event != null || transfer.Import != null || transfer.Recipient != null ||
+                transfer.Selection != null || transfer.Revision != null)
+            {
+                return null;
+            }
+
+            var change = WriteArticle(view, rows, article, now);
+            return change != null && await store.AppendAsync(file, owner, change, ct) ? view : null;
+        }
+
         if (transfer.Event is { } moment)
         {
             if (transfer.Import != null || transfer.Recipient != null || moment.Reveal is < 1 or > 100 ||
-                moment.Participants is not { Length: <= 50 } || !store.OwnsBookmark(file, owner, moment.Bookmark))
+                moment.Participants is not { Length: <= 50 } || store.ReadAnchor(file, owner, moment.Bookmark) is not { } anchor)
             {
                 return null;
             }
@@ -157,7 +183,8 @@ internal sealed partial class PrivateWorldService
 
             var facts = new List<PortableWorldFact>
             {
-                new(moment.Name, "event", "TakesPlace", null, place.Name, place.Type, moment.Reference, moment.Reveal)
+                new(moment.Name, "event", "TakesPlace", null, place.Name, place.Type, moment.Reference, moment.Reveal,
+                    new(anchor.AnchorKind!, anchor.AnchorPosition, anchor.AnchorKind == "text" ? anchor.AnchorLocator : null))
             };
             foreach (var id in moment.Participants.Distinct())
             {
@@ -227,12 +254,12 @@ internal sealed partial class PrivateWorldService
             return await store.PublishAsync(recipient, file, transfer.Revision,
                 facts.Count == 0 ? null : JsonSerializer.Serialize(facts), ct) ? view : null;
         }
-        if (transfer.Recipient != null || transfer.Import is not { Format: 1, Facts.Length: > 0 and <= 100 } package)
+        if (transfer.Recipient != null || transfer.Import is not { Facts.Length: > 0 and <= 100 } package)
         {
             return null;
         }
 
-        var changes = Stage(scope, file, rows, package.Facts, now);
+        var changes = ImportStory(scope, file, rows, package, now);
         return changes != null && await store.AppendBatchAsync(file, owner, changes, ct) ? view : null;
     }
 
@@ -244,7 +271,7 @@ internal sealed partial class PrivateWorldService
         foreach (var fact in facts)
         {
             // Portable files carry no position proof. Only reviewed introductions can cross editions.
-            if (fact == null || !localEvent && fact.Reveal != null || fact.Relation == "Merge")
+            if (fact == null || !localEvent && fact.Reveal != null || fact.Relation is "Merge" or "Article")
             {
                 return null;
             }
@@ -260,6 +287,14 @@ internal sealed partial class PrivateWorldService
                 return null;
             }
 
+            if (fact.Placement is { } point)
+            {
+                if (!localEvent || fact.Relation != "TakesPlace" || fact.Reveal == null || !ValidPlacement(point, file.Media))
+                {
+                    return null;
+                }
+                change = change with { AnchorKind = point.Kind, AnchorPosition = point.Position, AnchorLocator = point.Locator };
+            }
             all.Add(change);
         }
         return all.Skip(rows.Count).ToList();

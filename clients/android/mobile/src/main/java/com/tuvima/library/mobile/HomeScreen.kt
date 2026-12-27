@@ -87,6 +87,7 @@ internal fun HomeScreen(
                         )
                     }
                 }
+                item { BeaconEntry(client, liveOnly = true) }
                 val row = myList
                 val withMyList = if (row == null) shelves else {
                     // My List sits right after Continue when Continue leads, otherwise first.

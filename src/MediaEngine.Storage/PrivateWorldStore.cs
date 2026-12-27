@@ -48,6 +48,9 @@ public sealed record WorldChange
     public string? Origin { get; init; }
     public string? Replaces { get; init; }
     public int? Reveal { get; init; }
+    public string? AnchorKind { get; init; }
+    public double AnchorPosition { get; init; }
+    public string? AnchorLocator { get; init; }
 }
 
 /// <summary>Hold a connection across the external authorization decision. SQLite's data_version
@@ -90,14 +93,19 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
                    accepted_at Accepted, reverses Reverses, character_id Character, craft_id Craft,
                    character_name Person, craft_name Vessel, craft_type Kind, crew_role Role,
                    citation Citation, reveal_pct Reveal, subject_type Subject, relation Relation,
-                   illustration Illustration, replaces_operation Replaces, draft_origin Origin
-            FROM private_world_changes WHERE profile_id=@owner AND work_id=@Work
-              AND asset_id=@Asset AND source_hash=@Hash ORDER BY revision
+                   illustration Illustration, replaces_operation Replaces, draft_origin Origin,
+                   m.kind AnchorKind, m.seconds AnchorPosition, m.locator AnchorLocator
+            FROM private_world_changes c
+            LEFT JOIN lens_marks m ON m.profile_id=@owner AND m.sender=@owner AND m.asset_id=@Asset
+                AND m.source_hash=@Hash AND m.category='World' AND m.source_id=c.operation_id
+            WHERE c.profile_id=@owner AND work_id=@Work
+              AND c.asset_id=@Asset AND c.source_hash=@Hash ORDER BY revision
             """, new { owner, file.Work, file.Asset, file.Hash }).AsList();
 
-    public bool OwnsBookmark(WorldFile file, Guid owner, Guid bookmark) => _observer.ExecuteScalar<bool>("""
-        SELECT EXISTS(SELECT 1 FROM audiobook_bookmarks WHERE id=@bookmark AND profile_id=@owner
-                      AND work_id=@Work AND asset_id=@Asset AND is_global=0)
+    public WorldChange? ReadAnchor(WorldFile file, Guid owner, Guid bookmark) => _observer.QuerySingleOrDefault<WorldChange>("""
+        SELECT position_kind AnchorKind, position_seconds AnchorPosition, locator AnchorLocator
+        FROM audiobook_bookmarks WHERE id=@bookmark AND profile_id=@owner
+            AND work_id=@Work AND asset_id=@Asset AND is_global=0
         """, new { owner, bookmark, file.Asset, file.Work });
 
     public bool SameHousehold(Guid sender, Guid recipient) => _observer.ExecuteScalar<bool>("""
@@ -113,8 +121,10 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
                        coalesce(label,'') Label, position_kind kind, position_seconds at_time, locator place
                 FROM audiobook_bookmarks WHERE asset_id=@Asset AND work_id=@Work AND (profile_id=@viewer OR is_global=1)
                 UNION ALL
-                SELECT NULL,category,label,kind,seconds,locator FROM lens_marks
+                SELECT NULL,category,label,kind,seconds,locator FROM lens_marks m
                 WHERE asset_id=@Asset AND source_hash=@Hash AND profile_id=@viewer
+                  AND NOT EXISTS(SELECT 1 FROM private_world_changes c WHERE c.profile_id=@viewer
+                      AND c.asset_id=@Asset AND c.operation_id=m.source_id)
                   AND (sender=@viewer OR EXISTS(SELECT 1 FROM profiles a JOIN profiles b ON b.household_id=a.household_id
                       WHERE a.id=sender AND b.id=@viewer))
             )
@@ -196,6 +206,14 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
                 if (!Insert(connection, tx, owner, file, row))
                 {
                     throw new InvalidOperationException("World changed during import.");
+                }
+                if (row.AnchorKind != null)
+                {
+                    // A placement is keyed to this revision, never to the source bookmark or its private note.
+                    connection.Execute("""
+                        INSERT INTO lens_marks(profile_id,asset_id,source_hash,sender,source_id,category,label,kind,seconds,locator)
+                        VALUES(@owner,@Asset,@Hash,@owner,@Operation,'World','',@AnchorKind,@AnchorPosition,@AnchorLocator)
+                        """, new { owner, file.Asset, file.Hash, row.Operation, row.AnchorKind, row.AnchorPosition, row.AnchorLocator }, tx);
                 }
             }
             return true;

@@ -1,0 +1,75 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Services.Ui
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+<details class="biography">
+    <summary>@L["Lens_Biography"]</summary>
+    <AppSelect Label="@L["Lens_Start"].Value" Options="Options" Value="@_entry?.From.ToString()" ValueChanged="Choose" Disabled="_busy" />
+    @if (_entry is { } entry)
+    {
+        <AppTextField Label="@L["Lens_Alias"].Value" @bind-Value="_aliases" MaxLength="240" />
+        <AppTextarea MaxLength="1200" Label="@L["Lens_Introduction"].Value" @bind-Value="_introduction" />
+        <AppTextField Label="@L["WorldGuide_How"].Value" @bind-Value="_reference" MaxLength="160" />
+        <AppCheckbox Label="@L["WorldGuide_Intro"].Value" @bind-Value="_safe" />
+        @if (!_safe)
+        {
+            <AppNumericField Label="@L["WorldGuide_Position"].Value" Min="1" Max="100" @bind-Value="_point" />
+        }
+        <p>@entry.Name · @_aliases · @_introduction · @_reference</p>
+        <AppCheckbox Label="@L["Lens_ArticleChecked"].Value" @bind-Value="_confirmed" />
+        <div class="article-actions">
+        <AppButton Label="@L["WorldGuide_Save"].Value" Disabled="@(_busy || !_confirmed || _introduction?.Trim().Length is not (> 0 and <= 1200) || string.IsNullOrWhiteSpace(_reference))" OnClick="@(() => Submit(false))" />
+        @if (entry.Article != null)
+        {
+            <AppButton Label="@L["Lens_UndoArticle"].Value" Disabled="@(_busy || !_confirmed)" OnClick="@(() => Submit(true))" />
+        }
+        </div>
+        @if (_error) { <p role="status">@L["Lens_Invalid"]</p> }
+    }
+</details>
+
+@code {
+    [Parameter, EditorRequired] public PrivateWorld View { get; set; } = default!;
+    [Parameter] public EventCallback Saved { get; set; }
+    private WorldLink? _entry;
+    private string? _aliases, _introduction, _reference;
+    private bool _confirmed, _safe, _busy, _error;
+    private int _point;
+    private IReadOnlyList<AppSelectOption> Options => [new("", L["WorldGuide_Choose"]), .. View.Links.DistinctBy(x => x.From)
+        .OrderBy(x => x.Name).Select(x => new AppSelectOption(x.From.ToString(), $"{x.Name} · {x.Type}"))];
+    private void Choose(string? value)
+    {
+        _entry = View.Links.FirstOrDefault(x => x.From.ToString() == value);
+        var article = _entry?.Article;
+        _aliases = article?.Aliases;
+        _introduction = article?.Introduction;
+        _reference = article?.Reference;
+        _safe = article != null && article.Reveal == null;
+        _point = article?.Reveal ?? 1;
+        _confirmed = _error = false;
+    }
+    private async Task Submit(bool undo)
+    {
+        if (_busy || !_confirmed || _entry == null || View.Sources is not { Length: 1 }) return;
+        _busy = true;
+        try
+        {
+            var asset = View.Sources[0].Asset;
+            if (undo && _entry.Article != null)
+            {
+                var edit = new CrewEdit(View.Version, Guid.NewGuid(), Undo: _entry.Article.Id);
+                _error = (await Api.SaveWorldAsync(asset, edit))?.Receipt != edit.Operation;
+            }
+            else
+            {
+                var article = new WorldArticleEdit(_entry.From, _introduction!, _aliases ?? "", _reference!,
+                    _safe, _safe ? null : _point, _entry.Article?.Id);
+                _error = await Api.TransferWorldAsync(asset, new(View.Version, Article: article)) == null;
+            }
+            if (!_error) await Saved.InvokeAsync();
+        }
+        finally { _busy = false; }
+    }
+}

@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1274 actions
+# 1275 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -696,6 +696,7 @@ POST	/ai/models/{role}/load	DenyAnonymousAuthorization + AdministratorOrApplicat
 POST	/ai/models/{role}/unload	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=ai.manage)	-
 POST	/ai/reading-sync	policy administrator	-
 POST	/ai/routing	policy administrator	-
+POST	/api/v1/companion/lens/{asset:guid}	policy authenticated_user + policy authenticated_user + policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/companion/lookup	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/devices/current/downloads	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/devices/current/switch-profile	policy authenticated_user	-

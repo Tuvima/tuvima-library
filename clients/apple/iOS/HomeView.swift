@@ -63,6 +63,7 @@ private struct HomePage: View {
                         } else {
                             HomeHeroCard(slides: home.heroes) { shell.go(to: .section(.listen)) }
                         }
+                        if let api = environment.api { BeaconNowPlaying(api: api) }
                         ForEach(shelves) { shelf in
                             ShelfRow(shelf: shelf, onTitle: shelf.key == "my-list" ? { shell.go(to: .myList) } : nil)
                         }

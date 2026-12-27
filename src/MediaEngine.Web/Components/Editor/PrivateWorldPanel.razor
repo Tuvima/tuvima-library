@@ -25,6 +25,15 @@
                     @if (_view != null)
                     {
                         @if (_view.Sources is { Length: 1 }) { <small>@_view.Sources[0].Label</small> }
+                        @if (Author && _view.Sources is { Length: 1 } && !_drafting && !_editing && _review == null && _crew.Count == 0)
+                        {
+                            <nav class="world-sections" aria-label="@Heading">
+                                @foreach (var section in Sections)
+                                {
+                                    <AppButton Label="@L[section].Value" ButtonStyle="@(_section == section ? AppButtonStyle.Filled : AppButtonStyle.Text)" OnClick="@(() => _section = section)" />
+                                }
+                            </nav>
+                        }
                         @if (_crew.Count > 0)
                         {
                             <h3>@L["Lens_Staged"]</h3>
@@ -33,11 +42,11 @@
                                 <p>@row.Name · @row.Role?.Replace('_', ' ') · @row.Target · @row.Reference</p>
                             }
                         }
-                        @if (_crew.Count == 0 && Author && _review==null && _view.Sources is {Length:1} && _view.Error==null)
+                        @if ((_section == "Lens_Sources" || _view.Guide == null) && _crew.Count == 0 && Author && _review==null && _view.Sources is {Length:1} && _view.Error==null)
                         {
                             <WorldDraftPanel @key="_asset" Asset="_asset" Saved="DraftSaved" ActiveChanged="@(value=>_drafting=value)" />
                         }
-                        @if (_crew.Count == 0 && !_drafting && Author && _review == null && _view.Sources is { Length: 1 } && _view.Error == null && (!_editing || _view.Guide == null))
+                        @if ((_section == "Lens_Story" || _view.Guide == null) && _crew.Count == 0 && !_drafting && Author && _review == null && _view.Sources is { Length: 1 } && _view.Error == null && (!_editing || _view.Guide == null))
                         {
                             <WorldExchange @key="_view.Version" View="_view" Saved="DraftSaved" />
                         }
@@ -49,6 +58,41 @@
                             @foreach (var file in _view.Sources.Where(x=>Author || x.Visible))
                             {
                                 <AppButton Label="@file.Label" OnClick="@(() => SelectSource(file.Asset))" />
+                            }
+                        }
+                        else if (!_editing && _review == null && Author && _section == "Lens_Overview")
+                        {
+                            <p>@L["Lens_CopyNote"]</p>
+                            <h3>@L["Lens_Gaps"]</h3>
+                            <p>@string.Join(", ", Entries.Where(x => x.Picture == null).Select(x => x.Name))</p>
+                            @foreach (var group in Entries.GroupBy(x => x.Type)) { <p>@group.Key · @group.Count()</p> }
+                        }
+                        else if (!_editing && _review == null && Author && _section == "Lens_Media")
+                        {
+                            <h3>@L["Lens_WorldSource"]</h3>
+                            @foreach (var source in _copies)
+                            {
+                                <AppButton Label="@source.Label" Disabled="@(source.Asset == _asset)" OnClick="@(() => SelectSource(source.Asset))" />
+                            }
+                        }
+                        else if (!_editing && _review == null && Author && _section == "Lens_Story")
+                        {
+                            @if (!_view.Links.Any(x => x.Reveal.HasValue)) { <p>@L["Lens_NoStory"]</p> }
+                            @foreach (var step in _view.Links.Where(x => x.Forward && x.Reveal.HasValue))
+                            {
+                                <p>@step.Name · @step.Label @step.Target · @L["WorldGuide_Reveal", step.Reveal!] · @step.Reference</p>
+                            }
+                        }
+                        else if (!_editing && _review == null && Author && _section == "Lens_Sources")
+                        {
+                            @foreach (var evidence in _view.Links.Where(x => x.Forward).GroupBy(x => x.Reference))
+                            {
+                                <h3>@evidence.Key</h3>
+                                @foreach (var item in evidence)
+                                {
+                                    <p>@item.Name · @item.Label @item.Target</p>
+                                    <AppButton Label="@L["WorldManual_Correct"].Value" OnClick="@(() => Correct(item))" />
+                                }
                             }
                         }
                         else if (_review != null)
@@ -132,7 +176,14 @@
                         else
                         {
                             @if (_view.Guide == null) { <p>@L["WorldGuide_Empty"]</p> }
+                            @if (_section != "WorldGuide_History")
+                            {
+                            @if (Author && _view.Guide != null && _view.Sources is { Length: 1 })
+                            {
+                                <WorldBiography @key="_view.Version" View="_view" Saved="DraftSaved" />
+                            }
                             <WorldExplore Links="_view.Links" CorrectLink="Correct" Editable="Author" />
+                            }
                             @if (Author)
                             {
                                 <AppButton Label="@L["WorldGuide_Add"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="@(() => _editing = true)" />
@@ -142,12 +193,16 @@
                                     {
                                         <AppButton Label="@L["WorldManual_Join"].Value" OnClick="Join" />
                                     }
-                                    <details><summary>@L["WorldGuide_History"]</summary>
+                                    <details open="@(_section == "WorldGuide_History")"><summary>@L["WorldGuide_History"]</summary>
                                         @foreach (var join in _view.Joins ?? [])
                                         {
                                             <p>@join.Name → @join.Target · @join.Reason
                                                 <AppButton Label="@L["WorldManual_Split"].Value" OnClick="@(()=>Separate(join))" />
                                             </p>
+                                        }
+                                        @foreach (var subject in Entries.Where(x => x.Article != null))
+                                        {
+                                            <p>@subject.Name · @subject.Article!.Introduction · @subject.Article.Reference · @subject.Article.Accepted[..10]</p>
                                         }
                                         @* Active evidence only *@
                                         @foreach (var link in _view.Links.Where(x => x.Forward).OrderByDescending(x=>x.Accepted))
@@ -192,6 +247,9 @@
     }
 
     private static readonly AppDialogOptions Options = new() { NoHeader = true, BackdropClick = false, CloseOnEscapeKey = true };
+    private static readonly string[] Sections = ["Lens_Overview", "Lens_Media", "Lens_Entries", "Lens_Story", "Lens_Sources", "WorldGuide_History"];
+    private string _section = "Lens_Entries";
+    private MediaEngine.Contracts.Details.WorldSource[] _copies = [];
     private PrivateWorld? _view;
     private bool _drafting;
     private readonly List<PortableWorldFact> _crew = [];
@@ -343,8 +401,10 @@
     }
     private async Task SelectSource(Guid id)
     {
+        _section = "Lens_Entries";
         _asset=id;
         _view=await Read(id);
+        if (id == TitleId) _copies = _view?.Sources ?? [];
         if (_view?.Sources is { Length: 1 }) _asset=_view.Sources[0].Asset;
         if (_view == null) _notice = L["WorldGuide_Unavailable"].Value;
         else if (_view.Error != null) _notice = _view.Error;
