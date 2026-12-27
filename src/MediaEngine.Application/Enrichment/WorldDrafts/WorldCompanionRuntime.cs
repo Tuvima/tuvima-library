@@ -7,7 +7,7 @@ namespace MediaEngine.Application.Enrichment.WorldDrafts;
 internal sealed record WorldQuestionGrant(Guid Subject, WorldReading Reading, WorldPlayback Playback,
     string Choice, long Revision, string Version, DateTimeOffset Until);
 
-// No live grant issuer or dispatch registration. A future issuer must atomically consume
+// The issuer must atomically consume
 // one confirmation for the exact question, device, visible evidence and qualified route.
 internal abstract class WorldCompanionRuntime
 {
@@ -16,6 +16,9 @@ internal abstract class WorldCompanionRuntime
     internal abstract WorldReading? Refresh(WorldQuestionGrant grant);
     internal abstract long? ChapterPosition(WorldQuestionGrant grant, int chapter);
     internal abstract Task<JsonElement?> SendAsync(WorldQuestionGrant grant, object input, CancellationToken ct);
+
+    internal virtual Task<JsonElement?> SendCheckedAsync(WorldQuestionGrant grant, object input,
+        Func<CancellationToken, Task<bool>> recheck, CancellationToken ct) => SendAsync(grant, input, ct);
 
     internal async Task<WorldAnswer?> LookupAsync(CompanionQuestion request, string device,
         Func<CancellationToken, Task<CompanionPreferences?>> preferences,
@@ -57,7 +60,7 @@ internal abstract class WorldCompanionRuntime
         }
 
         var answer = await turn.AskAsync(true, Current, async (payload, cancellation) =>
-            await Recheck(cancellation) ? await SendAsync(grant, payload, cancellation) : null, clock, ct);
+            await Recheck(cancellation) ? await SendCheckedAsync(grant, payload, Recheck, cancellation) : null, clock, ct);
         return answer != null && await Recheck(ct) ? turn.Display(Current(), clock.GetUtcNow()) : null;
     }
 }

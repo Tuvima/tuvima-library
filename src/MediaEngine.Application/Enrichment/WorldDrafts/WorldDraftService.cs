@@ -25,9 +25,10 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
         var b = capability.Binding;
         var status = b.Context < 8192 ? "Unsupported" :
             b.Owner != owner.ToString() || b.Version != WorldDraftPacket.Version ||
-            b.Generation != access.Generation || b.Adapter != b.Connection ||
+            b.Generation != access.Generation || b.Adapter != b.Connection &&
+            !(b.Adapter == "Unsloth" && b.Destination == Destination.LocalServer && Guid.TryParseExact(b.Connection, "D", out _)) ||
             !capability.Current(b, now) ? "Check" : "Ready";
-        var destination = b.Connection switch
+        var destination = b.Adapter switch
         {
             "builtin" or "Unsloth" => "Device",
             "LM Studio" => "Lan",
@@ -69,13 +70,21 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
             return null;
         }
 
-        var described = access.Capabilities.Select(x => Describe(x, access, owner, now)).ToArray();
+        WorldDraftRoute Route(DraftCapability capability)
+        {
+            var route = Describe(capability, access, owner, now);
+            return runtime is WorldDraftRuntime live ? route with { Label = live.Label(capability.Binding) } : route;
+        }
+        var described = access.Capabilities.Select(Route).ToArray();
         var routes = access.Capabilities.Where((_, i) => described[i].Availability == "Ready").ToArray();
-        var prefKey = "lookup/" + library;
+        var prefKey = (runtime is WorldDraftRuntime ? "qualified/lookup/" : "lookup/") + library;
         var prefSlot = store.GetSlot(owner, prefKey);
         var pref = Read<Preference>(prefSlot) ?? new(false, null);
         var options = new WorldDraftView("Settings", prefSlot?.Version ?? "", pref.Enabled, pref.Connection, access.Default,
-            described.Where(x => x.Availability == "Ready").ToArray());
+            described.Where(x => x.Availability == "Ready").ToArray())
+        {
+            LocalAttempts = (runtime as WorldDraftRuntime)?.Attempts(owner, library)
+        };
         if (settings)
         {
             if (command.Action == "Settings")
@@ -83,7 +92,8 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                 return store.Unchanged ? options : Conflict;
             }
 
-            if (command.Version != options.Version || command.Enabled && command.Connection != null && !routes.Any(x => x.Binding.Connection == command.Connection))
+            if (command.Version != options.Version || command.Enabled && (command.Connection != null || options.LocalAttempts != null) &&
+                !routes.Any(x => x.Binding.Connection == (command.Connection ?? access.Default)))
             {
                 return Conflict;
             }
@@ -104,11 +114,11 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
         var scope = new StoryAccount(owner, library, file!.Work, file.Work);
         var rows = store.Read(file, owner);
         var view = PrivateWorldService.Prepare(scope, file, rows, null, now, out _);
-        var draftKey = "asset/" + id;
+        var draftKey = (runtime is WorldDraftRuntime ? "qualified/asset/" : "asset/") + id;
         var saved = store.GetSlot(owner, draftKey);
         var state = Read<State>(saved);
         var version = saved?.Version ?? "";
-        var baseline = options with { Stage = "Ready", Version = version };
+        var baseline = options with { Stage = "Ready", Version = version, NewEntries = runtime is IWorldDraftSimulation };
         var budgetKey = "simulated/" + now.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
         var budget = Read<Budget>(store.GetSlot(owner, budgetKey)) ?? new(0, []);
         foreach (var entry in budget.Held.Where(x => !x.Value.Dispatched && x.Value.Deadline <= timestamp).ToArray())
@@ -226,7 +236,7 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                 Connection = preview ? choice : pref.Connection
             };
         }
-        var route = Describe(capability!, access, owner, now);
+        var route = Route(capability!);
         var result = baseline with { Route = route, Remaining = remaining, Ceiling = packet.Ceiling, NewEntries = entries };
         if (preview)
         {
@@ -285,6 +295,20 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
             {
                 return Conflict;
             }
+            async Task<bool> StillApproved(CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                if (await resolve() != owner || !await canEdit(id) ||
+                    await IngestionAvailability.IsUpdatingAsync(database, file!.Work, token))
+                {
+                    return false;
+                }
+                using var current = new PrivateWorldStore(database);
+                current.Observe();
+                return current.GetSlot(owner, prefKey)?.Version == prefSlot!.Version &&
+                    current.GetSlot(owner, draftKey)?.Version == running.Version && current.Unchanged;
+            }
+
             // Re-authorize after reserving. No automatic replay after an ambiguous dispatch.
             HostedReply? reply = null;
             bool dispatched = false;
@@ -314,7 +338,7 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                     var sending = runtime switch
                     {
                         IWorldDraftSimulation fixture => fixture.SimulateAsync(packet.Binding, attempt, packet.Delivery, deadline.Token),
-                        WorldDraftRuntime { Enabled: true } live => live.SendAsync(packet.Binding, attempt, packet.Delivery, deadline.Token),
+                        WorldDraftRuntime live when live.Ready(packet.Binding) => live.SendCheckedAsync(packet.Binding, attempt, packet.Delivery, StillApproved, deadline.Token),
                         _ => throw new InvalidOperationException()
                     };
                     reply = await sending.WaitAsync(deadline.Token);
@@ -411,7 +435,8 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                     return new("Invalid", Error: applied.Error);
                 }
 
-                var origin = $"Simulated · {route.Label} · {route.Model} · {(edited ? "Manual edit" : "Accepted")} · {grant.Source:D}/{grant.Revision}";
+                var mode = runtime is WorldDraftRuntime ? "Local · schema 2" : "Simulated";
+                var origin = $"{mode} · {route.Label} · {route.Model} · {(edited ? "Manual edit" : "Accepted")} · {grant.Source:D}/{grant.Revision}";
                 var pending = state.Indices.Where(x => x != index && !Exists(applied, packet.Grants[x])).ToArray();
                 var next = Slot(draftKey, state with
                 {
@@ -421,7 +446,8 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
                     Receipt = assertion.Operation,
                     Previous = WorldDraftPacket.Digest(command)
                 }, state.Until);
-                if (!await store.CommitAsync(owner, timestamp, [next], ct, file, assertion with { Origin = origin }))
+                if (runtime is WorldDraftRuntime live && !live.Ready(packet.Binding) ||
+                    !await store.CommitAsync(owner, timestamp, [next], ct, file, assertion with { Origin = origin }))
                 {
                     return Conflict;
                 }

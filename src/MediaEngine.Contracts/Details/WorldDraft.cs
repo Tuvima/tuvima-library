@@ -14,4 +14,8 @@ public sealed record WorldDraftView(string Stage, string Version = "", bool Enab
     string? Default = null, WorldDraftRoute[]? Routes = null, WorldDraftRoute? Route = null, string? Preview = null,
     long Ceiling = 0, long Remaining = 0, WorldDraftRow[]? Rows = null, int Excluded = 0, string? Error = null,
     Guid? Receipt = null, bool NewEntries = true, long? Expires = null,
-    string? Reason = null, string[]? Statements = null);
+    string? Reason = null, string[]? Statements = null)
+{
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? LocalAttempts { get; init; }
+}

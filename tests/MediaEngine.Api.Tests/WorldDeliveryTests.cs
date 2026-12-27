@@ -45,6 +45,8 @@ public sealed partial class WorldDeliveryTests
     [InlineData("TV", "Cue", "00:00:01.000 --> 00:00:04.500\nIra is a member of Dawn.", "individual", "guild", "Member")]
     [InlineData("Comics", "Text", "Ira belongs to the species Dawn.", "dragon", "mythical", "Species")]
     [InlineData("Audiobooks", "Text", "Ira captains Dawn.", "individual", "sailboat", "Crew")]
+    [InlineData("Books", "Text", "Ira captains Dawn in this version, while the novel omits Dawn.", "individual", "submarine", "Crew")]
+    [InlineData("Books", "Text", "Ira captains Dawn.", "individual", "airship", "Crew")]
     [InlineData("Music", "Text", "Ira uses Dawn.", "individual", "object", "Uses")]
     [InlineData("Comics", "Text", "Ira casts Dawn.", "individual", "spell", "Uses")]
     [InlineData("Movies", "Text", "Ira takes place at Dawn.", "event", "valley", "TakesPlace")]
@@ -65,6 +67,8 @@ public sealed partial class WorldDeliveryTests
     }
 
     [Theory]
+    [InlineData("Ira captains Dawn in this version, while the novel denies it.")]
+    [InlineData("Ira captains Dawn in this version, while the novel omits Dawn?")]
     [InlineData("Ira does not captain Dawn.")]
     [InlineData("Ira is near Dawn.")]
     [InlineData("Ira captains Elsewhere.")]

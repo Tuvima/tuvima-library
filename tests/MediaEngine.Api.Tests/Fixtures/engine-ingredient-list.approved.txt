@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1426 registrations
+# 1427 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -236,6 +236,7 @@ Singleton MediaEngine.Application.Enrichment.DescriptionIntelligenceRunner -> Me
 Singleton MediaEngine.Application.Enrichment.EnrichmentRefreshScheduleService -> MediaEngine.Application.Enrichment.EnrichmentRefreshScheduleService
 Singleton MediaEngine.Application.Enrichment.SeriesAlignmentRunner -> MediaEngine.Application.Enrichment.SeriesAlignmentRunner
 Singleton MediaEngine.Application.Enrichment.VibeBatchRunner -> MediaEngine.Application.Enrichment.VibeBatchRunner
+Singleton MediaEngine.Application.Enrichment.WorldDrafts.WorldRuntimeHost -> MediaEngine.Application.Enrichment.WorldDrafts.WorldRuntimeHost
 Singleton MediaEngine.Application.Events.ApplicationEventRegistry -> MediaEngine.Application.Events.ApplicationEventRegistry
 Singleton MediaEngine.Application.Extras.ISupportingFileTitleResolver -> MediaEngine.Application.Extras.SupportingFileTitleResolver
 Singleton MediaEngine.Application.Extras.SupportingFileBulkService -> MediaEngine.Application.Extras.SupportingFileBulkService

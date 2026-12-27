@@ -27,7 +27,8 @@ internal static class PrivateWorldEndpoints
         http.Response.Headers.CacheControl = "private, no-store";
         var services = http.RequestServices;
         var simulation = services.GetService<IWorldDraftSimulation>();
-        var production = services.GetService<WorldDraftRuntime>();
+        var production = services.GetService<WorldDraftRuntime>() ??
+            (services.GetService<WorldRuntimeHost>() is { } host && host.Active(WorldPurpose.Draft) ? host.Drafts() : null);
         IWorldDraftAccess? runtime = production == null ? simulation : simulation == null && production.Enabled ? production : null;
         if (runtime == null)
         {

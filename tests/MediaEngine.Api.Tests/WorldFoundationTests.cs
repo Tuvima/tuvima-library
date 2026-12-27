@@ -52,7 +52,7 @@ public sealed class WorldFoundationTests
     {
         Assert.Equal("Watercraft", Registry.Label("watercraft", "en"));
         Assert.Equal("Embarcation", Registry.Label("watercraft", "fr-CA"));
-        Assert.Equal(["sailboat", "watercraft", "vehicle"], Registry.Ancestors(new("objects", "sailboat")));
+        Assert.Equal(["sailboat", "watercraft", "vessel", "vehicle"], Registry.Ancestors(new("objects", "sailboat")));
         Assert.Null(Registry.Write(new("objects", "starship")));
         Assert.Equal("spacecraft", Registry.Read(new(2, "objects", "starship"))!.Type);
         Assert.Null(WorldVocabulary.FromV1("vessel"));

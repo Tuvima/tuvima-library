@@ -18,7 +18,8 @@ internal sealed class WorldDelivery
     {
         WorldDraftPacket.Version,
         WorldDraftPacket.Instruction,
-        WorldDraftPacket.Schema
+        WorldDraftPacket.Schema,
+        layout = "scoped-endpoints-v1"
     });
 
     private readonly WorldDraftPacket _packet;
@@ -45,7 +46,8 @@ internal sealed class WorldDelivery
         var file = state.File;
         if (!state.Enabled || !state.Administrator || !state.MayEdit || state.PermissionRevision < 1 ||
             state.Account != state.Ids.Account || route.Owner != state.Account.Owner.ToString() ||
-            route.Destination != Destination.LocalServer || route.Connection != "Unsloth" || route.Adapter != route.Connection ||
+            route.Destination != Destination.LocalServer || route.Adapter != "Unsloth" ||
+            route.Connection != "Unsloth" && !Guid.TryParseExact(route.Connection, "D", out _) ||
             route.Provider != null || string.IsNullOrWhiteSpace(route.Model) || route.Generation <= 0 ||
             route.Context < 8192 || route.Version != WorldDraftPacket.Version || !state.Capability.Current(route, now) ||
             !proof.Passed || proof.Until <= now || proof.Binding != route || proof.Protocol != Protocol ||
@@ -76,6 +78,9 @@ internal sealed class WorldDelivery
             {
                 evidence = $"s{i + 1}",
                 statement = g.Statement,
+                // Only names already present in the permitted excerpt may leave Library.
+                from = g.Statement.Contains(g.Name, StringComparison.Ordinal) ? g.Name : null,
+                to = g.Statement.Contains(g.Target, StringComparison.Ordinal) ? g.Target : null,
                 subject = g.Subject,
                 relation = g.Relation,
                 target = g.Type,

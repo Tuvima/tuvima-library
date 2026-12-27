@@ -31,6 +31,9 @@ internal static class WorldDiscovery
     // Conservative English relation phrases. No pairing by proximity or model-invented identities.
     private static readonly (string Phrase, Relation Relation, string? Role)[] Phrases =
     [
+        ("guards", Relation.WatchesOver, null), ("is a sibling of", Relation.Sibling, null),
+        ("is a parent of", Relation.Parent, null), ("takes place aboard", Relation.TakesPlace, null),
+        ("is the chief engineer aboard", Relation.Crew, "chief_engineer"),
         ("captains", Relation.Crew, "captain"), ("serves aboard", Relation.Crew, "crew"),
         ("is the executive officer aboard", Relation.Crew, "executive_officer"),
         ("lives in", Relation.LivesIn, null), ("watches over", Relation.WatchesOver, null),
@@ -99,6 +102,8 @@ internal static class WorldDiscovery
         ("captains the spacecraft", "spacecraft", Relation.Crew),
         ("captains the sailboat", "sailboat", Relation.Crew),
         ("is a member of the guild", "guild", Relation.Member),
+        ("is a member of the organization", "organization", Relation.Member),
+        ("captains the vessel", "vessel", Relation.Crew),
         ("uses the device", "object", Relation.Uses),
         ("casts the spell", "spell", Relation.Uses),
         ("lives in the valley", "valley", Relation.LivesIn)
@@ -150,6 +155,53 @@ internal static class WorldDiscovery
         Enum.IsDefined(source.Kind) && source.Kind.ToString() == file.Media &&
         !string.IsNullOrWhiteSpace(source.Citation) && source.Citation.Length <= 160 && !source.Citation.Any(char.IsControl);
 
+    // First require a direct assertion, without consulting identities or asking a model for a subtype.
+    // Only keep the explicit current-adaptation clause. Do not send a contrasting continuity.
+    private static string? SupportedClause(string text)
+    {
+        if (text.Contains('?') || text.Contains('!'))
+        {
+            return null;
+        }
+        // Keep only a positive current-version claim followed by an explicit omission in a different version.
+        // A denial, a correction or an additional assertion does not qualify as an omission.
+        var contrast = Regex.Match(text,
+            @" in this (?:adaptation|version|continuity|edition),? (?:even though|although|while|whereas) the (?:original|novel|comic|film|source) (?:never mentions|does not mention|omits) [\p{L}\p{N}' -]{1,80}\.?\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant |
+            RegexOptions.NonBacktracking);
+        return contrast.Success ? text[..contrast.Index] + "." : text;
+    }
+
+    private static IEnumerable<(string From, string To, Relation Relation, string? Role, string? Required)> Claims(string clause)
+    {
+        var text = clause.TrimEnd('.');
+        var phrases = Phrases.Select(p => (p.Phrase, p.Relation, p.Role, Required: (string?)null))
+            .Concat(Introductions.Select(i => (i.Phrase, i.Relation, Role: i.Relation == Relation.Crew ? "captain" : null, Required: (string?)i.Type)));
+        foreach (var (phrase, relation, role, required) in phrases)
+        {
+            var parts = text.Split(" " + phrase + " ", StringSplitOptions.TrimEntries);
+            if (parts.Length == 2)
+            {
+                yield return (parts[0], parts[1], relation, role, phrase switch
+                {
+                    "casts" => "spell",
+                    "takes place aboard" => "vessel",
+                    _ => required
+                });
+            }
+        }
+        const string siblings = " are siblings";
+        if (text.EndsWith(siblings, StringComparison.Ordinal) &&
+            text[..^siblings.Length].Split(" and ", StringSplitOptions.TrimEntries) is [var left, var right])
+        {
+            yield return (left, right, Relation.Sibling, null, null);
+        }
+        if (text.Split(" is protected by ", StringSplitOptions.TrimEntries) is [var beneficiary, var protector])
+        {
+            yield return (protector, beneficiary, Relation.Protects, null, null);
+        }
+    }
+
     internal static DiscoveredLink[] Find(WorldFile file, WorldIdentities ids, Destination route,
         IEnumerable<WorldExcerpt> excerpts, DateTimeOffset now)
     {
@@ -175,22 +227,22 @@ internal static class WorldDiscovery
             }
 
             var candidates = new List<DiscoveredLink>();
-            var phrases = Phrases.Select(p => (p.Phrase, p.Relation, p.Role, Required: (string?)null))
-                .Concat(Introductions.Select(i => (i.Phrase, i.Relation, Role: i.Relation == Relation.Crew ? "captain" : null, Required: (string?)i.Type)));
-            foreach (var (phrase, relation, role, required) in phrases)
+            if (SupportedClause(statement) is not { } clause)
             {
-                var parts = statement.TrimEnd('.').Split(" " + phrase + " ", StringSplitOptions.TrimEntries);
-                if (parts.Length != 2 || Resolve(parts[0]) is not { } from || Resolve(parts[1]) is not { } to ||
+                continue;
+            }
+            foreach (var (left, right, relation, role, required) in Claims(clause))
+            {
+                if (Resolve(left) is not { } from || Resolve(right) is not { } to ||
                     from.Id == to.Id || from.Class.Type == null || to.Class.Type == null ||
                     from.Name.Length > 80 || to.Name.Length > 80 || from.Name.Any(char.IsControl) || to.Name.Any(char.IsControl) ||
-                    required != null && to.Class.Type != required ||
-                    phrase == "casts" && to.Class.Type != "spell" ||
+                    required != null && !WorldVocabulary.Sample.IsA(to.Class, required) ||
                     WorldConnections.Describe(from.Class, to.Class, new(from.Id, relation, to.Id, role)) == null)
                 {
                     continue;
                 }
                 candidates.Add(new(new(file.Asset, file.Hash, file.Edition, source.Account.Continuity,
-                    source.Source, source.Revision, source.Expires, source.Citation, statement,
+                    source.Source, source.Revision, source.Expires, source.Citation, clause,
                     from.Name, from.Class.Type, relation.ToString(), to.Name, to.Class.Type, role,
                     source.Reveal, External: source.External), from.Id, to.Id));
             }

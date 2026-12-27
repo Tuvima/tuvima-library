@@ -12,7 +12,7 @@ internal sealed record WorldAnswer(string Statement, Citation Citation, Connecti
     public override string ToString() => "Reviewed World answer";
 }
 
-// No registration. Only a reviewed graph can supply a fact. Drafts, unconfirmed placements
+// Only a reviewed graph can supply a fact. Drafts, unconfirmed placements
 // and generated prose have no conversion to an answer. The caller must recheck at display.
 internal sealed class WorldCompanion
 {
@@ -20,6 +20,7 @@ internal sealed class WorldCompanion
     private readonly Guid _subject;
     private readonly WorldAnswer[] _answers;
     private readonly CompanionTurn _turn;
+    internal string[] Statements => _answers.Select(a => a.Statement).ToArray();
     private WorldAnswer? _selected;
 
     private WorldCompanion(WorldReading start, Guid subject, string question, WorldAnswer[] answers)

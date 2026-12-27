@@ -18,6 +18,7 @@ public sealed class CompanionFirstReleaseTests : AsyncBunitContext
     private readonly List<CompanionFundingChange> _grants = [];
     private string _route = "off";
     private bool _confirm = true;
+    private CompanionPreview? _preview;
 
     public CompanionFirstReleaseTests()
     {
@@ -29,6 +30,12 @@ public sealed class CompanionFirstReleaseTests : AsyncBunitContext
             {
                 var request = Assert.Single(args!.OfType<CompanionQuestion>());
                 _lookups.Add(request);
+                if (_preview != null)
+                {
+                    return Task.FromResult<CompanionAnswer?>(request.WorldApproval == _preview.Approval
+                        ? new(_work, "World", _preview.Facts[0], Source: "Reviewed chapter")
+                        : new(_work, "unidentified") { WorldPreview = _preview });
+                }
                 return Task.FromResult<CompanionAnswer?>(request.Question == "Who is this?"
                     ? new(_work, "unidentified", Choices: ["Steven Strait"])
                     : new(_work, "credit", "James Holden", "Steven Strait", "Episode credits"));
@@ -53,6 +60,27 @@ public sealed class CompanionFirstReleaseTests : AsyncBunitContext
                 return Task.FromResult(true);
             });
         }));
+    }
+
+    [Fact]
+    public void ReviewedFactsRequireExplicitOneTimeConfirmation()
+    {
+        _preview = new(Guid.NewGuid(), "Home", "Synthetic", "Who is this?", ["Ira captains Dawn."],
+            DateTimeOffset.UtcNow.AddSeconds(60).ToUnixTimeSeconds());
+        var context = new CompanionContextDto { WorkId = _work, Kind = CompanionKinds.Episode, Title = "Test" };
+        var panel = Render<CompanionScreen>(p => p.Add(x => x.Context, context).Add(x => x.Viewer, _profile));
+        panel.FindAll("button").Single(x => x.TextContent.Trim() == "Who is this?").Click();
+        Assert.Null(Assert.Single(_lookups).WorldApproval);
+        Assert.Contains("Synthetic", panel.Markup);
+        Assert.Contains("Ira captains Dawn.", panel.Markup);
+        panel.FindAll("button").Single(x => x.TextContent.Trim() == "Send once to local model").Click();
+        Assert.Equal(_preview.Approval, _lookups[1].WorldApproval);
+        Assert.Equal(_preview.Question, _lookups[1].Question);
+        Assert.Contains("Reviewed chapter", panel.Markup);
+        Assert.DoesNotContain("Send once", panel.Markup);
+        panel.Render(p => p.Add(x => x.Context, context).Add(x => x.Viewer, _profile).Add(x => x.Boundary, 1));
+        Assert.DoesNotContain("Ira captains Dawn.", panel.Markup);
+        Assert.Equal(2, _lookups.Count);
     }
 
     private static void Capture(string name, string html)

@@ -19646,4 +19646,11 @@
   <data name="Adaptation_Heading" xml:space="preserve"><value>Scene matches</value></data>
   <data name="Adaptation_Kept" xml:space="preserve"><value>Kept</value></data>
   <data name="Adaptation_Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="Cq_ReviewWorld" xml:space="preserve"><value>Review for {0} · {1}</value></data>
+  <data name="Cq_SendOnce" xml:space="preserve"><value>Send once to local model</value></data>
+  <data name="DraftWorld_Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="DraftWorld_Private" xml:space="preserve"><value>Private suggestions for existing entries only. Review the selected text before sending it to a local model.</value></data>
+  <data name="DraftWorld_Usage" xml:space="preserve"><value>Local requests for this library since restart · {0}</value></data>
+  <data name="DraftWorld_LocalSharing" xml:space="preserve"><value>Text for the local model</value></data>
+  <data name="DraftWorld_LocalFailed" xml:space="preserve"><value>No usable local reply. Check the connection and preview again.</value></data>
 </root>
