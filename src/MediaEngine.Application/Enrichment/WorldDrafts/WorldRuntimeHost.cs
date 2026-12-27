@@ -13,7 +13,13 @@ internal enum WorldPurpose { Draft, Question }
 // model enumeration, general service verification, a plugin or the Choice benchmark.
 internal sealed record WorldRoutePermit(WorldPurpose Purpose, Guid Profile, Guid Library, Guid Service,
     string Label, string Installation, string Protocol, string ServiceRevision, long Revision, int Context,
-    DateTimeOffset Tested, DateTimeOffset Until);
+    DateTimeOffset Tested, DateTimeOffset Until)
+{
+    internal WorldTrial? Trial { get; init; }
+    internal Guid Lease { get; init; }
+    internal Func<bool>? Check { get; init; }
+    internal CancellationTokenRegistration Registration { get; set; }
+}
 
 internal sealed partial class WorldRuntimeHost(IDatabaseConnection database, AiRoutingRepository routing,
     LmStudioClient client, ISecretStore secrets, TimeProvider clock)
@@ -42,6 +48,26 @@ internal sealed partial class WorldRuntimeHost(IDatabaseConnection database, AiR
 
     private VerifiedModel? Resolve(WorldRoutePermit permit)
     {
+        if (permit.Lease != Guid.Empty && permit.Check != null)
+        {
+            try
+            {
+                if (permit.Check() && Verify(permit) is { } service)
+                {
+                    return service;
+                }
+            }
+            catch (Exception)
+            {
+                // An unavailable installation cannot establish current authority.
+            }
+        }
+        Retire(permit);
+        return null;
+    }
+
+    private VerifiedModel? Verify(WorldRoutePermit permit)
+    {
         var now = clock.GetUtcNow();
         if (!Enum.IsDefined(permit.Purpose) || permit.Profile == Guid.Empty || permit.Library == Guid.Empty ||
             permit.Service == Guid.Empty || permit.Revision < 1 || permit.Context < 8192 ||
@@ -59,34 +85,25 @@ internal sealed partial class WorldRuntimeHost(IDatabaseConnection database, AiR
         return service;
     }
 
-    internal bool Install(WorldRoutePermit permit)
+    private bool Install(WorldRoutePermit permit)
     {
         if (Resolve(permit) == null)
         {
             return false;
         }
-        _routes[(permit.Purpose, permit.Profile, permit.Library, permit.Service)] = permit;
-        return true;
+        return _routes.TryAdd((permit.Purpose, permit.Profile, permit.Library, permit.Service), permit);
     }
 
     internal void Revoke(Guid service)
     {
-        foreach (var key in _routes.Keys.Where(k => k.Item4 == service))
+        foreach (var permit in _routes.Values.Where(p => p.Service == service))
         {
-            _routes.TryRemove(key, out _);
-        }
-        foreach (var item in _passages.Where(x => x.Value.Permit.Service == service))
-        {
-            _passages.TryRemove(item);
-        }
-        foreach (var item in _pending.Where(x => x.Value.Permit.Service == service))
-        {
-            _pending.TryRemove(item);
+            Retire(permit);
         }
     }
 
     internal bool Active(WorldPurpose purpose) =>
-        _routes.Values.Any(p => p.Purpose == purpose && p.Until > clock.GetUtcNow());
+        _routes.Values.Any(p => p.Purpose == purpose && Current(p));
 
     private bool Current(WorldRoutePermit permit) =>
         _routes.TryGetValue((permit.Purpose, permit.Profile, permit.Library, permit.Service), out var live) &&
@@ -104,7 +121,8 @@ internal sealed partial class WorldRuntimeHost(IDatabaseConnection database, AiR
         }
         try
         {
-            if (!Current(permit) || Resolve(permit) is not { } service || !await recheck(ct))
+            if (permit.Trial is not { Available: true } trial || !Current(permit) ||
+                Resolve(permit) is not { } service || !await recheck(ct))
             {
                 throw new LocalGenerationNotSentException();
             }
@@ -123,7 +141,7 @@ internal sealed partial class WorldRuntimeHost(IDatabaseConnection database, AiR
             }
             async Task<bool> Admit()
             {
-                if (!await recheck(ct) || !Current(permit) || ct.IsCancellationRequested)
+                if (!await recheck(ct) || !Current(permit) || ct.IsCancellationRequested || !trial.Reserve())
                 {
                     return false;
                 }

@@ -8,16 +8,38 @@ namespace MediaEngine.Application.Enrichment.WorldDrafts;
 internal sealed partial class WorldRuntimeHost
 {
     private readonly record struct Screen(Guid Profile, string Device, Guid Work);
-    private sealed record Published(Guid Subject, Func<WorldReading?> Read, Func<int, long?> Chapter);
+    private sealed record Published(WorldRoutePermit Permit, Guid Subject, Func<WorldReading?> Read, Func<int, long?> Chapter);
     private sealed record Pending(Guid Token, string Digest, Published Source, WorldRoutePermit Permit, WorldQuestionGrant Grant);
     private readonly ConcurrentDictionary<Screen, Published> _screens = new();
     private readonly ConcurrentDictionary<Screen, Pending> _pending = new();
 
     // Only reviewed, rights-cleared World Builder projections. PrivateWorldStore is deliberately absent.
-    internal void Attach(Guid profile, string device, Guid work, Guid subject, Func<WorldReading?> read, Func<int, long?> chapter)
+    private bool Attach(WorldRoutePermit permit, string device, Guid work, Guid subject,
+        Func<WorldReading?> read, Func<int, long?> chapter)
     {
-        Detach(profile, device, work);
-        _screens[new(profile, device, work)] = new(subject, read, chapter);
+        if (permit.Purpose != WorldPurpose.Question || string.IsNullOrWhiteSpace(device) ||
+            work == Guid.Empty || subject == Guid.Empty || !Current(permit))
+        {
+            return false;
+        }
+        Detach(permit.Profile, device, work);
+        WorldReading? Reviewed()
+        {
+            if (!Current(permit) || read() is not { Authorized: true, Playback: { } playback } reading ||
+                reading.Session.PrivateGuide || reading.Session.Profile != permit.Profile ||
+                reading.Account.Owner != permit.Profile || reading.Account.Library != permit.Library ||
+                reading.Account.Work != work || playback.Device != device || !reading.Visible.Contains(subject))
+            {
+                return null;
+            }
+            return reading;
+        }
+        if (Reviewed() == null)
+        {
+            return false;
+        }
+        _screens[new(permit.Profile, device, work)] = new(permit, subject, Reviewed, chapter);
+        return true;
     }
 
     internal void Detach(Guid profile, string device, Guid work)
@@ -27,8 +49,9 @@ internal sealed partial class WorldRuntimeHost
         _pending.TryRemove(screen, out _);
     }
 
-    internal bool Attached(CompanionQuestion request, string device) => Active(WorldPurpose.Question) &&
-        _screens.ContainsKey(new(request.ProfileId, device, request.WorkId));
+    internal bool Attached(CompanionQuestion request, string device) =>
+        _screens.TryGetValue(new(request.ProfileId, device, request.WorkId), out var screen) &&
+        screen.Permit.Trial?.Available == true && Current(screen.Permit);
 
     internal CompanionPreview? Preview(CompanionQuestion request, string device, CompanionPreferences? preferences,
         CompanionSessionDto session)
@@ -43,7 +66,7 @@ internal sealed partial class WorldRuntimeHost
             !_screens.TryGetValue(screen, out var source) || source.Read() is not { Playback: { } playback } reading ||
             playback.Device != device || reading.Account.Owner != request.ProfileId || reading.Account.Work != request.WorkId ||
             !_routes.TryGetValue((WorldPurpose.Question, request.ProfileId, reading.Account.Library, id), out var permit) ||
-            Resolve(permit) is not { } model ||
+            permit.Trial?.Available != true || !ReferenceEquals(source.Permit, permit) || Resolve(permit) is not { } model ||
             WorldPlaybackPolicy.Bind(reading, session, playback, now, source.Chapter) is not { } bound ||
             WorldCompanion.Prepare(bound, source.Subject, request.Question, now) is not { } turn)
         {
@@ -56,6 +79,29 @@ internal sealed partial class WorldRuntimeHost
         var facts = turn.Statements;
         _pending[screen] = new(token, WorldDraftPacket.Digest(new { request.Question, facts }), source, permit, grant);
         return new(token, permit.Label, model.Model, request.Question, facts, until.ToUnixTimeSeconds());
+    }
+
+    internal async Task<CompanionPreview?> AuthorizedPreviewAsync(CompanionQuestion request, string device,
+        CompanionPreferences? preferences, Func<CancellationToken, Task<CompanionSessionDto>> session,
+        Func<WorldReading, CancellationToken, Task<bool>> allowed, CancellationToken ct)
+    {
+        var result = Preview(request, device, preferences, await session(ct));
+        var key = new Screen(request.ProfileId, device, request.WorkId);
+        if (result == null || !_pending.TryGetValue(key, out var pending) || pending.Token != result.Approval)
+        {
+            return null;
+        }
+        if (await allowed(pending.Grant.Reading, ct) && await session(ct) is { } live && Current(pending.Permit) &&
+            _pending.TryGetValue(key, out var latest) && ReferenceEquals(latest, pending) &&
+            pending.Grant.Until > Clock.GetUtcNow() && pending.Source.Read() is { } reading &&
+            WorldPlaybackPolicy.Bind(reading, live, pending.Grant.Playback, Clock.GetUtcNow(), pending.Source.Chapter) is { } bound &&
+            WorldCompanion.Prepare(pending.Grant.Reading, pending.Grant.Subject, request.Question, Clock.GetUtcNow())
+                ?.Valid(bound, Clock.GetUtcNow()) == true)
+        {
+            return result;
+        }
+        _pending.TryRemove(new KeyValuePair<Screen, Pending>(key, pending));
+        return null;
     }
 
     internal WorldCompanionRuntime Questions() => new QuestionSession(this);

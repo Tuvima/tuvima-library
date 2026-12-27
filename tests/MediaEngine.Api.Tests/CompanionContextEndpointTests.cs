@@ -36,7 +36,7 @@ namespace MediaEngine.Api.Tests;
 /// only for the signed-in profile (a query naming another profile is refused and a caller with no profile is judged at the
 /// default protection), and describes only Works the display projection holds.
 /// </summary>
-public sealed class CompanionContextEndpointTests : IAsyncLifetime
+public sealed partial class CompanionContextEndpointTests : IAsyncLifetime
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"tuvima-companion-context-endpoint-{Guid.NewGuid():N}.db");
     private readonly Actor _actor = new();
@@ -106,6 +106,7 @@ public sealed class CompanionContextEndpointTests : IAsyncLifetime
         builder.Services.AddSingleton(service);
         builder.Services.AddSingleton<IRequestAuthorityResolver, ActorAuthorityResolver>();
         builder.Services.AddSingleton<MediaEngine.Domain.Contracts.IAuthorizationEvaluator, ScopeEvaluator>();
+        RegisterWorldTestServices(builder.Services);
         DeclareUnusedEngineServices(builder.Services);
         _app = builder.Build();
         _app.UseAuthentication();
@@ -141,6 +142,7 @@ public sealed class CompanionContextEndpointTests : IAsyncLifetime
     {
         _client.Dispose();
         await _app.DisposeAsync();
+        _wire.Dispose();
         _database.Dispose();
         using (var pool = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={_path}"))
         {
@@ -243,6 +245,7 @@ public sealed class CompanionContextEndpointTests : IAsyncLifetime
 
     private sealed class Actor
     {
+        public Guid Device { get; } = Guid.NewGuid();
         public Guid? ProfileId { get; set; }
         public HashSet<string> Denied { get; } = [];
     }
@@ -252,7 +255,8 @@ public sealed class CompanionContextEndpointTests : IAsyncLifetime
         public ValueTask<RequestAuthority> ResolveAsync(HttpContext context, CancellationToken ct = default) =>
             ValueTask.FromResult(new RequestAuthority(
                 PrincipalKind.DelegatedUserClient, true, Guid.NewGuid(), actor.ProfileId,
-                ApplicationId: BuiltInApplicationIds.NativeClient, DeviceId: Guid.NewGuid()));
+                ApplicationId: BuiltInApplicationIds.NativeClient, DeviceId: actor.Device, AccountEnabled: true,
+                ActiveProfileInUserHousehold: true, ApplicationEnabled: true));
     }
 
     /// <summary>Allows an Application permission unless the test took that scope away from the token.</summary>
@@ -273,6 +277,7 @@ public sealed class CompanionContextEndpointTests : IAsyncLifetime
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
             var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, "companion-context-test") };
+            claims.Add(new Claim(TuvimaClaimTypes.DeviceId, actor.Device.ToString()));
             if (actor.ProfileId is { } profileId)
             {
                 claims.Add(new Claim(TuvimaClaimTypes.ActiveProfileId, profileId.ToString("D")));

@@ -7,6 +7,7 @@ using MediaEngine.Application.Playback;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
+using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 
 namespace MediaEngine.Api.Endpoints;
@@ -181,17 +182,44 @@ public static class CompanionEndpoints
                 var resolver = services.GetRequiredService<IRequestAuthorityResolver>();
                 var permissions = services.GetRequiredService<CompanionPermissions>();
                 var sessions = services.GetRequiredService<ICompanionSessionService>();
+                async Task<bool> Allowed(WorldReading reading, CancellationToken token)
+                {
+                    var actor = await resolver.ResolveAsync(http, token);
+                    if (actor.ActiveProfileId != id || actor.ActiveProfileIsRestricted ||
+                        !Guid.TryParse(device, out var bound) || actor.DeviceId != bound)
+                    {
+                        return false;
+                    }
+                    var resources = services.GetRequiredService<CatalogueResourceAuthorizationService>();
+                    var assets = new HashSet<Guid> { reading.Asset };
+                    if (reading.Playback?.Mode is WorldSpoilers.Balanced or WorldSpoilers.Unrestricted)
+                    {
+                        foreach (var prior in (reading.Related ?? []).Take(12).Where(x => x.Confirmed))
+                        {
+                            assets.Add(prior.Reading.Asset);
+                        }
+                    }
+                    foreach (var asset in assets)
+                    {
+                        if (await resources.EvaluateAssetAsync(actor, asset, ApplicationPermissionIds.LibraryRead, token)
+                            != CatalogueResourceAccess.Allowed)
+                        {
+                            return false;
+                        }
+                    }
+                    return true;
+                }
                 if (request.WorldApproval == null)
                 {
                     var local = CompanionLookup.Answer(current, request.Question);
                     var view = await permissions.ReadAsync(await resolver.ResolveAsync(http, ct), ct);
-                    var session = await sessions.GetSessionAsync(id, device, ct);
-                    return Results.Ok(local with { WorldPreview = host!.Preview(request, device, view, session) });
+                    Task<CompanionSessionDto> Session(CancellationToken token) => sessions.GetSessionAsync(id, device, token);
+                    return Results.Ok(local with { WorldPreview = await host!.AuthorizedPreviewAsync(request, device, view, Session, Allowed, ct) });
                 }
                 var answer = await runtime.LookupAsync(request, device,
                     async token => await permissions.ReadAsync(await resolver.ResolveAsync(http, token), token),
                     token => sessions.GetSessionAsync(id, device, token),
-                    services.GetService<TimeProvider>() ?? TimeProvider.System, ct);
+                    services.GetService<TimeProvider>() ?? TimeProvider.System, ct, Allowed);
                 if (answer != null)
                 {
                     return Results.Ok(new CompanionAnswer(answer.Work, "World", answer.Statement, Source: answer.Citation.Reference));

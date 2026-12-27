@@ -4,7 +4,7 @@ using MediaEngine.Storage;
 namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 // A qualification is for the precise route, installation and task. A choice-only evaluation
-// cannot grant a schema 2 multi-row capability. No issuer or production registration exists.
+// cannot grant a schema 2 multi-row capability. Only the internal release issuer can attest this task.
 internal sealed record WorldQualification(DraftBinding Binding, string Installation, string Protocol,
     DateTimeOffset Until, bool Passed);
 

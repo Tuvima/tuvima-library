@@ -6,14 +6,14 @@ namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 internal sealed partial class WorldRuntimeHost
 {
-    private sealed record Passage(WorldRoutePermit Permit, WorldCursor Cursor, string Version, Assertion[] Reviewed,
+    private sealed record Passage(Guid Id, WorldRoutePermit Permit, WorldCursor Cursor, string Version, Assertion[] Reviewed,
         Func<CancellationToken, Task<Stream>> Open, Func<bool> Authorized);
     private readonly ConcurrentDictionary<(Guid, Guid), Passage> _passages = new();
 
     internal WorldDraftRuntime Drafts() => new DraftSession(this);
 
     // Only the source owner supplies bytes and the live permission/progress check.
-    internal bool SelectPassage(WorldRoutePermit permit, WorldSelection selection, long permission,
+    private bool SelectPassage(WorldRoutePermit permit, WorldSelection selection, long permission,
         Func<CancellationToken, Task<Stream>> open, Func<bool> authorized, string? track = null, long? positionMs = null)
     {
         var grant = selection.Grant;
@@ -27,7 +27,7 @@ internal sealed partial class WorldRuntimeHost
         using var store = new PrivateWorldStore(Database);
         store.Observe();
         var file = store.Candidates(grant.Asset, scope.Owner).SingleOrDefault(x => x.Asset == grant.Asset);
-        if (file == null || file.Edition != grant.Edition ||
+        if (file == null || file.Edition != grant.Edition || file.Hash != grant.Hash ||
             scope != new StoryAccount(scope.Owner, Guid.Parse(file.Library), file.Work, file.Work))
         {
             return false;
@@ -41,9 +41,14 @@ internal sealed partial class WorldRuntimeHost
         var ids = new WorldIdentities(scope, view.Links.DistinctBy(x => x.From)
             .Select(x => new GuideEntry(x.From, scope, PrivateWorldService.Types[x.Type], x.Name)),
             revision: rows.LastOrDefault()?.Revision ?? 0);
+        if (!WorldDiscovery.Allowed(file, ids, grant, Destination.LocalServer, Clock.GetUtcNow()) ||
+            grant.Text != "" || grant.Reveal == null || !Current(permit) || !authorized())
+        {
+            return false;
+        }
         var reviewed = view.Links.Where(x => x.Forward).Select(x => new Assertion(scope,
             new(x.From, Enum.Parse<Relation>(x.Relation), x.To, x.Role), [], true, file.Edition, x.Reveal, x.Reveal == null)).ToArray();
-        _passages[(scope.Owner, grant.Asset)] = new(permit, new(file, ids, selection, permission, true, track, positionMs, true),
+        _passages[(scope.Owner, grant.Asset)] = new(Guid.NewGuid(), permit, new(file, ids, selection, permission, true, track, positionMs, true),
             view.Version, reviewed, open, authorized);
         return true;
     }
@@ -55,6 +60,8 @@ internal sealed partial class WorldRuntimeHost
         private readonly Dictionary<DraftCapability, WorldRoutePermit> _choices = new();
         private DraftCapability? _choice;
         private Passage? _source;
+        internal override bool CanPreview(DraftCapability route) =>
+            _choices.TryGetValue(route, out var permit) && permit.Trial?.Available == true && host.Current(permit);
         internal override bool Enabled => host.Active(WorldPurpose.Draft);
         internal override int? Attempts(Guid owner, Guid library) => host.Usage(owner, library, WorldPurpose.Draft);
         public override DraftAccess? Access(Guid owner, Guid library)
@@ -103,8 +110,10 @@ internal sealed partial class WorldRuntimeHost
                 return null;
             }
             var p = _source.Permit;
+            // A renewed source or release cannot revive the previous confirmation.
+            var instance = WorldDraftPacket.Digest(new { p.Installation, p.Lease, _source.Id });
             return new(account, file, cursor.Identities, [], _source.Reviewed, _choice,
-                new(_choice.Binding, p.Installation, p.Protocol, p.Until, true), p.Installation, cursor.Permission, true, true, true);
+                new(_choice.Binding, instance, p.Protocol, p.Until, true), instance, cursor.Permission, true, true, true);
         }
 
         internal override bool Ready(DraftBinding binding) => _choice?.Binding == binding && _source != null &&
