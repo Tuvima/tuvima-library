@@ -30,8 +30,8 @@
     }
     @if (_review is { } review)
     {
-        <h4>@L["ImportWorld_Trust", review.World, review.Revision, review.Key]</h4>
-        <small>SHA-256 · @review.Digest</small>
+        <h4>@L["ImportWorld_Trust", WorldReview.Publisher, review.World, review.Revision, review.Key]</h4>
+        <small>@L["ImportWorld_Digest", review.Digest]</small>
         @foreach (var scope in review.Matches)
         {
             <AppButton Label="@($"{scope.Work} · {scope.Continuity} · {scope.Language} · {scope.Edition}")"
@@ -157,7 +157,17 @@
             var result = _version == null ? null : await Api.TransferWorldAsync(Target.Asset,
                 new(_version, Package: new(rollback ? null : _bytes, match, Rollback: rollback)));
             _review = result?.Review;
-            if (_review == null) _message = L["ImportWorld_" + (result?.Error ?? "Invalid")];
+            if (_review == null)
+            {
+                _message = result?.Error switch
+                {
+                    "Mismatch" => L["ImportWorld_Mismatch"],
+                    "Unknown" => L["ImportWorld_Unknown"],
+                    "Rollback" => L["ImportWorld_Rollback"],
+                    "Older" => L["ImportWorld_Older"],
+                    _ => L["ImportWorld_Invalid"]
+                };
+            }
             else
             {
                 _before = _review.Before.ToHashSet();

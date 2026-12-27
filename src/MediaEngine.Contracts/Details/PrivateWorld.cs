@@ -25,7 +25,10 @@ public sealed record WorldTransfer(string Version, Guid? Recipient = null, Guid[
     string? Revision = null, WorldFileExchange? Import = null, WorldEventEdit? Event = null, WorldImport? Package = null);
 public sealed record WorldImport(byte[]? File, string? Match = null, string? Confirm = null, bool Rollback = false);
 public sealed record WorldReview(string World, string Key, long Revision, string Digest, WorldMatch[] Matches,
-    string[] Before, string[] After, string[] Local, string? Confirmation, bool Unchanged);
+    string[] Before, string[] After, string[] Local, string? Confirmation, bool Unchanged)
+{
+    public const string Publisher = "Tuvima Social";
+}
 public sealed record WorldMatch(string Id, string Work, string Continuity, string Language, string Edition);
 public sealed record WorldEventEdit(Guid Bookmark, string Name, Guid Place, Guid[] Participants, string Reference, int Reveal);
 public sealed record LensRequest(Guid Profile, double? Percent = null, Guid? Reveal = null, double? Seconds = null, int? Page = null, string? Locator = null);

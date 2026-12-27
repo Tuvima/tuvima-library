@@ -152,7 +152,10 @@ internal sealed partial class PrivateWorldService
         if (transfer.Package is { } signed)
         {
             if (transfer.Import != null || transfer.Event != null || transfer.Recipient != null ||
-                transfer.Selection != null || transfer.Revision != null) return null;
+                transfer.Selection != null || transfer.Revision != null)
+            {
+                return null;
+            }
             return await ImportAsync(store, file, owner, view, signed, now, ct);
         }
 

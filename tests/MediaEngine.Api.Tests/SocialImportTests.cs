@@ -41,7 +41,9 @@ public sealed class SocialImportTests
         var json = Encoding.UTF8.GetString(bytes);
         foreach (var bad in new[] { json.Replace("Holden", "H0lden", StringComparison.Ordinal),
             "{\"artwork\":null," + json[1..], "{\"algorithm\":\"ES256\"," + json[1..], "null", "{}" })
+        {
             Assert.Null(SocialPackage.Verify(Encoding.UTF8.GetBytes(bad), config, now, out _, out _));
+        }
         var package = SocialPackage.Verify(bytes, config, now, out _, out _);
         Assert.Equal(2, package!.Entries.Length);
         Assert.Equal("reader", package.Entries.Single(x => x.Kind == "bookmark").Credit);
@@ -171,7 +173,10 @@ public sealed class SocialImportTests
         finally
         {
             TestTemp.ReleaseSqlitePool(path);
-            foreach (var suffix in new[] { "", "-wal", "-shm" }) File.Delete(path + suffix);
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                File.Delete(path + suffix);
+            }
         }
     }
 }

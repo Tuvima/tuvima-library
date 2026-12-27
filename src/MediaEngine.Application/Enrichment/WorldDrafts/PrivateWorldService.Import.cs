@@ -24,8 +24,14 @@ internal sealed partial class PrivateWorldService
     private static IEnumerable<WorldMatch> Matches(SocialEntry entry, string media)
     {
         if (entry.Continuity.ToLowerInvariant() is "novel" or "novels" or "books" &&
-            media is not ("Books" or "Audiobooks")) yield break;
-        if (entry.Continuity.ToLowerInvariant() is "tv" or "television" && media != "TV") yield break;
+            media is not ("Books" or "Audiobooks"))
+        {
+            yield break;
+        }
+        if (entry.Continuity.ToLowerInvariant() is "tv" or "television" && media != "TV")
+        {
+            yield break;
+        }
         foreach (var edition in entry.EquivalentEditions.Prepend(entry.Edition))
         {
             yield return new(Digest(new { entry.Work, entry.Continuity, entry.Language, edition }),
@@ -48,27 +54,46 @@ internal sealed partial class PrivateWorldService
         {
             if (request.File != null || installed is not { RolledBack: false } ||
                 installed.Previous is { } old && (!Trusted(old) || old.Entries.Any(x => !x.Current(now))))
+            {
                 return view with { Error = "Rollback" };
+            }
             choices = [];
             proposed = installed with { RolledBack = true };
         }
         else
         {
-            if (request.File == null) return null;
+            if (request.File == null)
+            {
+                return null;
+            }
             var package = SocialPackage.Verify(request.File, configuration, now, out var digest, out var error);
-            if (package == null) return view with { Error = error };
+            if (package == null)
+            {
+                return view with { Error = error };
+            }
             if (last != null && (last.World != package.World || last.Revision > package.Revision ||
-                last.Revision == package.Revision && last.Digest != digest)) return view with { Error = "Older" };
+                last.Revision == package.Revision && last.Digest != digest))
+            {
+                return view with { Error = "Older" };
+            }
 
             choices = last == null
                 ? package.Entries.SelectMany(e => Matches(e, file.Media)).Distinct().ToArray()
                 : [last.Match];
-            if (choices.Length == 0) return view with { Error = "Mismatch" };
+            if (choices.Length == 0)
+            {
+                return view with { Error = "Mismatch" };
+            }
             var match = request.Match == null && choices.Length == 1 ? choices[0] :
                 choices.SingleOrDefault(x => x.Id == request.Match);
-            if (match == null && request.Match != null) return view with { Error = "Mismatch" };
+            if (match == null && request.Match != null)
+            {
+                return view with { Error = "Mismatch" };
+            }
             if (match == null)
+            {
                 return view with { Review = new(package.World, package.KeyId, package.Revision, digest, choices, [], [], [], null, false) };
+            }
 
             var selected = package.Entries.Where(e => Matches(e, file.Media).Contains(match)).ToArray();
             var latest = new Snapshot(package.World, package.Revision, digest, package.KeyId,
@@ -106,9 +131,18 @@ internal sealed partial class PrivateWorldService
             [.. view.Links.Where(x => x.Forward).Select(x => $"{x.Name} · {x.Label} · {x.Target}"),
              .. (shared ?? []).Where(x => x.Reveal == null).Select(x => $"{x.Person} · {x.Role} · {x.Vessel}")],
             confirmation, same);
-        if (!store.Unchanged) return null;
-        if (request.Confirm == null || same) return view with { Review = review };
-        if (request.Confirm != confirmation || proposed.Active is { } active && !Trusted(active)) return null;
+        if (!store.Unchanged)
+        {
+            return null;
+        }
+        if (request.Confirm == null || same)
+        {
+            return view with { Review = review };
+        }
+        if (request.Confirm != confirmation || proposed.Active is { } active && !Trusted(active))
+        {
+            return null;
+        }
         var update = new WorldSlot(name, Guid.NewGuid().ToString("N"), JsonSerializer.Serialize(proposed));
         return await store.CommitAsync(owner, now.ToUnixTimeSeconds(), [update], ct)
             ? view with { Review = review with { Unchanged = true } } : null;
@@ -119,7 +153,9 @@ internal sealed partial class PrivateWorldService
     {
         if (store.GetSlot(owner, Slot(file)) is not { } slot ||
             JsonSerializer.Deserialize<Installed>(slot.State)?.Active is not { } snapshot || !Trusted(snapshot))
+        {
             return ([], []);
+        }
 
         var local = Active(personal).Concat(household).Where(x => x.Relation == "Crew")
             .Select(x => (x.Person?.Trim().ToUpperInvariant(), x.Vessel?.Trim().ToUpperInvariant())).ToHashSet();
@@ -130,13 +166,19 @@ internal sealed partial class PrivateWorldService
         foreach (var entry in snapshot.Entries)
         {
             // A chapter label is context, never a measured page or playback position.
-            if (!entry.Current(now) || entry.Spoiler != "opening" && level != SpoilerLevel.Everything) continue;
+            if (!entry.Current(now) || entry.Spoiler != "opening" && level != SpoilerLevel.Everything)
+            {
+                continue;
+            }
             if (entry.Kind == "bookmark")
             {
                 marks.Add(new("World", $"{entry.Anchor} · {entry.Value} · {entry.Credit} · {entry.Citation}", null));
                 continue;
             }
-            if (local.Contains((entry.Person.Trim().ToUpperInvariant(), entry.Subject.Trim().ToUpperInvariant()))) continue;
+            if (local.Contains((entry.Person.Trim().ToUpperInvariant(), entry.Subject.Trim().ToUpperInvariant())))
+            {
+                continue;
+            }
             var role = entry.Kind == "crew" ? "crew" : entry.Value.ToLowerInvariant().Replace(' ', '_');
             facts.Add(new()
             {
@@ -149,7 +191,7 @@ internal sealed partial class PrivateWorldService
                 Kind = "spacecraft",
                 Role = role,
                 Citation = entry.Citation,
-                Origin = "Tuvima Social",
+                Origin = WorldReview.Publisher,
                 Accepted = entry.At.ToString("O")
             });
         }

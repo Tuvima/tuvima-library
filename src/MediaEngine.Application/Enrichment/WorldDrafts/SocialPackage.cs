@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MediaEngine.Contracts.Details;
 using Microsoft.Extensions.Configuration;
 
 namespace MediaEngine.Application.Enrichment.WorldDrafts;
@@ -13,7 +14,7 @@ internal sealed record SocialEntry(Guid Id, long Revision, string Target, string
     string[] EquivalentEditions, string Kind, string Value, string Spoiler, string? Credit, bool Assisted,
     DateTimeOffset At, SocialEvidence[] Evidence)
 {
-    internal string Citation => "Tuvima Social · " + string.Join(" · ", Evidence.Select(e =>
+    internal string Citation => WorldReview.Publisher + " · " + string.Join(" · ", Evidence.Select(e =>
         $"{e.Reference}, {e.Section} ({e.Revision}, {e.Rights}, {e.Expires:yyyy-MM-dd})"));
     internal string Description => $"{Work} · {Continuity} · {Period} · {Edition} · {Language} · {Anchor} · {Subject} · {Person} · {Kind} · {Value} · {Spoiler} · {Credit} · {Citation} · {Target} · r{Revision} · {Id}";
     public bool Current(DateTimeOffset now) => Evidence.All(x => x.Expires > now);
@@ -42,15 +43,24 @@ internal sealed record SocialPackage(int Schema, string Publisher, string KeyId,
     {
         digest = "";
         error = "Invalid";
-        if (file.Length is 0 or > 8_100_000) return null;
+        if (file.Length is 0 or > 8_100_000)
+        {
+            return null;
+        }
         try
         {
             var envelope = JsonSerializer.Deserialize<Envelope>(file, Strict);
             if (envelope is not { Algorithm: "ES256", Size: > 0 and <= 4_000_000, Signature.Length: 64 } ||
-                !Text(envelope.KeyId)) return null;
+                !Text(envelope.KeyId))
+            {
+                return null;
+            }
             var data = Encoding.UTF8.GetBytes(envelope.Payload);
             digest = Convert.ToHexString(SHA256.HashData(data));
-            if (data.Length != envelope.Size || digest != envelope.Digest) return null;
+            if (data.Length != envelope.Size || digest != envelope.Digest)
+            {
+                return null;
+            }
             if (Pin(config, envelope.KeyId) is not { } pin)
             {
                 error = "Unknown";
@@ -61,10 +71,13 @@ internal sealed record SocialPackage(int Schema, string Publisher, string KeyId,
             key.ImportSubjectPublicKeyInfo(spki, out var read);
             if (read != spki.Length || key.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value ||
                 !key.VerifyData(data, envelope.Signature, HashAlgorithmName.SHA256,
-                    DSASignatureFormat.IeeeP1363FixedFieldConcatenation)) return null;
+                    DSASignatureFormat.IeeeP1363FixedFieldConcatenation))
+            {
+                return null;
+            }
 
             var package = JsonSerializer.Deserialize<SocialPackage>(data, Strict);
-            return package is { Publisher: "Tuvima Social", Schema: 1, Revision: > 0 } &&
+            return package is { Publisher: WorldReview.Publisher, Schema: 1, Revision: > 0 } &&
                 package.KeyId == envelope.KeyId && package.Valid(now) ? package : null;
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException or CryptographicException)
@@ -78,7 +91,10 @@ internal sealed record SocialPackage(int Schema, string Publisher, string KeyId,
 
     private bool Valid(DateTimeOffset now)
     {
-        if (!Text(World) || Entries.Length + Removals.Length is 0 or > 10000) return false;
+        if (!Text(World) || Entries.Length + Removals.Length is 0 or > 10000)
+        {
+            return false;
+        }
         HashSet<Guid> ids = [];
         bool Unique(Guid id, long revision) => id != Guid.Empty && revision > 0 && revision <= Revision && ids.Add(id);
         return Removals.All(r => r != null && Unique(r.Id, r.Revision)) &&

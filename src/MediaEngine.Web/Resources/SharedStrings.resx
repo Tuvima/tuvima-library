@@ -19749,7 +19749,8 @@
   <data name="ImportWorld_Same" xml:space="preserve"><value>Already installed. Nothing changed.</value></data>
   <data name="ImportWorld_Search" xml:space="preserve"><value>Find editions</value></data>
   <data name="ImportWorld_Title" xml:space="preserve"><value>Import World</value></data>
-  <data name="ImportWorld_Trust" xml:space="preserve"><value>Tuvima Social · {0} · revision {1} · key {2}</value></data>
+  <data name="ImportWorld_Trust" xml:space="preserve"><value>{0} · {1} · revision {2} · key {3}</value></data>
+  <data name="ImportWorld_Digest" xml:space="preserve"><value>SHA-256 · {0}</value></data>
   <data name="ImportWorld_Undo" xml:space="preserve"><value>Preview rollback</value></data>
   <data name="ImportWorld_Unknown" xml:space="preserve"><value>Unknown signing key. Ask your server administrator to verify the publisher.</value></data>
   <data name="ImportWorld_Verify" xml:space="preserve"><value>Check file and compare</value></data>
