@@ -194,6 +194,10 @@
                                OpenChanged="@(open => BookmarksPanelOpenChangedAsync(open))">
                     <TriggerContent><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Bookmark" /></TriggerContent>
                     <ChildContent>
+                        @if (Playback.ActiveProfileId is Guid lensProfile && Playback.CurrentItem?.AssetId is Guid lensAsset)
+                        {
+                            <MediaEngine.Web.Components.Companion.LocalLens @key="(lensProfile, lensAsset)" Profile="lensProfile" Asset="lensAsset" Seconds="Playback.CurrentTimeSeconds" Duration="Playback.DurationSeconds" />
+                        }
                         <BookmarksPanel Bookmarks="@BarRailBookmarks" Position="@Playback.CurrentTimeSeconds" ScrollKey="@DockItemKey" UseFrames="false" CoverUrl="@BarArtwork.Src"
                                         Choice="@BookmarkChoice" ChoiceChanged="ChangeBookmarkChoiceAsync"
                                         ShowOnTimeline="@ShowBookmarksOnBar" ShowOnTimelineChanged="ChangeShowBookmarksOnBarAsync"

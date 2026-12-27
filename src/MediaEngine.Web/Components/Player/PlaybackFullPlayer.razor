@@ -93,6 +93,10 @@
                 }
             </div>
         }
+        @if (item.AssetId is Guid lensAsset && Snapshot.ProfileId is Guid lensProfile)
+        {
+            <MediaEngine.Web.Components.Companion.LocalLens @key="(lensProfile, lensAsset)" Profile="lensProfile" Asset="lensAsset" Seconds="Snapshot.CurrentTimeSeconds" Duration="Snapshot.DurationSeconds" />
+        }
         @if (IsBook && _inline is null && item.AssetId is Guid audio && Snapshot.ProfileId is Guid profile &&
             Services.GetService<ReadingSyncTransfer>() is { } transfer)
         {

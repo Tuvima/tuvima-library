@@ -69,6 +69,10 @@
         }
         else if (openTool == ReaderTool.Bookmarks)
         {
+            @if (PreferencesAccessor.ActiveProfileId is Guid lensProfile)
+            {
+                <MediaEngine.Web.Components.Companion.LocalLens @key="(lensProfile, AssetId)" Profile="lensProfile" Asset="AssetId" Page="_page" Progress="@(_pageCount > 0 ? 100d * _page / _pageCount : null)" />
+            }
             <AppSegmentedControl Options="BookmarkTabOptions" Value="@_bookmarkTab" ValueChanged="SetBookmarkTabAsync" AriaLabel="@L["ReaderFrame_Bookmarks"].Value" />
             <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Primary" OnClick="AddBookmarkAsync" StartIcon="@AppMaterialIcons.Filled.BookmarkAdd" Disabled="@(MyBookmarkOnPage is not null)">
                 @L["ReaderFrame_BookmarkThisPage"]

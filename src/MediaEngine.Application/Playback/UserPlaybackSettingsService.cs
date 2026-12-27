@@ -41,6 +41,7 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
         PlaybackPreferenceValues.EndOfChapter,
         PlaybackPreferenceValues.EndOfEpisode);
     private static readonly HashSet<string> SpoilerLevelValues = BuildSet(
+        SpoilerLevels.Strict,
         SpoilerLevels.UpToProgress,
         SpoilerLevels.Everything);
     private static readonly HashSet<string> OutputValues = BuildSet(
@@ -118,20 +119,26 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
     public async Task<UserPlaybackSettingsDto> GetAsync(Guid profileId, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        await EnsureProfileExistsAsync(profileId, ct);
+        var child = await IsChildAsync(profileId, ct);
 
         using var conn = _db.CreateConnection();
-        return ReadStored(conn, null, profileId);
+        return ReadStored(conn, null, profileId, child);
     }
 
     // The stored settings, or the defaults when none are saved. Shared by the plain read and the merging writes.
-    private static UserPlaybackSettingsDto ReadStored(SqliteConnection conn, SqliteTransaction? tx, Guid profileId)
+    private static UserPlaybackSettingsDto ReadStored(SqliteConnection conn, SqliteTransaction? tx, Guid profileId, bool child)
     {
         var row = UserPlaybackSettingsStoreRepository.QuerySettings(conn, tx, profileId);
 
         if (row is null)
         {
-            return UserPlaybackSettingsDto.CreateDefaults(profileId);
+            var defaults = UserPlaybackSettingsDto.CreateDefaults(profileId);
+            if (child)
+            {
+                defaults.General.SpoilerLevel = SpoilerLevels.Strict;
+            }
+
+            return defaults;
         }
 
         UserPlaybackSettingsDto settings;
@@ -162,7 +169,7 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
     {
         ct.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(settings);
-        await EnsureProfileExistsAsync(profileId, ct);
+        var child = await IsChildAsync(profileId, ct);
 
         if (settings.ProfileId != Guid.Empty && settings.ProfileId != profileId)
         {
@@ -175,7 +182,7 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
         // transaction, so a level chosen a moment ago can never be put back by a save that read the old one.
         return await _db.ExecuteWriteAsync((conn, tx, _) =>
         {
-            var stored = ReadStored(conn, tx, profileId);
+            var stored = ReadStored(conn, tx, profileId, child);
             normalized.General.SpoilerLevel = stored.General.SpoilerLevel;
             normalized.General.ShowVaultInNavigation = stored.General.ShowVaultInNavigation;
             Validate(normalized);
@@ -192,15 +199,15 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
         if (!SpoilerLevels.IsValid(level))
         {
             throw new ArgumentException(
-                $"Spoiler level must be '{SpoilerLevels.UpToProgress}' or '{SpoilerLevels.Everything}'.", nameof(level));
+                $"Spoiler level must be '{SpoilerLevels.Strict}', '{SpoilerLevels.UpToProgress}' or '{SpoilerLevels.Everything}'.", nameof(level));
         }
 
-        await EnsureProfileExistsAsync(profileId, ct);
+        var child = await IsChildAsync(profileId, ct);
         var chosen = SpoilerLevels.Parse(level);
         // Merged onto the latest stored settings inside one write transaction, so a concurrent bulk save is not overwritten.
         await _db.ExecuteWriteAsync((conn, tx, _) =>
         {
-            var settings = Normalize(ReadStored(conn, tx, profileId), profileId);
+            var settings = Normalize(ReadStored(conn, tx, profileId, child), profileId);
             settings.General.SpoilerLevel = SpoilerLevels.ToWire(chosen);
             Validate(settings);
             Save(conn, tx, settings, profileId);
@@ -214,11 +221,11 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
     public async Task SetShowVaultInNavigationAsync(Guid profileId, bool show, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        await EnsureProfileExistsAsync(profileId, ct);
+        var child = await IsChildAsync(profileId, ct);
         // Merged onto the latest stored settings inside one write transaction, so a concurrent bulk save is not overwritten.
         await _db.ExecuteWriteAsync((conn, tx, _) =>
         {
-            var settings = Normalize(ReadStored(conn, tx, profileId), profileId);
+            var settings = Normalize(ReadStored(conn, tx, profileId, child), profileId);
             settings.General.ShowVaultInNavigation = show;
             Validate(settings);
             Save(conn, tx, settings, profileId);
@@ -235,7 +242,7 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
         return normalized;
     }
 
-    private async Task EnsureProfileExistsAsync(Guid profileId, CancellationToken ct)
+    private async Task<bool> IsChildAsync(Guid profileId, CancellationToken ct)
     {
         if (profileId == Guid.Empty)
         {
@@ -247,6 +254,7 @@ public sealed class UserPlaybackSettingsService : IUserPlaybackSettingsService
         {
             throw new KeyNotFoundException($"Profile '{profileId}' was not found.");
         }
+        return profile.IsKidsProfile;
     }
 
     /// <summary>Cyan (the old fourth colour) is now Teal; a blank value falls back to the default so older saved profiles keep loading.</summary>

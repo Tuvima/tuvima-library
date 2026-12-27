@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0135 adaptation_alignment).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0136 household_worlds).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -1300,6 +1300,15 @@ CREATE TABLE household_messages (
     expires_at          TEXT NOT NULL        -- ISO 8601 UTC
 );
 
+CREATE TABLE household_worlds (
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    asset_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    source_hash TEXT NOT NULL,
+    revision TEXT NOT NULL,
+    facts TEXT NOT NULL,
+    PRIMARY KEY(profile_id, asset_id)
+);
+
 CREATE TABLE households (
     id         BLOB NOT NULL PRIMARY KEY,
     name       TEXT NOT NULL,
@@ -1461,6 +1470,20 @@ CREATE TABLE "kept_fixes" (
     last_tried_at TEXT,
     PRIMARY KEY (fingerprint, kind)
 ) WITHOUT ROWID;
+
+CREATE TABLE lens_marks (
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    asset_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    source_hash TEXT NOT NULL,
+    sender BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    source_id BLOB NOT NULL,
+    category TEXT NOT NULL CHECK(category IN ('Shared','World')),
+    label TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    seconds REAL NOT NULL,
+    locator TEXT,
+    PRIMARY KEY(profile_id, asset_id, sender, source_id, category)
+);
 
 CREATE TABLE live_tv_channels (
     id                   BLOB PRIMARY KEY,

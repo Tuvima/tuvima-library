@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MediaEngine.Contracts.Details;
 
 public sealed record PrivateWorld(string Version, Guid? Guide, WorldLink[] Links, Guid? Receipt = null, string? Error = null,
@@ -13,3 +15,16 @@ public sealed record CrewEdit(string Version, Guid Operation, Guid? Undo = null,
     string? Type = null, string? Role = null, string? Reference = null,
     bool Confirmed = false, bool Introduction = false, int? Reveal = null,
     string Subject = "individual", string Relation = "Crew", string? Illustration = null, Guid? Replace = null);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record PortableWorldFact(string Name, string Subject, string Relation, string? Role, string Target,
+    string Type, string Reference, int? Reveal);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record WorldFileExchange(int Format, PortableWorldFact[] Facts);
+public sealed record WorldTransfer(string Version, Guid? Recipient = null, Guid[]? Selection = null,
+    string? Revision = null, WorldFileExchange? Import = null, WorldEventEdit? Event = null);
+public sealed record WorldEventEdit(Guid Bookmark, string Name, Guid Place, Guid[] Participants, string Reference, int Reveal);
+public sealed record LensRequest(Guid Profile, double? Percent = null, Guid? Reveal = null, double? Seconds = null, int? Page = null, string? Locator = null);
+public sealed record LensView(string Source, string Mode, WorldLink[] Links, Guid[] Hidden, WorldLink? Detail, LensMark[]? Marks = null, Guid Work = default);
+public sealed record LensMark(string Category, string Label, Guid? Personal);
+public sealed record LensCopy(Guid Profile, Guid Bookmark, Guid Recipient, string Category, string Label, bool Remove = false);

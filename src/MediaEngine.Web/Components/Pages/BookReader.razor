@@ -155,6 +155,10 @@
         }
         else if (openTool == ReaderTool.Bookmarks)
         {
+            @if (PreferencesAccessor.ActiveProfileId is Guid lensProfile)
+            {
+                <MediaEngine.Web.Components.Companion.LocalLens @key="(lensProfile, AssetId)" Profile="lensProfile" Asset="AssetId" Progress="@(_fraction * 100)" Locator="@_latestCfi" />
+            }
             @* The one Bookmarks panel (spec D15): the Mine | Everyone switch, Bookmark this page and the rows; a book lists its highlights beneath the bookmarks on Mine. *@
             <AppSegmentedControl Options="BookmarkTabOptions" Value="@_savedTab" ValueChanged="SetSavedTab" AriaLabel="@L["ReaderFrame_Bookmarks"].Value" />
             <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Primary" OnClick="AddBookmarkAsync" StartIcon="@AppMaterialIcons.Filled.BookmarkAdd" Disabled="@(MyBookmarkOnPage is not null)">

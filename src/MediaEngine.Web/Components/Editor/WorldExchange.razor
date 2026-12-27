@@ -1,0 +1,110 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Models.ViewDTOs
+@using MediaEngine.Web.Services.Ui
+@using System.Text.Json
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+<details class="exchange">
+    <summary>@L["Lens_Exchange"]</summary>
+    <p>@L["Lens_Preview", Source.Label]</p>
+    @foreach (var link in Eligible)
+    {
+        <AppCheckbox Value="@_selected.Contains(link.Id)" ValueChanged="@(_ => Toggle(link.Id))">
+            @link.Name (@link.Type) · @link.Label @link.Target (@TargetType(link)) · @link.Reference ·
+            @(link.Reveal == null ? L["WorldGuide_Intro"].Value : L["WorldGuide_Reveal", link.Reveal].Value)
+        </AppCheckbox>
+    }
+    @if (_selected.Count > 0 && Chosen.All(x => x.Reveal == null))
+    {
+        <a href="@Download" download="World.json">@L["Lens_Export"]</a>
+    }
+    @if (_profiles == null)
+    {
+        <AppButton Label="@L["Lens_Audience"].Value" OnClick="LoadProfiles" />
+    }
+    else
+    {
+        <AppSelect Label="@L["Lens_Audience"].Value" Options="Profiles" Value="@_profile" ValueChanged="Choose" />
+        @if (_revision != null)
+        {
+            <p>@L["Lens_Replace", _profiles.First(x => x.Id.ToString() == _profile).DisplayName]</p>
+            <AppButton Label="@L[_selected.Count == 0 ? "Lens_Clear" : "Lens_Publish"].Value"
+                       Disabled="@(_busy || _selected.Count == 0 && _revision == "")" OnClick="Share" />
+        }
+    }
+    <label>@L["Lens_Import"] <InputFile OnChange="Read" accept=".json" /></label>
+    @if (_file != null)
+    {
+        <p>@L["Lens_Review", Source.Label]</p>
+        @foreach (var item in _file.Facts)
+        {
+            <p>@item.Name (@item.Subject) · @item.Relation @item.Role · @item.Target (@item.Type) · @item.Reference</p>
+        }
+        <AppButton Label="@L["WorldGuide_Save"].Value" Disabled="_busy" OnClick="Import" />
+        <AppButton Label="@L["Story_Cancel"].Value" OnClick="@(() => _file = null)" />
+    }
+    <p role="status">@_message</p>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public PrivateWorld View { get; set; } = default!;
+    [Parameter] public EventCallback Saved { get; set; }
+    private WorldSource Source => View.Sources![0];
+    private HashSet<Guid> _selected = [];
+    private List<ProfileViewModel>? _profiles;
+    private string? _profile, _revision, _message;
+    private WorldFileExchange? _file;
+    private bool _busy;
+    private IEnumerable<WorldLink> Eligible => View.Links.Where(x => x.Forward && x.Origin == null && View.Links.Any(y => y.From == x.To));
+    private IEnumerable<WorldLink> Chosen => Eligible.Where(x => _selected.Contains(x.Id));
+    private string TargetType(WorldLink x) => View.Links.First(y => y.From == x.To).Type;
+    private IReadOnlyList<AppSelectOption> Profiles => [new("", L["WorldGuide_Choose"]), .. _profiles!.Select(x => new AppSelectOption(x.Id.ToString(), x.DisplayName))];
+    private string Download => "data:application/json;base64," + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(
+        new WorldFileExchange(1, Chosen.Select(x => new PortableWorldFact(x.Name, x.Type, x.Relation, x.Role, x.Target, TargetType(x), x.Reference, null)).ToArray())));
+    private void Toggle(Guid id)
+    {
+        if (!_selected.Remove(id) && _selected.Count < 100) _selected.Add(id);
+    }
+    private async Task LoadProfiles() => _profiles = await Api.GetProfilesAsync();
+    private async Task Choose(string? value)
+    {
+        _revision = null;
+        _profile = value;
+        if (!Guid.TryParse(value, out var id)) return;
+        var result = await Api.TransferWorldAsync(Source.Asset, new(View.Version, id));
+        if (_profile == value) _revision = result?.Version;
+    }
+    private async Task Read(InputFileChangeEventArgs args)
+    {
+        _file = null;
+        _message = L["Lens_Invalid"];
+        try
+        {
+            await using var stream = args.File.OpenReadStream(131072);
+            var file = await JsonSerializer.DeserializeAsync<WorldFileExchange>(stream);
+            if (file is { Format: 1, Facts.Length: > 0 and <= 100 } && file.Facts.All(x => x is { Reveal: null }))
+            {
+                _file = file;
+                _message = null;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException) { _message = L["Lens_Invalid"]; }
+    }
+    private Task Share() => Submit(new(View.Version, Guid.Parse(_profile!), [.. _selected], _revision));
+    private Task Import() => Submit(new(View.Version, Import: _file));
+    private async Task Submit(WorldTransfer transfer)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            _revision = null;
+            var result = await Api.TransferWorldAsync(Source.Asset, transfer);
+            _message = L[result == null ? "Lens_Invalid" : "WorldGuide_Saved"];
+            if (result != null && transfer.Import != null) await Saved.InvokeAsync();
+        }
+        finally { _busy = false; }
+    }
+}

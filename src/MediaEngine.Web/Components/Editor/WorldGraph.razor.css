@@ -1,0 +1,1 @@
+.world-map { height:clamp(15rem,40svh,28rem); min-width:0; background:var(--tl-viewer-black); border-radius:var(--tl-radius-lg); }

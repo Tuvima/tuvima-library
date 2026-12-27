@@ -5,6 +5,10 @@ namespace MediaEngine.Web.Services.Integration;
 public partial interface IEngineApiClient
 {
     Task<WorldDraftView?> WorldDraftAsync(Guid title, WorldDraftCommand command);
+    Task<PrivateWorld?> BrowseWorldsAsync(Guid? title);
+    Task<bool> CopyLensAsync(Guid asset, LensCopy copy);
+    Task<LensView?> ReadLensAsync(Guid asset, LensRequest request);
+    Task<PrivateWorld?> TransferWorldAsync(Guid asset, WorldTransfer transfer);
     Task<PrivateWorld?> ListWorldsAsync();
     Task<PrivateWorld?> ReadWorldAsync(Guid title);
     Task<PrivateWorld?> SaveWorldAsync(Guid title, CrewEdit edit);
@@ -14,6 +18,18 @@ public sealed partial class EngineApiClient
 {
     public Task<WorldDraftView?> WorldDraftAsync(Guid title, WorldDraftCommand command) =>
         PostAsync<WorldDraftCommand, WorldDraftView>("POST /api/v1/me/worlds/{title}/draft", $"/api/v1/me/worlds/{title:D}/draft", command);
+
+    public Task<PrivateWorld?> BrowseWorldsAsync(Guid? title) =>
+        GetAsync<PrivateWorld>("GET /api/v1/me/lens", title == null ? "/api/v1/me/lens" : $"/api/v1/me/lens?title={title:D}", logAsWarning: false);
+
+    public Task<bool> CopyLensAsync(Guid asset, LensCopy copy) =>
+        PostAsync<LensCopy, bool>("POST /api/v1/me/lens/{asset}/copy", $"/api/v1/me/lens/{asset:D}/copy", copy);
+
+    public Task<LensView?> ReadLensAsync(Guid asset, LensRequest request) =>
+        PostAsync<LensRequest, LensView>("POST /api/v1/me/lens/{asset}", $"/api/v1/me/lens/{asset:D}", request);
+
+    public Task<PrivateWorld?> TransferWorldAsync(Guid asset, WorldTransfer transfer) =>
+        PostAsync<WorldTransfer, PrivateWorld>("POST /api/v1/me/worlds/{asset}/transfer", $"/api/v1/me/worlds/{asset:D}/transfer", transfer);
 
     public Task<PrivateWorld?> ListWorldsAsync() =>
         GetAsync<PrivateWorld>("GET /api/v1/me/worlds/", "/api/v1/me/worlds/", logAsWarning: false);

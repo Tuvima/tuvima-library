@@ -161,6 +161,19 @@ public sealed class CompanionContextReadService(
         foreach (var entity in found.Values)
         {
             var links = linksByEntity[entity.Id].ToList();
+            if (view.Level != SpoilerLevel.Everything)
+            {
+                // Another adaptation cannot establish an appearance in a later episode here.
+                var here = links.Where(link => story.Resolve(link.WorkQid).Any(place => place.TitleId == row.RootWorkId)).ToList();
+                if (view.Level == SpoilerLevel.Strict || here.Count > 0 && view.Evaluate(here) == CharacterVisibility.Hidden)
+                {
+                    links = here;
+                    if (links.Count == 0)
+                    {
+                        continue;
+                    }
+                }
+            }
             var visibility = view.Evaluate(links);
             if (visibility == CharacterVisibility.Hidden)
             {

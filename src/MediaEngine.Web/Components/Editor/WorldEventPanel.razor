@@ -1,0 +1,76 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Services.Ui
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+@if (_world?.Rules is { } rules && Places.Count > 1)
+{
+    <details>
+        <summary>@L["Lens_Significant"]</summary>
+        @if (_event == null)
+        {
+            <AppTextField Label="@L["Lens_What"].Value" @bind-Value="_name" MaxLength="80" />
+            <AppSelect Label="@L["Lens_Place"].Value" Options="Places" Value="@_place" ValueChanged="@(v => _place = v)" />
+            <h4>@L["Lens_Participants"]</h4>
+            @foreach (var person in Entries.Where(x => rules.Any(r => r.Relation == "Participates" && r.Subjects.Contains(x.Type))))
+            {
+                <AppCheckbox Value="@_people.Contains(person.From)" ValueChanged="@(_ => Toggle(person.From))" Label="@person.Name" />
+            }
+            <AppTextField Label="@L["WorldGuide_How"].Value" @bind-Value="_reference" MaxLength="160" />
+            <AppNumericField Label="@L["WorldGuide_Position"].Value" Min="1" Max="100" Value="_reveal" ValueChanged="@(v => _reveal = v)" />
+            <AppButton Label="@L["Lens_EventReview"].Value" OnClick="Review" Disabled="@(!Ready)" />
+        }
+        else
+        {
+            <p>@L["Lens_Before"]</p>
+            <p>@L["Lens_After", _event.Reveal] · @_event.Name · @Entries.First(x => x.From == _event.Place).Name</p>
+            <p>@string.Join(", ", Entries.Where(x => _people.Contains(x.From)).Select(x => x.Name))</p>
+            <p>@_reference</p>
+            <AppButton Label="@L["WorldGuide_Back"].Value" Disabled="_busy" OnClick="@(() => _event = null)" />
+            <AppButton Label="@L["Lens_EventSave"].Value" Disabled="_busy" OnClick="Save" />
+        }
+        <p role="status">@_notice</p>
+    </details>
+}
+
+@code {
+    [Parameter] public Guid Bookmark { get; set; }
+    [Parameter] public Guid Asset { get; set; }
+    [Parameter] public double Percent { get; set; }
+    [Parameter] public EventCallback Saved { get; set; }
+    private PrivateWorld? _world;
+    private WorldEventEdit? _event;
+    private readonly HashSet<Guid> _people = [];
+    private string? _name, _reference, _place, _notice;
+    private int _reveal;
+    private bool _busy;
+    private IEnumerable<WorldLink> Entries => _world!.Links.DistinctBy(x => x.From);
+    private IReadOnlyList<AppSelectOption> Places => [new("", L["WorldGuide_Choose"]), .. Entries
+        .Where(x => _world!.Rules!.Any(r => r.Relation == "TakesPlace" && r.Targets.Contains(x.Type)))
+        .Select(x => new AppSelectOption(x.From.ToString(), x.Name))];
+    private bool Ready => Guid.TryParse(_place, out _) && !string.IsNullOrWhiteSpace(_name) &&
+        !string.IsNullOrWhiteSpace(_reference) && _reveal is >= 1 and <= 100;
+    protected override async Task OnInitializedAsync()
+    {
+        _reveal = Math.Max(1, (int)Math.Ceiling(Percent));
+        _world = await Api.ReadWorldAsync(Asset);
+    }
+    private void Toggle(Guid id) { if (!_people.Remove(id)) _people.Add(id); }
+    private void Review() => _event = new(Bookmark, _name!, Guid.Parse(_place!), [.. _people], _reference!, _reveal);
+    private async Task Save()
+    {
+        if (_busy || _event == null) return;
+        _busy = true;
+        try
+        {
+            var result = await Api.TransferWorldAsync(Asset, new(_world!.Version, Event: _event));
+            if (result == null) { _notice = L["Lens_Invalid"]; return; }
+            _notice = L["WorldGuide_Saved"];
+            _event = null;
+            _world = await Api.ReadWorldAsync(Asset);
+            await Saved.InvokeAsync();
+        }
+        finally { _busy = false; }
+    }
+}

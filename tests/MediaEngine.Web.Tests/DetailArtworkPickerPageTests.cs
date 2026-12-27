@@ -3,6 +3,7 @@ using MediaEngine.Contracts.Artwork;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Editing;
 using MediaEngine.Contracts.Metadata;
+using MediaEngine.Web.Components.Companion;
 using MediaEngine.Web.Components.Details;
 using MediaEngine.Web.Components.Editor;
 using MediaEngine.Web.Components.Shared;
@@ -42,6 +43,27 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         Services.AddNativeUiServices();
         var api = EngineApiClientStub.Create(stub =>
         {
+            stub.SetHandler(nameof(IEngineApiClient.ReadLensAsync), args =>
+            {
+                var request = (LensRequest)args![1]!;
+                var fact = new WorldLink(Stored, MovieId, "Holden", "Executive officer aboard", Other,
+                    "Canterbury", "individual", "Leviathan Wakes", "2026-12-01");
+                var inverse = fact with
+                {
+                    From = Other,
+                    To = MovieId,
+                    Name = "Canterbury",
+                    Target = "Holden",
+                    Forward = false,
+                    Type = "spacecraft",
+                    Label = "Crew"
+                };
+                LensView view = new("The Expanse", "strict", [fact, inverse], [MovieId],
+                    request.Reveal == MovieId ? fact with { Id = MovieId, Name = "Naomi" } : null,
+                    [new("World", "Distress signal", null), new("Personal", "My place", Stored),
+                     new("Library", "Chapter one", null), new("Shared", "Try this scene", null)]);
+                return Task.FromResult<LensView?>(view);
+            });
             stub.SetHandler(nameof(IEngineApiClient.WorldDraftAsync), args =>
             {
                 var command = (WorldDraftCommand)args![1]!;
@@ -57,6 +79,7 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
                 };
                 return Task.FromResult<WorldDraftView?>(result);
             });
+            stub.SetHandler(nameof(IEngineApiClient.BrowseWorldsAsync), _ => Task.FromResult<PrivateWorld?>(_world));
             stub.SetHandler(nameof(IEngineApiClient.ReadWorldAsync), _ => Task.FromResult<PrivateWorld?>(_world));
             stub.SetHandler(nameof(IEngineApiClient.SaveWorldAsync), args =>
             {
@@ -294,6 +317,60 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         Click("Confirm undo");
         Assert.Equal(_worldWrites[0].Operation, _worldWrites[1].Undo);
         Assert.Empty(_writes);
+    }
+
+    [Fact]
+    public void LensSeparatesBookmarksAndClearsAnIndividualRevealOnRewind()
+    {
+        var panel = Render<LocalLens>(p => p.Add(x => x.Profile, MovieId).Add(x => x.Asset, Other)
+            .Add(x => x.Seconds, 40d).Add(x => x.Duration, 100d));
+        void Click(string label) => panel.FindAll("button").Single(b => b.TextContent.Trim() == label).Click();
+        Click("Tuvima Lens");
+        Snapshot("quick", panel.Markup);
+        Assert.DoesNotContain("Naomi", panel.Markup, StringComparison.Ordinal);
+        Click("Explore this moment");
+        Click("Reveal this detail");
+        Assert.Contains("Naomi", panel.Markup, StringComparison.Ordinal);
+        Snapshot("moment", panel.Markup);
+        panel.FindAll("input[type=checkbox]").Last().Change(false);
+        Assert.DoesNotContain("Distress signal", panel.Markup, StringComparison.Ordinal);
+        Assert.Contains("My place", panel.Markup, StringComparison.Ordinal);
+        Assert.Contains("Try this scene", panel.Markup, StringComparison.Ordinal);
+        Assert.Contains("Chapter one", panel.Markup, StringComparison.Ordinal);
+        panel.Render(p => p.Add(x => x.Profile, MovieId).Add(x => x.Asset, Other)
+            .Add(x => x.Seconds, 10d).Add(x => x.Duration, 100d));
+        Assert.DoesNotContain("Naomi", panel.Markup, StringComparison.Ordinal);
+        Click("Explore the World");
+        Click("Canterbury");
+        Assert.Contains("Crew", panel.Markup, StringComparison.Ordinal);
+        Snapshot("lens", panel.Markup);
+    }
+
+    [Fact]
+    public void FamilyAndMapKeepTheSelectedPersonAndOnlyUseSupportedSteps()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var d = Guid.NewGuid();
+        var parent = new WorldLink(Guid.NewGuid(), a, "Parent", "Parent of", b, "Child", "individual", "First", "2026-12-01", Relation: "Parent");
+        var sibling = new WorldLink(Guid.NewGuid(), b, "Child", "Sibling", d, "Sibling", "individual", "Second", "2026-12-01", Relation: "Sibling");
+        WorldLink Reverse(WorldLink link) => link with { From = link.To, To = link.From, Name = link.Target, Target = link.Name, Forward = false };
+        WorldLink[] links = [parent, Reverse(parent), sibling, Reverse(sibling)];
+        Assert.Equal([parent, sibling], WorldExplore.Shortest(links, a, d));
+        Assert.Empty(WorldExplore.Shortest([parent], a, d));
+        var panel = Render<WorldExplore>(p => p.Add(x => x.Links, links));
+        void Click(string label) => panel.FindAll("button").Single(b => b.TextContent.Trim() == label).Click();
+        Click("Child");
+        Click("Family tree");
+        Assert.Contains("Parents", panel.Markup, StringComparison.Ordinal);
+        Snapshot("family", panel.Markup);
+        Click("Parent");
+        Assert.Contains("Children", panel.Markup, StringComparison.Ordinal);
+        Click("Back");
+        Assert.Contains("Parents", panel.Markup, StringComparison.Ordinal);
+        Click("World map");
+        Assert.Contains("Child", panel.Find(".identity").TextContent, StringComparison.Ordinal);
+        Snapshot("map", panel.Markup);
     }
 
     private static void Snapshot(string name, string markup)

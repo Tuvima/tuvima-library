@@ -423,6 +423,14 @@ During software video conversion, background checks wait. A single hardware conv
 
 **Separate AI boundary (WP6, WP12, WP14, WP24).** [D1–D6 and the gated F1–F8 implementation](world-delivery.md) track evidence readers, simulated private review, evaluation controls and disabled drafting and question routes. The [synthetic selection trial](world-c2-evaluation.md#choice-3--first-scored-pass) produced unsupported links. Keep live general drafting, automatic generation and open questions off. The optional scene classifier has a narrower purpose. It grants no approval or publishing authority.
 
+### Local implementation after v19
+
+1. Open **Worlds** on the Collections overview or **Explore world** on a title. Search by name or relationship. Open the Canterbury and follow a crew link. **Family tree** uses only recorded relatives. **World map** uses the same visible links, a relationship filter, a destination picker and a text path. Cytoscape runs locally.
+2. In **Build world**, review a crew assignment marked safe from the beginning. **Review another crew member** keeps the ship and citation. Save the last review to commit the group. Correct a role through its evidence on either page. **Local files and household** previews selected facts before replacing one recipient’s Library copy. Personal corrections take precedence.
+3. For another installation, select introductions and download the JSON. Check free text for private information. On the destination title, preview before saving. A duplicate or invalid row rejects the whole import. Files exclude pictures, local IDs and playback positions. Recheck placements on the receiving copy.
+4. Open **Tuvima Lens** from paused video, player or reader bookmarks, or the following phone. Quick view shows permitted facts and credits. Explore this moment shows references and current marks. Explore the World opens the graph. Choose a personal mark to separately label a copy or record a significant event. The source note stays private. The four checkboxes control Lens independently.
+5. Check PrivateWorldTests, DetailArtworkPickerPageTests, CompanionScreenTests and UserPlaybackSettingsServiceTests. The web companion still needs physical-device checks. Native Beacon delivery, portable stories, biography editing and the six-section collection workflow remain separate acceptance work. Keep general drafting and hosted delivery disabled.
+
 ### Remaining delivery by owner
 
 #### Three workstreams and their handoffs

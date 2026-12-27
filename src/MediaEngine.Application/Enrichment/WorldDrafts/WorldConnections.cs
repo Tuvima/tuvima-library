@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 
 namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
-internal enum Relation { Protects, WatchesOver, LivesIn, Species, Depicts, Crew, Member, TakesPlace, Sibling, Parent, Uses }
+internal enum Relation { Protects, WatchesOver, LivesIn, Species, Depicts, Crew, Member, TakesPlace, Sibling, Parent, Uses, Partner, Participates }
 internal sealed record Connection(Guid From, Relation Relation, Guid To, string? Role = null, string? Period = null);
 internal sealed record Citation(Guid Source, long Revision, string Reference, DateTimeOffset Expires, bool Permitted = true);
 internal sealed record Assertion(StoryAccount Account, Connection Fact, Citation[] Sources, bool Reviewed = false,
@@ -88,7 +88,7 @@ internal sealed class WorldConnections
     public bool Contains(Guid id) => _links.ContainsKey(id);
     public bool Supports(Connection fact) => Canonical(fact) is { } key && _visible.Contains(key);
     public IReadOnlyList<VisibleLink> Links(Guid id, bool family = false) =>
-        _links.TryGetValue(id, out var list) ? list.Where(x => !family || x.Fact.Relation is Relation.Sibling or Relation.Parent).ToArray() : [];
+        _links.TryGetValue(id, out var list) ? list.Where(x => !family || x.Fact.Relation is Relation.Sibling or Relation.Parent or Relation.Partner).ToArray() : [];
 
     private Connection? Canonical(Connection fact)
     {
@@ -105,7 +105,7 @@ internal sealed class WorldConnections
             return null;
         }
 
-        if (fact.Relation == Relation.Sibling && a.CompareTo(b) > 0)
+        if (fact.Relation is Relation.Sibling or Relation.Partner && a.CompareTo(b) > 0)
         {
             (a, b) = (b, a);
         }
@@ -136,13 +136,15 @@ internal sealed class WorldConnections
             ("objects", Relation.Depicts, "characters" or "species") => ("Depicts", "Depicted in"),
             ("characters", Relation.Uses, "concepts" or "objects") => ("Uses", "Used by"),
             ("characters", Relation.Member, "factions") => ("Member of", "Member"),
+            ("characters", Relation.Participates, "events") => ("Participates in", "Participant"),
             ("events", Relation.TakesPlace, "places" or "objects") => ("Takes place at", "Event"),
+            ("characters", Relation.Partner, "characters") => ("Partner", "Partner"),
             ("characters", Relation.Parent, "characters") => ("Parent of", "Child of"),
             ("characters", Relation.Sibling, "characters") => ("Sibling", "Sibling"),
             ("characters", Relation.Crew, _) when WorldVocabulary.Sample.CanHaveCrew(b) && fact.Role == "crew"
                 => ("Crew member of", "Crew"),
             ("characters", Relation.Crew, _) when WorldVocabulary.Sample.CanHaveCrew(b) &&
-                fact.Role is "executive_officer" or "chief_engineer" or "crew" or "captain"
+                fact.Role is "executive_officer" or "chief_engineer" or "crew" or "captain" or "pilot" or "engineer" or "medic"
                 => (fact.Role.Replace('_', ' ') + " aboard", "Crew · " + fact.Role.Replace('_', ' ')),
             _ => null
         };

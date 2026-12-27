@@ -1,6 +1,6 @@
 namespace MediaEngine.Domain.Models;
 
-/// <summary>How much of a story a profile wants to be told about: only what it has reached, or everything.</summary>
+/// <summary>How much of a story a profile wants to be told about: current title, prior encounters or everything.</summary>
 public enum SpoilerLevel
 {
     /// <summary>"Up to where I am": characters appear only once the profile has reached them. The default.</summary>
@@ -8,31 +8,34 @@ public enum SpoilerLevel
 
     /// <summary>"Everything": no spoiler protection.</summary>
     Everything = 1,
+    Strict = 2,
 }
 
 /// <summary>The stored and wire spellings of <see cref="SpoilerLevel"/>.</summary>
 public static class SpoilerLevels
 {
     public const string UpToProgress = "up_to_progress";
+    public const string Strict = "strict";
     public const string Everything = "everything";
 
     /// <summary>The level a profile has before it chooses one.</summary>
     public const string Default = UpToProgress;
 
-    /// <summary>Whether <paramref name="value"/> is one of the two stored spellings (any letter case).</summary>
+    /// <summary>Whether <paramref name="value"/> is one of the stored spellings (any letter case).</summary>
     public static bool IsValid(string? value) =>
         string.Equals(value, UpToProgress, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(value, Strict, StringComparison.OrdinalIgnoreCase)
         || string.Equals(value, Everything, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The level a stored spelling names; anything unrecognised is the safe default, "up to where I am".</summary>
     public static SpoilerLevel Parse(string? value) =>
         string.Equals(value?.Trim(), Everything, StringComparison.OrdinalIgnoreCase)
             ? SpoilerLevel.Everything
-            : SpoilerLevel.UpToProgress;
+            : string.Equals(value?.Trim(), Strict, StringComparison.OrdinalIgnoreCase) ? SpoilerLevel.Strict : SpoilerLevel.UpToProgress;
 
     /// <summary>The stored spelling of a level.</summary>
     public static string ToWire(SpoilerLevel level) =>
-        level == SpoilerLevel.Everything ? Everything : UpToProgress;
+        level == SpoilerLevel.Everything ? Everything : level == SpoilerLevel.Strict ? Strict : UpToProgress;
 }
 
 /// <summary>What the spoiler rule lets a surface show of one character.</summary>
@@ -102,6 +105,14 @@ public sealed class ViewerProgress(IReadOnlyDictionary<Guid, TitleProgress> byTi
 
     public TitleProgress For(Guid titleId) =>
         byTitle.TryGetValue(titleId, out var progress) ? progress : TitleProgress.None;
+
+    /// <summary>Current position replaces saved progress on rewind. Strict drops other titles too.</summary>
+    public ViewerProgress At(WorkPosition position, bool strict)
+    {
+        var other = strict ? new Dictionary<Guid, TitleProgress>() : new Dictionary<Guid, TitleProgress>(byTitle);
+        other.Remove(position.TitleId);
+        return new ViewerProgress(other).Reaching(position);
+    }
 
     /// <summary>
     /// This progress plus the viewer standing at <paramref name="position"/> right now (a companion following a device or

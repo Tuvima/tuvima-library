@@ -106,3 +106,5 @@
     stroke-width: 1.8;
     width: var(--playback-control-glyph);
 }
+
+.video-playback-host__lens { position:absolute; top:max(4.5rem,12%); right:max(1rem,var(--tl-safe-area-right)); background:var(--tl-scrim-dark-5); border-radius:var(--tl-radius-lg); }

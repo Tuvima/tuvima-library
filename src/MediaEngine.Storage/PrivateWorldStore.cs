@@ -16,6 +16,15 @@ public sealed record WorldFile
     public double? Position { get; init; }
 }
 
+public sealed record LocalMark
+{
+    public Guid? Personal { get; init; }
+    public string Category { get; init; } = "";
+    public string Label { get; init; } = "";
+}
+
+public sealed record HouseholdWorld(string Hash, string Version, string State);
+
 public sealed record WorldSlot(string Slot, string Version, string State, long? Expires = null);
 
 public sealed record WorldChange
@@ -66,7 +75,9 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
             LEFT JOIN user_states s ON s.asset_id=a.id AND s.user_id=@owner
             WHERE (w.id=@title OR a.id=@title OR (@title IS NULL AND EXISTS (
                    SELECT 1 FROM private_world_changes c WHERE c.profile_id=@owner AND c.work_id=w.id
-                   AND c.asset_id=a.id AND c.source_hash=a.content_hash)))
+                   AND c.asset_id=a.id AND c.source_hash=a.content_hash
+                   UNION ALL SELECT 1 FROM household_worlds h WHERE h.profile_id=@owner AND h.asset_id=a.id
+                   AND h.source_hash=a.content_hash)))
               AND w.media_type IN ('Books','Movies','Comics','Audiobooks','Music','TV')
               AND w.ownership='Owned' AND w.is_catalog_only=0 AND a.status='Normal'
               AND a.is_orphaned=0 AND a.library_id IS NOT NULL AND a.rendition_purpose='Original'
@@ -83,6 +94,112 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
             FROM private_world_changes WHERE profile_id=@owner AND work_id=@Work
               AND asset_id=@Asset AND source_hash=@Hash ORDER BY revision
             """, new { owner, file.Work, file.Asset, file.Hash }).AsList();
+
+    public bool OwnsBookmark(WorldFile file, Guid owner, Guid bookmark) => _observer.ExecuteScalar<bool>("""
+        SELECT EXISTS(SELECT 1 FROM audiobook_bookmarks WHERE id=@bookmark AND profile_id=@owner
+                      AND work_id=@Work AND asset_id=@Asset AND is_global=0)
+        """, new { owner, bookmark, file.Asset, file.Work });
+
+    public bool SameHousehold(Guid sender, Guid recipient) => _observer.ExecuteScalar<bool>("""
+        SELECT EXISTS(SELECT 1 FROM profiles a JOIN profiles b ON b.household_id=a.household_id
+                      WHERE a.id=@sender AND b.id=@recipient)
+        """, new { sender, recipient });
+
+    public IReadOnlyList<LocalMark> Marks(WorldFile file, Guid viewer, double? seconds, int? page, string? locator) =>
+        _observer.Query<LocalMark>("""
+            WITH marks AS (
+                SELECT CASE WHEN is_global=0 THEN id END Personal,
+                       CASE WHEN is_global=1 THEN 'Library' ELSE 'Personal' END Category,
+                       coalesce(label,'') Label, position_kind kind, position_seconds at_time, locator place
+                FROM audiobook_bookmarks WHERE asset_id=@Asset AND work_id=@Work AND (profile_id=@viewer OR is_global=1)
+                UNION ALL
+                SELECT NULL,category,label,kind,seconds,locator FROM lens_marks
+                WHERE asset_id=@Asset AND source_hash=@Hash AND profile_id=@viewer
+                  AND (sender=@viewer OR EXISTS(SELECT 1 FROM profiles a JOIN profiles b ON b.household_id=a.household_id
+                      WHERE a.id=sender AND b.id=@viewer))
+            )
+            SELECT Personal,Category,Label FROM marks
+            WHERE (kind='time' AND at_time<=@seconds AND at_time>@seconds-45)
+               OR (kind='page' AND at_time=@page)
+               OR (kind='text' AND place=@locator AND length(place)>0)
+            ORDER BY Category,Label
+            """, new { file.Asset, file.Work, file.Hash, viewer, seconds, page, locator }).AsList();
+
+    public Task<bool> CopyMarkAsync(WorldFile file, Guid sender, Guid recipient, Guid bookmark,
+        string category, string label, bool remove, CancellationToken ct) =>
+        database.ExecuteWriteAsync((connection, tx, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            var args = new { file.Asset, file.Work, file.Hash, sender, recipient, bookmark, category, label };
+            if (!Unchanged || !connection.ExecuteScalar<bool>("SELECT EXISTS(SELECT 1 FROM profiles WHERE id=@recipient)", args, tx))
+            {
+                return false;
+            }
+
+            if (remove)
+            {
+                return connection.Execute("""
+                    DELETE FROM lens_marks WHERE asset_id=@Asset AND sender=@sender AND profile_id=@recipient
+                      AND source_id=@bookmark AND category=@category
+                    """, args, tx) == 1;
+            }
+            return connection.Execute("""
+                INSERT INTO lens_marks(profile_id,asset_id,source_hash,sender,source_id,category,label,kind,seconds,locator)
+                SELECT @recipient,@Asset,@Hash,@sender,id,@category,@label,position_kind,position_seconds,locator
+                FROM audiobook_bookmarks WHERE id=@bookmark AND asset_id=@Asset AND work_id=@Work
+                  AND profile_id=@sender AND is_global=0
+                ON CONFLICT(profile_id,asset_id,sender,source_id,category) DO UPDATE SET
+                    label=excluded.label,source_hash=excluded.source_hash,kind=excluded.kind,
+                    seconds=excluded.seconds,locator=excluded.locator
+                """, args, tx) == 1;
+        }, ct);
+
+    public HouseholdWorld? Household(Guid recipient, WorldFile file) =>
+        _observer.QuerySingleOrDefault<HouseholdWorld>("""
+            SELECT source_hash Hash, revision Version, facts State
+            FROM household_worlds WHERE profile_id=@recipient AND asset_id=@Asset
+            """, new { recipient, file.Asset });
+
+    public Task<bool> PublishAsync(Guid recipient, WorldFile file, string version, string? facts, CancellationToken ct) =>
+        database.ExecuteWriteAsync((connection, tx, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            if (!Unchanged || (Household(recipient, file)?.Version ?? "") != version ||
+                !connection.ExecuteScalar<bool>("SELECT EXISTS(SELECT 1 FROM profiles WHERE id=@recipient)", new { recipient }, tx))
+            {
+                return false;
+            }
+
+            var args = new { recipient, file.Asset, file.Hash, facts, revision = Guid.NewGuid().ToString("N") };
+            connection.Execute("DELETE FROM household_worlds WHERE profile_id=@recipient AND asset_id=@Asset", args, tx);
+            if (facts != null)
+            {
+                connection.Execute("""
+                    INSERT INTO household_worlds(profile_id,asset_id,source_hash,revision,facts)
+                    VALUES(@recipient,@Asset,@Hash,@revision,@facts)
+                    """, args, tx);
+            }
+            return true;
+        }, ct);
+
+    public Task<bool> AppendBatchAsync(WorldFile file, Guid owner, List<WorldChange> changes, CancellationToken ct) =>
+        database.ExecuteWriteAsync((connection, tx, token) =>
+        {
+            if (!Unchanged)
+            {
+                return false;
+            }
+
+            foreach (var row in changes)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!Insert(connection, tx, owner, file, row))
+                {
+                    throw new InvalidOperationException("World changed during import.");
+                }
+            }
+            return true;
+        }, ct);
 
     public bool Unchanged => Version == _version;
 

@@ -8,6 +8,7 @@ namespace MediaEngine.Contracts.Profiles;
 /// </summary>
 public sealed class ProfileSpoilerPreferenceDto
 {
+    public const string Strict = "strict";
     public const string UpToProgress = "up_to_progress";
     public const string Everything = "everything";
 

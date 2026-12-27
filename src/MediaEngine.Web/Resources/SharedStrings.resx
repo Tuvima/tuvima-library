@@ -6078,7 +6078,7 @@
     <value>How {0} watches.</value>
   </data>
   <data name="PlaybackSettingsPage_UpToWhereIAm" xml:space="preserve">
-    <value>Up to where I am keeps characters you haven't met yet out of Universe pages. Everything shows them all.</value>
+    <value>Strict follows this title up to your current place. Balanced can recall people from other titles you’ve reached. Unrestricted shows all details you have permission to see.</value>
   </data>
   <data name="PlaybackSettingsPage_LoadingPlaybackPreferences" xml:space="preserve">
     <value>Loading playback preferences</value>
@@ -19398,7 +19398,6 @@
   <data name="WorldGuide_Unavailable" xml:space="preserve"><value>This title is unavailable.</value></data>
   <data name="WorldGuide_Saved" xml:space="preserve"><value>Saved for you.</value></data>
   <data name="WorldGuide_Unknown" xml:space="preserve"><value>Save unconfirmed. Retry this change or reopen to check.</value></data>
-  <data name="WorldManual_Shelf" xml:space="preserve"><value>My private worlds</value></data>
   <data name="WorldManual_Source" xml:space="preserve"><value>Choose a source for this guide</value></data>
   <data name="WorldManual_Previous" xml:space="preserve"><value>Previously</value></data>
   <data name="WorldManual_Attached" xml:space="preserve"><value>Illustration for the first entry</value></data>
@@ -19658,4 +19657,79 @@
   <data name="DraftWorld_Usage" xml:space="preserve"><value>Local requests for this library since restart · {0}</value></data>
   <data name="DraftWorld_LocalSharing" xml:space="preserve"><value>Text for the local model</value></data>
   <data name="DraftWorld_LocalFailed" xml:space="preserve"><value>No usable local reply. Check the connection and preview again.</value></data>
+  <data name="Lens_Explore" xml:space="preserve"><value>Explore</value></data>
+  <data name="Lens_Family" xml:space="preserve"><value>Family tree</value></data>
+  <data name="Lens_Map" xml:space="preserve"><value>World map</value></data>
+  <data name="Lens_Search" xml:space="preserve"><value>Find a name or connection</value></data>
+  <data name="Lens_Empty" xml:space="preserve"><value>No matching entries.</value></data>
+  <data name="Lens_NoFamily" xml:space="preserve"><value>No family relationships recorded here.</value></data>
+  <data name="Lens_Parents" xml:space="preserve"><value>Parents</value></data>
+  <data name="Lens_Children" xml:space="preserve"><value>Children</value></data>
+  <data name="Lens_Siblings" xml:space="preserve"><value>Siblings</value></data>
+  <data name="Lens_Partners" xml:space="preserve"><value>Partners</value></data>
+  <data name="Lens_Fit" xml:space="preserve"><value>Fit</value></data>
+  <data name="Lens_Filter" xml:space="preserve"><value>Relationship</value></data>
+  <data name="Lens_All" xml:space="preserve"><value>All relationships</value></data>
+  <data name="Lens_People" xml:space="preserve"><value>People</value></data>
+  <data name="Lens_Ships" xml:space="preserve"><value>Ships</value></data>
+  <data name="Lens_Places" xml:space="preserve"><value>Places</value></data>
+  <data name="Lens_Factions" xml:space="preserve"><value>Factions</value></data>
+  <data name="Lens_Other" xml:space="preserve"><value>Other entries</value></data>
+  <data name="Lens_Events" xml:space="preserve"><value>Events</value></data>
+  <data name="Lens_Start" xml:space="preserve"><value>Start from</value></data>
+  <data name="Lens_Open" xml:space="preserve"><value>Open entry</value></data>
+  <data name="Lens_Unavailable" xml:space="preserve"><value>Use the list below to explore connections.</value></data>
+  <data name="Lens_MapLabel" xml:space="preserve"><value>World connections. Use the list below for keyboard navigation.</value></data>
+  <data name="Lens_Pilot" xml:space="preserve"><value>Pilot</value></data>
+  <data name="Lens_Engineer" xml:space="preserve"><value>Engineer</value></data>
+  <data name="Lens_Medic" xml:space="preserve"><value>Medic</value></data>
+  <data name="Lens_Exchange" xml:space="preserve"><value>Local files and household</value></data>
+  <data name="Lens_Preview" xml:space="preserve"><value>Select facts for {0}. Check names and references for private text. Only introductions can go in a file. Pictures and private IDs stay here.</value></data>
+  <data name="Lens_Export" xml:space="preserve"><value>Download selected introductions</value></data>
+  <data name="Lens_Audience" xml:space="preserve"><value>Choose household profile</value></data>
+  <data name="Lens_Replace" xml:space="preserve"><value>Replace the Library copy for {0} with only the checked facts. This profile still needs title access.</value></data>
+  <data name="Lens_Clear" xml:space="preserve"><value>Remove household copy</value></data>
+  <data name="Lens_Publish" xml:space="preserve"><value>Save for my Library</value></data>
+  <data name="Lens_Import" xml:space="preserve"><value>Preview a World file</value></data>
+  <data name="Lens_Review" xml:space="preserve"><value>Review these introductions before adding them to {0}. No playback positions will be imported.</value></data>
+  <data name="Lens_Invalid" xml:space="preserve"><value>Nothing saved. Check the file, duplicates and current revision, then try again.</value></data>
+  <data name="Lens_Title" xml:space="preserve"><value>Tuvima Lens</value></data>
+  <data name="Lens_Quick" xml:space="preserve"><value>Quick view</value></data>
+  <data name="Lens_Moment" xml:space="preserve"><value>Explore this moment</value></data>
+  <data name="Lens_World" xml:space="preserve"><value>Explore the World</value></data>
+  <data name="Lens_Sparse" xml:space="preserve"><value>No verified connections here yet.</value></data>
+  <data name="Lens_Unknown" xml:space="preserve"><value>No verified position for this copy. Only safe context is available.</value></data>
+  <data name="Lens_Hidden" xml:space="preserve"><value>Some details are protected.</value></data>
+  <data name="Lens_Reveal" xml:space="preserve"><value>Reveal this detail</value></data>
+  <data name="Lens_Hide" xml:space="preserve"><value>Hide detail</value></data>
+  <data name="Lens_Personal" xml:space="preserve"><value>Personal</value></data>
+  <data name="Lens_Shared" xml:space="preserve"><value>Shared</value></data>
+  <data name="Lens_Library" xml:space="preserve"><value>Library</value></data>
+  <data name="Lens_WorldMarks" xml:space="preserve"><value>World</value></data>
+  <data name="Lens_Copy" xml:space="preserve"><value>Copy bookmark</value></data>
+  <data name="Lens_CopyHint" xml:space="preserve"><value>Only the position and the new label will be copied. Choose your own profile to add a World bookmark.</value></data>
+  <data name="Lens_Label" xml:space="preserve"><value>New label</value></data>
+  <data name="Lens_Remove" xml:space="preserve"><value>Remove copy</value></data>
+  <data name="Lens_Credits" xml:space="preserve"><value>Cast for this title</value></data>
+  <data name="Lens_Strict" xml:space="preserve"><value>Strict</value></data>
+  <data name="Lens_Balanced" xml:space="preserve"><value>Balanced</value></data>
+  <data name="Lens_Unrestricted" xml:space="preserve"><value>Unrestricted</value></data>
+  <data name="Lens_UnavailableTitle" xml:space="preserve"><value>This title is unavailable. Close Lens and try again.</value></data>
+  <data name="Lens_Reading" xml:space="preserve"><value>Checking your place…</value></data>
+  <data name="Lens_Placement" xml:space="preserve"><value>Save a copy</value></data>
+  <data name="Lens_Intro" xml:space="preserve"><value>Introductions</value></data>
+  <data name="Lens_At" xml:space="preserve"><value>By {0}%</value></data>
+  <data name="Lens_Worlds" xml:space="preserve"><value>Worlds</value></data>
+  <data name="Lens_Edit" xml:space="preserve"><value>Edit {0}</value></data>
+  <data name="Lens_Stage" xml:space="preserve"><value>Review another crew member</value></data>
+  <data name="Lens_Staged" xml:space="preserve"><value>Crew ready to save together · Safe from the beginning</value></data>
+  <data name="Lens_Significant" xml:space="preserve"><value>Add to World · Significant event</value></data>
+  <data name="Lens_Place" xml:space="preserve"><value>Where did it happen?</value></data>
+  <data name="Lens_Participants" xml:space="preserve"><value>Who took part?</value></data>
+  <data name="Lens_What" xml:space="preserve"><value>What happened?</value></data>
+  <data name="Lens_Before" xml:space="preserve"><value>Before this point the event and its participants stay hidden.</value></data>
+  <data name="Lens_After" xml:space="preserve"><value>From {0}% in this copy</value></data>
+  <data name="Lens_EventReview" xml:space="preserve"><value>Review event</value></data>
+  <data name="Lens_EventSave" xml:space="preserve"><value>Save event for me</value></data>
+  <data name="Lens_Destination" xml:space="preserve"><value>Choose a destination</value></data>
 </root>

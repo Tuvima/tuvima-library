@@ -9,7 +9,7 @@ namespace MediaEngine.Web.Tests;
 
 /// <summary>
 /// The phone companion screen (spec 4A.3) for a film, an episode, a book chapter and an audiobook chapter: the title and place,
-/// the "Up to here" / "Everything" switch, "Who's here", "Where you've seen them", "Previously" and the honest empty answers.
+/// the three spoiler modes, "Who's here", "Where you've seen them", "Previously" and the honest empty answers.
 /// The screen only shows what the Engine sent; nothing here is invented.
 /// </summary>
 public sealed class CompanionScreenTests : AsyncBunitContext
@@ -188,8 +188,9 @@ public sealed class CompanionScreenTests : AsyncBunitContext
     }
 
     [Theory]
-    [InlineData("up_to_progress", "Up to here", "everything")]
-    [InlineData("everything", "Everything", "up_to_progress")]
+    [InlineData("strict", "Strict", "up_to_progress")]
+    [InlineData("up_to_progress", "Balanced", "everything")]
+    [InlineData("everything", "Unrestricted", "up_to_progress")]
     public void TheSpoilerSwitch_ShowsTheProfilesLevel_AndRaisesTheOtherOneWhenTapped(string current, string pressed, string other)
     {
         var raised = new List<string>();
@@ -197,10 +198,10 @@ public sealed class CompanionScreenTests : AsyncBunitContext
         var cut = RenderScreen(context, onSpoiler: raised.Add);
 
         var buttons = cut.FindAll("[data-part='spoiler'] button");
-        Assert.Equal(["Up to here", "Everything"], buttons.Select(button => button.TextContent.Trim()));
+        Assert.Equal(["Strict", "Balanced", "Unrestricted"], buttons.Select(button => button.TextContent.Trim()));
         Assert.Equal(pressed, buttons.Single(button => button.GetAttribute("aria-pressed") == "true").TextContent.Trim());
 
-        buttons.Single(button => button.GetAttribute("aria-pressed") == "false").Click();
+        buttons.Single(button => button.TextContent.Trim() == (other == "everything" ? "Unrestricted" : "Balanced")).Click();
 
         Assert.Equal([other], raised);
     }
