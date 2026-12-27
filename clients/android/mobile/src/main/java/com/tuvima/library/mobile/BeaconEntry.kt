@@ -61,6 +61,7 @@ private fun BeaconBody(client: TuvimaClient) {
     var status by remember { mutableStateOf("Looking for sessions…") }
     var mode by remember(session) { mutableStateOf("Quick view") }
     var hidden by remember(session) { mutableStateOf(emptySet<String>()) }
+    var guide by remember(session) { mutableStateOf<String?>(null) }
     var focus by remember(session) { mutableStateOf<String?>(null) }
     var position by remember(session) { mutableStateOf<Double?>(null) }
     LaunchedEffect(client, session, reveal) {
@@ -87,6 +88,7 @@ private fun BeaconBody(client: TuvimaClient) {
                     position = current.seconds
                     val next = client.beaconLens(current, reveal)
                     ensureActive()
+                    if (next.rows("guides").none { it.optString("collection") == guide }) guide = null
                     if (lens?.optString("mode") != next.optString("mode") && reveal != null) {
                         lens = null
                         reveal = null
@@ -98,13 +100,15 @@ private fun BeaconBody(client: TuvimaClient) {
                 devices = emptyList()
                 lens = null
                 reveal = null
-                status = "Session unavailable. Retrying…"
+                guide = null
+                status = "Updates paused. Retrying…"
             }
             delay(4000)
         }
     }
     Text(status)
     if (session == null) {
+        if (devices.isEmpty() && status == "Nothing playing") BeaconLookup(client)
         devices.forEach { device ->
             Text(device.title + " · " + device.state)
             Button(onClick = { session = device }) { Text("Follow along") }
@@ -114,10 +118,32 @@ private fun BeaconBody(client: TuvimaClient) {
     TextButton(onClick = { session = null; lens = null; reveal = null }) { Text("Stop following") }
     val view = lens ?: return
     Text(view.optString("source") + " · " + (position ?: 0.0).toInt() + " s", style = MaterialTheme.typography.titleMedium)
+    devices.firstOrNull { session?.sameSession(it) == true }?.let { Text(it.title + " · " + it.state) }
     Text("Tuvima Lens")
+    Text(when (view.optString("mode")) {
+        "everything" -> "Unrestricted"
+        "up_to_progress" -> "Balanced"
+        else -> "Strict"
+    })
+    if (mode == "Quick view") view.optJSONArray("cast")?.let { cast ->
+        if (cast.length() > 0) Text((0 until cast.length()).joinToString(", ") { cast.getString(it) })
+    }
+    val guides = view.rows("guides")
+    if (guides.isNotEmpty()) {
+        Text("Guides")
+        guides.distinctBy { it.optString("collection") }.forEach { item ->
+            TextButton(onClick = { guide = item.getString("collection") }) { Text(item.getString("name")) }
+        }
+        guides.filter { it.optString("collection") == guide }.forEach { item ->
+            Text("Personal connection")
+            Text(item.getString("title"))
+            Text(item.getString("note"))
+            key(item.getString("target")) { BeaconLookup(client, item.getString("target")) }
+        }
+    }
     val tabs = listOf("Quick view", "Explore this moment", "Explore the World", "Bookmarks")
     tabs.forEach { tab -> TextButton(onClick = { mode = tab; focus = null }) { Text(tab) } }
-    if (mode != tabs.first()) TextButton(onClick = { mode = tabs.first(); focus = null; reveal = null }) { Text("Back to live") }
+    if (mode != tabs.first() || guide != null) TextButton(onClick = { guide = null; mode = tabs.first(); focus = null; reveal = null }) { Text("Back to live") }
     if (mode == "Bookmarks") {
         listOf("Personal", "Shared", "Library", "World").forEach { category ->
             Row {
@@ -149,7 +175,50 @@ private fun BeaconBody(client: TuvimaClient) {
         TextButton(onClick = { reveal = null }) { Text("Hide detail") }
     } else view.optJSONArray("hidden")?.let { ids ->
         repeat(ids.length()) { index ->
-            TextButton(onClick = { reveal = ids.getString(index) }) { Text("Reveal detail " + (index + 1)) }
+            TextButton(onClick = { reveal = ids.getString(index) }) { Text("Reveal this detail") }
         }
+    }
+}
+
+@Composable
+private fun BeaconLookup(client: TuvimaClient, target: String? = null) {
+    val owner = client.profileBinding() ?: return
+    var query by remember(owner) { mutableStateOf("") }
+    var work by remember(owner) { mutableStateOf<String?>(null) }
+    var hits by remember(owner) { mutableStateOf(emptyList<com.tuvima.library.core.SearchHit>()) }
+    var context by remember(owner) { mutableStateOf<JSONObject?>(null) }
+    var unavailable by remember(owner) { mutableStateOf(false) }
+    LaunchedEffect(owner, query, work) {
+        hits = emptyList()
+        context = null
+        unavailable = false
+        try {
+            val id = work
+            if (id != null) {
+                val answer = client.beaconTitle(id, owner)
+                ensureActive()
+                context = answer
+            } else if (query.trim().length >= 2) {
+                delay(350)
+                val result = client.searchResults(query.trim())
+                ensureActive()
+                if (client.profileBinding() == owner) hits = (listOfNotNull(result.topResult) +
+                    result.sections.flatMap { it.hits }).filter { it.entityType.lowercase() in setOf("work", "movie", "tv-show", "album", "audiobook", "comic", "book") }.distinctBy { it.id }.take(10)
+            }
+        } catch (cancel: CancellationException) { throw cancel }
+        catch (_: Exception) { unavailable = true }
+    }
+    if (target == null) {
+        OutlinedTextField(query, { query = it; work = null }, label = { Text("Find a title") })
+        hits.forEach { hit -> TextButton(onClick = { work = hit.id }) { Text(hit.title) } }
+    } else if (work == null) TextButton(onClick = { work = target }) { Text("Explore title") }
+    if (work != null) TextButton(onClick = { work = null }) { Text("Back") }
+    if (unavailable) Text("Title unavailable")
+    context?.let { item ->
+        Text(item.getString("title") + " · No live timing")
+        item.optJSONArray("cast")?.let { cast ->
+            if (cast.length() > 0) Text((0 until cast.length()).joinToString(", ") { cast.getString(it) })
+        }
+        item.optJSONObject("whosHere")?.rows("characters")?.forEach { Text(it.optString("name")) }
     }
 }

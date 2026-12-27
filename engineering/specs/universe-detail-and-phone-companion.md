@@ -444,6 +444,17 @@ The Engine accepts only the [Social schema 1 signer](https://github.com/Tuvima/t
 7. On an Android phone or iPhone, use **Now playing** on Home or **Beacon** in Settings. Pick the desired screen with **Follow along**. Follow a pause or rewind, reveal one detail, browse a relationship and return with **Back to live**. Stop playback, change copies or switch profiles and confirm the old context disappears. This read-only flow uses the existing paired account and server heartbeats. It sends no playback commands.
 8. Regression coverage includes PrivateWorldTests, DetailArtworkPickerPageTests, CompanionScreenTests, BeaconDeviceTest and BeaconTests. The iOS simulator and Android unit tests exercise the client contracts. A physical phone following a separate player still needs a hardware check. Keep general drafting and hosted delivery disabled.
 
+#### Local walkthrough audit after #1759
+
+| Journey | Local check |
+|---|---|
+| 1–4, 11 | With AI off, start with title credits, then add Holden and the Canterbury from the editor. Mark Naomi's assignment as safe later. Compare Quick view, Explore this moment and Explore the World. A single reveal opens the next detail without listing how many follow. Rewinding drops the later link and its reverse. Check the existing source, story and bookmark controls separately. |
+| 5–8 | Use local file preview and import. Verify positions for the destination edition. On the Worlds shelf use See all, search for a title and choose a copy. Copies group by work ID. Test aliases, Family tree, World map and source history from the same permitted links. |
+| 9–10 | Save a collection with two members. Reopen membership, enable World guide, pick a source and a recommendation, then save a short spoiler-free personal connection. In Lens or Beacon choose the collection by name. The suggestion stays out of story links. Turn the guide off and back on. Remove a member and check the note remains available for review only while both titles are accessible. These recommendations belong to one profile. Household copies of World facts remain separate. |
+| 12–14, 21–24, 27 | Keep general AI drafting off. Use the existing credit and evidence checks, local search and review, five-person crew batch, private edits, household copies, independent bookmark labels and verified edition alignment. No online contribution, subscription or delivery is required for these checks. |
+
+**Simulated phone check.** Run the API test `BeaconPhoneFollowsAnIndependentPlayerOverHttp`. Two independent HTTP clients connect to a loopback server backed by temporary SQLite. The test supplies signed-in identities. It exercises player heartbeats, delegated client scopes, device discovery, collection recommendations, one-off reveal, pause, rewind, loss of contact, reconnection and stop. The phone never controls playback. Test the native screens separately. With nothing playing, use Find a title for untimed context. A physical device run is deferred.
+
 ### Remaining delivery by owner
 
 #### Three workstreams and their handoffs

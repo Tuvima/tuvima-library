@@ -131,6 +131,9 @@ public sealed class PrivateWorldTests
         rows[2] = rows[2] with { Reveal = 65 };
         LensView View(double? at, Guid? reveal = null, SpoilerLevel level = SpoilerLevel.Strict) =>
             PrivateWorldService.Lens(Scope, file, rows, [], level, new(_owner, at, reveal));
+        Assert.Equal(rows[1].Operation, Assert.Single(View(null).Hidden));
+        Assert.Equal(rows[2].Operation, Assert.Single(View(40).Hidden));
+        Assert.Null(View(10, rows[2].Operation).Detail);
         Assert.Equal(6, View(null).Links.Length);
         Assert.Equal(8, View(40).Links.Length);
         Assert.Equal(10, View(70).Links.Length);

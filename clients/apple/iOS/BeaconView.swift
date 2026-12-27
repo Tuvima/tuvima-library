@@ -9,6 +9,7 @@ struct BeaconView: View {
     @State private var selected: BeaconDevice?
     @State private var lens: BeaconLens?
     @State private var binding: ProfileBinding?
+    @State private var guide: UUID?
     @State private var mode = 0
     @State private var focus: UUID?
     @State private var reveal: UUID?
@@ -27,6 +28,9 @@ struct BeaconView: View {
                     Button("Stop following") { choose(nil) }
                     if let lens { content(lens) }
                 } else {
+                    if devices.isEmpty, status == "Nothing playing", let binding {
+                        BeaconLookup(api: api, owner: binding, target: nil)
+                    }
                     ForEach(devices) { device in
                         Section(device.deviceName ?? device.client) {
                             if let title = device.item?.title { Text(title) }
@@ -40,7 +44,7 @@ struct BeaconView: View {
         }
         .task(id: revision) { await refresh(revision) }
         .onChange(of: phase) { _, value in
-            if value != .active { lens = nil; devices = []; reveal = nil }
+            if value != .active { lens = nil; devices = []; reveal = nil; guide = nil; status = "Updates paused" }
             revision = UUID()
         }
     }
@@ -49,6 +53,7 @@ struct BeaconView: View {
         selected = device
         lens = nil
         mode = 0
+        guide = nil
         focus = nil
         reveal = nil
         hidden = []
@@ -58,10 +63,27 @@ struct BeaconView: View {
     @ViewBuilder private func content(_ view: BeaconLens) -> some View {
         Section("Tuvima Lens") {
             Text(view.source)
+            Text(view.mode == "everything" ? "Unrestricted" : view.mode == "up_to_progress" ? "Balanced" : "Strict")
+            if mode == 0, let cast = view.cast, !cast.isEmpty { Text(cast.joined(separator: ", ")) }
+            if let guides = view.guides, !guides.isEmpty {
+                Menu("Guides") {
+                    ForEach(guides.filter { item in guides.first { $0.collection == item.collection }?.target == item.target }, id: \.collection) { item in
+                        Button(item.name) { guide = item.collection }
+                    }
+                }
+                ForEach(guides.filter { $0.collection == guide }, id: \.target) { item in
+                    Text(item.name).font(.headline)
+                    Text("Personal connection")
+                    Text(item.title)
+                    Text(item.note)
+                    if let binding { BeaconLookup(api: api, owner: binding, target: item.target) }
+                }
+                if guide != nil { Button("Back to live") { guide = nil; mode = 0; focus = nil; reveal = nil } }
+            }
             Picker("Explore", selection: $mode) {
                 ForEach(modes.indices, id: \.self) { index in Text(modes[index]).tag(index) }
             }.onChange(of: mode) { _, _ in focus = nil }
-            if mode != 0 {
+            if mode != 0 && guide == nil {
                 Button("Back to live") { mode = 0; focus = nil; reveal = nil; revision = UUID() }
             }
         }
@@ -97,7 +119,7 @@ struct BeaconView: View {
                 Button("Hide detail") { self.reveal = nil; revision = UUID() }
             } else {
                 ForEach(view.hidden.indices, id: \.self) { index in
-                    Button("Reveal detail " + String(index + 1)) { reveal = view.hidden[index]; revision = UUID() }
+                    Button("Reveal this detail") { reveal = view.hidden[index]; revision = UUID() }
                 }
             }
         }
@@ -121,6 +143,7 @@ struct BeaconView: View {
                     let next = try await api.beaconLens(device, binding: owner, reveal: reveal)
                     guard ticket == revision, !Task.isCancelled else { return }
                     if lens?.mode != next.mode { reveal = nil }
+                    if next.guides?.contains(where: { $0.collection == guide }) != true { guide = nil }
                     lens = next
                 }
             } catch {
@@ -128,7 +151,8 @@ struct BeaconView: View {
                 lens = nil
                 devices = []
                 reveal = nil
-                status = "Session unavailable. Retrying…"
+                guide = nil
+                status = "Updates paused. Retrying…"
                 if await api.profileBinding != owner { choose(nil); binding = nil; return }
             }
             try? await Task.sleep(for: .seconds(4))
@@ -161,6 +185,60 @@ struct BeaconNowPlaying: View {
                 }
                 try? await Task.sleep(for: .seconds(15))
             }
+        }
+    }
+}
+
+private struct BeaconLookup: View {
+    let api: TuvimaAPIClient
+    let owner: ProfileBinding
+    let target: UUID?
+    @State private var query = ""
+    @State private var hits: [TuvimaCore.SearchResult] = []
+    @State private var work: UUID?
+    @State private var context: BeaconTitle?
+    @State private var unavailable = false
+
+    var body: some View {
+        Section {
+            if let target {
+                if work == nil { Button("Explore title") { work = target } }
+            } else {
+                TextField("Find a title", text: $query)
+                    .onChange(of: query) { _, _ in work = nil }
+                if work == nil {
+                    ForEach(hits) { hit in Button(hit.title) { work = hit.id } }
+                }
+            }
+            if work != nil { Button("Back") { work = nil } }
+            if unavailable { Text("Title unavailable") }
+            if let context {
+                Text(context.title + " · No live timing")
+                if !context.cast.isEmpty { Text(context.cast.joined(separator: ", ")) }
+                Text(context.whosHere.characters.map(\.name).joined(separator: ", "))
+            }
+        }
+        .task(id: query) {
+            hits = []
+            unavailable = false
+            guard query.count >= 2, await api.profileBinding == owner else { return }
+            do {
+                try await Task.sleep(for: .milliseconds(350))
+                let result = try await api.search(query: query)
+                guard !Task.isCancelled, await api.profileBinding == owner else { return }
+                var seen = Set<UUID>()
+                let all = [result.topResult].compactMap { $0 } + result.sections.flatMap(\.results)
+                hits = Array(all.filter { ["work", "movie", "tv-show", "album", "audiobook", "comic", "book"].contains($0.entityType.lowercased()) && seen.insert($0.id).inserted }.prefix(10))
+            } catch { if !Task.isCancelled { unavailable = true } }
+        }
+        .task(id: work) {
+            context = nil
+            unavailable = false
+            guard let work else { return }
+            do {
+                let title = try await api.beaconTitle(work, binding: owner)
+                if !Task.isCancelled { context = title }
+            } catch { if !Task.isCancelled { unavailable = true } }
         }
     }
 }

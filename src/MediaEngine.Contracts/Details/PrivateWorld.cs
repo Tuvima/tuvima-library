@@ -4,7 +4,7 @@ namespace MediaEngine.Contracts.Details;
 
 public sealed record PrivateWorld(string Version, Guid? Guide, WorldLink[] Links, Guid? Receipt = null, string? Error = null,
     WorldSource[]? Sources = null, WorldRule[]? Rules = null, WorldJoin[]? Joins = null, WorldReview? Review = null);
-public sealed record WorldSource(Guid Asset, string Label, bool Visible, string? CopyKey = null);
+public sealed record WorldSource(Guid Asset, string Label, bool Visible, string? CopyKey = null, Guid? Work = null);
 public sealed record WorldRule(string Relation, string Label, string[] Subjects, string[] Targets);
 public sealed record WorldJoin(Guid Id, Guid Alias, string Name, Guid Into, string Target, string Reason, string Accepted);
 public sealed record WorldLink(Guid Id, Guid From, string Name, string Label, Guid To, string Target,
@@ -37,6 +37,12 @@ public sealed record WorldArticleEdit(Guid Entry, string Introduction, string Al
 public sealed record WorldEventEdit(Guid Bookmark, string Name, Guid Place, Guid[] Participants, string Reference, int Reveal);
 public sealed record BeaconRequest(Guid Profile, string Device, Guid? Reveal = null);
 public sealed record LensRequest(Guid Profile, double? Percent = null, Guid? Reveal = null, double? Seconds = null, int? Page = null, string? Locator = null);
-public sealed record LensView(string Source, string Mode, WorldLink[] Links, Guid[] Hidden, WorldLink? Detail, LensMark[]? Marks = null, Guid Work = default);
+public sealed record LensView(string Source, string Mode, WorldLink[] Links, Guid[] Hidden, WorldLink? Detail, LensMark[]? Marks = null, Guid Work = default, string[]? Cast = null,
+    PersonalGuide[]? Guides = null);
+
+public sealed record PersonalGuide(Guid Collection, string Name, Guid Source, Guid Target, string Title, string Note);
+public sealed record GuideChoice(Guid Source, Guid Target, string Note, bool Current = true);
+public sealed record GuideSettings(bool Enabled, GuideChoice[] Choices);
+public sealed record GuideUpdate(bool Enabled, GuideChoice? Change = null);
 public sealed record LensMark(string Category, string Label, Guid? Personal);
 public sealed record LensCopy(Guid Profile, Guid Bookmark, Guid Recipient, string Category, string Label, bool Remove = false);

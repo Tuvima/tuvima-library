@@ -19775,4 +19775,12 @@
   <data name="Lens_NoStory" xml:space="preserve"><value>Save a bookmark and choose a significant event in Lens to start a story.</value></data>
   <data name="Lens_UndoArticle" xml:space="preserve"><value>Restore previous biography</value></data>
   <data name="Lens_CopyNote" xml:space="preserve"><value>Changes here apply to this copy. Collection membership and artwork stay in the collection editor.</value></data>
+  <data name="Lens_Guide" xml:space="preserve"><value>World guide</value></data>
+  <data name="Lens_Guides" xml:space="preserve"><value>Guides</value></data>
+  <data name="Lens_Recommend" xml:space="preserve"><value>Recommend another title</value></data>
+  <data name="Lens_Reason" xml:space="preserve"><value>Personal connection</value></data>
+  <data name="Lens_GuideInfo" xml:space="preserve"><value>Only you can see these suggestions. Keep your explanation spoiler-free. Save membership changes before adding connections.</value></data>
+  <data name="Lens_Departed" xml:space="preserve"><value>No longer in this collection</value></data>
+  <data name="Lens_Return" xml:space="preserve"><value>Back to live</value></data>
+  <data name="Lens_TitleOnly" xml:space="preserve"><value>This title only</value></data>
 </root>

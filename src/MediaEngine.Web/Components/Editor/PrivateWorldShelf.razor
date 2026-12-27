@@ -1,6 +1,7 @@
 @namespace MediaEngine.Web.Components.Editor
 @using MediaEngine.Contracts.Details
 @using MediaEngine.Web.Services.Integration
+@using MediaEngine.Web.Services.Ui
 @inject IEngineApiClient Api
 @inject IStringLocalizer<SharedStrings> L
 
@@ -8,23 +9,44 @@
 {
     <section>
         <h2>@L["Lens_Worlds"]</h2>
-        @foreach (var source in _sources)
+        @if (_sources.Length > PreviewSize)
         {
-            <PrivateWorldPanel @key="source.Asset" TitleId="source.Asset" Caption="@source.Label" />
+            <AppButton Label="@L[_expanded ? "Common_Back" : "Common_SeeAll"].Value" OnClick="Toggle" />
+            @if (_expanded)
+            {
+                <AppTextField Label="@L["Nav_Search"].Value" Value="@_query" ValueChanged="@(v => _query = v ?? string.Empty)" />
+            }
+        }
+        @foreach (var source in Matches)
+        {
+            <PrivateWorldPanel @key="source.Asset" TitleId="@(source.Work ?? source.Asset)" Caption="@source.Label" />
             @if (_editable.Contains(source.Asset))
             {
-                <PrivateWorldPanel TitleId="source.Asset" Caption="@L["Lens_Edit", source.Label].Value" Author="true" />
+                <PrivateWorldPanel TitleId="@(source.Work ?? source.Asset)" Caption="@L["Lens_Edit", source.Label].Value" Author="true" />
             }
         }
     </section>
 }
 
 @code {
+    private const int PreviewSize = 3;
+    private bool _expanded;
+    private string _query = string.Empty;
+    private IEnumerable<WorldSource> Matches => (_sources ?? [])
+        .Where(x => x.Label.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        .Take(_expanded ? int.MaxValue : PreviewSize);
+    private void Toggle()
+    {
+        _expanded = !_expanded;
+        _query = string.Empty;
+    }
+
     private HashSet<Guid> _editable = [];
     private WorldSource[]? _sources;
     protected override async Task OnInitializedAsync()
     {
-        _sources = (await Api.BrowseWorldsAsync(null))?.Sources;
+        _sources = (await Api.BrowseWorldsAsync(null))?.Sources?
+            .DistinctBy(x => x.Work ?? x.Asset).OrderBy(x => x.Label).ToArray();
         if (_sources is { Length: > 0 }) _editable = (await Api.ListWorldsAsync())?.Sources?.Select(x => x.Asset).ToHashSet() ?? [];
     }
 }

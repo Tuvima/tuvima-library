@@ -129,6 +129,7 @@ public static partial class BackupTableClassification
         Personal("profile_show_playback_choices", "profile_id", "A person's own audio language, subtitle language and subtitle look for one show.", refs: [Work("show_id")]),
         Personal("profile_subtitle_offsets", "profile_id", "A person's subtitle timing nudge for one file.", refs: [Asset("asset_id")]),
         Personal("profile_track_names", "profile_id", "A person's own names for the audio and subtitle tracks of one file.", refs: [Asset("asset_id")]),
+        Personal("profile_collection_guides", "profile_id", "Personal recommendations between two titles in a collection, including hidden guides.", refs: [Coll("collection_id"), Work("source_work_id"), Work("target_work_id")]),
         Personal("profile_pinned_playlists", "profile_id", "The playlists a person pinned to the top of their own list.", refs: [Coll("collection_id")]),
 
         // ---------------------------------------------------------------------------------------------------------
