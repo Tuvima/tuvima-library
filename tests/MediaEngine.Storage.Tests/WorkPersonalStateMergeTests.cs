@@ -68,6 +68,30 @@ public sealed class WorkPersonalStateMergeTests : IDisposable
     }
 
     [Fact]
+    public void RecommendationsFollowBothEndsWithoutSelfLinksOrReplacingAnExistingNote()
+    {
+        var source = Work("Movies");
+        var target = Work("Movies");
+        var other = Work("Books");
+        var args = new { person = Person, collection = Guid.NewGuid(), source, target, other };
+        Execute(
+            """
+            INSERT INTO collections(id,display_name) VALUES (@collection, 'Survival');
+            INSERT INTO profile_collection_guides(profile_id,collection_id,source_work_id,target_work_id,note,enabled)
+            VALUES (@person,@collection,@source,@other,'old',0),
+                   (@person,@collection,@target,@other,'kept',0),
+                   (@person,@collection,@other,@source,'incoming',0),
+                   (@person,@collection,@source,@target,'self',0);
+            """, args);
+
+        Carry(source, target);
+
+        Assert.Equal(2, Scalar<long>("SELECT COUNT(*) FROM profile_collection_guides WHERE enabled=0;"));
+        Assert.Equal("kept", Scalar<string>("SELECT note FROM profile_collection_guides WHERE source_work_id=@target;", args));
+        Assert.Equal("incoming", Scalar<string>("SELECT note FROM profile_collection_guides WHERE target_work_id=@target;", args));
+    }
+
+    [Fact]
     public void QueueItemsAndDeviceStatesPointAtTheSurvivingTitle_AndListenHistoryAndBookmarksAreAllKept()
     {
         var source = Work("Audiobooks");

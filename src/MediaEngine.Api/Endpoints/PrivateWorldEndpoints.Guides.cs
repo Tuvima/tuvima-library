@@ -5,7 +5,6 @@ using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
-using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Api.Endpoints;
 
@@ -43,7 +42,7 @@ internal static partial class PrivateWorldEndpoints
             return ApiErrors.NotFound("Collection unavailable.");
         }
 
-        var store = new PersonalGuideStore(services.GetRequiredService<IDatabaseConnection>());
+        var store = ActivatorUtilities.CreateInstance<PersonalGuideStore>(services);
         bool Current(Guid source, Guid target) => members.Titles.ContainsKey(source) && members.Titles.ContainsKey(target);
         if (update != null)
         {
@@ -68,7 +67,7 @@ internal static partial class PrivateWorldEndpoints
 
     private static async Task<PersonalGuide[]> GuidesAsync(IServiceProvider services, Guid owner, Guid work, CancellationToken ct)
     {
-        var store = new PersonalGuideStore(services.GetRequiredService<IDatabaseConnection>());
+        var store = ActivatorUtilities.CreateInstance<PersonalGuideStore>(services);
         var guides = new List<PersonalGuide>();
         foreach (var group in store.Read(owner, null, work, ct).GroupBy(x => x.Collection))
         {
