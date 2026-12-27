@@ -1,6 +1,6 @@
 # World delivery · remaining implementation and release decisions
 
-Use this page for current sequencing. Earlier plans describe the history and detailed contracts. The [connection system](library-ai-connections.md), [Companion](companion-answers-m7.md), [private drafting](world-drafts-m8a.md), [manual editor and simulated review](world-builder-m8b.md) and [World Builder roadmap](universe-detail-and-phone-companion.md) remain the feature references. [C1](world-qualification.md#c1) used doubles. [C2-A](world-c2-evaluation.md#c2-a-clarified-instructions) passed three disclosed decisions and cancellation. No configuration is qualified for personal use.
+Use this page for AI qualification sequencing. The [v19 implementation record](universe-detail-and-phone-companion.md#implementation-record-and-handoffs) covers the completed local adaptation path and future community and Tuvima+ work. Keeping and revealing a reviewed scene does not use the disabled question route. Earlier plans describe the history and detailed contracts. The [connection system](library-ai-connections.md), [Companion](companion-answers-m7.md), [private drafting](world-drafts-m8a.md), [manual editor and simulated review](world-builder-m8b.md) and [World Builder roadmap](universe-detail-and-phone-companion.md) remain the feature references. [C1](world-qualification.md#c1) used doubles. [C2-A](world-c2-evaluation.md#c2-a-clarified-instructions) passed three disclosed decisions and cancellation. No configuration is qualified for personal use.
 
 ## Product walkthrough
 
