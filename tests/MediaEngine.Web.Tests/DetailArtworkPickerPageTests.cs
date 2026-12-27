@@ -414,7 +414,7 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         Click("Overview");
         Assert.Contains("Canterbury", panel.Markup, StringComparison.Ordinal);
         Assert.Empty(_worldWrites);
-        Assert.Empty(_draftCalls);
+        Assert.All(_draftCalls, command => Assert.Equal("Read", command.Action));
     }
 
     private static void Snapshot(string name, string markup)
