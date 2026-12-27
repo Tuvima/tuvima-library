@@ -33,6 +33,8 @@ public sealed partial class AppNameGuardrailTests
     private static readonly AllowedUse[] Allowed =
     [
         new("src/MediaEngine.Contracts/Details/PrivateWorld.cs", "Publisher = \"Tuvima Social\"", "Exact signed publisher identity required by Social schema 1."),
+        new("clients/apple/iOS/BeaconView.swift", "Section(\"Tuvima Lens\")", "ADR-0501 names the contextual feature Tuvima Lens."),
+        new("clients/android/mobile/src/main/java/com/tuvima/library/mobile/BeaconEntry.kt", "Text(\"Tuvima Lens\")", "ADR-0501 names the contextual feature Tuvima Lens."),
         new("src/MediaEngine.Web/Resources/SharedStrings.resx", "<value>Tuvima Lens</value>", "ADR-0501 names the contextual feature Tuvima Lens. The app remains Library."),
         new("src/MediaEngine.Web/Resources/SharedStrings.resx", "© {0} Tuvima", "Copyright identifies the company."),
         new("src/MediaEngine.Web/Resources/SharedStrings.resx", "Tuvima Sans · SIL OFL", "The license link names the bundled typeface."),

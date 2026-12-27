@@ -131,6 +131,8 @@ public sealed class SocialImportTests
             var stale = await Preview(3);
             Assert.Empty((await Lens()).Links);
             Assert.Null(await service.TransferAsync(asset, new(version, Package: first), () => Task.FromResult<Guid?>(null), default));
+            var mixed = new WorldTransfer(version, Article: new(Guid.NewGuid(), "Private text", "", "Local", true, null), Package: first);
+            Assert.Null(await service.TransferAsync(asset, mixed, Owner, default));
             await Apply(first);
             Assert.Null(await Send(stale));
             Assert.Equal("captain", (await Lens()).Links.First().Role);

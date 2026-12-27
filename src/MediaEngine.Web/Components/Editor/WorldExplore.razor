@@ -59,6 +59,14 @@
                 else { <span aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(entry.Name)</span> }
                 <div><small>@entry.Type</small><h3>@entry.Name</h3></div>
             </div>
+            @if (entry.Article is { } article)
+            {
+                <section class="world-article">
+                    @if (article.Aliases.Length > 0) { <small>@article.Aliases</small> }
+                    <p>@article.Introduction</p>
+                    <small>@article.Reference</small>
+                </section>
+            }
             @if (_mode == "Family")
             {
                 var relatives = Edges.Where(x => x.From == entry.From && Branch(x) != null).ToArray();
@@ -111,7 +119,7 @@
     private readonly Stack<Guid?> _trail = new();
     private WorldLink[] Entries => Links.DistinctBy(x => x.From).OrderBy(x => x.Name).ToArray();
     private WorldLink[] Edges => _mode != "Map" || _filter == "" ? Links : Links.Where(x => x.Relation == _filter).ToArray();
-    private IEnumerable<WorldLink> Matches => Entries.Where(x => Match(x.Name) || Match(x.Type) ||
+    private IEnumerable<WorldLink> Matches => Entries.Where(x => Match(x.Name) || Match(x.Type) || x.Article != null && Match(x.Article.Aliases) ||
         Links.Any(y => y.From == x.From && Match(y.Label)));
     private bool Match(string value) => value.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase);
     private IReadOnlyList<AppSelectOption> Modes => [new("Explore", L["Lens_Explore"]), new("Family", L["Lens_Family"]), new("Map", L["Lens_Map"])];

@@ -1,0 +1,5 @@
+.biography[open] { display: grid; gap: .85rem; }
+.biography summary { cursor: pointer; padding-block: .75rem; }
+.biography[open]::details-content { display: grid; gap: .85rem; }
+.article-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.biography p { margin: 0; overflow-wrap: anywhere; }

@@ -17,7 +17,19 @@
             @(link.Reveal == null ? L["WorldGuide_Intro"].Value : L["WorldGuide_Reveal", link.Reveal].Value)
         </AppCheckbox>
     }
-    @if (_selected.Count > 0 && Chosen.All(x => x.Reveal == null))
+    @if (_selected.Count > 0)
+    {
+        <h4>@L["Lens_StoryOrder"]</h4>
+        @foreach (var link in Chosen)
+        {
+            <div @key="link.Id">
+                @link.Name · @link.Label @link.Target
+                <AppButton Label="@L["Lens_Earlier"].Value" Disabled="@(_selected[0] == link.Id)" OnClick="@(() => Move(link.Id, -1))" />
+                <AppButton Label="@L["Lens_Later"].Value" Disabled="@(_selected[^1] == link.Id)" OnClick="@(() => Move(link.Id, 1))" />
+            </div>
+        }
+    }
+    @if (_selected.Count > 0 && (!Timed || Source.CopyKey != null))
     {
         <a href="@Download" download="World.json">@L["Lens_Export"]</a>
     }
@@ -39,11 +51,27 @@
     @if (_file != null)
     {
         <p>@L["Lens_Review", Source.Label]</p>
+        @if (_file.Format == 2)
+        {
+            <p>@L[Matched ? "Lens_Matched" : "Lens_Different"]</p>
+        }
         @foreach (var item in _file.Facts)
         {
             <p>@item.Name (@item.Subject) · @item.Relation @item.Role · @item.Target (@item.Type) · @item.Reference</p>
+            @if (item.Reveal is int point)
+            {
+                <p>@L["WorldGuide_Reveal", point]</p>
+                @if (Matched && item.Placement is { } placement)
+                {
+                    <small>@placement.Kind · @(placement.Locator ?? placement.Position.ToString())</small>
+                }
+                @if (!Matched)
+                {
+                    <AppNumericField Label="@L["Lens_Remap"].Value" Min="0" Max="100" Value="@_positions.GetValueOrDefault(item)" ValueChanged="@(v => _positions[item] = v)" />
+                }
+            }
         }
-        <AppButton Label="@L["WorldGuide_Save"].Value" Disabled="_busy" OnClick="Import" />
+        <AppButton Label="@L["WorldGuide_Save"].Value" Disabled="@(_busy || !CanImport)" OnClick="Import" />
         <AppButton Label="@L["Story_Cancel"].Value" OnClick="@(() => _file = null)" />
     }
     <p role="status">@_message</p>
@@ -53,17 +81,28 @@
     [Parameter, EditorRequired] public PrivateWorld View { get; set; } = default!;
     [Parameter] public EventCallback Saved { get; set; }
     private WorldSource Source => View.Sources![0];
-    private HashSet<Guid> _selected = [];
+    private List<Guid> _selected = [];
     private List<ProfileViewModel>? _profiles;
     private string? _profile, _revision, _message;
     private WorldFileExchange? _file;
     private bool _busy;
     private IEnumerable<WorldLink> Eligible => View.Links.Where(x => x.Forward && x.Origin == null && View.Links.Any(y => y.From == x.To));
-    private IEnumerable<WorldLink> Chosen => Eligible.Where(x => _selected.Contains(x.Id));
+    private IEnumerable<WorldLink> Chosen => _selected.Select(id => Eligible.First(x => x.Id == id));
+    private bool Timed => Chosen.Any(x => x.Reveal != null);
+    private readonly Dictionary<PortableWorldFact, int> _positions = new(ReferenceEqualityComparer.Instance);
+    private bool Matched => _file?.Format == 1 || Source.CopyKey != null && Source.CopyKey == _file?.CopyKey;
+    private bool CanImport => Matched || Source.CopyKey != null && _file!.Facts.Any(x => x.Reveal == null || _positions.GetValueOrDefault(x) > 0);
+    private void Move(Guid id, int delta)
+    {
+        var index = _selected.IndexOf(id);
+        if (index < 0 || index + delta < 0 || index + delta >= _selected.Count) return;
+        _selected.RemoveAt(index);
+        _selected.Insert(index + delta, id);
+    }
     private string TargetType(WorldLink x) => View.Links.First(y => y.From == x.To).Type;
     private IReadOnlyList<AppSelectOption> Profiles => [new("", L["WorldGuide_Choose"]), .. _profiles!.Select(x => new AppSelectOption(x.Id.ToString(), x.DisplayName))];
     private string Download => "data:application/json;base64," + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(
-        new WorldFileExchange(1, Chosen.Select(x => new PortableWorldFact(x.Name, x.Type, x.Relation, x.Role, x.Target, TargetType(x), x.Reference, null)).ToArray())));
+        new WorldFileExchange(Timed ? 2 : 1, Chosen.Select(x => new PortableWorldFact(x.Name, x.Type, x.Relation, x.Role, x.Target, TargetType(x), x.Reference, x.Reveal, x.Placement)).ToArray(), Timed ? Source.CopyKey : null)));
     private void Toggle(Guid id)
     {
         if (!_selected.Remove(id) && _selected.Count < 100) _selected.Add(id);
@@ -80,12 +119,15 @@
     private async Task Read(InputFileChangeEventArgs args)
     {
         _file = null;
+        _positions.Clear();
         _message = L["Lens_Invalid"];
         try
         {
-            await using var stream = args.File.OpenReadStream(131072);
+            await using var stream = args.File.OpenReadStream(1_048_576);
             var file = await JsonSerializer.DeserializeAsync<WorldFileExchange>(stream);
-            if (file is { Format: 1, Facts.Length: > 0 and <= 100 } && file.Facts.All(x => x is { Reveal: null }))
+            if (file is { Facts.Length: > 0 and <= 100 } &&
+                (file is { Format: 1, CopyKey: null } && file.Facts.All(x => x is { Reveal: null, Placement: null }) ||
+                 file is { Format: 2, CopyKey.Length: 64 } && file.Facts.All(x => x is { Reveal: null or >= 1 and <= 100 })))
             {
                 _file = file;
                 _message = null;
@@ -94,7 +136,14 @@
         catch (Exception ex) when (ex is IOException or JsonException) { _message = L["Lens_Invalid"]; }
     }
     private Task Share() => Submit(new(View.Version, Guid.Parse(_profile!), [.. _selected], _revision));
-    private Task Import() => Submit(new(View.Version, Import: _file));
+    private Task Import()
+    {
+        if (_file == null || !CanImport) return Task.CompletedTask;
+        var package = Matched ? _file : new WorldFileExchange(2, _file.Facts
+            .Where(x => x.Reveal == null || _positions.GetValueOrDefault(x) > 0)
+            .Select(x => x.Reveal == null ? x : x with { Reveal = _positions[x], Placement = null }).ToArray(), Source.CopyKey);
+        return Submit(new(View.Version, Import: package));
+    }
     private async Task Submit(WorldTransfer transfer)
     {
         if (_busy) return;
