@@ -3,17 +3,26 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Dapper;
 using MediaEngine.AI.Connections;
+using MediaEngine.Api.Endpoints;
+using MediaEngine.Api.Security;
 using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Contracts.Ai;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
+using MediaEngine.Storage.Contracts;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaEngine.Api.Tests;
 
-internal sealed class WorldWire : ISecretStore
+internal sealed class WorldWire : ISecretStore, IDisposable
 {
+    internal readonly CancellationTokenSource Withdrawal = new();
+    internal WorldInstallation? Observed;
+    internal WorldReleaseEvidence Report = null!;
+    public void Dispose() => Withdrawal.Dispose();
     internal int Posts;
     internal Action? Listed;
     internal Action? Posted;
@@ -22,7 +31,7 @@ internal sealed class WorldWire : ISecretStore
     public string Decrypt(string ciphertext) => throw new InvalidOperationException();
 
     internal (WorldRuntimeHost, WorldRoutePermit) Create(DatabaseConnection db, StoryAccount account,
-        TimeProvider clock, WorldPurpose purpose)
+        TimeProvider clock, WorldPurpose purpose, WorldTrial trial)
     {
         var service = Guid.NewGuid();
         using var sql = db.CreateConnection();
@@ -38,17 +47,15 @@ internal sealed class WorldWire : ISecretStore
             purpose == WorldPurpose.Draft ? WorldDelivery.Protocol : WorldRuntimeHost.QuestionProtocol,
             WorldRuntimeHost.Fingerprint(repo.Verified(service.ToString())!), repo.Current().Revision, 32768, now, now.AddMinutes(5));
         Assert.False(host.Active(purpose));
-        Assert.False(host.Install(permit with { Protocol = "choice" }));
-        Assert.False(host.Install(permit with { ServiceRevision = "changed" }));
-        Assert.False(host.Install(permit with { Until = now }));
-        Assert.False(host.Install(permit with { Context = 8191 }));
-        Assert.False(host.Install(permit with { Until = now.AddHours(24).AddTicks(1) }));
-        Assert.False(host.Install(permit with { Tested = now.AddMinutes(1) }));
-        Assert.False(host.Install(permit with { Revision = permit.Revision + 1 }));
-        Assert.False(host.Install(permit with { Installation = " " }));
-        Assert.False(host.Install(permit with { Purpose = purpose == WorldPurpose.Draft ? WorldPurpose.Question : WorldPurpose.Draft }));
-        Assert.True(host.Install(permit));
-        return (host, permit);
+        string digest = WorldDraftPacket.Digest("fixture");
+        Observed = new(digest, digest, digest, digest, permit.ServiceRevision, permit.Revision, permit.Context, true, true, true);
+        permit = permit with { Installation = WorldDraftPacket.Digest(Observed) };
+        int expected = purpose == WorldPurpose.Draft ? 94 : 72;
+        WorldPass pass = new(1, 96, 24, 96, expected, expected, expected, 24, 0, 500, 800);
+        Report = new(permit, trial, Observed, permit.Protocol, digest, digest, pass, pass with { Number = 2 },
+            pass with { Number = 3 }, true, true, true, true, true, true, true);
+        var issued = host.Issue(permit, Report, () => Observed, Withdrawal.Token);
+        return (host, Assert.IsType<WorldRoutePermit>(issued));
     }
 
     private sealed class WireHandler(WorldWire wire, WorldPurpose purpose) : HttpMessageHandler
@@ -79,6 +86,9 @@ internal sealed class WorldWire : ISecretStore
 public sealed partial class WorldDraftJourneyTests
 {
     [Theory]
+    [InlineData("signed")]
+    [InlineData("lost-admin")]
+    [InlineData("lost-library")]
     [InlineData("inherit")]
     [InlineData("override")]
     [InlineData("revoke")]
@@ -89,6 +99,10 @@ public sealed partial class WorldDraftJourneyTests
     [InlineData("replace")]
     [InlineData("late")]
     [InlineData("restore")]
+    [InlineData("artifact")]
+    [InlineData("release")]
+    [InlineData("reselect")]
+    [InlineData("source")]
     public async Task LocalConnectionStopsAtReview(string mode)
     {
         Seed();
@@ -102,16 +116,43 @@ public sealed partial class WorldDraftJourneyTests
         using var store = new PrivateWorldStore(_db);
         var file = store.Candidates(_asset, _owner).Single(x => x.Asset == _asset);
         StoryAccount scope = new(_owner, _library, _work, _work);
-        var wire = new WorldWire();
-        var (host, permit) = wire.Create(_db, scope, _clock, WorldPurpose.Draft);
+        using var wire = new WorldWire();
+        var (host, permit) = wire.Create(_db, scope, _clock, WorldPurpose.Draft,
+            new(_work, _edition, _asset, file.Hash));
         Assert.Null(host.Drafts().Access(Guid.NewGuid(), _library));
         var bytes = "Ira captains Dawn."u8.ToArray();
         WorldExcerpt excerpt = new(scope, _edition, _asset, file.Hash, Guid.NewGuid(), 1, "Chapter one",
             _clock.Now.AddHours(1), 45, WorldTextKind.Books, WorldTextFormat.Text, "", true, true, true, true, true);
-        Assert.True(host.SelectPassage(permit, new(excerpt, WorldSourceFormat.PlainText, Convert.ToHexString(SHA256.HashData(bytes)), 1),
-            1, _ => Task.FromResult<Stream>(new MemoryStream(bytes)), () => _allowed));
-        Task<WorldDraftView?> Run(WorldDraftCommand command) => new WorldDraftService(_db, host.Drafts(), _clock)
-            .ExecuteAsync(command.Action is "Configure" or "Settings" ? _library : _asset, command, Owner, Permit, default);
+        WorldPassageRights rights = new(new(excerpt, WorldSourceFormat.PlainText,
+            Convert.ToHexString(SHA256.HashData(bytes)), 1), 1, permit.Service, true);
+        using var withdrawal = new CancellationTokenSource();
+        bool Bind(WorldPassageRights selection) => host.BindPassage(permit, selection, () => _allowed ? selection : null,
+            _ => Task.FromResult<Stream>(new MemoryStream(bytes)), withdrawal.Token);
+        Assert.False(Bind(rights with { Aligned = false }));
+        Assert.False(Bind(rights with { Destination = Guid.NewGuid() }));
+        foreach (var denied in new[] { excerpt with { Edition = Guid.NewGuid() }, excerpt with { External = false },
+            excerpt with { Reveal = 56 }, excerpt with { Hash = "changed" }, excerpt with { Locked = true } })
+        {
+            Assert.False(Bind(rights with { Selection = rights.Selection with { Grant = denied } }));
+        }
+        Assert.True(Bind(rights));
+        var actor = new WorldActor(_owner, _library);
+        using var services = new ServiceCollection().AddSingleton(host).AddSingleton<TimeProvider>(_clock)
+            .AddSingleton<IDatabaseConnection>(_db).AddSingleton<IRequestAuthorityResolver>(actor)
+            .AddSingleton(new CatalogueResourceAuthorizationService(_db, actor, actor, actor)).BuildServiceProvider();
+        async Task<WorldDraftView?> Run(WorldDraftCommand command)
+        {
+            var title = command.Action is "Configure" or "Settings" ? _library : _asset;
+            if (mode is not ("signed" or "lost-admin" or "lost-library"))
+            {
+                return await new WorldDraftService(_db, host.Drafts(), _clock)
+                    .ExecuteAsync(title, command, Owner, Permit, default);
+            }
+            var http = new DefaultHttpContext { RequestServices = services };
+            var response = await PrivateWorldEndpoints.DraftAsync(http, title, command, default);
+            Assert.Equal("private, no-store", http.Response.Headers.CacheControl.ToString());
+            return (response as IValueHttpResult)?.Value as WorldDraftView;
+        }
         Assert.Equal("Off", (await Run(new("Read")))!.Stage);
         Assert.Equal("Stale", (await Run(new("Configure", Enabled: true, Connection: "cloud")))!.Stage);
         var config = await Run(new("Configure", Enabled: true, Connection: mode == "override" ? permit.Service.ToString() : null));
@@ -119,6 +160,14 @@ public sealed partial class WorldDraftJourneyTests
         var preview = await Run(new("Preview", NewEntries: false));
         Assert.Equal("Preview", preview!.Stage);
         Assert.Equal(0, wire.Posts);
+        if (mode == "lost-admin")
+        {
+            wire.Listed = () => actor.Admin = false;
+        }
+        if (mode == "lost-library")
+        {
+            wire.Listed = () => actor.Allowed = false;
+        }
         if (mode == "revoke")
         {
             wire.Listed = () => host.Revoke(permit.Service);
@@ -134,6 +183,22 @@ public sealed partial class WorldDraftJourneyTests
         if (mode == "permissions")
         {
             wire.Listed = () => _allowed = false;
+        }
+        if (mode == "artifact")
+        {
+            wire.Listed = () => wire.Observed = wire.Observed! with { Artifact = "different" };
+        }
+        if (mode == "release")
+        {
+            wire.Listed = wire.Withdrawal.Cancel;
+        }
+        if (mode == "source")
+        {
+            wire.Listed = withdrawal.Cancel;
+        }
+        if (mode == "reselect")
+        {
+            Assert.True(Bind(rights));
         }
         var send = new WorldDraftCommand("Send", preview.Version);
         if (mode == "restore")
@@ -171,7 +236,7 @@ public sealed partial class WorldDraftJourneyTests
         var review = await Run(send);
         _allowed = true;
         Assert.Equal(manual.Version, (await Guide()).Version);
-        if (mode is "revoke" or "withdraw" or "disable" or "permissions" or "rotate" or "replace" or "late")
+        if (mode is "lost-admin" or "lost-library" or "revoke" or "withdraw" or "disable" or "permissions" or "rotate" or "replace" or "late" or "artifact" or "release" or "reselect" or "source")
         {
             Assert.NotEqual("Review", review?.Stage);
             Assert.NotEqual("Review", (await Run(send))?.Stage);
@@ -179,6 +244,7 @@ public sealed partial class WorldDraftJourneyTests
             return;
         }
         Assert.Equal("Review", review!.Stage);
+        Assert.NotEqual("Preview", (await Run(new("Preview", review.Version, NewEntries: false)))?.Stage);
         Assert.Equal("Stale", (await Run(send))!.Stage);
         Assert.Equal(1, wire.Posts);
         Assert.Equal(1, (await Run(new("Settings")))!.LocalAttempts);
@@ -204,18 +270,31 @@ public sealed partial class WorldDeliveryTests
     [InlineData("late-revoke")]
     [InlineData("late-detach")]
     [InlineData("late-preference")]
+    [InlineData("late-rights")]
+    [InlineData("late-release")]
+    [InlineData("late-edition")]
     public async Task QuestionConfirmationCoversOneVisibleProjection(string mode)
     {
         using var library = new WorldDraftJourneyTests.Library();
-        var wire = new WorldWire();
-        var (host, permit) = wire.Create(library.Db, _account, TimeProvider.System, WorldPurpose.Question);
+        using var wire = new WorldWire();
+        var (host, permit) = wire.Create(library.Db, _account, TimeProvider.System, WorldPurpose.Question,
+            new(_account.Work, _edition, _asset, "content-hash"));
         var view = View();
         var reading = Reading() with { Playback = view, Position = 4500 };
         var request = new CompanionQuestion(_account.Owner, _account.Work, "Who is the captain?");
         CompanionPreferences prefs = new(_account.Owner, 1, "inherit", true, false, [new("inherit", "Studio", false, false)], "v1");
         var session = Session();
         Assert.Null(host.Preview(request, view.Device, prefs, session));
-        host.Attach(_account.Owner, view.Device, _account.Work, _from, () => reading, _ => null);
+        using var withdrawal = new CancellationTokenSource();
+        WorldGuideRights rights = new(_account, _edition, _asset, _from, view, reading.Session.Revision,
+            reading.Session.Access, permit.Service, _now.AddMinutes(2));
+        bool Publish(WorldGuideRights grant) => host.PublishGuide(permit, grant, () => grant, () => reading,
+            _ => null, withdrawal.Token);
+        Assert.False(Publish(rights with { Edition = Guid.NewGuid() }));
+        Assert.False(Publish(rights with { Until = _now.AddMinutes(-1) }));
+        Assert.False(Publish(rights with { Access = 0 }));
+        Assert.False(Publish(rights with { Destination = Guid.NewGuid() }));
+        Assert.True(Publish(rights));
         Assert.Null(host.Preview(request, view.Device, prefs with { NeedsReview = true }, session));
         var preview = Assert.IsType<CompanionPreview>(host.Preview(request, view.Device, prefs, session));
         Assert.NotEmpty(preview.Facts);
@@ -230,6 +309,9 @@ public sealed partial class WorldDeliveryTests
         }
         wire.Posted = mode switch
         {
+            "late-rights" => withdrawal.Cancel,
+            "late-release" => wire.Withdrawal.Cancel,
+            "late-edition" => () => reading = reading with { Edition = Guid.NewGuid() },
             "late-revoke" => () => host.Revoke(permit.Service),
             "late-detach" => () => host.Detach(_account.Owner, view.Device, _account.Work),
             "late-preference" => () => prefs = prefs with { NeedsReview = true },

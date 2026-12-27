@@ -22,7 +22,8 @@ internal abstract class WorldCompanionRuntime
 
     internal async Task<WorldAnswer?> LookupAsync(CompanionQuestion request, string device,
         Func<CancellationToken, Task<CompanionPreferences?>> preferences,
-        Func<CancellationToken, Task<CompanionSessionDto>> session, TimeProvider clock, CancellationToken ct)
+        Func<CancellationToken, Task<CompanionSessionDto>> session, TimeProvider clock, CancellationToken ct,
+        Func<WorldReading, CancellationToken, Task<bool>>? allowed = null)
     {
         if (!Enabled || request.WorldApproval is not Guid token || token == Guid.Empty ||
             string.IsNullOrWhiteSpace(device) || ct.IsCancellationRequested ||
@@ -56,7 +57,7 @@ internal abstract class WorldCompanionRuntime
             return view is { NeedsReview: false } && view.ProfileId == request.ProfileId &&
                 view.Choice == grant.Choice && view.Version == grant.Version && view.Revision == grant.Revision &&
                 view.Options.Any(x => x.Id == view.Choice && !x.Cloud && !x.Personal) &&
-                turn.Valid(Current(), clock.GetUtcNow());
+                (allowed == null || await allowed(grant.Reading, cancellation)) && turn.Valid(Current(), clock.GetUtcNow());
         }
 
         var answer = await turn.AskAsync(true, Current, async (payload, cancellation) =>

@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace MediaEngine.Api.Tests;
 
 /// <summary>How a restore holds up: a stop at the wrong moment, a failed copy, leftovers of an old store, and the whole round trip for an ordinary title.</summary>
-public sealed class BackupRestoreFlowTests : IDisposable
+public sealed partial class BackupRestoreFlowTests : IDisposable
 {
     private const string Now = "2026-10-21T12:00:00.0000000+00:00";
 

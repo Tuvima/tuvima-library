@@ -7,6 +7,7 @@ using MediaEngine.Application.Playback;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Playback;
+using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 
 namespace MediaEngine.Api.Endpoints;
@@ -169,33 +170,57 @@ public static class CompanionEndpoints
             var services = http.RequestServices;
             var device = user.FindFirstValue(TuvimaClaimTypes.DeviceId);
             var host = services.GetService<WorldRuntimeHost>();
-            var attached = device != null && host?.Attached(request, device) == true;
-            if (request.WorldApproval == null && !attached)
-            {
-                return Results.Ok(CompanionLookup.Answer(current, request.Question));
-            }
-
-            var selected = services.GetService<WorldCompanionRuntime>() ?? (attached ? host!.Questions() : null);
-            if (device != null && selected is { Enabled: true } runtime)
+            if (device != null && host != null && host.TryResolveLookup(request, device, out var runtime))
             {
                 var resolver = services.GetRequiredService<IRequestAuthorityResolver>();
                 var permissions = services.GetRequiredService<CompanionPermissions>();
                 var sessions = services.GetRequiredService<ICompanionSessionService>();
-                if (request.WorldApproval == null)
+                async Task<bool> Allowed(WorldReading reading, CancellationToken token)
                 {
-                    var local = CompanionLookup.Answer(current, request.Question);
+                    var actor = await resolver.ResolveAsync(http, token);
+                    if (actor.ActiveProfileId != id || actor.ActiveProfileIsRestricted ||
+                        !Guid.TryParse(device, out var bound) || actor.DeviceId != bound)
+                    {
+                        return false;
+                    }
+                    var resources = services.GetRequiredService<CatalogueResourceAuthorizationService>();
+                    var assets = new HashSet<Guid> { reading.Asset };
+                    if (reading.Playback?.Mode is WorldSpoilers.Balanced or WorldSpoilers.Unrestricted)
+                    {
+                        foreach (var prior in (reading.Related ?? []).Take(12).Where(x => x.Confirmed))
+                        {
+                            assets.Add(prior.Reading.Asset);
+                        }
+                    }
+                    foreach (var asset in assets)
+                    {
+                        if (await resources.EvaluateAssetAsync(actor, asset, ApplicationPermissionIds.LibraryRead, token)
+                            != CatalogueResourceAccess.Allowed)
+                        {
+                            return false;
+                        }
+                    }
+                    return true;
+                }
+                if (runtime == null)
+                {
                     var view = await permissions.ReadAsync(await resolver.ResolveAsync(http, ct), ct);
-                    var session = await sessions.GetSessionAsync(id, device, ct);
-                    return Results.Ok(local with { WorldPreview = host!.Preview(request, device, view, session) });
+                    var local = CompanionLookup.Answer(current, request.Question);
+                    Task<CompanionSessionDto> Session(CancellationToken token) => sessions.GetSessionAsync(id, device, token);
+                    return Results.Ok(local with { WorldPreview = await host.AuthorizedPreviewAsync(request, device, view, Session, Allowed, ct) });
                 }
                 var answer = await runtime.LookupAsync(request, device,
                     async token => await permissions.ReadAsync(await resolver.ResolveAsync(http, token), token),
                     token => sessions.GetSessionAsync(id, device, token),
-                    services.GetService<TimeProvider>() ?? TimeProvider.System, ct);
+                    services.GetService<TimeProvider>() ?? TimeProvider.System, ct, Allowed);
                 if (answer != null)
                 {
                     return Results.Ok(new CompanionAnswer(answer.Work, "World", answer.Statement, Source: answer.Citation.Reference));
                 }
+            }
+            else if (request.WorldApproval == null)
+            {
+                return Results.Ok(CompanionLookup.Answer(current, request.Question));
             }
             return ApiErrors.NotFound("World answers are unavailable.");
         })

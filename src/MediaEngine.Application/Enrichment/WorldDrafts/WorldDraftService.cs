@@ -202,7 +202,8 @@ internal sealed class WorldDraftService(IDatabaseConnection database, IWorldDraf
         {
             packet = WorldDraftPacket.Build(simulation, file, owner, view, capability, access, prefSlot!.Version, entries, now);
         }
-        else if (capability != null && !entries && runtime is WorldDraftRuntime production)
+        else if (capability != null && !entries && runtime is WorldDraftRuntime production &&
+            (!preview || production.CanPreview(capability)))
         {
             selection = await production.PrepareAsync(scope, file, capability, clock, ct);
             if (selection != null)

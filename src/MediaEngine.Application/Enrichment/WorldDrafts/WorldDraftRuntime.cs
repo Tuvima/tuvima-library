@@ -8,6 +8,7 @@ namespace MediaEngine.Application.Enrichment.WorldDrafts;
 internal abstract class WorldDraftRuntime : IWorldDraftAccess
 {
     internal virtual int? Attempts(Guid owner, Guid library) => null;
+    internal virtual bool CanPreview(DraftCapability route) => Enabled;
     internal virtual bool Enabled => false;
     internal abstract DraftCapability? Capability(Guid owner, Guid library);
     internal abstract WorldCursor? Cursor(StoryAccount account, WorldFile file);
