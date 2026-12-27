@@ -78,6 +78,15 @@
         @* Watch together: who is here, who just paused, Invite and Leave (spec section 4). Drawn only while this person is in a room. *@
         <WatchTogetherStrip BelowHeader="@IsPhoneVideo" />
         <VideoPausedDetails Content="@PausedDetails" Visible="@(!VideoIsPlaying && Playback.Phase != PlaybackPhase.Loading && string.IsNullOrWhiteSpace(Playback.CurrentError) && Tools.OpenToolId is null && !_endCard.Visible)" />
+        @if (!VideoIsPlaying && Playback.Phase != PlaybackPhase.Loading && string.IsNullOrWhiteSpace(Playback.CurrentError)
+            && Tools.OpenToolId is null && !_endCard.Visible && Playback.ActiveProfileId is Guid pausedProfile
+            && Playback.CurrentItem.AssetId is Guid pausedAsset)
+        {
+            <div class="video-playback-host__lens">
+                <MediaEngine.Web.Components.Companion.LocalLens CanReview="CanShareBookmarks" @key="VideoInstanceKey" Profile="pausedProfile" Asset="pausedAsset"
+                    Seconds="Playback.CurrentTimeSeconds" Duration="Playback.DurationSeconds" />
+            </div>
+        }
         <PlaybackVideoChrome HeaderContent="@(IsPhoneVideo ? PhoneHeader : null)">
             <BottomContent>
             @if (VisibleSkipSegment is { } segment && SkipModeOf(segment) != AutoSkipModes.Off)
@@ -143,7 +152,11 @@
                         <PlaybackPanel Title="@L["Glossary_Bookmarks"].Value" ToolId="video-bookmarks" Kind="bookmarks" Surface="video" ItemKey="@VideoInstanceKey">
                             <TriggerContent><PlaybackUtilityGlyph Glyph="PlaybackUtilityGlyphKind.Bookmark" /></TriggerContent>
                             <ChildContent>
-                                <BookmarksPanel Bookmarks="@_savedRail" Position="@Playback.CurrentTimeSeconds" ScrollKey="@VideoInstanceKey"
+                                @if (Playback.ActiveProfileId is Guid lensProfile && Playback.CurrentItem?.AssetId is Guid lensAsset)
+                        {
+                            <MediaEngine.Web.Components.Companion.LocalLens CanReview="CanShareBookmarks" @key="(lensProfile, lensAsset)" Profile="lensProfile" Asset="lensAsset" Seconds="Playback.CurrentTimeSeconds" Duration="Playback.DurationSeconds" />
+                        }
+                        <BookmarksPanel Bookmarks="@_savedRail" Position="@Playback.CurrentTimeSeconds" ScrollKey="@VideoInstanceKey"
                                                 Choice="@BookmarkFilter" ChoiceChanged="ChangeBookmarkFilterAsync"
                                                 ShowOnTimeline="@ShowBookmarksOnBar" ShowOnTimelineChanged="ChangeShowBookmarksOnBarAsync"
                                                 Add="AddBookmarkAsync" Seek="@(bookmark => JumpToBookmarkAsync(bookmark.Seconds, true))"

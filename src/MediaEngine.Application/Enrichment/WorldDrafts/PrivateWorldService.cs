@@ -8,7 +8,7 @@ using SkiaSharp;
 
 namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
-internal sealed class PrivateWorldService(IDatabaseConnection database)
+internal sealed partial class PrivateWorldService(IDatabaseConnection database)
 {
     internal async Task<PrivateWorld?> ExecuteAsync(Guid? title, CrewEdit? edit,
         Func<Task<Guid?>> resolveOwner, Func<Guid, Task<bool>> canEdit, CancellationToken ct)
@@ -214,7 +214,7 @@ internal sealed class PrivateWorldService(IDatabaseConnection database)
                 Reveal = edit.Reveal
             };
             if (view.Links.Any(x => x.From == row.Character && x.To == row.Craft && x.Id != edit.Replace &&
-                (x.Forward || x.Relation == "Sibling") && x.Relation == edit.Relation && x.Role == edit.Role && x.Reference == row.Citation))
+                (x.Forward || x.Relation is "Sibling" or "Partner") && x.Relation == edit.Relation && x.Role == edit.Role && x.Reference == row.Citation))
             {
                 return view with { Error = "This connection already has that reference." };
             }
@@ -232,27 +232,7 @@ internal sealed class PrivateWorldService(IDatabaseConnection database)
 
     private static PrivateWorld Project(StoryAccount scope, WorldFile file, IReadOnlyList<WorldChange> rows, DateTimeOffset now)
     {
-        var reversed = rows.Where(x => x.Reverses.HasValue).Select(x => x.Reverses).ToHashSet();
-        // Walk backwards so undoing a correction restores the evidence it replaced.
-        var current = new List<WorldChange>();
-        foreach (var row in rows.Reverse())
-        {
-            if (row.Reverses != null || reversed.Contains(row.Operation))
-            {
-                continue;
-            }
-
-            if (Guid.TryParse(row.Replaces, out var old))
-            {
-                reversed.Add(old);
-            }
-
-            if (row.Reveal == null || file.Position is >= 0 and <= 100 && file.Position >= row.Reveal)
-            {
-                current.Add(row);
-            }
-        }
-        current.Reverse();
+        var current = Active(rows).Where(row => row.Reveal == null || file.Position is >= 0 and <= 100 && file.Position >= row.Reveal).ToArray();
         var live = current.Where(x => x.Relation != "Merge").ToArray();
         var entries = live.SelectMany(x => new[]
         {
@@ -300,5 +280,28 @@ internal sealed class PrivateWorldService(IDatabaseConnection database)
 
         var version = Digest(new { scope, file, last = rows.LastOrDefault()?.Operation });
         return new(version, links.Count == 0 ? null : rows[0].Guide, links.ToArray(), Joins: joins.ToArray());
+    }
+
+    private static List<WorldChange> Active(IReadOnlyList<WorldChange> rows)
+    {
+        var reversed = rows.Where(x => x.Reverses.HasValue).Select(x => x.Reverses).ToHashSet();
+        // Walk backwards so undoing a correction restores the evidence it replaced.
+        var current = new List<WorldChange>();
+        foreach (var row in rows.Reverse())
+        {
+            if (row.Reverses != null || reversed.Contains(row.Operation))
+            {
+                continue;
+            }
+
+            if (Guid.TryParse(row.Replaces, out var old))
+            {
+                reversed.Add(old);
+            }
+
+            current.Add(row);
+        }
+        current.Reverse();
+        return current;
     }
 }

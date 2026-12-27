@@ -66,6 +66,10 @@
 
     @if (Viewer is { } profile)
     {
+        @if (Mode == CompanionModes.Follow && FollowedAsset is Guid lensAsset)
+        {
+            <LocalLens CanReview="@(CanReview && Context.Kind is CompanionKinds.Film or CompanionKinds.Episode)" @key="(profile, lensAsset, Boundary, Context.SpoilerLevel)" Profile="profile" Asset="lensAsset" Seconds="Seconds" Duration="Duration" />
+        }
         @if (Mode == CompanionModes.Follow && FollowedAsset is Guid asset && Seconds is double at &&
             at >= 0 && double.IsFinite(at) && Context.Kind is CompanionKinds.Audiobook or CompanionKinds.Episode)
         {
@@ -185,12 +189,14 @@
     [Parameter] public bool CanReview { get; set; }
     [Parameter] public Guid? Viewer { get; set; }
     [Parameter] public Guid? FollowedAsset { get; set; }
+    [Parameter] public double? Duration { get; set; }
     [Parameter] public double? Seconds { get; set; }
     [Parameter] public long Boundary { get; set; }
-    private static readonly IReadOnlyList<AppSelectOption> SpoilerOptions =
+    private IReadOnlyList<AppSelectOption> SpoilerOptions =>
     [
-        new(SpoilerLevels.UpToProgress, "Up to here"),
-        new(SpoilerLevels.Everything, "Everything"),
+        new(SpoilerLevels.Strict, L["Lens_Strict"]),
+        new(SpoilerLevels.UpToProgress, L["Lens_Balanced"]),
+        new(SpoilerLevels.Everything, L["Lens_Unrestricted"]),
     ];
 
     private readonly string _headingId = $"companion-{Guid.NewGuid():N}";
@@ -210,7 +216,7 @@
     /// <summary>True while the spoiler preference is being saved.</summary>
     [Parameter] public bool SpoilerBusy { get; set; }
 
-    /// <summary>Raised with the new level, <c>up_to_progress</c> or <c>everything</c>; the page saves the profile's Spoilers preference.</summary>
+    /// <summary>Raised with the selected profile level; the page saves the profile's Spoilers preference.</summary>
     [Parameter] public EventCallback<string> OnSpoilerLevelChanged { get; set; }
 
     /// <summary>Raised when a character's "Also in N other works" row is tapped; the page opens the Also appears in panel.</summary>

@@ -121,6 +121,8 @@ public static partial class BackupTableClassification
         Personal("profile_saved_items", "profile_id", "Items a person saved (favourites and watch later).", refs: [Other("entity_id")]),
         Personal("profile_taste_overrides", "profile_id", "Genres and tastes a person switched on or off.", refs: []),
         Personal("profile_document_tags", "profile_id", "A person's private tags for supporting documents.", refs: [new CatalogueReference("extra_id", CatalogueTarget.DocumentExtra)]),
+        Personal("lens_marks", "profile_id", "Selected local bookmark copies.", refs: [Asset("asset_id")]),
+        Personal("household_worlds", "profile_id", "Reviewed household facts for one recipient and copy.", refs: [Asset("asset_id")]),
         Personal("private_world_changes", "profile_id", "Private title guides, manual evidence and undo receipts.", refs: [Work("work_id"), Asset("asset_id")]),
         Personal("profile_work_preferences", "profile_id", "A person's own tags and preferences for a title.", refs: [Work("work_id")]),
         Personal("profile_person_preferences", "profile_id", "A person's own tags and preferences for a creator or performer.", refs: [Person("person_id")]),

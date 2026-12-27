@@ -20,14 +20,26 @@
         <EditorWindowChrome Compact="true" Title="@Heading" CloseName="@L["WorldGuide_Close"].Value" Phone="Phone" ShowTabs="false" ShowFooter="false" OnClose="Close">
             <Body>
                 <div class="world-body">
-                    <strong>@L["WorldGuide_Audience"]</strong>
+                    <strong>@L[Author ? "WorldGuide_Audience" : "Lens_Explore"]</strong>
                     @if (_notice != null) { <p role="status">@_notice</p> }
                     @if (_view != null)
                     {
                         @if (_view.Sources is { Length: 1 }) { <small>@_view.Sources[0].Label</small> }
-                        @if (Author && _review==null && _view.Sources is {Length:1} && _view.Error==null)
+                        @if (_crew.Count > 0)
+                        {
+                            <h3>@L["Lens_Staged"]</h3>
+                            @foreach (var row in _crew)
+                            {
+                                <p>@row.Name · @row.Role?.Replace('_', ' ') · @row.Target · @row.Reference</p>
+                            }
+                        }
+                        @if (_crew.Count == 0 && Author && _review==null && _view.Sources is {Length:1} && _view.Error==null)
                         {
                             <WorldDraftPanel @key="_asset" Asset="_asset" Saved="DraftSaved" ActiveChanged="@(value=>_drafting=value)" />
+                        }
+                        @if (_crew.Count == 0 && !_drafting && Author && _review == null && _view.Sources is { Length: 1 } && _view.Error == null && (!_editing || _view.Guide == null))
+                        {
+                            <WorldExchange @key="_view.Version" View="_view" Saved="DraftSaved" />
                         }
                         @if (!_drafting)
                         {
@@ -54,6 +66,10 @@
                             }
                             <p>@L["WorldGuide_Only"]</p>
                             <AppButton Label="@L["WorldGuide_Back"].Value" Disabled="_busy" OnClick="Back" />
+                            @if (CanStage)
+                            {
+                                <AppButton Label="@L["Lens_Stage"].Value" OnClick="StageCrew" Disabled="_busy" />
+                            }
                             <AppButton ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" Label="@(_review.Undo == null ? L["WorldGuide_Save"].Value : L["WorldGuide_ConfirmUndo"].Value)" Disabled="_busy" OnClick="Save" />
                         }
                         else if (_editing)
@@ -65,7 +81,7 @@
                             }
                             else
                             {
-                                <AppSelect Label="@L["WorldManual_Relation"].Value" Value="@_relation" ValueChanged="ChangeRelation" Options="Relations" />
+                                <AppSelect Disabled="@(_crew.Count > 0)" Label="@L["WorldManual_Relation"].Value" Value="@_relation" ValueChanged="ChangeRelation" Options="Relations" />
                             }
                             @if (People.Any())
                             {
@@ -92,7 +108,7 @@
                             {
                                 <AppSelect Label="@L["WorldGuide_Role"].Value" Value="@_role" ValueChanged="@(value => _role = value ?? string.Empty)" Options="Roles" />
                             }
-                            @if (_relation != "Merge")
+                            @if (_relation != "Merge" && _crew.Count == 0)
                             {
                                 <details><summary>@L["WorldManual_Picture"]</summary>
                                     <label>@L["WorldManual_Upload"]
@@ -102,7 +118,7 @@
                                 </details>
                             }
                             <AppTextField Label="@L["WorldGuide_How"].Value" Placeholder="@L["WorldGuide_Source"].Value" @bind-Value="_source" />
-                            <AppCheckbox Label="@L["WorldGuide_Intro"].Value" @bind-Value="_intro" />
+                            <AppCheckbox Disabled="@(_crew.Count > 0)" Label="@L["WorldGuide_Intro"].Value" @bind-Value="_intro" />
                             @if (!_intro)
                             {
                                 <AppNumericField Label="@L["WorldGuide_Position"].Value" Min="1" Max="100" Value="@(_reveal ?? 0)" ValueChanged="@(v => _reveal = v)" />
@@ -116,38 +132,7 @@
                         else
                         {
                             @if (_view.Guide == null) { <p>@L["WorldGuide_Empty"]</p> }
-                            @if (_selected != null)
-                            {
-                                <div>
-                                    <AppButton Label="@L["WorldGuide_Back"].Value" OnClick="Previous" />
-                                    <AppButton Label="@L["WorldGuide_All"].Value" OnClick="All" />
-                                </div>
-                                <AppSelect Label="@L["WorldManual_Path"].Value" Options="Destinations" Value="@_destination" ValueChanged="@(v=>_destination=v)" />
-                                @if (_destination != null)
-                                {
-                                    <ol>@foreach (var step in PathSteps()) { <li>@step</li> }</ol>
-                                }
-                            }
-                            @foreach (var entry in _view.Links.Where(x => _selected == null || x.From == _selected).GroupBy(x => x.From))
-                            {
-                                <section>
-                                    <h3>
-                                        @if (entry.First().Picture is string picture)
-                                        {
-                                            var thumbnail = $"data:image/png;base64,{picture}";
-                                            <img src="@MediaTileArtworkUrl.ForDrawnSize(thumbnail, 48)" alt="" width="48" height="48" />
-                                        }
-                                        else { <span aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(entry.First().Name)</span> } @entry.First().Name</h3>
-                                    <small>@(entry.First().Type)</small>
-                                    @foreach (var link in entry.GroupBy(x => (x.To,x.Label)))
-                                    {
-                                        <div>@link.Key.Label <AppButton Label="@link.First().Target" OnClick="@(() => Follow(link.Key.To))" /></div>
-                                        <details><summary>@L["WorldGuide_How"]</summary>
-                                            @foreach (var evidence in link) { <p>@evidence.Reference</p> }
-                                        </details>
-                                    }
-                                </section>
-                            }
+                            <WorldExplore Links="_view.Links" CorrectLink="Correct" Editable="Author" />
                             @if (Author)
                             {
                                 <AppButton Label="@L["WorldGuide_Add"].Value" ButtonStyle="AppButtonStyle.Filled" Tone="AppUiTone.Primary" OnClick="@(() => _editing = true)" />
@@ -209,20 +194,34 @@
     private static readonly AppDialogOptions Options = new() { NoHeader = true, BackdropClick = false, CloseOnEscapeKey = true };
     private PrivateWorld? _view;
     private bool _drafting;
+    private readonly List<PortableWorldFact> _crew = [];
+    private bool CanStage => _review is { Relation: "Crew", Introduction: true, Undo: null, Replace: null, Illustration: null }
+        && _crew.Count < 99;
+    private PortableWorldFact Assignment() => new(_name!, _subject, "Crew", _role, _vessel!, _kind, _source!, null);
+    private void StageCrew()
+    {
+        _crew.Add(Assignment());
+        _review = null;
+        _personId = null;
+        _name = null;
+        _subject = "individual";
+        _role = "crew";
+        _checked = false;
+    }
+
     private CrewEdit? _review;
     private bool _open, _editing, _busy, _intro, _checked;
     private int? _reveal;
     private string? _name, _vessel, _source, _notice;
     private string _kind = "", _role = "crew";
-    private Guid? _personId, _craftId, _selected;
+    private Guid? _personId, _craftId;
     private string Heading => Author ? L["WorldGuide_Build"].Value : L["WorldGuide_Explore"].Value;
-    private bool Ready => !_busy && (_relation!="Merge" || _personId!=null && _craftId!=null) && _checked && _kind.Length > 0 && !string.IsNullOrWhiteSpace(_name) &&
+    private bool Ready => !_busy && (_crew.Count == 0 || _relation == "Crew" && _intro && _picture == null) && (_relation!="Merge" || _personId!=null && _craftId!=null) && _checked && _kind.Length > 0 && !string.IsNullOrWhiteSpace(_name) &&
         !string.IsNullOrWhiteSpace(_vessel) && !string.IsNullOrWhiteSpace(_source) && (_intro || _reveal is >= 1 and <= 100);
     private Guid _asset;
     private string _subject = "individual", _relation = "Crew";
-    private string? _picture, _destination, _description;
+    private string? _picture, _description;
     private WorldLink? _replace;
-    private readonly Stack<Guid?> _trail = new();
     private IEnumerable<WorldLink> Entries => _view!.Links.DistinctBy(x=>x.From);
     private IEnumerable<WorldRule> Rules => _view!.Rules ?? [];
     private WorldRule Rule => Rules.First(x=>x.Relation==_relation);
@@ -248,31 +247,6 @@
     private IReadOnlyList<AppSelectOption> Subjects => Rule.Subjects.Select(x=>new AppSelectOption(x,x)).ToArray();
     private IReadOnlyList<AppSelectOption> Kinds =>
         [new("", L["WorldGuide_Choose"]), .. Rule.Targets.Select(x=>new AppSelectOption(x,x))];
-    private IReadOnlyList<AppSelectOption> Destinations => Entries.Where(x=>x.From!=_selected).Select(Option).ToArray();
-
-    private void Follow(Guid id) { _trail.Push(_selected); _selected=id; _destination=null; }
-    private void Previous() { _selected=_trail.TryPop(out var last)?last:null; _destination=null; }
-    private void All() { _trail.Clear(); _selected=null; _destination=null; }
-    private IEnumerable<string> PathSteps()
-    {
-        if (_selected is not Guid start || !Guid.TryParse(_destination,out var end)) return [];
-        var queue = new Queue<(Guid Id,string[] Steps)>();
-        var seen = new HashSet<Guid> {start};
-        var edges = _view!.Links.ToLookup(x=>x.From);
-        queue.Enqueue((start,[]));
-        while (queue.TryDequeue(out var current) && seen.Count<=256)
-        {
-            if (current.Steps.Length>=6) continue;
-            foreach (var edge in edges[current.Id].DistinctBy(x=>x.To).Take(32))
-            {
-                if (!seen.Add(edge.To)) continue;
-                string[] steps = [.. current.Steps,$"{edge.Name} · {edge.Label} {edge.Target} · {edge.Reference}"];
-                if (edge.To==end) return steps;
-                queue.Enqueue((edge.To,steps));
-            }
-        }
-        return [L["WorldManual_None"].Value];
-    }
     private async Task Upload(InputFileChangeEventArgs args)
     {
         _picture=null;
@@ -326,8 +300,10 @@
     }
     private IReadOnlyList<AppSelectOption> Roles =>
         [new("crew", L["WorldGuide_Crew"]), new("captain", L["WorldGuide_Captain"]),
-         new("executive_officer", L["WorldGuide_Officer"]), new("chief_engineer", L["WorldGuide_Engineer"])];
+         new("executive_officer", L["WorldGuide_Officer"]), new("chief_engineer", L["WorldGuide_Engineer"]),
+         new("pilot", L["Lens_Pilot"]), new("engineer", L["Lens_Engineer"]), new("medic", L["Lens_Medic"])];
 
+    private Task<PrivateWorld?> Read(Guid id) => Author ? Api.ReadWorldAsync(id) : Api.BrowseWorldsAsync(id);
     private IEngineApiClient Api => Services.GetRequiredService<IEngineApiClient>();
     private EditorHost? _host;
     protected override async Task OnInitializedAsync()
@@ -335,16 +311,16 @@
         if (Caption != null || Services.GetService<IEngineApiClient>() == null) return;
         _host = Services.GetService<EditorHost>();
         if (!Author && _host != null) _host.PrivateWorldChanged += Refresh;
-        _view = await Api.ReadWorldAsync(TitleId);
+        _view = await Read(TitleId);
     }
     private void Refresh(Guid titleId)
     {
         if (titleId != TitleId) return;
         _ = InvokeAsync(async () =>
         {
-            _view = await Api.ReadWorldAsync(_open ? _asset : TitleId);
+            _view = await Read(_open ? _asset : TitleId);
             if (_view == null) Close();
-            else All();
+
             StateHasChanged();
         });
     }
@@ -368,7 +344,7 @@
     private async Task SelectSource(Guid id)
     {
         _asset=id;
-        _view=await Api.ReadWorldAsync(id);
+        _view=await Read(id);
         if (_view?.Sources is { Length: 1 }) _asset=_view.Sources[0].Asset;
         if (_view == null) _notice = L["WorldGuide_Unavailable"].Value;
         else if (_view.Error != null) _notice = _view.Error;
@@ -377,7 +353,7 @@
     private async Task DraftSaved()
     {
         Reset();
-        _view=await Api.ReadWorldAsync(_asset);
+        _view=await Read(_asset);
         _host?.RefreshPrivateWorld(TitleId);
         _notice=L[_view==null?"WorldGuide_Unavailable":"WorldGuide_Saved"].Value;
     }
@@ -390,7 +366,8 @@
     }
     private void Reset()
     {
-        All();
+        _crew.Clear();
+
         _replace=null;
         _picture=_description=null;
         _relation="Crew";
@@ -445,6 +422,14 @@
         _busy = true;
         try
         {
+            if (_crew.Count > 0)
+            {
+                var batch = new WorldFileExchange(1, [.. _crew, Assignment()]);
+                var result = await Api.TransferWorldAsync(_asset, new(_view!.Version, Import: batch));
+                if (result == null) _notice = L["Lens_Invalid"];
+                else await DraftSaved();
+                return;
+            }
             var saved = await Api.SaveWorldAsync(_asset, _review);
             if (saved == null || saved.Error == null && saved.Receipt != _review.Operation)
             {
@@ -457,7 +442,7 @@
                 if (saved.Version != _view!.Version)
                 {
                     Reset();
-                    _view = await Api.ReadWorldAsync(_asset);
+                    _view = await Read(_asset);
                     _notice = saved.Error;
                 }
                 else Back();

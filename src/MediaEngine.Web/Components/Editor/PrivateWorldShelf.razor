@@ -7,18 +7,24 @@
 @if (_sources is { Length: > 0 })
 {
     <section>
-        <h2>@L["WorldManual_Shelf"]</h2>
+        <h2>@L["Lens_Worlds"]</h2>
         @foreach (var source in _sources)
         {
             <PrivateWorldPanel @key="source.Asset" TitleId="source.Asset" Caption="@source.Label" />
+            @if (_editable.Contains(source.Asset))
+            {
+                <PrivateWorldPanel TitleId="source.Asset" Caption="@L["Lens_Edit", source.Label].Value" Author="true" />
+            }
         }
     </section>
 }
 
 @code {
+    private HashSet<Guid> _editable = [];
     private WorldSource[]? _sources;
     protected override async Task OnInitializedAsync()
     {
-        _sources = (await Api.ListWorldsAsync())?.Sources;
+        _sources = (await Api.BrowseWorldsAsync(null))?.Sources;
+        if (_sources is { Length: > 0 }) _editable = (await Api.ListWorldsAsync())?.Sources?.Select(x => x.Asset).ToHashSet() ?? [];
     }
 }

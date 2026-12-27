@@ -331,10 +331,10 @@ public sealed class CompanionPageTests : AsyncBunitContext
         var readsBefore = _contextRequests.Count;
 
         level = "everything";
-        cut.FindAll("[data-part='spoiler'] button").Single(button => button.TextContent.Trim() == "Everything").Click();
+        cut.FindAll("[data-part='spoiler'] button").Single(button => button.TextContent.Trim() == "Unrestricted").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(
-            "Everything",
+            "Unrestricted",
             cut.FindAll("[data-part='spoiler'] button").Single(button => button.GetAttribute("aria-pressed") == "true").TextContent.Trim()));
         // The ordinary profile setting (ProfileId, "everything"): no second setting of the companion's own.
         Assert.Equal((Profile, "everything"), Assert.Single(_spoilerSaves));
@@ -348,11 +348,11 @@ public sealed class CompanionPageTests : AsyncBunitContext
         var cut = RenderPage(Episode1);
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-part='spoiler'] button")));
 
-        cut.FindAll("[data-part='spoiler'] button").Single(button => button.TextContent.Trim() == "Everything").Click();
+        cut.FindAll("[data-part='spoiler'] button").Single(button => button.TextContent.Trim() == "Unrestricted").Click();
 
         cut.WaitForAssertion(() => Assert.Single(_spoilerSaves));
         Assert.Equal(
-            "Up to here",
+            "Balanced",
             cut.FindAll("[data-part='spoiler'] button").Single(button => button.GetAttribute("aria-pressed") == "true").TextContent.Trim());
         // The failure is told in place at the top of the page, not as a pop-up.
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-companion-failure]")));

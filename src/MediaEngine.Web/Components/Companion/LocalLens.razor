@@ -1,0 +1,229 @@
+@namespace MediaEngine.Web.Components.Companion
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Components.Editor
+@using MediaEngine.Web.Services.Ui
+@using MediaEngine.Domain.Models
+@inject IServiceProvider Services
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+@if (Services.GetService<IEngineApiClient>() != null)
+{
+    <AppButton Label="@L["Lens_Title"].Value" OnClick="Open" />
+}
+@if (_open)
+{
+    <AppDialogShell Framed="true" Title="@L["Lens_Title"].Value" Subtitle="@_view?.Source" OnClose="Close">
+        <ChildContent>
+            <div class="app-dialog-shell__pad app-dialog-shell__pad--flow lens">
+                @if (_view is { } view)
+                {
+                    <div class="lens-nav">
+                        @foreach (var mode in new[] { "Quick", "Moment", "World" })
+                        {
+                            <AppButton Label="@L[mode switch { "Quick" => "Lens_Quick", "Moment" => "Lens_Moment", _ => "Lens_World" }].Value" OnClick="@(() => _mode = mode)"
+                                ButtonStyle="@(_mode == mode ? AppButtonStyle.Filled : AppButtonStyle.Text)" />
+                        }
+                    </div>
+                    <small>@L[view.Mode switch { SpoilerLevels.Strict => "Lens_Strict", SpoilerLevels.Everything => "Lens_Unrestricted", _ => "Lens_Balanced" }]</small>
+                    @if (Percent == null && view.Mode != SpoilerLevels.Everything) { <p>@L["Lens_Unknown"]</p> }
+                    @if (_mode == "World")
+                    {
+                        <WorldExplore Links="view.Links" />
+                    }
+                    else
+                    {
+                        @if (_cast.Length > 0) { <h3>@L["Lens_Credits"]</h3><p>@string.Join(", ", _cast)</p> }
+                        @foreach (var fact in view.Links.Where(x => x.Forward).OrderByDescending(x => x.Reveal).Take(_mode == "Quick" ? 3 : int.MaxValue))
+                        {
+                            <article>
+                                <strong>@fact.Name · @fact.Label @fact.Target</strong>
+                                @if (_mode == "Moment")
+                                {
+                                    <p>@fact.Reference · @(fact.Reveal == null ? L["Lens_Intro"].Value : L["Lens_At", fact.Reveal].Value)</p>
+                                }
+                            </article>
+                        }
+                    }
+                    @if (_mode == "Moment" && CanReview && Seconds is double time && double.IsFinite(time) && time >= 0)
+                    {
+                        <KeptScene @key="(Profile, Asset, view.Work, view.Mode)" Profile="Profile" Work="view.Work" Asset="Asset" Seconds="time" />
+                    }
+                    @if (view.Links.Length == 0) { <p>@L["Lens_Sparse"]</p> }
+                    @if (view.Hidden.Length > 0)
+                    {
+                        <details>
+                            <summary>@L["Lens_Hidden"]</summary>
+                            @foreach (var id in view.Hidden)
+                            {
+                                @if (view.Detail is { } item && item.Id == id)
+                                {
+                                    <p>@item.Name · @item.Label @item.Target · @item.Reference</p>
+                                    <AppButton Label="@L["Lens_Hide"].Value" OnClick="Hide" />
+                                }
+                                else
+                                {
+                                    <AppButton Label="@L["Lens_Reveal"].Value" OnClick="@(() => Load(id))" />
+                                }
+                            }
+                        </details>
+                    }
+                    <h3>@L["Glossary_Bookmarks"]</h3>
+                    <div class="lens-nav">
+                        @foreach (var category in Categories)
+                        {
+                            <AppCheckbox Value="@(!_off.Contains(category))" ValueChanged="@(_ => Toggle(category))" Label="@Category(category)" />
+                        }
+                    </div>
+                    @foreach (var mark in view.Marks ?? [])
+                    {
+                        @if (!_off.Contains(mark.Category))
+                        {
+                            <p>@Category(mark.Category) · @mark.Label</p>
+                            @if (mark.Personal is Guid personal)
+                            {
+                                <AppButton Label="@L["Lens_Copy"].Value" OnClick="@(() => Choose(personal))" />
+                            }
+                        }
+                    }
+                    @if (_bookmark is Guid selected && !_off.Contains("Personal") && view.Marks?.Any(x => x.Personal == selected) == true)
+                    {
+                        @if (Percent is >= 0 and <= 100)
+                        {
+                            <WorldEventPanel @key="selected" Bookmark="selected" Asset="Asset" Percent="Percent.Value" Saved="@(() => Load(null))" />
+                        }
+                        <p>@L["Lens_CopyHint"]</p>
+                        <AppSelect Label="@L["Lens_Audience"].Value" Options="_profiles" Value="@_recipient" ValueChanged="@(v => _recipient = v)" />
+                        <AppTextField Label="@L["Lens_Label"].Value" @bind-Value="_label" MaxLength="80" />
+                        <AppButton Label="@L["Lens_Placement"].Value" Disabled="@(_recipient == null || string.IsNullOrWhiteSpace(_label))" OnClick="@(() => Copy(false))" />
+                        <AppButton Label="@L["Lens_Remove"].Value" Disabled="@(_recipient == null)" OnClick="@(() => Copy(true))" />
+                    }
+                    <p role="status">@_notice</p>
+                }
+                else { <p role="status">@L[_loading ? "Lens_Reading" : "Lens_UnavailableTitle"]</p> }
+            </div>
+        </ChildContent>
+    </AppDialogShell>
+}
+
+@code {
+    [Parameter] public bool CanReview { get; set; }
+    [Parameter] public Guid Asset { get; set; }
+    [Parameter] public Guid Profile { get; set; }
+    [Parameter] public double? Seconds { get; set; }
+    [Parameter] public double? Duration { get; set; }
+    [Parameter] public double? Progress { get; set; }
+    [Parameter] public int? Page { get; set; }
+    [Parameter] public string? Locator { get; set; }
+    private double? Percent => Progress is >= 0 and <= 100 ? Progress :
+        Seconds is >= 0 && Duration is > 0 && Seconds <= Duration ? Seconds / Duration * 100 : null;
+    private LensRequest Request => new(Profile, Percent, Seconds: Seconds, Page: Page, Locator: Locator);
+    private static readonly string[] Categories = ["Personal", "Shared", "Library", "World"];
+    private readonly HashSet<string> _off = [];
+    private string Category(string name) => L[name switch { "Personal" => "Lens_Personal", "Library" => "Lens_Library", "Shared" => "Lens_Shared", _ => "Lens_WorldMarks" }];
+    private void Toggle(string name) { if (!_off.Remove(name)) _off.Add(name); }
+    private IEngineApiClient Api => Services.GetRequiredService<IEngineApiClient>();
+    private LensView? _view;
+    private LensRequest? _last;
+    private string[] _cast = [];
+    private Guid _asset;
+    private bool _open, _loading;
+    private int _generation;
+    private Guid? _bookmark;
+    private string _mode = "Quick";
+    private string? _label, _recipient, _notice;
+    private IReadOnlyList<AppSelectOption> _profiles = [];
+    private CancellationTokenSource? _life;
+    private async Task Open()
+    {
+        if (_open) return;
+        _asset = Asset;
+        _mode = "Quick";
+        _open = true;
+        _life = new();
+        _ = Poll(_life.Token);
+        await Load(null);
+    }
+    private async Task Poll(CancellationToken token)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(8));
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (token.IsCancellationRequested || _loading) return;
+                    await Load(_view?.Detail?.Id);
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_open || _last == null) return;
+        if (_last.Profile != Profile || _asset != Asset) { Close(); _off.Clear(); return; }
+        if (Seconds < _last.Seconds || Seconds == null && _last.Seconds != null || Seconds - _last.Seconds >= 45 || Percent < _last.Percent || Percent == null && _last.Percent != null ||
+            Page != _last.Page || Locator != _last.Locator)
+        {
+            _view = null;
+            _bookmark = null;
+            await Load(null);
+        }
+    }
+    private async Task Load(Guid? reveal)
+    {
+        var generation = ++_generation;
+        var request = _last = Request;
+        _loading = true;
+        try
+        {
+            var view = await Api.ReadLensAsync(Asset, request with { Reveal = reveal });
+            if (generation != _generation) return;
+            var context = view == null || view.Work == Guid.Empty ? null :
+                await Api.GetCompanionContextAsync(view.Work, positionSeconds: request.Seconds, profileId: Profile);
+            if (generation != _generation) return;
+            if (_view?.Mode != view?.Mode) view = view == null ? null : view with { Detail = null };
+            _view = view;
+            _cast = context?.SpoilerLevel == view?.Mode && context != null ? context.Cast.Take(6).ToArray() : [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            if (generation == _generation) _view = null;
+        }
+        finally { if (generation == _generation) _loading = false; }
+    }
+    private void Hide() { if (_view != null) _view = _view with { Detail = null }; }
+    private async Task Choose(Guid id)
+    {
+        _bookmark = id;
+        _label = _recipient = null;
+        var profiles = await Api.GetProfilesAsync();
+        _profiles = [new(Profile.ToString(), L["Lens_WorldMarks"]), .. profiles.Where(x => x.Id != Profile).Select(x => new AppSelectOption(x.Id.ToString(), x.DisplayName))];
+    }
+    private async Task Copy(bool remove)
+    {
+        if (_bookmark is not Guid id || !Guid.TryParse(_recipient, out var recipient)) return;
+        var ok = await Api.CopyLensAsync(Asset, new(Profile, id, recipient, recipient == Profile ? "World" : "Shared", _label ?? "", remove));
+        if (!_open) return;
+        _bookmark = null;
+        _notice = L[ok ? "WorldGuide_Saved" : "Lens_Invalid"];
+        await Load(null);
+    }
+    private void Close()
+    {
+        _generation++;
+        _life?.Cancel();
+        _life?.Dispose();
+        _life = null;
+        _open = false;
+        _view = null;
+        _bookmark = null;
+        _notice = null;
+        _cast = [];
+    }
+    public void Dispose() => Close();
+}

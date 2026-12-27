@@ -1,0 +1,188 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Components.Shared
+@using MediaEngine.Web.Services.Ui
+@using MediaEngine.Web.Services.MediaTiles
+@inject IStringLocalizer<SharedStrings> L
+
+@if (Links.Length > 0)
+{
+    <div class="explore">
+        <AppSegmentedControl Options="Modes" Value="@_mode" ValueChanged="Switch" AriaLabel="@L["Lens_Explore"].Value" />
+        @if (_current is null)
+        {
+            <AppTextField Label="@L["Lens_Search"].Value" Value="@_query" ValueChanged="@(v => _query = v ?? string.Empty)" />
+            @if (!Matches.Any()) { <p>@L["Lens_Empty"]</p> }
+            @foreach (var category in Matches.GroupBy(x => Category(x.Type)).OrderBy(g => g.Key))
+            {
+                <section>
+                    <h3>@L[category.Key]</h3>
+                    <div class="choices">
+                        @foreach (var item in category)
+                        {
+                            <AppButton Label="@item.Name" OnClick="@(() => Follow(item.From))" />
+                        }
+                    </div>
+                </section>
+            }
+        }
+        else if (Entries.FirstOrDefault(x => x.From == _current) is { } entry)
+        {
+            <div class="choices">
+                <AppButton Label="@L["WorldGuide_Back"].Value" OnClick="Previous" />
+                <AppButton Label="@L["WorldGuide_All"].Value" OnClick="Reset" />
+                @if (_mode != "Explore")
+                {
+                    <AppButton Label="@L["Lens_Open"].Value" OnClick="@(() => Switch("Explore"))" />
+                }
+            </div>
+            @if (_mode == "Map")
+            {
+                <AppSelect Label="@L["Lens_Start"].Value" Options="Starts" Value="@entry.From.ToString()" ValueChanged="Pick" />
+                <AppSelect Label="@L["Lens_Filter"].Value" Options="Filters" Value="@_filter" ValueChanged="Filter" />
+                <AppSelect Label="@L["WorldManual_Path"].Value" Options="Destinations" Value="@_destination" ValueChanged="@(v => _destination = v)" />
+                var path = PathTo(entry.From);
+                <WorldGraph Links="Edges" Current="entry.From" Path="path" Selected="Follow" />
+                @if (Guid.TryParse(_destination, out _))
+                {
+                    @if (path.Length == 0) { <p>@L["WorldManual_None"]</p> }
+                    <ol>@foreach (var step in path) { <li>@step.Name · @step.Label @step.Target · @step.Reference</li> }</ol>
+                }
+            }
+            <div class="@(_mode == "Family" ? "family" : "profile")">
+            <div class="identity">
+                @if (entry.Picture is string picture)
+                {
+                    var thumbnail = $"data:image/png;base64,{picture}";
+                    <img src="@MediaTileArtworkUrl.ForDrawnSize(thumbnail, 48)" alt="" width="48" height="48" />
+                }
+                else { <span aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(entry.Name)</span> }
+                <div><small>@entry.Type</small><h3>@entry.Name</h3></div>
+            </div>
+            @if (_mode == "Family")
+            {
+                var relatives = Edges.Where(x => x.From == entry.From && Branch(x) != null).ToArray();
+                @if (relatives.Length == 0) { <p>@L["Lens_NoFamily"]</p> }
+                <div class="branches">
+                    @foreach (var group in relatives.GroupBy(Branch).OrderBy(g => g.Key))
+                    {
+                        <section class="@group.Key">
+                            <h4>@L[group.Key!]</h4>
+                            @foreach (var relative in group.DistinctBy(x => x.To))
+                            {
+                                <AppButton Label="@relative.Target" OnClick="@(() => Follow(relative.To))" />
+                            }
+                        </section>
+                    }
+                </div>
+            }
+            else
+            {
+                @foreach (var link in Edges.Where(x => x.From == entry.From).GroupBy(x => (x.To, x.Label)))
+                {
+                    <section>
+                        <div class="choices">@link.Key.Label <AppButton Label="@link.First().Target" OnClick="@(() => Follow(link.Key.To))" /></div>
+                        <details>
+                            <summary>@L["WorldGuide_How"]</summary>
+                            @foreach (var evidence in link)
+                            {
+                                <p>@evidence.Reference</p>
+                                @if (Editable && Links.FirstOrDefault(x => x.Forward && x.Id == evidence.Id) is { } original)
+                                {
+                                    <AppButton Label="@L["WorldManual_Correct"].Value" OnClick="@(() => CorrectLink.InvokeAsync(original))" />
+                                }
+                            }
+                        </details>
+                    </section>
+                }
+            }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public WorldLink[] Links { get; set; } = [];
+    [Parameter] public bool Editable { get; set; }
+    [Parameter] public EventCallback<WorldLink> CorrectLink { get; set; }
+    private string _mode = "Explore", _query = "", _filter = "";
+    private Guid? _current;
+    private string? _destination;
+    private readonly Stack<Guid?> _trail = new();
+    private WorldLink[] Entries => Links.DistinctBy(x => x.From).OrderBy(x => x.Name).ToArray();
+    private WorldLink[] Edges => _mode != "Map" || _filter == "" ? Links : Links.Where(x => x.Relation == _filter).ToArray();
+    private IEnumerable<WorldLink> Matches => Entries.Where(x => Match(x.Name) || Match(x.Type) ||
+        Links.Any(y => y.From == x.From && Match(y.Label)));
+    private bool Match(string value) => value.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase);
+    private IReadOnlyList<AppSelectOption> Modes => [new("Explore", L["Lens_Explore"]), new("Family", L["Lens_Family"]), new("Map", L["Lens_Map"])];
+    private IReadOnlyList<AppSelectOption> Starts => [.. Entries.Select(x => new AppSelectOption(x.From.ToString(), x.Name))];
+    private IReadOnlyList<AppSelectOption> Destinations => [new("", L["Lens_Destination"]), .. Starts.Where(x => x.Value != _current.ToString())];
+    private IReadOnlyList<AppSelectOption> Filters => [new("", L["Lens_All"]), .. Links.Where(x => x.Forward).DistinctBy(x => x.Relation).Select(x => new AppSelectOption(x.Relation, x.Relation))];
+    private static string Category(string type) => type switch
+    {
+        "individual" or "dragon" => "Lens_People",
+        "spacecraft" or "vessel" or "watercraft" or "submarine" or "airship" or "sailboat" => "Lens_Ships",
+        "place" or "valley" => "Lens_Places",
+        "organization" or "guild" => "Lens_Factions",
+        "event" or "voyage" => "Lens_Events",
+        _ => "Lens_Other"
+    };
+    private static string? Branch(WorldLink link) => link.Relation switch
+    {
+        "Parent" => link.Forward ? "Lens_Children" : "Lens_Parents",
+        "Partner" => "Lens_Partners",
+        "Sibling" => "Lens_Siblings",
+        _ => null
+    };
+    protected override void OnParametersSet()
+    {
+        if (_current != null && !Links.Any(x => x.From == _current)) Reset();
+    }
+    private void Switch(string? mode) => _mode = mode ?? "Explore";
+    private void Filter(string? value) => _filter = value ?? "";
+    private void Pick(string? value) { if (Guid.TryParse(value, out var id)) Follow(id); }
+    private void Follow(Guid id)
+    {
+        if (id == _current || !Links.Any(x => x.From == id)) return;
+        _trail.Push(_current);
+        _current = id;
+        _destination = null;
+    }
+    private void Previous()
+    {
+        if (_trail.TryPop(out var id) && Links.Any(x => x.From == id)) _current = id;
+        else Reset();
+        _destination = null;
+    }
+    private void Reset() { _current = null; _destination = null; _trail.Clear(); }
+    private WorldLink[] PathTo(Guid start) => Guid.TryParse(_destination, out var end) ? Shortest(Edges, start, end) : [];
+
+    internal static WorldLink[] Shortest(WorldLink[] links, Guid start, Guid end)
+    {
+        var edges = links.ToLookup(x => x.From);
+        var queue = new Queue<Guid>();
+        var visited = new HashSet<Guid> { start };
+        var previous = new Dictionary<Guid, WorldLink>();
+        queue.Enqueue(start);
+        while (queue.TryDequeue(out var id))
+        {
+            foreach (var edge in edges[id])
+            {
+                if (!visited.Add(edge.To)) continue;
+                previous.Add(edge.To, edge);
+                if (edge.To == end)
+                {
+                    var path = new Stack<WorldLink>();
+                    while (end != start)
+                    {
+                        path.Push(previous[end]);
+                        end = previous[end].From;
+                    }
+                    return path.ToArray();
+                }
+                queue.Enqueue(edge.To);
+            }
+        }
+        return [];
+    }
+}

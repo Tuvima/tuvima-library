@@ -169,7 +169,7 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
     }
 
     [Fact]
-    public void Spoilers_OwnProfile_OffersUpToWhereIAmFirstAndSelectedByDefault()
+    public void Spoilers_OwnProfile_OffersThreeLevelsAndSelectsBalancedForAdults()
     {
         var cut = Render<PlaybackSettingsPage>();
 
@@ -178,9 +178,9 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
             var row = cut.Find("[data-spoiler-level]");
             Assert.Contains("Spoilers", cut.Markup);
             var buttons = row.QuerySelectorAll(".app-segmented-control__item");
-            Assert.Equal(new[] { "Up to where I am", "Everything" }, buttons.Select(button => button.TextContent.Trim()).ToArray());
-            Assert.Equal("true", buttons[0].GetAttribute("aria-pressed"));
-            Assert.Equal("false", buttons[1].GetAttribute("aria-pressed"));
+            Assert.Equal(new[] { "Strict", "Balanced", "Unrestricted" }, buttons.Select(button => button.TextContent.Trim()).ToArray());
+            Assert.Equal("true", buttons[1].GetAttribute("aria-pressed"));
+            Assert.Equal("false", buttons[2].GetAttribute("aria-pressed"));
         });
     }
 
@@ -190,12 +190,12 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
         var cut = Render<PlaybackSettingsPage>();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-spoiler-level]")));
 
-        cut.FindAll("[data-spoiler-level] .app-segmented-control__item").Single(button => button.TextContent.Trim() == "Everything").Click();
+        cut.FindAll("[data-spoiler-level] .app-segmented-control__item").Single(button => button.TextContent.Trim() == "Unrestricted").Click();
 
         cut.WaitForAssertion(() =>
         {
             Assert.Equal([(ActiveId, "everything")], _spoilerSaves);
-            Assert.Equal("true", cut.FindAll("[data-spoiler-level] .app-segmented-control__item")[1].GetAttribute("aria-pressed"));
+            Assert.Equal("true", cut.FindAll("[data-spoiler-level] .app-segmented-control__item")[2].GetAttribute("aria-pressed"));
             Assert.Equal("everything", _accessor.Last!.General.SpoilerLevel);
         });
         Assert.DoesNotContain(_apiCalls, call => call.Call == "put");
@@ -208,10 +208,10 @@ public sealed class PlaybackSettingsPageTests : AsyncBunitContext
         var cut = Render<PlaybackSettingsPage>();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-spoiler-level]")));
 
-        cut.FindAll("[data-spoiler-level] .app-segmented-control__item").Single(button => button.TextContent.Trim() == "Everything").Click();
+        cut.FindAll("[data-spoiler-level] .app-segmented-control__item").Single(button => button.TextContent.Trim() == "Unrestricted").Click();
 
         cut.WaitForAssertion(() => Assert.Contains("The spoiler setting could not be saved.", cut.Markup));
-        Assert.Equal("true", cut.FindAll("[data-spoiler-level] .app-segmented-control__item")[0].GetAttribute("aria-pressed"));
+        Assert.Equal("true", cut.FindAll("[data-spoiler-level] .app-segmented-control__item")[1].GetAttribute("aria-pressed"));
         // Told once, in place, as an alert; never again as a pop-up notice.
         Assert.Single(cut.FindAll(".tl-alert-error"));
     }

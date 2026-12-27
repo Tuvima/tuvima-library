@@ -31,7 +31,7 @@ public sealed class UserPlaybackSettingsServiceTests : IDisposable
             Id = _profileId,
             DisplayName = "Playback Test",
             AvatarColor = "#7C4DFF",
-            Role = ProfileRole.RestrictedProfile,
+            Role = ProfileRole.StandardUser,
             CreatedAt = DateTimeOffset.UtcNow,
         }).GetAwaiter().GetResult();
         ProfileTestData.InsertAsync(_db, new Profile
@@ -65,9 +65,10 @@ public sealed class UserPlaybackSettingsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task TheSpoilerLevel_IsUpToWhereIAm_UntilThePersonChoosesAnother()
+    public async Task SpoilerDefaultsAreBalancedForAdultsAndStrictForChildren()
     {
         Assert.Equal(SpoilerLevel.UpToProgress, await _service.GetSpoilerLevelAsync(_profileId));
+        Assert.Equal(SpoilerLevel.Strict, await _service.GetSpoilerLevelAsync(_otherProfileId));
         Assert.Equal("up_to_progress", (await _service.GetAsync(_profileId)).General.SpoilerLevel);
     }
 
@@ -78,7 +79,7 @@ public sealed class UserPlaybackSettingsServiceTests : IDisposable
 
         Assert.Equal(SpoilerLevel.Everything, chosen);
         Assert.Equal(SpoilerLevel.Everything, await _service.GetSpoilerLevelAsync(_profileId));
-        Assert.Equal(SpoilerLevel.UpToProgress, await _service.GetSpoilerLevelAsync(_otherProfileId));
+        Assert.Equal(SpoilerLevel.Strict, await _service.GetSpoilerLevelAsync(_otherProfileId));
         await _service.SetSpoilerLevelAsync(_profileId, "up_to_progress");
         Assert.Equal(SpoilerLevel.UpToProgress, await _service.GetSpoilerLevelAsync(_profileId));
     }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dapper;
 using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Contracts.Details;
+using MediaEngine.Domain.Models;
 using MediaEngine.Storage;
 using MediaEngine.TestSupport;
 using Microsoft.Data.Sqlite;
@@ -21,6 +22,122 @@ public sealed class PrivateWorldTests
         Confirmed: true, Introduction: true);
     private PrivateWorld Save(WorldFile file, WorldChange[] rows, CrewEdit edit, out WorldChange? row) =>
         PrivateWorldService.Prepare(Scope, file, rows, edit, DateTimeOffset.UtcNow, out row);
+
+    [Fact]
+    public void CanterburyRoundTripUsesOneShipAndOnlyVerifiedCurrentReveals()
+    {
+        var file = new WorldFile { Work = _work, Edition = Guid.NewGuid(), Position = 100 };
+        var names = new[] { "Holden", "Naomi", "Alex", "Amos", "Shed" };
+        var roles = new[] { "executive_officer", "chief_engineer", "pilot", "engineer", "medic" };
+        var facts = names.Select((name, i) => new PortableWorldFact(name, "individual", "Crew", roles[i],
+            "Canterbury", "spacecraft", "Leviathan Wakes", null)).ToArray();
+        var rows = PrivateWorldService.Stage(Scope, file, [], facts, DateTimeOffset.UtcNow)!;
+        Assert.Equal(5, rows.Count);
+        Assert.Single(rows.Select(x => x.Craft).Distinct());
+        Assert.Null(PrivateWorldService.Stage(Scope, file, rows, facts, DateTimeOffset.UtcNow));
+        Assert.Null(PrivateWorldService.Stage(Scope, file, [], [facts[0] with { Reveal = 60 }], DateTimeOffset.UtcNow));
+        rows[1] = rows[1] with { Reveal = 40 };
+        rows[2] = rows[2] with { Reveal = 65 };
+        LensView View(double? at, Guid? reveal = null, SpoilerLevel level = SpoilerLevel.Strict) =>
+            PrivateWorldService.Lens(Scope, file, rows, [], level, new(_owner, at, reveal));
+        Assert.Equal(6, View(null).Links.Length);
+        Assert.Equal(8, View(40).Links.Length);
+        Assert.Equal(10, View(70).Links.Length);
+        Assert.Equal(10, View(0, level: SpoilerLevel.Everything).Links.Length);
+        var rewind = View(10, rows[1].Operation, SpoilerLevel.UpToProgress);
+        Assert.Equal("Naomi", rewind.Detail?.Name);
+        Assert.Equal(6, rewind.Links.Length);
+        Assert.DoesNotContain("Alex", JsonSerializer.Serialize(rewind), StringComparison.Ordinal);
+        Assert.Null(View(10).Detail);
+    }
+
+    [Fact]
+    public async Task HouseholdCopiesRespectProfileEditionAndIndependentBookmarkLabels()
+    {
+        DapperConfiguration.Configure();
+        var path = Path.Combine(Path.GetTempPath(), $"lens-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var database = new DatabaseConnection(path);
+            database.InitializeSchema();
+            using var sql = database.CreateConnection();
+            var asset = Guid.NewGuid();
+            var reader = Guid.NewGuid();
+            var other = Guid.NewGuid();
+            var mark = Guid.NewGuid();
+            var personal = Guid.NewGuid();
+            var args = new
+            {
+                owner = _owner,
+                work = _work,
+                library = _library.ToString(),
+                asset,
+                reader,
+                other,
+                mark,
+                personal,
+                global = Guid.NewGuid(),
+                edition = Guid.NewGuid(),
+                home = Guid.NewGuid()
+            };
+            sql.Execute("""
+                INSERT INTO households(id,name,created_at) VALUES(@home,'Home',datetime('now'));
+                INSERT INTO profiles(id,display_name,created_at,household_id) VALUES
+                    (@owner,'Author',datetime('now'),@home),(@reader,'Reader',datetime('now'),@home),
+                    (@other,'Other',datetime('now'),NULL);
+                INSERT INTO works(id,media_type,wikidata_match_locked) VALUES(@work,'TV',1);
+                INSERT INTO editions(id,work_id) VALUES(@edition,@work);
+                INSERT INTO media_assets(id,edition_id,library_id,content_hash,file_path_root)
+                    VALUES(@asset,@edition,@library,'original','synthetic');
+                INSERT INTO audiobook_bookmarks(id,profile_id,work_id,asset_id,position_seconds,label,note,created_at,is_global)
+                    VALUES(@mark,@owner,@work,@asset,30,'Private label','Private note',datetime('now'),0),
+                          (@personal,@reader,@work,@asset,30,'Mine',NULL,datetime('now'),0),
+                          (@global,@owner,@work,@asset,30,'Library',NULL,datetime('now'),1);
+                """, args);
+            var service = new PrivateWorldService(database);
+            Task<Guid?> Owner() => Task.FromResult<Guid?>(_owner);
+            Task<bool> Allow() => Task.FromResult(true);
+            Task<LensView?> ReadLens(double seconds) => service.LensAsync(asset, new(reader, Seconds: seconds),
+                Allow, () => Task.FromResult(SpoilerLevel.Strict), default);
+            var empty = await service.ExecuteAsync(asset, null, Owner, _ => Allow(), default);
+            var saved = await service.ExecuteAsync(asset, Example(empty!.Version), Owner, _ => Allow(), default);
+            var member = saved!.Links.Single(x => x.Forward);
+            var moment = new WorldEventEdit(mark, "Distress signal", member.To, [member.From], "Chapter one", 35);
+            Assert.NotNull(await service.TransferAsync(asset, new(saved.Version, Event: moment), Owner, default));
+            var early = await service.LensAsync(asset, new(_owner, 34), Allow, () => Task.FromResult(SpoilerLevel.Strict), default);
+            Assert.DoesNotContain("Distress signal", JsonSerializer.Serialize(early), StringComparison.Ordinal);
+            var reached = await service.LensAsync(asset, new(_owner, 35), Allow, () => Task.FromResult(SpoilerLevel.Strict), default);
+            Assert.Equal(2, reached!.Links.Count(x => x.Name == "Distress signal"));
+            var current = await service.ExecuteAsync(asset, null, Owner, _ => Allow(), default);
+            var transfer = new WorldTransfer(current!.Version, reader, [saved.Receipt!.Value], "");
+            Assert.Null(await service.TransferAsync(asset, transfer with { Recipient = other }, Owner, default));
+            Assert.NotNull(await service.TransferAsync(asset, transfer, Owner, default));
+            Assert.Null(await service.TransferAsync(asset, transfer, Owner, default));
+            Assert.True(await service.CopyAsync(asset, new(_owner, mark, reader, "Shared", "Signal"), Allow, default));
+            Assert.False(await service.CopyAsync(asset, new(_owner, mark, other, "Shared", "Signal"), Allow, default));
+            Assert.False(await service.CopyAsync(asset, new(reader, mark, reader, "World", "Borrowed"), Allow, default));
+            Assert.True(await service.CopyAsync(asset, new(reader, personal, reader, "World", "Ship"), Allow, default));
+            var lens = await ReadLens(30);
+            Assert.Equal(2, lens!.Links.Length);
+            Assert.Equal(["Library", "Personal", "Shared", "World"], lens.Marks!.Select(x => x.Category));
+            Assert.DoesNotContain("Private", JsonSerializer.Serialize(lens), StringComparison.Ordinal);
+            Assert.Empty((await ReadLens(29))!.Marks!);
+            Assert.Null(await service.LensAsync(asset, new(reader), () => Task.FromResult(false),
+                () => Task.FromResult(SpoilerLevel.Everything), default));
+            sql.Execute("UPDATE media_assets SET content_hash='another cut' WHERE id=@asset", args);
+            var changed = await ReadLens(30);
+            Assert.Empty(changed!.Links);
+            Assert.DoesNotContain(changed.Marks!, x => x.Category is "World" or "Shared");
+        }
+        finally
+        {
+            TestTemp.ReleaseSqlitePool(path);
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                File.Delete(path + suffix);
+            }
+        }
+    }
 
     [Theory]
     [InlineData("Books")]

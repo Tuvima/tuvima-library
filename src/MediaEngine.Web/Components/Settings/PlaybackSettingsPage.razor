@@ -210,14 +210,15 @@ else if (_settings is not null)
     private IReadOnlyList<AppSelectOption> OptionalLanguageOptions(string? current) =>
         [new(string.Empty, L["PlaybackSettingsPage_NoPreference"].Value), .. LanguageOptionsFor(current)];
 
-    private static readonly IReadOnlyList<AppSelectOption> SpoilerLevelOptions =
+    private IReadOnlyList<AppSelectOption> SpoilerLevelOptions =>
     [
-        new(ProfileSpoilerPreferenceDto.UpToProgress, "Up to where I am"),
-        new(ProfileSpoilerPreferenceDto.Everything, "Everything"),
+        new(ProfileSpoilerPreferenceDto.Strict, L["Lens_Strict"]),
+        new(ProfileSpoilerPreferenceDto.UpToProgress, L["Lens_Balanced"]),
+        new(ProfileSpoilerPreferenceDto.Everything, L["Lens_Unrestricted"]),
     ];
 
-    // The first option is the default, so anything unrecognised reads as "Up to where I am".
     private string SpoilerLevelValue =>
+        _settings?.General.SpoilerLevel == ProfileSpoilerPreferenceDto.Strict ? ProfileSpoilerPreferenceDto.Strict :
         string.Equals(_settings?.General.SpoilerLevel, ProfileSpoilerPreferenceDto.Everything, StringComparison.OrdinalIgnoreCase)
             ? ProfileSpoilerPreferenceDto.Everything
             : ProfileSpoilerPreferenceDto.UpToProgress;

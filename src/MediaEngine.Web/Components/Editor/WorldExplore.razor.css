@@ -1,0 +1,18 @@
+.explore { display:grid; gap:1rem; overflow-wrap:anywhere; }
+.explore > * { min-width:0; }
+.explore label { display:grid; gap:.5rem; }
+.explore h3,.explore h4 { margin:0; }
+.choices,.identity { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; }
+.identity { justify-content:center; padding:1rem; }
+.identity span,.identity img { border-radius:50%; background:rgba(var(--tl-accent-primary-rgb),.24); display:grid; place-items:center; width:3rem; height:3rem; }
+.explore section { border-top:1px solid var(--tl-border-default); padding:.7rem 0; }
+.explore summary { cursor:pointer; padding:.5rem 0; }
+.family { display:grid; gap:.75rem; grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr)); text-align:center; }
+.branches { display:contents; }
+.family .identity { order:1; background:rgba(var(--tl-accent-primary-rgb),.2); border-radius:var(--tl-radius-lg); }
+.Lens_Partners { order:2; }
+.branches section { background:rgba(var(--tl-accent-primary-rgb),.08); border-radius:var(--tl-radius-lg); }
+.Lens_Parents,.Lens_Children { grid-column:1/-1; }
+.Lens_Parents { order:-1; }
+.Lens_Children { order:3; }
+@media (max-width:600px) { .family { grid-template-columns:100%; } .family .identity { order:0; } }
