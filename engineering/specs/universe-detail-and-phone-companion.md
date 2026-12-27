@@ -410,6 +410,16 @@ During software video conversion, background checks wait. A single hardware conv
 
 ## Implementation record and handoffs
 
+### Journey 5 · manual Social files
+
+In **Collections → Import World** or the private editor, choose a signed JSON file, find the owned title and confirm the matching copy. Repeat for a second edition. The comparison shows the previous entries being removed, incoming entries and retained local decisions. If the title, continuity, language or edition is uncertain, cancel. The public labels in schema 1 do not identify a local file automatically. Each local profile and file has its own selection. The existing editor requires an effective administrator with metadata permission.
+
+The Canterbury rehearsal starts with the old captain claim. Import revision 3 to see Holden as executive officer aboard Canterbury and the credited chapter-one bookmark. A matching personal crew decision wins. A chapter reference has no seek coordinates. The Companion shows it as a World bookmark without changing playback or creating a personal note. Later spoilers stay hidden unless all spoilers are permitted. Revision 4 withdraws the bookmark and revision 5 withdraws the role. A confirmed rollback can hide the first import or return to the previous retained layer. Withdrawals remain in force. Identical reimports make no change.
+
+The Engine accepts only the [Social schema 1 signer](https://github.com/Tuvima/tuvima-social/blob/e72a608eac16166bbb5cfffa23aa5adb51798171/src/Tuvima.Social.Api/Worlds/WorldRelease.cs) envelope. Provision independently verified P-256 public keys in Engine configuration under `WorldImports:PublicKeys:<keyId>` as base64 DER SubjectPublicKeyInfo. No keys ship enabled. Rotate by adding the new ID before retiring the old ID. Removing a pin hides its layer. Never trust a key from the file. The importer checks the exact signed bytes, digest, publisher, references and evidence expiry at preview and installation. It stores the selected text separately from personal changes, bound to the local asset, edition and content hash. There is no account request, artwork fetch or network lookup.
+
+[The test fixtures](../../tests/MediaEngine.Api.Tests/Fixtures/Canterbury/) are synthetic snapshots produced by that signer with a disposable key. Its public half is test-only. [The offline tests](../../tests/MediaEngine.Api.Tests/SocialImportTests.cs) exercise different local IDs, the novel, an approved audio equivalent, an incompatible TV copy and the withdrawal sequence. [The Dashboard test](../../tests/MediaEngine.Web.Tests/SocialWorldImportTests.cs) checks the explicit review and cancellation controls.
+
 ### Local baseline
 
 | Walkthrough | Merged evidence | Limit |

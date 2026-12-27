@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace MediaEngine.Contracts.Details;
 
 public sealed record PrivateWorld(string Version, Guid? Guide, WorldLink[] Links, Guid? Receipt = null, string? Error = null,
-    WorldSource[]? Sources = null, WorldRule[]? Rules = null, WorldJoin[]? Joins = null);
+    WorldSource[]? Sources = null, WorldRule[]? Rules = null, WorldJoin[]? Joins = null, WorldReview? Review = null);
 public sealed record WorldSource(Guid Asset, string Label, bool Visible, string? CopyKey = null);
 public sealed record WorldRule(string Relation, string Label, string[] Subjects, string[] Targets);
 public sealed record WorldJoin(Guid Id, Guid Alias, string Name, Guid Into, string Target, string Reason, string Accepted);
@@ -25,7 +25,14 @@ public sealed record PortableWorldPlacement(string Kind, double Position, string
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record WorldFileExchange(int Format, PortableWorldFact[] Facts, string? CopyKey = null);
 public sealed record WorldTransfer(string Version, Guid? Recipient = null, Guid[]? Selection = null,
-    string? Revision = null, WorldFileExchange? Import = null, WorldEventEdit? Event = null, WorldArticleEdit? Article = null);
+    string? Revision = null, WorldFileExchange? Import = null, WorldEventEdit? Event = null, WorldArticleEdit? Article = null, WorldImport? Package = null);
+public sealed record WorldImport(byte[]? File, string? Match = null, string? Confirm = null, bool Rollback = false);
+public sealed record WorldReview(string World, string Key, long Revision, string Digest, WorldMatch[] Matches,
+    string[] Before, string[] After, string[] Local, string? Confirmation, bool Unchanged)
+{
+    public const string Publisher = "Tuvima Social";
+}
+public sealed record WorldMatch(string Id, string Work, string Continuity, string Language, string Edition);
 public sealed record WorldArticleEdit(Guid Entry, string Introduction, string Aliases, string Reference, bool SafeFromStart, int? Reveal, Guid? Replace = null);
 public sealed record WorldEventEdit(Guid Bookmark, string Name, Guid Place, Guid[] Participants, string Reference, int Reveal);
 public sealed record BeaconRequest(Guid Profile, string Device, Guid? Reveal = null);

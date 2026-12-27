@@ -1,0 +1,199 @@
+@namespace MediaEngine.Web.Components.Editor
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Services.Ui
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
+@inject IStringLocalizer<SharedStrings> L
+
+<details class="social-import">
+    <summary>@L["ImportWorld_Title"]</summary>
+    <p>@L["ImportWorld_Help"]</p>
+    <label>@L["ImportWorld_File"] <InputFile @key="_generation" OnChange="Read" accept=".json" disabled="@_busy" /></label>
+    @if (Source == null)
+    {
+        <AppTextField Label="@L["ImportWorld_Find"].Value" @bind-Value="_query" MaxLength="160" />
+        <AppButton Label="@L["ImportWorld_Search"].Value" OnClick="Search" Disabled="@(_busy || string.IsNullOrWhiteSpace(_query))" />
+        @foreach (var title in _results)
+        {
+            <AppButton Label="@title.Label" OnClick="@(() => Choose(title.Asset))" Disabled="_busy" />
+        }
+        @foreach (var file in _sources)
+        {
+            <AppButton Label="@file.Label" OnClick="@(() => Select(file))" Disabled="_busy" />
+        }
+    }
+    @if (Target is { } target)
+    {
+        <h3>@target.Label</h3>
+        <AppButton Label="@L["ImportWorld_Verify"].Value" OnClick="@(() => Review(false))" Disabled="@(_busy || _bytes == null)" />
+        <AppButton Label="@L["ImportWorld_Undo"].Value" OnClick="@(() => Review(true))" Disabled="_busy" />
+    }
+    @if (_review is { } review)
+    {
+        <h4>@L["ImportWorld_Trust", WorldReview.Publisher, review.World, review.Revision, review.Key]</h4>
+        <small>@L["ImportWorld_Digest", review.Digest]</small>
+        @foreach (var scope in review.Matches)
+        {
+            <AppButton Label="@($"{scope.Work} · {scope.Continuity} · {scope.Language} · {scope.Edition}")"
+                       Disabled="@(_busy || review.Matches.Length == 1)" OnClick="@(() => Review(false, scope.Id))" />
+        }
+        @if (review.Confirmation != null)
+        {
+            @if (_match != null)
+            {
+                <p>@review.Matches.First(x => x.Id == _match).Edition</p>
+            }
+            <h4>@L["ImportWorld_Remove"]</h4>
+            @foreach (var row in review.Before.Except(review.After)) { <p>− @row</p> }
+            <h4>@L["ImportWorld_After"]</h4>
+            @foreach (var row in review.After) { <p>@(_before.Contains(row) ? "=" : "+") @row</p> }
+            <h4>@L["ImportWorld_Local"]</h4>
+            @foreach (var row in review.Local) { <p>@row</p> }
+            @if (!review.Unchanged)
+            {
+                <AppCheckbox Value="_confirmed" ValueChanged="@(v => _confirmed = v)" Label="@L["ImportWorld_Confirm"].Value" />
+                <AppButton Label="@L[_rollback ? "ImportWorld_ApplyUndo" : "ImportWorld_Apply"].Value"
+                           Disabled="@(_busy || !_confirmed)" OnClick="Apply" />
+            }
+        }
+    }
+    <p role="status">@_message</p>
+    <AppButton Label="@L["Story_Cancel"].Value" OnClick="Clear" Disabled="_busy" />
+</details>
+
+@code {
+    [Parameter] public WorldSource? Source { get; set; }
+    [Parameter] public EventCallback Saved { get; set; }
+    private WorldSource? Target => Source ?? _selected;
+    private WorldSource? _selected;
+    private WorldSource[] _results = [], _sources = [];
+    private HashSet<string> _before = [];
+    private string _query = "";
+    private int _generation;
+    private byte[]? _bytes;
+    private WorldReview? _review;
+    private string? _version, _match, _message;
+    private bool _busy, _confirmed, _rollback;
+
+    private void Reset()
+    {
+        _review = null;
+        _confirmed = false;
+        _message = null;
+        _before.Clear();
+    }
+
+    private void Clear()
+    {
+        Reset();
+        _generation++;
+        _bytes = null;
+        _results = _sources = [];
+        _selected = null;
+        _query = "";
+    }
+
+    private async Task Read(InputFileChangeEventArgs args)
+    {
+        Reset();
+        _bytes = null;
+        _busy = true;
+        try
+        {
+            await using var input = args.File.OpenReadStream(8_100_000);
+            using var buffer = new MemoryStream();
+            await input.CopyToAsync(buffer);
+            _bytes = buffer.ToArray();
+        }
+        catch (IOException) { _message = L["ImportWorld_Invalid"]; }
+        finally { _busy = false; }
+    }
+
+    private async Task Search()
+    {
+        Reset();
+        _selected = null;
+        _sources = [];
+        _busy = true;
+        try
+        {
+            _results = (await Api.SearchWorksAsync(_query.Trim()))
+                .Select(r => new WorldSource(r.WorkId, $"{r.Title} · {r.Author} · {r.MediaType}", true)).ToArray();
+            if (_results.Length == 0) _message = L["ImportWorld_Mismatch"];
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task Choose(Guid work)
+    {
+        Reset();
+        _selected = null;
+        _busy = true;
+        try
+        {
+            _sources = (await Api.ReadWorldAsync(work))?.Sources ?? [];
+            if (_sources.Length == 1) Select(_sources[0]);
+            if (_sources.Length == 0) _message = L["ImportWorld_Mismatch"];
+        }
+        finally { _busy = false; }
+    }
+
+    private void Select(WorldSource file)
+    {
+        Reset();
+        _selected = file;
+    }
+
+    private async Task Review(bool rollback, string? match = null)
+    {
+        if (_busy || Target == null) return;
+        Reset();
+        _busy = true;
+        try
+        {
+            _rollback = rollback;
+            _match = match;
+            _version = (await Api.ReadWorldAsync(Target.Asset))?.Version;
+            var result = _version == null ? null : await Api.TransferWorldAsync(Target.Asset,
+                new(_version, Package: new(rollback ? null : _bytes, match, Rollback: rollback)));
+            _review = result?.Review;
+            if (_review == null)
+            {
+                _message = result?.Error switch
+                {
+                    "Mismatch" => L["ImportWorld_Mismatch"],
+                    "Unknown" => L["ImportWorld_Unknown"],
+                    "Rollback" => L["ImportWorld_Rollback"],
+                    "Older" => L["ImportWorld_Older"],
+                    _ => L["ImportWorld_Invalid"]
+                };
+            }
+            else
+            {
+                _before = _review.Before.ToHashSet();
+                if (_review.Unchanged) _message = L["ImportWorld_Same"];
+                else if (_review.Confirmation == null) _message = L["ImportWorld_Pick"];
+            }
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task Apply()
+    {
+        if (_busy || !_confirmed || _review?.Confirmation == null || Target == null || _version == null) return;
+        _busy = true;
+        try
+        {
+            var result = await Api.TransferWorldAsync(Target.Asset, new(_version,
+                Package: new(_rollback ? null : _bytes, _match, _review.Confirmation, _rollback)));
+            Reset();
+            if (result?.Review?.Unchanged == true)
+            {
+                _message = L["WorldGuide_Saved"];
+                await Saved.InvokeAsync();
+            }
+            else _message = L["ImportWorld_Invalid"];
+        }
+        finally { _busy = false; }
+    }
+}

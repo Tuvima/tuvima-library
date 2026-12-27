@@ -19732,6 +19732,28 @@
   <data name="Lens_EventReview" xml:space="preserve"><value>Review event</value></data>
   <data name="Lens_EventSave" xml:space="preserve"><value>Save event for me</value></data>
   <data name="Lens_Destination" xml:space="preserve"><value>Choose a destination</value></data>
+  <data name="ImportWorld_After" xml:space="preserve"><value>Community entries after this change</value></data>
+  <data name="ImportWorld_Apply" xml:space="preserve"><value>Import for me</value></data>
+  <data name="ImportWorld_ApplyUndo" xml:space="preserve"><value>Roll back for me</value></data>
+  <data name="ImportWorld_Confirm" xml:space="preserve"><value>I checked the work, continuity, language and edition against this copy.</value></data>
+  <data name="ImportWorld_File" xml:space="preserve"><value>World JSON</value></data>
+  <data name="ImportWorld_Find" xml:space="preserve"><value>Local title</value></data>
+  <data name="ImportWorld_Help" xml:space="preserve"><value>Choose a signed Social file and a local edition. Preview may reveal spoilers. Bookmarks are chapter references only. Your personal changes and reading position stay intact.</value></data>
+  <data name="ImportWorld_Invalid" xml:space="preserve"><value>Could not verify this file or the comparison changed. Check the file and preview again.</value></data>
+  <data name="ImportWorld_Local" xml:space="preserve"><value>Local entries kept first</value></data>
+  <data name="ImportWorld_Mismatch" xml:space="preserve"><value>No compatible local match. Check the title and edition.</value></data>
+  <data name="ImportWorld_Older" xml:space="preserve"><value>This file belongs to another World or conflicts with a saved revision.</value></data>
+  <data name="ImportWorld_Pick" xml:space="preserve"><value>Choose the matching edition above. Cancel if unsure.</value></data>
+  <data name="ImportWorld_Remove" xml:space="preserve"><value>Removed or replaced</value></data>
+  <data name="ImportWorld_Rollback" xml:space="preserve"><value>No safe rollback is available.</value></data>
+  <data name="ImportWorld_Same" xml:space="preserve"><value>Already installed. Nothing changed.</value></data>
+  <data name="ImportWorld_Search" xml:space="preserve"><value>Find editions</value></data>
+  <data name="ImportWorld_Title" xml:space="preserve"><value>Import World</value></data>
+  <data name="ImportWorld_Trust" xml:space="preserve"><value>{0} · {1} · revision {2} · key {3}</value></data>
+  <data name="ImportWorld_Digest" xml:space="preserve"><value>SHA-256 · {0}</value></data>
+  <data name="ImportWorld_Undo" xml:space="preserve"><value>Preview rollback</value></data>
+  <data name="ImportWorld_Unknown" xml:space="preserve"><value>Unknown signing key. Ask your server administrator to verify the publisher.</value></data>
+  <data name="ImportWorld_Verify" xml:space="preserve"><value>Check file and compare</value></data>
   <data name="Lens_StoryOrder" xml:space="preserve"><value>Story order in the file</value></data>
   <data name="Lens_Earlier" xml:space="preserve"><value>Move earlier</value></data>
   <data name="Lens_Later" xml:space="preserve"><value>Move later</value></data>
