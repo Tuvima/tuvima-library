@@ -3049,6 +3049,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.PrivateWorld
   Sources: MediaEngine.Contracts.Details.WorldSource[] | nullability=nullable | accessors=get,init
   Rules: MediaEngine.Contracts.Details.WorldRule[] | nullability=nullable | accessors=get,init
   Joins: MediaEngine.Contracts.Details.WorldJoin[] | nullability=nullable | accessors=get,init
+  Review: MediaEngine.Contracts.Details.WorldReview | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.ProgressViewModel
   Percent: System.Double | nullability=not-null | accessors=get,init
@@ -3402,6 +3403,12 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldFileExchange
   Format: System.Int32 | nullability=not-null | accessors=get,init
   Facts: MediaEngine.Contracts.Details.PortableWorldFact[] | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldImport
+  File: System.Byte[] | nullability=nullable | accessors=get,init
+  Match: System.String | nullability=nullable | accessors=get,init
+  Confirm: System.String | nullability=nullable | accessors=get,init
+  Rollback: System.Boolean | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldJoin
   Id: System.Guid | nullability=not-null | accessors=get,init
   Alias: System.Guid | nullability=not-null | accessors=get,init
@@ -3428,6 +3435,25 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldLink
   Picture: System.String | nullability=nullable | accessors=get,init
   Origin: System.String | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldMatch
+  Id: System.String | nullability=not-null | accessors=get,init
+  Work: System.String | nullability=not-null | accessors=get,init
+  Continuity: System.String | nullability=not-null | accessors=get,init
+  Language: System.String | nullability=not-null | accessors=get,init
+  Edition: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldReview
+  World: System.String | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=not-null | accessors=get,init
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+  Digest: System.String | nullability=not-null | accessors=get,init
+  Matches: MediaEngine.Contracts.Details.WorldMatch[] | nullability=not-null | accessors=get,init
+  Before: System.String[] | nullability=not-null | accessors=get,init
+  After: System.String[] | nullability=not-null | accessors=get,init
+  Local: System.String[] | nullability=not-null | accessors=get,init
+  Confirmation: System.String | nullability=nullable | accessors=get,init
+  Unchanged: System.Boolean | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldRule
   Relation: System.String | nullability=not-null | accessors=get,init
   Label: System.String | nullability=not-null | accessors=get,init
@@ -3446,6 +3472,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.WorldTransfer
   Revision: System.String | nullability=nullable | accessors=get,init
   Import: MediaEngine.Contracts.Details.WorldFileExchange | nullability=nullable | accessors=get,init
   Event: MediaEngine.Contracts.Details.WorldEventEdit | nullability=nullable | accessors=get,init
+  Package: MediaEngine.Contracts.Details.WorldImport | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Development.MediaEngine.Contracts.Development.DebugBridgeHint
   Key: System.String | nullability=not-null | accessors=get,init
