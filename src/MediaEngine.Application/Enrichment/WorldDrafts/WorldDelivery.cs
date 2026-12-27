@@ -39,6 +39,27 @@ internal sealed class WorldDelivery
         _expires = expires;
     }
 
+    internal static JsonElement Input(GrantedConnection[] grants) =>
+        JsonSerializer.SerializeToElement(new
+        {
+            version = WorldDraftPacket.Version,
+            work = "work1",
+            continuity = "continuity1",
+            newEntries = false,
+            sources = grants.Select((g, i) => new
+            {
+                evidence = $"s{i + 1}",
+                statement = g.Statement,
+                // Only names already present in the permitted excerpt may leave Library.
+                from = g.Statement.Contains(g.Name, StringComparison.Ordinal) ? g.Name : null,
+                to = g.Statement.Contains(g.Target, StringComparison.Ordinal) ? g.Target : null,
+                subject = g.Subject,
+                relation = g.Relation,
+                target = g.Type,
+                role = g.Role ?? "none"
+            })
+        });
+
     internal static WorldDelivery? Prepare(WorldDeliveryState state, DateTimeOffset now)
     {
         var route = state.Capability.Binding;
@@ -68,25 +89,7 @@ internal sealed class WorldDelivery
             return null;
         }
         var grants = links.Select(x => x.Grant).ToArray();
-        var input = JsonSerializer.SerializeToElement(new
-        {
-            version = WorldDraftPacket.Version,
-            work = "work1",
-            continuity = "continuity1",
-            newEntries = false,
-            sources = grants.Select((g, i) => new
-            {
-                evidence = $"s{i + 1}",
-                statement = g.Statement,
-                // Only names already present in the permitted excerpt may leave Library.
-                from = g.Statement.Contains(g.Name, StringComparison.Ordinal) ? g.Name : null,
-                to = g.Statement.Contains(g.Target, StringComparison.Ordinal) ? g.Target : null,
-                subject = g.Subject,
-                relation = g.Relation,
-                target = g.Type,
-                role = g.Role ?? "none"
-            })
-        });
+        var input = Input(grants);
         // Conservative UTF-8 bound. Leave room for the response and framing.
         int size = JsonSerializer.SerializeToUtf8Bytes(new
         {

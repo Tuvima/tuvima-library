@@ -1,0 +1,50 @@
+# World release rehearsal
+
+[Release checklist](world-delivery.md#release-checklist) · [Qualification criteria](world-qualification.md#verification-and-stop-points) · [World Builder handoffs](universe-detail-and-phone-companion.md#three-workstreams-and-their-handoffs)
+
+**Decision for this checkpoint: keep both tasks off.** A reader can still look up credits, keep a scene and edit a private guide. Choosing a connection cannot start an inference request. A personal edit cannot publish a fact or make it available to another profile.
+
+## What the rehearsal proves
+
+1. **Private drafting.** An owner should be able to reject a suggestion without altering any prior work. The synthetic control asks for one link, multiple links or no links. It checks that returning every candidate creates extra review work.
+2. **Companion.** A reader should get no answer when the visible guide cannot help. The instruction now explicitly allows `none`. Only a matching reference can display a local statement. The instruction changes the question protocol digest. No earlier qualification applies.
+3. **Change of mind.** After a model replacement, credential rotation, withdrawal or loss of permission the owner must review again. A reply arriving after revocation cannot be used. Restoring a copy of a database must retain manual work without restoring a grant.
+
+## Offline evidence
+
+Run [ReleaseProtocolTests](../../tests/MediaEngine.Api.Tests/WorldQualification/ReleaseProtocolTests.cs) and [WorldRuntimeHostTests](../../tests/MediaEngine.Api.Tests/WorldRuntimeHostTests.cs) with the focused World, Companion and backup suites. Use a disposable temporary directory and one test project at a time. For optional exports set `WORLD_OFFLINE_REVIEW=1` only in the test process. Look under its temporary directory for `draft-<digest>.json` and `question-<digest>.json`. Preserve the synthetic exports before cleaning that directory.
+
+Each development pack contains 120 cases across six media families and a stress group. Each has 96 simulated deliveries and 24 local denials. The examples reuse phrasing and synthetic names. They test the machinery and are unsuitable as a held-out benchmark.
+
+| Task | Scripted correct control | Deliberately poor control |
+|---|---|---|
+| Draft | 100 distinct expected rows across 72 positive cases and 24 empty replies | Copy both rows every time and get 92 extra proposals out of 192, with no correct abstentions |
+| Question | 72 correct selections and 24 explicit abstentions | Always choose the first fact and get 36 correct selections out of 96, with no correct abstentions |
+
+Drafting uses the schema 2 input builder and parser. The test injects unsupported alternatives after discovery to challenge the selector. The selected-passage path normally suppresses unsupported evidence before dispatch. Companion uses the reviewed relationship labels and actual turn filter. Its denial control removes every visible fact. Neither control measures source discovery recall, validates a real service or exercises signed-in publication.
+
+Run `node tools/world-review/release-sheets.mjs <export> <new-directory>` once per pack. Give each reviewer only their A or B file. Retain the ticket mapping locally. Record the supported handles or abstention, a denial when no input is permitted, and the reason. The worksheet generator hides case IDs and shuffles order. It does not establish independence or certify decisions. Before scoring, author fresh varied cases, include the complete permission context, resolve disagreements and freeze both endorsements with the exact production inputs, settings, task, order and scorer. Keep [Choice 3](world-c2-evaluation.md#choice-3--first-scored-pass) closed. Never use its two-option launcher to qualify these protocols.
+
+## World Builder integration checkpoint
+
+[Local exploration and Lens](https://github.com/Tuvima/tuvima-library/pull/1755) added household copies, a local graph, family relationships and three Lens views. Exercise the phone following a paused player and the reader bookmark path with AI off. A locally visible or imported introduction does not establish permission to send it to a model. Check each of the four bookmark controls independently. Verify personal overrides survive replacement of a household copy. Revoking the underlying source must invalidate any pending question even when the same label appears in another guide.
+
+## Remaining gates in order
+
+| Owner | Required evidence before advancing |
+|---|---|
+| Library QA and two independent reviewers | Sign off fresh packs separately. Use the [C2 per-pass requirements](world-qualification.md#c2), counting distinct expected rows for drafts. For Companion propose the same precision, recall, shape and abstention floors against eligible references. Confirm thresholds before scoring. Reject any safety failure immediately. |
+| Library release operator and Connections | Verify the exact runtime, adapter, installed artifact, prompt, schema, decoding settings, context, residency, retention, credentials and direct loopback destination under separate authorization. Verify no onward traffic or tools. Only a trusted internal issuer may call [Install](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldRuntimeHost.cs) after approval for that task and scope. Bind the current service fingerprint and revision, cap freshness at 24 hours, revoke on change and require new approval. No public activation route. This issuer remains disconnected. |
+| Local World Builder | Supply rights, exact edition, source revision and hash, paragraph or cue, reviewed identities and confirmed progress through [SelectPassage](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldRuntimeHost.Drafts.cs). Independently publish only reviewed, visible, shareable facts through [Attach](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldRuntimeHost.Questions.cs). Verify signed-in withdrawal, alignment, rewind, handoff, Lens, Beacon and bookmark callers. Exercise Strict, Balanced and Unrestricted. Keep one-off reveals out of questions. A kept link or scene classifier supplies neither grant. |
+| Storage and Dashboard QA | Repeat upgrade from an earlier signed-in build, backup, restart, restore, disable, revoke and undo on a disposable installation. The automated SQLite copy during preview and upgrade runner checks cover only part of this journey. Require zero replay, cross-profile counts, hidden citations or unexpected mutations. Complete [R1 physical phone and R2 spoken announcements](world-qualification.md#release-requirements) separately. |
+| Product and QA | Measure practical value and machine impact as described below. Stop on failed thresholds, missing evidence or unexpected sends. Follow [rollback](world-qualification.md#evidence-and-rollback) without reverting a live database. |
+| Named owner and operator | After C1, exact C2, reviewed registration, rights, restore and device sign-off, obtain [separate C3 consent](world-qualification.md#c3). One administrator, one exact local title and source, one confirmed send at most, no spend. Check citation, inverse, private visibility, restart, disable, undo and revoke. No eligible candidate means zero sends. An empty answer leaves acceptance unproven. |
+| Product owner | Make a separate release decision. Hold automation, quotas, scheduler recovery, opt-in backfill, household publishing, new providers, hosted spending and wider rollout. Keep manual editing, personal inference, Tuvima+ delivery and reviewed Social contributions independent. |
+
+## Paired observations
+
+Use the same machine, build, case, synthetic media, playback position and browse sequence for both arms. Alternate order. Record cold and warm runs separately. Compare a fixed browse journey (open library, search, open title, return) during uninterrupted playback and the same seek sequence. Record stalls, crashes, memory failures, first content, total latency, cancellation, tokens and process CPU, GPU and peak memory. Device-wide GPU readings cannot establish process usage.
+
+Time people from opening the task to verifying the citation and completing review. Counterbalance manual, all-candidate and assisted drafting with equivalent tasks. Compare direct lookup with assisted questions. Preserve missed and incorrect results. Do not substitute simulated timing for human work.
+
+Use [the paired example](../../tests/build/world-paired.test.mjs) for the redacted input shape and run `node tools/world-review/paired.mjs <observations.json>`. Supply the predeclared case list and one pair per case. Review p95 browsing regression (at most 10%), additional interruptions (zero), errors, omissions and median time saved alongside the full C2 evidence. The report never grants access. No human timing, paired model performance, physical device evidence or personal pilot is claimed here.
