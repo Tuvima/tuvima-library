@@ -77,7 +77,9 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
                    SELECT 1 FROM private_world_changes c WHERE c.profile_id=@owner AND c.work_id=w.id
                    AND c.asset_id=a.id AND c.source_hash=a.content_hash
                    UNION ALL SELECT 1 FROM household_worlds h WHERE h.profile_id=@owner AND h.asset_id=a.id
-                   AND h.source_hash=a.content_hash)))
+                   AND h.source_hash=a.content_hash
+                   UNION ALL SELECT 1 FROM private_world_drafts d WHERE d.profile_id=@owner
+                   AND d.slot GLOB 'social/' || hex(a.id) || '/*')))
               AND w.media_type IN ('Books','Movies','Comics','Audiobooks','Music','TV')
               AND w.ownership='Owned' AND w.is_catalog_only=0 AND a.status='Normal'
               AND a.is_orphaned=0 AND a.library_id IS NOT NULL AND a.rendition_purpose='Original'

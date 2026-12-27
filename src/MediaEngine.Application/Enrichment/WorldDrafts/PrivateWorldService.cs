@@ -8,7 +8,8 @@ using SkiaSharp;
 
 namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
-internal sealed partial class PrivateWorldService(IDatabaseConnection database)
+internal sealed partial class PrivateWorldService(IDatabaseConnection database,
+    Microsoft.Extensions.Configuration.IConfiguration? configuration = null)
 {
     internal async Task<PrivateWorld?> ExecuteAsync(Guid? title, CrewEdit? edit,
         Func<Task<Guid?>> resolveOwner, Func<Guid, Task<bool>> canEdit, CancellationToken ct)

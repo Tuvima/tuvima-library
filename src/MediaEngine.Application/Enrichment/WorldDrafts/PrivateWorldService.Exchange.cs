@@ -25,7 +25,9 @@ internal sealed partial class PrivateWorldService
             var scope = new StoryAccount(owner, library, file.Work, file.Work);
             var share = store.Household(owner, file);
             var facts = share?.Hash == file.Hash ? JsonSerializer.Deserialize<WorldChange[]>(share.State) : null;
-            var view = Lens(scope, file, store.Read(file, owner), facts ?? [], level, new(owner, file.Position));
+            var personal = store.Read(file, owner);
+            var community = Community(store, file, owner, personal, facts ?? [], level);
+            var view = Lens(scope, file, personal, [.. facts ?? [], .. community.Facts], level, new(owner, file.Position));
             if (view.Links.Length == 0)
             {
                 continue;
@@ -63,10 +65,16 @@ internal sealed partial class PrivateWorldService
         var scope = new StoryAccount(request.Profile, library, file.Work, file.Work);
         var household = store.Household(request.Profile, file);
         var shared = household?.Hash == file.Hash ? JsonSerializer.Deserialize<WorldChange[]>(household.State) : null;
-        var result = Lens(scope, file, store.Read(file, request.Profile), shared ?? [], level, request);
+        var personal = store.Read(file, request.Profile);
+        var community = Community(store, file, request.Profile, personal, shared ?? [], level);
+        var result = Lens(scope, file, personal, [.. shared ?? [], .. community.Facts], level, request);
         var marks = store.Marks(file, request.Profile, request.Seconds is >= 0 ? request.Seconds : null,
             request.Page is > 0 ? request.Page : null, request.Locator);
-        return store.Unchanged ? result with { Work = file.Work, Marks = marks.Select(x => new LensMark(x.Category, x.Label, x.Personal)).ToArray() } : null;
+        return store.Unchanged ? result with
+        {
+            Work = file.Work,
+            Marks = [.. marks.Select(x => new LensMark(x.Category, x.Label, x.Personal)), .. community.Marks]
+        } : null;
     }
 
     internal async Task<bool> CopyAsync(Guid asset, LensCopy copy, Func<Task<bool>> access, CancellationToken ct)
@@ -139,6 +147,13 @@ internal sealed partial class PrivateWorldService
         if (transfer.Version != view.Version || !store.Unchanged)
         {
             return null;
+        }
+
+        if (transfer.Package is { } signed)
+        {
+            if (transfer.Import != null || transfer.Event != null || transfer.Recipient != null ||
+                transfer.Selection != null || transfer.Revision != null) return null;
+            return await ImportAsync(store, file, owner, view, signed, now, ct);
         }
 
         if (transfer.Event is { } moment)

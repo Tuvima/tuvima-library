@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace MediaEngine.Contracts.Details;
 
 public sealed record PrivateWorld(string Version, Guid? Guide, WorldLink[] Links, Guid? Receipt = null, string? Error = null,
-    WorldSource[]? Sources = null, WorldRule[]? Rules = null, WorldJoin[]? Joins = null);
+    WorldSource[]? Sources = null, WorldRule[]? Rules = null, WorldJoin[]? Joins = null, WorldReview? Review = null);
 public sealed record WorldSource(Guid Asset, string Label, bool Visible);
 public sealed record WorldRule(string Relation, string Label, string[] Subjects, string[] Targets);
 public sealed record WorldJoin(Guid Id, Guid Alias, string Name, Guid Into, string Target, string Reason, string Accepted);
@@ -22,7 +22,11 @@ public sealed record PortableWorldFact(string Name, string Subject, string Relat
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record WorldFileExchange(int Format, PortableWorldFact[] Facts);
 public sealed record WorldTransfer(string Version, Guid? Recipient = null, Guid[]? Selection = null,
-    string? Revision = null, WorldFileExchange? Import = null, WorldEventEdit? Event = null);
+    string? Revision = null, WorldFileExchange? Import = null, WorldEventEdit? Event = null, WorldImport? Package = null);
+public sealed record WorldImport(byte[]? File, string? Match = null, string? Confirm = null, bool Rollback = false);
+public sealed record WorldReview(string World, string Key, long Revision, string Digest, WorldMatch[] Matches,
+    string[] Before, string[] After, string[] Local, string? Confirmation, bool Unchanged);
+public sealed record WorldMatch(string Id, string Work, string Continuity, string Language, string Edition);
 public sealed record WorldEventEdit(Guid Bookmark, string Name, Guid Place, Guid[] Participants, string Reference, int Reveal);
 public sealed record LensRequest(Guid Profile, double? Percent = null, Guid? Reveal = null, double? Seconds = null, int? Page = null, string? Locator = null);
 public sealed record LensView(string Source, string Mode, WorldLink[] Links, Guid[] Hidden, WorldLink? Detail, LensMark[]? Marks = null, Guid Work = default);
