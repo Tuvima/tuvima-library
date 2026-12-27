@@ -120,7 +120,7 @@ internal static partial class PrivateWorldEndpoints
             var credits = await services.GetRequiredService<IPersonCreditReadService>().BuildForWorkAsync(work, ct);
             result = result with
             {
-                Guides = await GuidesAsync(services, request.Profile, work, ct),
+                Guides = await service.GuidesAsync(request.Profile, work, id => MembersAsync(services, request.Profile, id, ct), ct),
                 Cast = credits.Select(x => x.Name.Trim()).Where(x => x.Length > 0)
                     .Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToArray()
             };
@@ -151,7 +151,7 @@ internal static partial class PrivateWorldEndpoints
             () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct), ct);
         return result == null ? ApiErrors.NotFound("Title unavailable.") : Results.Ok(result with
         {
-            Guides = await GuidesAsync(services, request.Profile, result.Work, ct)
+            Guides = await service.GuidesAsync(request.Profile, result.Work, id => MembersAsync(services, request.Profile, id, ct), ct)
         });
     }
 

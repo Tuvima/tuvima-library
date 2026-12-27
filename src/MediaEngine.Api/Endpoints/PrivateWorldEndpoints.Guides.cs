@@ -1,18 +1,16 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
-using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Endpoints;
 
 internal static partial class PrivateWorldEndpoints
 {
-    private sealed record Membership(string Name, HashSet<Guid> Allowed, Dictionary<Guid, string> Titles);
-
-    private static async Task<Membership?> MembersAsync(IServiceProvider services, Guid owner, Guid collection, CancellationToken ct)
+    private static async Task<PrivateWorldService.Membership?> MembersAsync(IServiceProvider services, Guid owner, Guid collection, CancellationToken ct)
     {
         if (await services.GetRequiredService<IProfileRepository>().GetByIdAsync(owner, ct) is not { } profile)
         {
@@ -42,47 +40,8 @@ internal static partial class PrivateWorldEndpoints
             return ApiErrors.NotFound("Collection unavailable.");
         }
 
-        var store = ActivatorUtilities.CreateInstance<PersonalGuideStore>(services);
-        bool Current(Guid source, Guid target) => members.Titles.ContainsKey(source) && members.Titles.ContainsKey(target);
-        if (update != null)
-        {
-            PersonalGuideStore.Connection? edit = null;
-            if (update.Change is { } change)
-            {
-                if (change.Source == change.Target || change.Note?.Trim() is not { Length: <= 500 } note ||
-                    !members.Allowed.Contains(change.Source) || !members.Allowed.Contains(change.Target) ||
-                    note.Length > 0 && !Current(change.Source, change.Target))
-                {
-                    return ApiErrors.NotFound("Connection unavailable.");
-                }
-                edit = new() { Source = change.Source, Target = change.Target, Note = note };
-            }
-            await store.SaveAsync(owner, collection, update.Enabled, edit, ct);
-        }
-        var choices = store.Read(owner, collection, null, ct)
-            .Where(x => members.Allowed.Contains(x.Source) && members.Allowed.Contains(x.Target)).ToArray();
-        return Results.Ok(new GuideSettings(choices.Any(x => x.Enabled),
-            choices.Select(x => new GuideChoice(x.Source, x.Target, x.Note, Current(x.Source, x.Target))).ToArray()));
-    }
-
-    private static async Task<PersonalGuide[]> GuidesAsync(IServiceProvider services, Guid owner, Guid work, CancellationToken ct)
-    {
-        var store = ActivatorUtilities.CreateInstance<PersonalGuideStore>(services);
-        var guides = new List<PersonalGuide>();
-        foreach (var group in store.Read(owner, null, work, ct).GroupBy(x => x.Collection))
-        {
-            if (await MembersAsync(services, owner, group.Key, ct) is not { } members || !members.Titles.ContainsKey(work))
-            {
-                continue;
-            }
-            foreach (var link in group)
-            {
-                if (members.Titles.TryGetValue(link.Target, out var title))
-                {
-                    guides.Add(new(group.Key, members.Name, work, link.Target, title, link.Note));
-                }
-            }
-        }
-        return [.. guides];
+        var service = ActivatorUtilities.CreateInstance<PrivateWorldService>(services);
+        var result = await service.SettingsAsync(owner, collection, update, members, ct);
+        return result == null ? ApiErrors.NotFound("Connection unavailable.") : Results.Ok(result);
     }
 }
