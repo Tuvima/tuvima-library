@@ -19549,6 +19549,11 @@
   <data name="MusicSound_Treble" xml:space="preserve"><value>Treble</value></data>
   <data name="WorldCheck_Unsent" xml:space="preserve"><value>Nothing was sent. Check the model and permissions before starting a new preview.</value></data>
   <data name="WorldCheck_Rejected" xml:space="preserve"><value>The server declined the request. No suggestions were saved.</value></data>
+  <data name="KeptScene_Title" xml:space="preserve"><value>Compare with the book</value></data>
+  <data name="KeptScene_Hint" xml:space="preserve"><value>Reveal a passage you kept for the last 45 seconds of playback. The book may reveal later events.</value></data>
+  <data name="KeptScene_Reveal" xml:space="preserve"><value>Reveal kept passage</value></data>
+  <data name="KeptScene_Hide" xml:space="preserve"><value>Hide passage</value></data>
+  <data name="KeptScene_Empty" xml:space="preserve"><value>No single kept passage matches this moment. You can keep a match in the title editor under Bookmarks.</value></data>
   <data name="Story_Title" xml:space="preserve"><value>Story bookmarks</value></data>
   <data name="Story_SaveHere" xml:space="preserve"><value>Bookmark this moment</value></data>
   <data name="Story_Load" xml:space="preserve"><value>Show recent bookmarks</value></data>

@@ -9239,6 +9239,12 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.KeepFilmVersionReq
   Label: System.String | nullability=not-null | accessors=get,set
   Keep: System.Boolean | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.KeptScenePassage
+  Title: System.String | nullability=not-null | accessors=get,init
+  StartMs: System.Int64 | nullability=not-null | accessors=get,init
+  Heading: System.String | nullability=nullable | accessors=get,init
+  Text: System.String | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ListenPlaybackCommandActions
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.ListenPlaybackCommandDto
@@ -10084,12 +10090,14 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMomentRequest
   IncludeChoices: System.Boolean | nullability=not-null | accessors=get,init
   Search: System.String | nullability=nullable | accessors=get,init
   Suggest: System.Boolean | nullability=not-null | accessors=get,init
+  RevealKeptScene: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMoments
   Saved: MediaEngine.Contracts.Playback.StoryMoment[] | nullability=not-null | accessors=get,init
   Choices: MediaEngine.Contracts.Playback.StoryMark[] | nullability=not-null | accessors=get,init
   Current: MediaEngine.Contracts.Playback.ReadingSyncMatchDto | nullability=nullable | accessors=get,init
   Mentions: MediaEngine.Contracts.Playback.StoryMention[] | nullability=not-null | accessors=get,init
+  KeptScene: MediaEngine.Contracts.Playback.KeptScenePassage | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleLanguageSettingsDto
   DefaultSubtitleLanguage: System.String | nullability=not-null | accessors=get,set

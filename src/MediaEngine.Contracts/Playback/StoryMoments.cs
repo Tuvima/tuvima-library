@@ -2,7 +2,7 @@ namespace MediaEngine.Contracts.Playback;
 
 // Phone requests use the followed file, never just a work or series id.
 public sealed record StoryMomentRequest(Guid ProfileId, Guid WorkId, double PositionSeconds,
-    bool IncludeChoices = false, string? Search = null, bool Suggest = false);
+    bool IncludeChoices = false, string? Search = null, bool Suggest = false, bool RevealKeptScene = false);
 
 public sealed record StoryBookmarkLink(Guid ProfileId, Guid Scene, Guid? Narration, Guid? RemoveNarration = null);
 
@@ -12,5 +12,8 @@ public sealed record StoryMoment(StoryMark Mark, StoryMark[] Related, ReadingSyn
 
 public sealed record StoryMention(string Term, ReadingSyncMatchDto Passage);
 
+/// <summary>Explicit, transient reveal of one previously reviewed scene. Never persisted as a bookmark.</summary>
+public sealed record KeptScenePassage(string Title, long StartMs, string? Heading, string Text);
+
 public sealed record StoryMoments(StoryMoment[] Saved, StoryMark[] Choices,
-    ReadingSyncMatchDto? Current, StoryMention[] Mentions);
+    ReadingSyncMatchDto? Current, StoryMention[] Mentions, KeptScenePassage? KeptScene = null);

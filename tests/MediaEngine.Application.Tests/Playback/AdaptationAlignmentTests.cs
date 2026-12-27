@@ -203,10 +203,18 @@ public sealed class AdaptationAlignmentTests
             var edit = new AdaptationReview(profile, book, source.Revision, 0, AlignmentDecision.Keep, 0);
             var assisted = repo.Resolve(screen, book, null, false, localAi: true)!;
             Assert.NotEqual(source.Revision, assisted.Revision);
+            var at = matches.Single().Screen.Start;
+            var visible = new HashSet<Guid> { book };
+            Assert.Null(repo.KeptScene(screen, profile, visible, at, default));
             Assert.Null(repo.Read(assisted, profile));
             Assert.True(await repo.SaveAsync(assisted, matches, default));
             Assert.False(await repo.ReviewAsync(screen, edit with { UseLocalAi = true }, default));
             Assert.True(await repo.ReviewAsync(screen, edit with { UseLocalAi = true, Revision = assisted.Revision }, default));
+            Assert.Equal(matches.Single().Book, repo.KeptScene(screen, profile, visible, at, default)?.Book);
+            Assert.Null(repo.KeptScene(screen, Guid.NewGuid(), visible, at, default));
+            Assert.Null(repo.KeptScene(screen, profile, new HashSet<Guid>(), at, default));
+            Assert.Null(repo.KeptScene(screen, profile, visible, at - 1, default));
+            Assert.Null(repo.KeptScene(screen, profile, visible, at + 45000, default));
             Assert.Equal(AlignmentDecision.Pending, repo.Read(source, profile)!.Candidates.Single().Decision);
             Assert.False(await repo.ReviewAsync(screen, edit with { Index = 1 }, default));
             Assert.True(await repo.ReviewAsync(screen, edit, default));
@@ -219,9 +227,19 @@ public sealed class AdaptationAlignmentTests
             var adjusted = reopened.Read(source, profile)!.Candidates.Single();
             Assert.True(adjusted.Corrected);
             Assert.Equal(correction, adjusted.Book);
+            Assert.Null(repo.KeptScene(screen, profile, visible, at, default));
+            Assert.True(await repo.ReviewAsync(screen, edit with
+            {
+                Revision = assisted.Revision,
+                UseLocalAi = true,
+                ExpectedVersion = 1,
+                Decision = AlignmentDecision.RelatedOnly
+            }, default));
+            Assert.Equal(correction, repo.KeptScene(screen, profile, visible, at, default)?.Book);
             Assert.Equal(matches.Single().Book, reopened.Read(source, Guid.NewGuid())!.Candidates.Single().Book);
             Assert.True(await repo.ReviewAsync(screen, edit with { ExpectedVersion = 2, Decision = AlignmentDecision.Pending }, default));
             Assert.Equal(matches.Single(), reopened.Read(source, profile)!.Candidates.Single());
+            Assert.Null(repo.KeptScene(screen, profile, visible, at, default));
             Assert.Null(repo.Read(repo.Resolve(screen, book, null, true)!, profile));
             await subtitles.SaveIndexedTrackAsync(track with { SourceStamp = "v2" }, Lines, [], "", DateTimeOffset.UtcNow);
             Assert.Null(repo.Read(source, profile));

@@ -196,6 +196,48 @@ public sealed class AdaptationRepository(IDatabaseConnection database)
             return true;
         }, ct);
 
+    // Only reviews by this profile on this file are eligible. Rebuild the current default-track
+    // revision in each editor mode, rather than trusting old positions after an edition change.
+    public (AdaptationSource Source, EditionPosition Book, long Start)? KeptScene(Guid screen, Guid profile,
+        IReadOnlySet<Guid> visibleBooks, long atMs, CancellationToken ct)
+    {
+        if (profile == Guid.Empty || atMs < 0 || visibleBooks.Count == 0)
+        {
+            return null;
+        }
+        using var db = database.CreateConnection();
+        var books = db.Query<Guid>(new CommandDefinition("""
+            SELECT DISTINCT book_id FROM adaptation_reviews
+            WHERE screen_id=@screen AND profile_id=@profile ORDER BY book_id
+            """, new { screen, profile }, cancellationToken: ct));
+        var found = new List<(AdaptationSource Source, EditionPosition Book, long Start)>();
+        foreach (var book in books.Where(visibleBooks.Contains))
+        {
+            foreach (var (speech, ai) in new[] { (false, false), (false, true), (true, false), (true, true) })
+            {
+                ct.ThrowIfCancellationRequested();
+                var source = Resolve(db, null, screen, book, null, speech, ai);
+                if (source == null || Read(source, profile) is not { } list)
+                {
+                    continue;
+                }
+                foreach (var scene in list.Candidates.Where(c => c.Decision == AlignmentDecision.Keep &&
+                    c.Screen.Start <= atMs && atMs - c.Screen.Start < 45000))
+                {
+                    found.Add((source, scene.Book, scene.Screen.Start));
+                }
+            }
+        }
+        if (found.Count == 0)
+        {
+            return null;
+        }
+        var latest = found.MaxBy(x => x.Start);
+        // If reviews disagree about the destination, never silently pick an edition or correction.
+        return found.Any(x => x.Start == latest.Start && (x.Source.Book != latest.Source.Book || x.Book != latest.Book))
+            ? null : latest;
+    }
+
     private sealed record Cached(string Positions, string? Decisions, long Version);
 
     public AdaptationResult? Read(AdaptationSource source, Guid profile)

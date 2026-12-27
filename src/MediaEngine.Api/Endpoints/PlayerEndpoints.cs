@@ -25,7 +25,7 @@ public static class PlayerEndpoints
 
         MapAdaptationEndpoints(group);
 
-        group.MapPost("/story-moments/{assetId:guid}", async (Guid assetId, StoryMomentRequest request,
+        group.MapPost("/story-moments/{assetId:guid}", async (Guid assetId, StoryMomentRequest request, HttpResponse response,
             PlayerCatalogueScope scope, [Microsoft.AspNetCore.Mvc.FromServices] StoryMomentReader reader, CancellationToken ct) =>
         {
             await scope.RequireProfileAsync(request.ProfileId, ct);
@@ -34,6 +34,11 @@ public static class PlayerEndpoints
                 request.Search?.Length > 80)
             {
                 return ApiErrors.BadRequest("Choose a valid position and a short search term.");
+            }
+            response.Headers.CacheControl = "private, no-store";
+            if (request.RevealKeptScene && (request.ProfileId == Guid.Empty || !await scope.IsServerAdministratorAsync(ct)))
+            {
+                return ApiErrors.NotFound("No accessible scene comparison.");
             }
             var result = await reader.ReadAsync(assetId, request, await scope.AssetsAsync(ct), ct);
             return result == null ? ApiErrors.NotFound("Story moments are unavailable for this selection.") : Results.Ok(result);

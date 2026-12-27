@@ -71,6 +71,12 @@
         {
             <StoryBookmarks @key="(profile,asset,Context.WorkId,Boundary)" Profile="profile" Asset="asset" Context="Context" Seconds="at" />
         }
+        @if (CanReview && Mode == CompanionModes.Follow && Context.Kind is CompanionKinds.Film or CompanionKinds.Episode &&
+            FollowedAsset is Guid video && Seconds is double time && double.IsFinite(time) && time >= 0)
+        {
+            <KeptScene @key="(profile,video,Context.WorkId,Context.SpoilerLevel,Boundary)"
+                       Profile="profile" Asset="video" Work="Context.WorkId" Seconds="time" />
+        }
         <CompanionQuestions @key="(profile,Context.WorkId,Context.ChapterIndex,Context.SpoilerLevel,Boundary)" ProfileId="profile" Context="Context" />
     }
 
@@ -176,6 +182,7 @@
 </article>
 
 @code {
+    [Parameter] public bool CanReview { get; set; }
     [Parameter] public Guid? Viewer { get; set; }
     [Parameter] public Guid? FollowedAsset { get; set; }
     [Parameter] public double? Seconds { get; set; }

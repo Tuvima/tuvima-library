@@ -10,6 +10,41 @@ namespace MediaEngine.Web.Tests;
 
 public sealed class StoryBookmarkTests : AsyncBunitContext
 {
+    [Theory]
+    [InlineData(CompanionKinds.Film)]
+    [InlineData(CompanionKinds.Episode)]
+    public void KeptPassageIsAnExplicitReadAndDisappearsOnRewind(string kind)
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddLocalization();
+        Services.AddScoped<ReadingSyncTransfer>();
+        var profile = Guid.NewGuid();
+        var asset = Guid.NewGuid();
+        var context = new CompanionContextDto { Kind = kind, WorkId = Guid.NewGuid(), Title = "At sea" };
+        StoryMomentRequest? sent = null;
+        Services.AddSingleton(EngineApiClientStub.Create(stub =>
+            stub.SetHandler(nameof(IEngineApiClient.GetStoryMomentsAsync), args =>
+            {
+                Assert.Equal(asset, args![0]);
+                sent = Assert.IsType<StoryMomentRequest>(args[1]);
+                return Task.FromResult(new StoryMoments([], [], null, [],
+                    new("The island", 25000, "The harbour", "A boat appeared.")));
+            })));
+        var cut = Render<CompanionScreen>(p => p.Add(x => x.Context, context)
+            .Add(x => x.Mode, CompanionModes.Follow).Add(x => x.Viewer, profile)
+            .Add(x => x.FollowedAsset, asset).Add(x => x.Seconds, 30d));
+        Assert.Empty(cut.FindComponents<KeptScene>());
+        cut.Render(p => p.Add(x => x.CanReview, true));
+        Assert.Null(sent);
+        cut.FindComponent<KeptScene>().Find("button").Click();
+        Assert.Equal(new StoryMomentRequest(profile, context.WorkId, 30, RevealKeptScene: true), sent);
+        Assert.Contains("A boat appeared.", cut.Markup);
+        cut.Render(p => p.Add(x => x.Seconds, 23d));
+        Assert.DoesNotContain("A boat appeared.", cut.Markup);
+        cut.Render(p => p.Add(x => x.Mode, CompanionModes.Manual));
+        Assert.Empty(cut.FindComponents<KeptScene>());
+    }
+
     [Fact]
     public void SuggestionsAreOptInAndOpeningOneHandsTheVerifiedSentenceToTheReader()
     {
