@@ -71,7 +71,7 @@ internal sealed partial class PrivateWorldService(IDatabaseConnection database)
         {
             return new PrivateWorld("", null, [], Error: "Refresh the title and compare your changes.");
         }
-        return result with { Sources = [Source(file, result.Guide != null)], Rules = Rules };
+        return result with { Sources = [Source(file, result.Guide != null) with { CopyKey = PlacementKey(file) }], Rules = Rules };
     }
 
     private static MediaEngine.Contracts.Details.WorldSource Source(WorldFile file, bool visible) =>
@@ -164,7 +164,7 @@ internal sealed partial class PrivateWorldService(IDatabaseConnection database)
         };
         if (edit.Undo is Guid undo)
         {
-            if (!view.Links.Any(x => x.Id == undo) && view.Joins?.Any(x => x.Id == undo) != true)
+            if (!view.Links.Any(x => x.Id == undo || x.Article?.Id == undo) && view.Joins?.Any(x => x.Id == undo) != true)
             {
                 return view with { Error = "Change unavailable." };
             }
@@ -233,7 +233,7 @@ internal sealed partial class PrivateWorldService(IDatabaseConnection database)
     private static PrivateWorld Project(StoryAccount scope, WorldFile file, IReadOnlyList<WorldChange> rows, DateTimeOffset now)
     {
         var current = Active(rows).Where(row => row.Reveal == null || file.Position is >= 0 and <= 100 && file.Position >= row.Reveal).ToArray();
-        var live = current.Where(x => x.Relation != "Merge").ToArray();
+        var live = current.Where(x => x.Relation is not ("Merge" or "Article")).ToArray();
         var entries = live.SelectMany(x => new[]
         {
             new GuideEntry(x.Character!.Value, scope, Types[x.Subject], x.Person!),
@@ -255,6 +255,10 @@ internal sealed partial class PrivateWorldService(IDatabaseConnection database)
             ids = merged;
             joins.Add(new(row.Operation, from, entries[from].Name, into, entries[into].Name, row.Citation!, row.Accepted));
         }
+        // An article is evidence on one identity. It cannot create a vertex or an edge.
+        var articles = current.Where(x => x.Relation == "Article" && entries.ContainsKey(x.Character!.Value))
+            .GroupBy(x => ids.Resolve(x.Character!.Value))
+            .ToDictionary(g => g.Key, g => Article(g.Last()));
         var pictures = live.Where(x => x.Illustration != null).GroupBy(x => x.Character!.Value)
             .ToDictionary(x => x.Key, x => x.Last().Illustration);
         var graph = new WorldConnections(ids, reader, live.Select(x =>
@@ -273,13 +277,13 @@ internal sealed partial class PrivateWorldService(IDatabaseConnection database)
                     links.Add(new(source.Source, entry.Id, entry.Name, link.Label, link.To, entries[link.To].Name,
                         entry.Class.Type!, source.Reference, row.Accepted,
                         ids.Resolve(row.Character!.Value) == entry.Id, row.Relation, link.Fact.Role, row.Reveal,
-                        pictures.GetValueOrDefault(entry.Id), row.Origin));
+                        pictures.GetValueOrDefault(entry.Id), row.Origin, articles.GetValueOrDefault(entry.Id), Placement(row)));
                 }
             }
         }
 
         var version = Digest(new { scope, file, last = rows.LastOrDefault()?.Operation });
-        return new(version, links.Count == 0 ? null : rows[0].Guide, links.ToArray(), Joins: joins.ToArray());
+        return new(version, links.Count == 0 ? null : rows[0].Guide, links.OrderBy(x => byId[x.Id].Revision).ToArray(), Joins: joins.ToArray());
     }
 
     private static List<WorldChange> Active(IReadOnlyList<WorldChange> rows)

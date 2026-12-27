@@ -21,17 +21,18 @@ public struct BeaconDevice: Decodable, Sendable, Identifiable {
         active && deviceId == other.deviceId && assetId == other.assetId
     }
     func request(profile: UUID, reveal: UUID?) -> [String: Any] {
-        var body: [String: Any] = ["profile": profile.uuidString, "seconds": positionSeconds]
-        if let durationSeconds, durationSeconds > 0, positionSeconds <= durationSeconds {
-            body["percent"] = positionSeconds / durationSeconds * 100
-        }
+        var body: [String: Any] = ["profile": profile.uuidString, "device": deviceId]
         if let reveal { body["reveal"] = reveal.uuidString }
         return body
     }
 }
 
 public struct BeaconLens: Decodable, Sendable {
+    public struct Article: Decodable, Sendable {
+        public let introduction, aliases, reference: String
+    }
     public struct Link: Decodable, Sendable {
+        public let article: Article?
         public let id, from, to: UUID
         public let name, label, target, reference: String
         public let forward: Bool
@@ -55,7 +56,7 @@ extension TuvimaAPIClient {
 
     public func beaconLens(_ device: BeaconDevice, binding: ProfileBinding, reveal: UUID?) async throws -> BeaconLens {
         guard binding == profileBinding, device.active else { throw CancellationError() }
-        let lens: BeaconLens = try await post("/api/v1/me/lens/" + device.assetId.uuidString,
+        let lens: BeaconLens = try await post("/api/v1/companion/lens/" + device.assetId.uuidString,
             json: device.request(profile: binding.profileID, reveal: reveal))
         guard binding == profileBinding else { throw CancellationError() }
         return lens

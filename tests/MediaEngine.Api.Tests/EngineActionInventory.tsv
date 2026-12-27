@@ -126,6 +126,7 @@ GET	/api/v1/collections/{id:guid}	apps
 GET	/api/v1/collections/{id:guid}/items	apps
 GET	/api/v1/companion/context	dashboard
 GET	/api/v1/companion/devices	dashboard
+POST	/api/v1/companion/lens/{asset:guid}	apps
 POST	/api/v1/companion/lookup	dashboard
 DELETE	/api/v1/companion/session	dashboard
 GET	/api/v1/companion/session	dashboard

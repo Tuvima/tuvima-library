@@ -95,7 +95,7 @@ struct SettingsView: View {
             PageHeading(limited ? "Profile" : "Settings")
             Form {
                 profileSection
-                if let api = environment.api {
+                if !limited, let api = environment.api {
                     Button("Beacon · Follow along") { showingBeacon = true }
                         .sheet(isPresented: $showingBeacon) { BeaconView(api: api) }
                 }

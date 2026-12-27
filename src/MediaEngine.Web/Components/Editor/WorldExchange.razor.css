@@ -1,3 +1,6 @@
 .exchange summary { padding:.8rem 0; cursor:pointer; }
 .exchange label,.exchange a { display:block; padding:.7rem 0; overflow-wrap:anywhere; }
 .exchange input { max-width:100%; }
+
+.exchange[open]::details-content { display:grid; gap:.65rem; }
+.exchange h4,.exchange p { margin:0; }

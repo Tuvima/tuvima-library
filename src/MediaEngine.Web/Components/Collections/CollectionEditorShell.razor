@@ -900,6 +900,10 @@
     </div>;
 
     private RenderFragment RenderMembershipTab() => @<div class="collection-editor-pane">
+        @if (!IsPlaylistDialog && EditingCollection != null)
+        {
+            <CollectionWorlds @key="EditingCollection.Id" Members="@WorldMembers" />
+        }
         <MediaEditorPanel Title="How it fills up" Description="Hand-picked titles stay as you set them. Rules keep the collection up to date on their own.">
             <div class="collection-flow__fills">
                 <div class="collection-flow__fills-copy">

@@ -8,8 +8,7 @@ data class BeaconDevice(val binding: ProfileBinding, val id: String, val asset: 
     fun sameSession(other: BeaconDevice) = binding == other.binding && id == other.id && asset == other.asset
     fun request(reveal: String?): JSONObject = JSONObject().apply {
         put("profile", binding.profileId)
-        put("seconds", seconds)
-        if (duration.isFinite() && duration > 0 && seconds <= duration) put("percent", seconds / duration * 100)
+        put("device", id)
         if (reveal != null) put("reveal", reveal)
     }
     companion object {

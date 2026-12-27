@@ -258,7 +258,7 @@ class TuvimaClient(
 
     suspend fun beaconLens(device: BeaconDevice, reveal: String?): JSONObject {
         if (device.binding != profileBinding()) throw ProfileChangedException()
-        val result = requestJson("POST", "/api/v1/me/lens/" + java.util.UUID.fromString(device.asset), device.request(reveal))
+        val result = requestJson("POST", "/api/v1/companion/lens/" + java.util.UUID.fromString(device.asset), device.request(reveal))
         if (device.binding != profileBinding()) throw ProfileChangedException()
         return result
     }

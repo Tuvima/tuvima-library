@@ -4,6 +4,7 @@ using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Application.Playback;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Details;
+using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
 
 namespace MediaEngine.Api.Endpoints;
@@ -17,6 +18,12 @@ internal static class PrivateWorldEndpoints
         app.MapGet("/api/v1/me/lens", BrowseAsync)
             .AddEndpointFilter(new PersonalUiSettingsFilter()).RequireClientScope(ClientApiScopes.LibraryRead)
             .WithName("BrowseLocalWorlds").Produces<PrivateWorld>();
+        app.MapPost("/api/v1/companion/lens/{asset:guid}", BeaconAsync)
+            .RequireClientScope(ClientApiScopes.QueueRead)
+            .RequireClientScope(ClientApiScopes.LibraryRead)
+            .RequireClientScope(ClientApiScopes.ProgressRead)
+            .RequireClientScope(ClientApiScopes.PlaybackRead)
+            .WithName("ReadBeaconLens").Produces<LensView>();
         app.MapPost("/api/v1/me/lens/{asset:guid}", LensAsync)
             .AddEndpointFilter(new PersonalUiSettingsFilter()).RequireClientScope(ClientApiScopes.LibraryRead)
             .WithName("ReadLocalLens").Produces<LensView>();
@@ -51,6 +58,60 @@ internal static class PrivateWorldEndpoints
         var service = ActivatorUtilities.CreateInstance<PrivateWorldService>(services);
         var result = await service.BrowseAsync(title, owner, Access, level, ct);
         return result == null ? ApiErrors.NotFound("Title unavailable.") : Results.Ok(result);
+    }
+
+    internal static LensRequest? LivePosition(CompanionDeviceListDto snapshot, Guid asset, BeaconRequest request)
+    {
+        if (snapshot.ProfileId != request.Profile || string.IsNullOrWhiteSpace(request.Device) || asset == Guid.Empty)
+        {
+            return null;
+        }
+        var matches = snapshot.Devices.Where(x => x.DeviceId == request.Device).Take(2).ToArray();
+        if (matches.Length != 1 || matches[0].AssetId != asset ||
+            matches[0].PlaybackState is not ("playing" or "paused") ||
+            !double.IsFinite(matches[0].PositionSeconds) || matches[0].PositionSeconds < 0)
+        {
+            return null;
+        }
+
+        var seconds = matches[0].PositionSeconds;
+        var duration = matches[0].DurationSeconds;
+        double? percent = duration is > 0 && double.IsFinite(duration.Value) && seconds <= duration
+            ? seconds / duration * 100 : null;
+        return new(request.Profile, percent, request.Reveal, seconds);
+    }
+
+    private static async Task<IResult> BeaconAsync(Guid asset, BeaconRequest request, HttpContext http, CancellationToken ct)
+    {
+        http.Response.Headers.CacheControl = "private, no-store";
+        var services = http.RequestServices;
+        var actor = await services.GetRequiredService<IRequestAuthorityResolver>().ResolveAsync(http, ct);
+        if (actor.PrincipalKind != PrincipalKind.DelegatedUserClient || actor.ActiveProfileId != request.Profile)
+        {
+            return ApiErrors.NotFound("Session unavailable.");
+        }
+
+        var sessions = services.GetRequiredService<ICompanionSessionService>();
+        async Task<LensRequest?> Current() =>
+            LivePosition(await sessions.GetDevicesAsync(request.Profile, ct), asset, request);
+        async Task<bool> Access() => await services.GetRequiredService<CatalogueResourceAuthorizationService>()
+            .EvaluateAssetAsync(actor, asset, ApplicationPermissionIds.PlaybackRead, ct) == CatalogueResourceAccess.Allowed;
+
+        if (await Current() is not { } place)
+        {
+            return ApiErrors.NotFound("Session unavailable.");
+        }
+
+        var service = ActivatorUtilities.CreateInstance<PrivateWorldService>(services);
+        var result = await service.LensAsync(asset, place, Access,
+            () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct), ct);
+        if (result == null || await Current() is not { } live || live.Seconds < place.Seconds ||
+            place.Percent != null && (live.Percent == null || live.Percent < place.Percent))
+        {
+            return ApiErrors.NotFound("Session unavailable.");
+        }
+
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> LensAsync(Guid asset, LensRequest request, HttpContext http, CancellationToken ct)

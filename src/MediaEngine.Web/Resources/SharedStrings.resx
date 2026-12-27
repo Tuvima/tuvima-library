@@ -19684,8 +19684,8 @@
   <data name="Lens_Engineer" xml:space="preserve"><value>Engineer</value></data>
   <data name="Lens_Medic" xml:space="preserve"><value>Medic</value></data>
   <data name="Lens_Exchange" xml:space="preserve"><value>Local files and household</value></data>
-  <data name="Lens_Preview" xml:space="preserve"><value>Select facts for {0}. Check names and references for private text. Only introductions can go in a file. Pictures and private IDs stay here.</value></data>
-  <data name="Lens_Export" xml:space="preserve"><value>Download selected introductions</value></data>
+  <data name="Lens_Preview" xml:space="preserve"><value>Select facts for {0}. Check names and references for private text. Timed stories include a copy comparison key. Pictures and private IDs stay here.</value></data>
+  <data name="Lens_Export" xml:space="preserve"><value>Download selected story</value></data>
   <data name="Lens_Audience" xml:space="preserve"><value>Choose household profile</value></data>
   <data name="Lens_Replace" xml:space="preserve"><value>Replace the Library copy for {0} with only the checked facts. This profile still needs title access.</value></data>
   <data name="Lens_Clear" xml:space="preserve"><value>Remove household copy</value></data>
@@ -19732,4 +19732,25 @@
   <data name="Lens_EventReview" xml:space="preserve"><value>Review event</value></data>
   <data name="Lens_EventSave" xml:space="preserve"><value>Save event for me</value></data>
   <data name="Lens_Destination" xml:space="preserve"><value>Choose a destination</value></data>
+  <data name="Lens_StoryOrder" xml:space="preserve"><value>Story order in the file</value></data>
+  <data name="Lens_Earlier" xml:space="preserve"><value>Move earlier</value></data>
+  <data name="Lens_Later" xml:space="preserve"><value>Move later</value></data>
+  <data name="Lens_Matched" xml:space="preserve"><value>This copy matches. Check each reveal before saving.</value></data>
+  <data name="Lens_Different" xml:space="preserve"><value>Different copy. Enter a verified position for each moment on this copy. Leave zero to skip that moment. Introductions stay available.</value></data>
+  <data name="Lens_Remap" xml:space="preserve"><value>Verified position on this copy (%)</value></data>
+  <data name="Lens_Biography" xml:space="preserve"><value>Biography and aliases</value></data>
+  <data name="Lens_Alias" xml:space="preserve"><value>Other names, separated by commas</value></data>
+  <data name="Lens_Introduction" xml:space="preserve"><value>Introduction or history</value></data>
+  <data name="Lens_ArticleChecked" xml:space="preserve"><value>I checked this biography and its source</value></data>
+  <data name="Lens_WorldSource" xml:space="preserve"><value>Source and recording</value></data>
+  <data name="Lens_Story" xml:space="preserve"><value>Stories</value></data>
+  <data name="Lens_Sources" xml:space="preserve"><value>Sources</value></data>
+  <data name="Lens_Entries" xml:space="preserve"><value>World</value></data>
+  <data name="Lens_Media" xml:space="preserve"><value>Media</value></data>
+  <data name="Lens_Overview" xml:space="preserve"><value>Overview</value></data>
+  <data name="Lens_ChooseMember" xml:space="preserve"><value>Choose a title to edit its World</value></data>
+  <data name="Lens_Gaps" xml:space="preserve"><value>Entries without a portrait</value></data>
+  <data name="Lens_NoStory" xml:space="preserve"><value>Save a bookmark and choose a significant event in Lens to start a story.</value></data>
+  <data name="Lens_UndoArticle" xml:space="preserve"><value>Restore previous biography</value></data>
+  <data name="Lens_CopyNote" xml:space="preserve"><value>Changes here apply to this copy. Collection membership and artwork stay in the collection editor.</value></data>
 </root>

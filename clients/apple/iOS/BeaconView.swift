@@ -77,10 +77,18 @@ struct BeaconView: View {
             }
         } else {
             let links = view.links.filter { focus == nil ? $0.forward : $0.from == focus }
+            if mode == 2, let article = links.first?.article, focus != nil {
+                if !article.aliases.isEmpty { Text(article.aliases) }
+                Text(article.introduction)
+                Text(article.reference).font(.footnote)
+            }
             if links.isEmpty { Text("No confirmed connections here.") }
             if focus != nil { Button("All connections") { focus = nil } }
             ForEach(links.prefix(mode == 0 ? 3 : links.count), id: \.id) { link in
-                if mode == 2 { Button(link.text) { focus = link.to } }
+                if mode == 2 {
+                    if focus == nil { Button(link.name) { focus = link.from } }
+                    Button(link.text) { focus = link.to }
+                }
                 else { Text(link.text) }
                 if mode == 1 { Text(link.reference).font(.footnote) }
             }
@@ -124,6 +132,35 @@ struct BeaconView: View {
                 if await api.profileBinding != owner { choose(nil); binding = nil; return }
             }
             try? await Task.sleep(for: .seconds(4))
+        }
+    }
+}
+
+struct BeaconNowPlaying: View {
+    let api: TuvimaAPIClient
+    @Environment(\.scenePhase) private var phase
+    @State private var showing = false
+    @State private var available = false
+
+    var body: some View {
+        VStack {
+            if available {
+                Button("Now playing · Follow along in Beacon") { showing = true }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .padding(.horizontal)
+        .sheet(isPresented: $showing) { BeaconView(api: api) }
+        .task(id: phase) {
+            guard phase == .active else { available = false; return }
+            while !Task.isCancelled {
+                if !showing, let owner = await api.profileBinding {
+                    let devices = try? await api.beaconDevices(owner)
+                    if Task.isCancelled { return }
+                    available = devices?.isEmpty == false
+                }
+                try? await Task.sleep(for: .seconds(15))
+            }
         }
     }
 }

@@ -6,6 +6,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.activity.compose.LocalActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.tuvima.library.core.BeaconDevice
@@ -16,14 +20,29 @@ import kotlinx.coroutines.ensureActive
 import org.json.JSONObject
 
 @Composable
-internal fun BeaconEntry(client: TuvimaClient) {
+internal fun BeaconEntry(client: TuvimaClient, liveOnly: Boolean = false) {
     var show by remember(client) { mutableStateOf(false) }
-    OutlinedButton(onClick = { show = true }) { Text("Beacon · Follow along") }
+    var available by remember(client) { mutableStateOf(false) }
+    val owner = LocalActivity.current as? LifecycleOwner ?: return
+    LaunchedEffect(owner, client, show) {
+        if (liveOnly && !show) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                while (true) {
+                    available = runCatching { client.beaconDevices().isNotEmpty() }.getOrDefault(false)
+                    delay(15000)
+                }
+            } finally { available = false }
+        }
+    }
+    if (!liveOnly || available) OutlinedButton(onClick = { show = true }) {
+        Text(if (liveOnly) "Now playing · Follow along in Beacon" else "Beacon · Follow along")
+    }
     if (show) Dialog(onDismissRequest = { show = false }) {
         Surface(shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { show = false }) { Text("Close Beacon") }
-                BeaconBody(client)
+                val lifecycle by owner.lifecycle.currentStateFlow.collectAsState()
+                if (lifecycle.isAtLeast(Lifecycle.State.STARTED)) BeaconBody(client)
             }
         }
     }
@@ -110,10 +129,16 @@ private fun BeaconBody(client: TuvimaClient) {
         return
     }
     val rows = view.rows("links").filter { if (focus == null) it.optBoolean("forward", true) else it.optString("from") == focus }
+    if (mode == tabs[2] && focus != null) rows.firstOrNull()?.optJSONObject("article")?.let {
+        if (it.optString("aliases").isNotEmpty()) Text(it.optString("aliases"))
+        Text(it.optString("introduction"))
+        Text(it.optString("reference"))
+    }
     if (rows.isEmpty()) Text("No confirmed connections here.")
     if (focus != null) TextButton(onClick = { focus = null }) { Text("All connections") }
     rows.take(if (mode == tabs.first()) 3 else rows.size).forEach { row ->
         val text = listOf("name", "label", "target").joinToString(" ") { row.optString(it) }
+        if (mode == tabs[2] && focus == null) TextButton(onClick = { focus = row.getString("from") }) { Text(row.getString("name")) }
         if (mode == tabs[2]) TextButton(onClick = { focus = row.getString("to") }) { Text(text) }
         else Text(text)
         if (mode == tabs[1]) Text(row.optString("reference"))

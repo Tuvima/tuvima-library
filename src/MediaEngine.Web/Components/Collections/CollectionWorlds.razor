@@ -1,0 +1,30 @@
+@namespace MediaEngine.Web.Components.Collections
+@using MediaEngine.Web.Services.Editing
+@using MediaEngine.Web.Components.Editor
+@using MediaEngine.Web.Services.Ui
+@inject IStringLocalizer<SharedStrings> L
+
+@if (Members.Count > 0)
+{
+    <details class="collection-editor-section">
+        <summary>@L["Lens_Worlds"]</summary>
+        <AppSelect Label="@L["Lens_ChooseMember"].Value" Options="Titles" Value="@_title" ValueChanged="@(v => _title = v)" />
+        @if (Guid.TryParse(_title, out var work) && Members.Any(x => x.WorkId == work))
+        {
+            <PrivateWorldPanel @key="work" TitleId="work" Author="true" />
+            <PrivateWorldPanel @key="(work, false)" TitleId="work" />
+        }
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CollectionEditorSeedItem> Members { get; set; } = [];
+    private string? _title;
+    private IReadOnlyList<AppSelectOption> Titles => [new("", L["WorldGuide_Choose"]), .. Members
+        .Where(x => x.WorkId != Guid.Empty).DistinctBy(x => x.WorkId).OrderBy(x => x.Title)
+        .Select(x => new AppSelectOption(x.WorkId.ToString(), $"{x.Title} · {x.MediaType}"))];
+    protected override void OnParametersSet()
+    {
+        if (!Members.Any(x => x.WorkId.ToString() == _title)) _title = null;
+    }
+}
