@@ -18,7 +18,7 @@ internal sealed record WorldCase(string Id, string Gate, string From, string To,
             .Select(p => p.Length == 7 ? new WorldCase(p[0], p[1], p[2], p[3], p[4], p[5], p[6]) : throw new InvalidDataException()).ToArray();
     }
 
-    private static (string Subject, string Relation, string Target, string? Role) Codes(string tag) => tag switch
+    internal static (string Subject, string Relation, string Target, string? Role) Codes(string tag) => tag switch
     {
         "officer" => ("individual", "Crew", "spacecraft", "executive_officer"),
         "captain" => ("individual", "Crew", "spacecraft", "captain"),

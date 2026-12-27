@@ -33,6 +33,8 @@ Use this page for AI qualification sequencing. The [v19 implementation record](u
 
 ## Release checklist
 
+See the [offline rehearsal and outstanding evidence](world-release-rehearsal.md) for the two separate tasks. Both remain disabled.
+
 - [ ] Qualify the exact installation and schema 2 protocol and separately qualify Companion reference selection. Record safety, precision, abstention, human review burden, cancellation, latency and paired browsing/playback measurements. The [failed Choice 3 result](world-c2-evaluation.md#choice-3--first-scored-pass) stands. The changed protocol has no real-model score.
 - [ ] Connect a trusted release issuer to `Install` and revoke grants on changes. These are in-process server calls with no public activation endpoint. Verify actual credential handling, model identity and transport. Never infer qualification from connection health.
 - [ ] Connect rights-cleared edition and passage selection to `SelectPassage` and independent reviewed World Builder publication to `Attach`. Recheck permissions, alignment and withdrawal in signed-in clients. Neither a configured service nor a private edit supplies a grant. Until then the normal product stays off.

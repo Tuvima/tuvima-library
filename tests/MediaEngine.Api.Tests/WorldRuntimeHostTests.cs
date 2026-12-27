@@ -16,6 +16,7 @@ internal sealed class WorldWire : ISecretStore
 {
     internal int Posts;
     internal Action? Listed;
+    internal Action? Posted;
     internal string? Body;
     public string Encrypt(string plaintext) => throw new InvalidOperationException();
     public string Decrypt(string ciphertext) => throw new InvalidOperationException();
@@ -40,6 +41,12 @@ internal sealed class WorldWire : ISecretStore
         Assert.False(host.Install(permit with { Protocol = "choice" }));
         Assert.False(host.Install(permit with { ServiceRevision = "changed" }));
         Assert.False(host.Install(permit with { Until = now }));
+        Assert.False(host.Install(permit with { Context = 8191 }));
+        Assert.False(host.Install(permit with { Until = now.AddHours(24).AddTicks(1) }));
+        Assert.False(host.Install(permit with { Tested = now.AddMinutes(1) }));
+        Assert.False(host.Install(permit with { Revision = permit.Revision + 1 }));
+        Assert.False(host.Install(permit with { Installation = " " }));
+        Assert.False(host.Install(permit with { Purpose = purpose == WorldPurpose.Draft ? WorldPurpose.Question : WorldPurpose.Draft }));
         Assert.True(host.Install(permit));
         return (host, permit);
     }
@@ -57,6 +64,7 @@ internal sealed class WorldWire : ISecretStore
             }
             Assert.Equal("/v1/chat/completions", request.RequestUri!.AbsolutePath);
             wire.Posts++;
+            wire.Posted?.Invoke();
             wire.Body = await request.Content!.ReadAsStringAsync(ct);
             var content = purpose == WorldPurpose.Question ? """{"reference":"f0"}""" :
                 """{"version":2,"work":"work1","continuity":"continuity1","rows":[{"evidence":"s1","subject":"individual","relation":"Crew","target":"spacecraft","role":"captain"}]}""";
@@ -77,6 +85,10 @@ public sealed partial class WorldDraftJourneyTests
     [InlineData("withdraw")]
     [InlineData("disable")]
     [InlineData("permissions")]
+    [InlineData("rotate")]
+    [InlineData("replace")]
+    [InlineData("late")]
+    [InlineData("restore")]
     public async Task LocalConnectionStopsAtReview(string mode)
     {
         Seed();
@@ -124,13 +136,46 @@ public sealed partial class WorldDraftJourneyTests
             wire.Listed = () => _allowed = false;
         }
         var send = new WorldDraftCommand("Send", preview.Version);
+        if (mode == "restore")
+        {
+            using var restored = new Library();
+            using (var destination = restored.Db.CreateConnection())
+            {
+                sql.BackupDatabase(destination);
+            }
+            restored.Db.InitializeSchema();
+            var cold = new WorldRuntimeHost(restored.Db, new AiRoutingRepository(restored.Db),
+                new LmStudioClient(() => throw new InvalidOperationException()), wire, _clock);
+            Assert.False(cold.Active(WorldPurpose.Draft));
+            Assert.False(cold.Active(WorldPurpose.Question));
+            var result = await new WorldDraftService(restored.Db, cold.Drafts(), _clock)
+                .ExecuteAsync(_asset, send, Owner, Permit, default);
+            Assert.NotEqual("Review", result?.Stage);
+            var kept = await new PrivateWorldService(restored.Db).ExecuteAsync(_asset, null, Owner, Permit, default);
+            Assert.Equal(manual.Version, kept!.Version);
+            Assert.Equal(0, wire.Posts);
+            return;
+        }
+        if (mode == "rotate")
+        {
+            wire.Listed = () => sql.Execute("UPDATE ai_service_access SET protected_key='synthetic-rotation' WHERE service_id=@Service", new { permit.Service });
+        }
+        if (mode == "replace")
+        {
+            wire.Listed = () => sql.Execute("UPDATE ai_services SET model='replacement' WHERE id=@Service", new { permit.Service });
+        }
+        if (mode == "late")
+        {
+            wire.Posted = () => host.Revoke(permit.Service);
+        }
         var review = await Run(send);
         _allowed = true;
         Assert.Equal(manual.Version, (await Guide()).Version);
-        if (mode is "revoke" or "withdraw" or "disable" or "permissions")
+        if (mode is "revoke" or "withdraw" or "disable" or "permissions" or "rotate" or "replace" or "late")
         {
             Assert.NotEqual("Review", review?.Stage);
-            Assert.Equal(0, wire.Posts);
+            Assert.NotEqual("Review", (await Run(send))?.Stage);
+            Assert.Equal(mode == "late" ? 1 : 0, wire.Posts);
             return;
         }
         Assert.Equal("Review", review!.Stage);
@@ -156,6 +201,9 @@ public sealed partial class WorldDeliveryTests
     [InlineData("changed")]
     [InlineData("detach")]
     [InlineData("rewind")]
+    [InlineData("late-revoke")]
+    [InlineData("late-detach")]
+    [InlineData("late-preference")]
     public async Task QuestionConfirmationCoversOneVisibleProjection(string mode)
     {
         using var library = new WorldDraftJourneyTests.Library();
@@ -180,11 +228,18 @@ public sealed partial class WorldDeliveryTests
         {
             wire.Listed = () => session = session with { Followed = session.Followed! with { PositionSeconds = 0 } };
         }
+        wire.Posted = mode switch
+        {
+            "late-revoke" => () => host.Revoke(permit.Service),
+            "late-detach" => () => host.Detach(_account.Owner, view.Device, _account.Work),
+            "late-preference" => () => prefs = prefs with { NeedsReview = true },
+            _ => null
+        };
         Task<WorldAnswer?> Ask(string question) => host.Questions().LookupAsync(request with { WorldApproval = preview.Approval, Question = question },
             view.Device, _ => Task.FromResult<CompanionPreferences?>(prefs), _ => Task.FromResult(session), TimeProvider.System, default);
         var result = await Ask(mode == "changed" ? "Other" : request.Question);
         Assert.Null(await Ask(request.Question));
-        Assert.Equal(mode == "answer" ? 1 : 0, wire.Posts);
+        Assert.Equal(mode == "answer" || wire.Posted != null ? 1 : 0, wire.Posts);
         if (mode == "answer")
         {
             Assert.Equal(preview.Facts[0], result!.Statement);
