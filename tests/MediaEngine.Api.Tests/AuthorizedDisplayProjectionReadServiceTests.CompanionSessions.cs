@@ -52,7 +52,11 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             .AddSingleton(CreateService(context, new StubRawProjection([], [])))
             .BuildServiceProvider();
         context.RequestServices = services;
-        var accessor = new FixedContextAccessor(context);
+        return CreatePlayerKit(new FixedContextAccessor(context), profile);
+    }
+
+    private CompanionKit CreatePlayerKit(IHttpContextAccessor accessor, Guid profile)
+    {
         var scope = new PlayerCatalogueScope(accessor);
         var telemetry = new PlaybackTelemetryLifecycleService(
             accessor,

@@ -2,15 +2,52 @@
 @using MediaEngine.Web.Services.Editing
 @using MediaEngine.Web.Components.Editor
 @using MediaEngine.Web.Services.Ui
+@using MediaEngine.Contracts.Details
+@using MediaEngine.Web.Services.Integration
+@inject IEngineApiClient Api
 @inject IStringLocalizer<SharedStrings> L
 
-@if (Members.Count > 0)
+@if (Members.Count > 0 || _settings?.Choices.Length > 0)
 {
     <details class="collection-editor-section">
         <summary>@L["Lens_Worlds"]</summary>
-        <AppSelect Label="@L["Lens_ChooseMember"].Value" Options="Titles" Value="@_title" ValueChanged="@(v => _title = v)" />
+        @if (_settings != null)
+        {
+            <AppCheckbox Label="@L["Lens_Guide"].Value" @bind-Value="_enabled" />
+            <p>@L["Lens_GuideInfo"]</p>
+            @foreach (var choice in _settings.Choices)
+            {
+                <article>
+                    <strong>@L["Lens_Reason"]</strong>
+                    @if (choice.Current)
+                    {
+                        <p>@Title(choice.Source) → @Title(choice.Target)</p>
+                        <AppButton Label="@L["Common_Edit"].Value" OnClick="@(() => Select(choice))" />
+                    }
+                    else { <small>@L["Lens_Departed"]</small> }
+                    <p>@choice.Note</p>
+                    <AppButton Disabled="_busy" Label="@L["Common_Remove"].Value" OnClick="@(() => Save(choice with { Note = string.Empty }))" />
+                </article>
+            }
+            @if (_settings.Choices.Length > 0 && _settings.Enabled != _enabled)
+            {
+                <AppButton Disabled="_busy" Label="@L["Common_Save"].Value" OnClick="@(() => Save(null))" />
+            }
+            @if (_notice != null) { <p role="status">@_notice</p> }
+        }
+        <AppSelect Label="@L["Lens_ChooseMember"].Value" Options="Titles" Value="@_title" ValueChanged="@(v => { _title = v; _target = _note = null; })" />
         @if (Guid.TryParse(_title, out var work) && Members.Any(x => x.WorkId == work))
         {
+            @if (_enabled && Members.Any(x => x.WorkId != work))
+            {
+                <AppSelect Label="@L["Lens_Recommend"].Value" Options="Targets" @bind-Value="_target" />
+                <AppTextField Label="@L["Lens_Reason"].Value" @bind-Value="_note" />
+                @if (Guid.TryParse(_target, out var target) && !string.IsNullOrWhiteSpace(_note) && _note.Length <= 500)
+                {
+                    <p>@Title(work) → @Title(target) · @_note</p>
+                    <AppButton Disabled="_busy" Label="@L["Common_Save"].Value" OnClick="@(() => Save(new GuideChoice(work, target, _note)))" />
+                }
+            }
             <PrivateWorldPanel @key="work" TitleId="work" Author="true" />
             <PrivateWorldPanel @key="(work, false)" TitleId="work" />
         }
@@ -19,7 +56,44 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<CollectionEditorSeedItem> Members { get; set; } = [];
-    private string? _title;
+    [Parameter] public Guid CollectionId { get; set; }
+    private string? _title, _target, _note, _notice;
+    private bool _enabled, _busy;
+    private GuideSettings? _settings;
+    private string? Title(Guid work) => Members.FirstOrDefault(x => x.WorkId == work)?.Title;
+    private IReadOnlyList<AppSelectOption> Targets => Titles.Where(x => x.Value != _title).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (CollectionId == Guid.Empty) return;
+        _settings = await Api.GetGuideAsync(CollectionId);
+        _enabled = _settings?.Enabled == true;
+    }
+
+    private void Select(GuideChoice choice)
+    {
+        _title = choice.Source.ToString();
+        _target = choice.Target.ToString();
+        _note = choice.Note;
+        _enabled = true;
+    }
+
+    private async Task Save(GuideChoice? change)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var result = await Api.SetGuideAsync(CollectionId, new(_enabled, change));
+            _notice = L[result == null ? "Lens_Invalid" : "WorldGuide_Saved"];
+            if (result == null) return;
+            _settings = result;
+            _enabled = result.Enabled;
+            _target = _note = null;
+        }
+        finally { _busy = false; }
+    }
+
     private IReadOnlyList<AppSelectOption> Titles => [new("", L["WorldGuide_Choose"]), .. Members
         .Where(x => x.WorkId != Guid.Empty).DistinctBy(x => x.WorkId).OrderBy(x => x.Title)
         .Select(x => new AppSelectOption(x.WorkId.ToString(), $"{x.Title} · {x.MediaType}"))];

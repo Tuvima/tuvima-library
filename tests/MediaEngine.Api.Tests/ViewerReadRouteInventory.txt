@@ -23,6 +23,7 @@
 
 /access/* | own-data | Endpoints/AccountEndpoints.cs | sign-in methods, devices, self-service notices of the signed-in person
 /api/v1/activity* | personal-scope | ../MediaEngine.Application/Activity/PersonalActivityReadService.cs | a person's own activity; others only through the scope authorizer
+/api/v1/me/guides/{collection:guid} | own-data | Endpoints/PrivateWorldEndpoints.Guides.cs | Only the signed-in human’s active profile can read its private notes. Collection access and authorized assets are checked for both titles on every request.
 /api/v1/me/lens | catalogue-authorization | Endpoints/PrivateWorldEndpoints.cs | Only the active profile’s own and household guide facts, after PlaybackRead authorization for each exact source asset.
 /api/v1/me/ai/companion | own-data | Endpoints/CloudAiEndpoints.cs | Active eligible profile only. Returns safe service labels and Companion preferences.
 /api/v1/me/ai | personal-scope | Endpoints/CloudAiEndpoints.cs | Active human profile with permission to manage taste. Returns only its connection labels, limits and usage.

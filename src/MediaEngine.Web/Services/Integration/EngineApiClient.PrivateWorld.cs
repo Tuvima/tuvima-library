@@ -8,6 +8,8 @@ public partial interface IEngineApiClient
     Task<PrivateWorld?> BrowseWorldsAsync(Guid? title);
     Task<bool> CopyLensAsync(Guid asset, LensCopy copy);
     Task<LensView?> ReadLensAsync(Guid asset, LensRequest request);
+    Task<GuideSettings?> GetGuideAsync(Guid collection);
+    Task<GuideSettings?> SetGuideAsync(Guid collection, GuideUpdate update);
     Task<PrivateWorld?> TransferWorldAsync(Guid asset, WorldTransfer transfer);
     Task<PrivateWorld?> ListWorldsAsync();
     Task<PrivateWorld?> ReadWorldAsync(Guid title);
@@ -27,6 +29,12 @@ public sealed partial class EngineApiClient
 
     public Task<LensView?> ReadLensAsync(Guid asset, LensRequest request) =>
         PostAsync<LensRequest, LensView>("POST /api/v1/me/lens/{asset}", $"/api/v1/me/lens/{asset:D}", request);
+
+    public Task<GuideSettings?> GetGuideAsync(Guid collection) =>
+        GetAsync<GuideSettings>("GET /api/v1/me/guides/{collection}", $"/api/v1/me/guides/{collection:D}", logAsWarning: false);
+
+    public Task<GuideSettings?> SetGuideAsync(Guid collection, GuideUpdate update) =>
+        PostAsync<GuideUpdate, GuideSettings>("POST /api/v1/me/guides/{collection}", $"/api/v1/me/guides/{collection:D}", update);
 
     public Task<PrivateWorld?> TransferWorldAsync(Guid asset, WorldTransfer transfer) =>
         PostAsync<WorldTransfer, PrivateWorld>("POST /api/v1/me/worlds/{asset}/transfer", $"/api/v1/me/worlds/{asset:D}/transfer", transfer);

@@ -28,6 +28,12 @@ public struct BeaconDevice: Decodable, Sendable, Identifiable {
 }
 
 public struct BeaconLens: Decodable, Sendable {
+    public struct Guide: Decodable, Sendable {
+        public let collection, target: UUID
+        public let name, title, note: String
+    }
+    public let guides: [Guide]?
+    public let cast: [String]?
     public struct Article: Decodable, Sendable {
         public let introduction, aliases, reference: String
     }
@@ -46,7 +52,25 @@ public struct BeaconLens: Decodable, Sendable {
     public let detail: Link?
 }
 
+public struct BeaconTitle: Decodable, Sendable {
+    public struct People: Decodable, Sendable {
+        public struct Person: Decodable, Sendable { public let name: String }
+        public let characters: [Person]
+    }
+    public let title: String
+    public let workId: UUID
+    public let cast: [String]
+    public let whosHere: People
+}
+
 extension TuvimaAPIClient {
+    public func beaconTitle(_ work: UUID, binding: ProfileBinding) async throws -> BeaconTitle {
+        guard binding == profileBinding else { throw CancellationError() }
+        let title: BeaconTitle = try await get("/api/v1/companion/context?workId=" + work.uuidString)
+        guard binding == profileBinding, title.workId == work else { throw CancellationError() }
+        return title
+    }
+
     public func beaconDevices(_ binding: ProfileBinding) async throws -> [BeaconDevice] {
         guard binding == profileBinding else { throw CancellationError() }
         let response: BeaconSessions = try await get("/api/v1/companion/devices")

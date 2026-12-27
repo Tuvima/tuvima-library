@@ -217,7 +217,7 @@ public sealed class CompanionContextEndpointTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    private static void DeclareUnusedEngineServices(IServiceCollection services)
+    internal static void DeclareUnusedEngineServices(IServiceCollection services)
     {
         var assemblies = new[]
         {
