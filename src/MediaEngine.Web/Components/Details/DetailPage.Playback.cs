@@ -35,9 +35,11 @@ public partial class DetailPage
             return;
         }
 
+        Guid? origin = Model?.EntityType == DetailEntityType.Collection && Guid.TryParse(Model.Id, out var idOfCollection)
+            ? idOfCollection : null;
         if (item.EntityType is DetailEntityType.Movie or DetailEntityType.TvEpisode)
         {
-            Nav.NavigateTo($"/watch/player/{workId:D}");
+            Nav.NavigateTo(origin is Guid collection ? $"/watch/player/{workId:D}?collectionId={collection:D}" : $"/watch/player/{workId:D}");
             return;
         }
 
@@ -48,6 +50,7 @@ public partial class DetailPage
             {
                 await Playback.PlayAudiobookAsync(new ListenQueueItem
                 {
+                    OriginCollectionId = origin,
                     WorkId = workId,
                     AssetId = assetId,
                     Title = item.Title,

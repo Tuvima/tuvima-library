@@ -9,6 +9,7 @@ struct BeaconView: View {
     @State private var selected: BeaconDevice?
     @State private var lens: BeaconLens?
     @State private var binding: ProfileBinding?
+    @State private var guideInitialized = false
     @State private var guide: UUID?
     @State private var mode = 0
     @State private var focus: UUID?
@@ -51,6 +52,7 @@ struct BeaconView: View {
 
     private func choose(_ device: BeaconDevice?) {
         selected = device
+        guideInitialized = false
         lens = nil
         mode = 0
         guide = nil
@@ -143,6 +145,7 @@ struct BeaconView: View {
                     let next = try await api.beaconLens(device, binding: owner, reveal: reveal)
                     guard ticket == revision, !Task.isCancelled else { return }
                     if lens?.mode != next.mode { reveal = nil }
+                    if !guideInitialized { guide = next.initialGuide; guideInitialized = true }
                     if next.guides?.contains(where: { $0.collection == guide }) != true { guide = nil }
                     lens = next
                 }

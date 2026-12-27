@@ -252,6 +252,8 @@ public enum AudiobookStartIntent
 
 public sealed record ListenQueueItem
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Guid? OriginCollectionId { get; init; }
     [JsonPropertyName("queue_entry_id")]
     public Guid QueueEntryId { get; init; } = Guid.NewGuid();
     [JsonPropertyName("persisted_queue_item_id")]

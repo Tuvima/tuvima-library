@@ -131,7 +131,9 @@
     [Parameter] public string? Locator { get; set; }
     private double? Percent => Progress is >= 0 and <= 100 ? Progress :
         Seconds is >= 0 && Duration is > 0 && Seconds <= Duration ? Seconds / Duration * 100 : null;
-    private LensRequest Request => new(Profile, Percent, Seconds: Seconds, Page: Page, Locator: Locator);
+    [Parameter] public string? FollowDevice { get; set; }
+    private bool _guideInitialized;
+    private LensRequest Request => new(Profile, Percent, Seconds: Seconds, Page: Page, Locator: Locator, FollowDevice: FollowDevice);
     private static readonly string[] Categories = ["Personal", "Shared", "Library", "World"];
     private readonly HashSet<string> _off = [];
     private string Category(string name) => L[name switch { "Personal" => "Lens_Personal", "Library" => "Lens_Library", "Shared" => "Lens_Shared", _ => "Lens_WorldMarks" }];
@@ -203,6 +205,11 @@
                 await Api.GetCompanionContextAsync(view.Work, positionSeconds: request.Seconds, profileId: Profile);
             if (generation != _generation) return;
             if (_view?.Mode != view?.Mode) view = view == null ? null : view with { Detail = null };
+            if (!_guideInitialized && view != null)
+            {
+                _guide = view.InitialGuide?.ToString();
+                _guideInitialized = true;
+            }
             if (view?.Guides?.Any(x => x.Collection.ToString() == _guide) != true) _guide = null;
             _view = view;
             _cast = context?.SpoilerLevel == view?.Mode && context != null ? context.Cast.Take(6).ToArray() : [];
@@ -234,6 +241,7 @@
     {
         _generation++;
         _guide = null;
+        _guideInitialized = false;
         _life?.Cancel();
         _life?.Dispose();
         _life = null;

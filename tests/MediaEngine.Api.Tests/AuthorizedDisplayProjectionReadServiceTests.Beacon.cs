@@ -70,7 +70,8 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         var services = builder.Services;
         var http = new HttpContextAccessor();
-        var kit = CreatePlayerKit(http, profile);
+        using var origins = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+        var kit = CreatePlayerKit(http, profile, origins);
         var resolver = new RequestAuthorityResolver(_accounts, _applications);
         var access = new ProfileAccessRepository(_database);
         var decisions = new AccountAccessDecisionService(access,
@@ -136,9 +137,9 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             using var phone = new HttpClient { BaseAddress = address };
             phone.DefaultRequestHeaders.Add("X-Test-Device", "phone");
             Guid? session = null;
-            async Task Beat(double position, bool playing = true, bool ended = false)
+            async Task Beat(double position, bool playing = true, bool ended = false, Guid? origin = null)
             {
-                var beat = DeviceBeat(profile, "untrusted", film.AssetId, position, session, ended) with { IsPlaying = playing };
+                var beat = DeviceBeat(profile, "untrusted", film.AssetId, position, session, ended) with { IsPlaying = playing, OriginCollectionId = origin };
                 using var response = await player.PostAsJsonAsync("/api/v1/player/heartbeat", beat);
                 response.EnsureSuccessStatusCode();
                 session = (await response.Content.ReadFromJsonAsync<PlayerStateDto>())!.SessionId;
@@ -170,11 +171,78 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             Assert.Empty((await Read()).Guides!);
             Assert.True((await Save(new(true, choice))).Enabled);
             Assert.Equal(choice.Note, Assert.Single((await Read()).Guides!).Note);
+            Assert.Null((await Read()).InitialGuide);
+            await Beat(200, origin: Guid.NewGuid());
+            Assert.Null((await Read()).InitialGuide);
+            await Beat(200, origin: collection);
+            Assert.Equal(collection, (await Read()).InitialGuide);
+            // Even with two eligible choices the originating collection wins, never list order.
+            var alternative = Guid.NewGuid();
+            sql.Execute("""
+                INSERT INTO collections(id, display_name, collection_type, scope, resolution, membership_mode, is_enabled)
+                VALUES(@alternative, 'Another guide', 'Custom', 'library', 'materialized', 'Manual', 1);
+                INSERT INTO collection_items(id, collection_id, work_id, sort_order)
+                VALUES(@a, @alternative, @source, 0), (@b, @alternative, @target, 1);
+                """, new { alternative, a = Guid.NewGuid(), b = Guid.NewGuid(), source = film.WorkId, target = next.WorkId });
+            using var other = await player.PostAsJsonAsync($"/api/v1/me/guides/{alternative}",
+                new GuideUpdate(true, choice with { Note = "A second suggestion" }));
+            other.EnsureSuccessStatusCode();
+            var multiple = await Read();
+            Assert.Equal(2, multiple.Guides!.Length);
+            Assert.Equal(collection, multiple.InitialGuide);
+            await Beat(200, origin: alternative);
+            Assert.Equal(alternative, (await Read()).InitialGuide);
+            sql.Execute("DELETE FROM collections WHERE id=@alternative", new { alternative });
+            var removed = await Read();
+            Assert.Null(removed.InitialGuide);
+            Assert.Equal(collection, Assert.Single(removed.Guides!).Collection);
+            await Beat(200, origin: collection);
+            using var dashboard = await player.PostAsJsonAsync($"/api/v1/me/lens/{film.AssetId}",
+                new LensRequest(profile, FollowDevice: first.DeviceId));
+            dashboard.EnsureSuccessStatusCode();
+            Assert.Equal(collection, (await dashboard.Content.ReadFromJsonAsync<LensView>())!.InitialGuide);
+
+            async Task FilmOnly()
+            {
+                var view = await Read();
+                Assert.Null(view.InitialGuide);
+                Assert.Empty(view.Guides!);
+                Assert.Contains(view.Links, x => x.Target == "Canterbury");
+                Assert.Equal(200, (await Live()).PositionSeconds);
+            }
+
+            // Same device and asset, but a direct launch must not inherit the previous context.
+            await Beat(200);
+            Assert.Null((await Read()).InitialGuide);
+            await Beat(200, playing: false, origin: collection);
+            Assert.Equal(collection, (await Read()).InitialGuide);
             Assert.False((await Save(new(false))).Enabled);
-            Assert.Empty((await Read()).Guides!);
+            await FilmOnly();
             Assert.True((await Save(new(true))).Enabled);
+            Assert.Equal(collection, (await Read()).InitialGuide);
+            sql.Execute("UPDATE media_assets SET is_orphaned=1 WHERE id=@AssetId", new { next.AssetId });
+            await FilmOnly();
+            sql.Execute("UPDATE media_assets SET is_orphaned=0 WHERE id=@AssetId", new { next.AssetId });
+            Assert.Equal(collection, (await Read()).InitialGuide);
+            sql.Execute("UPDATE collections SET is_enabled=0 WHERE id=@collection", new { collection });
+            await FilmOnly();
+            sql.Execute("UPDATE collections SET is_enabled=1 WHERE id=@collection", new { collection });
+            Assert.Equal(collection, (await Read()).InitialGuide);
+            var otherOwner = Guid.NewGuid();
+            sql.Execute("""
+                INSERT INTO profiles(id,display_name,avatar_color,role,created_at)
+                VALUES(@otherOwner,'Other','#7C4DFF','StandardUser',CURRENT_TIMESTAMP);
+                UPDATE collections SET scope='user', owner_kind='Profile', profile_id=@otherOwner, audience='Private'
+                WHERE id=@collection;
+                """, new { otherOwner, collection });
+            await FilmOnly();
+            sql.Execute("UPDATE collections SET scope='library', owner_kind='Library', profile_id=NULL, audience='Everyone' WHERE id=@collection", new { collection });
+            Assert.Equal(collection, (await Read()).InitialGuide);
+            await Save(new(true, choice with { Note = "" }));
+            await FilmOnly();
+            await Save(new(true, choice));
             sql.Execute("DELETE FROM collection_items WHERE work_id=@WorkId", new { next.WorkId });
-            Assert.Empty((await Read()).Guides!);
+            await FilmOnly();
             var retained = await player.GetFromJsonAsync<GuideSettings>(route);
             Assert.False(Assert.Single(retained!.Choices).Current);
             Assert.Equal(HttpStatusCode.NotFound, (await player.PostAsJsonAsync(route, new GuideUpdate(true, choice))).StatusCode);

@@ -62,6 +62,17 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
                     request.Reveal == MovieId ? fact with { Id = MovieId, Name = "Naomi" } : null,
                     [new("World", "Distress signal", null), new("Personal", "My place", Stored),
                      new("Library", "Chapter one", null), new("Shared", "Try this scene", null)]);
+                if (request.FollowDevice == "tv")
+                {
+                    view = view with
+                    {
+                        InitialGuide = Other,
+                        Guides = [
+                            new(Stored, "Alternate", MovieId, Other, "Film", "Alternate suggestion"),
+                            new(Other, "Survival", MovieId, Stored, "Book", "Read this next")
+                        ]
+                    };
+                }
                 return Task.FromResult<LensView?>(view);
             });
             stub.SetHandler(nameof(IEngineApiClient.WorldDraftAsync), args =>
@@ -317,6 +328,26 @@ public sealed class DetailArtworkPickerPageTests : AsyncBunitContext
         Click("Confirm undo");
         Assert.Equal(_worldWrites[0].Operation, _worldWrites[1].Undo);
         Assert.Empty(_writes);
+    }
+
+    [Fact]
+    public async Task FollowUsesLaunchGuideOnceAndHonoursExplicitChoicesOnRefresh()
+    {
+        var panel = Render<LocalLens>(p => p.Add(x => x.Profile, MovieId).Add(x => x.Asset, Other)
+            .Add(x => x.FollowDevice, "tv").Add(x => x.Seconds, 40d).Add(x => x.Duration, 100d));
+        void Click(string label) => panel.FindAll("button").Single(b => b.TextContent.Trim() == label).Click();
+        Click("Tuvima Lens");
+        Assert.Contains("Read this next", panel.Markup, StringComparison.Ordinal);
+        var select = panel.FindComponent<AppSelect>();
+        await panel.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync(Stored.ToString()));
+        Click("Reveal this detail");
+        Assert.Contains("Alternate suggestion", panel.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Read this next", panel.Markup, StringComparison.Ordinal);
+        Click("Back to live");
+        panel.Render(p => p.Add(x => x.Profile, MovieId).Add(x => x.Asset, Other)
+            .Add(x => x.FollowDevice, "tv").Add(x => x.Seconds, 10d).Add(x => x.Duration, 100d));
+        Assert.DoesNotContain("Read this next", panel.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Alternate suggestion", panel.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
