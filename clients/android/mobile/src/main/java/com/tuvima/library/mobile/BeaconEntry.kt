@@ -61,6 +61,7 @@ private fun BeaconBody(client: TuvimaClient) {
     var status by remember { mutableStateOf("Looking for sessions…") }
     var mode by remember(session) { mutableStateOf("Quick view") }
     var hidden by remember(session) { mutableStateOf(emptySet<String>()) }
+    var guideInitialized by remember(session) { mutableStateOf(false) }
     var guide by remember(session) { mutableStateOf<String?>(null) }
     var focus by remember(session) { mutableStateOf<String?>(null) }
     var position by remember(session) { mutableStateOf<Double?>(null) }
@@ -88,6 +89,10 @@ private fun BeaconBody(client: TuvimaClient) {
                     position = current.seconds
                     val next = client.beaconLens(current, reveal)
                     ensureActive()
+                    if (!guideInitialized) {
+                        guide = next.optString("initialGuide").takeUnless { next.isNull("initialGuide") }
+                        guideInitialized = true
+                    }
                     if (next.rows("guides").none { it.optString("collection") == guide }) guide = null
                     if (lens?.optString("mode") != next.optString("mode") && reveal != null) {
                         lens = null

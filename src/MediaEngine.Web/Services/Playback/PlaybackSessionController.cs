@@ -2423,6 +2423,7 @@ public sealed partial class PlaybackSessionController
                 Client = _clientContext.Client,
                 AssetId = assetId,
                 QueueItemId = current?.PersistedQueueItemId,
+                OriginCollectionId = current?.OriginCollectionId,
                 IsPlaying = IsPlaying,
                 HasPlaybackEnded = hasPlaybackEnded,
                 PositionSeconds = CurrentTimeSeconds,

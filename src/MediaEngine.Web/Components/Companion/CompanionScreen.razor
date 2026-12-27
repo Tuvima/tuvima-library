@@ -68,7 +68,7 @@
     {
         @if (Mode == CompanionModes.Follow && FollowedAsset is Guid lensAsset)
         {
-            <LocalLens CanReview="@(CanReview && Context.Kind is CompanionKinds.Film or CompanionKinds.Episode)" @key="(profile, lensAsset, Boundary, Context.SpoilerLevel)" Profile="profile" Asset="lensAsset" Seconds="Seconds" Duration="Duration" />
+            <LocalLens FollowDevice="@FollowDevice" CanReview="@(CanReview && Context.Kind is CompanionKinds.Film or CompanionKinds.Episode)" @key="(profile, lensAsset, Boundary, Context.SpoilerLevel)" Profile="profile" Asset="lensAsset" Seconds="Seconds" Duration="Duration" />
         }
         @if (Mode == CompanionModes.Follow && FollowedAsset is Guid asset && Seconds is double at &&
             at >= 0 && double.IsFinite(at) && Context.Kind is CompanionKinds.Audiobook or CompanionKinds.Episode)
@@ -188,6 +188,7 @@
 @code {
     [Parameter] public bool CanReview { get; set; }
     [Parameter] public Guid? Viewer { get; set; }
+    [Parameter] public string? FollowDevice { get; set; }
     [Parameter] public Guid? FollowedAsset { get; set; }
     [Parameter] public double? Duration { get; set; }
     [Parameter] public double? Seconds { get; set; }

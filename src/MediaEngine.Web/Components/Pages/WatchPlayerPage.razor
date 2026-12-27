@@ -178,6 +178,7 @@ else if (!string.IsNullOrWhiteSpace(_loadError))
     {
         WorkId = workId,
         CollectionId = CollectionId,
+        OriginCollectionId = CollectionId,
         MediaType = MediaKindClassifier.IsVideo(detail.MediaType) ? detail.MediaType : "Movie",
         Title = StringHelpers.FirstNonBlankOr("Video", detail.EpisodeTitle, detail.Title, detail.ShowName, "Video"),
         Subtitle = StringHelpers.FirstNonBlank(detail.EpisodeTitle, detail.Director, detail.Year),

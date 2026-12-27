@@ -685,9 +685,10 @@ public sealed class PlaybackSessionControllerTests
             apiClient, new UniverseStateContainer(), profiles, new ConfigurationManager(),
             NullLogger<UIOrchestratorService>.Instance);
         var service = new PlaybackSessionController(orchestrator, apiClient);
+        var origin = Guid.NewGuid();
         service.RestoreState(new ListenPlaybackSnapshot
         {
-            Queue = [CreateAudiobookItem("Telemetry", "/stream/telemetry")],
+            Queue = [CreateAudiobookItem("Telemetry", "/stream/telemetry") with { OriginCollectionId = origin }],
             CurrentIndex = 0,
             CurrentTimeSeconds = 20,
             DurationSeconds = 60,
@@ -699,6 +700,7 @@ public sealed class PlaybackSessionControllerTests
         await service.CompleteCurrentAsync();
 
         Assert.Equal([1, 2, 3], handler.Heartbeats.Select(value => value.Sequence));
+        Assert.Equal(origin, handler.Heartbeats[0].OriginCollectionId);
         Assert.Null(handler.Heartbeats[0].SessionId);
         Assert.All(handler.Heartbeats.Skip(1), value => Assert.Equal(serverSessionId, value.SessionId));
         Assert.False(handler.Heartbeats[0].HasPlaybackEnded);

@@ -519,6 +519,8 @@ public sealed record PlayerQueueMutationItemDto
 
 public sealed record PlayerHeartbeatDto
 {
+    /// <summary>Explicit launch context only. Never establishes collection or title access.</summary>
+    public Guid? OriginCollectionId { get; init; }
     public Guid? ProfileId { get; init; }
     public Guid? SessionId { get; init; }
     /// <summary>

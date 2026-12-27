@@ -32,6 +32,7 @@ public struct BeaconLens: Decodable, Sendable {
         public let collection, target: UUID
         public let name, title, note: String
     }
+    public let initialGuide: UUID?
     public let guides: [Guide]?
     public let cast: [String]?
     public struct Article: Decodable, Sendable {

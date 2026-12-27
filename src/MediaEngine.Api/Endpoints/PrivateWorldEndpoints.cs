@@ -1,5 +1,6 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
+using MediaEngine.Api.Services.Playback;
 using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.Services;
@@ -90,23 +91,33 @@ internal static partial class PrivateWorldEndpoints
         return new(request.Profile, percent, request.Reveal, seconds);
     }
 
-    private static async Task<IResult> BeaconAsync(Guid asset, BeaconRequest request, HttpContext http, CancellationToken ct)
+    private static Task<IResult> BeaconAsync(Guid asset, BeaconRequest request, HttpContext http, CancellationToken ct) =>
+        FollowAsync(asset, request, PrincipalKind.DelegatedUserClient, http, ct);
+
+    private static async Task<IResult> FollowAsync(Guid asset, BeaconRequest request, PrincipalKind expected, HttpContext http, CancellationToken ct)
     {
         http.Response.Headers.CacheControl = "private, no-store";
         var services = http.RequestServices;
         var actor = await services.GetRequiredService<IRequestAuthorityResolver>().ResolveAsync(http, ct);
-        if (actor.PrincipalKind != PrincipalKind.DelegatedUserClient || actor.ActiveProfileId != request.Profile)
+        if (actor.PrincipalKind != expected || actor.ActiveProfileId != request.Profile)
         {
             return ApiErrors.NotFound("Session unavailable.");
         }
 
         var sessions = services.GetRequiredService<ICompanionSessionService>();
-        async Task<LensRequest?> Current() =>
-            LivePosition(await sessions.GetDevicesAsync(request.Profile, ct), asset, request);
+        var player = services.GetRequiredService<PlayerService>();
+        async Task<(LensRequest? Position, Guid? Origin)> Current()
+        {
+            var snapshot = await sessions.GetDevicesAsync(request.Profile, ct);
+            var position = LivePosition(snapshot, asset, request);
+            return position == null ? (null, null) : (position,
+                player.LaunchCollection(request.Profile, snapshot.Devices.Single(x => x.DeviceId == request.Device)));
+        }
         async Task<bool> Access() => await services.GetRequiredService<CatalogueResourceAuthorizationService>()
             .EvaluateAssetAsync(actor, asset, ApplicationPermissionIds.PlaybackRead, ct) == CatalogueResourceAccess.Allowed;
 
-        if (await Current() is not { } place)
+        var (place, origin) = await Current();
+        if (place == null)
         {
             return ApiErrors.NotFound("Session unavailable.");
         }
@@ -126,17 +137,26 @@ internal static partial class PrivateWorldEndpoints
             };
         }
 
-        if (result == null || await Current() is not { } live || live.Seconds < place.Seconds ||
+        var (live, currentOrigin) = await Current();
+        if (result == null || live == null || live.Seconds < place.Seconds ||
             place.Percent != null && (live.Percent == null || live.Percent < place.Percent))
         {
             return ApiErrors.NotFound("Session unavailable.");
         }
 
-        return Results.Ok(result);
+        // Never disclose an unverified launch hint or infer one from the list of memberships.
+        return Results.Ok(result with
+        {
+            InitialGuide = origin == currentOrigin && result.Guides?.Any(x => x.Collection == origin) == true ? origin : null
+        });
     }
 
     private static async Task<IResult> LensAsync(Guid asset, LensRequest request, HttpContext http, CancellationToken ct)
     {
+        if (request.FollowDevice is { } device)
+        {
+            return await FollowAsync(asset, new(request.Profile, device, request.Reveal), PrincipalKind.Human, http, ct);
+        }
         http.Response.Headers.CacheControl = "private, no-store";
         var services = http.RequestServices;
         var service = ActivatorUtilities.CreateInstance<PrivateWorldService>(services);

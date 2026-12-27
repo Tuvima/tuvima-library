@@ -9,6 +9,7 @@ using MediaEngine.Domain.Playback;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Playback;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace MediaEngine.Api.Services.Playback;
 
@@ -31,6 +32,7 @@ public sealed class PlayerService
     private readonly PlayerCatalogueScope _scope;
     private readonly PlaybackTelemetryLifecycleService _telemetry;
     private readonly PlayerDeviceStateRepository _deviceStates;
+    private readonly IMemoryCache? _liveOrigins;
     private readonly ConcurrentDictionary<(Guid ProfileId, string DeviceId), PlaybackConnectionContextDto> _connectionContexts = new();
 
     public PlayerService(
@@ -47,7 +49,8 @@ public sealed class PlayerService
         PlaybackTelemetryLifecycleService telemetry,
         PlayerDeviceStateRepository deviceStates,
         BookmarkFrameService? frames = null,
-        PlayerBookmarkVisibility? bookmarkVisibility = null)
+        PlayerBookmarkVisibility? bookmarkVisibility = null,
+        IMemoryCache? liveOrigins = null)
     {
         _frames = frames;
         _bookmarkVisibility = bookmarkVisibility;
@@ -63,6 +66,7 @@ public sealed class PlayerService
         _scope = scope;
         _telemetry = telemetry;
         _deviceStates = deviceStates;
+        _liveOrigins = liveOrigins;
     }
 
     public async Task<PlayerStateDto> GetStateAsync(Guid? profileId, string? deviceId, string? client, CancellationToken ct = default)
@@ -466,7 +470,7 @@ public sealed class PlayerService
     /// Records what this device is playing from its own heartbeat. It lives apart from the shared player, so a second
     /// device on the same profile never overwrites it and a companion can read it within about one heartbeat.
     /// </summary>
-    private Task RecordDeviceStateAsync(
+    private async Task RecordDeviceStateAsync(
         Guid profileId,
         string deviceId,
         string client,
@@ -474,8 +478,9 @@ public sealed class PlayerService
         Guid assetId,
         Guid? workId,
         PlayerHeartbeatDto heartbeat,
-        CancellationToken ct) =>
-        _deviceStates.UpsertAsync(new PlayerDeviceStateRecord
+        CancellationToken ct)
+    {
+        var state = new PlayerDeviceStateRecord
         {
             ProfileId = profileId,
             DeviceId = deviceId,
@@ -489,7 +494,21 @@ public sealed class PlayerService
             PositionSeconds = Math.Max(0, heartbeat.PositionSeconds),
             DurationSeconds = heartbeat.DurationSeconds,
             UpdatedAt = DateTimeOffset.UtcNow,
-        }, ct);
+        };
+        // Make the hint available before the row can be observed. Only the exact committed
+        // heartbeat can retrieve it. A later direct launch never inherits a title's membership.
+        if (!heartbeat.HasPlaybackEnded && heartbeat.OriginCollectionId is Guid origin && origin != Guid.Empty)
+        {
+            _liveOrigins?.Set(new LiveOrigin(profileId, deviceId, assetId, state.UpdatedAt), origin, StaleSessionWindow);
+        }
+        await _deviceStates.UpsertAsync(state, ct);
+    }
+
+    private readonly record struct LiveOrigin(Guid Profile, string Device, Guid Asset, DateTimeOffset At);
+
+    internal Guid? LaunchCollection(Guid profile, CompanionLiveDeviceDto device) =>
+        _liveOrigins?.TryGetValue(new LiveOrigin(profile, device.DeviceId, device.AssetId, device.UpdatedAt), out Guid id) == true
+            ? id : null;
 
     private async Task ObserveCommandAsync(
         Guid profileId,

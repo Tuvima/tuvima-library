@@ -2907,6 +2907,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensRequest
   Seconds: System.Double? | nullability=nullable | accessors=get,init
   Page: System.Int32? | nullability=nullable | accessors=get,init
   Locator: System.String | nullability=nullable | accessors=get,init
+  FollowDevice: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensView
   Source: System.String | nullability=not-null | accessors=get,init
@@ -2918,6 +2919,7 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensView
   Work: System.Guid | nullability=not-null | accessors=get,init
   Cast: System.String[] | nullability=nullable | accessors=get,init
   Guides: MediaEngine.Contracts.Details.PersonalGuide[] | nullability=nullable | accessors=get,init
+  InitialGuide: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LibraryProgressState
 
@@ -9888,6 +9890,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerConvenienceO
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerExperienceModes
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerHeartbeatDto
+  OriginCollectionId: System.Guid? | nullability=nullable | accessors=get,init
   ProfileId: System.Guid? | nullability=nullable | accessors=get,init
   SessionId: System.Guid? | nullability=nullable | accessors=get,init
   Sequence: System.Int64? | nullability=nullable | accessors=get,init

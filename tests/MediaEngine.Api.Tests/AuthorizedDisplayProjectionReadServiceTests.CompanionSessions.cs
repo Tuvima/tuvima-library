@@ -55,7 +55,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         return CreatePlayerKit(new FixedContextAccessor(context), profile);
     }
 
-    private CompanionKit CreatePlayerKit(IHttpContextAccessor accessor, Guid profile)
+    private CompanionKit CreatePlayerKit(IHttpContextAccessor accessor, Guid profile, Microsoft.Extensions.Caching.Memory.IMemoryCache? origins = null)
     {
         var scope = new PlayerCatalogueScope(accessor);
         var telemetry = new PlaybackTelemetryLifecycleService(
@@ -71,7 +71,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var deviceStates = new PlayerDeviceStateRepository(_database);
         var player = new PlayerService(
             new PlayerSessionRepository(_database), null!, _database, new MediaAssetRepository(_database),
-            new UserStateRepository(_database), null!, null!, null!, null!, scope, telemetry, deviceStates);
+            new UserStateRepository(_database), null!, null!, null!, null!, scope, telemetry, deviceStates, liveOrigins: origins);
         var clock = new AdjustableClock(DateTimeOffset.UtcNow);
         var companion = new CompanionSessionService(
             deviceStates,
