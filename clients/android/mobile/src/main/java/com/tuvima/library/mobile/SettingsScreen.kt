@@ -178,6 +178,7 @@ internal fun SettingsScreen(
             OutlinedButton(onClick = onChangeServer) { Text("Change server") }
             Spacer(Modifier.height(8.dp))
         }
+        BeaconEntry(client)
         Text("Profile", style = MaterialTheme.typography.titleMedium)
         Text(activeName?.let { "Using $it" } ?: "Using the profile this phone was paired with")
         OutlinedButton(onClick = { openProfiles() }, enabled = !busy) { Text("Switch profile") }

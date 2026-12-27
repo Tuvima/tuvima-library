@@ -81,6 +81,7 @@ struct SettingsView: View {
     @AppStorage("tuvima.audioDownloadProfile") private var audioProfile = OfflineLogic.qualityAudio
     @AppStorage("tuvima.downloadCapGB") private var downloadCapGB = 10
     @State private var pin = ""
+    @State private var showingBeacon = false
     @State private var showingPin = false
     @State private var photoAccess = false
     @State private var confirmingSignOut = false
@@ -94,6 +95,10 @@ struct SettingsView: View {
             PageHeading(limited ? "Profile" : "Settings")
             Form {
                 profileSection
+                if let api = environment.api {
+                    Button("Beacon · Follow along") { showingBeacon = true }
+                        .sheet(isPresented: $showingBeacon) { BeaconView(api: api) }
+                }
               if !limited {
                 Section("Server") {
                     LabeledContent("Address", value: environment.serverAddress)
