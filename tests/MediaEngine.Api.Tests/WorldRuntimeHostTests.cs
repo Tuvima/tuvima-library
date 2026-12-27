@@ -107,10 +107,22 @@ public sealed partial class WorldDraftJourneyTests
         var preview = await Run(new("Preview", NewEntries: false));
         Assert.Equal("Preview", preview!.Stage);
         Assert.Equal(0, wire.Posts);
-        if (mode == "revoke") wire.Listed = () => host.Revoke(permit.Service);
-        if (mode == "withdraw") wire.Listed = () => host.ClearPassage(_owner, _asset);
-        if (mode == "disable") wire.Listed = () => sql.Execute("UPDATE ai_routing SET revision=revision+1,library_default='none'");
-        if (mode == "permissions") wire.Listed = () => _allowed = false;
+        if (mode == "revoke")
+        {
+            wire.Listed = () => host.Revoke(permit.Service);
+        }
+        if (mode == "withdraw")
+        {
+            wire.Listed = () => host.ClearPassage(_owner, _asset);
+        }
+        if (mode == "disable")
+        {
+            wire.Listed = () => sql.Execute("UPDATE ai_routing SET revision=revision+1,library_default='none'");
+        }
+        if (mode == "permissions")
+        {
+            wire.Listed = () => _allowed = false;
+        }
         var send = new WorldDraftCommand("Send", preview.Version);
         var review = await Run(send);
         _allowed = true;
@@ -160,8 +172,14 @@ public sealed partial class WorldDeliveryTests
         var preview = Assert.IsType<CompanionPreview>(host.Preview(request, view.Device, prefs, session));
         Assert.NotEmpty(preview.Facts);
         Assert.Equal(0, wire.Posts);
-        if (mode == "detach") wire.Listed = () => host.Detach(_account.Owner, view.Device, _account.Work);
-        if (mode == "rewind") wire.Listed = () => session = session with { Followed = session.Followed! with { PositionSeconds = 0 } };
+        if (mode == "detach")
+        {
+            wire.Listed = () => host.Detach(_account.Owner, view.Device, _account.Work);
+        }
+        if (mode == "rewind")
+        {
+            wire.Listed = () => session = session with { Followed = session.Followed! with { PositionSeconds = 0 } };
+        }
         Task<WorldAnswer?> Ask(string question) => host.Questions().LookupAsync(request with { WorldApproval = preview.Approval, Question = question },
             view.Device, _ => Task.FromResult<CompanionPreferences?>(prefs), _ => Task.FromResult(session), TimeProvider.System, default);
         var result = await Ask(mode == "changed" ? "Other" : request.Question);
@@ -173,6 +191,9 @@ public sealed partial class WorldDeliveryTests
             Assert.Equal(_source, result.Citation.Source);
             Assert.DoesNotContain(_account.Owner.ToString(), wire.Body);
         }
-        else Assert.Null(result);
+        else
+        {
+            Assert.Null(result);
+        }
     }
 }
