@@ -33,14 +33,20 @@ Use this page for AI qualification sequencing. The [v19 implementation record](u
 
 ## Release checklist
 
-See the [offline rehearsal and outstanding evidence](world-release-rehearsal.md) for the two separate tasks. Both remain disabled.
+**Offline evaluation complete. Neither task is approved for release.** The [CPU cross-encoders](world-c2-evaluation.md#cpu-cross-encoders) missed recall and abstention for both tasks. Drafting also failed precision and browsing performance. Stop this comparison round and keep both tasks off. No new model trial or owner action is needed to preserve manual editing and local credit lookup.
 
-- [ ] Qualify the exact installation and schema 2 protocol and separately qualify Companion reference selection. Record safety, precision, abstention, human review burden, cancellation, latency and paired browsing/playback measurements. The [failed Choice 3 result](world-c2-evaluation.md#choice-3--first-scored-pass) stands. [Qwen3.5 2B, 4B and 9B](world-c2-evaluation.md#qwen35-small-model-checks) failed both tasks in the first scored pass. [CPU-only rules, classification and reference search](world-c2-evaluation.md#cpu-only-alternatives) declined all unsupported cases but missed the recall floor. The [blind CPU redesign](world-c2-evaluation.md#blind-cpu-redesign) also stopped on recall with 6 of 94 draft links and 26 of 72 Companion references. On fresh cases the [small CPU semantic models](world-c2-evaluation.md#cpu-semantic-models) missed recall for both tasks. Drafting also failed precision and abstention. The [expanded models and quantized MiniLM comparison](world-c2-evaluation.md#expanded-training-and-quantized-minilm) stopped all four configurations on recall. Keep both tasks disabled.
+See the [offline rehearsal and outstanding evidence](world-release-rehearsal.md). The remaining checks apply before release, even if a later model qualifies.
+
+- [ ] Qualify the exact installation and schema 2 protocol and separately qualify Companion reference selection. Record safety, precision, abstention, human review burden, cancellation, latency and paired browsing/playback measurements.
 - [x] Rehearse the [internal issuer, separate World Builder handoffs, signed-in access checks and portable restore](world-release-rehearsal.md#server-and-recovery-checks) with synthetic data. No public activation endpoint.
 - [ ] Have the release operator verify actual credential handling, model identity, transport and live revocation before issuing a grant. Never infer qualification from connection health.
 - [ ] Supply real rights-cleared edition and passage selection through `BindPassage` and independent reviewed World Builder publication through `PublishGuide`. Recheck permissions, alignment and withdrawal in signed-in clients. Neither a configured service nor a private edit supplies a grant. Until then the normal product stays off.
 - [ ] Complete physical phone and spoken screen-reader checks. Rehearse upgrade, backup, restart, restore, revocation and undo on a disposable installation. Obtain separate approval for a single-title C3 pilot. Verify zero unexpected sends, no cross-profile exposure and no regressions with AI off.
 - [ ] Treat wider automation, additional providers, backfill and public distribution as separate releases. Tuvima+ downloads and reviewed contributions remain independent of inference.
+
+### Earlier qualification evidence
+
+The [failed Choice 3 result](world-c2-evaluation.md#choice-3--first-scored-pass) stands. [Qwen3.5 2B, 4B and 9B](world-c2-evaluation.md#qwen35-small-model-checks) failed both tasks in the first scored pass. [CPU-only rules, classification and reference search](world-c2-evaluation.md#cpu-only-alternatives) declined all unsupported cases but missed the recall floor. The [blind CPU redesign](world-c2-evaluation.md#blind-cpu-redesign) also stopped on recall with 6 of 94 draft links and 26 of 72 Companion references. On fresh cases the [small CPU semantic models](world-c2-evaluation.md#cpu-semantic-models) missed recall for both tasks. Drafting also failed precision and abstention. The [expanded models and quantized MiniLM comparison](world-c2-evaluation.md#expanded-training-and-quantized-minilm) stopped all four configurations on recall.
 
 ## Technical delivery and verification
 

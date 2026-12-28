@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { crossEncoder } from './cross.mjs';
 import { miniLM } from './minilm.mjs';
 import { create, permits } from './index.mjs';
 
@@ -81,7 +82,8 @@ function add(total, row) {
 
 export async function run(method, pack, { startPair, pace, signal, directory } = {}) {
   const started = performance.now();
-  const engine = method.startsWith('minilm-') ? await miniLM(method, directory, signal) : create(method);
+  const engine = method.startsWith('cross-') ? await crossEncoder(method, directory, signal)
+    : method.startsWith('minilm-') ? await miniLM(method, directory, signal) : create(method);
   const initMs = performance.now() - started;
   try {
     return await score(method, pack, engine, initMs, startPair, pace, signal);

@@ -62,3 +62,20 @@ The earlier [shared English vocabulary](cpu/frames.mjs) describes each relations
 - `orders` contains three distinct permutations of the IDs. `expected` is `deny`, `none`, a comma-separated list of supported source handles or one reference handle. Only the scope and permitted input enter the selector. Keep labels, pack files and review worksheets outside source control.
 - Freeze all code, pack hashes and orders first. Testing a changed model or altered label set needs a new review. Check the independent endorsements separately. The digest checks file integrity only.
 - The command prints aggregate quality and timing data and stops at the first failed pass. The optional `startPair` and `pace` callbacks in `run` let an isolated operator measure a concurrent workload. The CLI does not run paired workloads or measure reviewer effort. A successful process exit only means the comparison finished. The report always leaves `qualified` false.
+
+## Cross-encoder comparison
+
+Use the same isolated Node dependencies described above. The [runtime](cpu/cross-runtime.mjs) pins each graph and tokenizer by SHA-256. Prepare only the model for the task being checked. For each folder, place the indicated revision’s `onnx/model_quint8_avx2.onnx`, `tokenizer.json` and `tokenizer_config.json` directly inside it, with no nested `onnx` folder.
+
+| Method | Folder inside DIRECTORY | Source revision |
+|---|---|---|
+| `cross-draft` | `nli` | [MiniLM2 natural language inference](https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768/tree/b95119ce93d3e065de6214e38cd4a97b0f2f2c6d) |
+| `cross-question` | `rank` | [MS MARCO MiniLM ranking](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/233902d25c440f23af6f7d6e94d2946bac0bee0a) |
+
+Run `node tools/world-review/cpu/benchmark.mjs METHOD FILE SHA256 DIRECTORY` in a fresh process for each approved synthetic task. The [selection code](cpu/cross.mjs) checks fixture permissions before reading inputs. The expanded compact model can veto a conflicting direction. It cannot supply a choice when the pair model declines.
+
+- For drafting, compare the statement with a sentence expressing the supplied relationship. Require an entailment score of at least 0.90, or 0.95 for crew roles.
+- For Companion, render each visible direction as a question with its answer and score it against the submitted question. Require a raw score of at least 3, a lead of at least 1.5 and one visible fact with the winning direction.
+- The runner uses one CPU inference thread, no padding or truncation, and checks the 256 MiB peak process budget after setup and each native call. This detects an overrun after allocation. It is not an OS memory reservation. Cancellation is checked between calls. Finish paths release the session.
+
+Scores are internal selection thresholds. The [release gates](../../engineering/specs/world-qualification.md#c2) apply independently to each task. Neither model is part of Library startup or a user-facing service.
