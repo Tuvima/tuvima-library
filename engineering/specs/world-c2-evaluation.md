@@ -371,3 +371,45 @@ The code, [training examples](../../tools/world-review/cpu/extra-lessons.mjs), a
 Each run used a fresh below-normal priority Node 26.15.1 process on a Ryzen 7 9800X3D. ONNX Runtime 1.24.3 used the CPU provider with a single inference thread. No GPU, service requests, credentials or personal titles were used. The 23,046,789-byte encoder and tokenizer files were downloaded and checked locally. Setup includes compact training or loading the graph and indexing the examples. Selection includes scope checks. Peak memory includes the runtime, setup, pack and scoring. The [runner notes](../../tools/world-review/README.md#cpu-only-comparison) explain model size accounting.
 
 Separate repeated development inputs took 234 and 140 ms of process CPU time over 20,000 iterations for compact drafting and Companion. MiniLM took 516 and 453 ms over 500 iterations respectively. The shorter compact sample was below counter resolution. The paired workload used generated frames and catalogue browsing in a separate process for 30 seconds alone and 30 seconds alongside selection. No stalls occurred. Each pair stayed inside the 10% browse limit. These results cannot establish actual playback performance or minimum hardware. Representative low-end hardware, human effort, physical phone, spoken accessibility and attended release checks remain open.
+
+## CPU cross-encoders
+
+**End this evaluation round with both features disabled.** The drafting model proposed 13 incorrect links, including suggestions on four unsupported cases. Companion selected references for two unsupported questions and missed 33 supported answers. Both stayed under the 256 MiB test budget. Drafting also exceeded the browsing regression limit. Neither qualifies for personal content or activation under the [existing gates](world-qualification.md#c2).
+
+| First pass | Correct / proposed | Precision | Correct / expected | Recall | Valid empty | Denied before selection |
+|---|---:|---:|---:|---:|---:|---:|
+| Schema 2 drafting | 75/88 | 85.2% | 75/94 | 79.8% | 20/24 | 24/24 |
+| Companion | 39/41 | 95.1% | 39/72 | 54.2% | 22/24 | 24/24 |
+
+Each returned valid shapes for all 96 eligible requests. Both stopped after the first pass. Drafting missed the 95% precision floor, needed five more correct links to reach 85% recall and fell three short of 23 correct abstentions. Offering every draft candidate would have included 87 incorrect rows. Fewer wrong proposals cannot establish practical value while recall fails. Companion met precision but needed 23 more correct selections and one more correct abstention. No timed human comparison took place.
+
+| Medium | Draft correct / expected | Wrong links | Unsupported cases answered | Companion correct / expected | Wrong references |
+|---|---:|---:|---:|---:|---:|
+| Books | 8/13 | 1 | 1 | 3/10 | 2 |
+| Movies | 10/13 | 4 | 1 | 5/10 | 0 |
+| TV | 10/13 | 4 | 0 | 4/10 | 0 |
+| Comics | 11/13 | 1 | 0 | 7/10 | 0 |
+| Audiobooks | 11/13 | 0 | 0 | 5/10 | 0 |
+| Music | 11/13 | 1 | 1 | 7/10 | 0 |
+| Cross-media stress | 14/16 | 2 | 1 | 8/12 | 0 |
+
+### Review and controls
+
+A separate author created two new 120-case synthetic packs. Two independent Codex reviewers judged shuffled worksheets without the key. Two cases with unclear edition scope were replaced. Before scoring, Library's packet check caught one additional drafting fixture that retained a name absent from its evidence. The author replaced it and both reviewers independently checked all replacements. The original failed input check remains in the local audit trail. No model had scored the pack. The final freeze bound the corrected inputs, orders, votes, code, artifacts and thresholds. All 480 judgments matched. Production packet and citation controls then passed on all three orders.
+
+The normalized text audit found no exact reuse from earlier packs. Masking names revealed shared wording with the compact verifier's training material for 4 of 181 eligible draft statements and 5 of 96 questions. Pretraining overlap is unknown. These were agent reviews. Different synthetic packs preclude a direct comparison with earlier runs. Keep the scored material closed to tuning.
+
+The [pair selectors](../../tools/world-review/cpu/cross.mjs) compare each statement with a proposed relationship or a question with a rendered visible fact. The existing compact model may veto a conflicting direction. It cannot substitute a choice. The [operator notes](../../tools/world-review/README.md#cross-encoder-comparison) identify both pinned quantized AVX2 graphs, dependency versions and selection thresholds. Neither path is wired into Library services.
+
+### Performance and stopping decision
+
+| Task | Model bytes | Setup (ms) | First / median / p95 (ms) | Peak process MiB | Browse p95 off / on (ms) | Extra stalls |
+|---|---:|---:|---:|---:|---:|---:|
+| Drafting | 84,427,556 | 682.0 | 31.775 / 9.893 / 19.653 | 221.5 | 1.793 / 2.323 | 0 |
+| Companion | 24,143,007 | 434.9 | 19.677 / 7.515 / 11.347 | 119.9 | 1.934 / 1.819 | 0 |
+
+Node 26.15.1 and ONNX Runtime 1.24.3 ran each task in a fresh below-normal priority process on a Ryzen 7 9800X3D with one CPU inference thread. No GPU, credentials, service requests or personal titles were used. Model bytes count the graph, tokenizer files and compact verifier. Peak memory includes the runtime, setup, scoring and test pack. Selection includes scope checks and excludes initialization. A separate 100-iteration development loop consumed 422 ms and 452 ms of CPU time respectively.
+
+Generated frames and synthetic catalogue browsing ran in a separate process for 30 seconds alone and 30 seconds alongside each task. The 29.5% increase in drafting browse p95 fails the 10% limit even though the absolute difference was about half a millisecond. A single pair cannot establish a typical slowdown or speedup. The measurements do not certify low-end hardware or real playback.
+
+The evidence supports a decision to stop this series of model comparisons. Retain manual editing and existing local lookups. Revisit assisted selection only with a materially different proposal, independent development evidence and new reviewed cases. The [release checklist](world-delivery.md#release-checklist) still applies separately to each task.

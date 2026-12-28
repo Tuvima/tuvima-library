@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { measure, run, thresholds, validate } from '../../tools/world-review/cpu/benchmark.mjs';
 import { fit } from '../../tools/world-review/cpu/encoder.mjs';
+import { crossEncoder, pairSelector, reference } from '../../tools/world-review/cpu/cross.mjs';
 import { miniLM, selector, trainIndex } from '../../tools/world-review/cpu/minilm.mjs';
 import { examples, expanded, labels } from '../../tools/world-review/cpu/lessons.mjs';
 import { create } from '../../tools/world-review/cpu/index.mjs';
@@ -251,6 +252,74 @@ test('MiniLM declines ties, unavailable directions and a cancelled prediction', 
   const controller = new AbortController();
   const cancelled = selector('question', { predict: async () => { controller.abort(); return 'Protects'; } });
   await assert.rejects(cancelled.evaluate(ask, controller.signal), { name: 'AbortError' });
+});
+
+const verifier = prediction => ({ predict: () => prediction, bytes: 0 });
+const runtime = score => ({ score, bytes: 0 });
+
+test('cross-encoders require explicit local artifacts and respect pre-cancelled setup', async () => {
+  await assert.rejects(crossEncoder('cross-other'), /Invalid/);
+  await assert.rejects(crossEncoder('cross-question', '.', AbortSignal.abort()), { name: 'AbortError' });
+  await assert.rejects(crossEncoder('cross-draft'), /Missing cross-encoder/);
+});
+
+test('all visible relationship directions render a question and directed claim', () => {
+  for (const pair of labels.values()) {
+    for (const label of pair) {
+      const candidate = reference('Rae · ' + label + ' · Ibis');
+      assert.equal(candidate.label, label);
+      assert.ok(candidate.text.includes('Rae') && candidate.text.includes('Ibis'));
+      assert.ok(!candidate.text.includes('undefined'));
+    }
+  }
+  assert.equal(reference('Rae · Child of · Ibis').text, 'Who is the parent of Rae? Ibis is a parent of Rae.');
+  assert.equal(reference('Rae · invented · Ibis'), undefined);
+});
+
+test('cross-encoders refuse denied scopes before reading inputs or running inference', async () => {
+  for (const task of ['draft', 'question']) {
+    const engine = pairSelector(task, runtime(() => assert.fail('unexpected call')), verifier('none'));
+    const scope = task === 'draft' ? passage : view;
+    for (const key of Object.keys(scope)) {
+      assert.equal(await engine.evaluate({ scope: { ...scope, [key]: null },
+        get input() { assert.fail('unexpected read'); } }), null);
+    }
+    await assert.rejects(engine.evaluate({ scope, input: {} }), /Invalid/);
+  }
+});
+
+test('entailment respects role, confidence, proposed direction and cancellation', async () => {
+  let calls = 0;
+  const engine = pairSelector('draft', runtime(async (left, right) => {
+    calls++;
+    assert.equal(left, captain.statement);
+    assert.equal(right, 'Rae captains Ibis.');
+    return 0.96;
+  }), verifier('captain aboard'));
+  const result = await engine.evaluate(packet(captain, { ...captain, role: 'pilot' },
+    { ...captain, statement: 'Rae met the captain of Ibis.' }, { ...captain, statement: 'Rae might command Ibis.' }));
+  assert.deepEqual(result.rows.map(r => r.evidence), ['s1']);
+  assert.equal(calls, 1);
+  const weak = pairSelector('draft', runtime(async () => 0.94), verifier('none'));
+  assert.deepEqual((await weak.evaluate(packet(captain))).rows, []);
+  const abort = new AbortController();
+  const stop = pairSelector('draft', runtime(async () => { abort.abort(); return 1; }), verifier('none'));
+  await assert.rejects(stop.evaluate(packet(captain), abort.signal), { name: 'AbortError' });
+});
+
+test('ranking declines ties, weak scores, multiple answers and conflicting directions', async () => {
+  async function ask(scores, direction, second = 'Protects') {
+    const engine = pairSelector('question', runtime(async () => scores.shift()), verifier(direction));
+    const facts = [{ handle: 'f0', text: 'Rae · Protected by · Dock' },
+      { handle: 'f1', text: 'Rae · ' + second + ' · Moss' }];
+    return (await engine.evaluate({ scope: view, input: { question: 'Who protects Rae?', facts } })).reference;
+  }
+  assert.equal(await ask([7, 4], 'Protected by'), 'f0');
+  assert.equal(await ask([4, 7], 'Protected by'), 'none');
+  assert.equal(await ask([7, 6], 'none'), 'none');
+  assert.equal(await ask([2, -2], 'none'), 'none');
+  assert.equal(await ask([7, 1], 'none', 'Protected by'), 'none');
+  assert.equal(await ask([7, 1], 'none', 'Unknown'), 'none');
 });
 
 test('the scorer rejects changed codes, duplicates, unauthorized deliveries and new fields', () => {
