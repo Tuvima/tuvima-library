@@ -35,7 +35,7 @@ Use this page for AI qualification sequencing. The [v19 implementation record](u
 
 **Offline evaluation complete. Neither task is approved for release.** The [CPU cross-encoders](world-c2-evaluation.md#cpu-cross-encoders) missed recall and abstention for both tasks. Drafting also failed precision and browsing performance. Stop this comparison round and keep both tasks off. No new model trial or owner action is needed to preserve manual editing and local credit lookup.
 
-See the [offline rehearsal and outstanding evidence](world-release-rehearsal.md). The remaining checks apply before release, even if a later model qualifies.
+**Handoff.** [Local World Builder](universe-detail-and-phone-companion.md#local-world-builder-handoff-for-assisted-features) owns both rights paths and signed-in playback integration. [Library release](world-release-rehearsal.md#release-handoff) owns verification, device and recovery evidence, operator approval and any later pilot. Record results separately for each task here. These assignments keep the gates open and authorize no further experiments.
 
 - [ ] Qualify the exact installation and schema 2 protocol and separately qualify Companion reference selection. Record safety, precision, abstention, human review burden, cancellation, latency and paired browsing/playback measurements.
 - [x] Rehearse the [internal issuer, separate World Builder handoffs, signed-in access checks and portable restore](world-release-rehearsal.md#server-and-recovery-checks) with synthetic data. No public activation endpoint.
