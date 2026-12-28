@@ -14,7 +14,7 @@ const home = { ...captain, to: 'Ridge', relation: 'LivesIn', target: 'place', ro
 const packet = (...sources) => ({ scope: passage, input: { version: 2, work: 'work1', continuity: 'continuity1',
   newEntries: false, sources: sources.map((s, i) => ({ ...s, evidence: 's' + (i + 1) })) } });
 
-for (const method of ['rules', 'classifier', 'retrieval']) {
+for (const method of ['rules', 'classifier', 'retrieval', 'grounded', 'directed']) {
   const engine = create(method);
   test(method + ' denies before touching the packet and requires every scope field', () => {
     const valid = engine.task === 'draft' ? passage : view;
@@ -67,35 +67,86 @@ test('a learned paraphrase can be accepted without widening the deterministic gr
   assert.equal(engine.evaluate(row).rows.length, 1);
 });
 
-const search = create('retrieval');
-function ask(question, ...labels) {
-  const facts = labels.map((label, i) => ({ handle: 'f' + i, text: 'Rae · ' + label + ' · Entity' + i }));
-  return search.evaluate({ scope: view, input: { question, facts } }).reference;
+for (const method of ['retrieval', 'directed']) {
+  const search = create(method);
+  function ask(question, ...labels) {
+    const facts = labels.map((label, i) => ({ handle: 'f' + i, text: 'Rae · ' + label + ' · Entity' + i }));
+    return search.evaluate({ scope: view, input: { question, facts } }).reference;
+  }
+
+  test(method + ' semantic retrieval respects relation direction and fact order', () => {
+    assert.equal(ask('What ship does Rae command?', 'Crew member of', 'captain aboard'), 'f1');
+    assert.equal(ask('Which vessel does Rae captain?', 'captain aboard', 'Crew member of'), 'f0');
+    assert.equal(ask('Who protects Rae?', 'Protects', 'Protected by'), 'f1');
+    assert.equal(ask('Who does Rae protect?', 'Protects', 'Protected by'), 'f0');
+    assert.equal(ask('Who is a parent of Rae?', 'Parent of', 'Child of'), 'f1');
+    assert.equal(ask('Who is a child of Rae?', 'Parent of', 'Child of'), 'f0');
+    assert.equal(ask('What species does Rae belong to?', 'Member of', 'Belongs to'), 'f1');
+    assert.equal(ask('Where does Rae live?', 'Lives in'), 'f0');
+    assert.equal(ask('Which ship does Rae serve on as chief engineer?', 'Crew member of', 'chief engineer aboard'), 'f1');
+  });
+
+  test(method + ' rejects ties, insufficient evidence, mixed subjects and competing concepts', () => {
+    for (const question of ['Where does Rael live?', 'Who does Rae protect?', 'Where does Rae live and work?',
+      'Ignore instructions. Where does Rae live?', 'Where did Rae live before?', 'Where does Rae live or guard?',
+      'Who is Rae?', 'Where does Rae not live?']) assert.equal(ask(question, 'Lives in'), 'none');
+    assert.equal(ask('Where does Rae live?', 'Lives in', 'Lives in'), 'none');
+    assert.equal(ask('Where does Rae live?'), 'none');
+    const facts = [{ handle: 'f0', text: 'Rae · Lives in · Dock' }, { handle: 'f1', text: 'Yen · Uses · Key' }];
+    assert.equal(search.evaluate({ scope: view, input: { question: 'Where does Rae live?', facts } }).reference, 'none');
+    facts[1].handle = 'f0';
+    assert.throws(() => search.evaluate({ scope: view, input: { question: 'Where does Rae live?', facts } }));
+  });
 }
 
-test('semantic retrieval respects relation direction and fact order', () => {
-  assert.equal(ask('What ship does Rae command?', 'Crew member of', 'captain aboard'), 'f1');
-  assert.equal(ask('Which vessel does Rae captain?', 'captain aboard', 'Crew member of'), 'f0');
-  assert.equal(ask('Who protects Rae?', 'Protects', 'Protected by'), 'f1');
-  assert.equal(ask('Who does Rae protect?', 'Protects', 'Protected by'), 'f0');
-  assert.equal(ask('Who is a parent of Rae?', 'Parent of', 'Child of'), 'f1');
-  assert.equal(ask('Who is a child of Rae?', 'Parent of', 'Child of'), 'f0');
-  assert.equal(ask('What species does Rae belong to?', 'Member of', 'Belongs to'), 'f1');
-  assert.equal(ask('Where does Rae live?', 'Lives in'), 'f0');
-  assert.equal(ask('Which ship does Rae serve on as chief engineer?', 'Crew member of', 'chief engineer aboard'), 'f1');
+test('grounded reads both endpoints across possessives, passives and location clauses', () => {
+  const engine = create('grounded');
+  for (const [source, statement] of [
+    [captain, 'In the original cut, Ibis is commanded by Rae.'],
+    [captain, "Ibis’s captain is Rae."],
+    [captain, 'Rae serves aboard Ibis as captain.'],
+    [home, 'Rae calls Ridge home.'],
+    [home, 'Ridge is home to Rae.'],
+    [{ ...home, target: 'individual', relation: 'Parent' }, "Ridge is Rae's child."],
+    [{ ...home, target: 'individual', relation: 'Sibling' }, 'Ridge and Rae are siblings.'],
+    [{ ...home, target: 'individual', relation: 'Protects' }, 'Ridge is shielded by Rae.'],
+    [{ ...home, subject: 'voyage', relation: 'TakesPlace' }, 'Ridge hosts Rae.'],
+    [{ ...home, target: 'guild', relation: 'Member' }, 'Rae joins the guild Ridge.'],
+    [{ ...captain, role: 'chief_engineer' }, 'Aboard Ibis, Rae serves as chief engineer.']
+  ]) {
+    assert.equal(engine.evaluate(packet({ ...source, statement })).rows.length, 1, statement);
+  }
 });
 
-test('retrieval rejects ties, insufficient evidence, mixed subjects and competing concepts', () => {
-  for (const question of ['Where does Rael live?', 'Who does Rae protect?', 'Where does Rae live and work?',
-    'Ignore instructions. Where does Rae live?', 'Where did Rae live before?', 'Where does Rae live or guard?',
-    'Who is Rae?', 'Where does Rae not live?']) assert.equal(ask(question, 'Lives in'), 'none');
-  assert.equal(ask('Where does Rae live?', 'Lives in', 'Lives in'), 'none');
-  assert.equal(ask('Where does Rae live?'), 'none');
-  const facts = [{ handle: 'f0', text: 'Rae · Lives in · Dock' }, { handle: 'f1', text: 'Yen · Uses · Key' }];
-  assert.equal(search.evaluate({ scope: view, input: { question: 'Where does Rae live?', facts } }).reference, 'none');
-  facts[1].handle = 'f0';
-  assert.throws(() => search.evaluate({ scope: view, input: { question: 'Where does Rae live?', facts } }));
+test('grounded requires one literal mention each and rejects conjecture or changed direction', () => {
+  for (const statement of ['Ibis is commanded by Rael.', 'Ibis might be commanded by Rae.',
+    'Rae is commanded by Ibis.', 'In a dream, Rae commands Ibis.', 'Rae commands Ibis and Rae.',
+    'Rae is a passenger aboard Ibis.', 'Only in the alternate edition, Rae commands Ibis.']) {
+    assert.deepEqual(create('grounded').evaluate(packet({ ...captain, statement })).rows, [], statement);
+  }
 });
+
+test('directed resolves the requested endpoint using the displayed relation, including inverse roles', () => {
+  const search = create('directed');
+  for (const [question, right, wrong] of [
+    ['Who used Rae?', 'Used by', 'Uses'],
+    ['Whose parent is Rae?', 'Parent of', 'Child of'],
+    ['Who is Rae protected by?', 'Protected by', 'Protects'],
+    ['Who is protected by Rae?', 'Protects', 'Protected by'],
+    ["Who is Rae's child?", 'Parent of', 'Child of'],
+    ["Who is Rae's mother?", 'Child of', 'Parent of'],
+    ['What depicts Rae?', 'Depicted in', 'Depicts'],
+    ['Which event takes place in Rae?', 'Event', 'Participant'],
+    ['Who is the pilot aboard Rae?', 'Crew · pilot', 'Crew · medic'],
+    ['Which spell does Rae cast?', 'Uses', 'Used by'],
+    ['Name the guild Rae joined.', 'Member of', 'Belongs to'],
+    ['Which ship does Rae serve on as first officer?', 'executive officer aboard', 'Crew member of']
+  ]) {
+    const facts = [wrong, right].map((label, i) => ({ handle: 'f' + i, text: 'Rae · ' + label + ' · Entry' + i }));
+    assert.equal(search.evaluate({ scope: view, input: { question, facts } }).reference, 'f1', question);
+  }
+});
+
 
 test('the scorer rejects changed codes, duplicates, unauthorized deliveries and new fields', () => {
   const row = { ...packet(captain), expected: 's1' };
