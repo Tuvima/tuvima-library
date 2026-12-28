@@ -469,6 +469,18 @@ Use these boundaries when a work package spans repositories. Each row assigns on
 
 **Shared packages split by operation.** For WP17–19, Social decides which claims, identifiers and rights may be published. Services decides how to deliver permitted revisions. Library decides whether they match a local copy. For WP22, Library owns audience changes inside the household and Social owns submitted proposals. The managed client belongs to workstream 3 even though its code lives in Library.
 
+#### Local World Builder handoff for assisted features
+
+**Assigned to Library workstream 1. AI stays off.** The [offline comparison is closed](world-c2-evaluation.md#cpu-cross-encoders). This handoff covers rights and playback integration only. It does not authorize inference, a pilot or another model experiment. Continue to support manual corrections, credit lookup, bookmarks and guide selection independently.
+
+| Owner and task | Evidence to return to [Library release](world-release-rehearsal.md#release-handoff) |
+|---|---|
+| World Builder editor and source rights · private drafting | Bind the exact work, edition, continuity, asset hash, source revision and permitted paragraph or cue. Prove display, retention and destination rights, confirmed progress and alignment. Exercise `BindPassage` → `SelectPassage` with a signed-in owner. A changed edition, withdrawn passage or lost right must cancel the pending operation and leave prior edits intact. |
+| World Builder guide and Companion · reference selection | Use `PublishGuide` → `Attach` independently. Project only reviewed, visible, shareable facts with live citations for the current profile, device, guide, session and playback position. Verify a different profile cannot see the answer. Withdraw the guide or citation during a pending question and reject the late reply. |
+| Playback and client QA · both paths | Record signed-in results for pause, seek, rewind, mismatched cuts, device handoff, disconnect, reconnect and revocation. Check Strict, Balanced and Unrestricted with Lens, Beacon and bookmark callers. A one-off reveal must never enter a question. Preserve manual guide choice and drop stale recommendations without moving playback. |
+
+Use the [server handoff](../../src/MediaEngine.Application/Enrichment/WorldDrafts/WorldBuilderHandoff.cs) and [synthetic contract tests](../../tests/MediaEngine.Api.Tests/WorldRuntimeHostTests.cs) as the starting point. A private or imported guide, kept scene link, adaptation classifier, reviewed Social contribution or Tuvima+ download grants neither permission. Return separate redacted results for each path with the build, client, scope changes, observed cancellations and any failures. Keep the [release checklist](world-delivery.md#release-checklist) open until the release operator verifies the evidence.
+
 #### Contract ownership at the boundaries
 
 1. **Private to public (1 → 2).** Library owns the explicit submission preview and local receipt secret. Send only confirmed, rights-cleared public references, placement, attribution and original description. Exclude private notes, local IDs, history, transcripts and paths. Social validates both clients identically, deduplicates retries, resolves scoped identities and issues a receipt for status, correction or withdrawal independent of subscription. A local save or share never submits.
