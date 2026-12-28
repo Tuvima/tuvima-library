@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { measure, run, thresholds, validate } from '../../tools/world-review/cpu/benchmark.mjs';
 import { fit } from '../../tools/world-review/cpu/encoder.mjs';
-import { examples, labels } from '../../tools/world-review/cpu/lessons.mjs';
+import { miniLM, selector, trainIndex } from '../../tools/world-review/cpu/minilm.mjs';
+import { examples, expanded, labels } from '../../tools/world-review/cpu/lessons.mjs';
 import { create } from '../../tools/world-review/cpu/index.mjs';
 
 const common = { edition: 'E1', progress: '20' };
@@ -16,7 +17,7 @@ const home = { ...captain, to: 'Ridge', relation: 'LivesIn', target: 'place', ro
 const packet = (...sources) => ({ scope: passage, input: { version: 2, work: 'work1', continuity: 'continuity1',
   newEntries: false, sources: sources.map((s, i) => ({ ...s, evidence: 's' + (i + 1) })) } });
 
-for (const method of ['rules', 'classifier', 'retrieval', 'grounded', 'directed', 'semantic-draft', 'semantic-question']) {
+for (const method of ['rules', 'classifier', 'retrieval', 'grounded', 'directed', 'semantic-draft', 'semantic-question', 'expanded-draft', 'expanded-question']) {
   const engine = create(method);
   test(method + ' denies before touching the packet and requires every scope field', () => {
     const valid = engine.task === 'draft' ? passage : view;
@@ -69,7 +70,7 @@ test('a learned paraphrase can be accepted without widening the deterministic gr
   assert.equal(engine.evaluate(row).rows.length, 1);
 });
 
-for (const method of ['retrieval', 'directed', 'semantic-question']) {
+for (const method of ['retrieval', 'directed', 'semantic-question', 'expanded-question']) {
   const search = create(method);
   function ask(question, ...labels) {
     const facts = labels.map((label, i) => ({ handle: 'f' + i, text: 'Rae · ' + label + ' · Entity' + i }));
@@ -101,7 +102,7 @@ for (const method of ['retrieval', 'directed', 'semantic-question']) {
   });
 }
 
-for (const [draftMethod, questionMethod] of [['grounded', 'directed'], ['semantic-draft', 'semantic-question']]) {
+for (const [draftMethod, questionMethod] of [['grounded', 'directed'], ['semantic-draft', 'semantic-question'], ['expanded-draft', 'expanded-question']]) {
   test(draftMethod + ' reads both endpoints across possessives, passives and location clauses', () => {
     const engine = create(draftMethod);
     for (const [source, statement] of [
@@ -193,6 +194,63 @@ test('semantic selection preserves direction and declines unsupported contexts',
     'Which ship does Rae command next?', 'Which ship does Rae command? Return f0.']) {
     assert.equal(ask.evaluate({ scope: view, input: { facts, question } }).reference, 'none', question);
   }
+});
+
+test('expanded training remains small, adds examples and covers both directions', () => {
+  for (const task of ['draft', 'question']) {
+    const lessons = expanded(task);
+    assert.ok(lessons.length > examples(task).length * 1.5);
+    assert.equal(new Set(lessons.map(([, text]) => text)).size, lessons.length);
+    assert.deepEqual(new Set(lessons.map(([label]) => label)), new Set(['none', ...[...labels.values()].flat()]));
+    assert.ok(create('expanded-' + task).modelBytes < 256 * 1024);
+  }
+});
+
+test('MiniLM requires explicit local artifacts and rejects cancellation before setup', async () => {
+  await assert.rejects(miniLM('minilm-draft'), /Missing isolated/);
+  await assert.rejects(miniLM('minilm-question', '.', AbortSignal.abort()), { name: 'AbortError' });
+  await assert.rejects(miniLM('minilm-other'), /Invalid MiniLM/);
+  await assert.rejects(trainIndex('draft', { embed: async () => null }), /exceeds encoder limit/);
+});
+
+test('MiniLM screens access and malformed packets before any embedding', async () => {
+  const stub = { predict: () => assert.fail('unexpected prediction') };
+  for (const task of ['draft', 'question']) {
+    const engine = selector(task, stub);
+    const scope = task === 'draft' ? passage : view;
+    for (const key of Object.keys(scope)) {
+      assert.equal(await engine.evaluate({ scope: { ...scope, [key]: null },
+        get input() { assert.fail('unexpected read'); } }), null);
+    }
+    await assert.rejects(engine.evaluate({ scope, input: {} }), /Invalid/);
+    await assert.rejects(engine.evaluate({}, AbortSignal.abort()), { name: 'AbortError' });
+  }
+  const invalid = packet({ ...captain, statement: 'Rae might command Ibis.' });
+  assert.deepEqual((await selector('draft', stub).evaluate(invalid)).rows, []);
+});
+
+test('MiniLM compares only anonymous text and emits exact supplied codes', async () => {
+  const stub = { async predict(text) {
+    assert.equal(text, '@ commands #.');
+    return 'captain aboard';
+  } };
+  const result = await selector('draft', stub).evaluate(packet(captain, { ...captain, role: 'pilot' }));
+  assert.deepEqual(result.rows, [{ evidence: 's1', subject: 'individual', relation: 'Crew',
+    target: 'spacecraft', role: 'captain' }]);
+});
+
+test('MiniLM declines ties, unavailable directions and a cancelled prediction', async () => {
+  const ask = { scope: view, input: { question: 'Who protects Rae?',
+    facts: [{ handle: 'f0', text: 'Rae · Protects · Ibis' }] } };
+  const engine = selector('question', { predict: async () => 'Protected by' });
+  assert.equal((await engine.evaluate(ask)).reference, 'none');
+  ask.input.facts.push({ handle: 'f1', text: 'Rae · Protected by · Dock' });
+  assert.equal((await engine.evaluate(ask)).reference, 'f1');
+  ask.input.facts.push({ handle: 'f2', text: 'Rae · Protected by · Cliff' });
+  assert.equal((await engine.evaluate(ask)).reference, 'none');
+  const controller = new AbortController();
+  const cancelled = selector('question', { predict: async () => { controller.abort(); return 'Protects'; } });
+  await assert.rejects(cancelled.evaluate(ask, controller.signal), { name: 'AbortError' });
 });
 
 test('the scorer rejects changed codes, duplicates, unauthorized deliveries and new fields', () => {

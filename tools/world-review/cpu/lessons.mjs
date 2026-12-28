@@ -1,3 +1,5 @@
+import { additions } from './extra-lessons.mjs';
+
 // Development material only. @ is the focus, # is the other endpoint.
 // Columns: ontology ID, visible labels, statements in either direction,
 // then questions asking for the other endpoint from either side.
@@ -97,6 +99,15 @@ for (const role of ['crew', 'captain', 'pilot', 'chief engineer', 'engineer', 'm
 }
 
 export const labels = new Map(lessons.map(([id, out, back]) => [id, [out, back]]));
+
+export function expanded(task) {
+  const unique = new Map();
+  for (const [label, text] of [...examples(task), ...additions(task)]) {
+    if (unique.has(text) && unique.get(text) !== label) throw new Error('Conflicting training labels');
+    unique.set(text, label);
+  }
+  return [...unique].map(([text, label]) => [label, text]);
+}
 
 export function examples(task) {
   const pairs = [];

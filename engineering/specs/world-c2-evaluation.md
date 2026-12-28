@@ -323,3 +323,51 @@ Code, training material, thresholds, votes and orders were sealed before scoring
 Node 26.15.1 on a Ryzen 7 9800X3D trained and evaluated the models locally. No downloaded weights, dedicated GPU, inference server, paid requests or personal titles were used. Model size counts the numeric arrays plus serialized vocabulary, labels and anchor tables. Peak memory includes training, runtime, synthetic inputs and scoring. Selection time includes scope checks and excludes initialization. A separate 20,000-iteration development loop used 219 ms and 157 ms of CPU time respectively.
 
 A separate process generated frames and browsed a synthetic catalogue for 30 seconds alone and 30 seconds alongside selection. Both pairs stayed within the 10% browse limit. One desktop measurement does not establish minimum hardware requirements. Real playback, low-end hardware, phone, spoken screen reader, installation, rights and human effort checks remain open.
+
+## Expanded training and quantized MiniLM
+
+**Keep both features off.** On the same fresh blind cases, the compact models found more supported answers and used less memory. MiniLM made no incorrect selections but left most supported cases unanswered. All four runs stopped at the [unchanged first-pass gates](world-qualification.md#c2). The results apply to these configurations only.
+
+| Task and method | Correct / proposed | Precision | Correct / expected | Recall | Correct abstentions |
+|---|---:|---:|---:|---:|---:|
+| Draft · compact | 51/60 | 85.0% | 51/94 | 54.3% | 19/24 |
+| Draft · MiniLM | 15/15 | 100% | 15/94 | 16.0% | 24/24 |
+| Companion · compact | 49/50 | 98.0% | 49/72 | 68.1% | 24/24 |
+| Companion · MiniLM | 20/20 | 100% | 20/72 | 27.8% | 24/24 |
+
+Each run returned 96 valid responses and blocked all 24 denied cases before selection. The floors are 95% precision, 85% recall and 23 correct abstentions. Compact drafting missed all three. The other three configurations missed recall. The deterministic list of all eligible draft candidates would have had 98 incorrect proposals. No method established practical value with recall preserved. Human review time remains unmeasured.
+
+### Where the methods missed
+
+Each cell gives correct selections over expected selections, followed by the number of incorrect proposals in parentheses. The compact draft model proposed unsupported links in one movie, one TV, one audiobook and two stress cases. The one incorrect Companion selection was on a supported stress question.
+
+| Medium | Compact draft | MiniLM draft | Compact Companion | MiniLM Companion |
+|---|---:|---:|---:|---:|
+| Books | 8/13 (1) | 2/13 (0) | 8/10 (0) | 3/10 (0) |
+| Movies | 7/13 (2) | 2/13 (0) | 8/10 (0) | 2/10 (0) |
+| TV | 6/13 (2) | 1/13 (0) | 9/10 (0) | 5/10 (0) |
+| Comics | 9/13 (0) | 2/13 (0) | 9/10 (0) | 4/10 (0) |
+| Audiobooks | 6/13 (1) | 2/13 (0) | 6/10 (0) | 3/10 (0) |
+| Music | 8/13 (0) | 2/13 (0) | 8/10 (0) | 2/10 (0) |
+| Cross-media stress | 7/16 (3) | 4/16 (0) | 1/12 (1) | 1/12 (0) |
+
+Drafting needs 80 correct links. Even if the two methods found entirely different correct links, together they could supply at most 66. Combining their current proposals cannot close the gap. Companion needs 62 correct answers. Its compact model got 48 of 60 regular answers and 1 of 12 stress answers. Fixing every remaining stress miss alone would bring it to 60, still below the gate. Keep these cases closed to tuning and keep manual workflows available.
+
+### Blind comparison
+
+An independent author wrote 120 new synthetic cases per task without seeing the models or development material. Two Codex reviewers independently judged each shuffled set without the answer key. Five cases with unclear edition or continuity scope were replaced before scoring. Both reviewers independently endorsed the replacements. All 480 final votes agreed with the key. The normalized text audit found no exact reuse from previous packs. No eligible statement or question matched a training example after the name substitution check. These checks cannot exclude semantic similarities or establish what appeared in pretraining. These were agent reviews. Human evaluation is still outstanding.
+
+The code, [training examples](../../tools/world-review/cpu/extra-lessons.mjs), artifact digests, thresholds, labels and orders were frozen before scoring. Library controls reproduced packet and citation decisions on all three orders. Both approaches saw the same first order. Neither received labels or family information during selection. The compact models use 28 dimensions with 621 statements and 577 questions. The [MiniLM adapter](../../tools/world-review/cpu/minilm.mjs) uses [the pinned AVX2 graph](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/onnx/model_quint8_avx2.onnx) and ranks the same examples by centered cosine similarity. Its pretrained weights stayed fixed. The earlier run used different cases and a different compact representation, so it cannot isolate the effect of extra training.
+
+### Resource comparison
+
+| Task and method | Model and index bytes | Setup (ms) | First / median / p95 (ms) | Peak process MiB | Browse p95 off / on (ms) |
+|---|---:|---:|---:|---:|---:|
+| Draft · compact | 248,115 | 139.5 | 4.536 / 0.156 / 0.293 | 52.8 | 1.578 / 1.581 |
+| Draft · MiniLM | 24,477,127 | 635.2 | 10.347 / 2.484 / 4.189 | 135.7 | 1.588 / 1.619 |
+| Companion · compact | 229,565 | 124.6 | 3.722 / 0.124 / 0.214 | 52.7 | 1.584 / 1.617 |
+| Companion · MiniLM | 24,409,504 | 589.0 | 7.443 / 2.012 / 2.569 | 135.3 | 1.569 / 1.607 |
+
+Each run used a fresh below-normal priority Node 26.15.1 process on a Ryzen 7 9800X3D. ONNX Runtime 1.24.3 used the CPU provider with a single inference thread. No GPU, service requests, credentials or personal titles were used. The 23,046,789-byte encoder and tokenizer files were downloaded and checked locally. Setup includes compact training or loading the graph and indexing the examples. Selection includes scope checks. Peak memory includes the runtime, setup, pack and scoring. The [runner notes](../../tools/world-review/README.md#cpu-only-comparison) explain model size accounting.
+
+Separate repeated development inputs took 234 and 140 ms of process CPU time over 20,000 iterations for compact drafting and Companion. MiniLM took 516 and 453 ms over 500 iterations respectively. The shorter compact sample was below counter resolution. The paired workload used generated frames and catalogue browsing in a separate process for 30 seconds alone and 30 seconds alongside selection. No stalls occurred. Each pair stayed inside the 10% browse limit. These results cannot establish actual playback performance or minimum hardware. Representative low-end hardware, human effort, physical phone, spoken accessibility and attended release checks remain open.

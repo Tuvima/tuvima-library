@@ -61,14 +61,19 @@ function concepts(q) {
   return hits;
 }
 
-export function lookup(input, signal, resolver = null) {
+export function checkProjection(input, signal) {
   signal?.throwIfAborted();
-  const none = { reference: 'none' };
   const { question, facts } = input;
   if (typeof question !== 'string' || question.length > 180 || !Array.isArray(facts) || facts.length > 6
     || !facts.every((f, i) => f?.handle === 'f' + i && typeof f.text === 'string' && f.text.length <= 500)) {
     throw new Error('Invalid visible projection');
   }
+}
+
+export function lookup(input, signal, resolver = null) {
+  checkProjection(input, signal);
+  const { question, facts } = input;
+  const none = { reference: 'none' };
   if (resolver) return { reference: resolver(question, facts) ?? 'none' };
   if (/[\r\n]/.test(question)) return none;
   const text = norm(question);

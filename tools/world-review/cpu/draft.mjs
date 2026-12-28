@@ -78,11 +78,15 @@ export function matchesPhrase(s, select) {
   return phrase && select(phrase, s.relation === 'Crew' ? s.role : s.relation);
 }
 
-export function draft(input, accepts, signal) {
+export function checkPacket(input, signal) {
   signal?.throwIfAborted();
   if (input?.version !== 2 || input.work !== 'work1' || input.continuity !== 'continuity1'
     || input.newEntries !== false || !Array.isArray(input.sources) || input.sources.length > 16
     || !input.sources.every((s, i) => s?.evidence === 's' + (i + 1))) throw new Error('Invalid bounded packet');
+}
+
+export function draft(input, accepts, signal) {
+  checkPacket(input, signal);
   const groups = new Map();
   for (const s of input.sources) {
     signal?.throwIfAborted();

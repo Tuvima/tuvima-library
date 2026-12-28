@@ -7,7 +7,7 @@ const known = new Set([...labels.values()].flat());
 const ambiguous = /\b(only|hypothetical|proposed|wish|wishes|hoped|rumou?red|speculat\w*|falsely|mistaken\w*|believes?|pretend\w*|doubt\w*|disputed|dream\w*|wrong|discarded|earlier|sequel|prequel|draft|lied|denial|forbidden|another|previously|formerly|before|after|next|last|rather|unless|uncertain|instead|claims?|refused|failed|tried|alleged|according|imagined|consider\w*|wants?|asks?|plans?)\b/;
 const blocked = s => unsafe.test(s.replace(/[@#]/g, ' ')) || ambiguous.test(s);
 
-export function accepts(model, s) {
+export function statement(s) {
   if (!compatible(s) || typeof s.statement !== 'string' || s.statement.length > 500
     || /[\r\n?!@#]/.test(s.statement)) return false;
   const crew = s.relation === 'Crew';
@@ -23,14 +23,26 @@ export function accepts(model, s) {
   // never the data in the response, when the target appears first.
   const reversed = text.indexOf('#') < text.indexOf('@');
   const input = reversed ? text.replace(/[@#]/g, token => token === '@' ? '#' : '@') : text;
-  return model.predict(input) === pair[Number(reversed)];
+  return { input, label: pair[Number(reversed)] };
 }
 
-export function choose(model, question, facts) {
+export function accepts(model, s) {
+  const row = statement(s);
+  return !!row && model.predict(row.input) === row.label;
+}
+
+export function query(question, facts) {
   if (!facts.length || /[\r\n@#]/.test(question)) return;
   const focus = facts[0].text.split(' · ')[0];
   const text = bind(clean(question).replace(/\?$/, ''), focus, '@');
   if (!text || blocked(text) || /\b(and|why|when|how|except|else|besides|pretend|many|age|colou?r|year|date|first(?! officer)|second(?! in command))\b/.test(text)) return;
+  return text;
+}
+
+export function choose(model, question, facts) {
+  const text = query(question, facts);
+  if (!text) return;
+  const focus = facts[0].text.split(' · ')[0];
   const prediction = model.predict(text);
   let handle;
   for (const fact of facts) {
