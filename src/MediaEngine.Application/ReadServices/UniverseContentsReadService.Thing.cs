@@ -21,6 +21,17 @@ public sealed partial class UniverseContentsReadService
     // that holds the link ("Member of") and the other way from the thing it points to ("Members").
     private static readonly IReadOnlyList<(string Type, string OutKey, string OutLabel, string InKey, string InLabel)> ConnectionGroups =
     [
+        (RelationshipType.Father, "father", "Father", "children", "Children"),
+        (RelationshipType.Mother, "mother", "Mother", "children", "Children"),
+        (RelationshipType.Child, "children", "Children", "parents", "Parents"),
+        (RelationshipType.Sibling, "siblings", "Siblings", "siblings", "Siblings"),
+        (RelationshipType.Spouse, "spouses", "Spouses", "spouses", "Spouses"),
+        (RelationshipType.Partner, "partners", "Partners", "partners", "Partners"),
+        (RelationshipType.Enemy, "enemies", "Enemies", "enemies", "Enemies"),
+        (RelationshipType.StudentOf, "teachers", "Teachers", "students", "Students"),
+        (RelationshipType.SignificantPerson, "associated", "Associated with", "associated", "Associated with"),
+        (RelationshipType.Affiliation, "affiliations", "Affiliations", "affiliates", "Affiliates"),
+        (RelationshipType.Conflict, "conflicts", "Conflicts", "participants", "Participants"),
         (RelationshipType.MemberOf, "member_of", "Member of", "members", "Members"),
         (RelationshipType.Allegiance, "allegiance", "Allegiance", "sworn", "Sworn to this"),
         (RelationshipType.ParentOrganization, "part_of", "Part of", "parts", "Parts"),
@@ -102,7 +113,7 @@ public sealed partial class UniverseContentsReadService
             DescriptionSource = source,
             Aliases = detailsHidden ? [] : userLinks?.Aliases ?? [],
             DetailsHidden = detailsHidden,
-            AppearsIn = detailsHidden ? [] : BuildAppearsIn(classified.VisibleLinks[entity.Id], classified.View.Story),
+            AppearsIn = detailsHidden ? [] : BuildAppearsIn(classified.View.Counted(classified.VisibleLinks[entity.Id].ToList()), classified.View.Story),
             Related = related
                 .Select(group => new UniverseThingRelatedGroupDto
                 {
@@ -155,26 +166,33 @@ public sealed partial class UniverseContentsReadService
             groups.Add(new RelatedGroup(key, label, distinct));
         }
 
-        FictionalEntity? Resolve(string qid) =>
-            qidToId.TryGetValue(qid, out var id) && shownById.TryGetValue(id, out var item) ? item.Entity : null;
+        FictionalEntity? Resolve(string qid, bool geography) =>
+            qidToId.TryGetValue(qid, out var id) && shownById.TryGetValue(id, out var item)
+            && (geography || !item.NoPlotDetails) ? item.Entity : null;
 
         // Links the Library already holds from Wikidata and Fandom Lore (a hand-added thing has no Wikidata ID, so none).
         if (!entity.AddedByUser)
         {
-            var edges = await relationships.GetByEntityAsync(entity.WikidataQid, ct).ConfigureAwait(false);
+            var facts = await relationships.GetByEntityAsync(entity.WikidataQid, ct).ConfigureAwait(false);
+            var edges = facts.Where(edge =>
+                (string.IsNullOrEmpty(edge.ContextWorkQid) || classified.View.Story.VisibleQids.Contains(edge.ContextWorkQid))
+                && (classified.View.Level == SpoilerLevel.Everything ||
+                    !edge.Qualifiers.Any(q => q.QualifierType == GraphQualifierType.SpoilerForWork))).ToList();
             foreach (var (type, outKey, outLabel, inKey, inLabel) in ConnectionGroups)
             {
+                var geography = type is RelationshipType.Residence or RelationshipType.LocatedIn;
+                if (shownById[entity.Id].NoPlotDetails && !geography) continue;
                 var outgoing = edges
                     .Where(edge => edge.RelationshipTypeValue == type
                         && string.Equals(edge.SubjectQid, entity.WikidataQid, StringComparison.OrdinalIgnoreCase))
-                    .Select(edge => Resolve(edge.ObjectQid))
+                    .Select(edge => Resolve(edge.ObjectQid, geography))
                     .OfType<FictionalEntity>();
                 Add(outKey, outLabel, outgoing);
 
                 var incoming = edges
                     .Where(edge => edge.RelationshipTypeValue == type
                         && string.Equals(edge.ObjectQid, entity.WikidataQid, StringComparison.OrdinalIgnoreCase))
-                    .Select(edge => Resolve(edge.SubjectQid))
+                    .Select(edge => Resolve(edge.SubjectQid, geography))
                     .OfType<FictionalEntity>();
                 Add(inKey, inLabel, incoming);
             }

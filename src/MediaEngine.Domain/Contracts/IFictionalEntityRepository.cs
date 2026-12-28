@@ -96,6 +96,9 @@ public interface IFictionalEntityRepository
     /// <summary>Create a new fictional entity record.</summary>
     Task CreateAsync(FictionalEntity entity, CancellationToken ct = default);
 
+    /// <summary>Fill an unresolved provider name without marking the node enriched or replacing edits.</summary>
+    Task FillMissingLabelAsync(Guid entityId, string label, CancellationToken ct = default);
+
     /// <summary>
     /// Update enrichment data (description, image, enriched timestamp) after
     /// a successful SPARQL deep-hydration query.

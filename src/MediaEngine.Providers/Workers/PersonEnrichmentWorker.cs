@@ -1048,6 +1048,11 @@ public sealed class PersonEnrichmentWorker
 
                     await _fictionalEntityRepo.CreateAsync(fictionalEntity, ct).ConfigureAwait(false);
                 }
+                else if (FictionalEntity.ReadableLabel(fictionalEntity.Label) is null &&
+                         ResolveCharacterLabel(characterValue) is { Length: > 0 } name)
+                {
+                    await _fictionalEntityRepo.FillMissingLabelAsync(fictionalEntity.Id, name, ct).ConfigureAwait(false);
+                }
 
                 await _fictionalEntityRepo.LinkToWorkAsync(new FictionalEntityWorkLink(
                     fictionalEntity.Id,
@@ -1131,11 +1136,12 @@ public sealed class PersonEnrichmentWorker
     }
 
     private static string ResolveCharacterLabel(WikidataValue value)
-        => StringHelpers.FirstNonBlank(value.EntityLabel, value.RawValue, value.EntityId)?.Trim() ?? "Character";
+        => FictionalEntity.ReadableLabel(value.EntityLabel) ?? FictionalEntity.ReadableLabel(value.RawValue) ?? string.Empty;
 
     private async Task EnqueueCharacterHarvestIfNeededAsync(FictionalEntity entity, CancellationToken ct)
     {
-        if (entity.EnrichedAt is not null || string.IsNullOrWhiteSpace(entity.WikidataQid))
+        if ((entity.EnrichedAt is not null && FictionalEntity.ReadableLabel(entity.Label) is not null)
+            || string.IsNullOrWhiteSpace(entity.WikidataQid))
         {
             return;
         }

@@ -162,7 +162,8 @@ public sealed partial class UniverseContentsReadService(
         var hiddenCount = 0;
         foreach (var entity in all)
         {
-            if (userLinks.TryGetValue(entity.Id, out var mine) && mine.IsHidden)
+            if (FictionalEntity.ReadableLabel(entity.Label) is null ||
+                (userLinks.TryGetValue(entity.Id, out var mine) && mine.IsHidden))
             {
                 continue;
             }

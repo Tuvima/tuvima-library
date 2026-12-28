@@ -5,6 +5,7 @@ using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage.Display;
@@ -52,8 +53,9 @@ public sealed class UniversePageReadService(
         var detail = WithPageTotals(build.Detail, standalone);
         var memberIds = detail.Shelves.Select(shelf => shelf.CollectionId).ToHashSet();
         var visibleWorkIds = allRows
-            .Where(row => row.CollectionId is { } id && (memberIds.Contains(id) || id == build.UniverseId))
+            .Where(row => row.CollectionId is { } id && memberIds.Contains(id))
             .Select(row => row.WorkId)
+            .Concat(build.StandaloneRows.Select(row => row.WorkId))
             .Distinct()
             .ToList();
         var visibleWorkQids = await universes.LoadVisibleWorkQidsAsync(ct).ConfigureAwait(false);
@@ -132,6 +134,8 @@ public sealed class UniversePageReadService(
             Qid = detail.Qid,
             Name = detail.Name,
             Description = detail.Description,
+            CoverUrl = detail.CoverUrl,
+            BackgroundUrl = detail.BackgroundUrl,
             GroupType = detail.GroupType,
             ItemCount = detail.ItemCount + (standalone?.Total ?? 0),
             SeriesCount = detail.SeriesCount,
@@ -149,9 +153,11 @@ public sealed class UniversePageReadService(
         var progress = await enrichment.GetProgressAsync(workIds, ct).ConfigureAwait(false);
         var state = progress.WorkCount > 0 && progress.EnrichedWorkCount >= progress.WorkCount
             ? UniverseEnrichmentStateDto.Ready
-            : progress.ActiveWorkCount > 0 || progress.EnrichedWorkCount > 0
+            : progress.ActiveWorkCount > 0
                 ? UniverseEnrichmentStateDto.Running
-                : UniverseEnrichmentStateDto.NotStarted;
+                : progress.EnrichedWorkCount > 0
+                    ? UniverseEnrichmentStateDto.Partial
+                    : UniverseEnrichmentStateDto.NotStarted;
         return new UniverseEnrichmentStateDto
         {
             State = state,
@@ -172,6 +178,16 @@ public sealed class UniversePageReadService(
         {
             var manifest = await manifests.GetViewByCollectionIdAsync(shelf.CollectionId, ct).ConfigureAwait(false);
             if (manifest is null)
+            {
+                continue;
+            }
+
+            // An owned volume and its component books can have overlapping numbering.
+            // Without a unique run, the component count cannot establish missing purchases.
+            if (manifest.Items.Any(item => item.IsCollection && !IsMissing(item)
+                    && item.ParsedOrdinal.HasValue && manifest.Items.Any(part =>
+                        !part.IsCollection && part.ParsedOrdinal == item.ParsedOrdinal
+                        && part.MembershipScope == SeriesMembershipScopeNames.MainSequence)))
             {
                 continue;
             }
@@ -225,7 +241,7 @@ public sealed class UniversePageReadService(
             {
                 items.Add(new UniverseMissingItemDto
                 {
-                    Label = string.IsNullOrWhiteSpace(item.ItemLabel) ? item.ItemQid : item.ItemLabel!,
+                    Label = FictionalEntity.ReadableLabel(item.ItemLabel) ?? "Missing title",
                     RawOrdinal = item.RawOrdinal,
                     ParsedOrdinal = item.ParsedOrdinal,
                     ItemQid = item.ItemQid,

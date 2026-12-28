@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Tuvima.Wikidata.Graph;
 
@@ -103,7 +104,8 @@ public sealed class UniverseGraphQueryService : IUniverseGraphQueryService
 
     private async Task<EntityGraph> BuildGraphFromSqliteAsync(string universeQid, CancellationToken ct)
     {
-        var entities = await _entityRepo.GetByUniverseAsync(universeQid, ct).ConfigureAwait(false);
+        var entities = (await _entityRepo.GetByUniverseAsync(universeQid, ct).ConfigureAwait(false))
+            .Where(entity => FictionalEntity.ReadableLabel(entity.Label) is not null).ToList();
         var entityQids = entities.Select(e => e.WikidataQid).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var nodes = new List<GraphNode>();

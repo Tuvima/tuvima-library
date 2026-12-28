@@ -53,6 +53,7 @@
 
 .universe-contents__tile,
 .universe-contents__stop {
+    position: relative;
     display: flex;
     flex: 0 0 auto;
     flex-direction: column;
@@ -80,10 +81,34 @@
     background: var(--tl-bg-surface-raised);
 }
 
+.universe-contents__tile--scene .universe-contents__picture {
+    aspect-ratio: 16 / 9;
+}
+
+.universe-contents__rail--names .universe-contents__picture {
+    display: none;
+}
+
+.universe-contents__rail--names .universe-contents__tile {
+    width: auto;
+    max-width: 14rem;
+    padding: 0.75rem;
+    background: var(--tl-bg-surface-raised);
+    border-radius: var(--tl-radius-md, 0.5rem);
+}
+
 .universe-contents__picture img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
+}
+
+.universe-contents__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
 }
 
 /* A logo tile keeps the whole logo in view, on a quiet surface, instead of cropping it to a square. */

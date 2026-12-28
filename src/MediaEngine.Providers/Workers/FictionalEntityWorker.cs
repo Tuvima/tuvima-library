@@ -54,12 +54,24 @@ public sealed class FictionalEntityWorker
             return;
         }
 
-        var canonicalEntityId = await ResolveCanonicalEntityIdAsync(entityId, ct);
+        var lineage = await _workRepo.GetLineageByAssetAsync(entityId, ct);
+        // A series cast is not an appearance in each child. Read the individual title's
+        // claims, even when its shelf supplies the narrative root.
+        var canonicalEntityId = lineage?.MediaType == MediaEngine.Domain.Enums.MediaType.TV
+            ? lineage.TargetForParentScope : lineage?.WorkId ?? entityId;
         var canonicals = await _canonicalRepo.GetByEntityAsync(canonicalEntityId, ct);
+        if (lineage is not null && canonicalEntityId != lineage.WorkId)
+        {
+            var showQid = canonicals.FirstOrDefault(c => c.Key == "wikidata_qid")?.Value;
+            if (string.IsNullOrWhiteSpace(showQid)) return;
+            workQid = showQid;
+        }
         var canonicalArrays = await _canonicalArrayRepo.GetAllByEntityAsync(canonicalEntityId, ct);
 
         // 1. Resolve narrative root
         var narrativeRoot = await _narrativeRootResolver.ResolveAsync(canonicalEntityId, ct);
+        if (narrativeRoot is null && lineage is not null && lineage.RootParentWorkId != canonicalEntityId)
+            narrativeRoot = await _narrativeRootResolver.ResolveAsync(lineage.RootParentWorkId, ct);
 
         if (narrativeRoot is null)
         {
@@ -92,12 +104,6 @@ public sealed class FictionalEntityWorker
             workQid, workLabel,
             narrativeRoot.Qid, narrativeRoot.Label,
             entityRefs, ct);
-    }
-
-    private async Task<Guid> ResolveCanonicalEntityIdAsync(Guid entityId, CancellationToken ct)
-    {
-        var lineage = await _workRepo.GetLineageByAssetAsync(entityId, ct);
-        return lineage?.TargetForParentScope ?? entityId;
     }
 
     /// <summary>
@@ -145,7 +151,7 @@ public sealed class FictionalEntityWorker
             var labelParts = canonicals
                 .FirstOrDefault(c => string.Equals(c.Key, labelKey, StringComparison.OrdinalIgnoreCase))
                 ?.Value
-                ?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+                ?.Split(';', StringSplitOptions.TrimEntries) ?? [];
 
             for (var i = 0; i < qidParts.Length; i++)
             {
@@ -160,7 +166,7 @@ public sealed class FictionalEntityWorker
 
                 var label = segments.Length > 1 && !string.IsNullOrWhiteSpace(segments[1])
                     ? segments[1].Trim()
-                    : (i < labelParts.Length ? labelParts[i].Trim() : null) ?? qid;
+                    : labelParts.Length == qidParts.Length ? labelParts[i] : string.Empty;
 
                 refs.Add(new FictionalEntityReference(qid, label, entitySubType));
             }

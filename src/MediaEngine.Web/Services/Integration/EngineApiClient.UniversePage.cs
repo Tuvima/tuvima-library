@@ -67,6 +67,8 @@ public sealed partial class EngineApiClient
             Qid = page.Detail.Qid,
             Name = page.Detail.Name,
             Description = page.Detail.Description,
+            CoverUrl = NormalizeOptionalUrl(page.Detail.CoverUrl),
+            BackgroundUrl = NormalizeOptionalUrl(page.Detail.BackgroundUrl),
             GroupType = page.Detail.GroupType,
             ItemCount = page.Detail.ItemCount,
             SeriesCount = page.Detail.SeriesCount,
@@ -86,6 +88,7 @@ public sealed partial class EngineApiClient
         {
             Characters = page.Connections.Characters,
             CharacterCount = page.Connections.CharacterCount,
+            HiddenCharacterCount = page.Connections.HiddenCharacterCount,
             Cast = page.Connections.Cast.Select(row => new UniverseSourcedCastMemberDto
             {
                 Member = new UniverseClientCastMemberDto

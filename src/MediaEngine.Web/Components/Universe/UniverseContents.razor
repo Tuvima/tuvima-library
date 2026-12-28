@@ -27,7 +27,11 @@ else
                     <h2 class="universe-contents__title" id="@SectionId(section)">@section.Label</h2>
                     <span class="universe-contents__count">@section.Count</span>
                 </header>
-                <ul class="universe-contents__rail" aria-label="@section.Label">
+                @if (section.Tiles.Any(tile => tile.NoPlotDetails))
+                {
+                    <p class="universe-contents__note">@L["UniverseContents_SpoilerNote"]</p>
+                }
+                <ul class="universe-contents__rail @(section.Tiles.All(t => string.IsNullOrWhiteSpace(PictureFor(section, t))) ? "universe-contents__rail--names" : null)" aria-label="@section.Label">
                     @foreach (var tile in section.Tiles)
                     {
                         <li class="universe-contents__tile @TileClass(section, tile)" @key="tile.Id">
@@ -35,7 +39,7 @@ else
                                 <span class="universe-contents__picture" aria-hidden="true">
                                     @if (PictureFor(section, tile) is { } url)
                                     {
-                                        <img src="@MediaTileArtworkUrl.ForDrawnSize(url, 136)" alt="" loading="lazy" decoding="async" />
+                                        <img src="@MediaTileArtworkUrl.ForDrawnSize(url, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(url, 136)" sizes="8.5rem" alt="" loading="lazy" decoding="async" />
                                     }
                                     else
                                     {
@@ -45,7 +49,7 @@ else
                                 <span class="universe-contents__name">@tile.Label</span>
                                 @if (tile.NoPlotDetails)
                                 {
-                                    <span class="universe-contents__note">@L["UniverseContents_NoPlotDetails"]</span>
+                                    <span class="universe-contents__sr">@L["UniverseContents_NoPlotDetails"]</span>
                                 }
                                 else if (tile.AddedByUser)
                                 {
@@ -89,7 +93,7 @@ else
                                 <span class="universe-contents__picture universe-contents__picture--stop" aria-hidden="true">
                                     @if (stop.PictureUrl is { Length: > 0 } stopPicture)
                                     {
-                                        <img src="@MediaTileArtworkUrl.ForDrawnSize(stopPicture, 136)" alt="" loading="lazy" decoding="async" />
+                                        <img src="@MediaTileArtworkUrl.ForDrawnSize(stopPicture, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(stopPicture, 136)" sizes="8.5rem" alt="" loading="lazy" decoding="async" />
                                     }
                                     else
                                     {
@@ -138,7 +142,8 @@ else
         section.Key is "factions" or "objects" ? tile.LogoUrl ?? tile.PictureUrl : tile.PictureUrl;
 
     private static string TileClass(UniverseContentsSectionDto section, UniverseContentsTileDto tile) =>
-        section.Key is "factions" or "objects" && tile.LogoUrl is { Length: > 0 } ? "universe-contents__tile--logo" : string.Empty;
+        section.Key is "factions" or "objects" && tile.LogoUrl is { Length: > 0 } ? "universe-contents__tile--logo" :
+        section.Key is "places" or "events" ? "universe-contents__tile--scene" : string.Empty;
 
     private static string Initial(string label) =>
         label.Trim() is { Length: > 0 } text ? text[..1].ToUpperInvariant() : "?";

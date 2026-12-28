@@ -318,6 +318,7 @@ In plain English:
 7. Quick Hydration gets the item visible with core identity, canonical values, and managed artwork.
 8. Collection finalization assigns the item to its lane shelf and resolves any broader parent collection only when trusted shared relationships exist. This also runs for retained retail identities that have no Wikidata QID.
 9. Universe enrichment (Stage 3) expands people, fictional entities, relationships, narrative roots, lyrics/subtitles, and additional artwork.
+   Resolve a multi-file book from consistent work-level evidence across its active files. Preserve locks, rejections and edition boundaries. A series can supply a narrative root, but only title-specific evidence establishes a character appearance in a book. A series sharing its Universe identifier needs independently visible world content before the profile can open the Universe.
 10. Storage writes the results into SQLite and stores managed artwork/headshots under `.data/assets/...` through `entity_assets` or the relevant person/entity table. Sidecars beside media files are optional exports only.
 11. Organization and write-back services can move files into the library structure and write metadata back into the files.
 12. The API exposes all of that state to the Dashboard.

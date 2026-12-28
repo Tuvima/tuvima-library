@@ -598,15 +598,20 @@ public static class DisplayWorkProjectionReadRepository
             [
                 r.Value(Slot.Asset, "issue_number"),
                 r.Value(Slot.Work, "issue_number"),
+                "CASE WHEN own_work.ordinal_sort IS NOT NULL THEN printf('%.15g', own_work.ordinal_sort) END",
+                r.Value(Slot.Work, "series_position"),
                 r.Value(Slot.Asset, "series_position"),
             ])),
-            // The Universe icon's rule (UniverseIdentityRule.CanOpenUniversePage for one Series): a Series shelf names a Universe other
-            // than itself. A Series that is its own Universe gets no page, so no "Open Universe" row. Read from the shelf row already joined.
-            Column("UniverseQid", _ => """
+            // The authorized projection checks the candidate against the profile's visible works and world content.
+            Column("DirectUniverseQid", r => $"NULLIF(TRIM({r.Value(Slot.Work, "narrative_root_qid")}), '')"),
+            Column("UniverseQid", r => $"""
                 CASE WHEN own_collection.collection_type IN ('ContentGroup', 'Series')
                       AND NULLIF(TRIM(own_collection.universe_qid), '') IS NOT NULL
-                      AND UPPER(TRIM(own_collection.universe_qid)) IS NOT UPPER(TRIM(COALESCE(own_collection.wikidata_qid, '')))
-                     THEN UPPER(TRIM(own_collection.universe_qid)) END
+                      AND (UPPER(TRIM(COALESCE(own_collection.wikidata_qid, ''))) <> UPPER(TRIM(own_collection.universe_qid))
+                           OR EXISTS (SELECT 1 FROM fictional_entities fe
+                                      WHERE fe.fictional_universe_qid = UPPER(TRIM(own_collection.universe_qid))))
+                     THEN UPPER(TRIM(own_collection.universe_qid))
+                     ELSE NULLIF(TRIM({r.Value(Slot.Work, "narrative_root_qid")}), '') END
                 """),
             Column("CollectionTitle", _ => "own_collection.display_name"),
             Column("CollectionDescription", _ => "own_collection.description"),

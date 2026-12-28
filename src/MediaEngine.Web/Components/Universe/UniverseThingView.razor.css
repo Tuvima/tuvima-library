@@ -42,7 +42,7 @@
 .universe-thing__work-cover img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
 }
 
 /* A logo keeps the whole logo in view on a quiet surface instead of being cropped to a square. */

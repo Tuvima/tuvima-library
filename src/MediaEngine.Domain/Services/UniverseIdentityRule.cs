@@ -247,10 +247,11 @@ public static class UniverseIdentityRule
     /// Whether a Universe <em>page</em> can open for <paramref name="universeQid"/> given the Series shelves that name it.
     /// It can whenever a Universe shelf would be presented (<see cref="ShouldPresentUniverseShelf"/>), and also for a
     /// single Series that sits inside a broader Universe: its own QID differs from the Universe's, so something wider than
-    /// the Series itself named it. A Series that is its own Universe (the rule's last step) is just that Series, so it gets
-    /// no Universe page. Collections still lists a Universe only when the shelf rule is met.
+    /// the Series itself named it. A self-rooted Series also needs visible, work-specific world content.
+    /// Collections still lists a Universe only when the shelf rule is met.
     /// </summary>
-    public static bool CanOpenUniversePage(string universeQid, IReadOnlyCollection<UniverseSeriesShelf> seriesShelves)
+    public static bool CanOpenUniversePage(string universeQid, IReadOnlyCollection<UniverseSeriesShelf> seriesShelves,
+        bool hasVisibleWorldContent = false)
     {
         ArgumentNullException.ThrowIfNull(seriesShelves);
 
@@ -260,7 +261,7 @@ public static class UniverseIdentityRule
         }
 
         return seriesShelves.Count == 1
-            && !string.Equals(NormaliseQid(seriesShelves.First().WikidataQid), NormaliseQid(universeQid), StringComparison.OrdinalIgnoreCase);
+            && (hasVisibleWorldContent || !string.Equals(NormaliseQid(seriesShelves.First().WikidataQid), NormaliseQid(universeQid), StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

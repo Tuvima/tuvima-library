@@ -472,7 +472,7 @@ internal sealed class AuthorizedDisplayProjectionReadService(
     }
 
     // A row carries its Universe only when this profile can open that Universe's page, so a tile or TV button never offers a way into
-    // something hidden from the profile (a Kids or private Universe). The check reads collection records only (no works), is asked once
+    // something hidden from the profile (a Kids or private Universe). The check uses the already filtered rows, is asked once
     // per Universe per request, and fails closed: with no Universe read available, no row keeps its Universe.
     private readonly Dictionary<string, Task<IReadOnlySet<Guid>?>> _universeMembers = new(StringComparer.OrdinalIgnoreCase);
 
@@ -511,7 +511,7 @@ internal sealed class AuthorizedDisplayProjectionReadService(
                 {
                     if (!_universeMembers.TryGetValue(qid, out asked!))
                     {
-                        asked = universes!.OpenUniverseMemberIdsAsync(qid, profile, ct);
+                        asked = universes!.OpenUniverseMemberIdsAsync(qid, profile, ct, rows);
                         _universeMembers[qid] = asked;
                     }
                 }
@@ -519,7 +519,9 @@ internal sealed class AuthorizedDisplayProjectionReadService(
                 members = await asked.ConfigureAwait(false);
             }
 
-            result.Add(members is not null && row.CollectionId is { } collectionId && members.Contains(collectionId)
+            result.Add(members is not null &&
+                ((row.CollectionId is { } collectionId && members.Contains(collectionId))
+                 || string.Equals(row.DirectUniverseQid, row.UniverseQid, StringComparison.OrdinalIgnoreCase))
                 ? row
                 : row.WithoutUniverse());
         }

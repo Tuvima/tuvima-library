@@ -133,6 +133,7 @@ public sealed class CompanionContextReadService(
             foreach (var entity in await entities.GetByWorkQidAsync(qid, ct).ConfigureAwait(false))
             {
                 if (string.Equals(entity.EntitySubType, "Character", StringComparison.OrdinalIgnoreCase)
+                    && FictionalEntity.ReadableLabel(entity.Label) is not null
                     && !string.IsNullOrWhiteSpace(entity.WikidataQid))
                 {
                     found[entity.Id] = entity;

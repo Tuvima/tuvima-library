@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
 using MediaEngine.Providers.Contracts;
@@ -308,16 +309,15 @@ public sealed partial class ReconciliationAdapter
             return [];
         }
 
-        // Build property list (core + bridges if any).
+        // Build the property list. Localized identity comes from the full graph entity.
         var language = _configLoader?.LoadCore().Language.Metadata ?? "en";
         var props = new List<string>(propGroup.Core);
+        if (!props.Contains("P31", StringComparer.OrdinalIgnoreCase))
+            props.Add("P31");
         if (propGroup.Bridges.Count > 0)
         {
             props.AddRange(propGroup.Bridges);
         }
-
-        props.Add($"L{language}");  // Label in metadata language
-        props.Add($"D{language}");  // Description in metadata language
 
         // Fetch properties via wbgetentities.
         var extResult = await ExtendAsync([qid], props, ct);
@@ -392,6 +392,12 @@ public sealed partial class ReconciliationAdapter
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var statements = new List<FictionalEntityRelationshipStatement>();
         var scalarStatements = new List<FictionalEntityScalarStatement>();
+        // GetPropertiesAsync only filters claims. The subject's own localized identity
+        // is on the full entity, unlike the labels attached to relationship targets.
+        if (FictionalEntity.ReadableLabel(entity.Label) is { } name)
+            scalarStatements.Add(new("name", name, "Text", ClaimConfidence.WikidataProperty, []));
+        if (!string.IsNullOrWhiteSpace(entity.Description))
+            scalarStatements.Add(new(MetadataFieldConstants.ShortDescription, entity.Description.Trim(), "Text", ClaimConfidence.Description, []));
         string? universeQid = null;
         string? universeLabel = null;
 

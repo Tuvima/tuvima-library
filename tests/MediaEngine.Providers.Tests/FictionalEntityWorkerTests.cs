@@ -119,6 +119,55 @@ public sealed class FictionalEntityWorkerTests : IDisposable
     }
 
     [Fact]
+    public async Task MultiFileBook_UsesUnambiguousIdentity_AndPreservesLockedMatches()
+    {
+        var parent = await _workRepo.InsertParentAsync(MediaType.Audiobooks, "series:test", null, null);
+        var book = await _workRepo.InsertChildAsync(MediaType.Audiobooks, parent, 1);
+        var first = await SeedAssetForExistingWorkAsync(book, "part1.m4b");
+        var last = await SeedAssetForExistingWorkAsync(book, "part2.m4b");
+        using var conn = _db.CreateConnection();
+        string? Identity() => conn.QuerySingle<string?>("SELECT wikidata_qid FROM works WHERE id=@book", new { book });
+        await SeedCanonicalsAsync(last, ("wikidata_qid", "Q123"));
+        Assert.Equal("Q123", Identity());
+        await SeedCanonicalsAsync(first, ("wikidata_qid", "Q456"));
+        Assert.Null(Identity());
+        await _canonicalRepo.DeleteByKeyAsync(first, "wikidata_qid");
+        Assert.Equal("Q123", Identity());
+        conn.Execute("UPDATE works SET wikidata_rejected_qids_json='[\"Q123\"]' WHERE id=@book", new { book });
+        await SeedCanonicalsAsync(last, ("wikidata_qid", "Q123"));
+        Assert.Null(Identity());
+        conn.Execute("UPDATE works SET wikidata_rejected_qids_json='[]' WHERE id=@book", new { book });
+        await SeedCanonicalsAsync(last, ("wikidata_qid_scope", "edition"));
+        Assert.Null(Identity());
+        conn.Execute("UPDATE works SET wikidata_match_locked=1,wikidata_qid='Q999' WHERE id=@book", new { book });
+        await _canonicalRepo.DeleteByKeyAsync(last, "wikidata_qid_scope");
+        Assert.Equal("Q999", Identity());
+    }
+
+    [Fact]
+    public async Task BookAppearanceUsesTheChildAndClassEvidenceCorrectsAParticipant()
+    {
+        var series = await _workRepo.InsertParentAsync(MediaType.Books, "series:house", null, null);
+        var book = await _workRepo.InsertChildAsync(MediaType.Books, series, 1);
+        var asset = await SeedAssetForExistingWorkAsync(book, "book.epub");
+        await _canonicalArrayRepo.SetValuesAsync(series, "characters", [new() { Value = "Parent only", ValueQid = "Q101" }]);
+        await _canonicalArrayRepo.SetValuesAsync(book, "characters", [new() { Value = "A realm", ValueQid = "Q102" }]);
+        await _canonicalArrayRepo.SetValuesAsync(book, "fictional_universe", [new() { Value = "World", ValueQid = "Q103" }]);
+        var resolver = new NarrativeRootResolver(_canonicalRepo, _canonicalArrayRepo, new NarrativeRootRepository(_db),
+            new CollectionRepository(_db), new QidLabelRepository(_db), new SystemActivityRepository(_db),
+            NullLogger<NarrativeRootResolver>.Instance);
+        var recursive = new RecursiveFictionalEntityService(_fictionalEntityRepo, new RecordingMetadataHarvestingService(),
+            NullLogger<RecursiveFictionalEntityService>.Instance);
+        var worker = new FictionalEntityWorker(resolver, recursive, _canonicalRepo, _canonicalArrayRepo, _workRepo,
+            NullLogger<FictionalEntityWorker>.Instance);
+        await worker.EnrichAsync(asset, "Q104", default);
+        var item = Assert.Single(await _fictionalEntityRepo.GetByWorkQidAsync("Q104"));
+        Assert.Equal("Q102", item.WikidataQid);
+        await SeedCanonicalsAsync(item.Id, ("instance_of_qid", "Q1145276::fictional country"));
+        Assert.Equal("Location", (await _fictionalEntityRepo.FindByIdAsync(item.Id))!.EntitySubType);
+    }
+
+    [Fact]
     public async Task NarrativeRootResolver_DoesNotPromoteCharacterIdentityToUniverse()
     {
         var workId = await _workRepo.InsertParentAsync(MediaType.Movies, "movie:batman", null, null);

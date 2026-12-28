@@ -131,6 +131,12 @@ public sealed class CanonicalValueRepository : ICanonicalValueRepository, IAiFea
                 NeedsReview = cv.NeedsReview ? 1 : 0,
             }),
             transaction: tx);
+
+        foreach (var id in scalarValues.Where(v => v.Key is "wikidata_qid" or "wikidata_qid_scope" or "edition_qid")
+                     .Select(v => v.EntityId).Distinct())
+            UniverseEvidence.RefreshBook(conn, tx, id);
+        foreach (var value in scalarValues.Where(v => v.Key == "instance_of_qid"))
+            UniverseEvidence.RefreshType(conn, tx, value.EntityId);
     }
 
     /// <inheritdoc/>
@@ -243,18 +249,12 @@ public sealed class CanonicalValueRepository : ICanonicalValueRepository, IAiFea
     {
         ct.ThrowIfCancellationRequested();
 
-        await _db.AcquireWriteLockAsync(ct).ConfigureAwait(false);
-        try
+        await _db.ExecuteWriteAsync((conn, tx, innerCt) =>
         {
-            using var conn = _db.CreateConnection();
-            conn.Execute(
-                "DELETE FROM canonical_values WHERE entity_id = @entityId;",
-                new { entityId });
-        }
-        finally
-        {
-            _db.ReleaseWriteLock();
-        }
+            innerCt.ThrowIfCancellationRequested();
+            conn.Execute("DELETE FROM canonical_values WHERE entity_id = @entityId;", new { entityId }, tx);
+            UniverseEvidence.RefreshBook(conn, tx, entityId);
+        }, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -262,18 +262,13 @@ public sealed class CanonicalValueRepository : ICanonicalValueRepository, IAiFea
     {
         ct.ThrowIfCancellationRequested();
 
-        await _db.AcquireWriteLockAsync(ct).ConfigureAwait(false);
-        try
+        await _db.ExecuteWriteAsync((conn, tx, innerCt) =>
         {
-            using var conn = _db.CreateConnection();
-            conn.Execute(
-                "DELETE FROM canonical_values WHERE entity_id = @entityId AND key = @key;",
-                new { entityId, key });
-        }
-        finally
-        {
-            _db.ReleaseWriteLock();
-        }
+            innerCt.ThrowIfCancellationRequested();
+            conn.Execute("DELETE FROM canonical_values WHERE entity_id = @entityId AND key = @key;", new { entityId, key }, tx);
+            if (key is "wikidata_qid" or "wikidata_qid_scope" or "edition_qid")
+                UniverseEvidence.RefreshBook(conn, tx, entityId);
+        }, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>

@@ -6,6 +6,19 @@ namespace MediaEngine.Providers.Tests;
 
 public sealed class FictionalEntityGraphEvidenceTests
 {
+    [Theory]
+    [InlineData("A traveler", true)]
+    [InlineData("Q123", false)]
+    [InlineData(" ", false)]
+    public void SubjectIdentityDoesNotDependOnPropertyClaims(string label, bool named)
+    {
+        var entity = new WikidataEntityInfo { Id = "Q123", Label = label, Description = "A book character", Claims = new Dictionary<string, IReadOnlyList<WikidataClaim>>() };
+        var facts = ReconciliationAdapter.BuildFictionalEntityGraphEvidence(entity,
+            new DataExtensionPropertyGroup(), new Dictionary<string, string>()).ScalarStatements;
+        Assert.Equal(named, facts.Any(s => s.ClaimKey == "name" && s.Value == label));
+        Assert.Contains(facts, s => s.Value == "A book character");
+    }
+
     [Fact]
     public void OnlyCurrentTypedCharacterIdsCanJoinAnIssueToTheGraph()
     {
