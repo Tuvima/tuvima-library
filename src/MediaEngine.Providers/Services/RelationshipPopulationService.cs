@@ -399,7 +399,9 @@ public sealed class RelationshipPopulationService : IRelationshipPopulationServi
         if (existing is not null)
         {
             if (targetLabel is not null && FictionalEntity.ReadableLabel(existing.Label) is null)
+            {
                 await _entityRepo.FillMissingLabelAsync(existing.Id, targetLabel, ct).ConfigureAwait(false);
+            }
             return;
         }
 

@@ -362,7 +362,9 @@ public sealed class FictionalEntityRepository : IFictionalEntityRepository
     {
         ct.ThrowIfCancellationRequested();
         if (FictionalEntity.ReadableLabel(label) is not { } name)
+        {
             return Task.CompletedTask;
+        }
 
         using var conn = _db.CreateConnection();
         conn.Execute("""

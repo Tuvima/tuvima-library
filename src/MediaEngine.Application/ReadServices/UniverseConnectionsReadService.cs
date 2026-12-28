@@ -41,11 +41,17 @@ public sealed class UniverseConnectionsReadService(
     {
         var allowed = candidates.OfType<string>().Where(q => q.Length > 0 && q != universeQid)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (allowed.Count == 0) return false;
+        if (allowed.Count == 0)
+        {
+            return false;
+        }
         var world = await entities.GetByUniverseAsync(universeQid, ct).ConfigureAwait(false);
         var ids = world.Where(e => e.EntitySubType != "Concept" && FictionalEntity.ReadableLabel(e.Label) is not null)
             .Select(e => e.Id).ToArray();
-        if (ids.Length == 0) return false;
+        if (ids.Length == 0)
+        {
+            return false;
+        }
         var hidden = await entities.GetUserLinksAsync(ids, ct).ConfigureAwait(false);
         var links = await entities.GetWorkLinksAsync(ids, ct).ConfigureAwait(false);
         return links.Any(l => allowed.Contains(l.WorkQid) && !l.IsSupplemental

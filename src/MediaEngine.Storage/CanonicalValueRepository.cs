@@ -134,9 +134,13 @@ public sealed class CanonicalValueRepository : ICanonicalValueRepository, IAiFea
 
         foreach (var id in scalarValues.Where(v => v.Key is "wikidata_qid" or "wikidata_qid_scope" or "edition_qid")
                      .Select(v => v.EntityId).Distinct())
+        {
             UniverseEvidence.RefreshBook(conn, tx, id);
+        }
         foreach (var value in scalarValues.Where(v => v.Key == "instance_of_qid"))
+        {
             UniverseEvidence.RefreshType(conn, tx, value.EntityId);
+        }
     }
 
     /// <inheritdoc/>
@@ -267,7 +271,9 @@ public sealed class CanonicalValueRepository : ICanonicalValueRepository, IAiFea
             innerCt.ThrowIfCancellationRequested();
             conn.Execute("DELETE FROM canonical_values WHERE entity_id = @entityId AND key = @key;", new { entityId, key }, tx);
             if (key is "wikidata_qid" or "wikidata_qid_scope" or "edition_qid")
+            {
                 UniverseEvidence.RefreshBook(conn, tx, entityId);
+            }
         }, ct).ConfigureAwait(false);
     }
 

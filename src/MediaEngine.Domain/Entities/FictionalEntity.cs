@@ -34,7 +34,9 @@ public sealed class FictionalEntity
         var text = value?.Trim();
         if (string.IsNullOrEmpty(text) ||
             (text.Length > 1 && text[0] is 'Q' or 'q' && text.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0))
+        {
             return null;
+        }
         return text;
     }
 

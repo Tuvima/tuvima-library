@@ -313,7 +313,9 @@ public sealed partial class ReconciliationAdapter
         var language = _configLoader?.LoadCore().Language.Metadata ?? "en";
         var props = new List<string>(propGroup.Core);
         if (!props.Contains("P31", StringComparer.OrdinalIgnoreCase))
+        {
             props.Add("P31");
+        }
         if (propGroup.Bridges.Count > 0)
         {
             props.AddRange(propGroup.Bridges);
@@ -395,9 +397,13 @@ public sealed partial class ReconciliationAdapter
         // GetPropertiesAsync only filters claims. The subject's own localized identity
         // is on the full entity, unlike the labels attached to relationship targets.
         if (FictionalEntity.ReadableLabel(entity.Label) is { } name)
+        {
             scalarStatements.Add(new("name", name, "Text", ClaimConfidence.WikidataProperty, []));
+        }
         if (!string.IsNullOrWhiteSpace(entity.Description))
+        {
             scalarStatements.Add(new(MetadataFieldConstants.ShortDescription, entity.Description.Trim(), "Text", ClaimConfidence.Description, []));
+        }
         string? universeQid = null;
         string? universeLabel = null;
 

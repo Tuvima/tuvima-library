@@ -181,7 +181,10 @@ public sealed partial class UniverseContentsReadService
             foreach (var (type, outKey, outLabel, inKey, inLabel) in ConnectionGroups)
             {
                 var geography = type is RelationshipType.Residence or RelationshipType.LocatedIn;
-                if (shownById[entity.Id].NoPlotDetails && !geography) continue;
+                if (shownById[entity.Id].NoPlotDetails && !geography)
+                {
+                    continue;
+                }
                 var outgoing = edges
                     .Where(edge => edge.RelationshipTypeValue == type
                         && string.Equals(edge.SubjectQid, entity.WikidataQid, StringComparison.OrdinalIgnoreCase))

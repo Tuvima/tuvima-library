@@ -63,7 +63,10 @@ public sealed class FictionalEntityWorker
         if (lineage is not null && canonicalEntityId != lineage.WorkId)
         {
             var showQid = canonicals.FirstOrDefault(c => c.Key == "wikidata_qid")?.Value;
-            if (string.IsNullOrWhiteSpace(showQid)) return;
+            if (string.IsNullOrWhiteSpace(showQid))
+            {
+                return;
+            }
             workQid = showQid;
         }
         var canonicalArrays = await _canonicalArrayRepo.GetAllByEntityAsync(canonicalEntityId, ct);
@@ -71,7 +74,9 @@ public sealed class FictionalEntityWorker
         // 1. Resolve narrative root
         var narrativeRoot = await _narrativeRootResolver.ResolveAsync(canonicalEntityId, ct);
         if (narrativeRoot is null && lineage is not null && lineage.RootParentWorkId != canonicalEntityId)
+        {
             narrativeRoot = await _narrativeRootResolver.ResolveAsync(lineage.RootParentWorkId, ct);
+        }
 
         if (narrativeRoot is null)
         {
