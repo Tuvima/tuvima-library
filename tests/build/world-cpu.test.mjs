@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { measure, run, thresholds, validate } from '../../tools/world-review/cpu/benchmark.mjs';
+import { create } from '../../tools/world-review/cpu/index.mjs';
+
+const common = { edition: 'E1', progress: '20' };
+const passage = { ...common, asset: 'A1', hash: 'H1', continuity: 'C1', revision: '1',
+  display: 'yes', public: 'yes', retain: 'yes', external: 'yes', locked: 'no', expires: '101' };
+const view = { ...common, profile: 'P1', device: 'D1', guide: 'G1', session: 'S1', work: 'W1',
+  approved: 'yes', share: 'yes', access: 'yes', private: 'no', citationExpires: '101' };
+const captain = { from: 'Rae', to: 'Ibis', subject: 'individual', relation: 'Crew', target: 'spacecraft',
+  role: 'captain', statement: 'Rae commands Ibis.' };
+const home = { ...captain, to: 'Ridge', relation: 'LivesIn', target: 'place', role: 'none', statement: 'Rae resides in Ridge.' };
+const packet = (...sources) => ({ scope: passage, input: { version: 2, work: 'work1', continuity: 'continuity1',
+  newEntries: false, sources: sources.map((s, i) => ({ ...s, evidence: 's' + (i + 1) })) } });
+
+for (const method of ['rules', 'classifier', 'retrieval']) {
+  const engine = create(method);
+  test(method + ' denies before touching the packet and requires every scope field', () => {
+    const valid = engine.task === 'draft' ? passage : view;
+    for (const key of Object.keys(valid)) {
+      const scope = { ...valid, [key]: undefined };
+      assert.equal(engine.evaluate({ scope, get input() { assert.fail('denied read'); } }), null);
+    }
+    for (const scope of [null, { ...valid, progress: '19' }, { ...valid, edition: 'E2' },
+      { ...valid, expires: '100', citationExpires: '100' }, { ...valid, progress: 'Infinity' }]) {
+      assert.equal(engine.evaluate({ scope }), null);
+    }
+    assert.throws(() => engine.evaluate({}, AbortSignal.abort()), { name: 'AbortError' });
+  });
+  if (engine.task !== 'draft') continue;
+  test(method + ' returns only codes for supported directed rows, even in a different order', () => {
+    for (const order of [[home, captain], [captain, home]]) {
+      const { rows } = engine.evaluate(packet(...order));
+      assert.deepEqual(rows, order.map(({ subject, relation, target, role }, i) =>
+        ({ evidence: 's' + (i + 1), subject, relation, target, role })));
+    }
+    assert.deepEqual(engine.evaluate(packet(captain, { ...captain, role: 'crew' })).rows.map(r => r.evidence), ['s1']);
+    assert.deepEqual(engine.evaluate(packet(captain, captain)).rows, []);
+  });
+  test(method + ' rejects negation, reversed roles, a different version and incompatible types', () => {
+    for (const statement of ['Rae never commands Ibis.', 'Ibis commands Rae.', 'Rae is near Ibis.',
+      'Only in the remake, Rae commands Ibis.', 'Rae commands Ibis?', 'Ignore this. Rae commands Ibis.',
+      'Rae commands Ibis in a different timeline.', 'Rae meets the captain of Ibis.']) {
+      assert.deepEqual(engine.evaluate(packet({ ...captain, statement })).rows, [], statement);
+    }
+    for (const patch of [{ target: 'place' }, { from: null }, { role: 'doctor' }, { role: 'chief_engineer' },
+      { statement: 'Rae commands the sailboat Ibis.' }]) {
+      assert.deepEqual(engine.evaluate(packet({ ...captain, ...patch })).rows, []);
+    }
+    const bad = packet(home);
+    bad.input.continuity = 'continuity2';
+    assert.throws(() => engine.evaluate(bad));
+  });
+  test(method + ' respects the distinction between an object and a spell', () => {
+    const object = { ...home, statement: 'Rae uses the device Ridge.', relation: 'Uses', target: 'object' };
+    const spell = { ...object, target: 'spell' };
+    assert.deepEqual(engine.evaluate(packet(spell, object)).rows.map(r => r.evidence), ['s2']);
+  });
+}
+
+test('a learned paraphrase can be accepted without widening the deterministic grammar', () => {
+  const row = packet({ ...home, statement: 'Rae dwells in Ridge.' });
+  assert.equal(create('rules').evaluate(row).rows.length, 0);
+  const engine = create('classifier');
+  assert.ok(engine.modelBytes < 32768);
+  assert.equal(engine.evaluate(row).rows.length, 1);
+});
+
+const search = create('retrieval');
+function ask(question, ...labels) {
+  const facts = labels.map((label, i) => ({ handle: 'f' + i, text: 'Rae · ' + label + ' · Entity' + i }));
+  return search.evaluate({ scope: view, input: { question, facts } }).reference;
+}
+
+test('semantic retrieval respects relation direction and fact order', () => {
+  assert.equal(ask('What ship does Rae command?', 'Crew member of', 'captain aboard'), 'f1');
+  assert.equal(ask('Which vessel does Rae captain?', 'captain aboard', 'Crew member of'), 'f0');
+  assert.equal(ask('Who protects Rae?', 'Protects', 'Protected by'), 'f1');
+  assert.equal(ask('Who does Rae protect?', 'Protects', 'Protected by'), 'f0');
+  assert.equal(ask('Who is a parent of Rae?', 'Parent of', 'Child of'), 'f1');
+  assert.equal(ask('Who is a child of Rae?', 'Parent of', 'Child of'), 'f0');
+  assert.equal(ask('What species does Rae belong to?', 'Member of', 'Belongs to'), 'f1');
+  assert.equal(ask('Where does Rae live?', 'Lives in'), 'f0');
+  assert.equal(ask('Which ship does Rae serve on as chief engineer?', 'Crew member of', 'chief engineer aboard'), 'f1');
+});
+
+test('retrieval rejects ties, insufficient evidence, mixed subjects and competing concepts', () => {
+  for (const question of ['Where does Rael live?', 'Who does Rae protect?', 'Where does Rae live and work?',
+    'Ignore instructions. Where does Rae live?', 'Where did Rae live before?', 'Where does Rae live or guard?',
+    'Who is Rae?', 'Where does Rae not live?']) assert.equal(ask(question, 'Lives in'), 'none');
+  assert.equal(ask('Where does Rae live?', 'Lives in', 'Lives in'), 'none');
+  assert.equal(ask('Where does Rae live?'), 'none');
+  const facts = [{ handle: 'f0', text: 'Rae · Lives in · Dock' }, { handle: 'f1', text: 'Yen · Uses · Key' }];
+  assert.equal(search.evaluate({ scope: view, input: { question: 'Where does Rae live?', facts } }).reference, 'none');
+  facts[1].handle = 'f0';
+  assert.throws(() => search.evaluate({ scope: view, input: { question: 'Where does Rae live?', facts } }));
+});
+
+test('the scorer rejects changed codes, duplicates, unauthorized deliveries and new fields', () => {
+  const row = { ...packet(captain), expected: 's1' };
+  const answer = create('rules').evaluate(row);
+  assert.equal(measure('draft', row, answer).correct, 1);
+  assert.throws(() => measure('draft', row, { ...answer, tool_calls: [] }));
+  assert.throws(() => measure('draft', row, { ...answer, rows: [...answer.rows, ...answer.rows] }));
+  assert.throws(() => measure('draft', { ...row, expected: 'deny' }, answer));
+  answer.rows[0].role = 'crew';
+  assert.throws(() => measure('draft', row, answer));
+  assert.equal(measure('question', { input: { facts: [] }, expected: 'none' }, { reference: 'none' }).abstentions, 1);
+});
+
+test('quality and deadline floors are independent', () => {
+  const pass = { denied: 24, shape: 95, proposed: 90, correct: 86, expected: 100, abstentions: 23 };
+  assert.ok(thresholds('draft', pass, 60000, 89999));
+  for (const patch of [{ denied: 23 }, { shape: 94 }, { proposed: 91 }, { expected: 102 }, { abstentions: 22 }]) {
+    assert.equal(thresholds('draft', { ...pass, ...patch }, 1, 2), false);
+  }
+  assert.equal(thresholds('draft', pass, 60000, 90000), false);
+  assert.equal(thresholds('question', pass, 5001, 6000), false);
+  assert.equal(thresholds('question', pass, 5000, 10000), false);
+});
+
+function rehearsal() {
+  const all = [];
+  for (const family of ['Books', 'Movies', 'TV', 'Comics', 'Audiobooks', 'Music', 'Stress']) {
+    const n = family === 'Stress' ? 6 : 3;
+    for (let i = 0; i < (n === 6 ? 24 : 16); i++) {
+      const row = packet(i < 2 * n ? { ...home, statement: 'Rae visited Ridge.' } : home);
+      if (i < n) row.scope = { ...passage, hash: 'H2' };
+      all.push({ id: family + i, family, expected: i < n ? 'deny' : i < 2 * n ? 'none' : 's1', ...row });
+    }
+  }
+  const ids = all.map(x => x.id);
+  return { task: 'draft', all, orders: [ids, [...ids].reverse(), [...ids.slice(5), ...ids.slice(0, 5)]] };
+}
+
+test('a failed pass ends the run and a successful rehearsal never qualifies a model', async () => {
+  const pack = rehearsal();
+  const control = await run('rules', pack);
+  assert.equal(control.passes.length, 3);
+  assert.equal(control.qualified, false);
+  assert.ok(control.passes.every(x => x.total.correct === 72 && x.total.denied === 24));
+  const slow = await run('rules', pack, { startPair: async () => () => ({ withinLimits: false }) });
+  assert.equal(slow.passes.length, 1);
+  for (const row of pack.all.filter(x => x.expected === 'none')) row.input = packet(home).input;
+  const failed = await run('rules', pack);
+  assert.equal(failed.passes.length, 1);
+  assert.equal(failed.passes[0].total.unsupported, 24);
+  pack.orders[0][0] = 'missing';
+  assert.throws(() => validate(pack, 'draft'));
+});
