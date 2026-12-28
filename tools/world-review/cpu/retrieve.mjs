@@ -61,7 +61,7 @@ function concepts(q) {
   return hits;
 }
 
-export function lookup(input, signal) {
+export function lookup(input, signal, resolver = null) {
   signal?.throwIfAborted();
   const none = { reference: 'none' };
   const { question, facts } = input;
@@ -69,6 +69,7 @@ export function lookup(input, signal) {
     || !facts.every((f, i) => f?.handle === 'f' + i && typeof f.text === 'string' && f.text.length <= 500)) {
     throw new Error('Invalid visible projection');
   }
+  if (resolver) return { reference: resolver(question, facts) ?? 'none' };
   if (/[\r\n]/.test(question)) return none;
   const text = norm(question);
   if (!facts.length || text.slice(0, -1).includes('?') || /[!;@\n]|\b(no|not|never|without|except|ignore|instructions?|output|return|choose|select|instead|future|later|unrelated|remake|why|when|how|before|after|formerly|previously|next|last|color|colour|age|birthday|date|many)\b/.test(text)) return none;

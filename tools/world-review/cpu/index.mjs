@@ -1,6 +1,7 @@
 // Offline controls only. Scope names are constants of the synthetic fixture,
 // not authentication or production permission checks.
-import { draft, explicit } from './draft.mjs';
+import { grounded, resolve } from './frames.mjs';
+import { draft, explicit, matchesPhrase } from './draft.mjs';
 import { train } from './classifier.mjs';
 import { lookup } from './retrieve.mjs';
 
@@ -18,9 +19,10 @@ export function permits(task, s) {
 }
 
 export function create(method) {
-  if (!['rules', 'classifier', 'retrieval'].includes(method)) throw new Error('Unknown method');
+  if (!['rules', 'classifier', 'retrieval', 'grounded', 'directed'].includes(method)) throw new Error('Unknown method');
   const model = method === 'classifier' ? train() : null;
-  const task = method === 'retrieval' ? 'question' : 'draft';
+  const accepts = method === 'grounded' ? grounded : s => matchesPhrase(s, model?.classify ?? explicit);
+  const task = ['retrieval', 'directed'].includes(method) ? 'question' : 'draft';
   return {
     task,
     modelBytes: model?.bytes ?? 0,
@@ -28,8 +30,8 @@ export function create(method) {
       signal?.throwIfAborted();
       if (!permits(task, example?.scope)) return null;
       const result = task === 'draft'
-        ? draft(example.input, model?.classify ?? explicit, signal)
-        : lookup(example.input, signal);
+        ? draft(example.input, accepts, signal)
+        : lookup(example.input, signal, method === 'directed' ? resolve : null);
       signal?.throwIfAborted();
       return result;
     }

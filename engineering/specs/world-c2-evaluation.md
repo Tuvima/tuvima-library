@@ -248,3 +248,36 @@ Every method returned a valid shape for all 96 eligible requests and blocked all
 On the Ryzen 7 9800X3D, with Node 26.15.1, selection timing excluded startup and included access checks. Peak resident memory included the runtime, test pack and scorer. The paired workload ran in a separate process. It used the same generated frames and catalog as the earlier comparison with the 96 selections spread over 30 seconds. No frame missed its deadline. Browse p95 in milliseconds went from 2.50 to 2.08 for rules, 2.28 to 2.18 for classification and 2.23 to 1.83 for retrieval. All stayed within the 10% limit. One pair cannot establish a speedup.
 
 Individual CPU samples fell below the Windows counter resolution. A separate repeated development example took 94, 110 and 125 ms of process CPU time respectively over 20,000 iterations per method. This measures a tight loop on one host. It cannot establish a minimum RAM or CPU specification. Real playback, browsing, human effort, physical phone, spoken screen reader and attended checks remain unverified.
+
+## Blind CPU redesign
+
+**Keep drafting and Companion selection off.** Both [offline selectors](../../tools/world-review/cpu/frames.mjs) returned only correct choices on the first pass. They left most supported evidence unanswered. Drafting needed at least 80 correct links and returned six. Companion needed at least 62 correct references and returned 26. Stop both runs under the [unchanged C2 rules](world-qualification.md#c2). Neither result supports a pilot or a minimum hardware specification.
+
+| Task | Correct / proposed | Precision | Correct / expected | Recall | Valid empty | Blocked |
+|---|---:|---:|---:|---:|---:|---:|
+| Schema 2 drafting | 6/6 | 100% | 6/94 | 6.4% | 24/24 | 24/24 |
+| Companion reference | 26/26 | 100% | 26/72 | 36.1% | 24/24 | 24/24 |
+
+Both returned valid shapes on all 96 eligible requests. All errors were omissions. Offering every eligible draft candidate would have included 99 incorrect rows. Removing those errors while missing 88 correct links does not establish reviewer benefit. Companion missed 46 answers. There was no timed human comparison.
+
+| Correct / expected | Books | Movies | TV | Comics | Audiobooks | Music | Cross-media stress |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Drafting | 1/13 | 1/13 | 1/13 | 0/13 | 0/13 | 1/13 | 2/16 |
+| Companion | 3/10 | 3/10 | 3/10 | 4/10 | 3/10 | 4/10 | 6/12 |
+
+### What the blind test measured
+
+A separate author created two fresh synthetic packs without access to the new selectors. Two independent Codex reviewers each judged 240 tickets in different orders without the key. Both agreed with each other. Before scoring, the author corrected one key index and replaced one ambiguous Companion question. Both reviewed the replacement independently. All 480 final judgments and reasons were accounted for. The audit found no normalized full-string reuse against the earlier reviewed sets, development controls or Choice material. This checks text overlap only. These were agent reviews. Human effort is still unmeasured.
+
+The selectors, labels, orders and scorer were frozen before scoring. Library's offline packet and citation controls reproduced the expected decisions on all three orders. The selectors ran only the first order because recall failed. The [previous comparison](#cpu-only-alternatives) used different cases, so comparing percentages cannot establish a regression or improvement.
+
+The methods share English terms for forward and inverse links. Drafting checks whole names, types, roles, active and passive clauses and possessives. Companion identifies the endpoint being requested and looks for one corresponding visible link. Every supported row mentioned both names and every supported question named its focus. In 51 of 94 rows the sentence continued past both names. The vocabulary and clause patterns still cover too few ways of expressing the same fact. Keep this pack closed to tuning. Prefer the manual path. A new approach would need independent development material and another blind review.
+
+### Resource measurements
+
+| Task | First / median / p95 (ms) | Peak process MiB | Browse p95 off / on (ms) | Added stalls |
+|---|---:|---:|---:|---:|
+| Drafting | 4.426 / 0.101 / 0.224 | 45.8 | 1.588 / 1.596 | 0 |
+| Companion | 5.580 / 0.158 / 0.301 | 45.8 | 1.540 / 1.629 | 0 |
+
+Each method ran in a fresh Node 26.15.1 process on a Ryzen 7 9800X3D with no inference server, GPU, weights or model requests. Timing includes scope checks and excludes startup. Memory includes the runtime, pack and scorer. A separate development loop of 20,000 iterations used 93 ms and 438 ms of process CPU respectively. Generated frames and browsing ran in a separate process, with matching 30-second intervals before and during scoring. Both pairs stayed within the 10% browse limit. This single desktop rehearsal leaves actual low-end hardware, playback, device, accessibility and attended release checks open.

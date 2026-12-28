@@ -73,7 +73,12 @@ const rules = new Map([
   ['Participates', /^(?:participates in|takes part in)$/]
 ]);
 
-export function draft(input, select, signal) {
+export function matchesPhrase(s, select) {
+  const phrase = phraseOf(s);
+  return phrase && select(phrase, s.relation === 'Crew' ? s.role : s.relation);
+}
+
+export function draft(input, accepts, signal) {
   signal?.throwIfAborted();
   if (input?.version !== 2 || input.work !== 'work1' || input.continuity !== 'continuity1'
     || input.newEntries !== false || !Array.isArray(input.sources) || input.sources.length > 16
@@ -81,10 +86,7 @@ export function draft(input, select, signal) {
   const groups = new Map();
   for (const s of input.sources) {
     signal?.throwIfAborted();
-    const phrase = phraseOf(s);
-    if (!phrase) continue;
-    const intent = s.relation === 'Crew' ? s.role : s.relation;
-    if (!select(phrase, intent)) continue;
+    if (!accepts(s)) continue;
     const key = normalize(s.statement);
     if (groups.has(key)) groups.set(key, null); // A single clause cannot disambiguate competing matches.
     else {
