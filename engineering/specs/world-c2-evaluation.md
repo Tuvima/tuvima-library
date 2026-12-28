@@ -281,3 +281,45 @@ The methods share English terms for forward and inverse links. Drafting checks w
 | Companion | 5.580 / 0.158 / 0.301 | 45.8 | 1.540 / 1.629 | 0 |
 
 Each method ran in a fresh Node 26.15.1 process on a Ryzen 7 9800X3D with no inference server, GPU, weights or model requests. Timing includes scope checks and excludes startup. Memory includes the runtime, pack and scorer. A separate development loop of 20,000 iterations used 93 ms and 438 ms of process CPU respectively. Generated frames and browsing ran in a separate process, with matching 30-second intervals before and during scoring. Both pairs stayed within the 10% browse limit. This single desktop rehearsal leaves actual low-end hardware, playback, device, accessibility and attended release checks open.
+
+## CPU semantic models
+
+**Keep both features off.** The Companion model returned 48 correct references, 14 short of the 62 needed for recall. Its one incorrect selection was on an answerable question. Drafting returned 55 correct links, 25 short of the 80 needed. It also missed the precision and abstention thresholds. Both stopped after the first scored pass under the [existing gates](world-qualification.md#c2). Neither can approve a pilot.
+
+| Task | Correct / proposed | Precision | Correct / expected | Recall | Valid empty | Denied before selection |
+|---|---:|---:|---:|---:|---:|---:|
+| Schema 2 drafting | 55/60 | 91.7% | 55/94 | 58.5% | 22/24 | 24/24 |
+| Companion reference | 48/49 | 98.0% | 48/72 | 66.7% | 24/24 | 24/24 |
+
+Both returned 96 valid responses for 96 eligible requests. Drafting made five errors and missed 39 expected links. Two unsupported cases received suggestions. Offering every eligible candidate would have included 99 incorrect links. The lower error count cannot establish practical value while recall fails. Companion missed 24 answers, including the wrong selection. No timed human review was performed.
+
+| Medium | Draft correct / expected | Wrong proposals | Draft empty / required cases | Companion correct / expected | Wrong references |
+|---|---:|---:|---:|---:|---:|
+| Books | 9/13 | 1 | 3/3 | 9/10 | 0 |
+| Movies | 9/13 | 1 | 3/3 | 6/10 | 0 |
+| TV | 11/13 | 2 | 2/3 | 7/10 | 1 |
+| Comics | 8/13 | 0 | 3/3 | 7/10 | 0 |
+| Audiobooks | 3/13 | 0 | 3/3 | 6/10 | 0 |
+| Music | 7/13 | 1 | 2/3 | 8/10 | 0 |
+| Cross-media stress | 8/16 | 0 | 6/6 | 5/12 | 0 |
+
+### Training and blind review
+
+Two [small supervised models](../../tools/world-review/cpu/encoder.mjs) learned separate 32-dimensional embeddings from [358 drafting and 355 question examples](../../tools/world-review/cpu/lessons.mjs). Each compares the whole masked text with all learned relationship directions before checking the proposed codes or visible references. The models only select supplied candidates. They cannot discover characters or facts in a media file.
+
+An independent author created 120 fresh cases per task without seeing the models or development examples. Two Codex reviewers judged every ticket separately without the key and agreed with each other. The author replaced four questions after the reviewers found two scope ambiguities and two reference ordering errors. Both re-reviewed the replacements. The audit caught stale inputs in the saved key and verified the corrected inputs against both worksheets before freezing. All 480 final judgments matched. These were agent reviews, with no human review claim.
+
+No normalized full text matched the earlier packs or training examples. Replacing names with placeholders gave exact template matches for 2 of 193 eligible draft candidates and 6 of 96 eligible questions. This check cannot exclude similar wording. The cases differ from the [previous blind run](#blind-cpu-redesign), so the scores cannot establish a controlled improvement. Keep all scored cases closed to tuning.
+
+Code, training material, thresholds, votes and orders were sealed before scoring. Library packet and citation controls reproduced expected decisions across all three orders. The performance test used one fresh process per model and one paired workload per attempted pass.
+
+### CPU and memory
+
+| Task | Model bytes | Fit (ms) | First / median / p95 selection (ms) | Peak process MiB | Browse p95 off / on (ms) | Added stalls |
+|---|---:|---:|---:|---:|---:|---:|
+| Drafting | 178,579 | 92.2 | 3.913 / 0.145 / 0.288 | 52.1 | 1.629 / 1.632 | 0 |
+| Companion | 178,238 | 88.3 | 3.907 / 0.125 / 0.253 | 51.9 | 1.710 / 1.614 | 0 |
+
+Node 26.15.1 on a Ryzen 7 9800X3D trained and evaluated the models locally. No downloaded weights, dedicated GPU, inference server, paid requests or personal titles were used. Model size counts the numeric arrays plus serialized vocabulary, labels and anchor tables. Peak memory includes training, runtime, synthetic inputs and scoring. Selection time includes scope checks and excludes initialization. A separate 20,000-iteration development loop used 219 ms and 157 ms of CPU time respectively.
+
+A separate process generated frames and browsed a synthetic catalogue for 30 seconds alone and 30 seconds alongside selection. Both pairs stayed within the 10% browse limit. One desktop measurement does not establish minimum hardware requirements. Real playback, low-end hardware, phone, spoken screen reader, installation, rights and human effort checks remain open.
