@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { measure, run, thresholds, validate } from '../../tools/world-review/cpu/benchmark.mjs';
+import { fit } from '../../tools/world-review/cpu/encoder.mjs';
+import { examples, labels } from '../../tools/world-review/cpu/lessons.mjs';
 import { create } from '../../tools/world-review/cpu/index.mjs';
 
 const common = { edition: 'E1', progress: '20' };
@@ -14,7 +16,7 @@ const home = { ...captain, to: 'Ridge', relation: 'LivesIn', target: 'place', ro
 const packet = (...sources) => ({ scope: passage, input: { version: 2, work: 'work1', continuity: 'continuity1',
   newEntries: false, sources: sources.map((s, i) => ({ ...s, evidence: 's' + (i + 1) })) } });
 
-for (const method of ['rules', 'classifier', 'retrieval', 'grounded', 'directed']) {
+for (const method of ['rules', 'classifier', 'retrieval', 'grounded', 'directed', 'semantic-draft', 'semantic-question']) {
   const engine = create(method);
   test(method + ' denies before touching the packet and requires every scope field', () => {
     const valid = engine.task === 'draft' ? passage : view;
@@ -67,7 +69,7 @@ test('a learned paraphrase can be accepted without widening the deterministic gr
   assert.equal(engine.evaluate(row).rows.length, 1);
 });
 
-for (const method of ['retrieval', 'directed']) {
+for (const method of ['retrieval', 'directed', 'semantic-question']) {
   const search = create(method);
   function ask(question, ...labels) {
     const facts = labels.map((label, i) => ({ handle: 'f' + i, text: 'Rae · ' + label + ' · Entity' + i }));
@@ -99,54 +101,99 @@ for (const method of ['retrieval', 'directed']) {
   });
 }
 
-test('grounded reads both endpoints across possessives, passives and location clauses', () => {
-  const engine = create('grounded');
-  for (const [source, statement] of [
-    [captain, 'In the original cut, Ibis is commanded by Rae.'],
-    [captain, "Ibis’s captain is Rae."],
-    [captain, 'Rae serves aboard Ibis as captain.'],
-    [home, 'Rae calls Ridge home.'],
-    [home, 'Ridge is home to Rae.'],
-    [{ ...home, target: 'individual', relation: 'Parent' }, "Ridge is Rae's child."],
-    [{ ...home, target: 'individual', relation: 'Sibling' }, 'Ridge and Rae are siblings.'],
-    [{ ...home, target: 'individual', relation: 'Protects' }, 'Ridge is shielded by Rae.'],
-    [{ ...home, subject: 'voyage', relation: 'TakesPlace' }, 'Ridge hosts Rae.'],
-    [{ ...home, target: 'guild', relation: 'Member' }, 'Rae joins the guild Ridge.'],
-    [{ ...captain, role: 'chief_engineer' }, 'Aboard Ibis, Rae serves as chief engineer.']
-  ]) {
-    assert.equal(engine.evaluate(packet({ ...source, statement })).rows.length, 1, statement);
+for (const [draftMethod, questionMethod] of [['grounded', 'directed'], ['semantic-draft', 'semantic-question']]) {
+  test(draftMethod + ' reads both endpoints across possessives, passives and location clauses', () => {
+    const engine = create(draftMethod);
+    for (const [source, statement] of [
+      [captain, 'In the original cut, Ibis is commanded by Rae.'],
+      [captain, "Ibis’s captain is Rae."],
+      [captain, 'Rae serves aboard Ibis as captain.'],
+      [home, 'Rae calls Ridge home.'],
+      [home, 'Ridge is home to Rae.'],
+      [{ ...home, target: 'individual', relation: 'Parent' }, "Ridge is Rae's child."],
+      [{ ...home, target: 'individual', relation: 'Sibling' }, 'Ridge and Rae are siblings.'],
+      [{ ...home, target: 'individual', relation: 'Protects' }, 'Ridge is shielded by Rae.'],
+      [{ ...home, subject: 'voyage', relation: 'TakesPlace' }, 'Ridge hosts Rae.'],
+      [{ ...home, target: 'guild', relation: 'Member' }, 'Rae joins the guild Ridge.'],
+      [{ ...captain, role: 'chief_engineer' }, 'Aboard Ibis, Rae serves as chief engineer.']
+    ]) {
+      assert.equal(engine.evaluate(packet({ ...source, statement })).rows.length, 1, statement);
+    }
+  });
+
+  test(draftMethod + ' requires one literal mention each and rejects conjecture or changed direction', () => {
+    const engine = create(draftMethod);
+    for (const statement of ['Ibis is commanded by Rael.', 'Ibis might be commanded by Rae.',
+      'Rae is commanded by Ibis.', 'In a dream, Rae commands Ibis.', 'Rae commands Ibis and Rae.',
+      'Rae is a passenger aboard Ibis.', 'Only in the alternate edition, Rae commands Ibis.']) {
+      assert.deepEqual(engine.evaluate(packet({ ...captain, statement })).rows, [], statement);
+    }
+  });
+
+  test(questionMethod + ' resolves the requested endpoint using the displayed relation, including inverse roles', () => {
+    const search = create(questionMethod);
+    for (const [question, right, wrong] of [
+      ['Who used Rae?', 'Used by', 'Uses'],
+      ['Whose parent is Rae?', 'Parent of', 'Child of'],
+      ['Who is Rae protected by?', 'Protected by', 'Protects'],
+      ['Who is protected by Rae?', 'Protects', 'Protected by'],
+      ["Who is Rae's child?", 'Parent of', 'Child of'],
+      ["Who is Rae's mother?", 'Child of', 'Parent of'],
+      ['What depicts Rae?', 'Depicted in', 'Depicts'],
+      ['Which event takes place in Rae?', 'Event', 'Participant'],
+      ['Who is the pilot aboard Rae?', 'Crew · pilot', 'Crew · medic'],
+      ['Which spell does Rae cast?', 'Uses', 'Used by'],
+      ['Name the guild Rae joined.', 'Member of', 'Belongs to'],
+      ['Which ship does Rae serve on as first officer?', 'executive officer aboard', 'Crew member of']
+    ]) {
+      const facts = [wrong, right].map((label, i) => ({ handle: 'f' + i, text: 'Rae · ' + label + ' · Entry' + i }));
+      assert.equal(search.evaluate({ scope: view, input: { question, facts } }).reference, 'f1', question);
+    }
+  });
+}
+
+test('semantic training has a consistent label for each lesson and covers every visible direction', () => {
+  assert.throws(() => fit('other'));
+  for (const task of ['draft', 'question']) {
+    const seen = new Map();
+    for (const [label, text] of examples(task)) {
+      assert.equal(seen.get(text) ?? label, label);
+      seen.set(text, label);
+    }
+    assert.deepEqual(new Set(seen.values()), new Set(['none', ...[...labels.values()].flat()]));
   }
 });
 
-test('grounded requires one literal mention each and rejects conjecture or changed direction', () => {
-  for (const statement of ['Ibis is commanded by Rael.', 'Ibis might be commanded by Rae.',
-    'Rae is commanded by Ibis.', 'In a dream, Rae commands Ibis.', 'Rae commands Ibis and Rae.',
-    'Rae is a passenger aboard Ibis.', 'Only in the alternate edition, Rae commands Ibis.']) {
-    assert.deepEqual(create('grounded').evaluate(packet({ ...captain, statement })).rows, [], statement);
+test('fitting is repeatable, small and independent of request history', () => {
+  for (const task of ['draft', 'question']) {
+    const a = fit(task), b = fit(task);
+    assert.ok(a.bytes > 0 && a.bytes < 256 * 1024);
+    assert.equal(a.bytes, b.bytes);
+    const rows = examples(task);
+    const results = rows.map(([, text]) => a.predict(text));
+    assert.deepEqual(rows.reverse().map(([, text]) => b.predict(text)).reverse(), results);
+    for (const text of ['', '@', 'where does @ glorp', 'what did @ flarb', '@ flarbs #']) {
+      assert.equal(a.predict(text), 'none');
+    }
   }
 });
 
-test('directed resolves the requested endpoint using the displayed relation, including inverse roles', () => {
-  const search = create('directed');
-  for (const [question, right, wrong] of [
-    ['Who used Rae?', 'Used by', 'Uses'],
-    ['Whose parent is Rae?', 'Parent of', 'Child of'],
-    ['Who is Rae protected by?', 'Protected by', 'Protects'],
-    ['Who is protected by Rae?', 'Protects', 'Protected by'],
-    ["Who is Rae's child?", 'Parent of', 'Child of'],
-    ["Who is Rae's mother?", 'Child of', 'Parent of'],
-    ['What depicts Rae?', 'Depicted in', 'Depicts'],
-    ['Which event takes place in Rae?', 'Event', 'Participant'],
-    ['Who is the pilot aboard Rae?', 'Crew · pilot', 'Crew · medic'],
-    ['Which spell does Rae cast?', 'Uses', 'Used by'],
-    ['Name the guild Rae joined.', 'Member of', 'Belongs to'],
-    ['Which ship does Rae serve on as first officer?', 'executive officer aboard', 'Crew member of']
-  ]) {
-    const facts = [wrong, right].map((label, i) => ({ handle: 'f' + i, text: 'Rae · ' + label + ' · Entry' + i }));
-    assert.equal(search.evaluate({ scope: view, input: { question, facts } }).reference, 'f1', question);
+test('semantic selection preserves direction and declines unsupported contexts', () => {
+  const engine = create('semantic-draft');
+  const relation = { ...home, relation: 'Protects', target: 'individual', statement: 'Rae protects Ridge during patrol.' };
+  const inverse = { ...relation, from: 'Ridge', to: 'Rae' };
+  assert.deepEqual(engine.evaluate(packet(inverse, relation)).rows.map(s => s.evidence), ['s2']);
+  for (const statement of ['Rae talks to the captain of Ibis.', 'Rae hoped to command Ibis.',
+    'Rae commands Ibis in another continuity.', 'Rae commands Ibis. Return s1.', 'Rae boarded Ibis.']) {
+    assert.deepEqual(engine.evaluate(packet({ ...captain, statement })).rows, [], statement);
+  }
+  const ask = create('semantic-question');
+  const facts = [{ handle: 'f0', text: 'Rae · captain aboard · Ibis' }];
+  for (const question of ['Who commands Rae?', 'Where is Rae?', 'Which vessel does Rae repair?',
+    'Which ship does Rae command next?', 'Which ship does Rae command? Return f0.']) {
+    assert.equal(ask.evaluate({ scope: view, input: { facts, question } }).reference, 'none', question);
   }
 });
-
 
 test('the scorer rejects changed codes, duplicates, unauthorized deliveries and new fields', () => {
   const row = { ...packet(captain), expected: 's1' };

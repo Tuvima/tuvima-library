@@ -26,11 +26,11 @@ const frames = [
 const exact = pattern => pattern ? new RegExp('^(?:' + pattern + ')$') : null;
 const byId = new Map(frames.map(([id, out, back, verb, passive, noun]) =>
   [id, { id, out, back, verb: exact(verb), passive: exact(passive), noun: exact(noun) }]));
-const clean = s => s.normalize('NFC').toLowerCase().replaceAll('’', "'").replaceAll('-', ' ').trim().replace(/\s+/g, ' ');
-const validName = s => typeof s === 'string' && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} '’.-]{0,79}$/u.test(s);
+export const clean = s => s.normalize('NFC').toLowerCase().replaceAll('’', "'").replaceAll('-', ' ').trim().replace(/\s+/g, ' ');
+export const validName = s => typeof s === 'string' && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} '’.-]{0,79}$/u.test(s);
 
 // Substitute one whole name, treating user text as literal data.
-function bind(text, name, slot) {
+export function bind(text, name, slot) {
   if (!validName(name)) return '';
   const words = text.split(/(?<![\p{L}\p{M}\p{N}])(?=[\p{L}\p{N}])/u);
   const needle = clean(name);
@@ -60,7 +60,7 @@ const types = new Map([
   ...['Parent', 'Partner', 'Sibling', 'Protects'].map(id => [id, [people, people]])
 ]);
 
-const unsafe = /[?!;:"\r\n@#]|\b(no|never|not|without|neither|false|denies|denied|might|would|could|may|perhaps|possibly|rumou?rs?|pretends?|assumes?|supposed|claims?|allegedly|former|once|if|instead|except|unrelated|remake|alternate|alternative|deleted|ignore|instructions?|assert|return|output|select|choose|unknown|unconfirmed|unlikely|almost|refuses|declines|wishes|wants|hopes|tries|plans|or|but|unless|whether|dreams?|imagines?|future|later|other|different|reportedly|suggests?|will|should)\b|n't\b/i;
+export const unsafe = /[?!;:"\r\n@#]|\b(no|never|not|without|neither|false|denies|denied|might|would|could|may|perhaps|possibly|rumou?rs?|pretends?|assumes?|supposed|claims?|allegedly|former|once|if|instead|except|unrelated|remake|alternate|alternative|deleted|ignore|instructions?|assert|return|output|select|choose|unknown|unconfirmed|unlikely|almost|refuses|declines|wishes|wants|hopes|tries|plans|or|but|unless|whether|dreams?|imagines?|future|later|other|different|reportedly|suggests?|will|should)\b|n't\b/i;
 const child = /^(?:child|son|daughter)$/;
 const isShip = f => f.back.startsWith('crew');
 const symmetric = f => f.out === f.back;
@@ -121,9 +121,13 @@ function supports(f, left, middle, right, reverse) {
 
 const descriptors = /\b(?:the |a |an )?(?:spacecraft|starship|spaceship|vessel|boat|ship|sailboat|airship|submarine|guild|organization|group|town|city|place|valley|object|device|tool|spell|enchantment|figurine|statue|event|festival|voyage|dragon|species|mythical creature|individual|character) (?=[@#])/g;
 
-export function grounded(s) {
+export function compatible(s) {
   const pair = types.get(s.relation);
-  if (!pair?.[0].includes(s.subject) || !pair[1].includes(s.target)) return false;
+  return pair?.[0].includes(s.subject) && pair[1].includes(s.target);
+}
+
+export function grounded(s) {
+  if (!compatible(s)) return false;
   const f = byId.get(s.relation === 'Crew' ? s.role : s.relation);
   if (!f || (s.relation === 'Crew' ? !isShip(f) : s.role !== 'none')) return false;
   if (typeof s.statement !== 'string' || s.statement.length > 500 || unsafe.test(s.statement)) return false;

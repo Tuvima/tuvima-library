@@ -1,5 +1,7 @@
 // Offline controls only. Scope names are constants of the synthetic fixture,
 // not authentication or production permission checks.
+import { fit } from './encoder.mjs';
+import { accepts as semanticDraft, choose } from './semantic.mjs';
 import { grounded, resolve } from './frames.mjs';
 import { draft, explicit, matchesPhrase } from './draft.mjs';
 import { train } from './classifier.mjs';
@@ -19,10 +21,13 @@ export function permits(task, s) {
 }
 
 export function create(method) {
-  if (!['rules', 'classifier', 'retrieval', 'grounded', 'directed'].includes(method)) throw new Error('Unknown method');
-  const model = method === 'classifier' ? train() : null;
-  const accepts = method === 'grounded' ? grounded : s => matchesPhrase(s, model?.classify ?? explicit);
-  const task = ['retrieval', 'directed'].includes(method) ? 'question' : 'draft';
+  if (!['rules', 'classifier', 'retrieval', 'grounded', 'directed', 'semantic-draft', 'semantic-question'].includes(method)) throw new Error('Unknown method');
+  const task = ['retrieval', 'directed', 'semantic-question'].includes(method) ? 'question' : 'draft';
+  const model = method.startsWith('semantic-') ? fit(task) : method === 'classifier' ? train() : null;
+  const accepts = method === 'semantic-draft' ? s => semanticDraft(model, s)
+    : method === 'grounded' ? grounded : s => matchesPhrase(s, model?.classify ?? explicit);
+  const resolver = method === 'semantic-question' ? (q, facts) => choose(model, q, facts)
+    : method === 'directed' ? resolve : null;
   return {
     task,
     modelBytes: model?.bytes ?? 0,
@@ -31,7 +36,7 @@ export function create(method) {
       if (!permits(task, example?.scope)) return null;
       const result = task === 'draft'
         ? draft(example.input, accepts, signal)
-        : lookup(example.input, signal, method === 'directed' ? resolve : null);
+        : lookup(example.input, signal, resolver);
       signal?.throwIfAborted();
       return result;
     }
