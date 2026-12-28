@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { miniLM } from './minilm.mjs';
 import { create, permits } from './index.mjs';
 
 const percentile = (times, p) => [...times].sort((a, b) => a - b)[Math.ceil(times.length * p) - 1];
@@ -78,10 +79,18 @@ function add(total, row) {
   for (const [key, value] of Object.entries(row)) total[key] = (total[key] ?? 0) + value;
 }
 
-export async function run(method, pack, { startPair, pace, signal } = {}) {
+export async function run(method, pack, { startPair, pace, signal, directory } = {}) {
   const started = performance.now();
-  const engine = create(method);
+  const engine = method.startsWith('minilm-') ? await miniLM(method, directory, signal) : create(method);
   const initMs = performance.now() - started;
+  try {
+    return await score(method, pack, engine, initMs, startPair, pace, signal);
+  } finally {
+    await engine.release?.();
+  }
+}
+
+async function score(method, pack, engine, initMs, startPair, pace, signal) {
   const orders = validate(pack, engine.task);
   const passes = [];
   for (const order of orders) {
@@ -93,7 +102,7 @@ export async function run(method, pack, { startPair, pace, signal } = {}) {
       // The selector never receives labels, order, media family or case ID.
       const example = { scope: row.scope, get input() { return row.input; } };
       const cpu = process.cpuUsage(), start = performance.now();
-      const result = engine.evaluate(example, signal);
+      const result = await engine.evaluate(example, signal);
       const ms = performance.now() - start;
       const delta = process.cpuUsage(cpu);
       cpuMicros += delta.user + delta.system;
@@ -118,9 +127,9 @@ export async function run(method, pack, { startPair, pace, signal } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [method, file, sha256] = process.argv.slice(2);
+  const [method, file, sha256, directory] = process.argv.slice(2);
   const data = readFileSync(file);
   assert.equal(createHash('sha256').update(data).digest('hex'), sha256, 'Unverified pack');
-  const result = await run(method, JSON.parse(data), { signal: AbortSignal.timeout(120000) });
+  const result = await run(method, JSON.parse(data), { directory, signal: AbortSignal.timeout(120000) });
   console.log(JSON.stringify(result, null, 2));
 }

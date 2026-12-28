@@ -1,8 +1,7 @@
 // A small supervised embedding model per task. Each example pulls the
 // pooled text vector toward one directed relation and away from the others.
-import { examples } from './lessons.mjs';
+import { examples, expanded } from './lessons.mjs';
 
-const width = 32;
 const filler = new Set('a an the is are was were be been his her their its our this that as named called'.split(' '));
 function features(text) {
   const words = (text.toLowerCase().replace(/[’']s\b/g, ' poss ').match(/[a-z]+|[@#]/g) ?? [])
@@ -22,19 +21,21 @@ function features(text) {
 }
 
 function dot(matrix, start, vector) {
+  const width = vector.length;
   let total = 0;
   for (let k = 0; k < width; k++) total += matrix[start + k] * vector[k];
   return total;
 }
 
-export function fit(task) {
+export function fit(task, extend = false) {
   if (task !== 'draft' && task !== 'question') throw new Error('Unknown training task');
+  const width = extend ? 28 : 32;
   let seed = 67231;
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
-  const data = examples(task);
+  const data = extend ? expanded(task) : examples(task);
   const labels = [...new Set(data.map(([label]) => label))];
   const vocabulary = new Map();
   // Require at least one content word or stem seen for the winning class.

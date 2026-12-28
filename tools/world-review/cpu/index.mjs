@@ -21,12 +21,13 @@ export function permits(task, s) {
 }
 
 export function create(method) {
-  if (!['rules', 'classifier', 'retrieval', 'grounded', 'directed', 'semantic-draft', 'semantic-question'].includes(method)) throw new Error('Unknown method');
-  const task = ['retrieval', 'directed', 'semantic-question'].includes(method) ? 'question' : 'draft';
-  const model = method.startsWith('semantic-') ? fit(task) : method === 'classifier' ? train() : null;
-  const accepts = method === 'semantic-draft' ? s => semanticDraft(model, s)
+  if (!['rules', 'classifier', 'retrieval', 'grounded', 'directed', 'semantic-draft', 'semantic-question', 'expanded-draft', 'expanded-question'].includes(method)) throw new Error('Unknown method');
+  const task = ['retrieval', 'directed', 'semantic-question', 'expanded-question'].includes(method) ? 'question' : 'draft';
+  const semantic = method.startsWith('semantic-') || method.startsWith('expanded-');
+  const model = semantic ? fit(task, method.startsWith('expanded-')) : method === 'classifier' ? train() : null;
+  const accepts = semantic && task === 'draft' ? s => semanticDraft(model, s)
     : method === 'grounded' ? grounded : s => matchesPhrase(s, model?.classify ?? explicit);
-  const resolver = method === 'semantic-question' ? (q, facts) => choose(model, q, facts)
+  const resolver = semantic && task === 'question' ? (q, facts) => choose(model, q, facts)
     : method === 'directed' ? resolve : null;
   return {
     task,
