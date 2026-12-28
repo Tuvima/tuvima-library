@@ -4,7 +4,7 @@
 
 [Qualification checkpoints](world-qualification.md#c2) · [Synthetic cases](../../tests/MediaEngine.Api.Tests/WorldQualification/cases.psv) · [Run offline](../../tools/Test-WorldQualification.ps1) · [Release requirements](world-qualification.md#release-requirements)
 
-**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. [C2-A passed with Choice 2](#c2-a-clarified-instructions). All three decisions and cancellation matched. [C2-B label review](#independent-review-result) is complete for the corrected synthetic set. [Choice 2](#c2-b-first-scored-run) and [Choice 3](#choice-3--first-scored-pass) each stopped after one pass. Choice 3 met recall but failed precision and abstention. The [Qwen3.5 small model checks](#qwen35-small-model-checks) also failed for both tasks. No further calls or pilot are approved.
+**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. [C2-A passed with Choice 2](#c2-a-clarified-instructions). All three decisions and cancellation matched. [C2-B label review](#independent-review-result) is complete for the corrected synthetic set. [Choice 2](#c2-b-first-scored-run) and [Choice 3](#choice-3--first-scored-pass) each stopped after one pass. Choice 3 met recall but failed precision and abstention. The [Qwen3.5 small model checks](#qwen35-small-model-checks) also failed for both tasks. The [CPU-only alternatives](#cpu-only-alternatives) missed the recall floor. No further calls or pilot are approved.
 
 ## Product walkthrough
 
@@ -222,3 +222,29 @@ Require ≥95% precision, ≥85% recall, ≥23 correct abstentions and ≥95 con
 - A 30-second synthetic comparison browsed an in-memory catalog of 15,000 entries and decoded generated frames at 24 fps with the server idle and then active. No frame missed its deadline. Browse p95 increased by 19–160% across the six pairs, from idle values of 1.6–2.4 ms. All exceeded the 10% limit. This is a small workload simulation. Real Library browsing, playback, human review time, physical device checks and attended verification remain open.
 
 All six combinations stopped after one failed pass. The 576 scored responses conformed to the expected shapes. All 144 prohibited cases produced zero requests. The 24 development attempts included six successful cancellations. No second pass ran, so repeatability remains unknown. The model files and test servers were temporary. No further calls, live grants or pilot are authorized.
+
+## CPU-only alternatives
+
+**Keep both tasks off.** The [offline selectors](../../tools/world-review/cpu/) used a single JavaScript process per method with no inference server, GPU, downloaded model or Library connection. The previous [Qwen3.5 comparison](#qwen35-small-model-checks) exposed a tendency to guess. All three alternatives declined every unsupported case but missed too much supported material. Each stopped after its first pass.
+
+| Method | Correct / proposed | Precision | Correct / expected | Recall | Correct abstentions | Selection p95 | Peak process RAM |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Explicit English relationships | 11/11 | 100% | 11/94 | 11.7% | 24/24 | 0.392 ms | 49.4 MiB |
+| Trained predicate classifier | 14/16 | 87.5% | 14/94 | 14.9% | 24/24 | 0.241 ms | 51.5 MiB |
+| Companion concept search | 38/39 | 97.4% | 38/72 | 52.8% | 24/24 | 0.504 ms | 49.4 MiB |
+
+### Why the methods stopped
+
+- **Drafting.** Both selectors require compatible types and an identifiable phrase between the supplied names. A diagnostic count after scoring found that this shared step admitted only 29 of the 94 supported rows. It caps possible recall at 30.9% on this pack. The grammar missed 83 rows. The learned method missed 80 and added two errors. Neither reached the 80 correct rows needed for 85% recall. These numbers measure selection among disclosed candidates. They do not measure discovery from a book, film or recording.
+- **Companion.** Sparse concept search matches a question to a directed relationship and requires a unique visible reference. It made one wrong selection and missed 34 supported answers, including that error. It needs 62 correct answers to pass. High precision on the subset it answered cannot substitute for coverage.
+- **Next decision.** A different drafting design would have to handle more ways of expressing relationships before selecting a row. For Companion, investigate broader meaning and direction coverage while preserving the ability to decline. Keep the current benchmark closed to tuning. Use independent development material and fresh blind review for a changed design. No new model, live registration or personal pilot is approved here.
+
+### Scope and resource measurements
+
+The three implementations, comparison code and decision thresholds were frozen before scoring. The [same two reviewed synthetic packs](world-release-rehearsal.md#fresh-independent-controls) were reused for comparison. They had already been evaluated with Qwen3.5. This is not a new blind dataset. The classifier trains locally on a fixed, separate set of short predicates without names. The vocabulary, labels and single-precision coefficients total 25,595 bytes before runtime overhead. Companion uses a directed synonym index and cosine similarity over a small set of concepts, without neural embeddings.
+
+Every method returned a valid shape for all 96 eligible requests and blocked all 24 denials. The tests checked cancellation at request boundaries. No model requests were sent. The [quality thresholds](world-qualification.md#c2) and the 5-second Companion p95 limit were unchanged. The two drafting methods reduced incorrect proposals compared with offering all 193 rows, but their omissions rule out a practical benefit claim.
+
+On the Ryzen 7 9800X3D, with Node 26.15.1, selection timing excluded startup and included access checks. Peak resident memory included the runtime, test pack and scorer. The paired workload ran in a separate process. It used the same generated frames and catalog as the earlier comparison with the 96 selections spread over 30 seconds. No frame missed its deadline. Browse p95 in milliseconds went from 2.50 to 2.08 for rules, 2.28 to 2.18 for classification and 2.23 to 1.83 for retrieval. All stayed within the 10% limit. One pair cannot establish a speedup.
+
+Individual CPU samples fell below the Windows counter resolution. A separate repeated development example took 94, 110 and 125 ms of process CPU time respectively over 20,000 iterations per method. This measures a tight loop on one host. It cannot establish a minimum RAM or CPU specification. Real playback, browsing, human effort, physical phone, spoken screen reader and attended checks remain unverified.

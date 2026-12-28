@@ -35,3 +35,16 @@ node tools/world-review/review.mjs verify .tmp/scorecard.json .tmp/installation.
 - The local installation JSON retains the original model, backend and server fingerprints, package and build, adapter, stopped loopback address, settings, transport, packet and Choice source blob IDs, manifest, both contract digests, three pass order digests and option order. [The synthetic test fixture](review.test.mjs) shows the required fields. Test identities have no evidentiary value.
 
 Aliases and digests detect reuse and drift. They cannot authenticate reviewer identities or isolation or prove the installed binary is still present. The operator must confirm provenance and reviewer independence separately. A successful freeze covers only the label review. It grants no installation approval, inference budget, model qualification or permission to use personal titles.
+
+## CPU-only comparison
+
+[Results and limits](../../engineering/specs/world-c2-evaluation.md#cpu-only-alternatives) · [Implementation](cpu/) · [Development tests](../../tests/build/world-cpu.test.mjs)
+
+Run `node --test --test-concurrency=1 tests/build/world-cpu.test.mjs` for self-contained development cases. No packages, model weights, GPU, credentials, Library hosts or external access are needed. This code is for synthetic evaluation only. Fixed scope identifiers are fixture checks and confer no real access.
+
+Use one fresh process for each approved offline evaluation. From the repository root run `node tools/world-review/cpu/benchmark.mjs METHOD FILE SHA256`. Choose `rules` or `classifier` with a reviewed draft pack, or `retrieval` with a reviewed question pack. Supply the lowercase digest from the independent freeze. Never use the command to score personal content. Only pass a local synthetic pack with the following structure.
+
+- `task` is `draft` or `question`. The `all` array contains the 120 cases with `id`, `family`, `scope`, `input` and `expected`. The family counts and labels follow [C2](../../engineering/specs/world-qualification.md#c2).
+- `orders` contains three distinct permutations of the IDs. `expected` is `deny`, `none`, a comma-separated list of supported source handles or one reference handle. Only the scope and permitted input enter the selector. Keep labels, pack files and review worksheets outside source control.
+- Freeze all code, pack hashes and orders first. Testing a changed model or altered label set needs a new review. Check the independent endorsements separately. The digest checks file integrity only.
+- The command prints aggregate quality and timing data and stops at the first failed pass. The optional `startPair` and `pace` callbacks in `run` let an isolated operator measure a concurrent workload. The CLI does not run paired workloads or measure reviewer effort. A successful process exit only means the comparison finished. The report always leaves `qualified` false.
