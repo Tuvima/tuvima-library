@@ -4,7 +4,7 @@
 
 [Qualification checkpoints](world-qualification.md#c2) · [Synthetic cases](../../tests/MediaEngine.Api.Tests/WorldQualification/cases.psv) · [Run offline](../../tools/Test-WorldQualification.ps1) · [Release requirements](world-qualification.md#release-requirements)
 
-**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. [C2-A passed with Choice 2](#c2-a-clarified-instructions). All three decisions and cancellation matched. [C2-B label review](#independent-review-result) is complete for the corrected synthetic set. [Choice 2](#c2-b-first-scored-run) and [Choice 3](#choice-3--first-scored-pass) each stopped after one pass. Choice 3 met recall but failed precision and abstention. No further calls or pilot are approved.
+**Status** — C1 reviewed. The two device checks move to release and remain mandatory before a real-title pilot. [C2-A passed with Choice 2](#c2-a-clarified-instructions). All three decisions and cancellation matched. [C2-B label review](#independent-review-result) is complete for the corrected synthetic set. [Choice 2](#c2-b-first-scored-run) and [Choice 3](#choice-3--first-scored-pass) each stopped after one pass. Choice 3 met recall but failed precision and abstention. The [Qwen3.5 small model checks](#qwen35-small-model-checks) also failed for both tasks. No further calls or pilot are approved.
 
 ## Product walkthrough
 
@@ -197,6 +197,28 @@ All 96 live attempts settled once in the expected order. The first failed pass e
 
 Publish every pass and per-family failure breakdown. Keep incomplete, failed and unmeasured outcomes visible. Reject a failed safety check even if aggregate scores are high. Revoke temporary grants, stop only owned processes and remove temporary records. A passing configuration applies only to the exact tested artifact. Keep [C3](world-qualification.md#c3) closed pending separate approval, device evidence and restore proof.
 
-## Completion summary
+## Qwen3.5 small model checks
 
-Library can rehearse the evaluation offline and show how much work the simplest approach creates. The clarified instruction passed the four synthetic development probes, including the previously missed device link. Independent worksheets, label verification and the three-pass simulation are available. Two independent Codex reviews and the label freeze are complete. The fresh evaluation also stopped after the first pass with 21 incorrect proposals. The rules would still leave 16 incorrect links. The private pilot remains closed. No model is qualified.
+**Keep private drafting and Companion inference off.** The goal was to find the smallest useful local model. The evaluations used the [independently reviewed sets](world-release-rehearsal.md#fresh-independent-controls) with the schema 2 drafting and Companion reference protocols at Library revision `ec714724a`. Choice 3 remains a separate experiment. Each task has 120 synthetic cases, with 72 positives, 24 requiring an empty answer and 24 blocked locally. The 72 positive draft cases contain 94 distinct expected rows. A question can select one of the visible facts or decline.
+
+### First pass before filtering
+
+| Model and task | Correct / proposed | Precision | Recall | Correct abstentions | Median / p95 seconds | Peak server MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| 2B draft | 69/193 | 35.8% | 73.4% | 0/24 | 8.09 / 10.59 | 1,794 |
+| 2B Companion | 62/96 | 64.6% | 86.1% | 0/24 | 1.54 / 2.10 | 1,794 |
+| 4B draft | 3/191 | 1.6% | 3.2% | 0/24 | 13.22 / 21.01 | 3,918 |
+| 4B Companion | 67/88 | 76.1% | 93.1% | 8/24 | 3.98 / 4.75 | 3,918 |
+| 9B draft | 1/193 | 0.5% | 1.1% | 0/24 | 11.12 / 12.91 | 3,947 |
+| 9B Companion | 68/84 | 81.0% | 94.4% | 12/24 | 1.07 / 1.12 | 3,947 |
+
+Require ≥95% precision, ≥85% recall, ≥23 correct abstentions and ≥95 conforming responses out of 96 in **each** pass. Count all proposed rows before any local rejection. A valid response can still select the wrong fact or relationship. On the draft pack, offering every candidate would give 99 incorrect suggestions out of 193. All three draft runs exceeded that review burden. Even the best Companion result, 9B, missed four supported answers and offered a reference on 12 questions where it should have declined. The journals contain counts and digests only, so they cannot pinpoint a specific field behind the draft mismatches.
+
+### Method and limits
+
+- The tests used the Unsloth Q6_K files for [2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF), [4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) and [9B](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF). Each artifact matched its pinned public checksum. The existing Unsloth server build 13171 ran on authenticated IPv4 loopback with one slot, two CPU threads, 8,192 context tokens, zero temperature, thinking and prompt caching off. Output limits were 2,048 tokens for drafts and 512 for questions. The server received the instructions, schema and permitted synthetic inputs only.
+- The isolated unattended harness used non-streaming requests, the frozen scorer and one-use local journals. It checked duplicate keys and rechecked the allowed cases against the reviewed scopes. Each task had three disclosed examples and one cancellation outside the score. The 2B probes ran separately before the scored session. No tuning, retries, automatic acceptance, Library database, real titles or paid requests. Keep the case keys, reviewer files, resource traces and redacted attempt journals local.
+- The Ryzen 7 9800X3D machine had 32 GB of RAM and an RTX 5080. The 2B and 4B runs disabled GPU offload. The 9B run requested 16 layers on the GPU. Server working set includes mapped weights and excludes dedicated GPU memory. The computer had concurrent workloads. These timings cannot establish a minimum machine specification or isolate the effect of acceleration.
+- A 30-second synthetic comparison browsed an in-memory catalog of 15,000 entries and decoded generated frames at 24 fps with the server idle and then active. No frame missed its deadline. Browse p95 increased by 19–160% across the six pairs, from idle values of 1.6–2.4 ms. All exceeded the 10% limit. This is a small workload simulation. Real Library browsing, playback, human review time, physical device checks and attended verification remain open.
+
+All six combinations stopped after one failed pass. The 576 scored responses conformed to the expected shapes. All 144 prohibited cases produced zero requests. The 24 development attempts included six successful cancellations. No second pass ran, so repeatability remains unknown. The model files and test servers were temporary. No further calls, live grants or pilot are authorized.
