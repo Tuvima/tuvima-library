@@ -165,26 +165,25 @@ public class ClaimScopeCatalogTests
     [InlineData(MediaType.Comics)]
     [InlineData(MediaType.TV)]
     [InlineData(MediaType.Movies)]
-    public void NarrativeUniverseClaims_RouteToParent(MediaType mediaType)
+    public void NarrativeUniverseClaims_KeepBookAppearancesOnTheIndividualWork(MediaType mediaType)
     {
-        Assert.Equal(ClaimScope.Parent,
-            ClaimScopeCatalog.GetScope(MetadataFieldConstants.FictionalUniverse, mediaType));
-        Assert.Equal(ClaimScope.Parent,
-            ClaimScopeCatalog.GetScope("fictional_universe_qid", mediaType));
-        var characterScope = mediaType == MediaType.Comics ? ClaimScope.Self : ClaimScope.Parent;
+        var scope = mediaType is MediaType.Books or MediaType.Audiobooks ? ClaimScope.Work : ClaimScope.Parent;
+        Assert.Equal(scope, ClaimScopeCatalog.GetScope(MetadataFieldConstants.FictionalUniverse, mediaType));
+        Assert.Equal(scope, ClaimScopeCatalog.GetScope("fictional_universe_qid", mediaType));
+        var characterScope = mediaType == MediaType.Comics ? ClaimScope.Self : scope;
         Assert.Equal(characterScope, ClaimScopeCatalog.GetScope(MetadataFieldConstants.Characters, mediaType));
         Assert.Equal(characterScope, ClaimScopeCatalog.GetScope("characters_qid", mediaType));
-        Assert.Equal(ClaimScope.Parent,
+        Assert.Equal(scope,
             ClaimScopeCatalog.GetScope(MetadataFieldConstants.NarrativeLocation, mediaType));
-        Assert.Equal(ClaimScope.Parent,
+        Assert.Equal(scope,
             ClaimScopeCatalog.GetScope("narrative_location_qid", mediaType));
-        Assert.Equal(ClaimScope.Parent,
+        Assert.Equal(scope,
             ClaimScopeCatalog.GetScope(MetadataFieldConstants.NarrativeEvent, mediaType));
-        Assert.Equal(ClaimScope.Parent,
+        Assert.Equal(scope,
             ClaimScopeCatalog.GetScope("narrative_event_qid", mediaType));
-        Assert.Equal(ClaimScope.Parent,
+        Assert.Equal(scope,
             ClaimScopeCatalog.GetScope(MetadataFieldConstants.NarrativeObject, mediaType));
-        Assert.Equal(ClaimScope.Parent,
+        Assert.Equal(scope,
             ClaimScopeCatalog.GetScope("narrative_object_qid", mediaType));
     }
 

@@ -41,7 +41,11 @@ The rest below follows these answers.
 | Phone / tablet / desktop / TV | Phone: on the cover. Tablet and desktop: top right of the background. TV app: a "Universe" button in the action row (no floating icon on TV) |
 
 ### 4.2 A Universe with only one Series
-The Universe page opens with one Series and shows Connections (Cast, Adaptations). Collections shows a Universe tile only when two or more Series are held (today's rule, unchanged), so Collections does not fill up with a "Universe" for every single book series. The icon is the way in for the small ones.
+A single Series can open a page for a broader Universe. When the Series and Universe have the same identifier, require a named, visible entry linked directly to an accessible title on that shelf. Hidden, supplemental and spoiler-marked links cannot unlock the page. A title with its own explicit world link can appear outside the numbered series. Sharing a character alone does not establish membership.
+
+The page shows available connections. A partial result means some titles have been enriched and no work is running. Readers can explore visible entries while other details remain unavailable. Private World Builder edits stay separate from this catalog view.
+
+Collections shows a Universe tile when the library holds at least two Series. For a single Series, use the Universe icon on the title page.
 
 ### 4.3 Collections page
 The Universe group is shown as its own row at the top of the default view when any exist, instead of only behind the Relationship filter. Empty state: no row.

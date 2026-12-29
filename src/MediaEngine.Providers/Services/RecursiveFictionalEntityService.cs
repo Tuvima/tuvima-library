@@ -119,13 +119,14 @@ public sealed class RecursiveFictionalEntityService : IRecursiveFictionalEntityS
         var entity = await _entityRepo.FindByQidAsync(reference.WikidataQid, ct)
             .ConfigureAwait(false);
 
+        var name = FictionalEntity.ReadableLabel(reference.Label);
         if (entity is null)
         {
             entity = new FictionalEntity
             {
                 Id = Guid.NewGuid(),
                 WikidataQid = reference.WikidataQid,
-                Label = reference.Label ?? reference.WikidataQid,
+                Label = name ?? string.Empty,
                 EntitySubType = reference.EntitySubType,
                 FictionalUniverseQid = narrativeRootQid,
                 FictionalUniverseLabel = narrativeRootLabel,
@@ -138,6 +139,10 @@ public sealed class RecursiveFictionalEntityService : IRecursiveFictionalEntityS
                 "Created fictional entity '{Label}' ({Qid}, {Type}), id={Id}",
                 entity.Label, entity.WikidataQid, entity.EntitySubType, entity.Id);
         }
+        else if (name is not null && FictionalEntity.ReadableLabel(entity.Label) is null)
+        {
+            await _entityRepo.FillMissingLabelAsync(entity.Id, name, ct).ConfigureAwait(false);
+        }
 
         // 2. Link entity to the source work (idempotent — INSERT OR IGNORE).
         await _entityRepo.LinkToWorkAsync(new FictionalEntityWorkLink(
@@ -149,7 +154,7 @@ public sealed class RecursiveFictionalEntityService : IRecursiveFictionalEntityS
 
         // 3. If not yet enriched, enqueue a Wikidata harvest request.
         //    This is the skip-if-enriched gate (Layer 1 query efficiency).
-        if (entity.EnrichedAt is null)
+        if (entity.EnrichedAt is null || FictionalEntity.ReadableLabel(entity.Label) is null)
         {
             var entityType = reference.EntitySubType switch
             {
@@ -173,7 +178,7 @@ public sealed class RecursiveFictionalEntityService : IRecursiveFictionalEntityS
                 Hints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["wikidata_qid"] = reference.WikidataQid,
-                    ["label"] = reference.Label ?? reference.WikidataQid,
+                    ["label"] = name ?? string.Empty,
                     ["entity_sub_type"] = reference.EntitySubType,
                     ["universe_qid"] = narrativeRootQid,
                 },

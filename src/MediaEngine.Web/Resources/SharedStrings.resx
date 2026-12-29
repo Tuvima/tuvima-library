@@ -266,6 +266,9 @@
   <data name="UniverseContents_Gathering" xml:space="preserve">
     <value>Still gathering details</value>
   </data>
+  <data name="UniverseContents_SpoilerNote" xml:space="preserve">
+    <value>Some story details are hidden to avoid spoilers.</value>
+  </data>
   <data name="UniverseContents_NoPlotDetails" xml:space="preserve">
     <value>No plot details</value>
   </data>
@@ -7138,6 +7141,9 @@
   </data>
   <data name="UniverseConnections_StillLearningAboutThisUniverse" xml:space="preserve">
     <value>Still learning about this Universe</value>
+  </data>
+  <data name="UniverseConnections_ExploreEntries" xml:space="preserve">
+    <value>Open a character or place to explore its connections. Your spoiler setting controls which details appear.</value>
   </data>
   <data name="UniverseConnections_NoCharactersCastOrAdaptations" xml:space="preserve">
     <value>No cast or adaptations recorded for this Universe yet.</value>

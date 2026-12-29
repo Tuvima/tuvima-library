@@ -102,6 +102,36 @@ public sealed class UniverseContentsComponentTests : AsyncBunitContext
         Assert.Equal(["A", "B", "C"], StopNames(cut));
     }
 
+    [Fact]
+    public void PartialResults_ShowVisibleEntriesWithSpoilerGuidanceAndNoProgressPrompt()
+    {
+        Services.AddSingleton(new MediaEngine.Web.Services.Theming.DeviceContextService(EngineApiClientStub.CreateDefault()));
+        var detail = new UniverseClientDetailDto { Qid = "Q100", Name = "Northwater" };
+        var contents = new UniverseContentsDto
+        {
+            Sections =
+            [
+                Section("characters", "Characters", Tile("Mara", noPlot: true), Tile("Ari")),
+                Section("places", "Places", new UniverseContentsTileDto { Id = Guid.NewGuid(), Label = "Harbor", PictureUrl = "/stream/artwork/1?size=m" }),
+            ],
+        };
+        var page = new UniversePageDto
+        {
+            Detail = detail,
+            Contents = contents,
+            Enrichment = new UniverseEnrichmentStateDto { State = UniverseEnrichmentStateDto.Partial, WorkCount = 2, EnrichedWorkCount = 1 },
+        };
+        var connections = Render<UniverseConnections>(p => p.Add(x => x.Page, page));
+        var entries = Render(contents);
+
+        Assert.Contains("Open a character or place", connections.Markup);
+        Assert.Empty(connections.FindAll("[role=status]"));
+        Assert.Single(entries.FindAll(".universe-contents__rail--names"));
+        Assert.Single(entries.FindAll(".universe-contents__tile--scene img[srcset]"));
+        Assert.Contains("Some story details are hidden", entries.Markup);
+        Assert.Equal("No plot details", entries.Find(".universe-contents__sr").TextContent);
+    }
+
     private IRenderedComponent<UniverseContents> Render(UniverseContentsDto? contents, bool canEdit = false) =>
         Render<UniverseContents>(parameters => parameters.Add(p => p.Contents, contents).Add(p => p.CanEdit, canEdit));
 

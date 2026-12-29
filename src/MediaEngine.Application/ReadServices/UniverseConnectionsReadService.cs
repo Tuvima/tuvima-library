@@ -35,6 +35,30 @@ public sealed class UniverseConnectionsReadService(
     /// <summary>Most characters listed in the Connections; the full number is still reported.</summary>
     public const int MaxCharacters = 60;
 
+    // Only count direct, unmarked evidence from the caller's already authorized works.
+    // This path is also used while composing the display projection, so never load it recursively.
+    internal async Task<bool> HasVisibleWorldAsync(string universeQid, IEnumerable<string?> candidates, CancellationToken ct)
+    {
+        var allowed = candidates.OfType<string>().Where(q => q.Length > 0 && q != universeQid)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (allowed.Count == 0)
+        {
+            return false;
+        }
+        var world = await entities.GetByUniverseAsync(universeQid, ct).ConfigureAwait(false);
+        var ids = world.Where(e => e.EntitySubType != "Concept" && FictionalEntity.ReadableLabel(e.Label) is not null)
+            .Select(e => e.Id).ToArray();
+        if (ids.Length == 0)
+        {
+            return false;
+        }
+        var hidden = await entities.GetUserLinksAsync(ids, ct).ConfigureAwait(false);
+        var links = await entities.GetWorkLinksAsync(ids, ct).ConfigureAwait(false);
+        return links.Any(l => allowed.Contains(l.WorkQid) && !l.IsSupplemental
+                && string.IsNullOrWhiteSpace(l.SpoilerForWorkQid)
+                && !(hidden.TryGetValue(l.FictionalEntityId, out var edit) && edit.IsHidden));
+    }
+
     private static readonly string[] AdaptationTypes = ["based_on", "derivative_work", "inspired_by"];
 
     /// <summary>Characters in the Universe with their real-world performers (the Universe graph's Cast action).</summary>
@@ -505,7 +529,8 @@ public sealed class UniverseConnectionsReadService(
         var visibleEntityIds = visibleLinks
             .Select(link => link.FictionalEntityId)
             .ToHashSet();
-        return entities.Where(entity => visibleEntityIds.Contains(entity.Id)).ToList();
+        return entities.Where(entity => visibleEntityIds.Contains(entity.Id)
+            && FictionalEntity.ReadableLabel(entity.Label) is not null).ToList();
     }
 
     internal sealed record VisibleUniverseScope(

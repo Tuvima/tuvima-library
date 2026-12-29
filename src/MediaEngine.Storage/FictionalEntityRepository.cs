@@ -358,6 +358,24 @@ public sealed class FictionalEntityRepository : IFictionalEntityRepository
     }
 
     /// <inheritdoc/>
+    public Task FillMissingLabelAsync(Guid entityId, string label, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (FictionalEntity.ReadableLabel(label) is not { } name)
+        {
+            return Task.CompletedTask;
+        }
+
+        using var conn = _db.CreateConnection();
+        conn.Execute("""
+            UPDATE fictional_entities SET label = @name
+            WHERE id = @entityId AND added_by_user = 0
+              AND (trim(label) = '' OR trim(label) = wikidata_qid COLLATE NOCASE);
+            """, new { entityId, name });
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
     public Task UpdateEnrichmentAsync(
         Guid entityId,
         string? label,
@@ -374,13 +392,14 @@ public sealed class FictionalEntityRepository : IFictionalEntityRepository
             SET    label       = COALESCE(NULLIF(TRIM(@label), ''), label),
                    description = COALESCE(NULLIF(TRIM(@description), ''), description),
                    image_url   = COALESCE(NULLIF(TRIM(@imageUrl), ''), image_url),
-                   enriched_at = @enrichedAt
+                   enriched_at = CASE WHEN @label IS NULL AND (trim(label) = '' OR label = wikidata_qid)
+                                      THEN NULL ELSE @enrichedAt END
             WHERE  id = @entityId AND added_by_user = 0;
             """,
             new
             {
                 entityId,
-                label,
+                label = FictionalEntity.ReadableLabel(label),
                 description,
                 imageUrl,
                 enrichedAt,

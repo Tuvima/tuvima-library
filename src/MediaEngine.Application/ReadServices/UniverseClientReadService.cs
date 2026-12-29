@@ -7,6 +7,7 @@ using MediaEngine.Contracts.Display;
 using MediaEngine.Contracts.Universe;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
@@ -94,7 +95,7 @@ public sealed partial class UniverseClientReadService(
         var (universe, members) = scope.Value;
         var memberIds = members.Select(member => member.Id).ToHashSet();
         var allRows = await display.LoadWorksAsync(ct).ConfigureAwait(false);
-        var standaloneRows = includeStandalone ? StandaloneRowsOf(universe, allRows) : [];
+        var standaloneRows = includeStandalone ? StandaloneRowsOf(universe, memberIds, allRows) : [];
         var rowsByCollection = allRows
             .Where(row => row.CollectionId is { } id && memberIds.Contains(id))
             .GroupBy(row => row.CollectionId!.Value)
@@ -134,7 +135,7 @@ public sealed partial class UniverseClientReadService(
             }
 
             var isShow = rows.All(row => DisplayMediaRules.NormalizeDisplayKind(row.MediaType) == "TV");
-            var title = string.IsNullOrWhiteSpace(member.DisplayName) ? "Series" : member.DisplayName!;
+            var title = FictionalEntity.ReadableLabel(member.DisplayName) ?? "Series";
             shelves.Add(new UniverseMemberShelfDto
             {
                 CollectionId = member.Id,
@@ -167,7 +168,7 @@ public sealed partial class UniverseClientReadService(
         // The Universe's own Works (its Series members and its standalone works) anchor the adaptation edges between Works.
         var story = await connections.LoadStoryAsync(ct).ConfigureAwait(false);
         var universeWorkQids = story.QidsOf(rowsByCollection.Values.SelectMany(memberRows => memberRows)
-            .Concat(StandaloneRowsOf(universe, allRows)));
+            .Concat(standaloneRows));
         var universeConnections = await connections.GetConnectionsAsync(
             normalized, visibleWorkQids, includeCharacters, profile, universeWorkQids, ct).ConfigureAwait(false);
 
@@ -177,13 +178,13 @@ public sealed partial class UniverseClientReadService(
             ? null
             : await displayOverrides.LoadAsync(universe.Id, ct).ConfigureAwait(false);
         string? Local(string key) => local is not null && local.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
-        var shownName = Local("title") ?? universe.DisplayName;
+        var shownName = FictionalEntity.ReadableLabel(Local("title")) ?? FictionalEntity.ReadableLabel(universe.DisplayName);
 
         return new UniverseBuild(
             new UniverseClientDetailDto
             {
                 Qid = normalized,
-                Name = string.IsNullOrWhiteSpace(shownName) ? normalized : shownName,
+                Name = shownName ?? "Universe",
                 Description = Local("description") ?? universe.Description,
                 CoverUrl = string.IsNullOrWhiteSpace(universe.CoverArtworkPath) ? null : $"/collections/{universe.Id}/artwork/poster",
                 BackgroundUrl = string.IsNullOrWhiteSpace(universe.BackgroundArtworkPath) ? null : $"/collections/{universe.Id}/artwork/background",
@@ -200,9 +201,15 @@ public sealed partial class UniverseClientReadService(
             universeConnections);
     }
 
-    // Works that belong directly to the Universe collection itself, not to any Series below it.
-    private static List<DisplayWorkRow> StandaloneRowsOf(Collection universe, IReadOnlyList<DisplayWorkRow> allRows) =>
-        allRows.Where(row => row.CollectionId == universe.Id).ToList();
+    // Only an explicit work-level root can add an independent title. Shared characters alone
+    // are not sufficient evidence of membership, and a shelf member must never repeat here.
+    private static List<DisplayWorkRow> StandaloneRowsOf(Collection universe, HashSet<Guid> memberIds,
+        IReadOnlyList<DisplayWorkRow> allRows) =>
+        allRows.Where(row => row.CollectionId == universe.Id ||
+            ((row.CollectionId is not Guid id || !memberIds.Contains(id))
+             && !string.IsNullOrWhiteSpace(row.DirectUniverseQid)
+             && string.Equals(row.DirectUniverseQid, universe.WikidataQid, StringComparison.OrdinalIgnoreCase)
+             && string.Equals(row.UniverseQid, universe.WikidataQid, StringComparison.OrdinalIgnoreCase))).ToList();
 
     /// <summary>
     /// How many Series and formats of one Universe the profile can see, and its name, without building any card.
@@ -229,7 +236,7 @@ public sealed partial class UniverseClientReadService(
             .Where(row => row.CollectionId is { } id && memberIds.Contains(id))
             .GroupBy(row => row.CollectionId!.Value)
             .ToList();
-        var standaloneRows = StandaloneRowsOf(universe, allRows);
+        var standaloneRows = StandaloneRowsOf(universe, memberIds, allRows);
         if (rowsByCollection.Count == 0 && standaloneRows.Count == 0)
         {
             return null;
@@ -241,7 +248,7 @@ public sealed partial class UniverseClientReadService(
             .Select(row => DisplayMediaRules.NormalizeDisplayKind(row.MediaType))
             .Distinct(StringComparer.Ordinal)
             .Count();
-        var name = string.IsNullOrWhiteSpace(universe.DisplayName) ? normalized : universe.DisplayName!;
+        var name = FictionalEntity.ReadableLabel(universe.DisplayName) ?? "Universe";
         var workCount = rowsByCollection
             .SelectMany(group => group)
             .Concat(standaloneRows)
@@ -342,10 +349,11 @@ public sealed partial class UniverseClientReadService(
 
     /// <summary>
     /// The ids of the Series (or shows) of one Universe that the profile may open it through, or null when the profile cannot open
-    /// that Universe at all. It reads only collection records, never works, so a catalogue read can call it while it is filtering
-    /// rows. A tile shows "Open Universe" only for a title in one of these Series (Kids and private profiles never see a way in).
+    /// that Universe at all. Pass the already authorized rows during catalogue filtering to avoid a recursive
+    /// display read. A tile shows "Open Universe" only for a title in one of these Series (Kids and private profiles never see a way in).
     /// </summary>
-    public async Task<IReadOnlySet<Guid>?> OpenUniverseMemberIdsAsync(string qid, Profile? profile, CancellationToken ct = default)
+    public async Task<IReadOnlySet<Guid>?> OpenUniverseMemberIdsAsync(string qid, Profile? profile, CancellationToken ct = default,
+        IReadOnlyList<DisplayWorkRow>? authorizedRows = null)
     {
         var normalized = NormalizeQid(qid);
         if (normalized is null)
@@ -353,7 +361,7 @@ public sealed partial class UniverseClientReadService(
             return null;
         }
 
-        var open = await FindOpenUniverseAsync(normalized, profile, ct).ConfigureAwait(false);
+        var open = await FindOpenUniverseAsync(normalized, profile, ct, authorizedRows).ConfigureAwait(false);
         if (open is null)
         {
             return null;
@@ -366,12 +374,13 @@ public sealed partial class UniverseClientReadService(
     /// <summary>A Universe the profile may open. <see cref="OneSeriesMembers"/> is set only for a Universe with no stored shelf.</summary>
     private sealed record OpenUniverse(Collection Universe, IReadOnlyList<Collection>? OneSeriesMembers);
 
-    private async Task<OpenUniverse?> FindOpenUniverseAsync(string normalizedQid, Profile? profile, CancellationToken ct)
+    private async Task<OpenUniverse?> FindOpenUniverseAsync(string normalizedQid, Profile? profile, CancellationToken ct,
+        IReadOnlyList<DisplayWorkRow>? authorizedRows = null)
     {
         var universe = await collections.FindUniverseByQidAsync(normalizedQid, ct).ConfigureAwait(false);
         if (universe is null)
         {
-            return await FindOneSeriesUniverseAsync(normalizedQid, profile, ct).ConfigureAwait(false);
+            return await FindOneSeriesUniverseAsync(normalizedQid, profile, ct, authorizedRows).ConfigureAwait(false);
         }
 
         return universe.CollectionType != CollectionType.Universe
@@ -387,24 +396,31 @@ public sealed partial class UniverseClientReadService(
     /// with two or more Series), but its page still opens. The page is built on the spot from the Series shelf that names
     /// the Universe and the Universe's own record (name); nothing is written, so Collections is unchanged.
     /// </summary>
-    private async Task<OpenUniverse?> FindOneSeriesUniverseAsync(string normalizedQid, Profile? profile, CancellationToken ct)
+    private async Task<OpenUniverse?> FindOneSeriesUniverseAsync(string normalizedQid, Profile? profile, CancellationToken ct,
+        IReadOnlyList<DisplayWorkRow>? authorizedRows)
     {
         var shelves = await collections.ListSeriesShelvesByUniverseQidAsync(normalizedQid, ct).ConfigureAwait(false);
         var visible = shelves
             .Where(shelf => shelf.IsEnabled && CollectionAccessPolicy.CanAccess(shelf, profile))
             .ToList();
+        var hasWorld = false;
+        if (visible.Count == 1 && string.Equals(visible[0].WikidataQid, normalizedQid, StringComparison.OrdinalIgnoreCase))
+        {
+            authorizedRows ??= await display.LoadWorksAsync(ct).ConfigureAwait(false);
+            var candidateIds = authorizedRows.Where(row => row.CollectionId == visible[0].Id).Select(row => row.IdentityQid);
+            hasWorld = await connections.HasVisibleWorldAsync(normalizedQid, candidateIds, ct).ConfigureAwait(false);
+        }
         if (visible.Count == 0
             || !UniverseIdentityRule.CanOpenUniversePage(
                 normalizedQid,
-                visible.Select(shelf => new UniverseSeriesShelf(shelf.WikidataQid, shelf.MediaType)).ToList()))
+                visible.Select(shelf => new UniverseSeriesShelf(shelf.WikidataQid, shelf.MediaType)).ToList(), hasWorld))
         {
             return null;
         }
 
         var record = roots is null ? null : await roots.FindByQidAsync(normalizedQid, ct).ConfigureAwait(false);
-        var name = !string.IsNullOrWhiteSpace(record?.Label)
-            ? record!.Label
-            : visible[0].DisplayName ?? normalizedQid;
+        var name = FictionalEntity.ReadableLabel(record?.Label)
+            ?? FictionalEntity.ReadableLabel(visible[0].DisplayName) ?? "Universe";
         var universe = new Collection
         {
             // Stable for one QID so repeated reads agree; the id belongs to no stored row.

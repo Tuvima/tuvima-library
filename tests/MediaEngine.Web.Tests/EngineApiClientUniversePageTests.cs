@@ -19,6 +19,7 @@ public sealed class EngineApiClientUniversePageTests
             {
               "detail": {
                 "qid": "Q4242", "name": "Dune", "group_type": "universe", "item_count": 1, "series_count": 1, "media_types": ["Book"],
+                "cover_url": "/collections/1/artwork/poster", "background_url": "/collections/1/artwork/background",
                 "shelves": [], "cast": [], "adaptations": []
               },
               "connections": {
@@ -44,6 +45,8 @@ public sealed class EngineApiClientUniversePageTests
 
         Assert.Equal(UniversePageLoadStatus.Loaded, result.Status);
         Assert.Equal("Dune", result.Page!.Detail.Name);
+        Assert.EndsWith("/collections/1/artwork/poster", result.Page.Detail.CoverUrl);
+        Assert.EndsWith("/collections/1/artwork/background", result.Page.Detail.BackgroundUrl);
         Assert.Equal("http://localhost:61495/stream/head", result.Page.Connections.Cast.Single().Member.HeadshotUrl);
         Assert.Equal("Wikidata", result.Page.Connections.Cast.Single().Sources.Single().Label);
         Assert.Equal("Paul", result.Page.Connections.Characters.Single().Label);

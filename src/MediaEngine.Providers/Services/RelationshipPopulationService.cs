@@ -109,7 +109,7 @@ internal static class RelationshipClaimMap
             ["has_parts_qid"] = (RelationshipType.HasParts, FictionalEntityType.Organization),
 
             // Character/Location/Org → Entity (position)
-            ["position_held_qid"] = (RelationshipType.PositionHeld, FictionalEntityType.Character),
+            ["position_held_qid"] = (RelationshipType.PositionHeld, "Position"),
 
             // Character/Org → Event (conflict)
             ["conflict_qid"] = (RelationshipType.Conflict, FictionalEntityType.Event),
@@ -182,9 +182,10 @@ public sealed class RelationshipPopulationService : IRelationshipPopulationServi
         {
             ct.ThrowIfCancellationRequested();
 
+            var canonicalTargets = GetCanonicalFallbackStatements(canonicalValues, claimKey);
             var statements = hasStructuredEvidence
                 ? statementsByClaimKey.GetValueOrDefault(claimKey) ?? []
-                : GetCanonicalFallbackStatements(canonicalValues, claimKey);
+                : canonicalTargets;
             foreach (var statement in statements)
             {
                 var targetQid = NormalizeQid(statement.TargetQid);
@@ -197,10 +198,12 @@ public sealed class RelationshipPopulationService : IRelationshipPopulationServi
                 try
                 {
                     // Find-or-create the target entity. Enqueues enrichment if within depth limit.
-                    if (!string.Equals(targetEntityType, "Person", StringComparison.OrdinalIgnoreCase))
+                    if (targetEntityType is not ("Person" or "Position"))
                     {
                         await EnsureTargetEntityExists(
                                 targetQid,
+                                FictionalEntity.ReadableLabel(statement.TargetLabel)
+                                    ?? canonicalTargets.FirstOrDefault(t => NormalizeQid(t.TargetQid) == targetQid)?.TargetLabel,
                                 ResolveTargetEntityType(claimKey, targetEntityType, sourceEntity?.EntitySubType),
                                 universeQid,
                                 universeLabel,
@@ -328,11 +331,11 @@ public sealed class RelationshipPopulationService : IRelationshipPopulationServi
 
         return rawValue
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(value => value.Split("::", 2)[0])
-            .Select(value => new FictionalEntityRelationshipStatement(
+            .Select(value => value.Split("::", 2))
+            .Select(parts => new FictionalEntityRelationshipStatement(
                 claimKey,
-                value,
-                TargetLabel: null,
+                parts[0],
+                TargetLabel: FictionalEntity.ReadableLabel(parts.ElementAtOrDefault(1)),
                 Confidence: 0.9,
                 Qualifiers: []))
             .ToList();
@@ -388,13 +391,17 @@ public sealed class RelationshipPopulationService : IRelationshipPopulationServi
     /// Wikidata enrichment so its own relationships are discovered (2-hop lineage).
     /// </summary>
     private async Task EnsureTargetEntityExists(
-        string qid, string entitySubType, string universeQid, string? universeLabel,
+        string qid, string? targetLabel, string entitySubType, string universeQid, string? universeLabel,
         int currentDepth, int maxDepth,
         CancellationToken ct)
     {
         var existing = await _entityRepo.FindByQidAsync(qid, ct).ConfigureAwait(false);
         if (existing is not null)
         {
+            if (targetLabel is not null && FictionalEntity.ReadableLabel(existing.Label) is null)
+            {
+                await _entityRepo.FillMissingLabelAsync(existing.Id, targetLabel, ct).ConfigureAwait(false);
+            }
             return;
         }
 
@@ -402,7 +409,7 @@ public sealed class RelationshipPopulationService : IRelationshipPopulationServi
         {
             Id = Guid.NewGuid(),
             WikidataQid = qid,
-            Label = qid, // Will be updated when/if enriched
+            Label = targetLabel ?? string.Empty,
             EntitySubType = entitySubType,
             FictionalUniverseQid = universeQid,
             FictionalUniverseLabel = universeLabel,
@@ -436,7 +443,7 @@ public sealed class RelationshipPopulationService : IRelationshipPopulationServi
                 Hints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["wikidata_qid"] = qid,
-                    ["label"] = qid,
+                    ["label"] = entity.Label,
                     ["entity_sub_type"] = entitySubType,
                     ["universe_qid"] = universeQid,
                     ["enrichment_depth"] = (currentDepth + 1).ToString(),

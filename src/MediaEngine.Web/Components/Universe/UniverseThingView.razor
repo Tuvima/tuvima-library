@@ -14,7 +14,7 @@
         <span class="universe-thing__picture @(IsLogo ? "universe-thing__picture--logo" : string.Empty)" aria-hidden="true">
             @if (HeaderPicture is { Length: > 0 } picture)
             {
-                <img src="@MediaTileArtworkUrl.ForDrawnSize(picture, 192)" alt="" decoding="async" />
+                <img src="@MediaTileArtworkUrl.ForDrawnSize(picture, 192)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(picture, 192)" alt="" decoding="async" />
             }
             else
             {
@@ -82,7 +82,7 @@
                         <span class="universe-thing__work-cover" aria-hidden="true">
                             @if (work.CoverUrl is { Length: > 0 } cover)
                             {
-                                <img src="@MediaTileArtworkUrl.ForDrawnSize(cover, 136)" alt="" loading="lazy" decoding="async" />
+                                <img src="@MediaTileArtworkUrl.ForDrawnSize(cover, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(cover, 136)" alt="" loading="lazy" decoding="async" />
                             }
                             else
                             {
@@ -115,7 +115,7 @@
                             <span class="universe-thing__work-cover" aria-hidden="true">
                                 @if ((link.LogoUrl ?? link.PictureUrl) is { Length: > 0 } linkPicture)
                                 {
-                                    <img src="@MediaTileArtworkUrl.ForDrawnSize(linkPicture, 136)" alt="" loading="lazy" decoding="async" />
+                                    <img src="@MediaTileArtworkUrl.ForDrawnSize(linkPicture, 136)" srcset="@MediaTileArtworkUrl.SrcSetForDrawnSize(linkPicture, 136)" alt="" loading="lazy" decoding="async" />
                                 }
                                 else
                                 {

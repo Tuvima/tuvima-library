@@ -31,6 +31,30 @@ public sealed class RelationshipPopulationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TargetsRetainNamesAtDepthLimitAndRepairOldIdsWithoutChangingUserEdits()
+    {
+        var source = await CreateEntityAsync("Q1", FictionalEntityType.Character);
+        var service = CreateService();
+        var values = new Dictionary<string, string> { ["father_qid"] = "Q2::Parent", ["mother_qid"] = "Q3" };
+        await service.PopulateAsync(source.WikidataQid, values, "Q10", "World", maxDepth: 0);
+        Assert.Equal("Parent", (await _entities.FindByQidAsync("Q2"))!.Label);
+        var unresolved = (await _entities.FindByQidAsync("Q3"))!;
+        Assert.Empty(unresolved.Label);
+        await _entities.UpdateEnrichmentAsync(unresolved.Id, "Q3", "Facts only", null, DateTimeOffset.UtcNow);
+        Assert.Null((await _entities.FindByQidAsync("Q3"))!.EnrichedAt);
+        await service.PopulateAsync("Q1", values, "Q10", "World", maxDepth: 0, statementEvidence:
+        [
+            Statement("mother_qid", "Q3", []) with { TargetLabel = "Other parent" },
+            Statement("father_qid", "Q2", []) with { TargetLabel = "Alternate" }
+        ]);
+        Assert.Equal("Other parent", (await _entities.FindByQidAsync("Q3"))!.Label);
+        Assert.Equal("Parent", (await _entities.FindByQidAsync("Q2"))!.Label);
+        await _entities.UpdateUserDetailsAsync(unresolved.Id, "Mine", null);
+        await _entities.UpdateEnrichmentAsync(unresolved.Id, "Provider", null, null, DateTimeOffset.UtcNow);
+        Assert.Equal("Mine", (await _entities.FindByQidAsync("Q3"))!.Label);
+    }
+
+    [Fact]
     public async Task PopulateAsync_PersistsStatementScopedQualifiersAndAppearances()
     {
         var source = await CreateEntityAsync("Q-character", FictionalEntityType.Character);

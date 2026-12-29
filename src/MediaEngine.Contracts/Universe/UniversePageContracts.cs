@@ -103,9 +103,10 @@ public sealed class UniverseEnrichmentStateDto
 {
     public const string NotStarted = "not_started";
     public const string Running = "running";
+    public const string Partial = "partial";
     public const string Ready = "ready";
 
-    /// <summary><c>not_started</c>, <c>running</c> or <c>ready</c>.</summary>
+    /// <summary><c>not_started</c>, <c>running</c>, <c>partial</c> (idle with some results) or <c>ready</c>.</summary>
     [JsonPropertyName("state")]
     public string State { get; init; } = NotStarted;
 

@@ -499,14 +499,17 @@ public sealed class MetadataHarvestingService : BackgroundService, IMetadataHarv
             };
 
             // Log activity.
-            var label = request.Hints.GetValueOrDefault("label") ?? request.EntityId.ToString();
+            var label = FictionalEntity.ReadableLabel(canonicalDict.GetValueOrDefault("name"))
+                ?? FictionalEntity.ReadableLabel(request.Hints.GetValueOrDefault("label"));
 
             // Cache fictional entity QID → label for offline resolution.
             if (!string.IsNullOrWhiteSpace(entityQid) && !string.IsNullOrWhiteSpace(label))
             {
                 try
                 {
-                    await _qidLabelRepo.UpsertAsync(entityQid, label, null, entitySubType, ct)
+                    await _qidLabelRepo.UpsertAsync(entityQid, label,
+                        canonicalDict.GetValueOrDefault(MetadataFieldConstants.Description)
+                            ?? canonicalDict.GetValueOrDefault(MetadataFieldConstants.ShortDescription), entitySubType, ct)
                         .ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -520,7 +523,7 @@ public sealed class MetadataHarvestingService : BackgroundService, IMetadataHarv
                 ActionType = actionType,
                 EntityId = request.EntityId,
                 EntityType = entitySubType,
-                Detail = $"Fictional entity \"{label}\" enriched from Wikidata",
+                Detail = label is null ? "Wikidata facts received, name unresolved" : $"Fictional entity \"{label}\" enriched from Wikidata",
             }, ct).ConfigureAwait(false);
 
         }

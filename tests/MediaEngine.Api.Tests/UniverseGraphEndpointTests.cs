@@ -66,15 +66,19 @@ public sealed class UniverseGraphEndpointTests
     [Fact]
     public void VisibleUniverseEntitiesRequireProvenanceFromAnAuthorizedWork()
     {
-        var visible = new FictionalEntity { Id = Guid.NewGuid(), WikidataQid = "Q1" };
-        var withheld = new FictionalEntity { Id = Guid.NewGuid(), WikidataQid = "Q2" };
+        var visible = new FictionalEntity { Id = Guid.NewGuid(), WikidataQid = "Q1", Label = "Visible" };
+        var withheld = new FictionalEntity { Id = Guid.NewGuid(), WikidataQid = "Q2", Label = "Private" };
+        var unresolved = new FictionalEntity { Id = Guid.NewGuid(), WikidataQid = "Q3", Label = "Q3" };
+        var unnamed = new FictionalEntity { Id = Guid.NewGuid(), WikidataQid = "Q4" };
         IReadOnlyList<MediaEngine.Domain.Contracts.FictionalEntityWorkLink> visibleLinks =
         [
             new(visible.Id, "Q100", "Visible work", "appears_in"),
+            new(unresolved.Id, "Q100", "Visible work", "appears_in"),
+            new(unnamed.Id, "Q100", "Visible work", "appears_in"),
         ];
 
         var filtered = UniverseConnectionsReadService.FilterVisibleEntities(
-            [visible, withheld], visibleLinks);
+            [visible, withheld, unresolved, unnamed], visibleLinks);
 
         Assert.Equal(visible.Id, Assert.Single(filtered).Id);
     }

@@ -69,6 +69,8 @@ A **Universe** is the map of a creative world. It connects the works you own (bo
 
 Owning a film trilogy gives you a tidy shelf in Watch. Owning the novels, the films, the audiobooks and the score gives you a Universe that brings them all together. Tuvima builds these connections only from trusted evidence, such as shared identifiers in Wikidata, never from similar titles alone.
 
+A single series can also open a Universe when your library has linked characters or places to the titles you own. A book can belong to that world without being part of the numbered series. Your spoiler setting controls which details you see. These connections work with AI turned off.
+
 Learn more in [How Universes and Series work](https://docs.tuvima.com/products/library/explanation/how-universes-work/).
 
 ## Quick start

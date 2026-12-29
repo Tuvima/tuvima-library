@@ -52,8 +52,8 @@ public sealed class MetadataHarvestingScalarEvidencePersistenceTests : IDisposab
         await entities.CreateAsync(new FictionalEntity
         {
             Id = eventId,
-            WikidataQid = "Q-event",
-            Label = "Battle of the Red Dunes",
+            WikidataQid = "Q12345",
+            Label = "Q12345",
             EntitySubType = FictionalEntityType.Event,
             FictionalUniverseQid = "Q-universe",
             FictionalUniverseLabel = "The Red Dunes",
@@ -88,10 +88,10 @@ public sealed class MetadataHarvestingScalarEvidencePersistenceTests : IDisposab
             MediaType = MediaType.Unknown,
             Hints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
-                [BridgeIdKeys.WikidataQid] = "Q-event",
+                [BridgeIdKeys.WikidataQid] = "Q12345",
                 ["entity_sub_type"] = FictionalEntityType.Event,
                 ["universe_qid"] = "Q-universe",
-                ["label"] = "Battle of the Red Dunes",
+                ["label"] = "Q12345",
             },
         });
 
@@ -111,6 +111,7 @@ public sealed class MetadataHarvestingScalarEvidencePersistenceTests : IDisposab
         var enriched = await entities.FindByIdAsync(eventId);
         Assert.NotNull(enriched);
         Assert.Equal("Battle of the Red Dunes", enriched!.Label);
+        Assert.Equal(enriched.Label, await new QidLabelRepository(_database).GetLabelAsync("Q12345"));
         Assert.Equal("A decisive fictional battle.", enriched.Description);
         Assert.Equal("https://commons.wikimedia.org/battle.jpg", enriched.ImageUrl);
         Assert.NotNull(enriched.EnrichedAt);
@@ -140,8 +141,6 @@ public sealed class MetadataHarvestingScalarEvidencePersistenceTests : IDisposab
         public Task<IReadOnlyList<ProviderClaim>> FetchAsync(ProviderLookupRequest request, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<ProviderClaim>>(
             [
-                new("name", "Battle of the Red Dunes", 0.95),
-                new(MetadataFieldConstants.ShortDescription, "A decisive fictional battle.", 0.9),
                 new("image_url", "https://commons.wikimedia.org/battle.jpg", 0.9),
             ]);
 
@@ -157,6 +156,8 @@ public sealed class MetadataHarvestingScalarEvidencePersistenceTests : IDisposab
                 Statements: [],
                 ScalarStatements:
                 [
+                    new("name", "Battle of the Red Dunes", "Text", 0.95, []),
+                    new(MetadataFieldConstants.ShortDescription, "A decisive fictional battle.", "Text", 0.9, []),
                     new("point_in_time", "+0019-01-01T00:00:00Z", "Time", 0.9, []),
                     new("start_time", "+0018-01-01T00:00:00Z", "Time", 0.9, []),
                     new("end_time", "+0020-01-01T00:00:00Z", "Time", 0.9, []),

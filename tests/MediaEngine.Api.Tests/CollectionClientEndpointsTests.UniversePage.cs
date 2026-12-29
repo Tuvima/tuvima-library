@@ -277,10 +277,10 @@ public sealed partial class CollectionClientEndpointsTests
         var workCount = before["work_count"]!.GetValue<int>();
         Assert.True(workCount >= 2);
 
-        // One work finished its universe enrichment: the Engine is part way through.
+        // Partial coverage alone does not mean a job is running.
         MarkEnriched("Alpha One");
         var partway = (await GetJsonAsync(app, $"{GraphActions}/universe/{UniverseQid}/overview"))["enrichment"]!;
-        Assert.Equal("running", partway["state"]!.GetValue<string>());
+        Assert.Equal("partial", partway["state"]!.GetValue<string>());
         Assert.Equal(1, partway["enriched_work_count"]!.GetValue<int>());
         Assert.Equal(workCount, partway["work_count"]!.GetValue<int>());
 
@@ -367,6 +367,39 @@ public sealed partial class CollectionClientEndpointsTests
         await using var app = await StartAsync(mapGraphActions: true);
 
         Assert.Null((await GetJsonAsync(app, "/test/universe-link/Q8810"))["link"]);
+    }
+
+    [Theory]
+    [InlineData("Character", true, null)]
+    [InlineData("Character", false, "Q8819")]
+    [InlineData("Q8813", false, null)]
+    public async Task SelfRootedSeries_IgnoresSupplementalSpoilerAndUnresolvedLinks(string label, bool supplemental, string? spoiler)
+    {
+        SeedShelflessSeries("Q8811", "Own Series", "Q8811", "Own Series");
+        using var conn = _database.CreateConnection();
+        var work = WorkIdByTitle("Own Series Film");
+        conn.Execute("UPDATE works SET wikidata_qid='Q8812' WHERE id=@work", new { work });
+        var id = AddEntity("Q8811", "Q8813", label, "Character");
+        LinkEntityTyped(id, "Q8812", "appears_in");
+        conn.Execute("UPDATE fictional_entity_work_links SET is_supplemental=@supplemental, spoiler_for_work_qid=@spoiler WHERE entity_id=@id",
+            new { supplemental, spoiler, id });
+        await using var app = await StartAsync(mapGraphActions: true);
+        Assert.Null((await GetJsonAsync(app, "/test/universe-link/Q8811"))["link"]);
+    }
+
+    [Fact]
+    public async Task SelfRootedSeries_WithAnOwnedCharacter_CanOpenWithoutCreatingACollection()
+    {
+        SeedShelflessSeries("Q8811", "Own Series", "Q8811", "Own Series");
+        using var conn = _database.CreateConnection();
+        var work = WorkIdByTitle("Own Series Film");
+        conn.Execute("UPDATE works SET wikidata_qid='Q8812' WHERE id=@work", new { work });
+        var id = AddEntity("Q8811", "Q8813", "Character", "Character");
+        LinkEntityTyped(id, "Q8812", "appears_in");
+        await using var app = await StartAsync(mapGraphActions: true);
+        var overview = await GetJsonAsync(app, $"{GraphActions}/universe/Q8811/overview");
+        Assert.Equal(1, overview["graph_entity_count"]!.GetValue<int>());
+        Assert.Equal(0, conn.ExecuteScalar<int>("SELECT COUNT(*) FROM collections WHERE collection_type='Universe' AND wikidata_qid='Q8811'"));
     }
 
     [Fact]
