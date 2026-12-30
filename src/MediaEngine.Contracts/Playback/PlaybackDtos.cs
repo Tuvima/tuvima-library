@@ -285,6 +285,8 @@ public sealed record PlaybackResumeDto
 
 public sealed record PlayerStateDto
 {
+    [global::System.Text.Json.Serialization.JsonPropertyName("progress_conflict_pending")]
+    public bool ProgressConflictPending { get; init; }
     public Guid ProfileId { get; init; }
     public Guid SessionId { get; init; }
     public string DeviceId { get; init; } = "web";
@@ -546,10 +548,13 @@ public sealed record PlayerHeartbeatDto
     public string? AudiobookStartKind { get; init; }
     public PlaybackConnectionContextDto? Connection { get; init; }
 
-    /// <summary>
-    /// True when a paired app is replaying a heartbeat recorded while offline. With a <see cref="ClientTimestamp"/>,
-    /// the heartbeat is ignored when the server already holds a later update for the asset (later wins per asset).
-    /// </summary>
+    [global::System.Text.Json.Serialization.JsonPropertyName("expected_revision")]
+    public long? ExpectedRevision { get; init; }
+
+    [global::System.Text.Json.Serialization.JsonPropertyName("expected_content_hash")]
+    public string? ExpectedContentHash { get; init; }
+
+    /// <summary>Replay a paired device's saved position without altering live playback.</summary>
     [global::System.Text.Json.Serialization.JsonPropertyName("offline")]
     public bool Offline { get; init; }
 

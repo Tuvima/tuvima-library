@@ -84,10 +84,18 @@ public sealed class RecycleBinKeptProgressStorageTests : IDisposable
         var first = AddFile("fingerprint-1");
         AddProgress(first.Asset, first.Work);
 
+        using (var seed = _database.CreateConnection())
+        {
+            seed.Execute("""
+                INSERT INTO offline_progress(id, profile_id, asset_id, device_id, fingerprint, candidate, recorded_ticks)
+                VALUES(@id,@profile,@asset,@device,'retry','{}',1);
+                """, new { id = Guid.NewGuid(), profile = _profile, asset = first.Asset, device = Guid.NewGuid() });
+        }
+
         await new LibraryItemDeletionRepository(_database).DeleteWorksAsync([first.Work], keepPersonalState: true);
 
         Assert.Equal(0, Count("user_states"));
-        Assert.Equal(2, Count("recycle_bin_personal_state"));
+        Assert.Equal(3, Count("recycle_bin_personal_state"));
 
         // The restored file is found again and becomes a new title with a new asset id.
         var second = AddFile("fingerprint-2");
@@ -110,6 +118,7 @@ public sealed class RecycleBinKeptProgressStorageTests : IDisposable
         var state = check.QuerySingle<(Guid AssetId, double Progress)>("SELECT asset_id AS AssetId, progress_pct AS Progress FROM user_states;");
         var newAsset = check.ExecuteScalar<Guid>("SELECT id FROM media_assets WHERE content_hash='fingerprint-1';");
         Assert.Equal(newAsset, state.AssetId);
+        Assert.Equal(newAsset, check.ExecuteScalar<Guid>("SELECT asset_id FROM offline_progress WHERE fingerprint='retry' AND candidate IS NOT NULL;"));
         Assert.Equal(42.5, state.Progress);
         var bookmarkWork = check.ExecuteScalar<Guid>("SELECT work_id FROM audiobook_bookmarks;");
         Assert.Equal(second.Work, bookmarkWork);

@@ -69,7 +69,7 @@
                                     <span class="paired-device__text">
                                         @device.DeviceName
                                         <small>@device.ClientName</small>
-                                        @if ((device.BackupCapable || device.ClientName == "OPDS") && !string.IsNullOrEmpty(device.ProfileName))
+                                        @if ((device.BackupCapable || device.ClientName is "OPDS" or "KOReader") && !string.IsNullOrEmpty(device.ProfileName))
                                         {
                                             <small>@L["ViewScopeSwitch_Viewing"] · @device.ProfileName</small>
                                         }
@@ -162,6 +162,13 @@
                 </tbody>
             </AppTable>
         </div>
+        @if (ReaderProfile is { } profile)
+        {
+            @foreach (var reader in VisibleDevices.Where(d => d.ProfileId == profile && d.ClientName is "OPDS" or "KOReader"))
+            {
+                <ReaderShelfPanel @key="reader.Id" Device="@reader" />
+            }
+        }
     }
 </SettingsSectionPanel>
 
@@ -186,6 +193,7 @@
 @code {
     /// <summary>What an administrator narrowed the page to; the Engine has already limited the list to what they may see.</summary>
     [Parameter] public DevicesFilter Filter { get; set; } = DevicesFilter.All;
+    [Parameter] public Guid? ReaderProfile { get; set; }
 
     /// <summary>The people in scope, for the "Backs up to" choice. Empty for a member, whose list is read-only.</summary>
     [Parameter] public IReadOnlyList<ManagedProfileResponse> People { get; set; } = [];

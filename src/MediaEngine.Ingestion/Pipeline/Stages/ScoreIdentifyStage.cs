@@ -185,6 +185,7 @@ public sealed class ScoreIdentifyStage
                 Value = f.WinningValue!,
                 LastScoredAt = scored.ScoredAt,
                 IsConflicted = f.IsConflicted,
+                WinningProviderId = f.WinningProviderId,
             })
             .ToList();
 

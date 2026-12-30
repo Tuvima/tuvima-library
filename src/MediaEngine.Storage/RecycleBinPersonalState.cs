@@ -20,6 +20,7 @@ internal static class RecycleBinPersonalState
     private static readonly Kept[] Tables =
     [
         new("user_states"),
+        new("offline_progress", HasProfile: true),
         new("consumption_history"),
         new("reader_highlights"),
         new("reader_statistics"),

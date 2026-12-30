@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Security.Claims;
+using MediaEngine.Domain.Services;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Details;
@@ -150,10 +152,92 @@ public static class ProgressEndpoints
         }).Produces<IReadOnlyList<PersonalStatusHistoryItem>>(StatusCodes.Status200OK)
           .RequireClientScope(ClientApiScopes.ProgressRead);
 
+        var choices = app.MapGroup("/api/v1/progress")
+            .WithTags("Progress")
+            .AddEndpointFilter(new PlayerResourceFailureFilter())
+            .RequireAuthorization(AuthPolicies.DashboardInteractive);
+
+        choices.MapGet("/conflicts", async (
+            HttpContext http, PlayerCatalogueScope scope, IUserStateStore states, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            var profile = await scope.RequireProfileAsync(null, ct);
+            var pending = await states.GetPendingAsync(profile, ct);
+            var results = new List<ProgressConflict>();
+            foreach (var item in pending)
+            {
+                var assetId = item.Candidate.AssetId;
+                var asset = (await scope.AssetsAsync(ct)).FirstOrDefault(a => a.AssetId == assetId);
+                if (asset is null)
+                {
+                    continue;
+                }
+
+                var display = await scope.DisplayContextAsync(asset, ct);
+                results.Add(new ProgressConflict(item.Id, assetId, display.Title, item.Current?.Revision ?? 0,
+                    item.DeviceName, item.Current is null ? null : Point(item.Current), Point(item.Candidate), item.SameVersion,
+                    item.CurrentDeviceName));
+            }
+
+            return Results.Ok(results);
+        }).Produces<IReadOnlyList<ProgressConflict>>();
+
+        choices.MapPost("/{assetId:guid}/conflicts/{id:guid}", async (
+            Guid assetId, Guid id, ProgressChoice body, PlayerCatalogueScope scope, IUserStateStore states, CancellationToken ct) =>
+        {
+            if (body.UseDevice is not { } useDevice || body.ExpectedRevision is not { } revision || revision < 0)
+            {
+                return ApiErrors.BadRequest("Select a position and supply the displayed revision.");
+            }
+            var profile = await scope.RequireProfileAsync(null, ct);
+            await scope.RequireAssetAsync(assetId, ct);
+            return await states.ResolveAsync(profile, assetId, id, revision, useDevice, ct)
+                ? Results.NoContent()
+                : ApiErrors.Conflict("The saved position or version changed. Review the latest positions.");
+        }).Produces(StatusCodes.Status204NoContent)
+          .RequireCatalogueAssetAccess(ApplicationPermissionIds.ProgressWrite);
+
         return app;
     }
 
-    /// <summary>The progress write behind <c>PUT /api/v1/progress/{assetId}</c>, including the offline later-wins rule.</summary>
+    internal static ProgressPoint Point(UserState state)
+    {
+        var props = state.ExtendedProperties;
+        var page = props.GetValueOrDefault("page") ?? props.GetValueOrDefault("last_page_read");
+        var cfi = props.GetValueOrDefault("cfi");
+        var chapter = ReaderLocation.TryParse(cfi)?.Chapter + 1;
+        return new ProgressPoint(state.ProgressPct, state.LastAccessed,
+            props.GetValueOrDefault("media_kind") != "reading" &&
+            double.TryParse(props.GetValueOrDefault("position_seconds"), CultureInfo.InvariantCulture, out var seconds)
+                && double.IsFinite(seconds) && seconds >= 0 ? seconds : null,
+            int.TryParse(page, out var number) ? number : null, chapter, TextPosition(cfi));
+    }
+
+    // Keep path and offset for positions within one paragraph. CFI assertions
+    // may include excerpts and must stay out of the review projection.
+    private static string? TextPosition(string? cfi)
+    {
+        if (cfi is not { Length: <= 1024 } || !cfi.StartsWith("epubcfi(/", StringComparison.Ordinal) || !cfi.EndsWith(')'))
+        {
+            return null;
+        }
+        var path = new System.Text.StringBuilder();
+        var assertion = false;
+        foreach (var ch in cfi.AsSpan(8, cfi.Length - 9))
+        {
+            if (ch == '^') return null;
+            if (assertion)
+            {
+                assertion = ch != ']';
+                continue;
+            }
+            if (ch == '[') assertion = true;
+            else if (char.IsAsciiDigit(ch) || ch is '/' or ':' or ',' or '!' or '.') path.Append(ch);
+            else return null;
+        }
+        return assertion ? null : path.ToString();
+    }
+
     internal static async Task<IResult> PutProgressAsync(
         Guid assetId,
         ProgressUpdateRequest body,
@@ -171,18 +255,16 @@ public static class ProgressEndpoints
             return ApiErrors.NotFound($"Asset '{assetId}' not found.");
         }
 
-        // Only a paired app replaying offline progress gets the later-wins rule (anyone else's offline flag is ignored,
-        // so a stale revision is rejected as before); the time is clamped to the server clock and kept in UTC.
-        var recordedAt = OfflineProgressSyncPolicy.ResolveClientTimestamp(pairedApp && body.Offline, body.ClientTimestamp, now);
+        var recordedAt = OfflineProgressSyncPolicy.ResolveClientTimestamp(pairedApp && deviceId.HasValue && body.Offline, body.ClientTimestamp, now);
         var state = new UserState
         {
-            Revision = body.ExpectedRevision,
+            Revision = body.ExpectedRevision ?? 0,
             UserId = userId,
             AssetId = assetId,
             ContentHash = asset.ContentHash,
             ProgressPct = Math.Clamp(body.ProgressPct, 0.0, 100.0),
             LastAccessed = recordedAt ?? now,
-            ExtendedProperties = body.ExtendedProperties ?? [],
+            ExtendedProperties = body.ExtendedProperties is null ? [] : new(body.ExtendedProperties),
             // An applied offline replay also lands in the profile's history at the device's time, once: the key is the
             // device plus the device's own second, so a retry or repeat of this request updates the same entry.
             HistorySessionKey = recordedAt is null || body.ClientTimestamp is not { } deviceTime
@@ -190,53 +272,30 @@ public static class ProgressEndpoints
                 : OfflineProgressSyncPolicy.HistorySessionKey(deviceId?.ToString("N") ?? "app", deviceTime),
         };
 
+        if (recordedAt.HasValue && deviceId is { } pairedDevice && body.ClientTimestamp is { } timestamp)
+        {
+            state.ContentHash = body.ExpectedContentHash ?? string.Empty;
+            foreach (var key in new[] { "hide_continue", "blocked_player_session_id", "status_changed_at", "player_device_id" })
+            {
+                state.ExtendedProperties.Remove(key);
+            }
+            foreach (var key in new[] { "player_session_id", "reader_session_id" })
+            {
+                if (state.ExtendedProperties.TryGetValue(key, out var session))
+                {
+                    state.ExtendedProperties[key] = $"offline:{pairedDevice:N}:{key}:{session}";
+                }
+            }
+
+            var replay = await stateStore.ReplayAsync(state, pairedDevice, timestamp, body.ExpectedRevision, ct: ct);
+            return replay.Current is null
+                ? ApiErrors.Conflict("This position needs review in Library.")
+                : Results.Ok(MapStateResponse(replay.Current) with { ProgressConflictPending = replay.Pending });
+        }
+
         try { await stateStore.SaveAsync(state, ct); }
-        catch (StateRevisionConflictException ex)
-        {
-            if (recordedAt is not { } offlineRecordedAt)
-            {
-                return ApiErrors.Conflict(ex.Message);
-            }
-
-            return await ResolveOfflineConflictAsync(stateStore, state, offlineRecordedAt, ex, ct);
-        }
+        catch (StateRevisionConflictException ex) { return ApiErrors.Conflict(ex.Message); }
         return Results.Ok(MapStateResponse(state));
-    }
-
-    /// <summary>
-    /// The client's revision is stale and it is replaying offline progress: keep whichever record is later for this asset.
-    /// A later client record replaces the server's (written against the server's current revision); an earlier one
-    /// leaves the server state untouched. Either way the response carries the state that now stands.
-    /// </summary>
-    private static async Task<IResult> ResolveOfflineConflictAsync(
-        IUserStateStore stateStore,
-        UserState attempted,
-        DateTimeOffset recordedAt,
-        StateRevisionConflictException conflict,
-        CancellationToken ct)
-    {
-        // A concurrent writer can move the revision again; a few reads are enough before reporting the conflict.
-        for (var attempt = 0; attempt < 3; attempt++)
-        {
-            var current = await stateStore.GetAsync(attempted.UserId, attempted.AssetId, ct);
-            if (current is not null && !OfflineProgressSyncPolicy.ClientWins(current.LastAccessed, recordedAt))
-            {
-                return Results.Ok(MapStateResponse(current));
-            }
-
-            attempted.Revision = current?.Revision ?? 0;
-            try
-            {
-                await stateStore.SaveAsync(attempted, ct);
-                return Results.Ok(MapStateResponse(attempted));
-            }
-            catch (StateRevisionConflictException)
-            {
-                // Lost a race; read the winner and decide again.
-            }
-        }
-
-        return ApiErrors.Conflict(conflict.Message);
     }
 
     private static Guid ResolveUserId(ClaimsPrincipal user) =>

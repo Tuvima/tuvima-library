@@ -4,12 +4,7 @@ using MediaEngine.Domain.Authorization;
 
 namespace MediaEngine.Application.Playback;
 
-/// <summary>
-/// The later-wins rule for progress a paired app recorded while offline. Per asset, the later of the server's last
-/// update and the device's own timestamp stands. A device clock that runs ahead cannot win forever: a timestamp later
-/// than the server's clock is clamped to the server's clock. Requests that are not marked offline, or that carry no
-/// timestamp, never use this rule.
-/// </summary>
+/// <summary>Authenticate offline replay and normalize history timestamps. Revisions decide position changes.</summary>
 public static class OfflineProgressSyncPolicy
 {
     /// <summary>
@@ -35,9 +30,11 @@ public static class OfflineProgressSyncPolicy
 
     /// <summary>The heartbeat as the Engine will treat it: the offline fields removed unless the caller is a paired app.</summary>
     public static PlayerHeartbeatDto ForCaller(PlayerHeartbeatDto heartbeat, RequestAuthority authority) =>
-        heartbeat.Offline && !MayReplayOffline(authority)
-            ? heartbeat with { Offline = false, ClientTimestamp = null }
-            : heartbeat;
+        !heartbeat.Offline
+            ? heartbeat
+            : MayReplayOffline(authority) && authority.DeviceId is { } deviceId
+                ? (heartbeat.ClientTimestamp is null ? heartbeat : heartbeat with { DeviceId = deviceId.ToString("N") })
+                : heartbeat with { Offline = false, ClientTimestamp = null };
 
     /// <summary>
     /// The history key for an offline replay: device plus the device's own timestamp (UTC, to the second). Together
@@ -49,8 +46,4 @@ public static class OfflineProgressSyncPolicy
         string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
             $"offline:{deviceId.Trim().ToLowerInvariant()}:{clientTimestamp.UtcDateTime:yyyyMMdd'T'HHmmss}Z");
-
-    /// <summary>True when the device's record is strictly later than the server's. A tie keeps the server's record.</summary>
-    public static bool ClientWins(DateTimeOffset serverUpdatedAt, DateTimeOffset clientTimestamp) =>
-        clientTimestamp > serverUpdatedAt;
 }

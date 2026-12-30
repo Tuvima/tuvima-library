@@ -21,4 +21,17 @@ public interface IUserStateStore
     /// Persists a <see cref="UserState"/>, inserting or replacing the existing row.
     /// </summary>
     Task SaveAsync(UserState state, CancellationToken ct = default);
+
+    Task<ProgressReplay> ReplayAsync(UserState candidate, Guid deviceId, DateTimeOffset deviceTime,
+        long? baseRevision, Func<UserState?, bool>? requiresReview = null, CancellationToken ct = default);
+
+    Task<IReadOnlyList<PendingProgress>> GetPendingAsync(Guid profileId, CancellationToken ct = default);
+
+    Task<bool> ResolveAsync(Guid profileId, Guid assetId, Guid receiptId, long expectedRevision,
+        bool useDevice, CancellationToken ct = default);
 }
+
+public sealed record ProgressReplay(UserState? Current, bool Pending);
+
+public sealed record PendingProgress(Guid Id, string? DeviceName, UserState Candidate, UserState? Current, bool SameVersion,
+    string? CurrentDeviceName = null);

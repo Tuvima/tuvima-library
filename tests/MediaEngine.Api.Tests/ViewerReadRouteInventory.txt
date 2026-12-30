@@ -45,6 +45,7 @@
 /api/v1/music/songs/* | display-projection | Endpoints/MusicRadioEndpoints.cs | similar songs start from, and only return, the works the caller may see (the authorized projection's work ids); a song outside them answers not found
 /api/v1/nsfw/status | own-data | Endpoints/VaultEndpoints.cs | whether the caller's own session has Vault mode on
 /api/v1/pairing/review/* | own-data | Endpoints/ClientAuthorizationEndpoints.cs | a pairing code the caller is approving
+/api/v1/pairing/reader/{deviceId:guid}/shelf | viewer-access-service | Services/Reading/ReaderShelfService.cs | active account and profile only, visible readable primary files and curated collections intersected with this viewer's permitted works
 /api/v1/playback/conveniences/options | own-data | Endpoints/PlayerConvenienceEndpoints.cs | the Skipping and skip lengths list: the caller's own playback choices, no catalogue content
 /api/v1/playback/diagnostics | system | Endpoints/PlaybackEndpoints.cs | tool readiness only
 /api/v1/playback/encode/jobs | own-data | Endpoints/PlaybackEndpoints.cs | the caller's own device's offline encode jobs
@@ -78,6 +79,7 @@
 /plugin-pages/* | plugin | Endpoints/PluginPageEndpoints.cs | plugin pages and menu
 /plugins/* | plugin | Endpoints/PluginEndpoints.cs | a plugin's connection state for the caller
 /profiles* | own-data | Endpoints/ProfileEndpoints.cs | profiles of the caller's own household
+/read/kosync/* | viewer-access-service | Endpoints/KoReaderEndpoints.cs | paired device auth and a grant bound to an acquired visible file
 /read/opds | viewer-access-service | Endpoints/OpdsEndpoints.cs | shared works and a live file check before pagination
 /read/resolve/* | catalogue-authorization | Endpoints/ReadEndpoints.cs | resolves a work to a file the viewer may open
 /library/items/recycle-bin/summary | vault-area | Endpoints/LibraryItemEndpoints.cs | entries of Vault and hidden libraries are left out of every count and name (VaultAccessResolver); a restricted profile gets totals only, with no title or kind

@@ -13,6 +13,8 @@ public sealed record UserStateResponse(
     [property: global::System.Text.Json.Serialization.JsonPropertyName("last_accessed")] DateTime? LastAccessed,
     [property: global::System.Text.Json.Serialization.JsonPropertyName("extended_properties")] Dictionary<string, string> ExtendedProperties)
 {
+    [global::System.Text.Json.Serialization.JsonPropertyName("progress_conflict_pending")]
+    public bool ProgressConflictPending { get; init; }
     public long Revision { get; init; }
 }
 
@@ -23,13 +25,12 @@ public sealed record ProgressUpdateRequest(
     [property: global::System.Text.Json.Serialization.JsonPropertyName("extended_properties")] Dictionary<string, string>? ExtendedProperties)
 {
     [global::System.Text.Json.Serialization.JsonPropertyName("expected_revision")]
-    public long ExpectedRevision { get; init; }
+    public long? ExpectedRevision { get; init; }
 
-    /// <summary>
-    /// True when a paired app is syncing progress it recorded while offline. With a <see cref="ClientTimestamp"/>,
-    /// a stale <see cref="ExpectedRevision"/> no longer rejects the write: the later of the server's last update and
-    /// the client's timestamp wins for that asset. Without a timestamp the flag changes nothing.
-    /// </summary>
+    [global::System.Text.Json.Serialization.JsonPropertyName("expected_content_hash")]
+    public string? ExpectedContentHash { get; init; }
+
+    /// <summary>Paired replays with a timestamp retain divergent positions for review in Library.</summary>
     [global::System.Text.Json.Serialization.JsonPropertyName("offline")]
     public bool Offline { get; init; }
 

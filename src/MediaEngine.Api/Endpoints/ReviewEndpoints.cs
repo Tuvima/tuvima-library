@@ -2,6 +2,7 @@ using System.Text.Json;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Models;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.ItemCanonical;
 using MediaEngine.Application.Review;
 using MediaEngine.Application.Services;
 using MediaEngine.Application.Unmatched;
@@ -16,6 +17,7 @@ using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Models;
 using MediaEngine.Storage.Contracts;
+using Microsoft.AspNetCore.Mvc;
 
 namespace MediaEngine.Api.Endpoints;
 
@@ -32,6 +34,28 @@ public static class ReviewEndpoints
     {
         var group = app.MapGroup("/review")
                        .WithTags("Review Queue");
+
+        var health = group.MapGroup("/health").RequireEffectiveAdministratorInPerson();
+        health.MapGet("", async (int? page, int? historyPage, HttpContext http,
+            [FromServices] ItemCanonicalApplyService service, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            return Results.Ok(await service.ReviewHealthAsync(Math.Max(0, page ?? 0), Math.Max(0, historyPage ?? 0), ct));
+        }).WithName("ReviewLibraryHealth").Produces<HealthReview>();
+
+        health.MapPost("/apply", (HealthBatch batch, [FromServices] ItemCanonicalApplyService service, CancellationToken ct) =>
+            SaveRepairsAsync(service.RepairAsync(batch, ct)))
+            .WithName("ApplyLibraryRepairs").Produces<HealthReceipt[]>().ProducesProblem(StatusCodes.Status409Conflict);
+
+        health.MapPost("/undo", (HealthUndo undo, [FromServices] ItemCanonicalApplyService service, CancellationToken ct) =>
+            SaveRepairsAsync(service.UndoRepairsAsync(undo, ct)))
+            .WithName("UndoLibraryRepairs").Produces<HealthReceipt[]>().ProducesProblem(StatusCodes.Status409Conflict);
+
+        static async Task<IResult> SaveRepairsAsync(Task<IReadOnlyList<HealthReceipt>> save)
+        {
+            try { return Results.Ok(await save); }
+            catch (HealthConflictException ex) { return ApiErrors.Conflict(ex.Message); }
+        }
 
         // ── GET /review/pending ──────────────────────────────────────────────
         group.MapGet("/pending", async (

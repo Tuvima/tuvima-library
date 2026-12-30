@@ -1,0 +1,220 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Review
+@using MediaEngine.Web.Services.Editing
+@using MediaEngine.Web.Services.Integration
+@implements IDisposable
+@inject IEngineApiClient Api
+@inject DashboardSessionAccessor Session
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="health-review" aria-label="@L["Health_Title"].Value">
+    <div class="health-actions">
+        <AppButton Label="@L["Health_Title"].Value" Disabled="_busy" OnClick="@(() => RefreshAsync(0, 0))" data-health-open />
+        @if (_review is not null)
+        {
+            <AppButton Label="@L["Health_Close"].Value" Disabled="_busy" OnClick="Clear" />
+        }
+    </div>
+    @if (_message is not null)
+    {
+        <p role="status">@L[_message]</p>
+    }
+    @if (_review is { } review && _owner is not null && Current(_owner))
+    {
+        <p>@L["Health_Hint"]</p>
+        @if (_preview)
+        {
+            <h3>@L["Health_Preview"]</h3>
+        }
+        else if (review.Fields.Length == 0)
+        {
+            <p>@L["Health_Empty"]</p>
+        }
+        @foreach (var field in review.Fields)
+        {
+            var selected = _chosen.GetValueOrDefault(field);
+            if (_preview && selected is null) continue;
+            <article @key="field" class="health-field">
+                <h4>@field.Title · @field.MediaType @field.Edition · @FieldLabel(field.Key)</h4>
+                <p>@L[Reason(field)]</p>
+                <p><strong>@(field.Source ?? L["Health_Current"].Value)</strong> · @(field.Current ?? L["Health_Missing"].Value)</p>
+                @foreach (var evidence in field.Alternatives)
+                {
+                    var chosen = evidence == selected;
+                    if (_preview && !chosen) continue;
+                    <div class="health-value">
+                        <p><strong>@evidence.Source</strong> · @evidence.Value</p>
+                        @if (EditorFieldLocks.CanRepair(field))
+                        {
+                            <AppButton Label="@L[chosen ? "Health_Remove" : Replace(field) ? "Health_Replace" : "Health_Fill"].Value"
+                                       ButtonStyle="@(chosen ? AppButtonStyle.Filled : AppButtonStyle.Outlined)"
+                                       Disabled="_busy" OnClick="@(() => Choose(field, evidence))" data-health-select />
+                        }
+                    </div>
+                }
+            </article>
+        }
+        <div class="health-actions">
+            @if (_preview)
+            {
+                <AppButton Label="@L["Health_Edit"].Value" Disabled="_busy" OnClick="@(() => _preview = false)" />
+                <AppButton Label="@L["Health_Apply", _chosen.Count].Value" Disabled="@(_busy || _chosen.Count == 0)"
+                           OnClick="ApplyAsync" data-health-apply />
+            }
+            else
+            {
+                <AppButton Label="@L["Health_Preview"].Value" Disabled="@(_busy || _chosen.Count == 0)"
+                           OnClick="@(() => _preview = true)" data-health-preview />
+                @if (_page > 0)
+                {
+                    <AppButton Label="@L["Health_Back"].Value" Disabled="@(_busy || _chosen.Count > 0)"
+                               OnClick="@(() => RefreshAsync(_page - 1, _history))" />
+                }
+                @if (review.More)
+                {
+                    <AppButton Label="@L["Health_Next"].Value" Disabled="@(_busy || _chosen.Count > 0)"
+                               OnClick="@(() => RefreshAsync(_page + 1, _history))" />
+                }
+            }
+        </div>
+        @if (!_preview && _chosen.Count == 0 && (review.History.Length > 0 || _history > 0))
+        {
+            <h3>@L["Health_History"]</h3>
+            @foreach (var batch in review.History.GroupBy(r => r.BatchId))
+            {
+                <article class="health-field">
+                    @foreach (var item in batch.GroupBy(r => r.EntityId))
+                    {
+                        <h4>@item.First().Title</h4>
+                        @foreach (var row in item)
+                        {
+                            <p>@FieldLabel(row.Key) · @(row.Before ?? L["Health_Missing"].Value) → @row.After</p>
+                        }
+                        <AppButton Label="@L["Health_UndoItem"].Value" Disabled="_busy"
+                                   OnClick="@(() => UndoAsync(batch.Key, item.Key))" data-health-item />
+                    }
+                    <AppButton Label="@L["Health_UndoAll"].Value" Disabled="_busy"
+                               OnClick="@(() => UndoAsync(batch.Key, null))" data-health-batch />
+                </article>
+            }
+            <div class="health-actions">
+                @if (_history > 0)
+                {
+                    <AppButton Label="@L["Health_Newer"].Value" Disabled="_busy" OnClick="@(() => RefreshAsync(_page, _history - 1))" />
+                }
+                @if (review.Older)
+                {
+                    <AppButton Label="@L["Health_Older"].Value" Disabled="_busy" OnClick="@(() => RefreshAsync(_page, _history + 1))" />
+                }
+            </div>
+        }
+    }
+</section>
+
+@code {
+    private string FieldLabel(string key) => key switch
+    {
+        "title" => L["Health_Field_title"].Value,
+        "subtitle" => L["Health_Field_subtitle"].Value,
+        "description" => L["Health_Field_description"].Value,
+        "short_description" => L["Health_Field_short_description"].Value,
+        "original_title" => L["Health_Field_original_title"].Value,
+        "tagline" => L["Health_Field_tagline"].Value,
+        "year" => L["Health_Field_year"].Value,
+        "publication_date" => L["Health_Field_publication_date"].Value,
+        "edition_release_date" => L["Health_Field_edition_release_date"].Value,
+        "original_publication_date" => L["Health_Field_original_publication_date"].Value,
+        "page_count" => L["Health_Field_page_count"].Value,
+        "issue_description" => L["Health_Field_issue_description"].Value,
+        "synopsis" => L["Health_Field_synopsis"].Value,
+        _ => key,
+    };
+
+    private readonly Dictionary<HealthField, HealthEvidence> _chosen = [];
+    private DashboardSessionSnapshot? _owner;
+    private HealthReview? _review;
+    private int _page;
+    private int _history;
+    private bool _busy;
+    private bool _preview;
+    private string? _message;
+
+    protected override void OnInitialized() => Session.OnAuthorityChanged += AuthorityChanged;
+
+    private static bool Replace(HealthField field) => !string.IsNullOrWhiteSpace(field.Current);
+    private static string Reason(HealthField field) =>
+        field.Protected ? "Health_Protected" : field.Alternatives.Select(a => a.Value).Distinct().Skip(1).Any()
+            ? "Health_Ambiguous" : Replace(field) ? "Health_Disagree" : "Health_Gap";
+
+    private void Choose(HealthField field, HealthEvidence evidence)
+    {
+        if (_busy || !EditorFieldLocks.CanRepair(field)) return;
+        if (_chosen.GetValueOrDefault(field) == evidence) _chosen.Remove(field);
+        else _chosen[field] = evidence;
+        if (_chosen.Count == 0) _preview = false;
+        _message = null;
+    }
+
+    private Task ApplyAsync()
+    {
+        if (!_preview || _chosen.Count == 0) return Task.CompletedTask;
+        var changes = _chosen.Select(kv => new HealthChange(kv.Key.EntityId, kv.Key.Key, kv.Value.ClaimId,
+            kv.Key.Revision, Replace(kv.Key))).ToArray();
+        return RefreshAsync(0, 0, () => Api.ApplyRepairsAsync(new(changes)));
+    }
+
+    private Task UndoAsync(Guid batch, Guid? item) => RefreshAsync(0, 0, () => Api.UndoRepairsAsync(new(batch, item)));
+
+    private async Task RefreshAsync(int page, int history, Func<Task<HealthReceipt[]?>>? save = null)
+    {
+        if (_busy || save is not null && (_owner is null || !Current(_owner))) return;
+        _busy = true;
+        var owner = Session.CurrentSnapshot();
+        _owner = owner;
+        try
+        {
+            var saved = save is null || await save() is { Length: > 0 };
+            if (!Current(owner)) return;
+            var latest = await Api.ReviewHealthAsync(page, history);
+            if (!Current(owner)) return;
+            _review = latest;
+            _message = !saved ? "Health_Changed" : latest is null ? "Health_Failed" : save is null ? null : "Health_Saved";
+            _chosen.Clear();
+            _preview = false;
+            _page = page;
+            _history = history;
+        }
+        finally { _busy = false; }
+    }
+
+    private bool Current(DashboardSessionSnapshot owner)
+    {
+        var current = Session.CurrentSnapshot();
+        return ReferenceEquals(_owner, owner) && owner.ActiveProfileId == current.ActiveProfileId &&
+            owner.AccountId == current.AccountId && owner.SessionToken == current.SessionToken && owner.SessionId == current.SessionId;
+    }
+
+    private void Clear()
+    {
+        _owner = null;
+        _message = null;
+        _review = null;
+        _preview = false;
+        _chosen.Clear();
+    }
+
+    private void AuthorityChanged() => _ = InvokeAsync(() =>
+    {
+        if (_owner is not null && !Current(_owner))
+        {
+            Clear();
+            StateHasChanged();
+        }
+    });
+
+    public void Dispose()
+    {
+        Session.OnAuthorityChanged -= AuthorityChanged;
+        Clear();
+    }
+}

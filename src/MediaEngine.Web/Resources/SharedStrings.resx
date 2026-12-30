@@ -19767,7 +19767,93 @@
   <data name="Lens_Departed" xml:space="preserve"><value>No longer in this collection</value></data>
   <data name="Lens_Return" xml:space="preserve"><value>Back to live</value></data>
   <data name="Lens_TitleOnly" xml:space="preserve"><value>This title only</value></data>
+  <data name="ProgressChoices_Title" xml:space="preserve"><value>Offline progress</value></data>
+  <data name="ProgressChoices_Description" xml:space="preserve"><value>When two devices save different positions, choose where to resume. Your notes stay in place.</value></data>
+  <data name="ProgressChoices_Review" xml:space="preserve"><value>Review positions</value></data>
+  <data name="ProgressChoices_Retry" xml:space="preserve"><value>Could not confirm the change. Review the latest positions and try again.</value></data>
+  <data name="ProgressChoices_None" xml:space="preserve"><value>No positions need review.</value></data>
+  <data name="ProgressChoices_Library" xml:space="preserve"><value>Library</value></data>
+  <data name="ProgressChoices_Device" xml:space="preserve"><value>Offline device</value></data>
+  <data name="ProgressChoices_NoPosition" xml:space="preserve"><value>No saved position</value></data>
+  <data name="Health_Title" xml:space="preserve"><value>Library Health</value></data>
+  <data name="Health_Hint" xml:space="preserve"><value>Compare the details saved in this library with the original sources. Choose a value to fill a gap or explicitly replace a detail. Preview your choices before saving. Only library metadata changes.</value></data>
+  <data name="Health_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Health_Preview" xml:space="preserve"><value>Preview repairs</value></data>
+  <data name="Health_Empty" xml:space="preserve"><value>No differences to review on this page.</value></data>
+  <data name="Health_Current" xml:space="preserve"><value>In Library</value></data>
+  <data name="Health_Missing" xml:space="preserve"><value>Missing</value></data>
+  <data name="Health_Remove" xml:space="preserve"><value>Remove from selection</value></data>
+  <data name="Health_Replace" xml:space="preserve"><value>Replace with this value</value></data>
+  <data name="Health_Fill" xml:space="preserve"><value>Fill with this value</value></data>
+  <data name="Health_Edit" xml:space="preserve"><value>Change selection</value></data>
+  <data name="Health_Apply" xml:space="preserve"><value>Apply selected repairs ({0})</value></data>
+  <data name="Health_Back" xml:space="preserve"><value>Previous differences</value></data>
+  <data name="Health_Next" xml:space="preserve"><value>Next differences</value></data>
+  <data name="Health_History" xml:space="preserve"><value>Undo recent repairs</value></data>
+  <data name="Health_UndoItem" xml:space="preserve"><value>Undo this item</value></data>
+  <data name="Health_UndoAll" xml:space="preserve"><value>Undo remaining batch</value></data>
+  <data name="Health_Newer" xml:space="preserve"><value>Newer batches</value></data>
+  <data name="Health_Older" xml:space="preserve"><value>Older batches</value></data>
+  <data name="Health_Protected" xml:space="preserve"><value>A manual edit protects this field. Use the item editor to change it.</value></data>
+  <data name="Health_Ambiguous" xml:space="preserve"><value>Sources disagree. Compare the alternatives before choosing.</value></data>
+  <data name="Health_Disagree" xml:space="preserve"><value>A source differs from the current value.</value></data>
+  <data name="Health_Gap" xml:space="preserve"><value>A source can fill this missing detail.</value></data>
+  <data name="Health_Changed" xml:space="preserve"><value>Could not confirm the change. Check the latest values and repair history before trying again.</value></data>
+  <data name="Health_Failed" xml:space="preserve"><value>Library Health could not refresh. Open it again to review current details.</value></data>
+  <data name="Health_Saved" xml:space="preserve"><value>Library details updated.</value></data>
+  <data name="Health_Field_title" xml:space="preserve"><value>Title</value></data>
+  <data name="Health_Field_subtitle" xml:space="preserve"><value>Subtitle</value></data>
+  <data name="Health_Field_description" xml:space="preserve"><value>Description</value></data>
+  <data name="Health_Field_short_description" xml:space="preserve"><value>Short description</value></data>
+  <data name="Health_Field_original_title" xml:space="preserve"><value>Original title</value></data>
+  <data name="Health_Field_tagline" xml:space="preserve"><value>Tagline</value></data>
+  <data name="Health_Field_year" xml:space="preserve"><value>Year</value></data>
+  <data name="Health_Field_publication_date" xml:space="preserve"><value>Publication date</value></data>
+  <data name="Health_Field_edition_release_date" xml:space="preserve"><value>Edition release date</value></data>
+  <data name="Health_Field_original_publication_date" xml:space="preserve"><value>Original publication date</value></data>
+  <data name="Health_Field_page_count" xml:space="preserve"><value>Page count</value></data>
+  <data name="Health_Field_issue_description" xml:space="preserve"><value>Issue description</value></data>
+  <data name="Health_Field_synopsis" xml:space="preserve"><value>Synopsis</value></data>
+  <data name="ProgressChoices_Position" xml:space="preserve"><value>Text position</value></data>
+  <data name="ProgressChoices_Edition" xml:space="preserve"><value>Library could not verify this position against the current file. It cannot be applied here.</value></data>
+  <data name="ProgressChoices_Keep" xml:space="preserve"><value>Keep Library position</value></data>
+  <data name="ProgressChoices_Use" xml:space="preserve"><value>Use device position</value></data>
+  <data name="ProgressChoices_Page" xml:space="preserve"><value>Page {0}</value></data>
+  <data name="ProgressChoices_Chapter" xml:space="preserve"><value>Chapter {0}</value></data>
+  <data name="ProgressChoices_Seconds" xml:space="preserve"><value>{0:0.###} seconds</value></data>
+  <data name="Shelf_Open" xml:space="preserve"><value>Manage reader shelf · {0}</value></data>
+  <data name="Shelf_Failed" xml:space="preserve"><value>Could not update this shelf. Refresh it and check the reader pairing.</value></data>
+  <data name="Shelf_Ready" xml:space="preserve"><value>Ready to download · {0}</value></data>
+  <data name="Shelf_About" xml:space="preserve"><value>Add this address as an OPDS catalog using the same reader password. Refresh the shelf on the reader, then download the books you want. Removing a selection leaves existing downloads on the device.</value></data>
+  <data name="Shelf_Address" xml:space="preserve"><value>Reader shelf address</value></data>
+  <data name="Shelf_Ko" xml:space="preserve"><value>Catalog, downloads and experimental KOReader progress exchange</value></data>
+  <data name="Shelf_Catalog" xml:space="preserve"><value>Catalog and downloads only</value></data>
+  <data name="Shelf_Copies" xml:space="preserve"><value>Compatible EPUB copies use Library metadata and covers.</value></data>
+  <data name="Shelf_LastCatalog" xml:space="preserve"><value>Last catalog request · {0}</value></data>
+  <data name="Shelf_LastProgress" xml:space="preserve"><value>Last progress exchange · {0}</value></data>
+  <data name="Shelf_Never" xml:space="preserve"><value>None yet</value></data>
+  <data name="Shelf_NextVolume" xml:space="preserve"><value>After finishing a book or comic, include the next available numbered volume in that series.</value></data>
+  <data name="Shelf_Collections" xml:space="preserve"><value>Include collections</value></data>
+  <data name="Shelf_Titles" xml:space="preserve"><value>Choose individual books and comics</value></data>
+  <data name="Shelf_Search" xml:space="preserve"><value>Title or author</value></data>
+  <data name="Shelf_Find" xml:space="preserve"><value>Search</value></data>
+  <data name="Shelf_Empty" xml:space="preserve"><value>No matching books or comics.</value></data>
+  <data name="Shelf_Included" xml:space="preserve"><value>Included by a collection or series</value></data>
+  <data name="Shelf_Add" xml:space="preserve"><value>Add to shelf</value></data>
+  <data name="Shelf_Remove" xml:space="preserve"><value>Remove manual selection</value></data>
+  <data name="Shelf_Previous" xml:space="preserve"><value>Previous page</value></data>
+  <data name="Shelf_Next" xml:space="preserve"><value>Next page</value></data>
+  <data name="ReaderTransfer_Readest" xml:space="preserve"><value>To try Readest, use the OPDS address and Basic authentication. Library has not verified Readest sync. Enable the progress option only for KOReader.</value></data>
+  <data name="ReaderTransfer_Title" xml:space="preserve"><value>Transfer a book by file</value></data>
+  <data name="ReaderTransfer_Hint" xml:space="preserve"><value>Save an original EPUB or PDF to this computer. For Kobo, copy a compatible unprotected file by USB. For Kindle or an email reader, use your own document delivery service. Library sends nothing externally and cannot sync progress from these copies.</value></data>
+  <data name="ReaderTransfer_Failed" xml:space="preserve"><value>Could not load books for this profile. Try again.</value></data>
+  <data name="ReaderTransfer_Empty" xml:space="preserve"><value>No EPUB or PDF files on this page.</value></data>
+  <data name="ReaderTransfer_Save" xml:space="preserve"><value>Download {0} · {1}</value></data>
   <data name="ReaderPair_Title" xml:space="preserve"><value>Reading devices</value></data>
+  <data name="ReaderPair_Enriched" xml:space="preserve"><value>Send EPUB copies with Library details and the preferred cover when compatible. Keep original files unchanged and send the original for unsupported books.</value></data>
+  <data name="ReaderPair_Sync" xml:space="preserve"><value>Also allow KOReader to read and update this profile’s progress for downloaded books (experimental)</value></data>
+  <data name="ReaderPair_SyncAddress" xml:space="preserve"><value>KOReader custom progress sync server</value></data>
+  <data name="ReaderPair_SyncInstructions" xml:space="preserve"><value>Use the same sign-in in Progress sync. Choose binary matching and download the full file through this pairing. Some positions cannot be translated. Review conflicting positions in Devices.</value></data>
   <data name="ReaderPair_Description" xml:space="preserve"><value>Give one OPDS reader permission to browse and download this profile’s books and comics. Sign it out below to stop future access. Downloaded files stay on the reader.</value></data>
   <data name="ReaderPair_Https" xml:space="preserve"><value>Open Library at its HTTPS address to create a reader password.</value></data>
   <data name="ReaderPair_Address" xml:space="preserve"><value>OPDS catalog address</value></data>

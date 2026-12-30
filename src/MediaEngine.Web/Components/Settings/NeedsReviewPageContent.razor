@@ -28,6 +28,10 @@
    server administrators only; everyone else gets no list and no review-list request. Ticking rows (the parts draw the tick boxes) shows the
    action bar at the bottom; its buttons act on the ticked rows only, each through the same per-row action a single press uses. *@
 <div @ref="_root" class="@PageClass" tabindex="-1" data-testid="needs-review" @onkeydown="OnKeyDown">
+    @if (CanViewReview && string.IsNullOrWhiteSpace(Library))
+    {
+        <LibraryHealthReview />
+    }
     @if (!CanViewReview)
     {
         <AppEmptyState Title="@L["NeedsReviewPageContent_NeedsReviewIsForServer"].Value"

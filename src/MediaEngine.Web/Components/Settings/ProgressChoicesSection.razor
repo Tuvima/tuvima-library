@@ -1,0 +1,110 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Progress
+@using MediaEngine.Web.Services.Integration
+@implements IDisposable
+@inject DashboardSessionAccessor Session
+@inject DashboardIdentityClient Identity
+@inject IStringLocalizer<SharedStrings> L
+
+<SettingsSectionPanel Title="@L["ProgressChoices_Title"].Value" Description="@L["ProgressChoices_Description"].Value">
+    <AppButton Label="@L["ProgressChoices_Review"].Value" OnClick="@(() => ReviewAsync())" Disabled="_busy" data-progress-review />
+    @if (_owner is { } owner && Current(owner))
+    {
+        @if (_failed)
+        {
+            <AppAlert Tone="AppUiTone.Warning">@L["ProgressChoices_Retry"]</AppAlert>
+        }
+        @if (_choices is { Count: 0 })
+        {
+            <p>@L["ProgressChoices_None"]</p>
+        }
+        @foreach (var item in _choices ?? [])
+        {
+            <section @key="item.Id">
+                <h4>@item.Title</h4>
+                <p>@L["ProgressChoices_Library"] @item.LibraryDeviceName · @(item.Library is null ? L["ProgressChoices_NoPosition"].Value : Describe(item.Library))</p>
+                <p>@(item.DeviceName ?? L["ProgressChoices_Device"].Value) · @Describe(item.Device)</p>
+                @if (!item.SameVersion)
+                {
+                    <AppAlert Tone="AppUiTone.Info">@L["ProgressChoices_Edition"]</AppAlert>
+                }
+                <AppButton Label="@L["ProgressChoices_Keep"].Value" OnClick="@(() => ReviewAsync(item, false))" Disabled="_busy" data-progress-keep />
+                <AppButton Label="@L["ProgressChoices_Use"].Value" OnClick="@(() => ReviewAsync(item, true))" Disabled="@(_busy || !item.SameVersion)" data-progress-use />
+            </section>
+        }
+    }
+</SettingsSectionPanel>
+
+@code {
+    private List<ProgressConflict>? _choices;
+    private DashboardSessionSnapshot? _owner;
+    private bool _busy;
+    private bool _failed;
+
+    protected override void OnInitialized() => Session.OnAuthorityChanged += AuthorityChanged;
+
+    private string Describe(ProgressPoint point)
+    {
+        var location = point.Page is { } page ? L["ProgressChoices_Page", page].Value
+            : point.Chapter is { } chapter ? L["ProgressChoices_Chapter", chapter].Value
+            : point.Seconds is { } seconds ? L["ProgressChoices_Seconds", seconds].Value : "";
+        if (point.TextPosition is { } position)
+        {
+            location += $" {L["ProgressChoices_Position"].Value} {position}";
+        }
+        return $"{point.Percent:0.##}% {location} · {point.RecordedAt:u}";
+    }
+
+    private bool Current(DashboardSessionSnapshot owner)
+    {
+        var current = Session.CurrentSnapshot();
+        return ReferenceEquals(_owner, owner) && owner.AccountId == current.AccountId &&
+            owner.ActiveProfileId == current.ActiveProfileId && owner.SessionId == current.SessionId &&
+            owner.SessionToken == current.SessionToken;
+    }
+
+    private void AuthorityChanged() => _ = InvokeAsync(() =>
+    {
+        if (_owner is { } owner && !Current(owner))
+        {
+            _owner = null;
+            _choices = null;
+            StateHasChanged();
+        }
+    });
+
+    private async Task ReviewAsync(ProgressConflict? item = null, bool useDevice = false)
+    {
+        if (_busy || item is not null && (_owner is null || !Current(_owner) || _choices?.Contains(item) != true))
+        {
+            return;
+        }
+
+        var owner = Session.CurrentSnapshot();
+        _owner = owner;
+        _busy = true;
+        _failed = false;
+        try
+        {
+            if (item is not null)
+            {
+                _failed = !(await Identity.ResolveProgressAsync(item, useDevice)).Succeeded;
+            }
+            if (Current(owner))
+            {
+                var latest = await Identity.GetProgressChoicesAsync();
+                if (Current(owner))
+                {
+                    _choices = latest;
+                    _failed |= latest is null;
+                }
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose() => Session.OnAuthorityChanged -= AuthorityChanged;
+}

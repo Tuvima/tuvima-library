@@ -336,6 +336,13 @@ public static class ReadEndpoints
         ctx.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
         ctx.Response.Headers[HeaderNames.ContentSecurityPolicy] = "default-src 'none'; sandbox";
 
+        if (HttpMethods.IsGet(ctx.Request.Method) && ctx.User.HasClaim(TuvimaClaimTypes.AuthenticationMethod, "opds") &&
+            ctx.User.HasClaim(TuvimaClaimTypes.Scope, ClientApiScopes.ProgressWrite) && !ctx.Request.Headers.ContainsKey("Range"))
+        {
+            return await KoReaderEndpoints.DeliverAsync(ctx, assetId, asset.ContentHash, file.FullName,
+                contentType, lastModified, entityTag, ct);
+        }
+
         return Results.File(
             file.FullName,
             contentType,

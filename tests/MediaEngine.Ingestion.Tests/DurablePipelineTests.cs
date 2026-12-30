@@ -789,6 +789,30 @@ public sealed partial class DurablePipelineTests : IDisposable
     }
 
     [Fact]
+    public async Task FirstImportKeepsTheSourceOfTheEditionIsbn()
+    {
+        var file = CreateWatchFile("Glass Orchards.epub");
+        _processors.SetNextResult(new ProcessorResult
+        {
+            FilePath = file,
+            DetectedType = MediaType.Books,
+            Claims =
+            [
+                new ExtractedClaim { Key = "title", Value = "Glass Orchards", Confidence = 0.95 },
+                new ExtractedClaim { Key = "isbn", Value = "9780000000026", Confidence = 0.95 },
+            ],
+        });
+        await RunPipelineAsync(applyMediaTypePrior: false);
+
+        using var conn = _dbFactory.Connection.CreateConnection();
+        var source = conn.QuerySingle<Guid>("""
+            SELECT v.winning_provider_id FROM canonical_values v
+            WHERE v.key = 'isbn' AND v.value = '9780000000026'
+            """);
+        Assert.Equal(MediaEngine.Domain.WellKnownProviders.LocalProcessor, source);
+    }
+
+    [Fact]
     public async Task IngestionEngine_AudiobookWithoutEmbeddedArt_UsesSiblingCoverJpg()
     {
         var filePath = CreateWatchFile("Artemis.m4b");

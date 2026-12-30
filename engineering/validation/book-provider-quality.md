@@ -20,6 +20,30 @@ The unchanged Engine at `17d5c03df` ingested 13 generated items. A fresh replay 
 
 For visual review, match stored artwork to the exported primary hash. Seven reading/listening images were inspected at 175 pixels wide. Their visible titles or issue numbers agreed with the intended work. The two series jackets emphasized the series over the volume name. One novel had a film promotion on the jacket. Five portrait book images ranged from 1,425 to 3,075 pixels wide. The square audiobook cover was 2,475 pixels wide, the comic 400. Dimensions alone do not prove clarity at detail size, exact edition, language or narrator. Keep the existing embedded and folder artwork precedence. Review the full-size crop, language, printing, narration and edition before changing a preferred cover. The abridgement and cut are filename controls, not actual recordings of those versions.
 
+## Paired evidence replay
+
+The two builds needed different searches. The initial candidate replay missed four requests. A fresh recording then missed four control requests. Neither incomplete replay counts. For the comparison, use the fresh recording plus any requests present only in the control recording. The resulting 1,008 entries contain real provider responses. No missing answers were synthesized. Run each binary against that same read-only set, then reverse the order. The archived binaries came from `17d5c03df` and `c42514ca0` before the later first-import source fix. The baseline command reports the checkout at launch, which moved while these copies ran.
+
+| Measure | Control, first and repeat | Candidate, first and repeat |
+|---|---|---|
+| Ready, pending reviews, replay misses | 13/13, 0, 0 both times | 13/13, 0, 0 both times |
+| Correct ISBN, expected abstentions | 1/3, 3/3 | 3/3, 3/3 |
+| Correct labeled PDF page counts | 0/2 | 2/2 |
+| Work links, expected abstentions, series positions | 4/4, 5/5, 3/3 | 4/4, 5/5, 3/3 |
+| Apple requests | 18, 18 | 22, 22 |
+| Total seconds | 208.2, 206.3 | 229.1, 234.5 |
+| 95th percentile Ready seconds | 108.4, 93.2 | 122.7, 121.1 |
+
+Both focused comparators passed in both orders. The full comparison reported eight expected additions on repeat. Two recovered ISBNs appear both as values and identifiers. The other additions are an edition label, an original title and two page counts. The scanned fixture only establishes its size, with no OCR. Neither build established any of the 13 edition QIDs. Cover, genre and synopsis counts did not improve. Presence is still unverified quality.
+
+The first full comparison also flagged the parent subject and identifier on two adjacent volumes. All four stores had the same underlying Wikidata subject claims. Only the first control marked those claims superseded. The repeated control retained them too. Investigate parent refresh ordering separately. Do not infer a title-specific encounter from a series subject.
+
+Both candidate runs took longer. Individual items moved in both directions and concurrent local builds affected these timings. Profile the four additional Apple requests and queue delays on an idle host before claiming performance parity. Keep the current providers.
+
+The standalone replay after the source fix took 204.6 seconds, with 91.8 seconds to the 95th percentile. It settled all 13 without review or misses. Both ISBNs, the original title and edition now attribute the winning value to the local processor. The same series difference recurred in reverse. The two volume refreshes were replacing the same parent subject snapshot, so whichever ran last could erase the other’s evidence. Route book and audiobook subjects and their companion identifiers to the individual work along with existing narrative locations. This affects future scoring. It does not delete historical series data or turn a topic into a character appearance.
+
+Two independent replays after the subject fix used the same 1,008 recorded answers. Both reached 13 of 13 Ready with no missed requests, pending reviews or comparable differences. They took 198.5 and 204.5 seconds, with Ready at the 95th percentile in 96.6 and 90.7 seconds. Both retained all three subject labels and corresponding IDs on the intended volume alone. The neighboring volume inherited none. This checks isolation on the sample. It does not measure broader subject accuracy.
+
 ## Reproduce a comparison
 
 1. Follow [the focused generator](../../tools/New-EditionQualitySample.ps1) using fresh generated files and isolated stores. Validate the unchanged build before rebuilding. Keep the generated sample identical for both replays. Record its hashes privately. Use locally verified tool binaries to avoid unrelated downloads.

@@ -326,39 +326,38 @@ public sealed class PlayerService
             throw new PlayerResourceDeniedException();
         }
 
-        // A replayed offline heartbeat describes the past, so it only ever touches the saved resume position: later wins
-        // per asset, and it never writes the live session, the transport, listening history or telemetry at the time
-        // it happens to arrive. When it is applied, the same save writes one consumption-history entry stamped with the
-        // client time (keyed by device and client second, so a replay never doubles it); an ignored replay writes none.
+        // A replay never updates the live queue, transport, or telemetry. Its device id was
+        // bound to the paired credential at the endpoint. Never infer an asset from a live queue.
         if (recordedAt is { } offlineRecordedAt)
         {
-            if (heartbeatAsset.HasValue)
+            if (heartbeat.AssetId is not { } replayAsset || !Guid.TryParse(deviceId, out var pairedDevice)
+                || await _assets.FindByIdAsync(replayAsset, ct) is null)
             {
-                var current = await _userStates.GetAsync(profileId, heartbeatAsset.Value, ct);
-                if (current is null || OfflineProgressSyncPolicy.ClientWins(current.LastAccessed, offlineRecordedAt))
-                {
-                    var replayedPosition = Math.Max(0, heartbeat.PositionSeconds);
-                    var replayedSettings = await GetPlaybackSettingsOrDefaultAsync(profileId, ct);
-                    await SaveResumeAsync(
-                        profileId,
-                        heartbeatAsset.Value,
-                        replayedPosition,
-                        heartbeat.DurationSeconds,
-                        heartbeat.ProgressPct ?? CalculateProgress(replayedPosition, heartbeat.DurationSeconds),
-                        PlayerPlaybackStates.Paused,
-                        null,
-                        deviceId,
-                        client,
-                        replayedSettings.Listening,
-                        heartbeat.AudiobookStartKind,
-                        offlineRecordedAt,
-                        OfflineProgressSyncPolicy.HistorySessionKey(deviceId, heartbeat.ClientTimestamp ?? offlineRecordedAt),
-                        ct);
-                }
+                throw new PlayerResourceDeniedException();
             }
 
-            return await EnrichStateAsync(
+            var originalTime = heartbeat.ClientTimestamp ?? offlineRecordedAt;
+            var seconds = Math.Max(0, heartbeat.PositionSeconds);
+            var replayProgress = Math.Clamp(heartbeat.ProgressPct ?? CalculateProgress(seconds, heartbeat.DurationSeconds), 0, 100);
+            var listening = string.IsNullOrWhiteSpace(heartbeat.AudiobookStartKind)
+                ? null : (await GetPlaybackSettingsOrDefaultAsync(profileId, ct)).Listening;
+            var replay = await _userStates.ReplayAsync(new UserState
+            {
+                UserId = profileId,
+                AssetId = replayAsset,
+                ContentHash = heartbeat.ExpectedContentHash ?? string.Empty,
+                ProgressPct = replayProgress,
+                LastAccessed = offlineRecordedAt,
+                ExtendedProperties = ResumeProperties(seconds, heartbeat.DurationSeconds, PlayerPlaybackStates.Paused,
+                    null, deviceId, client, heartbeat.AudiobookStartKind, offlineRecordedAt),
+                HistorySessionKey = OfflineProgressSyncPolicy.HistorySessionKey(deviceId, originalTime),
+            }, pairedDevice, originalTime, heartbeat.ExpectedRevision,
+                prior => listening is not null && ShouldPreservePriorResume(
+                    prior, seconds, heartbeat.DurationSeconds, replayProgress, listening, heartbeat.AudiobookStartKind), ct);
+
+            var live = await EnrichStateAsync(
                 await _sessions.GetStateAsync(profileId, StaleSessionWindow, ct) ?? EmptyState(profileId, deviceId, client), ct);
+            return live with { ProgressConflictPending = replay.Pending };
         }
 
         if (heartbeat.Connection is not null)
@@ -418,8 +417,6 @@ public sealed class PlayerService
                 client,
                 settings.Listening,
                 heartbeat.AudiobookStartKind,
-                null,
-                null,
                 ct);
         }
 
@@ -861,46 +858,9 @@ public sealed class PlayerService
             : null,
     };
 
-    private async Task SaveResumeAsync(
-        Guid profileId,
-        Guid assetId,
-        double positionSeconds,
-        double? durationSeconds,
-        double progressPct,
-        string playbackState,
-        Guid? sessionId,
-        string deviceId,
-        string client,
-        ListeningSettingsDto listeningSettings,
-        string? audiobookStartKind,
-        DateTimeOffset? recordedAt,
-        string? historySessionKey,
-        CancellationToken ct)
+    private static Dictionary<string, string> ResumeProperties(double positionSeconds, double? durationSeconds,
+        string playbackState, Guid? sessionId, string deviceId, string client, string? audiobookStartKind, DateTimeOffset savedAt)
     {
-        var savedAt = recordedAt ?? DateTimeOffset.UtcNow;
-        var asset = await _assets.FindByIdAsync(assetId, ct);
-        if (asset is null)
-        {
-            return;
-        }
-
-        var prior = await _userStates.GetAsync(profileId, assetId, ct);
-        if (sessionId.HasValue && prior?.ExtendedProperties.GetValueOrDefault("blocked_player_session_id") == sessionId.Value.ToString("D"))
-        {
-            return;
-        }
-
-        if (ShouldPreservePriorResume(
-            prior,
-            positionSeconds,
-            durationSeconds,
-            progressPct,
-            listeningSettings,
-            audiobookStartKind))
-        {
-            return;
-        }
-
         var extended = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["position_seconds"] = positionSeconds.ToString("0.###", CultureInfo.InvariantCulture),
@@ -925,6 +885,50 @@ public sealed class PlayerService
             extended["player_session_id"] = sessionId.Value.ToString("D");
         }
 
+        return extended;
+    }
+
+    private async Task SaveResumeAsync(
+        Guid profileId,
+        Guid assetId,
+        double positionSeconds,
+        double? durationSeconds,
+        double progressPct,
+        string playbackState,
+        Guid? sessionId,
+        string deviceId,
+        string client,
+        ListeningSettingsDto listeningSettings,
+        string? audiobookStartKind,
+        CancellationToken ct)
+    {
+        var savedAt = DateTimeOffset.UtcNow;
+        var asset = await _assets.FindByIdAsync(assetId, ct);
+        if (asset is null)
+        {
+            return;
+        }
+
+        var prior = await _userStates.GetAsync(profileId, assetId, ct);
+        if (sessionId.HasValue && prior?.ExtendedProperties.GetValueOrDefault("blocked_player_session_id") == sessionId.Value.ToString("D"))
+        {
+            return;
+        }
+
+        if (ShouldPreservePriorResume(
+            prior,
+            positionSeconds,
+            durationSeconds,
+            progressPct,
+            listeningSettings,
+            audiobookStartKind))
+        {
+            return;
+        }
+
+        var extended = ResumeProperties(positionSeconds, durationSeconds, playbackState, sessionId,
+            deviceId, client, audiobookStartKind, savedAt);
+
         foreach (var key in new[] { "status_changed_at", "blocked_player_session_id" })
         {
             if (prior?.ExtendedProperties.TryGetValue(key, out var value) == true)
@@ -944,7 +948,6 @@ public sealed class PlayerService
                 ProgressPct = Math.Clamp(progressPct, 0, 100),
                 LastAccessed = savedAt,
                 ExtendedProperties = extended,
-                HistorySessionKey = historySessionKey,
             }, ct);
         }
         catch (StateRevisionConflictException)
