@@ -14,8 +14,6 @@ using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Ingestion;
 using MediaEngine.Storage;
-using MediaEngine.Storage.Contracts;
-using MediaEngine.Storage.Reading;
 using UglyToad.PdfPig;
 
 namespace MediaEngine.Api.Endpoints;
@@ -98,7 +96,7 @@ internal static class KoReaderEndpoints
         var hash = Convert.ToHexStringLower(await SHA256.HashDataAsync(file, ct));
         file.Position = 0;
         var delivery = new ReaderDelivery(device, profile, document, assetId, contentHash, hash);
-        var repo = new ReaderDeliveryRepository(services.GetRequiredService<IDatabaseConnection>());
+        var repo = services.GetRequiredService<ReaderDeliveryRepository>();
         return new Acquisition(Results.File(file, contentType, lastModified: modified, entityTag: tag,
             enableRangeProcessing: true), repo, delivery);
     }
@@ -128,7 +126,7 @@ internal static class KoReaderEndpoints
             return ApiErrors.NotFound("Publication unavailable.");
         }
 
-        var deliveries = new ReaderDeliveryRepository(services.GetRequiredService<IDatabaseConnection>());
+        var deliveries = services.GetRequiredService<ReaderDeliveryRepository>();
         var delivery = deliveries.Find(device, profile, document);
         if (delivery is null)
         {

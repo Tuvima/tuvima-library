@@ -2,9 +2,10 @@ using System.Globalization;
 using Dapper;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Reading;
 using Microsoft.Data.Sqlite;
 
-namespace MediaEngine.Storage.Reading;
+namespace MediaEngine.Storage;
 
 public sealed record ReaderShelfOwner(Guid Device, Guid Account, Guid Profile);
 public sealed record ReaderPreferences(bool Progress, bool Copies, bool Next, DateTimeOffset? CatalogAt,
@@ -61,6 +62,7 @@ public sealed class ReaderShelfRepository(IDatabaseConnection database)
     public Task<bool> SetAsync(ReaderShelfOwner owner, ReaderShelfChange change, string? hash,
         DateTimeOffset now, CancellationToken ct) => database.ExecuteWriteAsync((conn, tx, _) =>
     {
+        ct.ThrowIfCancellationRequested();
         if (Live(conn, tx, owner, now) is null || change is { AssetId: not null, CollectionId: not null })
         {
             return false;
@@ -97,6 +99,7 @@ public sealed class ReaderShelfRepository(IDatabaseConnection database)
     public Task MarkExchangeAsync(Guid device, Guid profile, bool progress, DateTimeOffset now, CancellationToken ct) =>
         database.ExecuteWriteAsync((conn, tx, _) =>
         {
+            ct.ThrowIfCancellationRequested();
             conn.Execute(progress
                 ? "UPDATE client_devices SET reader_progress_at=@at WHERE id=@device AND profile_id=@profile AND revoked_at IS NULL"
                 : "UPDATE client_devices SET reader_catalog_at=@at WHERE id=@device AND profile_id=@profile AND revoked_at IS NULL",
@@ -105,6 +108,7 @@ public sealed class ReaderShelfRepository(IDatabaseConnection database)
 
     public Dictionary<Guid, List<Guid>> Memberships(IEnumerable<Guid> collections, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = database.CreateConnection();
         var members = new Dictionary<Guid, List<Guid>>();
         foreach (var ids in collections.Chunk(300))
@@ -133,6 +137,7 @@ public sealed class ReaderShelfRepository(IDatabaseConnection database)
 
     public List<ReaderNextIssueMember> OwnedMembers(Guid collection, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         using var conn = database.CreateConnection();
         return ReaderNextIssueReadRepository.QueryOwnedMembers(conn, collection, ct);
     }

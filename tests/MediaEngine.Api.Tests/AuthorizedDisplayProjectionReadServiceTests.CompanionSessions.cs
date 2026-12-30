@@ -196,8 +196,22 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var (account, first, _) = await SeedCompanionLibraryAsync();
         var kit = BuildCompanion(account);
 
+        // OfflineBeat carries the paired device GUID supplied by the authenticated route.
         await kit.Player.HeartbeatAsync(
-            OfflineBeat(kit.Profile, first.AssetId, offline: true, DateTimeOffset.UtcNow.AddMinutes(-10)) with { DeviceId = "phone" });
+            OfflineBeat(kit.Profile, first.AssetId, offline: true, DateTimeOffset.UtcNow.AddMinutes(-10)));
+
+        Assert.Empty(await kit.DeviceStates.ListAsync(kit.Profile));
+    }
+
+    [Fact]
+    public async Task OfflineReplayedHeartbeat_RejectsAnUnboundDeviceLabel()
+    {
+        var (account, first, _) = await SeedCompanionLibraryAsync();
+        var kit = BuildCompanion(account);
+        var replay = OfflineBeat(kit.Profile, first.AssetId, offline: true, DateTimeOffset.UtcNow.AddMinutes(-10));
+
+        await Assert.ThrowsAsync<PlayerResourceDeniedException>(() =>
+            kit.Player.HeartbeatAsync(replay with { DeviceId = "phone" }));
 
         Assert.Empty(await kit.DeviceStates.ListAsync(kit.Profile));
     }

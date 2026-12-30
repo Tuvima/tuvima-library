@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1431 registrations
+# 1432 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -1283,7 +1283,8 @@ Singleton MediaEngine.Storage.Playback.PlaybackStateRepository -> MediaEngine.St
 Singleton MediaEngine.Storage.Playback.PlayerDeviceStateRepository -> MediaEngine.Storage.Playback.PlayerDeviceStateRepository
 Singleton MediaEngine.Storage.Playback.PlayerSessionRepository -> MediaEngine.Storage.Playback.PlayerSessionRepository
 Singleton MediaEngine.Storage.Playback.ReadingSyncRepository -> MediaEngine.Storage.Playback.ReadingSyncRepository
-Singleton MediaEngine.Storage.Reading.ReaderShelfRepository -> MediaEngine.Storage.Reading.ReaderShelfRepository
+Singleton MediaEngine.Storage.ReaderDeliveryRepository -> MediaEngine.Storage.ReaderDeliveryRepository
+Singleton MediaEngine.Storage.ReaderShelfRepository -> MediaEngine.Storage.ReaderShelfRepository
 Singleton MediaEngine.Storage.ScrubPreviewCandidateRepository -> MediaEngine.Storage.ScrubPreviewCandidateRepository
 Singleton MediaEngine.Storage.Services.HierarchyResolver -> MediaEngine.Storage.Services.HierarchyResolver
 Singleton MediaEngine.Storage.Services.WorkHierarchyMaintenanceService -> MediaEngine.Storage.Services.WorkHierarchyMaintenanceService

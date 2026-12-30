@@ -1,11 +1,10 @@
 using System.Security.Cryptography;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Artwork;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Ingestion;
 using MediaEngine.Storage;
-using MediaEngine.Storage.Artwork;
-using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Display;
 using Microsoft.Net.Http.Headers;
 
@@ -29,8 +28,7 @@ internal static class ReaderCopyDelivery
         {
             return null;
         }
-        var database = services.GetRequiredService<IDatabaseConnection>();
-        var deliveries = new ReaderDeliveryRepository(database);
+        var deliveries = services.GetRequiredService<ReaderDeliveryRepository>();
         if (!deliveries.PrefersCopies(device, profile))
         {
             return null;
@@ -45,7 +43,7 @@ internal static class ReaderCopyDelivery
         }
 
         var owners = new[] { row.AssetId, asset.EditionId, row.WorkId };
-        var canonical = await new CanonicalValueRepository(database).GetByEntitiesAsync(owners, ct);
+        var canonical = await services.GetRequiredService<ICanonicalValueRepository>().GetByEntitiesAsync(owners, ct);
         var fields = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var key in new[] { "title", "author", "publisher" })
         {
@@ -60,13 +58,11 @@ internal static class ReaderCopyDelivery
         // Limit embedded art to the actual edition or the visible work. A fallback
         // from a different title is not a verified cover of this publication.
         string? cover = null;
-        var selection = await new MediaEditorEditionArtworkRepository(database).GetEffectiveAssetCoverAsync(row.AssetId, ct);
+        var selection = await services.GetRequiredService<MediaEditorEditionArtworkRepository>().GetEffectiveAssetCoverAsync(row.AssetId, ct);
         if (selection?.Variant is { SourceProvider: "user_upload" } image && string.IsNullOrWhiteSpace(image.SourceUrl) &&
             (selection.SourceEntityId == asset.EditionId || selection.SourceEntityId == row.WorkId))
         {
-            using var connection = database.CreateConnection();
-            var paths = ArtworkAssetRepository.QueryContentPaths(connection, image.ArtworkAssetId);
-            cover = paths?.OriginalPath ?? paths?.LargePath;
+            cover = services.GetRequiredService<ArtworkAssetService>().ResolveContentPath(image.ArtworkAssetId, null);
         }
 
         if (fields.Count == 0 && cover is null)

@@ -11,7 +11,6 @@ using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Storage;
-using MediaEngine.Storage.Contracts;
 using MediaEngine.Storage.Playback;
 using Microsoft.AspNetCore.Mvc;
 
@@ -168,7 +167,7 @@ public static class ClientAuthorizationEndpoints
                 if (request.EnrichedEpub)
                 {
                     var profile = RequiredGuidClaim(http.User, TuvimaClaimTypes.ActiveProfileId);
-                    var deliveries = new ReaderDeliveryRepository(http.RequestServices.GetRequiredService<IDatabaseConnection>());
+                    var deliveries = http.RequestServices.GetRequiredService<ReaderDeliveryRepository>();
                     if (!await deliveries.EnableCopiesAsync(result.DeviceId, profile, ct))
                     {
                         return ApiErrors.Conflict("This reader is no longer paired.");

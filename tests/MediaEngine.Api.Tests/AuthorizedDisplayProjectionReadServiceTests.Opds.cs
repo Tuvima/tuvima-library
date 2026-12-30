@@ -537,7 +537,13 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         services.AddSingleton<ICollectionRepository, CollectionRepository>();
         services.AddSingleton<IProfileRepository, ProfileRepository>();
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<MediaEngine.Storage.Reading.ReaderShelfRepository>();
+        services.AddSingleton<ReaderDeliveryRepository>();
+        services.AddSingleton<ReaderShelfRepository>();
+        services.AddSingleton<ICanonicalValueRepository, CanonicalValueRepository>();
+        services.AddSingleton<MediaEditorEditionArtworkRepository>();
+        services.AddHttpClient();
+        services.AddSingleton(new MediaEngine.Domain.Services.AssetPathService(Path.GetDirectoryName(_databasePath)!));
+        services.AddSingleton<MediaEngine.Application.Artwork.ArtworkAssetService>();
         services.AddScoped<ReaderShelfService>();
         services.AddSingleton<IUserStateStore, UserStateRepository>();
         // Other /read handlers are mapped but must not be called.
