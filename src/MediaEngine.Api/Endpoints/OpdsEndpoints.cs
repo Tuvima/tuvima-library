@@ -4,7 +4,6 @@ using System.Xml.Linq;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Reading;
-using MediaEngine.Storage;
 using MediaEngine.Application.Display;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -199,8 +198,7 @@ internal static class OpdsEndpoints
         if (reader && HttpMethods.IsGet(context.Request.Method) &&
             authority.DeviceId is { } device && authority.ActiveProfileId is { } profile)
         {
-            await context.RequestServices.GetRequiredService<ReaderShelfRepository>()
-                .MarkExchangeAsync(device, profile, false, DateTimeOffset.UtcNow, ct);
+            await context.RequestServices.GetRequiredService<ReaderShelfService>().MarkCatalogAsync(device, profile, ct);
         }
         return Results.Text(feed.ToString(SaveOptions.DisableFormatting), FeedType, Encoding.UTF8);
     }

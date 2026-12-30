@@ -20,6 +20,9 @@ internal sealed class ReaderShelfService(ReaderShelfRepository repository, IView
     private sealed record Shelf(ReaderShelfOwner Owner, ReaderPreferences Preferences, DisplayWorkRow[] Books,
         ReaderShelfCollection[] Collections, HashSet<Guid> Ready);
 
+    public Task MarkCatalogAsync(Guid device, Guid profile, CancellationToken ct) =>
+        repository.MarkExchangeAsync(device, profile, false, clock.GetUtcNow(), ct);
+
     public async Task<HashSet<Guid>?> SelectedAsync(RequestAuthority authority, CancellationToken ct) =>
         authority.DeviceId is { } id ? (await ResolveAsync(authority, id, ct))?.Ready : null;
 

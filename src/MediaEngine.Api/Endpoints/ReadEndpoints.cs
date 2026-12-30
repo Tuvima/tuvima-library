@@ -339,7 +339,7 @@ public static class ReadEndpoints
         if (HttpMethods.IsGet(ctx.Request.Method) && ctx.User.HasClaim(TuvimaClaimTypes.AuthenticationMethod, "opds") &&
             ctx.User.HasClaim(TuvimaClaimTypes.Scope, ClientApiScopes.ProgressWrite) && !ctx.Request.Headers.ContainsKey("Range"))
         {
-            return await KoReaderEndpoints.DeliverAsync(ctx, assetId, asset.ContentHash, file.FullName,
+            return await KoReaderService.DeliverAsync(ctx, assetId, asset.ContentHash, file.FullName,
                 contentType, lastModified, entityTag, ct);
         }
 
