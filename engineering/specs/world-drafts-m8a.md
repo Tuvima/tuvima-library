@@ -30,7 +30,7 @@ Open **Collections → Worlds → The Expanse** or follow a linked work. Start o
 
 ### 4. Review exceptions in place · WP7, WP14, M8.5–7, M8.11
 
-In [Review suggestions](../design/mockups/world-enrichment.html#review), compare the book evidence with the existing Canterbury. Accept the proposed crew assignment only after confirming the match, leave it for later or dismiss it. Review wording independently. Keep speculative events out of the actionable count. Expand source details only when needed. Return to the ship, follow Holden, then undo. The change belongs to the Books library World. Personal editing uses a separate private save. Public proposals and moderation stay inside [Tuvima Social](../handoffs/world-social-app.md).
+In [Review suggestions](../design/mockups/world-enrichment.html#review), compare the book evidence with the existing Canterbury. Accept the proposed crew assignment only after confirming the match, leave it for later or dismiss it. Review wording independently. Keep speculative events out of the actionable count. Expand source details only when needed. Return to the ship, follow Holden, then undo. The change belongs to the Books library World. Personal editing uses a separate private save.
 
 **Pass when** one action updates both ends, the count falls, no second ship appears, and undo preserves the original ship. A stale comparison prompts a reload. A reader cannot submit an edit, even through a direct link. World suggestions stay with the World, separate from ingestion failures.
 
@@ -38,7 +38,7 @@ In [Review suggestions](../design/mockups/world-enrichment.html#review), compare
 
 The existing editor can still offer [one private draft](../design/mockups/world-drafts-m8a.html#draft), [inspect the exact request](../design/mockups/world-drafts-m8a.html#preview), and [place evidence on one recording](../design/mockups/world-drafts-m8a.html#evidence). The earlier scene bar and failure selector belong to the engineering rehearsal. They are never part of the reader journey.
 
-**Pass when** changing an approved destination pauses work, no silent fallback occurs and a missing speech pack leaves manual placement available. Personal inference, Companion, downloads and public contributions each require their own enablement.
+**Pass when** changing an approved destination pauses work, no silent fallback occurs and a missing speech pack leaves manual placement available. Personal inference and Companion each require their own enablement.
 
 ## Shared World model
 

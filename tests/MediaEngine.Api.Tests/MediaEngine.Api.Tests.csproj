@@ -28,7 +28,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="WorldQualification/cases.psv" LogicalName="WorldQualification.cases" />
-    <EmbeddedResource Include="Fixtures/Canterbury/*" LogicalName="Canterbury.%(Filename)%(Extension)" />
     <Compile Include="..\Shared\RealFfmpeg.cs" Link="Shared\RealFfmpeg.cs" />
   </ItemGroup>
 

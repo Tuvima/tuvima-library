@@ -61,7 +61,7 @@ Only after private editing and draft review pass, enable separately authorized h
 
 Automatic filling requires two independent, permitted upstream authorities supporting the same eligible, empty, unlocked, non-sensitive structured field. Model text, repeated mirrors, roles, identity merges and reveal positions require human review. Disabling work stops pending application and keeps accepted edits. The [reader experience](../design/mockups/world-enrichment.html#expanse) remains useful offline.
 
-**Pass when** no personal draft or key is reused for a library job. Changing automation never enables Companion inference, speech, Tuvima+ downloads, community contributions or public publication. Buying hosted access is unnecessary for the local route.
+**Pass when** no personal draft or key is reused for a library job. Changing automation never enables Companion inference or speech. Buying hosted access is unnecessary for the local route.
 
 ## What actually exists
 
@@ -162,7 +162,7 @@ To reproduce on an isolated checkout, use `dotnet test tests/MediaEngine.<projec
 
 ### Independent later gates
 
-Keep qualification per model and task. Run the mixed-media and continuity [scenario matrix](world-scope-and-continuity.md#verification) before broadening rollout. Repeat paid-limit behavior with doubles before considering any authorized provider request. Require real shared access and scheduling tests before enabling automation, a real edition and device before playback integration, and separate release evidence for Social contributions or Tuvima+ delivery. None blocks the first private manual proof.
+Keep qualification per model and task. Run the mixed-media and continuity [scenario matrix](world-scope-and-continuity.md#verification) before broadening rollout. Repeat paid-limit behavior with doubles before considering any authorized provider request. Require real shared access and scheduling tests before enabling automation, a real edition and device before playback integration. None blocks the first private manual proof.
 
 ## Completion summary
 

@@ -1,6 +1,6 @@
 # World delivery · implementation and release checklist
 
-Use this page for AI qualification sequencing. The [v19 implementation record](universe-detail-and-phone-companion.md#implementation-record-and-handoffs) covers the completed local adaptation path and future community and Tuvima+ work. Keeping and revealing a reviewed scene does not use the disabled question route. Earlier plans describe the history and detailed contracts. The [connection system](library-ai-connections.md), [Companion](companion-answers-m7.md), [private drafting](world-drafts-m8a.md), [manual editor and simulated review](world-builder-m8b.md) and [World Builder roadmap](universe-detail-and-phone-companion.md) remain the feature references. [C1](world-qualification.md#c1) used doubles. [C2-A](world-c2-evaluation.md#c2-a-clarified-instructions) passed three disclosed decisions and cancellation. No configuration is qualified for personal use.
+Use this page for AI qualification sequencing. The [v19 implementation record](universe-detail-and-phone-companion.md#implementation-record-and-handoffs) covers the completed local adaptation path. Keeping and revealing a reviewed scene does not use the disabled question route. Earlier plans describe the history and detailed contracts. The [connection system](library-ai-connections.md), [Companion](companion-answers-m7.md), [private drafting](world-drafts-m8a.md), [manual editor and simulated review](world-builder-m8b.md) and [World Builder roadmap](universe-detail-and-phone-companion.md) remain the feature references. [C1](world-qualification.md#c1) used doubles. [C2-A](world-c2-evaluation.md#c2-a-clarified-instructions) passed three disclosed decisions and cancellation. No configuration is qualified for personal use.
 
 ## Product walkthrough
 
@@ -9,7 +9,7 @@ Use this page for AI qualification sequencing. The [v19 implementation record](u
 3. **Inspect before sending (D3).** An authorized owner sees the exact eligible statement and selected destination. A changed permission, title, model or edition invalidates approval. A supported reply can create a private suggestion for [manual review](world-draft-review.md). Nothing publishes itself. In this delivery the real route stays disconnected. Existing manual editing and the simulated screens stay available as before.
 4. **Try one title (D4).** A separate pilot would allow one administrator to preview and confirm one local send, check the source, save one supported change, restart, disable AI and undo. If evidence is missing the send count is zero.
 5. **Ask Companion (D5).** A reader can eventually ask about a reviewed connection already revealed on this edition. A draft, revoked citation or later chapter stays hidden. Seeking, changing profiles or changing guides removes stale results. Current lookup stays unchanged.
-6. **Expand deliberately (D6).** Only after the pilot should an administrator consider additional models, scheduled work or backfill. Household publishing, Tuvima+ downloads and reviewed contributions stay independent. No personal key inheritance or silent hosted fallback.
+6. **Expand deliberately (D6).** Only after the pilot should an administrator consider additional models, scheduled work or backfill. Household publishing stays independent. No personal key inheritance or silent hosted fallback.
 
 ### What to expect from F1–F8
 
@@ -42,7 +42,7 @@ Use this page for AI qualification sequencing. The [v19 implementation record](u
 - [ ] Have the release operator verify actual credential handling, model identity, transport and live revocation before issuing a grant. Never infer qualification from connection health.
 - [ ] Supply real rights-cleared edition and passage selection through `BindPassage` and independent reviewed World Builder publication through `PublishGuide`. Recheck permissions, alignment and withdrawal in signed-in clients. Neither a configured service nor a private edit supplies a grant. Until then the normal product stays off.
 - [ ] Complete physical phone and spoken screen-reader checks. Rehearse upgrade, backup, restart, restore, revocation and undo on a disposable installation. Obtain separate approval for a single-title C3 pilot. Verify zero unexpected sends, no cross-profile exposure and no regressions with AI off.
-- [ ] Treat wider automation, additional providers, backfill and public distribution as separate releases. Tuvima+ downloads and reviewed contributions remain independent of inference.
+- [ ] Treat wider automation, additional providers, and backfill as separate releases.
 
 ### Earlier qualification evidence
 

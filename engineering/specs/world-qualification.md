@@ -34,7 +34,7 @@ Use the purple strip to switch title and screen. The arrows stand in for navigat
 | [The Expanse](../design/mockups/world-qualification.html#6-5) | S1 E4 evidence stays with the episode. It grants no novel progress. |
 | [The Glass Vale](../design/mockups/world-qualification.html#6-6) | Ember is one dragon protected by Iria. The species is a classification. |
 
-**Observable success.** An administrator can identify the computer and data before sending, choose a matching entry without a forced merge and remove the accepted link with AI off. A second profile sees no draft or private history. A failed check, a title without evidence and an unavailable model each give a distinct explanation. No private draft creates a shared World, a Needs Review item, a Companion answer, a Tuvima+ download or a Social contribution.
+**Observable success.** An administrator can identify the computer and data before sending, choose a matching entry without a forced merge and remove the accepted link with AI off. A second profile sees no draft or private history. A failed check, a title without evidence and an unavailable model each give a distinct explanation. No private draft creates a shared World, a Needs Review item, a Companion answer.
 
 ## Decisions
 

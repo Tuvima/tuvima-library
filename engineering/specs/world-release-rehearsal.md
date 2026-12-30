@@ -1,6 +1,6 @@
 # World release rehearsal
 
-[Release checklist](world-delivery.md#release-checklist) · [Qualification criteria](world-qualification.md#verification-and-stop-points) · [World Builder handoffs](universe-detail-and-phone-companion.md#three-workstreams-and-their-handoffs)
+[Release checklist](world-delivery.md#release-checklist) · [Qualification criteria](world-qualification.md#verification-and-stop-points) · [World Builder handoffs](universe-detail-and-phone-companion.md#local-delivery)
 
 **Decision for this checkpoint: keep both tasks off.** A reader can still look up credits, keep a scene and edit a private guide. Choosing a connection cannot start an inference request. A personal edit cannot publish a fact or make it available to another profile.
 
@@ -57,7 +57,7 @@ If a later decision reopens qualification, obtain separate authorization before 
 | Storage and Dashboard QA | Repeat upgrade from an earlier signed-in build, backup, restart, restore, disable, revoke and undo on a disposable installation. The automated SQLite and portable restore tests leave installed builds and signed-in devices to check. Require zero replay, cross-profile counts, hidden citations or unexpected mutations. Complete [R1 physical phone and R2 spoken announcements](world-qualification.md#release-requirements) separately. |
 | Product and QA | Measure [practical value and machine impact](#paired-observations) on representative low-spec CPU-only hardware with real Library playback and browsing. Compare timed human review with manual work. Stop on failed thresholds, missing evidence or unexpected sends. Follow [rollback](world-qualification.md#evidence-and-rollback) without reverting a live database. |
 | Named owner and operator | After C1, exact C2, reviewed registration, rights, restore and device sign-off, obtain [separate C3 consent](world-qualification.md#c3). One administrator, one exact local title and source, one confirmed send at most, no spend. Check citation, inverse, private visibility, restart, disable, undo and revoke. No eligible candidate means zero sends. An empty answer leaves acceptance unproven. |
-| Product owner | Make a separate release decision. Hold automation, quotas, scheduler recovery, opt-in backfill, household publishing, new providers, hosted spending and wider rollout. Keep manual editing, personal inference, Tuvima+ delivery and reviewed Social contributions independent. |
+| Product owner | Make a separate release decision. Hold automation, quotas, scheduler recovery, opt-in backfill, household publishing, new providers, hosted spending and wider rollout. Keep manual editing, personal inference and local playback independent. |
 
 ## Paired observations
 
