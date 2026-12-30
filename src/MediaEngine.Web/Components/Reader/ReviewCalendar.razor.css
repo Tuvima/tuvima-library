@@ -5,7 +5,8 @@
     text-align: center;
 }
 
-.calendar span {
+.calendar span,
+.calendar time {
     padding-block: .35rem;
 }
 

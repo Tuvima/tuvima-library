@@ -680,6 +680,19 @@
         }
     }
 
+    [JSInvokable]
+    public Task OnReaderVoice(bool available, bool speaking)
+    {
+        if (!_disposed && !_disposing)
+        {
+            _hasLocalVoice = available;
+            _speaking = speaking;
+            StateHasChanged();
+        }
+
+        return Task.CompletedTask;
+    }
+
     // The book could not be read any further (it was replaced on disk, or the sign-in ended). Show the error screen.
     [JSInvokable]
     public Task OnFailed(string code, string message)

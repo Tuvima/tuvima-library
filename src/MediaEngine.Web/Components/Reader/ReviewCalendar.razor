@@ -24,8 +24,9 @@
     {
         var date = start.AddDays(i);
         var active = dates.GetValueOrDefault(date);
-        <span class="@(active is null ? null : "active")" data-review-day="@date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
-            title="@(active is null ? null : Describe(active))">@date.Day</span>
+        var isoDate = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        <time class="@(active is null ? null : "active")" datetime="@isoDate" data-review-day="@isoDate"
+            title="@(active is null ? null : Describe(active))">@date.Day</time>
     }
 </div>
 <details>

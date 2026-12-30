@@ -9,19 +9,6 @@ public partial class BookReader
     private bool _hasLocalVoice, _speaking;
     private CancellationTokenSource? _readAlong;
 
-    [JSInvokable]
-    public void OnReaderVoice(bool available, bool speaking)
-    {
-        if (_disposed || _disposing)
-        {
-            return;
-        }
-
-        _hasLocalVoice = available;
-        _speaking = speaking;
-        StateHasChanged();
-    }
-
     private async Task SpeakPageAsync()
     {
         if (_module == null || !_hasLocalVoice || _readAlong != null)
