@@ -151,6 +151,63 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     }
 
     [Fact]
+    public async Task Opds_ReaderPasswordIsReadOnlyScopedAndIndividuallyRevocable()
+    {
+        var devices = new ClientAuthorizationService(
+            new ClientAuthorizationRepository(_database), _accounts, _applications, new PermissionRegistry(), TimeProvider.System);
+        var account = Guid.NewGuid();
+        await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
+        var profile = ProfileOf(account);
+        var first = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Desk", account, profile, default));
+        var second = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Travel", account, profile, default));
+        Assert.NotEqual(first.Password, second.Password);
+        Assert.Null(await devices.ValidateAccessTokenAsync(first.Password));
+        Assert.Null(await devices.ValidateAccessTokenAsync("opds:" + first.Password));
+        var device = await devices.GetDeviceAsync(first.DeviceId);
+        Assert.Equal(ClientApiScopes.LibraryRead, device!.Scopes);
+
+        await using var host = await StartOpdsAsync(null, devices);
+        using var client = host.Client;
+        var root = new Uri(client.BaseAddress!, "/read/opds");
+        var library = Guid.NewGuid();
+        var book = await AddPublicationAsync(host, library, "Dawn & Night");
+        await AddPublicationAsync(host, library, "Midday");
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", first.Password);
+        using var probe = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, root));
+        Assert.Equal(HttpStatusCode.OK, probe.StatusCode);
+        Assert.Empty(await probe.Content.ReadAsByteArrayAsync());
+
+        var catalog = await BrowseAsync(client, root);
+        Assert.DoesNotContain(first.Password, catalog.ToString());
+        var template = LinkTo(catalog, "search");
+        Assert.Equal("opds?q={searchTerms}", template);
+        var filtered = await BrowseAsync(client, new Uri(root, template.Replace("{searchTerms}", "DAWN%20%26")));
+        var entry = Assert.Single(filtered.Elements(Atom + "entry"));
+        var href = LinkTo(entry, Acquisition);
+        Assert.Equal($"{book:D}/file.epub", href);
+        var file = new Uri(root, href);
+        using var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, file));
+        Assert.Equal(HttpStatusCode.OK, head.StatusCode);
+        Assert.True(head.Content.Headers.ContentLength > 4);
+        Assert.Equal("application/epub+zip", head.Content.Headers.ContentType!.MediaType);
+        Assert.Empty(await head.Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/read/{book:D}/file.pdf")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/read/{book:D}/metadata")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/read/{book:D}/file")).StatusCode);
+
+        client.DefaultRequestHeaders.Range = new RangeHeaderValue(0, 3);
+        using var sample = await client.GetAsync(file);
+        Assert.Equal(HttpStatusCode.PartialContent, sample.StatusCode);
+        Assert.Equal("PK\x03\x04"u8.ToArray(), await sample.Content.ReadAsByteArrayAsync());
+        Assert.True(await devices.RevokeDeviceAsync(first.DeviceId, profile));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(file)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", second.Password);
+        Assert.Equal(HttpStatusCode.PartialContent, (await client.GetAsync(file)).StatusCode);
+        await HideLibraryFromAsync(account, library);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(file)).StatusCode);
+    }
+
+    [Fact]
     public async Task Opds_OnlyAnActiveProfileCanBrowse_AndLinksConveyNoGrant()
     {
         var account = Guid.NewGuid();
@@ -162,7 +219,8 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         using var anonymous = new HttpClient { BaseAddress = client.BaseAddress };
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/read/opds")).StatusCode);
         Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.PostAsync("/read/opds", null)).StatusCode);
-        foreach (var invalid in new[] { "?after=bad", "?after=", $"?after={book}&after={book}", $"?profileId={Guid.NewGuid()}" })
+        foreach (var invalid in new[] { "?after=bad", "?after=", $"?after={book}&after={book}", $"?profileId={Guid.NewGuid()}",
+            "?q=test&q=again", "?q=test%00query", "?q=" + new string('x', 121) })
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/read/opds" + invalid)).StatusCode);
         }
@@ -229,6 +287,12 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             Assert.Contains("21 entries on 2 page(s)", report);
         }
 
+        var search = new Uri(root, "?q=%26%20%3Ctest%3E");
+        var matching = await BrowseAsync(client, search);
+        var nextMatch = new Uri(search, LinkTo(matching, "next"));
+        Assert.Contains("q=%26%20%3Ctest%3E&after=", nextMatch.Query);
+        Assert.Single((await BrowseAsync(client, nextMatch)).Elements(Atom + "entry"));
+
         var first = await BrowseAsync(client, root);
         var next = new Uri(root, LinkTo(first, "next"));
         Assert.Equal(20, first.Elements(Atom + "entry").Count());
@@ -284,6 +348,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Equal("Shared", Assert.Single(page.Elements(Atom + "entry")).Element(Atom + "title")!.Value);
         Assert.DoesNotContain("Vault only", page.ToString());
         Assert.DoesNotContain("Mixed", page.ToString());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/read/{mixed:D}/file.epub")).StatusCode);
     }
 
     private static AuthenticationHeaderValue Basic(string user, string password) =>

@@ -228,7 +228,65 @@ public sealed class ClientAuthorizationService(
             _ => Task.FromResult(ClientTokenResult.Failed("unsupported_grant_type", "The requested grant type is not supported.")),
         };
 
-    public async Task<ClientAccessIdentity?> ValidateAccessTokenAsync(string plaintextToken, CancellationToken ct = default)
+    // Separate the stored credential namespace from OAuth. Even a reader password sent verbatim
+    // as a bearer cannot authorize an app request. No refresh token is distributed to the reader.
+    private const string ReaderPrefix = "opds:";
+
+    public async Task<ReaderPairingResponse?> PairReaderAsync(
+        string name, Guid account, Guid profile, CancellationToken ct, bool approvedWithTuvimaId = false)
+    {
+        const string client = "tuvima-mobile";
+        var pending = await BeginAsync(new DeviceAuthorizationRequest
+        {
+            ClientId = client,
+            ClientName = "OPDS",
+            ClientVersion = "1.2",
+            DeviceName = RequiredText(name, nameof(name), 100),
+            DeviceClass = "mobile",
+            Scope = ClientApiScopes.LibraryRead,
+        }, string.Empty, ct).ConfigureAwait(false);
+        if (!await DecideAsync(new PairingDecisionRequest
+        {
+            UserCode = pending.UserCode,
+            Approved = true,
+            Scopes = [ClientApiScopes.LibraryRead],
+        }, account, profile, profile, ct, approvedWithTuvimaId).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        var result = await ExchangeDeviceCodeAsync(new OAuthTokenRequest
+        {
+            ClientId = client,
+            DeviceCode = pending.DeviceCode,
+            GrantType = DeviceGrantType,
+        }, ct, reader: true).ConfigureAwait(false);
+        return result.Success is { } grant ? new ReaderPairingResponse
+        {
+            DeviceId = grant.DeviceId,
+            Password = grant.AccessToken,
+            ExpiresAt = timeProvider.GetUtcNow().Add(RefreshTokenLifetime),
+        } : null;
+    }
+
+    internal async Task<ClientAccessIdentity?> ValidateReaderPasswordAsync(string password, CancellationToken ct)
+    {
+        var reader = await ValidateCredentialAsync(ReaderPrefix + password, ct).ConfigureAwait(false);
+        var now = timeProvider.GetUtcNow();
+        if (reader is not null && now - reader.Device.LastSeenAt >= TimeSpan.FromMinutes(1))
+        {
+            await repository.MarkSeenAsync(reader.Device.Id, now, ct).ConfigureAwait(false);
+        }
+
+        return reader;
+    }
+
+    public Task<ClientAccessIdentity?> ValidateAccessTokenAsync(string plaintextToken, CancellationToken ct = default) =>
+        plaintextToken?.StartsWith(ReaderPrefix, StringComparison.Ordinal) == true
+            ? Task.FromResult<ClientAccessIdentity?>(null)
+            : ValidateCredentialAsync(plaintextToken, ct);
+
+    private async Task<ClientAccessIdentity?> ValidateCredentialAsync(string? plaintextToken, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(plaintextToken) || plaintextToken.Length > 512)
         {
@@ -393,7 +451,7 @@ public sealed class ClientAuthorizationService(
         return Success(access.Plaintext, refresh.Plaintext, deviceId, targetProfileId, device.Scopes);
     }
 
-    private async Task<ClientTokenResult> ExchangeDeviceCodeAsync(OAuthTokenRequest request, CancellationToken ct)
+    private async Task<ClientTokenResult> ExchangeDeviceCodeAsync(OAuthTokenRequest request, CancellationToken ct, bool reader = false)
     {
         if (string.IsNullOrWhiteSpace(request.DeviceCode))
         {
@@ -450,7 +508,12 @@ public sealed class ClientAuthorizationService(
         var deviceId = Guid.NewGuid();
         var familyId = Guid.NewGuid();
         var scopes = pairing.ApprovedScopes;
-        var access = NewToken(application.Id, accountId, deviceId, profileId, familyId, "access", scopes, account.AuthorizationVersion, profile.AuthorizationVersion, application.AuthorizationVersion, 0, AccessTokenLifetime, now, account.IsThisComputerOnly);
+        if (reader && (account.IsThisComputerOnly || scopes != ClientApiScopes.LibraryRead))
+        {
+            return ClientTokenResult.Failed("access_denied", "Reader pairing is unavailable.");
+        }
+        var access = NewToken(application.Id, accountId, deviceId, profileId, familyId, "access", scopes, account.AuthorizationVersion, profile.AuthorizationVersion, application.AuthorizationVersion, 0,
+            reader ? RefreshTokenLifetime : AccessTokenLifetime, now, account.IsThisComputerOnly, reader);
         var refresh = NewToken(application.Id, accountId, deviceId, profileId, familyId, "refresh", scopes, account.AuthorizationVersion, profile.AuthorizationVersion, application.AuthorizationVersion, 0, RefreshTokenLifetime, now, account.IsThisComputerOnly);
         var device = new ClientDevice
         {
@@ -546,11 +609,12 @@ public sealed class ClientAuthorizationService(
         int generation,
         TimeSpan lifetime,
         DateTimeOffset now,
-        bool lanOnly)
+        bool lanOnly,
+        bool reader = false)
     {
         // A device approved by a no-password account may only be used from the home network; the Dashboard's public
         // edge recognises this prefix and refuses such a token from anywhere else (issue 1152).
-        var plaintext = (lanOnly ? ClientIngress.LanOnlyTokenPrefix : string.Empty) + RandomToken(32);
+        var plaintext = (lanOnly ? ClientIngress.LanOnlyTokenPrefix : string.Empty) + RandomToken(reader ? 18 : 32);
         return (new ClientToken
         {
             Id = Guid.NewGuid(),
@@ -560,7 +624,7 @@ public sealed class ClientAuthorizationService(
             ProfileId = profileId,
             TokenFamilyId = familyId,
             Kind = kind,
-            TokenHash = Hash(plaintext),
+            TokenHash = Hash(reader ? ReaderPrefix + plaintext : plaintext),
             Scopes = scopes,
             AccountAuthorizationVersion = accountVersion,
             GrantAuthorizationVersion = profileVersion, // the profile's version (the column keeps its earlier name)

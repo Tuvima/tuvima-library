@@ -21,6 +21,7 @@ public interface IClientAuthorizationRepository
     Task<bool> IsTokenFamilyLiveAsync(Guid tokenFamilyId, DateTimeOffset now, CancellationToken ct = default);
     Task<IReadOnlyList<ClientDevice>> GetDevicesAsync(Guid profileId, CancellationToken ct = default);
     Task<ClientDevice?> GetDeviceAsync(Guid deviceId, CancellationToken ct = default);
+    Task<bool> MarkSeenAsync(Guid deviceId, DateTimeOffset now, CancellationToken ct = default);
     Task<bool> UpdateCapabilitiesAsync(Guid deviceId, string capabilitiesJson, DateTimeOffset now, CancellationToken ct = default);
     Task<bool> RevokeDeviceAsync(Guid deviceId, Guid profileId, DateTimeOffset now, string reason, CancellationToken ct = default);
 

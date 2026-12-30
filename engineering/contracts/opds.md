@@ -4,15 +4,16 @@
 
 An authorized client can browse the current profile's shared books and comics, follow the next page and download a file. Downloading leaves reading progress unchanged. Revoking access stops later requests. A reader may still keep a copy it already saved.
 
-This Engine change implements the single acquisition feed subset of [OPDS Catalog 1.2](https://specs.opds.io/opds-1.2) in Atom XML. There was no OPDS endpoint on the base branch. This document describes source behavior and makes no release or device compatibility claim. OPDS 2.0 JSON, search, navigation feeds, page streaming, progress sync and Kobo integration are outside this contract.
+Library offers an acquisition feed using [OPDS Catalog 1.2](https://specs.opds.io/opds-1.2) in Atom XML. Physical client qualification remains pending. There is no progress grant, automatic collection delivery or native Kobo integration in this contract.
 
 ## Requests
 
-1. Send `GET /read/opds` with existing profile authorization. A paired client must have the application grant and the person's consent for `library.read`. Send its bearer in the Authorization header for **every** request. A service application alone cannot browse. No Basic login or URL credentials are supported.
-2. Parse `application/atom+xml;profile=opds-catalog;kind=acquisition`. Resolve relative links against the response URL. Follow `rel="next"` until absent. Only a single `after` cursor in the returned GUID format is accepted. Invalid query parameters return 400. A cursor conveys no access.
-3. Follow the entry link with `rel="http://opds-spec.org/acquisition"` on the same origin. The existing `GET /read/{assetId}/file` checks current access and accepts byte ranges. Use the link's media type. Do not add a filename extension or pass authorization to another origin.
+1. For stock reader access, open Settings → Personal → Security → Devices on the HTTPS Dashboard. Under your own account enter the reader's name and grant read access. Use the displayed HTTPS catalog address ending in `/reader-catalog/opds`, username `tuvima` and the one-time-displayed password in the reader. Never use a household password. The grant belongs to the active profile and one device. Sign it out in Devices to revoke it or create a fresh pairing after expiry.
+2. The interactive Dashboard calls `POST /api/v1/pairing/reader` with `device_name`. It uses the same secure-account and recent sign-in checks as other pairings. Library uses its mobile user-client application with only `library.read`. It issues a reader credential with the existing 30-day refresh lifetime. Readers get no refresh token. The credential works only via HTTP Basic on the catalog and advertised typed file endpoints. The public edge requires HTTPS, forwards no session cookies and does not follow redirects. The Engine permits the private loopback hop or HTTPS.
+3. Existing Engine clients use `GET /read/opds` with profile authorization. A paired app needs the application grant and the person's consent for `library.read`. Send its bearer on every request. Credentials in URLs and service applications alone are unsupported.
+4. Follow the relative `search` template with a URL-encoded title or author substring in `q` (maximum 120 characters). Follow the returned `next` link for each page, including the search and GUID `after` cursor. A cursor conveys no access. Use an acquisition link on the same origin. The catalog and files accept GET and HEAD. File GETs support ranges and revalidate access. Reader-password links include a verified format extension. Existing bearers keep the extensionless file path.
 
-The feed is private and marked no-store. Discard any in-memory list on sign-out or profile change. Both routes use the reader file rate limit. Only GET is mapped for the feed.
+The feed is private and marked no-store. Discard in-memory lists on sign-out or profile change. All catalog and file calls use the reader file rate limit.
 
 ## Selection and limits
 
@@ -31,7 +32,7 @@ TUVIMA_TEST_OPDS_PROBE=1 dotnet test tests/MediaEngine.Api.Tests --no-build --fi
 
 The tests host the catalog and file routes on ephemeral loopback ports with temporary stores. They cover real paired tokens and revocation, simulated session claims, child and Vault filtering, paging, XML, full files and byte ranges. The optional Python probe receives a disposable fixture token on stdin. Never supply household credentials.
 
-A Linux SDL check with KOReader v2026.07.1 used its bundled parser and catalog browser on captured fixture XML. It recognized both pages and the acquisition links. It also synthesized a second PDF URL ending in `.pdf`, which the Engine does not offer. A direct stock browser request without a bearer got 405 on HEAD and 401 on GET. The username/password dialog does not establish a Tuvima paired session. Native authenticated browsing and downloading remain unverified. A compatible pairing flow and an end-to-end client test are needed before recommending a device.
+The earlier stock browser limitation is recorded below. The new adapter has loopback tests for sign-in, search, file checks, restrictions, range delivery and revocation. Native authenticated browsing and downloading still need an end-to-end test before recommending a device.
 
 ## Reader acceptance record
 
