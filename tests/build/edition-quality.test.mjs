@@ -1,15 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cases, regressions, score } from '../../tools/edition-quality.mjs';
+import { cases, checkedRun, published, regressions, score } from '../../tools/edition-quality.mjs';
+import { fieldReport, reviewChanges } from '../../tools/book-provider-quality.mjs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-function baseline() {
+function baseline(samples = cases) {
   return {
     schema: 'tuvima-ingestion-baseline/1',
     metadata: {
       provider_answers_not_recorded: [], held_kinds: [],
       provider_answers: 'replay: 7 answers, 0 not recorded, private-folder',
     },
-    items: cases.map(sample => ({
+    items: samples.map(sample => ({
       path: sample.path,
       media_type: { books: 'Books', audiobooks: 'Audiobooks', movies: 'Movies', comics: 'Comics' }[sample.path.split('/')[0]],
       identity: {},
@@ -24,10 +28,62 @@ function baseline() {
       },
       artwork: {}, review: [],
     })),
-    timings: { start_to_ready_seconds: { [cases[0].path]: 2 } },
+    timings: { start_to_ready_seconds: { [samples[0].path]: 2 } },
     view_items: [], unattached_review: [],
   };
 }
+
+test('a settled report with changed input cannot qualify as a comparison', t => {
+  const folder = mkdtempSync(join(tmpdir(), 'edition-report-'));
+  t.after(() => rmSync(folder, { recursive: true }));
+  writeFileSync(join(folder, 'baseline-record.json'), JSON.stringify(baseline()));
+  writeFileSync(join(folder, 'run-info.json'), '{"settled":true}');
+  for (const status of ['no', 'yes']) {
+    writeFileSync(join(folder, 'ingestion-report.md'), 'Started today. Input inventory unchanged: ' + status + '.');
+    assert.equal(checkedRun(folder).settled, status === 'yes');
+  }
+});
+
+test('public labels have distinct works and valid format-specific ISBNs', () => {
+  const labels = JSON.parse(readFileSync(new URL('../../tools/published-editions.json', import.meta.url)));
+  assert.equal(new Set(labels.map(x => x.work)).size, 10);
+  const editions = labels.filter(x => x.edition);
+  assert.equal(new Set(editions.map(x => x.edition)).size, 5);
+  assert.ok(editions.every(x => labels.every(l => l.work !== x.edition)));
+  const numbers = labels.flatMap(x => x.print ? [x.isbn, x.print] : [x.isbn]);
+  assert.equal(new Set(numbers).size, 15);
+  for (const isbn of numbers) {
+    assert.match(isbn, /^97[89]\d{10}$/);
+    assert.equal([...isbn].reduce((sum, n, i) => sum + Number(n) * (i % 2 ? 3 : 1), 0) % 10, 0);
+  }
+});
+
+test('published inventory checks ebook numbers and distinct work and edition evidence', () => {
+  const input = baseline(published);
+  const hail = published.find(s => s.id === 'hail');
+  const row = input.items.find(i => i.path === hail.path);
+  row.edition.qid = hail.edition;
+  row.values.asset.scalars.edition_qid = { value: 'Q1' };
+  assert.equal(score(input, true).fieldCounts.edition.uncertain, 1);
+  delete row.values.asset.scalars.edition_qid;
+  row.values.work.scalars.page_count = { value: '496' };
+  assert.equal(score(input, true).fieldCounts.publisherPages.agrees, 1);
+  row.values.work.scalars.page_count.needs_review = true;
+  assert.equal(score(input, true).fieldCounts.publisherPages.uncertain, 1);
+  row.values.work.scalars.page_count = { value: '400' };
+  assert.equal(score(input, true).fieldCounts.publisherPages.review, 1);
+  assert.deepEqual(score(input, true).fieldCounts.edition, { correct: 1, missing: 9 });
+  assert.equal(fieldReport(input, true).rows.length, 10);
+  const other = structuredClone(input);
+  row.edition.qid = hail.work;
+  input.items[0].values.asset.scalars.isbn.value = '9780593548448';
+  assert.deepEqual(score(input, true).blocked, ['messiah/isbn', 'hail/edition']);
+  assert.deepEqual(reviewChanges(other, input), ['hail/edition', 'messiah/isbn']);
+  assert.ok(regressions(other, input).includes('hail/edition'));
+  assert.throws(() => regressions(input, baseline()), /Different inventories/);
+  input.items.pop();
+  assert.throws(() => score(input, true), /published editions/);
+});
 
 function item(record, id) {
   return record.items.find(i => i.path === cases.find(sample => sample.id === id).path);
@@ -71,6 +127,17 @@ test('reruns compare the same files, recording and field coverage irrespective o
   assert.ok(regressions(before, after).includes('issue/edition changed'));
   after.metadata.provider_answers = 'record: 7 answers, 0 not recorded, private-folder';
   assert.match(regressions(before, after)[0], /non-replayed/);
+});
+
+test('a correct work link can coexist with a missing universe', () => {
+  const before = baseline(published);
+  before.items[0].identity.job_state = 'Ready';
+  const after = structuredClone(before);
+  after.items[0].identity.job_state = 'ReadyWithoutUniverse';
+  const report = score(after, true);
+  assert.equal(report.fieldCounts.work.correct, 10);
+  assert.equal(report.readyWithoutUniverse, 1);
+  assert.deepEqual(regressions(before, after), ['messiah/lost universe']);
 });
 
 test('a different title reaching Ready cannot mask a regression, and zero seconds is valid', () => {

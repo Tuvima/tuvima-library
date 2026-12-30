@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cases } from './edition-quality.mjs';
+import { cases, published } from './edition-quality.mjs';
 
-const sources = ['apple_api','google_books','openlibrary','hardcover','kobo','audnexus'];
+const sources = ['apple_api','google_books','openlibrary','hardcover','kobo','audnexus','wikidata'];
 const valid = condition => { if (!condition) throw Error('Invalid edition observation'); };
 function isbn(value) {
   valid(typeof value === 'string');
@@ -18,12 +18,14 @@ export function compare({ targets, observations }) {
   valid(Array.isArray(targets) && targets.length && Array.isArray(observations));
   const expected = new Map();
   for (const target of targets) {
-    const sample = cases.find(c=>c.id===target.id);
+    const sample = [...cases, ...published].find(c=>c.id===target.id);
     valid(sample?.work && !expected.has(target.id));
     valid(!sample.isbn || isbn(sample.isbn)===isbn(target.isbn));
     valid(['print','ebook','audio'].includes(target.format));
-    valid(target.pages == null || (Number.isSafeInteger(target.pages) && target.pages > 0 && target.format === 'print'));
-    expected.set(target.id,{...target,isbn:isbn(target.isbn),work:sample.work,ordinal:sample.ordinal});
+    if (sample.publisherPages) valid(target.format === 'ebook' && (target.pages == null || target.pages === sample.publisherPages));
+    else valid(target.pages == null || (Number.isSafeInteger(target.pages) && target.pages > 0 && target.format === 'print'));
+    expected.set(target.id,{...target,pages:sample.publisherPages ?? target.pages,isbn:isbn(target.isbn),
+      work:sample.work,edition:sample.edition,ordinal:sample.ordinal});
   }
   const seen = new Set();
   const rows = observations.map(o=>{
@@ -33,6 +35,8 @@ export function compare({ targets, observations }) {
     seen.add(key);
     const identity = o.work && o.work !== target.work ? 'wrong-work' :
       o.ordinal != null && target.ordinal != null && o.ordinal !== target.ordinal ? 'wrong-volume' :
+      o.source === 'wikidata' && (!target.edition || !o.edition || !o.work) ? 'no-edition' :
+      o.source === 'wikidata' && o.edition !== target.edition ? 'wrong-edition' :
       !o.isbn ? 'no-edition' : isbn(o.isbn) !== target.isbn ? 'wrong-isbn' :
       o.format !== target.format ? 'check-format' : 'isbn-and-format';
     const matched = identity === 'isbn-and-format';
@@ -57,7 +61,7 @@ export function compare({ targets, observations }) {
     const own=rows.filter(r=>r.source===source);
     const fields = {};
     for (const [name, good, bad] of [
-      ['identity','isbn-and-format',['wrong-work','wrong-volume','wrong-isbn']],
+      ['identity','isbn-and-format',['wrong-work','wrong-volume','wrong-isbn','wrong-edition']],
       ['length','agrees',['conflict']], ['bridge','work-confirmed',['conflict']],
       ['cover','reviewed',['reject']], ['synopsis','reviewed',['promotional']],
       ['subjects','plausible',[]], ['series','agrees',[]],

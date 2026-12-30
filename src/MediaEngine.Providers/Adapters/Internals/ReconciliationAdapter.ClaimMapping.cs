@@ -20,12 +20,16 @@ namespace MediaEngine.Providers.Adapters;
 
 public sealed partial class ReconciliationAdapter
 {
+    // Keep ISBN lookups within a single default entity batch. Never infer uniqueness
+    // from its first page when the work has more links than we will inspect.
+    internal const int BookEditionLimit = 25;
+
     internal static string? VerifiedBookEdition(string work, IReadOnlyList<string> linked,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<WikidataClaim>>> editions,
         string isbn13)
     {
         // A partial P747 page or a failed extension cannot prove that a match is unique.
-        if (linked.Count is 0 or > 10 || linked.Any(id => !IsExactWikidataQid(id) || !editions.ContainsKey(id)))
+        if (linked.Count is 0 or > BookEditionLimit || linked.Any(id => !IsExactWikidataQid(id) || !editions.ContainsKey(id)))
         {
             return null;
         }
@@ -33,6 +37,11 @@ public sealed partial class ReconciliationAdapter
         if (candidates.Length != 1 || candidates[0] == work ||
             !editions[candidates[0]].TryGetValue("P31", out var types) ||
             !types.Any(c => c.Rank != "deprecated" && IsExactWikidataQid(c.Value?.EntityId)))
+        {
+            return null;
+        }
+        if (editions[candidates[0]].TryGetValue("P629", out var parents)
+            && parents.Any(c => c.Rank != "deprecated" && c.Value?.EntityId != work))
         {
             return null;
         }

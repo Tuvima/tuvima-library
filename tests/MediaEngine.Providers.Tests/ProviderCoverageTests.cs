@@ -42,6 +42,44 @@ public sealed class ProviderCoverageTests
     }
 
     [Fact]
+    public void LargerBookEditionSetsNeedCompleteEvidenceAndAConsistentParent()
+    {
+        const string isbn = "9780593135211";
+        const string work = "Q106852836";
+        const string edition = "Q107545754";
+        static WikidataClaim Link(string property, string id, string rank = "normal") => new()
+        {
+            PropertyId = property,
+            Rank = rank,
+            Value = new WikidataValue { Kind = WikidataValueKind.EntityId, EntityId = id, RawValue = id },
+        };
+        var record = new Dictionary<string, IReadOnlyList<WikidataClaim>>
+        {
+            ["P31"] = [Link("P31", "Q3331189")],
+            ["P629"] = [Link("P629", work), Link("P629", "Q1", "deprecated")],
+            ["P212"] = [new WikidataClaim
+            {
+                PropertyId = "P212", Rank = "normal",
+                Value = new WikidataValue { Kind = WikidataValueKind.String, RawValue = "978-0-593-13521-1" },
+            }],
+        };
+        var links = Enumerable.Range(1, 25).Select(i => $"Q{i}").Prepend(edition).ToArray();
+        var data = links.ToDictionary(id => id, id => (IReadOnlyDictionary<string, IReadOnlyList<WikidataClaim>>)
+            (id == edition ? record : new Dictionary<string, IReadOnlyList<WikidataClaim>>()));
+        string? Match(int count) => ReconciliationAdapter.VerifiedBookEdition(work, links[..count], data, isbn);
+        Assert.Equal(edition, Match(13));
+        Assert.Equal(edition, Match(25));
+        Assert.Null(Match(26));
+        record["P629"] = [Link("P629", work), Link("P629", "Q1")];
+        Assert.Null(Match(13));
+        record["P629"] = [Link("P629", work)];
+        data[links[12]] = record;
+        Assert.Null(Match(13));
+        data.Remove(links[12]);
+        Assert.Null(Match(13));
+    }
+
+    [Fact]
     public void EditionNeedsConsistentLiveIdentifiers()
     {
         static WikidataClaim Number(string property, string number, string rank = "normal") => new()

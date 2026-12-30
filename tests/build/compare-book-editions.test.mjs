@@ -41,3 +41,27 @@ test('no inferred edition, bridge, artwork or synopsis credit from a work or a r
   assert.throws(()=>compare({targets:sample.targets,observations:[row,row]}));
   assert.ok(!JSON.stringify(run({description:'Private words'})).includes('Private words'));
 });
+
+test('publisher lengths are specific to the verified ebook', () => {
+  const target = { id: 'messiah', isbn: '9781101157879', format: 'ebook' };
+  const run = (changes, overrides = {}) => compare({
+    targets: [{...target, ...overrides}],
+    observations: [{...target, source: 'apple_api', pages: 336, ...changes}],
+  }).rows[0];
+  assert.equal(run({}).length, 'agrees');
+  assert.equal(run({ pages: 288 }).length, 'conflict');
+  assert.equal(run({ isbn: '9780593548448' }).length, 'withheld');
+  assert.throws(() => run({}, { format: 'print' }));
+  assert.throws(() => run({}, { pages: 288 }));
+});
+
+test('a work-level Wikidata page count cannot qualify an ebook length', () => {
+  const target = { id: 'hail', isbn: '9780593135211', format: 'ebook' };
+  const run = fields => compare({
+    targets: [target],
+    observations: [{ ...target, source: 'wikidata', work: 'Q106852836', pages: 496, ...fields }],
+  }).rows[0];
+  assert.equal(run({}).length, 'withheld');
+  assert.equal(run({ edition: 'Q106852836' }).identity, 'wrong-edition');
+  assert.equal(run({ edition: 'Q107545754' }).length, 'agrees');
+});
