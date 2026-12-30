@@ -34,7 +34,7 @@ Use the purple strip to switch title and screen. The arrows stand in for navigat
 | [The Expanse](../design/mockups/world-qualification.html#6-5) | S1 E4 evidence stays with the episode. It grants no novel progress. |
 | [The Glass Vale](../design/mockups/world-qualification.html#6-6) | Ember is one dragon protected by Iria. The species is a classification. |
 
-**Observable success.** An administrator can identify the computer and data before sending, choose a matching entry without a forced merge and remove the accepted link with AI off. A second profile sees no draft or private history. A failed check, a title without evidence and an unavailable model each give a distinct explanation. No private draft creates a shared World, a Needs Review item, a Companion answer, a Tuvima+ download or a Social contribution.
+**Observable success.** An administrator can identify the computer and data before sending, choose a matching entry without a forced merge and remove the accepted link with AI off. A second profile sees no draft or private history. A failed check, a title without evidence and an unavailable model each give a distinct explanation. No private draft creates a shared World, a Needs Review item, a Companion answer.
 
 ## Decisions
 
@@ -44,7 +44,7 @@ Use the purple strip to switch title and screen. The arrows stand in for navigat
 | Start with a supported connection between two entries. | Select from server-prepared candidates only. No free-form biographies, general knowledge extraction, images, full-file scanning, tools, agents, embeddings or background processing. |
 | Keep one owner and one file. | An authorized human administrator on their active profile, one library, work, edition, asset and continuity. Current profile restrictions still apply after restore. No inherited household settings or private payer. |
 | Keep C1 simulated, C2 synthetic and C3 separately approved. | No live registration under the current [repository rule](../../AGENTS.md). C2 uses a separate qualification harness with no production routing. C3 requires explicit approval to amend that restriction and a reviewed limited pilot design before any real data leaves the process. No hosted providers, paid fallback, auto-install, model load on demand or downloads. |
-| Leave automation and distribution separate. | B8 would need its own household, payment, scheduling and backfill review. WP6 and WP14 govern evidence and suggestions. WP23 is a separation check only. Subscription status cannot silently send private information. |
+| Leave automation and distribution separate. | B8 would need its own household, payment, scheduling and backfill review. WP6 and WP14 govern evidence and suggestions. Subscription status cannot silently send private information. |
 
 ## Technical work packages
 

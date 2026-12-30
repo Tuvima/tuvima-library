@@ -30,7 +30,7 @@ Open **Collections → Worlds → The Expanse** or follow a linked work. Start o
 
 ### 4. Review exceptions in place · WP7, WP14, M8.5–7, M8.11
 
-In [Review suggestions](../design/mockups/world-enrichment.html#review), compare the book evidence with the existing Canterbury. Accept the proposed crew assignment only after confirming the match, leave it for later or dismiss it. Review wording independently. Keep speculative events out of the actionable count. Expand source details only when needed. Return to the ship, follow Holden, then undo. The change belongs to the Books library World. Personal editing uses a separate private save. Public proposals and moderation stay inside [Tuvima Social](../handoffs/world-social-app.md).
+In [Review suggestions](../design/mockups/world-enrichment.html#review), compare the book evidence with the existing Canterbury. Accept the proposed crew assignment only after confirming the match, leave it for later or dismiss it. Review wording independently. Keep speculative events out of the actionable count. Expand source details only when needed. Return to the ship, follow Holden, then undo. The change belongs to the Books library World. Personal editing uses a separate private save.
 
 **Pass when** one action updates both ends, the count falls, no second ship appears, and undo preserves the original ship. A stale comparison prompts a reload. A reader cannot submit an edit, even through a direct link. World suggestions stay with the World, separate from ingestion failures.
 
@@ -38,7 +38,7 @@ In [Review suggestions](../design/mockups/world-enrichment.html#review), compare
 
 The existing editor can still offer [one private draft](../design/mockups/world-drafts-m8a.html#draft), [inspect the exact request](../design/mockups/world-drafts-m8a.html#preview), and [place evidence on one recording](../design/mockups/world-drafts-m8a.html#evidence). The earlier scene bar and failure selector belong to the engineering rehearsal. They are never part of the reader journey.
 
-**Pass when** changing an approved destination pauses work, no silent fallback occurs and a missing speech pack leaves manual placement available. Personal inference, Companion, downloads and public contributions each require their own enablement.
+**Pass when** changing an approved destination pauses work, no silent fallback occurs and a missing speech pack leaves manual placement available. Personal inference and Companion each require their own enablement.
 
 ## Shared World model
 
@@ -112,7 +112,7 @@ Map each work to a reviewed World and continuity. Resolve editions to a work fir
 | M8.8 · Automation | Simulate per-library policies, batch estimates and stop behaviour | WP12 gaps after ingestion, WP14 queue and editor permissions |
 | M8.9 · Local discovery | Synthetic timing and cleanup tests with a fake speech service | WP24 licensed extraction, selected recording and window, actual local search and manual confirmation |
 | M8.10 · Companion | Prove drafts and unconfirmed anchors are invisible to answers | WP5–6 and WP24 reviewed evidence, position, spoiler and access checks |
-| M8.11 · Exchange | Assert zero upload, sync, catalog discovery or entitlement side effects | Separate WP15–16 and WP23–26 services if enabled later. No dependency for private use |
+| M8.11 · Exchange | Assert zero upload, sync, catalog discovery or entitlement side effects | No dependency for private use |
 | M8.12 · Qualification | Run fixture matrix, record adapter gaps, check browser and failure states | End-to-end verification on real editor, assets, devices and approved connections |
 
 ## Technical implementation
@@ -123,7 +123,7 @@ The [AI plan](library-ai-connections.md#e-world-builder-integration-changes-35) 
 
 1. Freeze synthetic inputs and error cases first (1–3, 11). Define a read-only World snapshot and a proposed change set. The fixture supplies scope, revisions, rights, allowed fields, known entries and source references. No migration, public endpoint, real queue subscription or live dispatch in M8A.
 2. Implement provider simulations and spending tests (1–4). Add scoped matching and review comparisons (5–7). Prove library boundaries, local-only discovery and Companion exclusion (8–11). Run M8.12 before connecting any real input.
-3. In M8B ship one private title first. Verify reversible writes, then add separately authorized background work. Qualify built-in and external models individually. Actual hosted work requires approved pricing and explicit permission. Add WP24 separately. A delay in Social, Tuvima+ or Companion cannot block a private draft.
+3. In M8B ship one private title first. Verify reversible writes, then add separately authorized background work. Qualify built-in and external models individually. Actual hosted work requires approved pricing and explicit permission. Add WP24 separately. A delay in Companion cannot block a private draft.
 
 ### M8.1 and M8.4 · Routing and funding
 
@@ -153,7 +153,7 @@ Deduplicate jobs across workers by owner, grant, library, work, edition, continu
 
 [WP24](universe-detail-and-phone-companion.md#wp24--native-local-assistance-change-24) compares permitted local headings, aliases, text and existing cues before using the [speech interface](../../src/MediaEngine.AI/Whisper/IAudioTranscriptionService.cs). Use a fake decoder and clock now. Later bind explicit consent to a recording, edition, range, offset and installed built-in pack. Cancel on changed binding. Clear temporary audio and text on success, cancellation, failure and restart. Keep only permitted references and confirmed placements. Manual correction or a separately chosen wider window handles ambiguity, front matter, abridgement or an absent match. No external fallback.
 
-Only WP5–6 can decide what [Companion](companion-answers-m7.md) may reveal. Verify a separate timeline per asset. A draft, a model answer and an unconfirmed cue never qualify. No public export, catalog lookup, paid download, contribution, sharing or hosted entitlement follows from private processing. Test all switches independently with an unlinked server.
+Only WP5–6 can decide what [Companion](companion-answers-m7.md) may reveal. Verify a separate timeline per asset. A draft, a model answer and an unconfirmed cue never qualify. No sharing or external request follows from private processing. Test all switches independently with an unlinked server.
 
 ## Verification
 
@@ -168,7 +168,7 @@ M8.12 records the fixture, expected result, observed result, request count, paye
 | 5–7 · Draft | Repeat Canterbury, reuse existing ship, reject TV credit, attach later ID, split, undo, replay stale save. One relationship, two views, zero unwanted writes | Confirm transactional apply, persistence after restart, linked navigation and undo |
 | 8 · Automation | Off by default. New titles only. Dry-run a capped backlog. Preserve edits and isolate two libraries, roles and payers | Real ingestion completes even when provider is offline |
 | 9–10 · Timing | Synthetic 90-second window, wrong track, missing pack, cancellation and rewind. No audio egress or provisional Companion result | Confirm a real window, interrupted cleanup and spoiler boundary on two editions |
-| 11 · Exchange | Toggle Companion, plugin work, contribution and downloads independently. No cross-enablement or uploads | Repeat offline with accepted facts and independent hosted access |
+| 11 · Exchange | Toggle Companion and plugin work independently. No cross-enablement or uploads | Repeat offline with accepted facts |
 | 12 · Experience | Phone, tablet, 1920×1080, zoom, keyboard, focus, reduced motion, long names and empty states. Record screenshots and failed paths | Verify compiled Dashboard, assistive technology and actual device playback |
 
 ## Simulation handoff

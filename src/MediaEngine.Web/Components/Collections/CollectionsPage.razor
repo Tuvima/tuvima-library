@@ -68,11 +68,7 @@
         else if (_activeSection == CollectionsSectionConfiguration.Overview)
         {
             <div class="collections-overview">
-                @if (DeviceContext.CanEditItems)
-                {
-                    <MediaEngine.Web.Components.Editor.SocialWorldImport Saved="@(() => _worldRevision++)" />
-                }
-                <MediaEngine.Web.Components.Editor.PrivateWorldShelf @key="_worldRevision" />
+                <MediaEngine.Web.Components.Editor.PrivateWorldShelf />
                 @if (UniverseTiles.Count > 0)
                 {
                     @* Universes sit in their own row at the top, so a whole world is in front of you without touching a filter. *@
@@ -334,7 +330,6 @@
 </MediaSectionShell>
 
 @code {
-    private int _worldRevision;
     private const int TilePageSize = 72;
     private const int PeoplePageSize = 100;
 

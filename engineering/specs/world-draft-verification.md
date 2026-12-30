@@ -11,7 +11,7 @@
 
 ## Setup and measurement
 
-Use isolated Engine and Dashboard processes with temporary SQLite, a fake clock and a deny-by-default network boundary. Intercept all outbound requests before sockets, including downloads, DNS, redirect targets, model discovery and telemetry. Allow only identified test-process loopback traffic. Abort and record any unexpected attempt. Do not load real endpoint configuration or keys. Use invented credentials, providers, works, evidence, prices and balances. No actual Unsloth, LM Studio, built-in inference, public API, device, Social or Tuvima+ traffic.
+Use isolated Engine and Dashboard processes with temporary SQLite, a fake clock and a deny-by-default network boundary. Intercept all outbound requests before sockets, including downloads, DNS, redirect targets, model discovery and telemetry. Allow only identified test-process loopback traffic. Abort and record any unexpected attempt. Do not load real endpoint configuration or keys. Use invented credentials, providers, works, evidence, prices and balances. No actual Unsloth, LM Studio, built-in inference, public API or device traffic.
 
 Exercise production route resolution, authorization, serialization, parsing, quota transactions, private store and compiled Dashboard. Replace only external I/O and model execution. Simulate built-in inference in-process. Use adapter-specific fake servers or injected transports for Unsloth and LM Studio profiles, and the existing OpenAI, Claude and Gemini adapters. Exercise OpenClaw, Onyx or another unknown destination as unavailable unless its exact inference-only adapter is established. Test a proxy with an unknown downstream as blocked for local-only work. No implicit protocol compatibility.
 

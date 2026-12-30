@@ -13,6 +13,16 @@ namespace MediaEngine.Api.Tests;
 
 public sealed class PrivateWorldTests
 {
+    [Fact]
+    public void OnlyLocalTransferFieldsAreAccepted()
+    {
+        var options = JsonSerializerOptions.Web;
+        var transfer = JsonSerializer.Deserialize<WorldTransfer>("""{"version":"1","import":{"format":1,"facts":[]}}""", options);
+        Assert.Equal(1, transfer?.Import?.Format);
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<WorldTransfer>(
+            """{"version":"1","package":{"file":"AQ=="}}""", options));
+    }
+
     private readonly Guid _owner = Guid.NewGuid();
     private readonly Guid _work = Guid.NewGuid();
     private readonly Guid _library = Guid.NewGuid();
