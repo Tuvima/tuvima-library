@@ -8,6 +8,25 @@ namespace MediaEngine.Web.Components.Reader;
 /// <summary>Keep foreign positions as evidence. A file selected by a reader doesn't prove edition identity.</summary>
 public static class NotebookImport
 {
+    // A device percentage is suitable for a reviewed manual copy only. It cannot locate a passage.
+    public static (string Title, int Percent, bool Finished) KoboProgress(string json)
+    {
+        using var document = JsonDocument.Parse(json, new() { MaxDepth = 16 });
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object || Field(root, "format") != "tuvima-kobo-1" ||
+            Field(root, "sha") is not { Length: 64 } sha || !sha.All(Uri.IsHexDigit) ||
+            Field(root, "title") is not { Length: > 0 and <= 500 } title || string.IsNullOrWhiteSpace(title) ||
+            !root.TryGetProperty("progress", out var progress) || progress.ValueKind != JsonValueKind.Object ||
+            !progress.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.Number ||
+            !status.TryGetInt32(out var state) || state is < 0 or > 2 ||
+            !progress.TryGetProperty("percent", out var value) || value.ValueKind != JsonValueKind.Number ||
+            !value.TryGetDecimal(out var percent) || percent is < 0 or > 100)
+        {
+            throw new JsonException();
+        }
+        return (title, (int)percent, state == 2);
+    }
+
     public static NotebookSave[] Parse(string json)
     {
         using var document = JsonDocument.Parse(json, new() { MaxDepth = 16 });

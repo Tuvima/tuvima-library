@@ -51,6 +51,23 @@ Two independent replays after the subject fix used the same 1,008 recorded answe
 3. On the same 13 cases, record correct, wrong, missing and unresolved counts per field and source. Include source eligibility, storefront, format and version. Keep unknown cases visible. For each changed image compare both tile and detail views. Compare changed synopsis text for subject, language, sales claims, endorsements and purchase prompts. Keep source text and manual overrides intact. Never publish raw provider text, responses, local paths or artwork with the report.
 4. Run the existing full-catalogue gates separately. Exercise the provider adapter tests for edition and storefront evidence, timeouts, quota backoff and missing credentials, and the priority cascade tests for promotional copy. The focused sample alone cannot pass a release.
 
+## Public edition spot check, 30 December 2026
+
+Manual review of ten public listings across three print targets. These are bibliographic observations, separate from the generated ingestion fixtures. The two [Disney paperback ISBNs](https://books.disney.com/content/uploads/2014/11/Magnus-Chase-Bk1-DG-%C6%92.pdf#page=16) identify adjacent volumes for this check only. No store API was enabled. The Apple label in this file names the control family and refers to its public storefront. No provider responses, covers or excerpts are included.
+
+| Print target | Google Books | Open Library | Interpretation |
+|---|---|---|---|
+| [Dune, 9780441013593](https://www.penguinrandomhouseretail.com/book/?isbn=9780441013593) | [704](https://books.google.com/books/about/Dune.html?id=saONEAAAQBAJ) | [617](https://openlibrary.org/books/OL23126473M/Dune) | Publisher lists 704. Review the discrepancy. Counted pages can differ from numbered pages. |
+| The Lightning Thief, 9780786838653 | [400](https://books.google.com/books/about/The_Percy_Jackson_and_the_Olympians_Book.html?id=tQnv0QEACAAJ) | [416](https://openlibrary.org/books/OL42476783M/The_Lightning_Thief) | Both list the expected ISBN. No independent length label. |
+| The Sea of Monsters, 9781423103349 | [304](https://books.google.com/books/about/The_Percy_Jackson_and_the_Olympians_Book.html?id=Y39JAQAAIAAJ) | [279](https://openlibrary.org/books/OL8493330M/The_Sea_of_Monsters) | Hold length. Google's fantasy and mythology subjects appear alongside a confectionery classification. |
+
+**How to use the evidence**
+
+- Reproduce the comparison with `node tools/compare-book-editions.mjs engineering/validation/book-edition-observations.json`. Google and Open Library each expose all three targeted ISBNs in this hand-selected sample. They disagree on every length. Only one has a publisher label. This cannot measure search recall. The print format follows the publisher's ISBN allocation.
+- [Hardcover's series listing](https://hardcover.app/series/camp-half-blood-chronicles) places both Percy Jackson volumes correctly. Use it as a candidate for ordering. The work summaries do not identify these printings. [Apple's ebook](https://books.apple.com/us/book/dune/id597944491) and [Hardcover's work page](https://hardcover.app/books/dune) both display 528 pages. Neither supplies the print length. Both promote the novel in their opening copy. Google's film promotion also needs review before using it in a movie-style teaser.
+- [Wikidata Q190192](https://www.wikidata.org/wiki/Q190192) contains multiple Open Library work identifiers. Keep work links separate from edition identifiers. No independent edition bridge or verified jacket was established in this comparison. Keep the existing artwork priority. A thumbnail URL earns no quality credit.
+- For future authorized observations, record the source and sample ID once per run. Use checked ISBN-13, format, optional verified work QID, volume number and length. Mark jackets reviewed only after comparing the exact printing and inspecting the title at 175 pixels. Record intrinsic dimensions separately. A synopsis needs both an editorial and a spoiler check. Missing evidence remains unverified. Use separate runs for regions, translations and narrators.
+
 ## Provider review
 
 Apply DEC-497 separately to access, cost, attribution, caching, editing, redistribution, device copies and hosted use. This is an engineering eligibility screen. It grants no access, confirms no commercial license and changes no provider settings. A key held by an individual cannot establish project permission. The comparison above measures the existing chain. No live Hardcover, Google Books, Kobo or Audnexus comparison was authorized, so their field scores remain **unmeasured**.

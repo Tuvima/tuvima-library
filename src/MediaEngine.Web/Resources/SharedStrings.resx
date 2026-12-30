@@ -19875,6 +19875,7 @@
   <data name="PersonalReview_Error" xml:space="preserve"><value>Check your position and goals. If the copy has changed, reopen this window and try again.</value></data>
   <data name="PersonalReview_Copies" xml:space="preserve"><value>Physical and other copies</value></data>
   <data name="PersonalReview_Annual" xml:space="preserve"><value>Year in review</value></data>
+  <data name="PersonalReview_Kobo" xml:space="preserve"><value>Optional: load progress from a Kobo bridge JSON file. Check the title, percentage and completion before saving.</value></data>
   <data name="PersonalReview_Manual" xml:space="preserve"><value>Record progress for a physical or unsupported copy. This leaves your player, reader and temporary Lens position unchanged.</value></data>
   <data name="PersonalReview_Work" xml:space="preserve"><value>Library title</value></data>
   <data name="PersonalReview_Label" xml:space="preserve"><value>Copy name, for example my paperback</value></data>

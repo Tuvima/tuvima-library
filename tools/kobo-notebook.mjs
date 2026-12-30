@@ -1,9 +1,8 @@
 // Local bridge for sideloaded books. Input is always read-only. Never replace a reader database.
 import { DatabaseSync, backup } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { closeSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { createReadStream } from 'node:fs';
-import { resolve } from 'node:path';
+import { closeSync, createReadStream, openSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -22,6 +21,7 @@ async function fileHash(file) {
 export async function snapshot(db, relative, book) {
   check(typeof relative === 'string' && /\.(epub|pdf)$/i.test(relative)
     && !relative.split('/').some(x => !x || x === '.' || x === '..') && !/[\\\x00-\x1f]/.test(relative));
+  check(realpathSync(book).replaceAll('\\','/').endsWith('/' + relative));
   const volume = prefix + relative;
   const rows = db.prepare('SELECT Title, ReadStatus, ___PercentRead, ChapterIDBookmarked FROM content WHERE ContentID=? AND ContentType=6 LIMIT 2').all(volume);
   check(rows.length === 1);
@@ -65,13 +65,15 @@ export async function stage(source, relative, book, exported, output) {
     edits.set(id, note);
   }
   check(edits.size && [...edits.keys()].every(id => original.entries.some(e => e.id === id)));
-  check(!/KoboReader\.sqlite$/i.test(output) && !/[/\\]\.kobo[/\\]/i.test(resolve(output)));
+  check(!/KoboReader\.sqlite$/i.test(output) && !/[/\\]\.kobo[/\\]/i.test(resolve(output))
+    && !/[/\\]\.kobo([/\\]|$)/i.test(realpathSync(dirname(output))));
   closeSync(openSync(output, 'wx', 0o600));
   await backup(source, output);
   const db = new DatabaseSync(output);
   try {
     db.exec('PRAGMA trusted_schema=OFF; BEGIN IMMEDIATE');
     check(!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='trigger' AND lower(tbl_name)='bookmark'").get());
+    check(db.prepare("SELECT type FROM sqlite_schema WHERE lower(name)='bookmark'").get()?.type === 'table');
     const current = await snapshot(db, relative, book);
     check(digest(current) === digest(original));
     const ids = db.prepare('SELECT BookmarkID FROM Bookmark WHERE VolumeID=? AND ' + visible + ' ORDER BY BookmarkID').all(prefix + relative);
