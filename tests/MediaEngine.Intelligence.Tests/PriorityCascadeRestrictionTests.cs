@@ -1,5 +1,7 @@
+using MediaEngine.Domain;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Enums;
 using MediaEngine.Intelligence.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -429,6 +431,79 @@ public sealed class PriorityCascadeRestrictionTests
 
         var ratingScore = result.FieldScores.First(f => f.Key == "rating");
         Assert.Equal("5", ratingScore.WinningValue);
+    }
+
+    [Theory]
+    [InlineData(MediaType.Books, "description")]
+    [InlineData(MediaType.Audiobooks, "short_description")]
+    public async Task BookSynopsisRetainsPlotWithoutChangingRawEvidence(MediaType mediaType, string field)
+    {
+        const string original = "#1 New York Times bestseller!\n\nA keeper searches for her missing sister.\n“Wonderful!” — The Weekly\nBuy now!";
+        var source = MakeClaim(field, original, ProviderA, 0.95);
+        var score = await ScoreSynopsis(mediaType, source);
+        Assert.Equal("A keeper searches for her missing sister.", score.WinningValue);
+        Assert.Equal(ProviderA, score.WinningProviderId);
+        Assert.Equal(original, source.ClaimValue);
+    }
+
+    [Fact]
+    public async Task PraiseAloneFallsThroughToAnExistingSource()
+    {
+        var praise = MakeClaim("description", "#1 best seller!\nPraise for the book\n“Wonderful!” — The Weekly", ProviderA, 0.99);
+        var fallback = MakeClaim("description", "A bestseller vanishes from a bookshop.", LocalProcessorId, 0.80);
+        var score = await ScoreSynopsis(MediaType.Books, praise, fallback);
+        Assert.Equal(fallback.ClaimValue, score.WinningValue);
+        Assert.Equal(LocalProcessorId, score.WinningProviderId);
+    }
+
+    [Fact]
+    public async Task NoSynopsisIsInventedWhenOnlyAdvertisingIsAvailable()
+    {
+        var result = await CreateEngine().ScoreEntityAsync(new ScoringContext
+        {
+            EntityId = EntityId,
+            Claims = [MakeClaim("description", "#1 bestseller! Buy now!", ProviderA, 1)],
+            DetectedMediaType = MediaType.Books,
+            ProviderWeights = new Dictionary<Guid, double>(),
+            Configuration = DefaultConfig,
+        });
+        Assert.Empty(result.FieldScores);
+    }
+
+    [Theory]
+    [InlineData("The town debates whether to buy now or wait.")]
+    [InlineData("Praise for a young detective draws the attention of a thief.")]
+    [InlineData("A #1 bestseller disappears from the library.")]
+    public async Task NarrativeTextSurvivesPromotionalTerms(string text)
+    {
+        Assert.Equal(text, (await ScoreSynopsis(MediaType.Books, MakeClaim("description", text, ProviderA, 1))).WinningValue);
+    }
+
+    [Fact]
+    public async Task PreserveManualCopyTitlesAndOtherMedia()
+    {
+        const string text = "#1 Bestseller! A mystery";
+        var manual = MakeClaim("description", text, WellKnownProviders.UserManual, 1);
+        Assert.Equal(text, (await ScoreSynopsis(MediaType.Books, manual)).WinningValue);
+        var local = MakeClaim("description", text, LocalProcessorId, 1);
+        Assert.Equal(text, (await ScoreSynopsis(MediaType.Books, local)).WinningValue);
+        var title = MakeClaim("title", text, ProviderA, 1);
+        Assert.Equal(text, (await ScoreSynopsis(MediaType.Books, title)).WinningValue);
+        var movie = MakeClaim("description", text, ProviderA, 1);
+        Assert.Equal(text, (await ScoreSynopsis(MediaType.Movies, movie)).WinningValue);
+    }
+
+    private static async Task<FieldScore> ScoreSynopsis(MediaType type, params MetadataClaim[] claims)
+    {
+        var result = await CreateEngine().ScoreEntityAsync(new ScoringContext
+        {
+            EntityId = EntityId,
+            Claims = claims,
+            DetectedMediaType = type,
+            ProviderWeights = new Dictionary<Guid, double>(),
+            Configuration = DefaultConfig,
+        });
+        return Assert.Single(result.FieldScores);
     }
 
     // ── Helper ───────────────────────────────────────────────────────────────
