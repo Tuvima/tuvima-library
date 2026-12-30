@@ -33,6 +33,23 @@ public sealed class ReaderPairingSectionTests : AsyncBunitContext
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EnrichedEpubIsOptionalAndDoesNotGrantProgress(bool selected)
+    {
+        var cut = Render<ReaderPairingSection>();
+        cut.Find("input[data-reader-name]").Input("Reader");
+        if (selected)
+        {
+            cut.Find("input[data-reader-enrich]").Change(true);
+        }
+        _reader.Complete();
+        await cut.Find("button[data-reader-pair]").ClickAsync(new());
+        Assert.Equal(selected, _reader.Request!.EnrichedEpub);
+        Assert.False(_reader.Request.KoReaderProgress);
+    }
+
+    [Theory]
     [InlineData("account", true)]
     [InlineData("session", true)]
     [InlineData("token", true)]
@@ -86,11 +103,14 @@ public sealed class ReaderPairingSectionTests : AsyncBunitContext
             Content = JsonContent.Create(new ReaderPairingResponse { Password = "fixture-password" }),
         });
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public ReaderPairingRequest? Request { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Assert.Equal("/api/v1/pairing/reader", request.RequestUri!.AbsolutePath);
+            Request = await request.Content!.ReadFromJsonAsync<ReaderPairingRequest>(cancellationToken);
             Started.TrySetResult(true);
-            return _response.Task;
+            return await _response.Task;
         }
     }
 }

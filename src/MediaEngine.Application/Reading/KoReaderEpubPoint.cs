@@ -1,0 +1,182 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
+
+namespace MediaEngine.Application.Reading;
+
+/// <summary>
+/// Bidirectional mapping for text points in an unchanged, linear XHTML spine.
+/// Follow actual sibling indexes on each side. Never search by matching words or percentage.
+/// </summary>
+internal sealed record KoReaderEpubPoint(string XPointer, string Cfi)
+{
+    private static readonly Regex Xp = new(
+        @"^/body/DocFragment(?:\[(\d+)\])?/body((?:/[a-z][a-z0-9]*(?:\[\d+\])?)+)/text\(\)(?:\[1\])?\.(\d+)\z",
+        RegexOptions.NonBacktracking | RegexOptions.CultureInvariant);
+
+    private static readonly Regex CfiPoint = new(
+        @"^epubcfi\(/6/(\d+)(?:\[([a-zA-Z0-9_.-]+)\])?!/4((?:/\d+)+)/1:(\d+)\)\z",
+        RegexOptions.NonBacktracking | RegexOptions.CultureInvariant);
+
+    internal static KoReaderEpubPoint? Map(Stream stream, string input, bool fromReader)
+    {
+        if (input.Length > 2048)
+        {
+            return null;
+        }
+
+        var match = (fromReader ? Xp : CfiPoint).Match(input);
+        if (!match.Success || !int.TryParse(match.Groups[fromReader ? 3 : 4].Value, CultureInfo.InvariantCulture, out var offset))
+        {
+            return null;
+        }
+
+        stream.Position = 0;
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+        if (zip.Entries.Count > 10000)
+        {
+            return null;
+        }
+        var container = Load(zip, "META-INF/container.xml");
+        var opfPath = (string?)container.Descendants().Single(n => n.Name.LocalName == "rootfile").Attribute("full-path");
+        if (opfPath is null || opfPath.Contains("..", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var opf = Load(zip, opfPath);
+        var spine = opf.Elements().Single(n => n.Name.LocalName == "spine");
+        var items = spine.Elements().ToArray();
+        if (spine.ElementsBeforeSelf().Count() != 2 || items.Any(item =>
+            item.Name.LocalName != "itemref" || (string?)item.Attribute("linear") == "no"))
+        {
+            return null;
+        }
+        var index = 1;
+        if (match.Groups[1].Success)
+        {
+            if (!int.TryParse(match.Groups[1].Value, CultureInfo.InvariantCulture, out index) || (!fromReader && index % 2 != 0))
+            {
+                return null;
+            }
+            if (!fromReader)
+            {
+                index /= 2;
+            }
+        }
+        else if (items.Length != 1)
+        {
+            return null;
+        }
+
+        if (index < 1 || index > items.Length)
+        {
+            return null;
+        }
+
+        var id = (string?)items[index - 1].Attribute("idref");
+        if (id is null || (!fromReader && match.Groups[2].Success && match.Groups[2].Value != id))
+        {
+            return null;
+        }
+
+        var manifest = opf.Elements().Single(n => n.Name.LocalName == "manifest");
+        var entries = manifest.Elements().ToDictionary(n => (string)n.Attribute("id")!, StringComparer.Ordinal);
+        // A skipped document would shift every following DocFragment index.
+        if (items.Any(item => !entries.TryGetValue((string?)item.Attribute("idref") ?? "", out var doc) ||
+            (string?)doc.Attribute("media-type") != "application/xhtml+xml"))
+        {
+            return null;
+        }
+        var href = (string?)entries[id].Attribute("href");
+        if (href is null || href.Contains("..", StringComparison.Ordinal) || href.IndexOfAny(['%', '#', ':', '?']) >= 0)
+        {
+            return null;
+        }
+        var html = Load(zip, opfPath[..(opfPath.LastIndexOf('/') + 1)] + href);
+        XNamespace ns = "http://www.w3.org/1999/xhtml";
+        var node = html.Elements(ns + "body").Single();
+        if (html.Name != ns + "html" || node.ElementsBeforeSelf().Single().Name != ns + "head")
+        {
+            return null;
+        }
+
+        var path = match.Groups[fromReader ? 2 : 3].Value.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (path.Length > 48)
+        {
+            return null;
+        }
+        var xp = items.Length == 1 ? "/body/DocFragment/body" : FormattableString.Invariant($"/body/DocFragment[{index}]/body");
+        var cfi = FormattableString.Invariant($"epubcfi(/6/{index * 2}!/4");
+        foreach (var step in path)
+        {
+            var children = node.Elements().ToArray();
+            if (fromReader)
+            {
+                var bracket = step.IndexOf('[');
+                var name = bracket == -1 ? step : step[..bracket];
+                var ordinal = 1;
+                if (bracket != -1 && !int.TryParse(step[(bracket + 1)..^1], CultureInfo.InvariantCulture, out ordinal))
+                {
+                    return null;
+                }
+                var same = children.Where(child => child.Name == ns + name).ToArray();
+                if (ordinal < 1 || ordinal > same.Length || (bracket == -1 && same.Length != 1))
+                {
+                    return null;
+                }
+                node = same[ordinal - 1];
+            }
+            else
+            {
+                if (!int.TryParse(step, CultureInfo.InvariantCulture, out var number) || number < 2 ||
+                    number % 2 != 0 || number / 2 > children.Length)
+                {
+                    return null;
+                }
+                node = children[number / 2 - 1];
+            }
+            if (node.Name.Namespace != ns || node.Name.LocalName is not
+                ("section" or "article" or "div" or "p" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6" or "blockquote"))
+            {
+                return null;
+            }
+            var siblings = children.Where(child => child.Name == node.Name).ToArray();
+            xp += "/" + node.Name.LocalName;
+            if (siblings.Length > 1)
+            {
+                xp += FormattableString.Invariant($"[{Array.IndexOf(siblings, node) + 1}]");
+            }
+            cfi += FormattableString.Invariant($"/{(Array.IndexOf(children, node) + 1) * 2}");
+        }
+
+        // Whitespace folding and supplementary characters can change the unit of the offset.
+        if (node.Nodes().SingleOrDefault() is not XText text || offset > text.Value.Length ||
+            text.Value != text.Value.Trim() || text.Value.Contains("  ", StringComparison.Ordinal) ||
+            text.Value.Any(c => char.IsSurrogate(c) || char.IsControl(c) || c == '\u00ad'))
+        {
+            return null;
+        }
+        return new KoReaderEpubPoint(fromReader ? input : FormattableString.Invariant($"{xp}/text().{offset}"),
+            fromReader ? FormattableString.Invariant($"{cfi}/1:{offset})") : input);
+    }
+
+    private static XElement Load(ZipArchive zip, string path)
+    {
+        var entry = zip.Entries.Single(entry => entry.FullName == path);
+        if (entry.Length > 4 * 1024 * 1024)
+        {
+            throw new InvalidDataException();
+        }
+        using var stream = entry.Open();
+        using var reader = XmlReader.Create(stream, new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Ignore,
+            XmlResolver = null,
+            MaxCharactersInDocument = 4 * 1024 * 1024,
+        });
+        return XElement.Load(reader, LoadOptions.PreserveWhitespace);
+    }
+}

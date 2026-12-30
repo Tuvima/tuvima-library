@@ -397,9 +397,18 @@ public sealed partial class DashboardIdentityClient(
     public async Task<List<ManagedClientDeviceDto>> GetManagedDevicesAsync(CancellationToken ct = default) =>
         await GetAsync<List<ManagedClientDeviceDto>>("/access/devices", ct).ConfigureAwait(false) ?? [];
 
-    public Task<DashboardAccessMutationResult<ReaderPairingResponse>> PairReaderAsync(string deviceName, CancellationToken ct = default) =>
+    public Task<DashboardAccessMutationResult<ReaderPairingResponse>> PairReaderAsync(string deviceName,
+        CancellationToken ct = default, bool koReaderProgress = false, bool enrichedEpub = false) =>
         SendMutationAsync<ReaderPairingRequest, ReaderPairingResponse>(HttpMethod.Post, "/api/v1/pairing/reader",
-            new ReaderPairingRequest { DeviceName = deviceName }, ct);
+            new ReaderPairingRequest { DeviceName = deviceName, KoReaderProgress = koReaderProgress, EnrichedEpub = enrichedEpub }, ct);
+
+    public Task<ReaderShelf?> ReaderShelfAsync(Guid device, string query, int page, CancellationToken ct = default) =>
+        GetAsync<ReaderShelf>(FormattableString.Invariant(
+            $"/api/v1/pairing/reader/{device:D}/shelf?q={Uri.EscapeDataString(query)}&page={page}"), ct);
+
+    public Task<DashboardAccessMutationResult> ChangeReaderShelfAsync(Guid device, ReaderShelfChange change,
+        CancellationToken ct = default) =>
+        SendMutationAsync(HttpMethod.Post, $"/api/v1/pairing/reader/{device:D}/shelf", change, ct);
 
     public Task<DashboardAccessMutationResult> RevokeManagedDeviceAsync(Guid deviceId, CancellationToken ct = default) =>
         SendMutationAsync(HttpMethod.Delete, $"/access/devices/{deviceId:D}", ct);

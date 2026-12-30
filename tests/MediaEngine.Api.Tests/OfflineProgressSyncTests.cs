@@ -10,8 +10,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace MediaEngine.Api.Tests;
 
 /// <summary>
-/// Progress a paired app recorded offline: the later of the server's last update and the device's timestamp wins per
-/// asset, a stale revision from a normal request is still refused, and a device clock in the future cannot win forever.
+/// Paired replay keeps independent positions and uses server revision checks for resolution.
 /// The heartbeat route's half of the rule is in <see cref="AuthorizedDisplayProjectionReadServiceTests"/>.
 /// </summary>
 public sealed class OfflineProgressSyncTests : IDisposable
@@ -50,27 +49,156 @@ public sealed class OfflineProgressSyncTests : IDisposable
         // Always UTC, so a client's offset never reaches storage.
         Assert.Equal(TimeSpan.Zero, OfflineProgressSyncPolicy.ResolveClientTimestamp(true, new DateTimeOffset(2030, 6, 1, 9, 0, 0, TimeSpan.FromHours(5)), Now)!.Value.Offset);
         Assert.Equal(TimeSpan.Zero, OfflineProgressSyncPolicy.ResolveClientTimestamp(true, Now.ToOffset(TimeSpan.FromHours(-7)).AddYears(1), Now)!.Value.Offset);
+    }
 
-        Assert.True(OfflineProgressSyncPolicy.ClientWins(Now.AddMinutes(-1), Now));
-        Assert.False(OfflineProgressSyncPolicy.ClientWins(Now, Now));
-        Assert.False(OfflineProgressSyncPolicy.ClientWins(Now.AddMinutes(1), Now));
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IndependentPositionsSurviveEitherDeliveryOrderAndRetries(bool reverse)
+    {
+        var other = Guid.NewGuid();
+        var a = Request(85, 0, true, Now.AddDays(7));
+        var b = Request(10, 0, true, Now.AddDays(-3));
+        await PutAsync(reverse ? b : a, device: reverse ? other : Device);
+        var replay = reverse ? a : b;
+        var device = reverse ? Device : other;
+        var result = Unpack(await PutAsync(replay, device: device));
+        Assert.True(result.State!.ProgressConflictPending);
+        Assert.Equal(reverse ? 10 : 85, result.State.ProgressPct);
+        await PutAsync(replay, device: device);
+
+        var conflict = Assert.Single(await _states.GetPendingAsync(ProfileId));
+        Assert.Equal(replay.ProgressPct, conflict.Candidate.ProgressPct);
+        Assert.Single(History());
+        Assert.False(await _states.ResolveAsync(Guid.NewGuid(), _assetId, conflict.Id, 1, true));
+        Assert.False(await _states.ResolveAsync(ProfileId, Guid.NewGuid(), conflict.Id, 1, true));
+        Assert.True(await _states.ResolveAsync(ProfileId, _assetId, conflict.Id, 1, true));
+        Assert.False(await _states.ResolveAsync(ProfileId, _assetId, conflict.Id, 2, true));
+        await PutAsync(replay, device: device);
+        Assert.Empty(await _states.GetPendingAsync(ProfileId));
+        Assert.Equal(replay.ProgressPct, (await _states.GetAsync(ProfileId, _assetId))!.ProgressPct);
+        Assert.Equal(2, History().Count);
     }
 
     [Fact]
-    public async Task PutProgress_ALaterClientTimestamp_ReplacesTheServerRecord_DespiteAStaleRevision()
+    public async Task APositionChangedDuringReviewRequiresAFreshChoice()
     {
-        await SeedServerStateAsync(progress: 40, updatedAt: Now.AddHours(-1));
-        var recordedAt = Now.AddMinutes(-10);
+        await SeedServerStateAsync(100, Now);
+        var request = Request(80, 0, true, Now);
+        await PutAsync(request);
+        var conflict = Assert.Single(await _states.GetPendingAsync(ProfileId));
+        await PutAsync(Request(0, 1, true, Now.AddDays(-2)));
+        Assert.Equal(0, (await _states.GetAsync(ProfileId, _assetId))!.ProgressPct);
+        Assert.False(await _states.ResolveAsync(ProfileId, _assetId, conflict.Id, 1, true));
+        Assert.True(await _states.ResolveAsync(ProfileId, _assetId, conflict.Id, 2, false));
+        await PutAsync(request);
+        Assert.Empty(await _states.GetPendingAsync(ProfileId));
+        Assert.Empty(History());
+        Assert.Equal(0, (await _states.GetAsync(ProfileId, _assetId))!.ProgressPct);
+    }
 
-        var (status, state) = Unpack(await PutAsync(Request(80, expectedRevision: 0, offline: true, recordedAt)));
+    [Theory]
+    [InlineData("page", "10")]
+    [InlineData("cfi", "epubcfi(/6/14!/4/2/6/1:21)")]
+    public async Task FinishingAtTheSameLocationIsANewAction(string key, string location)
+    {
+        var page = Request(90, 0, true, Now) with { ExtendedProperties = new() { [key] = location } };
+        await PutAsync(page);
+        var finish = page with { ExpectedRevision = 1, ProgressPct = 100 };
+        await PutAsync(finish);
+        await PutAsync(finish);
+        var saved = await _states.GetAsync(ProfileId, _assetId);
+        Assert.Equal(100, saved!.ProgressPct);
+        Assert.Equal(2, saved.Revision);
+        Assert.Empty(await _states.GetPendingAsync(ProfileId));
+    }
 
-        Assert.Equal(StatusCodes.Status200OK, status);
-        Assert.Equal(80, state!.ProgressPct);
-        Assert.Equal(2, state.Revision);
-        Assert.Equal(recordedAt.UtcDateTime, state.LastAccessed);
-        var stored = (await _states.GetAsync(ProfileId, _assetId))!;
-        Assert.Equal(80, stored.ProgressPct);
-        Assert.Equal(recordedAt, stored.LastAccessed);
+    [Theory]
+    [InlineData("epubcfi(/6/14!/4/2/6/1:21)")]
+    [InlineData("epubcfi(/6/14!/4/2/6,/1:20,/1:30)")]
+    [InlineData("foreign-opaque-location")]
+    public async Task SamePercentageCannotEraseAnOffsetRangeOrForeignLocation(string cfi)
+    {
+        var first = Request(50, 0, true, Now) with
+        {
+            ExtendedProperties = new() { ["cfi"] = "epubcfi(/6/14!/4/2/6/1:20)" },
+        };
+        await PutAsync(first);
+        await PutAsync(first with { ExtendedProperties = new() { ["cfi"] = cfi } });
+        var conflict = Assert.Single(await _states.GetPendingAsync(ProfileId));
+        Assert.Equal(cfi, conflict.Candidate.ExtendedProperties["cfi"]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LegacyContinuationIsOnlyGrantedToTheChosenDevice(bool chooseDevice)
+    {
+        await SeedServerStateAsync(80, Now.AddDays(-1));
+        var incoming = Request(15, 0, true, Now.AddMinutes(-3)) with { ExpectedRevision = null };
+        await PutAsync(incoming);
+        var pending = Assert.Single(await _states.GetPendingAsync(ProfileId));
+        Assert.True(await _states.ResolveAsync(ProfileId, _assetId, pending.Id, 1, chooseDevice));
+
+        var next = Request(20, 0, true, Now.AddMinutes(-2)) with { ExpectedRevision = null };
+        var state = Unpack(await PutAsync(next)).State!;
+        Assert.Equal(!chooseDevice, state.ProgressConflictPending);
+        Assert.Equal(chooseDevice ? 20 : 80, state.ProgressPct);
+        var other = Unpack(await PutAsync(next with { ProgressPct = 30 }, device: Guid.NewGuid())).State!;
+        Assert.True(other.ProgressConflictPending);
+        Assert.Equal(state.ProgressPct, other.ProgressPct);
+    }
+
+    [Fact]
+    public async Task LegacyReplayCannotBorrowVersionProofFromAnotherDeviceAfterReplacement()
+    {
+        using (var connection = _database.CreateConnection())
+        {
+            foreach (var hash in new[] { "replacement", "new-file" })
+            {
+                connection.Execute("UPDATE media_assets SET content_hash=@hash WHERE id=@assetId",
+                    new { hash, assetId = _assetId });
+            }
+        }
+        var legacy = Request(15, 0, true, Now.AddHours(-3));
+        Assert.Equal(StatusCodes.Status409Conflict, Unpack(await PutAsync(legacy)).Status);
+        var unverified = Assert.Single(await _states.GetPendingAsync(ProfileId));
+        Assert.False(unverified.SameVersion);
+        Assert.Null(unverified.Current);
+        Assert.False(await _states.ResolveAsync(ProfileId, _assetId, unverified.Id, 0, true));
+        Assert.True(await _states.ResolveAsync(ProfileId, _assetId, unverified.Id, 0, false));
+
+        var verified = Request(75, 0, true, Now.AddHours(-1)) with { ExpectedContentHash = "new-file" };
+        var accepted = Unpack(await PutAsync(verified, device: Guid.NewGuid())).State!;
+        Assert.False(accepted.ProgressConflictPending);
+        var retried = Unpack(await PutAsync(legacy)).State!;
+        Assert.False(retried.ProgressConflictPending);
+        var stale = Unpack(await PutAsync(Request(25, 1, true, Now))).State!;
+        Assert.True(stale.ProgressConflictPending);
+        Assert.Equal(75, stale.ProgressPct);
+        Assert.False(Assert.Single(await _states.GetPendingAsync(ProfileId)).SameVersion);
+        Assert.Single(History());
+    }
+
+    [Theory]
+    [InlineData("epubcfi(/6/14[chapter]!/4/2/6/1:21[private])", "/6/14!/4/2/6/1:21")]
+    [InlineData("epubcfi(/6/14!/4/2/6,/1:20,/1:30)", "/6/14!/4/2/6,/1:20,/1:30")]
+    [InlineData("foreign-opaque-location", null)]
+    public void ChoiceExposesOnlyNumericTextCoordinates(string locator, string? expected)
+    {
+        var point = ProgressEndpoints.Point(new UserState { ExtendedProperties = new() { ["cfi"] = locator } });
+        Assert.Equal(expected, point.TextPosition);
+    }
+
+    [Fact]
+    public async Task DifferentVersionCannotOverwriteOrReuseAPercentage()
+    {
+        await SeedServerStateAsync(40, Now);
+        await PutAsync(Request(40, 1, true, Now) with { ExpectedContentHash = "other-file" });
+        var conflict = Assert.Single(await _states.GetPendingAsync(ProfileId));
+        Assert.False(conflict.SameVersion);
+        Assert.False(await _states.ResolveAsync(ProfileId, _assetId, conflict.Id, 1, true));
+        Assert.Single(await _states.GetPendingAsync(ProfileId));
     }
 
     [Fact]
@@ -133,7 +261,7 @@ public sealed class OfflineProgressSyncTests : IDisposable
     {
         await SeedServerStateAsync(progress: 40, updatedAt: Now.AddHours(-1));
 
-        var (status, state) = Unpack(await PutAsync(Request(90, expectedRevision: 0, offline: true, Now.AddDays(3))));
+        var (status, state) = Unpack(await PutAsync(Request(90, expectedRevision: 1, offline: true, Now.AddDays(3))));
 
         Assert.Equal(StatusCodes.Status200OK, status);
         Assert.Equal(90, state!.ProgressPct);
@@ -161,7 +289,7 @@ public sealed class OfflineProgressSyncTests : IDisposable
     public async Task PutProgress_ReplayingTheIdenticalOfflineRequestThreeTimes_KeepsOneHistoryEntry()
     {
         await SeedServerStateAsync(progress: 40, updatedAt: Now.AddHours(-1));
-        var request = Request(80, expectedRevision: 0, offline: true, Now.AddMinutes(-10));
+        var request = Request(80, expectedRevision: 1, offline: true, Now.AddMinutes(-10));
 
         foreach (var _ in Enumerable.Range(0, 3))
         {
@@ -202,9 +330,9 @@ public sealed class OfflineProgressSyncTests : IDisposable
     {
         var at = Now.AddMinutes(-20);
         await PutAsync(Request(10, 0, offline: true, at), device: Device);
-        await PutAsync(Request(20, 0, offline: true, at.AddMilliseconds(400)), device: Device); // same second, same play
-        await PutAsync(Request(30, 0, offline: true, at.AddMilliseconds(500)), device: Guid.NewGuid()); // another device
-        await PutAsync(Request(40, 0, offline: true, at.AddMilliseconds(1500)), device: Device); // a later play
+        await PutAsync(Request(20, 1, offline: true, at.AddMilliseconds(400)), device: Device); // same second, same play
+        await PutAsync(Request(30, 2, offline: true, at.AddMilliseconds(500)), device: Guid.NewGuid()); // another device
+        await PutAsync(Request(40, 3, offline: true, at.AddMilliseconds(1500)), device: Device); // a later play
 
         Assert.Equal(3, History().Count);
     }
@@ -243,7 +371,7 @@ public sealed class OfflineProgressSyncTests : IDisposable
         await PutAsync(body);
 
         var entry = Assert.Single(History());
-        Assert.Equal("device-session-1", entry.Key);
+        Assert.Equal($"offline:{Device:N}:reader_session_id:device-session-1", entry.Key);
         Assert.Equal("Read", entry.Experience);
     }
 
@@ -284,7 +412,7 @@ public sealed class OfflineProgressSyncTests : IDisposable
             Revision = 0,
             UserId = ProfileId,
             AssetId = _assetId,
-            ContentHash = "hash",
+            ContentHash = _assetId.ToString("N"),
             ProgressPct = progress,
             LastAccessed = updatedAt,
             ExtendedProperties = [],
@@ -341,7 +469,7 @@ public sealed class OfflineProgressSyncTests : IDisposable
         var service = new MediaEngine.Domain.Authorization.RequestAuthority(
             MediaEngine.Domain.Authorization.PrincipalKind.ServiceApplication, true);
 
-        Assert.Equal(beat, OfflineProgressSyncPolicy.ForCaller(beat, paired));
+        Assert.Equal(paired.DeviceId!.Value.ToString("N"), OfflineProgressSyncPolicy.ForCaller(beat with { DeviceId = "spoof" }, paired).DeviceId);
         foreach (var caller in new[] { browser, service })
         {
             var treated = OfflineProgressSyncPolicy.ForCaller(beat, caller);

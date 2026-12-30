@@ -153,6 +153,40 @@ public sealed class ApplicationEventEdgeTransportTests
         Assert.Equal(1, requests);
     }
 
+    [Fact]
+    public async Task KoReaderEdgeForwardsOnlyTheBoundedBodyAndSyncCredentials()
+    {
+        const string key = "0123456789abcdef0123456789abcdef";
+        const string route = "/reader-catalog/kosync/syncs/progress";
+        await using var engine = await TestApplication.StartEngineAsync(app =>
+        {
+            app.MapPut("/read/kosync/syncs/progress", async (HttpContext context) =>
+            {
+                Assert.Equal("tuvima", context.Request.Headers["x-auth-user"].ToString());
+                Assert.Equal(key, context.Request.Headers["x-auth-key"].ToString());
+                Assert.False(context.Request.Headers.ContainsKey("Authorization"));
+                Assert.False(context.Request.Headers.ContainsKey("Cookie"));
+                Assert.False(context.Request.Headers.ContainsKey("X-Tuvima-Service-Key"));
+                Assert.False(context.Request.QueryString.HasValue);
+                using var reader = new StreamReader(context.Request.Body);
+                Assert.Equal("{}", await reader.ReadToEndAsync());
+                return Results.Ok();
+            });
+        });
+        await using var secure = await TestApplication.StartReaderDashboardAsync(engine.Address);
+        using var client = new HttpClient { BaseAddress = secure.Address };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "untrusted");
+        client.DefaultRequestHeaders.Add("X-Tuvima-Service-Key", "untrusted");
+        client.DefaultRequestHeaders.Add("Cookie", "example=untrusted");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsync(route, new StringContent("{}"))).StatusCode);
+        client.DefaultRequestHeaders.Add("x-auth-user", "tuvima");
+        client.DefaultRequestHeaders.Add("x-auth-key", key);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsync(route + "?ignored=1", new StringContent("{}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsync(route, new StringContent(new string('a', 16385)))).StatusCode);
+        await using var plain = await TestApplication.StartDashboardAsync(engine.Address);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PutAsync(new Uri(plain.Address, route), new StringContent("{}"))).StatusCode);
+    }
+
     private sealed class FixedGate(bool enabled) : INativeAppAccessGate
     {
         public bool IsEnabled => enabled;

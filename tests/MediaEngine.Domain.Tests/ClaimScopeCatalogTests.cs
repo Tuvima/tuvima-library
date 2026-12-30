@@ -168,6 +168,8 @@ public class ClaimScopeCatalogTests
     public void NarrativeUniverseClaims_KeepBookAppearancesOnTheIndividualWork(MediaType mediaType)
     {
         var scope = mediaType is MediaType.Books or MediaType.Audiobooks ? ClaimScope.Work : ClaimScope.Parent;
+        Assert.Equal(scope, ClaimScopeCatalog.GetScope(MetadataFieldConstants.MainSubject, mediaType));
+        Assert.Equal(scope, ClaimScopeCatalog.GetScope("main_subject_qid", mediaType));
         Assert.Equal(scope, ClaimScopeCatalog.GetScope(MetadataFieldConstants.FictionalUniverse, mediaType));
         Assert.Equal(scope, ClaimScopeCatalog.GetScope("fictional_universe_qid", mediaType));
         var characterScope = mediaType == MediaType.Comics ? ClaimScope.Self : scope;

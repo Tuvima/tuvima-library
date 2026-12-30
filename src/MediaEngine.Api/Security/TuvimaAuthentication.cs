@@ -69,6 +69,7 @@ public static class AuthPolicies
 
 // Only explicitly marked acquisition routes can consume a reader password.
 internal sealed class ReaderPasswordEndpoint { }
+internal sealed class KoSyncEndpoint { }
 
 public sealed class TuvimaAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -110,6 +111,19 @@ public sealed class TuvimaAuthenticationHandler(
         // bearer cannot shadow a valid interactive Dashboard session.
         var authorization = Request.Headers.Authorization.ToString();
         var reader = TryReaderPassword(authorization, out var password);
+        var sync = Context.GetEndpoint()?.Metadata.GetMetadata<KoSyncEndpoint>() is not null;
+        if (sync)
+        {
+            password = Request.Headers["x-auth-key"].ToString();
+            if (authorization.Length != 0 || Request.Headers.ContainsKey(TuvimaAuthDefaults.ServiceHeader)
+                || Request.Headers["x-auth-user"].ToString() != "tuvima"
+                || password.Length != 32 || !password.All(Uri.IsHexDigit)
+                || !ReaderTransport.AcceptsCredentials(Context))
+            {
+                return AuthenticateResult.Fail("KOReader sign-in required.");
+            }
+            reader = true;
+        }
         if (!Request.Headers.ContainsKey(TuvimaAuthDefaults.ServiceHeader)
             && (reader || authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)))
         {
@@ -127,7 +141,7 @@ public sealed class TuvimaAuthenticationHandler(
             }
 
             var client = reader
-                ? await clientAuthorization.ValidateReaderPasswordAsync(password, Context.RequestAborted).ConfigureAwait(false)
+                ? await clientAuthorization.ValidateReaderPasswordAsync(password, Context.RequestAborted, sync).ConfigureAwait(false)
                 : await clientAuthorization.ValidateAccessTokenAsync(rawToken, Context.RequestAborted).ConfigureAwait(false);
             if (client is null)
             {
@@ -148,7 +162,7 @@ public sealed class TuvimaAuthenticationHandler(
                 new(TuvimaClaimTypes.ClientId, client.Device.ClientId),
                 new(TuvimaClaimTypes.ClientVersion, client.Device.ClientVersion),
                 new(TuvimaClaimTypes.TokenId, client.Token.Id.ToString("D")),
-                new(TuvimaClaimTypes.AuthenticationMethod, reader ? "opds" : "device_bearer"),
+                new(TuvimaClaimTypes.AuthenticationMethod, sync ? "kosync" : reader ? "opds" : "device_bearer"),
                 new(TuvimaClaimTypes.AccountAuthorizationVersion, client.Account.AuthorizationVersion.ToString()),
                 new(TuvimaClaimTypes.ProfileAuthorizationVersion, client.Profile.AuthorizationVersion.ToString()),
                 new(TuvimaClaimTypes.ApplicationAuthorizationVersion, client.Application.AuthorizationVersion.ToString()),

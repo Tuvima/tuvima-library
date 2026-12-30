@@ -156,6 +156,7 @@ public static class TuvimaStorageServiceCollectionExtensions
 
         services.AddSingleton<IMetadataClaimRepository, MetadataClaimRepository>();
         services.AddSingleton<ICanonicalValueRepository, CanonicalValueRepository>();
+        services.AddSingleton<ILibraryHealthRepository, LibraryHealthRepository>();
         services.AddSingleton<IAiFeaturePersistenceRepository>(sp =>
             (IAiFeaturePersistenceRepository)sp.GetRequiredService<ICanonicalValueRepository>());
         services.AddSingleton<IPersonRepository, PersonRepository>();

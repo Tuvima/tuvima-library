@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1428 registrations
+# 1432 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -50,6 +50,7 @@ Scoped    MediaEngine.Api.Security.ManagedSessionService -> MediaEngine.Api.Secu
 Scoped    MediaEngine.Api.Security.ManagedTuvimaIdLinkService -> MediaEngine.Api.Security.ManagedTuvimaIdLinkService
 Scoped    MediaEngine.Api.Security.PhoneBackupChoiceService -> MediaEngine.Api.Security.PhoneBackupChoiceService
 Singleton MediaEngine.Api.Security.PlayerCatalogueScope -> MediaEngine.Api.Security.PlayerCatalogueScope
+Scoped    MediaEngine.Api.Security.ReaderShelfAccess -> MediaEngine.Api.Security.ReaderShelfAccess
 Transient MediaEngine.Api.Security.TuvimaAuthenticationHandler -> MediaEngine.Api.Security.TuvimaAuthenticationHandler
 Scoped    MediaEngine.Api.Security.TuvimaIdMemberRule -> MediaEngine.Api.Security.TuvimaIdMemberRule
 Singleton MediaEngine.Api.Security.VaultAccessResolver -> MediaEngine.Api.Security.VaultAccessResolver
@@ -1229,6 +1230,7 @@ Singleton MediaEngine.Storage.Contracts.IDocumentBulkRepository -> MediaEngine.S
 Singleton MediaEngine.Storage.Contracts.IDocumentFilingRepository -> MediaEngine.Storage.DocumentFilingRepository
 Singleton MediaEngine.Storage.Contracts.IDocumentRuleRepository -> MediaEngine.Storage.DocumentRuleRepository
 Singleton MediaEngine.Storage.Contracts.IKeptFixRepository -> MediaEngine.Storage.Backup.KeptFixRepository
+Singleton MediaEngine.Storage.Contracts.ILibraryHealthRepository -> MediaEngine.Storage.LibraryHealthRepository
 Singleton MediaEngine.Storage.Contracts.ILocalAssetRepository -> MediaEngine.Storage.LocalAssetRepository
 Singleton MediaEngine.Storage.Contracts.INotificationRepository -> MediaEngine.Storage.NotificationRepository
 Singleton MediaEngine.Storage.Contracts.IPluginActivityRepository -> MediaEngine.Storage.PluginActivityRepository
@@ -1281,6 +1283,8 @@ Singleton MediaEngine.Storage.Playback.PlaybackStateRepository -> MediaEngine.St
 Singleton MediaEngine.Storage.Playback.PlayerDeviceStateRepository -> MediaEngine.Storage.Playback.PlayerDeviceStateRepository
 Singleton MediaEngine.Storage.Playback.PlayerSessionRepository -> MediaEngine.Storage.Playback.PlayerSessionRepository
 Singleton MediaEngine.Storage.Playback.ReadingSyncRepository -> MediaEngine.Storage.Playback.ReadingSyncRepository
+Singleton MediaEngine.Storage.ReaderDeliveryRepository -> MediaEngine.Storage.ReaderDeliveryRepository
+Singleton MediaEngine.Storage.ReaderShelfRepository -> MediaEngine.Storage.ReaderShelfRepository
 Singleton MediaEngine.Storage.ScrubPreviewCandidateRepository -> MediaEngine.Storage.ScrubPreviewCandidateRepository
 Singleton MediaEngine.Storage.Services.HierarchyResolver -> MediaEngine.Storage.Services.HierarchyResolver
 Singleton MediaEngine.Storage.Services.WorkHierarchyMaintenanceService -> MediaEngine.Storage.Services.WorkHierarchyMaintenanceService

@@ -231,25 +231,34 @@ public sealed class ClientAuthorizationService(
     // Separate the stored credential namespace from OAuth. Even a reader password sent verbatim
     // as a bearer cannot authorize an app request. No refresh token is distributed to the reader.
     private const string ReaderPrefix = "opds:";
+    private const string SyncPrefix = "kosync:";
+    private static readonly string[] ReaderSyncScopes =
+        [ClientApiScopes.LibraryRead, ClientApiScopes.ProgressRead, ClientApiScopes.ProgressWrite];
+
+    // KOReader sends the MD5 of the issued random password as a bearer-equivalent
+    // key. Store only a domain-separated SHA-256 hash, never the key itself.
+    internal static string ReaderSyncKey(string password) =>
+        Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(password)));
 
     public async Task<ReaderPairingResponse?> PairReaderAsync(
-        string name, Guid account, Guid profile, CancellationToken ct, bool approvedWithTuvimaId = false)
+        string name, Guid account, Guid profile, CancellationToken ct, bool approvedWithTuvimaId = false,
+        bool koReaderProgress = false)
     {
         const string client = "tuvima-mobile";
         var pending = await BeginAsync(new DeviceAuthorizationRequest
         {
             ClientId = client,
-            ClientName = "OPDS",
+            ClientName = koReaderProgress ? "KOReader" : "OPDS",
             ClientVersion = "1.2",
             DeviceName = RequiredText(name, nameof(name), 100),
             DeviceClass = "mobile",
-            Scope = ClientApiScopes.LibraryRead,
+            Scope = koReaderProgress ? JoinScopes(ReaderSyncScopes) : ClientApiScopes.LibraryRead,
         }, string.Empty, ct).ConfigureAwait(false);
         if (!await DecideAsync(new PairingDecisionRequest
         {
             UserCode = pending.UserCode,
             Approved = true,
-            Scopes = [ClientApiScopes.LibraryRead],
+            Scopes = koReaderProgress ? ReaderSyncScopes : [ClientApiScopes.LibraryRead],
         }, account, profile, profile, ct, approvedWithTuvimaId).ConfigureAwait(false))
         {
             return null;
@@ -269,9 +278,12 @@ public sealed class ClientAuthorizationService(
         } : null;
     }
 
-    internal async Task<ClientAccessIdentity?> ValidateReaderPasswordAsync(string password, CancellationToken ct)
+    internal async Task<ClientAccessIdentity?> ValidateReaderPasswordAsync(string password, CancellationToken ct, bool sync = false)
     {
-        var reader = await ValidateCredentialAsync(ReaderPrefix + password, ct).ConfigureAwait(false);
+        var reader = sync
+            ? await ValidateCredentialAsync(SyncPrefix + password, ct).ConfigureAwait(false)
+            : await ValidateCredentialAsync(ReaderPrefix + password, ct).ConfigureAwait(false)
+                ?? await ValidateCredentialAsync(SyncPrefix + ReaderSyncKey(password), ct).ConfigureAwait(false);
         var now = timeProvider.GetUtcNow();
         if (reader is not null && now - reader.Device.LastSeenAt >= TimeSpan.FromMinutes(1))
         {
@@ -283,6 +295,7 @@ public sealed class ClientAuthorizationService(
 
     public Task<ClientAccessIdentity?> ValidateAccessTokenAsync(string plaintextToken, CancellationToken ct = default) =>
         plaintextToken?.StartsWith(ReaderPrefix, StringComparison.Ordinal) == true
+            || plaintextToken?.StartsWith(SyncPrefix, StringComparison.Ordinal) == true
             ? Task.FromResult<ClientAccessIdentity?>(null)
             : ValidateCredentialAsync(plaintextToken, ct);
 
@@ -508,7 +521,8 @@ public sealed class ClientAuthorizationService(
         var deviceId = Guid.NewGuid();
         var familyId = Guid.NewGuid();
         var scopes = pairing.ApprovedScopes;
-        if (reader && (account.IsThisComputerOnly || scopes != ClientApiScopes.LibraryRead))
+        if (reader && (account.IsThisComputerOnly ||
+            (scopes != ClientApiScopes.LibraryRead && scopes != JoinScopes(ReaderSyncScopes))))
         {
             return ClientTokenResult.Failed("access_denied", "Reader pairing is unavailable.");
         }
@@ -624,7 +638,9 @@ public sealed class ClientAuthorizationService(
             ProfileId = profileId,
             TokenFamilyId = familyId,
             Kind = kind,
-            TokenHash = reader ? Hash(ReaderPrefix + plaintext) : Hash(plaintext),
+            TokenHash = !reader ? Hash(plaintext) : scopes == ClientApiScopes.LibraryRead
+                ? Hash(ReaderPrefix + plaintext)
+                : Hash(SyncPrefix + ReaderSyncKey(plaintext)),
             Scopes = scopes,
             AccountAuthorizationVersion = accountVersion,
             GrantAuthorizationVersion = profileVersion, // the profile's version (the column keeps its earlier name)

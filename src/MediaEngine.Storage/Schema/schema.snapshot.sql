@@ -1,5 +1,5 @@
 -- GENERATED FILE: do not edit.
--- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0137 profile_collection_guides).
+-- The complete Tuvima data structure after every upgrade step in Schema/Upgrades/ (latest step: 0142 reader_shelves).
 -- Change the structure by adding a numbered upgrade step, then refresh this file:
 --   pwsh -File tools/Update-SchemaSnapshot.ps1
 
@@ -608,7 +608,7 @@ CREATE TABLE client_devices (
     revoked_at        TEXT,
     revoked_reason    TEXT,
     backup_profile_id BLOB REFERENCES profiles(id) ON DELETE SET NULL
-, paired_with_tuvima_id INTEGER NOT NULL DEFAULT 0 CHECK (paired_with_tuvima_id IN (0, 1)), backup_revision INTEGER NOT NULL DEFAULT 0, backup_confirmed INTEGER NOT NULL DEFAULT 0, backup_last_verified_at TEXT, backup_started_at TEXT, backup_queue_json TEXT);
+, paired_with_tuvima_id INTEGER NOT NULL DEFAULT 0 CHECK (paired_with_tuvima_id IN (0, 1)), backup_revision INTEGER NOT NULL DEFAULT 0, backup_confirmed INTEGER NOT NULL DEFAULT 0, backup_last_verified_at TEXT, backup_started_at TEXT, backup_queue_json TEXT, enriched_epub INTEGER NOT NULL DEFAULT 0 CHECK(enriched_epub IN (0,1)), reader_next INTEGER NOT NULL DEFAULT 0 CHECK(reader_next IN (0,1)), reader_catalog_at TEXT, reader_progress_at TEXT);
 
 CREATE TABLE client_tokens (
     id              BLOB NOT NULL PRIMARY KEY,
@@ -1485,6 +1485,13 @@ CREATE TABLE lens_marks (
     PRIMARY KEY(profile_id, asset_id, sender, source_id, category)
 );
 
+CREATE TABLE library_health_changes (
+    claim_id BLOB PRIMARY KEY NOT NULL REFERENCES metadata_claims(id) ON DELETE CASCADE,
+    repair_id BLOB NOT NULL,
+    before_json TEXT,
+    applied_revision TEXT NOT NULL
+);
+
 CREATE TABLE live_tv_channels (
     id                   BLOB PRIMARY KEY,
     source_id            BLOB NOT NULL REFERENCES live_tv_sources(id) ON DELETE CASCADE,
@@ -2123,6 +2130,22 @@ CREATE TABLE nsfw_session_unlocks (
     unlocked_at      TEXT NOT NULL,
     last_activity_at TEXT NOT NULL,
     expires_at       TEXT
+);
+
+CREATE TABLE offline_progress (
+    id BLOB NOT NULL PRIMARY KEY,
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    asset_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    device_id BLOB NOT NULL,
+    fingerprint TEXT NOT NULL,
+    candidate TEXT,
+    applied_revision INTEGER,
+    recorded_ticks INTEGER NOT NULL,
+    UNIQUE(profile_id, asset_id, device_id, fingerprint)
+);
+
+CREATE TABLE offline_replaced_assets (
+    asset_id BLOB NOT NULL PRIMARY KEY REFERENCES media_assets(id) ON DELETE CASCADE
 );
 
 CREATE TABLE offline_variants (
@@ -2890,6 +2913,20 @@ CREATE TABLE qid_labels (
     updated_at  TEXT NOT NULL
 );
 
+CREATE TABLE reader_deliveries (
+    device_id BLOB NOT NULL REFERENCES client_devices(id) ON DELETE CASCADE,
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    document TEXT NOT NULL,
+    asset_id BLOB NOT NULL,
+    content_hash TEXT NOT NULL,
+    full_hash TEXT NOT NULL,
+    confirmed_revision INTEGER NOT NULL DEFAULT 0,
+    last_point TEXT,
+    pending_receipt BLOB, source_full_hash TEXT, locator_mapping TEXT NOT NULL DEFAULT 'original'
+    CHECK(locator_mapping IN ('original','epub-same-spine-v1')),
+    PRIMARY KEY(device_id, profile_id, document, asset_id, content_hash, full_hash)
+);
+
 CREATE TABLE reader_highlights (
     id             BLOB NOT NULL PRIMARY KEY,
     user_id        TEXT NOT NULL,
@@ -2902,6 +2939,21 @@ CREATE TABLE reader_highlights (
     color          TEXT NOT NULL DEFAULT '#EAB308',
     note_text      TEXT,
     created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE reader_shelf_assets (
+    device_id BLOB NOT NULL REFERENCES client_devices(id) ON DELETE CASCADE,
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    asset_id BLOB NOT NULL REFERENCES media_assets(id) ON DELETE CASCADE,
+    content_hash TEXT NOT NULL,
+    PRIMARY KEY(device_id,profile_id,asset_id)
+);
+
+CREATE TABLE reader_shelf_collections (
+    device_id BLOB NOT NULL REFERENCES client_devices(id) ON DELETE CASCADE,
+    profile_id BLOB NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    collection_id BLOB NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    PRIMARY KEY(device_id,profile_id,collection_id)
 );
 
 CREATE TABLE reader_statistics (
@@ -4546,6 +4598,8 @@ CREATE INDEX ix_folder_first_checks_held ON folder_first_checks (state, library_
 
 CREATE INDEX ix_folder_first_checks_library ON folder_first_checks (library_id);
 
+CREATE INDEX ix_health_batch ON library_health_changes(repair_id);
+
 CREATE INDEX ix_item_extra_groups_folder ON item_extra_groups (item_folder);
 
 CREATE INDEX ix_item_extra_tag_links_tag ON item_extra_tag_links (tag_id);
@@ -4642,6 +4696,10 @@ CREATE INDEX ix_media_inspection_holds_tool ON media_inspection_holds(tool_id, h
 CREATE INDEX ix_notifications_group ON notifications (group_key, updated_at);
 
 CREATE INDEX ix_notifications_updated ON notifications (updated_at DESC);
+
+CREATE INDEX ix_offline_progress_applied ON offline_progress(profile_id, asset_id, applied_revision) WHERE applied_revision IS NOT NULL;
+
+CREATE INDEX ix_offline_progress_pending ON offline_progress(profile_id, asset_id) WHERE candidate IS NOT NULL;
 
 CREATE INDEX ix_personal_status_history ON personal_status_commands(profile_id, target_id, changed_at);
 
@@ -4817,6 +4875,12 @@ END;
 CREATE TRIGGER adaptation_track_deleted AFTER DELETE ON subtitle_index_tracks
 BEGIN
     DELETE FROM adaptation_alignments WHERE screen_id = OLD.asset_id;
+END;
+
+CREATE TRIGGER offline_asset_replaced AFTER UPDATE OF content_hash ON media_assets
+WHEN OLD.content_hash IS NOT NEW.content_hash
+BEGIN
+    INSERT INTO offline_replaced_assets(asset_id) VALUES (NEW.id) ON CONFLICT DO NOTHING;
 END;
 
 CREATE TRIGGER reading_sync_invalidate AFTER UPDATE OF content_hash, edition_id, status, is_orphaned ON media_assets

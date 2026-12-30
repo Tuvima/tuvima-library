@@ -3,6 +3,7 @@ using MediaEngine.Application.Services;
 using MediaEngine.Contracts.Items;
 using MediaEngine.Contracts.Matching;
 using MediaEngine.Contracts.Realtime;
+using MediaEngine.Contracts.Review;
 using MediaEngine.Domain;
 using MediaEngine.Domain.Constants;
 using MediaEngine.Domain.Contracts;
@@ -36,10 +37,41 @@ internal sealed class ItemCanonicalApplyService(
     IHydrationPipelineService pipeline,
     TimelineRecorder timeline,
     IItemCanonicalRepository itemCanonicalData,
+    ILibraryHealthRepository health,
     CanonicalCandidateBuilder candidateBuilder,
     IHierarchyAlignmentService hierarchyAlignment,
     ILoggerFactory loggerFactory)
 {
+    public Task<HealthReview> ReviewHealthAsync(int page, int historyPage, CancellationToken ct) =>
+        health.ReviewAsync(page, historyPage, ct);
+
+    public Task<IReadOnlyList<HealthReceipt>> RepairAsync(HealthBatch batch, CancellationToken ct) =>
+        PublishRepairsAsync(health.ApplyAsync(batch, ct));
+
+    public Task<IReadOnlyList<HealthReceipt>> UndoRepairsAsync(HealthUndo undo, CancellationToken ct) =>
+        PublishRepairsAsync(health.UndoAsync(undo, ct));
+
+    private async Task<IReadOnlyList<HealthReceipt>> PublishRepairsAsync(Task<IReadOnlyList<HealthReceipt>> commit)
+    {
+        var receipts = await commit;
+        foreach (var item in receipts.GroupBy(r => r.EntityId))
+        {
+            // The catalog is already committed. A failed notification must not invite a second save.
+            try
+            {
+                await publisher.PublishAsync(SignalREvents.MetadataHarvested,
+                    new MetadataHarvestedEvent(item.Key, "user_manual", item.Select(r => r.Key).ToArray()),
+                    CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                loggerFactory.CreateLogger<ItemCanonicalApplyService>()
+                    .LogWarning(ex, "Could not notify clients of a committed Library Health change");
+            }
+        }
+        return receipts;
+    }
+
     public async Task<ItemCanonicalOutcome<ItemCanonicalApplyResponseDto>> ApplyAsync(Guid entityId, ItemCanonicalApplyRequestDto request, CancellationToken ct)
     {
         var context = await itemCanonicalData.ResolveWorkAssetContextAsync(entityId, ct);

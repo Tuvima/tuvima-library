@@ -1349,12 +1349,42 @@ MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.Profil
   ProtectionVersion: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReaderPairingRequest
+  KoReaderProgress: System.Boolean | nullability=not-null | accessors=get,init
+  EnrichedEpub: System.Boolean | nullability=not-null | accessors=get,init
   DeviceName: System.String | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReaderPairingResponse
   DeviceId: System.Guid | nullability=not-null | accessors=get,init
   Password: System.String | nullability=not-null | accessors=get,init
   ExpiresAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReaderShelf
+  ProgressExchange: System.Boolean | nullability=not-null | accessors=get,init
+  EnrichedEpub: System.Boolean | nullability=not-null | accessors=get,init
+  AutomaticNext: System.Boolean | nullability=not-null | accessors=get,init
+  LastCatalog: System.DateTimeOffset? | nullability=nullable | accessors=get,init
+  LastProgress: System.DateTimeOffset? | nullability=nullable | accessors=get,init
+  Ready: System.Int32 | nullability=not-null | accessors=get,init
+  Items: MediaEngine.Contracts.Authentication.ReaderShelfItem[] | nullability=not-null | accessors=get,init
+  Collections: MediaEngine.Contracts.Authentication.ReaderShelfCollection[] | nullability=not-null | accessors=get,init
+  More: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReaderShelfChange
+  AssetId: System.Guid? | nullability=nullable | accessors=get,init
+  CollectionId: System.Guid? | nullability=nullable | accessors=get,init
+  Selected: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReaderShelfCollection
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Selected: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.ReaderShelfItem
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Author: System.String | nullability=nullable | accessors=get,init
+  Selected: System.Boolean | nullability=not-null | accessors=get,init
+  OnShelf: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Authentication.MediaEngine.Contracts.Authentication.RecoverPasswordRequest
   SignInName: System.String | nullability=not-null | accessors=get,init
@@ -9892,6 +9922,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerHeartbeatDto
   ChapterTitle: System.String | nullability=nullable | accessors=get,init
   AudiobookStartKind: System.String | nullability=nullable | accessors=get,init
   Connection: MediaEngine.Contracts.Playback.PlaybackConnectionContextDto | nullability=nullable | accessors=get,init
+  ExpectedRevision: System.Int64? | nullability=nullable | accessors=get,init
+  ExpectedContentHash: System.String | nullability=nullable | accessors=get,init
   Offline: System.Boolean | nullability=not-null | accessors=get,init
   ClientTimestamp: System.DateTimeOffset? | nullability=nullable | accessors=get,init
 
@@ -9988,6 +10020,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerSessionTakeo
   Force: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.PlayerStateDto
+  ProgressConflictPending: System.Boolean | nullability=not-null | accessors=get,init
   ProfileId: System.Guid | nullability=not-null | accessors=get,init
   SessionId: System.Guid | nullability=not-null | accessors=get,init
   DeviceId: System.String | nullability=not-null | accessors=get,init
@@ -11326,13 +11359,60 @@ MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.PersonalStatusRequ
   Action: MediaEngine.Contracts.Progress.PersonalStatusAction | nullability=not-null | accessors=get,init
   ExpectedRevision: System.String | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ProgressChoice
+  ExpectedRevision: System.Int64? | nullability=nullable | accessors=get,init
+  UseDevice: System.Boolean? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ProgressConflict
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+  DeviceName: System.String | nullability=nullable | accessors=get,init
+  Library: MediaEngine.Contracts.Progress.ProgressPoint | nullability=nullable | accessors=get,init
+  Device: MediaEngine.Contracts.Progress.ProgressPoint | nullability=not-null | accessors=get,init
+  SameVersion: System.Boolean | nullability=not-null | accessors=get,init
+  LibraryDeviceName: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ProgressPoint
+  Percent: System.Double | nullability=not-null | accessors=get,init
+  RecordedAt: System.DateTimeOffset | nullability=not-null | accessors=get,init
+  Seconds: System.Double? | nullability=nullable | accessors=get,init
+  Page: System.Int32? | nullability=nullable | accessors=get,init
+  Chapter: System.Int32? | nullability=nullable | accessors=get,init
+  TextPosition: System.String | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ProgressUpdateRequest
   UserId: System.String | nullability=nullable | accessors=get,init
   ProgressPct: System.Double | nullability=not-null | accessors=get,init
   ExtendedProperties: System.Collections.Generic.Dictionary<System.String, System.String> | nullability=nullable | accessors=get,init
-  ExpectedRevision: System.Int64 | nullability=not-null | accessors=get,init
+  ExpectedRevision: System.Int64? | nullability=nullable | accessors=get,init
+  ExpectedContentHash: System.String | nullability=nullable | accessors=get,init
   Offline: System.Boolean | nullability=not-null | accessors=get,init
   ClientTimestamp: System.DateTimeOffset? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReaderAuthorization
+  Authorized: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReaderDocument
+  Document: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReaderPosition
+  Document: System.String | nullability=not-null | accessors=get,init
+  Progress: System.String | nullability=nullable | accessors=get,init
+  Percentage: System.Double? | nullability=nullable | accessors=get,init
+  Timestamp: System.Int64? | nullability=nullable | accessors=get,init
+  Device: System.String | nullability=nullable | accessors=get,init
+  DeviceId: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReaderPush
+  Document: System.String | nullability=nullable | accessors=get,init
+  Progress: System.String | nullability=nullable | accessors=get,init
+  Percentage: System.Double? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.ReaderReceipt
+  Document: System.String | nullability=not-null | accessors=get,init
+  Timestamp: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.UserStateResponse
   UserId: System.Guid | nullability=not-null | accessors=get,init
@@ -11341,6 +11421,7 @@ MediaEngine.Contracts.Progress.MediaEngine.Contracts.Progress.UserStateResponse
   ProgressPct: System.Double | nullability=not-null | accessors=get,init
   LastAccessed: System.DateTime? | nullability=nullable | accessors=get,init
   ExtendedProperties: System.Collections.Generic.Dictionary<System.String, System.String> | nullability=not-null | accessors=get,init
+  ProgressConflictPending: System.Boolean | nullability=not-null | accessors=get,init
   Revision: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.ComicPageDto
@@ -11662,6 +11743,51 @@ MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.FieldOverrideDto
   Key: System.String | nullability=not-null | accessors=get,init
   Value: System.String | nullability=not-null | accessors=get,init
   ProviderId: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.HealthBatch
+  Changes: MediaEngine.Contracts.Review.HealthChange[] | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.HealthChange
+  EntityId: System.Guid | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=not-null | accessors=get,init
+  ClaimId: System.Guid | nullability=not-null | accessors=get,init
+  Revision: System.String | nullability=not-null | accessors=get,init
+  Replace: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.HealthEvidence
+  ClaimId: System.Guid | nullability=not-null | accessors=get,init
+  Source: System.String | nullability=not-null | accessors=get,init
+  Value: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.HealthField
+  EntityId: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  MediaType: System.String | nullability=not-null | accessors=get,init
+  Edition: System.String | nullability=nullable | accessors=get,init
+  Key: System.String | nullability=not-null | accessors=get,init
+  Current: System.String | nullability=nullable | accessors=get,init
+  Source: System.String | nullability=nullable | accessors=get,init
+  Protected: System.Boolean | nullability=not-null | accessors=get,init
+  Revision: System.String | nullability=not-null | accessors=get,init
+  Alternatives: MediaEngine.Contracts.Review.HealthEvidence[] | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.HealthReceipt
+  RepairId: System.Guid | nullability=not-null | accessors=get,init
+  EntityId: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=not-null | accessors=get,init
+  Before: System.String | nullability=nullable | accessors=get,init
+  After: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.HealthReview
+  Fields: MediaEngine.Contracts.Review.HealthField[] | nullability=not-null | accessors=get,init
+  More: System.Boolean | nullability=not-null | accessors=get,init
+  History: MediaEngine.Contracts.Review.HealthReceipt[] | nullability=not-null | accessors=get,init
+  Older: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.HealthUndo
+  RepairId: System.Guid | nullability=not-null | accessors=get,init
+  EntityId: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.MovieTvSuggestionDto
   TmdbTvId: System.String | nullability=not-null | accessors=get,init

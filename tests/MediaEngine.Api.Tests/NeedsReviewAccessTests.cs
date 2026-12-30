@@ -306,16 +306,29 @@ public sealed class NeedsReviewAccessTests : IDisposable
         app.MapReviewEndpoints();
 
         var routes = new Dictionary<string, AdministratorOrApplicationRequirement>(StringComparer.Ordinal);
+        var health = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "ReviewLibraryHealth", "ApplyLibraryRepairs", "UndoLibraryRepairs",
+        };
         foreach (var endpoint in ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>())
         {
             var name = endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName
                 ?? throw new InvalidOperationException($"Review route {endpoint.RoutePattern.RawText} has no name.");
             Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
             var policy = Assert.Single(endpoint.Metadata.OfType<AuthorizationPolicy>());
-            routes.Add(name, Assert.Single(policy.Requirements.OfType<AdministratorOrApplicationRequirement>()));
             Assert.Contains(policy.Requirements, requirement => requirement is DenyAnonymousAuthorizationRequirement);
+            if (health.Remove(name))
+            {
+                var administrator = Assert.Single(policy.Requirements.OfType<EffectiveAdministratorRequirement>());
+                Assert.True(administrator.HumanOnly);
+                Assert.True(administrator.SurfaceUnlock);
+                Assert.False(administrator.AllowHouseholdAdministrator);
+                continue;
+            }
+            routes.Add(name, Assert.Single(policy.Requirements.OfType<AdministratorOrApplicationRequirement>()));
         }
 
+        Assert.Empty(health);
         return routes;
     }
 

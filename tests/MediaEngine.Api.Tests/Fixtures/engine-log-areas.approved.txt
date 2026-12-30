@@ -2,7 +2,7 @@
 # A move changes the name; the area must stay the same unless the change is planned.
 # 'unresolved' names are type parameters or framework types, listed so nothing is skipped silently.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 446 logger names
+# 447 logger names
 AI	MediaEngine.AI.Features.CoverArtHashService
 AI	MediaEngine.AI.Features.DescriptionIntelligenceService
 AI	MediaEngine.AI.Features.MediaTypeAdvisor
@@ -172,6 +172,7 @@ Other	MediaEngine.Application.FileWrites.FileWriteQueue
 Other	MediaEngine.Application.FileWrites.FileWriteScheduler
 Other	MediaEngine.Application.FileWrites.MediaAssetFileWriter
 Other	MediaEngine.Application.FileWrites.OutsideChangeGuard
+Other	MediaEngine.Application.ItemCanonical.ItemCanonicalApplyService
 Other	MediaEngine.Application.Libraries.ClaimRescorer
 Other	MediaEngine.Application.Libraries.ExcludedFileService
 Other	MediaEngine.Application.Libraries.FolderFirstCheckHostedService

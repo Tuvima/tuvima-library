@@ -1,0 +1,56 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Web.Services.Integration
+@inject DashboardIdentityClient Identity
+@inject DashboardSessionAccessor Session
+@inject IStringLocalizer<SharedStrings> L
+
+<SettingsSectionPanel Title="@L["ReaderTransfer_Title"].Value" Description="@L["ReaderTransfer_Hint"].Value">
+    <AppTextField Label="@L["Shelf_Search"].Value" @bind-Value="_query" MaxLength="120" Disabled="_busy" />
+    <AppButton Label="@L["Shelf_Find"].Value" OnClick="@(() => LoadAsync(null))" Disabled="_busy" data-transfer-search />
+    @if (_failed)
+    {
+        <AppAlert Tone="AppUiTone.Warning">@L["ReaderTransfer_Failed"]</AppAlert>
+    }
+    @if (_page is { } page && _owner == Session.CurrentSnapshot())
+    {
+        @if (page.Items.Length == 0)
+        {
+            <p>@L["ReaderTransfer_Empty"]</p>
+        }
+        @foreach (var item in page.Items)
+        {
+            <AppButton @key="item.Asset" Label="@L["ReaderTransfer_Save", item.Title, item.Format.ToUpperInvariant()].Value"
+                       Href="@item.Address" UserAttributes="@item.Attributes" />
+        }
+        @if (page.After is { } after)
+        {
+            <AppButton Label="@L["Shelf_Next"].Value" Disabled="_busy" OnClick="@(() => LoadAsync(after))" />
+        }
+    }
+</SettingsSectionPanel>
+
+@code {
+    private DashboardSessionSnapshot? _owner;
+    private ReaderTransferPage? _page;
+    private bool _busy;
+    private bool _failed;
+    private string _query = "";
+    private string _search = "";
+
+    private async Task LoadAsync(Guid? after)
+    {
+        if (_busy || !Session.ActiveProfileId.HasValue) return;
+        var owner = Session.CurrentSnapshot();
+        _busy = true;
+        try
+        {
+            if (after is null) _search = _query?.Trim() ?? "";
+            var page = await Identity.ReaderTransfersAsync(_search, after);
+            if (owner != Session.CurrentSnapshot()) return;
+            _owner = owner;
+            _page = page;
+            _failed = page is null;
+        }
+        finally { _busy = false; }
+    }
+}

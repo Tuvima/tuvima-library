@@ -1,0 +1,151 @@
+#if DEBUG
+using System.IO.Compression;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Dapper;
+using MediaEngine.Api.DevSupport;
+using MediaEngine.Api.Http;
+using MediaEngine.Api.Security;
+using MediaEngine.Application.Reading;
+using MediaEngine.Contracts.Authentication;
+using MediaEngine.Domain.Authorization;
+using MediaEngine.Ingestion;
+using MediaEngine.Storage;
+
+namespace MediaEngine.Api.Tests;
+
+public sealed partial class AuthorizedDisplayProjectionReadServiceTests
+{
+    [Fact]
+    public async Task KoReader_UsesSparseBinarySamples()
+    {
+        using var file = new MemoryStream(Enumerable.Range(0, 7000).Select(n => (byte)(n % 251)).ToArray());
+        Assert.Equal("5b0d78ea442dac69d258c776cc8d0155", await KoReaderHttpHandler.DocumentAsync(file, default));
+    }
+
+    [Fact]
+    public void KoReader_RepeatedTextUsesExactSiblingAndOffsetInEachDirection()
+    {
+        using var file = new MemoryStream();
+        file.Write(EpubBuilder.Create("Twin", "Example", "0000000000000", 2026, "Example"));
+        file.Position = 0;
+        using (var archive = new ZipArchive(file, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            archive.GetEntry("OEBPS/chapter1.xhtml")!.Delete();
+            using var writer = new StreamWriter(archive.CreateEntry("OEBPS/chapter1.xhtml").Open());
+            writer.Write("""<html xmlns="http://www.w3.org/1999/xhtml"><head/><body><p>Twice</p><p>Twice</p></body></html>""");
+        }
+        const string second = "/body/DocFragment/body/p[2]/text().3";
+        var point = Assert.IsType<KoReaderEpubPoint>(KoReaderEpubPoint.Map(file, second, true));
+        Assert.Equal("epubcfi(/6/2!/4/4/1:3)", point.Cfi);
+        Assert.Equal(second, KoReaderEpubPoint.Map(file, point.Cfi, false)!.XPointer);
+        Assert.Null(KoReaderEpubPoint.Map(file, "/body/DocFragment/body/p/text().3", true));
+        Assert.Null(KoReaderEpubPoint.Map(file, "/body/DocFragment/body/p[2]/text().99", true));
+        Assert.Null(KoReaderEpubPoint.Map(file, "epubcfi(/6/2!/4/4,/1:3,/1:4)", false));
+    }
+
+    [Theory]
+    [InlineData(".epub", "/body/DocFragment/body/p[2]/text().3", "epubcfi(/6/2!/4/6/1:3)", "epubcfi(/6/2!/4/4/1:1)", "/body/DocFragment/body/p[1]/text().1")]
+    [InlineData(".pdf", "1", "1", "1", "1")]
+    [InlineData(".cbz", "2", "2", "1", "1")]
+    public async Task KoReader_OnlyThePairedDeviceCanSyncTheDeliveredVersion(
+        string extension, string external, string expected, string earlier, string pulled)
+    {
+        var devices = new ClientAuthorizationService(
+            new ClientAuthorizationRepository(_database), _accounts, _applications, new PermissionRegistry(), TimeProvider.System);
+        var account = Guid.NewGuid();
+        await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
+        var profile = ProfileOf(account);
+        var readOnly = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Catalog", account, profile, default));
+        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Reader", account, profile, default, koReaderProgress: true));
+        var key = ClientAuthorizationService.ReaderSyncKey(paired.Password);
+        Assert.Null(await devices.ValidateAccessTokenAsync("kosync:" + key));
+        Assert.Null(await devices.ValidateReaderPasswordAsync(key, default));
+        await using var host = await StartOpdsAsync(null, devices);
+        using var client = host.Client;
+        const string auth = "/read/kosync/users/auth";
+        const string progress = "/read/kosync/syncs/progress";
+        client.DefaultRequestHeaders.Authorization = null;
+        client.DefaultRequestHeaders.Add("x-auth-user", "tuvima");
+        client.DefaultRequestHeaders.Add("x-auth-key", ClientAuthorizationService.ReaderSyncKey(readOnly.Password));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(auth)).StatusCode);
+        client.DefaultRequestHeaders.Remove("x-auth-key");
+        client.DefaultRequestHeaders.Add("x-auth-key", key);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(auth)).StatusCode);
+
+        var bytes = extension switch
+        {
+            ".pdf" => DocumentFixtures.Pdf("Sample"),
+            ".cbz" => CbzBuilder.Create("Issue", pageCount: 2),
+            _ => EpubBuilder.Create("Example", "Writer", "0000000000000", 2026, "Sample"),
+        };
+        var asset = await AddPublicationAsync(host, Guid.NewGuid(), "Example", extension, bytes);
+        var path = Path.Combine(host.Files.FullName, asset.ToString("N") + extension);
+        var hash = (await new AssetHasher().ComputeAsync(path)).Hex;
+        using (var connection = _database.CreateConnection())
+        {
+            connection.Execute("UPDATE media_assets SET content_hash=@hash WHERE id=@asset", new { hash, asset });
+        }
+
+        var document = await KoReaderHttpHandler.DocumentAsync(new MemoryStream(bytes), default);
+        var get = progress + "/" + document;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(get)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", paired.Password);
+        Assert.Equal(bytes, await client.GetByteArrayAsync($"/read/{asset:D}/file{extension}"));
+        client.DefaultRequestHeaders.Authorization = null;
+        var deliveries = new ReaderDeliveryRepository(_database);
+        for (var i = 0; i < 100 && deliveries.Find(paired.DeviceId, profile, document) is null; i++)
+        {
+            await Task.Delay(20);
+        }
+        var delivery = Assert.IsType<ReaderDelivery>(deliveries.Find(paired.DeviceId, profile, document));
+        Assert.Null(deliveries.Find(Guid.NewGuid(), profile, document));
+
+        async Task<HttpStatusCode> PushAsync(string point)
+        {
+            var body = JsonSerializer.Serialize(new { document, progress = point, percentage = 0.8, device_id = "untrusted" });
+            using var response = await client.PutAsync(progress, new StringContent(body, Encoding.UTF8, "application/json"));
+            return response.StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, await PushAsync("99999"));
+        Assert.Equal(HttpStatusCode.OK, await PushAsync(external));
+        Assert.Equal(HttpStatusCode.OK, await PushAsync(external));
+        var states = new UserStateRepository(_database);
+        var saved = (await states.GetAsync(profile, asset))!;
+        Assert.Equal(1, saved.Revision);
+        var locator = extension == ".epub" ? "cfi" : "page";
+        Assert.Equal(expected, saved.ExtendedProperties[locator]);
+        Assert.Equal(external, saved.ExtendedProperties["koreader_position"]);
+        Assert.Equal(80, saved.ProgressPct);
+        saved.ExtendedProperties = new() { [locator] = earlier };
+        saved.ProgressPct = 20;
+        await states.SaveAsync(saved);
+        Assert.Equal(HttpStatusCode.OK, await PushAsync(external));
+        using var answer = JsonDocument.Parse(await client.GetStringAsync(get));
+        Assert.Equal(pulled, answer.RootElement.GetProperty("progress").GetString());
+        Assert.Equal(0.2, answer.RootElement.GetProperty("percentage").GetDouble());
+
+        if (extension == ".epub")
+        {
+            Assert.Equal(HttpStatusCode.OK, await PushAsync("/body/DocFragment/body/p[1]/text().2"));
+            var pending = Assert.Single(await states.GetPendingAsync(profile));
+            Assert.True(await states.ResolveAsync(profile, asset, pending.Id, saved.Revision, true));
+            Assert.Equal(HttpStatusCode.OK, await PushAsync(external));
+            Assert.Empty(await states.GetPendingAsync(profile));
+            Assert.Equal(expected, (await states.GetAsync(profile, asset))!.ExtendedProperties[locator]);
+        }
+
+        await File.AppendAllTextAsync(path, "changed edition");
+        Assert.Equal(HttpStatusCode.Conflict, (await client.GetAsync(get)).StatusCode);
+        await File.WriteAllBytesAsync(path, bytes);
+        await deliveries.RecordAsync(delivery with { FullHash = "different" }, default);
+        Assert.Null(deliveries.Find(paired.DeviceId, profile, document));
+        Assert.Equal(HttpStatusCode.NotFound, await PushAsync(external));
+        Assert.True(await devices.RevokeDeviceAsync(paired.DeviceId, profile));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(get)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, await PushAsync(external));
+    }
+}
+#endif

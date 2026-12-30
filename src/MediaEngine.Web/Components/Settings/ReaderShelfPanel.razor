@@ -1,0 +1,141 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Authentication
+@using MediaEngine.Web.Services.Integration
+@implements IDisposable
+@inject DashboardIdentityClient Identity
+@inject DashboardSessionAccessor Session
+@inject NavigationManager Nav
+@inject IStringLocalizer<SharedStrings> L
+
+<section class="reader-shelf">
+    <AppButton Label="@L["Shelf_Open", Device.DeviceName].Value" OnClick="@(() => LoadAsync(0))" Disabled="_busy" data-shelf-open />
+    @if (_failed)
+    {
+        <AppAlert Tone="AppUiTone.Warning">@L["Shelf_Failed"]</AppAlert>
+    }
+    @if (_shelf is { } shelf && _owner is { } owner && Current(owner))
+    {
+        <h4>@L["Shelf_Ready", shelf.Ready]</h4>
+        <p>@L["Shelf_About"]</p>
+        <AppTextField Label="@L["Shelf_Address"].Value" ReadOnly="true"
+                      Value="@Nav.ToAbsoluteUri("reader-catalog/opds?shelf=selected").AbsoluteUri" />
+        <p>@L[shelf.ProgressExchange ? "Shelf_Ko" : "Shelf_Catalog"]</p>
+        @if (shelf.EnrichedEpub)
+        {
+            <p>@L["Shelf_Copies"]</p>
+        }
+        <p>@L["Shelf_LastCatalog", When(shelf.LastCatalog)]</p>
+        @if (shelf.ProgressExchange)
+        {
+            <p>@L["Shelf_LastProgress", When(shelf.LastProgress)]</p>
+        }
+        <AppCheckbox Label="@L["Shelf_NextVolume"].Value" Disabled="_busy" Value="shelf.AutomaticNext"
+                     ValueChanged="@((bool selected) => ChangeAsync(new(null, null, selected)))" />
+        @if (shelf.Collections.Length > 0)
+        {
+            <h4>@L["Shelf_Collections"]</h4>
+            @foreach (var list in shelf.Collections)
+            {
+                <AppCheckbox @key="list.Id" Label="@list.Name" Disabled="_busy" Value="list.Selected"
+                             ValueChanged="@((bool selected) => ChangeAsync(new(null, list.Id, selected)))" />
+            }
+        }
+        <h4>@L["Shelf_Titles"]</h4>
+        <div class="reader-shelf__row">
+            <AppTextField Label="@L["Shelf_Search"].Value" @bind-Value="_query" MaxLength="120" Disabled="_busy" />
+            <AppButton Label="@L["Shelf_Find"].Value" OnClick="@(() => LoadAsync(0))" Disabled="_busy" />
+        </div>
+        @if (shelf.Items.Length == 0)
+        {
+            <p>@L["Shelf_Empty"]</p>
+        }
+        @foreach (var book in shelf.Items)
+        {
+            <div @key="book.Id" class="reader-shelf__row">
+                <span>@book.Title @book.Author
+                    @if (book.OnShelf && !book.Selected)
+                    {
+                        <small>@L["Shelf_Included"]</small>
+                    }
+                </span>
+                <AppButton Label="@L[book.Selected ? "Shelf_Remove" : "Shelf_Add"].Value" Disabled="_busy"
+                           OnClick="@(() => ChangeAsync(new(book.Id, null, !book.Selected)))" data-shelf-add />
+            </div>
+        }
+        <div class="reader-shelf__row">
+            @if (_page > 0)
+            {
+                <AppButton Label="@L["Shelf_Previous"].Value" Disabled="_busy" OnClick="@(() => LoadAsync(_page - 1))" />
+            }
+            @if (shelf.More)
+            {
+                <AppButton Label="@L["Shelf_Next"].Value" Disabled="_busy" OnClick="@(() => LoadAsync(_page + 1))" />
+            }
+            <AppButton Label="@L["Common_Done"].Value" Disabled="_busy" OnClick="Clear" />
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ManagedClientDeviceDto Device { get; set; } = default!;
+    private DashboardSessionSnapshot? _owner;
+    private ReaderShelf? _shelf;
+    private string _query = "";
+    private bool _failed;
+    private bool _busy;
+    private int _page;
+
+    protected override void OnInitialized() => Session.OnAuthorityChanged += AuthorityChanged;
+
+    private string When(DateTimeOffset? value) => value?.ToString("u") ?? L["Shelf_Never"].Value;
+
+    private Task ChangeAsync(ReaderShelfChange change) => LoadAsync(0, change);
+
+    private async Task LoadAsync(int page, ReaderShelfChange? change = null)
+    {
+        if (_busy || change is not null && (_owner is null || !Current(_owner))) return;
+        var owner = Session.CurrentSnapshot();
+        if (owner.AccountId != Device.AccountId || owner.ActiveProfileId != Device.ProfileId) return;
+        _owner = owner;
+        _busy = true;
+        try
+        {
+            var saved = change is null || (await Identity.ChangeReaderShelfAsync(Device.Id, change)).Succeeded;
+            if (!Current(owner)) return;
+            var shelf = await Identity.ReaderShelfAsync(Device.Id, _query ?? "", page);
+            if (Current(owner))
+            {
+                _page = page;
+                _shelf = shelf;
+                _failed = !saved || shelf is null;
+            }
+        }
+        finally { _busy = false; }
+    }
+
+    private bool Current(DashboardSessionSnapshot owner) =>
+        ReferenceEquals(_owner, owner) && owner == Session.CurrentSnapshot();
+
+    private void Clear()
+    {
+        _owner = null;
+        _shelf = null;
+        _failed = false;
+        _query = "";
+    }
+
+    private void AuthorityChanged() => _ = InvokeAsync(() =>
+    {
+        if (_owner is not null && !Current(_owner))
+        {
+            Clear();
+            StateHasChanged();
+        }
+    });
+
+    public void Dispose()
+    {
+        Session.OnAuthorityChanged -= AuthorityChanged;
+        Clear();
+    }
+}

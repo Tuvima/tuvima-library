@@ -71,6 +71,16 @@ public static class ClientApiEdgeEndpoints
                 ProxyReaderAsync(context, clients, $"/read/{assetId:D}/file.{format}", ct, format))
             .AllowAnonymous();
 
+        app.MapGet("/reader-catalog/kosync/users/auth", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/users/auth", ct)).AllowAnonymous();
+
+        app.MapGet("/reader-catalog/kosync/syncs/progress/{document}", (string document, HttpContext context,
+            IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/syncs/progress/" + document, ct, document)).AllowAnonymous();
+
+        app.MapPut("/reader-catalog/kosync/syncs/progress", (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+            ProxyKoSyncAsync(context, clients, "/read/kosync/syncs/progress", ct)).AllowAnonymous();
+
         app.MapGet("/pair", async (
             string? user_code,
             HttpContext context,
@@ -371,6 +381,43 @@ public static class ClientApiEdgeEndpoints
 
         token = value.Parameter;
         return true;
+    }
+
+    private static async Task ProxyKoSyncAsync(HttpContext context, IHttpClientFactory clients,
+        string path, CancellationToken ct, string? document = null)
+    {
+        context.Response.Headers.CacheControl = "private, no-store";
+        var key = context.Request.Headers["x-auth-key"].ToString();
+        if (!context.Request.IsHttps || context.Request.Headers["x-auth-user"].ToString() != "tuvima" ||
+            key.Length != 32 || !key.All(Uri.IsHexDigit) ||
+            (document is not null && (document.Length != 32 || !document.All(Uri.IsHexDigit))))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), path);
+        request.Headers.Add("x-auth-user", "tuvima");
+        request.Headers.Add("x-auth-key", key);
+        request.Headers.TryAddWithoutValidation(ClientIngressValues.ValidateHeader, context.ClientIngress());
+        if (HttpMethods.IsPut(context.Request.Method))
+        {
+            if (context.Request.ContentLength is not { } size || size is <= 0 or > 16384)
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+
+            var bytes = new byte[(int)size];
+            await context.Request.Body.ReadExactlyAsync(bytes, ct);
+            request.Content = new ByteArrayContent(bytes);
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        }
+
+        using var response = await clients.CreateClient("ClientApiProxy").SendAsync(request, ct);
+        context.Response.StatusCode = (int)response.StatusCode;
+        context.Response.ContentType = "application/json";
+        await response.Content.CopyToAsync(context.Response.Body, ct);
     }
 
     private static async Task ProxyReaderAsync(

@@ -14,6 +14,10 @@ namespace MediaEngine.Web.Services.Editing;
 /// </summary>
 public static class EditorFieldLocks
 {
+    // Review can select provider evidence only. A manual field is changed in Details.
+    public static bool CanRepair(MediaEngine.Contracts.Review.HealthField field) =>
+        !field.Protected && !IsOwnField(field.Key);
+
     private static readonly HashSet<string> OwnKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "custom_tags", "sort_title", "sort_name", "explicit",

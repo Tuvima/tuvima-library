@@ -16,6 +16,7 @@ using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Contracts;
+using MediaEngine.Storage.Reading;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -209,6 +210,94 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var renewed = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Renewed", account, profile, default));
         client.DefaultRequestHeaders.Authorization = Basic("tuvima", renewed.Password);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(file)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReaderShelf_CombinesCurrentSelectionsAndRechecksTheProfileForEachRequest()
+    {
+        var devices = new ClientAuthorizationService(
+            new ClientAuthorizationRepository(_database), _accounts, _applications, new PermissionRegistry(), TimeProvider.System);
+        var account = Guid.NewGuid();
+        await CreateHumanAsync(account, EveryFeature, new HashSet<Guid>());
+        var profile = ProfileOf(account);
+        var paired = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Desk", account, profile, default));
+        var travel = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Travel", account, profile, default));
+        var shelves = new ReaderShelfRepository(_database);
+        var owner = new ReaderShelfOwner(paired.DeviceId, account, profile);
+        var now = DateTimeOffset.UtcNow;
+        var initial = Assert.IsType<ReaderPreferences>(shelves.Read(owner, now));
+        Assert.False(initial.Progress);
+        Assert.False(initial.Next);
+        Assert.Null(initial.CatalogAt);
+        Assert.Null(shelves.Read(owner with { Profile = Guid.NewGuid() }, now));
+        Assert.False(await shelves.SetAsync(owner with { Account = Guid.NewGuid() }, new(null, null, true), null, now, default));
+
+        await using var host = await StartOpdsAsync(null, devices);
+        using var client = host.Client;
+        var library = Guid.NewGuid();
+        var a = await AddPublicationAsync(host, library, "First");
+        var b = await AddPublicationAsync(host, library, "Second");
+        await AddPublicationAsync(host, library, "Outside");
+        var collection = Guid.NewGuid();
+        using var conn = _database.CreateConnection();
+        conn.Execute("""
+            INSERT INTO collections(id,display_name,collection_type,membership_mode,resolution)
+            VALUES(@collection,'Favorites','Custom','Manual','materialized');
+            INSERT INTO collection_items(id,collection_id,work_id)
+            SELECT randomblob(16),@collection,e.work_id FROM media_assets a JOIN editions e ON e.id=a.edition_id
+            WHERE a.id IN (@a,@b);
+            """, new { collection, a, b });
+        var hash = conn.ExecuteScalar<string>("SELECT content_hash FROM media_assets WHERE id=@a", new { a });
+        Assert.False(await shelves.SetAsync(owner, new(a, null, true), "stale", now, default));
+        Assert.True(await shelves.SetAsync(owner, new(a, null, true), hash, now, default));
+        Assert.True(await shelves.SetAsync(owner, new(a, null, true), hash, now, default));
+        Assert.True(await shelves.SetAsync(owner, new(null, collection, true), null, now, default));
+        Assert.Contains(collection, shelves.Read(owner, now)!.Collections);
+        Assert.Equal(2, shelves.Memberships([collection], default)[collection].Count);
+        var definition = Assert.Single(await new CollectionRepository(_database).GetMembershipDefinitionsAsync(),
+            item => item.Id == collection);
+        Assert.True(definition.IsEnabled);
+        Assert.Equal("Custom", definition.CollectionType.ToString());
+        Assert.Equal("Manual", definition.MembershipMode.ToString());
+        Assert.Equal("Materialized", definition.Resolution.ToString());
+        var url = new Uri(client.BaseAddress!, "/read/opds?shelf=selected");
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", travel.Password);
+        Assert.Empty((await BrowseAsync(client, url)).Elements(Atom + "entry"));
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", paired.Password);
+        var feed = await BrowseAsync(client, url);
+        Assert.Equal(2, feed.Elements(Atom + "entry").Count());
+        Assert.Equal("opds?shelf=selected&q={searchTerms}", LinkTo(feed, "search"));
+        Assert.NotNull(shelves.Read(owner, now)!.CatalogAt);
+        Assert.Null(shelves.Read(owner, now)!.ProgressAt);
+        Assert.Equal(3, (await BrowseAsync(client, new Uri(client.BaseAddress!, "/read/opds"))).Elements(Atom + "entry").Count());
+        conn.Execute("UPDATE collections SET is_enabled=0 WHERE id=@collection", new { collection });
+        var remaining = Assert.Single((await BrowseAsync(client, url)).Elements(Atom + "entry"));
+        Assert.Equal("First", remaining.Element(Atom + "title")!.Value);
+        Assert.True(await devices.RevokeDeviceAsync(paired.DeviceId, profile));
+        Assert.Null(shelves.Read(owner, now));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(url)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", travel.Password);
+        Assert.Empty((await BrowseAsync(client, url)).Elements(Atom + "entry"));
+        await HideLibraryFromAsync(account, library);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public void ReaderShelf_NumberedRunSkipsExtrasAndDoesNotGuessBetweenTiedVolumes()
+    {
+        var first = new ReaderNextIssueMember { WorkId = Guid.NewGuid(), WorkOrdinalSort = 1 };
+        var next = new ReaderNextIssueMember { WorkId = Guid.NewGuid(), WorkOrdinalSort = 3 };
+        var extra = new ReaderNextIssueMember
+        {
+            WorkId = Guid.NewGuid(),
+            WorkOrdinalSort = 2,
+            MembershipScope = MediaEngine.Domain.Constants.SeriesMembershipScopeNames.Supplementary,
+        };
+        var tied = new ReaderNextIssueMember { WorkId = Guid.NewGuid(), WorkOrdinalSort = 3 };
+        Assert.Null(ReaderShelfAccess.NextOwned([first, next], _ => false));
+        Assert.Equal(next.WorkId, ReaderShelfAccess.NextOwned([next, first, extra], id => id == first.WorkId));
+        Assert.Null(ReaderShelfAccess.NextOwned([first, next, tied], id => id == first.WorkId));
+        Assert.Null(ReaderShelfAccess.NextOwned([first, next], _ => true));
     }
 
     [Fact]
@@ -445,11 +534,23 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         services.AddScoped<IDisplayProjectionReadService, AuthorizedDisplayProjectionReadService>();
         services.AddScoped<IViewerAccessService, ViewerAccessService>();
         services.AddSingleton<IMediaAssetRepository, MediaAssetRepository>();
+        services.AddSingleton<ICollectionRepository, CollectionRepository>();
+        services.AddSingleton<IProfileRepository, ProfileRepository>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ReaderDeliveryRepository>();
+        services.AddSingleton<ReaderShelfRepository>();
+        services.AddSingleton<ICanonicalValueRepository, CanonicalValueRepository>();
+        services.AddSingleton<MediaEditorEditionArtworkRepository>();
+        services.AddHttpClient();
+        services.AddSingleton(new MediaEngine.Domain.Services.AssetPathService(Path.GetDirectoryName(_databasePath)!));
+        services.AddSingleton<MediaEngine.Application.Artwork.ArtworkAssetService>();
+        services.AddScoped<ReaderShelfAccess>();
+        services.AddSingleton<IUserStateStore, UserStateRepository>();
         // Other /read handlers are mapped but must not be called.
         services.AddSingleton<IEpubContentService>(_ => throw new InvalidOperationException());
         services.AddSingleton<IReaderTitleService>(_ => throw new InvalidOperationException());
         services.AddSingleton<IReaderNextIssueService>(_ => throw new InvalidOperationException());
-        services.AddSingleton<IComicPageService>(_ => throw new InvalidOperationException());
+        services.AddSingleton<IComicPageService>(_ => new ComicPageService(() => new()));
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();

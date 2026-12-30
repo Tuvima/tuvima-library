@@ -11,6 +11,33 @@ public static class EngineProxyEndpoints
 {
     public static WebApplication MapEngineProxyRoutes(this WebApplication app)
     {
+        app.MapGet("/engine-reader-copy/{assetId:guid}/file.{format}", async (
+            Guid assetId, string format, HttpContext ctx, IHttpClientFactory factory, CancellationToken ct) =>
+        {
+            ctx.Response.Headers.CacheControl = "private, no-store";
+            if (format is not ("epub" or "pdf"))
+            {
+                return Results.NotFound();
+            }
+            // The Engine checks the viewer and the actual extension again. Never accept an OPDS URL
+            // or credentials from the browser, or render a publication in the Dashboard's origin.
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{EngineBookProxyPath.ToEnginePath(assetId)}.{format}");
+            using var response = await factory.CreateClient("EngineApi").SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            var type = format == "epub" ? "application/epub+zip" : "application/pdf";
+            if (response.StatusCode != System.Net.HttpStatusCode.OK || response.Content.Headers.ContentType?.MediaType != type)
+            {
+                return Results.NotFound();
+            }
+
+            ctx.Response.Headers.ContentDisposition = "attachment";
+            ctx.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            ctx.Response.ContentType = type;
+            ctx.Response.ContentLength = response.Content.Headers.ContentLength;
+            await response.Content.CopyToAsync(ctx.Response.Body, ct);
+            return Results.Empty;
+        }).WithName("DownloadReaderCopy").RequireAuthorization();
+
         app.MapMethods("/engine-stream/{assetId:guid}", [HttpMethods.Get, HttpMethods.Head], ProxyEngineStreamAsync)
             .WithName("ProxyEngineMediaStream")
             .WithSummary("Proxies Engine media bytes through the Dashboard origin for browser media playback.")

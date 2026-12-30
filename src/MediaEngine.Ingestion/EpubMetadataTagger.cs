@@ -36,7 +36,7 @@ namespace MediaEngine.Ingestion;
 ///
 /// Spec: Phase 7 – Extension Points § Metadata Taggers § EpubMetadataTagger.
 /// </summary>
-public sealed class EpubMetadataTagger : BackedUpMetadataTagger, IMetadataTagger
+public sealed partial class EpubMetadataTagger : BackedUpMetadataTagger, IMetadataTagger
 {
     /// <summary>
     /// Bumped manually whenever this tagger gains a new write or changes the

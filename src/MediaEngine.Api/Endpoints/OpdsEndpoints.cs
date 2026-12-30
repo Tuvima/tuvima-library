@@ -21,6 +21,7 @@ internal static class OpdsEndpoints
 
     public static void MapOpdsEndpoints(this IEndpointRouteBuilder app)
     {
+        app.MapKoReaderEndpoints();
         app.MapMethods(Root, [HttpMethods.Get, HttpMethods.Head], BrowseAsync)
             .WithMetadata(new ReaderPasswordEndpoint())
             .WithTags("Reader")
@@ -44,7 +45,8 @@ internal static class OpdsEndpoints
                 return ApiErrors.NotFound("Catalogue unavailable.");
             }
 
-            return await ReadEndpoints.ServeFileAsync(assetId, context, assets, ct);
+            return await ReaderCopyDelivery.TryServeAsync(context, row, assets, ct)
+                ?? await ReadEndpoints.ServeFileAsync(assetId, context, assets, ct);
         })
         .WithTags("Reader")
         .WithName("GetOpdsPublication")
@@ -55,12 +57,15 @@ internal static class OpdsEndpoints
         .RequireRateLimiting("reader_files");
     }
 
-    private static (Guid After, string Search)? ParseQuery(IQueryCollection query)
+    private static (Guid After, string Search, bool Selected)? ParseQuery(IQueryCollection query)
     {
         var after = Guid.Empty;
         var search = query["q"].ToString().Trim();
+        var selected = query.ContainsKey("shelf");
         if (query.Keys.Any(key => !key.Equals("q", StringComparison.OrdinalIgnoreCase)
+            && !key.Equals("shelf", StringComparison.OrdinalIgnoreCase)
             && !key.Equals("after", StringComparison.OrdinalIgnoreCase))
+            || selected && (query["shelf"].Count != 1 || query["shelf"] != "selected")
             || query["q"].Count > 1 || search.Length > 120 || search.Any(char.IsControl)
             || (query.TryGetValue("after", out var cursor) && (cursor.Count != 1
                 || !Guid.TryParseExact(cursor[0], "D", out after) || after == Guid.Empty)))
@@ -68,7 +73,7 @@ internal static class OpdsEndpoints
             return null;
         }
 
-        return (after, search);
+        return (after, search, selected);
     }
 
     private static async Task<IResult> BrowseAsync(
@@ -88,26 +93,42 @@ internal static class OpdsEndpoints
         {
             return ApiErrors.BadRequest("Invalid catalogue search or cursor.");
         }
-        var (after, search) = parsed;
+        var (after, search, selected) = parsed;
 
         // ASP.NET also matches /read/opds/. Resolve links against the /read/ directory in either case.
         var prefix = context.Request.Path.Value!.EndsWith('/') ? "../" : "";
         string Page(Guid cursor)
         {
-            var url = prefix + "opds";
+            var url = prefix + (selected ? "opds?shelf=selected" : "opds");
             if (search.Length > 0)
             {
-                url += "?q=" + Uri.EscapeDataString(search);
+                url += (selected ? "&q=" : "?q=") + Uri.EscapeDataString(search);
             }
 
-            return cursor == Guid.Empty ? url : url + (search.Length > 0 ? "&" : "?") + $"after={cursor:D}";
+            return cursor == Guid.Empty ? url : url + (selected || search.Length > 0 ? "&" : "?") + $"after={cursor:D}";
         }
 
         var reader = context.User.HasClaim(TuvimaClaimTypes.AuthenticationMethod, "opds");
+        HashSet<Guid>? shelf = null;
+        if (selected)
+        {
+            if (!reader)
+            {
+                return ApiErrors.NotFound("Reader shelf unavailable.");
+            }
+
+            shelf = await context.RequestServices.GetRequiredService<ReaderShelfAccess>().SelectedAsync(authority, ct);
+            if (shelf is null)
+            {
+                return ApiErrors.NotFound("Reader shelf unavailable.");
+            }
+        }
         // One primary file per visible work. The shared list excludes the Vault even for unlocked sessions.
         // A cursor is just an ordering key, never a lookup of an asset supplied by the caller.
         var candidates = (await viewer.GetVisibleWorksAsync(ct))
             .Where(row => DisplayMediaRules.IsReadKind(row.MediaType) && row.AssetId.CompareTo(after) > 0)
+            .Where(row => shelf is null || shelf.Contains(row.AssetId))
+            .DistinctBy(row => row.AssetId)
             .Where(row => search.Length == 0 || row.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
                 || row.Author?.Contains(search, StringComparison.OrdinalIgnoreCase) == true)
             .OrderBy(row => row.AssetId);
@@ -161,17 +182,23 @@ internal static class OpdsEndpoints
 
         // Relative links keep the reader on the same origin and preserve a reverse proxy's path prefix.
         // Keep one opaque Atom feed ID across pages, distinct for each profile on a shared reader.
-        var feedId = Hashing.DeterministicGuid($"opds:{authority.ActiveProfileId:D}");
+        var feedId = Hashing.DeterministicGuid(selected
+            ? $"opds:{authority.ActiveProfileId:D}:shelf:{authority.DeviceId:D}" : $"opds:{authority.ActiveProfileId:D}");
         var feed = new XElement(Atom + "feed",
             new XElement(Atom + "id", $"urn:uuid:{feedId:D}"),
-            new XElement(Atom + "title", "Library"),
+            new XElement(Atom + "title", selected ? "Reader shelf" : "Library"),
             new XElement(Atom + "updated", DateTime.UtcNow),
             Author("Library"),
-            Link("start", prefix + "opds"),
-            Link("search", prefix + "opds?q={searchTerms}", "application/atom+xml"),
+            Link("start", prefix + (selected ? "opds?shelf=selected" : "opds")),
+            Link("search", prefix + (selected ? "opds?shelf=selected&q={searchTerms}" : "opds?q={searchTerms}"), "application/atom+xml"),
             Link("self", Page(after)),
             more ? Link("next", Page(last)) : null,
             entries);
+        if (reader && HttpMethods.IsGet(context.Request.Method) &&
+            authority.DeviceId is { } device && authority.ActiveProfileId is { } profile)
+        {
+            await context.RequestServices.GetRequiredService<ReaderShelfAccess>().MarkCatalogAsync(device, profile, ct);
+        }
         return Results.Text(feed.ToString(SaveOptions.DisableFormatting), FeedType, Encoding.UTF8);
     }
 

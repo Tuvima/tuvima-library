@@ -4,7 +4,7 @@
 
 An authorized client can browse the current profile's shared books and comics, follow the next page and download a file. Downloading leaves reading progress unchanged. Revoking access stops later requests. A reader may still keep a copy it already saved.
 
-Library offers an acquisition feed using [OPDS Catalog 1.2](https://specs.opds.io/opds-1.2) in Atom XML. Physical client qualification remains pending. There is no progress grant, automatic collection delivery or native Kobo integration in this contract.
+Library offers an acquisition feed using [OPDS Catalog 1.2](https://specs.opds.io/opds-1.2) in Atom XML. The ordinary grant covers search and downloads. KOReader progress exchange is a separate opt-in at pairing. Physical client qualification remains pending.
 
 ## Requests
 
@@ -14,6 +14,25 @@ Library offers an acquisition feed using [OPDS Catalog 1.2](https://specs.opds.i
 4. Follow the relative `search` template with a URL-encoded title or author substring in `q` (maximum 120 characters). Follow the returned `next` link for each page, including the search and GUID `after` cursor. A cursor conveys no access. Use an acquisition link on the same origin. The catalog and files accept GET and HEAD. File GETs support ranges and revalidate access. Reader-password links include a verified format extension. Existing bearers keep the extensionless file path.
 
 The feed is private and marked no-store. Discard in-memory lists on sign-out or profile change. All catalog and file calls use the reader file rate limit.
+
+## Reader shelf
+
+Under Devices, open the paired reader for the active account and profile. Add individual publications, include a hand-picked collection or turn on the next numbered volume. Add `/reader-catalog/opds?shelf=selected` on the reader with its existing credentials. Refresh the shelf to see the current choices and tap a book to download it. The full catalog stays available. Removing a title from the shelf cannot remove a downloaded copy.
+
+- The interactive Dashboard reads and changes `/api/v1/pairing/reader/{deviceId}/shelf`. A POST sets one manual file, one collection or the automatic-next switch. The shelf address never contains a device ID or credential.
+- An individual selection tracks the file version. A replacement requires a new selection. Enabled, accessible curated collections contribute their currently visible titles. Overlapping sources show one entry per file.
+- Automatic next starts off. A saved completion at 100% for the current file with no open conflict can select the next owned, readable, numbered title in the same series and media type. Use the existing series ordering. Skip inaccessible and supplementary titles and leave ambiguous positions out.
+- The catalog timestamp records a GET handled by Library. The progress timestamp records a KOReader exchange with a supported position. Neither confirms that a reader downloaded a file or accepted a position.
+
+## Other clients and file transfer
+
+| Client | Available path | Qualification still needed |
+|---|---|---|
+| Readest | Try HTTPS OPDS with Basic authentication and the reader credential. [Readest's Basic authentication discussion](https://github.com/readest/readest/issues/4498) describes another server. | Record client version and platform, full and selected catalog, relative links, search, paging, actual downloads and revocation. No progress exchange claimed. |
+| Native Kobo | Save a compatible unprotected EPUB or PDF under Devices and follow [Kobo's USB instructions](https://help.kobo.com/hc/en-us/articles/360024775093-Add-non-protected-PDF-and-ePub-files-to-your-Kobo-eReader-using-your-computer). | Verify device and firmware. Native sync, collection reconciliation, notes and highlights require separate client evidence. |
+| Kindle and email readers | Save the original EPUB or PDF locally and use a personal delivery service if permitted. [Kindle sender approvals](https://digprjsurvey.amazon.com/csad/help/node/GX9XLEVV8G4DB28H) belong to the recipient's service. | Automated sending, supported conversions and receipt tracking are unqualified. Library's notification channel has no document-attachment workflow. |
+
+For local transfer the signed-in Dashboard searches Library's own authorized catalog. Only a validated asset ID and a supported format are used to build the download path. The Engine checks the active viewer, Vault exclusions and extension at download. No external address, SMTP message, stored reader password or new sync grant is involved.
 
 ## Selection and limits
 
@@ -34,6 +53,26 @@ The tests host the catalog and file routes on ephemeral loopback ports with temp
 
 The earlier stock browser limitation is recorded below. The new adapter has loopback tests for sign-in, search, file checks, restrictions, range delivery and revocation. Native authenticated browsing and downloading still need an end-to-end test before recommending a device.
 
+## Optional KOReader progress
+
+The default pairing remains read-only. With explicit permission, `koreader_progress: true` adds `progress.read` and `progress.write` for that device. In KOReader, set the custom progress server to the displayed HTTPS address ending in `/reader-catalog/kosync`. Select binary document matching, sign in with the reader credentials, and download the complete file through this pairing. No registration, annotation or filename-based lookup is available.
+
+The [KOReader service definition](https://github.com/koreader/koreader/blob/master/plugins/kosync.koplugin/api.json) and [client](https://github.com/koreader/koreader/blob/master/plugins/kosync.koplugin/KOSyncClient.lua) define three supported actions. The Dashboard forwards the reader headers and bounded JSON only to matching Engine paths under `/read/kosync`. Treat the key as a password. The server stores only its domain-separated hash. Revocation invalidates both the catalog and progress login.
+
+| Request | Behavior |
+|---|---|
+| GET `/users/auth` | Validate the optional pairing. |
+| PUT `/syncs/progress` | Supply document checksum, exact position and fraction from 0 to 1. Ignore device identity from the body. A successful response can include a position held for review in Devices. |
+| GET `/syncs/progress/{document}` | Return the current Library position and fraction. An empty record omits the fraction. A pull does not prove the reader accepted a jump. |
+
+The [sparse checksum](https://github.com/koreader/koreader/blob/master/frontend/util.lua) indexes completed full-file downloads by profile and pairing. A partial transfer alone cannot establish delivery. Verify the ingestion fingerprint at delivery and full SHA-256 on every exchange. Return 404 for inaccessible, ambiguous or unknown deliveries, 409 for a changed file and 422 for an unsupported locator. A modified copy on the reader that keeps the same sparse checksum cannot be detected remotely. Use unmodified copies.
+
+- EPUB supports simple text offsets under block elements in linear XHTML documents. Translate the [reader's XPointer](https://github.com/koreader/crengine/blob/master/crengine/src/lvtinydom.cpp) and Library CFI using the spine and sibling indices. Decline ranges, ambiguous siblings, complex text runs and normalized offsets. Never fall back to percentages.
+- PDF positions are one-based and bounded by the parsed page count. CBZ requires sequential, equally padded JPEG or PNG page names in archive order, optionally with a common `page_` prefix and ComicInfo.xml. Confirm the page count with the Library comic reader.
+- The [stock plugin](https://github.com/koreader/koreader/blob/master/plugins/kosync.koplugin/main.lua) sends no revision or event time. Use receipt time for history, ignore a repeated last point and base changes on the last confirmed push. Independent changes remain available for review. The stock client may skip a jump when the percentages match.
+
+**Physical verification remains pending separately for EPUB, PDF and CBZ.** Record the KOReader version, device, firmware, format, requested passage or page and observed result in both directions. Test repeated text, a different edition, offline divergence, reconnect, revocation and retry. Loopback evidence alone cannot qualify a device.
+
 ## Reader acceptance record
 
 Baseline at `17d5c03df`, before adding a reader-specific grant. The prior Linux SDL observation used KOReader v2026.07.1. It did not use a physical device.
@@ -45,5 +84,7 @@ Baseline at `17d5c03df`, before adding a reader-specific grant. The prior Linux 
 | Search by title or author | No interface | Unavailable | Pending |
 | Acquire primary EPUB and resume a byte range | Loopback fixtures | Blocked on sign-in | Pending |
 | Revoke one pairing and retry the saved link | Loopback fixtures | Blocked on sign-in | Pending |
+
+After pairing and progress changes, local automated OPDS and KOReader tests exercise reader credentials, search, acquisition, range requests, revocation and reading position exchange. Physical sign-in, interrupted downloads, exact resume after a device restart and the return trip to Library still need a client run. A successful server test alone does not qualify firmware.
 
 For each new client run, record application version, platform and firmware, file format, sign-in, query, acquisition, range handling and the result after revocation. Use disposable generated publications. Do not retain credentials, real profile identifiers, file paths or private titles.

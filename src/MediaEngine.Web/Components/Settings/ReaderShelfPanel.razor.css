@@ -1,0 +1,5 @@
+.reader-shelf { display: grid; gap: var(--tl-space-2); padding-block: var(--tl-space-3); min-width: 0; overflow-wrap: anywhere; }
+.reader-shelf__row { display: flex; align-items: center; justify-content: space-between; gap: var(--tl-space-2); flex-wrap: wrap; }
+.reader-shelf__row span { flex: 1 1 60%; }
+.reader-shelf__row small { display: block; color: var(--tl-text-secondary); }
+.reader-shelf p, .reader-shelf h4 { margin: 0; }

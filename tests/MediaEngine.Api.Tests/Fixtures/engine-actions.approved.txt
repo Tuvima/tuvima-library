@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1282 actions
+# 1292 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -189,6 +189,7 @@ GET	/api/v1/music/radio/settings	policy authenticated_user + policy authenticate
 GET	/api/v1/music/songs/{workId:guid}/cue	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/music/songs/{workId:guid}/similar	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/nsfw/status	policy human_self_service	-
+GET	/api/v1/pairing/reader/{deviceId:guid}/shelf	policy dashboard_interactive + policy authenticated_user	-
 GET	/api/v1/pairing/review/{userCode}	policy dashboard_interactive	-
 GET	/api/v1/playback/conveniences/options	policy authenticated_user	-
 GET	/api/v1/playback/diagnostics	policy authenticated_user	-
@@ -212,6 +213,7 @@ GET	/api/v1/profile-state/saved	policy authenticated_user + policy authenticated
 GET	/api/v1/profile-state/saved/finished	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/profile-state/saved/{entityKind}/{entityId:guid}	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/profiles/{profileId:guid}/vault-sections	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+GET	/api/v1/progress/conflicts	policy dashboard_interactive	-
 GET	/api/v1/progress/journey	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/progress/status/{entityType}/{targetId:guid}	policy authenticated_user + policy authenticated_user	-
 GET	/api/v1/progress/status/{entityType}/{targetId:guid}/history	policy authenticated_user + policy authenticated_user	-
@@ -489,6 +491,8 @@ GET	/profiles/{id:guid}/settings/playback	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
 GET	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
 GET	/providers/catalogue	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=providers.config.read)	-
+GET	/read/kosync/syncs/progress/{document}	policy authenticated_user	reader_files
+GET	/read/kosync/users/auth	policy authenticated_user	reader_files
 GET	/read/opds	policy authenticated_user	reader_files
 GET	/read/resolve/{workId:guid}	policy authenticated_user	-
 GET	/read/{assetId:guid}/file	policy authenticated_user	reader_files
@@ -505,6 +509,7 @@ GET	/reader/{assetId:guid}/highlights	policy authenticated_user	-
 GET	/reader/{assetId:guid}/page-bookmarks	policy authenticated_user	-
 GET	/reader/{assetId:guid}/statistics	policy authenticated_user	-
 GET	/review/count	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.read)	-
+GET	/review/health/	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 GET	/review/pending	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.read)	-
 GET	/review/queue	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.read)	-
 GET	/review/{id:guid}	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.read)	-
@@ -732,6 +737,7 @@ POST	/api/v1/oauth/device_authorization	anonymous	authentication
 POST	/api/v1/oauth/token	anonymous	oauth-token
 POST	/api/v1/pairing/decision	policy dashboard_interactive	-
 POST	/api/v1/pairing/reader	policy dashboard_interactive	authentication
+POST	/api/v1/pairing/reader/{deviceId:guid}/shelf	policy dashboard_interactive + policy authenticated_user	-
 POST	/api/v1/playback/encode/jobs/{jobId:guid}/cancel	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/cast	policy authenticated_user	cast_grants
 POST	/api/v1/playback/{assetId:guid}/conveniences/subtitle-sync	policy authenticated_user	-
@@ -758,6 +764,7 @@ POST	/api/v1/profile-state/saved/remove	policy authenticated_user + policy authe
 POST	/api/v1/profile-state/saved/restore	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/progress/status	policy authenticated_user + policy authenticated_user	-
 POST	/api/v1/progress/status/{commandId:guid}/undo	policy authenticated_user + policy authenticated_user	-
+POST	/api/v1/progress/{assetId:guid}/conflicts/{id:guid}	policy dashboard_interactive	-
 POST	/api/v1/supporting-files/titles/{titleId:guid}/bulk-delete	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/api/v1/supporting-files/titles/{titleId:guid}/preview	policy administrator	-
 POST	/api/v1/taste/items	policy human_self_service	-
@@ -987,6 +994,8 @@ POST	/profiles/{id:guid}/avatar	policy human_self_service	-
 POST	/reader/{assetId:guid}/bookmarks	policy authenticated_user	-
 POST	/reader/{assetId:guid}/highlights	policy authenticated_user	-
 POST	/reader/{assetId:guid}/page-bookmarks	policy authenticated_user	-
+POST	/review/health/apply	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
+POST	/review/health/undo	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=False, HumanOnly=True, SurfaceUnlock=True)	-
 POST	/review/{id:guid}/choose	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.resolve)	-
 POST	/review/{id:guid}/dismiss	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.resolve)	-
 POST	/review/{id:guid}/move-to-tv	DenyAnonymousAuthorization + AdministratorOrApplication(AllowAdultProfile=False, AllowHouseholdAdministrator=False, Permission=review.resolve)	-
@@ -1225,6 +1234,7 @@ PUT	/profiles/{id:guid}/settings/extras	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/playback	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/spoilers	policy human_self_service	-
 PUT	/profiles/{id:guid}/settings/view	DenyAnonymousAuthorization + EffectiveAdministrator(AllowHouseholdAdministrator=True, HumanOnly=False, SurfaceUnlock=True)	-
+PUT	/read/kosync/syncs/progress	policy authenticated_user	reader_files
 PUT	/reader/highlights/{id:guid}	policy authenticated_user	-
 PUT	/reader/{assetId:guid}/statistics	policy authenticated_user	-
 PUT	/settings/hydration	policy administrator	-

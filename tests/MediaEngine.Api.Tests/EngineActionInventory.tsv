@@ -216,6 +216,8 @@ POST	/api/v1/oauth/device_authorization	apps
 POST	/api/v1/oauth/token	apps
 POST	/api/v1/pairing/decision	dashboard
 POST	/api/v1/pairing/reader	dashboard
+GET	/api/v1/pairing/reader/{deviceId:guid}/shelf	dashboard
+POST	/api/v1/pairing/reader/{deviceId:guid}/shelf	dashboard
 GET	/api/v1/pairing/review/{userCode}	dashboard
 PUT	/api/v1/playback/browser-capabilities	dashboard
 GET	/api/v1/playback/conveniences/options	dashboard
@@ -283,6 +285,7 @@ PUT	/api/v1/profile-state/saved/{entityKind}/{entityId:guid}	dashboard,apps
 PUT	/api/v1/profiles/{profileId:guid}/nsfw-access	dashboard
 GET	/api/v1/profiles/{profileId:guid}/vault-sections	dashboard
 PUT	/api/v1/profiles/{profileId:guid}/vault-sections	dashboard
+GET	/api/v1/progress/conflicts	dashboard
 GET	/api/v1/progress/journey	dashboard
 POST	/api/v1/progress/status	dashboard
 POST	/api/v1/progress/status/{commandId:guid}/undo	dashboard
@@ -290,6 +293,7 @@ GET	/api/v1/progress/status/{entityType}/{targetId:guid}	dashboard
 GET	/api/v1/progress/status/{entityType}/{targetId:guid}/history	dashboard
 GET	/api/v1/progress/{assetId:guid}	dashboard,apps,tool
 GET	/api/v1/progress/{assetId:guid}/narration	dashboard
+POST	/api/v1/progress/{assetId:guid}/conflicts/{id:guid}	dashboard
 PUT	/api/v1/progress/{assetId:guid}	dashboard,apps,tool
 GET	/api/v1/supporting-files/titles/{titleId:guid}	dashboard
 POST	/api/v1/supporting-files/titles/{titleId:guid}/bulk-delete	dashboard
@@ -898,6 +902,9 @@ PUT	/profiles/{id:guid}/settings/spoilers	dashboard
 GET	/profiles/{id:guid}/settings/view	dashboard
 PUT	/profiles/{id:guid}/settings/view	dashboard
 GET	/providers/catalogue	dashboard
+GET	/read/kosync/users/auth	dashboard	KOReader custom server via HTTPS edge
+GET	/read/kosync/syncs/progress/{document}	dashboard	KOReader custom server via HTTPS edge
+PUT	/read/kosync/syncs/progress	dashboard	KOReader custom server via HTTPS edge
 GET	/read/opds	dashboard,tool	Test-OpdsCatalog protocol check
 HEAD	/read/opds	dashboard,tool
 GET	/read/resolve/{workId:guid}	dashboard
@@ -925,6 +932,9 @@ POST	/reader/{assetId:guid}/page-bookmarks	dashboard
 GET	/reader/{assetId:guid}/statistics	dashboard
 PUT	/reader/{assetId:guid}/statistics	dashboard
 GET	/review/count	dashboard
+GET	/review/health/	dashboard
+POST	/review/health/apply	dashboard
+POST	/review/health/undo	dashboard
 GET	/review/pending	dashboard,tool
 GET	/review/queue	dashboard
 GET	/review/{id:guid}	dashboard,tool

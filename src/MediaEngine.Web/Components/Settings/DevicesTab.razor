@@ -63,8 +63,11 @@
     @if (!_managed && Session.ActiveProfileId.HasValue)
     {
         <ReaderPairingSection @key="Session.ActiveProfileId" Paired="@(() => { _reloads++; })" />
+        <ReaderTransferSection @key="Session.CurrentSnapshot()" />
+        <ProgressChoicesSection @key="Session.SessionId" />
     }
-    <PairedDevicesSection @key="_reloads" Filter="@_filter" People="@_people" ManagesOthers="@(_managed && ManagesOthers)" />
+    <PairedDevicesSection @key="_reloads" Filter="@_filter" People="@_people" ManagesOthers="@(_managed && ManagesOthers)"
+                          ReaderProfile="@(_managed ? null : Session.ActiveProfileId)" />
 </div>
 
 @code {

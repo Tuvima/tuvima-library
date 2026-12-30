@@ -10,6 +10,7 @@ using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Configuration;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
+using MediaEngine.Storage;
 using MediaEngine.Storage.Playback;
 using Microsoft.AspNetCore.Mvc;
 
@@ -110,6 +111,31 @@ public static class ClientAuthorizationEndpoints
         .Produces<PairingReviewResponse>()
         .ProducesProblem(StatusCodes.Status404NotFound);
 
+        pairing.MapGet("/reader/{deviceId:guid}/shelf", async (
+            Guid deviceId, string? q, int? page, HttpContext http, [FromServices] IRequestAuthorityResolver authorities,
+            [FromServices] MediaEngine.Api.Security.ReaderShelfAccess shelves, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            if (page is < 0 or > 100000 || q is { Length: > 120 } || q?.Any(char.IsControl) == true)
+            {
+                return ApiErrors.BadRequest("Invalid reader shelf search.");
+            }
+
+            var shelf = await shelves.ReviewAsync(await authorities.ResolveAsync(http, ct), deviceId, q?.Trim() ?? "", page ?? 0, ct);
+            return shelf is null ? ApiErrors.NotFound("Reader shelf unavailable.") : Results.Ok(shelf);
+        }).WithName("GetReaderShelf").Produces<ReaderShelf>()
+            .RequireProfileOperation(ApplicationPermissionIds.LibraryRead);
+
+        pairing.MapPost("/reader/{deviceId:guid}/shelf", async (
+            Guid deviceId, ReaderShelfChange change, HttpContext http, [FromServices] IRequestAuthorityResolver authorities,
+            [FromServices] MediaEngine.Api.Security.ReaderShelfAccess shelves, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            return await shelves.ChangeAsync(await authorities.ResolveAsync(http, ct), deviceId, change, ct)
+                ? Results.NoContent() : ApiErrors.NotFound("Reader shelf unavailable.");
+        }).WithName("ChangeReaderShelf").Produces(StatusCodes.Status204NoContent)
+            .RequireProfileOperation(ApplicationPermissionIds.LibraryRead);
+
         pairing.MapPost("/reader", async (
             ReaderPairingRequest request,
             HttpContext http,
@@ -133,8 +159,21 @@ public static class ClientAuthorizationEndpoints
                 var result = await authorization.PairReaderAsync(request.DeviceName,
                     RequiredGuidClaim(http.User, TuvimaClaimTypes.AccountId),
                     RequiredGuidClaim(http.User, TuvimaClaimTypes.ActiveProfileId),
-                    ct, http.User.HasClaim(TuvimaClaimTypes.TuvimaIdSession, "true"));
-                return result is null ? ApiErrors.BadRequest("Cannot pair this reader.") : Results.Ok(result);
+                    ct, http.User.HasClaim(TuvimaClaimTypes.TuvimaIdSession, "true"), request.KoReaderProgress);
+                if (result is null)
+                {
+                    return ApiErrors.BadRequest("Cannot pair this reader.");
+                }
+                if (request.EnrichedEpub)
+                {
+                    var profile = RequiredGuidClaim(http.User, TuvimaClaimTypes.ActiveProfileId);
+                    var deliveries = http.RequestServices.GetRequiredService<ReaderDeliveryRepository>();
+                    if (!await deliveries.EnableCopiesAsync(result.DeviceId, profile, ct))
+                    {
+                        return ApiErrors.Conflict("This reader is no longer paired.");
+                    }
+                }
+                return Results.Ok(result);
             }
             catch (ArgumentException)
             {
@@ -142,7 +181,7 @@ public static class ClientAuthorizationEndpoints
             }
         })
         .WithName("PairOpdsReader")
-        .WithSummary("Creates a revocable read-only catalog password for this profile.")
+        .WithSummary("Pairs a reader with this profile, optionally enabling enriched EPUB copies and KOReader progress.")
         .Produces<ReaderPairingResponse>()
         .RequireRateLimiting("authentication");
 

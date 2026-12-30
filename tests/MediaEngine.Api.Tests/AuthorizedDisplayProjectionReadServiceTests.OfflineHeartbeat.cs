@@ -62,13 +62,13 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         public HttpContext? HttpContext { get; set; } = context;
     }
 
-    private static Task SeedProgressAsync(UserStateRepository states, Guid profile, Guid asset, double progress, DateTimeOffset updatedAt) =>
-        states.SaveAsync(new UserState
+    private async Task SeedProgressAsync(UserStateRepository states, Guid profile, Guid asset, double progress, DateTimeOffset updatedAt) =>
+        await states.SaveAsync(new UserState
         {
             Revision = 0,
             UserId = profile,
             AssetId = asset,
-            ContentHash = "hash",
+            ContentHash = (await new MediaAssetRepository(_database).FindByIdAsync(asset, default))!.ContentHash,
             ProgressPct = progress,
             LastAccessed = updatedAt,
             ExtendedProperties = new Dictionary<string, string> { ["position_seconds"] = (progress * 10).ToString(System.Globalization.CultureInfo.InvariantCulture) },
@@ -78,6 +78,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     {
         ProfileId = profile,
         AssetId = asset,
+        DeviceId = "000000000000000000000000000000d1",
         IsPlaying = false,
         PositionSeconds = 10,
         DurationSeconds = 100,
@@ -85,20 +86,60 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         ClientTimestamp = at,
     };
 
+    [Theory]
+    [InlineData(AudiobookStartKinds.Resume, true)]
+    [InlineData(AudiobookStartKinds.Chapter, false)]
+    public async Task OfflineHeartbeat_ResumeGuardStillAllowsExplicitChapterChanges(string kind, bool pending)
+    {
+        var (account, asset) = await SeedHeartbeatAssetAsync();
+        var (player, profile, states) = BuildHeartbeatPlayer(account);
+        await SeedProgressAsync(states, profile, asset, 70, DateTimeOffset.UtcNow.AddHours(-2));
+        var beat = OfflineBeat(profile, asset, true, DateTimeOffset.UtcNow.AddMinutes(-5))
+            with
+        { ExpectedRevision = 1, AudiobookStartKind = kind };
+        Assert.Equal(pending, (await player.HeartbeatAsync(beat)).ProgressConflictPending);
+        Assert.Equal(pending ? 70 : 10, (await states.GetAsync(profile, asset))!.ProgressPct);
+        Assert.Equal(pending, (await states.GetPendingAsync(profile)).Any());
+    }
+
     [Fact]
-    public async Task OfflineHeartbeat_ALaterClientTimestamp_ReplacesTheServerRecord()
+    public async Task OfflineHeartbeat_ALaterClientTimestamp_PreservesBothUntilChosen()
     {
         var (account, asset) = await SeedHeartbeatAssetAsync();
         var (player, profile, states) = BuildHeartbeatPlayer(account);
         var recordedAt = DateTimeOffset.UtcNow.AddMinutes(-10);
         await SeedProgressAsync(states, profile, asset, 70, DateTimeOffset.UtcNow.AddHours(-2));
 
-        await player.HeartbeatAsync(OfflineBeat(profile, asset, offline: true, recordedAt));
+        var beat = OfflineBeat(profile, asset, offline: true, recordedAt);
+        var response = await player.HeartbeatAsync(beat);
+        Assert.True(response.ProgressConflictPending);
+        Assert.Equal(70, (await states.GetAsync(profile, asset))!.ProgressPct);
+        var conflict = Assert.Single(await states.GetPendingAsync(profile));
+        Assert.True(await states.ResolveAsync(profile, asset, conflict.Id, 1, true));
+        await player.HeartbeatAsync(beat);
+        Assert.Empty(await states.GetPendingAsync(profile));
+        Assert.Single(HistoryOf(asset));
 
         var stored = (await states.GetAsync(profile, asset))!;
         Assert.Equal(10, stored.ProgressPct);
         Assert.Equal(recordedAt, stored.LastAccessed);
         Assert.Equal(2, stored.Revision);
+    }
+
+    [Fact]
+    public async Task LegacyHeartbeatContinuesItsOwnExchangeButDoesNotOverwriteAnotherDevice()
+    {
+        var (account, asset) = await SeedHeartbeatAssetAsync();
+        var (player, profile, states) = BuildHeartbeatPlayer(account);
+        var first = OfflineBeat(profile, asset, true, DateTimeOffset.UtcNow.AddHours(-1));
+        await player.HeartbeatAsync(first);
+        var next = first with { ClientTimestamp = first.ClientTimestamp?.AddMinutes(5), PositionSeconds = 3 };
+        Assert.False((await player.HeartbeatAsync(next)).ProgressConflictPending);
+        Assert.Equal(3, (await states.GetAsync(profile, asset))!.ProgressPct);
+        var other = next with { ClientTimestamp = next.ClientTimestamp?.AddMinutes(1), PositionSeconds = 88, DeviceId = Guid.NewGuid().ToString("N") };
+        Assert.True((await player.HeartbeatAsync(other)).ProgressConflictPending);
+        Assert.Equal(3, (await states.GetAsync(profile, asset))!.ProgressPct);
+        Assert.Single(await states.GetPendingAsync(profile));
     }
 
     [Fact]
@@ -141,7 +182,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         await SeedProgressAsync(states, profile, asset, 70, DateTimeOffset.UtcNow.AddHours(-2));
         var before = DateTimeOffset.UtcNow;
 
-        await player.HeartbeatAsync(OfflineBeat(profile, asset, offline: true, DateTimeOffset.UtcNow.AddDays(30)));
+        await player.HeartbeatAsync(OfflineBeat(profile, asset, offline: true, DateTimeOffset.UtcNow.AddDays(30)) with { ExpectedRevision = 1 });
 
         var stored = (await states.GetAsync(profile, asset))!;
         Assert.Equal(10, stored.ProgressPct);
@@ -174,7 +215,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         await SeedProgressAsync(states, profile, asset, 70, DateTimeOffset.UtcNow.AddHours(-2));
         var recordedAt = DateTimeOffset.UtcNow.AddMinutes(-10);
 
-        await player.HeartbeatAsync(OfflineBeat(profile, asset, offline: true, recordedAt));
+        await player.HeartbeatAsync(OfflineBeat(profile, asset, offline: true, recordedAt) with { ExpectedRevision = 1 });
 
         // The saved resume position took the replay...
         var stored = (await states.GetAsync(profile, asset))!;
@@ -206,18 +247,18 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var (player, profile, states) = BuildHeartbeatPlayer(account);
         await SeedProgressAsync(states, profile, asset, 70, DateTimeOffset.UtcNow.AddHours(-2));
         var recordedAt = DateTimeOffset.UtcNow.AddMinutes(-10);
-        var beat = OfflineBeat(profile, asset, offline: true, recordedAt) with { DeviceId = "Phone-1" };
+        var beat = OfflineBeat(profile, asset, offline: true, recordedAt) with { ExpectedRevision = 1 };
 
         await player.HeartbeatAsync(beat);
         await player.HeartbeatAsync(beat);
         await player.HeartbeatAsync(beat);
 
         var entry = Assert.Single(HistoryOf(asset));
-        Assert.StartsWith("offline:phone-1:", entry.Key);
+        Assert.StartsWith($"offline:{beat.DeviceId}:", entry.Key);
         var stamped = DateTimeOffset.Parse(entry.UpdatedAt);
         Assert.Equal(recordedAt, stamped);
         Assert.Equal(TimeSpan.Zero, stamped.Offset);
-        // The two later copies were ignored as not newer, so the resume record was written once by the replay.
+        // The two later copies matched the first receipt, so the resume record was written once by the replay.
         Assert.Equal(2, (await states.GetAsync(profile, asset))!.Revision);
     }
 
@@ -347,7 +388,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         await SeedProgressAsync(states, profile, asset, 70, DateTimeOffset.UtcNow.AddHours(-3));
         var staleIds = OfflineBeat(profile, asset, offline: true, DateTimeOffset.UtcNow.AddMinutes(-10))
             with
-        { SessionId = Guid.NewGuid(), QueueItemId = Guid.NewGuid() };
+        { SessionId = Guid.NewGuid(), QueueItemId = Guid.NewGuid(), ExpectedRevision = 1 };
 
         // A replay names the session and queue item of a past run; neither exists now, and that must not drop or refuse it.
         await player.HeartbeatAsync(staleIds);
