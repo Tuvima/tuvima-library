@@ -174,12 +174,18 @@ internal static class KoReaderService
             var now = DateTimeOffset.UtcNow;
             var accepted = await deliveries.PushAsync(delivery, point, new UserState
             {
-                UserId = profile, AssetId = assetId, ContentHash = delivery.ContentHash,
-                ProgressPct = push.Percentage!.Value * 100, LastAccessed = now,
+                UserId = profile,
+                AssetId = assetId,
+                ContentHash = delivery.ContentHash,
+                ProgressPct = push.Percentage!.Value * 100,
+                LastAccessed = now,
                 ExtendedProperties = new()
                 {
-                    [key] = point, ["reader"] = isBook ? "foliate" : "page", ["media_kind"] = "reading",
-                    ["reader_session_id"] = $"kosync:{device:N}:{now.UtcTicks}", ["koreader_position"] = external,
+                    [key] = point,
+                    ["reader"] = isBook ? "foliate" : "page",
+                    ["media_kind"] = "reading",
+                    ["reader_session_id"] = $"kosync:{device:N}:{now.UtcTicks}",
+                    ["koreader_position"] = external,
                 },
             }, ct);
             if (!accepted)
