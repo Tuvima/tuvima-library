@@ -8,6 +8,25 @@ namespace MediaEngine.Web.Components.Reader;
 /// <summary>Keep foreign positions as evidence. A file selected by a reader doesn't prove edition identity.</summary>
 public static class NotebookImport
 {
+    // A device percentage is suitable for a reviewed manual copy only. It cannot locate a passage.
+    public static (string Title, int Percent, bool Finished) KoboProgress(string json)
+    {
+        using var document = JsonDocument.Parse(json, new() { MaxDepth = 16 });
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object || Field(root, "format") != "tuvima-kobo-1" ||
+            Field(root, "sha") is not { Length: 64 } sha || !sha.All(Uri.IsHexDigit) ||
+            Field(root, "title") is not { Length: > 0 and <= 500 } title || string.IsNullOrWhiteSpace(title) ||
+            !root.TryGetProperty("progress", out var progress) || progress.ValueKind != JsonValueKind.Object ||
+            !progress.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.Number ||
+            !status.TryGetInt32(out var state) || state is < 0 or > 2 ||
+            !progress.TryGetProperty("percent", out var value) || value.ValueKind != JsonValueKind.Number ||
+            !value.TryGetDecimal(out var percent) || percent is < 0 or > 100)
+        {
+            throw new JsonException();
+        }
+        return (title, (int)percent, state == 2);
+    }
+
     public static NotebookSave[] Parse(string json)
     {
         using var document = JsonDocument.Parse(json, new() { MaxDepth = 16 });
@@ -26,6 +45,13 @@ public static class NotebookImport
             root = books[0];
         }
 
+        var kobo = Field(root, "format") == "tuvima-kobo-1";
+        if (kobo && (Field(root, "sha") is not { Length: 64 } sha || !sha.All(Uri.IsHexDigit) ||
+            root.TryGetProperty("booknotes", out _)))
+        {
+            throw new JsonException();
+        }
+        var koboIds = new HashSet<string>(StringComparer.Ordinal);
         var readest = root.TryGetProperty("booknotes", out var entries);
         if ((!readest && !root.TryGetProperty("entries", out entries)) ||
             entries.ValueKind != JsonValueKind.Array || entries.GetArrayLength() > 500)
@@ -48,7 +74,7 @@ public static class NotebookImport
 
             var text = Field(entry, "text");
             var note = Field(entry, "note");
-            var reference = string.Join(" · ", new[] { "chapter", "page", "cfi", "pos0", "pos1", "xpointer0", "xpointer1", "time" }
+            var reference = string.Join(" · ", new[] { "chapter", "page", "cfi", "pos0", "pos1", "xpointer0", "xpointer1", "time", "startOffset", "endOffset" }
                 .Select(key => Field(entry, key) is { } value ? $"{key} {value}" : null).OfType<string>());
             if (string.IsNullOrWhiteSpace(text) && string.IsNullOrWhiteSpace(note) && reference.Length == 0)
             {
@@ -59,7 +85,12 @@ public static class NotebookImport
             var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(entry.GetRawText())));
             counts[key] = counts.GetValueOrDefault(key) + 1;
             var id = Field(entry, "id") ?? $"{key}.{counts[key]}";
-            saves.Add(new("text", Label: Field(root, "title"), Excerpt: text, Source: readest ? "Readest" : "KOReader",
+            if (kobo && (id.Length != 129 || id[64] != '.' || !id[..64].All(Uri.IsHexDigit) ||
+                !id[65..].All(Uri.IsHexDigit) || !koboIds.Add(id[..64])))
+            {
+                throw new JsonException();
+            }
+            saves.Add(new("text", Label: Field(root, "title"), Excerpt: text, Source: kobo ? "Kobo" : readest ? "Readest" : "KOReader",
                 ExternalId: id, Reference: reference, Details: new(Note: note)));
         }
 

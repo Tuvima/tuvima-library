@@ -12,6 +12,18 @@ namespace MediaEngine.Web.Tests;
 public sealed class PersonalReviewDialogTests : AsyncBunitContext
 {
     [Fact]
+    public void NativeKoboProgressRequiresExplicitCompletionAndValidPercent()
+    {
+        static string Snapshot(int status, double percent) => System.Text.Json.JsonSerializer.Serialize(
+            new { format = "tuvima-kobo-1", title = "A book", sha = new string('a', 64), progress = new { status, percent } });
+        Assert.Equal(("A book", 99, false), NotebookImport.KoboProgress(Snapshot(1, 99.9)));
+        Assert.False(NotebookImport.KoboProgress(Snapshot(1, 100)).Finished);
+        Assert.True(NotebookImport.KoboProgress(Snapshot(2, 98)).Finished);
+        Assert.Throws<System.Text.Json.JsonException>(() => NotebookImport.KoboProgress(Snapshot(1, 101)));
+        Assert.Throws<System.Text.Json.JsonException>(() => NotebookImport.KoboProgress(Snapshot(3, 43)));
+    }
+
+    [Fact]
     public async Task ManualUpdateRetainsTheCopyAndRevisionAndAccountChangeRemovesPrivateActivity()
     {
         var client = new ReviewClient();

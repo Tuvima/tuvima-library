@@ -25,6 +25,12 @@
                         <p>@L["PersonalReview_Manual"]</p>
                         @if (_editing)
                         {
+                            <p>@L["PersonalReview_Kobo"]</p>
+                            <AppFileUpload T="IBrowserFile" Accept=".json" FilesChanged="PreviewKoboAsync" Disabled="_busy" />
+                            @if (_koboTitle is not null)
+                            {
+                                <p role="status">@_koboTitle</p>
+                            }
                             <AppSelect Label="@L["PersonalReview_Work"].Value" Options="Titles(view)" @bind-Value="_work" Disabled="@(_copy != null)" />
                             <AppTextField Label="@L["PersonalReview_Label"].Value" @bind-Value="_label" MaxLength="100" Disabled="@(_copy != null)" />
                             <AppSelect Label="@L["PersonalReview_Unit"].Value" Options="Units" @bind-Value="_unit" />
@@ -147,8 +153,39 @@
         }
     });
 
+    private string? _koboTitle;
+
+    private async Task PreviewKoboAsync(IBrowserFile? file)
+    {
+        if (file is null || _busy || !Current) return;
+        _busy = true;
+        _error = false;
+        try
+        {
+            using var reader = new StreamReader(file.OpenReadStream(2 * 1024 * 1024));
+            var preview = NotebookImport.KoboProgress(await reader.ReadToEndAsync());
+            if (!Current) return;
+            _koboTitle = preview.Title;
+            if (_copy is null)
+            {
+                _work = null;
+                _label = "Kobo";
+            }
+            _unit = "Percent";
+            _position = preview.Percent.ToString(CultureInfo.CurrentCulture);
+            _finished = preview.Finished;
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or JSException)
+        {
+            Edit(_copy);
+            _error = true;
+        }
+        finally { _busy = false; }
+    }
+
     private void Edit(ManualCopy? copy)
     {
+        _koboTitle = null;
         _editing = true;
         _copy = copy;
         _work = copy?.WorkId.ToString() ?? _view?.Titles.FirstOrDefault()?.WorkId.ToString();

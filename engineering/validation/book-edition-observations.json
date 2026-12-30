@@ -1,0 +1,94 @@
+{
+  "targets": [
+    {
+      "id": "clean",
+      "isbn": "9780441013593",
+      "format": "print",
+      "pages": 704
+    },
+    {
+      "id": "volume-1",
+      "isbn": "9780786838653",
+      "format": "print"
+    },
+    {
+      "id": "volume-2",
+      "isbn": "9781423103349",
+      "format": "print"
+    }
+  ],
+  "observations": [
+    {
+      "id": "clean",
+      "source": "google_books",
+      "isbn": "9780441013593",
+      "format": "print",
+      "pages": 704,
+      "subjectChecked": true,
+      "retail": true
+    },
+    {
+      "id": "clean",
+      "source": "openlibrary",
+      "isbn": "9780441013593",
+      "format": "print",
+      "pages": 617,
+      "subjectChecked": true
+    },
+    {
+      "id": "clean",
+      "source": "apple_api",
+      "format": "ebook",
+      "pages": 528,
+      "retail": true
+    },
+    {
+      "id": "clean",
+      "source": "hardcover",
+      "pages": 528,
+      "retail": true
+    },
+    {
+      "id": "volume-1",
+      "source": "google_books",
+      "isbn": "9780786838653",
+      "format": "print",
+      "pages": 400,
+      "noisy": false
+    },
+    {
+      "id": "volume-1",
+      "source": "openlibrary",
+      "isbn": "9780786838653",
+      "format": "print",
+      "pages": 416
+    },
+    {
+      "id": "volume-1",
+      "source": "hardcover",
+      "ordinal": 1,
+      "pages": 377
+    },
+    {
+      "id": "volume-2",
+      "source": "google_books",
+      "isbn": "9781423103349",
+      "format": "print",
+      "pages": 304,
+      "noisy": true
+    },
+    {
+      "id": "volume-2",
+      "source": "openlibrary",
+      "isbn": "9781423103349",
+      "format": "print",
+      "pages": 279
+    },
+    {
+      "id": "volume-2",
+      "source": "hardcover",
+      "ordinal": 2,
+      "pages": 279
+    }
+  ]
+}
