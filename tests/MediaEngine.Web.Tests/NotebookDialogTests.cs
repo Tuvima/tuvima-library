@@ -37,6 +37,24 @@ public sealed class NotebookDialogTests : AsyncBunitContext
     }
 
     [Fact]
+    public void KoboImportsKeepTheNativeLocatorAndVersionWithoutMovingProgress()
+    {
+        var key = new string('a', 64);
+        var entry = new { id = key + "." + key, text = "A line", note = "My note", pos0 = "chapter#point", startOffset = 7 };
+        var json = JsonSerializer.Serialize(new { format = "tuvima-kobo-1", sha = key, title = "Book", entries = new[] { entry } });
+        var item = Assert.Single(NotebookImport.Parse(json));
+        Assert.Equal("Kobo", item.Source);
+        Assert.Equal(entry.id, item.ExternalId);
+        Assert.Equal("My note", item.Details?.Note);
+        Assert.Contains("chapter#point", item.Reference);
+        Assert.Contains("startOffset 7", item.Reference);
+        Assert.Null(item.Position);
+        Assert.Throws<JsonException>(() => NotebookImport.Parse(json.Replace(entry.id, "unknown", StringComparison.Ordinal)));
+        Assert.Throws<JsonException>(() => NotebookImport.Parse(JsonSerializer.Serialize(
+            new { format = "tuvima-kobo-1", sha = key, entries = new[] { entry, entry } })));
+    }
+
+    [Fact]
     public void ReadestReferencesAreEvidenceOnlyAndDeletedEntriesAreExcluded()
     {
         var item = Assert.Single(NotebookImport.Parse("""

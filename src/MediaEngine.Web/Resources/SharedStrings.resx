@@ -20012,7 +20012,7 @@
   <data name="Notebook_Source" xml:space="preserve"><value>Choose a title to add or import</value></data>
   <data name="Notebook_Add" xml:space="preserve"><value>Add entry</value></data>
   <data name="Notebook_Import" xml:space="preserve"><value>Import annotations</value></data>
-  <data name="Notebook_ImportHelp" xml:space="preserve"><value>Choose a single book’s KOReader or Readest JSON export (up to 500 entries and 2 MB). Imported positions stay unplaced until you attach them.</value></data>
+  <data name="Notebook_ImportHelp" xml:space="preserve"><value>Choose a single book’s Kobo bridge, KOReader or Readest JSON export (up to 500 entries and 2 MB). Imported positions stay unplaced until you attach them.</value></data>
   <data name="Notebook_Confirm" xml:space="preserve"><value>Import {0} entries for {1}</value></data>
   <data name="Notebook_Empty" xml:space="preserve"><value>No entries here yet.</value></data>
   <data name="Notebook_Export" xml:space="preserve"><value>Export entries</value></data>
