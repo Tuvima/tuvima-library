@@ -323,7 +323,7 @@ public sealed class CoverArtWorker
         // (album / show / movie Work) — not the media asset id. Without this
         // fallback, every one of those media types silently returns "No cover
         // URL found" and the Dashboard shows a placeholder.
-        if (string.IsNullOrEmpty(coverUrl))
+        if (string.IsNullOrEmpty(coverUrl) && !HasIndividualJacket(lineage))
         {
             try
             {
@@ -399,6 +399,7 @@ public sealed class CoverArtWorker
                 coverPath,
                 InferCoverSource(coverSourceCanonicals, coverUrl),
                 keepRankedPreferred: preservePreferred || normalizedExplicitCoverUrl is null,
+                individualJacket: HasIndividualJacket(lineage),
                 canonicals,
                 ct);
             await _canonicalRepo.UpsertBatchAsync(
@@ -474,8 +475,9 @@ public sealed class CoverArtWorker
             }
         }
 
-        if (bytes.Length == 0 || (Uri.TryCreate(coverUrl, UriKind.Absolute, out var source)
-            && source.Host == "coverartarchive.org" && !IsUsableCover(bytes)))
+        var jacket = HasIndividualJacket(lineage);
+        if (bytes.Length == 0 || ((jacket || (Uri.TryCreate(coverUrl, UriKind.Absolute, out var source)
+            && source.Host == "coverartarchive.org")) && !IsUsableCover(bytes, jacket)))
         {
             if (!await TryRestoreStoredCoverStateAsync(ownerEntityId, ct).ConfigureAwait(false))
             {
@@ -527,6 +529,7 @@ public sealed class CoverArtWorker
             coverPath,
             coverSource,
             keepRankedPreferred: preservePreferred || normalizedExplicitCoverUrl is null,
+            individualJacket: jacket,
             canonicals,
             ct);
         await _canonicalRepo.UpsertBatchAsync(
@@ -558,10 +561,29 @@ public sealed class CoverArtWorker
         return true;
     }
 
-    private static bool IsUsableCover(byte[] bytes)
+    private static bool HasIndividualJacket(WorkLineage? lineage) =>
+        lineage?.MediaType is MediaType.Books or MediaType.Audiobooks or MediaType.Comics;
+
+    internal static bool IsUsableCover(byte[] bytes, bool jacket)
     {
-        using var image = SkiaSharp.SKBitmap.Decode(bytes);
-        return image is { Width: > 1, Height: > 1 };
+        using var data = SkiaSharp.SKData.CreateCopy(bytes);
+        using var codec = SkiaSharp.SKCodec.Create(data);
+        if (codec is null) return false;
+        var info = codec.Info;
+        if (info.Width <= 1 || info.Height <= 1 || (long)info.Width * info.Height > 50_000_000)
+        {
+            return false;
+        }
+
+        // Keep square audiobook art and landscape picture books. Reject tracking pixels,
+        // narrow banners and incomplete downloads before they enter the shared cache.
+        if (jacket && (Math.Min(info.Width, info.Height) < 8 ||
+            Math.Max(info.Width, info.Height) > 4L * Math.Min(info.Width, info.Height)))
+        {
+            return false;
+        }
+        using var image = new SkiaSharp.SKBitmap(info);
+        return codec.GetPixels(info, image.GetPixels()) == SkiaSharp.SKCodecResult.Success;
     }
 
     private Task PublishCoverHarvestedAsync(Guid entityId, CancellationToken ct)
@@ -607,7 +629,7 @@ public sealed class CoverArtWorker
                          lineage.TargetForParentScope,
                          lineage.RootParentWorkId
                      }
-                         .Where(id => id != entityId)
+                         .Where(id => id != entityId && (!HasIndividualJacket(lineage) || id == lineage.TargetForSelfScope))
                          .Distinct())
             {
                 try
@@ -836,6 +858,7 @@ public sealed class CoverArtWorker
         string coverPath,
         string sourceProvider,
         bool keepRankedPreferred,
+        bool individualJacket,
         IReadOnlyList<CanonicalValue> itemCanonicals,
         CancellationToken ct)
     {
@@ -880,6 +903,12 @@ public sealed class CoverArtWorker
         variant.IsLocallyExported = false;
         variant.IsPreferredExported = false;
         ArtworkVariantHelper.StampMetadataAndRenditions(variant, _assetPaths);
+        if (individualJacket && currentPreferred is not null && rankedPreferred is null
+            && File.Exists(currentPreferred.LocalImagePath) && IsSharperJacket(currentPreferred, variant))
+        {
+            rankedPreferred = currentPreferred;
+            variant.IsPreferred = false;
+        }
 
         await _entityAssetRepo.UpsertAsync(variant, ct);
         if (rankedPreferred is not null)
@@ -892,6 +921,29 @@ public sealed class CoverArtWorker
 
         await _entityAssetRepo.SetPreferredAsync(variant.Id, ct);
         return variant;
+    }
+
+    // Only compare two sizes of the identical Apple image. A larger file for
+    // a different printing, crop or provider is not evidence of a better match.
+    internal static bool IsSharperJacket(EntityAsset current, EntityAsset incoming)
+    {
+        static string? ArtworkKey(string? url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps ||
+                !uri.Host.EndsWith(".mzstatic.com", StringComparison.OrdinalIgnoreCase) ||
+                uri.Segments.Length < 4 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+            {
+                return null;
+            }
+            var file = uri.Segments[^1];
+            return System.Text.RegularExpressions.Regex.IsMatch(file, @"^[0-9]{1,5}x[0-9]{1,5}bb\.(?:jpg|png)$",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant)
+                ? uri.AbsoluteUri[..^file.Length] : null;
+        }
+
+        return incoming.WidthPx > 0 && incoming.HeightPx > 0 && current.WidthPx > incoming.WidthPx
+            && current.HeightPx > incoming.HeightPx && ArtworkKey(current.ImageUrl) is { } key
+            && key == ArtworkKey(incoming.ImageUrl);
     }
 
     // Providers whose posters ImageEnrichmentService chooses across every candidate, with the bridge id

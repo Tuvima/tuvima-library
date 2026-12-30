@@ -40,12 +40,12 @@ function measure(sample, item) {
   const isbn = field('isbn') ?? field('isbn_13') ?? field('isbn_10');
   const qid = item.work.qid ?? item.identity.wikidata_qid ?? item.identity.resolved_qid;
   const artwork = item.artwork['asset/Primary'] ?? item.artwork['work/Primary'];
-  const synopsis = field('description') ?? field('short_description');
+  const synopsis = field('description') ?? field('short_description') ?? field('synopsis');
   const length = ['mp3', 'mp4'].includes(format) ? field('duration') : field('page_count');
   const genre = field('genre')?.value ?? file.arrays.genre?.[0] ?? work.arrays.genre?.[0];
   const fields = {
     work: assess(qid, sample.work),
-    edition: assess(item.edition.qid),
+    edition: assess(item.edition.qid ?? field('edition_qid')?.value ?? field('audiobook_edition_qid')?.value),
     cover: assess(artwork?.content_hash),
     genre: assess(genre),
     length: assess(length?.value, sample.pages?.toString()),

@@ -20,6 +20,48 @@ namespace MediaEngine.Providers.Adapters;
 
 public sealed partial class ReconciliationAdapter
 {
+    internal static string? VerifiedBookEdition(string work, IReadOnlyList<string> linked,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<WikidataClaim>>> editions,
+        string isbn13)
+    {
+        // A partial P747 page or a failed extension cannot prove that a match is unique.
+        if (linked.Count is 0 or > 10 || linked.Any(id => !IsExactWikidataQid(id) || !editions.ContainsKey(id)))
+        {
+            return null;
+        }
+        var candidates = linked.Distinct().Where(id => MatchesEditionNumbers(editions[id], isbn13)).Take(2).ToArray();
+        if (candidates.Length != 1 || candidates[0] == work ||
+            !editions[candidates[0]].TryGetValue("P31", out var types) ||
+            !types.Any(c => c.Rank != "deprecated" && IsExactWikidataQid(c.Value?.EntityId)))
+        {
+            return null;
+        }
+        return candidates[0];
+    }
+
+    // Equivalent ISBN-10 and ISBN-13 claims can describe one printing. A conflicting
+    // live number prevents a match even if the first claim happens to agree.
+    internal static bool MatchesEditionNumbers(
+        IReadOnlyDictionary<string, IReadOnlyList<WikidataClaim>> claims, string isbn13)
+    {
+        var found = false;
+        foreach (var (property, values) in claims)
+        {
+            if (property is not ("P212" or "P957")) continue;
+            foreach (var claim in values.Where(c => c.Rank != "deprecated"))
+            {
+                var number = IsbnValidation.NormalizeValid(claim.Value?.RawValue);
+                if (number?.Length != (property == "P212" ? 13 : 10) ||
+                    IsbnValidation.EditionNumbers(number)?.Isbn13 != isbn13)
+                {
+                    return false;
+                }
+                found = true;
+            }
+        }
+        return found;
+    }
+
     private IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<WikidataClaim>>> FilterEditionsByMediaType(
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<WikidataClaim>>> editions,
         MediaType mediaType)
