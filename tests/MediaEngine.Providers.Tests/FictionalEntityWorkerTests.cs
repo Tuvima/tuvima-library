@@ -100,7 +100,7 @@ public sealed class FictionalEntityWorkerTests : IDisposable
             _canonicalRepo,
             _canonicalArrayRepo,
             _workRepo,
-            NullLogger<FictionalEntityWorker>.Instance);
+            NullLogger<FictionalEntityWorker>.Instance, new VaultLibraryRepository(_db));
 
         await worker.EnrichAsync(assetId, "QSHOW", CancellationToken.None);
 
@@ -159,7 +159,7 @@ public sealed class FictionalEntityWorkerTests : IDisposable
         var recursive = new RecursiveFictionalEntityService(_fictionalEntityRepo, new RecordingMetadataHarvestingService(),
             NullLogger<RecursiveFictionalEntityService>.Instance);
         var worker = new FictionalEntityWorker(resolver, recursive, _canonicalRepo, _canonicalArrayRepo, _workRepo,
-            NullLogger<FictionalEntityWorker>.Instance);
+            NullLogger<FictionalEntityWorker>.Instance, new VaultLibraryRepository(_db));
         await worker.EnrichAsync(asset, "Q104", default);
         var item = Assert.Single(await _fictionalEntityRepo.GetByWorkQidAsync("Q104"));
         Assert.Equal("Q102", item.WikidataQid);
@@ -188,7 +188,7 @@ public sealed class FictionalEntityWorkerTests : IDisposable
         var recursive = new RecursiveFictionalEntityService(_fictionalEntityRepo, harvesting,
             NullLogger<RecursiveFictionalEntityService>.Instance);
         var worker = new FictionalEntityWorker(resolver, recursive, _canonicalRepo, _canonicalArrayRepo, _workRepo,
-            NullLogger<FictionalEntityWorker>.Instance);
+            NullLogger<FictionalEntityWorker>.Instance, new VaultLibraryRepository(_db));
         await worker.EnrichAsync(asset, "Q100", default);
         var location = Assert.Single(await _fictionalEntityRepo.GetByWorkQidAsync("Q100"));
         Assert.Equal("Location", location.EntitySubType);

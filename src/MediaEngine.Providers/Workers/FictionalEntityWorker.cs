@@ -23,7 +23,7 @@ public sealed class FictionalEntityWorker
     private readonly IWorkRepository _workRepo;
     private readonly ILogger<FictionalEntityWorker> _logger;
     private readonly IExternalLookupGuard? _lookupGuard;
-    private readonly IVaultLibraryRepository? _vault;
+    private readonly IVaultLibraryRepository _vault;
 
     public FictionalEntityWorker(
         INarrativeRootResolver narrativeRootResolver,
@@ -32,8 +32,8 @@ public sealed class FictionalEntityWorker
         ICanonicalValueArrayRepository canonicalArrayRepo,
         IWorkRepository workRepo,
         ILogger<FictionalEntityWorker> logger,
-        IExternalLookupGuard? lookupGuard = null,
-        IVaultLibraryRepository? vault = null)
+        IVaultLibraryRepository vault,
+        IExternalLookupGuard? lookupGuard = null)
     {
         _lookupGuard = lookupGuard;
         _vault = vault;
@@ -62,7 +62,7 @@ public sealed class FictionalEntityWorker
         // claims, even when its shelf supplies the narrative root.
         var canonicalEntityId = lineage?.MediaType == MediaEngine.Domain.Enums.MediaType.TV
             ? lineage.TargetForParentScope : lineage?.WorkId ?? entityId;
-        if (_vault is not null && await _vault.IsInVaultAsync(canonicalEntityId, ct))
+        if (await _vault.IsInVaultAsync(canonicalEntityId, ct))
         {
             return;
         }
