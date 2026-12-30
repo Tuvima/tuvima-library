@@ -388,7 +388,7 @@ public static class ClientApiEdgeEndpoints
             || !credential.Scheme.Equals("Basic", StringComparison.OrdinalIgnoreCase)
             || credential.Parameter is not { Length: > 0 and <= 128 })
         {
-            context.Response.Headers.WWWAuthenticate = "Basic realm=\"Tuvima OPDS\"";
+            context.Response.Headers.WWWAuthenticate = "Basic realm=\"Library OPDS\"";
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
@@ -406,7 +406,7 @@ public static class ClientApiEdgeEndpoints
         CopyResponseHeaders(response, context.Response);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            context.Response.Headers.WWWAuthenticate = "Basic realm=\"Tuvima OPDS\"";
+            context.Response.Headers.WWWAuthenticate = "Basic realm=\"Library OPDS\"";
         }
         if (!HttpMethods.IsHead(context.Request.Method))
         {
