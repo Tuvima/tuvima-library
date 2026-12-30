@@ -100,7 +100,7 @@ public sealed class FictionalEntityWorkerTests : IDisposable
             _canonicalRepo,
             _canonicalArrayRepo,
             _workRepo,
-            NullLogger<FictionalEntityWorker>.Instance);
+            NullLogger<FictionalEntityWorker>.Instance, new VaultLibraryRepository(_db));
 
         await worker.EnrichAsync(assetId, "QSHOW", CancellationToken.None);
 
@@ -159,12 +159,50 @@ public sealed class FictionalEntityWorkerTests : IDisposable
         var recursive = new RecursiveFictionalEntityService(_fictionalEntityRepo, new RecordingMetadataHarvestingService(),
             NullLogger<RecursiveFictionalEntityService>.Instance);
         var worker = new FictionalEntityWorker(resolver, recursive, _canonicalRepo, _canonicalArrayRepo, _workRepo,
-            NullLogger<FictionalEntityWorker>.Instance);
+            NullLogger<FictionalEntityWorker>.Instance, new VaultLibraryRepository(_db));
         await worker.EnrichAsync(asset, "Q104", default);
         var item = Assert.Single(await _fictionalEntityRepo.GetByWorkQidAsync("Q104"));
         Assert.Equal("Q102", item.WikidataQid);
         await SeedCanonicalsAsync(item.Id, ("instance_of_qid", "Q1145276::fictional country"));
         Assert.Equal("Location", (await _fictionalEntityRepo.FindByIdAsync(item.Id))!.EntitySubType);
+    }
+
+    [Fact]
+    public async Task StandaloneReferencesAreTitleScopedAndDoNotCreateAUniverse()
+    {
+        var work = await _workRepo.InsertStandaloneAsync(MediaType.Books);
+        using var conn = _db.CreateConnection();
+        conn.Execute("UPDATE works SET wikidata_qid='Q100' WHERE id=@work", new { work });
+        var asset = await SeedAssetForExistingWorkAsync(work, "field.epub");
+        await SeedCanonicalsAsync(asset, ("wikidata_qid", "Q100"));
+        await _canonicalArrayRepo.SetValuesAsync(work, "main_subject", [new() { Value = "Topic", ValueQid = "Q101" }]);
+        await _canonicalArrayRepo.SetValuesAsync(work, "characters",
+            [new() { Value = "No identity" }, new() { Ordinal = 1, Value = "Invalid", ValueQid = "Question" }]);
+        Assert.False(FictionalEntityWorker.HasTitleReferences("Q100", [], await _canonicalArrayRepo.GetAllByEntityAsync(work)));
+        await _canonicalArrayRepo.SetValuesAsync(work, "narrative_location", [new() { Value = "Port", ValueQid = "Q102" }]);
+        Assert.True(FictionalEntityWorker.HasTitleReferences("Q100", [], await _canonicalArrayRepo.GetAllByEntityAsync(work)));
+        var resolver = new NarrativeRootResolver(_canonicalRepo, _canonicalArrayRepo, new NarrativeRootRepository(_db),
+            new CollectionRepository(_db), new QidLabelRepository(_db), new SystemActivityRepository(_db),
+            NullLogger<NarrativeRootResolver>.Instance);
+        var harvesting = new RecordingMetadataHarvestingService();
+        var recursive = new RecursiveFictionalEntityService(_fictionalEntityRepo, harvesting,
+            NullLogger<RecursiveFictionalEntityService>.Instance);
+        var worker = new FictionalEntityWorker(resolver, recursive, _canonicalRepo, _canonicalArrayRepo, _workRepo,
+            NullLogger<FictionalEntityWorker>.Instance, new VaultLibraryRepository(_db));
+        await worker.EnrichAsync(asset, "Q100", default);
+        var location = Assert.Single(await _fictionalEntityRepo.GetByWorkQidAsync("Q100"));
+        Assert.Equal("Location", location.EntitySubType);
+        Assert.Equal("Q102", location.WikidataQid);
+        Assert.Null(location.FictionalUniverseQid);
+        Assert.Null(await resolver.ResolveAsync(work));
+        Assert.False(Assert.Single(harvesting.Requests).Hints.ContainsKey("universe_qid"));
+        await SeedCanonicalsAsync(asset, ("wikidata_qid", "Q999"));
+        await worker.EnrichAsync(asset, "Q999", default);
+        Assert.Empty(await _fictionalEntityRepo.GetByWorkQidAsync("Q999"));
+        conn.Execute("UPDATE works SET wikidata_qid='Q105' WHERE id=@work", new { work });
+        await SeedCanonicalsAsync(asset, ("wikidata_qid", "Q105"), ("wikidata_qid_scope", "edition"));
+        await worker.EnrichAsync(asset, "Q105", default);
+        Assert.Empty(await _fictionalEntityRepo.GetByWorkQidAsync("Q105"));
     }
 
     [Fact]

@@ -176,6 +176,62 @@ public sealed class PrivateWorldTests
     }
 
     [Fact]
+    public async Task TitleContextRequiresAnAuthorizedExactWorkAndNeverCreatesAnEncounter()
+    {
+        DapperConfiguration.Configure();
+        var path = Path.Combine(Path.GetTempPath(), $"lens-title-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var database = new DatabaseConnection(path);
+            database.InitializeSchema();
+            using var sql = database.CreateConnection();
+            var asset = Guid.NewGuid();
+            var args = new { work = _work, library = _library.ToString(), asset, edition = Guid.NewGuid(), other = Guid.NewGuid() };
+            sql.Execute("""
+                INSERT INTO works(id,media_type,wikidata_qid) VALUES(@work,'Books','Q100');
+                INSERT INTO editions(id,work_id) VALUES(@edition,@work);
+                INSERT INTO media_assets(id,edition_id,library_id,content_hash,file_path_root)
+                    VALUES(@asset,@edition,@library,'original','synthetic');
+                INSERT INTO canonical_values(entity_id,key,value,last_scored_at)
+                    VALUES(@asset,'wikidata_qid','Q100',CURRENT_TIMESTAMP);
+                INSERT INTO canonical_value_arrays(entity_id,key,ordinal,value,value_qid) VALUES
+                    (@work,'characters',0,'Mira','Q101'),(@work,'narrative_location',0,'Port','Q102'),
+                    (@work,'main_subject',0,'Exploration','Q103'),(@work,'characters',1,'No match',NULL),
+                    (@work,'characters',2,'Q104','Q104'),(@other,'characters',0,'Other title','Q105');
+                """, args);
+            var service = new PrivateWorldService(database);
+            Task<LensView?> Read(SpoilerLevel level, bool allowed = true) =>
+                service.LensAsync(asset, new(_owner, 100, Recall: true, Selection: "Mira"),
+                    () => Task.FromResult(allowed), () => Task.FromResult(level), default);
+            Assert.Null(await Read(SpoilerLevel.Everything, false));
+            Assert.Empty((await Read(SpoilerLevel.Strict))!.Links);
+            Assert.Empty((await Read(SpoilerLevel.UpToProgress))!.Links);
+            var view = (await Read(SpoilerLevel.Everything))!;
+            Assert.Equal(["Character", "Setting", "Subject"], view.Links.Where(x => x.Forward).Select(x => x.Relation));
+            Assert.Equal(6, view.Links.Length);
+            Assert.All(view.Links, link => Assert.Null(link.Placement));
+            Assert.Empty(view.Memory!.Encounters);
+            Assert.Empty(view.Memory.Timeline);
+            sql.Execute("UPDATE canonical_values SET needs_review=1 WHERE entity_id=@asset", args);
+            Assert.Empty((await Read(SpoilerLevel.Everything))!.Links);
+            sql.Execute("""
+                UPDATE canonical_values SET needs_review=0 WHERE entity_id=@asset;
+                INSERT INTO vault_libraries(library_id,adults_confirmed_at,created_at,updated_at)
+                    VALUES(@library,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+                """, args);
+            Assert.Empty((await Read(SpoilerLevel.Everything))!.Links);
+        }
+        finally
+        {
+            TestTemp.ReleaseSqlitePool(path);
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                File.Delete(path + suffix);
+            }
+        }
+    }
+
+    [Fact]
     public async Task HouseholdCopiesRespectProfileEditionAndIndependentBookmarkLabels()
     {
         DapperConfiguration.Configure();

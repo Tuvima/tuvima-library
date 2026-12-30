@@ -52,7 +52,7 @@ public sealed class RecursiveFictionalEntityService : IRecursiveFictionalEntityS
     public async Task EnrichAsync(
         string workQid,
         string? workLabel,
-        string narrativeRootQid,
+        string? narrativeRootQid,
         string? narrativeRootLabel,
         IReadOnlyList<FictionalEntityReference> references,
         CancellationToken ct = default)
@@ -110,7 +110,7 @@ public sealed class RecursiveFictionalEntityService : IRecursiveFictionalEntityS
     private async Task ProcessEntityAsync(
         string workQid,
         string? workLabel,
-        string narrativeRootQid,
+        string? narrativeRootQid,
         string? narrativeRootLabel,
         FictionalEntityReference reference,
         CancellationToken ct)
@@ -170,18 +170,22 @@ public sealed class RecursiveFictionalEntityService : IRecursiveFictionalEntityS
             // First-level owned-work entities are core ingestion evidence. Complete
             // them in the caller's durable identity operation so a process restart
             // cannot leave an in-memory queue item masquerading as settled work.
+            var hints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["wikidata_qid"] = reference.WikidataQid,
+                ["label"] = name ?? string.Empty,
+                ["entity_sub_type"] = reference.EntitySubType,
+            };
+            if (!string.IsNullOrWhiteSpace(narrativeRootQid))
+            {
+                hints["universe_qid"] = narrativeRootQid;
+            }
             await _harvesting.ProcessSynchronousAsync(new HarvestRequest
             {
                 EntityId = entity.Id,
                 EntityType = entityType,
                 MediaType = MediaType.Unknown,
-                Hints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["wikidata_qid"] = reference.WikidataQid,
-                    ["label"] = name ?? string.Empty,
-                    ["entity_sub_type"] = reference.EntitySubType,
-                    ["universe_qid"] = narrativeRootQid,
-                },
+                Hints = hints,
             }, ct).ConfigureAwait(false);
 
             _logger.LogDebug(

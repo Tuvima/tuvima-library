@@ -227,6 +227,9 @@ public sealed record WorkLineage(
     WorkKind WorkKind,
     MediaType MediaType)
 {
+    /// <summary>The individual title's accepted work identity, independent of any parent or edition.</summary>
+    public string? MatchedTitleQid { get; init; }
+
     /// <summary>
     /// Returns the Work id that should receive a parent-scoped claim.
     /// For TV (Show → Season → Episode) this walks up to the SHOW, not the

@@ -97,6 +97,21 @@ Both final offline replays settled with ten unchanged inputs, zero missed reques
 
 Both focused comparisons passed. The full Engine comparison correctly reported four changes. Project Hail Mary gained its edition ID in the winning value and external identifiers. Its description and the Children of Dune description lost sales statistics. Sales flags dropped from two to zero. No other comparable field changed. This sample cannot predict coverage for other languages, regional editions, narration or books without identifiers.
 
+## Standalone titles and Lens
+
+The four books that finished without Universe enrichment all matched the intended work. The file started the job, but the character and setting lists lived on the individual work. The previous worker also required a parent narrative world. Check both the work's own lists and the links created for that work when repeating the published ebook comparison.
+
+| Title | Direct evidence in the recording | Expected result |
+| --- | --- | --- |
+| Project Hail Mary | Seven characters, seven settings, five subjects | Ready with direct links |
+| Kafka on the Shore | One setting | Ready with a direct link |
+| Beloved | One subject | ReadyWithoutUniverse |
+| Norwegian Wood | One subject and an adaptation link | ReadyWithoutUniverse |
+
+Count distinct item identifiers per relationship on the work. Reverse statements and related titles can add more rows during harvesting. A subject or an adaptation alone cannot establish an appearance. No title needs an invented parent universe.
+
+For an accessible, matched copy outside Vault, check the unrestricted Lens view for the title's labeled characters, settings and subjects. Confirm that these facts have no placement, create no encounter or recap event and stay out of protected views. A work identity change, review flag or edition-only match must suppress uncertain context. The checks in PrivateWorldTests and FictionalEntityWorkerTests use local fixtures and require no live service.
+
 ## Provider review
 
 Apply DEC-497 separately to access, cost, attribution, caching, editing, redistribution, device copies and hosted use. This is an engineering eligibility screen. It grants no access, confirms no commercial license and changes no provider settings. A key held by an individual cannot establish project permission. The comparison above measures the existing chain. No live Hardcover, Google Books, Kobo or Audnexus comparison was authorized, so their field scores remain **unmeasured**.

@@ -991,6 +991,9 @@ public sealed class WorkRepository : IWorkRepository
                    CASE WHEN w.media_type = 'Audiobooks' AND w.parent_key LIKE 'source-folder:%'
                         THEN w.id ELSE COALESCE(gp.id, p.id, w.id) END AS RootParentWorkId,
                    w.work_kind      AS WorkKind,
+                   CASE WHEN w.match_level='work' AND w.work_kind IN ('standalone','child')
+                             AND w.rejected_at IS NULL AND w.placement_unmatched=0
+                        THEN w.wikidata_qid END AS MatchedTitleQid,
                    w.media_type     AS MediaType
             FROM   media_assets a
             JOIN   editions e  ON e.id  = a.edition_id
@@ -1024,13 +1027,17 @@ public sealed class WorkRepository : IWorkRepository
             ParentWorkId: row.ParentWorkId,
             RootParentWorkId: row.RootParentWorkId,
             WorkKind: workKind,
-            MediaType: mediaType);
+            MediaType: mediaType)
+        {
+            MatchedTitleQid = row.MatchedTitleQid,
+        };
 
         return Task.FromResult<WorkLineage?>(lineage);
     }
 
     private sealed class LineageRow
     {
+        public string? MatchedTitleQid { get; set; }
         public Guid AssetId { get; set; }
         public Guid EditionId { get; set; }
         public Guid WorkId { get; set; }

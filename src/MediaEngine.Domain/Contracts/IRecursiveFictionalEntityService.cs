@@ -18,14 +18,14 @@ public interface IRecursiveFictionalEntityService
     /// </summary>
     /// <param name="workQid">The Wikidata QID of the source work.</param>
     /// <param name="workLabel">Human-readable work label.</param>
-    /// <param name="narrativeRootQid">The resolved narrative root QID for this work.</param>
+    /// <param name="narrativeRootQid">The resolved narrative root, or null for title-only evidence.</param>
     /// <param name="narrativeRootLabel">Human-readable narrative root label.</param>
     /// <param name="references">Fictional entity references to process.</param>
     /// <param name="ct">Cancellation token.</param>
     Task EnrichAsync(
         string workQid,
         string? workLabel,
-        string narrativeRootQid,
+        string? narrativeRootQid,
         string? narrativeRootLabel,
         IReadOnlyList<FictionalEntityReference> references,
         CancellationToken ct = default);

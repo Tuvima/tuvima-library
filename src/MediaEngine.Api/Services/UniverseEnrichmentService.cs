@@ -7,6 +7,7 @@ using MediaEngine.Domain.Enums;
 using MediaEngine.Domain.Jobs;
 using MediaEngine.Domain.Models;
 using MediaEngine.Providers.Services;
+using MediaEngine.Providers.Workers;
 using MediaEngine.Storage.Contracts;
 
 namespace MediaEngine.Api.Services;
@@ -230,7 +231,8 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
                 && DateTimeOffset.TryParse(stage3EnrichedAt, out var enrichedAt)
                 && enrichedAt > staleThreshold)
             {
-                if (!HasUniversePath(lookup, narrativeRoot: null))
+                if (!HasUniversePath(lookup, narrativeRoot: null)
+                    && !await HasTitleReferencesAsync(entityId, workQid, services, ct).ConfigureAwait(false))
                 {
                     continue;
                 }
@@ -315,7 +317,8 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
             var lookup = stage3Scope.Canonicals.ToDictionary(v => v.Key, v => v.Value, StringComparer.OrdinalIgnoreCase);
             var narrativeRoot = await services.NarrativeRootResolver.ResolveAsync(stage3Scope.CanonicalEntityId, ct).ConfigureAwait(false);
             await WriteAdaptationEdgesAsync(services.WorkAdaptationEdges, request, stage3Scope, ct).ConfigureAwait(false);
-            var hasUniversePath = HasUniversePath(lookup, narrativeRoot);
+            var hasUniversePath = HasUniversePath(lookup, narrativeRoot)
+                || await HasTitleReferencesAsync(request.EntityId, request.WorkQid, services, ct, stage3Scope).ConfigureAwait(false);
             var workTitle = request.WorkTitle ?? GetBestTitle(lookup) ?? request.WorkQid;
 
             await PublishUniverseProgressAsync(
@@ -582,7 +585,25 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
         var canonicalEntityId = lineage?.TargetForParentScope ?? entityId;
         var canonicals = await canonicalRepository.GetByEntityAsync(canonicalEntityId, ct).ConfigureAwait(false);
 
-        return new Stage3Scope(canonicalEntityId, canonicals, lineage is not null && lineage.WorkId != lineage.RootParentWorkId);
+        return new Stage3Scope(canonicalEntityId, canonicals, lineage is not null && lineage.WorkId != lineage.RootParentWorkId,
+            lineage?.MediaType == MediaType.TV ? null : lineage?.WorkId, lineage?.MatchedTitleQid);
+    }
+
+    // The job runs on the file. Typed references live on its individual work, often
+    // exclusively in the array table. Never take a sibling's evidence from the series.
+    private static async Task<bool> HasTitleReferencesAsync(Guid asset, string workQid, ResolvedServices services,
+        CancellationToken ct, Stage3Scope? scope = null)
+    {
+        scope ??= await ResolveStage3ScopeAsync(asset, services.WorkRepository, services.CanonicalRepository, ct)
+            .ConfigureAwait(false);
+        if (scope.TitleId is not { } title || scope.MatchedTitleQid != workQid)
+        {
+            return false;
+        }
+        var values = title == scope.CanonicalEntityId ? scope.Canonicals :
+            await services.CanonicalRepository.GetByEntityAsync(title, ct).ConfigureAwait(false);
+        var arrays = await services.Arrays.GetAllByEntityAsync(title, ct).ConfigureAwait(false);
+        return FictionalEntityWorker.HasTitleReferences(workQid, values, arrays);
     }
 
     // Adaptation edges are best effort: a failure here is logged and must not stop the rest of stage 3 for this Work.
@@ -686,8 +707,6 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
                      "fictional_universe_qid",
                      "franchise_qid",
                      "series_qid",
-                     "characters_qid",
-                     "narrative_location_qid",
                  })
         {
             if (lookup.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value))
@@ -703,6 +722,7 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
         => new(
             services.GetRequiredService<IConfigurationLoader>(),
             services.GetRequiredService<ICanonicalValueRepository>(),
+            services.GetRequiredService<ICanonicalValueArrayRepository>(),
             services.GetRequiredService<IWorkRepository>(),
             services.GetRequiredService<IEnrichmentService>(),
             services.GetRequiredService<IFictionalEntityRepository>(),
@@ -743,6 +763,7 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
     private sealed record ResolvedServices(
         IConfigurationLoader ConfigurationLoader,
         ICanonicalValueRepository CanonicalRepository,
+        ICanonicalValueArrayRepository Arrays,
         IWorkRepository WorkRepository,
         IEnrichmentService Enrichment,
         IFictionalEntityRepository FictionalEntityRepository,
@@ -756,7 +777,9 @@ public sealed class UniverseEnrichmentService : BackgroundService, IUniverseEnri
     private sealed record Stage3Scope(
         Guid CanonicalEntityId,
         IReadOnlyList<CanonicalValue> Canonicals,
-        bool RequestIsChild);
+        bool RequestIsChild,
+        Guid? TitleId,
+        string? MatchedTitleQid);
 
     private enum Stage3Source
     {
