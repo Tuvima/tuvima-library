@@ -186,7 +186,6 @@ Singleton MediaEngine.Application.Display.IHeroPluginSlides -> MediaEngine.Appli
 Singleton MediaEngine.Application.Display.IRawDisplayProjectionReadService -> MediaEngine.Application.Display.DisplayProjectionReadService
 Singleton MediaEngine.Application.Display.NewTagRule -> MediaEngine.Application.Display.NewTagRule
 Scoped    MediaEngine.Application.Display.PersonalReviewService -> MediaEngine.Application.Display.PersonalReviewService
-Scoped    MediaEngine.Application.Display.ReleaseFeedService -> MediaEngine.Application.Display.ReleaseFeedService
 Singleton MediaEngine.Application.Display.SharedListCache -> factory in MediaEngine.Api.DependencyInjection.ApiReadServiceCollectionExtensions
 Singleton MediaEngine.Application.EditSession.EditSessionCallerAccessor -> MediaEngine.Application.EditSession.EditSessionCallerAccessor
 Singleton MediaEngine.Application.EditSession.EditSubjectDirectory -> MediaEngine.Application.EditSession.EditSubjectDirectory
@@ -439,6 +438,7 @@ Singleton MediaEngine.Application.Notifications.NotificationService -> MediaEngi
 Singleton MediaEngine.Application.Notifications.NotificationSettingsAccessor -> MediaEngine.Application.Notifications.NotificationSettingsAccessor
 Singleton MediaEngine.Application.Notifications.NotificationSummaryService -> MediaEngine.Application.Notifications.NotificationSummaryService
 Scoped    MediaEngine.Application.Notifications.ProfileNoticeService -> MediaEngine.Application.Notifications.ProfileNoticeService
+Scoped    MediaEngine.Application.Notifications.ReleaseFeedService -> MediaEngine.Application.Notifications.ReleaseFeedService
 Singleton MediaEngine.Application.Notifications.SavedChannelService -> MediaEngine.Application.Notifications.SavedChannelService
 Singleton MediaEngine.Application.Notifications.SignInWatcher -> MediaEngine.Application.Notifications.SignInWatcher
 Singleton MediaEngine.Application.Pipeline.EnrichmentPipelineExecutionGate -> MediaEngine.Application.Pipeline.EnrichmentPipelineExecutionGate

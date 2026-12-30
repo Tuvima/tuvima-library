@@ -1,6 +1,8 @@
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Application.Display;
+using MediaEngine.Application.Notifications;
+using MediaEngine.Application.Playback;
+using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Notifications;
 using MediaEngine.Domain.Contracts;
 
@@ -12,7 +14,8 @@ internal static class ReleaseEndpoints
     {
         // Refresh is a POST because observing a change updates this profile's comparison baseline.
         app.MapPost("/api/v1/me/releases", async (ReleaseAction action, HttpContext http, PlayerCatalogueScope scope,
-            IProfileRepository profiles, IViewerAccessService viewer, ReleaseFeedService releases, CancellationToken ct) =>
+            IProfileRepository profiles, IViewerAccessService viewer, ReleaseFeedService releases,
+            CollectionCatalogReadService collections, IUserPlaybackSettingsService playback, CancellationToken ct) =>
         {
             http.Response.Headers.CacheControl = "private, no-store";
             var id = await scope.RequireProfileAsync(null, ct);
@@ -25,7 +28,8 @@ internal static class ReleaseEndpoints
             {
                 var allowed = await viewer.GetCatalogueAsync(ct);
                 return (await viewer.GetVisibleWorksAsync(ct)).Where(row => allowed.CanSeeAsset(row.AssetId));
-            }, ct);
+            }, ids => collections.GetCatalogAsync(profile, ct, ids, listSingleFilmSeries: true),
+                () => playback.GetSpoilerLevelAsync(id, ct), ct);
             return feed is null
                 ? ApiErrors.BadRequest("Choose a visible title or follow and check the alert preference.")
                 : Results.Ok(feed);

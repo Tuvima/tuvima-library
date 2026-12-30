@@ -7,6 +7,7 @@ using MediaEngine.Application.Display;
 using MediaEngine.Application.Extras;
 using MediaEngine.Application.ItemCanonical;
 using MediaEngine.Application.Metadata;
+using MediaEngine.Application.Notifications;
 using MediaEngine.Application.ReadServices;
 using MediaEngine.Application.Services;
 using MediaEngine.Domain.Contracts;

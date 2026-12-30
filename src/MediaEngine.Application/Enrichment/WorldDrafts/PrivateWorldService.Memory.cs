@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using MediaEngine.Application.ReadServices;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Models;
 using MediaEngine.Domain.Services;
@@ -10,6 +9,13 @@ namespace MediaEngine.Application.Enrichment.WorldDrafts;
 
 internal sealed partial class PrivateWorldService
 {
+    // Local events need a visible, directed link to that exact event. Credits alone are insufficient.
+    private static IEnumerable<string> Participants(IEnumerable<WorldLink> visible, WorldLink moment,
+        SpoilerLevel level, double? percent) => visible
+        .Where(link => link.Forward && link.Relation == "Participates" && link.To == moment.From &&
+            SpoilerRule.ReachedHere(level, percent, link.Reveal, true))
+        .Select(link => link.Name).Distinct(StringComparer.OrdinalIgnoreCase);
+
     // Numeric ordering matters: /12 precedes /100. Unsupported CFIs stay unplaced. Use the
     // end of a saved range and the start of the current page so a partial passage never leaks.
     private static readonly Regex CfiSteps = new(@"^epubcfi\(/6/(\d+)(?:\[[\w.-]+\])?!((?:/\d+)+)(?::(\d+))?\)\z",
@@ -129,7 +135,7 @@ internal sealed partial class PrivateWorldService
             var moment = new LensMoment("Event", link.Name, point, "World", link.Reference);
             events.Add(moment);
             Record(moment);
-            foreach (var name in CharacterSpoilerService.Participants(visible, link, level, request.Percent))
+            foreach (var name in Participants(visible, link, level, request.Percent))
             {
                 Record(new("Appearance", name, point, "World", link.Name));
             }

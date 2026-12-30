@@ -1,6 +1,5 @@
 using MediaEngine.Application.Playback;
 using MediaEngine.Application.Services;
-using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Aggregates;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
@@ -21,14 +20,6 @@ public sealed class CharacterSpoilerService(
     IUserPlaybackSettingsService settings,
     IFictionalEntityRepository entities)
 {
-    /// <summary>Local events have explicit participants. Require a visible, directed link to the
-    /// exact event. A subtitle name, a credit and an appearance elsewhere cannot establish this.</summary>
-    public static IEnumerable<string> Participants(IEnumerable<WorldLink> visible, WorldLink moment,
-        SpoilerLevel level, double? percent) => visible
-        .Where(link => link.Forward && link.Relation == "Participates" && link.To == moment.From &&
-            SpoilerRule.ReachedHere(level, percent, link.Reveal, true))
-        .Select(link => link.Name).Distinct(StringComparer.OrdinalIgnoreCase);
-
     /// <summary>The owned story the requesting profile may see (see <see cref="OwnedStory"/>).</summary>
     public Task<OwnedStory> LoadStoryAsync(CancellationToken ct = default) => firstSeen.LoadAsync(ct);
 

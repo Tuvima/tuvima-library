@@ -6,6 +6,7 @@ using MediaEngine.Api.Services.Display;
 using MediaEngine.Application.Backups;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.Enrichment;
+using MediaEngine.Application.Notifications;
 using MediaEngine.Application.ProviderStatus;
 using MediaEngine.Application.Security;
 using MediaEngine.Application.Setup;

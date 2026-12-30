@@ -11,6 +11,8 @@ namespace MediaEngine.Application.Notifications;
 /// <summary>Build the viewer's discovery set before looking at preferences, wishes or prior alerts.</summary>
 internal static class ReleaseTimeline
 {
+    internal static ReleaseFeed Empty() => new([], [], Events.LibraryEvents.ReleaseDefaults);
+
     private sealed class Topic(string key, string kind, string name)
     {
         public string Key => key;
