@@ -63,6 +63,8 @@ Manual review of ten public listings across three print targets. These are bibli
 
 **How to use the evidence**
 
+Each field uses all three targets as its denominator. Accepted means the field passed that specific screen. A plausible subject is a screening result only. Rejected means a conflict or a failed content check. A missing value was checked and absent. Uncertain values lack sufficient evidence. Unobserved means the source was never assessed for that target. No result here changes provider approval.
+
 - Reproduce the comparison with `node tools/compare-book-editions.mjs engineering/validation/book-edition-observations.json`. Google and Open Library each expose all three targeted ISBNs in this hand-selected sample. They disagree on every length. Only one has a publisher label. This cannot measure search recall. The print format follows the publisher's ISBN allocation.
 - [Hardcover's series listing](https://hardcover.app/series/camp-half-blood-chronicles) places both Percy Jackson volumes correctly. Use it as a candidate for ordering. The work summaries do not identify these printings. [Apple's ebook](https://books.apple.com/us/book/dune/id597944491) and [Hardcover's work page](https://hardcover.app/books/dune) both display 528 pages. Neither supplies the print length. Both promote the novel in their opening copy. Google's film promotion also needs review before using it in a movie-style teaser.
 - [Wikidata Q190192](https://www.wikidata.org/wiki/Q190192) contains multiple Open Library work identifiers. Keep work links separate from edition identifiers. No independent edition bridge or verified jacket was established in this comparison. Keep the existing artwork priority. A thumbnail URL earns no quality credit.

@@ -19,6 +19,7 @@ Use a consistent, closed **copy** of the native database and the matching book u
 
 ```text
 node tools/kobo-notebook.mjs export <snapshot.sqlite> <relative-path> <book-file> <new.json>
+node tools/kobo-notebook.mjs review <fresh-snapshot.sqlite> <relative-path> <book-file> <previous.json> <notebook.json>
 node tools/kobo-notebook.mjs stage <fresh-snapshot.sqlite> <relative-path> <book-file> <new-preview.sqlite> <notebook.json>
 ```
 
@@ -26,6 +27,8 @@ Use forward slashes for the path relative to onboard storage. Only local EPUB an
 
 - **Notebook** → choose the title, import and review the source before confirming. The limit is 500 entries and 2 MB. Foreign locations remain unplaced. Repeat imports retain the original version. A changed note may produce a second version for review. To test the return path, edit a note and export just that entry as Notebook JSON. Stage validates the original book bytes and each annotation revision before updating the new preview copy. A changed, hidden, missing or ambiguous anchor stops the batch. No delete or empty note is sent.
 - **My Activity** → add or edit a copy, load the JSON, check the title and save explicitly. An integer percentage is rounded down. Only the native finished flag marks completion. No page or chapter is inferred and digital progress and Lens stay unchanged.
+
+Keep the original export as the comparison point. Before staging, use review with the updated Kobo snapshot and the selected Notebook export. It reports incoming, outgoing, converged, missing and conflicting notes, changed progress and shelf differences. Exit 2 means review is needed. Recheck both versions before selecting individual edits. A missing item never causes a deletion. Neither a cleared note nor a different book can overwrite the original.
 
 Never install the preview database on a reader. It is a test artifact. A verified native write path, wireless authentication, resuming at a precise locator, native shelf changes and a restart round trip remain release gates. Record only model, firmware, format, checks and outcomes. Review the device's actual schema and local synchronization behavior before allowing writes.
 

@@ -15,6 +15,14 @@ test('reviewed public records disagree on lengths even with matching print ISBNs
   assert.equal(rows.filter(r=>r.subjects==='review').length,1);
   assert.ok(coverage.find(r=>r.source==='kobo').observed===0);
   assert.ok(rows.every(r=>r.cover==='unverified'));
+  for (const source of coverage) {
+    for (const counts of Object.values(source.fields)) {
+      assert.equal(Object.values(counts).reduce((a,b)=>a+b),sample.targets.length);
+    }
+  }
+  assert.equal(coverage.find(s=>s.source==='openlibrary').fields.length.rejected,1);
+  assert.equal(coverage.find(s=>s.source==='google_books').fields.length.uncertain,2);
+  assert.equal(coverage.find(s=>s.source==='audnexus').fields.cover.unobserved,3);
 });
 
 test('no inferred edition, bridge, artwork or synopsis credit from a work or a retail blurb',()=>{

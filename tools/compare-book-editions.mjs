@@ -55,7 +55,22 @@ export function compare({ targets, observations }) {
   });
   const coverage = sources.map(source=>{
     const own=rows.filter(r=>r.source===source);
-    return {source,observed:own.length,matched:own.filter(r=>r.identity==='isbn-and-format').length,
+    const fields = {};
+    for (const [name, good, bad] of [
+      ['identity','isbn-and-format',['wrong-work','wrong-volume','wrong-isbn']],
+      ['length','agrees',['conflict']], ['bridge','work-confirmed',['conflict']],
+      ['cover','reviewed',['reject']], ['synopsis','reviewed',['promotional']],
+      ['subjects','plausible',[]], ['series','agrees',[]],
+    ]) {
+      const counts = { accepted:0, rejected:0, missing:0, uncertain:0, unobserved:targets.length-own.length };
+      for (const row of own) {
+        const value = row[name];
+        counts[value===good ? 'accepted' : bad.includes(value) ? 'rejected' :
+          value==='absent' ? 'missing' : 'uncertain']++;
+      }
+      fields[name]=counts;
+    }
+    return {source,fields,observed:own.length,matched:own.filter(r=>r.identity==='isbn-and-format').length,
       conflicts:own.filter(r=>r.length==='conflict').length};
   });
   const disagreements = [...expected.keys()].filter(id=>new Set(observations.filter(o=>o.id===id &&

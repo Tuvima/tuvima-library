@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { snapshot, stage } from '../../tools/kobo-notebook.mjs';
+import { review, snapshot, stage } from '../../tools/kobo-notebook.mjs';
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'kobo-test-'));
@@ -53,6 +53,26 @@ test('Notebook returns a selected edit to a new copy only, preserving all other 
     assert.deepEqual((await snapshot(copy,...args.slice(1))).progress,before.progress);
   } finally { copy.close(); }
   await assert.rejects(stage(...args, edits, output));
+});
+
+test('offline review retains missing notes and shelves and flags two-sided edits without logging text', async t=>{
+  const {args,db}=fixture(t);
+  const before=await snapshot(...args);
+  const edits=edited(before.entries[0].id);
+  assert.equal(review(before,before,edits).notes.outgoing,1);
+  db.exec("UPDATE Bookmark SET Annotation='Different' WHERE BookmarkID='a'; DELETE FROM Bookmark WHERE BookmarkID='b'; DELETE FROM ShelfContent; UPDATE content SET ___PercentRead=8");
+  const current=await snapshot(...args);
+  const result=review(before,current,edits);
+  assert.ok(result.requireReview && result.progressChanged);
+  assert.equal(result.shelves.missing,1);
+  assert.equal(result.notes.conflict,1);
+  assert.equal(result.notes.missing,1);
+  assert.doesNotMatch(JSON.stringify(result),/Different|Revised|Reading|one.epub/);
+  assert.throws(()=>review(before,{...current,sha:'replacement'},edits));
+  assert.throws(()=>review(before,{...current,volumeKey:'other'},edits));
+  assert.throws(()=>review(before,current,[...edits,...edits]));
+  db.exec("UPDATE Bookmark SET Annotation='Revised'");
+  assert.equal(review(before,await snapshot(...args),edits).notes.converged,1);
 });
 
 test('stale, ambiguous, missing or replaced copies never receive an edit',async t=>{
