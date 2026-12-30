@@ -568,7 +568,10 @@ public sealed class CoverArtWorker
     {
         using var data = SkiaSharp.SKData.CreateCopy(bytes);
         using var codec = SkiaSharp.SKCodec.Create(data);
-        if (codec is null) return false;
+        if (codec is null)
+        {
+            return false;
+        }
         var info = codec.Info;
         if (info.Width <= 1 || info.Height <= 1 || (long)info.Width * info.Height > 50_000_000)
         {

@@ -47,7 +47,10 @@ public sealed partial class ReconciliationAdapter
         var found = false;
         foreach (var (property, values) in claims)
         {
-            if (property is not ("P212" or "P957")) continue;
+            if (property is not ("P212" or "P957"))
+            {
+                continue;
+            }
             foreach (var claim in values.Where(c => c.Rank != "deprecated"))
             {
                 var number = IsbnValidation.NormalizeValid(claim.Value?.RawValue);
