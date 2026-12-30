@@ -130,10 +130,13 @@ public static class DocumentTextReader
         }
     }
 
+    internal static PdfDocument OpenPdf(Stream stream) =>
+        PdfDocument.Open(stream, new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true });
+
     private static (int PageCount, int LowTextPages) ReadPdf(
         Stream stream, CappedText text, int maxPages, int minTextLayerCharacters, CancellationToken ct)
     {
-        using var document = PdfDocument.Open(stream, new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true });
+        using var document = OpenPdf(stream);
         var total = document.NumberOfPages;
         var limit = Math.Min(total, Math.Max(1, maxPages));
         var lowTextPages = 0;

@@ -156,7 +156,7 @@ public static class MediaEngineIngestionServiceCollectionExtensions
             var router = new MediaProcessorRouter();
             router.Register(new EpubProcessor());
             router.Register(new AzW3Processor());
-            router.Register(new PdfProcessor());
+            router.Register(new PdfProcessor(sp.GetService<IPdfBookPageReader>()));
             router.Register(new DiscImageProcessor());
             router.Register(new AudioProcessor());
             router.Register(new VideoProcessor(sp.GetRequiredService<IVideoMetadataExtractor>()));
