@@ -38,13 +38,23 @@ internal static partial class BookPageEvidence
                 XDocument page;
                 try
                 {
-                    using var reader = XmlReader.Create(new StringReader(markup), new XmlReaderSettings
+                    var settings = new XmlReaderSettings
                     {
                         DtdProcessing = DtdProcessing.Ignore,
                         XmlResolver = null,
                         MaxCharactersInDocument = MaxChapterCharacters,
-                    });
-                    page = XDocument.Load(reader);
+                    };
+                    using var reader = XmlReader.Create(new StringReader(markup), settings);
+                    while (reader.Read())
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        if (reader.Depth > 48)
+                        {
+                            throw new XmlException("Publication page exceeds the nesting limit.");
+                        }
+                    }
+                    using var bounded = XmlReader.Create(new StringReader(markup), settings);
+                    page = XDocument.Load(bounded);
                 }
                 catch (XmlException)
                 {
@@ -58,7 +68,9 @@ internal static partial class BookPageEvidence
                     continue;
                 }
 
-                var lines = body.Descendants().Where(e => e.Name.LocalName is "p" or "li" or "div")
+                // Section headings delimit lists of other works on copyright pages.
+                var lines = body.Descendants().Where(e => e.Name.LocalName is "p" or "li" or "div"
+                        or "h1" or "h2" or "h3" or "h4" or "h5" or "h6")
                     .Where(e => !e.AncestorsAndSelf().Any(node => node.Name.LocalName is "aside" or "nav" or "footer"
                         || node.Attribute("hidden") is not null))
                     .Where(e => !e.Descendants().Any(node => node.Name.LocalName is "script" or "style" or "a"))

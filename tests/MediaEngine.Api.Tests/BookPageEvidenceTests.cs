@@ -1,3 +1,4 @@
+#if DEBUG
 using System.IO.Compression;
 using MediaEngine.Api.DevSupport;
 using MediaEngine.Application.LocalAssets;
@@ -38,6 +39,8 @@ public sealed class BookPageEvidenceTests : IDisposable
 
     [Theory]
     [InlineData("<p>ISBN 9780000000019</p>")]
+    [InlineData("<p>Copyright</p><h2>Other titles</h2><p>ISBN 9780000000019</p>")]
+    [InlineData("<p>Copyright</p><div><h3>Also by Mira Lake</h3><p>ISBN 9780000000019</p></div>")]
     [InlineData("<p>Copyright</p><p>Paperback ISBN 9780000000019</p>")]
     [InlineData("<p>Copyright</p><p>ISBN 9780000000019 (pdf)</p>")]
     [InlineData("<p>Copyright</p><p>Volume 1 ISBN 9780000000019</p><p>Volume 2 ISBN 9780000000026</p>")]
@@ -84,6 +87,21 @@ public sealed class BookPageEvidenceTests : IDisposable
     }
 
     [Fact]
+    public async Task Pdf_FolderSidecarDoesNotIdentifyUnrelatedBooks()
+    {
+        var path = Path.Combine(_root, "first.pdf");
+        await File.WriteAllBytesAsync(path, BaselineSampleGenerator.ScannedPdf());
+        const string metadata = "<package><identifier scheme='isbn'>9780000000019</identifier></package>";
+        await File.WriteAllTextAsync(Path.Combine(_root, "metadata.opf"), metadata);
+        var reader = new PdfProcessor();
+        Assert.Contains((await reader.ProcessAsync(path)).Claims, c => c.Key == "isbn");
+        File.Copy(path, Path.Combine(_root, "second.pdf"));
+        Assert.DoesNotContain((await reader.ProcessAsync(path)).Claims, c => c.Key == "isbn");
+        await File.WriteAllTextAsync(Path.ChangeExtension(path, ".opf"), metadata);
+        Assert.Contains((await reader.ProcessAsync(path)).Claims, c => c.Key == "isbn");
+    }
+
+    [Fact]
     public async Task Pdf_ScanAndMalformedBodyKeepTheExistingFilenameFallback()
     {
         var path = Path.Combine(_root, "example.pdf");
@@ -114,3 +132,4 @@ public sealed class BookPageEvidenceTests : IDisposable
         return result;
     }
 }
+#endif

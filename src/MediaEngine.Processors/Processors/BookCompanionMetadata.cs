@@ -12,17 +12,33 @@ internal static class BookCompanionMetadata
     {
         var named = Path.ChangeExtension(filePath, ".opf");
         var calibre = Path.Combine(Path.GetDirectoryName(filePath)!, "metadata.opf");
-        var path = File.Exists(named) ? named : calibre;
+        var explicitName = File.Exists(named) && !string.Equals(Path.GetFileName(named), "metadata.opf", StringComparison.OrdinalIgnoreCase);
+        var path = explicitName ? named : calibre;
         if (!File.Exists(path))
         {
             return null;
         }
         try
         {
+            // A Calibre folder can contain several formats of one book. In a flat
+            // import folder only a sidecar named for the specific book is safe.
+            if (!explicitName)
+            {
+                var stem = Path.GetFileNameWithoutExtension(filePath);
+                foreach (var sibling in Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(filePath))!))
+                {
+                    if (Path.GetExtension(sibling).ToLowerInvariant() is ".epub" or ".pdf" or ".azw" or ".azw3" or ".mobi" or ".fb2" or ".kepub"
+                        && !string.Equals(Path.GetFileNameWithoutExtension(sibling), stem, StringComparison.Ordinal))
+                    {
+                        return null;
+                    }
+                }
+            }
             using var reader = XmlReader.Create(path, new XmlReaderSettings
             {
                 DtdProcessing = DtdProcessing.Prohibit,
                 XmlResolver = null,
+                MaxCharactersInDocument = 2 * 1024 * 1024,
             });
             return XDocument.Load(reader);
         }

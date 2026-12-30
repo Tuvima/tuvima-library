@@ -74,7 +74,8 @@ function Write-QualityBook([string]$Title, [string]$Page, [string]$Language = 'e
             $entry = $archive.CreateEntry($part.Key, [IO.Compression.CompressionLevel]::NoCompression)
             $entry.LastWriteTime = [DateTimeOffset]'2024-01-01T12:00:00Z'
             $stream = $entry.Open()
-            try { $stream.Write([Text.Encoding]::UTF8.GetBytes($part.Value)) } finally { $stream.Dispose() }
+            # A checkout with autocrlf must generate the same EPUB as an LF checkout.
+            try { $stream.Write([Text.Encoding]::UTF8.GetBytes($part.Value.ReplaceLineEndings("`n"))) } finally { $stream.Dispose() }
         }
     } finally { $archive.Dispose() }
     [IO.File]::SetLastWriteTimeUtc($path, [DateTime]::Parse('2024-01-01T12:00:00Z').ToUniversalTime())
