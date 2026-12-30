@@ -91,7 +91,11 @@ The ten work IDs and ebook ISBNs matched on the control and candidate captures. 
 
 No page count won on these EPUBs. Of the five exact Wikidata editions with page counts, three agreed with the publisher and two differed. Preserve measured local lengths and keep these observations out of automatic scoring. Reflowable pagination can vary. The comparison tool accepts normalized Wikidata observations only for edition-level length credit when the work, edition, ISBN and format agree.
 
-An early fixture lacked a copyright label and the runner reported an inventory change. Exclude that run. A later replay missed a Wikidata batch. Record the missing public response with the existing answer store, then repeat both runs against one fixed recording. Never substitute fabricated answers or compare across recordings.
+An early fixture lacked a copyright label and the runner reported an inventory change. Exclude that run. Two preliminary comparisons missed Wikidata batches. The missing public responses were recorded with the existing answer store. The final comparison used one fixed set of 600 answers, with the candidate recording first and additional requests from the control and supplemental batches. Never substitute fabricated answers or compare across recordings.
+
+Both final offline replays settled with ten unchanged inputs, zero missed requests, zero pending reviews and the same six Ready and four ReadyWithoutUniverse outcomes. The preserved control binary came from `bd546835a`. The candidate used the runtime changes in `b8878574e`. Both reports display the checkout revision at export. Elapsed times were 243.2 and 231.1 seconds respectively, with concurrent local checks. These are not performance benchmarks.
+
+Both focused comparisons passed. The full Engine comparison correctly reported four changes. Project Hail Mary gained its edition ID in the winning value and external identifiers. Its description and the Children of Dune description lost sales statistics. Sales flags dropped from two to zero. No other comparable field changed. This sample cannot predict coverage for other languages, regional editions, narration or books without identifiers.
 
 ## Provider review
 

@@ -49,7 +49,8 @@ public sealed class ProviderCoverageTests
         const string edition = "Q107545754";
         static WikidataClaim Link(string property, string id, string rank = "normal") => new()
         {
-            PropertyId = property, Rank = rank,
+            PropertyId = property,
+            Rank = rank,
             Value = new WikidataValue { Kind = WikidataValueKind.EntityId, EntityId = id, RawValue = id },
         };
         var record = new Dictionary<string, IReadOnlyList<WikidataClaim>>
