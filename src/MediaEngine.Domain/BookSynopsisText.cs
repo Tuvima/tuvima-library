@@ -18,6 +18,7 @@ public static partial class BookSynopsisText
             var remaining = Ranking().Replace(line, string.Empty, 1).Trim();
             remaining = ScreenPromotion().Replace(remaining, string.Empty, 1).Trim();
             remaining = SalesPitch().Replace(remaining, string.Empty, 1).Trim();
+            remaining = SalesHistory().Replace(remaining, "$1").Trim();
             remaining = PurchaseTail().Replace(remaining, "$1", 1).Trim();
             if (remaining.Length <= 300 && RetailLine().IsMatch(remaining))
             {
@@ -50,6 +51,11 @@ public static partial class BookSynopsisText
 
     [GeneratedRegex(@"^(?:from the (?:#\d+ )?(?:new york times )?best[ -]?selling author of [^.!?]+|[^.!?]+(?:classic masterpiece|landmark novel)[^.!?]+one of the best[ -]?selling [^.!?]+ of all time)[.!](?:\s+|$)", Options)]
     private static partial Regex SalesPitch();
+
+    // Only complete sales statistics sentences. Preserve adjacent plot, including
+    // stories about booksellers and characters trying to reach a bestseller list.
+    [GeneratedRegex(@"(^|[.!?])(?:\s*(?:the (?:book|novel) (?:stayed|remained|appeared|ranked|was|featured|debuted|landed) on the new york times['’]? best[ -]?seller list for \d+ weeks?(?: in \p{L}+)?|\p{L}+ selling (?:over |more than )?[\d,]+ copies, it became the (?:first|second|third|fourth|only|highest|biggest) (?:\p{L}+ )?best[ -]?seller in \p{L}+(?: \p{L}+)?)\.)+", Options)]
+    private static partial Regex SalesHistory();
 
     [GeneratedRegex(@"([.!?])\s+(?:pre-?order|buy|order) (?:now|today|your copy(?: now| today)?)[!.]*$", Options)]
     private static partial Regex PurchaseTail();

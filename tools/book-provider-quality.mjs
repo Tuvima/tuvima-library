@@ -1,9 +1,8 @@
 // Offline companion to edition-quality.mjs. Compare *winning* field coverage from the existing
 // baseline export. It cannot measure sources that have not been approved or run.
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cases, regressions, score } from './edition-quality.mjs';
+import { checkedRun, inventory, regressions, score } from './edition-quality.mjs';
 
 // A plausible subject is only a coarse screen. Do not mark other subjects wrong automatically.
 const subjects = {
@@ -66,7 +65,7 @@ export function fieldReport(record, settled) {
     const key = hash(item);
     if (key) use.set(key, (use.get(key) ?? 0) + 1);
   }
-  const rows = cases.map(({ path, id }, index) => {
+  const rows = inventory(record).map(({ path, id }, index) => {
     const row = summary.rows[index];
     const item = byPath.get(path);
     return { id, format: row.format, work: row.fields.work, edition: row.fields.edition,
@@ -76,6 +75,8 @@ export function fieldReport(record, settled) {
 }
 
 export function reviewChanges(before, after) {
+  const cases = inventory(before);
+  if (inventory(after) !== cases) throw Error('Different inventories.');
   const review = [];
   const previous = new Map(before.items.map(item => [item.path, item]));
   for (const item of after.items) {
@@ -93,6 +94,7 @@ export function reviewChanges(before, after) {
         synopsis: [field('description'),field('short_description'),field('synopsis')],
         work: row.work.qid ?? row.identity.wikidata_qid ?? row.identity.resolved_qid,
         edition: [row.edition.qid,field('edition_qid'),field('audiobook_edition_qid')],
+        isbn: [field('isbn'), field('isbn_13'), field('isbn_10')],
       };
     }
     const original = signature(old);
@@ -105,9 +107,8 @@ export function reviewChanges(before, after) {
 }
 
 function load(folder) {
-  const read = file => JSON.parse(readFileSync(join(folder, file), 'utf8'));
-  const record = read('baseline-record.json');
-  return { record, report: fieldReport(record, read('run-info.json').settled === true) };
+  const { record, settled } = checkedRun(folder);
+  return { record, report: fieldReport(record, settled) };
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {

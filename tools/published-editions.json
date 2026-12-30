@@ -1,0 +1,102 @@
+[
+  {
+    "id": "messiah",
+    "title": "Dune Messiah",
+    "author": "Frank Herbert",
+    "isbn": "9781101157879",
+    "work": "Q437383",
+    "print": "9780593548448",
+    "source": "https://www.penguinrandomhouse.com/books/342568/dune-messiah-deluxe-hardcover-edition-by-frank-herbert/ebook/",
+    "publisherPages": 336
+  },
+  {
+    "id": "children",
+    "title": "Children of Dune",
+    "author": "Frank Herbert",
+    "isbn": "9781440630514",
+    "work": "Q437365",
+    "print": "9780593548455",
+    "source": "https://www.penguinrandomhouse.com/books/301807/children-of-dune-deluxe-hardcover-edition-by-frank-herbert/ebook/",
+    "publisherPages": 416
+  },
+  {
+    "id": "foundation",
+    "title": "Foundation",
+    "author": "Isaac Asimov",
+    "isbn": "9780553900347",
+    "work": "Q753894",
+    "source": "https://www.penguinrandomhouse.com/books/5655/foundation-by-isaac-asimov/ebook/",
+    "publisherPages": 320,
+    "edition": "Q137531284"
+  },
+  {
+    "id": "robot",
+    "title": "I, Robot",
+    "author": "Isaac Asimov",
+    "isbn": "9780553900330",
+    "work": "Q393018",
+    "print": "9780553382563",
+    "source": "https://www.penguinrandomhouse.com/books/5681/i-robot-by-isaac-asimov/ebook/",
+    "publisherPages": 304,
+    "edition": "Q137531283"
+  },
+  {
+    "id": "martian",
+    "title": "The Martian",
+    "author": "Andy Weir",
+    "isbn": "9780804139038",
+    "work": "Q17111624",
+    "source": "https://www.penguinrandomhouse.com/books/234102/the-martian-by-andy-weir/9780804139038/",
+    "publisherPages": 400,
+    "edition": "Q133806039"
+  },
+  {
+    "id": "hail",
+    "title": "Project Hail Mary",
+    "author": "Andy Weir",
+    "isbn": "9780593135211",
+    "work": "Q106852836",
+    "edition": "Q107545754",
+    "source": "https://www.penguinrandomhouse.com/books/611060/project-hail-mary-movie-tie-in-by-andy-weir/9780593135211/",
+    "publisherPages": 496
+  },
+  {
+    "id": "beloved",
+    "title": "Beloved",
+    "author": "Toni Morrison",
+    "isbn": "9780307388629",
+    "work": "Q971767",
+    "source": "https://www.penguinrandomhouse.com/books/117647/beloved-pulitzer-prize-winner-by-toni-morrison/9780307388629/",
+    "publisherPages": 352,
+    "edition": "Q139898705"
+  },
+  {
+    "id": "wood",
+    "title": "Norwegian Wood",
+    "author": "Haruki Murakami",
+    "isbn": "9780307762719",
+    "work": "Q751348",
+    "print": "9780375704024",
+    "source": "https://www.penguinrandomhouse.com/books/118720/norwegian-wood-by-haruki-murakami/9780307762719/",
+    "publisherPages": 304
+  },
+  {
+    "id": "kafka",
+    "title": "Kafka on the Shore",
+    "author": "Haruki Murakami",
+    "isbn": "9781400044818",
+    "work": "Q579744",
+    "source": "https://www.penguinrandomhouse.com/books/118718/kafka-on-the-shore-by-haruki-murakami/9781400044818/",
+    "publisherPages": 448
+  },
+  {
+    "id": "darkness",
+    "title": "The Left Hand of Darkness",
+    "author": "Ursula K. Le Guin",
+    "isbn": "9781101665398",
+    "work": "Q2008211",
+    "print": "9780441007318",
+    "source": "https://www.penguinrandomhouse.com/books/342990/the-left-hand-of-darkness-by-ursula-k-le-guin-with-a-new-foreword-by-david-mitchell-and-a-new-afterword-by-charlie-jane-anders/9781101665398/",
+    "publisherPages": 320
+  }
+]

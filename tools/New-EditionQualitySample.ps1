@@ -2,7 +2,8 @@
 <#
 .SYNOPSIS
   Build the focused edition sample from an unchanged --generate-baseline-samples directory.
-  Labels stay outside the watched folders. Generated books and edition labels are fictional.
+  Labels stay outside the watched folders. Use -PublishedEditions instead of -Samples
+  for metadata-only EPUBs based on public ebook identifiers.
 .EXAMPLE
   From the repository root with a Debug build, use a fresh directory for each sample generation.
   dotnet src/MediaEngine.Api/bin/Debug/net10.0/MediaEngine.Api.dll --generate-baseline-samples .tmp/quality-control
@@ -18,13 +19,69 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$Samples,
+    [Parameter(Mandatory,ParameterSetName='Generated')][string]$Samples,
+    [Parameter(Mandatory,ParameterSetName='Published')][switch]$PublishedEditions,
     [Parameter(Mandatory)][string]$Destination
 )
 $ErrorActionPreference = 'Stop'
-$source = (Resolve-Path -LiteralPath $Samples).Path
 $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 if (Test-Path -LiteralPath $target) { throw 'Choose a new output directory.' }
+function Write-QualityBook([string]$Title, [string]$Page, [string]$Language = 'en',
+    [string]$Author = 'Mira Lake', [string]$Identifier = "urn:example:$($Title.Replace(' ', '-'))",
+    [string]$Notice = 'Copyright 2024 Mira Lake') {
+    $path = Join-Path $target "books/$Title.epub"
+    $Title = [Security.SecurityElement]::Escape($Title)
+    $Author = [Security.SecurityElement]::Escape($Author)
+    $Identifier = [Security.SecurityElement]::Escape($Identifier)
+    $archive = [IO.Compression.ZipFile]::Open($path, [IO.Compression.ZipArchiveMode]::Create)
+    $parts = [ordered]@{
+        'mimetype' = 'application/epub+zip'
+        'META-INF/container.xml' = '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
+        'content.opf' = @"
+<package version="3.0" unique-identifier="uid" xmlns="http://www.idpf.org/2007/opf">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dc:title>$Title</dc:title><dc:creator>$Author</dc:creator><dc:language>$Language</dc:language>
+<dc:identifier id="uid">$Identifier</dc:identifier>
+<meta property="dcterms:modified">2024-01-01T12:00:00Z</meta>
+</metadata><manifest>
+<item id="copyright" href="copyright.xhtml" media-type="application/xhtml+xml"/>
+<item id="nav" properties="nav" href="nav.xhtml" media-type="application/xhtml+xml"/>
+</manifest><spine><itemref idref="copyright"/></spine></package>
+"@
+        'copyright.xhtml' = "<html xmlns='http://www.w3.org/1999/xhtml'><head><title>Copyright</title></head><body><h1>$Title</h1><p>$Notice</p>$Page</body></html>"
+        'nav.xhtml' = "<html xmlns='http://www.w3.org/1999/xhtml' xmlns:epub='http://www.idpf.org/2007/ops'><head><title>Contents</title></head><body><nav epub:type='toc'><ol><li><a href='copyright.xhtml'>$Title</a></li></ol></nav></body></html>"
+    }
+    try {
+        foreach ($part in $parts.GetEnumerator()) {
+            $entry = $archive.CreateEntry($part.Key, [IO.Compression.CompressionLevel]::NoCompression)
+            $entry.LastWriteTime = [DateTimeOffset]'2024-01-01T12:00:00Z'
+            $stream = $entry.Open()
+            # A checkout with autocrlf must generate the same EPUB as an LF checkout.
+            try { $stream.Write([Text.Encoding]::UTF8.GetBytes($part.Value.ReplaceLineEndings("`n"))) } finally { $stream.Dispose() }
+        }
+    } finally { $archive.Dispose() }
+    [IO.File]::SetLastWriteTimeUtc($path, [DateTime]::Parse('2024-01-01T12:00:00Z').ToUniversalTime())
+}
+if ($PublishedEditions) {
+    foreach ($folder in 'books','movies','comics','audiobooks','tv','music') {
+        [void][IO.Directory]::CreateDirectory((Join-Path $target $folder))
+    }
+    foreach ($book in Get-Content (Join-Path $PSScriptRoot 'published-editions.json') -Raw | ConvertFrom-Json) {
+        if ($book.title -match '[/\\:]') { throw 'Invalid fixture title.' }
+        $params = @{ Title = $book.title; Author = $book.author; Notice = 'Copyright page (metadata test fixture)' }
+        if ($book.print) {
+            Write-QualityBook @params -Page "<p>Print ISBN $($book.print)</p><p>eBook ISBN $($book.isbn)</p>"
+        } else {
+            Write-QualityBook @params -Page '' -Identifier "urn:isbn:$($book.isbn)"
+        }
+    }
+    # On Windows a directory listing can retain the pre-close timestamp of the last
+    # child until the next refresh. Finalize this new folder before taking inventory.
+    [IO.Directory]::SetLastWriteTimeUtc((Join-Path $target 'books'), [datetime]::UnixEpoch)
+    Write-Output $target
+    return
+}
+$source = (Resolve-Path -LiteralPath $Samples).Path
 $manifest = Get-Content -LiteralPath (Join-Path $source 'sample-manifest.json') -Raw | ConvertFrom-Json
 $files = @{
     'books/Dune.epub' = 'books/Dune.epub'
@@ -49,37 +106,6 @@ foreach ($name in $files.Keys) {
     [IO.File]::Copy((Join-Path $source $name), (Join-Path $target $files[$name]), $false)
 }
 
-function Write-QualityBook([string]$Title, [string]$Page, [string]$Language = 'en') {
-    $path = Join-Path $target "books/$Title.epub"
-    $archive = [IO.Compression.ZipFile]::Open($path, [IO.Compression.ZipArchiveMode]::Create)
-    $parts = [ordered]@{
-        'mimetype' = 'application/epub+zip'
-        'META-INF/container.xml' = '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
-        'content.opf' = @"
-<package version="3.0" unique-identifier="uid" xmlns="http://www.idpf.org/2007/opf">
-<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-<dc:title>$Title</dc:title><dc:creator>Mira Lake</dc:creator><dc:language>$Language</dc:language>
-<dc:identifier id="uid">urn:example:$($Title.Replace(' ', '-'))</dc:identifier>
-<meta property="dcterms:modified">2024-01-01T12:00:00Z</meta>
-</metadata><manifest>
-<item id="copyright" href="copyright.xhtml" media-type="application/xhtml+xml"/>
-<item id="nav" properties="nav" href="nav.xhtml" media-type="application/xhtml+xml"/>
-</manifest><spine><itemref idref="copyright"/></spine></package>
-"@
-        'copyright.xhtml' = "<html xmlns='http://www.w3.org/1999/xhtml'><head><title>Copyright</title></head><body><h1>$Title</h1><p>Copyright 2024 Mira Lake</p>$Page</body></html>"
-        'nav.xhtml' = "<html xmlns='http://www.w3.org/1999/xhtml' xmlns:epub='http://www.idpf.org/2007/ops'><head><title>Contents</title></head><body><nav epub:type='toc'><ol><li><a href='copyright.xhtml'>$Title</a></li></ol></nav></body></html>"
-    }
-    try {
-        foreach ($part in $parts.GetEnumerator()) {
-            $entry = $archive.CreateEntry($part.Key, [IO.Compression.CompressionLevel]::NoCompression)
-            $entry.LastWriteTime = [DateTimeOffset]'2024-01-01T12:00:00Z'
-            $stream = $entry.Open()
-            # A checkout with autocrlf must generate the same EPUB as an LF checkout.
-            try { $stream.Write([Text.Encoding]::UTF8.GetBytes($part.Value.ReplaceLineEndings("`n"))) } finally { $stream.Dispose() }
-        }
-    } finally { $archive.Dispose() }
-    [IO.File]::SetLastWriteTimeUtc($path, [DateTime]::Parse('2024-01-01T12:00:00Z').ToUniversalTime())
-}
 Write-QualityBook 'Glass Orchards' '<p>Print ISBN 978-0-00-000001-9</p><p>eBook ISBN 978-0-00-000002-6</p><p>First digital edition</p><p>Maple Lamp Press</p>'
 Write-QualityBook 'Les Lanternes' '<p>Original title: Lanterns</p><p>Translated by Sam North</p><p>ISBN 978-0-00-000003-3</p>' 'fr'
 Write-QualityBook 'River Cities Omnibus' '<p>Contains both volumes.</p><p>Volume 1 ISBN 9780000000019</p><p>Volume 2 ISBN 9780000000026</p>'

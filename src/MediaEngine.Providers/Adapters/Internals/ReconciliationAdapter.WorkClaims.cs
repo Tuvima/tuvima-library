@@ -603,14 +603,16 @@ public sealed partial class ReconciliationAdapter
 
                 if (missingProps.Count > 0)
                 {
+                    var isBook = request.MediaType == MediaType.Books;
                     var editionQids = editionRefs
                         .Where(c => c.Rank != "deprecated" && c.Value?.EntityId is not null)
                         .Select(c => c.Value!.EntityId!)
                         .Distinct()
-                        .Take(10)
+                        .Take(isBook ? BookEditionLimit + 1 : 10)
                         .ToList();
 
-                    if (editionQids.Count > 0)
+                    if (editionQids.Count > 0 && (!isBook || (editionQids.Count <= BookEditionLimit
+                        && editionRefs.All(c => c.Rank == "deprecated" || IsExactWikidataQid(c.Value?.EntityId)))))
                     {
                         try
                         {
@@ -621,7 +623,7 @@ public sealed partial class ReconciliationAdapter
 
                             if (bookLike)
                             {
-                                propsWithP31 = [.. propsWithP31.Union(["P212", "P957"])];
+                                propsWithP31 = [.. propsWithP31.Union(isBook ? ["P212", "P957", "P629"] : ["P212", "P957"])];
                             }
 
                             var editionDataMap = await ExtendAsync(editionQids, propsWithP31, ct)
@@ -635,11 +637,12 @@ public sealed partial class ReconciliationAdapter
                             {
                                 var matching = filteredEditions.Where(pair => editionQids.Contains(pair.Key)
                                     && MatchesEditionNumbers(pair.Value, numbers.Isbn13)).ToArray();
-                                filteredEditions = matching.Where(_ => matching.Length == 1).ToDictionary();
-                                if (matching.Length == 1 && editionRefs.Count <= 10 && request.MediaType == MediaType.Books
-                                    && !emittedKeys.Contains("edition_qid") && editionRefs.All(c => c.Value?.EntityId is not null)
-                                    && VerifiedBookEdition(masterWorkQid, editionQids, editionDataMap, numbers.Isbn13)
-                                    is { } edition && matching[0].Key == edition)
+                                var edition = isBook
+                                    ? VerifiedBookEdition(masterWorkQid, editionQids, editionDataMap, numbers.Isbn13)
+                                    : null;
+                                filteredEditions = matching.Where(pair => matching.Length == 1
+                                    && (!isBook || pair.Key == edition)).ToDictionary();
+                                if (edition is not null && filteredEditions.ContainsKey(edition) && !emittedKeys.Contains("edition_qid"))
                                 {
                                     claims.Add(new ProviderClaim("edition_qid", edition, ClaimConfidence.WikidataProperty));
                                 }

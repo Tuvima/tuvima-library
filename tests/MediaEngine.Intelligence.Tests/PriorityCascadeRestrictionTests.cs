@@ -451,6 +451,9 @@ public sealed class PriorityCascadeRestrictionTests
     [InlineData("NOW A MAJOR MOTION PICTURE directed by Jane Doe, starring Sam Jones\nA witness returns.")]
     [InlineData("Now a Netflix series! A witness returns. Order your copy today!")]
     [InlineData("From the bestselling author of Missing! A witness returns.")]
+    [InlineData("A witness returns. The novel appeared on the New York Times’ best-seller list for 12 weeks in hardcover.")]
+    [InlineData("The book remained on the New York Times' bestseller list for 7 weeks. A witness returns.")]
+    [InlineData("After selling over 500,000 copies, it became the first international best-seller in science fiction. A witness returns.")]
     [InlineData("A classic masterpiece and one of the bestselling thrillers of all time. A witness returns.")]
     public async Task PromotionalWrappersLeaveTheStoryAndItsSource(string original)
     {
@@ -492,6 +495,7 @@ public sealed class PriorityCascadeRestrictionTests
     [InlineData("Praise for a young detective draws the attention of a thief.")]
     [InlineData("Praise for a young detective draws the attention of a thief")]
     [InlineData("A #1 bestseller disappears from the library.")]
+    [InlineData("The book remained on the New York Times bestseller list until the author vanished.")]
     public async Task NarrativeTextSurvivesPromotionalTerms(string text)
     {
         Assert.Equal(text, (await ScoreSynopsis(MediaType.Books, MakeClaim("description", text, ProviderA, 1))).WinningValue);

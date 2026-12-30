@@ -23,6 +23,18 @@ export const cases = [
   { id: 'reference', path: 'books/The Uncharted Bell.epub', work: null, isbn: null },
 ];
 
+export const published = JSON.parse(readFileSync(new URL('./published-editions.json', import.meta.url), 'utf8'))
+  .map(({ id, title, isbn, work, edition, publisherPages }) =>
+    ({ id, path: 'books/' + title + '.epub', isbn, work, edition, publisherPages }));
+
+export function inventory(record) {
+  const paths = new Set(record.items.map(item => item.path));
+  const suite = [cases, published].find(list => list.length === paths.size && list.every(s => paths.has(s.path)));
+  if (!suite || paths.size !== record.items.length || record.view_items.length)
+    throw Error('Expected all 13 focused cases or all 10 published editions exactly once.');
+  return suite;
+}
+
 function assess(value, expected) {
   if (expected === null) return value == null ? 'abstained' : 'wrong';
   if (value == null || value === '') return 'missing';
@@ -43,9 +55,10 @@ function measure(sample, item) {
   const synopsis = field('description') ?? field('short_description') ?? field('synopsis');
   const length = ['mp3', 'mp4'].includes(format) ? field('duration') : field('page_count');
   const genre = field('genre')?.value ?? file.arrays.genre?.[0] ?? work.arrays.genre?.[0];
+  const editionClaim = field('edition_qid') ?? field('audiobook_edition_qid');
   const fields = {
     work: assess(qid, sample.work),
-    edition: assess(item.edition.qid ?? field('edition_qid')?.value ?? field('audiobook_edition_qid')?.value),
+    edition: assess(item.edition.qid ?? editionClaim?.value, sample.edition),
     cover: assess(artwork?.content_hash),
     genre: assess(genre),
     length: assess(length?.value, sample.pages?.toString()),
@@ -55,23 +68,33 @@ function measure(sample, item) {
     fields.isbn = isbn?.conflicted || isbn?.needs_review
       ? 'uncertain' : assess(isbn?.value?.replace(/[\s-]/g, ''), sample.isbn);
   }
+  if (editionClaim?.conflicted || editionClaim?.needs_review ||
+      (item.edition.qid && editionClaim?.value && item.edition.qid !== editionClaim.value)) {
+    fields.edition = 'uncertain';
+  }
+  if (qid && (qid === item.edition.qid || qid === editionClaim?.value)) fields.edition = 'wrong';
   if (sample.ordinal) fields.ordinal = assess(item.work.ordinal, sample.ordinal);
+  // Reflowable page counts vary. A discrepancy is for review, not an identity failure.
+  if (sample.publisherPages) {
+    fields.publisherPages = !length?.value ? 'missing' :
+      fields.isbn !== 'correct' || fields.work !== 'correct' || length.conflicted || length.needs_review
+        ? 'uncertain' : Number(length.value) === sample.publisherPages ? 'agrees' : 'review';
+  }
   if (sample.language) fields.language = assess(field('language')?.value, sample.language);
   // This fixture contains only one file per work. Any merge is a regression, even within a series.
   if (item.work.assets.length !== 1 || item.work.assets[0] !== sample.path ||
       item.edition.assets.length !== 1 || item.edition.assets[0] !== sample.path) fields.grouping = 'wrong';
   if (item.media_type !== formats[format]) fields.format = 'wrong';
-  return { id: sample.id, format, fields };
+  return { id: sample.id, format, fields, withoutUniverse: item.identity.job_state === 'ReadyWithoutUniverse' };
 }
 
 export function score(record, settled) {
   if (record.schema !== 'tuvima-ingestion-baseline/1') throw Error('Expected an ingestion baseline v1 record.');
   const index = new Map(record.items.map(item => [item.path, item]));
-  if (index.size !== cases.length || index.size !== record.items.length || record.view_items.length ||
-      cases.some(sample => !index.has(sample.path))) throw Error('Expected all 13 focused cases exactly once.');
+  const suite = inventory(record);
   const metadata = record.metadata;
   const misses = metadata.provider_answers_not_recorded.length;
-  const rows = cases.map(sample => measure(sample, index.get(sample.path)));
+  const rows = suite.map(sample => measure(sample, index.get(sample.path)));
   const blocked = [];
   if (!settled) blocked.push('incomplete run');
   if (misses) blocked.push('recording misses');
@@ -81,12 +104,13 @@ export function score(record, settled) {
     for (const [key, status] of Object.entries(row.fields)) {
       const counts = fieldCounts[key] ??= {};
       counts[status] = (counts[status] ?? 0) + 1;
-      if (status === 'wrong') blocked.push(row.id + '/' + key);
+      if (status === 'wrong' || (key === 'edition' && status === 'uncertain')) blocked.push(row.id + '/' + key);
     }
   }
   const times = Object.values(record.timings.start_to_ready_seconds).sort((a, b) => a - b);
   const reviews = record.items.flatMap(item => item.review).concat(record.unattached_review);
   return {
+    readyWithoutUniverse: rows.filter(row => row.withoutUniverse).length,
     files: rows.length, ready: times.length, readyP95Seconds: times[Math.ceil(times.length * .95) - 1] ?? null,
     totalSeconds: record.timings.total_seconds ?? null, unrecordedRequests: misses,
     pendingReviews: reviews.filter(r => r.status === 'Pending').length, fieldCounts, rows, blocked,
@@ -101,7 +125,9 @@ export function regressions(before, after) {
   if (!source(before) || source(before) !== source(after)) failures.push('different or non-replayed recordings');
   const candidates = new Map(after.items.map(item => [item.path, item]));
   const controls = new Map(before.items.map(item => [item.path, item]));
-  for (const sample of cases) {
+  const suite = inventory(before);
+  if (suite !== inventory(after)) throw Error('Different inventories.');
+  for (const sample of suite) {
     const left = controls.get(sample.path);
     const right = candidates.get(sample.path);
     // A different item reaching Ready cannot compensate for a lost title.
@@ -110,10 +136,13 @@ export function regressions(before, after) {
     if (Number.isFinite(wasReady) && (!Number.isFinite(nowReady) || nowReady < 0)) {
       failures.push(sample.id + '/lost Ready');
     }
+    if (left.identity.job_state === 'Ready' && right.identity.job_state === 'ReadyWithoutUniverse') {
+      failures.push(sample.id + '/lost universe');
+    }
     const prior = measure(sample, left).fields;
     const next = measure(sample, right).fields;
     for (const [key, value] of Object.entries(prior)) {
-      if ((['correct', 'abstained'].includes(value) && next[key] !== value) ||
+      if ((['correct', 'abstained', 'agrees'].includes(value) && next[key] !== value) ||
           (value === 'unverified' && next[key] === 'missing')) failures.push(sample.id + '/' + key);
     }
     for (const scope of ['work', 'edition']) {
@@ -123,11 +152,17 @@ export function regressions(before, after) {
   return failures;
 }
 
-function loadRun(folder) {
+export function checkedRun(folder) {
   const read = file => JSON.parse(readFileSync(join(folder, file), 'utf8'));
   const record = read('baseline-record.json');
-  const report = score(record, read('run-info.json').settled === true);
-  return { record, report };
+  const report = readFileSync(join(folder, 'ingestion-report.md'), 'utf8');
+  const unchanged = report.split(/\r?\n/).find(line => line.startsWith('Started '))?.includes('Input inventory unchanged: yes.');
+  return { record, settled: read('run-info.json').settled === true && unchanged === true };
+}
+
+function loadRun(folder) {
+  const { record, settled } = checkedRun(folder);
+  return { record, report: score(record, settled) };
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
