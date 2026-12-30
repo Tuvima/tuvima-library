@@ -1,6 +1,6 @@
 # Reading across devices and exploring across media
 
-> **Status:** Draft · **Version:** 1 · **Last updated:** 2026-12-29 · **Related docs:** [Product overview](../product/overview.md) · [OPDS](../contracts/opds.md) · [Reading and listening](reading-listening-alignment.md) · [Companion answers](companion-answers-m7.md) · [Local delivery](world-delivery.md)
+> **Status:** In progress · **Version:** 1 · **Locked:** 2026-12-30 by the product owner · **Last updated:** 2026-12-30 · **Related docs:** [Product overview](../product/overview.md) · [OPDS](../contracts/opds.md) · [Reading and listening](reading-listening-alignment.md) · [Companion answers](companion-answers-m7.md) · [Local delivery](world-delivery.md)
 
 ## 1. Goal
 

@@ -1,0 +1,118 @@
+@namespace MediaEngine.Web.Components.Settings
+@using MediaEngine.Contracts.Authentication
+@using MediaEngine.Web.Services.Integration
+@implements IDisposable
+@inject DashboardSessionAccessor Session
+@inject DashboardIdentityClient Identity
+@inject ConfirmedActionRunner Confirmed
+@inject NavigationManager Nav
+@inject IStringLocalizer<SharedStrings> L
+
+<SettingsSectionPanel Title="@L["ReaderPair_Title"].Value" Description="@L["ReaderPair_Description"].Value">
+    @if (Nav.ToAbsoluteUri(Nav.BaseUri).Scheme != Uri.UriSchemeHttps)
+    {
+        <AppAlert Tone="AppUiTone.Info">@L["ReaderPair_Https"]</AppAlert>
+    }
+    else if (_grant is { } grant && _issuer is { } owner && IsCurrent(owner))
+    {
+        <AppTextField Label="@L["ReaderPair_Address"].Value" Value="@Nav.ToAbsoluteUri("reader-catalog/opds").AbsoluteUri" ReadOnly="true" />
+        <AppTextField Label="@L["NotificationsMailServer_Username"].Value" Value="tuvima" ReadOnly="true" />
+        <AppTextField Label="@L["Common_Password"].Value" Value="@grant.Password" ReadOnly="true" autocomplete="off" />
+        <AppAlert Tone="AppUiTone.Info">@L["ReaderPair_Expires", grant.ExpiresAt.LocalDateTime.ToString("d")]</AppAlert>
+        <AppButton Label="@L["Common_Done"].Value" OnClick="Dismiss" data-reader-dismiss />
+    }
+    else
+    {
+        <AppTextField Label="@L["ReaderPair_Name"].Value" @bind-Value="_name" MaxLength="100" Disabled="_busy" data-reader-name />
+        <AppButton Label="@L["ReaderPair_Grant"].Value" OnClick="PairAsync" Disabled="@(_busy || string.IsNullOrWhiteSpace(_name))" data-reader-pair />
+        @if (_failed)
+        {
+            <AppAlert Tone="AppUiTone.Error">@L["ReaderPair_Failed"]</AppAlert>
+        }
+    }
+</SettingsSectionPanel>
+
+@code {
+    [Parameter] public EventCallback Paired { get; set; }
+
+    private string? _name;
+    private ReaderPairingResponse? _grant;
+    private DashboardSessionSnapshot? _issuer;
+    private bool _busy;
+    private bool _failed;
+
+    protected override void OnInitialized() => Session.OnAuthorityChanged += AuthorityChanged;
+
+    // A later sign-in can select the very same household profile. Only the session
+    // that requested the password may see it, including after a confirmation retry.
+    private bool IsCurrent(DashboardSessionSnapshot issuer)
+    {
+        var current = Session.CurrentSnapshot();
+        return ReferenceEquals(_issuer, issuer)
+            && current.AccountId == issuer.AccountId && current.ActiveProfileId == issuer.ActiveProfileId
+            && current.SessionId == issuer.SessionId && current.SessionToken == issuer.SessionToken;
+    }
+
+    private void AuthorityChanged()
+    {
+        if (_issuer is { } issuer && !IsCurrent(issuer))
+        {
+            _ = InvokeAsync(() =>
+            {
+                if (ReferenceEquals(_issuer, issuer))
+                {
+                    Dismiss();
+                    StateHasChanged();
+                }
+            });
+        }
+    }
+
+    private void Dismiss()
+    {
+        _grant = null;
+        _name = null;
+        _issuer = null;
+        _failed = false;
+    }
+
+    private async Task PairAsync()
+    {
+        var issuer = Session.CurrentSnapshot();
+        if (_busy || string.IsNullOrWhiteSpace(_name) || issuer.AccountId is null
+            || issuer.ActiveProfileId is null || issuer.SessionId is null || string.IsNullOrEmpty(issuer.SessionToken))
+        {
+            return;
+        }
+
+        var name = _name.Trim();
+        _issuer = issuer;
+        _busy = true;
+        try
+        {
+            var result = await Confirmed.RunAsync(() => IsCurrent(issuer)
+                ? Identity.PairReaderAsync(name)
+                : Task.FromResult(DashboardAccessMutationResult<ReaderPairingResponse>.FailureResult(
+                    DashboardAccessMutationFailure.Unauthorized)));
+            if (IsCurrent(issuer))
+            {
+                _grant = result.Value;
+                _failed = _grant is null;
+                if (!_failed)
+                {
+                    await Paired.InvokeAsync();
+                }
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        Session.OnAuthorityChanged -= AuthorityChanged;
+        Dismiss();
+    }
+}

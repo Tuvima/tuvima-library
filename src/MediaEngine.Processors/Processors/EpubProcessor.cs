@@ -27,8 +27,8 @@ namespace MediaEngine.Processors.Processors;
 /// ──────────────────────────────────────────────────────────────────
 /// Metadata extraction (spec: Phase 5 – Metadata Extraction)
 /// ──────────────────────────────────────────────────────────────────
-///  All claims are extracted from the OPF package document via
-///  <see cref="EpubReader"/>; embedded cover image is returned as raw bytes.
+///  Prefer package and companion claims, then fill gaps from bounded publication pages.
+///  The embedded cover image is returned as raw bytes.
 ///
 ///  Extracted claims:
 ///   • title        (confidence 0.95 — trustworthy OPF element)
@@ -124,6 +124,7 @@ public sealed class EpubProcessor : IMediaProcessor
             BookCompanionMetadata.AddIdentifiers(companion, claims);
             AddSeries(companion, claims);
         }
+        BookPageEvidence.AddFromEpub(book, claims, ct);
         AddWordCount(book, claims);
         var (coverBytes, coverMime) = ExtractCover(book);
 

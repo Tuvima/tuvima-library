@@ -59,6 +59,18 @@ public static class ClientApiEdgeEndpoints
         .WithName("AnswerTuvimaProbe")
         .AllowAnonymous();
 
+        // OPDS clients cannot present Dashboard sessions. Forward only the marked read-only
+        // actions and their own reader credential, never browser cookies or a service credential.
+        app.MapMethods("/reader-catalog/opds", [HttpMethods.Get, HttpMethods.Head],
+            (HttpContext context, IHttpClientFactory clients, CancellationToken ct) =>
+                ProxyReaderAsync(context, clients, "/read/opds", ct))
+            .AllowAnonymous();
+
+        app.MapMethods("/reader-catalog/{assetId:guid}/file.{format}", [HttpMethods.Get, HttpMethods.Head],
+            (HttpContext context, IHttpClientFactory clients, Guid assetId, string format, CancellationToken ct) =>
+                ProxyReaderAsync(context, clients, $"/read/{assetId:D}/file.{format}", ct, format))
+            .AllowAnonymous();
+
         app.MapGet("/pair", async (
             string? user_code,
             HttpContext context,
@@ -361,6 +373,47 @@ public static class ClientApiEdgeEndpoints
         return true;
     }
 
+    private static async Task ProxyReaderAsync(
+        HttpContext context, IHttpClientFactory clients, string path, CancellationToken ct, string? format = null)
+    {
+        context.Response.Headers.CacheControl = "private, no-store";
+        if (!context.Request.IsHttps || (format is not null && format is not ("epub" or "pdf" or "cbz" or "cbr" or "cb7")))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        if (context.Request.Headers.Authorization.Count != 1
+            || !AuthenticationHeaderValue.TryParse(context.Request.Headers.Authorization.ToString(), out var credential)
+            || !credential.Scheme.Equals("Basic", StringComparison.OrdinalIgnoreCase)
+            || credential.Parameter is not { Length: > 0 and <= 128 })
+        {
+            context.Response.Headers.WWWAuthenticate = "Basic realm=\"Library OPDS\"";
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        var trailing = context.Request.Path.Value!.EndsWith('/') ? "/" : string.Empty;
+        using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), path + trailing + context.Request.QueryString);
+        request.Headers.Authorization = credential;
+        request.Headers.TryAddWithoutValidation(ClientIngressValues.ValidateHeader, context.ClientIngress());
+        CopyRequestHeader(context.Request, request, "Range");
+        CopyRequestHeader(context.Request, request, "If-Range");
+        CopyRequestHeader(context.Request, request, "If-None-Match");
+        using var response = await clients.CreateClient("ClientApiProxy")
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        context.Response.StatusCode = (int)response.StatusCode;
+        CopyResponseHeaders(response, context.Response);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            context.Response.Headers.WWWAuthenticate = "Basic realm=\"Library OPDS\"";
+        }
+        if (!HttpMethods.IsHead(context.Request.Method))
+        {
+            await response.Content.CopyToAsync(context.Response.Body, ct);
+        }
+    }
+
     private static async Task ProxyClientApiAsync(
         string? clientPath,
         HttpContext context,
@@ -631,6 +684,7 @@ public static class DoorStatusCodePagesExtensions
         path.StartsWithSegments("/.well-known/tuvima", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments("/.well-known/tuvima-probe", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments("/pair", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWithSegments("/reader-catalog", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments("/cast", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase)
         || path.StartsWithSegments(ApplicationEventClientMethods.HubPath, StringComparison.OrdinalIgnoreCase);

@@ -113,7 +113,9 @@ public sealed class PriorityCascadeEngine : IScoringEngine
         {
             ct.ThrowIfCancellationRequested();
 
-            var claimsForField = group.ToList();
+            var bookSynopsis = context.DetectedMediaType is MediaType.Books or MediaType.Audiobooks
+                && group.Key is MetadataFieldConstants.Description or MetadataFieldConstants.ShortDescription;
+            var claimsForField = bookSynopsis ? BookSynopsis.Candidates(group).ToList() : group.ToList();
             if (claimsForField.Count == 0)
             {
                 continue;

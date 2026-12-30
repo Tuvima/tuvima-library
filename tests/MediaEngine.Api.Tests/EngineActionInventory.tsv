@@ -215,6 +215,7 @@ POST	/api/v1/nsfw/unlock	dashboard
 POST	/api/v1/oauth/device_authorization	apps
 POST	/api/v1/oauth/token	apps
 POST	/api/v1/pairing/decision	dashboard
+POST	/api/v1/pairing/reader	dashboard
 GET	/api/v1/pairing/review/{userCode}	dashboard
 PUT	/api/v1/playback/browser-capabilities	dashboard
 GET	/api/v1/playback/conveniences/options	dashboard
@@ -897,9 +898,13 @@ PUT	/profiles/{id:guid}/settings/spoilers	dashboard
 GET	/profiles/{id:guid}/settings/view	dashboard
 PUT	/profiles/{id:guid}/settings/view	dashboard
 GET	/providers/catalogue	dashboard
-GET	/read/opds	tool	Test-OpdsCatalog protocol check
+GET	/read/opds	dashboard,tool	Test-OpdsCatalog protocol check
+HEAD	/read/opds	dashboard,tool
 GET	/read/resolve/{workId:guid}	dashboard
 GET	/read/{assetId:guid}/file	dashboard
+HEAD	/read/{assetId:guid}/file	tool
+GET	/read/{assetId:guid}/file.{format}	dashboard
+HEAD	/read/{assetId:guid}/file.{format}	dashboard
 GET	/read/{assetId:guid}/format	dashboard
 GET	/read/{assetId:guid}/metadata	dashboard
 GET	/read/{assetId:guid}/next	dashboard

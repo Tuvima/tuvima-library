@@ -15,11 +15,11 @@ def probe(port, token):
     if not token:
         raise ValueError("Expected a disposable fixture bearer on stdin.")
 
-    def get(path, status, **headers):
+    def get(path, status, method="GET", **headers):
         # No redirects, origin changes, credentials in URLs, or downloaded files on disk.
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         try:
-            connection.request("GET", path, headers={"Authorization": "Bearer " + token, **headers})
+            connection.request(method, path, headers={"Authorization": "Bearer " + token, **headers})
             response = connection.getresponse()
             if response.status != status:
                 raise ValueError(f"Expected HTTP {status}, got {response.status}")
@@ -27,6 +27,7 @@ def probe(port, token):
         finally:
             connection.close()
 
+    get(ROOT, 200, method="HEAD")
     page = ROOT
     seen = set()
     for number in range(1, 101):
@@ -34,12 +35,16 @@ def probe(port, token):
         feed = ET.fromstring(body)
         if mime != "application/atom+xml" or feed.tag != ATOM + "feed":
             raise ValueError("Expected an Atom feed.")
+        search = feed.find(ATOM + "link[@rel='search']")
+        if search is None or search.attrib.get("href") != "opds?q={searchTerms}":
+            raise ValueError("Missing catalog search template.")
         for entry in feed.findall(ATOM + "entry"):
             link = entry.find(ATOM + "link[@rel='http://opds-spec.org/acquisition']")
             href = link.attrib["href"] if link is not None else ""
             if not re.fullmatch(GUID + "/file", href) or href in seen:
                 raise ValueError("Invalid or duplicate acquisition link.")
             if not seen:
+                get("/read/" + href, 200, method="HEAD")
                 kind, sample = get("/read/" + href, 206, Range="bytes=0-3")
                 if kind != link.attrib["type"] or len(sample) != 4:
                     raise ValueError("Unexpected acquisition response.")

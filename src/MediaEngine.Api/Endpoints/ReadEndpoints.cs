@@ -99,45 +99,7 @@ public static class ReadEndpoints
         // per-session "reader_files" limit, not the shared per-address streaming one). Access is the same asset gate
         // as every other reader call; a different kind of file (video, audio, ...) is never
         // served from here, even to someone who may read the library.
-        group.MapGet("/{assetId:guid}/file", async (
-            Guid assetId,
-            HttpContext ctx,
-            IMediaAssetRepository assetRepo,
-            CancellationToken ct) =>
-        {
-            var asset = await assetRepo.FindByIdAsync(assetId, ct);
-            if (asset is null
-                || !TryGetReadableContentType(asset.FilePathRoot, out var contentType)
-                || !Path.IsPathRooted(asset.FilePathRoot))
-            {
-                return ApiErrors.NotFound($"Asset '{assetId}' not found.");
-            }
-
-            var file = new FileInfo(asset.FilePathRoot);
-            if (!file.Exists)
-            {
-                return ApiErrors.NotFound($"Asset '{assetId}' not found.");
-            }
-
-            // Strong validator: changes whenever the file's size or write time changes, so a
-            // resumed range request (If-Range) can never splice bytes from two versions.
-            var lastModified = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero);
-            var entityTag = new EntityTagHeaderValue(
-                $"\"{file.Length:x}-{file.LastWriteTimeUtc.Ticks:x}\"");
-
-            // Every request is authorised again; a cached copy may be reused only after that.
-            ctx.Response.Headers.CacheControl = "private, no-cache";
-            ctx.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
-            ctx.Response.Headers[HeaderNames.ContentSecurityPolicy] = "default-src 'none'; sandbox";
-
-            return Results.File(
-                file.FullName,
-                contentType,
-                fileDownloadName: null,
-                lastModified: lastModified,
-                entityTag: entityTag,
-                enableRangeProcessing: true);
-        })
+        group.MapMethods("/{assetId:guid}/file", [HttpMethods.Get, HttpMethods.Head], ServeFileAsync)
         .WithName("GetBookFile")
         .WithSummary("Serves the book or comic file itself with HTTP byte-range support.")
         .Produces(StatusCodes.Status200OK)
@@ -342,6 +304,45 @@ public static class ReadEndpoints
         .RequireClientScope(ClientApiScopes.LibraryRead);
 
         return app;
+    }
+
+    internal static async Task<IResult> ServeFileAsync(
+        Guid assetId, HttpContext ctx, IMediaAssetRepository assetRepo, CancellationToken ct)
+    {
+        var asset = await assetRepo.FindByIdAsync(assetId, ct);
+        if (asset is null
+            || !TryGetReadableContentType(asset.FilePathRoot, out var contentType)
+            || !Path.IsPathRooted(asset.FilePathRoot)
+            || (ctx.Request.RouteValues["format"] is string format
+                && !Path.GetExtension(asset.FilePathRoot).Equals("." + format, StringComparison.OrdinalIgnoreCase)))
+        {
+            return ApiErrors.NotFound($"Asset '{assetId}' not found.");
+        }
+
+        var file = new FileInfo(asset.FilePathRoot);
+        if (!file.Exists)
+        {
+            return ApiErrors.NotFound($"Asset '{assetId}' not found.");
+        }
+
+        // Strong validator: changes whenever the file's size or write time changes, so a
+        // resumed range request (If-Range) can never splice bytes from two versions.
+        var lastModified = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero);
+        var entityTag = new EntityTagHeaderValue(
+            $"\"{file.Length:x}-{file.LastWriteTimeUtc.Ticks:x}\"");
+
+        // Every request is authorised again; a cached copy may be reused only after that.
+        ctx.Response.Headers.CacheControl = "private, no-cache";
+        ctx.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
+        ctx.Response.Headers[HeaderNames.ContentSecurityPolicy] = "default-src 'none'; sandbox";
+
+        return Results.File(
+            file.FullName,
+            contentType,
+            fileDownloadName: null,
+            lastModified: lastModified,
+            entityTag: entityTag,
+            enableRangeProcessing: true);
     }
 
     // Only reading formats are served by /file. The list is deliberately short: adding a type

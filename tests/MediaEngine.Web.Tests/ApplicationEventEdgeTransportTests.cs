@@ -119,6 +119,40 @@ public sealed class ApplicationEventEdgeTransportTests
         Assert.Equal(HttpStatusCode.Unauthorized, socket.HttpStatusCode);
     }
 
+    [Fact]
+    public async Task Opds_PublicEdgeChallengesOverHttpsAndForwardsOnlyReaderAccess()
+    {
+        var requests = 0;
+        await using var engine = await TestApplication.StartEngineAsync(app =>
+        {
+            app.MapGet("/read/opds", (HttpContext context) =>
+            {
+                requests++;
+                Assert.Equal("Basic Zml4dHVyZQ==", context.Request.Headers.Authorization.ToString());
+                Assert.False(context.Request.Headers.ContainsKey("X-Tuvima-Service-Key"));
+                Assert.False(context.Request.Headers.ContainsKey("X-Tuvima-Session"));
+                Assert.False(context.Request.Headers.ContainsKey("Cookie"));
+                Assert.Equal("A & B", context.Request.Query["q"].ToString());
+                return Results.Text("fixture");
+            });
+        });
+        await using var plain = await TestApplication.StartDashboardAsync(engine.Address);
+        using var clear = new HttpClient { BaseAddress = plain.Address };
+        Assert.Equal(HttpStatusCode.NotFound, (await clear.GetAsync("/reader-catalog/opds")).StatusCode);
+        await using var secure = await TestApplication.StartReaderDashboardAsync(engine.Address);
+        using var client = new HttpClient { BaseAddress = secure.Address };
+        using var challenge = await client.GetAsync("/reader-catalog/opds");
+        Assert.Equal(HttpStatusCode.Unauthorized, challenge.StatusCode);
+        Assert.Equal("Basic", Assert.Single(challenge.Headers.WwwAuthenticate).Scheme);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", "Zml4dHVyZQ==");
+        client.DefaultRequestHeaders.Add("X-Tuvima-Service-Key", "untrusted");
+        client.DefaultRequestHeaders.Add("X-Tuvima-Session", "untrusted");
+        client.DefaultRequestHeaders.Add("Cookie", "example=untrusted");
+        Assert.Equal("fixture", await client.GetStringAsync("/reader-catalog/opds?q=A%20%26%20B"));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/reader-catalog/{Guid.NewGuid():D}/file.mp4")).StatusCode);
+        Assert.Equal(1, requests);
+    }
+
     private sealed class FixedGate(bool enabled) : INativeAppAccessGate
     {
         public bool IsEnabled => enabled;
@@ -130,6 +164,17 @@ public sealed class ApplicationEventEdgeTransportTests
 
         public static Task<TestApplication> StartEngineAsync(Action<WebApplication> configure) => StartAsync(null, configure);
         public static Task<TestApplication> StartDashboardAsync(Uri engine) => StartAsync(engine, app => app.MapClientApiEdge());
+
+        // Simulate a trusted HTTPS terminator on the fixture server only.
+        public static Task<TestApplication> StartReaderDashboardAsync(Uri engine) => StartAsync(engine, app =>
+        {
+            app.Use(async (context, next) =>
+            {
+                context.Request.Scheme = "https";
+                await next(context);
+            });
+            app.MapClientApiEdge();
+        });
 
         private static async Task<TestApplication> StartAsync(Uri? engine, Action<WebApplication> configure)
         {

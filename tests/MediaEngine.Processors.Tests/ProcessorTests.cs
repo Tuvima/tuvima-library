@@ -874,7 +874,7 @@ public class MediaProcessorRouterTests : IDisposable
 
         try
         {
-            _libraryItem.Register(new PdfProcessor());
+            _libraryItem.Register(new PdfProcessor(new EmptyPdfPages()));
             _libraryItem.Register(new GenericFileProcessor());
 
             var result = await _libraryItem.ProcessAsync(file);

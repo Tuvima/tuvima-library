@@ -1,3 +1,5 @@
+using System.Globalization;
+using MediaEngine.Domain;
 using MediaEngine.Domain.Enums;
 using MediaEngine.Processors.Contracts;
 using MediaEngine.Processors.Models;
@@ -5,10 +7,9 @@ using MediaEngine.Processors.Models;
 namespace MediaEngine.Processors.Processors;
 
 /// <summary>
-/// Minimal PDF processor for ingestion MVP. It validates the PDF header and
-/// emits filename-based metadata so sparse PDFs become visible or reviewable.
+/// Validate the PDF header, retain filename metadata and use available text-layer evidence.
 /// </summary>
-public sealed class PdfProcessor : IMediaProcessor
+public sealed class PdfProcessor(IPdfBookPageReader pages) : IMediaProcessor
 {
     public MediaType SupportedType => MediaType.Books;
 
@@ -47,6 +48,15 @@ public sealed class PdfProcessor : IMediaProcessor
         }
 
         claims.Add(ProcessorClaimFactory.Create("container", "PDF", 1.0));
+        if (BookCompanionMetadata.Read(filePath) is { } companion)
+        {
+            BookCompanionMetadata.AddIdentifiers(companion, claims);
+        }
+        if (pages.Read(filePath, ct) is { } result)
+        {
+            claims.Add(ProcessorClaimFactory.Create(MetadataFieldConstants.PageCount, result.PageCount.ToString(CultureInfo.InvariantCulture), 1.0));
+            BookPageEvidence.Add(result.Pages, "pdf", claims);
+        }
 
         return Task.FromResult(new ProcessorResult
         {

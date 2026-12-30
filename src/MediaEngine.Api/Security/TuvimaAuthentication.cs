@@ -67,6 +67,9 @@ public static class AuthPolicies
     public const string IntercomConnect = "intercom_connect";
 }
 
+// Only explicitly marked acquisition routes can consume a reader password.
+internal sealed class ReaderPasswordEndpoint { }
+
 public sealed class TuvimaAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
@@ -78,14 +81,37 @@ public sealed class TuvimaAuthenticationHandler(
     IOutsideAccessPolicy? outsideAccess = null)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
+    private bool TryReaderPassword(string header, out string password)
+    {
+        password = string.Empty;
+        if (Context.GetEndpoint()?.Metadata.GetMetadata<ReaderPasswordEndpoint>() is null
+            || !header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase)
+            || header.Length > 128
+            || !ReaderTransport.AcceptsCredentials(Context))
+        {
+            return false;
+        }
+
+        Span<byte> decoded = stackalloc byte[96];
+        if (!Convert.TryFromBase64String(header[6..], decoded, out var length)
+            || length != "tuvima:"u8.Length + 24 || !decoded.StartsWith("tuvima:"u8))
+        {
+            return false;
+        }
+
+        password = Encoding.ASCII.GetString(decoded["tuvima:"u8.Length..length]);
+        return true;
+    }
+
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         // Dashboard-to-Engine requests carry a server-held service credential.
         // Prefer that credential when both headers are present so a stale client
         // bearer cannot shadow a valid interactive Dashboard session.
+        var authorization = Request.Headers.Authorization.ToString();
+        var reader = TryReaderPassword(authorization, out var password);
         if (!Request.Headers.ContainsKey(TuvimaAuthDefaults.ServiceHeader)
-            && Request.Headers.Authorization.ToString() is { } authorization
-            && authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            && (reader || authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)))
         {
             // A paired app is turned away from outside while away-from-home access is off (spec remote-access D6). Its tokens are not
             // revoked: the same token keeps working at home, and again when outside access is switched back on.
@@ -94,13 +120,15 @@ public sealed class TuvimaAuthenticationHandler(
                 return AuthenticateResult.Fail("Away-from-home access is off.");
             }
 
-            var rawToken = authorization["Bearer ".Length..].Trim();
+            var rawToken = reader ? password : authorization["Bearer ".Length..].Trim();
             if (RequestIngress.HomeOnlyTokenRefused(Context, rawToken))
             {
                 return AuthenticateResult.Fail("This device can only be used on the home network.");
             }
 
-            var client = await clientAuthorization.ValidateAccessTokenAsync(rawToken, Context.RequestAborted).ConfigureAwait(false);
+            var client = reader
+                ? await clientAuthorization.ValidateReaderPasswordAsync(password, Context.RequestAborted).ConfigureAwait(false)
+                : await clientAuthorization.ValidateAccessTokenAsync(rawToken, Context.RequestAborted).ConfigureAwait(false);
             if (client is null)
             {
                 return AuthenticateResult.Fail("Invalid, expired, or revoked bearer token.");
@@ -120,7 +148,7 @@ public sealed class TuvimaAuthenticationHandler(
                 new(TuvimaClaimTypes.ClientId, client.Device.ClientId),
                 new(TuvimaClaimTypes.ClientVersion, client.Device.ClientVersion),
                 new(TuvimaClaimTypes.TokenId, client.Token.Id.ToString("D")),
-                new(TuvimaClaimTypes.AuthenticationMethod, "device_bearer"),
+                new(TuvimaClaimTypes.AuthenticationMethod, reader ? "opds" : "device_bearer"),
                 new(TuvimaClaimTypes.AccountAuthorizationVersion, client.Account.AuthorizationVersion.ToString()),
                 new(TuvimaClaimTypes.ProfileAuthorizationVersion, client.Profile.AuthorizationVersion.ToString()),
                 new(TuvimaClaimTypes.ApplicationAuthorizationVersion, client.Application.AuthorizationVersion.ToString()),

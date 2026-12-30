@@ -24,6 +24,7 @@ using MediaEngine.Application.Setup;
 using MediaEngine.Application.Upkeep;
 using MediaEngine.Application.Vault;
 using MediaEngine.Application.View;
+using MediaEngine.Processors.Contracts;
 using MediaEngine.Providers.Services;
 using MediaEngine.Storage;
 using MediaEngine.Storage.Services;
@@ -85,6 +86,7 @@ public static class TuvimaHostedServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<FileWriteScheduler>());
         services.AddHostedService(sp => sp.GetRequiredService<IngestionQueueProgressService>());
         services.AddHostedService<TextTrackRefreshOperationWorker>();
+        services.AddSingleton<IPdfBookPageReader, PdfBookPageReader>();
         services.AddSingleton<DocumentTextReadService>();
         services.AddHostedService<DocumentTextReadOperationWorker>();
         services.AddSingleton<DocumentFilingService>();

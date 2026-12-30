@@ -60,6 +60,10 @@
     }
 
     <SignedInSessionsSection @key="_managed" Filter="@_filter" ManagesOthers="@(_managed && ManagesOthers)" OnUnlocked="OnUnlockedAsync" />
+    @if (!_managed && Session.ActiveProfileId.HasValue)
+    {
+        <ReaderPairingSection @key="Session.ActiveProfileId" Paired="@(() => { _reloads++; })" />
+    }
     <PairedDevicesSection @key="_reloads" Filter="@_filter" People="@_people" ManagesOthers="@(_managed && ManagesOthers)" />
 </div>
 

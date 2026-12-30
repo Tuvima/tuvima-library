@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1427 registrations
+# 1428 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -1114,6 +1114,7 @@ Singleton MediaEngine.Plugins.ITuvimaPlugin -> MediaEngine.Plugin.FandomLore.Fan
 Singleton MediaEngine.Plugins.ITuvimaPlugin -> MediaEngine.Plugin.ListenBrainz.ListenBrainzPlugin
 Singleton MediaEngine.Plugins.ITuvimaPlugin -> MediaEngine.Plugin.MediaSegments.SkipMarkersPlugin
 Singleton MediaEngine.Processors.Contracts.IByteStreamer -> MediaEngine.Processors.ByteStreamer
+Singleton MediaEngine.Processors.Contracts.IPdfBookPageReader -> MediaEngine.Application.LocalAssets.PdfBookPageReader
 Singleton MediaEngine.Processors.Contracts.IProcessorRouter -> factory in MediaEngine.Ingestion.DependencyInjection.MediaEngineIngestionServiceCollectionExtensions
 Singleton MediaEngine.Processors.Contracts.IVideoMetadataExtractor -> MediaEngine.Processors.Extractors.FFmpegVideoMetadataExtractor
 Singleton MediaEngine.Processors.VideoFrameCandidateService -> factory in MediaEngine.Api.DependencyInjection.TuvimaProviderServiceCollectionExtensions

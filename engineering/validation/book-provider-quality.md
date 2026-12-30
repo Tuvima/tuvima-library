@@ -1,0 +1,44 @@
+# Book metadata quality and provider eligibility
+
+**Status:** Current · **Reviewed:** 2026-12-30 · [Reading across devices, WP4–6](../specs/reading-across-devices.md) · [Existing provider plan](../proposals/2026-12-12-metadata-provider-access.md)
+
+## What the sample tells us
+
+Keep the existing identification chain while measuring its gaps. A correct work link does not tell us which edition a reader owns. Cover selection, page count, duration and the reader-facing synopsis each need their own evidence. A provider that finds the author does not thereby earn priority for the jacket.
+
+The unchanged Engine at `17d5c03df` ingested 13 generated items. A fresh replay with the same responses and locally available tools settled with all 13 Ready, no pending reviews and zero unrecorded requests. The recorded run took 244.7 s with 135.1 s to the 95th percentile Ready mark. The local replay took 215.4 s and 98.9 s respectively. These runs differ in network and tool setup, so the times do not measure an optimization. The original recording logged 848 HTTP sends across the whole run. A separate replay missed a tool download and was excluded. Read build identity from the executable used, since the baseline exporter also observes the checkout at export time.
+
+| Field | Observed control | Decision for this sample |
+|---|---|---|
+| Work identity | 4 correct of 4 labeled positives, 5 correct abstentions for invented works, 3 unverified links and 1 missing link | Preserve both adjacent volume identities. No new work link may be inferred from the series. |
+| Edition identity | No edition QID on any of 13 | A work QID or a matching jacket is insufficient for edition-specific claims. |
+| ISBN | 1 of 3 labeled positives present, 3 of 3 expected abstentions | Check the two publication-page cases against the candidate. Never count an identifier in a list of unrelated books as a match. |
+| Covers | 8 primary images with stored hashes. Canonical URL winners were Apple on six, Comic Vine on one and TMDB on one. The stored image source on the seven reading/listening items was generic. | Separate URL attribution from proof of the downloaded image's provenance. Five synthetic titles lacked artwork. |
+| Genres | 5 files with terms. Four included an expected broad subject. One needs review and eight lacked a term. | Treat a plausible subject as a screening result only. The export lacks per-term provenance. |
+| Length | One page-count value on the comic. Neither one-page PDF had a count. Neither timed fixture establishes the length of the real commercial edition. | Require one page per generated PDF. Compare actual recording duration against the matching narration or cut with consistent units. |
+| Synopsis | 7 present, 6 missing. Six winning descriptions came through Wikidata reconciliation and one through Apple. | One in-body bestseller mention needs context. No standalone ranking or purchase prompt was detected. These paragraphs are not verified spoiler-safe summaries. |
+
+For visual review, match stored artwork to the exported primary hash. Seven reading/listening images were inspected at 175 pixels wide. Their visible titles or issue numbers agreed with the intended work. The two series jackets emphasized the series over the volume name. One novel had a film promotion on the jacket. Five portrait book images ranged from 1,425 to 3,075 pixels wide. The square audiobook cover was 2,475 pixels wide, the comic 400. Dimensions alone do not prove clarity at detail size, exact edition, language or narrator. Keep the existing embedded and folder artwork precedence. Review the full-size crop, language, printing, narration and edition before changing a preferred cover. The abridgement and cut are filename controls, not actual recordings of those versions.
+
+## Reproduce a comparison
+
+1. Follow [the focused generator](../../tools/New-EditionQualitySample.ps1) using fresh generated files and isolated stores. Validate the unchanged build before rebuilding. Keep the generated sample identical for both replays. Record its hashes privately. Use locally verified tool binaries to avoid unrelated downloads.
+2. Run `node tools/edition-quality.mjs <before-run> <after-run>` and `node tools/book-provider-quality.mjs <before-run> <after-run>` on two settled replays of one recording. The first checks known labels and coverage. The second lists changed fields and their winning sources for manual review. Check the baseline comparison and each private ingestion report for full value changes, requests, reviews and timing. Retain only sanitized results. Any missed request makes a comparison incomplete. Refresh permitted fixtures and rerun both builds before drawing conclusions.
+3. On the same 13 cases, record correct, wrong, missing and unresolved counts per field and source. Include source eligibility, storefront, format and version. Keep unknown cases visible. For each changed image compare both tile and detail views. Compare changed synopsis text for subject, language, sales claims, endorsements and purchase prompts. Keep source text and manual overrides intact. Never publish raw provider text, responses, local paths or artwork with the report.
+4. Run the existing full-catalogue gates separately. Exercise the provider adapter tests for edition and storefront evidence, timeouts, quota backoff and missing credentials, and the priority cascade tests for promotional copy. The focused sample alone cannot pass a release.
+
+## Provider review
+
+Apply DEC-497 separately to access, cost, attribution, caching, editing, redistribution, device copies and hosted use. This is an engineering eligibility screen. It grants no access, confirms no commercial license and changes no provider settings. A key held by an individual cannot establish project permission. The comparison above measures the existing chain. No live Hardcover, Google Books, Kobo or Audnexus comparison was authorized, so their field scores remain **unmeasured**.
+
+| Source | Feasibility and evidence required |
+|---|---|
+| Apple Books | Retain as the existing comparison source. [Search API guidance](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/) ties promotional materials to promotional display and store links. Obtain explicit scope for book covers, synopsis edits, retention and delivery before extending use. An accessible image URL is insufficient. |
+| Wikidata | Continue work relationships and identifiers. [Licensing](https://www.wikidata.org/wiki/Wikidata:Licensing) distinguishes structured data from other text. Check linked article and artwork licenses independently. |
+| Hardcover | First candidate for series, editions and upcoming volumes. [API guidance](https://docs.hardcover.app/api/getting-started/) describes personal credentials and backend restrictions. No evidence here authorizes a shared token, redistribution or persistent commercial catalog use. Confirm scope, terms and capacity first. |
+| Google Books | First candidate for ISBN gaps. [Identification](https://developers.google.com/books/docs/v1/using), [Books terms](https://developers.google.com/books/terms), [general content restrictions](https://developers.google.com/terms) and [branding](https://developers.google.com/books/branding) raise separate questions for paid use, permanent records, caching, modification and attribution. Hold until these uses are cleared. |
+| Open Library | Current configuration supports lists. [API policy](https://openlibrary.org/developers/api) favors limited interactive discovery over bulk backends. Assess permitted dumps or an explicit arrangement for editions. [Licensing](https://openlibrary.org/developers/licensing) flags possible third-party rights. |
+| Kobo | Evaluate an authorized feed only. [Service terms](https://authorize.kobo.com/terms/termsofuse) restrict automated collection and database reuse. Library-to-reader synchronization gives no storefront permission. |
+| Audnexus | Keep disabled. [Project documentation](https://github.com/laxamentumtech/audnexus/blob/develop/README.md) describes upstream Audible data and regional variation. Verify upstream rights to narration metadata and images separately from software licensing. |
+
+When a source is eligible, compare it alone against the control, then combine eligible sources. Use the existing field priorities and claim evidence. Hold a change with unexplained identity drift, lost local data, increased false matches or unresolved permissions. No new default follows from this report.

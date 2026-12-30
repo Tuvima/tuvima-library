@@ -223,6 +223,16 @@ public sealed class ClientAuthorizationRepository(IDatabaseConnection db) : ICli
         return Task.FromResult(row is null ? null : MapDevice(row));
     }
 
+    public Task<bool> MarkSeenAsync(Guid deviceId, DateTimeOffset now, CancellationToken ct = default) =>
+        db.ExecuteWriteAsync((conn, tx, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            return conn.Execute("""
+                UPDATE client_devices SET last_seen_at = @now
+                WHERE id = @deviceId AND revoked_at IS NULL AND last_seen_at < @now;
+                """, new { deviceId, now = Iso(now) }, tx) == 1;
+        }, ct);
+
     public Task<ClientToken?> GetTokenByIdAsync(Guid tokenId, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

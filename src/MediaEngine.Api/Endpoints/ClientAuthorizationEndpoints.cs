@@ -110,6 +110,42 @@ public static class ClientAuthorizationEndpoints
         .Produces<PairingReviewResponse>()
         .ProducesProblem(StatusCodes.Status404NotFound);
 
+        pairing.MapPost("/reader", async (
+            ReaderPairingRequest request,
+            HttpContext http,
+            ClientAuthorizationService authorization,
+            SecureAccountGate secureAccount,
+            [FromServices] RecentSignInGuard recentSignIn,
+            CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (await recentSignIn.RefuseHumanIfStaleAsync(http.User, ct).ConfigureAwait(false) is { } stale)
+            {
+                return stale;
+            }
+            if (await secureAccount.IsLockedAsync(ct).ConfigureAwait(false))
+            {
+                return SecureAccountGate.Refusal();
+            }
+
+            try
+            {
+                var result = await authorization.PairReaderAsync(request.DeviceName,
+                    RequiredGuidClaim(http.User, TuvimaClaimTypes.AccountId),
+                    RequiredGuidClaim(http.User, TuvimaClaimTypes.ActiveProfileId),
+                    ct, http.User.HasClaim(TuvimaClaimTypes.TuvimaIdSession, "true"));
+                return result is null ? ApiErrors.BadRequest("Cannot pair this reader.") : Results.Ok(result);
+            }
+            catch (ArgumentException)
+            {
+                return ApiErrors.BadRequest("Check the reader name and the mobile application's library permission.");
+            }
+        })
+        .WithName("PairOpdsReader")
+        .WithSummary("Creates a revocable read-only catalog password for this profile.")
+        .Produces<ReaderPairingResponse>()
+        .RequireRateLimiting("authentication");
+
         pairing.MapPost("/decision", async (
             PairingDecisionRequest request,
             ClaimsPrincipal user,

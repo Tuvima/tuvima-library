@@ -2,7 +2,7 @@
 # Permission rule: anonymous, or policy <name>, or a requirement with its settings; 'none' means no rule at all.
 # Rate limit: the named limiter, 'disabled', or '-' for the global limiter only.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1277 actions
+# 1282 actions
 ANY	/application-events	policy authenticated_user	application-events
 ANY	/application-events/negotiate	policy authenticated_user	application-events
 ANY	/health	policy administrator	-
@@ -492,6 +492,7 @@ GET	/providers/catalogue	DenyAnonymousAuthorization + AdministratorOrApplication
 GET	/read/opds	policy authenticated_user	reader_files
 GET	/read/resolve/{workId:guid}	policy authenticated_user	-
 GET	/read/{assetId:guid}/file	policy authenticated_user	reader_files
+GET	/read/{assetId:guid}/file.{format}	policy authenticated_user	reader_files
 GET	/read/{assetId:guid}/format	policy authenticated_user	-
 GET	/read/{assetId:guid}/metadata	policy authenticated_user	-
 GET	/read/{assetId:guid}/next	policy authenticated_user	-
@@ -667,6 +668,9 @@ HEAD	/cast/v1/{grant}/hls/{packageId:guid}/{**resourcePath}	anonymous	adaptive_s
 HEAD	/cast/v1/{grant}/media	anonymous	streaming
 HEAD	/cast/v1/{grant}/poster	anonymous	streaming
 HEAD	/cast/v1/{grant}/text/{trackId:guid}	anonymous	streaming
+HEAD	/read/opds	policy authenticated_user	reader_files
+HEAD	/read/{assetId:guid}/file	policy authenticated_user	reader_files
+HEAD	/read/{assetId:guid}/file.{format}	policy authenticated_user	reader_files
 HEAD	/stream/hls/{grant}/{packageId:guid}/{**resourcePath}	anonymous	adaptive_streaming
 OPTIONS	/cast/v1/{grant}/hls/{packageId:guid}/{**resourcePath}	anonymous	adaptive_streaming
 OPTIONS	/cast/v1/{grant}/media	anonymous	streaming
@@ -727,6 +731,7 @@ POST	/api/v1/nsfw/unlock	policy human_self_service	-
 POST	/api/v1/oauth/device_authorization	anonymous	authentication
 POST	/api/v1/oauth/token	anonymous	oauth-token
 POST	/api/v1/pairing/decision	policy dashboard_interactive	-
+POST	/api/v1/pairing/reader	policy dashboard_interactive	authentication
 POST	/api/v1/playback/encode/jobs/{jobId:guid}/cancel	policy authenticated_user	-
 POST	/api/v1/playback/{assetId:guid}/cast	policy authenticated_user	cast_grants
 POST	/api/v1/playback/{assetId:guid}/conveniences/subtitle-sync	policy authenticated_user	-

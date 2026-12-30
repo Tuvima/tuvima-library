@@ -46,6 +46,18 @@ public static class ClientApiScopes
     ]);
 }
 
+public sealed class ReaderPairingRequest
+{
+    [JsonPropertyName("device_name")] public string DeviceName { get; init; } = string.Empty;
+}
+
+public sealed class ReaderPairingResponse
+{
+    [JsonPropertyName("device_id")] public Guid DeviceId { get; init; }
+    [JsonPropertyName("password")] public string Password { get; init; } = string.Empty;
+    [JsonPropertyName("expires_at")] public DateTimeOffset ExpiresAt { get; init; }
+}
+
 public sealed class DeviceAuthorizationRequest
 {
     [JsonPropertyName("request_playlist_editing")] public bool RequestPlaylistEditing { get; init; }

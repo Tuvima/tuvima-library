@@ -1,6 +1,7 @@
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Display;
 using MediaEngine.Domain.Authorization;
@@ -20,7 +21,8 @@ internal static class OpdsEndpoints
 
     public static void MapOpdsEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet(Root, BrowseAsync)
+        app.MapMethods(Root, [HttpMethods.Get, HttpMethods.Head], BrowseAsync)
+            .WithMetadata(new ReaderPasswordEndpoint())
             .WithTags("Reader")
             .WithName("GetOpdsCatalog")
             .WithSummary("Lists readable files for this profile in an OPDS acquisition feed.")
@@ -28,6 +30,45 @@ internal static class OpdsEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .RequireProfileOperation(ApplicationPermissionIds.LibraryRead)
             .RequireRateLimiting("reader_files");
+
+        // Some OPDS clients infer the format from the URL. Require the actual extension and primary
+        // visible copy on every request, including range requests and HEAD probes.
+        app.MapMethods("/read/{assetId:guid}/file.{format}", [HttpMethods.Get, HttpMethods.Head], async (
+            Guid assetId, HttpContext context, IViewerAccessService viewer,
+            CatalogueResourceAuthorizationService authorization, IMediaAssetRepository assets, CancellationToken ct) =>
+        {
+            var row = (await viewer.GetVisibleWorksAsync(ct)).FirstOrDefault(item => item.AssetId == assetId);
+            if (row is null || !DisplayMediaRules.IsReadKind(row.MediaType)
+                || await authorization.IsVaultItemAsync(row.WorkId, ct))
+            {
+                return ApiErrors.NotFound("Catalogue unavailable.");
+            }
+
+            return await ReadEndpoints.ServeFileAsync(assetId, context, assets, ct);
+        })
+        .WithTags("Reader")
+        .WithName("GetOpdsPublication")
+        .WithSummary("Serves a visible publication in the format advertised by the OPDS catalog.")
+        .WithMetadata(new ReaderPasswordEndpoint())
+        .RequireProfileOperation(ApplicationPermissionIds.LibraryRead)
+        .RequireCatalogueAssetAccess(ApplicationPermissionIds.LibraryRead)
+        .RequireRateLimiting("reader_files");
+    }
+
+    private static (Guid After, string Search)? ParseQuery(IQueryCollection query)
+    {
+        var after = Guid.Empty;
+        var search = query["q"].ToString().Trim();
+        if (query.Keys.Any(key => !key.Equals("q", StringComparison.OrdinalIgnoreCase)
+            && !key.Equals("after", StringComparison.OrdinalIgnoreCase))
+            || query["q"].Count > 1 || search.Length > 120 || search.Any(char.IsControl)
+            || (query.TryGetValue("after", out var cursor) && (cursor.Count != 1
+                || !Guid.TryParseExact(cursor[0], "D", out after) || after == Guid.Empty)))
+        {
+            return null;
+        }
+
+        return (after, search);
     }
 
     private static async Task<IResult> BrowseAsync(
@@ -42,22 +83,33 @@ internal static class OpdsEndpoints
         context.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
         context.Response.Headers[HeaderNames.ContentSecurityPolicy] = "default-src 'none'; sandbox";
 
-        // Accept only the continuation we issue. Never copy arbitrary request parameters into links.
-        var query = context.Request.Query;
-        var after = Guid.Empty;
-        if (query.Count != 0 && (query.Count != 1 || query["after"].Count != 1
-            || !Guid.TryParseExact(query["after"][0], "D", out after) || after == Guid.Empty))
+        var authority = await authorities.ResolveAsync(context, ct);
+        if (ParseQuery(context.Request.Query) is not { } parsed)
         {
-            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid catalogue cursor.");
+            return ApiErrors.BadRequest("Invalid catalogue search or cursor.");
         }
+        var (after, search) = parsed;
 
         // ASP.NET also matches /read/opds/. Resolve links against the /read/ directory in either case.
         var prefix = context.Request.Path.Value!.EndsWith('/') ? "../" : "";
-        var authority = await authorities.ResolveAsync(context, ct);
+        string Page(Guid cursor)
+        {
+            var url = prefix + "opds";
+            if (search.Length > 0)
+            {
+                url += "?q=" + Uri.EscapeDataString(search);
+            }
+
+            return cursor == Guid.Empty ? url : url + (search.Length > 0 ? "&" : "?") + $"after={cursor:D}";
+        }
+
+        var reader = context.User.HasClaim(TuvimaClaimTypes.AuthenticationMethod, "opds");
         // One primary file per visible work. The shared list excludes the Vault even for unlocked sessions.
         // A cursor is just an ordering key, never a lookup of an asset supplied by the caller.
         var candidates = (await viewer.GetVisibleWorksAsync(ct))
             .Where(row => DisplayMediaRules.IsReadKind(row.MediaType) && row.AssetId.CompareTo(after) > 0)
+            .Where(row => search.Length == 0 || row.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
+                || row.Author?.Contains(search, StringComparison.OrdinalIgnoreCase) == true)
             .OrderBy(row => row.AssetId);
         var entries = new List<XElement>(PageSize);
         var last = Guid.Empty;
@@ -97,7 +149,8 @@ internal static class OpdsEndpoints
                     new XElement(Atom + "updated", file.LastWriteTimeUtc),
                     string.IsNullOrWhiteSpace(row.Author) ? null : Author(Text(row.Author)),
                     new XElement(Atom + "content", Path.GetExtension(path).TrimStart('.').ToUpperInvariant()),
-                    Link("http://opds-spec.org/acquisition", $"{prefix}{last:D}/file", type)));
+                    Link("http://opds-spec.org/acquisition", $"{prefix}{last:D}/file"
+                        + (reader ? Path.GetExtension(path).ToLowerInvariant() : string.Empty), type)));
             }
 
             if (more)
@@ -115,8 +168,9 @@ internal static class OpdsEndpoints
             new XElement(Atom + "updated", DateTime.UtcNow),
             Author("Library"),
             Link("start", prefix + "opds"),
-            Link("self", prefix + (after == Guid.Empty ? "opds" : $"opds?after={after:D}")),
-            more ? Link("next", $"{prefix}opds?after={last:D}") : null,
+            Link("search", prefix + "opds?q={searchTerms}", "application/atom+xml"),
+            Link("self", Page(after)),
+            more ? Link("next", Page(last)) : null,
             entries);
         return Results.Text(feed.ToString(SaveOptions.DisableFormatting), FeedType, Encoding.UTF8);
     }

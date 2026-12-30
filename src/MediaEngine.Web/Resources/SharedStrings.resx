@@ -19767,4 +19767,12 @@
   <data name="Lens_Departed" xml:space="preserve"><value>No longer in this collection</value></data>
   <data name="Lens_Return" xml:space="preserve"><value>Back to live</value></data>
   <data name="Lens_TitleOnly" xml:space="preserve"><value>This title only</value></data>
+  <data name="ReaderPair_Title" xml:space="preserve"><value>Reading devices</value></data>
+  <data name="ReaderPair_Description" xml:space="preserve"><value>Give one OPDS reader permission to browse and download this profile’s books and comics. Sign it out below to stop future access. Downloaded files stay on the reader.</value></data>
+  <data name="ReaderPair_Https" xml:space="preserve"><value>Open Library at its HTTPS address to create a reader password.</value></data>
+  <data name="ReaderPair_Address" xml:space="preserve"><value>OPDS catalog address</value></data>
+  <data name="ReaderPair_Expires" xml:space="preserve"><value>Enter these details in the reader’s OPDS catalog settings. The password is shown once and expires on {0}.</value></data>
+  <data name="ReaderPair_Name" xml:space="preserve"><value>Reader name</value></data>
+  <data name="ReaderPair_Grant" xml:space="preserve"><value>Give reader access</value></data>
+  <data name="ReaderPair_Failed" xml:space="preserve"><value>Could not pair this reader. Check your sign-in and library access, then try again.</value></data>
 </root>

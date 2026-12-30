@@ -1,6 +1,6 @@
 # Tuvima documentation index
 
-> **Status:** Current · **Last updated:** 2026-12-29 · Maintained by Claude Code: update this file whenever a doc is added, moved, or changes status.
+> **Status:** Current · **Last updated:** 2026-12-30 · Maintained by Claude Code: update this file whenever a doc is added, moved, or changes status.
 
 Every documentation file in the repository, one line each, with its status. Two homes:
 
@@ -17,6 +17,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 | [Recording fingerprint calibration](specs/audio-calibration.md) | Current |
 | [Concert fingerprint validation](specs/audio-concert-validation.md) | Current |
 | [Shared device and listening acceptance](validation/device-and-listening.md) | Current · Pending physical and listener evidence |
+| [Book provider quality](validation/book-provider-quality.md) | Current · Focused edition controls, source eligibility and replay checks |
 | [Spec: Settings alignment (one home for every option, no breadcrumb, one save rule, graphics card on Tools, households on one tab, one paired-devices list, one email setup, wording bugs fixed, every Settings page on a phone)](specs/archive/settings-alignment.md) | Built, awaiting your Local checks (v1, built 2026-11-20 in PRs 1220, 1222, 1224, 1225 and the Developer Tools phone PR, docs PR tuvima-docs 188; WP1 to WP8; Local checks L1 to L6 are rows in validation/batch.md) |
 | [Spec: Review mock-ups of 2026-11-18 (Tools capacity, video Artwork, Activity list, group and Continue tiles, shared lookup dialog, home network)](specs/review-mockups-2026-11-18.md) | Built, awaiting your Local checks (v1, Locked 2026-11-18; PRs 1143, 1145, 1146, 1147, 1148, 1149, 1150, 1151; Local checks L1 to L7 in validation/batch.md) |
 | [Tuvima Library — product overview](product/overview.md) | Current |
@@ -29,7 +30,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 
 | Spec | Status |
 |---|---|
-| [Reading across devices and exploring across media](specs/reading-across-devices.md) | Draft · Device sync and ingestion quality first, followed by Notebook, Lens, discovery and personal tools |
+| [Reading across devices and exploring across media](specs/reading-across-devices.md) | In progress · Locked 2026-12-30 · WP1 device access and WP4 ingestion baseline |
 | [Local guides and the phone companion](specs/universe-detail-and-phone-companion.md) | [Editor preview](design/mockups/world-builder/README.md) · [Reading and listening alignment](specs/reading-listening-alignment.md) |
 | [Spec: View and Listen implementation plan (Documents, Photos, People, Places, galleries, playlists and shared controls)](specs/view-listen-browser.md) | Draft (v1, 2026-12-16) |
 | [Settings review and server activity plan](specs/settings-and-server-activity-review.md) | Implemented (v4, 2026-12-13). Personal and household settings, live sessions, usage and performance. Field checks pending. [Guided mocks](../design/mockups/settings-and-server-activity.html) |

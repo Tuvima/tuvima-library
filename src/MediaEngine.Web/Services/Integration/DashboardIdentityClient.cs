@@ -397,6 +397,10 @@ public sealed partial class DashboardIdentityClient(
     public async Task<List<ManagedClientDeviceDto>> GetManagedDevicesAsync(CancellationToken ct = default) =>
         await GetAsync<List<ManagedClientDeviceDto>>("/access/devices", ct).ConfigureAwait(false) ?? [];
 
+    public Task<DashboardAccessMutationResult<ReaderPairingResponse>> PairReaderAsync(string deviceName, CancellationToken ct = default) =>
+        SendMutationAsync<ReaderPairingRequest, ReaderPairingResponse>(HttpMethod.Post, "/api/v1/pairing/reader",
+            new ReaderPairingRequest { DeviceName = deviceName }, ct);
+
     public Task<DashboardAccessMutationResult> RevokeManagedDeviceAsync(Guid deviceId, CancellationToken ct = default) =>
         SendMutationAsync(HttpMethod.Delete, $"/access/devices/{deviceId:D}", ct);
 
