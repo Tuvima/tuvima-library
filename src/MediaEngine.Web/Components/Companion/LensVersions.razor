@@ -1,0 +1,125 @@
+@namespace MediaEngine.Web.Components.Companion
+@using MediaEngine.Contracts.Playback
+@using MediaEngine.Web.Services.Playback
+@inject IEngineApiClient Api
+@inject IServiceProvider Services
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+<section class="versions" aria-label="@L["Versions_Title"]">
+    <AppButton Label="@L[_result == null ? "Versions_Title" : "Versions_Hide"].Value" Disabled="_busy"
+               ButtonStyle="AppButtonStyle.Outlined" OnClick="Toggle" data-lens-compare />
+    @if (_result is { } result)
+    {
+        <div class="versions__sides">
+            @foreach (var side in Sides(result))
+            {
+                <article>
+                    <strong>@L[Key(side.Kind)] · @side.Title</strong>
+                    @if (side.Chapter is int chapter) { <p>@L["ProgressChoices_Chapter", chapter]</p> }
+                    @if (side.AtMs is long at) { <p>@L["ProgressChoices_Seconds", at / 1000d]</p> }
+                    @if (side.Text != null) { <p>@side.Text</p> }
+                </article>
+            }
+        </div>
+        @if (LibraryNotebook && result.Narration is { } spoken && spoken.AudioId == Asset && result.Second.Text is { Length: > 0 } transcript)
+        {
+            <MediaEngine.Web.Components.Reader.LanguageTools @key="(Profile, Asset, spoken)" Profile="Profile" Asset="Asset"
+                Text="@transcript" Position="@(new MediaEngine.Contracts.Reading.NotebookPosition(Seconds: spoken.Anchor.StartMs / 1000d, EndSeconds: spoken.Anchor.EndMs / 1000d))" />
+        }
+        @if (result.OtherCut?.AtMs is long other && result.First.AtMs is long start && other != start)
+        {
+            var timing = other > start ? "Versions_Later" : "Versions_Earlier";
+            <p>@L[timing, Math.Abs(other - start) / 1000d]</p>
+        }
+        <small>@L[result.Narration == null ? "Versions_Kept" : "Versions_Verified"]</small>
+        @if (result.Narration is { } match && (match.AudioId == Asset || Continue.HasDelegate))
+        {
+            <AppButton Label="@L[match.AudioId == Asset ? "Versions_Prepare" : "Versions_Continue"].Value"
+                       Disabled="_busy" OnClick="Choose" />
+        }
+    }
+    @if (_missing) { <p role="status">@L["Versions_Missing"]</p> }
+</section>
+
+@code {
+    [Parameter] public Guid Profile { get; set; }
+    [Parameter] public bool LibraryNotebook { get; set; }
+    [Parameter] public Guid Asset { get; set; }
+    [Parameter] public Guid Work { get; set; }
+    [Parameter] public double Seconds { get; set; }
+    [Parameter] public ReadingSyncMatchDto? Selected { get; set; }
+    [Parameter] public EventCallback<ReadingSyncMatchDto> Continue { get; set; }
+
+    private readonly CancellationTokenSource _life = new();
+    private VersionComparison? _result;
+    private bool _busy, _missing;
+    private double _requested;
+    private static IEnumerable<VersionSide> Sides(VersionComparison result)
+    {
+        yield return result.First;
+        yield return result.Second;
+        if (result.OtherCut != null) yield return result.OtherCut;
+    }
+    private static string Key(string kind) => kind switch
+    {
+        "text" => "Versions_Passage", "screen" => "Versions_Screen", "cut" => "Versions_Cut", _ => "Versions_Narration"
+    };
+    private bool Current(VersionComparison result) => !_life.IsCancellationRequested && Seconds >= _requested &&
+        (result.Narration is { } match ? Selected == match || match.AudioId == Asset &&
+            ReadingSyncTransfer.Near([match], Asset, Seconds) == match :
+            Seconds * 1000 - result.First.AtMs is >= 0 and < 45000);
+
+    protected override void OnParametersSet()
+    {
+        if (_result != null && !Current(_result)) _result = null;
+    }
+
+    private async Task Toggle()
+    {
+        if (_busy) return;
+        if (_result != null) { _result = null; return; }
+        _requested = Seconds;
+        await ReadAsync(false);
+    }
+
+    private Task Choose() => ReadAsync(true);
+    private async Task ReadAsync(bool proceed)
+    {
+        if (_busy || _life.IsCancellationRequested) return;
+        var before = _result;
+        _busy = true;
+        _missing = false;
+        try
+        {
+            var reply = await Api.GetStoryMomentsAsync(Asset,
+                new(Profile, Work, _requested, CompareVersions: true, SelectedRecording: Selected), _life.Token);
+            if (reply?.Comparison is not { } verified || !Current(verified) || proceed && verified != before)
+            {
+                _result = null;
+                _missing = true;
+                return;
+            }
+            _result = verified;
+            if (!proceed || verified.Narration is not { } match) return;
+            if (match.AudioId == Asset && Services.GetService<ReadingSyncTransfer>() is { } transfer)
+            {
+                transfer.Offer(Profile, match, Seconds);
+                Services.GetRequiredService<NavigationManager>().NavigateTo($"/read/{match.BookId:D}");
+            }
+            else if (Selected == match) await Continue.InvokeAsync(match);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            _result = null;
+            _missing = true;
+        }
+        finally { _busy = false; }
+    }
+
+    public void Dispose()
+    {
+        _life.Cancel();
+        _life.Dispose();
+    }
+}

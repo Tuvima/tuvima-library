@@ -76,6 +76,19 @@
     <PanelContent Context="openTool">
         @if (openTool == ReaderTool.Contents)
         {
+            <MediaEngine.Web.Components.Reader.TimeLeft Remaining="@_pace.For(PreferencesAccessor.ActiveProfileId, AssetId)" />
+            @if (_hasLocalVoice && _readAlong == null)
+            {
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="SpeakPageAsync">
+                    @L[_speaking ? "ReadAlong_StopSpeech" : "ReadAlong_Synthetic"]
+                </AppButton>
+            }
+            @if (_readAlong != null || !_speaking && _syncPreview is { Audio: not null, Match.Anchor.IsSentence: true })
+            {
+                <AppButton ButtonStyle="AppButtonStyle.Outlined" OnClick="ToggleReadAlongAsync">
+                    @L[_readAlong != null ? "ReadAlong_Stop" : "ReadAlong_Recorded"]
+                </AppButton>
+            }
             @if (_syncPreview is { } preview)
             {
                 <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Primary" Disabled="_switching" OnClick="ConfirmSwitchAsync">
@@ -157,7 +170,9 @@
         {
             @if (PreferencesAccessor.ActiveProfileId is Guid lensProfile)
             {
-                <MediaEngine.Web.Components.Companion.LocalLens @key="(lensProfile, AssetId)" Profile="lensProfile" Asset="AssetId" Progress="@(_fraction * 100)" Locator="@_latestCfi" />
+                <MediaEngine.Web.Components.Companion.LocalLens GoCfi="GoToPlaceAsync" LibraryNotebook="true" @key="(lensProfile, AssetId)" Profile="lensProfile" Asset="AssetId" Progress="@(_fraction * 100)" Locator="@_latestCfi"
+                    Recording="@(_syncPreview?.Audio != null ? _syncPreview.Match : null)" ContinueRecording="ContinueFromLensAsync" />
+                <MediaEngine.Web.Components.Reader.NotebookButton Asset="AssetId" Cfi="@_latestCfi" GoCfi="GoToPlaceAsync" />
             }
             @* The one Bookmarks panel (spec D15): the Mine | Everyone switch, Bookmark this page and the rows; a book lists its highlights beneath the bookmarks on Mine. *@
             <AppSegmentedControl Options="BookmarkTabOptions" Value="@_savedTab" ValueChanged="SetSavedTab" AriaLabel="@L["ReaderFrame_Bookmarks"].Value" />
@@ -255,6 +270,12 @@
                                      Tooltip="@($"Highlight in {ColorName(color)}")" AriaLabel="@($"Highlight in {ColorName(color)}")" />
                 }
                 <div class="br-selection-actions">
+                    @if (PreferencesAccessor.ActiveProfileId is Guid selectionProfile)
+                    {
+                        <MediaEngine.Web.Components.Companion.LocalLens LibraryNotebook="true" Profile="selectionProfile" Asset="AssetId"
+                            Locator="@selected.Cfi" Selection="@selected.Text" GoCfi="GoToPlaceAsync" Progress="@(_fraction * 100)"
+                            Recording="@(_selectionPreview?.Selection == selected.Cfi ? _selectionPreview?.Match : null)" ContinueRecording="ContinueFromLensAsync" />
+                    }
                     @if (_selectionPreview is { } sentence && sentence.Selection == selected.Cfi)
                     {
                         <AppIconButton Icon="@AppMaterialIcons.Outlined.Headphones" ButtonStyle="AppButtonStyle.Text" OnClick="@(() => ConfirmSwitchAsync(sentence))" Tooltip="@L["ReadingSync_Sentence"].Value" AriaLabel="@L["ReadingSync_Sentence"].Value" />
@@ -273,6 +294,11 @@
             <div class="br-scrim" role="presentation" @onclick="CloseEditorAsync"></div>
             <AppPopout Class="br-float br-float--card" Css="@FloatCss(_editAnchor)" Role="dialog" AriaLabel="@L["BookReader_Highlight"].Value">
                 <div class="br-quote">@editing.SelectedText</div>
+                @if (PreferencesAccessor.ActiveProfileId is Guid savedProfile)
+                {
+                    <MediaEngine.Web.Components.Companion.LocalLens LibraryNotebook="true" Profile="savedProfile" Asset="AssetId"
+                        Locator="@editing.CfiRange" Selection="@editing.SelectedText" GoCfi="GoToPlaceAsync" Progress="@(_fraction * 100)" />
+                }
                 <div class="br-swatches" role="group" aria-label="@L["BookReader_HighlightColour"].Value">
                     @foreach (var color in HighlightColor.All)
                     {
@@ -332,6 +358,7 @@
     private bool _disposing;
     private bool _disposed;
     private double _fraction;
+    private readonly ReadingPace _pace = new();
     private double _baseReadingSeconds;
     private string? _latestCfi;
     private string? _savedCfi;
@@ -550,6 +577,7 @@
             _author = result.Author;
             _rtl = result.Dir == "rtl";
             _fraction = result.Fraction;
+            _hasLocalVoice = result.LocalVoice;
             // Bookmarks from the retired reader are character offsets, highlights have no range: only positions this reader can use are shown.
             _bookmarks = (await bookmarksTask)
                 .Where(mark => mark.CfiPosition?.StartsWith("epubcfi(", StringComparison.Ordinal) == true)
@@ -621,7 +649,7 @@
     // ---- Calls from the script -------------------------------------------------------------------------------
 
     [JSInvokable]
-    public async Task OnRelocated(string cfi, double fraction, string label)
+    public async Task OnRelocated(string cfi, double fraction, string label, double? sectionShare = null)
     {
         if (_disposed || _state != "ready")
         {
@@ -633,6 +661,7 @@
             _passageCfi = null;
         }
         _latestCfi = cfi;
+        _pace.Observe(PreferencesAccessor.ActiveProfileId, AssetId, fraction, sectionShare, Environment.TickCount64);
         PredictPage();
         _fraction = fraction;
         _sectionLabel = label ?? string.Empty;
@@ -1445,6 +1474,7 @@
 
         // From here an open that is still in flight must not start a new save timer.
         _disposing = true;
+        _readAlong?.Cancel();
         _pagePrediction?.Cancel();
         CancelPageSearch();
         Orchestrator.OnLibraryItemsRemoved -= OnLibraryItemsRemoved;

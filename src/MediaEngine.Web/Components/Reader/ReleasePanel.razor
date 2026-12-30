@@ -1,0 +1,310 @@
+@namespace MediaEngine.Web.Components.Reader
+@using MediaEngine.Contracts.Notifications
+@inject IServiceProvider Services
+@inject IStringLocalizer<SharedStrings> L
+@implements IDisposable
+
+<AppButton Label="@(_alerts > 0 && Current ? L["Releases_Count", _alerts].Value : L["Releases_Title"].Value)"
+           OnClick="OpenAsync" Disabled="_busy" data-release-open />
+@if (_open && Current)
+{
+    <AppDialogShell Framed="true" Title="@L["Releases_Title"].Value" Subtitle="@L["Releases_Private"].Value" OnClose="Close">
+        <ChildContent>
+            <div class="app-dialog-shell__pad app-dialog-shell__pad--flow releases">
+                <div class="actions">
+                    @foreach (var tab in Tabs)
+                    {
+                        <AppButton Label="@L[ReleasePanel.LabelKey(tab)].Value" OnClick="@(() => Switch(tab))"
+                            Disabled="_busy" ButtonStyle="@(tab == _tab ? AppButtonStyle.Filled : AppButtonStyle.Text)" data-release-tab="@tab" />
+                    }
+                </div>
+                @if (_failed)
+                {
+                    <AppAlert Tone="AppUiTone.Warning">@L["Releases_Failed"]</AppAlert>
+                }
+                @if (_feed is { } feed)
+                {
+                    @if (_tab == "Preferences")
+                    {
+                        <p>@L["Releases_PreferencesHelp"]</p>
+                        <AppSelect Label="@L["Releases_Followed"].Value" Options="Cadences" @bind-Value="_following" />
+                        <AppSelect Label="@L["Releases_Creators"].Value" Options="Cadences" @bind-Value="_creators" />
+                        <AppSelect Label="@L["Releases_Wishes"].Value" Options="Cadences" @bind-Value="_wishes" />
+                        <AppButton Label="@L["Notebook_Save"].Value" OnClick="UpdatePreferencesAsync" Disabled="_busy" />
+                    }
+                    else if (_tab == "Discover")
+                    {
+                        var topics = Topics(feed);
+                        <AppTextField Label="@L["Releases_Search"].Value" @bind-Value="_query" />
+                        @if (topics.Length == 0) { <p>@L["Releases_Empty"]</p> }
+                        @foreach (var topic in topics.Take(_limit))
+                        {
+                            <article @key="topic.Key">
+                                <strong>@topic.Name</strong>
+                                <small>@L[ReleasePanel.LabelKey(topic.Kind)] @Roles(topic)</small>
+                                @if (topic.Suggested && !topic.Following && !topic.Dismissed) { <small>@L["Releases_Suggested"]</small> }
+                                <div class="actions">
+                                    <AppButton Label="@L[topic.Following ? "Releases_Unfollow" : "Releases_Follow"].Value"
+                                               OnClick="@(() => SendAsync(new(topic.Following ? "Unfollow" : "Follow", topic.Key)))"
+                                               Disabled="_busy" data-release-follow />
+                                    <AppButton Label="@L["Releases_Browse"].Value" OnClick="@(() => Browse(topic.Key))" Disabled="_busy" />
+                                    @if (topic.Suggested && !topic.Following && !topic.Dismissed)
+                                    {
+                                        <AppButton Label="@L["Releases_Dismiss"].Value" OnClick="@(() => SendAsync(new("Dismiss", topic.Key)))" Disabled="_busy" />
+                                    }
+                                </div>
+                            </article>
+                        }
+                        @if (topics.Length > _limit) { @More }
+                    }
+                    else
+                    {
+                        var items = Titles(feed);
+                        @if (_tab == "Timeline")
+                        {
+                            <AppSelect Label="@L["Releases_Browse"].Value" Options="Subjects(feed)" Value="@_subject" ValueChanged="Filter" />
+                            <AppSelect Label="@L["Releases_Order"].Value" Options="Orders(items)" @bind-Value="_order" />
+                            <small>@L["Releases_MissingHelp"]</small>
+                        }
+                        @if (items.Length == 0) { <p>@L["Releases_Empty"]</p> }
+                        @foreach (var group in items.Take(_limit).GroupBy(item => _tab == "Alerts" ? Group(feed, item) : ""))
+                        {
+                            @if (_tab == "Alerts") { <h3>@group.Key · @group.Count()</h3> }
+                            @foreach (var item in group)
+                            {
+                                <article @key="item.Key">
+                                    @if (item.Alert is { } alert) { <strong>@L[ReleasePanel.LabelKey(alert)]</strong> }
+                                    <strong>@item.Title</strong>
+                                    <small>@L[ReleasePanel.LabelKey(item.Format)] · @L[ReleasePanel.LabelKey(item.Stage)] @item.Date
+                                        @if (item.Uncertain && item.Date != null) { @L["Releases_Uncertain"] }
+                                        @if (item.PreviousDate != null) { @L["Releases_Was", item.PreviousDate] }
+                                    </small>
+                                    <small>@L[item.Work.HasValue ? "Releases_Available" : "Releases_Missing"] · @L[ReleasePanel.LabelKey(item.Progress)]
+                                        @if (item.Optional) { @L["Releases_Optional"] }
+                                        @if (item.Adaptation) { @L["Releases_Adaptation"] }
+                                    </small>
+                                    <small>@L[ReleasePanel.LabelKey(item.Source)] @item.Region</small>
+                                    <div class="actions">
+                                        @if (item.Work is Guid work)
+                                        {
+                                            <AppButton Label="@L["Releases_Open"].Value" Href="@($"/details/work/{work:D}")" />
+                                        }
+                                        @if (item.Work is null || item.Wished)
+                                        {
+                                            <AppButton Label="@L[item.Wished ? "Releases_RemoveWish" : "Releases_Wish"].Value"
+                                                OnClick="@(() => SendAsync(new(item.Wished ? "RemoveWish" : "Wish", item.Key)))" Disabled="_busy" />
+                                        }
+                                        @if (item.Alert != null)
+                                        {
+                                            <AppButton Label="@L["Releases_Read"].Value" OnClick="@(() => SendAsync(new("Read", item.Key)))" Disabled="_busy" />
+                                        }
+                                    </div>
+                                </article>
+                            }
+                        }
+                        @if (items.Length > _limit) { @More }
+                    }
+                }
+                <AppButton Label="@L["Releases_Refresh"].Value" OnClick="@(() => SendAsync(new("Refresh")))" Disabled="_busy" />
+            </div>
+        </ChildContent>
+    </AppDialogShell>
+}
+
+@code {
+    internal static string LabelKey(string value) => value switch
+    {
+        "Alerts" => "Releases_Alerts",
+        "Announced" => "Releases_Announced",
+        "artist" => "Releases_artist",
+        "audiobooks" => "Releases_audiobooks",
+        "author" => "Releases_author",
+        "Available" => "Releases_Available",
+        "books" => "Releases_books",
+        "cast_member" => "Releases_cast_member",
+        "Changed" => "Releases_Changed",
+        "comics" => "Releases_comics",
+        "composer" => "Releases_composer",
+        "Creator" => "Releases_Creator",
+        "Daily" => "Releases_Daily",
+        "Dated" => "Releases_Dated",
+        "director" => "Releases_director",
+        "Discover" => "Releases_Discover",
+        "Finished" => "Releases_Finished",
+        "Franchise" => "Releases_Franchise",
+        "illustrator" => "Releases_illustrator",
+        "Immediate" => "Releases_Immediate",
+        "InProgress" => "Releases_InProgress",
+        "Library" => "Releases_Library",
+        "Manifest" => "Releases_Manifest",
+        "Missing" => "Releases_Missing",
+        "movies" => "Releases_movies",
+        "music" => "Releases_music",
+        "narrator" => "Releases_narrator",
+        "New" => "Releases_New",
+        "NotStarted" => "Releases_NotStarted",
+        "Off" => "Releases_Off",
+        "performer" => "Releases_performer",
+        "Preferences" => "Releases_Preferences",
+        "Provider" => "Releases_Provider",
+        "Released" => "Releases_Released",
+        "screenwriter" => "Releases_screenwriter",
+        "Series" => "Releases_Series",
+        "Timeline" => "Releases_Timeline",
+        "tv" => "Releases_tv",
+        "Universe" => "Releases_Universe",
+        "Unknown" => "Releases_Unknown",
+        "voice_actor" => "Releases_voice_actor",
+        "Weekly" => "Releases_Weekly",
+        "Wishes" => "Releases_Wishes",
+        _ => "Releases_Unknown",
+    };
+
+    private static readonly string[] Tabs = ["Timeline", "Discover", "Wishes", "Alerts", "Preferences"];
+    private readonly string[] _cadences = ["Immediate", "Daily", "Weekly", "Off"];
+    private IReadOnlyList<AppSelectOption> Cadences => _cadences.Select(x => new AppSelectOption(x, L[ReleasePanel.LabelKey(x)])).ToArray();
+    private RenderFragment More => @<AppButton Label="@L["Notebook_More"].Value" OnClick="@(() => _limit += 30)" />;
+    private DashboardSessionAccessor? _session;
+    private DashboardSessionSnapshot? _owner;
+    private ReleaseFeed? _feed;
+    private bool _busy, _open, _failed;
+    private int _generation, _alerts;
+    private int _limit = 30;
+    private string _tab = "Timeline";
+    private string? _query, _subject, _order, _following, _creators, _wishes;
+    private bool Current => _session?.CurrentSnapshot() is { } current && _owner is { ActiveProfileId: not null } owner &&
+        owner.AccountId == current.AccountId && owner.ActiveProfileId == current.ActiveProfileId &&
+        owner.SessionId == current.SessionId && owner.SessionToken == current.SessionToken;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _session = Services.GetService<DashboardSessionAccessor>();
+        if (_session is null) return;
+        _session.OnAuthorityChanged += Changed;
+        _owner = _session.CurrentSnapshot();
+        if (Current) await SendAsync(new("Summary"));
+    }
+
+    private void Changed() => _ = InvokeAsync(() =>
+    {
+        if (!Current)
+        {
+            Close();
+            _alerts = 0;
+            _owner = null;
+            StateHasChanged();
+        }
+    });
+
+    private async Task OpenAsync()
+    {
+        _owner = _session?.CurrentSnapshot();
+        _open = true;
+        Switch(_alerts > 0 ? "Alerts" : "Timeline");
+        await SendAsync(new("Refresh"));
+    }
+
+    private void Close()
+    {
+        _generation++;
+        _open = _busy = false;
+        _feed = null;
+        _query = _subject = _following = _creators = _wishes = null;
+    }
+
+    private void Switch(string tab)
+    {
+        _tab = tab;
+        _limit = 30;
+        _subject = _query = "";
+        _order = "Publication";
+    }
+
+    private void Browse(string key)
+    {
+        Switch("Timeline");
+        _subject = key;
+    }
+
+    private void Filter(string? key)
+    {
+        _subject = key;
+        _order = "Publication";
+        _limit = 30;
+    }
+
+    private string Roles(ReleaseTopic topic) => string.Join(", ", topic.Roles.Select(role => L[ReleasePanel.LabelKey(role)].Value));
+
+    private ReleaseTopic[] Topics(ReleaseFeed feed) => feed.Topics
+        .Where(t => string.IsNullOrWhiteSpace(_query) ? !t.Dismissed :
+            t.Name.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase) ||
+            Roles(t).Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        .OrderByDescending(t => t.Following).ThenByDescending(t => t.Suggested).ToArray();
+
+    private IReadOnlyList<AppSelectOption> Subjects(ReleaseFeed feed) =>
+        [new("", L["Releases_Followed"]), ..feed.Topics.Where(t => t.Following || t.Key == _subject)
+            .Select(t => new AppSelectOption(t.Key, t.Name))];
+
+    private IReadOnlyList<AppSelectOption> Orders(ReleaseItem[] items)
+    {
+        var choices = new List<AppSelectOption> { new("Publication", L["Releases_Publication"]) };
+        if (items.Any(item => item.Chronology.HasValue)) choices.Add(new("Chronology", L["Releases_Chronology"]));
+        if (items.Any(item => item.Recommended.HasValue)) choices.Add(new("Recommended", L["Releases_Recommended"]));
+        return choices;
+    }
+
+    private ReleaseItem[] Titles(ReleaseFeed feed)
+    {
+        var keys = feed.Topics.Where(t => t.Following).Select(t => t.Key).ToHashSet();
+        var items = feed.Items.Where(item => _tab switch
+        {
+            "Wishes" => item.Wished,
+            "Alerts" => item.Alert != null,
+            _ => string.IsNullOrEmpty(_subject) ? item.Topics.Any(keys.Contains) : item.Topics.Contains(_subject),
+        });
+        return items.OrderBy(item => _order switch
+            {
+                "Chronology" => item.Chronology ?? double.MaxValue,
+                "Recommended" => item.Recommended ?? double.MaxValue,
+                _ => 0,
+            }).ThenBy(item => item.Date ?? "9999", StringComparer.Ordinal).ThenBy(item => item.Title).ToArray();
+    }
+
+    private string Group(ReleaseFeed feed, ReleaseItem item) =>
+        feed.Topics.FirstOrDefault(topic => topic.Following && item.Topics.Contains(topic.Key))?.Name ?? L["Releases_Wishes"].Value;
+
+    private Task UpdatePreferencesAsync() => SendAsync(new("Settings", Settings:
+        new(_following ?? "Immediate", _creators ?? "Daily", _wishes ?? "Immediate")));
+
+    private async Task SendAsync(ReleaseAction action)
+    {
+        if (_busy || !Current || Services.GetService<DashboardIdentityClient>() is not { } api) return;
+        var generation = ++_generation;
+        _busy = true;
+        _failed = false;
+        try
+        {
+            var result = await api.UpdateReleasesAsync(action);
+            if (!Current || generation != _generation) return;
+            if (result.Value is not { } feed)
+            {
+                _failed = true;
+                _feed = null;
+                _alerts = 0;
+                return;
+            }
+            _alerts = feed.Items.Count(item => item.Alert != null);
+            if (!_open) return;
+            _feed = feed;
+            (_following, _creators, _wishes) = (feed.Settings.Following, feed.Settings.Creators, feed.Settings.Wishes);
+            if (action.Operation == "Refresh" && _tab == "Timeline" && !feed.Topics.Any(t => t.Following)) Switch("Discover");
+        }
+        finally { if (generation == _generation) _busy = false; }
+    }
+
+    public void Dispose()
+    {
+        if (_session != null) _session.OnAuthorityChanged -= Changed;
+        Close();
+    }
+}

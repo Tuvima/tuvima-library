@@ -106,7 +106,8 @@ internal static class ReaderCopyDelivery
         context.Response.Headers.CacheControl = "private, no-cache";
         context.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
         context.Response.Headers[HeaderNames.ContentSecurityPolicy] = "default-src 'none'; sandbox";
-        var result = Results.File(copy, "application/epub+zip", entityTag: tag, enableRangeProcessing: true);
+        var guarded = new PairedReaderStream(copy, deliveries, device, profile);
+        var result = Results.File(guarded, "application/epub+zip", entityTag: tag, enableRangeProcessing: true);
         return new KoReaderHttpHandler.Acquisition(result, deliveries, delivery);
     }
 }

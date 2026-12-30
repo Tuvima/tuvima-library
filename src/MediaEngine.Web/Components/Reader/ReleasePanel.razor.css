@@ -1,0 +1,17 @@
+.releases {
+    overflow-wrap: anywhere;
+}
+
+.releases article {
+    display: grid;
+    gap: .4rem;
+    padding-block: 1rem;
+    border-block-start: 1px solid rgba(var(--tl-accent-primary-rgb), .35);
+}
+
+.releases .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}

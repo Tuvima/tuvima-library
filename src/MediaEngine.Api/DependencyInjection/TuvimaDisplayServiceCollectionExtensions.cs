@@ -44,6 +44,8 @@ public static class TuvimaDisplayServiceCollectionExtensions
         services.AddScoped<IViewerAccessService, ViewerAccessService>();
         services.TryAddSingleton<IHeroPluginSlides, HeroPluginSlides>();
         services.AddScoped<RecentCatalogueReadService>();
+        services.AddScoped<PersonalReviewService>();
+        services.AddScoped<ReleaseFeedService>();
         services.AddScoped<DisplayRecentComposerService>();
         services.AddTuvimaDetailsArea();
         services.AddSingleton<MediaEngine.Storage.YourCopyReadRepository>();

@@ -1,7 +1,7 @@
 # The app's ingredient list: every Engine registration as lifetime, service, then what implements it.
 # Registrations of one service keep their registration order. Framework-only registrations are not listed.
 # Accept an intended change with tools/Update-EngineSnapshots.ps1 (see its header for the manual copy).
-# 1432 registrations
+# 1438 registrations
 Singleton MediaEngine.AI.Configuration.AiSettings -> instance of MediaEngine.AI.Configuration.AiSettings
 Singleton MediaEngine.AI.Connections.HostedAiClient -> MediaEngine.AI.Connections.HostedAiClient
 Singleton MediaEngine.AI.Connections.LmStudioClient -> MediaEngine.AI.Connections.LmStudioClient
@@ -185,6 +185,8 @@ Singleton MediaEngine.Application.Display.IHeroOrderer -> MediaEngine.Applicatio
 Singleton MediaEngine.Application.Display.IHeroPluginSlides -> MediaEngine.Application.Display.HeroPluginSlides
 Singleton MediaEngine.Application.Display.IRawDisplayProjectionReadService -> MediaEngine.Application.Display.DisplayProjectionReadService
 Singleton MediaEngine.Application.Display.NewTagRule -> MediaEngine.Application.Display.NewTagRule
+Scoped    MediaEngine.Application.Display.PersonalReviewService -> MediaEngine.Application.Display.PersonalReviewService
+Scoped    MediaEngine.Application.Display.ReleaseFeedService -> MediaEngine.Application.Display.ReleaseFeedService
 Singleton MediaEngine.Application.Display.SharedListCache -> factory in MediaEngine.Api.DependencyInjection.ApiReadServiceCollectionExtensions
 Singleton MediaEngine.Application.EditSession.EditSessionCallerAccessor -> MediaEngine.Application.EditSession.EditSessionCallerAccessor
 Singleton MediaEngine.Application.EditSession.EditSubjectDirectory -> MediaEngine.Application.EditSession.EditSubjectDirectory
@@ -584,6 +586,7 @@ Singleton MediaEngine.Application.ReadServices.UniverseLinkCache -> MediaEngine.
 Scoped    MediaEngine.Application.ReadServices.UniversePageReadService -> MediaEngine.Application.ReadServices.UniversePageReadService
 Singleton MediaEngine.Application.Reading.IComicPageService -> MediaEngine.Application.Reading.ComicPageService
 Singleton MediaEngine.Application.Reading.IReaderTitleService -> MediaEngine.Application.Reading.ReaderTitleService
+Singleton MediaEngine.Application.Reading.NotebookService -> MediaEngine.Application.Reading.NotebookService
 Singleton MediaEngine.Application.Reading.ReaderConfigurationProvider -> MediaEngine.Application.Reading.ReaderConfigurationProvider
 Scoped    MediaEngine.Application.Review.IReviewChoiceApplier -> MediaEngine.Api.Services.Review.ReviewChoiceApplier
 Scoped    MediaEngine.Application.Review.IReviewChooseService -> MediaEngine.Application.Review.ReviewChooseService
@@ -911,7 +914,7 @@ Singleton MediaEngine.Domain.Contracts.IProviderResponseCacheRepository -> Media
 Singleton MediaEngine.Domain.Contracts.IQidLabelRepository -> MediaEngine.Storage.QidLabelRepository
 Singleton MediaEngine.Domain.Contracts.IReaderBookmarkRepository -> MediaEngine.Storage.ReaderBookmarkRepository
 Singleton MediaEngine.Domain.Contracts.IReaderHighlightRepository -> MediaEngine.Storage.ReaderHighlightRepository
-Singleton MediaEngine.Domain.Contracts.IReaderStatisticsRepository -> MediaEngine.Storage.ReaderStatisticsRepository
+Singleton MediaEngine.Domain.Contracts.IReaderStatisticsRepository -> factory in MediaEngine.Api.DependencyInjection.TuvimaStorageServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IReconciliationService -> factory in MediaEngine.Api.DependencyInjection.TuvimaStorageServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IRecurringTaskRecorder -> factory in MediaEngine.Api.DependencyInjection.TuvimaScheduledTaskServiceCollectionExtensions
 Singleton MediaEngine.Domain.Contracts.IRecursiveFictionalEntityService -> MediaEngine.Providers.Services.RecursiveFictionalEntityService
@@ -1264,6 +1267,7 @@ Singleton MediaEngine.Storage.Music.RadioSettingsRepository -> MediaEngine.Stora
 Singleton MediaEngine.Storage.Music.SongFactsReadRepository -> MediaEngine.Storage.Music.SongFactsReadRepository
 Singleton MediaEngine.Storage.Music.SongFingerprintRepository -> MediaEngine.Storage.Music.SongFingerprintRepository
 Singleton MediaEngine.Storage.MusicPairingCommitRepository -> MediaEngine.Storage.MusicPairingCommitRepository
+Singleton MediaEngine.Storage.NotebookRepository -> MediaEngine.Storage.NotebookRepository
 Singleton MediaEngine.Storage.OnboardingActivationGate -> MediaEngine.Storage.OnboardingActivationGate
 Singleton MediaEngine.Storage.OnboardingRepository -> MediaEngine.Storage.OnboardingRepository
 Singleton MediaEngine.Storage.Playback.AdaptationRepository -> MediaEngine.Storage.Playback.AdaptationRepository
@@ -1285,6 +1289,8 @@ Singleton MediaEngine.Storage.Playback.PlayerSessionRepository -> MediaEngine.St
 Singleton MediaEngine.Storage.Playback.ReadingSyncRepository -> MediaEngine.Storage.Playback.ReadingSyncRepository
 Singleton MediaEngine.Storage.ReaderDeliveryRepository -> MediaEngine.Storage.ReaderDeliveryRepository
 Singleton MediaEngine.Storage.ReaderShelfRepository -> MediaEngine.Storage.ReaderShelfRepository
+Singleton MediaEngine.Storage.ReaderStatisticsRepository -> MediaEngine.Storage.ReaderStatisticsRepository
+Singleton MediaEngine.Storage.ReleaseRepository -> MediaEngine.Storage.ReleaseRepository
 Singleton MediaEngine.Storage.ScrubPreviewCandidateRepository -> MediaEngine.Storage.ScrubPreviewCandidateRepository
 Singleton MediaEngine.Storage.Services.HierarchyResolver -> MediaEngine.Storage.Services.HierarchyResolver
 Singleton MediaEngine.Storage.Services.WorkHierarchyMaintenanceService -> MediaEngine.Storage.Services.WorkHierarchyMaintenanceService

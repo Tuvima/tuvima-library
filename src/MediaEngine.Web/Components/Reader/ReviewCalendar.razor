@@ -1,0 +1,57 @@
+@namespace MediaEngine.Web.Components.Reader
+@using MediaEngine.Contracts.Activity
+@using System.Globalization
+@inject IStringLocalizer<SharedStrings> L
+
+<AppSelect Label="@L["PersonalReview_Month"].Value" Options="Months" @bind-Value="_month" />
+@{
+    var month = int.TryParse(_month, out var selected) && selected >= 1 && selected <= 12 ? selected : 1;
+    var start = new DateOnly(Summary.Year, month, 1);
+    var dates = Summary.Days.Where(d => d.Day.Month == month).ToDictionary(d => d.Day);
+    var format = CultureInfo.CurrentCulture.DateTimeFormat;
+    var offset = (int)format.FirstDayOfWeek;
+}
+<div class="calendar">
+    @for (var i = 0; i < 7; i++)
+    {
+        <span>@format.AbbreviatedDayNames[(i + offset) % 7]</span>
+    }
+    @for (var i = 0; i < ((int)start.DayOfWeek + 7 - offset) % 7; i++)
+    {
+        <span aria-hidden="true"></span>
+    }
+    @for (var i = 0; i < DateTime.DaysInMonth(Summary.Year, month); i++)
+    {
+        var date = start.AddDays(i);
+        var active = dates.GetValueOrDefault(date);
+        <span class="@(active is null ? null : "active")" data-review-day="@date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+            title="@(active is null ? null : Describe(active))">@date.Day</span>
+    }
+</div>
+<details>
+    <summary>@L["PersonalReview_Daily", dates.Count]</summary>
+    @foreach (var entry in dates.Values.OrderBy(d => d.Day))
+    {
+        <p>@entry.Day.ToString("d", CultureInfo.CurrentCulture) · @Describe(entry)</p>
+    }
+</details>
+
+@code {
+    [Parameter, EditorRequired] public ReviewYear Summary { get; set; } = null!;
+    private string? _month;
+    private int _year;
+    private static IReadOnlyList<AppSelectOption> Months => Enumerable.Range(1, 12)
+        .Select(n => new AppSelectOption(n.ToString(CultureInfo.InvariantCulture),
+            CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(n))).ToArray();
+
+    protected override void OnParametersSet()
+    {
+        if (Summary.Year == _year) return;
+        _year = Summary.Year;
+        _month = (Summary.Days.Length > 0 ? Summary.Days.Max(d => d.Day.Month) : DateTime.Today.Month)
+            .ToString(CultureInfo.InvariantCulture);
+    }
+
+    private string Describe(ReviewDay day) =>
+        L["PersonalReview_Totals", day.Titles, day.Finished, Math.Round(day.PlayedSeconds / 3600d, 1)];
+}

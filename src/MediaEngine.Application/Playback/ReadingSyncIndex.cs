@@ -36,6 +36,59 @@ public sealed partial class ReadingSyncIndex
     internal static string[] Words(string text) =>
         Tokens.Matches(text.Replace("’", "").Replace("'", "").ToLowerInvariant()).Select(m => m.Value).ToArray();
 
+    internal static async Task<string?> VerifiedTextAsync(string path, ReadingSyncAnchorDto anchor, CancellationToken ct)
+    {
+        var book = await EpubReader.ReadBookAsync(path).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        if (anchor.SpineIndex < 0 || anchor.SpineIndex >= book.ReadingOrder.Count)
+        {
+            return null;
+        }
+
+        var text = WebUtility.HtmlDecode(Tags.Replace(book.ReadingOrder[anchor.SpineIndex].Content ?? "", " "));
+        return VerifiedText(text, anchor);
+    }
+
+    internal static string? VerifiedText(string text, ReadingSyncAnchorDto anchor)
+    {
+        if (!anchor.IsSentence || anchor.FirstWord < 0 || anchor.LastWord < anchor.FirstWord ||
+            anchor.LastWord - anchor.FirstWord > 120 || anchor.EndMs <= anchor.StartMs || anchor.StartMs < 0)
+        {
+            return null;
+        }
+
+        var tokens = Regex.Matches(text, @"[\p{L}\p{Nd}]+(?:['’]+[\p{L}\p{Nd}]+)*", RegexOptions.NonBacktracking);
+        if (anchor.LastWord >= tokens.Count)
+        {
+            return null;
+        }
+
+        var last = tokens[anchor.LastWord];
+        var snippet = text[tokens[anchor.FirstWord].Index..(last.Index + last.Length)];
+        var words = Words(snippet);
+        if (snippet.Length > 1600 || words.Length != anchor.LastWord - anchor.FirstWord + 1 ||
+            Check(words) != anchor.WordCheck)
+        {
+            return null;
+        }
+
+        if (words.Length < 6)
+        {
+            var context = anchor.FirstWord - anchor.ContextBefore;
+            if (anchor.ContextBefore < 0 || context < 0 || anchor.LastWord - context >= 6 || context > tokens.Count - 6)
+            {
+                return null;
+            }
+
+            var end = tokens[context + 5];
+            if (Check(Words(text[tokens[context].Index..(end.Index + end.Length)])) != anchor.ContextCheck)
+            {
+                return null;
+            }
+        }
+        return snippet;
+    }
+
     public ReadingSyncIndex(IEnumerable<string> sections)
     {
         foreach (var section in sections)

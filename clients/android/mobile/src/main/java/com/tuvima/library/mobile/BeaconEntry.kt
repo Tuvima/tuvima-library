@@ -113,7 +113,7 @@ private fun BeaconBody(client: TuvimaClient) {
     }
     Text(status)
     if (session == null) {
-        if (devices.isEmpty() && status == "Nothing playing") BeaconLookup(client)
+        BeaconLookup(client)
         devices.forEach { device ->
             Text(device.title + " · " + device.state)
             Button(onClick = { session = device }) { Text("Follow along") }
@@ -220,10 +220,66 @@ private fun BeaconLookup(client: TuvimaClient, target: String? = null) {
     if (work != null) TextButton(onClick = { work = null }) { Text("Back") }
     if (unavailable) Text("Title unavailable")
     context?.let { item ->
+        if (!item.getString("workId").equals(work, true)) return@let
         Text(item.getString("title") + " · No live timing")
-        item.optJSONArray("cast")?.let { cast ->
-            if (cast.length() > 0) Text((0 until cast.length()).joinToString(", ") { cast.getString(it) })
+        val id = item.getString("workId")
+        var number by remember(owner, id) { mutableStateOf("") }
+        var choice by remember(owner, id) { mutableStateOf<Pair<String, Int?>?>(null) }
+        var lookup by remember(owner, id, choice) { mutableStateOf<JSONObject?>(null) }
+        var failed by remember(owner, id, choice) { mutableStateOf(false) }
+        val kinds = when (item.optString("kind")) {
+            "book" -> listOf("chapter", "page")
+            "comic" -> listOf("page")
+            "audiobook" -> listOf("chapter")
+            "episode" -> listOf("episode")
+            else -> emptyList()
         }
-        item.optJSONObject("whosHere")?.rows("characters")?.forEach { Text(it.optString("name")) }
+        TextButton(onClick = { choice = "confirmed" to null }) { Text("Use last confirmed device position") }
+        if (kinds.isNotEmpty()) {
+            OutlinedTextField(number, { if (it.length <= 6) number = it }, label = { Text("Number in this copy") })
+            for (kind in kinds) {
+                TextButton(enabled = (number.toIntOrNull() ?: 0) in 1..100000,
+                    onClick = { choice = kind to number.toIntOrNull() }) { Text("Look up $kind") }
+            }
+        }
+        LaunchedEffect(owner, id, choice) {
+            val source = choice ?: return@LaunchedEffect
+            while (true) {
+                try {
+                    val next = client.beaconLookup(id, owner, source.first, source.second)
+                    ensureActive()
+                    lookup = next
+                    failed = false
+                } catch (cancel: CancellationException) { throw cancel }
+                catch (_: Exception) { lookup = null; failed = true }
+                delay(8000)
+            }
+        }
+        if (choice == null) {
+            item.optJSONArray("cast")?.let { cast ->
+                if (cast.length() > 0) Text((0 until cast.length()).joinToString(", ") { cast.getString(it) })
+            }
+            item.optJSONObject("whosHere")?.rows("characters")?.forEach { Text(it.optString("name")) }
+        } else {
+            TextButton(onClick = { choice = null }) { Text("Back to title") }
+            if (failed) Text("No confirmed position for this copy.")
+            lookup?.let { view ->
+                val at = view.getJSONObject("position")
+                val source = if (at.isNull("device")) "Manual" else {
+                    val time = java.time.OffsetDateTime.parse(at.getString("recorded"))
+                    val minutes = java.time.Duration.between(time.toInstant(), java.time.Instant.now()).toMinutes().coerceAtLeast(0)
+                    at.getString("device") + " · $minutes min ago"
+                }
+                val where = if (at.isNull("number")) at.optDouble("seconds").toInt().toString() + " s"
+                    else at.getString("kind") + " " + at.getInt("number")
+                Text("$source · $where · Saved progress unchanged")
+                val links = view.rows("links").filter { it.optBoolean("forward") }
+                if (links.isEmpty()) Text("No confirmed connections here.")
+                links.take(8).forEach { link ->
+                    Text(listOf("name", "label", "target").joinToString(" ") { link.optString(it) })
+                }
+                view.rows("marks").forEach { Text(it.optString("label")) }
+            }
+        }
     }
 }

@@ -1,0 +1,106 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Bunit;
+using MediaEngine.Contracts.Reading;
+using MediaEngine.Web.Components.Reader;
+using MediaEngine.Web.Services.Integration;
+using MediaEngine.Web.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MediaEngine.Web.Tests;
+
+public sealed class NotebookDialogTests : AsyncBunitContext
+{
+    [Fact]
+    public void ForeignPositionsStayUnplacedAndIdenticalRowsRemainDistinctAcrossRetries()
+    {
+        const string json = """
+            {"documents":[{"title":"Letters","entries":[
+              {"text":"Again","note":"Compare","page":5,"pos0":"xpoint"},
+              {"text":"Again","note":"Compare","page":5,"pos0":"xpoint"}
+            ]}]}
+            """;
+        var items = NotebookImport.Parse(json);
+        Assert.Equal(2, items.Length);
+        Assert.NotEqual(items[0].ExternalId, items[1].ExternalId);
+        Assert.Equal(items, NotebookImport.Parse(json));
+        Assert.All(items, item =>
+        {
+            Assert.Null(item.Position);
+            Assert.Equal("Letters", item.Label);
+            Assert.Equal("KOReader", item.Source);
+            Assert.Equal("Compare", item.Details?.Note);
+            Assert.Contains("xpoint", item.Reference);
+        });
+        Assert.Throws<JsonException>(() => NotebookImport.Parse("""{"documents":[{},{}]}"""));
+    }
+
+    [Fact]
+    public void ReadestReferencesAreEvidenceOnlyAndDeletedEntriesAreExcluded()
+    {
+        var item = Assert.Single(NotebookImport.Parse("""
+            {"booknotes":[{"id":"a","text":"One","cfi":"epubcfi(/6/2!/4/1:1)"},
+                          {"id":"b","text":"Two","deletedAt":123}]}
+            """));
+        Assert.Equal("Readest", item.Source);
+        Assert.Equal("a", item.ExternalId);
+        Assert.Null(item.Position);
+        Assert.Contains("epubcfi", item.Reference);
+    }
+
+    [Fact]
+    public async Task SearchUsesIdentifiedPeopleAndExportUsesOnlyResultsThenSessionReplacementClearsPrivateData()
+    {
+        var client = new NotebookClient();
+        var session = new DashboardSessionAccessor();
+        var profile = Guid.NewGuid();
+        var account = Guid.NewGuid();
+        session.Set("first", account, profile, Guid.NewGuid(), null);
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.SetupModule("./js/app-dialog.js").Mode = JSRuntimeMode.Loose;
+        Services.AddLocalization();
+        Services.AddLogging();
+        Services.AddNativeUiServices();
+        Services.AddSingleton<IHttpClientFactory>(client);
+        Services.AddScoped<DashboardIdentityClient>();
+        Services.AddSingleton(session);
+
+        var cut = Render<NotebookDialog>(p => p.Add(x => x.Asset, client.Asset));
+        cut.WaitForAssertion(() => Assert.Contains("Private text", cut.Markup));
+        Assert.Contains("Other save", cut.Markup);
+        await cut.Find("input.app-text-field").InputAsync("author");
+        Assert.DoesNotContain("Other save", cut.Markup);
+        await cut.Find("[data-notebook-export]").ClickAsync(new());
+        Assert.Equal(client.Id, Assert.Single(client.Export!.Ids!));
+        Assert.False(client.Export.IncludeExcerpts);
+        await cut.InvokeAsync(() => session.Set("second", account, profile, Guid.NewGuid(), null));
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Private text", cut.Markup));
+    }
+
+    private sealed class NotebookClient : HttpMessageHandler, IHttpClientFactory
+    {
+        public Guid Id { get; } = Guid.NewGuid();
+        public Guid Asset { get; } = Guid.NewGuid();
+        public NotebookExport? Export { get; private set; }
+        public HttpClient CreateClient(string name) => new(this, false) { BaseAddress = new Uri("https://engine.test/") };
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                Assert.Equal("/api/v1/notebook", request.RequestUri!.AbsolutePath);
+                var work = Guid.NewGuid();
+                var item = new NotebookItem(Id, "highlight", Asset, "Example", "Book", work, "v1", "today",
+                    new("text"), new("Private text"), null, "revision", ["Author surname"]);
+                var other = item with { Id = Guid.NewGuid(), Details = new("Other save"), PeopleAndTopics = [] };
+                var view = new NotebookView([item, other], [new(Asset, work, "Example", "v1", "Book")]);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(view) };
+            }
+            Assert.Equal("/api/v1/notebook/export", request.RequestUri!.AbsolutePath);
+            Export = await request.Content!.ReadFromJsonAsync<NotebookExport>(cancellationToken);
+            var download = new NotebookDownload("test.md", "text/markdown", "sample");
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(download) };
+        }
+    }
+}

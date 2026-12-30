@@ -1,0 +1,15 @@
+.review {
+    overflow-wrap: anywhere;
+}
+
+.review .controls {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+
+.review article {
+    border-inline-start: 3px solid rgba(var(--tl-accent-primary-rgb), .7);
+    padding: .5rem 1rem;
+}

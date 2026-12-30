@@ -1,0 +1,14 @@
+.memory, .memory article {
+    display: grid;
+    gap: .5rem;
+}
+
+.memory article {
+    border-inline-start: 3px solid rgba(var(--tl-accent-primary-rgb), .7);
+    padding: .5rem 1rem;
+}
+
+.memory summary {
+    cursor: pointer;
+    padding-block: .8rem;
+}

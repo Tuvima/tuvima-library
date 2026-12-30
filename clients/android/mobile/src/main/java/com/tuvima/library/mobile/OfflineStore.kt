@@ -35,6 +35,7 @@ private const val LOG_TAG = "OfflineStore"
  * position stays available for local resume even after the Engine acknowledges it.
  */
 internal class OfflineStore(val root: File) {
+    val reading = ReadingJournal(root)
     private val lock = Any()
     private val indexFile = File(root, "index.json")
     private val progressFile = File(root, "progress.json")
@@ -329,6 +330,7 @@ internal class OfflineStore(val root: File) {
     fun clearAll() {
         synchronized(lock) {
             root.deleteRecursively()
+            reading.clear()
             recordState.value = emptyList()
             progressEntries = emptyList()
             reportQueue = emptyList()
@@ -399,6 +401,8 @@ internal class OfflineStore(val root: File) {
             trackGainDb = json.optDouble("track_gain").takeIf { it.isFinite() },
             lyricsText = json.readString("lyrics_text"),
             deliveryFormat = json.readString("delivery_format"),
+            readerDevice = json.readString("reader_device"),
+            readerSha256 = json.readString("reader_sha256"),
             sourceHash = json.readString("source_hash"),
             albumGainDb = json.optDouble("album_gain").takeIf { it.isFinite() },
             chapters = json.optJSONArray("chapters")?.let { list ->
@@ -540,6 +544,8 @@ internal class OfflineStore(val root: File) {
         .put("album_gain", record.albumGainDb)
         .put("lyrics_text", record.lyricsText)
         .put("delivery_format", record.deliveryFormat)
+        .put("reader_device", record.readerDevice)
+        .put("reader_sha256", record.readerSha256)
         .put("source_hash", record.sourceHash)
         .put("chapters", JSONArray().also { array ->
             record.chapters.forEach {

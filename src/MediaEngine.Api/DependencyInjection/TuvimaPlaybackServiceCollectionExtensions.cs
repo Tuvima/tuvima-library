@@ -9,6 +9,7 @@ using MediaEngine.Processors.Extractors;
 using MediaEngine.Processors.Processors;
 using MediaEngine.Storage.Playback;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace MediaEngine.Api.DependencyInjection;
 
@@ -51,8 +52,10 @@ public static class TuvimaPlaybackServiceCollectionExtensions
         services.AddSingleton<AdaptationAlignmentService>();
         services.AddSingleton<BookmarkRecognitionRepository>();
         services.AddTuvimaReadingArea();
+        services.TryAddSingleton<MediaEngine.Storage.NotebookRepository>();
         services.AddSingleton<MediaEngine.Storage.ReaderDeliveryRepository>();
         services.AddSingleton<MediaEngine.Storage.ReaderShelfRepository>();
+        services.TryAddSingleton<MediaEngine.Application.Reading.NotebookService>();
         services.AddScoped<MediaEngine.Api.Security.ReaderShelfAccess>();
         services.AddScoped<MediaEngine.Api.Services.Reading.IReaderNextIssueService, MediaEngine.Api.Services.Reading.ReaderNextIssueService>();
         services.AddSingleton<BookmarkSetService>();

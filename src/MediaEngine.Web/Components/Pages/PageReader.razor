@@ -65,13 +65,15 @@
     <PanelContent Context="openTool">
         @if (openTool == ReaderTool.Pages)
         {
+            <MediaEngine.Web.Components.Reader.TimeLeft Remaining="@_pace.For(PreferencesAccessor.ActiveProfileId, AssetId)" />
             <div class="pr-grid-host" @ref="_gridHost"></div>
         }
         else if (openTool == ReaderTool.Bookmarks)
         {
             @if (PreferencesAccessor.ActiveProfileId is Guid lensProfile)
             {
-                <MediaEngine.Web.Components.Companion.LocalLens @key="(lensProfile, AssetId)" Profile="lensProfile" Asset="AssetId" Page="_page" Progress="@(_pageCount > 0 ? 100d * _page / _pageCount : null)" />
+                <MediaEngine.Web.Components.Companion.LocalLens GoPage="OpenPageFromPanelAsync" LibraryNotebook="true" @key="(lensProfile, AssetId)" Profile="lensProfile" Asset="AssetId" Page="_page" Progress="@(_pageCount > 0 ? 100d * _page / _pageCount : null)" />
+                <MediaEngine.Web.Components.Reader.NotebookButton Asset="AssetId" Page="_page" GoPage="OpenPageFromPanelAsync" />
             }
             <AppSegmentedControl Options="BookmarkTabOptions" Value="@_bookmarkTab" ValueChanged="SetBookmarkTabAsync" AriaLabel="@L["ReaderFrame_Bookmarks"].Value" />
             <AppButton ButtonStyle="AppButtonStyle.Outlined" Tone="AppUiTone.Primary" OnClick="AddBookmarkAsync" StartIcon="@AppMaterialIcons.Filled.BookmarkAdd" Disabled="@(MyBookmarkOnPage is not null)">
@@ -254,6 +256,7 @@
     private string? _subtitle;
     private string? _panel;
     private int _page = 1;
+    private readonly ReadingPace _pace = new();
     private int _lastPage = 1;
     private int _pageCount;
     private bool _rtl;
@@ -481,6 +484,9 @@
         }
 
         _page = first;
+        if (pageCount > 0)
+            _pace.Observe(PreferencesAccessor.ActiveProfileId, AssetId, (first - 1d) / pageCount,
+                null, Environment.TickCount64, 2.01 / pageCount);
         _lastPage = last;
         _pageCount = pageCount;
         ScheduleSave();

@@ -95,7 +95,9 @@
         }
         @if (item.AssetId is Guid lensAsset && Snapshot.ProfileId is Guid lensProfile)
         {
-            <MediaEngine.Web.Components.Companion.LocalLens @key="(lensProfile, lensAsset)" Profile="lensProfile" Asset="lensAsset" Seconds="Snapshot.CurrentTimeSeconds" Duration="Snapshot.DurationSeconds" />
+            <MediaEngine.Web.Components.Companion.LocalLens Seek="SeekNotebookAsync" LibraryNotebook="true" @key="(lensProfile, lensAsset)" Profile="lensProfile" Asset="lensAsset" Seconds="Snapshot.CurrentTimeSeconds" Duration="Snapshot.DurationSeconds"
+                Remaining="@MediaEngine.Web.Services.Playback.TimeRemaining.Timed(Snapshot.CurrentTimeSeconds, Snapshot.DurationSeconds, State.PlaybackRate, ChapterEnd)" />
+            <MediaEngine.Web.Components.Reader.NotebookButton Asset="lensAsset" Seconds="Snapshot.CurrentTimeSeconds" Music="@(!IsBook)" Seek="SeekNotebookAsync" />
         }
         @if (IsBook && _inline is null && item.AssetId is Guid audio && Snapshot.ProfileId is Guid profile &&
             Services.GetService<ReadingSyncTransfer>() is { } transfer)
@@ -237,6 +239,13 @@
     private ListenQueueItem? Current => Snapshot.CurrentIndex >= 0 && Snapshot.CurrentIndex < Snapshot.Queue.Count ? Snapshot.Queue[Snapshot.CurrentIndex] : null;
     private bool IsBook => Current?.PlaybackExperience == PlaybackExperience.Audiobook;
     private PlaybackBarMedia Media => IsBook ? PlaybackBarMedia.Audiobook : PlaybackBarMedia.Music;
+
+    private async Task SeekNotebookAsync(double seconds) =>
+        await Commands.SendAsync(Snapshot, new MediaEngine.Contracts.Playback.ListenPlaybackCommandDto
+        {
+            Action = MediaEngine.Contracts.Playback.ListenPlaybackCommandActions.Seek,
+            Value = seconds,
+        });
     private string MediaName => IsBook ? "audiobook" : "music";
     private string Subject => $"{Snapshot.ProfileId}:{Current?.WorkId}:{Current?.AssetId}:{Snapshot.PlaybackRequestVersion}";
     private PlaybackBarIdentity IdentityLine => Identity ?? PlaybackBarIdentity.Build(Media, Current!);

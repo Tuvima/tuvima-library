@@ -270,6 +270,16 @@ class TuvimaClient(
         return result
     }
 
+    suspend fun beaconLookup(work: String, owner: ProfileBinding, kind: String, number: Int?): JSONObject {
+        if (owner != profileBinding()) throw ProfileChangedException()
+        val source = JSONObject().put("byWork", true).put("kind", kind).put("number", number)
+        val body = JSONObject().put("profile", owner.profileId).put("device", "").put("source", source)
+        val result = requestJson("POST", "/api/v1/companion/lens/" + java.util.UUID.fromString(work), body)
+        if (owner != profileBinding() || !work.equals(result.getString("work"), true) || result.isNull("position"))
+            throw ProfileChangedException()
+        return result
+    }
+
     suspend fun home(): DisplayPage = parseDisplayPage(requestJson("GET", "/api/v1/display/home"))
 
     suspend fun continuePage(lane: String): DisplayPage =
@@ -517,6 +527,22 @@ class TuvimaClient(
     /** The owned episodes that follow [afterAssetId] in the show's watch order. */
     suspend fun nextEpisodes(showId: String, afterAssetId: String, count: Int = 3): NextEpisodes =
         parseNextEpisodes(requestJson("GET", ClientRoutes.nextEpisodes(showId, afterAssetId, count)), ::absolute)
+
+    suspend fun readingManifest(assetId: String): ReadingManifest =
+        OfflineReading.manifest(requestJson("GET", ClientRoutes.readingManifest(assetId)))
+
+    suspend fun readingResume(assetId: String, hash: String): ReadingResume = try {
+        OfflineReading.resume(requestJson("GET", ClientRoutes.progress(assetId)), hash)
+    } catch (failure: TuvimaHttpException) {
+        if (failure.statusCode == 404) ReadingResume(0, null) else throw failure
+    }
+
+    suspend fun replayReading(assetId: String, hash: String, body: JSONObject): ReadingResume =
+        OfflineReading.resume(requestJson("PUT", ClientRoutes.progress(assetId), body), hash)
+
+    suspend fun sendReadingNote(assetId: String, body: JSONObject) {
+        requestJson("POST", ClientRoutes.readingNotes(assetId), body)
+    }
 
     /** The Engine's progress for an asset, or null when it has none (HTTP 404). */
     suspend fun serverProgress(assetId: String): ServerProgress? = try {

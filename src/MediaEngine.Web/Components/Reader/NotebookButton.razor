@@ -1,0 +1,32 @@
+@namespace MediaEngine.Web.Components.Reader
+@using MediaEngine.Contracts.Reading
+@inject IStringLocalizer<SharedStrings> L
+
+<AppButton Label="@L[FromLens ? "Notebook_Lens" : "Notebook_Title"].Value" OnClick="Open" data-open-notebook />
+@if (_open)
+{
+    <NotebookDialog @key="Asset" Asset="Asset" Here="_here" FromLens="FromLens" Music="Music"
+                    GoPage="GoPage" GoCfi="GoCfi" Seek="Seek" Close="@(() => _open = false)" />
+}
+
+@code {
+    [Parameter] public Guid? Asset { get; set; }
+    [Parameter] public string? Cfi { get; set; }
+    [Parameter] public int? Page { get; set; }
+    [Parameter] public double? Seconds { get; set; }
+    [Parameter] public bool FromLens { get; set; }
+    [Parameter] public bool Music { get; set; }
+    [Parameter] public EventCallback<int> GoPage { get; set; }
+    [Parameter] public EventCallback<string> GoCfi { get; set; }
+    [Parameter] public EventCallback<double> Seek { get; set; }
+
+    private bool _open;
+    private NotebookPosition? _here;
+
+    private void Open()
+    {
+        _here = Page is > 0 ? new(Page: Page) : Seconds is >= 0 ? new(Seconds: Seconds)
+            : !string.IsNullOrWhiteSpace(Cfi) ? new(Cfi: Cfi) : null;
+        _open = true;
+    }
+}

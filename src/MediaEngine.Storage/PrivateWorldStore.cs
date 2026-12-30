@@ -19,6 +19,9 @@ public sealed record WorldFile
 public sealed record LocalMark
 {
     public Guid? Personal { get; init; }
+    public string Kind { get; init; } = "";
+    public double Position { get; init; }
+    public string? Locator { get; init; }
     public string Category { get; init; } = "";
     public string Label { get; init; } = "";
 }
@@ -56,7 +59,7 @@ public sealed record WorldChange
 /// <summary>Hold a connection across the external authorization decision. SQLite's data_version
 /// changes on another connection's commit. Recheck it under the writer lock to close the race
 /// without blocking the writer on asynchronous permission lookups.</summary>
-public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposable
+public sealed partial class PrivateWorldStore(IDatabaseConnection database) : IDisposable
 {
     private readonly SqliteConnection _observer = database.CreateConnection();
     private long Version => _observer.ExecuteScalar<long>("PRAGMA data_version");
@@ -113,13 +116,15 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
                       WHERE a.id=@sender AND b.id=@recipient)
         """, new { sender, recipient });
 
-    public IReadOnlyList<LocalMark> Marks(WorldFile file, Guid viewer, double? seconds, int? page, string? locator) =>
+    public IReadOnlyList<LocalMark> Marks(WorldFile file, Guid viewer, double? seconds, int? page, string? locator, bool earlier = false) =>
         _observer.Query<LocalMark>("""
             WITH marks AS (
                 SELECT CASE WHEN is_global=0 THEN id END Personal,
                        CASE WHEN is_global=1 THEN 'Library' ELSE 'Personal' END Category,
                        coalesce(label,'') Label, position_kind kind, position_seconds at_time, locator place
                 FROM audiobook_bookmarks WHERE asset_id=@Asset AND work_id=@Work AND (profile_id=@viewer OR is_global=1)
+                  AND (notebook_hash IS NULL OR notebook_hash=@Hash)
+                  AND (position_kind!='time' OR end_seconds IS NULL OR end_seconds<=@seconds)
                 UNION ALL
                 SELECT NULL,category,label,kind,seconds,locator FROM lens_marks m
                 WHERE asset_id=@Asset AND source_hash=@Hash AND profile_id=@viewer
@@ -128,12 +133,12 @@ public sealed class PrivateWorldStore(IDatabaseConnection database) : IDisposabl
                   AND (sender=@viewer OR EXISTS(SELECT 1 FROM profiles a JOIN profiles b ON b.household_id=a.household_id
                       WHERE a.id=sender AND b.id=@viewer))
             )
-            SELECT Personal,Category,Label FROM marks
-            WHERE (kind='time' AND at_time<=@seconds AND at_time>@seconds-45)
-               OR (kind='page' AND at_time=@page)
-               OR (kind='text' AND place=@locator AND length(place)>0)
+            SELECT Personal,Category,Label,kind Kind,at_time Position,place Locator FROM marks
+            WHERE (kind='time' AND at_time<=@seconds AND (@earlier OR at_time>@seconds-45))
+               OR (kind='page' AND at_time<=@page AND (@earlier OR at_time=@page))
+               OR (kind='text' AND (@earlier OR place=@locator) AND length(place)>0)
             ORDER BY Category,Label
-            """, new { file.Asset, file.Work, file.Hash, viewer, seconds, page, locator }).AsList();
+            """, new { file.Asset, file.Work, file.Hash, viewer, seconds, page, locator, earlier }).AsList();
 
     public Task<bool> CopyMarkAsync(WorldFile file, Guid sender, Guid recipient, Guid bookmark,
         string category, string label, bool remove, CancellationToken ct) =>

@@ -2,6 +2,18 @@ import XCTest
 @testable import TuvimaCore
 
 final class BeaconTests: XCTestCase {
+    func testTemporaryPositionRetainsDeviceAndSourceTime() throws {
+        let json = """
+        {"source":"Book","mode":"strict","links":[],"hidden":[],
+         "position":{"kind":"page","number":11,"device":"Reader","recorded":"2026-10-02T13:45:00+00:00"}}
+        """
+        let view = try JSONDecoder().decode(BeaconLens.self, from: Data(json.utf8))
+        XCTAssertEqual(view.position?.device, "Reader")
+        XCTAssertEqual(view.position?.number, 11)
+        XCTAssertNotNil(view.position?.recorded)
+        XCTAssertNil(view.position?.seconds)
+    }
+
     func testLensKeepsRevealsOutOfTheGraphAndDecodesCitations() throws {
         let json = """
         {"source":"Leviathan Wakes","mode":"strict","links":[

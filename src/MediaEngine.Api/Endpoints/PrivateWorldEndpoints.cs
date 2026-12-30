@@ -8,6 +8,7 @@ using MediaEngine.Contracts.Authentication;
 using MediaEngine.Contracts.Details;
 using MediaEngine.Contracts.Playback;
 using MediaEngine.Domain.Authorization;
+using Microsoft.AspNetCore.Authorization;
 
 namespace MediaEngine.Api.Endpoints;
 
@@ -88,7 +89,8 @@ internal static partial class PrivateWorldEndpoints
         var duration = matches[0].DurationSeconds;
         double? percent = duration is > 0 && double.IsFinite(duration.Value) && seconds <= duration
             ? seconds / duration * 100 : null;
-        return new(request.Profile, percent, request.Reveal, seconds);
+        return new(request.Profile, percent, request.Reveal, seconds, FollowDevice: request.Device,
+            Recall: request.Recall, Selection: request.Selection);
     }
 
     private static Task<IResult> BeaconAsync(Guid asset, BeaconRequest request, HttpContext http, CancellationToken ct) =>
@@ -102,6 +104,28 @@ internal static partial class PrivateWorldEndpoints
         if (actor.PrincipalKind != expected || actor.ActiveProfileId != request.Profile)
         {
             return ApiErrors.NotFound("Session unavailable.");
+        }
+
+        if (request.Source is not null)
+        {
+            // A temporary lookup is independent of a live device and carries no Notebook permissions.
+            if (request.Source.ByWork)
+            {
+                var choices = (await services.GetRequiredService<IViewerAccessService>().GetVisibleWorksAsync(ct))
+                    .Where(row => row.WorkId == asset && !row.IsUpdatingDetails).Select(row => row.AssetId)
+                    .Distinct().Take(2).ToArray();
+                if (choices.Length != 1)
+                {
+                    return ApiErrors.NotFound("Choose a specific edition.");
+                }
+
+                asset = choices[0];
+            }
+            var lookup = new LensRequest(request.Profile, Reveal: request.Reveal, Recall: request.Recall,
+                Selection: request.Selection, Source: request.Source);
+            var preview = await ActivatorUtilities.CreateInstance<PrivateWorldService>(services).LensAsync(asset, lookup, Access,
+                () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct), ct);
+            return preview == null ? ApiErrors.NotFound("Position unavailable.") : Results.Ok(preview);
         }
 
         var sessions = services.GetRequiredService<ICompanionSessionService>();
@@ -124,7 +148,7 @@ internal static partial class PrivateWorldEndpoints
 
         var service = ActivatorUtilities.CreateInstance<PrivateWorldService>(services);
         var result = await service.LensAsync(asset, place, Access,
-            () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct), ct);
+            () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct), ct, RecapInterval(services));
         if (result is { Work: var work } && work != Guid.Empty)
         {
             // Only performer names from this authorized title, never roles from later episodes.
@@ -151,11 +175,16 @@ internal static partial class PrivateWorldEndpoints
         });
     }
 
+    // Provisional local invitation interval. Zero disables the prompt without disabling on-demand recaps.
+    private static int RecapInterval(IServiceProvider services) =>
+        int.TryParse(services.GetService<IConfiguration>()?["Lens:RecapAfterDays"], out var days) && days >= 0 ? days : 7;
+
     private static async Task<IResult> LensAsync(Guid asset, LensRequest request, HttpContext http, CancellationToken ct)
     {
         if (request.FollowDevice is { } device)
         {
-            return await FollowAsync(asset, new(request.Profile, device, request.Reveal), PrincipalKind.Human, http, ct);
+            return await FollowAsync(asset, new(request.Profile, device, request.Reveal, request.Recall, request.Selection, request.Source),
+                PrincipalKind.Human, http, ct);
         }
         http.Response.Headers.CacheControl = "private, no-store";
         var services = http.RequestServices;
@@ -167,8 +196,15 @@ internal static partial class PrivateWorldEndpoints
                 await services.GetRequiredService<CatalogueResourceAuthorizationService>()
                     .EvaluateAssetAsync(actor, asset, ApplicationPermissionIds.PlaybackRead, ct) == CatalogueResourceAccess.Allowed;
         }
+        // Native private highlights stay on the signed-in Library dashboard. Neither the Beacon request
+        // nor the followed-device path can opt into these, even if a caller supplies additional fields.
+        if (request.IncludePassages && !(await services.GetRequiredService<IAuthorizationService>()
+                .AuthorizeAsync(http.User, http, AuthPolicies.DashboardInteractive)).Succeeded)
+        {
+            request = request with { IncludePassages = false };
+        }
         var result = await service.LensAsync(asset, request, Access,
-            () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct), ct);
+            () => services.GetRequiredService<IUserPlaybackSettingsService>().GetSpoilerLevelAsync(request.Profile, ct), ct, RecapInterval(services));
         return result == null ? ApiErrors.NotFound("Title unavailable.") : Results.Ok(result with
         {
             Guides = await service.GuidesAsync(request.Profile, result.Work, id => MembersAsync(services, request.Profile, id, ct), ct)

@@ -83,8 +83,8 @@
             && Playback.CurrentItem.AssetId is Guid pausedAsset)
         {
             <div class="video-playback-host__lens">
-                <MediaEngine.Web.Components.Companion.LocalLens CanReview="CanShareBookmarks" @key="VideoInstanceKey" Profile="pausedProfile" Asset="pausedAsset"
-                    Seconds="Playback.CurrentTimeSeconds" Duration="Playback.DurationSeconds" />
+                <MediaEngine.Web.Components.Companion.LocalLens LibraryNotebook="true" Seek="SeekOnHostAsync" ReadCaption="ReadLensCaptionAsync" CanReview="CanShareBookmarks" @key="VideoInstanceKey" Profile="pausedProfile" Asset="pausedAsset"
+                    Seconds="Playback.CurrentTimeSeconds" Duration="Playback.DurationSeconds" Remaining="VideoRemaining" />
             </div>
         }
         <PlaybackVideoChrome HeaderContent="@(IsPhoneVideo ? PhoneHeader : null)">
@@ -154,7 +154,8 @@
                             <ChildContent>
                                 @if (Playback.ActiveProfileId is Guid lensProfile && Playback.CurrentItem?.AssetId is Guid lensAsset)
                         {
-                            <MediaEngine.Web.Components.Companion.LocalLens CanReview="CanShareBookmarks" @key="(lensProfile, lensAsset)" Profile="lensProfile" Asset="lensAsset" Seconds="Playback.CurrentTimeSeconds" Duration="Playback.DurationSeconds" />
+                            <MediaEngine.Web.Components.Companion.LocalLens Seek="SeekOnHostAsync" ReadCaption="ReadLensCaptionAsync" LibraryNotebook="true" CanReview="CanShareBookmarks" @key="(lensProfile, lensAsset)" Profile="lensProfile" Asset="lensAsset" Seconds="Playback.CurrentTimeSeconds" Duration="Playback.DurationSeconds" Remaining="VideoRemaining" />
+                            <MediaEngine.Web.Components.Reader.NotebookButton Asset="lensAsset" Seconds="Playback.CurrentTimeSeconds" Seek="SeekOnHostAsync" />
                         }
                         <BookmarksPanel Bookmarks="@_savedRail" Position="@Playback.CurrentTimeSeconds" ScrollKey="@VideoInstanceKey"
                                                 Choice="@BookmarkFilter" ChoiceChanged="ChangeBookmarkFilterAsync"
@@ -349,6 +350,9 @@
         ? $"Chapter {chapter.Index + 1:00} · {chapter.Title} · {FormatTimestamp(chapter.StartSeconds)}" : FormatTimestamp(seconds);
     /// <summary>Chapter ticks follow the profile's setting: off by default for video (player-controls-v3 D8).</summary>
     private IReadOnlyList<double> ShownChapterTicks => PlayerPreferenceService.ShowChapterMarks(_profileSettings, audiobook: false) ? ChapterTicks : [];
+    private MediaEngine.Web.Services.Playback.TimeRemaining? VideoRemaining =>
+        MediaEngine.Web.Services.Playback.TimeRemaining.Timed(Playback.CurrentTimeSeconds, Playback.DurationSeconds,
+            Playback.PlaybackRate, ChapterTicks.FirstOrDefault(t => t > Playback.CurrentTimeSeconds));
     /// <summary>The bookmark beads on the bar: on by default (video player follow-ups D4, D16) unless the profile turned them off, and following the list the Bookmarks panel shows, Everyone or Mine (unified player v2 D21).</summary>
     private IReadOnlyList<PlaybackRailBookmark> ShownRailBookmarks => !ShowBookmarksOnBar ? [] : PlaybackRailBookmark.ForChoice(_savedRail, BookmarkFilter);
     private IReadOnlyList<double> ChapterTicks => Playback.DurationSeconds > 0 ? VideoChapters.Select(chapter => chapter.StartSeconds).Where(time => time >= 0 && time < Playback.DurationSeconds).Distinct().Order().ToList() : [];
@@ -1591,6 +1595,9 @@
             await SeekOnHostAsync(seconds);
         }
     }
+
+    private async Task<string?> ReadLensCaptionAsync() => _chromeModule is null ? null :
+        await _chromeModule.InvokeAsync<string?>("currentCaption", _videoRef);
 
     private async Task SeekOnHostAsync(double seconds)
     {

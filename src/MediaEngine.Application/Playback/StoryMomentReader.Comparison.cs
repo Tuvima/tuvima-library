@@ -1,0 +1,170 @@
+using System.Globalization;
+using MediaEngine.Contracts.Playback;
+using MediaEngine.Domain.Contracts;
+using MediaEngine.Domain.Entities;
+using MediaEngine.Domain.Enums;
+using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Services;
+using MediaEngine.Storage.Display;
+
+namespace MediaEngine.Application.Playback;
+
+public sealed partial class StoryMomentReader
+{
+    internal static bool Reached(UserState? state, string hash, int? section, long? endMs)
+    {
+        if (state == null || string.IsNullOrWhiteSpace(hash) || state.ContentHash != hash)
+        {
+            return false;
+        }
+
+        if (state.ProgressPct == 100)
+        {
+            return true;
+        }
+        // A CFI and a word index do not have a shared within-section ordering.
+        if (section is int spine)
+        {
+            return ReaderLocation.TryParse(state.ExtendedProperties.GetValueOrDefault("cfi"))?.Chapter > spine;
+        }
+
+        return endMs is >= 0 && double.TryParse(state.ExtendedProperties.GetValueOrDefault("position_seconds"),
+            CultureInfo.InvariantCulture, out var at) && double.IsFinite(at) && at * 1000 >= endMs;
+    }
+
+    public async Task<VersionComparison?> CompareAsync(Guid asset, StoryMomentRequest request,
+        IReadOnlyList<DisplayWorkRow> allowed, bool canReview, ReadingSyncService sync, AdaptationAlignmentService alignment,
+        IUserStateStore states, IUserPlaybackSettingsService settings, CancellationToken ct)
+    {
+        var files = allowed.Where(r => !r.IsUpdatingDetails).GroupBy(r => r.AssetId)
+            .ToDictionary(g => g.Key, g => g.First());
+        if (!files.TryGetValue(asset, out var current) || request.WorkId != current.WorkId)
+        {
+            return null;
+        }
+
+        var profile = request.ProfileId;
+        var level = await settings.GetSpoilerLevelAsync(profile, ct);
+        var at = (long)(request.PositionSeconds * 1000);
+        async Task<bool> Available(Guid id, int? section, long? end)
+        {
+            if (!files.ContainsKey(id) || await assets.FindByIdAsync(id, ct) is not { } file ||
+                string.IsNullOrWhiteSpace(file.ContentHash))
+            {
+                return false;
+            }
+
+            return level == SpoilerLevel.Everything || Reached(await states.GetAsync(profile, id, ct), file.ContentHash, section, end);
+        }
+
+        var kind = MediaTypeClassifier.Classify(current.MediaType);
+        if (!await _lookup.WaitAsync(0, ct))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (kind is MediaType.Books or MediaType.Audiobooks)
+            {
+                var visible = files.ToDictionary(e => e.Key, e => e.Value.RootWorkId);
+                var bookFirst = kind == MediaType.Books;
+                ReadingSyncMatchDto? Match()
+                {
+                    var matches = sync.Matches(asset, visible).Where(m => m.Anchor.IsSentence &&
+                        (bookFirst ? m.BookId == asset && request.SelectedRecording == m :
+                            m.AudioId == asset && m.Anchor.StartMs <= at && at < m.Anchor.EndMs)).Take(2).ToArray();
+                    return matches.Length == 1 ? matches[0] : null;
+                }
+                if (Match() is not { } match ||
+                    await assets.FindByIdAsync(match.BookId, ct) is not { } book)
+                {
+                    return null;
+                }
+
+                var a = match.Anchor;
+                if (bookFirst ? !await Available(match.AudioId, null, a.EndMs) :
+                    !await Available(match.BookId, a.SpineIndex, null))
+                {
+                    return null;
+                }
+
+                var words = await ReadingSyncIndex.VerifiedTextAsync(book.FilePathRoot, a, ct);
+                if (words == null || Match() != match || level != await settings.GetSpoilerLevelAsync(profile, ct))
+                {
+                    return null;
+                }
+
+                var text = new VersionSide("text", files[match.BookId].Title, a.SpineIndex + 1, Text: words);
+                var narration = new VersionSide("recording", files[match.AudioId].Title, AtMs: a.StartMs);
+                return bookFirst ? new(text, narration, match) : new(narration, text, match);
+            }
+
+            // Screen comparisons inherit the existing administrator review boundary. An automatic
+            // candidate or an unpaired scene in another cut says nothing about omission.
+            if (!canReview || kind is not (MediaType.Movies or MediaType.TV))
+            {
+                return null;
+            }
+
+            var books = files.Values.Where(f => MediaTypeClassifier.Classify(f.MediaType) == MediaType.Books)
+                .Select(f => f.AssetId).ToHashSet();
+            var found = adaptations.KeptScene(asset, profile, books, at, ct);
+            if (found is not { } scene || scene.Book.SpineIndex is not int index ||
+                !await Available(scene.Source.Book, index, null))
+            {
+                return null;
+            }
+
+            var line = await alignment.ReviewedCaptionAsync(scene.Source, profile, scene.Book, scene.Start, at, ct);
+            if (line == null)
+            {
+                return null;
+            }
+
+            var preview = await AdaptationPreview.ReadAsync(scene.Source.BookPath, scene.Book, null, null, ct);
+            if (preview == null)
+            {
+                return null;
+            }
+
+            VersionSide? other = null;
+            foreach (var cut in files.Values.Where(r => r.WorkId == current.WorkId && r.AssetId != asset &&
+                         r.EditionId != current.EditionId && MediaTypeClassifier.Classify(r.MediaType) == kind).Take(8))
+            {
+                var anchor = adaptations.SamePassage(cut.AssetId, profile, scene.Source.Book, scene.Book);
+                if (anchor is not { } sibling || !await Available(cut.AssetId, null, sibling.Start + 45000))
+                {
+                    continue;
+                }
+
+                var caption = await alignment.ReviewedCaptionAsync(sibling.Source, profile, scene.Book,
+                    sibling.Start, sibling.Start + 45000, ct);
+                if (caption == null || adaptations.SamePassage(cut.AssetId, profile, scene.Source.Book, scene.Book) != anchor)
+                {
+                    continue;
+                }
+
+                other = new("cut", cut.Title, AtMs: sibling.Start, Text: caption);
+                break;
+            }
+            if (adaptations.KeptScene(asset, profile, books, at, ct) != found ||
+                level != await settings.GetSpoilerLevelAsync(profile, ct))
+            {
+                return null;
+            }
+
+            return new(new("screen", current.Title, AtMs: scene.Start, Text: line),
+                new("text", files[scene.Source.Book].Title, index + 1, Text: preview.Text), OtherCut: other);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException ||
+            ex.GetType().Namespace?.StartsWith("VersOne.Epub", StringComparison.Ordinal) == true)
+        {
+            return null;
+        }
+        finally
+        {
+            _lookup.Release();
+        }
+    }
+}

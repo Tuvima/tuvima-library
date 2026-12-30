@@ -42,6 +42,15 @@ class OfflineSyncWorker(context: Context, parameters: WorkerParameters) : Corout
         val guard = SyncGuard.start(client::profileBinding) ?: return Result.success()
         val store = app.offline.storeFor(guard.profileId)
         return withContext(BoundProfile(guard.binding)) {
+            val reading = try {
+                syncReading(client, app.offline, store, guard)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A local reading journal failure must not stall playback or bookmark sync.
+                false
+            }
+            if (!guard.isBound()) return@withContext switched(app)
             val reported = flushReports(client, app.offline, store, guard)
             if (!guard.isBound()) return@withContext switched(app)
             val expiryChecked = purgeExpired(client, app.offline, store, guard)
@@ -50,7 +59,7 @@ class OfflineSyncWorker(context: Context, parameters: WorkerParameters) : Corout
             if (!guard.isBound()) return@withContext switched(app)
             val bookmarked = flushBookmarks(client, app.offline, store, guard)
             if (!guard.isBound()) return@withContext switched(app)
-            if (reported && expiryChecked && replayed && bookmarked) Result.success() else Result.retry()
+            if (reading && reported && expiryChecked && replayed && bookmarked) Result.success() else Result.retry()
         }
     }
 

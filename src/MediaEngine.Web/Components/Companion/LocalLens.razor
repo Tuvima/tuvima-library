@@ -17,8 +17,33 @@
     <AppDialogShell Framed="true" Title="@L["Lens_Title"].Value" Subtitle="@_view?.Source" OnClose="Close">
         <ChildContent>
             <div class="app-dialog-shell__pad app-dialog-shell__pad--flow lens">
-                @if (_view is { } view)
+                <LensPositionPicker Media="@_media" Value="_positionSource" Position="_view?.Position" Busy="_loading" Changed="ChangeSource" />
+                @if (LookupKind != null && _positionSource == null)
                 {
+                    <p>@L["Lens_Temporary"]</p>
+                }
+                else if (_view is { } view)
+                {
+                    @if (_positionSource == null)
+                    {
+                        <MediaEngine.Web.Components.Reader.TimeLeft Remaining="Remaining" />
+                    }
+                    @if (LibraryNotebook && _positionSource == null)
+                    {
+                        <MediaEngine.Web.Components.Reader.NotebookButton Asset="Asset" Cfi="@Locator" Page="Page" Seconds="Seconds" FromLens="true" />
+                        @if (Selection is { Length: > 0 } selectedText && Locator is { Length: > 0 } location)
+                        {
+                            <MediaEngine.Web.Components.Reader.LanguageTools @key="(Profile, Asset, location, selectedText)"
+                                Profile="Profile" Asset="Asset" Text="@selectedText"
+                                Position="@(new MediaEngine.Contracts.Reading.NotebookPosition(Cfi: location))" />
+                        }
+                        else if (_caption is { Length: > 0 } line && _captionAt is double timestamp)
+                        {
+                            <MediaEngine.Web.Components.Reader.LanguageTools @key="(Profile, Asset, timestamp, line)"
+                                Profile="Profile" Asset="Asset" Text="@line"
+                                Position="@(new MediaEngine.Contracts.Reading.NotebookPosition(Seconds: timestamp))" />
+                        }
+                    }
                     <div class="lens-nav">
                         @foreach (var mode in new[] { "Quick", "Moment", "World" })
                         {
@@ -27,7 +52,33 @@
                         }
                     </div>
                     <small>@L[view.Mode switch { SpoilerLevels.Strict => "Lens_Strict", SpoilerLevels.Everything => "Lens_Unrestricted", _ => "Lens_Balanced" }]</small>
-                    @if (Percent == null && view.Mode != SpoilerLevels.Everything) { <p>@L["Lens_Unknown"]</p> }
+                    @if ((_positionSource == null ? Percent : view.Position?.Percent) == null && view.Mode != SpoilerLevels.Everything) { <p>@L["Lens_Unknown"]</p> }
+                    @if (_mode != "World")
+                    {
+                        @if (view.OfferRecap && !_dismissed && !_recap)
+                        {
+                            <aside>
+                                <p>@L["Lens_Returning"]</p>
+                                <AppButton Label="@L["Lens_Dismiss"].Value" OnClick="@(() => _dismissed = true)" data-lens-dismiss />
+                            </aside>
+                        }
+                        <div class="lens-nav">
+                            <AppButton Label="@L["Lens_Remind"].Value" OnClick="@(() => Recall(false))" Disabled="_loading" data-lens-remember />
+                            <AppButton Label="@L["Lens_Recap"].Value" OnClick="@(() => Recall(true))" Disabled="_loading" data-lens-recap />
+                        </div>
+                        @if (_recall)
+                        {
+                            <LensMemoryPanel Memory="view.Memory" Caption="@_caption" Term="@_term" Recap="_recap" Busy="_loading"
+                                             Hidden="_off" Find="Find" Jump="Jump" JumpKind="@JumpKind" />
+                        }
+                    }
+                    @if (_positionSource == null && _mode != "World" &&
+                        (Recording != null || Seconds >= 0 && (view.Media == "Audiobooks" || CanReview && view.Media is "Movies" or "TV")))
+                    {
+                        <LensVersions @key="(Profile, Asset, view.Work, view.Mode, Recording)" Profile="Profile"
+                            Asset="Asset" Work="view.Work" Seconds="@(Seconds ?? 0)" Selected="Recording" Continue="ContinueRecording"
+                            LibraryNotebook="LibraryNotebook" />
+                    }
                     @if (view.Guides is { Length: > 0 } guides)
                     {
                         <AppSelect Label="@L["Lens_Guides"].Value" Options="GuideOptions(guides)" @bind-Value="_guide" />
@@ -48,6 +99,7 @@
                     else
                     {
                         @if (_cast.Length > 0) { <h3>@L["Lens_Credits"]</h3><p>@string.Join(", ", _cast)</p> }
+                        @if (view.Links.Any(x => x.Forward && x.Placement is null)) { <small>@L["Lens_General"]</small> }
                         @foreach (var fact in view.Links.Where(x => x.Forward).OrderByDescending(x => x.Reveal).Take(_mode == "Quick" ? 3 : int.MaxValue))
                         {
                             <article>
@@ -59,7 +111,7 @@
                             </article>
                         }
                     }
-                    @if (_mode == "Moment" && CanReview && Seconds is double time && double.IsFinite(time) && time >= 0)
+                    @if (_positionSource == null && _mode == "Moment" && CanReview && Seconds is double time && double.IsFinite(time) && time >= 0)
                     {
                         <KeptScene @key="(Profile, Asset, view.Work, view.Mode)" Profile="Profile" Work="view.Work" Asset="Asset" Seconds="time" />
                     }
@@ -102,7 +154,7 @@
                     }
                     @if (_bookmark is Guid selected && !_off.Contains("Personal") && view.Marks?.Any(x => x.Personal == selected) == true)
                     {
-                        @if (Percent is >= 0 and <= 100)
+                        @if (_positionSource == null && Percent is >= 0 and <= 100)
                         {
                             <WorldEventPanel @key="selected" Bookmark="selected" Asset="Asset" Percent="Percent.Value" Saved="@(() => Load(null))" />
                         }
@@ -122,6 +174,16 @@
 
 @code {
     [Parameter] public bool CanReview { get; set; }
+    [Parameter] public MediaEngine.Web.Services.Playback.TimeRemaining? Remaining { get; set; }
+    [Parameter] public bool LibraryNotebook { get; set; }
+    [Parameter] public string? LookupKind { get; set; }
+    [Parameter] public string? Selection { get; set; }
+    [Parameter] public Func<Task<string?>>? ReadCaption { get; set; }
+    [Parameter] public EventCallback<double> Seek { get; set; }
+    [Parameter] public EventCallback<string> GoCfi { get; set; }
+    [Parameter] public EventCallback<int> GoPage { get; set; }
+    [Parameter] public ReadingSyncMatchDto? Recording { get; set; }
+    [Parameter] public EventCallback<ReadingSyncMatchDto> ContinueRecording { get; set; }
     [Parameter] public Guid Asset { get; set; }
     [Parameter] public Guid Profile { get; set; }
     [Parameter] public double? Seconds { get; set; }
@@ -133,7 +195,29 @@
         Seconds is >= 0 && Duration is > 0 && Seconds <= Duration ? Seconds / Duration * 100 : null;
     [Parameter] public string? FollowDevice { get; set; }
     private bool _guideInitialized;
-    private LensRequest Request => new(Profile, Percent, Seconds: Seconds, Page: Page, Locator: Locator, FollowDevice: FollowDevice);
+    private bool _recall, _recap, _dismissed;
+    private string? _term, _caption, _selection;
+    private double? _captionAt;
+    private (Guid, Guid, string?) _source;
+    private LensSource? _positionSource;
+    private string? _media;
+    private string? JumpKind => _positionSource != null ? null : Seek.HasDelegate ? "time" : GoCfi.HasDelegate ? "text" : GoPage.HasDelegate ? "page" : null;
+    private LensRequest Request => new(Profile, Percent, Seconds: Seconds, Page: Page, Locator: Locator, FollowDevice: FollowDevice,
+        Recall: _recall, Selection: _term, IncludePassages: LibraryNotebook && _recall &&
+            (Locator is not null || _positionSource != null) && FollowDevice is null, Source: _positionSource);
+
+    private async Task ChangeSource(LensSource? next)
+    {
+        if (!_open || _loading) return;
+        _positionSource = next == null ? null : next with { ByWork = LookupKind != null };
+        _view = null;
+        _bookmark = null;
+        _profiles = [];
+        _cast = [];
+        _recall = _recap = _guideInitialized = false;
+        _term = _caption = _guide = _label = _recipient = _notice = null;
+        await Load(null);
+    }
     private static readonly string[] Categories = ["Personal", "Shared", "Library", "World"];
     private readonly HashSet<string> _off = [];
     private string Category(string name) => L[name switch { "Personal" => "Lens_Personal", "Library" => "Lens_Library", "Shared" => "Lens_Shared", _ => "Lens_WorldMarks" }];
@@ -157,11 +241,59 @@
     {
         if (_open) return;
         _asset = Asset;
+        _media = LookupKind switch
+        {
+            CompanionKinds.Book => "Books", CompanionKinds.Comic => "Comics",
+            CompanionKinds.Audiobook => "Audiobooks", CompanionKinds.Episode => "TV", _ => null
+        };
+        _selection = Selection;
+        _term = Selection is { Length: > 0 and <= 160 } ? Selection.Trim() : null;
+        _recall = !string.IsNullOrWhiteSpace(Selection);
         _mode = "Quick";
         _open = true;
         _life = new();
         _ = Poll(_life.Token);
         await Load(null);
+        if (_open && _positionSource == null && _view != null && ReadCaption != null)
+        {
+            var generation = _generation;
+            try
+            {
+                var capturedAt = Seconds;
+                var caption = await ReadCaption();
+                if (_open && generation == _generation && !string.IsNullOrWhiteSpace(caption))
+                {
+                    _caption = caption;
+                    _captionAt = capturedAt;
+                    await Recall(false);
+                }
+            }
+            catch (JSException) { /* A track or the player may have closed in the meantime. */ }
+        }
+    }
+
+    private async Task Recall(bool recap)
+    {
+        _recap = recap;
+        _recall = true;
+        _dismissed |= recap;
+        await Load(null);
+    }
+
+    private async Task Find(string? query)
+    {
+        _term = query?.Trim();
+        await Recall(false);
+    }
+
+    private async Task Jump(PortableWorldPlacement point)
+    {
+        if (!_open || _loading || point.Kind != JumpKind || _view?.Memory is not { } memory ||
+            !memory.Timeline.Concat(memory.Encounters).Any(item => !_off.Contains(item.Source) && item.Position == point)) return;
+        Close();
+        if (point.Kind == "time") await Seek.InvokeAsync(point.Position);
+        else if (point.Kind == "page") await GoPage.InvokeAsync((int)point.Position);
+        else if (point.Locator is { } cfi) await GoCfi.InvokeAsync(cfi);
     }
     private async Task Poll(CancellationToken token)
     {
@@ -182,18 +314,30 @@
     }
     protected override async Task OnParametersSetAsync()
     {
+        if (_source != (Profile, Asset, FollowDevice))
+        {
+            _source = (Profile, Asset, FollowDevice);
+            _dismissed = false;
+            _off.Clear();
+            if (_open) Close();
+        }
         if (!_open || _last == null) return;
-        if (_last.Profile != Profile || _asset != Asset) { Close(); _off.Clear(); return; }
+        if (_last.Profile != Profile || _asset != Asset || _selection != Selection) { Close(); return; }
+        if (_positionSource != null) return;
         if (Seconds < _last.Seconds || Seconds == null && _last.Seconds != null || Seconds - _last.Seconds >= 45 || Percent < _last.Percent || Percent == null && _last.Percent != null ||
             Page != _last.Page || Locator != _last.Locator)
         {
             _view = null;
             _bookmark = null;
+            _caption = null;
+            _term = null;
+            _cast = [];
             await Load(null);
         }
     }
     private async Task Load(Guid? reveal)
     {
+        if (LookupKind != null && _positionSource == null) return;
         var generation = ++_generation;
         var request = _last = Request;
         _loading = true;
@@ -201,10 +345,16 @@
         {
             var view = await Api.ReadLensAsync(Asset, request with { Reveal = reveal });
             if (generation != _generation) return;
-            var context = view == null || view.Work == Guid.Empty ? null :
+            if (request.Source != null && view?.Position == null) view = null;
+            _media = view?.Media ?? _media;
+            var context = request.Source != null || view == null || view.Work == Guid.Empty ? null :
                 await Api.GetCompanionContextAsync(view.Work, positionSeconds: request.Seconds, profileId: Profile);
             if (generation != _generation) return;
-            if (_view?.Mode != view?.Mode) view = view == null ? null : view with { Detail = null };
+            if (_view?.Mode != view?.Mode || _view?.Position != view?.Position)
+            {
+                view = view == null ? null : view with { Detail = null };
+                _bookmark = null;
+            }
             if (!_guideInitialized && view != null)
             {
                 _guide = view.InitialGuide?.ToString();
@@ -240,12 +390,17 @@
     private void Close()
     {
         _generation++;
+        _positionSource = null;
+        _media = null;
         _guide = null;
         _guideInitialized = false;
         _life?.Cancel();
         _life?.Dispose();
         _life = null;
-        _open = false;
+        _open = _recall = _recap = _loading = false;
+        _term = _caption = _selection = _label = _recipient = null;
+        _last = null;
+        _profiles = [];
         _view = null;
         _bookmark = null;
         _notice = null;

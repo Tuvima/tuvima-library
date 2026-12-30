@@ -5,10 +5,13 @@ using System.Text;
 using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.DevSupport;
+using MediaEngine.Api.Endpoints;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
+using MediaEngine.Application.Enrichment.WorldDrafts;
 using MediaEngine.Application.Reading;
 using MediaEngine.Contracts.Authentication;
+using MediaEngine.Contracts.Details;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Ingestion;
 using MediaEngine.Storage;
@@ -43,6 +46,21 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.Null(KoReaderEpubPoint.Map(file, "/body/DocFragment/body/p/text().3", true));
         Assert.Null(KoReaderEpubPoint.Map(file, "/body/DocFragment/body/p[2]/text().99", true));
         Assert.Null(KoReaderEpubPoint.Map(file, "epubcfi(/6/2!/4/4,/1:3,/1:4)", false));
+        using var alternate = new MemoryStream(file.ToArray());
+        Assert.True(NotebookEquivalent.SamePassage(file, alternate, point.Cfi));
+        Assert.True(NotebookEquivalent.SamePassage(file, alternate, "epubcfi(/6/2!/4/4,/1:3,/1:4)"));
+        Assert.False(NotebookEquivalent.SamePassage(file, alternate, "epubcfi(/6/2!/4/4,/1:3,/1:6)"));
+        Assert.False(NotebookEquivalent.SamePassage(file, alternate, "epubcfi(/6/2!/4/4,/1:3,/1:1)"));
+        using var changed = new MemoryStream();
+        changed.Write(file.ToArray());
+        changed.Position = 0;
+        using (var archive = new ZipArchive(changed, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            archive.GetEntry("OEBPS/chapter1.xhtml")!.Delete();
+            using var writer = new StreamWriter(archive.CreateEntry("OEBPS/chapter1.xhtml").Open());
+            writer.Write("""<html xmlns="http://www.w3.org/1999/xhtml"><head/><body><p>Extra</p><p>Twice</p></body></html>""");
+        }
+        Assert.False(NotebookEquivalent.SamePassage(file, changed, point.Cfi));
     }
 
     [Theory]
@@ -115,6 +133,27 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var states = new UserStateRepository(_database);
         var saved = (await states.GetAsync(profile, asset))!;
         Assert.Equal(1, saved.Revision);
+        using (var store = new PrivateWorldStore(_database))
+        {
+            var file = new WorldFile { Asset = asset, Media = extension == ".cbz" ? "Comics" : "Books", Hash = saved.ContentHash };
+            var source = new LensRequest(profile, 99, Seconds: 50, Page: 900, Source: new("confirmed"));
+            var current = PrivateWorldService.ResolvePosition(store, file, source);
+            Assert.NotNull(current);
+            Assert.Equal("Reader", current.Value.Label.Device);
+            Assert.NotNull(current.Value.Label.Recorded);
+            Assert.Null(current.Value.Request.Seconds);
+            Assert.Equal(80d, current.Value.Request.Percent);
+            Assert.Equal(extension == ".epub" ? "chapter" : "page", current.Value.Label.Kind);
+            Assert.Null(PrivateWorldService.ResolvePosition(store, file with { Hash = "changed" }, source));
+            Assert.Null(PrivateWorldService.ResolvePosition(store, file, source with { Profile = Guid.NewGuid() }));
+            var manual = PrivateWorldService.ResolvePosition(store, file, source with { Source = new("page", 1) });
+            Assert.NotNull(manual);
+            Assert.Null(manual.Value.Request.Percent);
+            Assert.Null(manual.Value.Request.Seconds);
+            Assert.Null(manual.Value.Label.Device);
+            Assert.Equal(1, manual.Value.Request.Page);
+            Assert.Equal(1, (await states.GetAsync(profile, asset))!.Revision);
+        }
         var locator = extension == ".epub" ? "cfi" : "page";
         Assert.Equal(expected, saved.ExtendedProperties[locator]);
         Assert.Equal(external, saved.ExtendedProperties["koreader_position"]);
@@ -143,7 +182,11 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         await deliveries.RecordAsync(delivery with { FullHash = "different" }, default);
         Assert.Null(deliveries.Find(paired.DeviceId, profile, document));
         Assert.Equal(HttpStatusCode.NotFound, await PushAsync(external));
+        using var active = new PairedReaderStream(new MemoryStream(new byte[512 * 1024]), deliveries, paired.DeviceId, profile);
+        var buffer = new byte[512 * 1024];
+        Assert.Equal(256 * 1024, await active.ReadAsync(buffer));
         Assert.True(await devices.RevokeDeviceAsync(paired.DeviceId, profile));
+        await Assert.ThrowsAsync<IOException>(() => active.ReadAsync(buffer).AsTask());
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(get)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, await PushAsync(external));
     }

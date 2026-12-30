@@ -28,6 +28,14 @@ public struct BeaconDevice: Decodable, Sendable, Identifiable {
 }
 
 public struct BeaconLens: Decodable, Sendable {
+    public struct Position: Decodable, Sendable {
+        public let kind: String
+        public let number: Int?
+        public let seconds: Double?
+        public let device, recorded: String?
+    }
+    public let position: Position?
+    public let work: UUID?
     public struct Guide: Decodable, Sendable {
         public let collection, target: UUID
         public let name, title, note: String
@@ -54,6 +62,7 @@ public struct BeaconLens: Decodable, Sendable {
 }
 
 public struct BeaconTitle: Decodable, Sendable {
+    public let kind: String?
     public struct People: Decodable, Sendable {
         public struct Person: Decodable, Sendable { public let name: String }
         public let characters: [Person]
@@ -65,6 +74,16 @@ public struct BeaconTitle: Decodable, Sendable {
 }
 
 extension TuvimaAPIClient {
+    public func beaconLookup(_ work: UUID, binding: ProfileBinding, kind: String, number: Int?) async throws -> BeaconLens {
+        guard binding == profileBinding else { throw CancellationError() }
+        var source: [String: Any] = ["kind": kind, "byWork": true]
+        if let number { source["number"] = number }
+        let lens: BeaconLens = try await post("/api/v1/companion/lens/" + work.uuidString,
+            json: ["profile": binding.profileID.uuidString, "device": "", "source": source])
+        guard binding == profileBinding, lens.work == work, lens.position != nil else { throw CancellationError() }
+        return lens
+    }
+
     public func beaconTitle(_ work: UUID, binding: ProfileBinding) async throws -> BeaconTitle {
         guard binding == profileBinding else { throw CancellationError() }
         let title: BeaconTitle = try await get("/api/v1/companion/context?workId=" + work.uuidString)

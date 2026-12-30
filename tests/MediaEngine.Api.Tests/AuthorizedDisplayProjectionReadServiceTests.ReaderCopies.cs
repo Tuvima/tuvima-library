@@ -148,6 +148,25 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var state = await new UserStateRepository(_database).GetAsync(profile, asset);
         Assert.Equal(1, state!.Revision);
         Assert.Equal("epubcfi(/6/2!/4/6/1:3)", state.ExtendedProperties["cfi"]);
+
+        // An edition match and a local cache file alone do not grant artwork delivery rights.
+        // The publication still receives the selected metadata, with its original resources intact.
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", reader.Password);
+        foreach (var (provider, url) in new[] { ("retail", ""), ("user_upload", "https://example.invalid/cover") })
+        {
+            using (var connection = _database.CreateConnection())
+            {
+                connection.Execute("UPDATE artwork_assets SET source_provider=@provider,source_url=@url WHERE id=@art",
+                    new { provider, url, art });
+            }
+            using var copy = new ZipArchive(new MemoryStream(await client.GetByteArrayAsync(route)), ZipArchiveMode.Read);
+            Assert.Equal(before.Entries.Select(e => e.FullName).Order(), copy.Entries.Select(e => e.FullName).Order());
+            Assert.Contains("Updated title", Encoding.UTF8.GetString(ReadEntry(copy, "OEBPS/content.opf")));
+            foreach (var entry in before.Entries.Where(e => e.FullName != "OEBPS/content.opf"))
+            {
+                Assert.Equal(ReadEntry(before, entry.FullName), ReadEntry(copy, entry.FullName));
+            }
+        }
     }
 
     [Fact]

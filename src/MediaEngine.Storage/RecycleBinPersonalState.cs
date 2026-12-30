@@ -23,6 +23,7 @@ internal static class RecycleBinPersonalState
         new("offline_progress", HasProfile: true),
         new("consumption_history"),
         new("reader_highlights"),
+        new("notebook_annotations", HasProfile: true),
         new("reader_statistics"),
         new("audiobook_bookmarks", HasWork: true, HasProfile: true),
         new("audiobook_listen_history", HasWork: true, HasProfile: true),

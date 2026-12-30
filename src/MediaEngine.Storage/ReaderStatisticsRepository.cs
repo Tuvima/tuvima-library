@@ -9,7 +9,7 @@ namespace MediaEngine.Storage;
 /// SQLite implementation of <see cref="IReaderStatisticsRepository"/>.
 /// Uses INSERT OR REPLACE on the (user_id, asset_id) unique constraint.
 /// </summary>
-public sealed class ReaderStatisticsRepository : IReaderStatisticsRepository
+public sealed partial class ReaderStatisticsRepository : IReaderStatisticsRepository
 {
     private readonly IDatabaseConnection _db;
 

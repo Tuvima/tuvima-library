@@ -154,6 +154,8 @@ Keep Stage 1 retail identification, Stage 2 Wikidata bridge, quick hydration and
 
 ## 7. Local checks
 
+See [reader and Lens qualification](../validation/reader-and-lens.md) for the current evidence, supported paths and outstanding device tests. The plan remains open until the relevant qualification checks pass.
+
 For each phase run its numbered walkthroughs and repeat affected earlier ones. Track build, device and client version, sample edition, expected and observed results, unsupported actions and remaining risk in the [device acceptance record](../validation/device-and-listening.md) or linked packet evidence. Separate automated checks, physical observations and pending tests. Use disposable media and profiles.
 
 For code changes, update relevant contracts, migrations, fixtures and client compatibility notes together. Run affected test projects one at a time and the repository build and CI checks. Test upgrades from existing progress and highlight rows, restart interrupted operations and prove that disabling an integration leaves older clients usable. Update public support claims only after verification.

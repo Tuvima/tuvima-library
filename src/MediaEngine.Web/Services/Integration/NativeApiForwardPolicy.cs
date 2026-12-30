@@ -64,6 +64,10 @@ public static class NativeApiForwardPolicy
         Of(["DELETE"], $"devices/current/downloads/{Guid}"),
         Of(["DELETE"], $"devices/current/downloads/photos/{Guid}"),
 
+        // Read authorized primary publications and append this profile's private reading notes only.
+        Of(["GET"], $"offline-reading/{Guid}(?:/file)?"),
+        Of(["POST"], $"offline-reading/{Guid}/notes"),
+
         // Browse and artwork: read-only for apps, and only the routes the apps use. The artwork workspace under display/artwork
         // (library browse, asset search, entity and Universe workspaces, effective work artwork, raw asset content) is the Dashboard's
         // artwork management and is never forwarded; only the one profile-checked effective-cover route is.

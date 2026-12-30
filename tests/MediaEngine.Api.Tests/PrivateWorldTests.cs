@@ -156,6 +156,26 @@ public sealed class PrivateWorldTests
     }
 
     [Fact]
+    public void MemoryUsesNumericCfiRangeEndsAndCannotExposePartialPassages()
+    {
+        var request = new LensRequest(_owner, Locator: "epubcfi(/6/4!/4/12/1:15)");
+        Assert.True(PrivateWorldService.Reached(new("text", 0, "epubcfi(/6/4!/4/8,/1:1,/1:100)"), request));
+        Assert.True(PrivateWorldService.Reached(new("text", 0, "epubcfi(/6/4!/4/12,/1:1,/1:15)"), request));
+        Assert.False(PrivateWorldService.Reached(new("text", 0, "epubcfi(/6/4!/4/12,/1:1,/1:16)"), request));
+        Assert.False(PrivateWorldService.Reached(new("text", 0, "epubcfi(/6/4!/4/12,/1:19,/1:1)"), request));
+        Assert.False(PrivateWorldService.Reached(new("text", 0, "opaque"), request));
+        Assert.False(PrivateWorldService.Reached(new("page", 4), request));
+        Assert.True(PrivateWorldService.Reached(new("page", 4), request with { Page = 5 }));
+        var live = PrivateWorldEndpoints.LivePosition(new()
+        {
+            ProfileId = _owner,
+            Devices = [new() { DeviceId = "screen", AssetId = _work, PositionSeconds = 2, DurationSeconds = 10 }]
+        }, _work, new(_owner, "screen", Recall: true, Selection: "James"));
+        Assert.True(live!.Recall);
+        Assert.False(live.IncludePassages);
+    }
+
+    [Fact]
     public async Task HouseholdCopiesRespectProfileEditionAndIndependentBookmarkLabels()
     {
         DapperConfiguration.Configure();
@@ -199,6 +219,19 @@ public sealed class PrivateWorldTests
                           (@global,@owner,@work,@asset,30,'Library',NULL,datetime('now'),1);
                 """, args);
             var service = new PrivateWorldService(database);
+            sql.Execute("INSERT INTO canonical_values(entity_id,key,value,last_scored_at) VALUES(@asset,'episode_number','4',CURRENT_TIMESTAMP)", args);
+            var lookup = new LensRequest(_owner, 99, Seconds: 30, Page: 15, Source: new("episode", 4));
+            var viewed = await service.LensAsync(asset, lookup, () => Task.FromResult(true),
+                () => Task.FromResult(SpoilerLevel.Strict), default);
+            Assert.Equal(new LensPosition("episode", 4), viewed?.Position);
+            Assert.Empty(viewed!.Marks!);
+            Assert.Null(await service.LensAsync(asset, lookup with { Source = new("episode", 3) }, () => Task.FromResult(true),
+                () => Task.FromResult(SpoilerLevel.Strict), default));
+            Assert.Null(await service.LensAsync(asset, lookup, () => Task.FromResult(false),
+                () => Task.FromResult(SpoilerLevel.Strict), default));
+            var chapter = lookup with { Source = new("chapter", 2) };
+            Assert.True(PrivateWorldService.Reached(new("text", 0, "epubcfi(/6/2!/4/2/1:0)"), chapter));
+            Assert.False(PrivateWorldService.Reached(new("text", 0, "epubcfi(/6/4!/4/2/1:0)"), chapter));
             Task<Guid?> Owner() => Task.FromResult<Guid?>(_owner);
             Task<bool> Allow() => Task.FromResult(true);
             Task<LensView?> ReadLens(double seconds) => service.LensAsync(asset, new(reader, Seconds: seconds),
@@ -213,6 +246,45 @@ public sealed class PrivateWorldTests
             var point = atPoint!.Links.Single(x => x.Forward && x.Relation == "TakesPlace").Placement;
             Assert.Equal(new PortableWorldPlacement("time", 30), point);
             Assert.Contains(atPoint.Marks!, x => x.Category == "World" && x.Label == "Distress signal");
+            Assert.Null(atPoint.Memory);
+            sql.Execute("""
+                INSERT INTO user_states(user_id,asset_id,content_hash,progress_pct,last_accessed)
+                    VALUES(@owner,@asset,'original',35,datetime('now','-8 days'));
+                UPDATE user_states SET last_accessed=datetime('now') WHERE user_id=@owner;
+                INSERT INTO fictional_entities(id,wikidata_qid,label,entity_sub_type,created_at)
+                    VALUES(@entity,'Q123','James Holden','Character',datetime('now'));
+                INSERT INTO subtitle_index_tracks(id,asset_id,source_kind,state,source_stamp,indexed_at)
+                    VALUES(@track,@asset,'Embedded','Indexed','example',datetime('now'));
+                INSERT INTO subtitle_lines(track_id,line_index,start_ms,end_ms,text) VALUES
+                    (@track,0,5000,6000,'Meet James Holden'),(@track,1,8000,9000,'James Holden: Yes'),
+                    (@track,2,29000,31000,'James Holden: too early'),(@track,3,38000,40000,'James Holden!');
+                INSERT INTO subtitle_name_tags(track_id,entity_id,window_start_ms,window_end_ms,first_line_index,last_line_index,mention_count,matched_text)
+                    VALUES(@track,@entity,5000,40000,0,3,4,'James Holden');
+                """, new { owner = _owner, asset, entity = Guid.NewGuid(), track = Guid.NewGuid() });
+            var recall = new LensRequest(_owner, 35, Seconds: 30, Recall: true, Selection: "James Holden");
+            foreach (var level in new[] { SpoilerLevel.Strict, SpoilerLevel.UpToProgress, SpoilerLevel.Everything })
+            {
+                var memory = await service.LensAsync(asset, recall, Allow, () => Task.FromResult(level), default);
+                Assert.True(memory!.OfferRecap);
+                Assert.Contains(memory.Memory!.Timeline, item => item.Kind == "Bookmark" && item.Source == "Library");
+                Assert.Equal(["Mention", "Speaker", "Appearance"], memory.Memory!.Encounters.Select(row => row.Kind));
+                Assert.Contains(memory.Memory.Timeline, item => item.Kind == "Event" && item.Label == "Distress signal");
+                Assert.DoesNotContain("Private note", JsonSerializer.Serialize(memory));
+                var rewind = await service.LensAsync(asset, recall with { Seconds = 7 }, Allow, () => Task.FromResult(level), default);
+                Assert.Equal("Mention", Assert.Single(rewind!.Memory!.Encounters).Kind);
+                Assert.Empty(rewind.Memory.Timeline);
+            }
+            var otherProfile = await service.LensAsync(asset, recall with { Profile = reader }, Allow,
+                () => Task.FromResult(SpoilerLevel.Strict), default);
+            Assert.False(otherProfile!.OfferRecap);
+            Assert.DoesNotContain("Private label", JsonSerializer.Serialize(otherProfile));
+            Assert.DoesNotContain("Distress signal", JsonSerializer.Serialize(otherProfile));
+            var hiddenEvent = await service.LensAsync(asset, recall with { Percent = 34 }, Allow,
+                () => Task.FromResult(SpoilerLevel.Strict), default);
+            var oneOff = await service.LensAsync(asset, recall with { Percent = 34, Reveal = Assert.Single(hiddenEvent!.Hidden) },
+                Allow, () => Task.FromResult(SpoilerLevel.Strict), default);
+            Assert.NotNull(oneOff!.Detail);
+            Assert.DoesNotContain("Distress signal", JsonSerializer.Serialize(oneOff.Memory));
             var early = await service.LensAsync(asset, new(_owner, 34, Seconds: 30), Allow, () => Task.FromResult(SpoilerLevel.Strict), default);
             Assert.DoesNotContain("Distress signal", JsonSerializer.Serialize(early), StringComparison.Ordinal);
             var reached = await service.LensAsync(asset, new(_owner, 35), Allow, () => Task.FromResult(SpoilerLevel.Strict), default);
@@ -237,6 +309,10 @@ public sealed class PrivateWorldTests
             var changed = await ReadLens(30);
             Assert.Empty(changed!.Links);
             Assert.DoesNotContain(changed.Marks!, x => x.Category is "World" or "Shared");
+            var replaced = await service.LensAsync(asset, recall, Allow, () => Task.FromResult(SpoilerLevel.Strict), default);
+            Assert.Empty(replaced!.Memory!.Encounters);
+            Assert.Empty(replaced.Memory.Timeline);
+            Assert.False(replaced.OfferRecap);
         }
         finally
         {

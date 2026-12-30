@@ -6,7 +6,7 @@ using MediaEngine.Storage.Playback;
 
 namespace MediaEngine.Application.Playback;
 
-public sealed class StoryMomentReader(AudiobookBookmarkRepository bookmarks, ReadingSyncRepository cache,
+public sealed partial class StoryMomentReader(AudiobookBookmarkRepository bookmarks, ReadingSyncRepository cache,
     IMediaAssetRepository assets, AdaptationRepository adaptations)
 {
     // Reading a full EPUB is opt-in. Never load multiple books concurrently on small servers.

@@ -442,6 +442,9 @@ public sealed class EngineCompositionValidationTests
             // Recent reads reapply the request's profile authority and Mine View scope.
             typeof(RecentCatalogueReadService),
             typeof(DisplayRecentComposerService),
+            // Both services resolve the current viewer's accessible titles on each request.
+            typeof(PersonalReviewService),
+            typeof(ReleaseFeedService),
         };
         Assert.All(
             displayAndDetail.Where(descriptor => !requestScoped.Contains(descriptor.ServiceType)),

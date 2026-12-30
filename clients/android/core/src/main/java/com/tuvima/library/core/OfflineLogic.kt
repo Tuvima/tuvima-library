@@ -16,8 +16,7 @@ enum class DownloadState { Queued, Preparing, Downloading, Paused, Complete, Fai
 
 /**
  * What a stored item is, as the Engine's device download list names it (`kind`). A [Variant] is a prepared video or audio
- * copy, a [Photo] is a 2048 px preview of a View photo. [Book] is reserved: the Engine refuses it until books reach the
- * native apps, and nothing in this app creates one yet.
+ * copy, a [Photo] is a 2048 px preview of a View photo. [Book] uses a separate reading manifest.
  */
 enum class OfflineKind(val wire: String) {
     Variant("variant"),
@@ -68,6 +67,8 @@ data class DownloadRecord(
     val deliveryFormat: String? = null,
     val sourceHash: String? = null,
     val subtitles: List<OfflineSubtitle> = emptyList(),
+    val readerDevice: String? = null,
+    val readerSha256: String? = null,
 ) {
     val isComplete: Boolean get() = state == DownloadState.Complete
     val isPhoto: Boolean get() = kind == OfflineKind.Photo
@@ -144,7 +145,7 @@ data class PendingReport(
 /** What to do with a queued report after the Engine answered: finished, try again later, or give up on it. */
 enum class ReportOutcome { Done, Retry, Drop }
 
-/** Which kind of title a download is, which decides the profile key it asks for. [Excluded] titles (books, comics, photos) are not offered. */
+/** Audio/video profile selection. Books, comics and photos have separate delivery paths. */
 enum class DownloadKind { Video, Audio, Unknown, Excluded }
 
 data class QualityChoice(val key: String, val label: String)
@@ -176,9 +177,7 @@ data class PhotoKeepPlan(
 data class DeviceLimitPlan(val drop: DownloadRecord?, val stop: List<DownloadRecord>)
 
 /**
- * The extension point for books kept on the phone, so a reader can open a local file first. It is deliberately not wired:
- * books are not offered in the native apps yet, nothing creates an [OfflineKind.Book] record, and no reader calls this.
- * When books arrive, a reader should ask [localBookFile] before it goes to the network, and use the file when it answers.
+ * The active profile's local reading files. A reader never falls back to a network URL.
  */
 interface LocalBookFiles {
     /** The absolute path of the finished local copy of this book asset on this phone for the person using it, or null when there is none. */
@@ -262,7 +261,7 @@ object OfflineLogic {
         val keep = mutableListOf<DownloadRecord>()
         val purge = mutableListOf<DownloadRecord>()
         for (record in local) {
-            // Downloads still in progress are never judged, and neither is a kind this app does not keep yet (books).
+            // Books recheck access with the reading manifest, independently of the device's variant list.
             if (!record.isComplete || record.kind == OfflineKind.Book) {
                 keep.add(record)
                 continue

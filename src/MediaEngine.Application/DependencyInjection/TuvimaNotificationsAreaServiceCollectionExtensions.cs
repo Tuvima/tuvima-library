@@ -11,6 +11,7 @@ public static class TuvimaNotificationsAreaServiceCollectionExtensions
         services.AddSingleton<INotificationPublisher>(provider => provider.GetRequiredService<NotificationQueue>());
         services.AddSingleton<SignInWatcher>();
         services.AddSingleton<NotificationSettingsAccessor>();
+        services.AddSingleton<MediaEngine.Storage.ReleaseRepository>();
         services.AddSingleton<NotificationSummaryService>();
         services.AddSingleton<MailServerSettingsService>();
         services.AddSingleton<INotificationChannel, EmailNotificationChannel>();

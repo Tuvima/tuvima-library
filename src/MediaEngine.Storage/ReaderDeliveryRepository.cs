@@ -21,6 +21,15 @@ public sealed record ReaderDelivery(Guid DeviceId, Guid ProfileId, string Docume
 
 public sealed class ReaderDeliveryRepository(IDatabaseConnection database)
 {
+    public bool Active(Guid deviceId, Guid profileId)
+    {
+        using var conn = database.CreateConnection();
+        return conn.ExecuteScalar<int>("""
+            SELECT EXISTS(SELECT 1 FROM client_devices
+                WHERE id=@deviceId AND profile_id=@profileId AND revoked_at IS NULL)
+            """, new { deviceId, profileId }) == 1;
+    }
+
     public Task<bool> EnableCopiesAsync(Guid deviceId, Guid profileId, CancellationToken ct) =>
         database.ExecuteWriteAsync((conn, tx, _) => conn.Execute("""
             UPDATE client_devices SET enriched_epub=1

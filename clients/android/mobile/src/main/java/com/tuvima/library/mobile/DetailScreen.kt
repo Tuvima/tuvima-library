@@ -52,6 +52,7 @@ import com.tuvima.library.core.FilmVersions
 import com.tuvima.library.core.EditInBrowser
 import com.tuvima.library.core.OfflineBatchLogic
 import com.tuvima.library.core.OfflineLogic
+import com.tuvima.library.core.OfflineReading
 import com.tuvima.library.core.PhonePlayerLogic
 import com.tuvima.library.core.PlayQueue
 import com.tuvima.library.core.TuvimaClient
@@ -85,6 +86,7 @@ internal fun DetailScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val offline = application.offline
+    val detailProfile = remember(client, id) { client.currentProfileId() }
     val downloads by offline.store().records.collectAsState()
     val kind = remember(entityType) { OfflineLogic.downloadKindFor(entityType) }
     val isShow = remember(entityType) { OfflineLogic.isShowEntity(entityType) }
@@ -124,12 +126,13 @@ internal fun DetailScreen(
                 subtitle = detail?.subtitle,
                 artworkUrl = detail?.artworkUrl,
                 // A show page's play file is an episode and an album page's a song; keep it as that so it gets the Downloaded mark.
-                entityType = DownloadBadgeLogic.recordedType(entityType),
+                entityType = if (quality == OfflineReading.PROFILE) entityType else DownloadBadgeLogic.recordedType(entityType),
                 showId = if (isShow) id else null,
                 profileKey = quality,
                 // The Details id is the title's own work id only when this page is one file (not a show, season or album).
                 workId = if (DownloadBadgeLogic.isSingleFile(entityType)) id else null,
             ),
+            expectedProfileId = detailProfile,
         )
         downloadNote = enqueueMessage(result)
     }
@@ -321,7 +324,12 @@ internal fun DetailScreen(
                       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val held = assetId?.let { file -> downloads.firstOrNull { it.assetId == file } }
-                            if (target !is DetailPlayTarget.Nothing) {
+                            if (assetId != null && OfflineReading.supported(entityType)) {
+                                OutlinedButton(
+                                    onClick = { startDownload(assetId, OfflineReading.PROFILE) },
+                                    enabled = held == null || held.state == DownloadState.Failed,
+                                ) { Text(if (held?.isComplete == true) "Read in Downloads" else "Download to read") }
+                            } else if (target !is DetailPlayTarget.Nothing) {
                                 Button(
                                     onClick = {
                                         when (target) {
@@ -367,7 +375,7 @@ internal fun DetailScreen(
                                     }
                                 }) { Text("Radio") }
                             }
-                            if (assetId != null && kind != DownloadKind.Excluded) {
+                            if (assetId != null && kind != DownloadKind.Excluded && !OfflineReading.supported(entityType)) {
                                 OutlinedButton(
                                     onClick = {
                                         if (held?.state == DownloadState.Failed) {

@@ -1,5 +1,15 @@
 // Presentation only: this module never loads, seeks, pauses or owns a media source.
 const states = new WeakMap();
+
+// Only read what is currently rendered, on an explicit Lens action. Keep the line local.
+export function currentCaption(video) {
+    const tracks = Array.from(video?.textTracks || []).filter(track =>
+        track.mode === "showing" && (track.kind === "subtitles" || track.kind === "captions"));
+    if (tracks.length !== 1) return null;
+    const cues = Array.from(tracks[0].activeCues || []).filter(cue =>
+        cue.startTime <= video.currentTime && video.currentTime < cue.endTime);
+    return cues.map(cue => cue.getCueAsHTML?.()?.textContent || "").join(" ").trim().slice(0, 500) || null;
+}
 // Unified player v2 D25: while playing the controls fade after three seconds of inactivity. They never fade while a panel is open, a control has
 // focus, the pointer is over the controls, a finger is held on one, or the video is paused, still loading, ended or broken. The decision is a pure
 // function of those facts so it can be tested without a browser.

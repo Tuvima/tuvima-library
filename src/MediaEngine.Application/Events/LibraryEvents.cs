@@ -34,6 +34,10 @@ internal static class LibraryEvents
     private static readonly string[] InboxAndEmail = [NotificationChannelIds.Dashboard, NotificationChannelIds.Email];
     private static readonly string[] Nowhere = [];
 
+    // Profile-private release events use only the personal Library surface. Registering them in
+    // All would also expose personal follows and wishes to server routes, plugins and webhooks.
+    internal static ReleaseSettings ReleaseDefaults { get; } = new("Immediate", "Daily", "Immediate");
+
     public static readonly IReadOnlyList<LibraryEventEntry> All =
     [
         new("playback.started", ApplicationPermissionIds.PlaybackSessionsRead, true, true),

@@ -28,6 +28,16 @@ MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.ActivityStatsRespo
   TotalEntries: System.Int64 | nullability=not-null | accessors=get,set
   RetentionDays: System.Int32 | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.ManualCopy
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid | nullability=not-null | accessors=get,init
+  Label: System.String | nullability=not-null | accessors=get,init
+  Unit: System.String | nullability=not-null | accessors=get,init
+  Position: System.Int32 | nullability=not-null | accessors=get,init
+  Total: System.Int32? | nullability=nullable | accessors=get,init
+  Finished: System.Boolean | nullability=not-null | accessors=get,init
+  Revision: System.Int64 | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.PersonalActivityDayDto
   Date: System.String | nullability=not-null | accessors=get,init
   PlayedSeconds: System.Int64 | nullability=not-null | accessors=get,init
@@ -122,9 +132,52 @@ MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.PersonalActivityYe
   Count: System.Int32 | nullability=not-null | accessors=get,init
   Months: System.Collections.Generic.IReadOnlyList<MediaEngine.Contracts.Activity.PersonalActivityMonthCountDto> | nullability=not-null | accessors=get,init
 
+MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.PersonalReview
+  Titles: MediaEngine.Contracts.Activity.ReviewTitle[] | nullability=not-null | accessors=get,init
+  Copies: MediaEngine.Contracts.Activity.ManualCopy[] | nullability=not-null | accessors=get,init
+  Options: MediaEngine.Contracts.Activity.ReviewOptions | nullability=not-null | accessors=get,init
+  Year: MediaEngine.Contracts.Activity.ReviewYear | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.PruneResponse
   Deleted: System.Int32 | nullability=not-null | accessors=get,set
   RetentionDays: System.Int32 | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.ReviewAction
+  Year: System.Int32 | nullability=not-null | accessors=get,init
+  Options: MediaEngine.Contracts.Activity.ReviewOptions | nullability=nullable | accessors=get,init
+  Save: MediaEngine.Contracts.Activity.ManualCopy | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.ReviewDay
+  Day: System.DateOnly | nullability=not-null | accessors=get,init
+  Titles: System.Int32 | nullability=not-null | accessors=get,init
+  Finished: System.Int32 | nullability=not-null | accessors=get,init
+  PlayedSeconds: System.Int64 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.ReviewFormat
+  Format: System.String | nullability=not-null | accessors=get,init
+  Titles: System.Int32 | nullability=not-null | accessors=get,init
+  Finished: System.Int32 | nullability=not-null | accessors=get,init
+  PlayedSeconds: System.Int64 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.ReviewOptions
+  Enabled: System.Boolean | nullability=not-null | accessors=get,init
+  DayGoal: System.Int32 | nullability=not-null | accessors=get,init
+  TitleGoal: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.ReviewTitle
+  WorkId: System.Guid | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Format: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Activity.MediaEngine.Contracts.Activity.ReviewYear
+  Year: System.Int32 | nullability=not-null | accessors=get,init
+  Days: MediaEngine.Contracts.Activity.ReviewDay[] | nullability=not-null | accessors=get,init
+  Formats: MediaEngine.Contracts.Activity.ReviewFormat[] | nullability=not-null | accessors=get,init
+  Titles: System.Int32 | nullability=not-null | accessors=get,init
+  Finished: System.Int32 | nullability=not-null | accessors=get,init
+  PlayedSeconds: System.Int64 | nullability=not-null | accessors=get,init
+  LifetimeWordsRead: System.Int64 | nullability=not-null | accessors=get,init
+  LifetimeReadingSeconds: System.Int64 | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Ai.MediaEngine.Contracts.Ai.AiConfigDto
   DevSkipDownload: System.Boolean | nullability=not-null | accessors=get,set
@@ -2593,6 +2646,9 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.BeaconRequest
   Profile: System.Guid | nullability=not-null | accessors=get,init
   Device: System.String | nullability=not-null | accessors=get,init
   Reveal: System.Guid? | nullability=nullable | accessors=get,init
+  Recall: System.Boolean | nullability=not-null | accessors=get,init
+  Selection: System.String | nullability=nullable | accessors=get,init
+  Source: MediaEngine.Contracts.Details.LensSource | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.CanonicalIdentityStatus
 
@@ -2938,6 +2994,28 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensMark
   Label: System.String | nullability=not-null | accessors=get,init
   Personal: System.Guid? | nullability=nullable | accessors=get,init
 
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensMemory
+  Timeline: MediaEngine.Contracts.Details.LensMoment[] | nullability=not-null | accessors=get,init
+  Encounters: MediaEngine.Contracts.Details.LensMoment[] | nullability=not-null | accessors=get,init
+  Subjects: System.String[] | nullability=not-null | accessors=get,init
+  PlayCount: System.Int32? | nullability=nullable | accessors=get,init
+  LastPlayed: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensMoment
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Label: System.String | nullability=not-null | accessors=get,init
+  Position: MediaEngine.Contracts.Details.PortableWorldPlacement | nullability=not-null | accessors=get,init
+  Source: System.String | nullability=not-null | accessors=get,init
+  Reference: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensPosition
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Number: System.Int32? | nullability=nullable | accessors=get,init
+  Device: System.String | nullability=nullable | accessors=get,init
+  Recorded: System.DateTimeOffset? | nullability=nullable | accessors=get,init
+  Seconds: System.Double? | nullability=nullable | accessors=get,init
+  Percent: System.Double? | nullability=nullable | accessors=get,init
+
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensRequest
   Profile: System.Guid | nullability=not-null | accessors=get,init
   Percent: System.Double? | nullability=nullable | accessors=get,init
@@ -2946,6 +3024,15 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensRequest
   Page: System.Int32? | nullability=nullable | accessors=get,init
   Locator: System.String | nullability=nullable | accessors=get,init
   FollowDevice: System.String | nullability=nullable | accessors=get,init
+  Recall: System.Boolean | nullability=not-null | accessors=get,init
+  Selection: System.String | nullability=nullable | accessors=get,init
+  IncludePassages: System.Boolean | nullability=not-null | accessors=get,init
+  Source: MediaEngine.Contracts.Details.LensSource | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensSource
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Number: System.Int32? | nullability=nullable | accessors=get,init
+  ByWork: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensView
   Source: System.String | nullability=not-null | accessors=get,init
@@ -2958,6 +3045,10 @@ MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LensView
   Cast: System.String[] | nullability=nullable | accessors=get,init
   Guides: MediaEngine.Contracts.Details.PersonalGuide[] | nullability=nullable | accessors=get,init
   InitialGuide: System.Guid? | nullability=nullable | accessors=get,init
+  Memory: MediaEngine.Contracts.Details.LensMemory | nullability=nullable | accessors=get,init
+  OfferRecap: System.Boolean | nullability=not-null | accessors=get,init
+  Position: MediaEngine.Contracts.Details.LensPosition | nullability=nullable | accessors=get,init
+  Media: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Details.MediaEngine.Contracts.Details.LibraryProgressState
 
@@ -8438,6 +8529,50 @@ MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.Notifica
   Success: System.Boolean | nullability=not-null | accessors=get,set
   Message: System.String | nullability=not-null | accessors=get,set
 
+MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.ReleaseAction
+  Operation: System.String | nullability=not-null | accessors=get,init
+  Key: System.String | nullability=nullable | accessors=get,init
+  Settings: MediaEngine.Contracts.Notifications.ReleaseSettings | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.ReleaseFeed
+  Topics: MediaEngine.Contracts.Notifications.ReleaseTopic[] | nullability=not-null | accessors=get,init
+  Items: MediaEngine.Contracts.Notifications.ReleaseItem[] | nullability=not-null | accessors=get,init
+  Settings: MediaEngine.Contracts.Notifications.ReleaseSettings | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.ReleaseItem
+  Key: System.String | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Format: System.String | nullability=not-null | accessors=get,init
+  Source: System.String | nullability=not-null | accessors=get,init
+  Region: System.String | nullability=nullable | accessors=get,init
+  Date: System.String | nullability=nullable | accessors=get,init
+  Uncertain: System.Boolean | nullability=not-null | accessors=get,init
+  Stage: System.String | nullability=not-null | accessors=get,init
+  Work: System.Guid? | nullability=nullable | accessors=get,init
+  Progress: System.String | nullability=not-null | accessors=get,init
+  Topics: System.String[] | nullability=not-null | accessors=get,init
+  Chronology: System.Double? | nullability=nullable | accessors=get,init
+  Recommended: System.Double? | nullability=nullable | accessors=get,init
+  Optional: System.Boolean | nullability=not-null | accessors=get,init
+  Adaptation: System.Boolean | nullability=not-null | accessors=get,init
+  Wished: System.Boolean | nullability=not-null | accessors=get,init
+  PreviousDate: System.String | nullability=nullable | accessors=get,init
+  Alert: System.String | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.ReleaseSettings
+  Following: System.String | nullability=not-null | accessors=get,init
+  Creators: System.String | nullability=not-null | accessors=get,init
+  Wishes: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.ReleaseTopic
+  Key: System.String | nullability=not-null | accessors=get,init
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Name: System.String | nullability=not-null | accessors=get,init
+  Roles: System.String[] | nullability=not-null | accessors=get,init
+  Following: System.Boolean | nullability=not-null | accessors=get,init
+  Suggested: System.Boolean | nullability=not-null | accessors=get,init
+  Dismissed: System.Boolean | nullability=not-null | accessors=get,init
+
 MediaEngine.Contracts.Notifications.MediaEngine.Contracts.Notifications.SaveNotificationChannelRequest
   Type: System.String | nullability=not-null | accessors=get,set
   Name: System.String | nullability=not-null | accessors=get,set
@@ -10263,6 +10398,8 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMomentRequest
   Search: System.String | nullability=nullable | accessors=get,init
   Suggest: System.Boolean | nullability=not-null | accessors=get,init
   RevealKeptScene: System.Boolean | nullability=not-null | accessors=get,init
+  CompareVersions: System.Boolean | nullability=not-null | accessors=get,init
+  SelectedRecording: MediaEngine.Contracts.Playback.ReadingSyncMatchDto | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMoments
   Saved: MediaEngine.Contracts.Playback.StoryMoment[] | nullability=not-null | accessors=get,init
@@ -10270,6 +10407,7 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.StoryMoments
   Current: MediaEngine.Contracts.Playback.ReadingSyncMatchDto | nullability=nullable | accessors=get,init
   Mentions: MediaEngine.Contracts.Playback.StoryMention[] | nullability=not-null | accessors=get,init
   KeptScene: MediaEngine.Contracts.Playback.KeptScenePassage | nullability=nullable | accessors=get,init
+  Comparison: MediaEngine.Contracts.Playback.VersionComparison | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.SubtitleLanguageSettingsDto
   DefaultSubtitleLanguage: System.String | nullability=not-null | accessors=get,set
@@ -10411,6 +10549,19 @@ MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.UserPlaybackSettin
   Subtitles: MediaEngine.Contracts.Playback.SubtitleLanguageSettingsDto | nullability=not-null | accessors=get,set
   ContextSidebars: System.Collections.Generic.Dictionary<System.String, MediaEngine.Contracts.Playback.ContextSidebarLayoutDto> | nullability=not-null | accessors=get,set
   UpdatedAt: System.DateTimeOffset | nullability=not-null | accessors=get,set
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.VersionComparison
+  First: MediaEngine.Contracts.Playback.VersionSide | nullability=not-null | accessors=get,init
+  Second: MediaEngine.Contracts.Playback.VersionSide | nullability=not-null | accessors=get,init
+  Narration: MediaEngine.Contracts.Playback.ReadingSyncMatchDto | nullability=nullable | accessors=get,init
+  OtherCut: MediaEngine.Contracts.Playback.VersionSide | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.VersionSide
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Chapter: System.Int32? | nullability=nullable | accessors=get,init
+  AtMs: System.Int64? | nullability=nullable | accessors=get,init
+  Text: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Playback.MediaEngine.Contracts.Playback.VideoOptionChoiceDto
   Value: System.String | nullability=not-null | accessors=get,init
@@ -11473,6 +11624,109 @@ MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.EpubTocEntryDto
   ChapterIndex: System.Int32 | nullability=not-null | accessors=get,init
   FragmentId: System.String | nullability=nullable | accessors=get,init
   Children: System.Collections.Generic.List<MediaEngine.Contracts.Reading.EpubTocEntryDto> | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookBatch
+  ContentHash: System.String | nullability=not-null | accessors=get,init
+  Items: MediaEngine.Contracts.Reading.NotebookSave[] | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookChange
+  Origin: System.String | nullability=not-null | accessors=get,init
+  Revision: System.String | nullability=not-null | accessors=get,init
+  Details: MediaEngine.Contracts.Reading.NotebookDetails | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookDetails
+  Note: System.String | nullability=nullable | accessors=get,init
+  Color: System.String | nullability=nullable | accessors=get,init
+  Tags: System.String[] | nullability=nullable | accessors=get,init
+  Collections: System.String[] | nullability=nullable | accessors=get,init
+  Correction: MediaEngine.Contracts.Reading.NotebookPlacement | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookDownload
+  FileName: System.String | nullability=not-null | accessors=get,init
+  ContentType: System.String | nullability=not-null | accessors=get,init
+  Text: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookEdition
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  WorkId: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  ContentHash: System.String | nullability=not-null | accessors=get,init
+  MediaType: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookExport
+  Format: System.String | nullability=not-null | accessors=get,init
+  Ids: System.Guid[] | nullability=nullable | accessors=get,init
+  IncludeExcerpts: System.Boolean | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookItem
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Origin: System.String | nullability=not-null | accessors=get,init
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  MediaType: System.String | nullability=not-null | accessors=get,init
+  WorkId: System.Guid | nullability=not-null | accessors=get,init
+  OriginalHash: System.String | nullability=nullable | accessors=get,init
+  SavedAt: System.String | nullability=not-null | accessors=get,init
+  Original: MediaEngine.Contracts.Reading.NotebookSave | nullability=not-null | accessors=get,init
+  Details: MediaEngine.Contracts.Reading.NotebookDetails | nullability=not-null | accessors=get,init
+  Placement: MediaEngine.Contracts.Reading.NotebookPlacement | nullability=nullable | accessors=get,init
+  Revision: System.String | nullability=not-null | accessors=get,init
+  PeopleAndTopics: System.String[] | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookPlacement
+  AssetId: System.Guid | nullability=not-null | accessors=get,init
+  ContentHash: System.String | nullability=not-null | accessors=get,init
+  Position: MediaEngine.Contracts.Reading.NotebookPosition | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookPosition
+  Cfi: System.String | nullability=nullable | accessors=get,init
+  Page: System.Int32? | nullability=nullable | accessors=get,init
+  Region: MediaEngine.Contracts.Reading.NotebookRegion | nullability=nullable | accessors=get,init
+  Seconds: System.Double? | nullability=nullable | accessors=get,init
+  EndSeconds: System.Double? | nullability=nullable | accessors=get,init
+  Chapter: System.Int32? | nullability=nullable | accessors=get,init
+  StartOffset: System.Int32? | nullability=nullable | accessors=get,init
+  EndOffset: System.Int32? | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookRegion
+  Left: System.Double | nullability=not-null | accessors=get,init
+  Top: System.Double | nullability=not-null | accessors=get,init
+  Width: System.Double | nullability=not-null | accessors=get,init
+  Height: System.Double | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookResult
+  Saved: System.Int32 | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookSave
+  Kind: System.String | nullability=not-null | accessors=get,init
+  Position: MediaEngine.Contracts.Reading.NotebookPosition | nullability=nullable | accessors=get,init
+  Label: System.String | nullability=nullable | accessors=get,init
+  Excerpt: System.String | nullability=nullable | accessors=get,init
+  Source: System.String | nullability=nullable | accessors=get,init
+  ExternalId: System.String | nullability=nullable | accessors=get,init
+  Reference: System.String | nullability=nullable | accessors=get,init
+  ContentHash: System.String | nullability=nullable | accessors=get,init
+  Details: MediaEngine.Contracts.Reading.NotebookDetails | nullability=nullable | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.NotebookView
+  Items: MediaEngine.Contracts.Reading.NotebookItem[] | nullability=not-null | accessors=get,init
+  Editions: MediaEngine.Contracts.Reading.NotebookEdition[] | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.OfflinePublication
+  Hash: System.String | nullability=not-null | accessors=get,init
+  Format: System.String | nullability=not-null | accessors=get,init
+  Bytes: System.Int64 | nullability=not-null | accessors=get,init
+  Title: System.String | nullability=not-null | accessors=get,init
+  Author: System.String | nullability=nullable | accessors=get,init
+  Days: System.Int32 | nullability=not-null | accessors=get,init
+  Sha256: System.String | nullability=not-null | accessors=get,init
+
+MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.OfflineReadingNote
+  Id: System.Guid | nullability=not-null | accessors=get,init
+  Hash: System.String | nullability=not-null | accessors=get,init
+  Text: System.String | nullability=not-null | accessors=get,init
+  Page: System.Int32? | nullability=nullable | accessors=get,init
+  Cfi: System.String | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Reading.MediaEngine.Contracts.Reading.PageBookmarkDto
   Id: System.Guid | nullability=not-null | accessors=get,init

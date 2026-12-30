@@ -1,0 +1,32 @@
+.notebook {
+    overflow-wrap: anywhere;
+}
+
+.notebook-entry {
+    display: grid;
+    gap: .5rem;
+    padding-block: 1rem;
+    border-top: 1px solid currentColor;
+}
+
+.notebook-entry p, .notebook-entry blockquote {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.notebook-entry blockquote {
+    padding-inline-start: .75rem;
+    border-inline-start: 2px solid currentColor;
+}
+
+.notebook-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.notebook summary {
+    cursor: pointer;
+    padding-block: .5rem;
+}

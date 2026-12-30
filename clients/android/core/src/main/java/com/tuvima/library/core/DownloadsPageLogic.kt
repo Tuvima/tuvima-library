@@ -37,6 +37,7 @@ object DownloadsPageLogic {
     /** What kind of thing a title is, in a word ("Movie", "Episode", "Song", "Audiobook", "Photo"). */
     fun typeLabel(record: DownloadRecord): String {
         if (record.isPhoto) return "Photo"
+        if (record.kind == OfflineKind.Book) return if ("comic" in record.entityType.lowercase()) "Comic" else "Book"
         val type = record.entityType.lowercase()
         return when {
             "audiobook" in type -> "Audiobook"
@@ -98,11 +99,11 @@ object DownloadsPageLogic {
     /** What the page says when this phone has no connection; null when it is online. */
     fun offlineNote(online: Boolean, hasReady: Boolean): String? = when {
         online -> null
-        hasReady -> "You are offline. Downloaded titles play from this phone, and what you watch or listen to is sent to your server when you are back online."
+        hasReady -> "You are offline. Read, watch or listen on this phone. Progress and private reading notes sync when you are back online."
         else -> "You are offline and nothing is downloaded yet. Connect to download titles for later."
     }
 
-    const val EMPTY_NOTE = "Nothing is downloaded yet. Open a movie, show, album, audiobook or playlist and choose Download to watch " +
+    const val EMPTY_NOTE = "Nothing is downloaded yet. Open a book, comic, movie, show, album, audiobook or playlist and choose Download to read, watch " +
         "or listen without a connection, or keep a photo or gallery from View on this phone."
 
     /** The confirmation for removing everything. */

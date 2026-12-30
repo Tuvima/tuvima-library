@@ -106,6 +106,8 @@ GET	/api/v1/me/guides/{collection:guid}	dashboard
 POST	/api/v1/me/guides/{collection:guid}	dashboard
 POST	/api/v1/me/lens/{asset:guid}/copy	dashboard
 POST	/api/v1/me/lens/{asset:guid}	dashboard
+POST	/api/v1/me/releases	dashboard
+POST	/api/v1/me/activity-review	dashboard
 POST	/api/v1/me/worlds/{asset:guid}/transfer	dashboard
 GET	/api/v1/me/worlds/	dashboard
 GET	/api/v1/me/worlds/{title:guid}	dashboard
@@ -285,6 +287,14 @@ PUT	/api/v1/profile-state/saved/{entityKind}/{entityId:guid}	dashboard,apps
 PUT	/api/v1/profiles/{profileId:guid}/nsfw-access	dashboard
 GET	/api/v1/profiles/{profileId:guid}/vault-sections	dashboard
 PUT	/api/v1/profiles/{profileId:guid}/vault-sections	dashboard
+GET	/api/v1/notebook/	dashboard
+GET	/api/v1/notebook/{assetId:guid}/{id:guid}/equivalent/{target:guid}	dashboard
+POST	/api/v1/notebook/{assetId:guid}	dashboard
+PUT	/api/v1/notebook/{assetId:guid}/{id:guid}	dashboard
+POST	/api/v1/notebook/export	dashboard
+GET	/api/v1/offline-reading/{assetId:guid}/	apps
+GET	/api/v1/offline-reading/{assetId:guid}/file	apps
+POST	/api/v1/offline-reading/{assetId:guid}/notes	apps
 GET	/api/v1/progress/conflicts	dashboard
 GET	/api/v1/progress/journey	dashboard
 POST	/api/v1/progress/status	dashboard

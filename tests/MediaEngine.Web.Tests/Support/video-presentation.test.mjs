@@ -39,7 +39,7 @@ function runtime(file) {
         setInterval: callback => { intervals.set(++id, callback); return id; }, clearInterval: key => intervals.delete(key),
         setTimeout: (callback, delay) => { timeouts.set(++id, { callback, delay }); return id; }, clearTimeout: key => timeouts.delete(key) };
     const source = readFileSync(new URL(`../../../src/MediaEngine.Web/wwwroot/js/${file}`, import.meta.url), 'utf8').replaceAll('export function ', 'function ').replaceAll('export const ', 'const ');
-    vm.runInNewContext(`${source}\nglobalThis.exports = { attach, update, detach, ${file === 'video-presentation.js' ? 'bindSource' : file === 'playback-chrome.js' ? 'setHold, reveal' : ''} };`, sandbox);
+    vm.runInNewContext(`${source}\nglobalThis.exports = { attach, update, detach, ${file === 'video-presentation.js' ? 'bindSource' : file === 'playback-chrome.js' ? 'setHold, reveal, currentCaption' : ''} };`, sandbox);
     return { api: sandbox.exports, document, window, intervals, timeouts, observers,
         setViewport: bounds => { window.visualViewport = sandbox.visualViewport = Object.assign(new Surface(), bounds); },
         advance: seconds => { milliseconds += seconds * 1000; for (const callback of intervals.values()) callback(); },
@@ -68,6 +68,18 @@ function captionMedia() {
     video._tuvimaVideoBinding = { profile: 'profile-a', asset: 'asset-a', request: 1 };
     return { video, embedded, managed, nodes };
 }
+
+test('Lens reads only the current visible subtitle, withholding hidden, stale or ambiguous tracks', () => {
+    const { currentCaption } = runtime('playback-chrome.js').api;
+    const cue = (startTime, endTime, textContent) => ({startTime, endTime, getCueAsHTML: () => ({textContent})});
+    const track = {kind: 'captions', mode: 'showing', activeCues: [cue(1, 2, 'Old'), cue(2, 3, 'Now'), cue(3, 4, 'Later')]};
+    const video = {currentTime: 2, textTracks: [track]};
+    assert.equal(currentCaption(video), 'Now');
+    video.textTracks.push({...track});
+    assert.equal(currentCaption(video), null);
+    video.textTracks = [{...track, mode: 'hidden'}];
+    assert.equal(currentCaption(video), null);
+});
 
 test('fresh/default captions and same-item metadata rebind select preferred managed exclusively', () => {
     const api = captionRuntime(), { video, embedded, managed } = captionMedia();
@@ -219,7 +231,7 @@ test('controls do not auto-hide while a panel is open or a control has focus, an
     r.api.detach(host);
 });
 
-test('shared chrome positions every new cue and restores authored settings on hide and detach', () => {
+test('shared chrome insets active cues on hide and restores authored settings on exit or detach', () => {
     const r = runtime('playback-chrome.js'), host = new Surface(), video = media();
     const rail = new Surface(); rail.getBoundingClientRect = () => ({ top: 580, width: 280, height: 10 });
     host.querySelector = selector => selector === '[data-playback-seek-rail]' ? rail : null;
@@ -230,9 +242,11 @@ test('shared chrome positions every new cue and restores authored settings on hi
     const next = { line: -1, snapToLines: true, lineAlign: 'center' };
     track.activeCues = [next]; track.emit('cuechange');
     assert.equal(next.snapToLines,false);
-    r.idle(); assert.equal(first.line,'auto'); assert.equal(next.line,-1); assert.equal(next.lineAlign,'center');
+    r.idle(); assert.equal(first.line,'auto');
+    // Once the rail disappears the active cue uses the picture's 6.5% inset and the 12px margin.
+    assert.equal(next.line,87.5); assert.equal(next.lineAlign,'end'); assert.equal(next.snapToLines,false);
     r.api.reveal(host); assert.equal(next.snapToLines,false);
-    r.api.detach(host); assert.equal(next.line,-1); assert.equal(next.snapToLines,true); assert.equal(track.countListeners(),0);
+    r.api.detach(host); assert.equal(next.line,-1); assert.equal(next.lineAlign,'center'); assert.equal(next.snapToLines,true); assert.equal(track.countListeners(),0);
 });
 
 test('letterboxed cues use the native video viewport and update while chrome is already visible', () => {
@@ -247,7 +261,7 @@ test('letterboxed cues use the native video viewport and update while chrome is 
     track.activeCues = [cue]; track.emit('cuechange');
     assert.ok(Math.abs(cue.line - (700 - 12) / 1000 * 100) < .01);
     r.idle();
-    assert.ok(Math.abs(cue.line - (781.25 - 12) / 1000 * 100) < .01);
+    assert.ok(Math.abs(cue.line - (781.25 - 562.5 * .065 - 12) / 1000 * 100) < .01);
     r.api.detach(host); assert.equal(cue.line, 'auto'); assert.equal(cue.snapToLines, true);
 });
 

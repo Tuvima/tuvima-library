@@ -1,0 +1,3 @@
+.language-tools { display: grid; gap: .6rem; min-width: 0; width: 100%; }
+.language-tools p { overflow-wrap: anywhere; }
+.language-tools h3, .language-tools p { margin-block: .25rem; }

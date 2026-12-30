@@ -283,9 +283,15 @@ public partial class BookReader
         bool StillOpen() => !_disposed && !_disposing && generation == _previewGeneration && profile == PreferencesAccessor.ActiveProfileId;
     }
 
+    private Task ContinueFromLensAsync(ReadingSyncMatchDto match)
+    {
+        var preview = _selectionPreview?.Match == match ? _selectionPreview : _syncPreview;
+        return preview?.Match == match && preview.Audio != null ? ConfirmSwitchAsync(preview) : Task.CompletedTask;
+    }
+
     private Task ConfirmSwitchAsync() => ConfirmSwitchAsync(_syncPreview);
 
-    private async Task ConfirmSwitchAsync(Preview? preview)
+    private async Task ConfirmSwitchAsync(Preview? preview, bool readAlong = false)
     {
         if (_switching || _module is null || preview is null)
         {
@@ -315,8 +321,16 @@ public partial class BookReader
             {
                 _passageCfi = target;
                 _returnPage = preview.From.Cfi;
-                await SyncServices.GetRequiredService<PlaybackSessionController>().StartAudiobookAsync(
+                var player = SyncServices.GetRequiredService<PlaybackSessionController>();
+                await player.StartAudiobookAsync(
                     new(item, AudiobookStartKinds.Chapter, preview.Position, item.ChapterIndex, item.Title));
+                if (readAlong && preview.Profile is Guid owner && owner == PreferencesAccessor.ActiveProfileId && !_disposing && !_disposed)
+                {
+                    await ClosePanelAsync();
+                    _readAlong = new();
+                    _ = FollowNarrationAsync(player, owner, preview.Match, matches, _readAlong);
+                    return;
+                }
                 await ExitReader();
             }
             else
