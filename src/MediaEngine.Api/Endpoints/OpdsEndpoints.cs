@@ -3,7 +3,6 @@ using System.Xml;
 using System.Xml.Linq;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Reading;
 using MediaEngine.Application.Display;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
@@ -118,7 +117,7 @@ internal static class OpdsEndpoints
                 return ApiErrors.NotFound("Reader shelf unavailable.");
             }
 
-            shelf = await context.RequestServices.GetRequiredService<ReaderShelfService>().SelectedAsync(authority, ct);
+            shelf = await context.RequestServices.GetRequiredService<ReaderShelfAccess>().SelectedAsync(authority, ct);
             if (shelf is null)
             {
                 return ApiErrors.NotFound("Reader shelf unavailable.");
@@ -198,7 +197,7 @@ internal static class OpdsEndpoints
         if (reader && HttpMethods.IsGet(context.Request.Method) &&
             authority.DeviceId is { } device && authority.ActiveProfileId is { } profile)
         {
-            await context.RequestServices.GetRequiredService<ReaderShelfService>().MarkCatalogAsync(device, profile, ct);
+            await context.RequestServices.GetRequiredService<ReaderShelfAccess>().MarkCatalogAsync(device, profile, ct);
         }
         return Results.Text(feed.ToString(SaveOptions.DisableFormatting), FeedType, Encoding.UTF8);
     }

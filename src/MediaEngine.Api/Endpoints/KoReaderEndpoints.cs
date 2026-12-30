@@ -1,7 +1,6 @@
 using System.Text.Json;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Reading;
 using MediaEngine.Contracts.Progress;
 using MediaEngine.Domain.Authorization;
 
@@ -22,7 +21,7 @@ internal static class KoReaderEndpoints
         }).Produces<ReaderAuthorization>().RequireProfileOperation(ApplicationPermissionIds.ProgressRead);
 
         group.MapGet("/syncs/progress/{document}", (string document, HttpContext context, CancellationToken ct) =>
-            KoReaderService.SyncAsync(context, document, null, ct))
+            KoReaderHttpHandler.SyncAsync(context, document, null, ct))
             .Produces<ReaderPosition>().RequireProfileOperation(ApplicationPermissionIds.ProgressRead);
 
         group.MapPut("/syncs/progress", async (HttpContext context, CancellationToken ct) =>
@@ -39,7 +38,7 @@ internal static class KoReaderEndpoints
                 {
                     return ApiErrors.BadRequest("Invalid reader progress.");
                 }
-                return await KoReaderService.SyncAsync(context, push.Document, push, ct);
+                return await KoReaderHttpHandler.SyncAsync(context, push.Document, push, ct);
             }
             catch (JsonException)
             {

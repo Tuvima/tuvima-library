@@ -53,7 +53,7 @@ public static class TuvimaPlaybackServiceCollectionExtensions
         services.AddTuvimaReadingArea();
         services.AddSingleton<MediaEngine.Storage.ReaderDeliveryRepository>();
         services.AddSingleton<MediaEngine.Storage.ReaderShelfRepository>();
-        services.AddScoped<MediaEngine.Api.Services.Reading.ReaderShelfService>();
+        services.AddScoped<MediaEngine.Api.Security.ReaderShelfAccess>();
         services.AddScoped<MediaEngine.Api.Services.Reading.IReaderNextIssueService, MediaEngine.Api.Services.Reading.ReaderNextIssueService>();
         services.AddSingleton<BookmarkSetService>();
         services.AddSingleton<EditorBookmarkRepository>();

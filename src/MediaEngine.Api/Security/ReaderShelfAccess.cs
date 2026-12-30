@@ -1,4 +1,3 @@
-using MediaEngine.Api.Security;
 using MediaEngine.Application.Collections;
 using MediaEngine.Application.Display;
 using MediaEngine.Contracts.Authentication;
@@ -10,10 +9,10 @@ using MediaEngine.Storage;
 using MediaEngine.Storage.Display;
 using MediaEngine.Storage.Reading;
 
-namespace MediaEngine.Api.Services.Reading;
+namespace MediaEngine.Api.Security;
 
 /// <summary>Resolve every source against this request's viewer. A shelf is never a file grant.</summary>
-internal sealed class ReaderShelfService(ReaderShelfRepository repository, IViewerAccessService viewer,
+internal sealed class ReaderShelfAccess(ReaderShelfRepository repository, IViewerAccessService viewer,
     CatalogueResourceAuthorizationService authorization, IMediaAssetRepository assets, ICollectionRepository collections,
     IProfileRepository profiles, TimeProvider clock)
 {

@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Artwork;
 using MediaEngine.Domain.Contracts;
@@ -8,7 +7,7 @@ using MediaEngine.Storage;
 using MediaEngine.Storage.Display;
 using Microsoft.Net.Http.Headers;
 
-namespace MediaEngine.Api.Services.Reading;
+namespace MediaEngine.Api.Http;
 
 /// <summary>Called only after the acquisition route checks profile, application, visibility and Vault.</summary>
 internal static class ReaderCopyDelivery
@@ -93,7 +92,7 @@ internal static class ReaderCopyDelivery
         {
             return ApiErrors.Conflict("Refresh the catalog before downloading this publication.");
         }
-        var document = await KoReaderService.DocumentAsync(copy, ct);
+        var document = await KoReaderHttpHandler.DocumentAsync(copy, ct);
         var deliveredHash = Convert.ToHexStringLower(await SHA256.HashDataAsync(copy, ct));
         copy.Position = 0;
         var delivery = new ReaderDelivery(device, profile, document, row.AssetId, asset.ContentHash, deliveredHash)
@@ -108,6 +107,6 @@ internal static class ReaderCopyDelivery
         context.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
         context.Response.Headers[HeaderNames.ContentSecurityPolicy] = "default-src 'none'; sandbox";
         var result = Results.File(copy, "application/epub+zip", entityTag: tag, enableRangeProcessing: true);
-        return new KoReaderService.Acquisition(result, deliveries, delivery);
+        return new KoReaderHttpHandler.Acquisition(result, deliveries, delivery);
     }
 }

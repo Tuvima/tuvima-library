@@ -6,8 +6,8 @@ using System.Text.Json;
 using System.Xml.Linq;
 using Dapper;
 using MediaEngine.Api.DevSupport;
+using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Reading;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Ingestion;
@@ -64,7 +64,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
 
         async Task<string> CheckDeliveryAsync(byte[] bytes)
         {
-            var document = await KoReaderService.DocumentAsync(new MemoryStream(bytes), default);
+            var document = await KoReaderHttpHandler.DocumentAsync(new MemoryStream(bytes), default);
             for (var attempt = 0; attempt < 100 && deliveries.Find(reader.DeviceId, profile, document) is null; attempt++)
             {
                 await Task.Delay(20);
@@ -87,7 +87,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var first = await firstResponse.Content.ReadAsByteArrayAsync();
         Assert.Equal(first, await client.GetByteArrayAsync(route));
         var firstDocument = await CheckDeliveryAsync(first);
-        Assert.NotEqual(await KoReaderService.DocumentAsync(new MemoryStream(original), default), firstDocument);
+        Assert.NotEqual(await KoReaderHttpHandler.DocumentAsync(new MemoryStream(original), default), firstDocument);
         using var before = new ZipArchive(new MemoryStream(original), ZipArchiveMode.Read);
         using var after = new ZipArchive(new MemoryStream(first), ZipArchiveMode.Read);
         Assert.Equal("mimetype", after.Entries[0].FullName);

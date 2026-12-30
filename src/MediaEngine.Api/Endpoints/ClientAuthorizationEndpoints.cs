@@ -113,7 +113,7 @@ public static class ClientAuthorizationEndpoints
 
         pairing.MapGet("/reader/{deviceId:guid}/shelf", async (
             Guid deviceId, string? q, int? page, HttpContext http, [FromServices] IRequestAuthorityResolver authorities,
-            [FromServices] MediaEngine.Api.Services.Reading.ReaderShelfService shelves, CancellationToken ct) =>
+            [FromServices] MediaEngine.Api.Security.ReaderShelfAccess shelves, CancellationToken ct) =>
         {
             http.Response.Headers.CacheControl = "private, no-store";
             if (page is < 0 or > 100000 || q is { Length: > 120 } || q?.Any(char.IsControl) == true)
@@ -128,7 +128,7 @@ public static class ClientAuthorizationEndpoints
 
         pairing.MapPost("/reader/{deviceId:guid}/shelf", async (
             Guid deviceId, ReaderShelfChange change, HttpContext http, [FromServices] IRequestAuthorityResolver authorities,
-            [FromServices] MediaEngine.Api.Services.Reading.ReaderShelfService shelves, CancellationToken ct) =>
+            [FromServices] MediaEngine.Api.Security.ReaderShelfAccess shelves, CancellationToken ct) =>
         {
             http.Response.Headers.CacheControl = "private, no-store";
             return await shelves.ChangeAsync(await authorities.ResolveAsync(http, ct), deviceId, change, ct)

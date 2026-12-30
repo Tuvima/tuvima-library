@@ -5,8 +5,9 @@ using System.Text;
 using System.Text.Json;
 using Dapper;
 using MediaEngine.Api.DevSupport;
+using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
-using MediaEngine.Api.Services.Reading;
+using MediaEngine.Application.Reading;
 using MediaEngine.Contracts.Authentication;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Ingestion;
@@ -20,7 +21,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
     public async Task KoReader_UsesSparseBinarySamples()
     {
         using var file = new MemoryStream(Enumerable.Range(0, 7000).Select(n => (byte)(n % 251)).ToArray());
-        Assert.Equal("5b0d78ea442dac69d258c776cc8d0155", await KoReaderService.DocumentAsync(file, default));
+        Assert.Equal("5b0d78ea442dac69d258c776cc8d0155", await KoReaderHttpHandler.DocumentAsync(file, default));
     }
 
     [Fact]
@@ -87,7 +88,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             connection.Execute("UPDATE media_assets SET content_hash=@hash WHERE id=@asset", new { hash, asset });
         }
 
-        var document = await KoReaderService.DocumentAsync(new MemoryStream(bytes), default);
+        var document = await KoReaderHttpHandler.DocumentAsync(new MemoryStream(bytes), default);
         var get = progress + "/" + document;
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(get)).StatusCode);
         client.DefaultRequestHeaders.Authorization = Basic("tuvima", paired.Password);

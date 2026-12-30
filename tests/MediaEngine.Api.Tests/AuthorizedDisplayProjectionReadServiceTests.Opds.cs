@@ -294,10 +294,10 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
             MembershipScope = MediaEngine.Domain.Constants.SeriesMembershipScopeNames.Supplementary,
         };
         var tied = new ReaderNextIssueMember { WorkId = Guid.NewGuid(), WorkOrdinalSort = 3 };
-        Assert.Null(ReaderShelfService.NextOwned([first, next], _ => false));
-        Assert.Equal(next.WorkId, ReaderShelfService.NextOwned([next, first, extra], id => id == first.WorkId));
-        Assert.Null(ReaderShelfService.NextOwned([first, next, tied], id => id == first.WorkId));
-        Assert.Null(ReaderShelfService.NextOwned([first, next], _ => true));
+        Assert.Null(ReaderShelfAccess.NextOwned([first, next], _ => false));
+        Assert.Equal(next.WorkId, ReaderShelfAccess.NextOwned([next, first, extra], id => id == first.WorkId));
+        Assert.Null(ReaderShelfAccess.NextOwned([first, next, tied], id => id == first.WorkId));
+        Assert.Null(ReaderShelfAccess.NextOwned([first, next], _ => true));
     }
 
     [Fact]
@@ -544,7 +544,7 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         services.AddHttpClient();
         services.AddSingleton(new MediaEngine.Domain.Services.AssetPathService(Path.GetDirectoryName(_databasePath)!));
         services.AddSingleton<MediaEngine.Application.Artwork.ArtworkAssetService>();
-        services.AddScoped<ReaderShelfService>();
+        services.AddScoped<ReaderShelfAccess>();
         services.AddSingleton<IUserStateStore, UserStateRepository>();
         // Other /read handlers are mapped but must not be called.
         services.AddSingleton<IEpubContentService>(_ => throw new InvalidOperationException());

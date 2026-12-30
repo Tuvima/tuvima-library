@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Xml;
-using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Display;
 using MediaEngine.Application.Reading;
@@ -14,9 +13,9 @@ using MediaEngine.Ingestion;
 using MediaEngine.Storage;
 using UglyToad.PdfPig;
 
-namespace MediaEngine.Api.Services.Reading;
+namespace MediaEngine.Api.Http;
 
-internal static class KoReaderService
+internal static class KoReaderHttpHandler
 {
     // The protocol's sparse file checksum is only a per-pairing lookup hint.
     // Compare the ingestion fingerprint and a full SHA-256 before translating a point.

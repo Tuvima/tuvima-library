@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace MediaEngine.Api.Services.Reading;
+namespace MediaEngine.Application.Reading;
 
 /// <summary>
 /// Bidirectional mapping for text points in an unchanged, linear XHTML spine.

@@ -50,6 +50,7 @@ Scoped    MediaEngine.Api.Security.ManagedSessionService -> MediaEngine.Api.Secu
 Scoped    MediaEngine.Api.Security.ManagedTuvimaIdLinkService -> MediaEngine.Api.Security.ManagedTuvimaIdLinkService
 Scoped    MediaEngine.Api.Security.PhoneBackupChoiceService -> MediaEngine.Api.Security.PhoneBackupChoiceService
 Singleton MediaEngine.Api.Security.PlayerCatalogueScope -> MediaEngine.Api.Security.PlayerCatalogueScope
+Scoped    MediaEngine.Api.Security.ReaderShelfAccess -> MediaEngine.Api.Security.ReaderShelfAccess
 Transient MediaEngine.Api.Security.TuvimaAuthenticationHandler -> MediaEngine.Api.Security.TuvimaAuthenticationHandler
 Scoped    MediaEngine.Api.Security.TuvimaIdMemberRule -> MediaEngine.Api.Security.TuvimaIdMemberRule
 Singleton MediaEngine.Api.Security.VaultAccessResolver -> MediaEngine.Api.Security.VaultAccessResolver
@@ -86,7 +87,6 @@ Singleton MediaEngine.Api.Services.Plugins.PluginUniverseLoreService -> MediaEng
 Singleton MediaEngine.Api.Services.Plugins.Sources.LiveMetadataProviders -> MediaEngine.Api.Services.Plugins.Sources.LiveMetadataProviders
 Scoped    MediaEngine.Api.Services.ReadServices.CharacterCreditSpoilerFilter -> MediaEngine.Api.Services.ReadServices.CharacterCreditSpoilerFilter
 Scoped    MediaEngine.Api.Services.Reading.IReaderNextIssueService -> MediaEngine.Api.Services.Reading.ReaderNextIssueService
-Scoped    MediaEngine.Api.Services.Reading.ReaderShelfService -> MediaEngine.Api.Services.Reading.ReaderShelfService
 Scoped    MediaEngine.Api.Services.Security.RecentSignInGuard -> MediaEngine.Api.Services.Security.RecentSignInGuard
 Scoped    MediaEngine.Api.Services.Security.SecureAccountGate -> MediaEngine.Api.Services.Security.SecureAccountGate
 Scoped    MediaEngine.Api.Services.Settings.AuthSettingsService -> MediaEngine.Api.Services.Settings.AuthSettingsService
