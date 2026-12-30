@@ -73,6 +73,16 @@ test('reruns compare the same files, recording and field coverage irrespective o
   assert.match(regressions(before, after)[0], /non-replayed/);
 });
 
+test('a different title reaching Ready cannot mask a regression, and zero seconds is valid', () => {
+  const before = baseline();
+  const after = baseline();
+  before.timings.start_to_ready_seconds[cases[0].path] = 0;
+  after.timings.start_to_ready_seconds = { [cases[1].path]: 4 };
+  assert.deepEqual(regressions(before, after), ['clean/lost Ready']);
+  after.timings.start_to_ready_seconds[cases[0].path] = 0;
+  assert.deepEqual(regressions(before, after), []);
+});
+
 test('partial runs, missed responses, duplicate cases and unexpected paths fail closed', () => {
   const input = baseline();
   input.metadata.provider_answers_not_recorded.push('private-request');

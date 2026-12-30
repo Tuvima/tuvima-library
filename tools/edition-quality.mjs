@@ -104,6 +104,12 @@ export function regressions(before, after) {
   for (const sample of cases) {
     const left = controls.get(sample.path);
     const right = candidates.get(sample.path);
+    // A different item reaching Ready cannot compensate for a lost title.
+    const wasReady = before.timings.start_to_ready_seconds[sample.path];
+    const nowReady = after.timings.start_to_ready_seconds[sample.path];
+    if (Number.isFinite(wasReady) && (!Number.isFinite(nowReady) || nowReady < 0)) {
+      failures.push(sample.id + '/lost Ready');
+    }
     const prior = measure(sample, left).fields;
     const next = measure(sample, right).fields;
     for (const [key, value] of Object.entries(prior)) {
