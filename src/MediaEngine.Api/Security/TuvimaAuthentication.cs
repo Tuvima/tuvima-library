@@ -87,8 +87,7 @@ public sealed class TuvimaAuthenticationHandler(
         if (Context.GetEndpoint()?.Metadata.GetMetadata<ReaderPasswordEndpoint>() is null
             || !header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase)
             || header.Length > 128
-            || (!Request.IsHttps && (Context.Connection.RemoteIpAddress is not { } remote
-                || !System.Net.IPAddress.IsLoopback(remote))))
+            || !ReaderTransport.AcceptsCredentials(Context))
         {
             return false;
         }

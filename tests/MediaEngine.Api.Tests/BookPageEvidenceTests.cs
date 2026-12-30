@@ -93,7 +93,7 @@ public sealed class BookPageEvidenceTests : IDisposable
         await File.WriteAllBytesAsync(path, BaselineSampleGenerator.ScannedPdf());
         const string metadata = "<package><identifier scheme='isbn'>9780000000019</identifier></package>";
         await File.WriteAllTextAsync(Path.Combine(_root, "metadata.opf"), metadata);
-        var reader = new PdfProcessor();
+        var reader = new PdfProcessor(new PdfBookPageReader());
         Assert.Contains((await reader.ProcessAsync(path)).Claims, c => c.Key == "isbn");
         File.Copy(path, Path.Combine(_root, "second.pdf"));
         Assert.DoesNotContain((await reader.ProcessAsync(path)).Claims, c => c.Key == "isbn");

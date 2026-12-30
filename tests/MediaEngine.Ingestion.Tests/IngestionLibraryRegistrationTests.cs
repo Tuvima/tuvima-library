@@ -33,6 +33,7 @@ public sealed class IngestionLibraryRegistrationTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IVideoMetadataExtractor, StubVideoMetadataExtractor>();
+        services.AddSingleton<IPdfBookPageReader, EmptyPdfPages>();
 
         services.AddMediaEngineIngestion(
             new ConfigurationBuilder().Build(),

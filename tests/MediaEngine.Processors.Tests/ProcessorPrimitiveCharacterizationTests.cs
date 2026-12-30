@@ -24,7 +24,7 @@ public sealed class ProcessorPrimitiveCharacterizationTests
                 (new VideoProcessor(new StubVideoMetadataExtractor()), MediaType.Movies),
                 (new ComicProcessor(), MediaType.Comics),
                 (new EpubProcessor(), MediaType.Books),
-                (new PdfProcessor(), MediaType.Books),
+                (new PdfProcessor(new EmptyPdfPages()), MediaType.Books),
                 (new AzW3Processor(), MediaType.Books),
                 (new DiscImageProcessor(), MediaType.Movies),
             };
@@ -56,7 +56,7 @@ public sealed class ProcessorPrimitiveCharacterizationTests
 
         try
         {
-            var result = await new PdfProcessor().ProcessAsync(filePath);
+            var result = await new PdfProcessor(new EmptyPdfPages()).ProcessAsync(filePath);
 
             Assert.Collection(
                 result.Claims,

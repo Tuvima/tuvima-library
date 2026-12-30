@@ -9,7 +9,7 @@ namespace MediaEngine.Processors.Processors;
 /// <summary>
 /// Validate the PDF header, retain filename metadata and use available text-layer evidence.
 /// </summary>
-public sealed class PdfProcessor(IPdfBookPageReader? pages = null) : IMediaProcessor
+public sealed class PdfProcessor(IPdfBookPageReader pages) : IMediaProcessor
 {
     public MediaType SupportedType => MediaType.Books;
 
@@ -52,7 +52,7 @@ public sealed class PdfProcessor(IPdfBookPageReader? pages = null) : IMediaProce
         {
             BookCompanionMetadata.AddIdentifiers(companion, claims);
         }
-        if (pages?.Read(filePath, ct) is { } result)
+        if (pages.Read(filePath, ct) is { } result)
         {
             claims.Add(ProcessorClaimFactory.Create(MetadataFieldConstants.PageCount, result.PageCount.ToString(CultureInfo.InvariantCulture), 1.0));
             BookPageEvidence.Add(result.Pages, "pdf", claims);
