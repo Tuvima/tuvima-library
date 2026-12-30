@@ -55,6 +55,22 @@ internal static class OpdsEndpoints
         .RequireRateLimiting("reader_files");
     }
 
+    private static (Guid After, string Search)? ParseQuery(IQueryCollection query)
+    {
+        var after = Guid.Empty;
+        var search = query["q"].ToString().Trim();
+        if (query.Keys.Any(key => !key.Equals("q", StringComparison.OrdinalIgnoreCase)
+            && !key.Equals("after", StringComparison.OrdinalIgnoreCase))
+            || query["q"].Count > 1 || search.Length > 120 || search.Any(char.IsControl)
+            || (query.TryGetValue("after", out var cursor) && (cursor.Count != 1
+                || !Guid.TryParseExact(cursor[0], "D", out after) || after == Guid.Empty)))
+        {
+            return null;
+        }
+
+        return (after, search);
+    }
+
     private static async Task<IResult> BrowseAsync(
         HttpContext context,
         IRequestAuthorityResolver authorities,
@@ -67,17 +83,12 @@ internal static class OpdsEndpoints
         context.Response.Headers[HeaderNames.XContentTypeOptions] = "nosniff";
         context.Response.Headers[HeaderNames.ContentSecurityPolicy] = "default-src 'none'; sandbox";
 
-        var query = context.Request.Query;
-        var after = Guid.Empty;
-        var search = query["q"].ToString().Trim();
-        if (query.Keys.Any(key => !key.Equals("q", StringComparison.OrdinalIgnoreCase)
-            && !key.Equals("after", StringComparison.OrdinalIgnoreCase))
-            || query["q"].Count > 1 || search.Length > 120 || search.Any(char.IsControl)
-            || (query.TryGetValue("after", out var cursor) && (cursor.Count != 1
-                || !Guid.TryParseExact(cursor[0], "D", out after) || after == Guid.Empty)))
+        var authority = await authorities.ResolveAsync(context, ct);
+        if (ParseQuery(context.Request.Query) is not { } parsed)
         {
             return ApiErrors.BadRequest("Invalid catalogue search or cursor.");
         }
+        var (after, search) = parsed;
 
         // ASP.NET also matches /read/opds/. Resolve links against the /read/ directory in either case.
         var prefix = context.Request.Path.Value!.EndsWith('/') ? "../" : "";
@@ -92,7 +103,6 @@ internal static class OpdsEndpoints
             return cursor == Guid.Empty ? url : url + (search.Length > 0 ? "&" : "?") + $"after={cursor:D}";
         }
 
-        var authority = await authorities.ResolveAsync(context, ct);
         var reader = context.User.HasClaim(TuvimaClaimTypes.AuthenticationMethod, "opds");
         // One primary file per visible work. The shared list excludes the Vault even for unlocked sessions.
         // A cursor is just an ordering key, never a lookup of an asset supplied by the caller.
