@@ -23,6 +23,7 @@ public sealed class FictionalEntityWorker
     private readonly IWorkRepository _workRepo;
     private readonly ILogger<FictionalEntityWorker> _logger;
     private readonly IExternalLookupGuard? _lookupGuard;
+    private readonly IVaultLibraryRepository? _vault;
 
     public FictionalEntityWorker(
         INarrativeRootResolver narrativeRootResolver,
@@ -31,9 +32,11 @@ public sealed class FictionalEntityWorker
         ICanonicalValueArrayRepository canonicalArrayRepo,
         IWorkRepository workRepo,
         ILogger<FictionalEntityWorker> logger,
-        IExternalLookupGuard? lookupGuard = null)
+        IExternalLookupGuard? lookupGuard = null,
+        IVaultLibraryRepository? vault = null)
     {
         _lookupGuard = lookupGuard;
+        _vault = vault;
         _narrativeRootResolver = narrativeRootResolver;
         _fictionalEntityService = fictionalEntityService;
         _canonicalRepo = canonicalRepo;
@@ -59,6 +62,10 @@ public sealed class FictionalEntityWorker
         // claims, even when its shelf supplies the narrative root.
         var canonicalEntityId = lineage?.MediaType == MediaEngine.Domain.Enums.MediaType.TV
             ? lineage.TargetForParentScope : lineage?.WorkId ?? entityId;
+        if (_vault is not null && await _vault.IsInVaultAsync(canonicalEntityId, ct))
+        {
+            return;
+        }
         var canonicals = await _canonicalRepo.GetByEntityAsync(canonicalEntityId, ct);
         if (lineage is not null && canonicalEntityId != lineage.WorkId)
         {
@@ -78,16 +85,27 @@ public sealed class FictionalEntityWorker
             narrativeRoot = await _narrativeRootResolver.ResolveAsync(lineage.RootParentWorkId, ct);
         }
 
-        if (narrativeRoot is null)
-        {
-            _logger.LogDebug(
-                "No narrative root resolved for entity {Id} (QID={Qid})",
-                entityId, workQid);
-            return;
-        }
-
         // 2. Extract fictional entity references from canonicals
         var entityRefs = ExtractFictionalEntityReferences(canonicals, canonicalArrays);
+        if (narrativeRoot is null)
+        {
+            // A setting or character can belong directly to a standalone title.
+            // Never use the title, a character or a place as a substitute universe.
+            if (lineage is null || canonicalEntityId != lineage.WorkId
+                || lineage.MatchedTitleQid != workQid || !IsItem(workQid))
+            {
+                return;
+            }
+            var file = await _canonicalRepo.GetByEntityAsync(entityId, ct);
+            if (!file.Any(c => c.Key == "wikidata_qid" && c.Value == workQid && !c.IsConflicted && !c.NeedsReview)
+                || file.Concat(canonicals).Any(c => c.Key == "wikidata_qid_scope" &&
+                    !string.Equals(c.Value, "work", StringComparison.OrdinalIgnoreCase)
+                    || c.Key == "edition_qid" && c.Value == workQid))
+            {
+                return;
+            }
+            entityRefs = entityRefs.Where(r => IsItem(r.WikidataQid) && r.WikidataQid != workQid).ToArray();
+        }
         if (entityRefs.Count == 0)
         {
             _logger.LogDebug("No fictional entity references found for entity {Id}", entityId);
@@ -103,17 +121,22 @@ public sealed class FictionalEntityWorker
             "Fictional entity enrichment: {Count} entities for work '{Title}' (QID={Qid}) " +
             "in universe '{Universe}'",
             entityRefs.Count, workLabel ?? "(unknown)", workQid,
-            narrativeRoot.Label ?? "(unknown)");
+            narrativeRoot?.Label ?? "(title only)");
 
         await _fictionalEntityService.EnrichAsync(
             workQid, workLabel,
-            narrativeRoot.Qid, narrativeRoot.Label,
+            narrativeRoot?.Qid, narrativeRoot?.Label,
             entityRefs, ct);
     }
 
-    /// <summary>
-    /// Extracts typed fictional-entity QIDs from canonical values.
-    /// </summary>
+    private static bool IsItem(string id) =>
+        id.Length > 1 && id[0] == 'Q' && id[1] != '0' && id.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0;
+
+    public static bool HasTitleReferences(string workQid, IReadOnlyList<CanonicalValue> values,
+        IReadOnlyDictionary<string, IReadOnlyList<CanonicalArrayEntry>> arrays) =>
+        IsItem(workQid) && ExtractFictionalEntityReferences(values, arrays)
+            .Any(r => IsItem(r.WikidataQid) && r.WikidataQid != workQid);
+
     private static IReadOnlyList<FictionalEntityReference> ExtractFictionalEntityReferences(
         IReadOnlyList<CanonicalValue> canonicals,
         IReadOnlyDictionary<string, IReadOnlyList<CanonicalArrayEntry>> canonicalArrays)
@@ -144,7 +167,8 @@ public sealed class FictionalEntityWorker
         foreach (var (qidKey, (labelKey, entitySubType)) in entityKeys)
         {
             var qidValue = canonicals
-                .FirstOrDefault(c => string.Equals(c.Key, qidKey, StringComparison.OrdinalIgnoreCase))
+                .FirstOrDefault(c => !c.IsConflicted && !c.NeedsReview &&
+                    string.Equals(c.Key, qidKey, StringComparison.OrdinalIgnoreCase))
                 ?.Value;
 
             if (string.IsNullOrWhiteSpace(qidValue))

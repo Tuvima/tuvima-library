@@ -85,6 +85,12 @@ internal sealed partial class PrivateWorldService
             _ => false
         })).Select(x => new LensMark("World", x.Name, null));
         var memory = request.Recall ? Memory(store, file, request, level, result.Links, ct) : null;
+        // These facts have no passage or timestamp. They cannot establish an encounter,
+        // appear in recap evidence or authorize a reveal in a protected profile.
+        if (level == SpoilerLevel.Everything)
+        {
+            result = result with { Links = [.. result.Links, .. TitleLinks(file, store.TitleReferences(file))] };
+        }
         var returning = recapAfterDays > 0 && store.Returning(file, request.Profile, recapAfterDays);
         return store.Unchanged ? result with
         {
@@ -95,6 +101,28 @@ internal sealed partial class PrivateWorldService
             Media = file.Media,
             Marks = marks.Select(x => new LensMark(x.Category, x.Label, x.Personal)).Concat(events).ToArray()
         } : null;
+    }
+
+    private static IEnumerable<WorldLink> TitleLinks(WorldFile file, IReadOnlyList<TitleReference> references)
+    {
+        foreach (var item in references.DistinctBy(x => (x.Field, x.Item)))
+        {
+            if (MediaEngine.Domain.Entities.FictionalEntity.ReadableLabel(item.Label) is not { } name)
+            {
+                continue;
+            }
+            var (relation, label, inverse, type) = item.Field switch
+            {
+                "characters" => ("Character", "Character", "Character in", "individual"),
+                "narrative_location" => ("Setting", "Set in", "Setting of", "place"),
+                _ => ("Subject", "Subject", "Subject of", "topic"),
+            };
+            var id = MediaEngine.Domain.Services.Hashing.DeterministicGuid($"lens-title:{file.Work:N}:{item.Field}:{item.Item}");
+            var entry = MediaEngine.Domain.Services.Hashing.DeterministicGuid($"lens-item:{file.Work:N}:{item.Item}");
+            var source = $"Library metadata · Wikidata {item.Item}";
+            yield return new(id, file.Work, file.Label, label, entry, name, "work", source, "", Relation: relation);
+            yield return new(id, entry, name, inverse, file.Work, file.Label, type, source, "", false, relation);
+        }
     }
 
     internal async Task<bool> CopyAsync(Guid asset, LensCopy copy, Func<Task<bool>> access, CancellationToken ct)

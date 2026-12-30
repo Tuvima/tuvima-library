@@ -312,6 +312,12 @@ public sealed partial class ReconciliationAdapter
                     if (!string.IsNullOrWhiteSpace(filename))
                     {
                         var commonsUrl = $"https://commons.wikimedia.org/wiki/Special:FilePath/{Uri.EscapeDataString(filename)}";
+                        // Story settings can have very large originals such as satellite imagery.
+                        // Ask Commons for display artwork and keep the normal response size limit.
+                        if (!imageIsHeadshot)
+                        {
+                            commonsUrl += "?width=960";
+                        }
                         yield return new ProviderClaim(
                             imageIsHeadshot ? "headshot_url" : "image_url",
                             commonsUrl,

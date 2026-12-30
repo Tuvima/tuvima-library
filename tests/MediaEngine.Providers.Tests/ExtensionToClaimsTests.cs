@@ -263,6 +263,23 @@ public sealed class ExtensionToClaimsTests
         Assert.NotNull(headshotClaim);
         Assert.Contains("commons.wikimedia.org", headshotClaim.Value);
         Assert.Contains("Frank_Herbert.jpg", headshotClaim.Value);
+        Assert.DoesNotContain("?width=", headshotClaim.Value);
+    }
+
+    [Fact]
+    public void StoryArtworkRequestsADisplayImageFromCommons()
+    {
+        var properties = new Dictionary<string, IReadOnlyList<WikidataClaim>>
+        {
+            ["P18"] = [StringClaim("P18", "Bay #2.jpg")],
+        };
+        var method = typeof(ReconciliationAdapter).GetMethod("ExtensionToClaimsCore",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        var claims = (IEnumerable<ProviderClaim>)method.Invoke(null,
+            ["Q100", properties, new Dictionary<string, string> { ["P18"] = "image_url" },
+                false, 0, "en", false, false])!;
+        var image = Assert.Single(claims, x => x.Key == "image_url");
+        Assert.Equal("https://commons.wikimedia.org/wiki/Special:FilePath/Bay%20%232.jpg?width=960", image.Value);
     }
 
     // ── P179 award list filtering ────────────────────────────────────────
