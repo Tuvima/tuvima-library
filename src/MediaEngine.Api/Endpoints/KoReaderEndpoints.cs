@@ -27,13 +27,13 @@ internal static class KoReaderEndpoints
 
         group.MapPut("/syncs/progress", async (HttpContext context, CancellationToken ct) =>
         {
-            if (context.Request.ContentLength is null or <= 0 or > 16384)
+            if (context.Request.ContentLength is null or <= 0 or > 16384 || !context.Request.HasJsonContentType())
             {
                 return ApiErrors.BadRequest("Invalid reader progress.");
             }
             try
             {
-                var push = await JsonSerializer.DeserializeAsync<ReaderPush>(context.Request.Body, cancellationToken: ct);
+                var push = await context.Request.ReadFromJsonAsync<ReaderPush>(cancellationToken: ct);
                 if (push?.Document is null || push.Progress is not { Length: > 0 and <= 2048 } ||
                     push.Percentage is not (>= 0 and <= 1))
                 {
