@@ -40,7 +40,6 @@ public sealed partial class SuccessResponseGuardrailTests
         "GetAssetSubtitles",
         "GetAssetEmbeddedSubtitles",
         "GetAssetTextTrack",
-        "GetBookFile",
         "GetComicPage",
         "GetCollectionArtwork",
         "GetEntityCover",

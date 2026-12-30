@@ -1,6 +1,7 @@
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Display;
 using MediaEngine.Domain.Authorization;
@@ -40,7 +41,7 @@ internal static class OpdsEndpoints
             if (row is null || !DisplayMediaRules.IsReadKind(row.MediaType)
                 || await authorization.IsVaultItemAsync(row.WorkId, ct))
             {
-                return Results.NotFound();
+                return ApiErrors.NotFound("Catalogue unavailable.");
             }
 
             return await ReadEndpoints.ServeFileAsync(assetId, context, assets, ct);
@@ -75,7 +76,7 @@ internal static class OpdsEndpoints
             || (query.TryGetValue("after", out var cursor) && (cursor.Count != 1
                 || !Guid.TryParseExact(cursor[0], "D", out after) || after == Guid.Empty)))
         {
-            return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid catalogue search or cursor.");
+            return ApiErrors.BadRequest("Invalid catalogue search or cursor.");
         }
 
         // ASP.NET also matches /read/opds/. Resolve links against the /read/ directory in either case.

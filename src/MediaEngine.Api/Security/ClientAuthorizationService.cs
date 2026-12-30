@@ -624,7 +624,7 @@ public sealed class ClientAuthorizationService(
             ProfileId = profileId,
             TokenFamilyId = familyId,
             Kind = kind,
-            TokenHash = Hash(reader ? ReaderPrefix + plaintext : plaintext),
+            TokenHash = reader ? Hash(ReaderPrefix + plaintext) : Hash(plaintext),
             Scopes = scopes,
             AccountAuthorizationVersion = accountVersion,
             GrantAuthorizationVersion = profileVersion, // the profile's version (the column keeps its earlier name)
