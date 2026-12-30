@@ -110,7 +110,8 @@ internal sealed class ProviderArtworkRefreshService(
             var refreshedArtwork = await artworkScopeService.BuildScopedArtworkEnvelopeAsync(scope, ct);
             var coverCount = refreshedArtwork.Slots
                 .FirstOrDefault(slot => string.Equals(slot.AssetType, "CoverArt", StringComparison.OrdinalIgnoreCase))
-                ?.Variants.Count ?? 0;
+                // The editor also lists the canonical URL when no image was stored.
+                ?.Variants.Count(variant => variant.Id != Guid.Empty) ?? 0;
             return ArtworkScopeService.CreateProviderArtworkRefreshEnvelope(
                 status: available && coverCount > 0 ? "Completed" : "NoImages",
                 skippedReason: available && coverCount > 0 ? null : "no_cover_available",
