@@ -473,6 +473,7 @@ public sealed class PriorityCascadeRestrictionTests
     [Theory]
     [InlineData("The town debates whether to buy now or wait.")]
     [InlineData("Praise for a young detective draws the attention of a thief.")]
+    [InlineData("Praise for a young detective draws the attention of a thief")]
     [InlineData("A #1 bestseller disappears from the library.")]
     public async Task NarrativeTextSurvivesPromotionalTerms(string text)
     {

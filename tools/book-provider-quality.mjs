@@ -75,7 +75,7 @@ export function reviewChanges(before, after) {
       const field = key => asset.scalars[key] ?? work.scalars[key];
       const art = row.artwork['asset/Primary'] ?? row.artwork['work/Primary'];
       return {
-        cover: [art?.content_hash, art?.width, art?.height, field('cover')?.provider],
+        cover: [art?.content_hash, art?.width, art?.height, art?.provider, field('cover')?.provider],
         genre: asset.arrays.genre ?? work.arrays.genre ?? field('genre'),
         length: [field('duration'), field('page_count')],
         synopsis: field('description') ?? field('short_description'),

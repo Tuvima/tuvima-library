@@ -48,6 +48,14 @@ test('replacement art, lost terms and different lengths trigger review even at u
   assert.deepEqual(reviewChanges(before, after), ['clean/cover', 'clean/genre', 'clean/length']);
 });
 
+test('a changed source for identical stored artwork still requires review', () => {
+  const before = sample();
+  before.items[0].artwork['asset/Primary'] = { content_hash: 'same', provider: 'first' };
+  const after = structuredClone(before);
+  after.items[0].artwork['asset/Primary'].provider = 'second';
+  assert.deepEqual(reviewChanges(before, after), ['clean/cover']);
+});
+
 test('an unavailable source leaves missing values visible and cannot pass an incomplete comparison', () => {
   const baseline = sample();
   baseline.metadata.provider_answers_not_recorded.push('private');

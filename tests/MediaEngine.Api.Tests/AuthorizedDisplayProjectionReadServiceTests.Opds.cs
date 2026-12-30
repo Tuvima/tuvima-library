@@ -204,6 +204,10 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         client.DefaultRequestHeaders.Authorization = Basic("tuvima", second.Password);
         Assert.Equal(HttpStatusCode.PartialContent, (await client.GetAsync(file)).StatusCode);
         await HideLibraryFromAsync(account, library);
+        // A household permission change invalidates existing device grants first.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(file)).StatusCode);
+        var renewed = Assert.IsType<ReaderPairingResponse>(await devices.PairReaderAsync("Renewed", account, profile, default));
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", renewed.Password);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(file)).StatusCode);
     }
 
