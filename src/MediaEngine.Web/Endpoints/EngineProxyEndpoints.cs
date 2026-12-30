@@ -15,14 +15,20 @@ public static class EngineProxyEndpoints
             Guid assetId, string format, HttpContext ctx, IHttpClientFactory factory, CancellationToken ct) =>
         {
             ctx.Response.Headers.CacheControl = "private, no-store";
-            if (format is not ("epub" or "pdf")) return Results.NotFound();
+            if (format is not ("epub" or "pdf"))
+            {
+                return Results.NotFound();
+            }
             // The Engine checks the viewer and the actual extension again. Never accept an OPDS URL
             // or credentials from the browser, or render a publication in the Dashboard's origin.
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"/read/{assetId:D}/file.{format}");
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{EngineBookProxyPath.ToEnginePath(assetId)}.{format}");
             using var response = await factory.CreateClient("EngineApi").SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             var type = format == "epub" ? "application/epub+zip" : "application/pdf";
             if (response.StatusCode != System.Net.HttpStatusCode.OK || response.Content.Headers.ContentType?.MediaType != type)
+            {
                 return Results.NotFound();
+            }
+
             ctx.Response.Headers.ContentDisposition = "attachment";
             ctx.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
             ctx.Response.Headers.XContentTypeOptions = "nosniff";

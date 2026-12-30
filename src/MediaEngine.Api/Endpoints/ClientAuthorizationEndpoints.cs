@@ -118,7 +118,10 @@ public static class ClientAuthorizationEndpoints
         {
             http.Response.Headers.CacheControl = "private, no-store";
             if (page is < 0 or > 100000 || q is { Length: > 120 } || q?.Any(char.IsControl) == true)
+            {
                 return ApiErrors.BadRequest("Invalid reader shelf search.");
+            }
+
             var shelf = await shelves.ReviewAsync(await authorities.ResolveAsync(http, ct), deviceId, q?.Trim() ?? "", page ?? 0, ct);
             return shelf is null ? ApiErrors.NotFound("Reader shelf unavailable.") : Results.Ok(shelf);
         }).WithName("GetReaderShelf").Produces<ReaderShelf>()

@@ -90,7 +90,10 @@ public sealed class ReaderDeliveryRepository(IDatabaseConnection database)
                 WHERE device_id=@DeviceId AND profile_id=@ProfileId AND document=@Document
                 """, new
             {
-                delivery.DeviceId, delivery.ProfileId, delivery.Document, point,
+                delivery.DeviceId,
+                delivery.ProfileId,
+                delivery.Document,
+                point,
                 pending = result.Pending ? receiptId : (Guid?)null,
                 revision = result.Pending ? prior.Revision : result.Current?.Revision ?? prior.Revision,
             }, tx);

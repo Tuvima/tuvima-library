@@ -25,7 +25,11 @@ internal sealed class ReaderShelfService(ReaderShelfRepository repository, IView
     public async Task<ReaderShelf?> ReviewAsync(RequestAuthority authority, Guid device, string search,
         int page, CancellationToken ct)
     {
-        if (await ResolveAsync(authority, device, ct) is not { } shelf) return null;
+        if (await ResolveAsync(authority, device, ct) is not { } shelf)
+        {
+            return null;
+        }
+
         var prefs = shelf.Preferences;
         const int size = 20;
         var rows = shelf.Books.Where(row => search.Length == 0 ||
@@ -43,25 +47,42 @@ internal sealed class ReaderShelfService(ReaderShelfRepository repository, IView
     public async Task<bool> ChangeAsync(RequestAuthority authority, Guid device, ReaderShelfChange change, CancellationToken ct)
     {
         if (await ResolveAsync(authority, device, ct) is not { } shelf ||
-            change is { AssetId: not null, CollectionId: not null }) return false;
+            change is { AssetId: not null, CollectionId: not null })
+        {
+            return false;
+        }
+
         string? hash = null;
         if (change.AssetId is { } asset)
         {
             if (!shelf.Books.Any(b => b.AssetId == asset) || await assets.FindByIdAsync(asset, ct) is not { } file)
+            {
                 return false;
+            }
+
             hash = file.ContentHash;
         }
         if (change.CollectionId is { } collection && !shelf.Collections.Any(c => c.Id == collection))
+        {
             return false;
+        }
+
         return await repository.SetAsync(shelf.Owner, change, hash, clock.GetUtcNow(), ct);
     }
 
     private async Task<Shelf?> ResolveAsync(RequestAuthority authority, Guid device, CancellationToken ct)
     {
-        if (authority.AccountId is not { } account || authority.ActiveProfileId is not { } profile) return null;
+        if (authority.AccountId is not { } account || authority.ActiveProfileId is not { } profile)
+        {
+            return null;
+        }
+
         var owner = new ReaderShelfOwner(device, account, profile);
         var prefs = repository.Read(owner, clock.GetUtcNow());
-        if (prefs is null || await profiles.GetByIdAsync(profile, ct) is not { } current) return null;
+        if (prefs is null || await profiles.GetByIdAsync(profile, ct) is not { } current)
+        {
+            return null;
+        }
 
         var books = new Dictionary<Guid, DisplayWorkRow>();
         var visible = (await viewer.GetVisibleWorksAsync(ct)).Where(row => DisplayMediaRules.IsReadKind(row.MediaType));
@@ -74,7 +95,11 @@ internal sealed class ReaderShelfService(ReaderShelfRepository repository, IView
                 if (!paths.TryGetValue(row.AssetId, out var path) || !Path.IsPathFullyQualified(path) ||
                     !MediaEngine.Api.Endpoints.ReadEndpoints.TryGetReadableContentType(path, out _) || !File.Exists(path) ||
                     await authorization.EvaluateAssetAsync(authority, row.AssetId, ApplicationPermissionIds.LibraryRead, ct)
-                        != CatalogueResourceAccess.Allowed || await authorization.IsVaultItemAsync(row.WorkId, ct)) continue;
+                        != CatalogueResourceAccess.Allowed || await authorization.IsVaultItemAsync(row.WorkId, ct))
+                {
+                    continue;
+                }
+
                 books.TryAdd(row.WorkId, row);
             }
         }
@@ -87,10 +112,17 @@ internal sealed class ReaderShelfService(ReaderShelfRepository repository, IView
         foreach (var (id, members) in repository.Memberships(curated.Keys, ct))
         {
             var files = members.Where(books.ContainsKey).Select(work => books[work].AssetId).ToArray();
-            if (files.Length == 0 || string.IsNullOrWhiteSpace(curated[id].DisplayName)) continue;
+            if (files.Length == 0 || string.IsNullOrWhiteSpace(curated[id].DisplayName))
+            {
+                continue;
+            }
+
             var selected = prefs.Collections.Contains(id);
             options.Add(new ReaderShelfCollection(id, curated[id].DisplayName!, selected));
-            if (selected) ready.UnionWith(files);
+            if (selected)
+            {
+                ready.UnionWith(files);
+            }
         }
 
         if (prefs.Next)
@@ -103,7 +135,10 @@ internal sealed class ReaderShelfService(ReaderShelfRepository repository, IView
                 foreach (var lane in members.GroupBy(m => books[m.WorkId].MediaType))
                 {
                     var next = NextOwned(lane, id => finished.Contains(books[id].AssetId));
-                    if (next.HasValue) ready.Add(books[next.Value].AssetId);
+                    if (next.HasValue)
+                    {
+                        ready.Add(books[next.Value].AssetId);
+                    }
                 }
             }
         }
@@ -121,9 +156,17 @@ internal sealed class ReaderShelfService(ReaderShelfRepository repository, IView
             .Where(row => SeriesOrdering.SectionOf(row.Order) == SeriesSection.NumberedRun)
             .Select(row => (row.WorkId, Number: SeriesOrdering.SortValue(row.Order)!.Value))
             .Distinct().OrderBy(row => row.Number).ToArray();
-        if (numbered.GroupBy(row => row.WorkId).Any(group => group.Count() != 1)) return null;
+        if (numbered.GroupBy(row => row.WorkId).Any(group => group.Count() != 1))
+        {
+            return null;
+        }
+
         var last = Array.FindLastIndex(numbered, row => finished(row.WorkId));
-        if (last < 0 || last + 1 == numbered.Length) return null;
+        if (last < 0 || last + 1 == numbered.Length)
+        {
+            return null;
+        }
+
         var next = numbered[last + 1];
         return numbered.Count(row => row.Number == next.Number) == 1 &&
                numbered.Count(row => row.Number == numbered[last].Number) == 1 ? next.WorkId : null;

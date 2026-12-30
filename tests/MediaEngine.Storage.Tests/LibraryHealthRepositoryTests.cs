@@ -38,8 +38,19 @@ public sealed class LibraryHealthRepositoryTests : IDisposable
             VALUES(@old,@asset,@provider,'description','Retired detail',0);
             INSERT INTO metadata_claims(id,entity_id,provider_id,claim_key,claim_value)
             VALUES(@identity,@asset,@provider,'wikidata_qid','Q100');
-            """, new { asset, media, display, work = Guid.NewGuid(), edition = Guid.NewGuid(), path = asset.ToString("N"),
-                claim = Guid.NewGuid(), old = Guid.NewGuid(), identity = Guid.NewGuid(), provider = _provider });
+            """, new
+        {
+            asset,
+            media,
+            display,
+            work = Guid.NewGuid(),
+            edition = Guid.NewGuid(),
+            path = asset.ToString("N"),
+            claim = Guid.NewGuid(),
+            old = Guid.NewGuid(),
+            identity = Guid.NewGuid(),
+            provider = _provider
+        });
         if (current is not null)
         {
             conn.Execute("""

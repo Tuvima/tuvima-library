@@ -289,7 +289,8 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var next = new ReaderNextIssueMember { WorkId = Guid.NewGuid(), WorkOrdinalSort = 3 };
         var extra = new ReaderNextIssueMember
         {
-            WorkId = Guid.NewGuid(), WorkOrdinalSort = 2,
+            WorkId = Guid.NewGuid(),
+            WorkOrdinalSort = 2,
             MembershipScope = MediaEngine.Domain.Constants.SeriesMembershipScopeNames.Supplementary,
         };
         var tied = new ReaderNextIssueMember { WorkId = Guid.NewGuid(), WorkOrdinalSort = 3 };

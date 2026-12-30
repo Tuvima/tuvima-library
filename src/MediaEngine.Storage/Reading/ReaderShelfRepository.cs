@@ -31,9 +31,17 @@ public sealed class ReaderShelfRepository(IDatabaseConnection database)
     {
         using var conn = database.CreateConnection();
         var live = Live(conn, null, owner, now);
-        if (live is not { } d) return null;
+        if (live is not { } d)
+        {
+            return null;
+        }
+
         var scopes = d.Scopes.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (!scopes.Contains(ClientApiScopes.LibraryRead)) return null;
+        if (!scopes.Contains(ClientApiScopes.LibraryRead))
+        {
+            return null;
+        }
+
         var assets = conn.Query<Guid>("""
             SELECT s.asset_id FROM reader_shelf_assets s
             JOIN media_assets a ON a.id=s.asset_id AND a.content_hash=s.content_hash
@@ -53,7 +61,11 @@ public sealed class ReaderShelfRepository(IDatabaseConnection database)
     public Task<bool> SetAsync(ReaderShelfOwner owner, ReaderShelfChange change, string? hash,
         DateTimeOffset now, CancellationToken ct) => database.ExecuteWriteAsync((conn, tx, _) =>
     {
-        if (Live(conn, tx, owner, now) is null || change is { AssetId: not null, CollectionId: not null }) return false;
+        if (Live(conn, tx, owner, now) is null || change is { AssetId: not null, CollectionId: not null })
+        {
+            return false;
+        }
+
         var values = new { owner.Device, owner.Profile, change.AssetId, change.CollectionId, change.Selected, hash };
         if (change.AssetId is not null)
         {

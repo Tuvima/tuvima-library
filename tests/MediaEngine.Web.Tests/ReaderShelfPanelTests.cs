@@ -14,8 +14,14 @@ public sealed class ReaderShelfPanelTests : AsyncBunitContext
     [Fact]
     public async Task SelectionIsScopedToOneReaderAndLeavesTheScreenOnProfileChange()
     {
-        var reader = new ManagedClientDeviceDto { Id = Guid.NewGuid(), DeviceName = "Desk",
-            AccountId = Guid.NewGuid(), ProfileId = Guid.NewGuid(), ClientName = "OPDS" };
+        var reader = new ManagedClientDeviceDto
+        {
+            Id = Guid.NewGuid(),
+            DeviceName = "Desk",
+            AccountId = Guid.NewGuid(),
+            ProfileId = Guid.NewGuid(),
+            ClientName = "OPDS"
+        };
         var session = new DashboardSessionAccessor();
         session.Set("first", reader.AccountId, reader.ProfileId, Guid.NewGuid(), null);
         var client = new ShelfClient(reader.Id);

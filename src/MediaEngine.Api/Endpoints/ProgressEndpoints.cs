@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Security.Claims;
-using MediaEngine.Domain.Services;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Application.Details;
@@ -15,6 +14,7 @@ using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Entities;
 using MediaEngine.Domain.Models;
+using MediaEngine.Domain.Services;
 using MediaEngine.Storage;
 
 namespace MediaEngine.Api.Endpoints;
@@ -225,15 +225,28 @@ public static class ProgressEndpoints
         var assertion = false;
         foreach (var ch in cfi.AsSpan(8, cfi.Length - 9))
         {
-            if (ch == '^') return null;
+            if (ch == '^')
+            {
+                return null;
+            }
+
             if (assertion)
             {
                 assertion = ch != ']';
                 continue;
             }
-            if (ch == '[') assertion = true;
-            else if (char.IsAsciiDigit(ch) || ch is '/' or ':' or ',' or '!' or '.') path.Append(ch);
-            else return null;
+            if (ch == '[')
+            {
+                assertion = true;
+            }
+            else if (char.IsAsciiDigit(ch) || ch is '/' or ':' or ',' or '!' or '.')
+            {
+                path.Append(ch);
+            }
+            else
+            {
+                return null;
+            }
         }
         return assertion ? null : path.ToString();
     }

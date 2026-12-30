@@ -276,8 +276,11 @@ public sealed class LibraryActivityMatchesMockupTests : AsyncBunitContext
         // A picture that will not load is replaced by the same stand-in, never the browser's broken-image mark.
         cut.Find(".lact-box__covers img").TriggerEvent("onerror", new Microsoft.AspNetCore.Components.Web.ErrorEventArgs());
 
-        Assert.Equal(2, cut.FindAll(".lact-box__covers [data-testid='lact-picture-empty']").Count);
-        Assert.Empty(cut.FindAll(".lact-box__covers img"));
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(2, cut.FindAll(".lact-box__covers [data-testid='lact-picture-empty']").Count);
+            Assert.Empty(cut.FindAll(".lact-box__covers img"));
+        });
     }
 
     [Fact]

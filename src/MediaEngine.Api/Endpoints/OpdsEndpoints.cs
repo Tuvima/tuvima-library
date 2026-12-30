@@ -4,11 +4,11 @@ using System.Xml.Linq;
 using MediaEngine.Api.Http;
 using MediaEngine.Api.Security;
 using MediaEngine.Api.Services.Reading;
-using MediaEngine.Storage.Reading;
 using MediaEngine.Application.Display;
 using MediaEngine.Domain.Authorization;
 using MediaEngine.Domain.Contracts;
 using MediaEngine.Domain.Services;
+using MediaEngine.Storage.Reading;
 using Microsoft.Net.Http.Headers;
 
 namespace MediaEngine.Api.Endpoints;
@@ -114,9 +114,16 @@ internal static class OpdsEndpoints
         HashSet<Guid>? shelf = null;
         if (selected)
         {
-            if (!reader) return ApiErrors.NotFound("Reader shelf unavailable.");
+            if (!reader)
+            {
+                return ApiErrors.NotFound("Reader shelf unavailable.");
+            }
+
             shelf = await context.RequestServices.GetRequiredService<ReaderShelfService>().SelectedAsync(authority, ct);
-            if (shelf is null) return ApiErrors.NotFound("Reader shelf unavailable.");
+            if (shelf is null)
+            {
+                return ApiErrors.NotFound("Reader shelf unavailable.");
+            }
         }
         // One primary file per visible work. The shared list excludes the Vault even for unlocked sessions.
         // A cursor is just an ordering key, never a lookup of an asset supplied by the caller.

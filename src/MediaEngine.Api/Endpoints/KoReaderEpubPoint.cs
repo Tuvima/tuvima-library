@@ -173,7 +173,9 @@ internal sealed record KoReaderEpubPoint(string XPointer, string Cfi)
         using var stream = entry.Open();
         using var reader = XmlReader.Create(stream, new XmlReaderSettings
         {
-            DtdProcessing = DtdProcessing.Ignore, XmlResolver = null, MaxCharactersInDocument = 4 * 1024 * 1024,
+            DtdProcessing = DtdProcessing.Ignore,
+            XmlResolver = null,
+            MaxCharactersInDocument = 4 * 1024 * 1024,
         });
         return XElement.Load(reader, LoadOptions.PreserveWhitespace);
     }

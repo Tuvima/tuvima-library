@@ -179,7 +179,9 @@ public sealed partial class EpubMetadataTagger
         using var stream = entry.Open();
         using var reader = XmlReader.Create(stream, new XmlReaderSettings
         {
-            DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 2 * 1024 * 1024,
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            MaxCharactersInDocument = 2 * 1024 * 1024,
         });
         return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
     }

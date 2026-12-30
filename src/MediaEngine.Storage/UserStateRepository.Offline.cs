@@ -71,7 +71,13 @@ public sealed partial class UserStateRepository
             VALUES(@id, @profileId, @assetId, @deviceId, @fingerprint, @payload, @applied, @ticks)
             """, new
         {
-            id = receiptId ?? Guid.NewGuid(), profileId, assetId, deviceId, fingerprint, applied, ticks,
+            id = receiptId ?? Guid.NewGuid(),
+            profileId,
+            assetId,
+            deviceId,
+            fingerprint,
+            applied,
+            ticks,
             payload = pending ? JsonSerializer.Serialize(candidate) : null,
         }, tx);
         return new ProgressReplay(current, pending);

@@ -95,7 +95,8 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var (player, profile, states) = BuildHeartbeatPlayer(account);
         await SeedProgressAsync(states, profile, asset, 70, DateTimeOffset.UtcNow.AddHours(-2));
         var beat = OfflineBeat(profile, asset, true, DateTimeOffset.UtcNow.AddMinutes(-5))
-            with { ExpectedRevision = 1, AudiobookStartKind = kind };
+            with
+        { ExpectedRevision = 1, AudiobookStartKind = kind };
         Assert.Equal(pending, (await player.HeartbeatAsync(beat)).ProgressConflictPending);
         Assert.Equal(pending ? 70 : 10, (await states.GetAsync(profile, asset))!.ProgressPct);
         Assert.Equal(pending, (await states.GetPendingAsync(profile)).Any());

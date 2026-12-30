@@ -24,6 +24,7 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
     // Each candidate stays on its original record. Check the entire work even for a single file
     // so a second, private edition cannot be exposed through the work title or a shared decision.
     private const string Targets = """
+        -- readiness: administrators repair missing or conflicting data before a work is ready
         WITH targets AS (
             SELECT a.id entity, e.work_id work, e.format_label edition, a.content_hash version
             FROM media_assets a JOIN editions e ON e.id=a.edition_id WHERE a.is_orphaned=0
@@ -69,8 +70,13 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
                   AND {{VaultSql.NotVaultEntity("t.work")}}
                 ORDER BY c.entity_id, c.claim_key
                 LIMIT @limit OFFSET @offset
-                """, new { manual = WellKnownProviders.UserManual, fields = Fields,
-                    limit = PageSize + 1, offset = PageSize * (long)page }, tx).AsList();
+                """, new
+            {
+                manual = WellKnownProviders.UserManual,
+                fields = Fields,
+                limit = PageSize + 1,
+                offset = PageSize * (long)page
+            }, tx).AsList();
             var fields = new List<HealthField>();
             foreach (var row in rows.Take(PageSize))
             {
@@ -105,6 +111,7 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
             throw new HealthConflictException();
         }
         var target = conn.QuerySingleOrDefault<Target>(Targets + $$"""
+            -- readiness: administrator repair preview of those same targets, including incomplete works
             SELECT t.entity EntityId, w.id WorkId, w.media_type MediaType, t.edition Edition, t.version Version,
                 coalesce(title.value,workTitle.value) Title, w.display_overrides_json Overrides
             FROM targets t JOIN works w ON w.id=t.work
@@ -145,7 +152,15 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
         // participate in its revision, never the transient name of the containing record.
         var revision = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            entityId, target.WorkId, target.Version, target.Edition, key, winner, claims, display, hasOverride,
+            entityId,
+            target.WorkId,
+            target.Version,
+            target.Edition,
+            key,
+            winner,
+            claims,
+            display,
+            hasOverride,
         })));
         return new Snapshot(new HealthField(entityId, target.Title ?? entityId.ToString(), target.MediaType, target.Edition,
             key, display ?? winner?.Value, hasOverride ? null : winner?.Source, locked, revision, alternatives), winner, claims);
@@ -154,11 +169,19 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
     private static bool Override(string? json, string key, out string? display)
     {
         display = null;
-        if (string.IsNullOrWhiteSpace(json)) return false;
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return false;
+        }
+
         try
         {
             using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind != JsonValueKind.Object) return true;
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return true;
+            }
+
             foreach (var field in document.RootElement.EnumerateObject())
             {
                 if (field.Name.Equals(key, StringComparison.OrdinalIgnoreCase))
@@ -200,9 +223,14 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
                 var now = DateTimeOffset.UtcNow;
                 var decision = new MetadataClaim
                 {
-                    Id = Guid.NewGuid(), EntityId = field.EntityId, ProviderId = WellKnownProviders.UserManual,
+                    Id = Guid.NewGuid(),
+                    EntityId = field.EntityId,
+                    ProviderId = WellKnownProviders.UserManual,
                     DecisionSourceProviderId = before.Claims.Single(c => c.Id == evidence.ClaimId).Provider,
-                    ClaimKey = field.Key, ClaimValue = evidence.Value, ClaimedAt = now, IsUserLocked = true,
+                    ClaimKey = field.Key,
+                    ClaimValue = evidence.Value,
+                    ClaimedAt = now,
+                    IsUserLocked = true,
                 };
                 MetadataClaimRepository.InsertBatchInTransaction(conn, tx, [decision]);
                 CanonicalValueRepository.UpsertBatchInTransaction(conn, tx, [new CanonicalValue
@@ -214,8 +242,13 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
                 conn.Execute("""
                     INSERT INTO library_health_changes(claim_id, batch_id, before_json, applied_revision)
                     VALUES(@Id, @batchId, @previous, @Revision)
-                    """, new { decision.Id, batchId, previous = JsonSerializer.Serialize(before.Winner),
-                        applied.Field.Revision }, tx);
+                    """, new
+                {
+                    decision.Id,
+                    batchId,
+                    previous = JsonSerializer.Serialize(before.Winner),
+                    applied.Field.Revision
+                }, tx);
                 receipts.Add(new(batchId, field.EntityId, field.Title, field.Key, field.Current, evidence.Value));
             }
             token.ThrowIfCancellationRequested();
@@ -253,12 +286,20 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
                 SELECT count(*) FROM library_health_changes h JOIN metadata_claims c ON c.id=h.claim_id
                 WHERE h.batch_id=@BatchId AND (@EntityId IS NULL OR c.entity_id=@EntityId)
                 """, undo, tx);
-            if (changes.Count == 0 || changes.Count != expected) throw new HealthConflictException();
+            if (changes.Count == 0 || changes.Count != expected)
+            {
+                throw new HealthConflictException();
+            }
+
             foreach (var change in changes)
             {
                 token.ThrowIfCancellationRequested();
                 var current = Read(conn, tx, change.EntityId, change.Key);
-                if (change.Revision != current.Field.Revision) throw new HealthConflictException();
+                if (change.Revision != current.Field.Revision)
+                {
+                    throw new HealthConflictException();
+                }
+
                 conn.Execute("""
                     UPDATE metadata_claims SET is_current=0, superseded_at=@now WHERE id=@ClaimId;
                     DELETE FROM library_health_changes WHERE claim_id=@ClaimId;
@@ -269,8 +310,16 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
                         UPDATE canonical_values SET value=@Value, last_scored_at=@Scored, is_conflicted=@Conflicted,
                             winning_provider_id=@Provider, needs_review=@Review
                         WHERE entity_id=@EntityId AND key=@Key
-                        """, new { before.Value, before.Scored, before.Conflicted, before.Provider, before.Review,
-                            change.EntityId, change.Key }, tx);
+                        """, new
+                    {
+                        before.Value,
+                        before.Scored,
+                        before.Conflicted,
+                        before.Provider,
+                        before.Review,
+                        change.EntityId,
+                        change.Key
+                    }, tx);
                 }
                 else
                 {

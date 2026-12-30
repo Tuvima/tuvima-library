@@ -19845,7 +19845,7 @@
   <data name="Shelf_Next" xml:space="preserve"><value>Next page</value></data>
   <data name="ReaderTransfer_Readest" xml:space="preserve"><value>To try Readest, use the OPDS address and Basic authentication. Library has not verified Readest sync. Enable the progress option only for KOReader.</value></data>
   <data name="ReaderTransfer_Title" xml:space="preserve"><value>Transfer a book by file</value></data>
-  <data name="ReaderTransfer_Hint" xml:space="preserve"><value>Save an original EPUB or PDF to this computer. For Kobo, copy a compatible unprotected file by USB. For Kindle or an email reader, use your own document delivery service. Library sends nothing externally and cannot sync progress from these copies.</value></data>
+  <data name="ReaderTransfer_Hint" xml:space="preserve"><value>Download an original EPUB or PDF to this computer. For Kobo, copy a compatible unprotected file by USB. For Kindle or an email reader, use your own document delivery service. Library sends nothing externally and cannot sync progress from these copies.</value></data>
   <data name="ReaderTransfer_Failed" xml:space="preserve"><value>Could not load books for this profile. Try again.</value></data>
   <data name="ReaderTransfer_Empty" xml:space="preserve"><value>No EPUB or PDF files on this page.</value></data>
   <data name="ReaderTransfer_Save" xml:space="preserve"><value>Download {0} · {1}</value></data>
