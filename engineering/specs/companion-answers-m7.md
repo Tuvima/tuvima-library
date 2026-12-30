@@ -61,7 +61,7 @@ In **Test cases**, turn on **Hold reply until I release it**. Approve an availab
 
 The first useful release is a phone and tablet experience with direct answers, inspectable sources and honest gaps. Add local and paid wording independently, after the same safety checks pass. A follow-up is a new explicit lookup scoped to a visible subject. No permanent conversation, environmental listening, visual recognition, autonomous tools, player control or unrestricted library search.
 
-This milestone does not author World facts, locate scenes by scanning a recording, publish guides or change subscriptions. It can consume accepted material from any permitted origin. M8 owns drafting. World Builder owns evidence, publication, matching, and shared guide authoring. A server without Tuvima ID, Social, contributions or Tuvima+ can use its own sources.
+This milestone does not author World facts, locate scenes by scanning a recording, publish guides or change subscriptions. It can consume accepted material from any permitted origin. M8 owns drafting. World Builder owns evidence, publication, matching, and shared guide authoring. An unlinked server can use its own sources.
 
 ## 3. Decisions and proposed defaults
 
@@ -106,12 +106,12 @@ The question, selected facts, temporary source labels and response exist only fo
 | M7.1 audit, M7.4 preference design and M7.8 screen shell | WP4 validates device support per client | Reliable live or clearly manual context |
 | M7.2 fixtures, M7.3 credit-only lookup and gaps | WP3 and WP5 supply sourced facts and visibility checks. WP1, WP12 and WP13 establish identity and populate coverage where missing | Publish source-backed direct answers for proven questions first |
 | M7.5 and M7.6 adapter tests against invented facts. M7.7 stale-response tests | WP5 supplies filtered evidence. WP6 agrees on allowed requests and verification | Local assistance first, hosted separately after payer and privacy tests |
-| M7.8 source and chapter previews against fixtures | WP8 and WP10 provide verified placements and reveal ordering. WP7 and WP22 govern private guides. WP24 and WP27 provide optional matched edition positions | Enable only the relevant matched formats and personal sources |
+| M7.8 source and chapter previews against fixtures | WP8 and WP10 provide verified placements and reveal ordering. WP7 governs private guides. WP24 and WP27 provide optional matched edition positions | Enable only the relevant matched formats and personal sources |
 | M7.9 harness and negative tests | Accepted evidence packs and device results for each supported combination | Review production readiness per format and route |
 
 **The blocking handoff is a reliable answer to “Which facts may this person use here, and why?”** WP5 and WP6 are shared work. World Builder defines evidence, rights and reveal rules. M7 consumes them and owns delivery, connection consent and reply validation. Do not build a second knowledge store or wait for two separate implementations of the same provider controls.
 
-Use World Builder’s stage 1 for sparse and rich direct answers, stage 2 for authored moments and stage 3 for verified live formats. WP9 imports, WP11 portraits, WP14 drafts, WP15–16 publishing and WP25–26 delivery are optional sources or later capabilities. None blocks the credit-only release. A missed handoff disables only the affected answer type. Keep user questions disconnected from real models until M7.7 passes.
+Use World Builder’s stage 1 for sparse and rich direct answers, stage 2 for authored moments and stage 3 for verified live formats. WP9 imports, WP11 portraits and WP14 drafts are optional sources or later capabilities. None blocks the credit-only release. A missed handoff disables only the affected answer type. Keep user questions disconnected from real models until M7.7 passes.
 
 ## 6. Work packets
 

@@ -4,8 +4,8 @@ Scope for local specialist metadata and subtitle providers.
 
 ## Product walkthrough
 
-1. **Add a movie (P1).** Library uses the configured specialist provider directly. Metadata and artwork availability follow the provider’s rules. No subscription or World connection is needed.
-2. **Find subtitles (P2).** Choose a language and edition, search, then choose a download. Opening a World or Lens never requests a subtitle download. With every provider off, local playback, existing bookmarks and imports still work.
+1. **Add a movie (P1).** Library uses the configured specialist provider directly. Metadata and artwork availability follow the provider’s rules. No subscription is needed.
+2. **Find subtitles (P2).** Choose a language and edition, search, then choose a download. Opening a guide or Lens never requests a subtitle download. With every provider off, local playback, existing bookmarks and imports still work.
 
 **Acceptance.** Test independent failures and verify that credentials and progress stay local.
 
@@ -17,9 +17,9 @@ Library owns configuration, specialist requests, credentials and local refresh b
 
 ### P2 — Independent playback and subtitle actions
 
-Separate discovery, explicit subtitle retrieval and local position analysis. Bind a subtitle cue to its authorized edition, track and offset. Recheck after a switch. Exclude raw subtitles, playback history and private notes from World distribution. Handle ambiguous matches without a jump.
+Separate discovery, explicit subtitle retrieval and local position analysis. Bind a subtitle cue to its authorized edition, track and offset. Recheck after a switch. Keep raw subtitles, playback history and private notes local. Handle ambiguous matches without a jump.
 
-### P4 — Proof and handback
+### P3 — Proof and handback
 
 Test provider availability, timeouts and denied access independently. Verify that playback still works.
 

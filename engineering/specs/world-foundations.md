@@ -30,7 +30,7 @@ Select **World map**, keep Iria selected and find the amber figurine. A path sho
 
 In the existing editor, add a named dragon under Characters, choose an optional type and link its Species. Compare scoped candidates before creating a new identity. Select the relationship in plain language, choose a valid target and attach the evidence. Preview both directions and choose the intended audience. A proposed claim and its picture have separate approvals. Use [Add entry](../design/mockups/world-enrichment.html#vale) and [Review suggestions](../design/mockups/world-enrichment.html#review) for the earlier editing studies.
 
-**Pass when** one edit affects both directions, undo leaves unrelated edits intact and a declined suggestion does not reappear on every scan. AI remains optional. No new Settings page. No public contribution follows from a private edit.
+**Pass when** one edit affects both directions, undo leaves unrelated edits intact and a declined suggestion does not reappear on every scan. AI remains optional. No new Settings page. Private edits stay local.
 
 ## Decisions for review
 
@@ -53,7 +53,7 @@ These defaults can drive synthetic tests now. D1–D3 determine interoperable da
 | F3 · Evidence | WP3 shared view, WP5 answers, WP8 bookmarks, WP10 assertions, moments, events and stories, WP13–14 reconciliation | [Draft review](../../src/MediaEngine.Application/Enrichment/WorldDrafts/DraftReview.cs) is in-memory. Extend the reviewed representation before persistence. [Companion](../../src/MediaEngine.Application/ReadServices/CompanionContextReadService.cs) must consume the same permitted facts |
 | F4 · Visuals | WP2 hero and navigation, WP3 Explore, [Family tree](../../src/MediaEngine.Web/Components/Universe/FamilyTreeView.razor), World map, WP11 portrayal and artwork rules | A shared, scoped resolver must choose safe renditions. The study illustrates the design, not provider matching, live permissions or final Dashboard layout |
 
-WP6 and WP12–14 own AI access and approved input. WP9 and WP15–16 own exchange and publication. WP24 owns local assistance. No foundation authorizes an inference call, automatic pack download or speech processing.
+WP6 and WP12–14 own AI access and approved input. WP9 covers local exchange. WP24 owns local assistance. No foundation authorizes an inference call, automatic pack download or speech processing.
 
 ## Technical design
 
