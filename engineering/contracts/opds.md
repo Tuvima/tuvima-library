@@ -32,3 +32,17 @@ TUVIMA_TEST_OPDS_PROBE=1 dotnet test tests/MediaEngine.Api.Tests --no-build --fi
 The tests host the catalog and file routes on ephemeral loopback ports with temporary stores. They cover real paired tokens and revocation, simulated session claims, child and Vault filtering, paging, XML, full files and byte ranges. The optional Python probe receives a disposable fixture token on stdin. Never supply household credentials.
 
 A Linux SDL check with KOReader v2026.07.1 used its bundled parser and catalog browser on captured fixture XML. It recognized both pages and the acquisition links. It also synthesized a second PDF URL ending in `.pdf`, which the Engine does not offer. A direct stock browser request without a bearer got 405 on HEAD and 401 on GET. The username/password dialog does not establish a Tuvima paired session. Native authenticated browsing and downloading remain unverified. A compatible pairing flow and an end-to-end client test are needed before recommending a device.
+
+## Reader acceptance record
+
+Baseline at `17d5c03df`, before adding a reader-specific grant. The prior Linux SDL observation used KOReader v2026.07.1. It did not use a physical device.
+
+| Journey | Existing bearer client | Stock KOReader baseline | Physical qualification |
+|---|---|---|---|
+| Browse two pages | Loopback fixtures | Captured feed parsed | Pending |
+| Sign in with device password | Not applicable | No grant, GET 401 and HEAD 405 | Pending |
+| Search by title or author | No interface | Unavailable | Pending |
+| Acquire primary EPUB and resume a byte range | Loopback fixtures | Blocked on sign-in | Pending |
+| Revoke one pairing and retry the saved link | Loopback fixtures | Blocked on sign-in | Pending |
+
+For each new client run, record application version, platform and firmware, file format, sign-in, query, acquisition, range handling and the result after revocation. Use disposable generated publications. Do not retain credentials, real profile identifiers, file paths or private titles.

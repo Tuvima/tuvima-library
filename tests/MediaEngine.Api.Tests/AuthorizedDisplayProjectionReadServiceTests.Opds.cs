@@ -122,6 +122,11 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         var root = new Uri(client.BaseAddress!, "/read/opds");
         var library = Guid.NewGuid();
         await AddPublicationAsync(host, library, "Restricted", rating: "R");
+        // A stock reader's username/password fields must never accept a normal bearer or a household login.
+        client.DefaultRequestHeaders.Authorization = Basic("tuvima", adult.AccessToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(root)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = Basic("household", "example");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(root)).StatusCode);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adult.AccessToken);
         var feed = await BrowseAsync(client, root);
         Assert.DoesNotContain(adult.AccessToken, feed.ToString());
@@ -280,6 +285,9 @@ public sealed partial class AuthorizedDisplayProjectionReadServiceTests
         Assert.DoesNotContain("Vault only", page.ToString());
         Assert.DoesNotContain("Mixed", page.ToString());
     }
+
+    private static AuthenticationHeaderValue Basic(string user, string password) =>
+        new("Basic", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(user + ":" + password)));
 
     private static string FindOpdsRoot()
     {
