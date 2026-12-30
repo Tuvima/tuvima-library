@@ -722,11 +722,30 @@ public sealed class MetadataArtworkEndpointCharacterizationTests : IDisposable
     }
 
     [Fact]
-    public async Task RefreshProviderArtwork_OfABookWithACoverAddress_DownloadsItIntoManagedArtwork_AndCountsTheCovers()
+    public async Task RefreshProviderArtwork_RejectsASinglePixelBookCover()
     {
         var (workId, _) = _host.AddBook();
         await SeedCanonicalAsync(workId, MetadataFieldConstants.CoverUrl, "https://img.example/dune.png");
         _host.Download = _ => Picture("image/png");
+
+        var response = await _host.SendAsync(
+            "POST", $"{Prefix}/{{entityId:guid}}/artwork/{{scopeId}}/refresh-provider", new { entityId = workId, scopeId = "book" });
+
+        Assert.Equal(200, response.Status);
+        using var body = response.Json();
+        Assert.Equal("NoImages", body.RootElement.GetProperty("status").GetString());
+        Assert.Equal(0, body.RootElement.GetProperty("stored_variant_counts").GetProperty("CoverArt").GetInt32());
+    }
+
+    [Fact]
+    public async Task RefreshProviderArtwork_OfABookWithACoverAddress_DownloadsItIntoManagedArtwork_AndCountsTheCovers()
+    {
+        var (workId, _) = _host.AddBook();
+        await SeedCanonicalAsync(workId, MetadataFieldConstants.CoverUrl, "https://img.example/dune.png");
+        using var jacket = new SkiaSharp.SKBitmap(120, 180);
+        jacket.Erase(SkiaSharp.SKColors.DarkOrange);
+        using var png = jacket.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        _host.Download = _ => Picture("image/png", png.ToArray());
 
         var response = await _host.SendAsync(
             "POST", $"{Prefix}/{{entityId:guid}}/artwork/{{scopeId}}/refresh-provider", new { entityId = workId, scopeId = "book" });
@@ -759,9 +778,9 @@ public sealed class MetadataArtworkEndpointCharacterizationTests : IDisposable
         }
     }
 
-    private static HttpResponseMessage Picture(string contentType)
+    private static HttpResponseMessage Picture(string contentType, byte[]? bytes = null)
     {
-        var content = new ByteArrayContent(MetadataEndpointHost.TinyPng());
+        var content = new ByteArrayContent(bytes ?? MetadataEndpointHost.TinyPng());
         content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
     }
