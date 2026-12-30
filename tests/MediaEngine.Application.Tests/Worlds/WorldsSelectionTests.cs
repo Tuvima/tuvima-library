@@ -65,8 +65,11 @@ public sealed class WorldsSelectionTests
     [Fact]
     public void AdministratorCannotConsentForAnotherViewerAndAppsCannotActAsViewers()
     {
-        _reader.Viewer = _north with { Authority = _north.Authority with { ActiveProfileIsServerAdministrator = true },
-            IndividualAdultOwnerId = Guid.NewGuid() };
+        _reader.Viewer = _north with
+        {
+            Authority = _north.Authority with { ActiveProfileIsServerAdministrator = true },
+            IndividualAdultOwnerId = Guid.NewGuid()
+        };
         Assert.Null(WorldsSelection.Preview(_reader, _print, Print));
         _reader.Viewer = _north with { IndividualAdultOwnerId = null };
         Assert.Null(WorldsSelection.Preview(_reader, _print, Print));

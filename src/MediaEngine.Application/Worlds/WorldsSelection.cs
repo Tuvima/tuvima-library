@@ -40,7 +40,9 @@ internal sealed class WorldsSelection
     public WorldsLookup? Confirm(IWorldsLocalReader reader, bool approved)
     {
         if (Interlocked.Exchange(ref _consumed, 1) != 0 || !approved || reader.CurrentViewer() != _viewer)
+        {
             return null;
+        }
         return Resolve(reader, _viewer, _lookup).Contains(_choice) ? _lookup : null;
     }
 
@@ -56,14 +58,21 @@ internal sealed class WorldsSelection
     private static IReadOnlyList<LocalChoice> Resolve(IWorldsLocalReader reader, WorldsViewer viewer, WorldsLookup lookup)
     {
         var authority = viewer.Authority;
-        if (authority is not { PrincipalKind: PrincipalKind.Human, IsAuthenticated: true,
-                HasHumanContext: true, AccountEnabled: true, ActiveProfileInUserHousehold: true }
+        if (authority is not
+            {
+                PrincipalKind: PrincipalKind.Human, IsAuthenticated: true,
+                HasHumanContext: true, AccountEnabled: true, ActiveProfileInUserHousehold: true
+            }
             || string.IsNullOrWhiteSpace(lookup.Reference))
+        {
             return [];
+        }
 
         var media = lookup.Medium switch { "film" => MediaType.Movies, "book" => MediaType.Books, _ => MediaType.Unknown };
         if (media == MediaType.Unknown)
+        {
             return [];
+        }
 
         var choices = new HashSet<LocalChoice>();
         foreach (var (work, edition, asset, workReference, editionReference) in reader.AccessibleCopies(authority, lookup.Reference))
@@ -72,7 +81,9 @@ internal sealed class WorldsSelection
                 || edition.WorkId != work.Id || asset.EditionId != edition.Id
                 || !work.Editions.Contains(edition) || !edition.MediaAssets.Contains(asset)
                 || (lookup.Reference != workReference && lookup.Reference != editionReference))
+            {
                 continue;
+            }
             choices.Add(new LocalChoice(work.Id, edition.Id, asset.Id));
         }
         return reader.CurrentViewer() == viewer ? choices.ToArray() : [];
