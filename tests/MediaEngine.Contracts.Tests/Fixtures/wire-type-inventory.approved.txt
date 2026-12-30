@@ -13809,7 +13809,7 @@
 
 [contracts] MediaEngine.Contracts.Review.HealthReceipt
   kind=class | converter=default | number-handling=default | unmapped=default
-  BatchId: System.Guid | json=batchId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  RepairId: System.Guid | json=repairId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EntityId: System.Guid | json=entityId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Title: System.String | json=title | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   Key: System.String | json=key | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
@@ -13825,7 +13825,7 @@
 
 [contracts] MediaEngine.Contracts.Review.HealthUndo
   kind=class | converter=default | number-handling=default | unmapped=default
-  BatchId: System.Guid | json=batchId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
+  RepairId: System.Guid | json=repairId | nullability=not-null | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
   EntityId: System.Guid? | json=entityId | nullability=nullable | accessors=get,init | required=no | order=0 | ignore=never(global) | converter=default | number-handling=default | extension-data=no
 
 [contracts] MediaEngine.Contracts.Review.MovieTvSuggestionDto

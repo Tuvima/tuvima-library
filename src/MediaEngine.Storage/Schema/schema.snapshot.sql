@@ -1487,7 +1487,7 @@ CREATE TABLE lens_marks (
 
 CREATE TABLE library_health_changes (
     claim_id BLOB PRIMARY KEY NOT NULL REFERENCES metadata_claims(id) ON DELETE CASCADE,
-    batch_id BLOB NOT NULL,
+    repair_id BLOB NOT NULL,
     before_json TEXT,
     applied_revision TEXT NOT NULL
 );
@@ -4598,7 +4598,7 @@ CREATE INDEX ix_folder_first_checks_held ON folder_first_checks (state, library_
 
 CREATE INDEX ix_folder_first_checks_library ON folder_first_checks (library_id);
 
-CREATE INDEX ix_health_batch ON library_health_changes(batch_id);
+CREATE INDEX ix_health_batch ON library_health_changes(repair_id);
 
 CREATE INDEX ix_item_extra_groups_folder ON item_extra_groups (item_folder);
 

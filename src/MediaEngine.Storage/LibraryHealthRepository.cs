@@ -88,11 +88,11 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
                 }
             }
             var batches = conn.Query<Guid>(Targets + $$"""
-                SELECT h.batch_id FROM library_health_changes h
+                SELECT h.repair_id FROM library_health_changes h
                 JOIN metadata_claims c ON c.id=h.claim_id
                 JOIN targets t ON t.entity=c.entity_id
                 WHERE {{VaultSql.NotVaultEntity("t.work")}}
-                GROUP BY h.batch_id ORDER BY MAX(h.rowid) DESC
+                GROUP BY h.repair_id ORDER BY MAX(h.rowid) DESC
                 LIMIT @limit OFFSET @offset
                 """, new { limit = HistorySize + 1, offset = HistorySize * (long)historyPage }, tx).AsList();
             var history = new List<HealthReceipt>();
@@ -207,7 +207,7 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
             {
                 throw new HealthConflictException();
             }
-            var batchId = Guid.NewGuid();
+            var repairId = Guid.NewGuid();
             var receipts = new List<HealthReceipt>();
             foreach (var change in batch.Changes)
             {
@@ -240,51 +240,51 @@ public sealed class LibraryHealthRepository(IDatabaseConnection database) : ILib
                 }]);
                 var applied = Read(conn, tx, field.EntityId, field.Key);
                 conn.Execute("""
-                    INSERT INTO library_health_changes(claim_id, batch_id, before_json, applied_revision)
-                    VALUES(@Id, @batchId, @previous, @Revision)
+                    INSERT INTO library_health_changes(claim_id, repair_id, before_json, applied_revision)
+                    VALUES(@Id, @repairId, @previous, @Revision)
                     """, new
                 {
                     decision.Id,
-                    batchId,
+                    repairId,
                     previous = JsonSerializer.Serialize(before.Winner),
                     applied.Field.Revision
                 }, tx);
-                receipts.Add(new(batchId, field.EntityId, field.Title, field.Key, field.Current, evidence.Value));
+                receipts.Add(new(repairId, field.EntityId, field.Title, field.Key, field.Current, evidence.Value));
             }
             token.ThrowIfCancellationRequested();
             return receipts;
         }, ct);
 
     private sealed record Change(Guid ClaimId, Guid EntityId, string Title, string Key, string After,
-        string BeforeJson, string Revision, Guid BatchId)
+        string BeforeJson, string Revision, Guid RepairId)
     {
         public Change() : this(default, default, "", "", "", "", "", default) { }
 
         public Winner? Before => JsonSerializer.Deserialize<Winner>(BeforeJson);
-        public HealthReceipt Display => new(BatchId, EntityId, Title, Key, Before?.Value, After);
+        public HealthReceipt Display => new(RepairId, EntityId, Title, Key, Before?.Value, After);
     }
 
-    private static List<Change> Receipts(SqliteConnection conn, SqliteTransaction tx, Guid batchId) =>
+    private static List<Change> Receipts(SqliteConnection conn, SqliteTransaction tx, Guid repairId) =>
         conn.Query<Change>(Targets + $$"""
             SELECT h.claim_id ClaimId, c.entity_id EntityId,
                 coalesce(title.value,workTitle.value,hex(c.entity_id)) Title, c.claim_key Key, c.claim_value After,
-                h.before_json BeforeJson, h.applied_revision Revision, h.batch_id BatchId
+                h.before_json BeforeJson, h.applied_revision Revision, h.repair_id RepairId
             FROM library_health_changes h JOIN metadata_claims c ON c.id=h.claim_id
             JOIN targets t ON t.entity=c.entity_id
             LEFT JOIN canonical_values title ON title.entity_id=t.entity AND title.key='title'
             LEFT JOIN canonical_values workTitle ON workTitle.entity_id=t.work AND workTitle.key='title'
-            WHERE h.batch_id=@batchId AND {{VaultSql.NotVaultEntity("t.work")}}
+            WHERE h.repair_id=@repairId AND {{VaultSql.NotVaultEntity("t.work")}}
             ORDER BY h.rowid
-            """, new { batchId }, tx).AsList();
+            """, new { repairId }, tx).AsList();
 
     public Task<IReadOnlyList<HealthReceipt>> UndoAsync(HealthUndo undo, CancellationToken ct) =>
         database.ExecuteWriteAsync<IReadOnlyList<HealthReceipt>>((conn, tx, token) =>
         {
-            var changes = Receipts(conn, tx, undo.BatchId)
+            var changes = Receipts(conn, tx, undo.RepairId)
                 .Where(c => undo.EntityId is null || c.EntityId == undo.EntityId).ToList();
             var expected = conn.ExecuteScalar<int>("""
                 SELECT count(*) FROM library_health_changes h JOIN metadata_claims c ON c.id=h.claim_id
-                WHERE h.batch_id=@BatchId AND (@EntityId IS NULL OR c.entity_id=@EntityId)
+                WHERE h.repair_id=@RepairId AND (@EntityId IS NULL OR c.entity_id=@EntityId)
                 """, undo, tx);
             if (changes.Count == 0 || changes.Count != expected)
             {

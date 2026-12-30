@@ -102,7 +102,7 @@ public sealed class LibraryHealthRepositoryTests : IDisposable
         Assert.Empty((await Review()).History);
 
         var changes = await _health.ApplyAsync(new([Select(missing), Select(existing, true)]), default);
-        var batch = changes.First().BatchId;
+        var batch = changes.First().RepairId;
         Assert.Equal(2, (await Review()).History.Length);
         Assert.Equal("New detail", Detail(book));
         Assert.Equal("New detail", Detail(movie));
@@ -152,7 +152,7 @@ public sealed class LibraryHealthRepositoryTests : IDisposable
             Select(list.Single(f => f.EntityId == second))]), default);
         using var conn = _db.CreateConnection();
         conn.Execute("UPDATE canonical_values SET value='Another decision' WHERE entity_id=@second AND key='description'", new { second });
-        await Assert.ThrowsAsync<HealthConflictException>(() => _health.UndoAsync(new(changes[0].BatchId, null), default));
+        await Assert.ThrowsAsync<HealthConflictException>(() => _health.UndoAsync(new(changes[0].RepairId, null), default));
         Assert.Equal("New detail", Detail(first));
         Assert.Equal("Another decision", Detail(second));
         Assert.Equal(2, (await Review()).History.Length);
@@ -193,7 +193,7 @@ public sealed class LibraryHealthRepositoryTests : IDisposable
         Assert.Empty(review.Fields);
         Assert.Empty(review.History);
         await Assert.ThrowsAsync<HealthConflictException>(() => _health.ApplyAsync(new([other]), default));
-        await Assert.ThrowsAsync<HealthConflictException>(() => _health.UndoAsync(new(changes[0].BatchId, null), default));
+        await Assert.ThrowsAsync<HealthConflictException>(() => _health.UndoAsync(new(changes[0].RepairId, null), default));
     }
 
     public void Dispose()

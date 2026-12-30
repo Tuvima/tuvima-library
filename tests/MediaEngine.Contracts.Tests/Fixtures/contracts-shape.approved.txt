@@ -11772,7 +11772,7 @@ MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.HealthField
   Alternatives: MediaEngine.Contracts.Review.HealthEvidence[] | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.HealthReceipt
-  BatchId: System.Guid | nullability=not-null | accessors=get,init
+  RepairId: System.Guid | nullability=not-null | accessors=get,init
   EntityId: System.Guid | nullability=not-null | accessors=get,init
   Title: System.String | nullability=not-null | accessors=get,init
   Key: System.String | nullability=not-null | accessors=get,init
@@ -11786,7 +11786,7 @@ MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.HealthReview
   Older: System.Boolean | nullability=not-null | accessors=get,init
 
 MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.HealthUndo
-  BatchId: System.Guid | nullability=not-null | accessors=get,init
+  RepairId: System.Guid | nullability=not-null | accessors=get,init
   EntityId: System.Guid? | nullability=nullable | accessors=get,init
 
 MediaEngine.Contracts.Review.MediaEngine.Contracts.Review.MovieTvSuggestionDto

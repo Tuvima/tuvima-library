@@ -645,7 +645,7 @@ public sealed class DatabaseStartupSafetyTests
             ("lens_marks", "sender"),
             ("lens_marks", "source_id"),
             ("library_health_changes", "claim_id"),
-            ("library_health_changes", "batch_id"),
+            ("library_health_changes", "repair_id"),
             ("offline_progress", "id"),
             ("offline_progress", "profile_id"),
             ("offline_progress", "device_id"),

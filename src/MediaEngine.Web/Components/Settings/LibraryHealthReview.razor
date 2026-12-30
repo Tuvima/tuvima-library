@@ -80,7 +80,7 @@
         @if (!_preview && _chosen.Count == 0 && (review.History.Length > 0 || _history > 0))
         {
             <h3>@L["Health_History"]</h3>
-            @foreach (var batch in review.History.GroupBy(r => r.BatchId))
+            @foreach (var batch in review.History.GroupBy(r => r.RepairId))
             {
                 <article class="health-field">
                     @foreach (var item in batch.GroupBy(r => r.EntityId))
