@@ -29,7 +29,7 @@ Every documentation file in the repository, one line each, with its status. Two 
 
 | Spec | Status |
 |---|---|
-| [Reading across devices and exploring across media](specs/reading-across-devices.md) | Draft · Device sync and ingestion quality first, followed by Notebook, Lens, discovery and personal tools |
+| [Reading across devices and exploring across media](specs/reading-across-devices.md) | In progress · Locked 2026-12-30 · WP1 device access and WP4 ingestion baseline |
 | [Local guides and the phone companion](specs/universe-detail-and-phone-companion.md) | [Editor preview](design/mockups/world-builder/README.md) · [Reading and listening alignment](specs/reading-listening-alignment.md) |
 | [Spec: View and Listen implementation plan (Documents, Photos, People, Places, galleries, playlists and shared controls)](specs/view-listen-browser.md) | Draft (v1, 2026-12-16) |
 | [Settings review and server activity plan](specs/settings-and-server-activity-review.md) | Implemented (v4, 2026-12-13). Personal and household settings, live sessions, usage and performance. Field checks pending. [Guided mocks](../design/mockups/settings-and-server-activity.html) |
