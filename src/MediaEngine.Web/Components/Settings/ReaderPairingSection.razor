@@ -13,7 +13,7 @@
     {
         <AppAlert Tone="AppUiTone.Info">@L["ReaderPair_Https"]</AppAlert>
     }
-    else if (_grant is { } grant && _profile == Session.ActiveProfileId)
+    else if (_grant is { } grant && _issuer is { } owner && IsCurrent(owner))
     {
         <AppTextField Label="@L["ReaderPair_Address"].Value" Value="@Nav.ToAbsoluteUri("reader-catalog/opds").AbsoluteUri" ReadOnly="true" />
         <AppTextField Label="@L["NotificationsMailServer_Username"].Value" Value="tuvima" ReadOnly="true" />
@@ -37,17 +37,34 @@
 
     private string? _name;
     private ReaderPairingResponse? _grant;
-    private Guid? _profile;
+    private DashboardSessionSnapshot? _issuer;
     private bool _busy;
     private bool _failed;
 
     protected override void OnInitialized() => Session.OnAuthorityChanged += AuthorityChanged;
 
+    // A later sign-in can select the very same household profile. Only the session
+    // that requested the password may see it, including after a confirmation retry.
+    private bool IsCurrent(DashboardSessionSnapshot issuer)
+    {
+        var current = Session.CurrentSnapshot();
+        return ReferenceEquals(_issuer, issuer)
+            && current.AccountId == issuer.AccountId && current.ActiveProfileId == issuer.ActiveProfileId
+            && current.SessionId == issuer.SessionId && current.SessionToken == issuer.SessionToken;
+    }
+
     private void AuthorityChanged()
     {
-        if (_profile != Session.ActiveProfileId)
+        if (_issuer is { } issuer && !IsCurrent(issuer))
         {
-            _ = InvokeAsync(() => { Dismiss(); StateHasChanged(); });
+            _ = InvokeAsync(() =>
+            {
+                if (ReferenceEquals(_issuer, issuer))
+                {
+                    Dismiss();
+                    StateHasChanged();
+                }
+            });
         }
     }
 
@@ -55,24 +72,29 @@
     {
         _grant = null;
         _name = null;
-        _profile = null;
+        _issuer = null;
         _failed = false;
     }
 
     private async Task PairAsync()
     {
-        if (_busy || string.IsNullOrWhiteSpace(_name) || Session.ActiveProfileId is not Guid profile)
+        var issuer = Session.CurrentSnapshot();
+        if (_busy || string.IsNullOrWhiteSpace(_name) || issuer.AccountId is null
+            || issuer.ActiveProfileId is null || issuer.SessionId is null || string.IsNullOrEmpty(issuer.SessionToken))
         {
             return;
         }
 
         var name = _name.Trim();
-        _profile = profile;
+        _issuer = issuer;
         _busy = true;
         try
         {
-            var result = await Confirmed.RunAsync(() => Identity.PairReaderAsync(name));
-            if (Session.ActiveProfileId == profile && _profile == profile)
+            var result = await Confirmed.RunAsync(() => IsCurrent(issuer)
+                ? Identity.PairReaderAsync(name)
+                : Task.FromResult(DashboardAccessMutationResult<ReaderPairingResponse>.FailureResult(
+                    DashboardAccessMutationFailure.Unauthorized)));
+            if (IsCurrent(issuer))
             {
                 _grant = result.Value;
                 _failed = _grant is null;
